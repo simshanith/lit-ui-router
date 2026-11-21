@@ -27,6 +27,7 @@
     "example:install:lint-eslint": "npm ci --prefix lint-eslint",
     "example:install:loading-and-error-views": "npm ci --prefix loading-and-error-views",
     "example:install:navigation-api": "npm ci --prefix navigation-api",
+    "example:install:uirouter-react": "npm ci --prefix uirouter-react",
     "example:install:urlpattern-shared-routes": "npm ci --prefix urlpattern-shared-routes",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md,html}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md,html}\"",
@@ -51,6 +52,7 @@
     "typecheck:example:lint-eslint": "tsc -p lint-eslint",
     "typecheck:example:loading-and-error-views": "tsc -p loading-and-error-views",
     "typecheck:example:navigation-api": "tsc -p navigation-api",
+    "typecheck:example:uirouter-react": "tsc -p uirouter-react",
     "typecheck:example:urlpattern-shared-routes": "tsc -p urlpattern-shared-routes",
     "typecheck:tsc": "concurrently --prefix-colors auto \"npm:typecheck:example:*\""
   },
