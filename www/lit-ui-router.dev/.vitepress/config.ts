@@ -26,7 +26,7 @@ import {
   readSnapshotManifest,
 } from './snapshot.ts';
 import { BUNDLED_MANIFEST, SITE_ORIGIN } from './versions.ts';
-import { withVersionMenu } from './version-menu.ts';
+import { versionMenuPlugin } from './version-menu.ts';
 
 const baseUrl = SITE_ORIGIN;
 
@@ -88,6 +88,8 @@ const config = {
   },
   vite: {
     configFile: './.vitepress/vite.config.ts',
+    // Sets themeConfig.nav, which waits for the build's base.
+    plugins: [versionMenuPlugin(NAV, process.env)],
   },
   themeConfig: {
     logo: '/images/lit-ui-router.svg',
@@ -104,7 +106,6 @@ const config = {
     },
     // A link's accessible name must contain its visible text (WCAG 2.5.3).
     notFound: { linkLabel: 'Take me home' },
-    nav: withVersionMenu(NAV, process.env),
     sidebar: SITE_SIDEBAR,
     socialLinks: [
       { icon: 'github', link: 'https://github.com/simshanith/lit-ui-router' },
