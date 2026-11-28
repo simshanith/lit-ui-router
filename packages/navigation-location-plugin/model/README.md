@@ -56,5 +56,7 @@ Not modelled:
 - Microtask timing between `currententrychange` and the intercept handler: WebKit runs microtasks there, Chromium and Firefox do not.
 - Chain A outliving chain B: `Superseded` makes A lose as soon as B exists, though core only checks during the RUN phase.
 - Several routers on one page.
+- A transition promise that never settles on a traversal that is never aborted. `WatcherAlwaysCleaned` rests on fairness for `Succeed` and `Supersede`; without it the watcher stays registered.
+- An app `urlService.onChange` callback that starts a transition. `_listener` runs every such callback, so the code adopts its transition when the router's own sync starts none.
 
 Last confirmed against `src/index.ts` as changed by #2495.
