@@ -502,6 +502,38 @@ describe('attribute-part active directives', () => {
       expect(anchor.classList.contains('active')).toBe(true);
     });
 
+    it('ignores a superseded transition that rejects after its successor succeeded', async () => {
+      const wrapper = await mount(
+        html`<a
+          class=${srefActiveClass({ state: 'users', activeClasses: ['active'] })}
+          >Users</a
+        >`,
+      );
+
+      const anchor = wrapper.querySelector('a')!;
+      const gate = defer();
+      router.stateRegistry.register({
+        name: 'slow',
+        url: '/slow',
+        resolve: [{ token: 'gate', resolveFn: () => gate.promise }],
+      });
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      await goTo('home');
+      expect(anchor.classList.contains('active')).toBe(false);
+
+      gate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(anchor.classList.contains('active')).toBe(false);
+    });
+
     it('follows a state registered after the first render', async () => {
       const wrapper = await mount(
         html`<a

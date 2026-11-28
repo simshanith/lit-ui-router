@@ -173,8 +173,8 @@ export class SrefStatusController implements ReactiveController {
   /** whether a status has ever been computed, so the first one always renders */
   private computed = false;
 
-  /** bumped on disconnect, so a settlement subscribed before it stays quiet */
-  private _connection = 0;
+  /** bumped on each transition start and on disconnect, so only the latest start's settlement lands */
+  private _epoch = 0;
 
   constructor(
     host: ReactiveControllerHost & Element,
@@ -350,7 +350,7 @@ export class SrefStatusController implements ReactiveController {
   }
 
   private unwatch(): void {
-    this._connection++;
+    this._epoch++;
 
     while (this.routerDeregisterFns.length) {
       this.routerDeregisterFns.shift()?.();
@@ -406,11 +406,11 @@ export class SrefStatusController implements ReactiveController {
   };
 
   private readonly onTransitionStart = (trans: Transition): void => {
-    // deregistering stops the next start, not a settlement already subscribed
-    const connection = this._connection;
+    // a superseded transition can settle after its successor; deregistering stops only the next start
+    const epoch = ++this._epoch;
 
     const settled = (evt: TransEvt['evt']): void => {
-      if (connection === this._connection) {
+      if (epoch === this._epoch) {
         this.refresh({ evt, trans });
       }
     };

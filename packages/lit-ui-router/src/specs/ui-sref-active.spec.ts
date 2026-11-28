@@ -2,7 +2,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { html, nothing, render } from 'lit';
 import { cache } from 'lit/directives/cache.js';
 import { PartInfo, PartType } from 'lit/directive.js';
-import { TargetState, Transition, TreeChanges } from '@uirouter/core';
+import {
+  RejectType,
+  TargetState,
+  Transition,
+  TreeChanges,
+} from '@uirouter/core';
 
 import {
   uiSrefActive,
@@ -23,6 +28,7 @@ import { UIRouterLit } from '../core.js';
 import { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
+  defer,
   tick,
   waitForUpdate,
   routerGo,
@@ -908,6 +914,65 @@ describe('uiSrefActive directive', () => {
       await routerGo(router, 'about');
       await tick(100);
 
+      expect(homeLink.classList.contains('active')).toBe(false);
+      expect(aboutLink.classList.contains('active')).toBe(true);
+    });
+
+    it('should ignore a superseded transition that rejects after its successor succeeded', async () => {
+      const gate = defer();
+
+      const states: LitStateDeclaration[] = [
+        { name: 'home', url: '/home' },
+        { name: 'about', url: '/about' },
+        {
+          name: 'slow',
+          url: '/slow',
+          resolve: [{ token: 'gate', resolveFn: () => gate.promise }],
+        },
+      ];
+
+      const { wrapper } = await setupWithStates(states);
+
+      render(
+        html`<a
+            ${uiSref('home')}
+            ${uiSrefActive({ activeClasses: ['active'], exactClasses: [] })}
+            >Home</a
+          >
+          <a
+            ${uiSref('about')}
+            ${uiSrefActive({ activeClasses: ['active'], exactClasses: [] })}
+            >About</a
+          >`,
+        wrapper,
+      );
+      await tick(100);
+
+      await routerGo(router, 'home');
+      await tick(100);
+
+      const [homeLink, aboutLink] = wrapper.querySelectorAll('a');
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      await routerGo(router, 'about');
+      await tick(100);
+      expect(homeLink.classList.contains('active')).toBe(false);
+      expect(aboutLink.classList.contains('active')).toBe(true);
+
+      const changes: TransitionStateChange[] = [];
+      homeLink.addEventListener(TRANSITION_STATE_CHANGE_EVENT, (e) => {
+        // SAFETY: only `createTransitionStateChangeEvent()` dispatches TRANSITION_STATE_CHANGE_EVENT
+        changes.push((e as CustomEvent).detail.evt);
+      });
+
+      gate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(100);
+      expect(router.stateService.is('about')).toBe(true);
+      expect(changes).toEqual([]);
       expect(homeLink.classList.contains('active')).toBe(false);
       expect(aboutLink.classList.contains('active')).toBe(true);
     });

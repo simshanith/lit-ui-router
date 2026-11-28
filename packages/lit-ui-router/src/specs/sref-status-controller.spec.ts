@@ -291,6 +291,28 @@ describe('SrefStatusController', () => {
       expect(controller.exiting).toBe(false);
     });
 
+    it('ignores a superseded transition that rejects after its successor succeeded', async () => {
+      const host = await mountHost({ state: 'users' });
+      const controller = host.controller!;
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      await goTo('home');
+      expect(controller.active).toBe(false);
+
+      slowGate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(controller.active).toBe(false);
+      await waitForUpdate(host);
+      expect(anchor(host).classList.contains('active')).toBe(false);
+    });
+
     it('follows a state registered after the host connected', async () => {
       const host = await mountHost({ state: 'late' });
       const controller = host.controller!;
