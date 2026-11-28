@@ -760,7 +760,7 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         expect(handler).toHaveBeenCalledExactlyOnceWith(undefined);
       });
 
-      it('stops watching for transitions when the traversal is aborted before its handler runs', async () => {
+      it('stops watching for transitions when the traversal is aborted before its handler runs', () => {
         service = new TestableService(router, { interceptTraverse: true });
 
         const hooks = () =>
@@ -771,7 +771,6 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         expect(hooks()).toBe(before + 1);
 
         controller.abort();
-        await Promise.resolve();
 
         expect(hooks()).toBe(before);
       });

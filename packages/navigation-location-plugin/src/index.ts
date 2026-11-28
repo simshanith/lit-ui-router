@@ -235,7 +235,7 @@ export class NavigationLocationService extends BaseLocationServices {
       return;
     }
 
-    this._inEntryChangeListener = true;
+    this._inEntryChangeListener = event.navigationType === 'traverse';
 
     try {
       this._listener(event);

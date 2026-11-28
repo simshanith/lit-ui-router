@@ -51,7 +51,7 @@ Not modelled:
 
 - `option(event)` or `event.intercept()` throwing: the code calls `option(event)` before it registers the watcher, and deregisters it when `event.intercept()` throws. The stubbed spec covers both.
 - A URL sync that starts no transition (no match, or the URL already current). Nothing is adopted after the listener returns, so the handler gets `undefined`; the stubbed spec covers it. A rewrite rule's replace navigation aborts the traversal instead, and the handler is skipped (#2336).
-- Another navigation's `currententrychange`: the code sets `_inEntryChangeListener` on every one, the model only on the traversal's own. The abort listener removes the watcher before a newer navigation's `currententrychange` can reach it.
+- Another traversal's `currententrychange`: the code sets `_inEntryChangeListener` on every `traverse` entry change, the model only on the traversal's own. The abort listener removes the watcher before a newer traversal's `currententrychange` can reach it.
 - A transition created in a microtask after the URL sync returns, such as one from a URL rule that starts it asynchronously or from `onInvalid`, which core always defers. It is not adopted.
 - Microtask timing between `currententrychange` and the intercept handler: WebKit runs microtasks there, Chromium and Firefox do not.
 - Chain A outliving chain B: `Superseded` makes A lose as soon as B exists, though core only checks during the RUN phase.
