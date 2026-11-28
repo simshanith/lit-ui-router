@@ -19,6 +19,9 @@ const browserOnlySpecs = [
   'src/specs/url-shape.spec.ts',
 ];
 
+// TLA+ model checks; run by test:model only.
+const modelSpecs = ['model/*.model.ts'];
+
 // Key caches by the API port so the concurrently running `test` and
 // `test:coverage` turbo tasks never share a Vite dep-optimizer dir.
 const cacheKey = process.env.VITEST_BROWSER_API_PORT ?? 'default';
@@ -40,6 +43,15 @@ export default defineConfig({
       exclude: ['src/specs/**'],
     },
     projects: [
+      {
+        cacheDir: `node_modules/.vite-${cacheKey}-model`,
+        test: {
+          name: 'model',
+          globals: true,
+          environment: 'node',
+          include: modelSpecs,
+        },
+      },
       {
         cacheDir: `node_modules/.vite-${cacheKey}-node`,
         test: {
