@@ -300,11 +300,16 @@ export class UiSrefActiveDirective extends AsyncDirective {
   private _lastTargetStates: TargetState[] | undefined = undefined;
 
   /**
-   * Bumped on each transition start and on disconnect, so only the latest
-   * start's settlement dispatches; `reconnected` re-subscribes to what is in flight.
+   * Bumped on disconnect; `reconnected` re-subscribes to what is in flight.
    * @internal
    */
-  private _epoch = 0;
+  private _connection = 0;
+
+  /**
+   * Bumped on each start, since a superseded transition can settle after its successor.
+   * @internal
+   */
+  private _transitionEpoch = 0;
 
   /** @internal */
   constructor(partInfo: PartInfo) {
@@ -586,7 +591,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
   }
 
   private unwatch(): void {
-    this._epoch++;
+    this._connection++;
     this._deregisterOnStart?.();
     this._deregisterOnStart = undefined;
     this._deregisterOnStatesChanged?.();
@@ -755,11 +760,12 @@ export class UiSrefActiveDirective extends AsyncDirective {
 
   /** @internal */
   onTransitionStart = (trans: Transition): void => {
-    // a superseded transition can settle after its successor; deregistering stops only the next start
-    const epoch = ++this._epoch;
+    // a settlement subscribed to before a disconnect stays quiet
+    const connection = this._connection;
+    const epoch = ++this._transitionEpoch;
 
     const dispatch = (evt: TransitionStateChange): void => {
-      if (epoch !== this._epoch) {
+      if (connection !== this._connection || epoch !== this._transitionEpoch) {
         return;
       }
 

@@ -86,8 +86,10 @@ export abstract class SrefStatusDirective<
   private _deregister: deregisterFn[] = [];
   /** the hooks on the router itself, which a replacement router moves */
   private _routerDeregister: deregisterFn[] = [];
-  /** bumped on each transition start and on disconnect, so only the latest start's settlement lands */
-  private _epoch = 0;
+  /** bumped on disconnect, so a settlement subscribed before it stays quiet */
+  private _connection = 0;
+  /** bumped on each start, since a superseded transition can settle after its successor */
+  private _transitionEpoch = 0;
 
   /** the attribute this directive is bound in, for warnings */
   private readonly attributeName: string;
@@ -240,7 +242,7 @@ export abstract class SrefStatusDirective<
   }
 
   private unwatch(): void {
-    this._epoch++;
+    this._connection++;
     this._routerDeregister.forEach((deregister) => deregister());
     this._routerDeregister = [];
   }
@@ -281,12 +283,13 @@ export abstract class SrefStatusDirective<
 
   /** @internal */
   onTransitionStart = (trans: Transition): void => {
-    // a superseded transition can settle after its successor; past a disconnect
-    // the class directive would write a detached element
-    const epoch = ++this._epoch;
+    // deregistering stops the next start, not a settlement already subscribed;
+    // past a disconnect the class directive would write a detached element
+    const connection = this._connection;
+    const epoch = ++this._transitionEpoch;
 
     const settled = (evt: TransEvt['evt']): void => {
-      if (epoch === this._epoch) {
+      if (connection === this._connection && epoch === this._transitionEpoch) {
         this.refresh({ evt, trans });
       }
     };
