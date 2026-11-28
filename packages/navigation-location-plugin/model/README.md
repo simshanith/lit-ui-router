@@ -51,4 +51,4 @@ Not modelled:
 - Chain A outliving chain B: `Superseded` makes A lose as soon as B exists, though core only checks during the RUN phase.
 - Several routers on one page.
 
-Last confirmed against `src/index.ts` as changed by #PRNUM.
+Last confirmed against `src/index.ts` as changed by #2495.
