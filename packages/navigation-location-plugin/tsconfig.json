@@ -1,5 +1,5 @@
 {
-  // tooling umbrella (IDE, tsgolint, typedoc): src + specs, no emit
+  // tooling umbrella (IDE, tsgolint, typedoc): src, specs + model, no emit
   "extends": "./tsconfig.src.json",
   "compilerOptions": {
     "noEmit": true,

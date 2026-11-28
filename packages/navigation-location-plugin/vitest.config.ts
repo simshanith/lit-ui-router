@@ -40,7 +40,7 @@ export default defineConfig({
     coverage: {
       reporter: ['text', 'json', 'lcov'],
       reportsDirectory: './coverage',
-      exclude: ['src/specs/**'],
+      exclude: ['src/specs/**', 'model/**'],
     },
     projects: [
       {

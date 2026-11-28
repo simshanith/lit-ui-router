@@ -1,16 +1,16 @@
 ------------------------ MODULE InterceptTraverse ------------------------
 \* NavigationLocationService._interceptTraverse (../src/index.ts) against @uirouter/core transitions.
 \* Promise: the interceptTraverse handler gets the transition the traversal started (the last of its
-\* redirects), runs once that transition has settled, runs at most once, and leaves no watcher.
+\* redirects), runs once that transition has settled, runs at most once, and the watcher always goes.
 \* Chains: A runs when Back is pressed; B is the traversal's URL sync; C is an app $state.go() and
-\* D an unrelated urlService.sync() in the navigate -> currententrychange window. See README.md.
+\* D an app urlService.sync() matching a state rule in the navigate -> currententrychange window.
 EXTENDS Naturals
 
 CONSTANTS
   AtomicRedirect,          \* TRUE: core's catch runs before settle's catch
   ARedirects,              \* TRUE: in-flight chain A may redirect
   AppGoInWindow,           \* TRUE: app calls $state.go() (C1) in navigate->currententrychange window
-  SyncInWindow,            \* TRUE: lazyLoad/app calls urlService.sync() (D1, source="url") in window
+  SyncInWindow,            \* TRUE: app calls urlService.sync() matching a state rule (D1, source="url") in window
   UrlRuleNonUrlSource,     \* TRUE: traversal URL sync uses otherwise/when (source="unknown")
   MaxRedirects,            \* 1 or 2 redirects per chain (A and B)
   AllowAbort,              \* TRUE: a newer navigation may abort event.signal
@@ -106,7 +106,7 @@ AppGo ==
   /\ UNCHANGED <<phase, watching, awaited, rerunAwaited, rerunActive, rerunCount,
                  aborted, abortCleanupDone, handlerGot, handlerRuns>>
 
-\* Unrelated urlService.sync() (e.g. lazyLoadHook) runs in the navigate->currententrychange window.
+\* App's own urlService.sync() matches a state rule in the navigate->currententrychange window.
 WindowSync ==
   /\ SyncInWindow
   /\ phase = "navigated" /\ ~aborted
@@ -152,14 +152,9 @@ HandlerRerun ==
   /\ rerunCount' = 2
   /\ IF MemoizeSettle
      THEN UNCHANGED <<rerunAwaited, rerunActive, watching, handlerGot, handlerRuns>>
-     ELSE IF tracked = None
-          THEN /\ watching' = FALSE
-               /\ handlerGot' = tracked
-               /\ handlerRuns' = handlerRuns + 1
-               /\ UNCHANGED <<rerunAwaited, rerunActive>>
-          ELSE /\ rerunAwaited' = tracked
-               /\ rerunActive' = TRUE
-               /\ UNCHANGED <<watching, handlerGot, handlerRuns>>
+     ELSE /\ rerunAwaited' = tracked
+          /\ rerunActive' = TRUE
+          /\ UNCHANGED <<watching, handlerGot, handlerRuns>>
   /\ UNCHANGED <<status, phase, tracked, awaited, aborted, abortCleanupDone>>
 
 \* Newer navigation aborts event.signal at any point after Navigate.
@@ -248,7 +243,13 @@ Next ==
   \/ AbortTraversal \/ AbortCleanup \/ LoopStep \/ RerunLoopStep
   \/ \E t \in Trans : Redirect(t) \/ RedirectCreate(t) \/ Succeed(t) \/ Supersede(t)
 
-Spec == Init /\ [][Next]_vars
+\* Steps the browser and core always take once enabled; Redirect, reruns and aborts stay optional.
+Fairness ==
+  /\ WF_vars(EntryChange) /\ WF_vars(HandlerStart) /\ WF_vars(AbortCleanup)
+  /\ WF_vars(LoopStep) /\ WF_vars(RerunLoopStep)
+  /\ \A t \in Trans : WF_vars(RedirectCreate(t)) /\ WF_vars(Succeed(t)) /\ WF_vars(Supersede(t))
+
+Spec == Init /\ [][Next]_vars /\ Fairness
 
 TypeOK ==
   /\ status \in [Trans -> {"unborn", "running", "redirecting", "success", "rejected"}]
@@ -264,17 +265,20 @@ TypeOK ==
   /\ handlerGot \in Trans \cup {None, "unset"}
   /\ handlerRuns \in 0..2
 
-\* 1. Handler receives a transition from chain B (specifically, no unborn B redirect left behind).
+\* 1. Handler receives chain B's last transition: the redirect after it was never created.
 HandlerGetsTraversal ==
-  handlerGot # "unset" => handlerGot # None /\ Chain(handlerGot) = "B"
+  handlerGot # "unset" =>
+    /\ handlerGot # None
+    /\ Chain(handlerGot) = "B"
+    /\ (NextHop(handlerGot) = None \/ status[NextHop(handlerGot)] = "unborn")
 
 \* 2. Handler runs only once every B transition has settled.
 HandlerAfterSettle ==
   handlerGot # "unset" => \A t \in {"B1", "B2", "B3"} : status[t] \in {"unborn", "success", "rejected"}
 
-\* 4. Handler runs at most once even under Firefox #1192 reruns.
+\* 3. Handler runs at most once even under Firefox #1192 reruns.
 HandlerRunsAtMostOnce == handlerRuns <= 1
 
-\* 5. Watcher is always cleaned up when done or after abort cleanup.
-NoWatcherLeak == (phase = "done" \/ abortCleanupDone) => ~watching
+\* 4. The onCreate watcher, once registered, is always deregistered.
+WatcherAlwaysCleaned == [](watching => <>(~watching))
 =============================================================================

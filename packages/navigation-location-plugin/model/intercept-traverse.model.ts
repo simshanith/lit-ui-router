@@ -24,7 +24,8 @@ describe('InterceptTraverse model', () => {
 
   it.each([
     ['AdoptFirstCreated', 'HandlerGetsTraversal'],
-    ['AdoptUrlSource', 'HandlerGetsTraversal'],
+    ['AdoptUrlSourceSync', 'HandlerGetsTraversal'],
+    ['AdoptUrlSourceRule', 'HandlerGetsTraversal'],
     ['NonAtomicRedirect', 'HandlerAfterSettle'],
     ['UnmemoizedRerun', 'HandlerRunsAtMostOnce'],
   ])('%s violates %s', (config, name) => {
