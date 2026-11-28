@@ -50,6 +50,8 @@ Not modelled:
 - A URL sync that starts no transition (no match, a rewrite, or the URL already current).
 - Chain A outliving chain B: `Superseded` makes A lose as soon as B exists, though core only checks during the RUN phase.
 - Several routers on one page.
+- A transition promise that never settles on a traversal that is never aborted. `WatcherAlwaysCleaned` rests on fairness for `Succeed` and `Supersede`; without it the watcher stays registered.
+- An app `urlService.onChange` callback that starts a transition. `_listener` runs every such callback, so the listener mode would adopt its transition when the router's own sync starts none.
 - A transition created in a microtask after the URL sync returns, such as one from `onInvalid`, which core always defers.
 - Microtask timing between `currententrychange` and the intercept handler: WebKit runs microtasks there, Chromium and Firefox do not.
 
