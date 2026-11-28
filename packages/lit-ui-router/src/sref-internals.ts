@@ -340,12 +340,10 @@ export function srefStatus(
   const isStartEvent = event?.evt === 'start';
   const isSuccessEvent = event?.evt === 'success';
 
-  // an error reads the router: even the latest start can carry a stale `from`
+  // start and error read the router: even the latest start can carry a stale `from`
   const activePath: PathNode[] | undefined = isSuccessEvent
     ? tc?.to
-    : isStartEvent
-      ? tc?.from
-      : undefined;
+    : undefined;
 
   const isActive = () =>
     activePath

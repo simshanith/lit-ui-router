@@ -400,6 +400,31 @@ describe('SrefStatusController', () => {
       expect(home.active).toBe(true);
     });
 
+    it('reads the router while a transition parked before its start is in flight', async () => {
+      const host = await mountHost({ state: 'users' });
+      const home = new SrefStatusController(host, { state: 'home' });
+      await goTo('users');
+
+      const beforeGate = defer();
+      router.transitionService.onBefore(
+        { to: 'slower' },
+        () => beforeGate.promise,
+      );
+      const parked = router.stateService.go('slower');
+      await tick();
+      await goTo('home');
+
+      beforeGate.resolve();
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(router.globals.transition?.to().name).toBe('slower');
+      expect(host.controller!.active).toBe(false);
+      expect(home.active).toBe(true);
+
+      slowerGate.resolve();
+      await parked;
+    });
+
     it('settles on the router when a transition issued from the last onFinish aborts', async () => {
       const host = await mountHost({ state: 'users' });
       const home = new SrefStatusController(host, { state: 'home' });
