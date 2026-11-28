@@ -535,15 +535,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
         this.targetStates.add(this.explicitTarget(this.uiRouter, this.state));
       }
     } else {
-      this.element!.addEventListener(
-        UI_SREF_TARGET_EVENT,
-        // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
-        this.onUiSrefTargetEvent as EventListener,
-      );
-      this.element!.addEventListener(
-        UI_SREF_TARGET_REMOVED_EVENT,
-        this.onUiSrefTargetRemovedEvent,
-      );
+      this.listenForLinks();
     }
 
     this.element!.addEventListener(
@@ -567,6 +559,18 @@ export class UiSrefActiveDirective extends AsyncDirective {
     }, 0);
 
     this._firstUpdated = true;
+  }
+
+  private listenForLinks(): void {
+    this.element!.addEventListener(
+      UI_SREF_TARGET_EVENT,
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      this.onUiSrefTargetEvent as EventListener,
+    );
+    this.element!.addEventListener(
+      UI_SREF_TARGET_REMOVED_EVENT,
+      this.onUiSrefTargetRemovedEvent,
+    );
   }
 
   private explicitTarget(router: UIRouterLit, state: string): TargetState {
@@ -646,6 +650,21 @@ export class UiSrefActiveDirective extends AsyncDirective {
       return;
     }
 
+    // a same-element uiSref re-announces its target during this same render
+    if (!this._lastTargetStates && !this.state) {
+      this.listenForLinks();
+    }
+
+    const connection = this._connection;
+    // lit reconnects a cached fragment before re-inserting it: seek once it is attached
+    queueMicrotask(() => {
+      if (connection === this._connection && this.isConnected) {
+        this.rearm();
+      }
+    });
+  }
+
+  private rearm(): void {
     // a same-element uiSref reconnects first; hold its target across the re-arm
     const listening = !this._lastTargetStates && !this.state;
     const retained = listening ? [...this.targetStates] : [];
@@ -755,6 +774,11 @@ export class UiSrefActiveDirective extends AsyncDirective {
   /** @internal */
   onTransitionStart = (trans: Transition): void => {
     // a settlement subscribed to before a disconnect stays quiet
+    // a same-element uiSref re-announces its target during this same render
+    if (!this._lastTargetStates && !this.state) {
+      this.listenForLinks();
+    }
+
     const connection = this._connection;
 
     const dispatch = (evt: TransitionStateChange): void => {

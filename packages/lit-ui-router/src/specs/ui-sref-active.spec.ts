@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { html, nothing, render } from 'lit';
+import { html, nothing, render, TemplateResult } from 'lit';
 import { cache } from 'lit/directives/cache.js';
 import { PartInfo, PartType } from 'lit/directive.js';
 import { TargetState, Transition, TreeChanges } from '@uirouter/core';
@@ -509,6 +509,69 @@ describe('uiSrefActive directive', () => {
       expect(wrapper.querySelector('a')).toBe(anchor);
       expect(li.classList.contains('active'), 'link back').toBe(true);
     });
+  });
+
+  // lit reconnects a cache()'d fragment before re-inserting it
+  describe('inside a cache() swapped out and back in', () => {
+    const states: LitStateDeclaration[] = [
+      { name: 'home', url: '/home' },
+      { name: 'users', url: '/users' },
+    ];
+
+    const nav = (shown: boolean, link: () => TemplateResult) =>
+      html`${cache(shown ? html`<nav>${link()}</nav>` : nothing)}`;
+
+    const cases = {
+      'an explicit state': () =>
+        html`<a
+          href="#"
+          ${uiSrefActive({ state: 'users', activeClasses: ['active'] })}
+          >Users</a
+        >`,
+      'a uiSref on the same element': () =>
+        html`<a
+          ${uiSref('users')}
+          ${uiSrefActive({ activeClasses: ['active'] })}
+          >Users</a
+        >`,
+    };
+
+    for (const [name, link] of Object.entries(cases)) {
+      it(`should track transitions after it comes back, with ${name}`, async () => {
+        const { wrapper } = await setupWithStates(states);
+
+        render(nav(true, link), wrapper);
+        await tick(50);
+        await routerGo(router, 'users');
+        await tick(50);
+
+        const usersLink = () => wrapper.querySelector('a')!;
+        expect(usersLink().getAttribute('aria-current'), 'first arm').toBe(
+          'page',
+        );
+
+        render(nav(false, link), wrapper);
+        await tick(50);
+        await routerGo(router, 'home');
+        await tick(50);
+
+        render(nav(true, link), wrapper);
+        await tick(50);
+        expect(
+          usersLink().classList.contains('active'),
+          'left while swapped out',
+        ).toBe(false);
+        expect(usersLink().hasAttribute('aria-current')).toBe(false);
+
+        await routerGo(router, 'users');
+        await tick(50);
+        expect(
+          usersLink().classList.contains('active'),
+          'entered after coming back',
+        ).toBe(true);
+        expect(usersLink().getAttribute('aria-current')).toBe('page');
+      });
+    }
   });
 
   // the sample apps' nav bar: target from a child uiSref, router on a descendant
