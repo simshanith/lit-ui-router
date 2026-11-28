@@ -13,13 +13,17 @@ const checkConfig = (config: string) =>
   }).result;
 
 describe('InterceptTraverse model', () => {
-  it.each(['InterceptTraverse', 'AdoptInListener'])('%s holds', (config) => {
+  it.each([
+    'InterceptTraverse',
+    'InFlightRedirect',
+    'AppGoInWindow',
+    'AdoptInListener',
+  ])('%s holds', (config) => {
     expect(checkConfig(config)).toMatchObject({ status: 'ok' });
   });
 
   it.each([
-    ['InFlightRedirect', 'HandlerGetsTraversal'],
-    ['AppGoInWindow', 'HandlerGetsTraversal'],
+    ['AdoptFirstCreated', 'HandlerGetsTraversal'],
     ['AdoptUrlSource', 'HandlerGetsTraversal'],
     ['NonAtomicRedirect', 'HandlerAfterSettle'],
     ['UnmemoizedRerun', 'HandlerRunsAtMostOnce'],

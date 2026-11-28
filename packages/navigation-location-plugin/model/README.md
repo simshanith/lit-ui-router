@@ -27,15 +27,18 @@ Chain A runs when Back is pressed, chain B is the traversal's, chain C is an app
 
 ## Configurations
 
-| Config                  | Result                           | Covers                                                                                                                            |
-| ----------------------- | -------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `InterceptTraverse.cfg` | ok                               | the traversal redirects, aborts, and Firefox reruns the handler                                                                   |
-| `InFlightRedirect.cfg`  | `HandlerGetsTraversal` violated  | chain A redirects between `navigate` and `currententrychange`; the watcher adopts it and ignores chain B                          |
-| `AppGoInWindow.cfg`     | `HandlerGetsTraversal` violated  | the same with an app `$state.go()`                                                                                                |
-| `AdoptUrlSource.cfg`    | `HandlerGetsTraversal` violated  | candidate fix: adopt first only `options().source === 'url'`; misses `otherwise`/`when` rules, still adopts `lazyLoadHook`'s sync |
-| `AdoptInListener.cfg`   | ok                               | candidate fix: adopt first only a transition created inside `_listener`, with every hazard above on                               |
-| `NonAtomicRedirect.cfg` | `HandlerAfterSettle` violated    | mutation: the redirect is created after the plugin observes the rejection                                                         |
-| `UnmemoizedRerun.cfg`   | `HandlerRunsAtMostOnce` violated | mutation: drop `settled ??=`                                                                                                      |
+| Config                  | Result                           | Covers                                                                                                                           |
+| ----------------------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `InterceptTraverse.cfg` | ok                               | the traversal redirects, aborts, and Firefox reruns the handler                                                                  |
+| `InFlightRedirect.cfg`  | ok                               | chain A redirects between `navigate` and `currententrychange`; the watcher does not adopt it                                     |
+| `AppGoInWindow.cfg`     | ok                               | the same with an app `$state.go()`                                                                                               |
+| `AdoptInListener.cfg`   | ok                               | every hazard above at once, with the code's adoption: a first transition only from inside `_listener`                            |
+| `AdoptFirstCreated.cfg` | `HandlerGetsTraversal` violated  | mutation: adopt the first transition created after `navigate` (#2491)                                                            |
+| `AdoptUrlSource.cfg`    | `HandlerGetsTraversal` violated  | rejected fix: adopt first only `options().source === 'url'`; misses `otherwise`/`when` rules, still adopts `lazyLoadHook`'s sync |
+| `NonAtomicRedirect.cfg` | `HandlerAfterSettle` violated    | mutation: the redirect is created after the plugin observes the rejection                                                        |
+| `UnmemoizedRerun.cfg`   | `HandlerRunsAtMostOnce` violated | mutation: drop `settled ??=`                                                                                                     |
+
+`AdoptMode = "listener"` is the code: `_onCurrentEntryChange` sets `_inEntryChangeListener` around `_listener`, and the watcher adopts a first transition only while it is set.
 
 `AtomicRedirect = TRUE` rests on core registering `StateService`'s rejection handler on `transition.promise` before the plugin's `.catch`, so the redirect's `onCreate` runs microtasks before the `settle()` loop resumes. It holds while `services.$q` is a native `Promise`.
 
@@ -43,9 +46,9 @@ The window between `navigate` and `currententrychange` is a task boundary in the
 
 Not modelled:
 
-- `option(event)` or `event.intercept()` throwing after the watcher is registered.
-- A URL sync that starts no transition (no match, a rewrite, or the URL already current).
+- `option(event)` or `event.intercept()` throwing: the code calls `option(event)` before it registers the watcher, and deregisters it when `event.intercept()` throws. The stubbed spec covers both.
+- A URL sync that starts no transition (no match, a rewrite, or the URL already current). Nothing is adopted after the listener returns, so the handler gets `undefined`; the stubbed spec covers it.
 - Chain A outliving chain B: `Superseded` makes A lose as soon as B exists, though core only checks during the RUN phase.
 - Several routers on one page.
 
-Last confirmed against `src/index.ts` at e9f3caec9.
+Last confirmed against `src/index.ts` as changed by #PRNUM.

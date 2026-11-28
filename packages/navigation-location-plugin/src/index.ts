@@ -192,6 +192,8 @@ export class NavigationLocationService extends BaseLocationServices {
 
   private readonly _options: NavigationLocationPluginOptions;
 
+  private _inEntryChangeListener = false;
+
   /**
    * Creates a new NavigationLocationService instance.
    * @param router - The UIRouter instance (required despite optional type signature)
@@ -233,7 +235,13 @@ export class NavigationLocationService extends BaseLocationServices {
       return;
     }
 
-    this._listener(event);
+    this._inEntryChangeListener = true;
+
+    try {
+      this._listener(event);
+    } finally {
+      this._inEntryChangeListener = false;
+    }
   };
 
   // Keeps this service's own navigations same-document; another router's are not ours.
@@ -269,6 +277,7 @@ export class NavigationLocationService extends BaseLocationServices {
       return;
     }
 
+    const { handler, ...options } = option === true ? {} : option(event);
     // currententrychange runs the URL sync before the handler, so the transition is created by then.
     let transition: Transition | undefined;
 
@@ -276,9 +285,11 @@ export class NavigationLocationService extends BaseLocationServices {
     const stopWatching = this._router.transitionService.onCreate(
       {},
       (created) => {
+        // Only the traversal's URL sync starts the chain; a redirect or app go() in the navigate window must not (#2491).
         if (
-          !transition ||
-          created.originalTransition() === transition.originalTransition()
+          transition
+            ? created.originalTransition() === transition.originalTransition()
+            : this._inEntryChangeListener
         ) {
           transition = created;
         }
@@ -290,7 +301,6 @@ export class NavigationLocationService extends BaseLocationServices {
     );
 
     void aborted.then(stopWatching);
-    const { handler, ...options } = option === true ? {} : option(event);
 
     const settle = async (): Promise<void> => {
       // A redirect replaces the awaited transition before its promise settles.
@@ -310,11 +320,17 @@ export class NavigationLocationService extends BaseLocationServices {
 
     // Firefox reruns a pending handler of an intercepted traversal in an iframe (#1192).
     let settled: Promise<void> | undefined;
-    event.intercept({
-      focusReset: 'manual',
-      ...options,
-      handler: () => (settled ??= settle()),
-    });
+
+    try {
+      event.intercept({
+        focusReset: 'manual',
+        ...options,
+        handler: () => (settled ??= settle()),
+      });
+    } catch (error) {
+      stopWatching();
+      throw error;
+    }
   }
 
   /**
