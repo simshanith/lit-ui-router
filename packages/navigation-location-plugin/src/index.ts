@@ -296,11 +296,17 @@ export class NavigationLocationService extends BaseLocationServices {
       },
     ) as () => void;
 
+    // The aborting navigation's currententrychange fires before a microtask would, so the watcher goes synchronously.
     const aborted = new Promise<void>((resolve) =>
-      event.signal.addEventListener('abort', () => resolve(), { once: true }),
+      event.signal.addEventListener(
+        'abort',
+        () => {
+          stopWatching();
+          resolve();
+        },
+        { once: true },
+      ),
     );
-
-    void aborted.then(stopWatching);
 
     const settle = async (): Promise<void> => {
       // A redirect replaces the awaited transition before its promise settles.

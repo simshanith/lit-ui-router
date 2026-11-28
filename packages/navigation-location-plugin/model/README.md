@@ -19,7 +19,7 @@ The run is not part of `test`, so no turbo task or CI job runs it.
 | `EntryChange`                    | `_onCurrentEntryChange` → `_listener` → `urlService.sync()`: creates the traversal's transition                              |
 | `HandlerStart`, `HandlerRerun`   | the intercept `handler`, and Firefox calling it again (#1192); `settled ??=` memoizes                                        |
 | `LoopStep`, `RerunLoopStep`      | one turn of the `settle()` loop; its last turn also runs `stopWatching()` and the option's `handler`                         |
-| `AbortTraversal`, `AbortCleanup` | a newer navigation aborts `event.signal`; `aborted.then(stopWatching)`                                                       |
+| `AbortTraversal`, `AbortCleanup` | a newer navigation aborts `event.signal`; the abort listener runs `stopWatching`                                             |
 | `Redirect`, `RedirectCreate`     | `@uirouter/core`: `StateService.transitionTo`'s rejection handler calls `Transition.redirect()`                              |
 | `Succeed`, `Supersede`           | `@uirouter/core`: `Transition.run()` resolves, or rejects as superseded                                                      |
 
@@ -47,7 +47,9 @@ The window between `navigate` and `currententrychange` is a task boundary in the
 Not modelled:
 
 - `option(event)` or `event.intercept()` throwing: the code calls `option(event)` before it registers the watcher, and deregisters it when `event.intercept()` throws. The stubbed spec covers both.
-- A URL sync that starts no transition (no match, a rewrite, or the URL already current). Nothing is adopted after the listener returns, so the handler gets `undefined`; the stubbed spec covers it.
+- A URL sync that starts no transition (no match, or the URL already current). Nothing is adopted after the listener returns, so the handler gets `undefined`; the stubbed spec covers it. A rewrite rule's replace navigation aborts the traversal instead, and the handler is skipped (#2336).
+- Another navigation's `currententrychange`: the code sets `_inEntryChangeListener` on every one, the model only on the traversal's own. The abort listener removes the watcher before a newer navigation's `currententrychange` can reach it.
+- A URL rule that starts its transition asynchronously, after the listener returns. It is not adopted.
 - Chain A outliving chain B: `Superseded` makes A lose as soon as B exists, though core only checks during the RUN phase.
 - Several routers on one page.
 
