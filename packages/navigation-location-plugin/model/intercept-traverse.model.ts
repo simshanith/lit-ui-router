@@ -20,7 +20,8 @@ describe('InterceptTraverse model', () => {
   it.each([
     ['InFlightRedirect', 'HandlerGetsTraversal'],
     ['AppGoInWindow', 'HandlerGetsTraversal'],
-    ['AdoptUrlSource', 'HandlerGetsTraversal'],
+    ['AdoptUrlSourceSync', 'HandlerGetsTraversal'],
+    ['AdoptUrlSourceRule', 'HandlerGetsTraversal'],
     ['NonAtomicRedirect', 'HandlerAfterSettle'],
     ['UnmemoizedRerun', 'HandlerRunsAtMostOnce'],
   ])('%s violates %s', (config, name) => {
