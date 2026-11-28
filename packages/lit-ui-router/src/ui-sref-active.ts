@@ -526,10 +526,14 @@ export class UiSrefActiveDirective extends AsyncDirective {
     this.targetStates.clear();
 
     if (targetStates) {
+      this.stopListeningForLinks();
+
       Array.prototype.forEach.call(targetStates, (targetState: TargetState) => {
         this.targetStates.add(targetState);
       });
     } else if (this.state) {
+      this.stopListeningForLinks();
+
       // no router: no target to resolve, and the update that follows reports it
       if (this.uiRouter) {
         this.targetStates.add(this.explicitTarget(this.uiRouter, this.state));
@@ -550,7 +554,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
     }
 
     setTimeout(() => {
-      if (this.targetStates.size) {
+      if (this.uiRouter && this.targetStates.size) {
         const { active, exact } = this.getStatus() || {};
         this.active = active;
         this.exact = exact;
@@ -559,6 +563,18 @@ export class UiSrefActiveDirective extends AsyncDirective {
     }, 0);
 
     this._firstUpdated = true;
+  }
+
+  private stopListeningForLinks(): void {
+    this.element!.removeEventListener(
+      UI_SREF_TARGET_EVENT,
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      this.onUiSrefTargetEvent as EventListener,
+    );
+    this.element!.removeEventListener(
+      UI_SREF_TARGET_REMOVED_EVENT,
+      this.onUiSrefTargetRemovedEvent,
+    );
   }
 
   private listenForLinks(): void {
@@ -623,15 +639,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
       return;
     }
 
-    this.element.removeEventListener(
-      UI_SREF_TARGET_EVENT,
-      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
-      this.onUiSrefTargetEvent as EventListener,
-    );
-    this.element.removeEventListener(
-      UI_SREF_TARGET_REMOVED_EVENT,
-      this.onUiSrefTargetRemovedEvent,
-    );
+    this.stopListeningForLinks();
     this.element.removeEventListener(
       TRANSITION_STATE_CHANGE_EVENT,
       this.onTransitionStateChange,
@@ -650,10 +658,8 @@ export class UiSrefActiveDirective extends AsyncDirective {
       return;
     }
 
-    // a same-element uiSref re-announces its target during this same render
-    if (!this._lastTargetStates && !this.state) {
-      this.listenForLinks();
-    }
+    // the restoring update may switch modes; the re-arm stops listening for explicit targets
+    this.listenForLinks();
 
     const connection = this._connection;
     // lit reconnects a cached fragment before re-inserting it: seek once it is attached
@@ -667,8 +673,13 @@ export class UiSrefActiveDirective extends AsyncDirective {
   private rearm(): void {
     // a same-element uiSref reconnects first; hold its target across the re-arm
     const listening = !this._lastTargetStates && !this.state;
-    const retained = listening ? [...this.targetStates] : [];
+
+    const retained = listening
+      ? [...this.targetStates].filter((target) => this.uiSrefs.has(target))
+      : [];
+
     this.firstUpdated({ targetStates: this._lastTargetStates });
+
     retained.forEach((targetState) => this.targetStates.add(targetState));
     // whatever is in flight either started, or was let go, while disconnected
     const inFlight = this.uiRouter?.globals.transition;
@@ -774,11 +785,6 @@ export class UiSrefActiveDirective extends AsyncDirective {
   /** @internal */
   onTransitionStart = (trans: Transition): void => {
     // a settlement subscribed to before a disconnect stays quiet
-    // a same-element uiSref re-announces its target during this same render
-    if (!this._lastTargetStates && !this.state) {
-      this.listenForLinks();
-    }
-
     const connection = this._connection;
 
     const dispatch = (evt: TransitionStateChange): void => {
