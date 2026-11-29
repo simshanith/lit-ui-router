@@ -574,6 +574,144 @@ describe('uiSrefActive directive', () => {
     }
   });
 
+  describe('inside a cache() that loses its targets while swapped out', () => {
+    const states: LitStateDeclaration[] = [
+      { name: 'home', url: '/home' },
+      { name: 'users', url: '/users' },
+    ];
+
+    it('should go inactive when its only child sref is gone', async () => {
+      const { wrapper } = await setupWithStates(states);
+
+      const view = (shown: boolean, child: boolean) =>
+        html`${cache(
+          shown
+            ? html`<nav ${uiSrefActive({ activeClasses: ['active'] })}>
+                ${child ? html`<a ${uiSref('users')}>Users</a>` : nothing}
+              </nav>`
+            : nothing,
+        )}`;
+
+      render(view(true, true), wrapper);
+      await tick(50);
+      await routerGo(router, 'users');
+      await tick(50);
+      const navElement = wrapper.querySelector('nav')!;
+      expect(navElement.classList.contains('active'), 'first arm').toBe(true);
+
+      render(view(false, true), wrapper);
+      await tick(50);
+      render(view(true, false), wrapper);
+      await tick(50);
+      expect(navElement.classList.contains('active'), 'child gone').toBe(false);
+
+      await routerGo(router, 'home');
+      await tick(50);
+      expect(navElement.classList.contains('active'), 'left users').toBe(false);
+    });
+
+    it('should go inactive when its explicit state is dropped', async () => {
+      const { wrapper } = await setupWithStates(states);
+
+      const view = (shown: boolean, explicit: boolean) =>
+        html`${cache(
+          shown
+            ? html`<a
+                href="#"
+                ${uiSrefActive({
+                  state: explicit ? 'users' : undefined,
+                  activeClasses: ['active'],
+                })}
+                >Users</a
+              >`
+            : nothing,
+        )}`;
+
+      render(view(true, true), wrapper);
+      await tick(50);
+      await routerGo(router, 'users');
+      await tick(50);
+      const link = wrapper.querySelector('a')!;
+      expect(link.getAttribute('aria-current'), 'first arm').toBe('page');
+
+      render(view(false, true), wrapper);
+      await tick(50);
+      render(view(true, false), wrapper);
+      await tick(50);
+      await routerGo(router, 'home');
+      await tick(50);
+      expect(link.classList.contains('active'), 'no target').toBe(false);
+      expect(link.hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('should forget a child sref removed from the DOM while swapped out', async () => {
+      const { wrapper } = await setupWithStates(states);
+
+      const view = (shown: boolean) =>
+        html`${cache(
+          shown
+            ? html`<nav ${uiSrefActive({ activeClasses: ['active'] })}>
+                <a ${uiSref('users')}>Users</a>
+              </nav>`
+            : nothing,
+        )}`;
+
+      render(view(true), wrapper);
+      await tick(50);
+      const navElement = wrapper.querySelector('nav')!;
+
+      render(view(false), wrapper);
+      await tick(50);
+      navElement.querySelector('a')!.remove();
+      render(view(true), wrapper);
+      await tick(50);
+
+      await routerGo(router, 'users');
+      await tick(50);
+      expect(navElement.classList.contains('active'), 'link gone').toBe(false);
+    });
+  });
+
+  describe('inside a cache() mounted, swapped out and back in at once', () => {
+    it('should take the arguments of the update that restored it', async () => {
+      const states: LitStateDeclaration[] = [
+        { name: 'home', url: '/home' },
+        { name: 'users', url: '/users' },
+      ];
+
+      const { wrapper } = await setupWithStates(states);
+      const homeTarget = router.stateService.target('home');
+
+      const view = (shown: boolean, explicit: boolean) =>
+        html`${cache(
+          shown
+            ? html`<a
+                ${uiSref('users')}
+                ${uiSrefActive({
+                  targetStates: explicit ? [homeTarget] : undefined,
+                  activeClasses: ['active'],
+                })}
+                >Users</a
+              >`
+            : nothing,
+        )}`;
+
+      render(view(true, true), wrapper);
+      render(view(false, true), wrapper);
+      render(view(true, false), wrapper);
+      await tick(50);
+      const link = wrapper.querySelector('a')!;
+
+      await routerGo(router, 'users');
+      await tick(50);
+      expect(link.classList.contains('active'), 'link target').toBe(true);
+
+      await routerGo(router, 'home');
+      await tick(50);
+      expect(link.classList.contains('active'), 'stale targets').toBe(false);
+    });
+  });
+
   // cache() reconnects before the restoring update delivers the new arguments
   describe('inside a cache() that changes mode while swapped out', () => {
     const states: LitStateDeclaration[] = [
