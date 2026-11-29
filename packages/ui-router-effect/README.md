@@ -18,6 +18,7 @@ npm install ui-router-effect effect
 - **`pendingRef(router)`** and **`errorRef(router)`**: `SubscriptionRef`s of the newest transition, kept out of `RouteSnapshot`. Two refs, and one `onStart` hook, per router, attached lazily on first use of either. `pendingRef` holds the transition still in flight, cleared when that transition settles, however it settles, unless a newer one has started. `errorRef` holds that transition's `RejectType.ERROR` rejection, cleared when the next transition starts.
 - **`RouteSnapshot`** and **`snapshotRoute(router, transition?)`**: the value the ref holds. Its `includes()` evaluates `StateService.includes` against the snapshot, not the live router.
 - **`RouteTypes`**: an empty interface an app or a registry fills in by module augmentation. Its `snapshot` member types the ref's value, so a snapshot whose `includes(name)` is a type predicate narrows `current` and `params`. Empty, the ref holds a `RouteSnapshot`. `snapshotRoute` stays untyped.
+- **`stateScope(router, state, effect, options?)`**: binds an Effect `Scope` to an exact state's active lifetime, following settled transitions (`onSuccess`) only. While `state` (or any descendant) is active, one `Scope` is open and `effect` runs with it provided; on exit the fiber is interrupted and the scope closes with `Exit.void`, sequenced before any re-entry opens. Pass `{ runFork: runtime.runFork }` to run on a `ManagedRuntime`. Returns a deregister function.
 
 ## Usage
 
@@ -49,6 +50,25 @@ Effect.runFork(
   Stream.runForEach(status, (value) =>
     Effect.sync(() => (document.body.dataset.routeStatus = value)),
   ),
+);
+```
+
+### State-scoped resources
+
+```ts
+import { Effect } from 'effect';
+import { stateScope } from 'ui-router-effect';
+
+const stop = stateScope(
+  router,
+  'inbox',
+  Effect.gen(function* () {
+    yield* Effect.acquireRelease(openInboxSocket(), (socket) =>
+      Effect.sync(() => socket.close()),
+    );
+    yield* Effect.forkScoped(pollInbox());
+  }),
+  { runFork: runtime.runFork },
 );
 ```
 

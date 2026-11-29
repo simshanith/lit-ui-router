@@ -136,6 +136,53 @@ Effect.runFork(
 );
 ```
 
+## stateScope
+
+[`stateScope(router, state, effect, options?)`](/reference/ui-router-effect/functions/stateScope)
+binds an Effect `Scope` to an exact state's active lifetime (not a glob). While
+`state` is in the router's settled current path — including while any
+descendant is current — one `Scope` is open and `effect` runs with that `Scope`
+provided, so `Effect.acquireRelease`, `Effect.addFinalizer` and
+`Effect.forkScoped` stay alive until the state exits. If `state` is already
+active when `stateScope` is called, the scope opens immediately.
+
+Lifetimes follow settled transitions (`onSuccess`) only:
+
+- An aborted, superseded, redirected-away, ignored or failed transition opens
+  and closes nothing.
+- A parent's scope stays open across transitions between its children.
+- When `state` exits, the running fiber is interrupted and the scope closes
+  with `Exit.void` (normal exit). Closing is not awaited by `onSuccess`, but
+  close and open are sequenced per registration: on a parameter change that
+  re-enters `state`, the previous fiber stops and its finalizers complete
+  before the next scope runs `effect`.
+- A failure or defect in `effect` never throws out of `onSuccess` or breaks the
+  router; it exits the fiber forked through the runner (with the default
+  `Effect.runFork`, as an unhandled fiber failure), and any finalizers
+  registered before the failure still run on exit.
+- Pass `{ runFork: runtime.runFork }` to run `effect` on a `ManagedRuntime` so
+  its services are available. Without `runFork`, `effect` may only require
+  `Scope`.
+- The returned function removes the `onSuccess` hook and closes the open scope,
+  if any. Calling it more than once is harmless.
+
+```ts
+import { Effect } from 'effect';
+import { stateScope } from 'ui-router-effect';
+
+const stop = stateScope(
+  router,
+  'inbox',
+  Effect.gen(function* () {
+    yield* Effect.acquireRelease(openInboxSocket(), (socket) =>
+      Effect.sync(() => socket.close()),
+    );
+    yield* Effect.forkScoped(pollInbox());
+  }),
+  { runFork: runtime.runFork },
+);
+```
+
 ## RouteSnapshot
 
 The ref holds a
