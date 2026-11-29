@@ -6,6 +6,7 @@ import {
   StateOrName,
   Transition,
   TransitionOptions,
+  TransitionPromise,
   UIRouter,
 } from '@uirouter/core';
 
@@ -13,15 +14,17 @@ import { type RouteSnapshot, snapshotRoute } from '@repo/route-snapshot';
 
 import type { TypedRouteSnapshot } from './route-types.js';
 
-/**
- * Fields carried by every tagged transition rejection error.
- */
-export interface TransitionRejectionFields {
+interface TransitionRejectionFields {
   /** The underlying `@uirouter/core` rejection. */
   readonly rejection: Rejection;
+}
 
-  /** The rejection's `detail` value (a thrown error, superseding transition, or reason string). */
-  readonly detail: unknown;
+function safeRejectionMessage(rejection: Rejection): string {
+  try {
+    return rejection.toString();
+  } catch {
+    return rejection.message;
+  }
 }
 
 function taggedTransitionError<Tag extends string>(
@@ -35,12 +38,20 @@ function taggedTransitionError<Tag extends string>(
     constructor(args: TransitionRejectionFields) {
       super({
         rejection: args.rejection,
-        detail: args.detail,
-        message: args.rejection.toString(),
+        message: safeRejectionMessage(args.rejection),
       });
     }
   };
 }
+
+const TransitionSupersededBase: new (args: {
+  readonly rejection: Rejection;
+}) => Cause.YieldableError & {
+  /** Discriminant tag for `Effect.catchTag`. */
+  readonly _tag: 'TransitionSuperseded';
+  /** The underlying `@uirouter/core` rejection. */
+  readonly rejection: Rejection;
+} = /*#__PURE__*/ taggedTransitionError('TransitionSuperseded');
 
 /**
  * The transition was superseded by a newer transition (`RejectType.SUPERSEDED`).
@@ -49,98 +60,80 @@ function taggedTransitionError<Tag extends string>(
  * onto the navigation promise, so a redirect settles with the redirected
  * transition's outcome.
  */
-export interface TransitionSuperseded
-  extends Cause.YieldableError, TransitionRejectionFields {
-  /** Discriminant tag for `Effect.catchTag`. */
-  readonly _tag: 'TransitionSuperseded';
-}
+export class TransitionSuperseded extends TransitionSupersededBase {}
 
-/**
- * Constructor for {@link TransitionSuperseded}.
- */
-export const TransitionSuperseded: new (
-  args: TransitionRejectionFields,
-) => TransitionSuperseded = /*#__PURE__*/ taggedTransitionError(
-  'TransitionSuperseded',
-);
+const TransitionAbortedBase: new (args: {
+  readonly rejection: Rejection;
+}) => Cause.YieldableError & {
+  /** Discriminant tag for `Effect.catchTag`. */
+  readonly _tag: 'TransitionAborted';
+  /** The underlying `@uirouter/core` rejection. */
+  readonly rejection: Rejection;
+} = /*#__PURE__*/ taggedTransitionError('TransitionAborted');
 
 /**
  * The transition was aborted by a hook returning `false`, by `transition.abort()`,
  * or by router disposal (`RejectType.ABORTED`).
  */
-export interface TransitionAborted
-  extends Cause.YieldableError, TransitionRejectionFields {
-  /** Discriminant tag for `Effect.catchTag`. */
-  readonly _tag: 'TransitionAborted';
-}
+export class TransitionAborted extends TransitionAbortedBase {}
 
-/**
- * Constructor for {@link TransitionAborted}.
- */
-export const TransitionAborted: new (
-  args: TransitionRejectionFields,
-) => TransitionAborted =
-  /*#__PURE__*/ taggedTransitionError('TransitionAborted');
+const TransitionInvalidBase: new (args: {
+  readonly rejection: Rejection;
+}) => Cause.YieldableError & {
+  /** Discriminant tag for `Effect.catchTag`. */
+  readonly _tag: 'TransitionInvalid';
+  /** The underlying `@uirouter/core` rejection. */
+  readonly rejection: Rejection;
+} = /*#__PURE__*/ taggedTransitionError('TransitionInvalid');
 
 /**
  * The target state does not exist, or an `onInvalid` handler redirected to an
  * invalid target (`RejectType.INVALID`).
  */
-export interface TransitionInvalid
-  extends Cause.YieldableError, TransitionRejectionFields {
-  /** Discriminant tag for `Effect.catchTag`. */
-  readonly _tag: 'TransitionInvalid';
-}
+export class TransitionInvalid extends TransitionInvalidBase {}
 
-/**
- * Constructor for {@link TransitionInvalid}.
- */
-export const TransitionInvalid: new (
-  args: TransitionRejectionFields,
-) => TransitionInvalid =
-  /*#__PURE__*/ taggedTransitionError('TransitionInvalid');
+const TransitionIgnoredBase: new (args: {
+  readonly rejection: Rejection;
+}) => Cause.YieldableError & {
+  /** Discriminant tag for `Effect.catchTag`. */
+  readonly _tag: 'TransitionIgnored';
+  /** The underlying `@uirouter/core` rejection. */
+  readonly rejection: Rejection;
+} = /*#__PURE__*/ taggedTransitionError('TransitionIgnored');
 
 /**
  * Core rejected the transition as ignored (`RejectType.IGNORED`), for example
  * when `{ supercede: false }` is passed while another transition is in flight.
  *
- * Navigating to the already-active state and parameters is resolved by core
- * instead of rejected, so {@link go} succeeds with the current snapshot in
- * that case.
+ * Navigating to the already-active state and parameters (`'SameAsCurrent'`) is
+ * resolved by core instead of rejected, so {@link go} succeeds immediately with
+ * the current snapshot. Targeting the same state and parameters as an already
+ * in-flight transition (`'SameAsPending'`) follows that pending transition and
+ * settles with its outcome.
  */
-export interface TransitionIgnored
-  extends Cause.YieldableError, TransitionRejectionFields {
-  /** Discriminant tag for `Effect.catchTag`. */
-  readonly _tag: 'TransitionIgnored';
-}
+export class TransitionIgnored extends TransitionIgnoredBase {}
 
-/**
- * Constructor for {@link TransitionIgnored}.
- */
-export const TransitionIgnored: new (
-  args: TransitionRejectionFields,
-) => TransitionIgnored =
-  /*#__PURE__*/ taggedTransitionError('TransitionIgnored');
+const TransitionErrorBase: new (args: {
+  readonly rejection: Rejection;
+}) => Cause.YieldableError & {
+  /** Discriminant tag for `Effect.catchTag`. */
+  readonly _tag: 'TransitionError';
+  /** The underlying `@uirouter/core` rejection. */
+  readonly rejection: Rejection;
+} = /*#__PURE__*/ taggedTransitionError('TransitionError');
 
 /**
  * A resolve, transition hook, or `onInvalid` handler threw or rejected, or
  * core rejected synchronously (`RejectType.ERROR`).
  *
- * Non-`Rejection` throws and rejections are normalized via `Rejection.normalize`
- * so every navigation failure lands in the error channel with the same shape.
+ * Invalid parameter values also fail as `TransitionError` (core rejects with a
+ * plain error string via `silentRejection(ref.error())` or throws from its
+ * `invalidTransition` hook), whereas a missing target state fails as
+ * {@link TransitionInvalid}. Non-`Rejection` throws and rejections are
+ * normalized via `Rejection.normalize` so every navigation failure lands in
+ * the error channel with the same shape.
  */
-export interface TransitionError
-  extends Cause.YieldableError, TransitionRejectionFields {
-  /** Discriminant tag for `Effect.catchTag`. */
-  readonly _tag: 'TransitionError';
-}
-
-/**
- * Constructor for {@link TransitionError}.
- */
-export const TransitionError: new (
-  args: TransitionRejectionFields,
-) => TransitionError = /*#__PURE__*/ taggedTransitionError('TransitionError');
+export class TransitionError extends TransitionErrorBase {}
 
 /**
  * Discriminated union of tagged transition failures produced by {@link go}.
@@ -156,21 +149,117 @@ export type NavigationError =
 
 function toNavigationError(cause: unknown): NavigationError {
   const rejection = Rejection.normalize(cause);
-  const detail: unknown = rejection.detail;
 
   switch (rejection.type) {
     case RejectType.SUPERSEDED:
-      return new TransitionSuperseded({ rejection, detail });
+      return new TransitionSuperseded({ rejection });
     case RejectType.ABORTED:
-      return new TransitionAborted({ rejection, detail });
+      return new TransitionAborted({ rejection });
     case RejectType.INVALID:
-      return new TransitionInvalid({ rejection, detail });
+      return new TransitionInvalid({ rejection });
     case RejectType.IGNORED:
-      return new TransitionIgnored({ rejection, detail });
+      return new TransitionIgnored({ rejection });
     case RejectType.ERROR:
     default:
-      return new TransitionError({ rejection, detail });
+      return new TransitionError({ rejection });
   }
+}
+
+function runTrackedTransition(
+  router: UIRouter,
+  promise: TransitionPromise,
+  initial: Transition,
+  signal: AbortSignal,
+): Promise<RouteSnapshot> {
+  let active = initial;
+  let owned = true;
+  let settledSnapshot: RouteSnapshot | undefined;
+  let sameAsPending: Transition | undefined;
+  let redirectedTo: Transition | undefined;
+
+  const trackSuccess = (transition: Transition): void => {
+    transition.onSuccess({}, (settled) => {
+      settledSnapshot = snapshotRoute(router, settled);
+    });
+  };
+
+  const trackOwned = (transition: Transition): void => {
+    active = transition;
+    trackSuccess(transition);
+    transition.onError({}, () => {
+      const pending = router.globals.transition;
+
+      if (
+        pending &&
+        pending !== transition &&
+        transition.error()?.type === RejectType.IGNORED &&
+        transition._ignoredReason() === 'SameAsPending'
+      ) {
+        owned = false;
+        sameAsPending = pending;
+        active = pending;
+        trackSuccess(pending);
+      }
+    });
+  };
+
+  trackOwned(initial);
+
+  // SAFETY: `onCreate` returns its deregistration function, typed only as `Function`.
+  const deregisterCreate = router.transitionService.onCreate({}, (created) => {
+    if (created.redirectedFrom() === active) {
+      if (owned) {
+        trackOwned(created);
+      } else {
+        active = created;
+        redirectedTo = created;
+        trackSuccess(created);
+      }
+    }
+  }) as () => void;
+
+  const cleanup = (): void => {
+    signal.removeEventListener('abort', onAbort);
+    deregisterCreate();
+  };
+
+  const onAbort = (): void => {
+    cleanup();
+
+    if (owned) {
+      active.abort();
+    }
+  };
+
+  signal.addEventListener('abort', onAbort, { once: true });
+
+  const awaitFollowed = async (target: Transition): Promise<void> => {
+    try {
+      await target.promise;
+    } catch (error) {
+      const rejection = Rejection.normalize(error);
+
+      if (
+        rejection.type === RejectType.SUPERSEDED &&
+        rejection.redirected &&
+        redirectedTo
+      ) {
+        const next = redirectedTo;
+        redirectedTo = undefined;
+
+        await awaitFollowed(next);
+
+        return;
+      }
+
+      throw error;
+    }
+  };
+
+  return promise
+    .then(() => (sameAsPending ? awaitFollowed(sameAsPending) : undefined))
+    .then(() => settledSnapshot ?? snapshotRoute(router))
+    .finally(cleanup);
 }
 
 /**
@@ -179,15 +268,24 @@ function toNavigationError(cause: unknown): NavigationError {
  * Nothing starts until the Effect runs; each execution calls
  * `router.stateService.go(to, params, options)`. On success it yields the
  * settled route snapshot, typed by {@link RouteTypes} when a registry fills
- * it in. Redirects settle with the redirected transition's snapshot, and
- * same-state/same-params navigations that core resolves as ignored succeed
- * with the current settled snapshot.
+ * it in. Redirects settle with the redirected transition's snapshot. When core
+ * ignores the navigation because the router is already at the target state and
+ * parameters (`'SameAsCurrent'`), `go` succeeds immediately with the current
+ * settled snapshot; when it matches an already in-flight transition
+ * (`'SameAsPending'`), `go` follows that pending transition and settles with
+ * its snapshot or failure without aborting it on interruption.
  *
  * Rejections map to a tagged {@link NavigationError} per core `RejectType`,
  * with non-`Rejection` errors normalized to {@link TransitionError}.
- * Interrupting the fiber aborts the in-flight transition this run started
- * (including any redirect it triggered) without affecting a newer transition
- * that superseded it. Core's `defaultErrorHandler` is left untouched.
+ * Interrupting the fiber calls `abort()` on the in-flight transition this run
+ * started (including any transition-hook redirect it triggered) without
+ * affecting a newer transition that superseded it; because `Transition.abort()`
+ * only flags the transition, core rejects it at the transition's next hook
+ * boundary (so `pendingRef` and `router.globals.transition` keep it until the
+ * running hook or resolve settles). Redirects returned by `onInvalid` handlers
+ * are not aborted on interruption (the fiber still exits immediately while the
+ * redirected transition continues). Core's `defaultErrorHandler` is left
+ * untouched.
  *
  * @example
  * ```ts
@@ -214,52 +312,14 @@ export function go(
   return Effect.tryPromise({
     try: (signal) => {
       const promise = router.stateService.go(to, params, options);
-      // SAFETY: `TransitionPromise` types `transition` as always present, but
-      // core omits it when `go` rejects before creating a transition (invalid
-      // target or `{ supercede: false }` while another transition runs).
+      // SAFETY: core omits `transition` on early rejections (invalid target, `supercede: false`).
       const initial = promise.transition as Transition | undefined;
 
       if (!initial) {
         return promise.then(() => snapshotRoute(router));
       }
 
-      let active: Transition = initial;
-      let settledSnapshot: RouteSnapshot | undefined;
-
-      const track = (transition: Transition): void => {
-        active = transition;
-        transition.onSuccess({}, (settled) => {
-          settledSnapshot = snapshotRoute(router, settled);
-        });
-      };
-
-      track(initial);
-
-      // SAFETY: `onCreate` returns its deregistration function, typed only as `Function`.
-      const deregisterCreate = router.transitionService.onCreate(
-        {},
-        (created) => {
-          if (created.redirectedFrom() === active) {
-            track(created);
-          }
-        },
-      ) as () => void;
-
-      const cleanup = (): void => {
-        signal.removeEventListener('abort', onAbort);
-        deregisterCreate();
-      };
-
-      const onAbort = (): void => {
-        cleanup();
-        active.abort();
-      };
-
-      signal.addEventListener('abort', onAbort, { once: true });
-
-      return promise
-        .finally(cleanup)
-        .then(() => settledSnapshot ?? snapshotRoute(router));
+      return runTrackedTransition(router, promise, initial, signal);
     },
     catch: toNavigationError,
   });
