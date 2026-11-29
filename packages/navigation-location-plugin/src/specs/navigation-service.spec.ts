@@ -613,12 +613,12 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       }
 
       /** Dispatches the traversal's currententrychange, which runs the URL sync. */
-      function entryChange(): void {
+      function entryChange(navigationType: NavigationType = 'traverse'): void {
         // SAFETY: the service reads only a history entry's identity and url.
         stub.currentEntry = { url: '/to' } as NavigationHistoryEntry;
         registeredEntryChangeListener()(
           fakeCurrentEntryChangeEvent({
-            navigationType: 'traverse',
+            navigationType,
             // SAFETY: as above.
             from: { url: '/from' } as NavigationHistoryEntry,
           }),
@@ -731,6 +731,50 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         void router.stateService
           .go('elsewhere', {}, { location: false })
           .catch(() => undefined);
+        entryChange();
+        await interceptedHandler(event)();
+        await sync.done;
+
+        expect(handler).toHaveBeenCalledOnce();
+        expect(handler.mock.calls[0]?.[0]?.to().name).toBe('home');
+      });
+
+      it("hands the option handler no transition when only another navigation's entry change synced the URL", async () => {
+        router.stateRegistry.register({ name: 'home' });
+        const handler = vi.fn(async (_transition?: Transition) => {});
+        router.locationService = service = new TestableService(router, {
+          interceptTraverse: () => ({ handler }),
+        });
+        const sync = syncTo('home');
+        const event = fakeTraverseEvent();
+        registeredInterceptor()(event);
+
+        entryChange('push');
+        await interceptedHandler(event)();
+        await sync.done;
+
+        expect(handler).toHaveBeenCalledExactlyOnceWith(undefined);
+      });
+
+      it("hands the option handler the traversal's transition when an earlier listener causes a nested entry change", async () => {
+        router.stateRegistry.register({ name: 'home' });
+        const handler = vi.fn(async (_transition?: Transition) => {});
+        router.locationService = service = new TestableService(router, {
+          interceptTraverse: () => ({ handler }),
+        });
+        let nested = false;
+        service.onChange(() => {
+          if (nested) {
+            return;
+          }
+
+          nested = true;
+          entryChange('push');
+        });
+        const event = fakeTraverseEvent();
+        registeredInterceptor()(event);
+        const sync = syncTo('home');
+
         entryChange();
         await interceptedHandler(event)();
         await sync.done;

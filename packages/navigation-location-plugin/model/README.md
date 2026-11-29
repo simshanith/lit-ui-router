@@ -45,7 +45,7 @@ Every config checks the invariants `TypeOK`, `HandlerGetsTraversal`, `HandlerAft
 
 `AtomicRedirect = TRUE` rests on core registering `StateService`'s rejection handler on `transition.promise` before the plugin's `.catch`, so the redirect's `onCreate` runs microtasks before the `settle()` loop resumes. It holds while `services.$q` is a native `Promise`.
 
-The window between `navigate` and `currententrychange` is a task boundary in the HTML standard: `navigate` fires from the traversal's unload check, and `currententrychange` from a later task that updates the document for the history step.
+The window between `navigate` and `currententrychange` admits synchronous work and microtasks only: in Chrome, Firefox and WebKit a timer or animation frame queued from a `navigate` listener runs after `currententrychange`. Both hazards fit in it, and `src/specs/intercept-traverse.spec.ts` reproduces them against real traversals.
 
 Not modelled:
 
@@ -57,6 +57,9 @@ Not modelled:
 - Chain A outliving chain B: `Superseded` makes A lose as soon as B exists, though core only checks during the RUN phase.
 - Several routers on one page.
 - A transition promise that never settles on a traversal that is never aborted. `WatcherAlwaysCleaned` rests on fairness for `Succeed` and `Supersede`; without it the watcher stays registered.
-- An app `urlService.onChange` callback that starts a transition. `_listener` runs every such callback, so the code adopts its transition when the router's own sync starts none.
+- An app `urlService.onChange` callback that starts a transition. `_listener` runs every such callback, so the code adopts its transition when the router's own sync starts none, or when the callback was registered before `urlService.listen()` and so runs first.
+- An app `onCreate` hook that starts another transition synchronously. It runs before the watcher, which was registered later, so the code adopts the nested transition.
+- A later `onCreate` hook that throws after the watcher adopted the transition. Core never runs that transition, so its promise never settles.
+- A nested `currententrychange` dispatched from inside a listener. The code restores `_inEntryChangeListener` afterwards; the stubbed spec covers it.
 
 Last confirmed against `src/index.ts` as changed by #2495.

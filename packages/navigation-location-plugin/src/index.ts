@@ -235,12 +235,14 @@ export class NavigationLocationService extends BaseLocationServices {
       return;
     }
 
+    // A listener can cause a nested entry change; restore, so the outer sync still reads its own.
+    const outer = this._inEntryChangeListener;
     this._inEntryChangeListener = event.navigationType === 'traverse';
 
     try {
       this._listener(event);
     } finally {
-      this._inEntryChangeListener = false;
+      this._inEntryChangeListener = outer;
     }
   };
 
