@@ -136,6 +136,39 @@ Effect.runFork(
 );
 ```
 
+## Navigation
+
+[`go(router, to, params?, options?)`](/reference/ui-router-effect/functions/go)
+runs `router.stateService.go` as a lazy, interruptible `Effect`. Nothing starts
+until the Effect runs; each execution starts one navigation and succeeds with
+the settled route snapshot (typed by `RouteTypes`).
+
+- **Redirects** settle with the redirected transition's snapshot.
+- **Same-state/same-params navigations** that core resolves as ignored succeed
+  with the current settled snapshot.
+- **Rejections** map to a tagged
+  [`NavigationError`](/reference/ui-router-effect/type-aliases/NavigationError)
+  carrying `rejection` and `detail`:
+  `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid`,
+  `TransitionIgnored` (e.g. `{ supercede: false }` during an in-flight
+  transition), and `TransitionError` (including normalized non-`Rejection`
+  errors). Core's `defaultErrorHandler` is left untouched.
+- **Interruption** aborts the in-flight transition that run started (including
+  any redirect it triggered) without affecting a newer transition that
+  superseded it.
+
+```ts
+import { Effect } from 'effect';
+import { go } from 'ui-router-effect';
+
+const navigate = go(router, 'inbox.message', { id: '42' }).pipe(
+  Effect.catchTag('TransitionSuperseded', () => Effect.void),
+  Effect.catchTag('TransitionAborted', () => Effect.void),
+);
+
+Effect.runFork(navigate);
+```
+
 ## RouteSnapshot
 
 The ref holds a
@@ -158,8 +191,8 @@ selector asking during a later transition gets the settled answer.
 ## Typed snapshots
 
 [`RouteTypes`](/reference/ui-router-effect/interfaces/RouteTypes) is empty, and
-`routeRef` holds a `RouteSnapshot`. Filling in its `snapshot` member by module
-augmentation types the ref's value: a snapshot whose `includes(name)` is a
+`routeRef` and `go` yield a `RouteSnapshot`. Filling in its `snapshot` member by module
+augmentation types both: a snapshot whose `includes(name)` is a
 type predicate narrows `current` and `params` to that state.
 `snapshotRoute(router, transition?)` keeps returning the untyped
 `RouteSnapshot`.

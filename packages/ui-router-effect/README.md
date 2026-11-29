@@ -16,6 +16,7 @@ npm install ui-router-effect effect
 
 - **`routeRef(router)`**: a `SubscriptionRef<TypedRouteSnapshot>` of the current state, params and transition. There is one ref, and one `onSuccess` hook, per router, attached lazily on first use. Every value it holds is a settled route.
 - **`pendingRef(router)`** and **`errorRef(router)`**: `SubscriptionRef`s of the newest transition, kept out of `RouteSnapshot`. Two refs, and one `onStart` hook, per router, attached lazily on first use of either. `pendingRef` holds the transition still in flight, cleared when that transition settles, however it settles, unless a newer one has started. `errorRef` holds that transition's `RejectType.ERROR` rejection, cleared when the next transition starts.
+- **`go(router, to, params?, options?)`**: lazy, interruptible `Effect<TypedRouteSnapshot, NavigationError>` over `router.stateService.go`. Succeeds with the settled route snapshot (following redirects and resolving same-state/same-params ignored transitions with the current snapshot), maps core rejections to tagged errors (`TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid`, `TransitionIgnored`, `TransitionError`), and aborts the in-flight transition on fiber interruption without affecting a superseding transition.
 - **`RouteSnapshot`** and **`snapshotRoute(router, transition?)`**: the value the ref holds. Its `includes()` evaluates `StateService.includes` against the snapshot, not the live router.
 - **`RouteTypes`**: an empty interface an app or a registry fills in by module augmentation. Its `snapshot` member types the ref's value, so a snapshot whose `includes(name)` is a type predicate narrows `current` and `params`. Empty, the ref holds a `RouteSnapshot`. `snapshotRoute` stays untyped.
 
@@ -50,6 +51,20 @@ Effect.runFork(
     Effect.sync(() => (document.body.dataset.routeStatus = value)),
   ),
 );
+```
+
+### Navigation
+
+```ts
+import { Effect } from 'effect';
+import { go } from 'ui-router-effect';
+
+const navigate = go(router, 'inbox.message', { id: '42' }).pipe(
+  Effect.catchTag('TransitionSuperseded', () => Effect.void),
+  Effect.catchTag('TransitionAborted', () => Effect.void),
+);
+
+Effect.runFork(navigate);
 ```
 
 ## Dependencies
