@@ -1,15 +1,5 @@
-import { Deferred, Effect, Exit, Scope } from 'effect';
+import { Deferred, Effect, Exit, FiberSet, Scope } from 'effect';
 import { UIRouter } from '@uirouter/core';
-
-/** Options for {@link stateScope}. */
-export interface StateScopeOptions<R = never> {
-  /**
-   * Runner used to fork the state's effect and cleanup fibers — pass
-   * `runtime.runFork` from a `ManagedRuntime` so the effect can use its
-   * services. Defaults to `Effect.runFork`.
-   */
-  readonly runFork?: (effect: Effect.Effect<unknown, unknown, R>) => void;
-}
 
 const makeScope = () => Effect.runSync(Scope.make());
 
@@ -23,156 +13,227 @@ interface Activation {
   cancelled: boolean;
 }
 
+const deferTurn: Effect.Effect<void> = Effect.promise(() => Promise.resolve());
+
+const routerDisposers = new WeakMap<UIRouter, Set<() => void>>();
+
+function onRouterDispose(router: UIRouter, cleanup: () => void): () => void {
+  let set = routerDisposers.get(router);
+
+  if (!set) {
+    const callbacks = new Set<() => void>();
+    set = callbacks;
+    routerDisposers.set(router, callbacks);
+    router.disposable({
+      dispose() {
+        routerDisposers.delete(router);
+
+        for (const fn of [...callbacks]) {
+          fn();
+        }
+
+        callbacks.clear();
+      },
+    });
+  }
+
+  set.add(cleanup);
+
+  return () => {
+    set.delete(cleanup);
+  };
+}
+
 function isActive(router: UIRouter, state: string): boolean {
-  return router.globals.$current.path.some((node) => node.name === state);
+  const decl = router.stateRegistry.get(state);
+
+  return !!decl && router.stateService.includes(decl);
+}
+
+function logIfFailure<A, E, R>(
+  state: string,
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<void, never, R> {
+  return Effect.flatMap(Effect.exit(effect), (exit) =>
+    Exit.isFailure(exit)
+      ? Effect.logError(`stateScope(${state})`, exit.cause)
+      : Effect.void,
+  );
+}
+
+function closeActivation(
+  state: string,
+  entry: Activation,
+): Effect.Effect<void> {
+  return Effect.gen(function* () {
+    yield* Deferred.succeed(entry.exitSignal, undefined);
+    yield* Deferred.await(entry.fiberDone);
+    yield* logIfFailure(state, Scope.close(entry.scope, Exit.void));
+  }).pipe(Effect.ensuring(Deferred.succeed(entry.closed, undefined)));
 }
 
 /**
  * Bind an Effect `Scope` to a state's active lifetime.
+ *
+ * Returns a scoped `Effect` whose registration lives in the caller's `Scope`
+ * (for example via `Layer.effectDiscard` on Effect 4, `Layer.scopedDiscard` on
+ * Effect 3, or `Effect.scoped`) and captures the caller's context, so
+ * application services and the configured logger reach `effect` directly. When
+ * the caller's `Scope` closes, the `onSuccess` hook is removed, the running
+ * body fiber is interrupted, and the open state scope's finalizers finish
+ * before the caller's `Scope` finishes closing.
  *
  * While `state` (an exact state name, not a glob) is in the router's settled
  * current path — including while any descendant is current — one `Scope` is
  * open and `effect` runs with that `Scope` provided so resources acquired with
  * `Effect.acquireRelease`, `Effect.addFinalizer` or `Effect.forkScoped` live
  * until the state exits. If `state` is already active at registration, the
- * scope opens immediately.
+ * scope opens immediately. `effect` starts after the synchronous `onSuccess`
+ * hook turn completes, so later-registered `onSuccess` hooks (such as
+ * `routeRef`) have settled first.
  *
  * Lifetimes follow settled transitions (`onSuccess`) only: an aborted,
  * superseded, redirected-away, ignored or failed transition opens and closes
  * nothing, and a parent's scope stays open across transitions between its
- * children. When a transition exits `state`, the running fiber is interrupted
- * and the scope closes with `Exit.void` (normal exit). Closing is not awaited
- * by the router's `onSuccess` hook, but close and open are sequenced per
+ * children. `reload: true` closes and reopens; a parent above the reload state
+ * stays open. Registering from inside an `onSuccess` hook with priority above
+ * 10000 during the transition that enters the state does not open for that
+ * transition.
+ *
+ * When a transition exits `state`, the running fiber is interrupted and the
+ * scope closes with `Exit.void` (normal exit). Closing is not awaited by the
+ * router's `onSuccess` hook, but close and open are sequenced per
  * registration: on a parameter change that re-enters `state`, the previous
  * fiber stops and its finalizers finish before the next scope runs `effect`.
+ * A finalizer that never finishes blocks re-entry for that registration.
+ * Router dispose closes the scope.
  *
- * A failure or defect in `effect` never throws out of `onSuccess` or breaks
- * the router; it exits the fiber forked through the runner (with the default
- * `Effect.runFork`, as an unhandled fiber failure), and any finalizers
- * registered before the failure still run when the state exits.
- *
- * Returns a deregister function that removes the `onSuccess` hook and closes
- * the open scope, if any. Calling it more than once is harmless.
+ * A failure or defect in `effect` — or a finalizer that dies during close —
+ * never throws out of `onSuccess` or breaks the router; it is logged with
+ * `Effect.logError` through the caller's logger, and any finalizers registered
+ * before a body failure still run when the state exits. Pure exit-driven
+ * interruption is not logged.
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { stateScope } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  *
- * const stop = stateScope(
- *   router,
- *   'inbox',
- *   Effect.gen(function* () {
- *     yield* Effect.addFinalizer(() => Effect.log('leaving inbox'));
- *     yield* Effect.log('entered inbox');
- *   }),
+ * const inboxScope = Layer.effectDiscard(
+ *   stateScope(
+ *     router,
+ *     'inbox',
+ *     Effect.gen(function* () {
+ *       yield* Effect.addFinalizer(() => Effect.log('leaving inbox'));
+ *       yield* Effect.log('entered inbox');
+ *     }),
+ *   ),
  * );
  *
- * stop();
+ * const runtime = ManagedRuntime.make(inboxScope);
+ * await runtime.dispose();
  * ```
  */
-export function stateScope(
+export function stateScope<A, E, R>(
   router: UIRouter,
   state: string,
-  effect: Effect.Effect<unknown, unknown, Scope.Scope>,
-  options?: StateScopeOptions,
-): () => void;
-/**
- * Bind an Effect `Scope` to a state's active lifetime, running the effect on a
- * custom runner (such as `ManagedRuntime.runFork`) that supplies services `R`.
- */
-export function stateScope<R>(
-  router: UIRouter,
-  state: string,
-  effect: Effect.Effect<unknown, unknown, R>,
-  options: Required<StateScopeOptions<Exclude<R, Scope.Scope>>>,
-): () => void;
-export function stateScope<R = never>(
-  router: UIRouter,
-  state: string,
-  effect: Effect.Effect<unknown, unknown, R>,
-  options?: StateScopeOptions,
-): () => void {
-  // SAFETY: the public overloads guarantee `R` needs only `Scope` when `runFork` is omitted.
-  const runFork = (options?.runFork ?? Effect.runFork) as (
-    eff: Effect.Effect<unknown, unknown, Exclude<R, Scope.Scope>>,
-  ) => void;
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<void, never, Scope.Scope | Exclude<R, Scope.Scope>> {
+  return Effect.gen(function* () {
+    const runFork = yield* FiberSet.makeRuntime<Exclude<R, Scope.Scope>>();
 
-  let current: Activation | undefined;
-  let lastClosed: Deferred.Deferred<void> | undefined;
+    let current: Activation | undefined;
+    let lastClosed: Deferred.Deferred<void> | undefined;
 
-  const open = (): void => {
-    const prevClosed = lastClosed;
-    lastClosed = undefined;
+    const open = (): void => {
+      const prevClosed = lastClosed;
+      lastClosed = undefined;
 
-    const entry: Activation = {
-      scope: makeScope(),
-      exitSignal: Effect.runSync(Deferred.make<void>()),
-      fiberDone: Effect.runSync(Deferred.make<void>()),
-      closed: Effect.runSync(Deferred.make<void>()),
-      cancelled: false,
+      const entry: Activation = {
+        scope: makeScope(),
+        exitSignal: Effect.runSync(Deferred.make<void>()),
+        fiberDone: Effect.runSync(Deferred.make<void>()),
+        closed: Effect.runSync(Deferred.make<void>()),
+        cancelled: false,
+      };
+
+      current = entry;
+
+      const runBody = Effect.suspend(() =>
+        entry.cancelled
+          ? Effect.void
+          : Effect.raceFirst(
+              logIfFailure(
+                state,
+                Effect.provideService(effect, Scope.Scope, entry.scope),
+              ),
+              Deferred.await(entry.exitSignal),
+            ),
+      );
+
+      // Defer past the synchronous onSuccess turn so later hooks (like routeRef) settle first on both majors.
+      const waitReady = prevClosed
+        ? Effect.flatMap(deferTurn, () => Deferred.await(prevClosed))
+        : deferTurn;
+
+      const openEffect = Effect.flatMap(waitReady, () => runBody).pipe(
+        Effect.ensuring(Deferred.succeed(entry.fiberDone, undefined)),
+      );
+
+      runFork(openEffect);
     };
 
-    current = entry;
+    const close = (): void => {
+      const entry = current;
 
-    const runBody = Effect.suspend(() =>
-      entry.cancelled
-        ? Effect.void
-        : Effect.raceFirst(
-            Effect.provideService(effect, Scope.Scope, entry.scope),
-            Deferred.await(entry.exitSignal),
-          ),
+      if (!entry) return;
+      current = undefined;
+      entry.cancelled = true;
+      lastClosed = entry.closed;
+
+      runFork(closeActivation(state, entry));
+    };
+
+    // SAFETY: `onSuccess` returns its deregistration function, typed only as `Function`.
+    const deregisterHook = router.transitionService.onSuccess(
+      {},
+      (transition) => {
+        if (transition.exiting().some((node) => node.name === state)) close();
+
+        if (transition.entering().some((node) => node.name === state)) open();
+      },
+    ) as () => void;
+
+    const unregisterDispose = onRouterDispose(router, () => {
+      deregisterHook();
+      close();
+    });
+
+    // Added after FiberSet.makeRuntime so this finalizer runs first (LIFO), before FiberSet interrupts in-flight closes.
+    yield* Effect.addFinalizer(() =>
+      Effect.suspend(() => {
+        unregisterDispose();
+        deregisterHook();
+
+        const entry = current;
+
+        if (entry) {
+          current = undefined;
+          entry.cancelled = true;
+          lastClosed = entry.closed;
+
+          return closeActivation(state, entry);
+        }
+
+        return lastClosed ? Deferred.await(lastClosed) : Effect.void;
+      }),
     );
 
-    const openEffect = (
-      prevClosed
-        ? Effect.flatMap(Deferred.await(prevClosed), () => runBody)
-        : runBody
-    ).pipe(Effect.ensuring(Deferred.succeed(entry.fiberDone, undefined)));
-
-    runFork(openEffect);
-  };
-
-  const close = (): void => {
-    const entry = current;
-
-    if (!entry) return;
-    current = undefined;
-    entry.cancelled = true;
-    lastClosed = entry.closed;
-
-    const closeEffect = Effect.gen(function* () {
-      yield* Deferred.succeed(entry.exitSignal, undefined);
-      yield* Deferred.await(entry.fiberDone);
-      yield* Scope.close(entry.scope, Exit.void);
-    }).pipe(Effect.ensuring(Deferred.succeed(entry.closed, undefined)));
-
-    runFork(closeEffect);
-  };
-
-  // SAFETY: `onSuccess` returns its deregistration function, typed only as `Function`.
-  const deregisterHook = router.transitionService.onSuccess(
-    {},
-    (transition) => {
-      if (transition.exiting().some((node) => node.name === state)) close();
-
-      if (transition.entering().some((node) => node.name === state)) open();
-    },
-  ) as () => void;
-
-  if (isActive(router, state)) {
-    open();
-  }
-
-  let disposed = false;
-
-  return () => {
-    if (disposed) return;
-    disposed = true;
-    deregisterHook();
-    close();
-  };
+    if (isActive(router, state)) {
+      open();
+    }
+  });
 }
