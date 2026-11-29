@@ -46,9 +46,19 @@ export function createComposite<E extends MachineEvent>(
   order: readonly string[] = Object.keys(machine.states ?? {}),
 ): Composite<E> {
   if (machine.type !== 'parallel') throw new Error('the root must be parallel');
-  const routers: Record<string, UIRouter> = {};
-  const context: GuardContext = { regions: routers };
   const regions: Record<string, MachineRouter<E>> = {};
+
+  // a guard reads the live routers, so a region that already moved shows its new state
+  const context: GuardContext = {
+    get value() {
+      return Object.fromEntries(
+        Object.entries(regions).map(([name, region]) => [
+          name,
+          region.current(),
+        ]),
+      );
+    },
+  };
 
   for (const name of order) {
     const region = createMachineRouter(
@@ -58,7 +68,6 @@ export function createComposite<E extends MachineEvent>(
     );
 
     regions[name] = region;
-    routers[name] = region.router;
   }
 
   const [main, ...others] = order;

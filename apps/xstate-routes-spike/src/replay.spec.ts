@@ -14,6 +14,8 @@ import {
   routerImplementations,
 } from './checkout.ts';
 import { createComposite, type Composite } from './composite.ts';
+import { createParallelRouter, type ParallelRouter } from './parallelRouter.ts';
+import { projectParallel } from './project.ts';
 
 const address = { line1: '1 Market St', postcode: '94105' };
 
@@ -76,13 +78,55 @@ interface Mismatch {
   router: Record<string, string>;
 }
 
+/** What the replay drives: the composite of routers or the single parallel router. */
+interface Runner {
+  start(): Promise<void>;
+  send(event: CheckoutEvent): Promise<object>;
+  value(): Record<string, string>;
+  /** the ids of the edges that committed so far */
+  edges(): string[];
+}
+
+const composite =
+  (mutate: (composite: Composite<CheckoutEvent>) => void = () => {}) =>
+  (): Runner => {
+    const runner = createComposite(checkoutData, routerImplementations());
+    mutate(runner);
+
+    return {
+      ...runner,
+      edges: () =>
+        Object.values(runner.regions).flatMap((region) =>
+          region.log.flatMap((entry) => (entry.edge ? [entry.edge] : [])),
+        ),
+    };
+  };
+
+const parallelProjection = projectParallel(checkoutData);
+
+const parallel =
+  (mutate: (router: ParallelRouter<CheckoutEvent>) => void = () => {}) =>
+  (): Runner => {
+    const runner = createParallelRouter(
+      parallelProjection,
+      routerImplementations(),
+    );
+
+    mutate(runner);
+
+    return {
+      ...runner,
+      edges: () => runner.log.flatMap((entry) => entry.edges),
+    };
+  };
+
 /**
  * For every reachable state and every event, replays the shortest path plus
- * that event through a fresh composite and compares each step with XState.
+ * that event through a fresh runner and compares each step with XState.
  */
 async function replayAll(
   events: CheckoutEvent[],
-  mutate: (composite: Composite<CheckoutEvent>) => void = () => {},
+  create: () => Runner = composite(),
 ) {
   const paths = getShortestPaths(machine, { events, serializeState });
   const mismatches: Mismatch[] = [];
@@ -99,15 +143,14 @@ async function replayAll(
         { event, state: next },
       ];
 
-      const composite = createComposite(checkoutData, routerImplementations());
-      mutate(composite);
-      await composite.start();
-      let before = composite.value();
+      const runner = create();
+      await runner.start();
+      let before = runner.value();
 
       for (const step of steps) {
-        await composite.send(step.event);
+        await runner.send(step.event);
         const expected = regionsOf(step.state);
-        const actual = composite.value();
+        const actual = runner.value();
 
         if (JSON.stringify(expected) !== JSON.stringify(actual)) {
           mismatches.push({
@@ -122,9 +165,7 @@ async function replayAll(
         before = actual;
       }
 
-      for (const region of Object.values(composite.regions)) {
-        for (const entry of region.log) if (entry.edge) edges.add(entry.edge);
-      }
+      for (const edge of runner.edges()) edges.add(edge);
     }
   }
 
@@ -165,9 +206,10 @@ describe(
     it('catches an edge dropped from the hook table', async () => {
       const dropped = 'payment.card.details:SUBMIT:0';
 
-      const { mismatches } = await replayAll(flowEvents, (composite) => {
-        composite.regions.flow.allowed.delete(dropped);
-      });
+      const { mismatches } = await replayAll(
+        flowEvents,
+        composite(({ regions }) => regions.flow.allowed.delete(dropped)),
+      );
 
       expect(mismatches.length).toBeGreaterThan(0);
 
@@ -198,6 +240,52 @@ describe(
         'SUBMIT payment.wallet → review: machine help open.paymentTips, router help open.index',
         'SUBMIT shipping.method → payment.card.details: machine help open.index, router help open.paymentTips',
       ]);
+    });
+  },
+);
+
+const allEvents: CheckoutEvent[] = [...flowEvents, { type: 'TOGGLE_HELP' }];
+
+describe(
+  'replaying @xstate/graph paths through one parallel router',
+  { timeout: 30_000 },
+  () => {
+    it('agrees with XState on every reachable configuration and event', async () => {
+      const { paths, mismatches, edges } = await replayAll(
+        allEvents,
+        parallel(),
+      );
+
+      const allEdges = Object.values(parallelProjection.regions).flatMap(
+        (region) => region.edges.map((edge) => edge.id),
+      );
+
+      expect(paths.length).toBeGreaterThan(40);
+      expect(mismatches).toEqual([]);
+      expect([...edges].sort()).toEqual([...allEdges].sort());
+    });
+
+    it('catches an edge dropped from the hook table, in both regions', async () => {
+      const dropped = 'checkout.help.open.index:SUBMIT:0';
+
+      const { mismatches } = await replayAll(
+        allEvents,
+        parallel((router) => router.allowed.delete(dropped)),
+      );
+
+      expect(mismatches.length).toBeGreaterThan(0);
+
+      for (const mismatch of mismatches) {
+        expect(mismatch.event).toBe('SUBMIT');
+        expect(mismatch.before.help).toBe('open.index');
+        expect(mismatch.machine.help).toBe('open.paymentTips');
+        // the rejected help edge takes the flow region's edge down with it
+        expect(mismatch.router).toEqual(mismatch.before);
+      }
+
+      expect(mismatches.some((m) => m.machine.flow !== m.before.flow)).toBe(
+        true,
+      );
     });
   },
 );

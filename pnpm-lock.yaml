@@ -1240,6 +1240,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.2
+      '@uirouter/sticky-states':
+        specifier: 'catalog:'
+        version: 1.5.1(@uirouter/core@6.1.2)
       '@xstate/graph':
         specifier: 'catalog:'
         version: 3.0.4(xstate@5.33.4)

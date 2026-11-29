@@ -1,7 +1,7 @@
 import { setup, stateIn } from 'xstate';
 
 import data from './checkout.machine.json' with { type: 'json' };
-import type { Implementations } from './machineRouter.ts';
+import { within, type Implementations } from './machineRouter.ts';
 import type { MachineData } from './project.ts';
 
 // SAFETY: JSON widens the `type` and `history` literals; the file is the machine config
@@ -65,9 +65,7 @@ export function routerImplementations(
   return {
     guards: {
       ...payloadGuards,
-      // XState reads `in` from one snapshot; here it reads another live router
-      inPayment: (_event, { regions }) =>
-        regions.flow?.stateService.includes('payment') ?? false,
+      inPayment: (_event, { value }) => within(value.flow ?? '', 'payment'),
     },
     actions: Object.fromEntries(
       actionNames.map((name) => [name, record(name)]),

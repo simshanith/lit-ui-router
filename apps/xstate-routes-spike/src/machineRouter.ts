@@ -14,8 +14,8 @@ export interface MachineEvent {
 }
 
 export interface GuardContext {
-  /** the region routers of the composite, by region name */
-  regions: Readonly<Record<string, UIRouter>>;
+  /** each region's state, relative to the region, as the guard sees it */
+  readonly value: Readonly<Record<string, string>>;
 }
 
 export type Guard<E extends MachineEvent> = (
@@ -65,10 +65,10 @@ export interface MachineRouter<E extends MachineEvent> {
   current(): string;
 }
 
-const within = (name: string, ancestor: string) =>
+export const within = (name: string, ancestor: string) =>
   name === ancestor || name.startsWith(`${ancestor}.`);
 
-const originOf = (transition: Transition) => {
+export const originOf = (transition: Transition) => {
   let origin = transition;
 
   while (origin.redirectedFrom()) origin = origin.redirectedFrom()!;
@@ -76,9 +76,9 @@ const originOf = (transition: Transition) => {
   return origin;
 };
 
-const nameOf = (state: StateDeclaration) => state.name ?? '';
+export const nameOf = (state: StateDeclaration) => state.name ?? '';
 
-const depth = (name: string) => name.split('.').length;
+export const depth = (name: string) => name.split('.').length;
 
 function edgeOptions<E extends MachineEvent>(
   transition: Transition,
@@ -90,7 +90,7 @@ function edgeOptions<E extends MachineEvent>(
 export function createMachineRouter<E extends MachineEvent>(
   projection: Projection,
   implementations: Implementations<E>,
-  context: GuardContext = { regions: {} },
+  context: GuardContext = { value: {} },
 ): MachineRouter<E> {
   const router = new UIRouter();
   router.plugin(servicesPlugin);
