@@ -1,16 +1,20 @@
 import { getShortestPaths } from '@xstate/graph';
+import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 import {
   transition,
+  type AnyMachineSnapshot,
   type EventFromLogic,
-  type SnapshotFrom,
   type StateValue,
 } from 'xstate';
 
+import { checkoutMachine } from './checkout.machine.ts';
 import {
   checkoutData,
   type CheckoutEvent,
+  checkoutSchema,
   createCheckoutMachine,
+  machineFromData,
   routerImplementations,
 } from './checkout.ts';
 import { createComposite, type Composite } from './composite.ts';
@@ -38,14 +42,15 @@ const flowEvents: CheckoutEvent[] = [
 
 const machine = createCheckoutMachine();
 
-type CheckoutSnapshot = SnapshotFrom<typeof machine>;
+/** The hand-written machine, or one built from parsed data. */
+type CheckoutLogic = typeof machine | ReturnType<typeof machineFromData>;
 
 const isCheckoutEvent = (
-  event: EventFromLogic<typeof machine>,
+  event: EventFromLogic<CheckoutLogic>,
 ): event is CheckoutEvent => !event.type.startsWith('xstate.');
 
 // history changes what an event does, so it is part of a state's identity
-const serializeState = (snapshot: CheckoutSnapshot) =>
+const serializeState = (snapshot: AnyMachineSnapshot) =>
   JSON.stringify([
     snapshot.value,
     Object.entries(snapshot.historyValue)
@@ -62,7 +67,7 @@ function leaf(value: StateValue): string {
   return child ? `${key}.${leaf(child)}` : key;
 }
 
-const regionsOf = (snapshot: CheckoutSnapshot) =>
+const regionsOf = (snapshot: AnyMachineSnapshot) =>
   Object.fromEntries(
     // SAFETY: a parallel root's value is an object keyed by region
     Object.entries(snapshot.value as Record<string, StateValue>).map(
@@ -105,12 +110,12 @@ const composite =
 const parallelProjection = projectParallel(checkoutData);
 
 const parallel =
-  (mutate: (router: ParallelRouter<CheckoutEvent>) => void = () => {}) =>
+  (
+    mutate: (router: ParallelRouter<CheckoutEvent>) => void = () => {},
+    projection = parallelProjection,
+  ) =>
   (): Runner => {
-    const runner = createParallelRouter(
-      parallelProjection,
-      routerImplementations(),
-    );
+    const runner = createParallelRouter(projection, routerImplementations());
 
     mutate(runner);
 
@@ -127,14 +132,15 @@ const parallel =
 async function replayAll(
   events: CheckoutEvent[],
   create: () => Runner = composite(),
+  logic: CheckoutLogic = machine,
 ) {
-  const paths = getShortestPaths(machine, { events, serializeState });
+  const paths = getShortestPaths(logic, { events, serializeState });
   const mismatches: Mismatch[] = [];
   const edges = new Set<string>();
 
   for (const path of paths) {
     for (const event of events) {
-      const [next] = transition(machine, path.state, event);
+      const [next] = transition(logic, path.state, event);
 
       const steps = [
         ...path.steps.flatMap((step) =>
@@ -188,19 +194,6 @@ describe(
       expect(paths.length).toBeGreaterThan(20);
       expect(mismatches).toEqual([]);
       expect([...edges].sort()).toEqual([...flowEdges].sort());
-    });
-
-    it('walks the same graph from a JSON round-tripped copy', () => {
-      const copy = createCheckoutMachine(
-        JSON.parse(JSON.stringify(checkoutData)),
-      );
-
-      const keys = (logic: typeof machine) =>
-        getShortestPaths(logic, { events: flowEvents, serializeState })
-          .map((path) => serializeState(path.state))
-          .sort();
-
-      expect(keys(copy)).toEqual(keys(machine));
     });
 
     it('catches an edge dropped from the hook table', async () => {
@@ -289,3 +282,42 @@ describe(
     });
   },
 );
+
+describe('a JSON round trip through the schema', { timeout: 60_000 }, () => {
+  const parsed = v.parse(
+    checkoutSchema,
+    JSON.parse(JSON.stringify(checkoutMachine)),
+  );
+
+  const copy = machineFromData(parsed);
+
+  it('parses back to the hand-written machine', () => {
+    expect(parsed).toStrictEqual(checkoutMachine);
+  });
+
+  it('walks the same @xstate/graph states', () => {
+    const keys = (logic: CheckoutLogic) =>
+      getShortestPaths(logic, { events: allEvents, serializeState })
+        .map((path) => serializeState(path.state))
+        .sort();
+
+    expect(keys(copy)).toEqual(keys(machine));
+  });
+
+  it('replays through one parallel router the same as the original', async () => {
+    const summary = async (logic: CheckoutLogic, data: typeof checkoutData) => {
+      const { paths, mismatches, edges } = await replayAll(
+        allEvents,
+        parallel(undefined, projectParallel(data)),
+        logic,
+      );
+
+      return { paths: paths.length, mismatches, edges: [...edges].sort() };
+    };
+
+    const original = await summary(machine, checkoutData);
+
+    expect(original.mismatches).toEqual([]);
+    expect(await summary(copy, parsed)).toEqual(original);
+  });
+});

@@ -8,7 +8,8 @@ import {
   type MachineRouter,
   type SendResult,
 } from './machineRouter.ts';
-import { project, type MachineData } from './project.ts';
+import { project } from './project.ts';
+import type { MachineData } from './schema.ts';
 
 export interface Composite<E extends MachineEvent> {
   regions: Record<string, MachineRouter<E>>;

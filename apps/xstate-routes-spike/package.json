@@ -14,12 +14,15 @@
   "dependencies": {
     "@uirouter/core": "catalog:",
     "@uirouter/dsr": "catalog:",
+    "valibot": "catalog:",
     "xstate": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "@uirouter/sticky-states": "catalog:",
+    "@valibot/to-json-schema": "catalog:",
     "@xstate/graph": "catalog:",
+    "ajv": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",

@@ -8,23 +8,19 @@ import type {
 import type { DSRConfigObj, DSRFunction } from '@uirouter/dsr/lib/interface.js';
 import type { TargetState } from '@uirouter/core';
 
-export type TransitionData =
-  | string
-  | { target?: string; guard?: string; actions?: string | string[] };
+import {
+  childKeys,
+  isHistory,
+  nodeAt,
+  resolveTarget,
+  toArray,
+  type AnyNode,
+  type HistoryMode,
+  type MachineData,
+  type Path,
+} from './schema.ts';
 
-export interface StateNodeData {
-  type?: 'atomic' | 'compound' | 'parallel' | 'history' | 'final';
-  history?: 'shallow' | 'deep';
-  initial?: string;
-  on?: Record<string, TransitionData | TransitionData[]>;
-  states?: Record<string, StateNodeData>;
-}
-
-export interface MachineData extends StateNodeData {
-  id: string;
-}
-
-export type HistoryMode = 'shallow' | 'deep';
+export type { HistoryMode } from './schema.ts';
 
 /** One machine transition, addressed by router state names. */
 export interface Edge {
@@ -73,49 +69,13 @@ export interface HistoryOptions {
   history?: HistoryMode;
 }
 
-type Path = readonly string[];
+function nodeIn(machine: MachineData, path: Path): AnyNode {
+  const node = nodeAt(machine, path);
 
-const isHistory = (node: StateNodeData) => node.type === 'history';
-
-const childKeys = (node: StateNodeData) =>
-  Object.keys(node.states ?? {}).filter((key) => !isHistory(node.states![key]));
-
-function nodeAt(machine: MachineData, path: Path): StateNodeData {
-  let node: StateNodeData = machine;
-
-  for (const key of path) {
-    const next = node.states?.[key];
-
-    if (!next) throw new Error(`no state node at ${path.join('.')}`);
-    node = next;
-  }
+  if (!node) throw new Error(`no state node at ${path.join('.')}`);
 
   return node;
 }
-
-/** Resolves an XState target string (sibling key, `.child`, or `#id.path`) to a machine path. */
-function resolveTarget(
-  machine: MachineData,
-  source: Path,
-  target: string,
-): Path {
-  if (target.startsWith('#')) {
-    const [id, ...rest] = target.slice(1).split('.');
-
-    if (id !== machine.id) {
-      throw new Error(`only #${machine.id} ids are projected: ${target}`);
-    }
-
-    return rest;
-  }
-
-  if (target.startsWith('.')) return [...source, ...target.slice(1).split('.')];
-
-  return [...source.slice(0, -1), ...target.split('.')];
-}
-
-const toArray = <T>(value: T | T[] | undefined): T[] =>
-  value === undefined ? [] : Array.isArray(value) ? value : [value];
 
 /**
  * Projects one region of a machine onto router states and an edge table.
@@ -127,17 +87,13 @@ export function project(
   { base, urls = true, carry = [] }: ProjectOptions = {},
 ): Projection {
   const prefix: Path = region ? [region] : [];
-  const root = nodeAt(machine, prefix);
+  const root = nodeIn(machine, prefix);
 
-  if (root.type === 'parallel' || !root.initial) {
+  if (root.type === 'parallel' || !('initial' in root)) {
     throw new Error('project a compound root, or name one parallel region');
   }
 
   const routerName = (path: Path) => {
-    if (prefix.some((key, i) => path[i] !== key)) {
-      throw new Error(`${path.join('.')} leaves region ${region}`);
-    }
-
     const name = path.slice(prefix.length).join('.');
 
     return base ? `${base}.${name}` : name;
@@ -147,22 +103,18 @@ export function project(
   const edges: Edge[] = [];
   const initials = new Map<string, string>();
 
-  const visit = (path: Path, node: StateNodeData) => {
+  const visit = (path: Path, node: AnyNode) => {
     const name = routerName(path);
     const key = path[path.length - 1];
     const children = childKeys(node);
-
-    if (node.type === 'parallel') {
-      throw new Error(`nested parallel state ${name} has no projection`);
-    }
 
     const declaration: StateDeclaration = urls
       ? { name, url: `/${key}` }
       : { name };
 
-    if (children.length) {
+    if ('initial' in node) {
       const initial = `${name}.${node.initial}`;
-      const histories = Object.values(node.states ?? {}).filter(isHistory);
+      const histories = Object.values(node.states).filter(isHistory);
       initials.set(name, initial);
 
       if (histories.length) {
@@ -174,18 +126,16 @@ export function project(
 
     states.push(declaration);
 
-    for (const [event, transitions] of Object.entries(node.on ?? {})) {
+    const on = 'on' in node ? node.on : undefined;
+
+    for (const [event, transitions] of Object.entries(on ?? {})) {
       toArray(transitions).forEach((transition, index) => {
         const config =
           // oxlint-disable-next-line anti-slop/no-runtime-typeof -- XState's own config union: a string is shorthand for `{ target }`
           typeof transition === 'string' ? { target: transition } : transition;
 
-        if (!config.target) {
-          throw new Error(`targetless ${event} on ${name} has no projection`);
-        }
-
-        const targetPath = resolveTarget(machine, path, config.target);
-        const targetNode = nodeAt(machine, targetPath);
+        const targetPath = resolveTarget(path, config.target);
+        const targetNode = nodeIn(machine, targetPath);
 
         const edge: Edge = {
           id: `${name}:${event}:${index}`,
@@ -205,10 +155,12 @@ export function project(
       });
     }
 
-    for (const child of children) visit([...path, child], node.states![child]);
+    for (const child of children)
+      visit([...path, child], nodeIn(machine, [...path, child]));
   };
 
-  for (const key of childKeys(root)) visit([...prefix, key], root.states![key]);
+  for (const key of childKeys(root))
+    visit([...prefix, key], nodeIn(machine, [...prefix, key]));
 
   const leafOf = (name: string): string => {
     const initial = initials.get(name);
