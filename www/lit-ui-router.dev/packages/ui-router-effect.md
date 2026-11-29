@@ -30,7 +30,8 @@ npm install ui-router-effect effect
 ### Effect 3 and 4
 
 Both majors are supported (`effect@^3.22.0 || ^4.0.2`). `routeRef` and
-`stateScope` are the same on either; the examples below are written for Effect 4. Three differences show up around them:
+`stateScope` are the same on either; the examples below are written for
+Effect 4. Three differences show up around them:
 
 - Effect 4 reads a ref's stream with `SubscriptionRef.changes(ref)`; on
   Effect 3 it is the ref's own `ref.changes` property.
@@ -166,7 +167,8 @@ Lifetimes follow settled transitions (`onSuccess`) only:
   close and open are sequenced per registration: on a parameter change that
   re-enters `state`, the previous fiber stops and its finalizers complete
   before the next scope runs `effect`. A finalizer that never finishes blocks
-  re-entry for that registration.
+  re-entry for that registration, and the close of the caller's `Scope`.
+  `effect` has no fixed start order relative to the transition's promise.
 - A failure or defect in `effect` — or a finalizer that dies during close —
   never throws out of `onSuccess` or breaks the router; it is logged with
   `Effect.logError` through the caller's logger, and any finalizers registered
@@ -174,7 +176,10 @@ Lifetimes follow settled transitions (`onSuccess`) only:
   logged.
 - Closing the caller's `Scope` removes the `onSuccess` hook, interrupts the
   body fiber, and awaits the open state scope's finalizers inline.
-- Router dispose closes the scope.
+  Close it from a detached fiber, never from inside `effect` or one of its
+  finalizers: that close waits on the fiber making it and never finishes.
+- Router dispose starts closing the scope; closing the caller's `Scope`
+  afterwards waits for it.
 
 ```ts
 import { Effect, Layer, ManagedRuntime } from 'effect';

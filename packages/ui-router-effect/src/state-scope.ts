@@ -105,8 +105,14 @@ function closeActivation(
  * router's `onSuccess` hook, but close and open are sequenced per
  * registration: on a parameter change that re-enters `state`, the previous
  * fiber stops and its finalizers finish before the next scope runs `effect`.
- * A finalizer that never finishes blocks re-entry for that registration.
- * Router dispose closes the scope.
+ * A finalizer that never finishes blocks re-entry for that registration, and
+ * the close of the caller's `Scope`. Router dispose starts closing the scope;
+ * closing the caller's `Scope` afterwards waits for it. `effect` has no fixed
+ * start order relative to the transition's promise.
+ *
+ * Close the caller's `Scope` from a detached fiber, never from inside `effect`
+ * or one of its finalizers: that close waits on the fiber making it and never
+ * finishes.
  *
  * A failure or defect in `effect` — or a finalizer that dies during close —
  * never throws out of `onSuccess` or breaks the router; it is logged with
