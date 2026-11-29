@@ -1,16 +1,19 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   Context,
   Deferred,
   Effect,
   Exit,
-  Fiber,
   Layer,
+  Logger,
+  LogLevel,
   ManagedRuntime,
   Scope,
+  SubscriptionRef,
 } from 'effect';
 import { RejectType, type StateDeclaration } from '@uirouter/core';
 
+import { routeRef } from '../route-ref.js';
 import { stateScope } from '../state-scope.js';
 import {
   createTestRouter,
@@ -39,6 +42,28 @@ function createRouter() {
   return router;
 }
 
+const makeScope = () => Effect.runSync(Scope.make());
+
+async function openRegistration(eff: Effect.Effect<void, never, Scope.Scope>) {
+  const scope = makeScope();
+  await Effect.runPromise(Effect.provideService(eff, Scope.Scope, scope));
+
+  return {
+    scope,
+    close: () => Effect.runPromise(Scope.close(scope, Exit.void)),
+  };
+}
+
+function makeSignal() {
+  const deferred = Effect.runSync(Deferred.make<void>());
+
+  return {
+    deferred,
+    trigger: Deferred.succeed(deferred, undefined),
+    wait: () => Effect.runPromise(Deferred.await(deferred)),
+  };
+}
+
 interface Greeter {
   readonly greet: (name: string) => string;
 }
@@ -58,34 +83,92 @@ function makeServiceTag<T>(id: string): Context.Service<T, T> {
   return Context.Service<T>(id);
 }
 
+interface LoggedEntry {
+  readonly isError: boolean;
+  readonly message: unknown;
+  readonly cause: string;
+}
+
+type DualLogger = typeof Logger & {
+  replace?: (
+    self: Logger.Logger<unknown, unknown>,
+    that: Logger.Logger<unknown, unknown>,
+  ) => Layer.Layer<never>;
+};
+
+type DualLogLevel = typeof LogLevel & {
+  readonly Error?: LogLevel.LogLevel;
+};
+
+// Effect 4 uses Logger.layer and string log levels; Effect 3 uses Logger.replace and LogLevel.Error.
+function makeTestLogger() {
+  const entries: LoggedEntry[] = [];
+  const compatLogger: DualLogger = Logger;
+  const compatLogLevel: DualLogLevel = LogLevel;
+  const errorLevel: LogLevel.LogLevel = compatLogLevel.Error ?? 'Error';
+
+  const logger = Logger.make((options) => {
+    entries.push({
+      isError: options.logLevel === errorLevel,
+      message: options.message,
+      cause: String(options.cause),
+    });
+  });
+
+  const layer = compatLogger.replace
+    ? compatLogger.replace(Logger.defaultLogger, logger)
+    : Logger.layer([logger]);
+
+  return { entries, layer };
+}
+
+type DualLayer = typeof Layer & {
+  scopedDiscard?: <X, E, R>(
+    effect: Effect.Effect<X, E, R>,
+  ) => Layer.Layer<never, E, Exclude<R, Scope.Scope>>;
+};
+
+// Effect 4 uses Layer.effectDiscard for scoped effects; Effect 3 uses Layer.scopedDiscard.
+function scopedDiscardLayer<X, E, R>(
+  effect: Effect.Effect<X, E, R>,
+): Layer.Layer<never, E, Exclude<R, Scope.Scope>> {
+  const compat: DualLayer = Layer;
+
+  return compat.scopedDiscard
+    ? compat.scopedDiscard(effect)
+    : Layer.effectDiscard(effect);
+}
+
 describe('stateScope', () => {
-  it('opens on enter, runs finalizers with a success Exit on exit, and re-opens on re-enter', async () => {
+  it('opens on enter, runs finalizers with a success Exit on exit, re-opens on re-enter, and closes inline when caller scope closes', async () => {
     const router = createRouter();
     const events: string[] = [];
     const exits: Exit.Exit<unknown, unknown>[] = [];
 
-    const stop = stateScope(
-      router,
-      'a',
-      Effect.gen(function* () {
-        yield* Effect.acquireRelease(
-          Effect.sync(() => {
-            events.push('acquire');
-
-            return 'resource';
-          }),
-          (_res, exit) =>
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          yield* Effect.acquireRelease(
             Effect.sync(() => {
-              exits.push(exit);
-              events.push('release');
+              events.push('acquire');
+
+              return 'resource';
             }),
-        );
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('finalizer');
-          }),
-        );
-      }),
+            (_res, exit) =>
+              Effect.sync(() => {
+                exits.push(exit);
+                events.push('release');
+              }),
+          );
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('finalizer');
+            }),
+          );
+        }),
+      ),
     );
 
     expect(events).toEqual([]);
@@ -101,8 +184,8 @@ describe('stateScope', () => {
     await routerGo(router, 'a');
     expect(events).toEqual(['acquire', 'finalizer', 'release', 'acquire']);
 
-    stop();
-    await tick();
+    // Closing the caller scope awaits the open state scope's finalizers inline.
+    await reg.close();
     expect(events).toEqual([
       'acquire',
       'finalizer',
@@ -117,17 +200,19 @@ describe('stateScope', () => {
     const router = createRouter();
     const events: string[] = [];
 
-    const stop = stateScope(
-      router,
-      'b',
-      Effect.gen(function* () {
-        events.push('open:b');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close:b');
-          }),
-        );
-      }),
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.gen(function* () {
+          events.push('open:b');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:b');
+            }),
+          );
+        }),
+      ),
     );
 
     await routerGo(router, 'b.child', { id: '1' });
@@ -142,48 +227,54 @@ describe('stateScope', () => {
     await routerGo(router, 'a');
     expect(events).toEqual(['open:b', 'close:b']);
 
-    stop();
+    await reg.close();
   });
 
   it('closes the old scope before opening the new one on param-change re-entry', async () => {
     const router = createRouter();
     const events: string[] = [];
-    let releaseClose!: () => void;
+    const releaseClose = makeSignal();
+    const closeStarted = makeSignal();
+    const secondOpened = makeSignal();
 
-    const stop = stateScope(
-      router,
-      'b',
-      Effect.gen(function* () {
-        const id = String(router.globals.params.id);
-        events.push(`open:${id}`);
-        yield* Effect.addFinalizer(() =>
-          Effect.gen(function* () {
-            events.push(`close-start:${id}`);
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.gen(function* () {
+          const id = String(router.globals.params.id);
+          events.push(`open:${id}`);
 
-            if (id === '1') {
-              yield* Effect.promise(
-                () =>
-                  new Promise<void>((resolve) => {
-                    releaseClose = resolve;
-                  }),
-              );
-            }
+          if (id === '2') {
+            yield* secondOpened.trigger;
+          }
 
-            events.push(`close-end:${id}`);
-          }),
-        );
-      }),
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push(`close-start:${id}`);
+
+              if (id === '1') {
+                yield* closeStarted.trigger;
+                yield* Deferred.await(releaseClose.deferred);
+              }
+
+              events.push(`close-end:${id}`);
+            }),
+          );
+        }),
+      ),
     );
 
     await routerGo(router, 'b', { id: '1' });
     expect(events).toEqual(['open:1']);
 
     await routerGo(router, 'b', { id: '2' });
+    await closeStarted.wait();
     // Old scope has started closing; new scope waits until old finalizers finish.
     expect(events).toEqual(['open:1', 'close-start:1']);
 
-    releaseClose();
-    await tick();
+    Effect.runSync(releaseClose.trigger);
+    await secondOpened.wait();
     expect(events).toEqual([
       'open:1',
       'close-start:1',
@@ -191,8 +282,7 @@ describe('stateScope', () => {
       'open:2',
     ]);
 
-    stop();
-    await tick();
+    await reg.close();
     expect(events).toEqual([
       'open:1',
       'close-start:1',
@@ -208,39 +298,46 @@ describe('stateScope', () => {
     await routerGo(router, 'b.child', { id: '1' });
 
     const events: string[] = [];
+    const parentOpened = makeSignal();
+    const childOpened = makeSignal();
 
-    const stopParent = stateScope(
-      router,
-      'b',
-      Effect.gen(function* () {
-        events.push('open:b');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close:b');
-          }),
-        );
-      }),
+    const parentReg = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.gen(function* () {
+          events.push('open:b');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:b');
+            }),
+          );
+          yield* parentOpened.trigger;
+        }),
+      ),
     );
 
-    const stopChild = stateScope(
-      router,
-      'b.child',
-      Effect.gen(function* () {
-        events.push('open:b.child');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close:b.child');
-          }),
-        );
-      }),
+    const childReg = await openRegistration(
+      stateScope(
+        router,
+        'b.child',
+        Effect.gen(function* () {
+          events.push('open:b.child');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:b.child');
+            }),
+          );
+          yield* childOpened.trigger;
+        }),
+      ),
     );
 
-    await tick();
+    await Promise.all([parentOpened.wait(), childOpened.wait()]);
     expect(events).toEqual(['open:b', 'open:b.child']);
 
-    stopChild();
-    stopParent();
-    await tick();
+    await childReg.close();
+    await parentReg.close();
     expect(events).toEqual([
       'open:b',
       'open:b.child',
@@ -249,22 +346,38 @@ describe('stateScope', () => {
     ]);
   });
 
-  it('matches exact state names, not globs', async () => {
+  it('matches exact state names, not globs, both at registration and on transitions', async () => {
     const router = createRouter();
     const events: string[] = [];
 
-    const stop = stateScope(
-      router,
-      'b.**',
-      Effect.sync(() => {
-        events.push('opened');
-      }),
+    const regBefore = await openRegistration(
+      stateScope(
+        router,
+        'b.**',
+        Effect.sync(() => {
+          events.push('opened-before');
+        }),
+      ),
     );
 
     await routerGo(router, 'b.child', { id: '1' });
     expect(events).toEqual([]);
 
-    stop();
+    const regWhileActive = await openRegistration(
+      stateScope(
+        router,
+        'b.**',
+        Effect.sync(() => {
+          events.push('opened-while-active');
+        }),
+      ),
+    );
+
+    await tick();
+    expect(events).toEqual([]);
+
+    await regWhileActive.close();
+    await regBefore.close();
   });
 
   it('opens and closes nothing on aborted, superseded, redirected, ignored or failed transitions', async () => {
@@ -278,56 +391,64 @@ describe('stateScope', () => {
         : undefined,
     );
 
-    const stopA = stateScope(
-      router,
-      'a',
-      Effect.gen(function* () {
-        events.push('open:a');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close:a');
-          }),
-        );
-      }),
+    const regA = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          events.push('open:a');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:a');
+            }),
+          );
+        }),
+      ),
     );
 
-    const stopB = stateScope(
-      router,
-      'b',
-      Effect.gen(function* () {
-        events.push('open:b');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close:b');
-          }),
-        );
-      }),
+    const regB = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.gen(function* () {
+          events.push('open:b');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:b');
+            }),
+          );
+        }),
+      ),
     );
 
-    const stopOther = stateScope(
-      router,
-      'b.other',
-      Effect.gen(function* () {
-        events.push('open:b.other');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close:b.other');
-          }),
-        );
-      }),
+    const regOther = await openRegistration(
+      stateScope(
+        router,
+        'b.other',
+        Effect.gen(function* () {
+          events.push('open:b.other');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:b.other');
+            }),
+          );
+        }),
+      ),
     );
 
-    const stopFails = stateScope(
-      router,
-      'fails',
-      Effect.gen(function* () {
-        events.push('open:fails');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close:fails');
-          }),
-        );
-      }),
+    const regFails = await openRegistration(
+      stateScope(
+        router,
+        'fails',
+        Effect.gen(function* () {
+          events.push('open:fails');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:fails');
+            }),
+          );
+        }),
+      ),
     );
 
     await routerGo(router, 'a');
@@ -371,248 +492,511 @@ describe('stateScope', () => {
     await tick();
     expect(events).toEqual(['open:a', 'close:a']);
 
-    stopA();
-    stopB();
-    stopOther();
-    stopFails();
+    await regA.close();
+    await regB.close();
+    await regOther.close();
+    await regFails.close();
   });
 
-  it('interrupts both the running body fiber and forkScoped fibers on exit', async () => {
+  it('interrupts both the running body fiber and forkScoped fibers on exit without logging', async () => {
     const router = createRouter();
     const events: string[] = [];
+    const logger = makeTestLogger();
+    const bodyStarted = makeSignal();
+    const scopeClosed = makeSignal();
 
-    const stop = stateScope(
-      router,
-      'a',
-      Effect.gen(function* () {
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('scope-finalizer');
-          }),
-        );
-        yield* Effect.forkScoped(
-          Effect.never.pipe(
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push('scope-finalizer');
+              yield* scopeClosed.trigger;
+            }),
+          );
+          yield* Effect.forkScoped(
+            Effect.never.pipe(
+              Effect.onInterrupt(() =>
+                Effect.sync(() => {
+                  events.push('forked-interrupted');
+                }),
+              ),
+            ),
+          );
+          yield* bodyStarted.trigger;
+          yield* Effect.never.pipe(
             Effect.onInterrupt(() =>
               Effect.sync(() => {
-                events.push('forked-interrupted');
+                events.push('body-interrupted');
               }),
             ),
-          ),
-        );
-        yield* Effect.never.pipe(
-          Effect.onInterrupt(() =>
-            Effect.sync(() => {
-              events.push('body-interrupted');
-            }),
-          ),
-        );
-      }),
+          );
+        }),
+      ).pipe(Effect.provide(logger.layer)),
     );
 
     await routerGo(router, 'a');
+    await bodyStarted.wait();
     expect(events).toEqual([]);
 
     await routerGo(router, 'b', { id: '1' });
+    await scopeClosed.wait();
     // Body stops before scope closes; scope finalizers run LIFO (forkScoped before addFinalizer).
     expect(events).toEqual([
       'body-interrupted',
       'forked-interrupted',
       'scope-finalizer',
     ]);
+    expect(logger.entries).toEqual([]);
 
-    stop();
+    await reg.close();
   });
 
-  it('deregister removes the hook, closes an open scope, and is idempotent', async () => {
+  it('closing the caller scope removes the hook, closes an open scope inline, and closing twice is harmless', async () => {
     const router = createRouter();
     const events: string[] = [];
 
-    const stopWhileInactive = stateScope(
-      router,
-      'a',
-      Effect.sync(() => {
-        events.push('never');
-      }),
+    const inactiveReg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.sync(() => {
+          events.push('never');
+        }),
+      ),
     );
 
-    stopWhileInactive();
-    stopWhileInactive();
+    await inactiveReg.close();
+    await inactiveReg.close();
 
-    const stop = stateScope(
-      router,
-      'a',
-      Effect.gen(function* () {
-        events.push('open');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close');
-          }),
-        );
-      }),
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          events.push('open');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close');
+            }),
+          );
+        }),
+      ),
     );
 
     await routerGo(router, 'a');
     expect(events).toEqual(['open']);
 
-    stop();
-    stop();
-    await tick();
+    await reg.close();
+    await reg.close();
     expect(events).toEqual(['open', 'close']);
 
     await routerGo(router, 'b', { id: '1' });
     await routerGo(router, 'a');
     expect(events).toEqual(['open', 'close']);
+  });
+
+  it('closing the caller scope awaits an in-flight state close before returning', async () => {
+    const router = createRouter();
+    const events: string[] = [];
+    const closeStarted = makeSignal();
+    const releaseClose = makeSignal();
+
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          events.push('open');
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push('close-start');
+              yield* closeStarted.trigger;
+              yield* Deferred.await(releaseClose.deferred);
+              events.push('close-end');
+            }),
+          );
+        }),
+      ),
+    );
+
+    await routerGo(router, 'a');
+    await routerGo(router, 'b', { id: '1' });
+    await closeStarted.wait();
+
+    let callerClosed = false;
+
+    const closing = reg.close().then(() => {
+      callerClosed = true;
+    });
+
+    await tick();
+    expect(callerClosed).toBe(false);
+    expect(events).toEqual(['open', 'close-start']);
+
+    Effect.runSync(releaseClose.trigger);
+    await closing;
+    expect(callerClosed).toBe(true);
+    expect(events).toEqual(['open', 'close-start', 'close-end']);
+  });
+
+  it('supports closing the caller scope from inside the body or a finalizer via a detached fiber', async () => {
+    const router = createRouter();
+    const events: string[] = [];
+
+    // Close from inside the body (detached fiber so it does not self-deadlock on FiberSet).
+    const bodyScope = makeScope();
+    const bodyCloseDone = makeSignal();
+
+    await Effect.runPromise(
+      Effect.provideService(
+        stateScope(
+          router,
+          'a',
+          Effect.gen(function* () {
+            events.push('body:open');
+            yield* Effect.addFinalizer(() =>
+              Effect.sync(() => {
+                events.push('body:close');
+              }),
+            );
+            Effect.runFork(
+              Scope.close(bodyScope, Exit.void).pipe(
+                Effect.ensuring(bodyCloseDone.trigger),
+              ),
+            );
+            yield* Effect.never.pipe(
+              Effect.onInterrupt(() =>
+                Effect.sync(() => {
+                  events.push('body:interrupted');
+                }),
+              ),
+            );
+          }),
+        ),
+        Scope.Scope,
+        bodyScope,
+      ),
+    );
+
+    await routerGo(router, 'a');
+    await bodyCloseDone.wait();
+    expect(events).toEqual(['body:open', 'body:interrupted', 'body:close']);
+
+    // Close from inside a state finalizer.
+    const finScope = makeScope();
+    const finCloseDone = makeSignal();
+
+    await Effect.runPromise(
+      Effect.provideService(
+        stateScope(
+          router,
+          'b',
+          Effect.gen(function* () {
+            events.push('fin:open');
+            yield* Effect.addFinalizer(() =>
+              Effect.sync(() => {
+                events.push('fin:close');
+                Effect.runFork(
+                  Scope.close(finScope, Exit.void).pipe(
+                    Effect.ensuring(finCloseDone.trigger),
+                  ),
+                );
+              }),
+            );
+          }),
+        ),
+        Scope.Scope,
+        finScope,
+      ),
+    );
+
+    await routerGo(router, 'b', { id: '1' });
+    await routerGo(router, 'a');
+    await finCloseDone.wait();
+    expect(events).toEqual([
+      'body:open',
+      'body:interrupted',
+      'body:close',
+      'fin:open',
+      'fin:close',
+    ]);
   });
 
   it('skips opening a queued re-entry if the state exits before the prior close finishes', async () => {
     const router = createRouter();
     const events: string[] = [];
-    let releaseClose!: () => void;
+    const closeStarted = makeSignal();
+    const releaseClose = makeSignal();
+    const closeFinished = makeSignal();
 
-    const stop = stateScope(
-      router,
-      'b',
-      Effect.gen(function* () {
-        const id = String(router.globals.params.id);
-        events.push(`open:${id}`);
-        yield* Effect.addFinalizer(() =>
-          Effect.gen(function* () {
-            events.push(`close-start:${id}`);
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.gen(function* () {
+          const id = String(router.globals.params.id);
+          events.push(`open:${id}`);
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push(`close-start:${id}`);
 
-            if (id === '1') {
-              yield* Effect.promise(
-                () =>
-                  new Promise<void>((resolve) => {
-                    releaseClose = resolve;
-                  }),
-              );
-            }
+              if (id === '1') {
+                yield* closeStarted.trigger;
+                yield* Deferred.await(releaseClose.deferred);
+              }
 
-            events.push(`close-end:${id}`);
-          }),
-        );
-      }),
+              events.push(`close-end:${id}`);
+
+              if (id === '1') {
+                yield* closeFinished.trigger;
+              }
+            }),
+          );
+        }),
+      ),
     );
 
     await routerGo(router, 'b', { id: '1' });
     await routerGo(router, 'b', { id: '2' });
+    await closeStarted.wait();
     // Leave 'b' while id=1 is still closing; id=2 must never open.
     await routerGo(router, 'a');
 
-    releaseClose();
+    Effect.runSync(releaseClose.trigger);
+    await closeFinished.wait();
     await tick();
     expect(events).toEqual(['open:1', 'close-start:1', 'close-end:1']);
 
-    stop();
+    await reg.close();
   });
 
-  it('propagates failures and defects to the runner without breaking the router and still closes the scope on exit', async () => {
+  it('sequences rapid exit/enter/exit/enter with a slow finalizer without extra opens', async () => {
     const router = createRouter();
     const events: string[] = [];
-    const fibers: Fiber.Fiber<unknown, unknown>[] = [];
+    const closeStarted = makeSignal();
+    const releaseClose = makeSignal();
+    const secondOpened = makeSignal();
+    let opens = 0;
 
-    const stopFail = stateScope(
-      router,
-      'a',
-      Effect.gen(function* () {
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('fail-finalizer');
-          }),
-        );
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          const count = ++opens;
+          events.push(`open:${count}`);
 
-        return yield* Effect.fail('boom-error');
-      }),
-      {
-        runFork: (eff) => {
-          fibers.push(Effect.runFork(eff));
-        },
-      },
-    );
+          if (count === 2) {
+            yield* secondOpened.trigger;
+          }
 
-    const stopDefect = stateScope(
-      router,
-      'b',
-      Effect.gen(function* () {
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('defect-finalizer');
-          }),
-        );
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push(`close-start:${count}`);
 
-        return yield* Effect.die(new Error('boom-defect'));
-      }),
-      {
-        runFork: (eff) => {
-          fibers.push(Effect.runFork(eff));
-        },
-      },
+              if (count === 1) {
+                yield* closeStarted.trigger;
+                yield* Deferred.await(releaseClose.deferred);
+              }
+
+              events.push(`close-end:${count}`);
+            }),
+          );
+        }),
+      ),
     );
 
     await routerGo(router, 'a');
-    const failExit = await Effect.runPromise(Fiber.await(fibers[0]));
-    expect(Exit.isFailure(failExit)).toBe(true);
-    expect(events).toEqual([]);
-
-    // Router still navigates cleanly, and 'a' closes its scope on exit.
     await routerGo(router, 'b', { id: '1' });
-    expect(events).toEqual(['fail-finalizer']);
+    await closeStarted.wait();
 
-    // fibers[1] is closeEffect for 'a', fibers[2] is openEffect for 'b'.
-    const defectExit = await Effect.runPromise(Fiber.await(fibers[2]));
-    expect(Exit.isFailure(defectExit)).toBe(true);
-
+    // Rapid enter -> exit -> enter while the first close is still held.
     await routerGo(router, 'a');
-    expect(events).toEqual(['fail-finalizer', 'defect-finalizer']);
+    await routerGo(router, 'b', { id: '1' });
+    await routerGo(router, 'a');
 
-    stopFail();
-    stopDefect();
+    Effect.runSync(releaseClose.trigger);
+    await secondOpened.wait();
+    await tick();
+
+    expect(events).toEqual([
+      'open:1',
+      'close-start:1',
+      'close-end:1',
+      'open:2',
+    ]);
+
+    await reg.close();
+    expect(events).toEqual([
+      'open:1',
+      'close-start:1',
+      'close-end:1',
+      'open:2',
+      'close-start:2',
+      'close-end:2',
+    ]);
   });
 
-  it('runs on a custom ManagedRuntime via options.runFork so services are available', async () => {
-    const GreeterTag = makeServiceTag<Greeter>('Greeter');
+  it('logs failing bodies, dying bodies, and dying finalizers through the caller logger without breaking the router', async () => {
+    const router = createRouter();
+    const events: string[] = [];
+    const logger = makeTestLogger();
+    const failBodyDone = makeSignal();
+    const defectBodyDone = makeSignal();
+    const finalizerExitDone = makeSignal();
 
-    const runtime = ManagedRuntime.make(
-      Layer.succeed(GreeterTag, { greet: (name) => `hello ${name}` }),
+    const regFail = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('fail-finalizer');
+            }),
+          );
+          yield* failBodyDone.trigger;
+
+          return yield* Effect.fail('boom-error');
+        }),
+      ).pipe(Effect.provide(logger.layer)),
     );
 
+    const regDefect = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.gen(function* () {
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('defect-finalizer');
+            }),
+          );
+          yield* defectBodyDone.trigger;
+
+          return yield* Effect.die(new Error('boom-defect'));
+        }),
+      ).pipe(Effect.provide(logger.layer)),
+    );
+
+    const regDyingFinalizer = await openRegistration(
+      stateScope(
+        router,
+        'b.other',
+        Effect.gen(function* () {
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push('dying-finalizer');
+              yield* finalizerExitDone.trigger;
+
+              return yield* Effect.die(new Error('boom-finalizer'));
+            }),
+          );
+        }),
+      ).pipe(Effect.provide(logger.layer)),
+    );
+
+    await routerGo(router, 'a');
+    await failBodyDone.wait();
+    await tick();
+
+    expect(events).toEqual([]);
+    expect(logger.entries).toHaveLength(1);
+    expect(logger.entries[0].isError).toBe(true);
+    expect(logger.entries[0].message).toEqual(['stateScope(a)']);
+    expect(logger.entries[0].cause).toContain('boom-error');
+
+    // Router still navigates cleanly, 'a' closes its scope, and 'b' dies in body.
+    await routerGo(router, 'b.other', { id: '1' });
+    await defectBodyDone.wait();
+    await tick();
+
+    expect(events).toEqual(['fail-finalizer']);
+    expect(logger.entries).toHaveLength(2);
+    expect(logger.entries[1].isError).toBe(true);
+    expect(logger.entries[1].message).toEqual(['stateScope(b)']);
+    expect(logger.entries[1].cause).toContain('boom-defect');
+
+    // Exiting 'b.other' runs the dying finalizer and logs it without breaking navigation.
+    await routerGo(router, 'b.child', { id: '1' });
+    await finalizerExitDone.wait();
+    await tick();
+
+    expect(events).toEqual(['fail-finalizer', 'dying-finalizer']);
+    expect(logger.entries).toHaveLength(3);
+    expect(logger.entries[2].isError).toBe(true);
+    expect(logger.entries[2].message).toEqual(['stateScope(b.other)']);
+    expect(logger.entries[2].cause).toContain('boom-finalizer');
+
+    await routerGo(router, 'a');
+    expect(events).toEqual([
+      'fail-finalizer',
+      'dying-finalizer',
+      'defect-finalizer',
+    ]);
+
+    await regFail.close();
+    await regDefect.close();
+    await regDyingFinalizer.close();
+  });
+
+  it('works with Layer.scopedDiscard and ManagedRuntime so caller services reach the body and finalizers', async () => {
+    const GreeterTag = makeServiceTag<Greeter>('Greeter');
     const router = createRouter();
     const messages: string[] = [];
+    const entered = makeSignal();
+    const exited = makeSignal();
 
     const scopedWithService: Effect.Effect<void, never, Scope.Scope | Greeter> =
       Effect.gen(function* () {
         const greeter = yield* GreeterTag;
         messages.push(greeter.greet('enter'));
         yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
+          Effect.gen(function* () {
             messages.push(greeter.greet('exit'));
+            yield* exited.trigger;
           }),
         );
+        yield* entered.trigger;
       });
 
-    const stop = stateScope(router, 'a', scopedWithService, {
-      runFork: runtime.runFork,
-    });
+    const appLayer = scopedDiscardLayer(
+      stateScope(router, 'a', scopedWithService),
+    ).pipe(
+      Layer.provide(
+        Layer.succeed(GreeterTag, { greet: (name) => `hello ${name}` }),
+      ),
+    );
+
+    const runtime = ManagedRuntime.make(appLayer);
+    // Ensure the layer is built before navigating.
+    await runtime.runPromise(Effect.void);
 
     await routerGo(router, 'a');
-    await tick(10);
+    await entered.wait();
     expect(messages).toEqual(['hello enter']);
 
     await routerGo(router, 'b', { id: '1' });
-    await tick(10);
+    await exited.wait();
     expect(messages).toEqual(['hello enter', 'hello exit']);
 
-    stop();
+    // Re-enter 'a', then dispose the runtime to verify Layer cleanup closes the state scope inline.
+    await routerGo(router, 'a');
     await runtime.dispose();
+    expect(messages).toEqual([
+      'hello enter',
+      'hello exit',
+      'hello enter',
+      'hello exit',
+    ]);
   });
 
-  it('enforces service requirements in the type signature', () => {
+  it('preserves service requirements in the returned Effect R channel', () => {
     const GreeterTag = makeServiceTag<Greeter>('Greeter');
     const OtherTag = makeServiceTag<{ readonly other: number }>('Other');
-
-    const otherRuntime = ManagedRuntime.make(
-      Layer.succeed(OtherTag, { other: 1 }),
-    );
 
     const router = createRouter();
 
@@ -621,117 +1005,414 @@ describe('stateScope', () => {
         yield* GreeterTag;
       });
 
+    const registered = stateScope(router, 'a', needsGreeter);
+
     const typeCheckOnly = () => {
-      // @ts-expect-error -- Greeter service requires options.runFork
-      stateScope(router, 'a', needsGreeter);
-      // @ts-expect-error -- empty options cannot satisfy Greeter service
-      stateScope(router, 'a', needsGreeter, {});
-      // @ts-expect-error -- Effect.runFork cannot satisfy Greeter service
-      stateScope(router, 'a', needsGreeter, { runFork: Effect.runFork });
-      // @ts-expect-error -- runtime providing Other cannot satisfy Greeter
-      stateScope(router, 'a', needsGreeter, { runFork: otherRuntime.runFork });
+      const withOther = Effect.scoped(registered).pipe(
+        Effect.provideService(OtherTag, { other: 1 }),
+      );
+
+      // @ts-expect-error -- Greeter service is still required after Effect.scoped
+      void Effect.runPromise(Effect.scoped(registered));
+      // @ts-expect-error -- providing Other cannot satisfy Greeter
+      void Effect.runPromise(withOther);
+      // Providing Greeter satisfies R cleanly.
+      void Effect.runPromise(
+        Effect.scoped(registered).pipe(
+          Effect.provideService(GreeterTag, { greet: (n) => n }),
+        ),
+      );
     };
 
     expect(typeCheckOnly).toBeTypeOf('function');
   });
 
-  it('handles re-entrant navigation from inside the effect without deadlock or double-open', async () => {
+  it('closes the open scope on router.dispose(), registers only one disposable per router, and removes ended registrations', async () => {
+    const router = createRouter();
+    const disposableSpy = vi.spyOn(router, 'disposable');
+    const deregisterCalls: number[] = [];
+
+    const origOnSuccess = router.transitionService.onSuccess.bind(
+      router.transitionService,
+    );
+
+    vi.spyOn(router.transitionService, 'onSuccess').mockImplementation(
+      (criteria, callback, options) => {
+        const index = deregisterCalls.length;
+        deregisterCalls.push(0);
+
+        // SAFETY: `onSuccess` returns its deregister callback, typed only as `Function`.
+        const deregister = origOnSuccess(
+          criteria,
+          callback,
+          options,
+        ) as () => void;
+
+        return () => {
+          deregisterCalls[index] += 1;
+          deregister();
+        };
+      },
+    );
+
+    const events: string[] = [];
+    const disposedClosed = makeSignal();
+
+    // Registration 1: ended before router.dispose().
+    const regEnded = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          events.push('open:ended');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:ended');
+            }),
+          );
+        }),
+      ),
+    );
+
+    // Registration 2: still active when router.dispose() runs.
+    const regActive = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          events.push('open:active');
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push('close:active');
+              yield* disposedClosed.trigger;
+            }),
+          );
+          yield* Effect.never.pipe(
+            Effect.onInterrupt(() =>
+              Effect.sync(() => {
+                events.push('interrupt:active');
+              }),
+            ),
+          );
+        }),
+      ),
+    );
+
+    // Registration 3: open registration on an inactive state when router.dispose() runs.
+    const regInactive = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.sync(() => {
+          events.push('open:inactive');
+        }),
+      ),
+    );
+
+    // Only one router disposable is registered across multiple registrations.
+    expect(disposableSpy).toHaveBeenCalledTimes(1);
+
+    await routerGo(router, 'a');
+    expect(events).toEqual(['open:ended', 'open:active']);
+
+    await regEnded.close();
+    expect(events).toEqual(['open:ended', 'open:active', 'close:ended']);
+    expect(deregisterCalls[0]).toBe(1);
+
+    router.dispose();
+    await disposedClosed.wait();
+
+    expect(events).toEqual([
+      'open:ended',
+      'open:active',
+      'close:ended',
+      'interrupt:active',
+      'close:active',
+    ]);
+    // Ended registration was removed from the dispose set, so router.dispose() did not call it again.
+    expect(deregisterCalls[0]).toBe(1);
+    expect(deregisterCalls[1]).toBe(1);
+    expect(deregisterCalls[2]).toBe(1);
+
+    // Closing the remaining caller scopes afterward is clean.
+    await regActive.close();
+    await regInactive.close();
+  });
+
+  it('starts the body after later-registered onSuccess hooks settle so routeRef sees the current route on both majors', async () => {
+    const router = createRouter();
+    const seen: (string | undefined)[] = [];
+    const firstSeen = makeSignal();
+    const secondSeen = makeSignal();
+
+    // Register stateScope BEFORE routeRef(router) is ever touched so routeRef's onSuccess hook runs after stateScope's.
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          const snapshot = yield* SubscriptionRef.get(routeRef(router));
+          seen.push(snapshot.current?.name);
+
+          if (seen.length === 1) {
+            yield* firstSeen.trigger;
+          } else {
+            yield* secondSeen.trigger;
+          }
+        }),
+      ),
+    );
+
+    // Touch routeRef now so its onSuccess hook is registered strictly after stateScope's hook.
+    routeRef(router);
+
+    await routerGo(router, 'a');
+    await firstSeen.wait();
+
+    await routerGo(router, 'b', { id: '1' });
+    await routerGo(router, 'a');
+    await secondSeen.wait();
+
+    expect(seen).toEqual(['a', 'a']);
+
+    await reg.close();
+  });
+
+  it('closes and reopens on reload: true and keeps a parent above reload: child open', async () => {
     const router = createRouter();
     const events: string[] = [];
 
-    const stop = stateScope(
-      router,
-      'a',
-      Effect.gen(function* () {
-        events.push('open:a');
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push('close:a');
-          }),
-        );
-        yield* Effect.promise(() => router.stateService.go('b', { id: '1' }));
-      }),
+    const regParent = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.gen(function* () {
+          events.push('open:b');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:b');
+            }),
+          );
+        }),
+      ),
+    );
+
+    const regChild = await openRegistration(
+      stateScope(
+        router,
+        'b.child',
+        Effect.gen(function* () {
+          events.push('open:b.child');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:b.child');
+            }),
+          );
+        }),
+      ),
+    );
+
+    await routerGo(router, 'b.child', { id: '1' });
+    expect(events).toEqual(['open:b', 'open:b.child']);
+
+    // Partial reload of 'b.child': child closes and reopens; parent 'b' stays open.
+    await router.stateService.go('b.child', { id: '1' }, { reload: 'b.child' });
+    await tick();
+    expect(events).toEqual([
+      'open:b',
+      'open:b.child',
+      'close:b.child',
+      'open:b.child',
+    ]);
+
+    // Full reload: true closes and reopens both parent 'b' and 'b.child'.
+    await router.stateService.go('b.child', { id: '1' }, { reload: true });
+    await tick();
+    expect(events).toEqual([
+      'open:b',
+      'open:b.child',
+      'close:b.child',
+      'open:b.child',
+      'close:b',
+      'close:b.child',
+      'open:b',
+      'open:b.child',
+    ]);
+
+    await regChild.close();
+    await regParent.close();
+  });
+
+  it('keeps two registrations on the same state independent', async () => {
+    const router = createRouter();
+    const events: string[] = [];
+
+    const reg1 = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          events.push('open:1');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:1');
+            }),
+          );
+        }),
+      ),
+    );
+
+    const reg2 = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          events.push('open:2');
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push('close:2');
+            }),
+          );
+        }),
+      ),
     );
 
     await routerGo(router, 'a');
-    await tick(10);
+    expect(events).toEqual(['open:1', 'open:2']);
+
+    // Closing reg1 closes only reg1; reg2 remains open and continues tracking transitions.
+    await reg1.close();
+    expect(events).toEqual(['open:1', 'open:2', 'close:1']);
+
+    await routerGo(router, 'b', { id: '1' });
+    expect(events).toEqual(['open:1', 'open:2', 'close:1', 'close:2']);
+
+    await routerGo(router, 'a');
+    expect(events).toEqual([
+      'open:1',
+      'open:2',
+      'close:1',
+      'close:2',
+      'open:2',
+    ]);
+
+    await reg2.close();
+    expect(events).toEqual([
+      'open:1',
+      'open:2',
+      'close:1',
+      'close:2',
+      'open:2',
+      'close:2',
+    ]);
+  });
+
+  it('handles re-entrant navigation from inside the effect without deadlock or double-open', async () => {
+    const router = createRouter();
+    const events: string[] = [];
+    const closed = makeSignal();
+
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          events.push('open:a');
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push('close:a');
+              yield* closed.trigger;
+            }),
+          );
+          yield* Effect.promise(() => router.stateService.go('b', { id: '1' }));
+        }),
+      ),
+    );
+
+    await routerGo(router, 'a');
+    await closed.wait();
 
     expect(router.globals.current.name).toBe('b');
     expect(events).toEqual(['open:a', 'close:a']);
 
-    stop();
+    await reg.close();
   });
 
   it('handles re-entrant navigation to new params of the same state from inside the effect', async () => {
     const router = createRouter();
     const events: string[] = [];
-    const secondOpened = Effect.runSync(Deferred.make<void>());
+    const secondOpened = makeSignal();
 
-    const stop = stateScope(
-      router,
-      'b',
-      Effect.gen(function* () {
-        const id = String(router.globals.params.id);
-        events.push(`open:${id}`);
-        yield* Effect.addFinalizer(() =>
-          Effect.sync(() => {
-            events.push(`close:${id}`);
-          }),
-        );
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'b',
+        Effect.gen(function* () {
+          const id = String(router.globals.params.id);
+          events.push(`open:${id}`);
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push(`close:${id}`);
+            }),
+          );
 
-        if (id === '1') {
-          yield* Effect.promise(() => router.stateService.go('b', { id: '2' }));
-        } else {
-          yield* Deferred.succeed(secondOpened, undefined);
-        }
-      }),
+          if (id === '1') {
+            yield* Effect.promise(() =>
+              router.stateService.go('b', { id: '2' }),
+            );
+          } else {
+            yield* secondOpened.trigger;
+          }
+        }),
+      ),
     );
 
     await routerGo(router, 'b', { id: '1' });
-    await Effect.runPromise(Deferred.await(secondOpened));
+    await secondOpened.wait();
 
     expect(router.globals.params.id).toBe('2');
     expect(events).toEqual(['open:1', 'close:1', 'open:2']);
 
-    stop();
-    await tick();
+    await reg.close();
     expect(events).toEqual(['open:1', 'close:1', 'open:2', 'close:2']);
   });
 
   it('handles re-entrant navigation from inside a finalizer without deadlock or double-open', async () => {
     const router = createRouter();
     const events: string[] = [];
-    const secondOpened = Effect.runSync(Deferred.make<void>());
+    const secondOpened = makeSignal();
     let opens = 0;
 
-    const stop = stateScope(
-      router,
-      'a',
-      Effect.gen(function* () {
-        const count = ++opens;
-        events.push(`open:${count}`);
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          const count = ++opens;
+          events.push(`open:${count}`);
 
-        if (count === 2) {
-          yield* Deferred.succeed(secondOpened, undefined);
-        }
+          if (count === 2) {
+            yield* secondOpened.trigger;
+          }
 
-        yield* Effect.addFinalizer(() =>
-          Effect.gen(function* () {
-            events.push(`close-start:${count}`);
+          yield* Effect.addFinalizer(() =>
+            Effect.gen(function* () {
+              events.push(`close-start:${count}`);
 
-            if (count === 1) {
-              yield* Effect.promise(() => router.stateService.go('a'));
-            }
+              if (count === 1) {
+                yield* Effect.promise(() => router.stateService.go('a'));
+              }
 
-            events.push(`close-end:${count}`);
-          }),
-        );
-      }),
+              events.push(`close-end:${count}`);
+            }),
+          );
+        }),
+      ),
     );
 
     await routerGo(router, 'a');
     await routerGo(router, 'b', { id: '1' });
-    await Effect.runPromise(Deferred.await(secondOpened));
+    await secondOpened.wait();
 
     expect(router.globals.current.name).toBe('a');
     expect(events).toEqual([
@@ -741,8 +1422,7 @@ describe('stateScope', () => {
       'open:2',
     ]);
 
-    stop();
-    await tick();
+    await reg.close();
     expect(events).toEqual([
       'open:1',
       'close-start:1',
