@@ -150,7 +150,9 @@ the settled route snapshot (typed by `RouteTypes`).
     snapshot.
   - When the target matches an already in-flight transition
     (`'SameAsPending'`), `go` follows that pending transition and settles with
-    its snapshot or failure, without aborting it on interruption.
+    its snapshot or failure, without aborting it on interruption. If that
+    pending transition is replaced before core reports the ignore, `go`
+    succeeds with the current snapshot.
 - **Rejections** map to a tagged
   [`NavigationError`](/reference/ui-router-effect/type-aliases/NavigationError)
   carrying `rejection`:
@@ -165,7 +167,8 @@ the settled route snapshot (typed by `RouteTypes`).
   the transition, the abort takes effect at the transition's next hook boundary
   (`pendingRef` and `router.globals.transition` keep it until the running hook
   or resolve settles), while the interrupted fiber exits immediately. Redirects
-  returned by `onInvalid` handlers are not aborted on interruption.
+  returned by `onInvalid` handlers are not aborted on interruption, and their
+  success snapshot is read from the router when the redirect settles.
 
 ```ts
 import { Effect } from 'effect';
