@@ -345,17 +345,22 @@ export function srefStatus(
     ? tc?.to
     : undefined;
 
+  // core types these boolean, yet returns undefined for a state that is not registered
+  const included = (): boolean | undefined =>
+    router.stateService.includes(srefTarget.name(), srefTarget.params());
+
+  const current = (): boolean | undefined =>
+    router.stateService.is(srefTarget.name(), srefTarget.params());
+
   const isActive = () =>
     activePath
       ? spreadToSubPaths([], activePath)
           .map(pathMatchesTarget)
           .reduce(anyTrueR, false)
-      : router.stateService.includes(srefTarget.name(), srefTarget.params());
+      : (included() ?? false);
 
   const isExact = () =>
-    activePath
-      ? pathMatchesTarget(activePath)
-      : router.stateService.is(srefTarget.name(), srefTarget.params());
+    activePath ? pathMatchesTarget(activePath) : (current() ?? false);
 
   const isEntering = () =>
     spreadToSubPaths(tc!.retained, tc!.entering)

@@ -2072,6 +2072,27 @@ describe('UiSrefActiveDirective methods', () => {
       expect(status?.targetStates).toHaveLength(1);
     });
 
+    it.each(['start', 'error', undefined])(
+      'should report a target whose state is not registered as inactive, on %s',
+      async (evt) => {
+        await routerGo(router, 'home');
+        await tick();
+
+        const targetState = router.stateService.target('missing', {}, {});
+
+        const trans = fakeTransition(
+          { to: [], from: [], retained: [], entering: [], exiting: [] },
+          Promise.resolve(),
+        );
+
+        const event: any = evt && { evt, trans, status: undefined };
+        const status = directive.getSrefStatus(event, targetState);
+
+        expect(status.active).toBe(false);
+        expect(status.exact).toBe(false);
+      },
+    );
+
     it('should handle multiple target states', async () => {
       router.stateRegistry.register({ name: 'about', url: '/about' });
       await tick();
