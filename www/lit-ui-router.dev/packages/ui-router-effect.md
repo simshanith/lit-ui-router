@@ -144,18 +144,28 @@ until the Effect runs; each execution starts one navigation and succeeds with
 the settled route snapshot (typed by `RouteTypes`).
 
 - **Redirects** settle with the redirected transition's snapshot.
-- **Same-state/same-params navigations** that core resolves as ignored succeed
-  with the current settled snapshot.
+- **Ignored transitions**:
+  - When the router is already at the target state and parameters
+    (`'SameAsCurrent'`), `go` succeeds immediately with the current settled
+    snapshot.
+  - When the target matches an already in-flight transition
+    (`'SameAsPending'`), `go` follows that pending transition and settles with
+    its snapshot or failure, without aborting it on interruption.
 - **Rejections** map to a tagged
   [`NavigationError`](/reference/ui-router-effect/type-aliases/NavigationError)
-  carrying `rejection` and `detail`:
-  `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid`,
-  `TransitionIgnored` (e.g. `{ supercede: false }` during an in-flight
-  transition), and `TransitionError` (including normalized non-`Rejection`
-  errors). Core's `defaultErrorHandler` is left untouched.
-- **Interruption** aborts the in-flight transition that run started (including
-  any redirect it triggered) without affecting a newer transition that
-  superseded it.
+  carrying `rejection`:
+  `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid` (missing
+  target state), `TransitionIgnored` (e.g. `{ supercede: false }` during an
+  in-flight transition), and `TransitionError` (hook/resolve failures, invalid
+  parameter values, and normalized non-`Rejection` errors). Core's
+  `defaultErrorHandler` is left untouched.
+- **Interruption** calls `abort()` on the in-flight transition that run started
+  (including any transition-hook redirect it triggered) without affecting a
+  newer transition that superseded it. Because `Transition.abort()` only flags
+  the transition, the abort takes effect at the transition's next hook boundary
+  (`pendingRef` and `router.globals.transition` keep it until the running hook
+  or resolve settles), while the interrupted fiber exits immediately. Redirects
+  returned by `onInvalid` handlers are not aborted on interruption.
 
 ```ts
 import { Effect } from 'effect';

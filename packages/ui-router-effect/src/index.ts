@@ -8,7 +8,6 @@ export {
   TransitionInvalid,
   TransitionSuperseded,
   type NavigationError,
-  type TransitionRejectionFields,
 } from './navigation.js';
 
 export { routeRef } from './route-ref.js';
