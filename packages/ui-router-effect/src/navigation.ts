@@ -51,7 +51,7 @@ const TransitionSupersededBase: new (args: {
   readonly _tag: 'TransitionSuperseded';
   /** The underlying `@uirouter/core` rejection. */
   readonly rejection: Rejection;
-} = /*#__PURE__*/ taggedTransitionError('TransitionSuperseded');
+} = taggedTransitionError('TransitionSuperseded');
 
 /**
  * The transition was superseded by a newer transition (`RejectType.SUPERSEDED`).
@@ -69,7 +69,7 @@ const TransitionAbortedBase: new (args: {
   readonly _tag: 'TransitionAborted';
   /** The underlying `@uirouter/core` rejection. */
   readonly rejection: Rejection;
-} = /*#__PURE__*/ taggedTransitionError('TransitionAborted');
+} = taggedTransitionError('TransitionAborted');
 
 /**
  * The transition was aborted by a hook returning `false`, by `transition.abort()`,
@@ -84,7 +84,7 @@ const TransitionInvalidBase: new (args: {
   readonly _tag: 'TransitionInvalid';
   /** The underlying `@uirouter/core` rejection. */
   readonly rejection: Rejection;
-} = /*#__PURE__*/ taggedTransitionError('TransitionInvalid');
+} = taggedTransitionError('TransitionInvalid');
 
 /**
  * The target state does not exist, or an `onInvalid` handler redirected to an
@@ -99,7 +99,7 @@ const TransitionIgnoredBase: new (args: {
   readonly _tag: 'TransitionIgnored';
   /** The underlying `@uirouter/core` rejection. */
   readonly rejection: Rejection;
-} = /*#__PURE__*/ taggedTransitionError('TransitionIgnored');
+} = taggedTransitionError('TransitionIgnored');
 
 /**
  * Core rejected the transition as ignored (`RejectType.IGNORED`), for example
@@ -120,7 +120,7 @@ const TransitionErrorBase: new (args: {
   readonly _tag: 'TransitionError';
   /** The underlying `@uirouter/core` rejection. */
   readonly rejection: Rejection;
-} = /*#__PURE__*/ taggedTransitionError('TransitionError');
+} = taggedTransitionError('TransitionError');
 
 /**
  * A resolve, transition hook, or `onInvalid` handler threw or rejected, or
@@ -273,7 +273,9 @@ function runTrackedTransition(
  * parameters (`'SameAsCurrent'`), `go` succeeds immediately with the current
  * settled snapshot; when it matches an already in-flight transition
  * (`'SameAsPending'`), `go` follows that pending transition and settles with
- * its snapshot or failure without aborting it on interruption.
+ * its snapshot or failure without aborting it on interruption. If that
+ * pending transition is replaced before core reports the ignore, `go`
+ * succeeds with the current snapshot.
  *
  * Rejections map to a tagged {@link NavigationError} per core `RejectType`,
  * with non-`Rejection` errors normalized to {@link TransitionError}.
@@ -284,7 +286,8 @@ function runTrackedTransition(
  * boundary (so `pendingRef` and `router.globals.transition` keep it until the
  * running hook or resolve settles). Redirects returned by `onInvalid` handlers
  * are not aborted on interruption (the fiber still exits immediately while the
- * redirected transition continues). Core's `defaultErrorHandler` is left
+ * redirected transition continues), and their success snapshot is read from
+ * the router when the redirect settles. Core's `defaultErrorHandler` is left
  * untouched.
  *
  * @example
