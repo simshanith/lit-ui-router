@@ -1,0 +1,27 @@
+{
+  "name": "xstate-routes-spike",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Feasibility spike: a pure-data XState machine projected onto @uirouter/core states",
+  "type": "module",
+  "scripts": {
+    "format:check:oxfmt": "oxfmt --check \"**/*.{ts,json,md}\"",
+    "format:oxfmt": "oxfmt \"**/*.{ts,json,md}\"",
+    "lint:oxlint": "oxlint .",
+    "test": "vitest run",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@uirouter/core": "catalog:",
+    "@uirouter/dsr": "catalog:",
+    "xstate": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@xstate/graph": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
