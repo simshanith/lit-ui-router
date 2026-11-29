@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { getByRole } from '@testing-library/dom';
 import { html, nothing, render } from 'lit';
 import { cache } from 'lit/directives/cache.js';
 import { PartInfo, PartType } from 'lit/directive.js';
@@ -975,6 +976,118 @@ describe('uiSrefActive directive', () => {
       expect(changes).toEqual([]);
       expect(homeLink.classList.contains('active')).toBe(false);
       expect(aboutLink.classList.contains('active')).toBe(true);
+    });
+
+    describe('when a stale `from` reaches the latest start', () => {
+      const slowerGate = { current: defer() };
+
+      const states: LitStateDeclaration[] = [
+        { name: 'home', url: '/home' },
+        { name: 'about', url: '/about' },
+        {
+          name: 'slower',
+          url: '/slower',
+          resolve: [
+            { token: 'gate', resolveFn: () => slowerGate.current.promise },
+          ],
+        },
+        { name: 'refused', url: '/refused', onEnter: () => false },
+      ];
+
+      const nav = () =>
+        html`<a
+            ${uiSref('home')}
+            ${uiSrefActive({ activeClasses: ['active'], exactClasses: [] })}
+            >Home</a
+          >
+          <a
+            ${uiSref('about')}
+            ${uiSrefActive({ activeClasses: ['active'], exactClasses: [] })}
+            >About</a
+          >`;
+
+      const link = (wrapper: HTMLElement, name: string) =>
+        getByRole<HTMLAnchorElement>(wrapper, 'link', { name });
+
+      async function mountNavAt(state: string): Promise<HTMLElement> {
+        slowerGate.current = defer();
+        const { wrapper } = await setupWithStates(states);
+        render(nav(), wrapper);
+        await tick(50);
+        await routerGo(router, state);
+        await tick(50);
+
+        return wrapper;
+      }
+
+      it('should settle on the router when a transition parked before its start aborts after another succeeded', async () => {
+        const wrapper = await mountNavAt('home');
+
+        const beforeGate = defer();
+        router.transitionService.onBefore(
+          { to: 'refused' },
+          () => beforeGate.promise,
+        );
+        router.stateService.defaultErrorHandler(() => {});
+        const aborted = router.stateService.go('refused');
+        await tick();
+        await routerGo(router, 'about');
+        await tick(50);
+
+        beforeGate.resolve();
+        await expect(aborted).rejects.toMatchObject({
+          type: RejectType.ABORTED,
+        });
+        await tick(50);
+        expect(router.stateService.is('about')).toBe(true);
+        expect(link(wrapper, 'Home').classList.contains('active')).toBe(false);
+        expect(link(wrapper, 'About').classList.contains('active')).toBe(true);
+      });
+
+      it('should read the router while a transition parked before its start is in flight', async () => {
+        const wrapper = await mountNavAt('home');
+
+        const beforeGate = defer();
+        router.transitionService.onBefore(
+          { to: 'slower' },
+          () => beforeGate.promise,
+        );
+        const parked = router.stateService.go('slower');
+        await tick();
+        await routerGo(router, 'about');
+        await tick(50);
+
+        beforeGate.resolve();
+        await tick(50);
+        expect(router.stateService.is('about')).toBe(true);
+        expect(router.globals.transition?.to().name).toBe('slower');
+        expect(link(wrapper, 'Home').classList.contains('active')).toBe(false);
+        expect(link(wrapper, 'About').classList.contains('active')).toBe(true);
+
+        slowerGate.current.resolve();
+        await parked;
+      });
+
+      it('should settle on the router when a transition issued from the last onFinish aborts', async () => {
+        const wrapper = await mountNavAt('home');
+
+        let aborted: Promise<unknown> | undefined;
+        router.transitionService.onFinish({ to: 'about' }, () => {
+          queueMicrotask(() => {
+            aborted = router.stateService.go('refused');
+          });
+        });
+        router.stateService.defaultErrorHandler(() => {});
+        await routerGo(router, 'about');
+
+        await expect(aborted).rejects.toMatchObject({
+          type: RejectType.ABORTED,
+        });
+        await tick(50);
+        expect(router.stateService.is('about')).toBe(true);
+        expect(link(wrapper, 'Home').classList.contains('active')).toBe(false);
+        expect(link(wrapper, 'About').classList.contains('active')).toBe(true);
+      });
     });
   });
 
