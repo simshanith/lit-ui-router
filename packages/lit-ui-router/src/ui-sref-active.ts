@@ -499,9 +499,8 @@ export class UiSrefActiveDirective extends AsyncDirective {
 
     if (this.uiRouter && this._firstUpdated) {
       this.doRender();
-    } else if (!this.uiRouter) {
-      // reached only past the awaited `firstUpdated` above, so the seek has
-      // run: the classes this update would have applied are never coming
+    } else if (!this.uiRouter && this._firstUpdated) {
+      // the seek has run and found nothing: the classes this update would have applied are never coming
       warnMissingRouter(
         element,
         `<${element.localName} uiSrefActive>`,

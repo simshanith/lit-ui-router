@@ -696,10 +696,19 @@ describe('uiSrefActive directive', () => {
             : nothing,
         )}`;
 
-      render(view(true, true), wrapper);
-      render(view(false, true), wrapper);
-      render(view(true, false), wrapper);
-      await tick(50);
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        render(view(true, true), wrapper);
+        render(view(false, true), wrapper);
+        render(view(true, false), wrapper);
+        await tick(50);
+
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
+
       const link = wrapper.querySelector('a')!;
 
       await routerGo(router, 'users');
