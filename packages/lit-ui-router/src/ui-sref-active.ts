@@ -485,8 +485,15 @@ export class UiSrefActiveDirective extends AsyncDirective {
     if (this.element !== element) {
       this.element = element;
       this._firstUpdated = false;
+      const connection = this._connection;
       // defer a microtask so the part's element is settled before first render
       await Promise.resolve();
+
+      // a disconnect in between hands the first arm to `reconnected`
+      if (connection !== this._connection) {
+        return;
+      }
+
       this.firstUpdated({ targetStates });
     }
 
@@ -675,12 +682,20 @@ export class UiSrefActiveDirective extends AsyncDirective {
     const listening = !this._lastTargetStates && !this.state;
 
     const retained = listening
-      ? [...this.targetStates].filter((target) => this.uiSrefs.has(target))
+      ? [...this.targetStates].filter(
+          (target) => this.uiSrefs.get(target)?.isConnected,
+        )
       : [];
 
     this.firstUpdated({ targetStates: this._lastTargetStates });
 
     retained.forEach((targetState) => this.targetStates.add(targetState));
+
+    // the first arm's deferred render skips an element left with no target
+    if (!this.targetStates.size) {
+      this.onStatesChanged();
+    }
+
     // whatever is in flight either started, or was let go, while disconnected
     const inFlight = this.uiRouter?.globals.transition;
 
