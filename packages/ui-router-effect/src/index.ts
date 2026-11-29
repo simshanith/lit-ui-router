@@ -25,3 +25,5 @@ export {
 } from '@repo/transition-status';
 
 export { type RouteTypes, type TypedRouteSnapshot } from './route-types.js';
+
+export { stateScope, type StateScopeOptions } from './state-scope.js';
