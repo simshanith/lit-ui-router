@@ -16,6 +16,7 @@ const nodeSpecs = ['src/specs/compose-navigate-url.spec.ts'];
 // need a real browser, and those are the specs listed here.
 const browserOnlySpecs = [
   'src/specs/index.spec.ts',
+  'src/specs/navigation-guard-probe.spec.ts',
   'src/specs/url-shape.spec.ts',
 ];
 
