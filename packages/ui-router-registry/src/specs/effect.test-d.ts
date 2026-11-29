@@ -3,8 +3,12 @@
 // registry.test-d.ts, in the same program.
 import { Effect, SubscriptionRef } from 'effect';
 import type { RawParams, StateDeclaration, UIRouter } from '@uirouter/core';
-import { routeRef, snapshotRoute } from 'ui-router-effect';
-import type { RouteTypes, TypedRouteSnapshot } from 'ui-router-effect';
+import { go, routeRef, snapshotRoute } from 'ui-router-effect';
+import type {
+  NavigationError,
+  RouteTypes,
+  TypedRouteSnapshot,
+} from 'ui-router-effect';
 
 import type { RegisteredRouteTypes, StateName } from '../index.js';
 import type {} from '../effect.js';
@@ -54,6 +58,30 @@ if (snapshot.includes('messages.list')) {
 
 // Globs still answer, without narrowing.
 accepts<boolean>(snapshot.includes('contacts.**'));
+
+// -- go -----------------------------------------------------------------------
+
+const nav = go(router, 'compose');
+
+accepts<Effect.Effect<RegisteredRouteTypes['snapshot'], NavigationError>>(nav);
+
+nav.pipe(
+  Effect.map((settled) => {
+    accepts<StateName | undefined>(settled.current?.name);
+
+    // @ts-expect-error a misspelled state name
+    settled.includes('mesages');
+
+    if (settled.includes('compose')) {
+      accepts<Draft>(settled.params.draft);
+      accepts<'compose'>(settled.current.name);
+      // @ts-expect-error a wrong param type: the draft isn't a string
+      accepts<string>(settled.params.draft);
+    }
+
+    return settled;
+  }),
+);
 
 // -- snapshotRoute stays loose ------------------------------------------------
 

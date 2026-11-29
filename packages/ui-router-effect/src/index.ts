@@ -1,5 +1,16 @@
 export { errorRef, pendingRef } from './transition-refs.js';
 
+export {
+  go,
+  TransitionAborted,
+  TransitionError,
+  TransitionIgnored,
+  TransitionInvalid,
+  TransitionSuperseded,
+  type NavigationError,
+  type TransitionRejectionFields,
+} from './navigation.js';
+
 export { routeRef, type RouteRefRouter } from './route-ref.js';
 
 export type {
