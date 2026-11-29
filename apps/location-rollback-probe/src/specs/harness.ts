@@ -11,6 +11,7 @@ import {
 import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
 
 import { locationRollbackPlugin } from '../location-rollback.js';
+import { rollbackPushStatePlugin } from '../rollback-push-state.js';
 
 export type Install = (router: UIRouter) => void;
 
@@ -59,6 +60,13 @@ export const navigationWrapped: Variant = {
   core: false,
   api: 'navigation',
   supersedes: true,
+};
+
+export const patchedCore: Variant = {
+  name: 'patched core + rollback push-state service',
+  install: (router) => router.plugin(rollbackPushStatePlugin),
+  core: false,
+  api: 'history',
 };
 
 export const memoryVariant: Variant = {

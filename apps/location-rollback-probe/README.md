@@ -7,10 +7,11 @@ handler). A rejected back turns history `[A, B]` into `[B, B]`, and a rejected
 push leaves a duplicate `[A, A]`. This workspace compares three ways to fix
 that here without waiting on upstream.
 
-| Route          | Where                                                              | Spec file                                                                                         |
-| -------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| Wrapper        | [`src/location-rollback.ts`](src/location-rollback.ts)             | `push-state-wrapped.spec.ts`, `navigation-wrapped.spec.ts`, `memory.spec.ts`, `app-state.spec.ts` |
-| Baseline (bug) | unwrapped `pushStateLocationPlugin` and `navigationLocationPlugin` | `push-state.spec.ts`, `navigation.spec.ts` (`it.fails`)                                           |
+| Route          | Where                                                                                              | Spec file                                                                                         |
+| -------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Wrapper        | [`src/location-rollback.ts`](src/location-rollback.ts)                                             | `push-state-wrapped.spec.ts`, `navigation-wrapped.spec.ts`, `memory.spec.ts`, `app-state.spec.ts` |
+| Core patch     | `patches/@uirouter__core@6.1.2.patch` + [`src/rollback-push-state.ts`](src/rollback-push-state.ts) | `patched-core.spec.ts`                                                                            |
+| Baseline (bug) | unwrapped `pushStateLocationPlugin` and `navigationLocationPlugin`                                 | `push-state.spec.ts`, `navigation.spec.ts` (`it.fails`)                                           |
 
 Every spec runs in Chromium, Firefox and WebKit through vitest browser mode.
 `test` runs Chromium; `test:engines` runs Firefox and WebKit. Each variant has

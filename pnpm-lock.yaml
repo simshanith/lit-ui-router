@@ -729,6 +729,7 @@ patchedDependencies:
   '@api-viewer/docs': c6c7a1ebb74597e0dd7dc19971feaf6f3db19f2f05b57efc350682d93a412098
   '@api-viewer/tabs': efaf5cff6c9c2374e2b5cb22f9f886d43efec2cbd201e743a638bbe1f989b83e
   '@distilled.cloud/cloudflare': b890624e35e2eaa442b888a4c76d63f3ddbc17b7e927a852a89f675872620c80
+  '@uirouter/core@6.1.2': 7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3
   '@uirouter/visualizer': 74bfbc33376d1b01d6d2cc8f661de8c05ee57615c8ee376ff5a5af7ce2cc42df
   eslint-plugin-pnpm: 021497402f3f31eb4769042dfd83624734afae69141909bd2f1396a7fec03d6a
   lit-dialog: 37ea59e3d9469863602cc50f6df73c8ed55814caae1f875ac8f0fa9e45d65a37
@@ -841,7 +842,7 @@ importers:
     dependencies:
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       ui-router-navigation-location-plugin:
         specifier: catalog:workspace
         version: link:../../packages/navigation-location-plugin
@@ -912,7 +913,7 @@ importers:
     dependencies:
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -967,7 +968,7 @@ importers:
     dependencies:
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -1025,7 +1026,7 @@ importers:
         version: 0.3.0
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -1080,7 +1081,7 @@ importers:
     dependencies:
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -1175,16 +1176,16 @@ importers:
         version: 3.1.1(@opentelemetry/api@1.10.0)
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/dsr':
         specifier: 'catalog:'
-        version: 1.2.0(@uirouter/core@6.1.2)
+        version: 1.2.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))
       '@uirouter/sticky-states':
         specifier: 'catalog:'
-        version: 1.5.1(@uirouter/core@6.1.2)
+        version: 1.5.1(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))
       '@uirouter/visualizer':
         specifier: 'catalog:'
-        version: 7.2.1(patch_hash=74bfbc33376d1b01d6d2cc8f661de8c05ee57615c8ee376ff5a5af7ce2cc42df)(@uirouter/core@6.1.2)
+        version: 7.2.1(patch_hash=74bfbc33376d1b01d6d2cc8f661de8c05ee57615c8ee376ff5a5af7ce2cc42df)(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -1382,7 +1383,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -1475,7 +1476,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -1505,7 +1506,7 @@ importers:
         version: link:../lit-ui-router
       lit-ui-router-floor:
         specifier: catalog:peerFloorEffect
-        version: lit-ui-router@1.16.0(@uirouter/core@6.1.2)(lit@3.3.3)
+        version: lit-ui-router@1.16.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))(lit@3.3.3)
       oxfmt:
         specifier: 'catalog:'
         version: 0.80.0
@@ -1577,7 +1578,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -1598,7 +1599,7 @@ importers:
         version: link:../lit-ui-router
       lit-ui-router-floor:
         specifier: catalog:peerFloorMobx
-        version: lit-ui-router@1.16.0(@uirouter/core@6.1.2)(lit@3.3.3)
+        version: lit-ui-router@1.16.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))(lit@3.3.3)
       mobx:
         specifier: 'catalog:'
         version: 7.1.7
@@ -1676,7 +1677,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -1697,7 +1698,7 @@ importers:
         version: link:../lit-ui-router
       lit-ui-router-floor:
         specifier: catalog:peerFloorSignals
-        version: lit-ui-router@1.16.0(@uirouter/core@6.1.2)(lit@3.3.3)
+        version: lit-ui-router@1.16.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))(lit@3.3.3)
       oxfmt:
         specifier: 'catalog:'
         version: 0.80.0
@@ -1797,7 +1798,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -1815,7 +1816,7 @@ importers:
         version: link:../lit-ui-router
       lit-ui-router-floor:
         specifier: catalog:peerFloorSsr
-        version: lit-ui-router@1.20.0(@uirouter/core@6.1.2)(lit@3.3.3)
+        version: lit-ui-router@1.20.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))(lit@3.3.3)
       oxfmt:
         specifier: 'catalog:'
         version: 0.80.0
@@ -1848,7 +1849,7 @@ importers:
         version: link:../ui-router-server
       ui-router-server-floor:
         specifier: catalog:peerFloorSsr
-        version: ui-router-server@0.11.0(@uirouter/core@6.1.2)(hono@4.13.21)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: ui-router-server@0.11.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))(hono@4.13.21)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vite:
         specifier: 'catalog:'
         version: 8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -1887,7 +1888,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -1968,7 +1969,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
@@ -1992,7 +1993,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
@@ -2016,7 +2017,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
@@ -2043,7 +2044,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
@@ -2113,7 +2114,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -2212,7 +2213,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -2290,7 +2291,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -2380,7 +2381,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -2443,7 +2444,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -2555,7 +2556,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -2642,7 +2643,7 @@ importers:
         version: 24.19.2
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
@@ -2990,7 +2991,7 @@ importers:
         version: 1.0.7
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       effect:
         specifier: 'catalog:'
         version: 4.1.5
@@ -3752,7 +3753,7 @@ importers:
         version: 1.0.0(@pierre/theme@2.0.0)(@shikijs/themes@4.5.0)(shiki@4.5.0)
       '@uirouter/core':
         specifier: 'catalog:'
-        version: 6.1.2
+        version: 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       '@www/release-diffs.lit-ui-router.dev':
         specifier: catalog:workspace
         version: link:../release-diffs.lit-ui-router.dev
@@ -13482,19 +13483,19 @@ snapshots:
 
   '@uirouter/core@6.0.8': {}
 
-  '@uirouter/core@6.1.2': {}
+  '@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)': {}
 
-  '@uirouter/dsr@1.2.0(@uirouter/core@6.1.2)':
+  '@uirouter/dsr@1.2.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))':
     dependencies:
-      '@uirouter/core': 6.1.2
+      '@uirouter/core': 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
 
-  '@uirouter/sticky-states@1.5.1(@uirouter/core@6.1.2)':
+  '@uirouter/sticky-states@1.5.1(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))':
     dependencies:
-      '@uirouter/core': 6.1.2
+      '@uirouter/core': 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
 
-  '@uirouter/visualizer@7.2.1(patch_hash=74bfbc33376d1b01d6d2cc8f661de8c05ee57615c8ee376ff5a5af7ce2cc42df)(@uirouter/core@6.1.2)':
+  '@uirouter/visualizer@7.2.1(patch_hash=74bfbc33376d1b01d6d2cc8f661de8c05ee57615c8ee376ff5a5af7ce2cc42df)(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))':
     dependencies:
-      '@uirouter/core': 6.1.2
+      '@uirouter/core': 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       d3-hierarchy: 2.0.0
       d3-interpolate: 1.4.0
       preact: 10.4.8
@@ -15421,16 +15422,16 @@ snapshots:
     dependencies:
       '@types/trusted-types': 2.0.7
 
-  lit-ui-router@1.16.0(@uirouter/core@6.1.2)(lit@3.3.3):
+  lit-ui-router@1.16.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))(lit@3.3.3):
     dependencies:
       '@oxc-project/runtime': 0.160.0
-      '@uirouter/core': 6.1.2
+      '@uirouter/core': 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       lit: 3.3.3
 
-  lit-ui-router@1.20.0(@uirouter/core@6.1.2)(lit@3.3.3):
+  lit-ui-router@1.20.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))(lit@3.3.3):
     dependencies:
       '@oxc-project/runtime': 0.160.0
-      '@uirouter/core': 6.1.2
+      '@uirouter/core': 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       lit: 3.3.3
 
   lit@2.8.0:
@@ -17160,11 +17161,11 @@ snapshots:
 
   uc.micro@2.1.0: {}
 
-  ui-router-server@0.11.0(@uirouter/core@6.1.2)(hono@4.13.21)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  ui-router-server@0.11.0(@uirouter/core@6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3))(hono@4.13.21)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       escape-html: 1.0.3
     optionalDependencies:
-      '@uirouter/core': 6.1.2
+      '@uirouter/core': 6.1.2(patch_hash=7a8fae4072d11b30919dfaa817e64ae3845b135760ac82b7146412c860b37ed3)
       hono: 4.13.21
       vite: 8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
