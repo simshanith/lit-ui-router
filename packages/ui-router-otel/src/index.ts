@@ -10,6 +10,7 @@ export {
 } from './processor.ts';
 
 export type {
+  Redaction,
   SpanAttributeValue,
   SpanRecord,
 } from '@repo/router-events/schema';
