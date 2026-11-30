@@ -56,6 +56,7 @@
         // otherwise hashes every installed dependency's manifest too
         "!$TURBO_ROOT$/**/node_modules/**",
         "!$TURBO_ROOT$/**/client_modules/**",
+        "!$TURBO_ROOT$/**/.parcel-cache/**",
         "!$TURBO_ROOT$/**/.vitepress/cache/**",
         "!$TURBO_ROOT$/.claude/**",
         "$TURBO_ROOT$/pnpm-workspace.yaml",

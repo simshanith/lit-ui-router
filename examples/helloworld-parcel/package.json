@@ -1,0 +1,36 @@
+{
+  "name": "lit-ui-router-tutorial-helloworld-parcel",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.js",
+    "dev": "parcel index.html --dist-dir .parcel-cache/dev",
+    "preview": "serve --no-clipboard dist"
+  },
+  "dependencies": {
+    "@uirouter/core": "^6.1.2",
+    "lit": "^3.3.3",
+    "lit-ui-router": "^1.20.1"
+  },
+  "devDependencies": {
+    "parcel": "^2.16.4",
+    "serve": "^14.2.8",
+    "typescript": "^7.0.2"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "npm",
+      "onFail": "warn"
+    }
+  },
+  "@parcel/resolver-default": {
+    "packageExports": true
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "@swc/core": false,
+    "lmdb": false,
+    "msgpackr-extract": false
+  }
+}

@@ -71,6 +71,14 @@ export const EXAMPLES = {
     height: '190px',
     file: 'public/main.js',
   },
+  'helloworld-parcel': {
+    title: 'Hello World (Parcel)',
+    summary:
+      "The same starter built and served by [Parcel] instead of Vite: no config file, with Lit's decorators compiled as `tsconfig.json` asks",
+    links: [{ label: 'Parcel', href: 'https://parceljs.org' }],
+    height: '190px',
+    file: 'src/main.ts',
+  },
   'features-tour': {
     title: 'Features Tour',
     summary:

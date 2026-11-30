@@ -32,6 +32,7 @@ export default defineConfig(
     '**/coverage/**',
     '**/node_modules/**',
     '**/client_modules/**',
+    '**/.parcel-cache/**',
     '**/.vitepress/cache/**',
     '**/.claude/**',
     // this example ships its own eslint.config.js, which ESLint resolves ahead
