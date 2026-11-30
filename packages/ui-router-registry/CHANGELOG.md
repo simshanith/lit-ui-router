@@ -2,6 +2,38 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.5.0 (2026-11-30)
+
+<!-- notes-through: 4b155c8f9b32163b0a65682720b7310b1f8a6eab -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** a param whose default is a function returning null now
+  reads back, and takes, null as core does.
+* **ui-router-registry:** ResolvedParamsOf (and the reactive packages' narrowed
+  snapshot.params) for a state that redeclares an ancestor's param now types it
+  as the state's own declaration instead of the intersection of all of them.
+* **ui-router-registry:** type auto-mode query params as a value or an array ([#2472](https://github.com/simshanith/lit-ui-router/issues/2472))
+
+### Features
+
+* **ui-router-registry:** type auto-mode query params as a value or an array ([#2472](https://github.com/simshanith/lit-ui-router/issues/2472)) ([9c12f3b](https://github.com/simshanith/lit-ui-router/commit/9c12f3b983d574bf2f5a203cb57e410f49669475)), closes [#2392](https://github.com/simshanith/lit-ui-router/issues/2392)
+
+### Bug Fixes
+
+* **ui-router-registry:** read a redeclared param back as its nearest declaration ([#2481](https://github.com/simshanith/lit-ui-router/issues/2481)) ([4b155c8](https://github.com/simshanith/lit-ui-router/commit/4b155c8f9b32163b0a65682720b7310b1f8a6eab)), closes [#2475](https://github.com/simshanith/lit-ui-router/issues/2475)
+* **ui-router-registry:** type an empty array path param as undefined on read-back ([#2421](https://github.com/simshanith/lit-ui-router/issues/2421)) ([4e5a730](https://github.com/simshanith/lit-ui-router/commit/4e5a7309d46322591edf15076da8eae9cd807f8d))
+* **ui-router-registry:** type null for a default function that returns null ([#2478](https://github.com/simshanith/lit-ui-router/issues/2478)) ([cff3737](https://github.com/simshanith/lit-ui-router/commit/cff3737a1e9d798b7c66e07ddbe1a7ceb10594e4))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **www:** build the ui-router-registry page from its README ([#2374](https://github.com/simshanith/lit-ui-router/pull/2374))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.5.0/) · [Diff from 0.4.2](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.4.2...0.5.0/)
+
 ## 0.4.2 (2026-11-22)
 
 ### Bug Fixes
