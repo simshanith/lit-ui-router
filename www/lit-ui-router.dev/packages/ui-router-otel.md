@@ -220,6 +220,7 @@ The Performance track is written from the devtools' recorded events and holds no
 
 ## Further reading
 
+- [Tracing Transitions](/guides/tracing) — wiring `OtelPlugin` to a tracer provider, privacy and param redaction, active spans across async work, and shipping to an OTLP backend or the devtools Timeline
 - [API reference](/reference/ui-router-otel/)
 - [Releases](/releases/ui-router-otel/){target="_self"} — every version, newest first, with its release notes
 - [OpenTelemetry — JavaScript](https://opentelemetry.io/docs/languages/js/)
