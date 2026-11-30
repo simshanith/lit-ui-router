@@ -9,6 +9,7 @@ import {
   Layer,
   Logger,
   LogLevel,
+  Option,
   Scope,
   SubscriptionRef,
   Tracer,
@@ -137,8 +138,24 @@ function makeTestLogger() {
 
 interface RecordedSpan {
   readonly name: string;
+  readonly parentName: string | undefined;
   ended: boolean;
   ok: boolean | undefined;
+}
+
+function readParentName(
+  parent:
+    | Option.Option<{ readonly name?: string }>
+    | { readonly name?: string }
+    | undefined,
+): string | undefined {
+  if (!parent) return undefined;
+
+  if (Option.isOption(parent)) {
+    return Option.isSome(parent) ? parent.value.name : undefined;
+  }
+
+  return parent.name;
 }
 
 type FakeSpanNodes =
@@ -176,7 +193,13 @@ function makeTestTracer() {
     const startTime: bigint = isEffect3 ? rest[3] : first.startTime;
     const kind = isEffect3 ? rest[4] : first.kind;
 
-    const record: RecordedSpan = { name, ended: false, ok: undefined };
+    const record: RecordedSpan = {
+      name,
+      parentName: readParentName(parent),
+      ended: false,
+      ok: undefined,
+    };
+
     spans.push(record);
 
     return FakeSpanNodes.Span({
@@ -587,6 +610,49 @@ describe('transition hooks', () => {
     expect(ownAbortCalled).toBe(1);
     expect(targetTransition!.abort).toBe(customAbort);
 
+    // A later wrapper installed on transition.abort is left intact when cleaning up,
+    // and an abort wrapper that skips setting _aborted does not cancel the hook.
+    const router2 = createRouter();
+    const started2 = makeSignal();
+    const release2 = makeSignal();
+    let trans2: Transition | undefined;
+    let wrappedOriginal = 0;
+
+    router2.transitionService.onCreate({}, (t) => {
+      t.abort = () => {
+        wrappedOriginal += 1;
+      };
+    });
+
+    const reg2 = openScope();
+
+    await reg2.run(
+      onEnter(router2, { entering: 'a' }, (t) =>
+        Effect.gen(function* () {
+          trans2 = t;
+          yield* started2.trigger;
+          yield* Effect.promise(() => release2.wait());
+        }),
+      ),
+    );
+
+    const nav2 = router2.stateService.go('a');
+    await started2.wait();
+
+    // Calling abort when underlying abort does not mark _aborted leaves the hook running.
+    trans2!.abort();
+    expect(wrappedOriginal).toBe(1);
+
+    const wrapped = trans2!.abort;
+
+    const laterWrapper = () => wrapped.call(trans2!);
+    trans2!.abort = laterWrapper;
+
+    await Effect.runPromise(release2.trigger);
+    await nav2;
+    expect(trans2!.abort).toBe(laterWrapper);
+
+    await reg2.close();
     await reg.close();
   });
 
@@ -958,9 +1024,9 @@ describe('transition hooks', () => {
     ).rejects.toMatchObject({ type: RejectType.ERROR });
 
     expect(spans).toEqual([
-      { name: 'guard-b', ended: true, ok: true },
-      { name: 'guard-b', ended: true, ok: true },
-      { name: 'guard-b', ended: true, ok: false },
+      { name: 'guard-b', parentName: undefined, ended: true, ok: true },
+      { name: 'guard-b', parentName: undefined, ended: true, ok: true },
+      { name: 'guard-b', parentName: undefined, ended: true, ok: false },
     ]);
 
     await reg.close();
@@ -1049,5 +1115,251 @@ describe('transition hooks', () => {
     } finally {
       process.off('unhandledRejection', onUnhandled);
     }
+  });
+
+  it('does not supersede a newer transition still in onBefore when an older transition starts', async () => {
+    const router = createRouter();
+    const enteredA = makeSignal();
+    const enteredB = makeSignal();
+    const gateA = makeSignal();
+    const gateB = makeSignal();
+    const reg = openScope();
+
+    await reg.run(
+      onBefore(router, {}, (t) => {
+        if (t.to().name === 'a') {
+          return Effect.gen(function* () {
+            yield* enteredA.trigger;
+            yield* Effect.promise(() => gateA.wait());
+          });
+        }
+
+        return Effect.gen(function* () {
+          yield* enteredB.trigger;
+          yield* Effect.promise(() => gateB.wait());
+        });
+      }),
+    );
+
+    const first = router.stateService.go('a');
+    const second = router.stateService.go('b', { id: '1' });
+
+    await enteredA.wait();
+    await enteredB.wait();
+
+    // Older transition finishes onBefore first; newer transition in onBefore must survive.
+    await Effect.runPromise(gateA.trigger);
+    await first;
+    expect(router.globals.current.name).toBe('a');
+
+    await Effect.runPromise(gateB.trigger);
+    await second;
+    expect(router.globals.current.name).toBe('b');
+
+    await reg.close();
+  });
+
+  it('supersedes a newer transition already in RUN if an older transition starts after it', async () => {
+    const router = createRouter();
+    const plainBeforeGate = makeSignal();
+    const enteredRunB = makeSignal();
+    const finalizedB = makeSignal();
+    const reg = openScope();
+
+    router.transitionService.onBefore({ to: 'a' }, () =>
+      plainBeforeGate.wait(),
+    );
+
+    await reg.run(
+      onEnter(router, { entering: 'b' }, () =>
+        Effect.gen(function* () {
+          yield* enteredRunB.trigger;
+          yield* Effect.never;
+        }).pipe(Effect.ensuring(finalizedB.trigger)),
+      ),
+    );
+
+    const older = router.stateService.go('a');
+    const newer = router.stateService.go('b', { id: '1' });
+
+    await enteredRunB.wait();
+    await Effect.runPromise(plainBeforeGate.trigger);
+
+    await finalizedB.wait();
+    await expect(newer).rejects.toMatchObject({ type: RejectType.SUPERSEDED });
+    await older;
+    expect(router.globals.current.name).toBe('a');
+
+    await reg.close();
+  });
+
+  it('settles promptly on supersede and transition.abort() without waiting for hook finalizers', async () => {
+    const router = createRouter();
+    const started = makeSignal();
+    const finStarted = makeSignal();
+    const finGate = makeSignal();
+    const finDoneSignal = makeSignal();
+    let finDone = false;
+    const reg = openScope();
+
+    await reg.run(
+      onBefore(router, { to: 'a' }, () =>
+        Effect.gen(function* () {
+          yield* started.trigger;
+          yield* Effect.never;
+        }).pipe(
+          Effect.ensuring(
+            Effect.gen(function* () {
+              yield* finStarted.trigger;
+              yield* Effect.promise(() => finGate.wait());
+              finDone = true;
+              yield* finDoneSignal.trigger;
+            }),
+          ),
+        ),
+      ),
+    );
+
+    try {
+      const first = router.stateService.go('a');
+      await started.wait();
+
+      const second = router.stateService.go('b', { id: '1' });
+      await expect(first).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await second;
+      expect(finDone).toBe(false);
+
+      await finStarted.wait();
+      await Effect.runPromise(finGate.trigger);
+      await finDoneSignal.wait();
+      expect(finDone).toBe(true);
+    } finally {
+      await Effect.runPromise(finGate.trigger);
+      await reg.close();
+    }
+
+    const router2 = createRouter();
+    const started2 = makeSignal();
+    const abortFinGate = makeSignal();
+    const reg2 = openScope();
+
+    await reg2.run(
+      onBefore(router2, { to: 'a' }, () =>
+        Effect.gen(function* () {
+          yield* started2.trigger;
+          yield* Effect.never;
+        }).pipe(Effect.ensuring(Effect.promise(() => abortFinGate.wait()))),
+      ),
+    );
+
+    try {
+      const nav = router2.stateService.go('a');
+      await started2.wait();
+      nav.transition.abort();
+      await expect(nav).rejects.toMatchObject({ type: RejectType.ABORTED });
+    } finally {
+      await Effect.runPromise(abortFinGate.trigger);
+      await reg2.close();
+    }
+  });
+
+  it('strips the registration parent span so hook fibers do not inherit it', async () => {
+    const router = createRouter();
+    const { spans, tracer } = makeTestTracer();
+    const reg = openScope();
+    const successDone = makeSignal();
+    let beforeSpanPresent: boolean | undefined;
+    let successSpanPresent: boolean | undefined;
+
+    await reg.run(
+      Effect.all([
+        onBefore(router, { to: 'a' }, () =>
+          Effect.gen(function* () {
+            const exit = yield* Effect.exit(Effect.currentSpan);
+            beforeSpanPresent = Exit.isSuccess(exit);
+            yield* Effect.void.pipe(Effect.withSpan('hook-before'));
+          }),
+        ),
+        onSuccess(router, { to: 'a' }, () =>
+          Effect.gen(function* () {
+            const exit = yield* Effect.exit(Effect.currentSpan);
+            successSpanPresent = Exit.isSuccess(exit);
+            yield* Effect.void.pipe(Effect.withSpan('hook-success'));
+            yield* successDone.trigger;
+          }),
+        ),
+      ]).pipe(Effect.withSpan('registration'), Effect.withTracer(tracer)),
+    );
+
+    await routerGo(router, 'a');
+    await successDone.wait();
+
+    expect(beforeSpanPresent).toBe(false);
+    expect(successSpanPresent).toBe(false);
+    expect(spans).toEqual([
+      { name: 'registration', parentName: undefined, ended: true, ok: true },
+      { name: 'hook-before', parentName: undefined, ended: true, ok: true },
+      { name: 'hook-success', parentName: undefined, ended: true, ok: true },
+    ]);
+
+    await reg.close();
+  });
+
+  it('handles synchronous scope close inside a hook and re-entrant cancellation across sibling tasks', async () => {
+    const router = createRouter();
+    const reg = openScope();
+
+    await reg.run(
+      onBefore(router, { to: 'a' }, () =>
+        Effect.sync(() => {
+          Effect.runSync(Scope.close(reg.scope, Exit.void));
+        }),
+      ),
+    );
+
+    await expect(router.stateService.go('a')).rejects.toMatchObject({
+      type: RejectType.ABORTED,
+    });
+
+    // Two concurrent tasks in the same registration where cancelling the first synchronously aborts the second.
+    const router2 = createRouter();
+    const started1 = makeSignal();
+    const started2 = makeSignal();
+    let trans2: Transition | undefined;
+    const reg2 = openScope();
+
+    await reg2.run(
+      onBefore(router2, {}, (t) =>
+        t.to().name === 'a'
+          ? Effect.gen(function* () {
+              yield* started1.trigger;
+              yield* Effect.never;
+            }).pipe(
+              Effect.onInterrupt(() =>
+                Effect.sync(() => {
+                  trans2?.abort();
+                }),
+              ),
+            )
+          : Effect.gen(function* () {
+              trans2 = t;
+              yield* started2.trigger;
+              yield* Effect.never;
+            }),
+      ),
+    );
+
+    const nav1 = router2.stateService.go('a');
+    const nav2 = router2.stateService.go('b', { id: '1' });
+    await started1.wait();
+    await started2.wait();
+
+    router2.dispose();
+    await expect(nav1).rejects.toMatchObject({ type: RejectType.ABORTED });
+    await expect(nav2).rejects.toMatchObject({ type: RejectType.ABORTED });
+
+    await reg2.close();
   });
 });
