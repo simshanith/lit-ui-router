@@ -166,6 +166,12 @@ export const buildSteps = (
   ['npx', ['turbo', `${site.packageName}#build`]],
 ];
 
+// The image's home and /tmp each sit under a dir other users can write, so @swc/core 1.16.12+ (Parcel's, in examples/helloworld-parcel) refuses every cache root for its native addon.
+const BUILD_ENV = {
+  ...process.env,
+  SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK: '1',
+};
+
 const main = (argv: readonly string[]): void => {
   const resolved = siteFromArgs(workspaceRoot, argv);
 
@@ -193,7 +199,11 @@ const main = (argv: readonly string[]): void => {
     `${npmPrefix}/bin`,
     resolved.site,
   )) {
-    execFileSync(command, [...args], { stdio: 'inherit', cwd: workspaceRoot });
+    execFileSync(command, [...args], {
+      stdio: 'inherit',
+      cwd: workspaceRoot,
+      env: BUILD_ENV,
+    });
   }
 };
 

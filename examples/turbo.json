@@ -41,7 +41,9 @@
         "*/tsconfig.json",
         "*/vite.config.ts"
       ],
-      "outputs": ["*/dist/**"]
+      "outputs": ["*/dist/**"],
+      // set by tools/workers-builds/cloudflare-build.ts for helloworld-parcel's @swc/core
+      "passThroughEnv": ["SWC_NATIVE_BINDING_CACHE_SKIP_SECURITY_CHECK"]
     }
   }
 }
