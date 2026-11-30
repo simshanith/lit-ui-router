@@ -248,8 +248,8 @@ catalogs:
       specifier: ^3.1.0
       version: 3.1.0
     everystate:
-      specifier: ^0.4.1
-      version: 0.4.1
+      specifier: ^0.4.3
+      version: 0.4.3
     fast-xml-parser:
       specifier: ^5.12.1
       version: 5.12.1
@@ -1868,7 +1868,7 @@ importers:
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
       everystate:
         specifier: 'catalog:'
-        version: 0.4.1
+        version: 0.4.3
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
@@ -8259,8 +8259,8 @@ packages:
     resolution: {integrity: sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ==}
     engines: {node: '>=6'}
 
-  everystate@0.4.1:
-    resolution: {integrity: sha512-edqnujHaz9iTzuFskCa3IiU2evgh/dMnwkQofnW9rZ3tr7VYN7LGzHOxszPKD0MSr+VK1ssKDe4csHRNy8q64w==}
+  everystate@0.4.3:
+    resolution: {integrity: sha512-zG2jpVd194+ZAItfGB7wwMhJmUwHD32QBIZpa1rTS/hBhr1L+Do/69l+g4lu0VyPQ9rz6t4lSMF3G7tt+4SK8g==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -14706,7 +14706,7 @@ snapshots:
 
   event-target-shim@5.0.1: {}
 
-  everystate@0.4.1: {}
+  everystate@0.4.3: {}
 
   execa@5.1.1:
     dependencies:
