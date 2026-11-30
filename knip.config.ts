@@ -1,4 +1,4 @@
-import { globSync } from 'node:fs';
+import { existsSync, globSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { KnipConfiguration, WorkspaceProjectConfig } from 'knip';
@@ -31,7 +31,7 @@ function targetPaths(target: ExportsTarget): string[] {
  * The src/ files a manifest's dist/ exports compile from. knip maps dist/ back
  * to src/ only through a tsconfig `outDir`, and tsc emits nothing here.
  */
-function distSourceEntries(manifest: PackageManifest): string[] {
+function distSourceEntries(dir: string, manifest: PackageManifest): string[] {
   const entries = new Set<string>();
 
   for (const target of targetPaths(manifest.exports ?? null)) {
@@ -42,7 +42,10 @@ function distSourceEntries(manifest: PackageManifest): string[] {
     if (!EMITTED_EXTENSION.test(target)) continue;
 
     const stem = target.replace(DIST_TARGET, '').replace(EMITTED_EXTENSION, '');
-    entries.add(`src/${stem}.ts`);
+    const source = `src/${stem}.ts`;
+
+    // a dist/ tree copied from a dependency, not emitted, has no src/ file
+    if (existsSync(join(dir, source))) entries.add(source);
   }
 
   return [...entries];
@@ -148,6 +151,10 @@ const workspaces = {
     entry: ['src/steps/*.pnpmfile.mjs'],
   },
   'tools/shared': { entry: ['src/**/*.test-d.ts'] },
+  'tools/uirouter-core-patched': {
+    // build.ts copies it by path through createRequire(), which knip does not follow
+    ignoreDependencies: ['@uirouter/core'],
+  },
   'tools/workers-builds': {
     // run by path from the member's mise.toml, which knip does not read
     entry: ['preview-deployment.ts'],
@@ -186,7 +193,7 @@ export default async function config(): Promise<KnipConfiguration> {
     if (isRootMember(member) || !member.manifest) continue;
 
     const derived = [
-      ...distSourceEntries(member.manifest),
+      ...distSourceEntries(join(workspaceRoot, member.dir), member.manifest),
       ...typeTestEntries(join(workspaceRoot, member.dir)),
     ];
 

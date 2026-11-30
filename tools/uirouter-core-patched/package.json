@@ -1,0 +1,27 @@
+{
+  "name": "@tools/uirouter-core-patched",
+  "version": "0.0.1",
+  "private": true,
+  "description": "A copy of @uirouter/core with rollback.patch applied, installed beside stock core for the location-rollback probe",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/lib-esm/index.d.ts",
+      "default": "./dist/lib-esm/index.js"
+    }
+  },
+  "scripts": {
+    "build:types": "node src/build.ts",
+    "format:check:oxfmt": "oxfmt --check \"**/*.{ts,json,md}\"",
+    "format:oxfmt": "oxfmt \"**/*.{ts,json,md}\"",
+    "lint:oxlint": "oxlint .",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@uirouter/core": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

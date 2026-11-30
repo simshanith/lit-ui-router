@@ -258,6 +258,7 @@ catalogs:
     '@tools/release-ledger': workspace:*
     '@tools/shared': workspace:*
     '@tools/typedoc-plugin-lit-ui-router': workspace:*
+    '@tools/uirouter-core-patched': workspace:*
     '@tools/vue-check': workspace:*
     '@tools/wintercg-globals': workspace:*
     '@tools/workers-builds': workspace:*
@@ -340,7 +341,6 @@ patchedDependencies:
   '@api-viewer/docs': patches/@api-viewer__docs.patch
   '@api-viewer/tabs': patches/@api-viewer__tabs.patch
   '@distilled.cloud/cloudflare': patches/@distilled.cloud__cloudflare.patch
-  '@uirouter/core@6.1.2': patches/@uirouter__core@6.1.2.patch
   '@uirouter/visualizer': patches/@uirouter__visualizer.patch
   eslint-plugin-pnpm: patches/eslint-plugin-pnpm.patch
   lit-dialog: patches/lit-dialog.patch

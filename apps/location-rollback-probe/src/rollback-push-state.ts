@@ -4,7 +4,7 @@ import {
   root,
   type LocationPlugin,
   type UIRouter,
-} from '@uirouter/core';
+} from '@tools/uirouter-core-patched';
 import * as v from 'valibot';
 
 // SAFETY: @uirouter/core types `root` as `any`; it is the global object in browsers.

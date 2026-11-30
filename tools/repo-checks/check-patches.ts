@@ -35,10 +35,6 @@ const main = async (): Promise<void> => {
   };
 
   for (const [name, patchPath] of entries) {
-    // A key may pin a version (`pkg@1.2.3`); a scoped name's own `@` sits at 0.
-    const versionAt = name.lastIndexOf('@');
-    const pkg = versionAt > 0 ? name.slice(0, versionAt) : name;
-    const version = versionAt > 0 ? name.slice(versionAt + 1) : '';
     const patch = readFileSync(join(workspaceRoot, patchPath), 'utf8');
 
     // live installs of a patched dep are keyed with patch_hash; hash-less
@@ -47,9 +43,9 @@ const main = async (): Promise<void> => {
       join(
         workspaceRoot,
         'node_modules/.pnpm',
-        `${pkg.replace('/', '+')}@${version}*patch_hash*`,
+        `${name.replace('/', '+')}@*patch_hash*`,
         'node_modules',
-        pkg,
+        name,
       ),
     );
 

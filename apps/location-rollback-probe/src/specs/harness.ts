@@ -5,19 +5,43 @@ import {
   memoryLocationPlugin,
   pushStateLocationPlugin,
   servicesPlugin,
-  type Transition,
   UIRouter,
 } from '@uirouter/core';
+import {
+  servicesPlugin as patchedServicesPlugin,
+  UIRouter as PatchedUIRouter,
+} from '@tools/uirouter-core-patched';
 import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
 
 import { locationRollbackPlugin } from '../location-rollback.js';
 import { rollbackPushStatePlugin } from '../rollback-push-state.js';
 
-export type Install = (router: UIRouter) => void;
+type Install = (router: UIRouter) => void;
+
+/** A router from stock core or from the patched copy, never mixing their classes. */
+export type ProbeRouter = UIRouter | PatchedUIRouter;
+
+/** The part of a transition the probe's hooks read, shared by both copies. */
+interface ProbeTransition {
+  to(): { name?: string };
+  from(): { name?: string };
+  params(): { '#'?: string | null };
+}
+
+/** Builds a stock-core router and installs the variant's plugins on it. */
+const stock =
+  (install: Install): (() => UIRouter) =>
+  () => {
+    const router = new UIRouter();
+    router.plugin(servicesPlugin);
+    install(router);
+
+    return router;
+  };
 
 export interface Variant {
   name: string;
-  install: Install;
+  createRouter: () => ProbeRouter;
   /** Unwrapped, unpatched core: the rollback specs are expected to fail. */
   core: boolean;
   /** Which API the variant's location service writes to. */
@@ -28,17 +52,17 @@ export interface Variant {
 
 export const pushStateCore: Variant = {
   name: 'pushState, unwrapped core',
-  install: (router) => router.plugin(pushStateLocationPlugin),
+  createRouter: stock((router) => router.plugin(pushStateLocationPlugin)),
   core: true,
   api: 'history',
 };
 
 export const pushStateWrapped: Variant = {
   name: 'pushState + locationRollbackPlugin',
-  install: (router) => {
+  createRouter: stock((router) => {
     router.plugin(pushStateLocationPlugin);
     router.plugin(locationRollbackPlugin);
-  },
+  }),
   core: false,
   api: 'history',
   supersedes: true,
@@ -46,17 +70,17 @@ export const pushStateWrapped: Variant = {
 
 export const navigationCore: Variant = {
   name: 'navigation plugin, unwrapped core',
-  install: (router) => router.plugin(navigationLocationPlugin),
+  createRouter: stock((router) => router.plugin(navigationLocationPlugin)),
   core: true,
   api: 'navigation',
 };
 
 export const navigationWrapped: Variant = {
   name: 'navigation plugin + locationRollbackPlugin',
-  install: (router) => {
+  createRouter: stock((router) => {
     router.plugin(navigationLocationPlugin);
     router.plugin(locationRollbackPlugin);
-  },
+  }),
   core: false,
   api: 'navigation',
   supersedes: true,
@@ -64,23 +88,29 @@ export const navigationWrapped: Variant = {
 
 export const patchedCore: Variant = {
   name: 'patched core + rollback push-state service',
-  install: (router) => router.plugin(rollbackPushStatePlugin),
+  createRouter: () => {
+    const router = new PatchedUIRouter();
+    router.plugin(patchedServicesPlugin);
+    router.plugin(rollbackPushStatePlugin);
+
+    return router;
+  },
   core: false,
   api: 'history',
 };
 
 export const memoryVariant: Variant = {
   name: 'memory + locationRollbackPlugin',
-  install: (router) => {
+  createRouter: stock((router) => {
     router.plugin(memoryLocationPlugin);
     router.plugin(locationRollbackPlugin);
-  },
+  }),
   core: false,
   api: 'memory',
 };
 
 export interface Probe {
-  router: UIRouter;
+  router: ProbeRouter;
   /** Names of every transition created. */
   started: string[];
   /** States the guard refuses to leave. */
@@ -111,7 +141,7 @@ export function trail(probe: Probe): string[] {
 }
 
 /** Waits for the router to go idle and for any rollback traversal to land. */
-export async function settle(router: UIRouter): Promise<void> {
+export async function settle(router: ProbeRouter): Promise<void> {
   await vi.waitFor(() => {
     expect(router.globals.transition).toBeFalsy();
   });
@@ -141,11 +171,9 @@ function restoreUrl(href: string): void {
   if (window.location.href !== href) history.replaceState(null, '', href);
 }
 
-export async function createProbe(install: Install): Promise<Probe> {
+export async function createProbe(variant: Variant): Promise<Probe> {
   const originalHref = window.location.href;
-  const router = new UIRouter();
-  router.plugin(servicesPlugin);
-  install(router);
+  const router = variant.createRouter();
   router.urlService.config.baseHref = () => '/';
   router.stateService.defaultErrorHandler(() => undefined);
 
@@ -170,11 +198,11 @@ export async function createProbe(install: Install): Promise<Probe> {
     },
   };
 
-  router.transitionService.onCreate({}, (transition: Transition) => {
+  router.transitionService.onCreate({}, (transition: ProbeTransition) => {
     probe.started.push(transition.to().name ?? '');
   });
 
-  router.transitionService.onBefore({}, async (transition: Transition) => {
+  router.transitionService.onBefore({}, async (transition: ProbeTransition) => {
     await new Promise((resolve) => setTimeout(resolve, 10));
 
     if (transition.to().name === 'locked') return false;

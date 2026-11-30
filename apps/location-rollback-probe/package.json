@@ -13,6 +13,7 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@tools/uirouter-core-patched": "catalog:workspace",
     "@uirouter/core": "catalog:",
     "ui-router-navigation-location-plugin": "catalog:workspace",
     "valibot": "catalog:"

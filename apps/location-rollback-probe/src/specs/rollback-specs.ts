@@ -26,7 +26,7 @@ export function describeRollback(variant: Variant): void {
 
     beforeEach(async () => {
       stopIntercepting = interceptForeignNavigations();
-      probe = await createProbe(variant.install);
+      probe = await createProbe(variant);
     });
 
     afterEach(() => {

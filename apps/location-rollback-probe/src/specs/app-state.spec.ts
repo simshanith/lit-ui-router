@@ -18,7 +18,7 @@ describe.each([pushStateCore, pushStateWrapped])(
     const keepsIt = wrapped ? it : it.fails;
 
     beforeEach(async () => {
-      probe = await createProbe(variant.install);
+      probe = await createProbe(variant);
       history.replaceState({ ...history.state, app: 1 }, '');
     });
 
