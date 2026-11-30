@@ -29,15 +29,17 @@ npm install ui-router-effect effect
 
 ### Effect 3 and 4
 
-Both majors are supported (`effect@^3.22.0 || ^4.0.2`). `routeRef` is the
-same on either; the examples below are written for Effect 4. Two differences
-show up around it:
+Both majors are supported (`effect@^3.22.0 || ^4.0.2`). Every export works the
+same on either; the examples below are written for Effect 4. Three differences
+show up around them:
 
 - Effect 4 reads a ref's stream with `SubscriptionRef.changes(ref)`; on
   Effect 3 it is the ref's own `ref.changes` property.
 - Effect 4's `Equal.equals` compares plain objects structurally. Effect 3
   compares them by reference, so wrap a selected object in `Data.struct(...)`
   for `Equal.equals` to see two equal selections as unchanged.
+- Effect 4 turns a scoped registration into a `Layer` with
+  `Layer.effectDiscard(effect)`; on Effect 3 it is `Layer.scopedDiscard(effect)`.
 
 ## routeRef
 
@@ -135,6 +137,126 @@ Effect.runFork(
   ),
 );
 ```
+
+## Transition hooks
+
+[`onBefore`](/reference/ui-router-effect/functions/onBefore),
+[`onStart`](/reference/ui-router-effect/functions/onStart),
+[`onExit`](/reference/ui-router-effect/functions/onExit),
+[`onRetain`](/reference/ui-router-effect/functions/onRetain),
+[`onEnter`](/reference/ui-router-effect/functions/onEnter),
+[`onFinish`](/reference/ui-router-effect/functions/onFinish),
+[`onSuccess`](/reference/ui-router-effect/functions/onSuccess) and
+[`onError`](/reference/ui-router-effect/functions/onError) register transition
+hooks whose callbacks return an Effect. Every registration returns a scoped
+`Effect<void, never, Scope.Scope | R>` that captures the caller's context
+(services, logger, tracer) and deregisters the hook when the caller's `Scope`
+closes.
+
+- **Control flow vs failure**: lifecycle hooks (`onBefore` through `onFinish`)
+  return [`HookOutcome`](/reference/ui-router-effect/type-aliases/HookOutcome)
+  — `void` to proceed, [`abort()`](/reference/ui-router-effect/functions/abort)
+  to abort (`RejectType.ABORTED`), or
+  [`redirect(target)`](/reference/ui-router-effect/functions/redirect) /
+  `redirect(to, params?, options?)` to redirect. Keeping control flow in the
+  success channel keeps domain failures (`Effect.fail`) and defects
+  (`Effect.die`) distinct: both reject the transition with `RejectType.ERROR`
+  whose `detail` is the Effect `Cause`, while normal redirects and aborts leave
+  `Effect.withSpan` spans successful.
+- **Post-settle hooks**: `onSuccess` and `onError` run after a transition has
+  settled, cannot abort or redirect (the type system rejects `TransitionAbort`
+  and `TransitionRedirect`), are not interrupted by later transitions, and log
+  failures or defects with `Effect.logError` rather than throwing into core.
+- **Prompt interruption**: if a transition is superseded by a newer transition,
+  aborted via `transition.abort()` (including navigating back to the active
+  state), or `router.dispose()` runs while a lifecycle hook is in flight, its
+  fiber is interrupted promptly and finalizers run. Closing the caller's
+  `Scope` mid-hook deregisters the hook, interrupts in-flight fibers (awaiting
+  their finalizers), and aborts that transition.
+
+```ts
+import { Effect, Layer, ManagedRuntime } from 'effect';
+import { abort, onBefore, onSuccess, redirect } from 'ui-router-effect';
+
+const hooks = Layer.effectDiscard(
+  Effect.all([
+    onBefore(router, { to: 'admin.**' }, () =>
+      Effect.gen(function* () {
+        const user = yield* currentUser;
+        if (!user) return redirect('login');
+        if (user.locked) return abort();
+      }).pipe(Effect.withSpan('admin-guard')),
+    ),
+    onSuccess(router, {}, (transition) =>
+      Effect.log(`navigated to ${transition.to().name}`),
+    ),
+  ]),
+);
+
+const runtime = ManagedRuntime.make(hooks.pipe(Layer.provide(appLayer)));
+```
+
+## Resolves
+
+[`resolve(router, state, token, resolveFn, options?)`](/reference/ui-router-effect/functions/resolve)
+registers a scoped state resolve whose callback `(transition, injector)` runs as
+an Effect on the caller's runtime. Whenever a transition enters `state` (an
+exact state name, not a glob), an `onCreate` hook attaches a core `Resolvable`
+for `token` onto `state`'s path node — before `onBefore`, `onStart`,
+`ui-router-otel`'s resolve span wrapper, and core's resolve hooks run.
+
+- **Dependencies and interop**: list resolve tokens that core must resolve first
+  in `options.deps`, then read them from `injector.get<T>(token)` (scoped to
+  `state` and its ancestors) or look up resolves dynamically with
+  `injector.getAsync<T>(token)`. Plain core resolves and Effect resolves can
+  depend on each other in either direction.
+- **Policies and retention**: `options.policy` forwards core's `when`
+  (`'LAZY'` / `'EAGER'`) and `async` (`'WAIT'` / `'NOWAIT'`) policies. Retained
+  states keep their resolved value across child transitions; reloads and
+  parameter changes that re-enter `state` re-run fresh; redirects reuse resolved
+  values on matching entering nodes.
+- **Interruption and errors**: in-flight resolve fibers are interrupted promptly
+  on supersede, `transition.abort()`, a hook returning `false` or redirecting
+  away, a sibling resolve failing, `router.dispose()`, or caller `Scope` close.
+  Failures and defects reject the transition with `RejectType.ERROR` carrying
+  the Effect `Cause` in `rejection.detail`.
+
+```ts
+import { Effect, Layer, ManagedRuntime } from 'effect';
+import { resolve } from 'ui-router-effect';
+
+const resolves = Layer.effectDiscard(
+  Effect.all([
+    resolve(router, 'inbox', 'messages', (transition) =>
+      loadMessages(String(transition.params().folder)).pipe(
+        Effect.withSpan('load-messages'),
+      ),
+    ),
+    resolve(
+      router,
+      'inbox.message',
+      'message',
+      (transition, injector) =>
+        Effect.sync(() =>
+          injector
+            .get<readonly { readonly id: string }[]>('messages')
+            .find((m) => m.id === transition.params().messageId),
+        ),
+      { deps: ['messages'] },
+    ),
+  ]),
+);
+
+const runtime = ManagedRuntime.make(resolves.pipe(Layer.provide(appLayer)));
+```
+
+### Tracing with `Effect.withSpan` and `ui-router-otel`
+
+Hooks and resolves add no spans of their own. When an app uses
+[`ui-router-otel`](/packages/ui-router-otel), it already emits the transition,
+phase, and resolve spans and activates them around each hook and resolve call;
+wrapping a hook or resolve Effect in `Effect.withSpan(...)` joins the caller's
+Effect `Tracer` without duplicating router-level spans.
 
 ## RouteSnapshot
 
