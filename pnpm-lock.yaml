@@ -187,6 +187,12 @@ catalogs:
     '@webref/idl':
       specifier: ^3.87.1
       version: 3.87.1
+    '@xstate/graph':
+      specifier: ^3.0.4
+      version: 3.0.4
+    ajv:
+      specifier: ^8.20.0
+      version: 8.20.0
     binary-extensions:
       specifier: ^3.1.0
       version: 3.2.0
@@ -421,6 +427,9 @@ catalogs:
     wrangler:
       specifier: ^4.167.0
       version: 4.167.0
+    xstate:
+      specifier: ^5.33.4
+      version: 5.33.4
     yaml:
       specifier: ^2.9.0
       version: 2.9.1
@@ -1215,6 +1224,49 @@ importers:
       vite-plugin-static-copy:
         specifier: 'catalog:'
         version: 4.1.1(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@21.0.4)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  apps/xstate-routes-spike:
+    dependencies:
+      '@uirouter/core':
+        specifier: 'catalog:'
+        version: 6.1.2
+      '@uirouter/dsr':
+        specifier: 'catalog:'
+        version: 1.2.0(@uirouter/core@6.1.2)
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@7.0.2)
+      xstate:
+        specifier: 'catalog:'
+        version: 5.33.4
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      '@uirouter/sticky-states':
+        specifier: 'catalog:'
+        version: 1.5.1(@uirouter/core@6.1.2)
+      '@valibot/to-json-schema':
+        specifier: 'catalog:'
+        version: 1.8.0(valibot@1.5.0(typescript@7.0.2))
+      '@xstate/graph':
+        specifier: 'catalog:'
+        version: 3.0.4(xstate@5.33.4)
+      ajv:
+        specifier: 'catalog:'
+        version: 8.20.0
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.80.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2008)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@21.0.4)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -7373,6 +7425,11 @@ packages:
     cpu: [x64]
     os: [win32]
 
+  '@xstate/graph@3.0.4':
+    resolution: {integrity: sha512-b12RA7E//+7FJVrD09Td+BhHRJbeKZnK+98xXBd+JmccG360xVP1lyzVhUZPgBgwPdmIGBJqhKzmWYJQ9c8ojQ==}
+    peerDependencies:
+      xstate: ^5.19.4
+
   '@zkochan/rimraf@4.0.0':
     resolution: {integrity: sha512-0EdBn93hMsbx4svJsKQCch+sNMuXvzWbVYqTCGdctQmxtuYK57uCURZPNiNdwS2Y31d96DMWI3BpJ9DLN2Jxfw==}
     engines: {node: '>=22.13'}
@@ -10795,6 +10852,9 @@ packages:
     resolution: {integrity: sha512-ghig2TBE/H11aOVgmahA3MhimvkBr6JIYknH/Dhdk10nXwdbIqBJsbfMxpvFPG8bAw77gN29aQWvKpmVoPlvPQ==}
     engines: {node: '>=16.0.0'}
 
+  xstate@5.33.4:
+    resolution: {integrity: sha512-eGNMu3BNqU0Z85P+ouYG5OCZqIABU+QsW6vUieFt9p9gOGs3C+BL10Exg7XdRPSXPQKlP6XoYpYf93r9VmW8mQ==}
+
   y18n@5.0.8:
     resolution: {integrity: sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==}
     engines: {node: '>=10'}
@@ -13468,6 +13528,10 @@ snapshots:
     dependencies:
       valibot: 1.5.0(@typescript/typescript6@6.0.2)
 
+  '@valibot/to-json-schema@1.8.0(valibot@1.5.0(typescript@7.0.2))':
+    dependencies:
+      valibot: 1.5.0(typescript@7.0.2)
+
   '@vitejs/plugin-vue@6.0.10(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.46(typescript@7.0.2))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
@@ -13738,6 +13802,10 @@ snapshots:
 
   '@xn-sakina/rml-win32-x64-msvc@2.8.0':
     optional: true
+
+  '@xstate/graph@3.0.4(xstate@5.33.4)':
+    dependencies:
+      xstate: 5.33.4
 
   '@zkochan/rimraf@4.0.0': {}
 
@@ -17542,6 +17610,8 @@ snapshots:
       powershell-utils: 0.1.0
 
   xml-naming@0.3.0: {}
+
+  xstate@5.33.4: {}
 
   y18n@5.0.8: {}
 

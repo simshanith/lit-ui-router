@@ -71,6 +71,8 @@ catalog:
   '@vscode/web-custom-data': ^0.6.4
   '@webref/elements': ^2.9.2
   '@webref/idl': ^3.87.1
+  '@xstate/graph': ^3.0.4
+  ajv: ^8.20.0
   binary-extensions: ^3.1.0
   cf: 1.0.0-rc.1
   cloudflare-effect-tracer: ^0.3.0
@@ -149,6 +151,7 @@ catalog:
   vue-tsc: ^3.3.14
   webidl2: ^24.5.0
   wrangler: ^4.167.0
+  xstate: ^5.33.4
   yaml: ^2.9.0
 
 catalogMode: prefer
