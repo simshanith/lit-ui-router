@@ -18,8 +18,8 @@ npm install ui-router-effect effect
 - **`pendingRef(router)`** and **`errorRef(router)`**: `SubscriptionRef`s of the newest transition, kept out of `RouteSnapshot`. Two refs, and one `onStart` hook, per router, attached lazily on first use of either. `pendingRef` holds the transition still in flight, cleared when that transition settles, however it settles, unless a newer one has started. `errorRef` holds that transition's `RejectType.ERROR` rejection, cleared when the next transition starts.
 - **`RouteSnapshot`** and **`snapshotRoute(router, transition?)`**: the value the ref holds. Its `includes()` evaluates `StateService.includes` against the snapshot, not the live router.
 - **`RouteTypes`**: an empty interface an app or a registry fills in by module augmentation. Its `snapshot` member types the ref's value, so a snapshot whose `includes(name)` is a type predicate narrows `current` and `params`. Empty, the ref holds a `RouteSnapshot`. `snapshotRoute` stays untyped.
-- **`onBefore`, `onStart`, `onExit`, `onRetain`, `onEnter`, `onFinish`** (with **`abort()`** and **`redirect()`**) and **`onSuccess` / `onError`**: scoped `Effect`s that register transition hooks on the caller's `Scope` and runtime. Lifecycle hooks return `HookOutcome` (`void`, `abort()`, or `redirect(...)`) in the success channel, keeping expected control flow distinct from failures and defects (which reject with `RejectType.ERROR` and the Effect `Cause` in `rejection.detail`). In-flight hook fibers are interrupted promptly on supersede, `transition.abort()`, `router.dispose()`, or caller `Scope` close. Post-settle `onSuccess` and `onError` hooks reject `abort()` / `redirect()` at compile time and log failures with `Effect.logError`.
-- **`resolve(router, state, token, resolveFn, options?)`**: a scoped `Effect` that attaches a core `Resolvable` on `state` whenever a transition enters it, running `resolveFn(transition, injector)` on the caller's runtime. Supports `options.deps`, `options.policy` (`LAZY`/`EAGER`, `WAIT`/`NOWAIT`), interop with plain core resolves, prompt interruption on supersede/abort/redirect-away/sibling failure/dispose/scope close, and `Cause`-preserving error rejections. Both hooks and resolves add no spans of their own so `Effect.withSpan` composes cleanly alongside `ui-router-otel`.
+- **`onBefore`, `onStart`, `onExit`, `onRetain`, `onEnter`, `onFinish`** (with **`abort()`** and **`redirect()`**) and **`onSuccess` / `onError`**: scoped `Effect`s that register transition hooks on the caller's `Scope` and runtime. Lifecycle hooks return `HookOutcome` (`void`, `abort()`, or `redirect(...)`) in the success channel — `TransitionAbort` and `TransitionRedirect` are hook return values telling UI-Router how to control the transition, distinct from `TransitionAborted` and `TransitionSuperseded` errors a settled navigation fails with. Failures and defects reject with `RejectType.ERROR` and the Effect `Cause` in `rejection.detail`. On supersede, `transition.abort()`, or `router.dispose()`, interruption starts and the transition settles promptly (finalizers run in the background and may still be finishing as the next transition proceeds); closing the caller's `Scope` deregisters the hook, aborts affected transitions promptly, and awaits in-flight fibers and their finalizers. Post-settle `onSuccess` and `onError` hooks reject `abort()` / `redirect()` at compile time and log failures with `Effect.logError`.
+- **`resolve(router, state, token, resolveFn, options?)`**: a scoped `Effect` that attaches a core `Resolvable` on `state` (a non-empty exact state name) whenever a transition enters it, running `resolveFn(transition, injector)` on the caller's runtime. Supports `options.deps`, `options.policy` (`LAZY`/`EAGER`, `WAIT`/`NOWAIT`), interop with plain core resolves, prompt interruption and settlement, and `Cause`-preserving error rejections. Registering a `token` already declared on `state` replaces the declared resolve for matching transitions, and a registration made while a transition is already in flight does not apply to that transition. A committed `NOWAIT` resolve stays alive across later transitions that retain `state` and is cancelled — rejecting its promise so awaiting views never hang — when a successful transition exits `state`, on `router.dispose()`, or on `Scope` close.
 
 ## Usage
 
@@ -56,6 +56,8 @@ Effect.runFork(
 
 ### Transition hooks and resolves
 
+`ManagedRuntime.make` builds its layer lazily on first use, so run once (for example `await runtime.runPromise(Effect.void)`) to attach hooks and resolves immediately, and call `await runtime.dispose()` to tear them down.
+
 ```ts
 import { Effect, Layer, ManagedRuntime } from 'effect';
 import { abort, onBefore, redirect, resolve } from 'ui-router-effect';
@@ -90,7 +92,12 @@ const routing = Layer.effectDiscard(
 );
 
 const runtime = ManagedRuntime.make(routing.pipe(Layer.provide(appLayer)));
+await runtime.runPromise(Effect.void);
 ```
+
+### Tracing with `Effect.withSpan`
+
+Hooks and resolves add no spans of their own and strip any parent span active at registration time. Wrapping a hook or resolve Effect in `Effect.withSpan(...)` runs on the caller's captured Effect `Tracer` starting from no inherited registration span, without duplicating router-level spans from `ui-router-otel`.
 
 ## Dependencies
 

@@ -150,29 +150,40 @@ Effect.runFork(
 [`onError`](/reference/ui-router-effect/functions/onError) register transition
 hooks whose callbacks return an Effect. Every registration returns a scoped
 `Effect<void, never, Scope.Scope | R>` that captures the caller's context
-(services, logger, tracer) and deregisters the hook when the caller's `Scope`
-closes.
+(services, logger, tracer) without any registration-time parent span, and
+deregisters the hook when the caller's `Scope` closes.
 
 - **Control flow vs failure**: lifecycle hooks (`onBefore` through `onFinish`)
   return [`HookOutcome`](/reference/ui-router-effect/type-aliases/HookOutcome)
   — `void` to proceed, [`abort()`](/reference/ui-router-effect/functions/abort)
   to abort (`RejectType.ABORTED`), or
   [`redirect(target)`](/reference/ui-router-effect/functions/redirect) /
-  `redirect(to, params?, options?)` to redirect. Keeping control flow in the
-  success channel keeps domain failures (`Effect.fail`) and defects
-  (`Effect.die`) distinct: both reject the transition with `RejectType.ERROR`
-  whose `detail` is the Effect `Cause`, while normal redirects and aborts leave
-  `Effect.withSpan` spans successful.
+  `redirect(to, params?, options?)` to redirect.
+  [`TransitionAbort`](/reference/ui-router-effect/interfaces/TransitionAbort)
+  and [`TransitionRedirect`](/reference/ui-router-effect/interfaces/TransitionRedirect)
+  are hook return values telling UI-Router how to control the transition,
+  distinct from the `TransitionAborted` and `TransitionSuperseded` errors a
+  settled navigation fails with. Keeping control flow in the success channel
+  keeps domain failures (`Effect.fail`) and defects (`Effect.die`) distinct:
+  both reject the transition with `RejectType.ERROR` whose `detail` is the
+  Effect `Cause`, while normal redirects and aborts leave `Effect.withSpan`
+  spans successful.
 - **Post-settle hooks**: `onSuccess` and `onError` run after a transition has
   settled, cannot abort or redirect (the type system rejects `TransitionAbort`
   and `TransitionRedirect`), are not interrupted by later transitions, and log
   failures or defects with `Effect.logError` rather than throwing into core.
-- **Prompt interruption**: if a transition is superseded by a newer transition,
-  aborted via `transition.abort()` (including navigating back to the active
-  state), or `router.dispose()` runs while a lifecycle hook is in flight, its
-  fiber is interrupted promptly and finalizers run. Closing the caller's
-  `Scope` mid-hook deregisters the hook, interrupts in-flight fibers (awaiting
-  their finalizers), and aborts that transition.
+- **Prompt interruption and settlement**: if a transition is superseded by a
+  newer transition, aborted via `transition.abort()` (including navigating back
+  to the active state), or `router.dispose()` runs while a lifecycle hook is in
+  flight, interruption starts and the transition settles promptly; hook
+  finalizers run in the background and may still be finishing when the next
+  transition proceeds. Closing the caller's `Scope` mid-hook deregisters the
+  hook, aborts affected transitions promptly, and awaits interruption
+  (including finalizers) of its in-flight fibers.
+
+`ManagedRuntime.make` builds its layer lazily on first use, so run once (for
+example `await runtime.runPromise(Effect.void)`) to attach the hooks
+immediately, and call `await runtime.dispose()` to tear them down.
 
 ```ts
 import { Effect, Layer, ManagedRuntime } from 'effect';
@@ -194,17 +205,23 @@ const hooks = Layer.effectDiscard(
 );
 
 const runtime = ManagedRuntime.make(hooks.pipe(Layer.provide(appLayer)));
+await runtime.runPromise(Effect.void);
 ```
 
 ## Resolves
 
 [`resolve(router, state, token, resolveFn, options?)`](/reference/ui-router-effect/functions/resolve)
 registers a scoped state resolve whose callback `(transition, injector)` runs as
-an Effect on the caller's runtime. Whenever a transition enters `state` (an
-exact state name, not a glob), an `onCreate` hook attaches a core `Resolvable`
-for `token` onto `state`'s path node — before `onBefore`, `onStart`,
-`ui-router-otel`'s resolve span wrapper, and core's resolve hooks run.
+an Effect on the caller's runtime. Whenever a transition enters `state` (a
+non-empty exact state name, not a glob or `''`), an `onCreate` hook attaches a
+core `Resolvable` for `token` onto `state`'s path node — before `onBefore`,
+`onStart`, `ui-router-otel`'s resolve span wrapper, and core's resolve hooks
+run.
 
+- **Precedence and timing**: if `state` already declares a resolve for `token`,
+  the Effect resolve replaces that declared resolve for matching transitions.
+  Because the resolvable attaches in `onCreate`, a registration made while a
+  transition is already in flight does not apply to that transition.
 - **Dependencies and interop**: list resolve tokens that core must resolve first
   in `options.deps`, then read them from `injector.get<T>(token)` (scoped to
   `state` and its ancestors) or look up resolves dynamically with
@@ -214,12 +231,17 @@ for `token` onto `state`'s path node — before `onBefore`, `onStart`,
   (`'LAZY'` / `'EAGER'`) and `async` (`'WAIT'` / `'NOWAIT'`) policies. Retained
   states keep their resolved value across child transitions; reloads and
   parameter changes that re-enter `state` re-run fresh; redirects reuse resolved
-  values on matching entering nodes.
-- **Interruption and errors**: in-flight resolve fibers are interrupted promptly
-  on supersede, `transition.abort()`, a hook returning `false` or redirecting
-  away, a sibling resolve failing, `router.dispose()`, or caller `Scope` close.
-  Failures and defects reject the transition with `RejectType.ERROR` carrying
-  the Effect `Cause` in `rejection.detail`.
+  values on matching entering nodes. A committed `NOWAIT` resolve stays alive
+  across later transitions that retain `state` and is cancelled — rejecting its
+  promise so awaiting views never hang — when a successful transition exits
+  `state`, on `router.dispose()`, or when the registration `Scope` closes.
+- **Interruption and errors**: in-flight resolve fibers start interrupting and
+  settle promptly on supersede, `transition.abort()`, a hook returning `false`
+  or redirecting away, a sibling resolve failing, or `router.dispose()`
+  (finalizers run in the background and may still be finishing as the next
+  transition proceeds; closing the caller's `Scope` still awaits its in-flight
+  fibers and finalizers). Failures and defects reject with `RejectType.ERROR`
+  carrying the Effect `Cause` in `rejection.detail`.
 
 ```ts
 import { Effect, Layer, ManagedRuntime } from 'effect';
@@ -248,15 +270,16 @@ const resolves = Layer.effectDiscard(
 );
 
 const runtime = ManagedRuntime.make(resolves.pipe(Layer.provide(appLayer)));
+await runtime.runPromise(Effect.void);
 ```
 
-### Tracing with `Effect.withSpan` and `ui-router-otel`
+### Tracing with `Effect.withSpan`
 
-Hooks and resolves add no spans of their own. When an app uses
-[`ui-router-otel`](/packages/ui-router-otel), it already emits the transition,
-phase, and resolve spans and activates them around each hook and resolve call;
-wrapping a hook or resolve Effect in `Effect.withSpan(...)` joins the caller's
-Effect `Tracer` without duplicating router-level spans.
+Hooks and resolves add no spans of their own and strip any parent span active at
+registration time. Wrapping a hook or resolve Effect in `Effect.withSpan(...)`
+runs on the caller's captured Effect `Tracer` starting from no inherited
+registration span, without duplicating router-level spans from
+[`ui-router-otel`](/packages/ui-router-otel).
 
 ## RouteSnapshot
 

@@ -6,6 +6,7 @@ import {
   Deferred,
   Effect,
   Exit,
+  Option,
   Scope,
   Tracer,
 } from 'effect';
@@ -80,8 +81,24 @@ function makeTag(id: string): any {
 
 interface RecordedSpan {
   readonly name: string;
+  readonly parentName: string | undefined;
   ended: boolean;
   ok: boolean | undefined;
+}
+
+function readParentName(
+  parent:
+    | Option.Option<{ readonly name?: string }>
+    | { readonly name?: string }
+    | undefined,
+): string | undefined {
+  if (!parent) return undefined;
+
+  if (Option.isOption(parent)) {
+    return Option.isSome(parent) ? parent.value.name : undefined;
+  }
+
+  return parent.name;
 }
 
 type FakeSpanNodes =
@@ -118,7 +135,13 @@ function makeTestTracer() {
     const startTime: bigint = isEffect3 ? rest[3] : first.startTime;
     const kind = isEffect3 ? rest[4] : first.kind;
 
-    const record: RecordedSpan = { name, ended: false, ok: undefined };
+    const record: RecordedSpan = {
+      name,
+      parentName: readParentName(parent),
+      ended: false,
+      ok: undefined,
+    };
+
     spans.push(record);
 
     return FakeSpanNodes.Span({
@@ -232,35 +255,6 @@ describe('resolve', () => {
 
     await routerGo(router, 'late');
     expect(seen.get('lateToken')).toBe('found');
-
-    await reg.close();
-  });
-
-  it('scopes the injector to the root state when state is ""', async () => {
-    const router = createRouter();
-    const reg = openScope();
-    let sawRootToken: unknown;
-
-    await reg.run(
-      Effect.all([
-        resolve(router, '', 'rootData', () => Effect.succeed('root-ok')),
-        resolve(
-          router,
-          '',
-          'rootDerived',
-          (_t, injector) =>
-            Effect.sync(() => `${injector.get<string>('rootData')}+derived`),
-          { deps: ['rootData'] },
-        ),
-      ]),
-    );
-
-    router.transitionService.onSuccess({}, (t) => {
-      sawRootToken = t.injector().get('rootDerived');
-    });
-
-    await router.stateService.go('a', {}, { reload: true });
-    expect(sawRootToken).toBe('root-ok+derived');
 
     await reg.close();
   });
@@ -836,8 +830,8 @@ describe('resolve', () => {
     ).rejects.toMatchObject({ type: RejectType.ERROR });
 
     expect(spans).toEqual([
-      { name: 'resolve-traced', ended: true, ok: true },
-      { name: 'resolve-traced', ended: true, ok: false },
+      { name: 'resolve-traced', parentName: undefined, ended: true, ok: true },
+      { name: 'resolve-traced', parentName: undefined, ended: true, ok: false },
     ]);
 
     await reg.close();
@@ -858,5 +852,429 @@ describe('resolve', () => {
     expectTypeOf(withSvc).toEqualTypeOf<
       Effect.Effect<void, never, Scope.Scope | CustomSvc>
     >();
+
+    const dynamicState: string = 'a';
+
+    const withDynamic = resolve(router, dynamicState, 'data', () =>
+      Effect.succeed('ok'),
+    );
+
+    expectTypeOf(withDynamic).toEqualTypeOf<
+      Effect.Effect<void, never, Scope.Scope>
+    >();
+
+    const _rejectRoot = () => {
+      // @ts-expect-error -- root state '' is never entering
+      resolve(router, '', 'rootData', () => Effect.succeed('nope'));
+    };
+
+    expect(_rejectRoot).toBeInstanceOf(Function);
+  });
+
+  it('keeps a committed NOWAIT resolve alive across retaining navigations and aborted exits, and cancels it when its state exits or reloads', async () => {
+    const router = createRouter();
+    const reg = openScope();
+    const gate = makeSignal();
+    let interrupted = false;
+
+    await reg.run(
+      resolve(
+        router,
+        'b',
+        'deferred',
+        () =>
+          Effect.promise(() => gate.wait()).pipe(
+            Effect.as('arrived'),
+            Effect.onInterrupt(() =>
+              Effect.sync(() => {
+                interrupted = true;
+              }),
+            ),
+          ),
+        { policy: { async: 'NOWAIT' } },
+      ),
+    );
+
+    await routerGo(router, 'b', { id: '1' });
+
+    const initialPromise = router.globals.successfulTransitions
+      .peekTail()
+      .injector('b')
+      .get<Promise<string>>('deferred');
+
+    // Navigating to a child retains 'b', so the committed NOWAIT resolve must keep running.
+    await routerGo(router, 'b.child', { id: '1' });
+    await tick();
+    expect(interrupted).toBe(false);
+
+    // An aborted navigation away from 'b' must also leave 'b' and its NOWAIT resolve alive.
+    router.transitionService.onExit({ exiting: 'b' }, () => false, {
+      invokeLimit: 1,
+    });
+
+    await expect(router.stateService.go('a')).rejects.toMatchObject({
+      type: RejectType.ABORTED,
+    });
+    await tick();
+    expect(interrupted).toBe(false);
+
+    await Effect.runPromise(gate.trigger);
+    expect(await initialPromise).toBe('arrived');
+
+    const laterPromise = router.globals.successfulTransitions
+      .peekTail()
+      .injector('b')
+      .getAsync<string>('deferred');
+
+    expect(await laterPromise).toBe('arrived');
+    expect(interrupted).toBe(false);
+
+    await reg.close();
+  });
+
+  it('rejects cancelled NOWAIT resolve promises across state exit, reload, scope close, router.dispose(), abort, and redirect-away without unhandled rejections', async () => {
+    const unhandled: unknown[] = [];
+
+    const onUnhandled: NodeJS.UnhandledRejectionListener = (reason) => {
+      unhandled.push(reason);
+    };
+
+    process.on('unhandledRejection', onUnhandled);
+
+    try {
+      // 1. Committed NOWAIT cancelled by exiting state (both awaited view promise and later getAsync).
+      const router1 = createRouter();
+      const fin1 = makeSignal();
+      const reg1 = openScope();
+
+      await reg1.run(
+        resolve(
+          router1,
+          'b',
+          'deferred',
+          () => Effect.never.pipe(Effect.ensuring(fin1.trigger)),
+          { policy: { async: 'NOWAIT' } },
+        ),
+      );
+
+      await routerGo(router1, 'b', { id: '1' });
+
+      const committedTrans1 = router1.globals.successfulTransitions.peekTail();
+
+      const viewPromise1 = committedTrans1
+        .injector('b')
+        .get<Promise<string>>('deferred');
+
+      await routerGo(router1, 'a');
+      await fin1.wait();
+
+      await expect(viewPromise1).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await expect(
+        committedTrans1.injector('b').getAsync('deferred'),
+      ).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await reg1.close();
+
+      // 2. Committed NOWAIT cancelled by param change / reload (old instance cancelled, new stays alive).
+      const router2 = createRouter();
+      const fin2 = makeSignal();
+      const gate2 = makeSignal();
+      const reg2 = openScope();
+
+      await reg2.run(
+        resolve(
+          router2,
+          'b',
+          'deferred',
+          (t) =>
+            t.params().id === '1'
+              ? Effect.never.pipe(Effect.ensuring(fin2.trigger))
+              : Effect.promise(() => gate2.wait()).pipe(Effect.as('second')),
+          { policy: { async: 'NOWAIT' } },
+        ),
+      );
+
+      await routerGo(router2, 'b', { id: '1' });
+
+      const firstPromise2 = router2.globals.successfulTransitions
+        .peekTail()
+        .injector('b')
+        .get<Promise<string>>('deferred');
+
+      await routerGo(router2, 'b', { id: '2' });
+      await fin2.wait();
+      await expect(firstPromise2).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+
+      const secondPromise2 = router2.globals.successfulTransitions
+        .peekTail()
+        .injector('b')
+        .get<Promise<string>>('deferred');
+
+      await Effect.runPromise(gate2.trigger);
+      expect(await secondPromise2).toBe('second');
+      await reg2.close();
+
+      // 3. Committed NOWAIT cancelled by registration Scope.close.
+      const router3 = createRouter();
+      let fin3Done = false;
+      const reg3 = openScope();
+
+      await reg3.run(
+        resolve(
+          router3,
+          'b',
+          'deferred',
+          () =>
+            Effect.never.pipe(
+              Effect.ensuring(
+                Effect.promise(async () => {
+                  await new Promise((r) => setTimeout(r, 15));
+                  fin3Done = true;
+                }),
+              ),
+            ),
+          { policy: { async: 'NOWAIT' } },
+        ),
+      );
+
+      await routerGo(router3, 'b', { id: '1' });
+
+      const viewPromise3 = router3.globals.successfulTransitions
+        .peekTail()
+        .injector('b')
+        .get<Promise<string>>('deferred');
+
+      await reg3.close();
+      expect(fin3Done).toBe(true);
+      await expect(viewPromise3).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+
+      // 4. Committed NOWAIT cancelled by router.dispose().
+      const router4 = createRouter();
+      const fin4 = makeSignal();
+      const reg4 = openScope();
+
+      await reg4.run(
+        resolve(
+          router4,
+          'b',
+          'deferred',
+          () => Effect.never.pipe(Effect.ensuring(fin4.trigger)),
+          { policy: { async: 'NOWAIT' } },
+        ),
+      );
+
+      await routerGo(router4, 'b', { id: '1' });
+
+      const viewPromise4 = router4.globals.successfulTransitions
+        .peekTail()
+        .injector('b')
+        .get<Promise<string>>('deferred');
+
+      router4.dispose();
+      await fin4.wait();
+      await expect(viewPromise4).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await reg4.close();
+
+      // 5. Committed NOWAIT cancelled when no view ever touched injector.get (no unhandled rejection).
+      const router5 = createRouter();
+      const fin5 = makeSignal();
+      const reg5 = openScope();
+
+      await reg5.run(
+        resolve(
+          router5,
+          'b',
+          'deferred',
+          () => Effect.never.pipe(Effect.ensuring(fin5.trigger)),
+          { policy: { async: 'NOWAIT' } },
+        ),
+      );
+
+      await routerGo(router5, 'b', { id: '1' });
+      await routerGo(router5, 'a');
+      await fin5.wait();
+      await reg5.close();
+
+      // 6. In-flight EAGER NOWAIT cancelled by hook abort rejects its promise and does not hang.
+      const router6 = createRouter();
+      const started6 = makeSignal();
+      const fin6 = makeSignal();
+      let viewPromise6: Promise<unknown> | undefined;
+      const reg6 = openScope();
+
+      await reg6.run(
+        Effect.all([
+          resolve(
+            router6,
+            'a',
+            'bg6',
+            () =>
+              Effect.gen(function* () {
+                yield* started6.trigger;
+                yield* Effect.never;
+              }).pipe(Effect.ensuring(fin6.trigger)),
+            { policy: { when: 'EAGER', async: 'NOWAIT' } },
+          ),
+          onEnter(router6, { entering: 'a' }, (t) =>
+            Effect.promise(() => started6.wait()).pipe(
+              Effect.tap(() =>
+                Effect.sync(() => {
+                  viewPromise6 = t.injector('a').get<Promise<unknown>>('bg6');
+                }),
+              ),
+              Effect.as(abort()),
+            ),
+          ),
+        ]),
+      );
+
+      await expect(router6.stateService.go('a')).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await fin6.wait();
+      await expect(viewPromise6).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await reg6.close();
+
+      // 7. A WAIT resolve depending on a NOWAIT resolve still receives rejection when the NOWAIT resolve fails.
+      const router7 = createRouter([
+        {
+          name: 'depOnNowait',
+          url: '/dep-on-nowait',
+          resolve: [
+            {
+              token: 'consumer',
+              deps: ['nowaitUpstream'],
+              resolveFn: (v: string) => v,
+            },
+          ],
+        },
+      ]);
+
+      const reg7 = openScope();
+
+      await reg7.run(
+        resolve(
+          router7,
+          'depOnNowait',
+          'nowaitUpstream',
+          () => Effect.fail('nowait-boom'),
+          { policy: { async: 'NOWAIT' } },
+        ),
+      );
+
+      await expect(
+        router7.stateService.go('depOnNowait'),
+      ).rejects.toMatchObject({
+        type: RejectType.ERROR,
+      });
+      await reg7.close();
+
+      await tick();
+      await tick();
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
+  });
+
+  it('strips the registration parent span so resolve fibers do not inherit it', async () => {
+    const router = createRouter();
+    const { spans, tracer } = makeTestTracer();
+    const reg = openScope();
+    let resolveSpanPresent: boolean | undefined;
+
+    await reg.run(
+      resolve(router, 'a', 'data', () =>
+        Effect.gen(function* () {
+          const exit = yield* Effect.exit(Effect.currentSpan);
+          resolveSpanPresent = Exit.isSuccess(exit);
+          yield* Effect.void.pipe(Effect.withSpan('resolve-inner'));
+
+          return 'ok';
+        }),
+      ).pipe(Effect.withSpan('registration'), Effect.withTracer(tracer)),
+    );
+
+    await routerGo(router, 'a');
+
+    expect(resolveSpanPresent).toBe(false);
+    expect(spans).toEqual([
+      { name: 'registration', parentName: undefined, ended: true, ok: true },
+      { name: 'resolve-inner', parentName: undefined, ended: true, ok: true },
+    ]);
+
+    await reg.close();
+  });
+
+  it('replaces a same-token resolve declared on the state and ignores transitions already in flight', async () => {
+    const router = createRouter([
+      {
+        name: 'declared',
+        url: '/declared',
+        resolve: [{ token: 'tok', resolveFn: () => 'from-declaration' }],
+      },
+    ]);
+
+    const reg = openScope();
+
+    await reg.run(
+      resolve(router, 'declared', 'tok', () => Effect.succeed('from-effect')),
+    );
+
+    await routerGo(router, 'declared');
+    expect(
+      router.globals.successfulTransitions
+        .peekTail()
+        .injector('declared')
+        .get('tok'),
+    ).toBe('from-effect');
+    await reg.close();
+
+    // Registration made while a transition is already in flight does not apply to that transition.
+    const router2 = createRouter();
+    const inFlightStarted = makeSignal();
+    const inFlightRelease = makeSignal();
+
+    router2.transitionService.onBefore({ to: 'a' }, async () => {
+      await Effect.runPromise(inFlightStarted.trigger);
+      await inFlightRelease.wait();
+    });
+
+    const nav = router2.stateService.go('a');
+    await inFlightStarted.wait();
+
+    const reg2 = openScope();
+    await reg2.run(resolve(router2, 'a', 'lateTok', () => Effect.succeed(1)));
+    await Effect.runPromise(inFlightRelease.trigger);
+    await nav;
+
+    expect(
+      router2.globals.successfulTransitions
+        .peekTail()
+        .injector('a')
+        .get('lateTok'),
+    ).toBeUndefined();
+
+    // Subsequent transitions entering 'a' do get the resolve.
+    await router2.stateService.go('a', {}, { reload: true });
+    expect(
+      router2.globals.successfulTransitions
+        .peekTail()
+        .injector('a')
+        .get('lateTok'),
+    ).toBe(1);
+
+    await reg2.close();
   });
 });

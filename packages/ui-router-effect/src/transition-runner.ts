@@ -1,4 +1,13 @@
-import { Data, Effect, Exit, Fiber, FiberSet, Scope } from 'effect';
+import {
+  Context,
+  Data,
+  Effect,
+  Exit,
+  Fiber,
+  FiberSet,
+  Scope,
+  Tracer,
+} from 'effect';
 import {
   HookMatchCriteria,
   HookRegOptions,
@@ -15,6 +24,7 @@ type CancelReason =
   | { readonly _tag: 'Disposed' }
   | { readonly _tag: 'Superseded'; readonly by: Transition }
   | { readonly _tag: 'ScopeClosed'; readonly label: string }
+  | { readonly _tag: 'StateExited'; readonly state: string }
   | { readonly _tag: 'Rejected'; readonly rejection: Rejection };
 
 const CancelReason = Data.taggedEnum<CancelReason>();
@@ -27,6 +37,7 @@ interface RunningTask {
 
 interface TransitionEntry {
   readonly tasks: Set<RunningTask>;
+  readonly resolvables: Map<Resolvable, RunningTask>;
   readonly restoreAbort: () => void;
   redirectedTo: Transition | undefined;
   promiseAttached: boolean;
@@ -36,8 +47,11 @@ interface TransitionEntry {
 interface RouterTracker {
   readonly registrations: Set<() => void>;
   readonly transitions: Map<Transition, TransitionEntry>;
+  readonly startedTransitions: WeakSet<Transition>;
+  readonly committedResolvables: Map<Resolvable, RunningTask>;
   readonly deregisterStart: Deregister;
   readonly deregisterCreate: Deregister;
+  readonly deregisterSuccess: Deregister;
   readonly unregisterDispose: Deregister;
 }
 
@@ -68,6 +82,34 @@ const TRACKER_PRIORITY = Number.MAX_SAFE_INTEGER;
 const routerDisposers = new WeakMap<UIRouter, Set<() => void>>();
 
 const routerTrackers = new WeakMap<UIRouter, RouterTracker>();
+
+type ContextMapper = <A, E, R>(
+  self: Effect.Effect<A, E, R>,
+  f: (context: Context.Context<never>) => Context.Context<never>,
+) => Effect.Effect<A, E, R>;
+
+interface DualContextEffect {
+  readonly updateContext?: ContextMapper;
+  readonly mapInputContext?: ContextMapper;
+}
+
+function makeDetachedRuntime<R>(): Effect.Effect<
+  <A, E>(effect: Effect.Effect<A, E, R>) => Fiber.Fiber<A, E>,
+  never,
+  Scope.Scope | R
+> {
+  // SAFETY: Effect 4 exposes `updateContext` and Effect 3 exposes `mapInputContext` with identical `(self, f)` signatures.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- each Effect major's types omit the other's context mapper until Effect 3 leaves the peer
+  const dual = Effect as unknown as DualContextEffect;
+  // Dynamic keys keep bundlers from emitting IMPORT_IS_UNDEFINED on the other Effect major.
+  // SAFETY: keys are exact members of `DualContextEffect`.
+  const v4Key = ['update', 'Context'].join('') as keyof DualContextEffect;
+  // SAFETY: keys are exact members of `DualContextEffect`.
+  const v3Key = ['mapInput', 'Context'].join('') as keyof DualContextEffect;
+  const mapContext = (dual[v4Key] ?? dual[v3Key])!;
+
+  return mapContext(FiberSet.makeRuntime<R>(), Context.omit(Tracer.ParentSpan));
+}
 
 function onRouterDispose(router: UIRouter, cleanup: () => void): Deregister {
   let set = routerDisposers.get(router);
@@ -117,6 +159,7 @@ function rejectionForCancel(reason: CancelReason, router: UIRouter): Rejection {
       ),
     Superseded: ({ by }) => Rejection.superseded(by),
     ScopeClosed: ({ label }) => Rejection.aborted(label),
+    StateExited: ({ state }) => Rejection.aborted(`State '${state}' exited`),
     Rejected: ({ rejection }) => rejection,
   });
 }
@@ -132,15 +175,7 @@ function cleanupTransitionEntry(
   tracker.transitions.delete(transition);
 }
 
-function cancelTransition(
-  tracker: RouterTracker,
-  transition: Transition,
-  reason: CancelReason,
-): void {
-  const entry = tracker.transitions.get(transition);
-
-  if (!entry) return;
-
+function cancelEntry(entry: TransitionEntry, reason: CancelReason): void {
   for (const task of [...entry.tasks]) {
     task.cancel(reason);
   }
@@ -162,18 +197,20 @@ function onTransitionRejected(
   tracker: RouterTracker,
   transition: Transition,
   entry: TransitionEntry,
+  rejection: Rejection,
 ): void {
   if (entry.cleaned || entry.tasks.size === 0) return;
 
-  const rejection = transition.error() ?? Rejection.aborted();
   const next = entry.redirectedTo;
   const reused = next ? reusedResolvables(next) : undefined;
 
   for (const task of [...entry.tasks]) {
     if (next && reused && task.resolvable && reused.has(task.resolvable)) {
       entry.tasks.delete(task);
+      entry.resolvables.delete(task.resolvable);
       const nextEntry = ensureTransitionEntry(tracker, next);
       nextEntry.tasks.add(task);
+      nextEntry.resolvables.set(task.resolvable, task);
       attachTransitionPromise(tracker, next, nextEntry);
     } else {
       task.cancel(CancelReason.Rejected({ rejection }));
@@ -191,7 +228,12 @@ function attachTransitionPromise(
   if (entry.promiseAttached) return;
   entry.promiseAttached = true;
   transition.promise.then(undefined, () => {
-    onTransitionRejected(tracker, transition, entry);
+    onTransitionRejected(
+      tracker,
+      transition,
+      entry,
+      Rejection.normalize(transition.error()),
+    );
   });
 }
 
@@ -206,16 +248,6 @@ function ensureTransitionEntry(
   const hadOwnAbort = Object.prototype.hasOwnProperty.call(transition, 'abort');
   const originalAbort = transition.abort;
 
-  const wrappedAbort = function (this: Transition): void {
-    originalAbort.call(this);
-
-    if (transition._aborted) {
-      cancelTransition(tracker, transition, CancelReason.Aborted());
-    }
-  };
-
-  transition.abort = wrappedAbort;
-
   const restoreAbort = (): void => {
     if (transition.abort !== wrappedAbort) return;
 
@@ -228,11 +260,22 @@ function ensureTransitionEntry(
 
   const entry: TransitionEntry = {
     tasks: new Set(),
+    resolvables: new Map(),
     restoreAbort,
     redirectedTo: undefined,
     promiseAttached: false,
     cleaned: false,
   };
+
+  const wrappedAbort = function (this: Transition): void {
+    originalAbort.call(this);
+
+    if (transition._aborted) {
+      cancelEntry(entry, CancelReason.Aborted());
+    }
+  };
+
+  transition.abort = wrappedAbort;
 
   tracker.transitions.set(transition, entry);
 
@@ -244,6 +287,7 @@ function teardownTracker(router: UIRouter, tracker: RouterTracker): void {
   routerTrackers.delete(router);
   tracker.deregisterStart();
   tracker.deregisterCreate();
+  tracker.deregisterSuccess();
   tracker.unregisterDispose();
 }
 
@@ -256,20 +300,22 @@ function acquireTracker(
   if (!tracker) {
     const registrations = new Set<() => void>();
     const transitions = new Map<Transition, TransitionEntry>();
+    const startedTransitions = new WeakSet<Transition>();
+    const committedResolvables = new Map<Resolvable, RunningTask>();
 
     // SAFETY: core hook registrations return their deregister fn, typed `Function`.
     const deregisterStart = router.transitionService.onStart(
       {},
       (started) => {
+        startedTransitions.add(started);
         const alive = redirectChain(started);
 
-        for (const other of [...transitions.keys()]) {
-          if (!alive.has(other)) {
-            cancelTransition(
-              created,
-              other,
-              CancelReason.Superseded({ by: started }),
-            );
+        for (const [other, entry] of [...transitions.entries()]) {
+          if (
+            !alive.has(other) &&
+            (startedTransitions.has(other) || other.$id < started.$id)
+          ) {
+            cancelEntry(entry, CancelReason.Superseded({ by: started }));
           }
         }
       },
@@ -290,6 +336,40 @@ function acquireTracker(
       { priority: TRACKER_PRIORITY },
     ) as Deregister;
 
+    // SAFETY: core hook registrations return their deregister fn, typed `Function`.
+    const deregisterSuccess = router.transitionService.onSuccess(
+      {},
+      (succeeded) => {
+        const entry = transitions.get(succeeded);
+
+        if (entry) {
+          for (const [resolvable, task] of entry.resolvables) {
+            entry.tasks.delete(task);
+            committedResolvables.set(resolvable, task);
+          }
+
+          entry.resolvables.clear();
+          cleanupTransitionEntry(created, succeeded, entry);
+        }
+
+        if (committedResolvables.size > 0) {
+          for (const node of succeeded.treeChanges('exiting')) {
+            for (const resolvable of node.resolvables) {
+              const task = committedResolvables.get(resolvable);
+
+              if (task) {
+                committedResolvables.delete(resolvable);
+                task.cancel(
+                  CancelReason.StateExited({ state: node.state.name }),
+                );
+              }
+            }
+          }
+        }
+      },
+      { priority: TRACKER_PRIORITY },
+    ) as Deregister;
+
     const unregisterDispose = onRouterDispose(router, () => {
       teardownTracker(router, created);
 
@@ -303,8 +383,11 @@ function acquireTracker(
     const created: RouterTracker = {
       registrations,
       transitions,
+      startedTransitions,
+      committedResolvables,
       deregisterStart,
       deregisterCreate,
+      deregisterSuccess,
       unregisterDispose,
     };
 
@@ -325,12 +408,17 @@ function acquireTracker(
   return { tracker, release };
 }
 
-function removeTaskFromEntries(
+function removeTaskFromTracker(
   tracker: RouterTracker,
   task: RunningTask,
 ): void {
+  if (task.resolvable) {
+    tracker.committedResolvables.delete(task.resolvable);
+  }
+
   for (const [transition, entry] of [...tracker.transitions.entries()]) {
     if (entry.tasks.delete(task)) {
+      if (task.resolvable) entry.resolvables.delete(task.resolvable);
       cleanupTransitionEntry(tracker, transition, entry);
     }
   }
@@ -354,73 +442,30 @@ function deliverValue<Out>(slot: OutcomeSlot<Out>, value: Out): void {
 function deliverRejection<Out>(
   slot: OutcomeSlot<Out>,
   rejection: Rejection,
-  suppressNowaitReject: boolean,
 ): void {
   slot.outcome = { ok: false, rejection };
-
-  // Core's `nowait.forEach(getResult)` drops the derived `.then` promise without a catch handler,
-  // so rejecting a cancelled NOWAIT resolve on an already-dead transition emits an unhandled rejection.
-  if (!suppressNowaitReject) {
-    slot.rejectP?.(rejection);
-  }
-}
-
-function isNowaitResolvable(
-  transition: Transition,
-  resolvable: Resolvable | undefined,
-): boolean {
-  if (!resolvable) return false;
-
-  const node = transition
-    .treeChanges('to')
-    .find((n) => n.resolvables.includes(resolvable));
-
-  return (
-    node !== undefined && resolvable.getPolicy(node.state).async === 'NOWAIT'
-  );
+  slot.rejectP?.(rejection);
 }
 
 function settleOutcome<A, E, Out>(
   exit: Exit.Exit<A, E>,
   hasError: boolean,
-  cancelReason: CancelReason | undefined,
-  router: UIRouter,
-  isNowait: boolean,
   mapSuccess: (value: A) => Out,
   slot: OutcomeSlot<Out>,
 ): void {
   if (Exit.isSuccess(exit)) {
-    if (cancelReason) {
-      deliverRejection(
-        slot,
-        rejectionForCancel(cancelReason, router),
-        isNowait,
-      );
-
-      return;
-    }
-
     try {
       deliverValue(slot, mapSuccess(exit.value));
     } catch (error) {
-      deliverRejection(slot, Rejection.errored(error), false);
+      deliverRejection(slot, Rejection.errored(error));
     }
-
-    return;
-  }
-
-  if (hasError) {
-    deliverRejection(slot, Rejection.errored(exit.cause), false);
 
     return;
   }
 
   deliverRejection(
     slot,
-    cancelReason
-      ? rejectionForCancel(cancelReason, router)
-      : Rejection.aborted(),
-    isNowait && cancelReason !== undefined,
+    hasError ? Rejection.errored(exit.cause) : Rejection.aborted(),
   );
 }
 
@@ -450,7 +495,7 @@ export function registerScoped<R>(
   attach: (runner: ScopedRunner<R>) => Deregister,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return Effect.gen(function* () {
-    const runFork = yield* FiberSet.makeRuntime<R>();
+    const runFork = yield* makeDetachedRuntime<R>();
     const activeTasks = new Set<RunningTask>();
 
     const deregisterSlot: DeregisterSlot = { current: undefined };
@@ -469,8 +514,7 @@ export function registerScoped<R>(
       cancelAll(CancelReason.Disposed());
     });
 
-    // Added after FiberSet.makeRuntime so this finalizer runs first (LIFO),
-    // deregistering the hook and tagging active tasks before FiberSet interrupts them.
+    // Added after FiberSet.makeRuntime so LIFO runs this finalizer before FiberSet interrupts fibers.
     yield* Effect.addFinalizer(() =>
       Effect.suspend(() => {
         closed = true;
@@ -511,16 +555,18 @@ export function registerScoped<R>(
       };
 
       let hasError = false;
-      let cancelReason: CancelReason | undefined;
+      let cancelled = false;
+      let fiberDone = false;
 
       const task: RunningTask = {
         resolvable,
         fiber: () => fiberBox.current,
         cancel: (reason) => {
-          if (slot.outcome || cancelReason) return;
-          cancelReason = reason;
+          if (slot.outcome) return;
+          cancelled = true;
           activeTasks.delete(task);
-          removeTaskFromEntries(tracker, task);
+          removeTaskFromTracker(tracker, task);
+          deliverRejection(slot, rejectionForCancel(reason, router));
 
           if (fiberBox.current) {
             Effect.runFork(Fiber.interrupt(fiberBox.current));
@@ -532,7 +578,7 @@ export function registerScoped<R>(
       activeTasks.add(task);
       entry.tasks.add(task);
 
-      const isNowait = isNowaitResolvable(transition, resolvable);
+      if (resolvable) entry.resolvables.set(resolvable, task);
 
       const observed = effect.pipe(
         Effect.tapError(() =>
@@ -547,33 +593,25 @@ export function registerScoped<R>(
         ),
         Effect.onExit((exit) =>
           Effect.sync(() => {
+            fiberDone = true;
+
             if (slot.outcome) return;
             activeTasks.delete(task);
-            removeTaskFromEntries(tracker, task);
-            settleOutcome(
-              exit,
-              hasError,
-              cancelReason,
-              router,
-              isNowait,
-              mapSuccess,
-              slot,
-            );
+            removeTaskFromTracker(tracker, task);
+            settleOutcome(exit, hasError, mapSuccess, slot);
           }),
         ),
       );
 
       fiberBox.current = runFork(Effect.exit(observed));
 
-      if (cancelReason && !slot.outcome) {
+      if (cancelled && !fiberDone) {
         Effect.runFork(Fiber.interrupt(fiberBox.current));
       }
 
       if (slot.outcome) {
-        if (slot.outcome.ok) return slot.outcome.value;
-
-        return isNowait && cancelReason
-          ? new Promise<never>(() => {})
+        return slot.outcome.ok
+          ? slot.outcome.value
           : slot.outcome.rejection.toPromise();
       }
 
@@ -598,7 +636,7 @@ export function registerSettledHook<A, E, R>(
   options?: HookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return Effect.gen(function* () {
-    const runFork = yield* FiberSet.makeRuntime<R>();
+    const runFork = yield* makeDetachedRuntime<R>();
     const fibers = new Set<Fiber.Fiber<unknown, unknown>>();
 
     let closed = false;
@@ -607,8 +645,6 @@ export function registerSettledHook<A, E, R>(
     const deregister = router.transitionService[kind](
       criteria,
       (transition: Transition) => {
-        if (closed) return;
-
         let hasError = false;
         let done = false;
 

@@ -18,6 +18,10 @@ import { registerScoped, registerSettledHook } from './transition-runner.js';
  * Control-flow outcome telling UI-Router to abort the transition
  * (`RejectType.ABORTED`, equivalent to returning `false` from a core hook).
  *
+ * `TransitionAbort` is a hook return value that instructs UI-Router to abort a
+ * transition, whereas `TransitionAborted` is the error a settled navigation
+ * fails with.
+ *
  * Construct with {@link abort}.
  */
 export interface TransitionAbort {
@@ -29,6 +33,10 @@ export interface TransitionAbort {
  * Control-flow outcome telling UI-Router to redirect the transition to
  * {@link target} (`RejectType.SUPERSEDED` with `redirected: true`, chained
  * onto the navigation promise).
+ *
+ * `TransitionRedirect` is a hook return value that instructs UI-Router to
+ * redirect a transition, whereas `TransitionSuperseded` is the error a
+ * superseded navigation fails with.
  *
  * Construct with {@link redirect}.
  */
@@ -211,29 +219,32 @@ export function redirect(
  * Effect.
  *
  * Registration lives in the caller's `Scope` and captures the caller's context
- * (services, logger, tracer). Closing the caller's `Scope` deregisters the
- * hook, interrupts any in-flight hook fiber (waiting for its finalizers), and
- * aborts that transition. If a transition is superseded, aborted
+ * (services, logger, tracer) without any registration-time parent span.
+ * Closing the caller's `Scope` deregisters the hook, aborts any affected
+ * transition promptly, and awaits interruption (including finalizers) of its
+ * in-flight fibers. If a transition is superseded, aborted
  * (`transition.abort()`), redirected away, or `router.dispose()` runs while
- * the hook is in flight, its fiber is interrupted promptly.
+ * the hook is in flight, interruption starts and the transition settles
+ * promptly; hook finalizers run in the background and may still be finishing
+ * when the next transition proceeds.
  *
  * Return `void` to proceed, {@link abort} to abort (`RejectType.ABORTED`), or
  * {@link redirect} to redirect. Failures in `E` and defects reject the
  * transition with `RejectType.ERROR` whose `detail` is the Effect `Cause`.
  *
- * Adds no spans of its own so `Effect.withSpan` composes cleanly without
- * duplicating `ui-router-otel` phase spans.
+ * Adds no spans of its own and strips any registration-time parent span, so
+ * `Effect.withSpan` inside the hook starts with no inherited registration span.
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { onBefore, redirect } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  * declare const checkSession: Effect.Effect<boolean>;
  *
- * const program = Effect.scoped(
+ * const guardLayer = Layer.effectDiscard(
  *   onBefore(router, { to: 'admin.**' }, () =>
  *     Effect.gen(function* () {
  *       const ok = yield* checkSession;
@@ -241,6 +252,10 @@ export function redirect(
  *     }),
  *   ),
  * );
+ *
+ * // ManagedRuntime builds layers lazily; run once to attach the hook.
+ * const runtime = ManagedRuntime.make(guardLayer);
+ * void runtime.runPromise(Effect.void);
  * ```
  */
 export function onBefore<E, R>(
@@ -263,22 +278,25 @@ export function onBefore<E, R>(
  * Effect.
  *
  * Runs as a matching transition starts, with the same scoped deregistration,
- * prompt interruption, {@link HookOutcome} control flow, and `Cause`-preserving
- * error semantics as {@link onBefore}.
+ * prompt interruption and settlement, {@link HookOutcome} control flow, and
+ * `Cause`-preserving error semantics as {@link onBefore}.
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { onStart } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  *
- * const program = Effect.scoped(
+ * const hookLayer = Layer.effectDiscard(
  *   onStart(router, { to: 'inbox.**' }, (transition) =>
  *     Effect.log(`starting ${transition.to().name}`),
  *   ),
  * );
+ *
+ * const runtime = ManagedRuntime.make(hookLayer);
+ * void runtime.runPromise(Effect.void);
  * ```
  */
 export function onStart<E, R>(
@@ -301,25 +319,28 @@ export function onStart<E, R>(
  *
  * Runs for each matching state being exited during a transition, receiving
  * `(transition, state)`. Supports {@link abort}, {@link redirect}, scoped
- * deregistration, and prompt interruption on supersede, abort, dispose, or
- * scope close.
+ * deregistration, and prompt interruption and settlement on supersede, abort,
+ * dispose, or scope close (see {@link onBefore}).
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { abort, onExit } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  * declare const hasUnsavedChanges: Effect.Effect<boolean>;
  *
- * const program = Effect.scoped(
+ * const hookLayer = Layer.effectDiscard(
  *   onExit(router, { exiting: 'editor' }, () =>
  *     Effect.gen(function* () {
  *       if (yield* hasUnsavedChanges) return abort();
  *     }),
  *   ),
  * );
+ *
+ * const runtime = ManagedRuntime.make(hookLayer);
+ * void runtime.runPromise(Effect.void);
  * ```
  */
 export function onExit<E, R>(
@@ -342,22 +363,25 @@ export function onExit<E, R>(
  *
  * Runs for each matching state retained across a transition, receiving
  * `(transition, state)`. Supports {@link abort}, {@link redirect}, scoped
- * deregistration, and prompt interruption on supersede, abort, dispose, or
- * scope close.
+ * deregistration, and prompt interruption and settlement on supersede, abort,
+ * dispose, or scope close (see {@link onBefore}).
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { onRetain } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  *
- * const program = Effect.scoped(
+ * const hookLayer = Layer.effectDiscard(
  *   onRetain(router, { retained: 'inbox' }, (_transition, state) =>
  *     Effect.log(`retained ${state.name}`),
  *   ),
  * );
+ *
+ * const runtime = ManagedRuntime.make(hookLayer);
+ * void runtime.runPromise(Effect.void);
  * ```
  */
 export function onRetain<E, R>(
@@ -380,22 +404,25 @@ export function onRetain<E, R>(
  *
  * Runs for each matching state being entered during a transition, receiving
  * `(transition, state)`. Supports {@link abort}, {@link redirect}, scoped
- * deregistration, and prompt interruption on supersede, abort, dispose, or
- * scope close.
+ * deregistration, and prompt interruption and settlement on supersede, abort,
+ * dispose, or scope close (see {@link onBefore}).
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { onEnter } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  *
- * const program = Effect.scoped(
+ * const hookLayer = Layer.effectDiscard(
  *   onEnter(router, { entering: 'inbox.**' }, (transition, state) =>
  *     Effect.log(`entering ${state.name} (${transition.$id})`),
  *   ),
  * );
+ *
+ * const runtime = ManagedRuntime.make(hookLayer);
+ * void runtime.runPromise(Effect.void);
  * ```
  */
 export function onEnter<E, R>(
@@ -419,22 +446,25 @@ export function onEnter<E, R>(
  *
  * Runs just before a matching transition completes, after entering states and
  * resolves have settled. Supports {@link abort}, {@link redirect}, scoped
- * deregistration, and prompt interruption on supersede, abort, dispose, or
- * scope close.
+ * deregistration, and prompt interruption and settlement on supersede, abort,
+ * dispose, or scope close (see {@link onBefore}).
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { onFinish } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  *
- * const program = Effect.scoped(
+ * const hookLayer = Layer.effectDiscard(
  *   onFinish(router, { to: 'checkout' }, (transition) =>
  *     Effect.log(`finishing ${transition.to().name}`),
  *   ),
  * );
+ *
+ * const runtime = ManagedRuntime.make(hookLayer);
+ * void runtime.runPromise(Effect.void);
  * ```
  */
 export function onFinish<E, R>(
@@ -459,25 +489,28 @@ export function onFinish<E, R>(
  * Runs after a matching transition succeeds. Because the transition has
  * already settled, `onSuccess` cannot abort or redirect (`TransitionAbort` and
  * `TransitionRedirect` return values are rejected at compile time) and is not
- * interrupted by later transitions. Failures
- * and defects are logged with `Effect.logError` through the caller's logger
- * rather than throwing into the router; closing the caller's `Scope` or
- * calling `router.dispose()` deregisters the hook and interrupts any
- * still-running fibers.
+ * interrupted by later transitions. Failures and defects are logged with
+ * `Effect.logError` through the caller's logger rather than throwing into the
+ * router; closing the caller's `Scope` or calling `router.dispose()`
+ * deregisters the hook and interrupts any still-running fibers. Strips any
+ * registration-time parent span.
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { onSuccess } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  *
- * const program = Effect.scoped(
+ * const hookLayer = Layer.effectDiscard(
  *   onSuccess(router, {}, (transition) =>
  *     Effect.log(`navigated to ${transition.to().name}`),
  *   ),
  * );
+ *
+ * const runtime = ManagedRuntime.make(hookLayer);
+ * void runtime.runPromise(Effect.void);
  * ```
  */
 export function onSuccess<A, E, R>(
@@ -496,25 +529,29 @@ export function onSuccess<A, E, R>(
  * Runs after a matching transition rejects (`transition.error()` holds core's
  * `Rejection`). Because the transition has already settled, `onError` cannot
  * abort or redirect (`TransitionAbort` and `TransitionRedirect` return values
- * are rejected at compile time) and is not interrupted by later transitions. Failures and defects in the callback are
- * logged with `Effect.logError` through the caller's logger rather than
- * throwing into the router; closing the caller's `Scope` or calling
- * `router.dispose()` deregisters the hook and interrupts any still-running
- * fibers.
+ * are rejected at compile time) and is not interrupted by later transitions.
+ * Failures and defects in the callback are logged with `Effect.logError`
+ * through the caller's logger rather than throwing into the router; closing
+ * the caller's `Scope` or calling `router.dispose()` deregisters the hook and
+ * interrupts any still-running fibers. Strips any registration-time parent
+ * span.
  *
  * @example
  * ```ts
- * import { Effect } from 'effect';
+ * import { Effect, Layer, ManagedRuntime } from 'effect';
  * import type { UIRouter } from '@uirouter/core';
  * import { onError } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  *
- * const program = Effect.scoped(
+ * const hookLayer = Layer.effectDiscard(
  *   onError(router, {}, (transition) =>
  *     Effect.logWarning(`transition failed: ${transition.error()?.message}`),
  *   ),
  * );
+ *
+ * const runtime = ManagedRuntime.make(hookLayer);
+ * void runtime.runPromise(Effect.void);
  * ```
  */
 export function onError<A, E, R>(
