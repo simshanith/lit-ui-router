@@ -217,7 +217,7 @@ A hybrid [`@effect/ui`](https://github.com/Effect-TS/ui) + [`ui-router-effect`](
 
 - **Preview snapshot pin.** `@effect/ui` is experimental and not yet published on npm, so this example pins an exact `pkg.pr.new` commit snapshot: `6679263b0b1ee6560c71656d39a2ae559b06a27c` (`https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c`). No published workspace package depends on it.
 - **Subscriptions over `ui-router-effect`.** `AppShell` subscribes to `SubscriptionRef.changes(routeRef(router))` and `SubscriptionRef.changes(pendingRef(router))` through `Subscription.make`, reading the router from an Effect `RouterService` `Layer`. Station routes simulate a 240 ms async resolve so `pendingRef` visibly reports the in-flight target in the `@effect/ui` shell.
-- **Command-driven navigation.** Nav buttons in `@effect/ui` dispatch a `Navigate` `Command.Service` (`mode: 'switch'`) wrapping a local `navigateTo` helper around `Effect.tryPromise(() => router.stateService.go(...))`. That local wrapper becomes `go` from `ui-router-effect` once PR #2503 is released. `@effect/ui`'s own `BrowserRouter` is not used: `@uirouter/core` owns URL synchronization and transitions.
+- **Command-driven navigation.** Nav buttons in `@effect/ui` dispatch a `Navigate` `Command.Service` (`mode: 'switch'`) calling a local `go` stand-in in `src/router.ts` until `ui-router-effect` exports `go` (it aborts `promise.transition` on fiber interruption and normalizes rejections via `Rejection.normalize` so superseded and aborted transitions are treated as non-failures). `@effect/ui`'s own `BrowserRouter` is not used: `@uirouter/core` owns URL synchronization and transitions.
 - **Hybrid Lit island.** `Html.customElement` binds `<lit-router-island>` with a typed `.router` property and hands it the same `UIRouterLit` instance. Inside its Shadow DOM, `<ui-router>` and `<ui-view>` render the routed Lit components and `uiSref` links; clicking either an `@effect/ui` Command button or a Lit `uiSref` link keeps both frameworks and the URL in sync.
 - **Refreshing the pin.** Replace the commit SHA in `examples/effect-ui-interop/package.json`, then regenerate the lockfile and re-run the checks:
 
@@ -227,7 +227,7 @@ mise exec -- turbo run build typecheck lint test format:check --filter=examples
 mise exec -- turbo run build:embeds --filter=examples
 ```
 
-- **Caveats.** `@effect/ui` is a moving pre-release whose APIs may change across snapshots; its TypeScript surface requires `"exactOptionalPropertyTypes": true` in `tsconfig.json` and `effect ^4.1.4` as a peer; and npm 12 blocks remote tarball URLs by default, so `examples/effect-ui-interop/.npmrc` scopes `allow-remote=root` strictly to this example.
+- **Caveats.** pkg.pr.new deletes snapshot tarballs (objects six or more months old, and objects over a month old that have gone a month without a download), so this pin (commit dated 2026-11-30) stops installing by about 2027-05-30 at the latest and must be refreshed before then; the commit itself remains in the Effect-TS/ui git history. Dependabot cannot update a URL dependency. `@effect/ui` is a moving pre-release whose APIs may change across snapshots; its TypeScript surface requires `"exactOptionalPropertyTypes": true` in `tsconfig.json` and `effect ^4.1.4` as a peer; and npm 12 blocks remote tarball URLs by default, so `examples/effect-ui-interop/.npmrc` scopes `allow-remote=root` strictly to this example.
 
 ## Running Locally
 

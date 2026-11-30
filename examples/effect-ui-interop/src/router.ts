@@ -1,10 +1,16 @@
 import {
   hashLocationPlugin,
   type RawParams,
+  Rejection,
+  RejectType,
+  type StateOrName,
   type Transition,
+  type TransitionOptions,
+  type UIRouter,
 } from '@uirouter/core';
 import { Context, Data, Effect, Exit, Schema } from 'effect';
 import { type LitStateDeclaration, UIRouterLit } from 'lit-ui-router';
+import { type RouteSnapshot, snapshotRoute } from 'ui-router-effect';
 
 import { findStation, type Station } from './data.js';
 import {
@@ -43,27 +49,72 @@ export class RouterService extends Context.Service<
   UIRouterLit
 >()('RouterService') {}
 
-export class NavigationError extends Data.TaggedError('NavigationError')<{
+class TransitionSuperseded extends Data.TaggedError('TransitionSuperseded')<{
+  readonly rejection: Rejection;
   readonly message: string;
 }> {}
 
-export interface StationRouteParams {
-  readonly stationId: string;
-}
+class TransitionAborted extends Data.TaggedError('TransitionAborted')<{
+  readonly rejection: Rejection;
+  readonly message: string;
+}> {}
 
-// Local wrapper around `router.stateService.go` — replaced by `go` from `ui-router-effect` once PR #2503 is released.
-export const navigateTo = (
-  router: UIRouterLit,
-  state: string,
-  params?: StationRouteParams,
-): Effect.Effect<void, NavigationError> =>
-  Effect.tryPromise({
-    try: () => router.stateService.go(state, params),
-    catch: (cause) =>
-      new NavigationError({
-        message: cause instanceof Error ? cause.message : String(cause),
-      }),
-  }).pipe(Effect.asVoid);
+class TransitionError extends Data.TaggedError('TransitionError')<{
+  readonly rejection: Rejection;
+  readonly message: string;
+}> {}
+
+type LocalNavigationError =
+  | TransitionSuperseded
+  | TransitionAborted
+  | TransitionError;
+
+const toLocalNavigationError = (cause: unknown): LocalNavigationError => {
+  const rejection = Rejection.normalize(cause);
+  const fields = { rejection, message: rejection.message };
+
+  switch (rejection.type) {
+    case RejectType.SUPERSEDED:
+      return new TransitionSuperseded(fields);
+    case RejectType.ABORTED:
+      return new TransitionAborted(fields);
+    default:
+      return new TransitionError(fields);
+  }
+};
+
+// Local stand-in for `go` until `ui-router-effect` exports it (PR #2503).
+export function go(
+  router: UIRouter,
+  to: StateOrName,
+  params?: RawParams,
+  options?: TransitionOptions,
+): Effect.Effect<RouteSnapshot, LocalNavigationError> {
+  return Effect.tryPromise({
+    try: (signal) => {
+      const promise = router.stateService.go(to, params, options);
+      // SAFETY: core omits `transition` on early rejections (invalid target, `supercede: false`).
+      const transition = promise.transition as Transition | undefined;
+
+      if (!transition) {
+        return promise.then(() => snapshotRoute(router));
+      }
+
+      const onAbort = (): void => {
+        transition.abort();
+      };
+
+      signal.addEventListener('abort', onAbort, { once: true });
+
+      return promise
+        .then(() => snapshotRoute(router))
+        .finally(() => {
+          signal.removeEventListener('abort', onAbort);
+        });
+    },
+    catch: toLocalNavigationError,
+  });
+}
 
 const states: readonly LitStateDeclaration[] = [
   {

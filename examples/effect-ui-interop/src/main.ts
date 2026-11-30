@@ -15,9 +15,7 @@ if (!container) {
 
 const RouterLive = Layer.succeed(RouterService, router);
 
-const AppServices = Layer.merge(RouterLive, Navigate.layer).pipe(
-  Layer.provide(RouterLive),
-);
+const AppServices = Navigate.layer.pipe(Layer.provideMerge(RouterLive));
 
 const Main = BrowserHost.mount(AppShell, { router }, container).pipe(
   Layer.provide(AppServices),
