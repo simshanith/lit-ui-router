@@ -13,7 +13,16 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 * **ui-router-registry:** ResolvedParamsOf (and the reactive packages' narrowed
   snapshot.params) for a state that redeclares an ancestor's param now types it
   as the state's own declaration instead of the intersection of all of them.
-* **ui-router-registry:** type auto-mode query params as a value or an array ([#2472](https://github.com/simshanith/lit-ui-router/issues/2472))
+* **ui-router-registry:** a query param in core's auto array mode (its name does
+  not end in `[]` and its config does not set `array` to `true` or `false`) now
+  takes one value or an array. One declared `array: 'auto'` reads back as one
+  value or an array, as core returns it, so code that read it as a single value
+  has to narrow. ([#2472](https://github.com/simshanith/lit-ui-router/issues/2472))
+* **ui-router-registry:** an array path param whose type matches an empty url
+  segment (untyped, or `string`, `path`, `json`, `any`, `query` or `hash`) now
+  reads back as an array or `undefined`, unless a default fills it in. A default
+  that is, or returns, `undefined` counts as no default, so a query param with
+  one is optional to read. ([#2421](https://github.com/simshanith/lit-ui-router/issues/2421))
 
 ### Features
 
