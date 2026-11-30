@@ -53,9 +53,11 @@ function renderOf(deps: DependencyMap): NonNullable<ExampleFacets['render']> {
   return 'ui-router-server' in deps ? 'server' : 'client';
 }
 
-/** Facets an app's dependencies decide: its Lit bindings, who renders, the registry and its own lint plugin. */
+/** Facets an app's dependencies decide: its reactivity bindings, who renders, the registry and its own lint plugin. */
 export function dependencyFacets(deps: DependencyMap): ExampleFacets {
-  const bindings = BINDINGS.filter((name) => `lit-ui-router-${name}` in deps);
+  const bindings = BINDINGS.filter(
+    (name) => `lit-ui-router-${name}` in deps || `ui-router-${name}` in deps,
+  );
 
   if (bindings.length > 1)
     throw new Error(`more than one binding: ${bindings.join(', ')}`);

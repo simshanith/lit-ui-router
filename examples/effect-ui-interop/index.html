@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Effect UI Interop - lit-ui-router</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        max-width: 780px;
+        margin: 28px auto;
+        padding: 0 20px;
+        color: light-dark(#1b1f23, #e6edf3);
+        background: light-dark(#ffffff, #14181f);
+        line-height: 1.5;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 1.5rem;
+      }
+      .subtitle {
+        margin: 0 0 18px;
+        font-size: 0.9rem;
+        color: light-dark(#57606a, #8b949e);
+      }
+      .shell-card {
+        border: 1px solid light-dark(#d0d7de, #30363d);
+        border-radius: 10px;
+        padding: 16px 18px;
+        background: light-dark(#f6f8fa, #1b222c);
+        margin-bottom: 16px;
+      }
+      .section-kicker {
+        font-size: 0.72rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: light-dark(#57606a, #8b949e);
+        margin: 0 0 10px;
+      }
+      .nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 14px;
+      }
+      .nav button {
+        font: inherit;
+        font-size: 0.875rem;
+        padding: 6px 12px;
+        border-radius: 6px;
+        border: 1px solid light-dark(#c5cdd5, #3b4450);
+        background: light-dark(#ffffff, #232b37);
+        color: inherit;
+        cursor: pointer;
+      }
+      .nav button:hover {
+        border-color: light-dark(#0969da, #58a6ff);
+      }
+      .nav button.active {
+        background: light-dark(#0969da, #388bfd);
+        border-color: light-dark(#0969da, #388bfd);
+        color: #ffffff;
+      }
+      .status-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.85rem;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        border: 1px solid light-dark(#d0d7de, #30363d);
+        background: light-dark(#ffffff, #14181f);
+        font-variant-numeric: tabular-nums;
+      }
+      .pill code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 0.82rem;
+      }
+      .pill.pending {
+        border-color: light-dark(#9a6700, #d29922);
+        color: light-dark(#7d4e00, #e3b341);
+      }
+      .pill.error {
+        border-color: light-dark(#cf222e, #f85149);
+        color: light-dark(#a40e26, #ff7b72);
+      }
+      .footnote {
+        margin: 12px 0 0;
+        font-size: 0.8rem;
+        color: light-dark(#57606a, #8b949e);
+      }
+      @media (max-width: 480px) {
+        body {
+          margin: 16px auto;
+          padding: 0 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
