@@ -1159,6 +1159,53 @@ describe('transition hooks', () => {
     await reg.close();
   });
 
+  it('does not supersede a newer transition still in onBefore when an older navigation redirects and starts', async () => {
+    const router = createRouter([{ name: 'c', url: '/c' }]);
+    const enteredA = makeSignal();
+    const enteredB = makeSignal();
+    const gateA = makeSignal();
+    const gateB = makeSignal();
+    const reg = openScope();
+
+    await reg.run(
+      onBefore(router, {}, (t) => {
+        if (t.to().name === 'a') {
+          return Effect.gen(function* () {
+            yield* enteredA.trigger;
+            yield* Effect.promise(() => gateA.wait());
+
+            return redirect('c');
+          });
+        }
+
+        if (t.to().name === 'b') {
+          return Effect.gen(function* () {
+            yield* enteredB.trigger;
+            yield* Effect.promise(() => gateB.wait());
+          });
+        }
+
+        return Effect.void;
+      }),
+    );
+
+    const first = router.stateService.go('a');
+    const second = router.stateService.go('b', { id: '1' });
+
+    await enteredA.wait();
+    await enteredB.wait();
+
+    await Effect.runPromise(gateA.trigger);
+    await first;
+    expect(router.globals.current.name).toBe('c');
+
+    await Effect.runPromise(gateB.trigger);
+    await second;
+    expect(router.globals.current.name).toBe('b');
+
+    await reg.close();
+  });
+
   it('supersedes a newer transition already in RUN if an older transition starts after it', async () => {
     const router = createRouter();
     const plainBeforeGate = makeSignal();

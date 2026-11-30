@@ -150,6 +150,21 @@ function redirectChain(transition: Transition): Set<Transition> {
   return chain;
 }
 
+// A redirect gets a fresh `$id`, so navigations are ordered by the `$id` each one began with.
+function originId(transition: Transition): number {
+  let origin = transition;
+
+  for (
+    let previous = origin.redirectedFrom();
+    previous;
+    previous = origin.redirectedFrom()
+  ) {
+    origin = previous;
+  }
+
+  return origin.$id;
+}
+
 function rejectionForCancel(reason: CancelReason, router: UIRouter): Rejection {
   return CancelReason.$match(reason, {
     Aborted: () => Rejection.aborted(),
@@ -313,7 +328,8 @@ function acquireTracker(
         for (const [other, entry] of [...transitions.entries()]) {
           if (
             !alive.has(other) &&
-            (startedTransitions.has(other) || other.$id < started.$id)
+            (startedTransitions.has(other) ||
+              originId(other) < originId(started))
           ) {
             cancelEntry(entry, CancelReason.Superseded({ by: started }));
           }
