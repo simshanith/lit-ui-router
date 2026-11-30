@@ -5,7 +5,7 @@ import { UIRouterLit } from 'lit-ui-router';
 import { pendingRef, routeRef, snapshotRoute } from 'ui-router-effect';
 
 import { STATIONS } from './data.js';
-import { navigateTo, readStationId, RouterService } from './router.js';
+import { go, readStationId, RouterService } from './router.js';
 
 const isRouter = (value: unknown): value is UIRouterLit =>
   value instanceof UIRouterLit;
@@ -19,6 +19,7 @@ const LitRouterIsland = Html.customElement({
   },
 });
 
+// Pure `init` and `view` have no Effect context, so the router also arrives via props alongside `RouterService`.
 const AppShellProps = Schema.Struct({
   router: RouterSchema,
 });
@@ -64,11 +65,9 @@ export class Navigate extends Command.Service<Navigate>()('router/Navigate', {
       const router = yield* RouterService;
 
       return ({ state, stationId }) =>
-        navigateTo(
-          router,
-          state,
-          stationId === null ? undefined : { stationId },
-        ).pipe(
+        go(router, state, stationId === null ? undefined : { stationId }).pipe(
+          Effect.catchTag('TransitionSuperseded', () => Effect.void),
+          Effect.catchTag('TransitionAborted', () => Effect.void),
           Effect.match({
             onSuccess: () => AppShellMessage.SucceededNavigate(),
             onFailure: (error) =>
@@ -175,13 +174,11 @@ export const AppShell = Html.component({
     ClickedNav: ($, { state, stationId }) =>
       $.evolve({ lastError: null }).run(Navigate.make({ state, stationId })),
     ChangedRoute: ($, { name, stationId }) => {
-      const routeName = name || $.model.routeName;
-
       const changed =
-        routeName !== $.model.routeName || stationId !== $.model.stationId;
+        name !== $.model.routeName || stationId !== $.model.stationId;
 
       return $.evolve({
-        routeName,
+        routeName: name,
         stationId,
         lastError: null,
         transitionCount: (count) => (changed ? count + 1 : count),
