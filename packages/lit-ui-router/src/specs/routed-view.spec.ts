@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { html, LitElement, nothing } from 'lit';
+import type { PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { ResolveContext } from '@uirouter/core';
 
@@ -66,8 +67,22 @@ class RoutedViewOther extends LitElement {
   }
 }
 
+/** Renders ahead of its first update, then drops what it holds, as a served view's adopter does when the hydrate throws. */
+@customElement('fell-back-view')
+class FellBackView extends UiView {
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.hasUpdated) {
+      this.render();
+      this.replaceChildren();
+    }
+
+    super.willUpdate(changed);
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
+    'fell-back-view': FellBackView;
     'routed-view-card': RoutedViewCard;
     'routed-view-sticky': RoutedViewSticky;
     'routed-view-other': RoutedViewOther;
@@ -306,6 +321,45 @@ describe('<ui-view> handed a served class element', () => {
     expect(view.routedElement).toBeInstanceOf(RoutedViewCard);
     expect(view.routedElement).not.toBe(served);
   });
+
+  it.each([
+    ['card', 'routed-view-card'],
+    ['sticky', 'routed-view-sticky'],
+  ] as const)(
+    'releases the %s element a render placed before its adopter dropped it',
+    async (state, tag) => {
+      router = createTestRouter(states);
+      router.start();
+      await routerGo(router, state);
+
+      container = document.createElement('div');
+      container.innerHTML = servedView(tag).replaceAll(
+        'ui-view',
+        'fell-back-view',
+      );
+      const view = container.querySelector('fell-back-view')!;
+      const served = view.querySelector(tag)!;
+      view.uiRouter = router;
+      adoptServedElement(view, served);
+      document.body.append(container);
+      await waitForUpdate(view);
+
+      const fresh = view.routedElement;
+
+      expect(fresh).toBeInstanceOf(DeferredCard);
+      expect(fresh).not.toBe(served);
+      expect(fresh?.parentElement).toBe(view);
+      expect(view.children).toHaveLength(1);
+
+      await routerGo(router, 'other');
+      await waitForUpdate(view);
+      await routerGo(router, state);
+      await waitForUpdate(view);
+
+      expect(view.routedElement === fresh).toBe(state === 'sticky');
+      expect(view.routedElement).not.toBe(served);
+    },
+  );
 
   it('adopts nothing when no element is handed over', async () => {
     const { view, served } = await wake('card', 'routed-view-card', null);
