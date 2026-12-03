@@ -18,7 +18,7 @@ import type {
   UnderscoreCard,
 } from './class-fixture.js';
 import { rootTemplate } from './fixture.js';
-import { drain, serve } from './round-trip.js';
+import { bootAt, drain, serve } from './round-trip.js';
 
 /** The document a build would have emitted for `path`. */
 const drawClass = async (path: string): Promise<string> => {
@@ -193,5 +193,111 @@ describe('a prerendered routed LitElement class', () => {
     expect(served.querySelector('.light')?.textContent?.trim()).toBe(
       'light leaf',
     );
+  });
+});
+
+/** The plain part opening the served view's render, which the hydrate reads first. */
+const viewPart = (container: HTMLElement): Comment => {
+  const view = container.querySelector('ui-view')!;
+
+  for (const node of view.childNodes) {
+    if (node instanceof Comment && node.data.startsWith('lit-part ')) {
+      return node;
+    }
+  }
+
+  throw new Error('the served view has no plain part');
+};
+
+describe('a prerendered routed LitElement class that falls back', () => {
+  /** Asserts `view` renders a fresh, awake element in place of `served`, showing `text`. */
+  const expectFresh = async (
+    view: UiView,
+    served: Element,
+    text: string,
+  ): Promise<RoutedCard> => {
+    await view.updateComplete;
+    // SAFETY: every state these specs boot into routes a `RoutedCard`
+    const fresh = view.routedElement as RoutedCard;
+
+    // The discarded element sleeps under `defer-hydration`, so its update never settles.
+    expect(fresh).not.toBe(served);
+    await fresh.updateComplete;
+    expect(view.querySelectorAll(':scope > *')).toHaveLength(1);
+    expect(fresh.parentElement).toBe(view);
+    expect(fresh.hasUpdated).toBe(true);
+    expect(fresh.hasAttribute('defer-hydration')).toBe(false);
+    expect(servedLeaf(fresh)?.textContent).toBe(text);
+
+    return fresh;
+  };
+
+  it('renders a fresh element when the served part pair is gone', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = serve(await drawClass('/card'));
+    const served = container.querySelector('routed-card')!;
+    const view = container.querySelector('ui-view')!;
+    viewPart(container).remove();
+    // SAFETY: the plain close ends the served view's children, behind every served marker
+    (view.lastChild as Comment).remove();
+
+    const { outcomes } = await bootClass(container, '/card');
+
+    expect(outcomes).toEqual(['fell-back']);
+    await expectFresh(view, served, 'card leaf');
+  });
+
+  it('renders a fresh element when the document was drawn with other url parameters', async () => {
+    const { container } = serve(await drawClass('/card'));
+    const served = container.querySelector('routed-card')!;
+    const reports: unknown[][] = [];
+
+    await bootAt(
+      container,
+      rootTemplate,
+      '/card?rev=2',
+      { onAdopt: (_view, outcome, error) => reports.push([outcome, error]) },
+      makeClassRouter(),
+    );
+    const view = container.querySelector('ui-view')!;
+
+    expect(reports).toEqual([
+      [
+        'fell-back',
+        'the view was drawn for another state or other url parameters',
+      ],
+    ]);
+    await expectFresh(view, served, 'card leaf');
+  });
+
+  it('renders a fresh element when the hydrate throws after the view rendered', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = serve(await drawClass('/card'));
+    const served = container.querySelector('routed-card')!;
+    viewPart(container).data = 'lit-part mismatch';
+
+    const { outcomes, view } = await bootClass(container, '/card');
+
+    expect(outcomes).toEqual(['fell-back']);
+    await expectFresh(view, served, 'card leaf');
+  });
+
+  it('binds a sticky class to the fresh element, not the one it discarded', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = serve(await drawClass('/sticky'));
+    const served = container.querySelector('sticky-card')!;
+    viewPart(container).data = 'lit-part mismatch';
+
+    const { outcomes, router, view } = await bootClass(container, '/sticky');
+
+    expect(outcomes).toEqual(['fell-back']);
+    const fresh = await expectFresh(view, served, 'sticky leaf');
+
+    await router.stateService.go('other');
+    await view.updateComplete;
+    await router.stateService.go('sticky');
+    await view.updateComplete;
+
+    expect(view.routedElement).toBe(fresh);
   });
 });
