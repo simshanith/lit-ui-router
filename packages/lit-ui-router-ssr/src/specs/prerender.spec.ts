@@ -207,6 +207,61 @@ describe('redirect verdicts', () => {
   });
 });
 
+describe('a future state', () => {
+  const reportsMounts = {
+    '/': {
+      routes: [
+        { name: 'reports', url: '/reports' },
+        { name: 'reports.summary', url: '/summary' },
+      ],
+      config: { strict: false },
+    },
+  } satisfies Record<string, MountConfig>;
+
+  const reportsRouter = (): UIRouterLit => {
+    const router = new UIRouterLit();
+    installServerLocation(router, { urlConfig: { strict: false } });
+    router.stateRegistry.register({
+      name: 'reports.**',
+      url: '/reports',
+      lazyLoad: () =>
+        Promise.resolve({
+          states: [
+            { name: 'reports', url: '/reports' },
+            { name: 'reports.summary', url: '/summary' },
+          ],
+        }),
+    });
+
+    return router;
+  };
+
+  it('writes the page its lazy load lands on, with no redirect line', async () => {
+    const router = reportsRouter();
+
+    const { files, result } = await run({
+      mounts: reportsMounts,
+      router,
+      paths: ['/reports/summary'],
+      notFound: false,
+      renderShell: async (_verdict, { path }) => {
+        await settle(router, path);
+
+        return html`<p>${router.globals.current.name}</p>`;
+      },
+    });
+
+    expect([...files.keys()]).toEqual(['dist/reports/summary/index.html']);
+    expect(result.rules).toEqual([]);
+    expect(
+      getByText(
+        parseHtml(files.get('dist/reports/summary/index.html')!).body,
+        'reports.summary',
+      ),
+    ).toBeTruthy();
+  });
+});
+
 describe('a path that begins with //', () => {
   // ':lang' matches an empty segment, so '//about' names 'page' with an empty lang as written.
   const langMounts = {

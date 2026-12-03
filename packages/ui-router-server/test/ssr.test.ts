@@ -235,6 +235,69 @@ describe('redirectedTo', () => {
     );
   });
 
+  const registerReports = (
+    router: UIRouter,
+    redirectStatusCode?: 301,
+  ): void => {
+    router.stateRegistry.register({
+      name: 'reports.**',
+      url: '/reports',
+      lazyLoad: () =>
+        later({
+          states: [
+            {
+              name: 'reports',
+              url: '/reports',
+              redirectTo: 'reports.summary',
+              redirectStatusCode,
+            },
+            { name: 'reports.summary', url: '/summary' },
+            { name: 'reports.detail', url: '/detail/:id' },
+          ],
+        }),
+    });
+  };
+
+  it('reports nothing when a future state loads the state the url matched', async () => {
+    const router = makeRouter();
+    registerReports(router);
+    const transition = await settle(router, '/reports/summary');
+    assert.equal(transition.to().name, 'reports.summary');
+    assert.notEqual(transition.redirectedFrom(), null);
+    assert.equal(redirectedTo(router, transition), undefined);
+  });
+
+  it('reports nothing when a future state loads a state with params', async () => {
+    const router = makeRouter();
+    registerReports(router);
+    assert.equal(
+      redirectedTo(router, await settle(router, '/reports/detail/7')),
+      undefined,
+    );
+  });
+
+  it('reports a redirect the loaded state makes after a future state loads', async () => {
+    const router = makeRouter();
+    registerReports(router, 301);
+    assert.deepEqual(redirectedTo(router, await settle(router, '/reports')), {
+      url: '/reports/summary',
+      status: 301,
+    });
+  });
+
+  it('reports nothing when a lazy state retries itself', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'lazy',
+      url: '/lazy/:id',
+      lazyLoad: () => later({}),
+    });
+    const transition = await settle(router, '/lazy/3');
+    assert.equal(transition.to().name, 'lazy');
+    assert.notEqual(transition.redirectedFrom(), null);
+    assert.equal(redirectedTo(router, transition), undefined);
+  });
+
   it('reports a url on this origin when the landed state formats an empty leading param', async () => {
     const router = makeRouter();
     router.stateRegistry.register({ name: 'page', url: '/:lang/:slug' });

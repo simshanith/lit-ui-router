@@ -9,7 +9,7 @@
  */
 
 // Drives a server router's url sync to a landed transition, since `start()` and `urlService.sync()` drop the promise.
-import { RejectType } from '@uirouter/core';
+import { Param, RejectType } from '@uirouter/core';
 import type {
   RawParams,
   StateRule,
@@ -275,13 +275,20 @@ export interface SettledRedirect {
   status: RedirectStatusCode;
 }
 
+// Core's lazyLoad hook retries a transition as a redirect to what the same url now matches: a future state's replacement, or the same state with the same params.
+const isLazyLoadRetry = (from: Transition, to: Transition): boolean =>
+  from.to().name?.endsWith('.**') === true ||
+  (from.$to() === to.$to() &&
+    Param.equals(to.$to().parameters(), from.params(), to.params()));
+
 /**
  * Reports where `transition` was redirected to, so a host answers the
  * request with a redirect instead of the page it landed on. A transition is
  * redirected when a `redirectTo`, data or function, or a hook returning a
  * target state moved it, a change of params alone included. The status is
  * the `redirectStatusCode` of the state the redirect chain started from, the
- * state the url matched.
+ * state the url matched. Core's lazy load retry, which moves a future
+ * state's transition to the state it loaded at the same url, is no redirect.
  *
  * A url rule that rewrites the url (`when('/old', '/new')`) starts a fresh
  * transition rather than redirecting one, so it reports nothing: the
@@ -318,14 +325,21 @@ export const redirectedTo = (
   router: UIRouter,
   transition: Transition,
 ): SettledRedirect | undefined => {
-  if (
-    transition.redirectedFrom() === null ||
-    transition.options().location === false
+  if (transition.options().location === false) return undefined;
+
+  let source: Transition | undefined;
+
+  for (
+    let to = transition, from = to.redirectedFrom();
+    from !== null;
+    to = from, from = to.redirectedFrom()
   )
-    return undefined;
+    if (!isLazyLoadRetry(from, to)) source = from;
+
+  if (source === undefined) return undefined;
 
   return {
     url: onOrigin(router.urlService.url()),
-    status: transition.originalTransition().to().redirectStatusCode ?? 302,
+    status: source.to().redirectStatusCode ?? 302,
   };
 };
