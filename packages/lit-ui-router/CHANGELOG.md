@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.20.3 (2026-12-03)
+
+<!-- notes-through: c088250d5d201888e28e1d5da68dee539ffae7fa -->
+
+### Bug Fixes
+
+* **lit-ui-router:** render a fresh routed class element when a served view falls back ([#2531](https://github.com/simshanith/lit-ui-router/issues/2531)) ([c088250](https://github.com/simshanith/lit-ui-router/commit/c088250d5d201888e28e1d5da68dee539ffae7fa)), closes [#2530](https://github.com/simshanith/lit-ui-router/issues/2530)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.20.3/) · [Diff from 1.20.2](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.20.2...1.20.3/)
+
 ## 1.20.2 (2026-11-26)
 
 <!-- notes-through: 164c9fe8ea7593cb9d5baad507d02affc262cc9e -->
