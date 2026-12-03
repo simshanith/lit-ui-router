@@ -1,3 +1,4 @@
+import { getByRole } from '@testing-library/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UiView } from 'lit-ui-router/pure';
 import { settle } from 'ui-router-server/ssr';
@@ -13,6 +14,7 @@ import { boundClicks, makeClassRouter } from './class-fixture.js';
 import type {
   BoundCard,
   LightClassCard,
+  NavCard,
   RoutedCard,
   StickyCard,
   UnderscoreCard,
@@ -164,6 +166,25 @@ describe('a prerendered routed LitElement class', () => {
     expect(served.shadowRoot?.querySelector('button')).toBe(button);
     button?.click();
     expect(boundClicks).toEqual(['bound leaf']);
+  });
+
+  it('serves and hydrates the link status a router-discovering SrefStatusController reports', async () => {
+    const { container } = serve(await drawClass('/nav'));
+    const served = container.querySelector<NavCard>('nav-card')!;
+    // SAFETY: the card renders into a shadow root, which testing-library queries as a ParentNode
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a ShadowRoot is a DocumentFragment, never an HTMLElement
+    const shadow = served.shadowRoot as unknown as HTMLElement;
+    const link = getByRole(shadow, 'link', { name: 'Nav', current: 'page' });
+
+    expect(link.classList.contains('active')).toBe(true);
+
+    const { outcomes } = await bootClass(container, '/nav');
+    await served.updateComplete;
+
+    expect(outcomes).toEqual(['adopted']);
+    expect(served.shadowRoot?.querySelector('a')).toBe(link);
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(link.classList.contains('active')).toBe(true);
   });
 
   it('swaps the adopted element out on a later transition', async () => {

@@ -2,7 +2,12 @@
 import { html, LitElement } from 'lit';
 import type { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { UIRouterLit } from 'lit-ui-router/pure';
+import { classMap } from 'lit/directives/class-map.js';
+import {
+  SrefStatusController,
+  srefHref,
+  UIRouterLit,
+} from 'lit-ui-router/pure';
 import type {
   LitStateDeclaration,
   UIViewInjectedProps,
@@ -88,6 +93,22 @@ export class BoundCard extends RoutedCard {
 
 customElements.define('bound-card', BoundCard);
 
+/** A shadow-DOM routed class marking its own link through a router-discovering {@link SrefStatusController}. */
+export class NavCard extends RoutedCard {
+  private readonly status = new SrefStatusController(this, { state: 'nav' });
+
+  override render(): TemplateResult {
+    return html`<a
+      href=${srefHref('nav')}
+      class=${classMap({ active: this.status.active })}
+      aria-current=${this.status.ariaCurrent()}
+      >Nav</a
+    >`;
+  }
+}
+
+customElements.define('nav-card', NavCard);
+
 /** The sample apps' shape: light DOM, props through the constructor. */
 export class LightClassCard extends LitElement {
   uiViewProps?: UIViewInjectedProps;
@@ -142,6 +163,12 @@ export const makeClassRouter = (): UIRouterLit => {
       url: '/bound',
       component: BoundCard,
       resolve: { detail: () => 'bound leaf' },
+    },
+    {
+      name: 'nav',
+      url: '/nav',
+      component: NavCard,
+      resolve: { detail: () => 'nav leaf' },
     },
     {
       name: 'light',

@@ -1,6 +1,7 @@
 import { TargetState, Transition, UIRouter } from '@uirouter/core';
 import { nothing, ReactiveController, ReactiveControllerHost } from 'lit';
 
+import { getScopedRouter } from './context.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import type { SrefTargetParams } from './sref-active.js';
@@ -38,8 +39,9 @@ export interface SrefStatusControllerOptions extends SrefTargetParams {
    *
    * Passing it explicitly also moves the first status computation into the
    * constructor, so the status is there for the very first render and needs
-   * no DOM — the hand-off an element-less environment has no other way to
-   * make.
+   * no DOM. Under `@lit-labs/ssr`, which never connects the host, a
+   * discovering controller reads the server's render-scoped router instead,
+   * so the server writes the same status the client hydrates with.
    */
   router?: UIRouter;
 }
@@ -209,32 +211,32 @@ export class SrefStatusController implements ReactiveController {
    * there is no router or no target.
    */
   get status(): SrefStatus | undefined {
-    return this._status;
+    return this.current;
   }
 
   /** The target state, or a child of it, is active. */
   get active(): boolean {
-    return this._status?.active ?? false;
+    return this.current?.active ?? false;
   }
 
   /** The target state is itself the active state. */
   get exact(): boolean {
-    return this._status?.exact ?? false;
+    return this.current?.exact ?? false;
   }
 
   /** A transition in flight is entering the target state. */
   get entering(): boolean {
-    return this._status?.entering ?? false;
+    return this.current?.entering ?? false;
   }
 
   /** A transition in flight is exiting the target state. */
   get exiting(): boolean {
-    return this._status?.exiting ?? false;
+    return this.current?.exiting ?? false;
   }
 
   /** The states being watched: the named one, or the enclosed links'. */
   get targetStates(): TargetState[] {
-    return this._status?.targetStates ?? [];
+    return this.current?.targetStates ?? [];
   }
 
   /**
@@ -260,7 +262,25 @@ export class SrefStatusController implements ReactiveController {
   ariaCurrent(
     value?: AriaCurrentValue | AriaCurrentValues,
   ): AriaCurrentValue | typeof nothing {
-    return this._status ? resolveAriaCurrent(this._status, value) : nothing;
+    const status = this.current;
+
+    return status ? resolveAriaCurrent(status, value) : nothing;
+  }
+
+  /**
+   * The computed status or, before the host ever connected, one seeded from
+   * the router a server render scoped — {@link srefActiveClass}'s server path.
+   */
+  private get current(): SrefStatus | undefined {
+    if (this.computed || this.targets.router) return this._status;
+    const router = getScopedRouter();
+
+    if (!router) return undefined;
+    this.targets.router = router;
+    this.targets.setExplicit();
+    this._status = this.targets.status();
+
+    return this._status;
   }
 
   /** @internal */
