@@ -199,8 +199,9 @@ export class SrefStatusController implements ReactiveController {
    * The observed {@link UIRouter} instance.
    *
    * `undefined` until provided via
-   * {@link SrefStatusControllerOptions.router} or discovered from an ancestor
-   * <code>&lt;ui-router&gt;</code> on connect.
+   * {@link SrefStatusControllerOptions.router}, discovered from an ancestor
+   * <code>&lt;ui-router&gt;</code> on connect or, in a server render, read from
+   * the render-scoped router at the first status read or retarget.
    */
   get router(): UIRouter | undefined {
     return this.targets.router;
@@ -267,18 +268,9 @@ export class SrefStatusController implements ReactiveController {
     return status ? resolveAriaCurrent(status, value) : nothing;
   }
 
-  /**
-   * The computed status or, before the host ever connected, one seeded from
-   * the router a server render scoped — {@link srefActiveClass}'s server path.
-   */
+  /** The computed status, computing the first one on demand for a server render. */
   private get current(): SrefStatus | undefined {
-    if (this.computed || this.targets.router) return this._status;
-    const router = getScopedRouter();
-
-    if (!router) return undefined;
-    this.targets.router = router;
-    this.targets.setExplicit();
-    this._status = this.targets.status();
+    if (!this.computed) this.compute();
 
     return this._status;
   }
@@ -402,6 +394,14 @@ export class SrefStatusController implements ReactiveController {
   /** the new status, and whether the host needs to see it */
   private compute(event?: TransEvt): boolean {
     const before = this._status;
+
+    if (!this.targets.router) {
+      // @lit-labs/ssr never connects the host: read the render-scoped router
+      const router = getScopedRouter();
+
+      if (router) this.targets.seed(router);
+    }
+
     this._status = this.targets.status(event);
     const first = !this.computed;
     this.computed = true;

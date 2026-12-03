@@ -138,9 +138,8 @@ export abstract class SrefStatusDirective<
     const router = getScopedRouter();
 
     if (!router) return this.status;
-    this.targets.router = router;
     this.targets.params = params;
-    this.targets.setExplicit();
+    this.targets.seed(router);
     this.status = this.targets.status();
 
     return this.status;

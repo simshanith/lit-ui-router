@@ -9,6 +9,7 @@ import {
   toAriaCurrentValues,
   TransEvt,
   UiSrefTargetEvent,
+  unresolvableRelative,
 } from './sref-internals.js';
 import {
   AriaCurrentValue,
@@ -36,6 +37,9 @@ export class SrefTargets {
   /** the enclosing view's state name, the default for `options.relative` */
   relative: string | undefined;
 
+  /** set by {@link SrefTargets.seed}: the router came from a server render's scope */
+  private scoped = false;
+
   /** the named target, or `null` in container mode */
   private explicit: TargetState | null = null;
 
@@ -52,10 +56,23 @@ export class SrefTargets {
   /** (Re)builds the named target from `params`, `relative` and `router`. */
   setExplicit(): void {
     const { state, params = {} } = this.params;
+    const options = this.options();
     this.explicit =
-      state && this.router
-        ? this.router.stateService.target(state, params, this.options())
+      state &&
+      this.router &&
+      !(this.scoped && unresolvableRelative(state, options))
+        ? this.router.stateService.target(state, params, options)
         : null;
+  }
+
+  /**
+   * The server path: builds the named target against a render-scoped router,
+   * which has no view context, so a relative name stays unbuilt.
+   */
+  seed(router: UIRouter): void {
+    this.router = router;
+    this.scoped = true;
+    this.setExplicit();
   }
 
   /** Records the target an enclosed link just announced. */

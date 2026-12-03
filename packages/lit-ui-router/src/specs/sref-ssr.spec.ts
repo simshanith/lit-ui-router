@@ -246,3 +246,136 @@ describe('SrefStatusController on the server', () => {
     warn.mockRestore();
   });
 });
+
+/** No `<ui-view>` context on the server, so a relative name has no base. */
+class RelativeStatusLink extends LitElement {
+  private readonly status = new SrefStatusController(this, {
+    state: '.detail',
+  });
+
+  override render(): TemplateResult {
+    return html`<a
+      class=${classMap({ active: this.status.active })}
+      aria-current=${this.status.ariaCurrent()}
+      >Detail</a
+    >`;
+  }
+}
+
+customElements.define('relative-status-link', RelativeStatusLink);
+
+/** Targets from the constructor, as a property setter would before render. */
+class RetargetedStatusLink extends LitElement {
+  private readonly status = new SrefStatusController(this);
+
+  constructor() {
+    super();
+    this.status.retarget({ state: 'sheet', params: { num: '7B' } });
+  }
+
+  override render(): TemplateResult {
+    return html`<a
+      href=${srefHref('sheet', { num: '7B' })}
+      aria-current=${this.status.ariaCurrent()}
+      >7B</a
+    >`;
+  }
+}
+
+customElements.define('retargeted-status-link', RetargetedStatusLink);
+
+const shadowOf = (out: string, tag: string): HTMLElement =>
+  body(body(out).querySelector(`${tag} > template`)!.innerHTML);
+
+describe('relative state names on the server', () => {
+  it('leaves a discovering controller status-less instead of throwing', async () => {
+    const router = await startedRouter();
+
+    const out = withRouterSync(router, () =>
+      emit(html`<relative-status-link></relative-status-link>`),
+    );
+
+    const link = getByText(shadowOf(out, 'relative-status-link'), 'Detail');
+    expect(link.hasAttribute('aria-current')).toBe(false);
+    expect([...link.classList]).toEqual([]);
+  });
+
+  it('leaves the sref directives unwritten instead of throwing', async () => {
+    const router = await startedRouter();
+
+    const out = withRouterSync(router, () => emit(navLink('.detail', {})));
+
+    const link = getByText(body(out), '7B');
+    expect(link.hasAttribute('href')).toBe(false);
+    expect(link.getAttribute('class')).toBe('nav ');
+    expect(link.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('resolves against an explicit relative base', async () => {
+    const router = await startedRouter();
+
+    const out = withRouterSync(router, () =>
+      emit(
+        html`<a
+          href=${srefHref('.', { num: '7B' }, { relative: 'sheet' })}
+          aria-current=${srefAriaCurrent({
+            state: '.',
+            params: { num: '7B' },
+            options: { relative: 'sheet' },
+          })}
+          >7B</a
+        >`,
+      ),
+    );
+
+    getByRole(body(out), 'link', { name: '7B', current: 'page' });
+  });
+});
+
+describe('SrefStatusController retargeted before its first read on the server', () => {
+  it('still discovers the render-scoped router', async () => {
+    const router = await startedRouter();
+
+    const out = withRouterSync(router, () =>
+      emit(html`<retargeted-status-link></retargeted-status-link>`),
+    );
+
+    getByRole(shadowOf(out, 'retargeted-status-link'), 'link', {
+      name: '7B',
+      current: 'page',
+    });
+  });
+});
+
+/** Retargets to a relative name after the first read has seeded the router. */
+class LateRelativeStatusLink extends LitElement {
+  private readonly status = new SrefStatusController(this, { state: 'sheet' });
+
+  override render(): TemplateResult {
+    const before = this.status.active;
+    this.status.retarget({ state: '.detail' });
+
+    return html`<a aria-current=${this.status.ariaCurrent()}
+      >${before ? 'Was active' : 'Was inactive'}</a
+    >`;
+  }
+}
+
+customElements.define('late-relative-status-link', LateRelativeStatusLink);
+
+describe('a relative retarget after the server seed', () => {
+  it('leaves the status off instead of throwing', async () => {
+    const router = await startedRouter();
+
+    const out = withRouterSync(router, () =>
+      emit(html`<late-relative-status-link></late-relative-status-link>`),
+    );
+
+    const link = getByText(
+      shadowOf(out, 'late-relative-status-link'),
+      'Was active',
+    );
+
+    expect(link.hasAttribute('aria-current')).toBe(false);
+  });
+});

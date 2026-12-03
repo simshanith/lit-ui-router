@@ -13,6 +13,7 @@ import {
   sameTarget,
   srefTransitionOptions,
   uiSrefTargetEvent,
+  unresolvableRelative,
   uiSrefTargetRemovedEvent,
 } from './sref-internals.js';
 import type { ParentView } from './events.js';
@@ -104,6 +105,14 @@ export class SrefHrefDirective extends AsyncDirective {
         this.warnMissingRouter(state);
       }
 
+      return noChange;
+    }
+
+    // the server has no view context to resolve a relative name against
+    if (
+      !this.uiRouter &&
+      unresolvableRelative(state, this.getOptions(options))
+    ) {
       return noChange;
     }
 
