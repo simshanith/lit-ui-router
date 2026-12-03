@@ -304,6 +304,7 @@ export class NavigationLocationService extends BaseLocationServices {
       if (!event.signal.aborted) {
         await handler?.(transition);
         // Firefox, and WebKit in an iframe, restore scroll against the last layout, so the restored view must be laid out (#1193, #1194).
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- the read forces that layout
         void globalRoot.document.documentElement.scrollHeight;
       }
     };
