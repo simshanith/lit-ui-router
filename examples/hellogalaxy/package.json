@@ -12,12 +12,12 @@
     "@google/model-viewer": "^4.4.0",
     "@uirouter/core": "^6.1.2",
     "lit": "^3.3.3",
-    "lit-ui-router": "^1.20.1",
-    "ui-router-devtools": "^0.1.0"
+    "lit-ui-router": "^1.20.3",
+    "ui-router-devtools": "^0.2.0"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.4.1"
   },
   "devEngines": {
     "packageManager": {
