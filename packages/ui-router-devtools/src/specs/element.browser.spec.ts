@@ -1260,8 +1260,9 @@ describe('the nested Map', () => {
     expect(queryByRole(shadow(element), 'listbox')).toBeNull();
   });
 
-  it('moves nothing when a state is selected, and keeps the popover off the selected box', async () => {
-    for (const width of [1280, 1000]) {
+  it.each([1280, 1000])(
+    'moves nothing when a state is selected, and keeps the popover off the selected box, in a %ipx panel',
+    async (width) => {
       const element = await openMap(width);
       const map = await tree(element);
       await finish(element);
@@ -1301,10 +1302,8 @@ describe('the nested Map', () => {
           ).toBe(true);
         });
       }
-
-      element.remove();
-    }
-  });
+    },
+  );
 
   it('closes and opens a compound from its fold button', async () => {
     const element = await openMap(1280);
