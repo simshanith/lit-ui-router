@@ -25,6 +25,17 @@ export const routedClass: unique symbol = Symbol.for(
 );
 
 /**
+ * Keys a bound renderer's release of the element it holds. A `Symbol.for`
+ * key, so a view built by one copy of `lit-ui-router` releases an element a
+ * renderer bound by another holds.
+ *
+ * @internal
+ */
+export const releaseElement: unique symbol = Symbol.for(
+  'lit-ui-router#release-element',
+);
+
+/**
  * A routed class bound to a single instance: a template function that also
  * takes the element a server rendered for it to adopt, branded with its class.
  *
@@ -38,6 +49,11 @@ export interface RoutedClassRenderer<
   (props: UIViewInjectedProps<T>, adopted?: Element): TemplateResult;
   /** The class this renderer builds its element from. */
   readonly [routedClass]: RoutedLitElement<T>;
+  /**
+   * Lets go of `element` if this renderer holds it, so its next call adopts or
+   * constructs another; absent on a renderer an older copy bound.
+   */
+  readonly [releaseElement]?: (element: Element) => void;
 }
 
 /**
@@ -150,6 +166,11 @@ export function routedLitElementRenderer<
 
       return html`${element}${nothing}`;
     },
-    { [routedClass]: Component },
+    {
+      [routedClass]: Component,
+      [releaseElement]: (released: Element) => {
+        if (element === released) element = undefined;
+      },
+    },
   );
 }

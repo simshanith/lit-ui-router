@@ -297,6 +297,16 @@ describe('<ui-view> handed a served class element', () => {
     expect(view.routedElement).not.toBe(served);
   });
 
+  it('constructs past an element the adopter dropped', async () => {
+    const { view, served } = await wake('card', 'routed-view-card', (v, s) => {
+      adoptServedElement(v, s);
+      s.remove();
+    });
+
+    expect(view.routedElement).toBeInstanceOf(RoutedViewCard);
+    expect(view.routedElement).not.toBe(served);
+  });
+
   it('adopts nothing when no element is handed over', async () => {
     const { view, served } = await wake('card', 'routed-view-card', null);
 
@@ -313,6 +323,15 @@ const foreignRoutedClass: unique symbol = Symbol.for(
 const foreignServedElement: unique symbol = Symbol.for(
   'lit-ui-router#served-element',
 );
+
+const foreignReleaseElement: unique symbol = Symbol.for(
+  'lit-ui-router#release-element',
+);
+
+/** A bound renderer as another copy reads it, through the shared release key. */
+interface ForeignRelease {
+  readonly [foreignReleaseElement]: (element: Element) => void;
+}
 
 describe('brands read across copies of lit-ui-router', () => {
   it('stamps a bound renderer with its class', () => {
@@ -350,6 +369,38 @@ describe('brands read across copies of lit-ui-router', () => {
 
     expect(routedElementOf(result)).toBe(served);
     expect(served._uiViewProps?.resolves.detail).toBe('card leaf');
+  });
+
+  it('lets another copy release the element a bound renderer holds', async () => {
+    router = createTestRouter(states);
+    router.start();
+    await routerGo(router, 'card');
+
+    const context = new ResolveContext(
+      router.globals.successfulTransitions.peekTail().treeChanges('to'),
+    );
+
+    const renderer = routedLitElementRenderer(RoutedViewCard);
+    const served = new RoutedViewCard();
+    const render = () => routedViewTemplate(renderer, router, context, served);
+    expect(routedElementOf(render())).toBe(served);
+
+    // SAFETY: a bound renderer carries its release under the shared key
+    const { [foreignReleaseElement]: release } = renderer as typeof renderer &
+      ForeignRelease;
+
+    expect(release).toBeTypeOf('function');
+    release(new RoutedViewCard());
+    expect(routedElementOf(render())).toBe(served);
+
+    release(served);
+
+    const fresh = routedElementOf(
+      routedViewTemplate(renderer, router, context),
+    );
+
+    expect(fresh).toBeInstanceOf(RoutedViewCard);
+    expect(fresh).not.toBe(served);
   });
 
   it('adopts an element another copy handed over, and clears it', async () => {

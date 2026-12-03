@@ -32,7 +32,12 @@ import {
   NormalizedLitViewDeclaration,
 } from './interface.js';
 import { LitViewConfig, UIRouterLit, isRoutedLitElement } from './core.js';
-import { routedElementOf, routedLitElementRenderer } from './routed-element.js';
+import {
+  isRoutedClassRenderer,
+  releaseElement,
+  routedElementOf,
+  routedLitElementRenderer,
+} from './routed-element.js';
 import { routedViewTemplate } from './routed-view.js';
 import { warnForeignClass, warnMissingRouter } from './dev-warn.js';
 import { UIRouterLitElement } from './ui-router.js';
@@ -120,8 +125,10 @@ interface ServedSlot {
  * the view's first render.
  *
  * That render assigns the element its props and places it, instead of
- * constructing one, when it is an instance of the routed class; any other
- * element is ignored. A view that has already rendered ignores it.
+ * constructing one, when it is an instance of the routed class that still
+ * stands in the view; any other element is ignored. A view that has already
+ * rendered ignores it, and a view whose adopter drops the element, after a
+ * hydrate render placed it, forgets it and constructs another.
  *
  * Plumbing for `lit-ui-router-ssr`'s served view, not a supported import.
  *
@@ -1120,6 +1127,8 @@ export class UiView extends LitElement {
       return noChange;
     }
 
+    this.forgetDropped();
+
     if (this.showsFallback) {
       this.dropElements();
 
@@ -1129,8 +1138,10 @@ export class UiView extends LitElement {
 
     // SAFETY: the slot is a symbol-keyed expando no `UiView` member declares
     const slot = this as UiView & ServedSlot;
-    const served = this.hasUpdated ? undefined : slot[servedElement];
+    const handed = this.hasUpdated ? undefined : slot[servedElement];
     delete slot[servedElement];
+    // An adopter that fell back dropped the served element with the rest of the render.
+    const served = handed?.parentNode === this ? handed : undefined;
 
     const result = routedViewTemplate(
       this.component!,
@@ -1229,6 +1240,23 @@ export class UiView extends LitElement {
     const outgoing = this.outgoingElement;
 
     return !!outgoing && composedContains(outgoing, node);
+  }
+
+  /**
+   * Forgets an element a hydrate render placed ahead of the first update when
+   * the adopter has since dropped it, there and in the renderer that holds it,
+   * which a `sticky` declaration shares across views.
+   */
+  private forgetDropped(): void {
+    const dropped = this.classElement;
+
+    if (this.hasUpdated || !dropped || dropped.parentNode === this) return;
+
+    if (this.component && isRoutedClassRenderer(this.component)) {
+      this.component[releaseElement]?.(dropped);
+    }
+
+    this.dropElements();
   }
 
   private dropElements(): void {
