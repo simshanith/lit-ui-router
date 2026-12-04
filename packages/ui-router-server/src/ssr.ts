@@ -9,7 +9,7 @@
  */
 
 // Drives a server router's url sync to a landed transition, since `start()` and `urlService.sync()` drop the promise.
-import { Param, RejectType } from '@uirouter/core';
+import { RejectType } from '@uirouter/core';
 import type {
   RawParams,
   StateRule,
@@ -99,6 +99,23 @@ export interface SettleOptions {
   maxRewrites?: number;
 }
 
+// The transitions core's lazyLoad hook redirected to retry their url once loaded, as `settle` observed them.
+const lazyLoadRetries = new WeakSet<Transition>();
+
+/** The first transition in `transition`'s redirect chain that a redirect, not a lazy load retry, moved on. */
+const redirectSource = (transition: Transition): Transition | undefined => {
+  let source: Transition | undefined;
+
+  for (
+    let from = transition.redirectedFrom();
+    from;
+    from = from.redirectedFrom()
+  )
+    if (!lazyLoadRetries.has(from)) source = from;
+
+  return source;
+};
+
 /** Lands a url-moving redirect core ignored because it ends on the state and params the router already stands on. */
 const landIgnoredRedirect = (
   router: UIRouter,
@@ -174,6 +191,7 @@ export const settle = (
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     const done = (): void => {
+      offLazyLoad();
       offSuccess();
       offError();
       clearTimeout(timer);
@@ -189,6 +207,18 @@ export const settle = (
       reject(reason);
     };
 
+    // Marks each transition core's lazyLoad hook is about to run on: it shares that hook's criteria and runs just before its priority 0.
+    const lazyLoading = new WeakSet<Transition>();
+
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const offLazyLoad = transitionService.onBefore(
+      { entering: (state) => !!state?.lazyLoad },
+      (transition) => {
+        lazyLoading.add(transition);
+      },
+      { priority: Number.MIN_VALUE },
+    ) as () => void;
+
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offSuccess = transitionService.onSuccess({}, land) as () => void;
 
@@ -196,13 +226,24 @@ export const settle = (
     const offError = transitionService.onError({}, (transition) => {
       const rejection = transition.error();
 
-      if (rejection.type === RejectType.SUPERSEDED) return;
+      if (rejection.type === RejectType.SUPERSEDED) {
+        // Core's hook retries with the url's best state match, or the original target when the url did not start it; without a state match it returns nothing, so a later hook redirected.
+        if (
+          rejection.redirected &&
+          lazyLoading.has(transition) &&
+          (transition.originalTransition().options().source !== 'url' ||
+            urlService.match(urlService.parts())?.rule.type === 'STATE')
+        )
+          lazyLoadRetries.add(transition);
+
+        return;
+      }
 
       if (rejection.type === RejectType.IGNORED) {
         // Ignored with nothing in flight: the router already stands where the url points.
         if (!globals.transition && globals.successfulTransitions.size() > 0) {
           const moved =
-            transition.redirectedFrom() &&
+            redirectSource(transition) !== undefined &&
             transition.options().location !== false;
 
           land(
@@ -275,27 +316,27 @@ export interface SettledRedirect {
   status: RedirectStatusCode;
 }
 
-// Core's lazyLoad hook retries a transition as a redirect to what the same url now matches: a future state's replacement, or the same state with the same params.
-const isLazyLoadRetry = (from: Transition, to: Transition): boolean =>
-  from.to().name?.endsWith('.**') === true ||
-  (from.$to() === to.$to() &&
-    Param.equals(to.$to().parameters(), from.params(), to.params()));
-
 /**
  * Reports where `transition` was redirected to, so a host answers the
  * request with a redirect instead of the page it landed on. A transition is
  * redirected when a `redirectTo`, data or function, or a hook returning a
  * target state moved it, a change of params alone included. The status is
  * the `redirectStatusCode` of the state the redirect chain started from, the
- * state the url matched. Core's lazy load retry, which moves a future
- * state's transition to the state it loaded at the same url, is no redirect.
+ * state the url matched, or the first state a redirect moved on from.
+ *
+ * Core's `lazyLoad` hook retries a transition once a state's `lazyLoad`
+ * resolves, as a redirect to what the url now matches: a future state's
+ * replacement, a closer match the load registered, or the same state. That
+ * retry is no redirect; `settle` observes which hops it made, so a guard
+ * that redirects before the load, or a redirect after it, still counts.
  *
  * A url rule that rewrites the url (`when('/old', '/new')`) starts a fresh
  * transition rather than redirecting one, so it reports nothing: the
  * verdict answers a mount's pattern rules before render. A redirect with
  * `location: false` leaves the url where it was and reports nothing either.
  *
- * Call it with the transition `settle` resolved. On a router that serves
+ * Call it with the transition `settle` resolved: on a transition `settle`
+ * did not run, every lazy load retry counts as a redirect. On a router that serves
  * more than one path, `settle` on the path the router already stands on
  * resolves with the transition that brought it there, which may be an
  * earlier path's redirect.
@@ -327,14 +368,7 @@ export const redirectedTo = (
 ): SettledRedirect | undefined => {
   if (transition.options().location === false) return undefined;
 
-  let source: Transition | undefined;
-
-  for (
-    let to = transition, from = to.redirectedFrom();
-    from !== null;
-    to = from, from = to.redirectedFrom()
-  )
-    if (!isLazyLoadRetry(from, to)) source = from;
+  const source = redirectSource(transition);
 
   if (source === undefined) return undefined;
 
