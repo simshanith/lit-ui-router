@@ -91,6 +91,7 @@ catalog:
   eslint-plugin-pnpm: ^1.9.1
   eslint-plugin-turbo: ^2.11.13
   eslint-plugin-wc: ^3.1.0
+  everystate: ^0.4.3
   fast-xml-parser: ^5.12.1
   fast-xml-validator: ^1.4.4
   happy-dom: ^21.0.4
@@ -377,6 +378,7 @@ minimumReleaseAgeExclude:
   - '@cloudflare/workerd-linux-arm64@1.20261117.1'
   - '@cloudflare/workerd-windows-64@1.20261117.1'
   - cf@1.0.0-rc.1
+  - everystate@0.4.3
   - miniflare@5.20261117.0-beta
   - workerd@1.20261117.1
   - eslint-plugin-lit-ui-router*
@@ -396,3 +398,5 @@ trustPolicyIgnoreAfter: 43200
 permissions:
   '@playwright/cli':
     skills: true
+  everystate:
+    skills: false
