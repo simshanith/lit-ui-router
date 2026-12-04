@@ -50,14 +50,14 @@ catalogs:
       specifier: ^0.11.0
       version: 0.11.0
     '@distilled.cloud/cloudflare':
-      specifier: 1.0.0-rc.20
-      version: 1.0.0-rc.20
+      specifier: 1.0.0-rc.23
+      version: 1.0.0-rc.23
     '@distilled.cloud/core':
-      specifier: 1.0.0-rc.20
-      version: 1.0.0-rc.20
+      specifier: 1.0.0-rc.23
+      version: 1.0.0-rc.23
     '@effect/sql-d1':
-      specifier: ^4.1.5
-      version: 4.1.5
+      specifier: ~4.1.7
+      version: 4.1.7
     '@iconify-json/lucide':
       specifier: ^1.2.158
       version: 1.2.158
@@ -209,8 +209,8 @@ catalogs:
       specifier: ^9.0.0
       version: 9.0.0
     effect:
-      specifier: ^4.1.5
-      version: 4.1.5
+      specifier: ^4.1.7
+      version: 4.1.7
     esbuild:
       specifier: ^0.28.2
       version: 0.28.2
@@ -729,7 +729,6 @@ packageExtensionsChecksum: sha256-ctxSB3VGJoNbxuCrcgOUHgPXFV8hlUBqG/8XcmRiBcE=
 patchedDependencies:
   '@api-viewer/docs': c6c7a1ebb74597e0dd7dc19971feaf6f3db19f2f05b57efc350682d93a412098
   '@api-viewer/tabs': efaf5cff6c9c2374e2b5cb22f9f886d43efec2cbd201e743a638bbe1f989b83e
-  '@distilled.cloud/cloudflare': b890624e35e2eaa442b888a4c76d63f3ddbc17b7e927a852a89f675872620c80
   '@uirouter/visualizer': 74bfbc33376d1b01d6d2cc8f661de8c05ee57615c8ee376ff5a5af7ce2cc42df
   eslint-plugin-pnpm: 021497402f3f31eb4769042dfd83624734afae69141909bd2f1396a7fec03d6a
   lit-dialog: 37ea59e3d9469863602cc50f6df73c8ed55814caae1f875ac8f0fa9e45d65a37
@@ -836,7 +835,7 @@ importers:
         version: 8.4.1(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       wrangler:
         specifier: 'catalog:'
-        version: 4.167.0(@types/node@24.19.2)(vitest@5.1.1)
+        version: 4.167.0(@cloudflare/workers-types@5.20261202.1)(@types/node@24.19.2)(vitest@5.1.1)
 
   apps/sample-app-lit-e2e:
     dependencies:
@@ -879,7 +878,7 @@ importers:
         version: 6.1.2
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -1448,7 +1447,7 @@ importers:
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
       effect-3:
         specifier: catalog:effect3-compat
         version: effect@3.22.4
@@ -2185,7 +2184,7 @@ importers:
         version: 5.1.1(@vitest/browser@5.1.1)(vitest@5.1.1)
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
       effect-3:
         specifier: catalog:effect3-compat
         version: effect@3.22.4
@@ -2413,7 +2412,7 @@ importers:
         version: '@uirouter/core@6.0.8'
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -2837,13 +2836,13 @@ importers:
     dependencies:
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
-        version: 1.0.0-rc.20(patch_hash=b890624e35e2eaa442b888a4c76d63f3ddbc17b7e927a852a89f675872620c80)(effect@4.1.5)
+        version: 1.0.0-rc.23(effect@4.1.7)
       '@distilled.cloud/core':
         specifier: 'catalog:'
-        version: 1.0.0-rc.20(effect@4.1.5)
+        version: 1.0.0-rc.23(effect@4.1.7)
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -2957,7 +2956,7 @@ importers:
         version: 6.1.2
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
       hono:
         specifier: 'catalog:'
         version: 4.13.21
@@ -3419,7 +3418,7 @@ importers:
         version: 9.0.0
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
       oxfmt:
         specifier: 'catalog:'
         version: 0.80.0
@@ -3477,7 +3476,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -3662,7 +3661,7 @@ importers:
         version: 1.0.0-rc.1
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
-        version: 1.0.0-rc.20(patch_hash=b890624e35e2eaa442b888a4c76d63f3ddbc17b7e927a852a89f675872620c80)(effect@4.1.5)
+        version: 1.0.0-rc.23(effect@4.1.7)
       '@tools/bootstrap':
         specifier: catalog:workspace
         version: link:../bootstrap
@@ -3861,7 +3860,7 @@ importers:
         version: 1.15.0(supports-color@10.2.2)
       wrangler:
         specifier: 'catalog:'
-        version: 4.167.0(@types/node@24.19.2)(vitest@5.1.1)
+        version: 4.167.0(@cloudflare/workers-types@5.20261202.1)(@types/node@24.19.2)(vitest@5.1.1)
 
   www/release-diffs.lit-ui-router.dev:
     dependencies:
@@ -3904,16 +3903,16 @@ importers:
         version: 7.0.2
       wrangler:
         specifier: 'catalog:'
-        version: 4.167.0(@types/node@24.19.2)(vitest@5.1.1)
+        version: 4.167.0(@cloudflare/workers-types@5.20261202.1)(@types/node@24.19.2)(vitest@5.1.1)
 
   www/release-ledger.lit-ui-router.dev:
     dependencies:
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
-        version: 1.0.0-rc.20(patch_hash=b890624e35e2eaa442b888a4c76d63f3ddbc17b7e927a852a89f675872620c80)(effect@4.1.5)
+        version: 1.0.0-rc.23(effect@4.1.7)
       '@effect/sql-d1':
         specifier: 'catalog:'
-        version: 4.1.5(effect@4.1.5)
+        version: 4.1.7(effect@4.1.7)
       '@tools/cloudflare-api':
         specifier: catalog:workspace
         version: link:../../tools/cloudflare-api
@@ -3922,10 +3921,10 @@ importers:
         version: link:../../tools/release-ledger
       cloudflare-effect-tracer:
         specifier: 'catalog:'
-        version: 0.3.0(effect@4.1.5)
+        version: 0.3.0(effect@4.1.7)
       effect:
         specifier: 'catalog:'
-        version: 4.1.5
+        version: 4.1.7
       jose:
         specifier: 'catalog:'
         version: 6.2.18
@@ -3950,7 +3949,7 @@ importers:
         version: 7.0.2
       wrangler:
         specifier: 'catalog:'
-        version: 4.167.0(@types/node@24.19.2)(vitest@5.1.1)
+        version: 4.167.0(@cloudflare/workers-types@5.20261202.1)(@types/node@24.19.2)(vitest@5.1.1)
 
   www/v1.versions.lit-ui-router.dev:
     devDependencies:
@@ -3971,7 +3970,7 @@ importers:
         version: 7.0.2
       wrangler:
         specifier: 'catalog:'
-        version: 4.167.0(@types/node@24.19.2)(vitest@5.1.1)
+        version: 4.167.0(@cloudflare/workers-types@5.20261202.1)(@types/node@24.19.2)(vitest@5.1.1)
 
 packages:
 
@@ -4173,8 +4172,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@cloudflare/workers-types@5.20261116.1':
-    resolution: {integrity: sha512-bym4dNT9Hnm+goedLTTTH85T6S4wOJJaOpKgk9MlEGU18/JKsChN+wHvSWUAIy5YVSm6LnuaUu3d3N4K0m8Dtg==}
+  '@cloudflare/workers-types@5.20261202.1':
+    resolution: {integrity: sha512-bFux97sAXO2i2mECH8YoFmL2b4TH3+wDXL/4NWUNzLIKZr7SAVmcGUUHeuzPuZ1h9GiBxpQgguXuvFCJ2HvI6w==}
 
   '@cloudflare/workers-utils@0.57.0':
     resolution: {integrity: sha512-6NulTDuddhxZUvCmDeyIVtn54Wo0rTV58YztF46V8NKBpH+PISm3aiudkCn0vLlRWeyYReNu5XmdE7hyvTwoLg==}
@@ -4334,25 +4333,25 @@ packages:
   '@custom-elements-manifest/find-dependencies@0.0.7':
     resolution: {integrity: sha512-icHEBPHcOXSrpDOFkQhvM7vljEbqrEReW251RBxSzDctXzYWIL0Hk2yMDINn3d6mZ4KSsqLZlaFiGFp/2nn9rA==}
 
-  '@distilled.cloud/aws4signer@1.0.0-rc.20':
-    resolution: {integrity: sha512-7lYmG5Pj7/hqEhygqMmkeb4eph0Z8BEJFDlGDrNrHNxa03F39JqmZpp+YXO8v85Jx0O5G92Fl9UnfwHxvY4D1w==}
+  '@distilled.cloud/aws4signer@1.0.0-rc.23':
+    resolution: {integrity: sha512-cwNd6dkUxHPK6pWPsJrlszzp+QZmXomNSH+HF03SKtkFuLjMYu92WV/X6uTlCyUkm7kbnDxRQ5sGpnQCm9SNwg==}
     peerDependencies:
-      effect: ^4.1.2
+      effect: ~4.1.7
 
-  '@distilled.cloud/cloudflare@1.0.0-rc.20':
-    resolution: {integrity: sha512-Vcb9hNRqlrec3pSaf9mOFHg5bKoUfpKytAH9w6+Y9L2HmU2Bval3zAXx4viQx9yqUeU5CbhaEH+/SdKywcaEZw==}
+  '@distilled.cloud/cloudflare@1.0.0-rc.23':
+    resolution: {integrity: sha512-7V/Ks5d5BI/gxiNia7IHevyQQdOUVMFvzSU/GvxAcbWijgSI0wz84oUkcWS8+NmnOhcw9nb/yBJU4ldbdI86Rg==}
     peerDependencies:
-      effect: ^4.1.2
+      effect: ~4.1.7
 
-  '@distilled.cloud/core@1.0.0-rc.20':
-    resolution: {integrity: sha512-uoZ8W5QhxcSyyM6/XZzRJCKc55FC4fZfXWX2ypx8AOIC4PTOtdyDZ3fswGpVp/SRiC4ua0HYGhAgFA8Ub7Ot5Q==}
+  '@distilled.cloud/core@1.0.0-rc.23':
+    resolution: {integrity: sha512-l5ZY88rb4gU8DT2gyg/yXBz6QTgfK8LzogavFLpe4b04dJ8eZXKRpBPGMtytAa15TltT3wRfEZJQn5Qd1ieNQw==}
     peerDependencies:
-      effect: ^4.1.2
+      effect: ~4.1.7
 
-  '@distilled.cloud/s3@1.0.0-rc.20':
-    resolution: {integrity: sha512-MqJlG+CVCgkIX7iPDo8hb4YlcEELYTlJFLg2Whp8TjBPieViNiiRAJR/5TtDApa38dzrTsMc69ul965Myagrdg==}
+  '@distilled.cloud/s3@1.0.0-rc.23':
+    resolution: {integrity: sha512-CKyBlzzVj2PIwbHDUwNpFQdBwizlqiQQNZ6zoqGBMtfoZV73JHRkPUpB8Oyyh5aAVr7Nfm9iYnUHSET0GxGq5w==}
     peerDependencies:
-      effect: ^4.1.2
+      effect: ~4.1.7
 
   '@docsearch/css@4.7.1':
     resolution: {integrity: sha512-AsMPnbNmVLDNjhtgfq4ZRskNvWR8vuK6riEegHp3kjBFtxbmTWPzZ5s1FJ04SGr2D0ZXglueUNISsV2sDgV6Jw==}
@@ -4363,10 +4362,10 @@ packages:
   '@docsearch/sidepanel-js@4.7.1':
     resolution: {integrity: sha512-uyOKbC6rjHCZBVbLCSZVb1NDWzjbD27WqxTuRYnkTW717laEj2dX+W8Ho1fNHSyG4dqssIlPWlXdg+McGxxxxg==}
 
-  '@effect/sql-d1@4.1.5':
-    resolution: {integrity: sha512-UBGAoDhy26GR2W0KvBtCASJRvYpM4Wadng1MaJbMEvwbasEbQ+KKiZpWICVe0JpSLp3vxbQTD+1l1JYzp30V2g==}
+  '@effect/sql-d1@4.1.7':
+    resolution: {integrity: sha512-qv+D3+xktP+7vVlUKnNiX5NQhyu0nPtyHgtl/C0xMPrdWodiOZUCtCa6ciY0bjLSTPF1ZUjJLRaGOXxGH0h4Tw==}
     peerDependencies:
-      effect: ^4.1.5
+      effect: ^4.1.7
 
   '@emnapi/core@1.11.2':
     resolution: {integrity: sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA==}
@@ -7986,8 +7985,8 @@ packages:
   effect@3.22.4:
     resolution: {integrity: sha512-RNshu7AXVxxDh6aS4lothhJ+QoZ4xSykbWNaaVdvDN72RMyVwhCGdALkyl1TbEydgAmRIdD1eTyJqBUGwSBGDA==}
 
-  effect@4.1.5:
-    resolution: {integrity: sha512-xyR20KhQI0vg2gD8ILUSQRTTESEYJ0JKdP+QD8J37xbwPTqXRxFM/l0+vUVD9fuSvoYruoTqyt33C4FZv1s4TQ==}
+  effect@4.1.7:
+    resolution: {integrity: sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing==}
 
   emoji-regex@10.6.0:
     resolution: {integrity: sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==}
@@ -11052,7 +11051,7 @@ snapshots:
   '@cloudflare/workerd-windows-64@1.20261123.1':
     optional: true
 
-  '@cloudflare/workers-types@5.20261116.1': {}
+  '@cloudflare/workers-types@5.20261202.1': {}
 
   '@cloudflare/workers-utils@0.57.0(vitest@5.1.1)':
     dependencies:
@@ -11246,26 +11245,26 @@ snapshots:
       oxc-resolver: 11.24.2
       rs-module-lexer: 2.8.0
 
-  '@distilled.cloud/aws4signer@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/aws4signer@1.0.0-rc.23(effect@4.1.7)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.1.7)
+      effect: 4.1.7
 
-  '@distilled.cloud/cloudflare@1.0.0-rc.20(patch_hash=b890624e35e2eaa442b888a4c76d63f3ddbc17b7e927a852a89f675872620c80)(effect@4.1.5)':
+  '@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.1.7)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/s3': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.1.7)
+      '@distilled.cloud/s3': 1.0.0-rc.23(effect@4.1.7)
+      effect: 4.1.7
 
-  '@distilled.cloud/core@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/core@1.0.0-rc.23(effect@4.1.7)':
     dependencies:
-      effect: 4.1.5
+      effect: 4.1.7
 
-  '@distilled.cloud/s3@1.0.0-rc.20(effect@4.1.5)':
+  '@distilled.cloud/s3@1.0.0-rc.23(effect@4.1.7)':
     dependencies:
-      '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.1.5)
-      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.1.5)
-      effect: 4.1.5
+      '@distilled.cloud/aws4signer': 1.0.0-rc.23(effect@4.1.7)
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.1.7)
+      effect: 4.1.7
 
   '@docsearch/css@4.7.1': {}
 
@@ -11273,10 +11272,10 @@ snapshots:
 
   '@docsearch/sidepanel-js@4.7.1': {}
 
-  '@effect/sql-d1@4.1.5(effect@4.1.5)':
+  '@effect/sql-d1@4.1.7(effect@4.1.7)':
     dependencies:
-      '@cloudflare/workers-types': 5.20261116.1
-      effect: 4.1.5
+      '@cloudflare/workers-types': 5.20261202.1
+      effect: 4.1.7
 
   '@emnapi/core@1.11.2':
     dependencies:
@@ -14007,9 +14006,9 @@ snapshots:
 
   clone@2.1.2: {}
 
-  cloudflare-effect-tracer@0.3.0(effect@4.1.5):
+  cloudflare-effect-tracer@0.3.0(effect@4.1.7):
     dependencies:
-      effect: 4.1.5
+      effect: 4.1.7
 
   cloudflare@5.2.0:
     dependencies:
@@ -14312,7 +14311,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       fast-check: 3.23.2
 
-  effect@4.1.5: {}
+  effect@4.1.7: {}
 
   emoji-regex@10.6.0: {}
 
@@ -17447,7 +17446,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261123.1
       '@cloudflare/workerd-windows-64': 1.20261123.1
 
-  wrangler@4.167.0(@types/node@24.19.2)(vitest@5.1.1):
+  wrangler@4.167.0(@cloudflare/workers-types@5.20261202.1)(@types/node@24.19.2)(vitest@5.1.1):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261123.1)
@@ -17463,6 +17462,7 @@ snapshots:
       unenv: 2.0.0-rc.24
       workerd: 1.20261123.1
     optionalDependencies:
+      '@cloudflare/workers-types': 5.20261202.1
       fsevents: 2.3.3
     transitivePeerDependencies:
       - '@types/node'

@@ -1,9 +1,6 @@
 // GET/PATCH /accounts/{account_id}/builds/workers/{external_script_id}, missing from distilled.
 
-import {
-  CloudflareError,
-  CloudflareRateLimited,
-} from '@distilled.cloud/cloudflare/Errors';
+import { CloudflareServiceErrors } from '@distilled.cloud/cloudflare/Errors';
 import {
   type CloudflareOpContext,
   type CloudflareOpError,
@@ -148,7 +145,8 @@ export const getWorkerBuildSettings: API.OperationMethod<
 > = API.make(() => ({
   input: GetWorkerBuildSettingsRequest,
   output: GetWorkerBuildSettingsResponse,
-  errors: [CloudflareRateLimited, CloudflareError],
+  errors: [],
+  serviceErrors: CloudflareServiceErrors,
   protocol: CloudflareProtocol,
   retry: Retry.Retry,
   telemetry: TELEMETRY,
@@ -164,7 +162,8 @@ export const updateWorkerBuildSettings: API.OperationMethod<
 > = API.make(() => ({
   input: UpdateWorkerBuildSettingsRequest,
   output: UpdateWorkerBuildSettingsResponse,
-  errors: [CloudflareRateLimited, CloudflareError],
+  errors: [],
+  serviceErrors: CloudflareServiceErrors,
   protocol: CloudflareProtocol,
   retry: Retry.Retry,
   telemetry: TELEMETRY,
