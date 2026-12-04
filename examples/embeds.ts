@@ -220,6 +220,17 @@ export const EXAMPLES = {
     height: '410px',
     file: 'src/main.ts',
   },
+  'effect-ui-interop': {
+    title: 'Effect UI Interop',
+    summary:
+      'A pinned [`@effect/ui`] preview shell reading [`ui-router-effect`] `routeRef` and `pendingRef` Subscriptions, navigating through a `Command`, and hosting a Lit `<ui-view>` island on one shared router',
+    links: [
+      { label: '`@effect/ui`', href: 'https://github.com/Effect-TS/ui' },
+      { label: '`ui-router-effect`', package: 'ui-router-effect' },
+    ],
+    height: '770px',
+    file: 'src/main.ts',
+  },
 } as const satisfies Record<string, ExampleEntry>;
 
 export type ExampleName = keyof typeof EXAMPLES;
