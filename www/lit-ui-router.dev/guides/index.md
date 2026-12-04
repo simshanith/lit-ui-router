@@ -92,6 +92,10 @@ choices to the pages below.
 - [Linting](./linting) — catch routing mistakes at author time with
   `eslint-plugin-lit-ui-router`, where lint sits beside typed routes and
   development warnings, and pointers for the rest of your Lit code
+- [Tracing Transitions](./tracing) — instrument transitions in production with
+  `ui-router-otel` and OpenTelemetry: param allowlists and message redaction,
+  active spans across resolves, hooks and lazy loads, and shipping to an OTLP
+  backend or the devtools Timeline
 
 ## Coming from Another Router
 
