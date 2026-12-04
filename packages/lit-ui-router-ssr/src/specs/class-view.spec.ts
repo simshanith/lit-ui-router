@@ -1,3 +1,4 @@
+import { getByRole } from '@testing-library/dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { UiView } from 'lit-ui-router/pure';
 import { settle } from 'ui-router-server/ssr';
@@ -9,10 +10,17 @@ import { hydrateRoot } from '../client.js';
 import type { AdoptOutcome } from '../client.js';
 import { renderPage } from '../render.js';
 import { UiViewRenderer } from '../ui-view-renderer.js';
-import { boundClicks, makeClassRouter } from './class-fixture.js';
+import {
+  bookLeafAtConstruct,
+  boundClicks,
+  makeClassRouter,
+} from './class-fixture.js';
 import type {
+  BookCard,
   BoundCard,
+  ShelfCard,
   LightClassCard,
+  NavCard,
   RoutedCard,
   StickyCard,
   UnderscoreCard,
@@ -29,6 +37,9 @@ const drawClass = async (path: string): Promise<string> => {
     UiViewRenderer,
   ]);
 };
+
+/** The router slot `UiViewRenderer` names the served view's state in. */
+const viewContextSlot = Symbol.for('lit-ui-router#view-context');
 
 /** What a boot came to: each view's outcome, and the live router. */
 interface Booted {
@@ -57,6 +68,12 @@ const bootClass = async (
 
   return { outcomes, view, router };
 };
+
+/** A card's shadow root, which testing-library queries as a ParentNode. */
+const shadowOf = (card: Element): HTMLElement =>
+  // SAFETY: a ShadowRoot is a ParentNode, all testing-library's queries read
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a ShadowRoot is a DocumentFragment, never an HTMLElement
+  card.shadowRoot as unknown as HTMLElement;
 
 /** The node the server drew inside a card's shadow root. */
 const servedLeaf = (card: Element | null): Element | null | undefined =>
@@ -149,6 +166,34 @@ describe('a prerendered routed LitElement class', () => {
     expect(leaf?.textContent).toBe('sticky leaf');
   });
 
+  it('serves a sticky class the status of each path one router prerenders', async () => {
+    const router = makeClassRouter();
+
+    const draw = async (path: string): Promise<HTMLElement> => {
+      await settle(router, path);
+
+      const { container } = serve(
+        renderPage(rootTemplate(router), router, new EventTarget(), [
+          UiViewRenderer,
+        ]),
+      );
+
+      return shadowOf(container.querySelector<ShelfCard>('shelf-card')!);
+    };
+
+    const first = await draw('/shelf/a');
+    getByRole(first, 'link', { name: 'A', current: 'page' });
+    expect(
+      getByRole(first, 'link', { name: 'B' }).hasAttribute('aria-current'),
+    ).toBe(false);
+
+    const second = await draw('/shelf/b');
+    getByRole(second, 'link', { name: 'B', current: 'page' });
+    expect(
+      getByRole(second, 'link', { name: 'A' }).hasAttribute('aria-current'),
+    ).toBe(false);
+  });
+
   it('keeps the node markers its own render binds against, so inner bindings hydrate', async () => {
     const markup = await drawClass('/bound');
     const { container } = serve(markup);
@@ -164,6 +209,55 @@ describe('a prerendered routed LitElement class', () => {
     expect(served.shadowRoot?.querySelector('button')).toBe(button);
     button?.click();
     expect(boundClicks).toEqual(['bound leaf']);
+  });
+
+  it('serves and hydrates the link status a router-discovering SrefStatusController reports', async () => {
+    const { container } = serve(await drawClass('/nav'));
+    const served = container.querySelector<NavCard>('nav-card')!;
+
+    const link = getByRole(shadowOf(served), 'link', {
+      name: 'Nav',
+      current: 'page',
+    });
+
+    expect(link.classList.contains('active')).toBe(true);
+
+    const { outcomes } = await bootClass(container, '/nav');
+    await served.updateComplete;
+
+    expect(outcomes).toEqual(['adopted']);
+    expect(served.shadowRoot?.querySelector('a')).toBe(link);
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(link.classList.contains('active')).toBe(true);
+  });
+
+  it('serves a relative name resolved against the view, and moves the status on the adopted links after a transition', async () => {
+    const { container } = serve(await drawClass('/nav/child'));
+    const served = container.querySelector<NavCard>('nav-card')!;
+    const nav = getByRole(shadowOf(served), 'link', { name: 'Nav' });
+
+    const child = getByRole(shadowOf(served), 'link', {
+      name: 'Child',
+      current: 'page',
+    });
+
+    expect(child.getAttribute('href')).toBe('/nav/child');
+    expect(nav.hasAttribute('aria-current')).toBe(false);
+    expect(nav.classList.contains('active')).toBe(true);
+
+    const { outcomes, router } = await bootClass(container, '/nav/child');
+    await served.updateComplete;
+
+    expect(outcomes).toEqual(['adopted']);
+    expect(child.getAttribute('aria-current')).toBe('page');
+
+    await router.stateService.go('nav');
+    await served.updateComplete;
+
+    expect(getByRole(shadowOf(served), 'link', { name: 'Child' })).toBe(child);
+    expect(child.hasAttribute('aria-current')).toBe(false);
+    expect(child.classList.contains('active')).toBe(false);
+    expect(nav.getAttribute('aria-current')).toBe('page');
   });
 
   it('swaps the adopted element out on a later transition', async () => {
@@ -299,5 +393,87 @@ describe('a prerendered routed LitElement class that falls back', () => {
     await view.updateComplete;
 
     expect(view.routedElement).toBe(fresh);
+  });
+});
+
+describe('relative sref names in nested and named served views', () => {
+  /** A served link outside any shadow root, by accessible name. */
+  const link = (container: HTMLElement, name: string): HTMLElement =>
+    getByRole(container, 'link', { name });
+
+  it('resolves each view against its own state, constructors included, and restores the outer one after a nested view', async () => {
+    bookLeafAtConstruct.length = 0;
+    const markup = await drawClass('/lib/book/leaf');
+    // the nested class's constructor already saw `lib.book`, not `lib`
+    expect(bookLeafAtConstruct.length).toBeGreaterThan(0);
+    expect(bookLeafAtConstruct.every(Boolean)).toBe(true);
+    const { container } = serve(markup);
+
+    // `lib`'s own links, before and after its nested views rendered
+    for (const name of ['Book before', 'Book after']) {
+      expect(link(container, name).getAttribute('href')).toBe('/lib/book');
+      expect([...link(container, name).classList]).toEqual(['active']);
+      expect(link(container, name).hasAttribute('aria-current')).toBe(false);
+    }
+
+    // `side@lib`, declared by `lib.book`: `.leaf` and `^` resolve against `lib.book`
+    const leaf = getByRole(container, 'link', {
+      name: 'Leaf',
+      current: 'page',
+    });
+
+    expect(leaf.getAttribute('href')).toBe('/lib/book/leaf');
+    expect(link(container, 'Up').getAttribute('href')).toBe('/lib');
+    expect([...link(container, 'Up').classList]).toEqual(['active']);
+
+    const card = container.querySelector<BookCard>('book-card')!;
+    getByRole(shadowOf(card), 'link', { name: 'Book leaf', current: 'page' });
+    expect(
+      getByRole(shadowOf(card), 'link', { name: 'Lib' }).getAttribute('href'),
+    ).toBe('/lib');
+  });
+
+  it('hydrates the served statuses on the same nodes, and moves the relative status after a transition', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = serve(await drawClass('/lib/book/leaf'));
+    const card = container.querySelector<BookCard>('book-card')!;
+    const leaf = getByRole(shadowOf(card), 'link', { name: 'Book leaf' });
+    const side = link(container, 'Leaf');
+    // the server has no links to announce: container mode serves no status
+    expect(shadowOf(card).querySelector('nav')?.classList).toHaveLength(0);
+
+    const { outcomes, router } = await bootClass(container, '/lib/book/leaf');
+    await card.updateComplete;
+
+    expect(outcomes).toEqual(['adopted', 'adopted', 'adopted']);
+    expect(container.querySelector('book-card')).toBe(card);
+    expect(getByRole(shadowOf(card), 'link', { name: 'Book leaf' })).toBe(leaf);
+    expect(leaf.getAttribute('aria-current')).toBe('page');
+    expect(link(container, 'Leaf')).toBe(side);
+    expect(side.getAttribute('aria-current')).toBe('page');
+
+    await router.stateService.go('lib.book');
+    await card.updateComplete;
+
+    expect(card.leaf.active).toBe(false);
+    expect(leaf.hasAttribute('aria-current')).toBe(false);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('restores the view context and drops the registration when a nested view throws', async () => {
+    const router = makeClassRouter();
+    await settle(router, '/lib/broken');
+
+    expect(() =>
+      renderPage(rootTemplate(router), router, new EventTarget(), [
+        UiViewRenderer,
+      ]),
+    ).toThrow('broken card');
+
+    expect(Object.getOwnPropertySymbols(router)).toContain(viewContextSlot);
+    expect(
+      Object.getOwnPropertyDescriptor(router, viewContextSlot)?.value,
+    ).toBeUndefined();
+    expect(router.viewService.available()).toEqual([]);
   });
 });

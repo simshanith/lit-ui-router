@@ -1,3 +1,4 @@
+import { getByRole } from '@testing-library/dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../register.js';
 import { settle } from 'ui-router-server/ssr';
@@ -25,7 +26,9 @@ import type {
   LightCard,
   LightPanel,
   PlainLightCard,
+  PlainStatusLink,
   RoutedLightCard,
+  RoutedStatusCard,
 } from './light-dom-fixture.js';
 import type { Page } from './round-trip.js';
 import { drain, serve } from './round-trip.js';
@@ -265,6 +268,70 @@ describe('nesting', () => {
     expect(countRetained(stamp)).toMatchObject({ removed: 0 });
     expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  // #2545: the controller connects while the view sleeps, before the view knows its context.
+  it('hydrates a routed class whose status controller names a relative state', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const { container, stamp } = serve(
+      await drawLight(rootTemplate, '/status/leaf'),
+    );
+
+    const link = container.querySelector('.leaf-link');
+    expect(link?.getAttribute('aria-current')).toBe('page');
+    const stop = watchRemovals(container);
+
+    const release = await hydrateLight(container, rootTemplate, '/status/leaf');
+    await drain(container);
+    release();
+
+    const card =
+      container.querySelector<RoutedStatusCard>('routed-status-card')!;
+
+    expect(card.leaf.exact).toBe(true);
+    expect(container.querySelector('.leaf-link')).toBe(link);
+    expect(link?.getAttribute('aria-current')).toBe('page');
+    expect(stop()).toEqual([]);
+    expect(countRetained(stamp)).toMatchObject({ removed: 0 });
+    expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('connects an unopted element with a relative status controller inside a sleeping view', async () => {
+    const errors: unknown[] = [];
+
+    const onError = (event: ErrorEvent): void => {
+      errors.push(event.error);
+    };
+
+    window.addEventListener('error', onError);
+
+    try {
+      const { container } = serve(
+        await drawLight(rootTemplate, '/plain-status/leaf'),
+      );
+
+      const release = await hydrateLight(
+        container,
+        rootTemplate,
+        '/plain-status/leaf',
+      );
+
+      await drain(container);
+      release();
+
+      const link =
+        container.querySelector<PlainStatusLink>('plain-status-link')!;
+
+      expect(errors).toEqual([]);
+      expect(link.leaf.exact).toBe(true);
+      expect(
+        getByRole(container, 'link', { name: 'Leaf', current: 'page' }),
+      ).toBeDefined();
+    } finally {
+      window.removeEventListener('error', onError);
+    }
   });
 
   it('leaves a light-DOM element inside a sleeping view deferred until that view wakes', async () => {

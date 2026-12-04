@@ -8,11 +8,13 @@ import { getScopedRouter } from './context.js';
 import { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
+import { servedViewContext } from './scoped-view-context.js';
 import {
   clickBelongsToBrowser,
   sameTarget,
   srefTransitionOptions,
   uiSrefTargetEvent,
+  unresolvableRelative,
   uiSrefTargetRemovedEvent,
 } from './sref-internals.js';
 import type { ParentView } from './events.js';
@@ -80,8 +82,11 @@ export class SrefHrefDirective extends AsyncDirective {
   }
 
   /** @internal */
-  getOptions(opts: TransitionOptions = this.options): TransitionOptions {
-    return srefTransitionOptions(this.parentView, opts);
+  getOptions(
+    opts: TransitionOptions = this.options,
+    served?: string,
+  ): TransitionOptions {
+    return srefTransitionOptions(this.parentView, opts, served);
   }
 
   /**
@@ -97,7 +102,8 @@ export class SrefHrefDirective extends AsyncDirective {
     params?: RawParams,
     options?: TransitionOptions,
   ): string | typeof nothing | typeof noChange {
-    const $state = (this.uiRouter ?? getScopedRouter())?.stateService;
+    const scoped = this.uiRouter ? undefined : getScopedRouter();
+    const $state = (this.uiRouter ?? scoped)?.stateService;
 
     if (!$state) {
       if (this._seekedRouter) {
@@ -107,12 +113,19 @@ export class SrefHrefDirective extends AsyncDirective {
       return noChange;
     }
 
-    const targetState = $state.target(state, params, this.getOptions(options));
+    const opts = this.getOptions(options, scoped && servedViewContext(scoped));
+
+    // outside any served view, a server render has no base for a relative name
+    if (scoped && unresolvableRelative(state, opts)) {
+      return noChange;
+    }
+
+    const targetState = $state.target(state, params, opts);
     const targetChanged = !sameTarget(this.targetState, targetState);
     this.targetState = targetState;
 
     // core returns null from href() for a state whose navigable has no url
-    this.href = $state.href(state, params, this.getOptions(options));
+    this.href = $state.href(state, params, opts);
 
     // the href is not the target: a url-less state has none, and non-url
     // params change the target without changing it

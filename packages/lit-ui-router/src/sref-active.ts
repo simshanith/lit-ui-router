@@ -14,6 +14,7 @@ import { getScopedRouter } from './context.js';
 import { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
+import { servedViewContext } from './scoped-view-context.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
   TransEvt,
@@ -138,9 +139,8 @@ export abstract class SrefStatusDirective<
     const router = getScopedRouter();
 
     if (!router) return this.status;
-    this.targets.router = router;
     this.targets.params = params;
-    this.targets.setExplicit();
+    this.targets.seed(router, servedViewContext(router));
     this.status = this.targets.status();
 
     return this.status;
@@ -189,7 +189,7 @@ export abstract class SrefStatusDirective<
     }
 
     this.parentView = UiView.seekParentView(element);
-    this.targets.router = this.uiRouter;
+    this.targets.attach(this.uiRouter);
     this.targets.relative = this.parentView?.viewContext?.name;
     this.targets.setExplicit();
 
@@ -249,7 +249,7 @@ export abstract class SrefStatusDirective<
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unwatch();
     this.uiRouter = router;
-    this.targets.router = router;
+    this.targets.attach(router);
     this.targets.rebuild();
     this.watch(router);
     this.refresh();
