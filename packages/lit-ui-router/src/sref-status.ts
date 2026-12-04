@@ -1,7 +1,6 @@
 import { TargetState, TransitionOptions, UIRouter } from '@uirouter/core';
 import { nothing } from 'lit';
 
-import { getScopedViewContext } from './scoped-view-context.js';
 import type { SrefTargetParams } from './sref-active.js';
 import {
   mergeSrefStatus,
@@ -38,8 +37,12 @@ export class SrefTargets {
   /** the enclosing view's state name, the default for `options.relative` */
   relative: string | undefined;
 
-  /** set by {@link SrefTargets.seed}: the router came from a server render's scope */
-  private scoped = false;
+  /**
+   * The relative base is not known yet, as on the server outside a served view
+   * or under a view still asleep: a relative name stays unbuilt instead of
+   * throwing. {@link SrefTargets.attach} clears it.
+   */
+  awaitingContext = false;
 
   /** the named target, or `null` in container mode */
   private explicit: TargetState | null = null;
@@ -62,7 +65,7 @@ export class SrefTargets {
   /** Builds against a router found on the client, or none; the caller rebuilds. */
   attach(router: UIRouter | undefined): void {
     this._router = router;
-    this.scoped = false;
+    this.awaitingContext = false;
   }
 
   /** (Re)builds the named target from `params`, `relative` and `router`. */
@@ -72,28 +75,42 @@ export class SrefTargets {
     this.explicit =
       state &&
       this.router &&
-      !(this.scoped && unresolvableRelative(state, options))
+      !(this.awaitingContext && unresolvableRelative(state, options))
         ? this.router.stateService.target(state, params, options)
         : null;
   }
 
+  /** A relative named target left unbuilt until its base is known. */
+  awaitsRelative(): boolean {
+    const { state } = this.params;
+
+    return (
+      this.awaitingContext &&
+      !!state &&
+      unresolvableRelative(state, this.options())
+    );
+  }
+
   /**
    * The server path: builds the named target against a render-scoped router,
-   * relative to the render-scoped view context. Outside any view a relative
+   * relative to the served view's state. Outside any served view a relative
    * name has no base, so it stays unbuilt.
    */
-  seed(router: UIRouter): void {
+  seed(router: UIRouter, relative: string | undefined): void {
     this._router = router;
-    this.scoped = true;
-    this.relative = getScopedViewContext();
+    this.awaitingContext = true;
+    this.relative = relative;
     this.setExplicit();
   }
 
-  /** A one-off status against a render-scoped router, leaving these targets as they were. */
-  scopedStatus(router: UIRouter): SrefStatus | undefined {
+  /** A one-off status against a server render's router, leaving these targets as they were. */
+  scopedStatus(
+    router: UIRouter,
+    relative: string | undefined,
+  ): SrefStatus | undefined {
     const targets = new SrefTargets();
     targets.params = this.params;
-    targets.seed(router);
+    targets.seed(router, relative);
 
     return targets.status();
   }

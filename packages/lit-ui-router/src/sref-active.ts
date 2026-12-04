@@ -14,6 +14,7 @@ import { getScopedRouter } from './context.js';
 import { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
+import { servedViewContext } from './scoped-view-context.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
   TransEvt,
@@ -139,7 +140,7 @@ export abstract class SrefStatusDirective<
 
     if (!router) return this.status;
     this.targets.params = params;
-    this.targets.seed(router);
+    this.targets.seed(router, servedViewContext(router));
     this.status = this.targets.status();
 
     return this.status;

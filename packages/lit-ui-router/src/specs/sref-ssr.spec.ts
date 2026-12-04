@@ -4,7 +4,7 @@ import { collectResultSync } from '@lit-labs/ssr/lib/render-result.js';
 import { memoryLocationPlugin } from '@uirouter/core';
 import { getByRole, getByText, queryByRole } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
-import { html, LitElement } from 'lit';
+import { html, LitElement, nothing } from 'lit';
 import type { TemplateResult } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 
@@ -13,7 +13,7 @@ import { provideRouter, withRouterSync } from '../context.js';
 import { srefActiveClass, srefAriaCurrent } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import { SrefStatusController } from '../sref-status-controller.js';
-import { withViewContextSync } from '../scoped-view-context.js';
+import { viewContextSlot } from '../scoped-view-context.js';
 
 // @lit-labs/ssr's root event target: what `provideRouter` serves elements from.
 // SAFETY: the @lit-labs/ssr DOM shim installs `litServerRoot` on globalThis
@@ -24,6 +24,24 @@ const emit = (template: TemplateResult): string =>
   collectResultSync(render(template));
 
 const body = (out: string): HTMLElement => parseHtml(out).body;
+
+/** What `lit-ui-router-ssr`'s served view does around its interior: names its state on the router, then restores the outer one. */
+const inServedView = <T>(
+  router: UIRouterLit,
+  context: string,
+  run: () => T,
+): T => {
+  // SAFETY: the slot is an optional member `UIRouter` does not declare
+  const slot = router as { [viewContextSlot]?: string };
+  const outer = slot[viewContextSlot];
+  slot[viewContextSlot] = context;
+
+  try {
+    return withRouterSync(router, run);
+  } finally {
+    slot[viewContextSlot] = outer;
+  }
+};
 
 // Core's memory location is hash-shaped; path-shaped hrefs are lit-ui-router-ssr's to assert.
 const sheetRouter = (): UIRouterLit => {
@@ -313,6 +331,18 @@ describe('relative state names on the server', () => {
     expect(link.hasAttribute('aria-current')).toBe(false);
   });
 
+  it('treats an empty relative base as none', async () => {
+    const router = await startedRouter();
+
+    const out = withRouterSync(router, () =>
+      emit(
+        html`<a href=${srefHref('.', { num: '7B' }, { relative: '' })}>7B</a>`,
+      ),
+    );
+
+    expect(getByText(body(out), '7B').hasAttribute('href')).toBe(false);
+  });
+
   it('resolves against an explicit relative base', async () => {
     const router = await startedRouter();
 
@@ -467,10 +497,8 @@ describe('SrefStatusController statuses on the server', () => {
   it('resolves a relative name against the render-scoped view context', async () => {
     const router = await booksRouter();
 
-    const out = withRouterSync(router, () =>
-      withViewContextSync('books', () =>
-        emit(html`<relative-status-link></relative-status-link>`),
-      ),
+    const out = inServedView(router, 'books', () =>
+      emit(html`<relative-status-link></relative-status-link>`),
     );
 
     const link = getByText(shadowOf(out, 'relative-status-link'), 'Detail');
@@ -481,8 +509,8 @@ describe('SrefStatusController statuses on the server', () => {
   it('resolves the sref directives against the render-scoped view context', async () => {
     const router = await booksRouter();
 
-    const out = withRouterSync(router, () =>
-      withViewContextSync('books', () => emit(navLink('.detail', { id: '7' }))),
+    const out = inServedView(router, 'books', () =>
+      emit(navLink('.detail', { id: '7' })),
     );
 
     const link = getByRole(body(out), 'link', { name: '7B', current: 'page' });
@@ -529,5 +557,64 @@ describe('one unconnected host read across server renders', () => {
     expect(withRouterSync(first, () => books.active)).toBe(true);
     expect(withRouterSync(second, () => books.router)).toBe(second);
     expect(withRouterSync(second, () => books.active)).toBe(false);
+  });
+});
+
+/** A sticky host's controllers: one by a relative name, one bound to a router up front. */
+class StickyHost extends LitElement {
+  readonly detail = new SrefStatusController(this, {
+    state: '.detail',
+    params: { id: '7' },
+  });
+
+  readonly bound: SrefStatusController;
+
+  constructor(router: UIRouterLit) {
+    super();
+    this.bound = new SrefStatusController(this, { state: 'books', router });
+  }
+}
+
+customElements.define('sticky-host', StickyHost);
+
+describe('a sticky host read across prerendered paths', () => {
+  it("resolves its relative name against each render's served view", async () => {
+    const router = await booksRouter();
+    const { detail } = new StickyHost(router);
+
+    expect(inServedView(router, 'books', () => detail.exact)).toBe(true);
+    expect(withRouterSync(router, () => detail.status)).toBeUndefined();
+
+    await router.stateService.go('index');
+
+    expect(inServedView(router, 'books', () => detail.active)).toBe(false);
+  });
+
+  it('recomputes a controller bound to an explicit router during each render', async () => {
+    const router = await booksRouter();
+    const { bound } = new StickyHost(router);
+
+    expect(withRouterSync(router, () => bound.exact)).toBe(false);
+    expect(withRouterSync(router, () => bound.active)).toBe(true);
+
+    await router.stateService.go('index');
+
+    expect(withRouterSync(router, () => bound.active)).toBe(false);
+    expect(withRouterSync(router, () => bound.ariaCurrent())).toBe(nothing);
+  });
+
+  it('builds an explicit-router relative name in its constructor without throwing', async () => {
+    const router = await booksRouter();
+
+    const host = new (class extends LitElement {
+      readonly status = new SrefStatusController(this, {
+        state: '.detail',
+        params: { id: '7' },
+        router,
+      });
+    })();
+
+    expect(host.status.status).toBeUndefined();
+    expect(inServedView(router, 'books', () => host.status.exact)).toBe(true);
   });
 });

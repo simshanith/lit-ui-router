@@ -9,6 +9,7 @@ import type {
   UIRouterLit,
   UIViewInjectedProps,
 } from 'lit-ui-router/pure';
+import { SrefStatusController } from 'lit-ui-router/pure';
 import { settle } from 'ui-router-server/ssr';
 import { renderPage } from '../render.js';
 import { LightDomHydrating, lightRenderers } from './light-dom-api.js';
@@ -164,7 +165,47 @@ export class RoutedLightCard extends LightDomHydrating(LitElement) {
 
 customElements.define('routed-light-card', RoutedLightCard);
 
-/** The fixture's router, plus `card`, which routes {@link CardView} into the root view, and `routed-class`, which routes {@link RoutedLightCard}. */
+/** An opted-in routed class whose status controller watches a child by a relative name. */
+export class RoutedStatusCard extends LightDomHydrating(LitElement) {
+  uiViewProps?: UIViewInjectedProps;
+
+  readonly leaf = new SrefStatusController(this, { state: '.leaf' });
+
+  constructor(props?: UIViewInjectedProps) {
+    super();
+    this.uiViewProps = props;
+  }
+
+  override render(): TemplateResult {
+    return html`<a class="leaf-link" aria-current=${this.leaf.ariaCurrent()}
+      >Leaf</a
+    >`;
+  }
+}
+
+customElements.define('routed-status-card', RoutedStatusCard);
+
+/** The same relative controller on a light-DOM element that did not opt in, so it connects and renders while its view sleeps. */
+export class PlainStatusLink extends LitElement {
+  readonly leaf = new SrefStatusController(this, { state: '.leaf' });
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a
+      class="plain-leaf-link"
+      href="#"
+      aria-current=${this.leaf.ariaCurrent()}
+      >Leaf</a
+    >`;
+  }
+}
+
+customElements.define('plain-status-link', PlainStatusLink);
+
+/** The fixture's router, plus `card`, which routes {@link CardView} into the root view, `routed-class`, which routes {@link RoutedLightCard}, and `status`, which routes {@link RoutedStatusCard}. */
 export const makeLightRouter = (): UIRouterLit => {
   const router = makeRouter();
 
@@ -182,8 +223,21 @@ export const makeLightRouter = (): UIRouterLit => {
     resolve: { label: () => 'routed class' },
   };
 
+  const statuses: LitStateDeclaration[] = [
+    { name: 'status', url: '/status', component: RoutedStatusCard },
+    { name: 'status.leaf', url: '/leaf' },
+    {
+      name: 'plain-status',
+      url: '/plain-status',
+      component: () => html`<plain-status-link></plain-status-link>`,
+    },
+    { name: 'plain-status.leaf', url: '/leaf' },
+  ];
+
   router.stateRegistry.register(card);
   router.stateRegistry.register(routedClass);
+
+  for (const state of statuses) router.stateRegistry.register(state);
 
   return router;
 };

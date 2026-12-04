@@ -4,16 +4,19 @@ import type { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import {
+  srefActiveClass,
+  srefAriaCurrent,
   SrefStatusController,
   srefHref,
   UIRouterLit,
 } from 'lit-ui-router/pure';
 import type {
   LitStateDeclaration,
+  RoutedLitTemplate,
   UIViewInjectedProps,
 } from 'lit-ui-router/pure';
 import { installServerLocation } from 'ui-router-server/location';
-import { OtherView } from './fixture.js';
+import { OtherView, uiView } from './fixture.js';
 
 /** What each constructor call was handed, in order, across every routed card. */
 export const constructed: (UIViewInjectedProps | undefined)[] = [];
@@ -136,6 +139,60 @@ export class ShelfCard extends RoutedCard {
 
 customElements.define('shelf-card', ShelfCard);
 
+/** A link written and marked by the sref directives alone. */
+const directiveLink = (name: string, state: string): TemplateResult =>
+  html`<a
+    href=${srefHref(state)}
+    class=${srefActiveClass({ state, activeClasses: ['active'] })}
+    aria-current=${srefAriaCurrent({ state })}
+    >${name}</a
+  >`;
+
+/** A parent template with a default and a named view, linking relative to its own state on both sides of them. */
+export const LibView: RoutedLitTemplate = () =>
+  html`${directiveLink('Book before', '.book')}
+    <main>${uiView()}</main>
+    <aside>${uiView('side')}</aside>
+    ${directiveLink('Book after', '.book')}`;
+
+/** The named view `lib.book` fills in its parent, linking relative to the state that declared it. */
+export const BookSide: RoutedLitTemplate = () =>
+  html`${directiveLink('Leaf', '.leaf')} ${directiveLink('Up', '^')}`;
+
+/** What each {@link BookCard}'s relative controller read inside its constructor. */
+export const bookLeafAtConstruct: boolean[] = [];
+
+/** A nested routed class: a relative controller it reads in its constructor, and a container-mode one over a relative link. */
+export class BookCard extends RoutedCard {
+  readonly leaf = new SrefStatusController(this, { state: '.leaf' });
+
+  readonly section = new SrefStatusController(this);
+
+  constructor(props?: UIViewInjectedProps) {
+    super(props);
+    bookLeafAtConstruct.push(this.leaf.exact);
+  }
+
+  override render(): TemplateResult {
+    return html`${statusLink('Book leaf', '.leaf', this.leaf)}
+      <nav class=${classMap({ active: this.section.active })}>
+        <a href=${srefHref('^')}>Lib</a>
+      </nav>`;
+  }
+}
+
+customElements.define('book-card', BookCard);
+
+/** A nested routed class whose constructor throws while the server renders it. */
+export class BrokenCard extends LitElement {
+  constructor() {
+    super();
+    throw new Error('broken card');
+  }
+}
+
+customElements.define('broken-card', BrokenCard);
+
 /** The sample apps' shape: light DOM, props through the constructor. */
 export class LightClassCard extends LitElement {
   uiViewProps?: UIViewInjectedProps;
@@ -208,6 +265,18 @@ export const makeClassRouter = (): UIRouterLit => {
       resolve: { detail: () => 'light leaf' },
     },
     { name: 'other', url: '/other', component: OtherView },
+    { name: 'lib', url: '/lib', component: LibView },
+    {
+      name: 'lib.book',
+      url: '/book',
+      views: {
+        $default: { component: BookCard },
+        'side@lib': { component: BookSide },
+      },
+      resolve: { detail: () => 'book leaf' },
+    },
+    { name: 'lib.book.leaf', url: '/leaf' },
+    { name: 'lib.broken', url: '/broken', component: BrokenCard },
   ];
 
   for (const state of states) router.stateRegistry.register(state);

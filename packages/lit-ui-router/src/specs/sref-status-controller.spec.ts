@@ -425,6 +425,17 @@ describe('SrefStatusController', () => {
     });
   });
 
+  describe('a relative name without a base', () => {
+    it('throws on connect outside any `<ui-view>`, as core does', async () => {
+      const uiRouter = await mountRouter();
+      const routed = document.createElement('test-sref-status-relative');
+
+      expect(() => uiRouter.appendChild(routed)).toThrow(
+        "No reference point given for path '.detail'",
+      );
+    });
+  });
+
   describe('container mode', () => {
     it('watches the srefHref links in the host template', async () => {
       const uiRouter = await mountRouter();

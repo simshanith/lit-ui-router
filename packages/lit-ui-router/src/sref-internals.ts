@@ -23,7 +23,6 @@ import type {
   UiSrefActiveParams,
 } from './ui-sref-active.js';
 import type { ParentView } from './events.js';
-import { getScopedViewContext } from './scoped-view-context.js';
 
 /** @internal */
 export interface TransEvt {
@@ -162,29 +161,33 @@ export function sameTarget(a: TargetState | null, b: TargetState): boolean {
 
 /**
  * A relative name (`.child`, `^`) with no base to resolve against, which core
- * rejects: what a server render outside any `<ui-view>` context sees.
+ * rejects, `''` included: what a server render outside any served
+ * `<ui-view>`, or a host inside a view still asleep, sees.
  * @internal
  */
 export function unresolvableRelative(
   state: string,
   opts: TransitionOptions,
 ): boolean {
-  return /^[.^]/.test(state) && opts.relative == null;
+  return /^[.^]/.test(state) && !opts.relative;
 }
 
 /**
  * Core's transition options as an sref sends them: relative to the enclosing
- * view's state (on the server, the render-scoped view context), inheriting
- * params, attributed to `sref`. Shared by the
+ * view's state, inheriting params, attributed to `sref`. Shared by the
  * element-part {@link uiSref} and the attribute-part `srefHref`.
+ *
+ * @param served - on the server, the served view's state, which stands in for
+ *   the `parentView` a server render has no element to seek
  * @internal
  */
 export function srefTransitionOptions(
   parentView: ParentView | null,
   opts: TransitionOptions = {},
+  served?: string,
 ): TransitionOptions {
   const defaultOpts: TransitionOptions = {
-    relative: parentView?.viewContext?.name ?? getScopedViewContext(),
+    relative: parentView?.viewContext?.name ?? served,
     inherit: true,
     source: 'sref',
   };

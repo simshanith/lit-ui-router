@@ -1,37 +1,29 @@
-/** The state the server's enclosing `<ui-view>` renders for. A plain module slot, never an async context. */
-let scoped: string | undefined;
+import type { UIRouter } from '@uirouter/core';
 
 /**
- * Returns the view context the innermost enclosing
- * {@link withViewContextSync | `withViewContextSync`} call scoped, or
- * `undefined` outside one.
+ * Keys, on the router a server render uses, the state the enclosing
+ * `<ui-view>` renders for: the server twin of a client view's `viewContext`.
+ *
+ * A `Symbol.for` key, not an export: `lit-ui-router-ssr` sets it on any copy
+ * of `lit-ui-router`, and a copy that predates it ignores it.
  *
  * @internal
  */
-export const getScopedViewContext = (): string | undefined => scoped;
+export const viewContextSlot: unique symbol = Symbol.for(
+  'lit-ui-router#view-context',
+);
+
+/** A router as `lit-ui-router-ssr` writes it; `UIRouter` declares no such member. */
+interface ViewContextSlot {
+  [viewContextSlot]?: string;
+}
 
 /**
- * Runs `run` with `context` as the state a relative sref name resolves
- * against: the server twin of an enclosing `<ui-view>`'s `viewContext`, which
- * a server render has no element to seek. Restores the previous value when
- * `run` returns or throws.
- *
- * @param context - the name of the state the enclosing view renders for
- * @param run - the call the context is scoped to, consumed synchronously
- * @returns whatever `run` returned
+ * The state name the served `<ui-view>` now rendering with `router` set as
+ * the relative base, or `undefined` outside one.
  *
  * @internal
  */
-export const withViewContextSync = <T>(
-  context: string | undefined,
-  run: () => T,
-): T => {
-  const previous = scoped;
-  scoped = context;
-
-  try {
-    return run();
-  } finally {
-    scoped = previous;
-  }
-};
+export const servedViewContext = (router: UIRouter): string | undefined =>
+  // SAFETY: the slot is optional; a router no served view wrote reads undefined
+  (router as ViewContextSlot)[viewContextSlot];
