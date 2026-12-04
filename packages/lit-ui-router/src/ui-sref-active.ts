@@ -305,6 +305,12 @@ export class UiSrefActiveDirective extends AsyncDirective {
    */
   private _connection = 0;
 
+  /**
+   * Bumped on each start, since a superseded transition can settle after its successor.
+   * @internal
+   */
+  private _transitionEpoch = 0;
+
   /** @internal */
   constructor(partInfo: PartInfo) {
     super(partInfo);
@@ -756,9 +762,10 @@ export class UiSrefActiveDirective extends AsyncDirective {
   onTransitionStart = (trans: Transition): void => {
     // a settlement subscribed to before a disconnect stays quiet
     const connection = this._connection;
+    const epoch = ++this._transitionEpoch;
 
     const dispatch = (evt: TransitionStateChange): void => {
-      if (connection !== this._connection) {
+      if (connection !== this._connection || epoch !== this._transitionEpoch) {
         return;
       }
 

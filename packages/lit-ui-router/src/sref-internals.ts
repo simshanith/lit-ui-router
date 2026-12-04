@@ -339,19 +339,28 @@ export function srefStatus(
 
   const isStartEvent = event?.evt === 'start';
   const isSuccessEvent = event?.evt === 'success';
-  const activePath: PathNode[] | undefined = isSuccessEvent ? tc?.to : tc?.from;
+
+  // start and error read the router: even the latest start can carry a stale `from`
+  const activePath: PathNode[] | undefined = isSuccessEvent
+    ? tc?.to
+    : undefined;
+
+  // core types these boolean, yet returns undefined for a state that is not registered
+  const included = (): boolean | undefined =>
+    router.stateService.includes(srefTarget.name(), srefTarget.params());
+
+  const current = (): boolean | undefined =>
+    router.stateService.is(srefTarget.name(), srefTarget.params());
 
   const isActive = () =>
     activePath
       ? spreadToSubPaths([], activePath)
           .map(pathMatchesTarget)
           .reduce(anyTrueR, false)
-      : router.stateService.includes(srefTarget.name(), srefTarget.params());
+      : (included() ?? false);
 
   const isExact = () =>
-    activePath
-      ? pathMatchesTarget(activePath)
-      : router.stateService.is(srefTarget.name(), srefTarget.params());
+    activePath ? pathMatchesTarget(activePath) : (current() ?? false);
 
   const isEntering = () =>
     spreadToSubPaths(tc!.retained, tc!.entering)

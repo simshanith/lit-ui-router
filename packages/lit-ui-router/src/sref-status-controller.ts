@@ -176,6 +176,9 @@ export class SrefStatusController implements ReactiveController {
   /** bumped on disconnect, so a settlement subscribed before it stays quiet */
   private _connection = 0;
 
+  /** bumped on each start, since a superseded transition can settle after its successor */
+  private _transitionEpoch = 0;
+
   constructor(
     host: ReactiveControllerHost & Element,
     options: SrefStatusControllerOptions = {},
@@ -408,9 +411,10 @@ export class SrefStatusController implements ReactiveController {
   private readonly onTransitionStart = (trans: Transition): void => {
     // deregistering stops the next start, not a settlement already subscribed
     const connection = this._connection;
+    const epoch = ++this._transitionEpoch;
 
     const settled = (evt: TransEvt['evt']): void => {
-      if (connection === this._connection) {
+      if (connection === this._connection && epoch === this._transitionEpoch) {
         this.refresh({ evt, trans });
       }
     };

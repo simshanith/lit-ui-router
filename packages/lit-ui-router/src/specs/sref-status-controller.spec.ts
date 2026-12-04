@@ -134,6 +134,8 @@ declare global {
 
 let slowGate = defer();
 
+let slowerGate = defer();
+
 const states: LitStateDeclaration[] = [
   { name: 'home', url: '/home' },
   {
@@ -149,6 +151,12 @@ const states: LitStateDeclaration[] = [
     resolve: [{ token: 'gate', resolveFn: () => slowGate.promise }],
   },
   {
+    name: 'slower',
+    url: '/slower',
+    resolve: [{ token: 'gate', resolveFn: () => slowerGate.promise }],
+  },
+  { name: 'refused', url: '/refused', onEnter: () => false },
+  {
     name: 'broken',
     url: '/broken',
     resolve: [{ token: 'nope', resolveFn: () => Promise.reject(new Error()) }],
@@ -161,6 +169,7 @@ describe('SrefStatusController', () => {
 
   beforeEach(() => {
     slowGate = defer();
+    slowerGate = defer();
     container = document.createElement('div');
     document.body.appendChild(container);
     router = createTestRouter(states);
@@ -289,6 +298,154 @@ describe('SrefStatusController', () => {
       expect(controller.active).toBe(true);
       expect(controller.entering).toBe(false);
       expect(controller.exiting).toBe(false);
+    });
+
+    it('ignores a superseded transition that rejects after its successor succeeded', async () => {
+      const host = await mountHost({ state: 'users' });
+      const controller = host.controller!;
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      await goTo('home');
+      expect(controller.active).toBe(false);
+
+      slowGate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(controller.active).toBe(false);
+      await waitForUpdate(host);
+      expect(anchor(host).classList.contains('active')).toBe(false);
+    });
+
+    it('keeps the successor in flight when its predecessor rejects as superseded', async () => {
+      const host = await mountHost({ state: 'users' });
+      const exiting = host.controller!;
+      const entering = new SrefStatusController(host, { state: 'slower' });
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      const successor = router.stateService.go('slower');
+      await tick(5);
+
+      slowGate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(entering.entering).toBe(true);
+      expect(exiting.exiting).toBe(true);
+      expect(exiting.active).toBe(true);
+
+      slowerGate.resolve();
+      await successor;
+      await tick(20);
+      expect(entering.entering).toBe(false);
+      expect(entering.exact).toBe(true);
+      expect(exiting.exiting).toBe(false);
+      expect(exiting.active).toBe(false);
+    });
+
+    it('settles on the router when the successor aborts while its predecessor is parked', async () => {
+      const host = await mountHost({ state: 'users' });
+      const controller = host.controller!;
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      await router.stateService.go('refused').catch(() => {});
+      await tick(20);
+      expect(controller.active).toBe(true);
+      expect(controller.exiting).toBe(false);
+
+      slowGate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(router.stateService.is('users')).toBe(true);
+      expect(controller.active).toBe(true);
+      expect(controller.exiting).toBe(false);
+    });
+
+    it('settles on the router when a transition parked before its start aborts after another succeeded', async () => {
+      const host = await mountHost({ state: 'users' });
+      const home = new SrefStatusController(host, { state: 'home' });
+      await goTo('users');
+
+      const beforeGate = defer();
+      router.transitionService.onBefore(
+        { to: 'refused' },
+        () => beforeGate.promise,
+      );
+      router.stateService.defaultErrorHandler(() => {});
+      const aborted = router.stateService.go('refused');
+      await tick();
+      await goTo('home');
+
+      beforeGate.resolve();
+      await expect(aborted).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(host.controller!.active).toBe(false);
+      expect(home.active).toBe(true);
+    });
+
+    it('reads the router while a transition parked before its start is in flight', async () => {
+      const host = await mountHost({ state: 'users' });
+      const home = new SrefStatusController(host, { state: 'home' });
+      await goTo('users');
+
+      const beforeGate = defer();
+      router.transitionService.onBefore(
+        { to: 'slower' },
+        () => beforeGate.promise,
+      );
+      const parked = router.stateService.go('slower');
+      await tick();
+      await goTo('home');
+
+      beforeGate.resolve();
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(router.globals.transition?.to().name).toBe('slower');
+      expect(host.controller!.active).toBe(false);
+      expect(home.active).toBe(true);
+
+      slowerGate.resolve();
+      await parked;
+    });
+
+    it('settles on the router when a transition issued from the last onFinish aborts', async () => {
+      const host = await mountHost({ state: 'users' });
+      const home = new SrefStatusController(host, { state: 'home' });
+      await goTo('users');
+
+      let aborted: Promise<unknown> | undefined;
+      router.transitionService.onFinish({ to: 'home' }, () => {
+        queueMicrotask(() => {
+          aborted = router.stateService.go('refused');
+        });
+      });
+      router.stateService.defaultErrorHandler(() => {});
+      await goTo('home');
+
+      await expect(aborted).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(host.controller!.active).toBe(false);
+      expect(home.active).toBe(true);
     });
 
     it('follows a state registered after the host connected', async () => {
