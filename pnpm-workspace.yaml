@@ -25,9 +25,9 @@ catalog:
   '@commitlint/config-conventional': ^21.2.4
   '@commitlint/types': ^21.2.3
   '@custom-elements-manifest/analyzer': ^0.11.0
-  '@distilled.cloud/cloudflare': 1.0.0-rc.20
-  '@distilled.cloud/core': 1.0.0-rc.20
-  '@effect/sql-d1': ^4.1.7
+  '@distilled.cloud/cloudflare': 1.0.0-rc.23
+  '@distilled.cloud/core': 1.0.0-rc.23
+  '@effect/sql-d1': ~4.1.7
   '@iconify-json/lucide': ^1.2.162
   '@lit-labs/signals': ^0.3.0
   '@lit-labs/ssr': ^4.1.0
@@ -361,7 +361,6 @@ lockfile:
 patchedDependencies:
   '@api-viewer/docs': patches/@api-viewer__docs.patch
   '@api-viewer/tabs': patches/@api-viewer__tabs.patch
-  '@distilled.cloud/cloudflare': patches/@distilled.cloud__cloudflare.patch
   '@uirouter/visualizer': patches/@uirouter__visualizer.patch
   eslint-plugin-pnpm: patches/eslint-plugin-pnpm.patch
   lit-dialog: patches/lit-dialog.patch
