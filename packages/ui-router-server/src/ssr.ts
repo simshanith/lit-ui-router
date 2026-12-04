@@ -9,12 +9,13 @@
  */
 
 // Drives a server router's url sync to a landed transition, since `start()` and `urlService.sync()` drop the promise.
-import { RejectType } from '@uirouter/core';
+import { Rejection, RejectType } from '@uirouter/core';
 import type {
   RawParams,
   StateRule,
   Transition,
   UIRouter,
+  UrlParts,
 } from '@uirouter/core';
 
 import type {
@@ -160,6 +161,7 @@ const landIgnoredRedirect = (
  * @throws an `Error` whose `cause` is the transition's `Rejection` when it fails, a failed resolve's error in that rejection's `detail`
  * @throws an `Error` when nothing lands within {@link SettleOptions.timeout | `timeout`}
  * @throws an `Error` when url rules rewrite the url more than {@link SettleOptions.maxRewrites | `maxRewrites`} times
+ * @throws an `Error` whose `cause` is what a url rule threw while syncing `path`
  *
  * @example
  * ```ts
@@ -207,17 +209,33 @@ export const settle = (
       reject(reason);
     };
 
-    // Marks each transition core's lazyLoad hook is about to run on: it shares that hook's criteria and runs just before its priority 0.
-    const lazyLoading = new WeakSet<Transition>();
+    // The url as core's lazyLoad hook will read it, for each transition that hook may run on: this hook shares its criteria and runs just before its priority 0.
+    const lazyLoading = new WeakMap<Transition, UrlParts>();
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offLazyLoad = transitionService.onBefore(
       { entering: (state) => !!state?.lazyLoad },
       (transition) => {
-        lazyLoading.add(transition);
+        lazyLoading.set(transition, urlService.parts());
       },
       { priority: Number.MIN_VALUE },
     ) as () => void;
+
+    // Core's hook retries once every entering state has loaded and dropped its `lazyLoad`: with the original target when the url did not start the transition, else with the url's best state match; without one it syncs the url and returns nothing.
+    const isLazyLoadRetry = (transition: Transition): boolean => {
+      const parts = lazyLoading.get(transition);
+
+      if (
+        parts === undefined ||
+        transition.entering().some((state) => state.lazyLoad)
+      )
+        return false;
+
+      if (transition.originalTransition().options().source !== 'url')
+        return true;
+
+      return urlService.match(parts)?.rule.type === 'STATE';
+    };
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offSuccess = transitionService.onSuccess({}, land) as () => void;
@@ -227,13 +245,7 @@ export const settle = (
       const rejection = transition.error();
 
       if (rejection.type === RejectType.SUPERSEDED) {
-        // Core's hook retries with the url's best state match, or the original target when the url did not start it; without a state match it returns nothing, so a later hook redirected.
-        if (
-          rejection.redirected &&
-          lazyLoading.has(transition) &&
-          (transition.originalTransition().options().source !== 'url' ||
-            urlService.match(urlService.parts())?.rule.type === 'STATE')
-        )
+        if (rejection.redirected && isLazyLoadRetry(transition))
           lazyLoadRetries.add(transition);
 
         return;
@@ -266,45 +278,62 @@ export const settle = (
         timeout,
       );
 
-    urlService.url(path);
+    // Moves the url and syncs it; core runs a new transition's onCreate hooks synchronously.
+    const start = (): void => {
+      urlService.url(path);
 
-    for (let rewrites = 0; rewrites <= maxRewrites; rewrites++) {
-      const best = urlService.match({
-        path: urlService.path(),
-        search: urlService.search(),
-        hash: urlService.hash(),
-      });
+      for (let rewrites = 0; rewrites <= maxRewrites; rewrites++) {
+        const best = urlService.match({
+          path: urlService.path(),
+          search: urlService.search(),
+          hash: urlService.hash(),
+        });
 
-      if (!best)
-        return fail(
-          new Error(
-            `settle: no url rule matches ${urlService.url()} and the router declares no otherwise`,
-          ),
-        );
+        if (!best)
+          return fail(
+            new Error(
+              `settle: no url rule matches ${urlService.url()} and the router declares no otherwise`,
+            ),
+          );
 
-      // Core's state rule starts nothing when the url's href is the current one.
-      // SAFETY: a `STATE` rule is core's `StateRule`, and its match is the url's param values.
-      if (
-        best.rule.type === 'STATE' &&
-        globals.successfulTransitions.size() > 0 &&
-        stateService.href(
-          (best.rule as StateRule).state,
-          best.match as RawParams,
-        ) === stateService.href(globals.current, globals.params)
-      )
-        return land(globals.successfulTransitions.peekTail());
-      const before = urlService.url();
-      urlService.sync();
+        // Core's state rule starts nothing when the url's href is the current one.
+        // SAFETY: a `STATE` rule is core's `StateRule`, and its match is the url's param values.
+        if (
+          best.rule.type === 'STATE' &&
+          globals.successfulTransitions.size() > 0 &&
+          stateService.href(
+            (best.rule as StateRule).state,
+            best.match as RawParams,
+          ) === stateService.href(globals.current, globals.params)
+        )
+          return land(globals.successfulTransitions.peekTail());
+        const before = urlService.url();
+        urlService.sync();
 
-      // A rule that rewrote the url to another url needs its own sync when the router is not listening.
-      if (urlService.url() === before) return;
+        // A rule that rewrote the url to another url needs its own sync when the router is not listening.
+        if (urlService.url() === before) return;
+      }
+
+      fail(
+        new Error(
+          `settle: ${path} rewrote its url more than ${maxRewrites} times`,
+        ),
+      );
+    };
+
+    try {
+      start();
+    } catch (error) {
+      // Core throws a failing onCreate hook's error as the transition's `Rejection`; a url rule may throw anything.
+      fail(
+        new Error(
+          error instanceof Rejection
+            ? error.message
+            : `settle: syncing ${path} threw`,
+          { cause: error },
+        ),
+      );
     }
-
-    fail(
-      new Error(
-        `settle: ${path} rewrote its url more than ${maxRewrites} times`,
-      ),
-    );
   });
 };
 

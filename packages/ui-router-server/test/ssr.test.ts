@@ -85,6 +85,7 @@ const makeRouter = (otherwise = false): UIRouter => {
 };
 
 const hookCount = (router: UIRouter): number =>
+  router.transitionService.getHooks('onBefore').length +
   router.transitionService.getHooks('onSuccess').length +
   router.transitionService.getHooks('onError').length;
 
@@ -187,6 +188,60 @@ describe('settle', () => {
     await settle(router, '/broken').catch(() => {});
     await settle(router, '/nowhere').catch(() => {});
     await settle(router, '/stuck', { timeout: 20 }).catch(() => {});
+    assert.equal(hookCount(router), before);
+  });
+
+  it('removes its hooks on every exit from a lazy load', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'lazy',
+      url: '/lazy',
+      lazyLoad: () => later({}),
+    });
+    router.stateRegistry.register({
+      name: 'failing',
+      url: '/failing',
+      lazyLoad: () => Promise.reject(new Error('no chunk')),
+    });
+    const before = hookCount(router);
+    await settle(router, '/lazy');
+    await assert.rejects(
+      settle(router, '/failing'),
+      (error: Error) =>
+        error.cause instanceof Rejection &&
+        error.cause.detail instanceof Error &&
+        error.cause.detail.message === 'no chunk',
+    );
+    assert.equal(hookCount(router), before);
+  });
+
+  it('rejects and removes its hooks when starting the transition throws', async () => {
+    const router = makeRouter();
+    router.transitionService.onCreate({ to: 'b' }, () => {
+      throw new Error('no create');
+    });
+    const before = hookCount(router);
+    await assert.rejects(
+      settle(router, '/b'),
+      (error: Error) =>
+        error.cause instanceof Rejection &&
+        error.cause.detail instanceof Error &&
+        error.cause.detail.message === 'no create',
+    );
+    assert.equal(hookCount(router), before);
+  });
+
+  it('rejects with a url rule’s throw as the cause and removes its hooks', async () => {
+    const router = makeRouter();
+    const thrown = new Error('no rule');
+    router.urlService.rules.when('/throws', () => {
+      throw thrown;
+    });
+    const before = hookCount(router);
+    await assert.rejects(settle(router, '/throws'), {
+      message: 'settle: syncing /throws threw',
+      cause: thrown,
+    });
     assert.equal(hookCount(router), before);
   });
 
@@ -379,6 +434,157 @@ describe('redirectedTo', () => {
       redirectedTo(router, await settle(router, '/reports/missing')),
       { url: '/b', status: 302 },
     );
+  });
+
+  const fallBackOnReports = (
+    router: UIRouter,
+    redirect?: Pick<StateDeclaration, 'redirectTo' | 'redirectStatusCode'>,
+  ): void => {
+    router.stateRegistry.register({ name: 'fallback', url: '/fallback' });
+    router.urlService.rules.otherwise('/fallback');
+    router.stateRegistry.register({
+      name: 'reports.**',
+      url: '/reports',
+      ...redirect,
+      lazyLoad: () => later({ states: [{ name: 'reports', url: '/reports' }] }),
+    });
+  };
+
+  it('reports a hook’s redirect after a load sends the url to otherwise', async () => {
+    const router = makeRouter();
+    fallBackOnReports(router);
+    router.transitionService.onBefore({ to: 'reports.**' }, (transition) =>
+      transition.router.stateService.target('b'),
+    );
+    assert.deepEqual(
+      redirectedTo(router, await settle(router, '/reports/missing')),
+      { url: '/b', status: 302 },
+    );
+  });
+
+  it('reports a hook’s redirect onto the otherwise state after a load', async () => {
+    const router = makeRouter();
+    fallBackOnReports(router);
+    router.transitionService.onBefore({ to: 'reports.**' }, (transition) =>
+      transition.router.stateService.target('fallback'),
+    );
+    assert.deepEqual(
+      redirectedTo(router, await settle(router, '/reports/missing')),
+      { url: '/fallback', status: 302 },
+    );
+  });
+
+  it('reports a future state’s redirectTo after a load sends the url to otherwise', async () => {
+    const router = makeRouter();
+    fallBackOnReports(router, { redirectTo: 'b', redirectStatusCode: 301 });
+    assert.deepEqual(
+      redirectedTo(router, await settle(router, '/reports/missing')),
+      { url: '/b', status: 301 },
+    );
+  });
+
+  const guardReportsPerTransition = (router: UIRouter): void => {
+    router.stateRegistry.register({ name: 'login', url: '/login' });
+    router.transitionService.onCreate({ to: 'reports.**' }, (transition) => {
+      transition.onBefore({}, (redirected) =>
+        redirected.router.stateService.target('login'),
+      );
+    });
+  };
+
+  it('reports a transition hook’s redirect that runs before a future state loads', async () => {
+    const router = makeRouter();
+    registerReports(router);
+    guardReportsPerTransition(router);
+    assert.deepEqual(
+      redirectedTo(router, await settle(router, '/reports/summary')),
+      { url: '/login', status: 302 },
+    );
+  });
+
+  it('reports a transition hook’s redirect before a load that otherwise started', async () => {
+    const router = makeRouter();
+    registerReports(router);
+    guardReportsPerTransition(router);
+    router.urlService.rules.otherwise({ state: 'reports.summary' });
+    assert.deepEqual(redirectedTo(router, await settle(router, '/nowhere')), {
+      url: '/login',
+      status: 302,
+    });
+  });
+
+  it('reports nothing when otherwise targets a future state', async () => {
+    const router = makeRouter();
+    registerReports(router);
+    router.urlService.rules.otherwise({ state: 'reports.summary' });
+    const transition = await settle(router, '/nowhere');
+    assert.equal(transition.to().name, 'reports.summary');
+    assert.notEqual(transition.redirectedFrom(), null);
+    assert.equal(redirectedTo(router, transition), undefined);
+  });
+
+  it('reports nothing for a redirect that leaves the url in place after a load', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'hidden.**',
+      url: '/hidden',
+      lazyLoad: () =>
+        later({
+          states: [
+            {
+              name: 'hidden',
+              url: '/hidden',
+              redirectTo: (transition) =>
+                transition.router.stateService.target(
+                  'b',
+                  {},
+                  { location: false },
+                ),
+            },
+          ],
+        }),
+    });
+    const transition = await settle(router, '/hidden');
+    assert.equal(transition.to().name, 'b');
+    assert.equal(redirectedTo(router, transition), undefined);
+  });
+
+  it('reports a loaded state’s redirect onto the state the router already stands on', async () => {
+    const router = makeRouter();
+    await settle(router, '/b');
+    router.stateRegistry.register({
+      name: 'reports.**',
+      url: '/reports',
+      lazyLoad: () =>
+        later({
+          states: [
+            {
+              name: 'reports',
+              url: '/reports',
+              redirectTo: 'b',
+              redirectStatusCode: 301,
+            },
+          ],
+        }),
+    });
+    assert.deepEqual(redirectedTo(router, await settle(router, '/reports')), {
+      url: '/b',
+      status: 301,
+    });
+  });
+
+  it('reports nothing when a load’s retry lands on the state the router already stands on', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({ name: 'item', url: '/item/:id' });
+    const landed = await settle(router, '/item/1');
+    router.stateRegistry.register({
+      name: 'first.**',
+      url: '/item/1',
+      lazyLoad: () => later({ states: [{ name: 'first' }] }),
+    });
+    const transition = await settle(router, '/item/1');
+    assert.equal(transition, landed);
+    assert.equal(redirectedTo(router, transition), undefined);
   });
 
   it('reports nothing when a lazy state loads a closer match for the url', async () => {
