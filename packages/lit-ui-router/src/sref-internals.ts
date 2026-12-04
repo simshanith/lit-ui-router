@@ -23,6 +23,7 @@ import type {
   UiSrefActiveParams,
 } from './ui-sref-active.js';
 import type { ParentView } from './events.js';
+import { getScopedViewContext } from './scoped-view-context.js';
 
 /** @internal */
 export interface TransEvt {
@@ -173,7 +174,8 @@ export function unresolvableRelative(
 
 /**
  * Core's transition options as an sref sends them: relative to the enclosing
- * view's state, inheriting params, attributed to `sref`. Shared by the
+ * view's state (on the server, the render-scoped view context), inheriting
+ * params, attributed to `sref`. Shared by the
  * element-part {@link uiSref} and the attribute-part `srefHref`.
  * @internal
  */
@@ -182,7 +184,7 @@ export function srefTransitionOptions(
   opts: TransitionOptions = {},
 ): TransitionOptions {
   const defaultOpts: TransitionOptions = {
-    relative: parentView?.viewContext?.name,
+    relative: parentView?.viewContext?.name ?? getScopedViewContext(),
     inherit: true,
     source: 'sref',
   };

@@ -1,6 +1,7 @@
 import { TargetState, TransitionOptions, UIRouter } from '@uirouter/core';
 import { nothing } from 'lit';
 
+import { getScopedViewContext } from './scoped-view-context.js';
 import type { SrefTargetParams } from './sref-active.js';
 import {
   mergeSrefStatus,
@@ -29,7 +30,7 @@ import {
  */
 export class SrefTargets {
   /** the router the targets are built against; unset until one is found */
-  router: UIRouter | undefined;
+  private _router: UIRouter | undefined;
 
   /** the latest params seen; `state` picks named over container mode */
   params: SrefTargetParams = {};
@@ -53,6 +54,17 @@ export class SrefTargets {
     return { ...defaultOpts, ...this.params.options };
   }
 
+  /** The router the targets are built against; unset until one is found. */
+  get router(): UIRouter | undefined {
+    return this._router;
+  }
+
+  /** Builds against a router found on the client, or none; the caller rebuilds. */
+  attach(router: UIRouter | undefined): void {
+    this._router = router;
+    this.scoped = false;
+  }
+
   /** (Re)builds the named target from `params`, `relative` and `router`. */
   setExplicit(): void {
     const { state, params = {} } = this.params;
@@ -67,12 +79,23 @@ export class SrefTargets {
 
   /**
    * The server path: builds the named target against a render-scoped router,
-   * which has no view context, so a relative name stays unbuilt.
+   * relative to the render-scoped view context. Outside any view a relative
+   * name has no base, so it stays unbuilt.
    */
   seed(router: UIRouter): void {
-    this.router = router;
+    this._router = router;
     this.scoped = true;
+    this.relative = getScopedViewContext();
     this.setExplicit();
+  }
+
+  /** A one-off status against a render-scoped router, leaving these targets as they were. */
+  scopedStatus(router: UIRouter): SrefStatus | undefined {
+    const targets = new SrefTargets();
+    targets.params = this.params;
+    targets.seed(router);
+
+    return targets.status();
   }
 
   /** Records the target an enclosed link just announced. */
@@ -91,7 +114,7 @@ export class SrefTargets {
    */
   rebuild(): void {
     this.setExplicit();
-    const $state = this.router!.stateService;
+    const $state = this._router!.stateService;
 
     for (const [element, target] of this.links) {
       this.links.set(
@@ -114,7 +137,7 @@ export class SrefTargets {
 
   /** The merged status of every target, or `undefined` when there is none. */
   status(event?: TransEvt): SrefStatus | undefined {
-    const router = this.router;
+    const router = this._router;
     const targets = this.list();
 
     return router && targets.length

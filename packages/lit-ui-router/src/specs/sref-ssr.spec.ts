@@ -13,6 +13,7 @@ import { provideRouter, withRouterSync } from '../context.js';
 import { srefActiveClass, srefAriaCurrent } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import { SrefStatusController } from '../sref-status-controller.js';
+import { withViewContextSync } from '../scoped-view-context.js';
 
 // @lit-labs/ssr's root event target: what `provideRouter` serves elements from.
 // SAFETY: the @lit-labs/ssr DOM shim installs `litServerRoot` on globalThis
@@ -243,11 +244,12 @@ describe('SrefStatusController on the server', () => {
     const link = getByText(shadowBody(out), '7B');
     expect(link.hasAttribute('aria-current')).toBe(false);
     expect([...link.classList]).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
 });
 
-/** No `<ui-view>` context on the server, so a relative name has no base. */
+/** Outside any render-scoped view context, a relative name has no base. */
 class RelativeStatusLink extends LitElement {
   private readonly status = new SrefStatusController(this, {
     state: '.detail',
@@ -347,7 +349,7 @@ describe('SrefStatusController retargeted before its first read on the server', 
   });
 });
 
-/** Retargets to a relative name after the first read has seeded the router. */
+/** Retargets to a relative name after a first read against the render-scoped router. */
 class LateRelativeStatusLink extends LitElement {
   private readonly status = new SrefStatusController(this, { state: 'sheet' });
 
@@ -363,7 +365,7 @@ class LateRelativeStatusLink extends LitElement {
 
 customElements.define('late-relative-status-link', LateRelativeStatusLink);
 
-describe('a relative retarget after the server seed', () => {
+describe('a relative retarget after a server read', () => {
   it('leaves the status off instead of throwing', async () => {
     const router = await startedRouter();
 
@@ -377,5 +379,155 @@ describe('a relative retarget after the server seed', () => {
     );
 
     expect(link.hasAttribute('aria-current')).toBe(false);
+  });
+});
+
+/** A router settled on the nested `books.detail`, so `books` is active but not exact. */
+const booksRouter = async (): Promise<UIRouterLit> => {
+  const router = new UIRouterLit();
+  router.plugin(memoryLocationPlugin);
+  router.stateRegistry.register({ name: 'books', url: '/books' });
+  router.stateRegistry.register({ name: 'books.detail', url: '/:id' });
+  router.stateRegistry.register({ name: 'index', url: '/' });
+  router.urlService.url('/books/7');
+
+  const settled = new Promise<void>((resolve) =>
+    router.transitionService.onSuccess({}, () => {
+      resolve();
+    }),
+  );
+
+  router.start();
+  await settled;
+
+  return router;
+};
+
+/** Reads one controller per target, as a nav bar would. */
+class BooksNav extends LitElement {
+  private readonly books = new SrefStatusController(this, { state: 'books' });
+
+  private readonly index = new SrefStatusController(this, { state: 'index' });
+
+  private readonly detail = new SrefStatusController(this, {
+    state: '.detail',
+    params: { id: '7' },
+    options: { relative: 'books' },
+  });
+
+  override render(): TemplateResult {
+    const link = (name: string, status: SrefStatusController) =>
+      html`<a
+        href="#"
+        class=${classMap({ active: status.active, exact: status.exact })}
+        aria-current=${status.ariaCurrent()}
+        >${name}</a
+      >`;
+
+    return html`${link('Books', this.books)} ${link('Index', this.index)}
+    ${link('Detail', this.detail)}`;
+  }
+}
+
+customElements.define('books-nav', BooksNav);
+
+describe('SrefStatusController statuses on the server', () => {
+  it('marks an active ancestor active but not exact, and leaves an inactive target off', async () => {
+    const router = await booksRouter();
+
+    const out = withRouterSync(router, () =>
+      emit(html`<books-nav></books-nav>`),
+    );
+
+    const shadow = shadowOf(out, 'books-nav');
+    const books = getByRole(shadow, 'link', { name: 'Books' });
+    expect([...books.classList]).toEqual(['active']);
+    expect(books.hasAttribute('aria-current')).toBe(false);
+
+    const index = getByRole(shadow, 'link', { name: 'Index' });
+    expect([...index.classList]).toEqual([]);
+    expect(index.hasAttribute('aria-current')).toBe(false);
+  });
+
+  it('resolves a relative name against an explicit `options.relative`', async () => {
+    const router = await booksRouter();
+
+    const out = withRouterSync(router, () =>
+      emit(html`<books-nav></books-nav>`),
+    );
+
+    const detail = getByRole(shadowOf(out, 'books-nav'), 'link', {
+      name: 'Detail',
+      current: 'page',
+    });
+
+    expect([...detail.classList]).toEqual(['active', 'exact']);
+  });
+
+  it('resolves a relative name against the render-scoped view context', async () => {
+    const router = await booksRouter();
+
+    const out = withRouterSync(router, () =>
+      withViewContextSync('books', () =>
+        emit(html`<relative-status-link></relative-status-link>`),
+      ),
+    );
+
+    const link = getByText(shadowOf(out, 'relative-status-link'), 'Detail');
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect([...link.classList]).toEqual(['active']);
+  });
+
+  it('resolves the sref directives against the render-scoped view context', async () => {
+    const router = await booksRouter();
+
+    const out = withRouterSync(router, () =>
+      withViewContextSync('books', () => emit(navLink('.detail', { id: '7' }))),
+    );
+
+    const link = getByRole(body(out), 'link', { name: '7B', current: 'page' });
+    expect(link.getAttribute('href')).toBe('#/books/7');
+    expect([...link.classList]).toEqual(['nav', 'active', 'exact']);
+  });
+});
+
+/** One controller a spec reads directly, as a host's render would. */
+class BooksHost extends LitElement {
+  readonly books = new SrefStatusController(this, { state: 'books' });
+}
+
+customElements.define('books-host', BooksHost);
+
+/** A sticky routed class keeps one instance across a router's prerendered paths. */
+describe('one unconnected host read across server renders', () => {
+  it('serves each render the status of its own router state', async () => {
+    const router = await booksRouter();
+    const { books } = new BooksHost();
+
+    expect(withRouterSync(router, () => books.active)).toBe(true);
+
+    await router.stateService.go('index');
+
+    expect(withRouterSync(router, () => books.active)).toBe(false);
+  });
+
+  it('holds no router once the render scope closes', async () => {
+    const router = await booksRouter();
+    const { books } = new BooksHost();
+
+    expect(withRouterSync(router, () => books.router)).toBe(router);
+    expect(books.router).toBeUndefined();
+    expect(books.status).toBeUndefined();
+  });
+
+  it('reads the router of the render in progress', async () => {
+    const first = await booksRouter();
+    const second = await booksRouter();
+    await second.stateService.go('index');
+    const { books } = new BooksHost();
+
+    expect(withRouterSync(first, () => books.active)).toBe(true);
+    expect(withRouterSync(second, () => books.router)).toBe(second);
+    expect(withRouterSync(second, () => books.active)).toBe(false);
   });
 });

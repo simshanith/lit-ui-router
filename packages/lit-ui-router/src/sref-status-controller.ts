@@ -39,9 +39,20 @@ export interface SrefStatusControllerOptions extends SrefTargetParams {
    *
    * Passing it explicitly also moves the first status computation into the
    * constructor, so the status is there for the very first render and needs
-   * no DOM. Under `@lit-labs/ssr`, which never connects the host, a
-   * discovering controller reads the server's render-scoped router instead,
-   * so the server writes the same status the client hydrates with.
+   * no DOM.
+   *
+   * Without it, a host that is not connected — as under `@lit-labs/ssr`,
+   * which never connects one — reads its status from the router the enclosing
+   * `withRouterSync` scoped, afresh on every read and without keeping it, so
+   * the server writes the status the client computes on connect. A relative
+   * `state` resolves against the `<ui-view>` that `lit-ui-router-ssr` is
+   * serving; outside one, as in a shell element, pass `options.relative` or
+   * the server leaves the status off.
+   *
+   * The client computes on connect, before lit hydrates the host, and
+   * hydration keeps the served attributes. A host the client boots into
+   * another state than the one served, such as an adopted parent layout,
+   * keeps the served status until its own status next changes.
    */
   router?: UIRouter;
 }
@@ -178,6 +189,9 @@ export class SrefStatusController implements ReactiveController {
   /** bumped on disconnect, so a settlement subscribed before it stays quiet */
   private _connection = 0;
 
+  /** between hostConnected and hostDisconnected; outside that, reads go to the render scope */
+  private connected = false;
+
   constructor(
     host: ReactiveControllerHost & Element,
     options: SrefStatusControllerOptions = {},
@@ -189,7 +203,7 @@ export class SrefStatusController implements ReactiveController {
 
     if (options.router) {
       // no DOM needed: the target and its status are known already
-      this.targets.router = options.router;
+      this.targets.attach(options.router);
       this.targets.setExplicit();
       this.compute();
     }
@@ -199,12 +213,12 @@ export class SrefStatusController implements ReactiveController {
    * The observed {@link UIRouter} instance.
    *
    * `undefined` until provided via
-   * {@link SrefStatusControllerOptions.router}, discovered from an ancestor
-   * <code>&lt;ui-router&gt;</code> on connect or, in a server render, read from
-   * the render-scoped router at the first status read or retarget.
+   * {@link SrefStatusControllerOptions.router} or discovered from an ancestor
+   * <code>&lt;ui-router&gt;</code> on connect. While the host is not connected,
+   * the router an enclosing `withRouterSync` scoped, if any.
    */
   get router(): UIRouter | undefined {
-    return this.targets.router;
+    return this.targets.router ?? this.scopedRouter();
   }
 
   /**
@@ -268,16 +282,22 @@ export class SrefStatusController implements ReactiveController {
     return status ? resolveAriaCurrent(status, value) : nothing;
   }
 
-  /** The computed status, computing the first one on demand for a server render. */
+  /** The computed status, or one read from the render scope while the host is not connected. */
   private get current(): SrefStatus | undefined {
-    if (!this.computed) this.compute();
+    const router = this.targets.router ? undefined : this.scopedRouter();
 
-    return this._status;
+    return router ? this.targets.scopedStatus(router) : this._status;
+  }
+
+  /** `@lit-labs/ssr` never connects the host: a server render reaches it only through the scope. */
+  private scopedRouter(): UIRouter | undefined {
+    return this.connected ? undefined : getScopedRouter();
   }
 
   /** @internal */
   hostConnected(): void {
     const { host } = this;
+    this.connected = true;
 
     if (!this.options.router) {
       const { router, unsubscribe } = subscribeRouter(
@@ -285,7 +305,7 @@ export class SrefStatusController implements ReactiveController {
         this.onRouterReplaced,
       );
 
-      this.targets.router = router;
+      this.targets.attach(router);
 
       if (unsubscribe) {
         this.deregisterFns.push(unsubscribe);
@@ -339,6 +359,7 @@ export class SrefStatusController implements ReactiveController {
 
   /** @internal */
   hostDisconnected(): void {
+    this.connected = false;
     this.unwatch();
 
     while (this.deregisterFns.length) {
@@ -347,7 +368,7 @@ export class SrefStatusController implements ReactiveController {
 
     if (!this.options.router) {
       // found through context: the host may reconnect under another router
-      this.targets.router = undefined;
+      this.targets.attach(undefined);
     }
   }
 
@@ -372,7 +393,7 @@ export class SrefStatusController implements ReactiveController {
   /** What a disconnect and reconnect would do, for the router that replaced the one found. */
   private readonly onRouterReplaced = (router: UIRouter): void => {
     this.unwatch();
-    this.targets.router = router;
+    this.targets.attach(router);
     this.targets.relative = UiView.seekParentView(this.host)?.viewContext?.name;
     this.targets.rebuild();
     this.watch(router);
@@ -394,14 +415,6 @@ export class SrefStatusController implements ReactiveController {
   /** the new status, and whether the host needs to see it */
   private compute(event?: TransEvt): boolean {
     const before = this._status;
-
-    if (!this.targets.router) {
-      // @lit-labs/ssr never connects the host: read the render-scoped router
-      const router = getScopedRouter();
-
-      if (router) this.targets.seed(router);
-    }
-
     this._status = this.targets.status(event);
     const first = !this.computed;
     this.computed = true;

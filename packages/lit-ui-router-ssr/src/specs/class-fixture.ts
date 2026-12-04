@@ -93,21 +93,48 @@ export class BoundCard extends RoutedCard {
 
 customElements.define('bound-card', BoundCard);
 
-/** A shadow-DOM routed class marking its own link through a router-discovering {@link SrefStatusController}. */
+/** A link marked by a router-discovering {@link SrefStatusController}. */
+const statusLink = (
+  name: string,
+  state: string,
+  status: SrefStatusController,
+): TemplateResult =>
+  html`<a
+    href=${srefHref(state)}
+    class=${classMap({ active: status.active })}
+    aria-current=${status.ariaCurrent()}
+    >${name}</a
+  >`;
+
+/** A shadow-DOM routed class marking its own links, one named relative to its view, through router-discovering {@link SrefStatusController}s. */
 export class NavCard extends RoutedCard {
   private readonly status = new SrefStatusController(this, { state: 'nav' });
 
+  private readonly child = new SrefStatusController(this, { state: '.child' });
+
   override render(): TemplateResult {
-    return html`<a
-      href=${srefHref('nav')}
-      class=${classMap({ active: this.status.active })}
-      aria-current=${this.status.ariaCurrent()}
-      >Nav</a
-    >`;
+    return html`${statusLink('Nav', 'nav', this.status)}
+    ${statusLink('Child', '.child', this.child)}`;
   }
 }
 
 customElements.define('nav-card', NavCard);
+
+/** A sticky parent view marking its child states, so one instance serves every child path. */
+export class ShelfCard extends RoutedCard {
+  static sticky = true;
+
+  private readonly a = new SrefStatusController(this, { state: 'shelf.a' });
+
+  private readonly b = new SrefStatusController(this, { state: 'shelf.b' });
+
+  override render(): TemplateResult {
+    return html`${statusLink('A', 'shelf.a', this.a)}
+    ${statusLink('B', 'shelf.b', this.b)}`;
+  }
+}
+
+customElements.define('shelf-card', ShelfCard);
 
 /** The sample apps' shape: light DOM, props through the constructor. */
 export class LightClassCard extends LitElement {
@@ -170,6 +197,10 @@ export const makeClassRouter = (): UIRouterLit => {
       component: NavCard,
       resolve: { detail: () => 'nav leaf' },
     },
+    { name: 'nav.child', url: '/child' },
+    { name: 'shelf', url: '/shelf', component: ShelfCard },
+    { name: 'shelf.a', url: '/a' },
+    { name: 'shelf.b', url: '/b' },
     {
       name: 'light',
       url: '/light',

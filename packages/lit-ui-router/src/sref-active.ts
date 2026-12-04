@@ -188,7 +188,7 @@ export abstract class SrefStatusDirective<
     }
 
     this.parentView = UiView.seekParentView(element);
-    this.targets.router = this.uiRouter;
+    this.targets.attach(this.uiRouter);
     this.targets.relative = this.parentView?.viewContext?.name;
     this.targets.setExplicit();
 
@@ -248,7 +248,7 @@ export abstract class SrefStatusDirective<
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unwatch();
     this.uiRouter = router;
-    this.targets.router = router;
+    this.targets.attach(router);
     this.targets.rebuild();
     this.watch(router);
     this.refresh();

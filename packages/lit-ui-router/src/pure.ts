@@ -81,6 +81,8 @@ export { adoptServedElement } from './ui-view.js';
 
 export { routedViewTemplate } from './routed-view.js';
 
+export { withViewContextSync } from './scoped-view-context.js';
+
 // Deprecated plumbing (#873, #541, #874): 2.0 deletes this block.
 /* oxlint-disable typescript/no-deprecated -- the entry re-exports deprecated plumbing until 2.0 */
 export { isLitViewDeclarationTemplate, litViewsBuilder } from './core.js';

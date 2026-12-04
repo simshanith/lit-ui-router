@@ -16,6 +16,7 @@ import {
   isRoutedLitElement,
   routedElementOf,
   routedViewTemplate,
+  withViewContextSync,
 } from 'lit-ui-router/pure';
 import type { NormalizedLitViewDeclaration } from 'lit-ui-router/pure';
 import { getScopedRouter } from 'lit-ui-router/context';
@@ -310,10 +311,13 @@ export class UiViewRenderer extends ElementRenderer {
 
         try {
           // renderValue writes the `<!--lit-part digest-->` pair the element's own render() hydrates against; collecting it here is what lets the interior be prefixed.
-          return prefixInterior(
-            element
-              ? renderClassView(result, element, renderInfo)
-              : collectResultSync(renderValue(result, renderInfo)),
+          // Relative sref names inside resolve against this view's state, as the client's `viewContext` does.
+          return withViewContextSync(config.viewDecl.$context?.name, () =>
+            prefixInterior(
+              element
+                ? renderClassView(result, element, renderInfo)
+                : collectResultSync(renderValue(result, renderInfo)),
+            ),
           );
         } finally {
           openViews.pop();
