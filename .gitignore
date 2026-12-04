@@ -8,6 +8,8 @@ tmp
 node_modules
 # nudeps: the copied packages and the import map it writes beside them
 client_modules
+# Parcel: its build cache, and the dev server output helloworld-parcel writes under it
+.parcel-cache
 
 # IDEs and editors
 /.idea

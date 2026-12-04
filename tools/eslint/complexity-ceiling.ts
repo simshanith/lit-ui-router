@@ -11,6 +11,7 @@ export default defineConfig(
     '**/tmp/**',
     '**/node_modules/**',
     '**/client_modules/**',
+    '**/.parcel-cache/**',
     '**/coverage/**',
     '**/.turbo/**',
     '**/.cache/**',
