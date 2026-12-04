@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-otel/).
 
+## 0.2.0 (2026-12-04)
+
+<!-- notes-through: 75b952f8fadad04517d78250d63980233930cad6 -->
+
+### Features
+
+* **ui-router-otel:** default to the global tracer, export Redaction, and add JSDoc examples ([#2515](https://github.com/simshanith/lit-ui-router/issues/2515)) ([75b952f](https://github.com/simshanith/lit-ui-router/commit/75b952f8fadad04517d78250d63980233930cad6))
+
+### Documentation
+
+* add the README badge row to ui-router-devtools and ui-router-otel ([#2468](https://github.com/simshanith/lit-ui-router/issues/2468)) ([4caae75](https://github.com/simshanith/lit-ui-router/commit/4caae75a82078d3095c526ab53f999c68e063bbf))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-otel/0.2.0/) · [Diff from 0.1.0](https://lit-ui-router.dev/releases/ui-router-otel/diff/0.1.0...0.2.0/)
+
 ## 0.1.0 (2026-11-24)
 
 ### Features
