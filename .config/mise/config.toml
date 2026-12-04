@@ -9,6 +9,8 @@ monorepo_root = true
 # Explicit roots — mise deprecated filesystem auto-discovery. A glob only
 # matches directories that actually carry a mise config.
 config_roots = ["tools/*", "www/*"]
+# Subprojects declare no tools; `true` would move the lock to a root mise.lock.
+lockfile = false
 
 [env]
 # Workspace binaries win over mise tools/globals; absolute via config_root
