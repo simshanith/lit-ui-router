@@ -28,9 +28,8 @@ import type { RouterUrlConfig } from './url-config.ts';
  */
 export class ServerLocationConfig extends MemoryLocationConfig {
   /** Takes the router and `isHtml5` a location plugin passes; html5 unless told otherwise. */
-  constructor(router?: UIRouter, isHtml5?: boolean) {
+  constructor(_router?: UIRouter, isHtml5?: boolean) {
     super();
-    void router;
     this.html5Mode = () => isHtml5 ?? true;
   }
 }

@@ -107,7 +107,7 @@ export class AppRoot extends LitElement {
   }
 
   private readout(row: HrefRow) {
-    // read through the tick so lit re-evaluates when the attribute changes
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- read through the tick so lit re-evaluates when the attribute changes
     void this.hrefTick;
     const href = row.value?.getAttribute('href') ?? null;
 
