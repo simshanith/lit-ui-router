@@ -1,0 +1,77 @@
+diff --git a/lib-esm/common/coreservices.d.ts b/lib-esm/common/coreservices.d.ts
+index 8b700f99c00ad81168588ba4c49bfbb331b70823..39e11a6e200485d0ca4d34515c6cd71e80f0c40f 100644
+--- a/lib-esm/common/coreservices.d.ts
++++ b/lib-esm/common/coreservices.d.ts
+@@ -7,6 +7,7 @@
+ import { IInjectable, Obj } from './common';
+ import { Disposable } from '../interface';
+ import { UrlConfig, UrlService } from '../url';
++import { Transition } from '../transition/transition';
+ export declare const makeStub: <T>(service: string, methods: (keyof T)[]) => T;
+ declare const services: CoreServices;
+ export interface $QLikeDeferred {
+@@ -50,6 +51,8 @@ export interface CoreServices {
+  */
+ export interface LocationServices extends Disposable {
+     /** See: [[UrlService.url]] */ url: UrlService['url'];
++    /** Restores `url` after `transition`, a URL sync, was aborted; absent, core replaces the current entry. */
++    rollback?(url: string, transition: Transition): void;
+     /** See: [[UrlService.path]] */ path: UrlService['path'];
+     /** See: [[UrlService.search]] */ search: UrlService['search'];
+     /** See: [[UrlService.hash]] */ hash: UrlService['hash'];
+diff --git a/lib-esm/state/stateService.js b/lib-esm/state/stateService.js
+index 05844ee3fbe0383228a8e99ee79844cf7af4a2db..119d56f4754a3e3d79dcd79e6e3abbb3c16a8817 100644
+--- a/lib-esm/state/stateService.js
++++ b/lib-esm/state/stateService.js
+@@ -357,7 +357,7 @@ var StateService = /** @class */ (function () {
+                     return redirect.run().catch(rejectedTransitionHandler(redirect));
+                 }
+                 if (error.type === RejectType.ABORTED) {
+-                    isLatest && router.urlRouter.update();
++                    isLatest && router.urlRouter.update(false, trans);
+                     return services.$q.reject(error);
+                 }
+             }
+diff --git a/lib-esm/url/urlRouter.d.ts b/lib-esm/url/urlRouter.d.ts
+index ad43554dd3d14e8bc26f9aa462525645dbd00160..feb24f603445e452c641837634b70198534a3d9f 100644
+--- a/lib-esm/url/urlRouter.d.ts
++++ b/lib-esm/url/urlRouter.d.ts
+@@ -1,6 +1,7 @@
+ import { UrlMatcher } from './urlMatcher';
+ import { RawParams } from '../params';
+ import { UIRouter } from '../router';
++import { Transition } from '../transition/transition';
+ import { UrlRuleFactory } from './urlRule';
+ import { MatchResult, UrlParts, UrlRule, UrlRuleHandlerFn } from './interface';
+ import { TargetState, TargetStateDef } from '../state';
+@@ -20,7 +21,7 @@ export declare class UrlRouter {
+     /** @internal */
+     constructor(/** @internal */ router: UIRouter);
+     /** Internal API. */
+-    update(read?: boolean): void;
++    update(read?: boolean, rejected?: Transition): void;
+     /**
+      * Internal API.
+      *
+diff --git a/lib-esm/url/urlRouter.js b/lib-esm/url/urlRouter.js
+index 02fff491483c750bc67347c6f0d9d6557eb4dacb..440e13b244c32e018d630c1e65ffff6023a103b0 100644
+--- a/lib-esm/url/urlRouter.js
++++ b/lib-esm/url/urlRouter.js
+@@ -53,7 +53,7 @@ var UrlRouter = /** @class */ (function () {
+         this.urlRuleFactory = new UrlRuleFactory(router);
+     }
+     /** Internal API. */
+-    UrlRouter.prototype.update = function (read) {
++    UrlRouter.prototype.update = function (read, rejected) {
+         var $url = this.router.locationService;
+         if (read) {
+             this.location = $url.url();
+@@ -61,6 +61,8 @@ var UrlRouter = /** @class */ (function () {
+         }
+         if ($url.url() === this.location)
+             return;
++        if (rejected && $url.rollback)
++            return $url.rollback(this.location, rejected);
+         $url.url(this.location, true);
+     };
+     /**

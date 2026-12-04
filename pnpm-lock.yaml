@@ -629,6 +629,9 @@ catalogs:
     '@tools/typedoc-plugin-lit-ui-router':
       specifier: workspace:*
       version: workspace:*
+    '@tools/uirouter-core-patched':
+      specifier: workspace:*
+      version: workspace:*
     '@tools/vue-check':
       specifier: workspace:*
       version: workspace:*
@@ -837,6 +840,46 @@ importers:
       wrangler:
         specifier: 'catalog:'
         version: 4.167.0(@types/node@24.19.2)(vitest@5.1.1)
+
+  apps/location-rollback-probe:
+    dependencies:
+      '@tools/uirouter-core-patched':
+        specifier: catalog:workspace
+        version: link:../../tools/uirouter-core-patched
+      '@uirouter/core':
+        specifier: 'catalog:'
+        version: 6.1.2
+      ui-router-navigation-location-plugin:
+        specifier: catalog:workspace
+        version: link:../../packages/navigation-location-plugin
+      valibot:
+        specifier: 'catalog:'
+        version: 1.5.0(typescript@7.0.2)
+    devDependencies:
+      '@types/dom-navigation':
+        specifier: 'catalog:'
+        version: 1.0.7
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      '@vitest/browser-playwright':
+        specifier: 'catalog:'
+        version: 5.1.1(playwright@1.65.1)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.1)
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.80.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2008)
+      playwright:
+        specifier: 'catalog:'
+        version: 1.65.1
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.1(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(@vitest/browser-playwright@5.1.1)(@vitest/coverage-v8@5.1.1)(@vitest/ui@5.1.1)(happy-dom@21.0.4)(vite@8.3.7(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   apps/sample-app-lit-e2e:
     dependencies:
@@ -3623,6 +3666,24 @@ importers:
       typescript-7:
         specifier: 'catalog:'
         version: typescript@7.0.2
+
+  tools/uirouter-core-patched:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.2
+      '@uirouter/core':
+        specifier: 'catalog:'
+        version: 6.1.2
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.80.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2008)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   tools/vue-check:
     dependencies:

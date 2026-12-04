@@ -258,6 +258,7 @@ catalogs:
     '@tools/release-ledger': workspace:*
     '@tools/shared': workspace:*
     '@tools/typedoc-plugin-lit-ui-router': workspace:*
+    '@tools/uirouter-core-patched': workspace:*
     '@tools/vue-check': workspace:*
     '@tools/wintercg-globals': workspace:*
     '@tools/workers-builds': workspace:*
