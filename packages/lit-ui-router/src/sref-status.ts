@@ -18,7 +18,7 @@ import {
   AriaCurrentValues,
   SrefStatus,
 } from './ui-sref-active.js';
-import { viewBase } from './view-state.js';
+import { ViewBase } from './view-state.js';
 
 /**
  * The target bookkeeping every sref-status binding does: a named target built
@@ -37,11 +37,11 @@ export class SrefTargets {
   /** the latest params seen; `state` picks named over container mode */
   params: SrefTargetParams = {};
 
-  /**
-   * The enclosing view, read live for the default `options.relative`:
-   * `undefined` before any seek, `null` when a seek found none.
-   */
-  view: ParentView | null | undefined;
+  /** the enclosing view and the base it gave, for the default `options.relative` */
+  private readonly base = new ViewBase();
+
+  /** where a wait for the view's state is asked from, and who hears it; unset outside a connection */
+  private waiter: { target: EventTarget; onKnown: () => void } | undefined;
 
   /** a server render's stand-in for `view`: the served view's state name */
   private served: string | undefined;
@@ -58,7 +58,7 @@ export class SrefTargets {
   /** `params.options` over the enclosing view's `relative` default */
   options(): TransitionOptions {
     const defaultOpts: TransitionOptions = {
-      relative: viewBase(this._router, this.view) ?? this.served,
+      relative: this.base.for(this._router) ?? this.served,
     };
 
     return { ...defaultOpts, ...this.params.options };
@@ -72,6 +72,25 @@ export class SrefTargets {
   /** Whether the last build left a relative name for a base that may still arrive. */
   get waiting(): boolean {
     return this._waiting;
+  }
+
+  /** The enclosing view: `undefined` before any seek, `null` when a seek found none. */
+  get view(): ParentView | null | undefined {
+    return this.base.view;
+  }
+
+  /**
+   * Seeks nothing itself: takes the view a connection found, and from then
+   * on waits, from `target`, for its state whenever a build leaves the named
+   * target waiting on it; `onKnown` hears it. `undefined` ends the connection.
+   */
+  connect(
+    view: ParentView | null | undefined,
+    target?: EventTarget,
+    onKnown?: () => void,
+  ): void {
+    this.base.view = view;
+    this.waiter = target && onKnown ? { target, onKnown } : undefined;
   }
 
   /** Builds against a router found on the client, or none; the caller rebuilds. */
@@ -90,6 +109,10 @@ export class SrefTargets {
       state && this.router && !this._waiting
         ? this.router.stateService.target(state, params, options)
         : null;
+
+    if (this._waiting && this.waiter) {
+      this.base.wait(this.waiter.target, this.waiter.onKnown);
+    }
   }
 
   /**
@@ -140,7 +163,12 @@ export class SrefTargets {
       }
     }
 
-    return this.explicit ? [this.explicit] : [...this.links.values()];
+    // named mode waiting on its view has no target yet; the links are not its
+    if (this.params.state) {
+      return this.explicit ? [this.explicit] : [];
+    }
+
+    return [...this.links.values()];
   }
 
   /** The merged status of every target, or `undefined` when there is none. */

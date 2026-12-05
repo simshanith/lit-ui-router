@@ -28,7 +28,6 @@ import {
 } from './ui-sref-active.js';
 import type { ParentView } from './events.js';
 import { UiView } from './ui-view.js';
-import { awaitViewState } from './view-state.js';
 
 /**
  * Which state an attribute-part active directive watches. Name a state, or
@@ -159,8 +158,8 @@ export abstract class SrefStatusDirective<
       setTimeout(() => {
         this.firstUpdated();
       }, 0);
-    } else if (this.uiRouter) {
-      // a re-render may name a different state
+    } else if (this.uiRouter && this._firstUpdated) {
+      // a re-render may name a different state; before the (re)seek, the status in hand stands
       this.targets.setExplicit();
       this.refresh();
 
@@ -190,10 +189,7 @@ export abstract class SrefStatusDirective<
     }
 
     this.parentView = UiView.seekParentView(element);
-    this.targets.view = this.parentView;
-    this._deregister.push(
-      awaitViewState(element, this.parentView, this.onViewKnown),
-    );
+    this.targets.connect(this.parentView, element, this.onViewKnown);
     this.targets.attach(this.uiRouter);
     this.targets.setExplicit();
 
@@ -332,7 +328,7 @@ export abstract class SrefStatusDirective<
   /** @internal */
   disconnected(): void {
     this.unwatch();
-    this.targets.view = undefined;
+    this.targets.connect(undefined);
     this.stopListeningForLinks();
     this._deregister.forEach((deregister) => deregister());
     this._deregister = [];

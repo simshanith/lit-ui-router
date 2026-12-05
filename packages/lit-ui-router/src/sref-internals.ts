@@ -23,7 +23,6 @@ import type {
   UiSrefActiveParams,
 } from './ui-sref-active.js';
 import type { ParentView } from './events.js';
-import { viewBase } from './view-state.js';
 
 /** @internal */
 export interface TransEvt {
@@ -174,25 +173,34 @@ export function unresolvableRelative(
 }
 
 /**
- * Core's transition options as an sref sends them: relative to the enclosing
- * view's state, or the served one on the server, inheriting params,
- * attributed to `sref`. Shared by the element-part {@link uiSref} and the
- * attribute-part `srefHref`.
+ * Core's transition options as an sref sends them: relative to `relative`,
+ * inheriting params, attributed to `sref`. Shared by the element-part
+ * {@link uiSref} and the attribute-part `srefHref`.
  * @internal
  */
-export function srefTransitionOptions(
-  parentView: ParentView | null,
+export function srefOptions(
+  relative: string | undefined,
   opts: TransitionOptions = {},
-  router?: UIRouter,
-  served?: string,
 ): TransitionOptions {
   const defaultOpts: TransitionOptions = {
-    relative: viewBase(router, parentView) ?? served,
+    relative,
     inherit: true,
     source: 'sref',
   };
 
   return { ...defaultOpts, ...opts };
+}
+
+/**
+ * Core's transition options as an sref sends them: relative to the enclosing
+ * view's state, inheriting params, attributed to `sref`.
+ * @internal
+ */
+export function srefTransitionOptions(
+  parentView: ParentView | null,
+  opts: TransitionOptions = {},
+): TransitionOptions {
+  return srefOptions(parentView?.viewContext?.name, opts);
 }
 
 /**

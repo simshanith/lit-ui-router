@@ -18,7 +18,6 @@ import {
   SrefStatus,
 } from './ui-sref-active.js';
 import { UiView } from './ui-view.js';
-import { awaitViewState } from './view-state.js';
 
 /** @internal */
 type DeregisterFn = () => void;
@@ -201,6 +200,9 @@ export class SrefStatusController implements ReactiveController {
   /** bumped on each start, since a superseded transition can settle after its successor */
   private _transitionEpoch = 0;
 
+  /** with `options.router`: the wait for the view's router to change, while a relative name waits */
+  private viewRouterUnsubscribe: DeregisterFn | undefined;
+
   constructor(
     host: ReactiveControllerHost & Element,
     options: SrefStatusControllerOptions = {},
@@ -271,7 +273,7 @@ export class SrefStatusController implements ReactiveController {
   retarget(params: SrefTargetParams): void {
     this.options = { router: this.options.router, ...params };
     this.targets.params = this.options;
-    this.targets.setExplicit();
+    this.setExplicit();
     this.refresh();
   }
 
@@ -324,11 +326,9 @@ export class SrefStatusController implements ReactiveController {
       }
     }
 
-    // sought once per connection and read live from then on
-    const view = UiView.seekParentView(host);
-    this.targets.view = view;
-    this.deregisterFns.push(awaitViewState(host, view, this.onViewKnown));
-    this.targets.setExplicit();
+    // sought once per connection; its base is kept from its first read
+    this.targets.connect(UiView.seekParentView(host), host, this.onViewKnown);
+    this.setExplicit();
 
     // links announce themselves from inside the render root, if there is one;
     // listened for in named mode too, since `retarget({})` can drop the name
@@ -375,7 +375,8 @@ export class SrefStatusController implements ReactiveController {
   /** @internal */
   hostDisconnected(): void {
     this.connected = false;
-    this.targets.view = undefined;
+    this.targets.connect(undefined);
+    this.stopViewRouterWait();
     this.unwatch();
 
     while (this.deregisterFns.length) {
@@ -418,9 +419,34 @@ export class SrefStatusController implements ReactiveController {
   /** The enclosing view learned its state: build the name that waited for it, once. */
   private readonly onViewKnown = (): void => {
     if (!this.targets.waiting) return;
-    this.targets.setExplicit();
+    this.setExplicit();
     this.refresh();
   };
+
+  /**
+   * Builds the named target; a relative one left waiting under an explicit
+   * router also waits for the view to change routers, since no router
+   * replacement reaches this controller and the view may already know a
+   * state for another router.
+   */
+  private setExplicit(): void {
+    this.targets.setExplicit();
+
+    if (!this.options.router || !this.connected || !this.targets.waiting) {
+      return;
+    }
+
+    this.stopViewRouterWait();
+    this.viewRouterUnsubscribe = subscribeRouter(
+      this.host,
+      this.onViewKnown,
+    ).unsubscribe;
+  }
+
+  private stopViewRouterWait(): void {
+    this.viewRouterUnsubscribe?.();
+    this.viewRouterUnsubscribe = undefined;
+  }
 
   /**
    * Recomputes the status and re-renders the host, but only if a flag or a
