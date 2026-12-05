@@ -6,6 +6,11 @@ import {
   type UIRouterNavigateEvent,
   type UIRouterNavigateInfo,
 } from 'ui-router-navigation-location-plugin';
+import {
+  locationRollbackPlugin,
+  type LocationRollbackPlugin,
+  type RollbackStrategy,
+} from 'ui-router-navigation-location-plugin/rollback';
 
 export function setupNavigation(router: UIRouter): NavigationLocationService {
   router.plugin(navigationLocationPlugin);
@@ -21,4 +26,12 @@ export function setupNavigation(router: UIRouter): NavigationLocationService {
 
   // SAFETY: navigationLocationPlugin's service is a NavigationLocationService
   return service as NavigationLocationService;
+}
+
+export function setupRollback(router: UIRouter): RollbackStrategy {
+  const plugin: LocationRollbackPlugin = router.plugin(locationRollbackPlugin, {
+    strategy: 'navigation',
+  });
+
+  return plugin.strategy;
 }

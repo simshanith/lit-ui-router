@@ -356,6 +356,40 @@ faster than the prefetch finishes to see the superseded one abort. Its log is a
 
 <LiveExample name="navigation-api" />
 
+## Rolling back rejected URL changes
+
+When a guard rejects a transition that came from the URL (a back or forward, a
+link, `navigation.navigate()`, a hash change), the browser has already moved to
+the new entry. `@uirouter/core` puts the last good URL back by **replacing**
+that entry, so a rejected back turns history `[A, B]` into `[B, B]`. The
+`ui-router-navigation-location-plugin/rollback` entry traverses back to the last
+good entry instead, and history stays `[A, B]`:
+
+```ts check
+import { UIRouter, servicesPlugin } from '@uirouter/core';
+import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+import { locationRollbackPlugin } from 'ui-router-navigation-location-plugin/rollback';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+router.plugin(navigationLocationPlugin);
+// after the location plugin
+router.plugin(locationRollbackPlugin);
+```
+
+- Under this plugin it tracks Navigation API entry keys. Under core's
+  `pushStateLocationPlugin` it stamps an index into `history.state` under
+  `__uiRouterRollbackIndex`, beside any keys the app stores there, which a
+  router replace keeps. Under any other location service, such as
+  `memoryLocationPlugin`, it does nothing.
+- Only an aborted transition rolls back, including a URL change redirected into
+  a rejection. An ignored one keeps core's replace, which canonicalizes an
+  equivalent URL.
+- A rejected push still leaves the rejected URL as a forward entry.
+- It wraps `router.urlRouter.update` (deprecated), the location service's
+  protected `_set`, and `router.urlService.sync`. An optional `rollback()` hook
+  on core's `LocationServices` would replace all three.
+
 ## API summary
 
 - **`navigationLocationPlugin`** — the plugin factory; pass it to
@@ -375,6 +409,9 @@ faster than the prefetch finishes to see the superseded one abort. Its log is a
   observes navigations uses the guard to read the router off `event.info`
 - **`UIRouterNavigateEvent` / `UIRouterNavigateInfo`** — the extended event
   and `info` types carrying the `uiRouter` instance
+- **`locationRollbackPlugin`** — from
+  `ui-router-navigation-location-plugin/rollback`; see
+  [Rolling back rejected URL changes](#rolling-back-rejected-url-changes)
 
 See the full [API reference](/reference/ui-router-navigation-location-plugin/).
 
