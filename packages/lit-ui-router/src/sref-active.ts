@@ -88,6 +88,8 @@ export abstract class SrefStatusDirective<
   private _routerDeregister: deregisterFn[] = [];
   /** bumped on disconnect, so a settlement subscribed before it stays quiet */
   private _connection = 0;
+  /** bumped on each start, since a superseded transition can settle after its successor */
+  private _transitionEpoch = 0;
 
   /** the attribute this directive is bound in, for warnings */
   private readonly attributeName: string;
@@ -193,26 +195,7 @@ export abstract class SrefStatusDirective<
     this.targets.setExplicit();
 
     // listened for in named mode too: a re-render may drop the name
-    element.addEventListener(
-      UI_SREF_TARGET_EVENT,
-      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
-      this.onUiSrefTargetEvent as EventListener,
-    );
-    element.addEventListener(
-      UI_SREF_TARGET_REMOVED_EVENT,
-      this.onUiSrefTargetRemovedEvent,
-    );
-    this._deregister.push(() => {
-      element.removeEventListener(
-        UI_SREF_TARGET_EVENT,
-        // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
-        this.onUiSrefTargetEvent as EventListener,
-      );
-      element.removeEventListener(
-        UI_SREF_TARGET_REMOVED_EVENT,
-        this.onUiSrefTargetRemovedEvent,
-      );
-    });
+    this.listenForLinks();
 
     if (router) {
       this.watch(router);
@@ -226,6 +209,30 @@ export abstract class SrefStatusDirective<
 
     this._firstUpdated = true;
     this.refresh();
+  }
+
+  private listenForLinks(): void {
+    this.element?.addEventListener(
+      UI_SREF_TARGET_EVENT,
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      this.onUiSrefTargetEvent as EventListener,
+    );
+    this.element?.addEventListener(
+      UI_SREF_TARGET_REMOVED_EVENT,
+      this.onUiSrefTargetRemovedEvent,
+    );
+  }
+
+  private stopListeningForLinks(): void {
+    this.element?.removeEventListener(
+      UI_SREF_TARGET_EVENT,
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      this.onUiSrefTargetEvent as EventListener,
+    );
+    this.element?.removeEventListener(
+      UI_SREF_TARGET_REMOVED_EVENT,
+      this.onUiSrefTargetRemovedEvent,
+    );
   }
 
   private watch(router: UIRouterLit): void {
@@ -283,9 +290,10 @@ export abstract class SrefStatusDirective<
     // deregistering stops the next start, not a settlement already subscribed;
     // past a disconnect the class directive would write a detached element
     const connection = this._connection;
+    const epoch = ++this._transitionEpoch;
 
     const settled = (evt: TransEvt['evt']): void => {
-      if (connection === this._connection) {
+      if (connection === this._connection && epoch === this._transitionEpoch) {
         this.refresh({ evt, trans });
       }
     };
@@ -314,6 +322,7 @@ export abstract class SrefStatusDirective<
   /** @internal */
   disconnected(): void {
     this.unwatch();
+    this.stopListeningForLinks();
     this._deregister.forEach((deregister) => deregister());
     this._deregister = [];
     this._firstUpdated = false;
@@ -321,6 +330,8 @@ export abstract class SrefStatusDirective<
 
   /** @internal */
   reconnected(): void {
+    // the restoring render's links announce before the deferred seek below
+    this.listenForLinks();
     // lit reconnects while the cached fragment is still detached; seek once
     // the element is back in the document
     setTimeout(() => {

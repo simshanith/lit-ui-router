@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { context, SpanKind, SpanStatusCode } from '@opentelemetry/api';
+import { context, SpanKind, SpanStatusCode, trace } from '@opentelemetry/api';
 import {
   InMemorySpanExporter,
   SimpleSpanProcessor,
@@ -539,6 +539,57 @@ describe('the active context', () => {
       expect(a.spanContext().traceId).toBe(click.spanContext().traceId);
     } finally {
       context.disable();
+    }
+  });
+});
+
+describe('the default tracer', () => {
+  it('uses the global tracer provider when tracer is omitted', async () => {
+    const exporter = new InMemorySpanExporter();
+
+    const provider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter })],
+    });
+
+    trace.setGlobalTracerProvider(provider);
+
+    try {
+      const router = new UIRouter();
+      routers.push(router);
+      router.plugin(servicesPlugin);
+      router.plugin(memoryLocationPlugin);
+      router.stateRegistry.register({ name: 'a', url: '/a' });
+      router.plugin(OtelPlugin);
+
+      await router.stateService.go('a');
+      await provider.forceFlush();
+
+      const span = named(exporter.getFinishedSpans(), 'a');
+      expect(span.instrumentationScope.name).toBe('ui-router-otel');
+    } finally {
+      trace.disable();
+    }
+  });
+
+  it('uses an explicit tracer over the global tracer provider', async () => {
+    const globalExporter = new InMemorySpanExporter();
+
+    const globalProvider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter: globalExporter })],
+    });
+
+    trace.setGlobalTracerProvider(globalProvider);
+
+    try {
+      const { go, plugin, spans } = setup([{ name: 'a', url: '/a' }]);
+      plugin();
+      await go('a');
+      await globalProvider.forceFlush();
+
+      expect(named(spans(), 'a').instrumentationScope.name).toBe('spec');
+      expect(globalExporter.getFinishedSpans()).toEqual([]);
+    } finally {
+      trace.disable();
     }
   });
 });

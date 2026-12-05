@@ -20,17 +20,15 @@ Its peers are `@uirouter/core` and `@opentelemetry/api`; it has no other runtime
 
 ## Usage
 
-The app owns the tracer provider, its processors and its exporter; the plugin takes a tracer.
+The app owns the tracer provider, its processors and its exporter. Without a `tracer` option, the plugin uses `trace.getTracer('ui-router-otel')` from the global tracer provider; pass `tracer` to use a specific one.
 
 ```ts check
-import { trace } from '@opentelemetry/api';
-import { UIRouter } from '@uirouter/core';
+import type { UIRouter } from '@uirouter/core';
 import { OtelPlugin } from 'ui-router-otel';
 
 declare const router: UIRouter;
 
 const otel = router.plugin(OtelPlugin, {
-  tracer: trace.getTracer('my-app'),
   redaction: { params: ['folderId'] },
 });
 
@@ -42,15 +40,15 @@ otel.dispose();
 
 ## Options
 
-| Option                  | Default                          | Effect                                                                                                                                                      |
-| ----------------------- | -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `tracer`                | required                         | The `Tracer` every span starts on                                                                                                                           |
-| `redaction`             | `{ params: [], messages: true }` | What reaches a span; the same model as a devtools session export, below                                                                                     |
-| `timeResolves`          | `false`                          | Times each resolve as a child span by wrapping its `resolveFn`; off by default because it patches core objects, as in the devtools                          |
-| `activateResolveSpans`  | `false`                          | Runs each resolve's function with its resolve span active, so a span the app starts there is that span's child; see [Active spans](#active-spans)           |
-| `activateHookSpans`     | `false`                          | Runs each app transition hook with its phase span active, so a span the app starts there is that phase span's child; see [Active spans](#active-spans)      |
-| `activateLazyLoadSpans` | `false`                          | Runs each state's `lazyLoad` with a `lazy load <state>` span active, so a span the app starts there is that span's child; see [Active spans](#active-spans) |
-| `includeIgnored`        | `false`                          | Reports transitions core ignores (same state and params, no `reload`)                                                                                       |
+| Option                  | Default                             | Effect                                                                                                                                                      |
+| ----------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tracer`                | `trace.getTracer('ui-router-otel')` | The `Tracer` every span starts on; defaults to the global tracer provider                                                                                   |
+| `redaction`             | `{ params: [], messages: true }`    | What reaches a span; the same model as a devtools session export, below                                                                                     |
+| `timeResolves`          | `false`                             | Times each resolve as a child span by wrapping its `resolveFn`; off by default because it patches core objects, as in the devtools                          |
+| `activateResolveSpans`  | `false`                             | Runs each resolve's function with its resolve span active, so a span the app starts there is that span's child; see [Active spans](#active-spans)           |
+| `activateHookSpans`     | `false`                             | Runs each app transition hook with its phase span active, so a span the app starts there is that phase span's child; see [Active spans](#active-spans)      |
+| `activateLazyLoadSpans` | `false`                             | Runs each state's `lazyLoad` with a `lazy load <state>` span active, so a span the app starts there is that span's child; see [Active spans](#active-spans) |
+| `includeIgnored`        | `false`                             | Reports transitions core ignores (same state and params, no `reload`)                                                                                       |
 
 `redaction` has the two parts of a [`ui-router-devtools`](../ui-router-devtools/README.md#session-files-and-redaction) export:
 
@@ -141,7 +139,7 @@ The plugin wraps the function on each state as a transition enters it. `dispose(
 
 `DevtoolsSpanProcessor` sends every span a tracer provider starts and ends to the [`ui-router-devtools`](../ui-router-devtools/README.md#timeline) panel, whose Timeline nests the app's spans, such as a fetch, under the transition they ran during. Add it to the provider the plugin's tracer comes from: the router's own spans are how the panel joins a span to a transition.
 
-```ts
+```ts check
 import { TracerProvider } from '@opentelemetry/sdk-trace';
 import type { UIRouter } from '@uirouter/core';
 import {

@@ -54,6 +54,7 @@
     "test": "VITEST_BROWSER_API_PORT=63340 vitest run --project=node --project=happy-dom --project=chrome",
     "test:coverage": "VITEST_BROWSER_API_PORT=63345 vitest run --coverage --project=node --project=happy-dom --project=chrome",
     "test:engines": "VITEST_BROWSER_API_PORT=63341 vitest run --project=firefox --project=safari",
+    "test:model": "vitest run --project=model",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
@@ -72,6 +73,7 @@
     "@vitest/browser": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "everystate": "catalog:",
     "happy-dom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
