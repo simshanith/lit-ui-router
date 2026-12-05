@@ -2,13 +2,18 @@
 import { html, LitElement } from 'lit';
 import type { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
-import { UIRouterLit } from 'lit-ui-router/pure';
+import {
+  SrefStatusController,
+  srefHref,
+  UIRouterLit,
+} from 'lit-ui-router/pure';
 import type {
   LitStateDeclaration,
+  RoutedLitTemplate,
   UIViewInjectedProps,
 } from 'lit-ui-router/pure';
 import { installServerLocation } from 'ui-router-server/location';
-import { OtherView } from './fixture.js';
+import { OtherView, uiView } from './fixture.js';
 
 /** What each constructor call was handed, in order, across every routed card. */
 export const constructed: (UIViewInjectedProps | undefined)[] = [];
@@ -88,6 +93,20 @@ export class BoundCard extends RoutedCard {
 
 customElements.define('bound-card', BoundCard);
 
+/** A shadow-DOM routed class linking out through `srefHref`, under a container-mode controller its link reports to. */
+export class LinkCard extends RoutedCard {
+  readonly section = new SrefStatusController(this);
+
+  override render(): TemplateResult {
+    return html`<a href=${srefHref('other')}>Other</a>`;
+  }
+}
+
+customElements.define('link-card', LinkCard);
+
+/** A parent template whose only child view is the nested {@link LinkCard}. */
+const NestView: RoutedLitTemplate = () => html`<div>${uiView()}</div>`;
+
 /** The sample apps' shape: light DOM, props through the constructor. */
 export class LightClassCard extends LitElement {
   uiViewProps?: UIViewInjectedProps;
@@ -149,6 +168,9 @@ export const makeClassRouter = (): UIRouterLit => {
       component: LightClassCard,
       resolve: { detail: () => 'light leaf' },
     },
+    { name: 'link', url: '/link', component: LinkCard },
+    { name: 'nest', url: '/nest', component: NestView },
+    { name: 'nest.link', url: '/link', component: LinkCard },
     { name: 'other', url: '/other', component: OtherView },
   ];
 
