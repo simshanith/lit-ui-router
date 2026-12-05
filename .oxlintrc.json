@@ -220,6 +220,7 @@
         "packages/lit-ui-router-effect/**",
         "packages/ui-router-effect/**",
         "apps/sample-app-lit-effect/**",
+        "examples/effect-ui-interop/**",
         "examples/hellogalaxy-effect/**"
       ],
       "rules": {
