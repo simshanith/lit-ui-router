@@ -88,6 +88,8 @@ export abstract class SrefStatusDirective<
   private _routerDeregister: deregisterFn[] = [];
   /** bumped on disconnect, so a settlement subscribed before it stays quiet */
   private _connection = 0;
+  /** bumped on each start, since a superseded transition can settle after its successor */
+  private _transitionEpoch = 0;
 
   /** the attribute this directive is bound in, for warnings */
   private readonly attributeName: string;
@@ -289,9 +291,10 @@ export abstract class SrefStatusDirective<
     // deregistering stops the next start, not a settlement already subscribed;
     // past a disconnect the class directive would write a detached element
     const connection = this._connection;
+    const epoch = ++this._transitionEpoch;
 
     const settled = (evt: TransEvt['evt']): void => {
-      if (connection === this._connection) {
+      if (connection === this._connection && epoch === this._transitionEpoch) {
         this.refresh({ evt, trans });
       }
     };
