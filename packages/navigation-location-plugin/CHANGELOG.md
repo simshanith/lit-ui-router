@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/).
 
+## 1.2.4 (2026-12-05)
+
+<!-- notes-through: 9effc7d7439fa15c552c93443e6909f3742892cb -->
+
+### Bug Fixes
+
+* **navigation-location-plugin:** adopt only the transition the traversal's URL sync creates ([#2495](https://github.com/simshanith/lit-ui-router/issues/2495)) ([82b7afd](https://github.com/simshanith/lit-ui-router/commit/82b7afd03bd8ad393e0abffe406c59d16a41de87)), closes [#2491](https://github.com/simshanith/lit-ui-router/issues/2491), references [#2336](https://github.com/simshanith/lit-ui-router/issues/2336)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.2.4/) · [Diff from 1.2.3](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.2.3...1.2.4/)
+
 ## 1.2.3 (2026-11-26)
 
 <!-- notes-through: 164c9fe8ea7593cb9d5baad507d02affc262cc9e -->
