@@ -139,6 +139,22 @@ export class ShelfCard extends RoutedCard {
 
 customElements.define('shelf-card', ShelfCard);
 
+/** {@link ShelfCard} watching its child states by relative name, against the view that routes it. */
+export class RelativeShelfCard extends RoutedCard {
+  static sticky = true;
+
+  readonly a = new SrefStatusController(this, { state: '.a' });
+
+  readonly b = new SrefStatusController(this, { state: '.b' });
+
+  override render(): TemplateResult {
+    return html`${statusLink('A', '.a', this.a)}
+    ${statusLink('B', '.b', this.b)}`;
+  }
+}
+
+customElements.define('relative-shelf-card', RelativeShelfCard);
+
 /** A shadow-DOM routed class linking out through `srefHref`, under a container-mode controller its link reports to. */
 export class LinkCard extends RoutedCard {
   readonly section = new SrefStatusController(this);
@@ -218,6 +234,9 @@ export const makeClassRouter = (): UIRouterLit => {
     { name: 'shelf', url: '/shelf', component: ShelfCard },
     { name: 'shelf.a', url: '/a' },
     { name: 'shelf.b', url: '/b' },
+    { name: 'rshelf', url: '/rshelf', component: RelativeShelfCard },
+    { name: 'rshelf.a', url: '/a' },
+    { name: 'rshelf.b', url: '/b' },
     {
       name: 'light',
       url: '/light',
