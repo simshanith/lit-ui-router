@@ -556,7 +556,13 @@ export class UiView extends LitElement {
   private providerSubscription?: () => void;
 
   /** The provider replaced the router this view sought: adopt it, and pass it on. */
-  private readonly onProvidedRouterReplaced = () => {
+  private readonly onProvidedRouterReplaced = (router: UIRouterLit) => {
+    // A provider that pushes to the subscription the re-seek below just made repeats the router already adopted.
+    if (router === this.registeredRouter) {
+      return;
+    }
+
+    this.providerSubscription?.();
     this.providerSubscription = undefined;
     this.adoptProvidedRouter();
   };

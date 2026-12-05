@@ -8,6 +8,7 @@ import {
 } from 'vitest';
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
+import { getByRole } from '@testing-library/dom';
 import {
   consume,
   Context,
@@ -83,6 +84,30 @@ declare global {
 const states: LitStateDeclaration[] = [
   { name: 'home', url: '/home', component: () => html`<div>Home</div>` },
 ];
+
+const otherStates: LitStateDeclaration[] = [
+  { name: 'other', url: '/other', component: () => html`<h1>Other</h1>` },
+  { name: 'third', url: '/third', component: () => html`<h1>Third</h1>` },
+];
+
+/** A provider that stops subscribing past a bound, so a re-request loop fails an assertion instead of the heap. */
+class BoundedProvider extends ContextProvider<typeof routerContext> {
+  static readonly bound = 50;
+
+  requests = 0;
+
+  get subscriberCount(): number {
+    return this.subscriptions.size;
+  }
+
+  override addCallback(
+    ...args: Parameters<ContextProvider<typeof routerContext>['addCallback']>
+  ): void {
+    if (++this.requests <= BoundedProvider.bound) {
+      super.addCallback(...args);
+    }
+  }
+}
 
 describe('lit-ui-router/context with @lit/context', () => {
   let container: HTMLElement;
@@ -203,6 +228,113 @@ describe('lit-ui-router/context with @lit/context', () => {
 
       expect(uiView.uiRouter).toBe(router);
       expect(uiView.innerHTML).toContain('Home');
+    });
+
+    describe('setValue with another router', () => {
+      let host: HTMLElement;
+      let provider: BoundedProvider;
+      let uiView: HTMLElementTagNameMap['ui-view'];
+      let others: UIRouterLit[];
+
+      /** a started router sitting on `name` */
+      async function routerAt(name: string): Promise<UIRouterLit> {
+        const other = createTestRouter(otherStates);
+        others.push(other);
+        other.start();
+        await routerGo(other, name);
+
+        return other;
+      }
+
+      beforeEach(async () => {
+        others = [];
+        host = document.createElement('div');
+        container.appendChild(host);
+        provider = new BoundedProvider(host, {
+          context: routerContext,
+          initialValue: router,
+        });
+        uiView = document.createElement('ui-view');
+        host.appendChild(uiView);
+        await waitForUpdate(uiView);
+      });
+
+      afterEach(() => {
+        others.forEach((other) => other.dispose());
+      });
+
+      it('settles after one more request', async () => {
+        const other = await routerAt('other');
+        const before = provider.requests;
+
+        provider.setValue(other);
+
+        expect(provider.requests).toBe(before + 1);
+        expect(uiView.uiRouter).toBe(other);
+      });
+
+      it('renders the new router state', async () => {
+        provider.setValue(await routerAt('other'));
+        await waitForUpdate(uiView);
+
+        expect(getByRole(uiView, 'heading', { name: 'Other' })).toBeInstanceOf(
+          HTMLElement,
+        );
+      });
+
+      it('keeps one subscription, dropped on disconnect', async () => {
+        provider.setValue(await routerAt('other'));
+
+        expect(provider.subscriberCount).toBe(1);
+
+        uiView.remove();
+
+        expect(provider.subscriberCount).toBe(0);
+      });
+
+      it('leaves the replaced router without the view', async () => {
+        provider.setValue(await routerAt('other'));
+
+        expect(router.viewService.available()).toEqual([]);
+      });
+
+      it('takes a second swap, and a swap back', async () => {
+        const other = await routerAt('other');
+        provider.setValue(other);
+        provider.setValue(await routerAt('third'));
+        await waitForUpdate(uiView);
+
+        expect(getByRole(uiView, 'heading', { name: 'Third' })).toBeInstanceOf(
+          HTMLElement,
+        );
+
+        provider.setValue(other);
+        await waitForUpdate(uiView);
+
+        expect(uiView.uiRouter).toBe(other);
+        expect(getByRole(uiView, 'heading', { name: 'Other' })).toBeInstanceOf(
+          HTMLElement,
+        );
+        expect(provider.subscriberCount).toBe(1);
+        expect(provider.requests).toBeLessThan(BoundedProvider.bound);
+      });
+
+      it('reaches a nested <ui-view> on every swap', async () => {
+        const nested = document.createElement('ui-view');
+        nested.name = 'nested';
+        uiView.appendChild(nested);
+        await waitForUpdate(nested);
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+
+        provider.setValue(other);
+
+        expect(nested.uiRouter).toBe(other);
+
+        provider.setValue(third);
+
+        expect(nested.uiRouter).toBe(third);
+      });
     });
 
     describe('precedence', () => {
