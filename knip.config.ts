@@ -62,6 +62,8 @@ function typeTestEntries(dir: string): string[] {
 
 const workspaces = {
   '.': {
+    // knip's mise plugin only turns on for a root mise.toml, and members keep their own
+    mise: { config: ['.config/mise/config.toml', '*/*/mise.toml'] },
     ignoreDependencies: [
       // run ad hoc at the repo root; cf sites declare their own
       'cf',

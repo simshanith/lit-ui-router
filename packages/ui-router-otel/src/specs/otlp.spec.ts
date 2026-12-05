@@ -26,7 +26,8 @@ interface OtlpSpan {
   name: string;
   attributes: { key: string; value: Value }[];
   events: { name: string }[];
-  status: { code: number; message?: string };
+  // OTLP JSON omits a zero (unset) code
+  status: { code?: number; message?: string };
 }
 
 interface OtlpBody {
@@ -161,7 +162,7 @@ describe('OTLP export', () => {
       'uirouter.transition.retained_states': strings(),
       'uirouter.transition.outcome': { stringValue: 'success' },
     });
-    expect(user?.status).toEqual({ code: 0 });
+    expect(user?.status.code ?? 0).toBe(0);
     expect(user?.parentSpanId).toBeUndefined();
   });
 
