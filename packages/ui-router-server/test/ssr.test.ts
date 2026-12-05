@@ -436,6 +436,30 @@ describe('redirectedTo', () => {
     );
   });
 
+  it('reports a hook’s redirect after a load moves the url off every state', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'reports.**',
+      url: '/reports',
+      lazyLoad: async () => {
+        const result = await later({
+          states: [{ name: 'reports', url: '/reports' }],
+        });
+
+        router.urlService.url('/missing');
+
+        return result;
+      },
+    });
+    router.transitionService.onBefore({ to: 'reports.**' }, (transition) =>
+      transition.router.stateService.target('b'),
+    );
+    assert.deepEqual(redirectedTo(router, await settle(router, '/reports')), {
+      url: '/b',
+      status: 302,
+    });
+  });
+
   const fallBackOnReports = (
     router: UIRouter,
     redirect?: Pick<StateDeclaration, 'redirectTo' | 'redirectStatusCode'>,

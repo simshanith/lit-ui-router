@@ -15,7 +15,6 @@ import type {
   StateRule,
   Transition,
   UIRouter,
-  UrlParts,
 } from '@uirouter/core';
 
 import type {
@@ -209,24 +208,24 @@ export const settle = (
       reject(reason);
     };
 
-    // The url as core's lazyLoad hook will read it, for each transition that hook may run on: this hook shares its criteria and runs just before its priority 0.
-    const lazyLoading = new WeakMap<Transition, UrlParts>();
+    // The url before core's lazyLoad hook runs, for each transition that hook may run on: this hook shares its criteria and runs just before its priority 0.
+    const lazyLoading = new WeakMap<Transition, string>();
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offLazyLoad = transitionService.onBefore(
       { entering: (state) => !!state?.lazyLoad },
       (transition) => {
-        lazyLoading.set(transition, urlService.parts());
+        lazyLoading.set(transition, urlService.url());
       },
       { priority: Number.MIN_VALUE },
     ) as () => void;
 
     // Core's hook retries once every entering state has loaded and dropped its `lazyLoad`: with the original target when the url did not start the transition, else with the url's best state match; without one it syncs the url and returns nothing.
     const isLazyLoadRetry = (transition: Transition): boolean => {
-      const parts = lazyLoading.get(transition);
+      const url = lazyLoading.get(transition);
 
       if (
-        parts === undefined ||
+        url === undefined ||
         transition.entering().some((state) => state.lazyLoad)
       )
         return false;
@@ -234,7 +233,11 @@ export const settle = (
       if (transition.originalTransition().options().source !== 'url')
         return true;
 
-      return urlService.match(parts)?.rule.type === 'STATE';
+      // A url that moved since the load began may have sent core to sync, so only an unmoved url's state match counts.
+      return (
+        urlService.url() === url &&
+        urlService.match(urlService.parts())?.rule.type === 'STATE'
+      );
     };
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
