@@ -123,6 +123,29 @@ export const spanRecordOf = (
  * A span processor that sends every span to the devtools panel's Timeline. Add it to the tracer provider the
  * `OtelPlugin`'s tracer comes from, so the router's own spans reach the panel too: they are how it joins a span to
  * a transition. `sink` is asked for the panel on each span, so the panel may be created after the provider.
+ *
+ * @example
+ * ```ts
+ * import { TracerProvider } from '@opentelemetry/sdk-trace';
+ * import type { UIRouter } from '@uirouter/core';
+ * import {
+ *   DevtoolsSpanProcessor,
+ *   OtelPlugin,
+ *   type SpanSink,
+ * } from 'ui-router-otel';
+ *
+ * declare const router: UIRouter;
+ *
+ * const provider = new TracerProvider({
+ *   spanProcessors: [
+ *     new DevtoolsSpanProcessor(() =>
+ *       document.querySelector<HTMLElement & SpanSink>('ui-router-devtools'),
+ *     ),
+ *   ],
+ * });
+ *
+ * router.plugin(OtelPlugin, { tracer: provider.getTracer('my-app') });
+ * ```
  */
 export class DevtoolsSpanProcessor {
   readonly #sink: () => SpanSink | null | undefined;

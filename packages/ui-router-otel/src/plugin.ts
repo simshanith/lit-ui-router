@@ -1,4 +1,4 @@
-import type { Tracer } from '@opentelemetry/api';
+import { trace, type Tracer } from '@opentelemetry/api';
 import type { UIRouter, UIRouterPlugin } from '@uirouter/core';
 import { observe } from '@repo/router-events';
 
@@ -9,8 +9,11 @@ import { activateResolveSpans } from './resolve-context.ts';
 
 /** What `OtelPlugin` takes as `router.plugin(OtelPlugin, options)`'s second argument. */
 export interface OtelPluginOptions extends ReportOptions {
-  /** The tracer every span starts on; the app owns the provider, processors and exporter. */
-  tracer: Tracer;
+  /**
+   * The tracer every span starts on; defaults to `trace.getTracer('ui-router-otel')` from the global tracer provider.
+   * The app owns the provider, processors and exporter.
+   */
+  tracer?: Tracer;
   /** Time resolves as child spans by wrapping their `resolveFn`; off by default because it patches core objects. */
   timeResolves?: boolean;
   /**
@@ -33,24 +36,40 @@ export interface OtelPluginOptions extends ReportOptions {
   activateLazyLoadSpans?: boolean;
 }
 
-/** Reports the router's transitions as OpenTelemetry spans; `dispose()` ends the open ones and stops. */
+/**
+ * Reports the router's transitions as OpenTelemetry spans; `dispose()` ends the open ones and stops.
+ *
+ * @example
+ * ```ts
+ * import type { UIRouter } from '@uirouter/core';
+ * import { OtelPlugin } from 'ui-router-otel';
+ *
+ * declare const router: UIRouter;
+ *
+ * // Uses `trace.getTracer('ui-router-otel')` from the global tracer provider.
+ * const otel = router.plugin(OtelPlugin, {
+ *   redaction: { params: ['folderId'] },
+ * });
+ *
+ * otel.dispose();
+ * ```
+ */
 export class OtelPlugin implements UIRouterPlugin {
   /** The plugin's name in the router's plugin registry. */
   name = 'otel';
   readonly #dispose: () => void;
 
-  constructor(
-    router: UIRouter,
-    {
-      tracer,
+  constructor(router: UIRouter, options: OtelPluginOptions = {}) {
+    const {
+      tracer = trace.getTracer('ui-router-otel'),
       timeResolves = false,
       activateResolveSpans: active = false,
       activateHookSpans: hooks = false,
       activateLazyLoadSpans: lazyLoads = false,
-      ...options
-    }: OtelPluginOptions,
-  ) {
-    const reporter = reportToTracer(tracer, options);
+      ...reportOptions
+    } = options;
+
+    const reporter = reportToTracer(tracer, reportOptions);
 
     // Active resolve spans are started live, so the timed resolve events would span each resolve twice.
     const stop = observe(router, reporter.report, {

@@ -403,6 +403,17 @@
       }
     },
     {
+      // Type tests and backtest fixtures `void` a typed value to keep it in use.
+      "files": [
+        "**/*.test-d.ts",
+        "**/*.types.ts",
+        "tools/dts-backtest/fixtures/**"
+      ],
+      "rules": {
+        "typescript/no-meaningless-void-operator": "off"
+      }
+    },
+    {
       // The example's own ESLint run reports this gallery; here it would be a standing CI warning.
       "files": ["**/lint-eslint/src/violations.ts"],
       "rules": {

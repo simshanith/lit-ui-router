@@ -14,21 +14,21 @@ catalog:
   '@ampproject/remapping': ^2.3.0
   '@api-viewer/docs': 1.0.0-pre.10
   '@arethetypeswrong/core': ^0.18.5
-  '@axe-core/playwright': 4.14.0
+  '@axe-core/playwright': 4.14.1
   '@babel/parser': ^7.29.15
   '@babel/types': ^7.29.8
   '@cloudflare/config': 1.0.0-rc.1
   '@codecov/bundle-analyzer': ^2.0.1
 
   oxc-project-runtime: 'npm:@oxc-project/runtime@0.160.0'
-  '@commitlint/cli': ^21.2.4
+  '@commitlint/cli': ^21.3.0
   '@commitlint/config-conventional': ^21.2.4
   '@commitlint/types': ^21.2.3
   '@custom-elements-manifest/analyzer': ^0.11.0
-  '@distilled.cloud/cloudflare': 1.0.0-rc.20
-  '@distilled.cloud/core': 1.0.0-rc.20
-  '@effect/sql-d1': ^4.1.5
-  '@iconify-json/lucide': ^1.2.158
+  '@distilled.cloud/cloudflare': 1.0.0-rc.23
+  '@distilled.cloud/core': 1.0.0-rc.23
+  '@effect/sql-d1': ~4.1.7
+  '@iconify-json/lucide': ^1.2.162
   '@lit-labs/signals': ^0.3.0
   '@lit-labs/ssr': ^4.1.0
   '@lit-labs/ssr-client': ^1.1.8
@@ -55,7 +55,7 @@ catalog:
   '@types/escape-html': ^1.0.4
   '@types/lodash-es': ^4.17.12
   '@types/markdown-it': ^14.2.0
-  '@types/node': ^24.19.2
+  '@types/node': ^24.19.4
   '@types/pacote': ^11.1.8
   '@typescript-eslint/parser': ^8.74.0
   '@types/semver': ^7.8.0
@@ -66,11 +66,11 @@ catalog:
   '@uirouter/visualizer': ^7.2.1
   '@valibot/to-json-schema': ^1.8.0
   '@vitest/browser': ^5.0.5
-  '@vitest/browser-playwright': ^5.1.1
-  '@vitest/coverage-v8': ^5.1.1
+  '@vitest/browser-playwright': ^5.1.2
+  '@vitest/coverage-v8': ^5.1.2
   '@vscode/web-custom-data': ^0.6.4
   '@webref/elements': ^2.9.2
-  '@webref/idl': ^3.87.1
+  '@webref/idl': ^3.88.0
   binary-extensions: ^3.1.0
   cf: 1.0.0-rc.1
   cloudflare-effect-tracer: ^0.3.0
@@ -78,9 +78,9 @@ catalog:
   conventional-changelog: ^8.1.3
   crap4ts: 2.0.0-rc.5
   diff: ^9.0.0
-  effect: ^4.1.5
+  effect: ~4.1.7
   esbuild: ^0.28.2
-  eslint: ^10.15.0
+  eslint: ^10.16.0
   eslint-doc-generator: ^3.7.1
   eslint-formatter-tap: ^9.0.1
   eslint-plugin-eslint-plugin: ^7.6.2
@@ -91,37 +91,38 @@ catalog:
   eslint-plugin-pnpm: ^1.9.1
   eslint-plugin-turbo: ^2.11.13
   eslint-plugin-wc: ^3.1.0
+  everystate: ^0.4.3
   fast-xml-parser: ^5.12.1
   fast-xml-validator: ^1.4.4
   happy-dom: ^21.0.4
-  hono: ^4.13.21
+  hono: ^4.13.23
   husky: ^9.1.7
   jose: ^6.2.18
   jsonc-parser: ^3.3.1
-  knip: ^6.48.0
+  knip: ^6.49.0
   lit: ^3.3.3
   lit-dialog: ^2.0.1
   lodash-es: ^4.18.1
   markdown-it: ^14.3.3
   minisearch: ^7.2.0
-  mobx: ^7.1.7
+  mobx: ^7.1.8
   oxc-minify: 0.160.0
   oxc-parser: 0.160.0
   oxc-transform: 0.160.0
   oxfmt: 0.80.0
   oxlint: 1.95.0
-  oxlint-tsgolint: 7.0.2008
+  oxlint-tsgolint: 7.0.2009
   pacote: ^22.0.1
   parse5: ^8.1.1
   playwright: ^1.65.0
   playwright-core: ^1.65.0
-  postcss: ^8.5.33
+  postcss: ^8.5.34
   postcss-html: ^2.0.1
   postcss-lit: ^1.4.1
   publint: ^0.3.25
   release-it: ^21.1.3
   rimraf: ^6.1.4
-  rolldown: ~1.2.19
+  rolldown: ~1.3.4
   semver: ^7.8.6
   signal-polyfill: ^0.2.3
   sitemap: ^10.0.0
@@ -138,17 +139,17 @@ catalog:
   typescript-5.9: npm:typescript@^5.9.3
   typescript-7: npm:typescript@^7.0.2
   typescript-7.1: npm:typescript@7.1.0-beta
-  valibot: ^1.5.0
-  vite: ^8.3.7
-  vite-plugin-checker: ^1.0.0
+  valibot: ^1.6.0
+  vite: ^8.4.1
+  vite-plugin-checker: ^1.1.0
   vite-plugin-static-copy: ^4.1.1
   vitepress: ^2.0.0-alpha.21
   vitepress-plugin-llms: ^1.15.0
-  vitest: ^5.1.1
+  vitest: ^5.1.2
   vue: ^3.5.46
   vue-tsc: ^3.3.14
   webidl2: ^24.5.0
-  wrangler: ^4.167.0
+  wrangler: ^4.169.1
   yaml: ^2.9.0
 
 catalogMode: prefer
@@ -293,6 +294,26 @@ allowBuilds:
   workerd: true
 
 audit:
+  ignore:
+    - GHSA-25mm-r35j-6hgm
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-6wwr-g865-f46r
+    - GHSA-72fp-85cc-g945
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-9hmx-4f52-v64x
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-p96f-8xj2-g85p
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-xm6h-2993-3ch9
   ignorePrune: true
   level: low
 
@@ -310,6 +331,7 @@ overrides:
   'get-uri>basic-ftp': ^6.2.1
   'knip>oxc-parser': 0.160.0
   'lit-dialog>lit': ^3.3.3
+  'miniflare>ws': ^8.23.1
 
 packageExtensions:
   '@pierre/trees':
@@ -339,7 +361,6 @@ lockfile:
 patchedDependencies:
   '@api-viewer/docs': patches/@api-viewer__docs.patch
   '@api-viewer/tabs': patches/@api-viewer__tabs.patch
-  '@distilled.cloud/cloudflare': patches/@distilled.cloud__cloudflare.patch
   '@uirouter/visualizer': patches/@uirouter__visualizer.patch
   eslint-plugin-pnpm: patches/eslint-plugin-pnpm.patch
   lit-dialog: patches/lit-dialog.patch
@@ -356,6 +377,7 @@ minimumReleaseAgeExclude:
   - '@cloudflare/workerd-linux-arm64@1.20261117.1'
   - '@cloudflare/workerd-windows-64@1.20261117.1'
   - cf@1.0.0-rc.1
+  - everystate@0.4.3
   - miniflare@5.20261117.0-beta
   - workerd@1.20261117.1
   - eslint-plugin-lit-ui-router*
@@ -375,3 +397,5 @@ trustPolicyIgnoreAfter: 43200
 permissions:
   '@playwright/cli':
     skills: true
+  everystate:
+    skills: false

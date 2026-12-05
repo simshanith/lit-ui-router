@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getByRole } from '@testing-library/dom';
-import { html, nothing, render } from 'lit';
+import { html, nothing, render, TemplateResult } from 'lit';
 import { cache } from 'lit/directives/cache.js';
 import { PartInfo, PartType } from 'lit/directive.js';
 import {
@@ -515,6 +515,297 @@ describe('uiSrefActive directive', () => {
       await tick(50);
       expect(wrapper.querySelector('a')).toBe(anchor);
       expect(li.classList.contains('active'), 'link back').toBe(true);
+    });
+  });
+
+  // lit reconnects a cache()'d fragment before re-inserting it
+  describe('inside a cache() swapped out and back in', () => {
+    const states: LitStateDeclaration[] = [
+      { name: 'home', url: '/home' },
+      { name: 'users', url: '/users' },
+    ];
+
+    const nav = (shown: boolean, link: () => TemplateResult) =>
+      html`${cache(shown ? html`<nav>${link()}</nav>` : nothing)}`;
+
+    const cases = {
+      'an explicit state': () =>
+        html`<a
+          href="#"
+          ${uiSrefActive({ state: 'users', activeClasses: ['active'] })}
+          >Users</a
+        >`,
+      'a uiSref on the same element': () =>
+        html`<a
+          ${uiSref('users')}
+          ${uiSrefActive({ activeClasses: ['active'] })}
+          >Users</a
+        >`,
+    };
+
+    for (const [name, link] of Object.entries(cases)) {
+      it(`should track transitions after it comes back, with ${name}`, async () => {
+        const { wrapper } = await setupWithStates(states);
+
+        render(nav(true, link), wrapper);
+        await tick(50);
+        await routerGo(router, 'users');
+        await tick(50);
+
+        const usersLink = () => wrapper.querySelector('a')!;
+        expect(usersLink().getAttribute('aria-current'), 'first arm').toBe(
+          'page',
+        );
+
+        render(nav(false, link), wrapper);
+        await tick(50);
+        await routerGo(router, 'home');
+        await tick(50);
+
+        render(nav(true, link), wrapper);
+        await tick(50);
+        expect(
+          usersLink().classList.contains('active'),
+          'left while swapped out',
+        ).toBe(false);
+        expect(usersLink().hasAttribute('aria-current')).toBe(false);
+
+        await routerGo(router, 'users');
+        await tick(50);
+        expect(
+          usersLink().classList.contains('active'),
+          'entered after coming back',
+        ).toBe(true);
+        expect(usersLink().getAttribute('aria-current')).toBe('page');
+      });
+    }
+  });
+
+  describe('inside a cache() that loses its targets while swapped out', () => {
+    const states: LitStateDeclaration[] = [
+      { name: 'home', url: '/home' },
+      { name: 'users', url: '/users' },
+    ];
+
+    it('should go inactive when its only child sref is gone', async () => {
+      const { wrapper } = await setupWithStates(states);
+
+      const view = (shown: boolean, child: boolean) =>
+        html`${cache(
+          shown
+            ? html`<nav ${uiSrefActive({ activeClasses: ['active'] })}>
+                ${child ? html`<a ${uiSref('users')}>Users</a>` : nothing}
+              </nav>`
+            : nothing,
+        )}`;
+
+      render(view(true, true), wrapper);
+      await tick(50);
+      await routerGo(router, 'users');
+      await tick(50);
+      const navElement = wrapper.querySelector('nav')!;
+      expect(navElement.classList.contains('active'), 'first arm').toBe(true);
+
+      render(view(false, true), wrapper);
+      await tick(50);
+      render(view(true, false), wrapper);
+      await tick(50);
+      expect(navElement.classList.contains('active'), 'child gone').toBe(false);
+
+      await routerGo(router, 'home');
+      await tick(50);
+      expect(navElement.classList.contains('active'), 'left users').toBe(false);
+    });
+
+    it('should go inactive when its explicit state is dropped', async () => {
+      const { wrapper } = await setupWithStates(states);
+
+      const view = (shown: boolean, explicit: boolean) =>
+        html`${cache(
+          shown
+            ? html`<a
+                href="#"
+                ${uiSrefActive({
+                  state: explicit ? 'users' : undefined,
+                  activeClasses: ['active'],
+                })}
+                >Users</a
+              >`
+            : nothing,
+        )}`;
+
+      render(view(true, true), wrapper);
+      await tick(50);
+      await routerGo(router, 'users');
+      await tick(50);
+      const link = wrapper.querySelector('a')!;
+      expect(link.getAttribute('aria-current'), 'first arm').toBe('page');
+
+      render(view(false, true), wrapper);
+      await tick(50);
+      render(view(true, false), wrapper);
+      await tick(50);
+      await routerGo(router, 'home');
+      await tick(50);
+      expect(link.classList.contains('active'), 'no target').toBe(false);
+      expect(link.hasAttribute('aria-current')).toBe(false);
+    });
+
+    it('should forget a child sref removed from the DOM while swapped out', async () => {
+      const { wrapper } = await setupWithStates(states);
+
+      const view = (shown: boolean) =>
+        html`${cache(
+          shown
+            ? html`<nav ${uiSrefActive({ activeClasses: ['active'] })}>
+                <a ${uiSref('users')}>Users</a>
+              </nav>`
+            : nothing,
+        )}`;
+
+      render(view(true), wrapper);
+      await tick(50);
+      const navElement = wrapper.querySelector('nav')!;
+
+      render(view(false), wrapper);
+      await tick(50);
+      navElement.querySelector('a')!.remove();
+      render(view(true), wrapper);
+      await tick(50);
+
+      await routerGo(router, 'users');
+      await tick(50);
+      expect(navElement.classList.contains('active'), 'link gone').toBe(false);
+    });
+  });
+
+  describe('inside a cache() mounted, swapped out and back in at once', () => {
+    it('should take the arguments of the update that restored it', async () => {
+      const states: LitStateDeclaration[] = [
+        { name: 'home', url: '/home' },
+        { name: 'users', url: '/users' },
+      ];
+
+      const { wrapper } = await setupWithStates(states);
+      const homeTarget = router.stateService.target('home');
+
+      const view = (shown: boolean, explicit: boolean) =>
+        html`${cache(
+          shown
+            ? html`<a
+                ${uiSref('users')}
+                ${uiSrefActive({
+                  targetStates: explicit ? [homeTarget] : undefined,
+                  activeClasses: ['active'],
+                })}
+                >Users</a
+              >`
+            : nothing,
+        )}`;
+
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        render(view(true, true), wrapper);
+        render(view(false, true), wrapper);
+        render(view(true, false), wrapper);
+        await tick(50);
+
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
+
+      const link = wrapper.querySelector('a')!;
+
+      await routerGo(router, 'users');
+      await tick(50);
+      expect(link.classList.contains('active'), 'link target').toBe(true);
+
+      await routerGo(router, 'home');
+      await tick(50);
+      expect(link.classList.contains('active'), 'stale targets').toBe(false);
+    });
+  });
+
+  // cache() reconnects before the restoring update delivers the new arguments
+  describe('inside a cache() that changes mode while swapped out', () => {
+    const states: LitStateDeclaration[] = [
+      { name: 'home', url: '/home' },
+      { name: 'users', url: '/users' },
+      { name: 'about', url: '/about' },
+    ];
+
+    const swapOutAndBack = async (
+      wrapper: HTMLElement,
+      view: (shown: boolean, explicit: boolean) => TemplateResult,
+      explicitBefore: boolean,
+    ) => {
+      render(view(true, explicitBefore), wrapper);
+      await tick(50);
+      render(view(false, explicitBefore), wrapper);
+      await tick(50);
+      render(view(true, !explicitBefore), wrapper);
+      await tick(50);
+    };
+
+    it('should take a same-element uiSref target after an explicit state', async () => {
+      const { wrapper } = await setupWithStates(states);
+
+      const view = (shown: boolean, explicit: boolean) =>
+        html`${cache(
+          shown
+            ? html`<a
+                ${uiSref('users')}
+                ${uiSrefActive({
+                  state: explicit ? 'home' : undefined,
+                  activeClasses: ['active'],
+                })}
+                >Users</a
+              >`
+            : nothing,
+        )}`;
+
+      await swapOutAndBack(wrapper, view, true);
+      await routerGo(router, 'users');
+      await tick(50);
+      const link = wrapper.querySelector('a')!;
+      expect(link.classList.contains('active'), 'link target').toBe(true);
+
+      await routerGo(router, 'home');
+      await tick(50);
+      expect(link.classList.contains('active'), 'stale state').toBe(false);
+    });
+
+    it('should ignore child uiSref targets after switching to an explicit state', async () => {
+      const { wrapper } = await setupWithStates(states);
+
+      const view = (shown: boolean, explicit: boolean, child = 'users') =>
+        html`${cache(
+          shown
+            ? html`<li
+                ${uiSrefActive({
+                  state: explicit ? 'home' : undefined,
+                  activeClasses: ['active'],
+                })}
+              >
+                <a ${uiSref(child)}>Link</a>
+              </li>`
+            : nothing,
+        )}`;
+
+      await swapOutAndBack(wrapper, view, false);
+      // a child that re-targets after the swap announces again
+      render(view(true, true, 'about'), wrapper);
+      await tick(50);
+      await routerGo(router, 'about');
+      await tick(50);
+      const item = wrapper.querySelector('li')!;
+      expect(item.classList.contains('active'), 'child target').toBe(false);
+
+      await routerGo(router, 'home');
+      await tick(50);
+      expect(item.classList.contains('active'), 'explicit state').toBe(true);
     });
   });
 
@@ -2163,6 +2454,14 @@ describe('UiSrefActiveDirective methods', () => {
   });
 
   describe('onTransitionStart', () => {
+    it('should not throw while disconnected', () => {
+      directive.disconnected();
+
+      expect(() =>
+        directive.onTransitionStart(fakeTransition({}, Promise.resolve())),
+      ).not.toThrow();
+    });
+
     it('should dispatch start event', () => {
       const dispatchEventSpy = vi.spyOn(element, 'dispatchEvent');
 

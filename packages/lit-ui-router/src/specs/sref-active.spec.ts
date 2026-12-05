@@ -745,6 +745,66 @@ describe('attribute-part active directives', () => {
       expect(item.classList.contains('active')).toBe(true);
     });
 
+    describe('a cached container whose link re-targets while swapped out', () => {
+      it('takes the new target in its class', async () => {
+        const view = (shown: boolean, target: string) =>
+          html`${cache(
+            shown
+              ? html`<li
+                  class=${srefActiveClass({ activeClasses: ['active'] })}
+                >
+                  <a href=${srefHref(target)}>Link</a>
+                </li>`
+              : nothing,
+          )}`;
+
+        const wrapper = await mount(view(true, 'users'));
+        const item = wrapper.querySelector('li')!;
+        await goTo('users');
+        expect(item.classList.contains('active')).toBe(true);
+
+        render(view(false, 'users'), wrapper);
+        await tick();
+        await goTo('home');
+
+        render(view(true, 'home'), wrapper);
+        await tick(20);
+        expect(wrapper.querySelector('li')).toBe(item);
+        expect(item.classList.contains('active'), 'new target').toBe(true);
+
+        await goTo('users');
+        expect(item.classList.contains('active'), 'old target').toBe(false);
+      });
+
+      it('takes the new target in its aria-current', async () => {
+        const view = (shown: boolean, target: string) =>
+          html`${cache(
+            shown
+              ? html`<li aria-current=${srefAriaCurrent({})}>
+                  <a href=${srefHref(target)}>Link</a>
+                </li>`
+              : nothing,
+          )}`;
+
+        const wrapper = await mount(view(true, 'users'));
+        const item = wrapper.querySelector('li')!;
+        await goTo('users');
+        expect(item.getAttribute('aria-current')).toBe('page');
+
+        render(view(false, 'users'), wrapper);
+        await tick();
+        await goTo('home');
+
+        render(view(true, 'home'), wrapper);
+        await tick(20);
+        expect(wrapper.querySelector('li')).toBe(item);
+        expect(item.getAttribute('aria-current'), 'new target').toBe('page');
+
+        await goTo('users');
+        expect(item.hasAttribute('aria-current'), 'old target').toBe(false);
+      });
+    });
+
     it('drops a class a re-render no longer names', async () => {
       const link = (classes: string[]) =>
         html`<a
