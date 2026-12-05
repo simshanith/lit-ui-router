@@ -111,6 +111,23 @@ export function describeRollback(variant: Variant): void {
       },
     );
 
+    navigationIt(
+      'falls back to core’s replace when the committed entry is gone',
+      async () => {
+        const entries = window.navigation.entries;
+        window.navigation.entries = () => [];
+
+        try {
+          await rejectPush('/probe/locked');
+        } finally {
+          window.navigation.entries = entries;
+        }
+
+        expect(router().globals.current.name).toBe('a');
+        expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/a']);
+      },
+    );
+
     it('a rejected replace is still undone in place', async () => {
       router().urlService.url('/probe/locked', true);
       await vi.waitFor(() => expect(probe!.started).toContain('locked'));

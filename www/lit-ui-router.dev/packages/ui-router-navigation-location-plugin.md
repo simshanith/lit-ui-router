@@ -386,6 +386,10 @@ router.plugin(locationRollbackPlugin);
   a rejection. An ignored one keeps core's replace, which canonicalizes an
   equivalent URL.
 - A rejected push still leaves the rejected URL as a forward entry.
+- `popstate` carries no direction, so under `pushStateLocationPlugin` an
+  unstamped entry (one written before install, or by `history.pushState` outside
+  the router) is taken for a fragment navigation and can get the wrong index.
+  The Navigation API strategy has no such gap.
 - It wraps `router.urlRouter.update` (deprecated), the location service's
   protected `_set`, and `router.urlService.sync`. An optional `rollback()` hook
   on core's `LocationServices` would replace all three.

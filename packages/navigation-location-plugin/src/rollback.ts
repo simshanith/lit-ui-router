@@ -257,6 +257,7 @@ function wrapRouter<Mark>(
   urlService.sync = function (event) {
     if (pending && tracker.isCurrent(pending.mark)) {
       pending = undefined;
+      stale = undefined;
 
       return;
     }
