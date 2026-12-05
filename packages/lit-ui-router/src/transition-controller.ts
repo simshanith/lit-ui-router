@@ -289,7 +289,6 @@ export class TransitionController implements ReactiveController {
 
   /** What a disconnect and reconnect would do, for the router that replaced the one found. */
   private readonly onRouterReplaced = (router: UIRouter): void => {
-    this.unsubscribe = undefined;
     this.unwatch();
     this._router = router;
     this._transition = undefined;

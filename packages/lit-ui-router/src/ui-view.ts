@@ -514,11 +514,7 @@ export class UiView extends LitElement {
       return;
     }
 
-    this.routerSubscribers.answer(
-      event,
-      this.uiRouter,
-      !!this.providerSubscription && this.uiRouter === this.soughtRouter,
-    );
+    this.routerSubscribers.answer(event, this.uiRouter, this.followsProvider);
   };
 
   private seekRouter() {
@@ -555,16 +551,24 @@ export class UiView extends LitElement {
   /** Drops this view's subscription to its provider; set while the provider may still replace its router. */
   private providerSubscription?: () => void;
 
+  /** Whether the provider this view sought its router from may still replace it. */
+  private get followsProvider(): boolean {
+    return !!this.providerSubscription && this.uiRouter === this.soughtRouter;
+  }
+
   /** The provider replaced the router this view sought: adopt it, and pass it on. */
-  private readonly onProvidedRouterReplaced = (router: UIRouterLit) => {
-    // A provider that pushes to the subscription the re-seek below just made repeats the router already adopted.
-    if (router === this.registeredRouter) {
-      return;
+  private readonly onProvidedRouterReplaced = (
+    router: UIRouterLit,
+    ended: boolean,
+  ) => {
+    if (ended) {
+      this.providerSubscription = undefined;
     }
 
-    this.providerSubscription?.();
-    this.providerSubscription = undefined;
-    this.adoptProvidedRouter();
+    // Adopted as pushed: seeking again would subscribe inside the provider's own delivery.
+    if (this.isConnected && this.uiRouter === this.soughtRouter) {
+      this.adoptRouter(router);
+    }
   };
 
   /**
@@ -620,20 +624,34 @@ export class UiView extends LitElement {
     }
 
     const assigned = !!this.uiRouter && this.uiRouter !== this.soughtRouter;
-    const router = assigned ? this.uiRouter : this.seekProvidedRouter();
 
+    if (!assigned) {
+      this.adoptRouter(this.seekProvidedRouter());
+    } else if (this.uiRouter !== this.registeredRouter) {
+      this.register(this.uiRouter);
+    }
+  }
+
+  /** Takes `router` as the one this view sought, unless it is registered with it already. */
+  private adoptRouter(router: UIRouterLit | undefined): void {
     if (!router || router === this.registeredRouter) {
       return;
     }
 
-    if (!assigned) {
-      this.soughtRouter = router;
-    }
+    this.soughtRouter = router;
+    this.register(router);
+  }
 
+  /** Moves this view's registration to `router`, and hands it to the subscribers this view answered. */
+  private register(router: UIRouterLit): void {
     this.deregisterAll();
     this.uiRouter = router;
     this.setupUiView();
-    this.routerSubscribers.deliver(router);
+
+    // A router adopted while that one registered has been delivered already.
+    if (this.registeredRouter === router) {
+      this.routerSubscribers.deliver(router, this.followsProvider);
+    }
   }
 
   private deregisterAll(): void {
@@ -807,7 +825,11 @@ export class UiView extends LitElement {
 
   private readonly disconnectedHandlers: deregisterFn[] = [];
 
+  /** Counts registrations, so one overtaken while it synced can tell. */
+  private setupCount = 0;
+
   private setupUiView() {
+    const setup = ++this.setupCount;
     this.seekRouter();
     this.seekParentView();
     const { viewId, uiRouter: router, parentView } = this;
@@ -835,7 +857,8 @@ export class UiView extends LitElement {
     this._uiViewData = registration as ActiveUIView;
     setViewHost(this._uiViewData, this);
 
-    if (!router) {
+    // A seek can run app code that detaches this view; `disconnectedCallback` has then run already.
+    if (!router || !this.isConnected) {
       return;
     }
 
@@ -853,9 +876,14 @@ export class UiView extends LitElement {
       ) as deregisterFn,
     );
 
-    this.disconnectedHandlers.push(
-      router.viewService.registerUIView(this._uiViewData),
-    );
+    const deregister = router.viewService.registerUIView(this._uiViewData);
+
+    // The sync above ran app code that moved this view to another router.
+    if (setup !== this.setupCount) {
+      return deregister();
+    }
+
+    this.disconnectedHandlers.push(deregister);
     this.registeredRouter = router;
   }
 

@@ -5,8 +5,9 @@ import {
   beforeEach,
   afterEach,
   expectTypeOf,
+  vi,
 } from 'vitest';
-import { html, LitElement } from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { getByRole } from '@testing-library/dom';
 import {
@@ -14,12 +15,21 @@ import {
   Context,
   ContextConsumer,
   ContextProvider,
+  ContextRoot,
   createContext,
 } from '@lit/context';
 
-import { routerContext, type RouterContextKey } from '../context.js';
+import {
+  requestRouter,
+  routerContext,
+  type RouterContextKey,
+} from '../context.js';
 import { UIRouterLit } from '../core.js';
+import { srefHref } from '../sref-href.js';
+import { TransitionController } from '../transition-controller.js';
 import { UIRouterLitElement } from '../ui-router.js';
+import { uiSref } from '../ui-sref.js';
+import { uiSrefActive } from '../ui-sref-active.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
 import { LitStateDeclaration } from '../interface.js';
@@ -74,8 +84,34 @@ class LitContextSubscriber extends LitElement {
   }
 }
 
+/** a host watching transitions on whichever router it is handed */
+@customElement('test-lit-context-transitions')
+class LitContextTransitions extends LitElement {
+  readonly transitions = new TransitionController(this);
+
+  createRenderRoot() {
+    return this;
+  }
+}
+
+/** a host for one directive under test */
+@customElement('test-lit-context-link')
+class LitContextLink extends LitElement {
+  template: () => TemplateResult = () => html``;
+
+  createRenderRoot() {
+    return this;
+  }
+
+  render() {
+    return this.template();
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
+    'test-lit-context-transitions': LitContextTransitions;
+    'test-lit-context-link': LitContextLink;
     'test-lit-context-consumer': LitContextConsumer;
     'test-lit-context-subscriber': LitContextSubscriber;
   }
@@ -90,7 +126,70 @@ const otherStates: LitStateDeclaration[] = [
   { name: 'third', url: '/third', component: () => html`<h1>Third</h1>` },
 ];
 
-/** A provider that stops subscribing past a bound, so a re-request loop fails an assertion instead of the heap. */
+/** What a mounted router subscriber exposes: whether it shows the provided router sitting on `other`, and its removal. */
+interface MountedCaller {
+  follows: () => boolean;
+  remove: () => void;
+}
+
+/** mounts one directive in a host element and reads it through its link */
+const mountLink =
+  (template: () => TemplateResult, follows: (link: HTMLElement) => boolean) =>
+  async (parent: HTMLElement): Promise<MountedCaller> => {
+    const element = document.createElement('test-lit-context-link');
+    element.template = template;
+    parent.appendChild(element);
+    await waitForUpdate(element);
+    await tick();
+    const link = getByRole(element, 'link', { name: 'other' });
+
+    return { follows: () => follows(link), remove: () => element.remove() };
+  };
+
+/** the router subscribers that kept no unsubscribe across a swap */
+const callers: [string, (parent: HTMLElement) => Promise<MountedCaller>][] = [
+  [
+    'uiSref',
+    mountLink(
+      () => html`<a ${uiSref('other')}>other</a>`,
+      (link) => link.getAttribute('href') === '#/other',
+    ),
+  ],
+  [
+    'srefHref',
+    mountLink(
+      () => html`<a href=${srefHref('other')}>other</a>`,
+      (link) => link.getAttribute('href') === '#/other',
+    ),
+  ],
+  [
+    'uiSrefActive',
+    mountLink(
+      () =>
+        html`<a
+          href="/other"
+          ${uiSrefActive({ state: 'other', activeClasses: ['active'] })}
+          >other</a
+        >`,
+      (link) => link.classList.contains('active'),
+    ),
+  ],
+  [
+    'TransitionController',
+    async (parent) => {
+      const element = document.createElement('test-lit-context-transitions');
+      parent.appendChild(element);
+      await waitForUpdate(element);
+
+      return {
+        follows: () => element.transitions.current?.name === 'other',
+        remove: () => element.remove(),
+      };
+    },
+  ],
+];
+
+/** A provider that throws past a bound, so a re-request loop fails the spec instead of the heap. */
 class BoundedProvider extends ContextProvider<typeof routerContext> {
   static readonly bound = 50;
 
@@ -100,12 +199,20 @@ class BoundedProvider extends ContextProvider<typeof routerContext> {
     return this.subscriptions.size;
   }
 
+  /** What a host does when it has no router to provide any more. */
+  empty(): void {
+    // SAFETY: `setValue(undefined)` is reachable at runtime, outside the context's type
+    this.setValue(undefined as never);
+  }
+
   override addCallback(
     ...args: Parameters<ContextProvider<typeof routerContext>['addCallback']>
   ): void {
-    if (++this.requests <= BoundedProvider.bound) {
-      super.addCallback(...args);
+    if (++this.requests > BoundedProvider.bound) {
+      throw new Error('the provider was asked for the router without end');
     }
+
+    super.addCallback(...args);
   }
 }
 
@@ -200,6 +307,27 @@ describe('lit-ui-router/context with @lit/context', () => {
       });
     }
 
+    let others: UIRouterLit[];
+
+    /** a started router sitting on `name` */
+    async function routerAt(name: string): Promise<UIRouterLit> {
+      const other = createTestRouter(otherStates);
+      others.push(other);
+      other.start();
+      await routerGo(other, name);
+
+      return other;
+    }
+
+    beforeEach(() => {
+      others = [];
+    });
+
+    afterEach(async () => {
+      await tick();
+      others.forEach((other) => other.dispose());
+    });
+
     it('satisfies seekRouter', () => {
       const host = document.createElement('div');
       container.appendChild(host);
@@ -234,20 +362,8 @@ describe('lit-ui-router/context with @lit/context', () => {
       let host: HTMLElement;
       let provider: BoundedProvider;
       let uiView: HTMLElementTagNameMap['ui-view'];
-      let others: UIRouterLit[];
-
-      /** a started router sitting on `name` */
-      async function routerAt(name: string): Promise<UIRouterLit> {
-        const other = createTestRouter(otherStates);
-        others.push(other);
-        other.start();
-        await routerGo(other, name);
-
-        return other;
-      }
 
       beforeEach(async () => {
-        others = [];
         host = document.createElement('div');
         container.appendChild(host);
         provider = new BoundedProvider(host, {
@@ -259,17 +375,14 @@ describe('lit-ui-router/context with @lit/context', () => {
         await waitForUpdate(uiView);
       });
 
-      afterEach(() => {
-        others.forEach((other) => other.dispose());
-      });
-
-      it('settles after one more request', async () => {
+      it('costs no request', async () => {
         const other = await routerAt('other');
         const before = provider.requests;
 
         provider.setValue(other);
 
-        expect(provider.requests).toBe(before + 1);
+        expect(provider.requests).toBe(before);
+        expect(provider.subscriberCount).toBe(1);
         expect(uiView.uiRouter).toBe(other);
       });
 
@@ -300,8 +413,11 @@ describe('lit-ui-router/context with @lit/context', () => {
 
       it('takes a second swap, and a swap back', async () => {
         const other = await routerAt('other');
+        const third = await routerAt('third');
+        const before = provider.requests;
+
         provider.setValue(other);
-        provider.setValue(await routerAt('third'));
+        provider.setValue(third);
         await waitForUpdate(uiView);
 
         expect(getByRole(uiView, 'heading', { name: 'Third' })).toBeInstanceOf(
@@ -316,7 +432,7 @@ describe('lit-ui-router/context with @lit/context', () => {
           HTMLElement,
         );
         expect(provider.subscriberCount).toBe(1);
-        expect(provider.requests).toBeLessThan(BoundedProvider.bound);
+        expect(provider.requests).toBe(before);
       });
 
       it('reaches a nested <ui-view> on every swap', async () => {
@@ -326,6 +442,7 @@ describe('lit-ui-router/context with @lit/context', () => {
         await waitForUpdate(nested);
         const other = await routerAt('other');
         const third = await routerAt('third');
+        const before = provider.requests;
 
         provider.setValue(other);
 
@@ -334,6 +451,331 @@ describe('lit-ui-router/context with @lit/context', () => {
         provider.setValue(third);
 
         expect(nested.uiRouter).toBe(third);
+        // the nested view subscribes to its parent view, never to the provider
+        expect(provider.requests).toBe(before);
+        expect(provider.subscriberCount).toBe(1);
+      });
+
+      it('reaches sibling views with one subscription each', async () => {
+        const sibling = document.createElement('ui-view');
+        host.appendChild(sibling);
+        await waitForUpdate(sibling);
+        const other = await routerAt('other');
+        const before = provider.requests;
+
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(other);
+        expect(sibling.uiRouter).toBe(other);
+        expect(provider.requests).toBe(before);
+        expect(provider.subscriberCount).toBe(2);
+      });
+
+      it('keeps its router and its subscription through setValue(undefined)', async () => {
+        const before = provider.requests;
+
+        provider.empty();
+
+        expect(provider.requests).toBe(before);
+        expect(provider.subscriberCount).toBe(1);
+        expect(uiView.uiRouter).toBe(router);
+
+        const other = await routerAt('other');
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(other);
+        expect(provider.requests).toBe(before);
+      });
+
+      it.each(['before', 'after'] as const)(
+        'settles on the router a subscriber %s it sets during delivery',
+        async (position) => {
+          const other = await routerAt('other');
+          const third = await routerAt('third');
+
+          const subscribeReentrant = () =>
+            requestRouter(host.appendChild(document.createElement('div')), {
+              subscribe: true,
+              callback: (value) => {
+                if (value === other) {
+                  provider.setValue(third);
+                }
+              },
+            });
+
+          if (position === 'before') {
+            uiView.remove();
+            subscribeReentrant();
+            host.appendChild(uiView);
+            await waitForUpdate(uiView);
+          } else {
+            subscribeReentrant();
+          }
+
+          const before = provider.requests;
+
+          provider.setValue(other);
+
+          expect(uiView.uiRouter).toBe(third);
+          expect(other.viewService.available()).toEqual([]);
+          expect(provider.requests).toBe(before);
+          expect(provider.subscriberCount).toBe(2);
+        },
+      );
+
+      it('settles on the router set while it registers with another', async () => {
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+
+        const register = other.viewService.registerUIView.bind(
+          other.viewService,
+        );
+
+        other.viewService.registerUIView = (view) => {
+          const deregister = register(view);
+          provider.setValue(third);
+
+          return deregister;
+        };
+
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(third);
+        expect(other.viewService.available()).toEqual([]);
+        expect(third.viewService.available()).toHaveLength(1);
+
+        uiView.remove();
+
+        expect(third.viewService.available()).toEqual([]);
+      });
+
+      it('registers nothing when its own seek detaches it', () => {
+        const late = document.createElement('ui-view');
+        host.addEventListener('context-request', () => late.remove(), {
+          capture: true,
+          once: true,
+        });
+
+        host.appendChild(late);
+
+        expect(late.isConnected).toBe(false);
+        expect(router.viewService.available()).toHaveLength(1);
+      });
+
+      it('subscribes once more on reconnect, then follows a swap', async () => {
+        uiView.remove();
+
+        expect(provider.subscriberCount).toBe(0);
+
+        const reconnecting = provider.requests;
+        host.appendChild(uiView);
+        await waitForUpdate(uiView);
+
+        expect(provider.requests).toBe(reconnecting + 1);
+        expect(provider.subscriberCount).toBe(1);
+
+        const other = await routerAt('other');
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(other);
+        expect(provider.requests).toBe(reconnecting + 1);
+        expect(provider.subscriberCount).toBe(1);
+      });
+
+      describe('a subscriber inside the view', () => {
+        it('hands a ContextConsumer every swap, until it disconnects', async () => {
+          const subscriber = document.createElement(
+            'test-lit-context-subscriber',
+          );
+
+          uiView.appendChild(subscriber);
+          await waitForUpdate(subscriber);
+          const other = await routerAt('other');
+          const third = await routerAt('third');
+
+          provider.setValue(other);
+          provider.setValue(third);
+
+          expect(subscriber.calls.map(([value]) => value)).toEqual([
+            router,
+            other,
+            third,
+          ]);
+
+          subscriber.remove();
+          provider.setValue(other);
+
+          expect(subscriber.calls).toHaveLength(3);
+        });
+
+        it('hands a TransitionController every swap', async () => {
+          const transitions = document.createElement(
+            'test-lit-context-transitions',
+          );
+
+          uiView.appendChild(transitions);
+          await waitForUpdate(transitions);
+          const other = await routerAt('other');
+          const third = await routerAt('third');
+
+          provider.setValue(other);
+
+          expect(transitions.transitions.router).toBe(other);
+
+          provider.setValue(third);
+
+          expect(transitions.transitions.router).toBe(third);
+        });
+      });
+
+      describe.each(callers)('%s under the provider', (_name, mount) => {
+        let follows: () => boolean;
+        let remove: () => void;
+        let first: UIRouterLit;
+
+        beforeEach(async () => {
+          uiView.remove();
+          first = await routerAt('other');
+          provider.setValue(first);
+          ({ follows, remove } = await mount(host));
+        });
+
+        it('holds one subscription and follows every swap', async () => {
+          // the same state at another url, and not the current one
+          const second = createTestRouter([{ name: 'other', url: '/second' }]);
+          others.push(second);
+          const third = await routerAt('other');
+          const before = provider.requests;
+
+          expect(provider.subscriberCount).toBe(1);
+          expect(follows()).toBe(true);
+
+          provider.setValue(second);
+          await tick();
+
+          expect(follows()).toBe(false);
+
+          provider.setValue(third);
+          await tick();
+
+          expect(follows()).toBe(true);
+          expect(provider.requests).toBe(before);
+          expect(provider.subscriberCount).toBe(1);
+        });
+
+        it('drops its subscription on disconnect', () => {
+          remove();
+
+          expect(provider.subscriberCount).toBe(0);
+        });
+
+        it('drops its subscription on disconnect after a swap', async () => {
+          provider.setValue(await routerAt('other'));
+          remove();
+
+          expect(provider.subscriberCount).toBe(0);
+        });
+      });
+    });
+
+    describe('with no value yet', () => {
+      let host: HTMLElement;
+      let provider: BoundedProvider;
+      let uiView: HTMLElementTagNameMap['ui-view'];
+
+      beforeEach(async () => {
+        // the view asks before any router exists, which the dev build reports
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        host = document.createElement('div');
+        container.appendChild(host);
+        provider = new BoundedProvider(host, { context: routerContext });
+        uiView = document.createElement('ui-view');
+        host.appendChild(uiView);
+        await waitForUpdate(uiView);
+      });
+
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('holds one subscription, dropped on disconnect', () => {
+        expect(provider.subscriberCount).toBe(1);
+
+        uiView.remove();
+
+        expect(provider.subscriberCount).toBe(0);
+      });
+
+      it('adopts the first router without another request', async () => {
+        const before = provider.requests;
+        const other = await routerAt('other');
+
+        provider.setValue(other);
+        await waitForUpdate(uiView);
+
+        expect(provider.requests).toBe(before);
+        expect(provider.subscriberCount).toBe(1);
+        expect(getByRole(uiView, 'heading', { name: 'Other' })).toBeInstanceOf(
+          HTMLElement,
+        );
+      });
+    });
+
+    describe('mounted late under a ContextRoot', () => {
+      let root: ContextRoot;
+      let host: HTMLElement;
+      let uiView: HTMLElementTagNameMap['ui-view'];
+
+      beforeEach(async () => {
+        // the view asks before any router exists, which the dev build reports
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        root = new ContextRoot();
+        root.attach(container);
+        host = document.createElement('div');
+        container.appendChild(host);
+        uiView = document.createElement('ui-view');
+        host.appendChild(uiView);
+        await waitForUpdate(uiView);
+      });
+
+      afterEach(() => {
+        root.detach(container);
+        vi.restoreAllMocks();
+      });
+
+      /** the provider arrives after the view asked, and announces itself as a host controller would */
+      function provideLate(value: UIRouterLit): BoundedProvider {
+        const provider = new BoundedProvider(host, {
+          context: routerContext,
+          initialValue: value,
+        });
+
+        provider.hostConnected();
+
+        return provider;
+      }
+
+      it('hands the view the router with one subscription', async () => {
+        const other = await routerAt('other');
+        const provider = provideLate(other);
+        await waitForUpdate(uiView);
+
+        expect(provider.subscriberCount).toBe(1);
+        expect(getByRole(uiView, 'heading', { name: 'Other' })).toBeInstanceOf(
+          HTMLElement,
+        );
+
+        uiView.remove();
+
+        expect(provider.subscriberCount).toBe(0);
+      });
+
+      it('leaves no subscription for a view that left first', async () => {
+        uiView.remove();
+        const provider = provideLate(await routerAt('other'));
+
+        expect(provider.subscriberCount).toBe(0);
+        expect(uiView.uiRouter).toBeUndefined();
       });
     });
 
