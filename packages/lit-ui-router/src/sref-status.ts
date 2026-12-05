@@ -1,6 +1,8 @@
 import { TargetState, TransitionOptions, UIRouter } from '@uirouter/core';
 import { nothing } from 'lit';
 
+import type { ParentView } from './events.js';
+import { servedViewContext } from './scoped-view-context.js';
 import type { SrefTargetParams } from './sref-active.js';
 import {
   mergeSrefStatus,
@@ -16,6 +18,7 @@ import {
   AriaCurrentValues,
   SrefStatus,
 } from './ui-sref-active.js';
+import { viewBase } from './view-state.js';
 
 /**
  * The target bookkeeping every sref-status binding does: a named target built
@@ -34,15 +37,17 @@ export class SrefTargets {
   /** the latest params seen; `state` picks named over container mode */
   params: SrefTargetParams = {};
 
-  /** the enclosing view's state name, the default for `options.relative` */
-  relative: string | undefined;
-
   /**
-   * The relative base is not known, as in a server render, which has no
-   * enclosing view: a relative name stays unbuilt instead of throwing.
-   * {@link SrefTargets.attach} clears it.
+   * The enclosing view, read live for the default `options.relative`:
+   * `undefined` before any seek, `null` when a seek found none.
    */
-  awaitingContext = false;
+  view: ParentView | null | undefined;
+
+  /** a server render's stand-in for `view`: the served view's state name */
+  private served: string | undefined;
+
+  /** a relative name left unbuilt by the last build, its base yet to arrive */
+  private _waiting = false;
 
   /** the named target, or `null` in container mode */
   private explicit: TargetState | null = null;
@@ -52,7 +57,9 @@ export class SrefTargets {
 
   /** `params.options` over the enclosing view's `relative` default */
   options(): TransitionOptions {
-    const defaultOpts: TransitionOptions = { relative: this.relative };
+    const defaultOpts: TransitionOptions = {
+      relative: viewBase(this._router, this.view) ?? this.served,
+    };
 
     return { ...defaultOpts, ...this.params.options };
   }
@@ -62,40 +69,39 @@ export class SrefTargets {
     return this._router;
   }
 
+  /** Whether the last build left a relative name for a base that may still arrive. */
+  get waiting(): boolean {
+    return this._waiting;
+  }
+
   /** Builds against a router found on the client, or none; the caller rebuilds. */
   attach(router: UIRouter | undefined): void {
     this._router = router;
-    this.awaitingContext = false;
   }
 
-  /** (Re)builds the named target from `params`, `relative` and `router`. */
+  /** (Re)builds the named target from `params`, the view's state and `router`. */
   setExplicit(): void {
     const { state, params = {} } = this.params;
     const options = this.options();
+    // a seek that found no view lets core reject the name, as it always has
+    this._waiting =
+      !!state && this.view !== null && unresolvableRelative(state, options);
     this.explicit =
-      state &&
-      this.router &&
-      !(this.awaitingContext && unresolvableRelative(state, options))
+      state && this.router && !this._waiting
         ? this.router.stateService.target(state, params, options)
         : null;
   }
 
   /**
-   * The server path: builds the named target against a render-scoped router.
-   * Without an explicit `options.relative`, a relative name has no base there,
-   * so it stays unbuilt.
+   * A one-off status against a server render's router, relative to the view
+   * that same router is serving, leaving these targets as they were.
    */
-  seed(router: UIRouter): void {
-    this._router = router;
-    this.awaitingContext = true;
-    this.setExplicit();
-  }
-
-  /** A one-off status against a server render's router, leaving these targets as they were. */
   scopedStatus(router: UIRouter): SrefStatus | undefined {
     const targets = new SrefTargets();
     targets.params = this.params;
-    targets.seed(router);
+    targets._router = router;
+    targets.served = servedViewContext(router);
+    targets.setExplicit();
 
     return targets.status();
   }

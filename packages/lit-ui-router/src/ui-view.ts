@@ -51,7 +51,12 @@ import {
   isContextRequest,
   parentUiViewContext,
 } from './context.js';
-import { RouterSubscribers, subscribeRouter } from './router-subscription.js';
+import {
+  ContextSubscribers,
+  RouterSubscribers,
+  subscribeRouter,
+} from './router-subscription.js';
+import { viewStateContext } from './view-state.js';
 import { setViewHost } from './view-rendered.js';
 
 /** @internal */
@@ -353,6 +358,7 @@ export class UiView extends LitElement {
     }
 
     this.requestUpdate();
+    this.pushViewState();
   }
 
   @state()
@@ -429,6 +435,36 @@ export class UiView extends LitElement {
     event.callback(this, event.subscribe ? noParentViewUnsubscribe : undefined);
   };
 
+  /** Requests made while this view did not know its state, owed one call once it does. */
+  private readonly stateSubscribers = new ContextSubscribers(viewStateContext);
+
+  /** Set while this view registers with a router that replaced its placeholder. */
+  private adopting = false;
+
+  /** Whether this view renders a state for a router no provider will replace. */
+  private knowsState(): boolean {
+    return (
+      !!this.viewContext &&
+      !(this.providerSubscription && this.uiRouter === this.soughtRouter)
+    );
+  }
+
+  /** Answers a `context-request` for the view state with itself. */
+  private readonly onViewStateRequest = (event: Event) => {
+    if (!isContextRequest(event, viewStateContext) || this.passesOn(event)) {
+      return;
+    }
+
+    this.stateSubscribers.answer(event, this, !this.knowsState());
+  };
+
+  /** Tells the hosts that met this view before it knew its state; an adoption tells them after its router. */
+  private pushViewState(): void {
+    if (!this.adopting && this.knowsState()) {
+      this.stateSubscribers.deliver(this);
+    }
+  }
+
   /** @internal */
   connectedCallback(): void {
     super.connectedCallback();
@@ -441,6 +477,7 @@ export class UiView extends LitElement {
       contextRequestEventName,
       this.onParentViewContextRequest,
     );
+    this.addEventListener(contextRequestEventName, this.onViewStateRequest);
     this.setupUiView();
 
     if (this.hasUpdated) {
@@ -624,10 +661,18 @@ export class UiView extends LitElement {
       this.soughtRouter = router;
     }
 
-    this.deregisterAll();
-    this.uiRouter = router;
-    this.setupUiView();
+    this.adopting = true;
+
+    try {
+      this.deregisterAll();
+      this.uiRouter = router;
+      this.setupUiView();
+    } finally {
+      this.adopting = false;
+    }
+
     this.routerSubscribers.deliver(router);
+    this.pushViewState();
   }
 
   private deregisterAll(): void {
@@ -865,6 +910,7 @@ export class UiView extends LitElement {
       contextRequestEventName,
       this.onParentViewContextRequest,
     );
+    this.removeEventListener(contextRequestEventName, this.onViewStateRequest);
 
     this.providerSubscription?.();
     this.providerSubscription = undefined;

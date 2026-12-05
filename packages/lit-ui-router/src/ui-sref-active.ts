@@ -25,9 +25,11 @@ import {
   UiSrefTargetEvent,
   UI_SREF_TARGET_EVENT,
   UI_SREF_TARGET_REMOVED_EVENT,
+  unresolvableRelative,
 } from './sref-internals.js';
 import type { ParentView } from './events.js';
 import { UiView } from './ui-view.js';
+import { awaitViewState, viewBase } from './view-state.js';
 
 export {
   /**
@@ -228,7 +230,25 @@ export class UiSrefActiveDirective extends AsyncDirective {
   /** @internal */
   seekParentView(): void {
     this.parentView = UiView.seekParentView(this.element!);
+    this._unsubscribeView = awaitViewState(
+      this.element!,
+      this.parentView,
+      this.onViewKnown,
+    );
   }
+
+  /** drops the wait for the enclosing view's state */
+  private _unsubscribeView: deregisterFn | undefined;
+
+  /** the explicit target is left out until the enclosing view knows its state */
+  private waiting = false;
+
+  /** The enclosing view learned its state: build the target that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this.waiting) return;
+    this.setExplicit(this.uiRouter!);
+    this.onStatesChanged();
+  };
 
   /** classes applied while any target is active */
   activeClasses: string[] = [];
@@ -435,7 +455,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
   /** @internal */
   getOptions(): TransitionOptions {
     const defaultOpts: TransitionOptions = {
-      relative: this.parentView?.viewContext?.name,
+      relative: viewBase(this.uiRouter, this.parentView),
     };
 
     return { ...defaultOpts, ...this.options };
@@ -532,7 +552,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
     } else if (this.state) {
       // no router: no target to resolve, and the update that follows reports it
       if (this.uiRouter) {
-        this.targetStates.add(this.explicitTarget(this.uiRouter, this.state));
+        this.setExplicit(this.uiRouter);
       }
     } else {
       this.element!.addEventListener(
@@ -569,8 +589,18 @@ export class UiSrefActiveDirective extends AsyncDirective {
     this._firstUpdated = true;
   }
 
-  private explicitTarget(router: UIRouterLit, state: string): TargetState {
-    return router.stateService.target(state, this.params, this.getOptions());
+  /** Replaces the explicit target; a relative one whose base may still arrive is left out. */
+  private setExplicit(router: UIRouterLit): void {
+    const state = this.state!;
+    const options = this.getOptions();
+    this.targetStates.clear();
+    this.waiting = !!this.parentView && unresolvableRelative(state, options);
+
+    if (!this.waiting) {
+      this.targetStates.add(
+        router.stateService.target(state, this.params, options),
+      );
+    }
   }
 
   private watch(router: UIRouterLit): void {
@@ -599,8 +629,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
     this.uiRouter = router;
 
     if (!this._lastTargetStates && this.state) {
-      this.targetStates.clear();
-      this.targetStates.add(this.explicitTarget(router, this.state));
+      this.setExplicit(router);
     }
 
     this.watch(router);
@@ -614,6 +643,8 @@ export class UiSrefActiveDirective extends AsyncDirective {
     this.unwatch();
     this._unsubscribeRouter?.();
     this._unsubscribeRouter = undefined;
+    this._unsubscribeView?.();
+    this._unsubscribeView = undefined;
 
     if (!this.element) {
       return;

@@ -17,8 +17,10 @@ import {
   srefTransitionOptions,
   uiSrefTargetEvent,
   uiSrefTargetRemovedEvent,
+  unresolvableRelative,
 } from './sref-internals.js';
 import type { UiSrefElement } from './sref-internals.js';
+import { awaitViewState } from './view-state.js';
 
 export {
   /**
@@ -201,7 +203,7 @@ export class UiSrefDirective extends AsyncDirective {
 
   /** the transition options with `relative` defaulted to the enclosing view */
   getOptions(opts: TransitionOptions = this.options): TransitionOptions {
-    return srefTransitionOptions(this.parentView, opts);
+    return srefTransitionOptions(this.parentView, opts, this.uiRouter);
   }
 
   /** @internal */
@@ -225,12 +227,19 @@ export class UiSrefDirective extends AsyncDirective {
       return noChange;
     }
 
-    const targetState = $state.target(state, params, this.getOptions(options));
+    const opts = this.getOptions(options);
+
+    // the enclosing view does not know its state yet: leave the element as it stands
+    if (this.parentView && unresolvableRelative(state, opts)) {
+      return noChange;
+    }
+
+    const targetState = $state.target(state, params, opts);
     const targetChanged = !sameTarget(this.targetState, targetState);
     this.element.targetState = this.targetState = targetState;
 
     // core returns null from href() for a state whose navigable has no url
-    this.href = $state.href(state, params, this.getOptions(options));
+    this.href = $state.href(state, params, opts);
 
     if (this.shouldAssignHref()) {
       if (this.href !== this.element.getAttribute('href')) {
@@ -334,7 +343,15 @@ export class UiSrefDirective extends AsyncDirective {
   /** @internal */
   seekParentView(): void {
     this.parentView = UiView.seekParentView(this.element!);
+    this._unsubscribeView = awaitViewState(
+      this.element!,
+      this.parentView,
+      this.doRender,
+    );
   }
+
+  /** drops the wait for the enclosing view's state */
+  private _unsubscribeView: (() => void) | undefined;
 
   /** @internal */
   disconnected(): void {
@@ -350,6 +367,8 @@ export class UiSrefDirective extends AsyncDirective {
     this.unsubscribe = undefined;
     this._unsubscribeRouter?.();
     this._unsubscribeRouter = undefined;
+    this._unsubscribeView?.();
+    this._unsubscribeView = undefined;
     // re-arming is what `reconnected` does; without this it would no-op
     this._firstUpdated = false;
   }
@@ -387,7 +406,11 @@ export class UiSrefDirective extends AsyncDirective {
     }
 
     // SAFETY: `currentTarget` is the link element this listener was added to
-    if (clickBelongsToBrowser(event, event.currentTarget as Element)) {
+    if (
+      clickBelongsToBrowser(event, event.currentTarget as Element) ||
+      // waiting on the view's state: the href as it stands is the link
+      unresolvableRelative(state, options)
+    ) {
       return;
     }
 

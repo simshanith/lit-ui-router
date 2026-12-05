@@ -13,6 +13,7 @@ import { provideRouter, withRouterSync } from '../context.js';
 import { srefActiveClass, srefAriaCurrent } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import { SrefStatusController } from '../sref-status-controller.js';
+import { viewContextSlot } from '../scoped-view-context.js';
 
 // @lit-labs/ssr's root event target: what `provideRouter` serves elements from.
 // SAFETY: the @lit-labs/ssr DOM shim installs `litServerRoot` on globalThis
@@ -576,17 +577,109 @@ describe('a sticky host read across prerendered paths', () => {
     expect(host.status.status).toBeUndefined();
   });
 
-  it('throws on an explicit-router relative name built outside a server render, as before', async () => {
+  it('builds no explicit-router relative name before its host connects to a view', async () => {
     const router = await booksRouter();
 
+    const host = new (class extends LitElement {
+      readonly status = new SrefStatusController(this, {
+        state: '.detail',
+        router,
+      });
+    })();
+
+    expect(host.status.status).toBeUndefined();
+    expect(host.status.router).toBe(router);
+  });
+});
+
+/** Runs `run` as a served `<ui-view>` for `state` would, marking `router` as lit-ui-router-ssr does. */
+const serving = <T>(router: UIRouterLit, state: string, run: () => T): T => {
+  // SAFETY: the slot is an optional member `UIRouter` does not declare
+  const slot = router as { [viewContextSlot]?: string };
+  slot[viewContextSlot] = state;
+
+  try {
+    return withRouterSync(router, run);
+  } finally {
+    delete slot[viewContextSlot];
+  }
+};
+
+/** A relative name with params, as a routed `books` class would watch it. */
+class ServedDetailLink extends LitElement {
+  readonly detail = new SrefStatusController(this, {
+    state: '.detail',
+    params: { id: '7' },
+  });
+
+  override render(): TemplateResult {
+    return html`<a
+      href=${srefHref('.detail', { id: '7' })}
+      class=${classMap({ active: this.detail.active })}
+      aria-current=${this.detail.ariaCurrent()}
+      >Detail</a
+    >`;
+  }
+}
+
+customElements.define('served-detail-link', ServedDetailLink);
+
+describe('relative state names inside a served view', () => {
+  it('resolves a discovering controller against the served state', async () => {
+    const router = await booksRouter();
+
+    const out = serving(router, 'books', () =>
+      emit(html`<served-detail-link></served-detail-link>`),
+    );
+
+    const link = getByRole(shadowOf(out, 'served-detail-link'), 'link', {
+      name: 'Detail',
+      current: 'page',
+    });
+
+    expect(link.getAttribute('href')).toBe('#/books/7');
+    expect([...link.classList]).toEqual(['active']);
+  });
+
+  it('resolves the sref directives against the served state', async () => {
+    const router = await booksRouter();
+
+    const out = serving(router, 'books', () =>
+      emit(navLink('.detail', { id: '7' })),
+    );
+
+    const link = getByRole(body(out), 'link', { name: '7B', current: 'page' });
+    expect(link.getAttribute('href')).toBe('#/books/7');
+    expect([...link.classList]).toEqual(['nav', 'active', 'exact']);
+  });
+
+  it('derives each read and keeps nothing once the view closes', async () => {
+    const router = await booksRouter();
+    const { detail } = new ServedDetailLink();
+
+    expect(serving(router, 'books', () => detail.exact)).toBe(true);
+    expect(withRouterSync(router, () => detail.status)).toBeUndefined();
+    expect(detail.status).toBeUndefined();
+  });
+
+  it("reads a bound router's own served view, never the scoped router's", async () => {
+    const bound = await booksRouter();
+    const scoped = await booksRouter();
+
+    const host = new (class extends LitElement {
+      readonly status = new SrefStatusController(this, {
+        state: '.detail',
+        params: { id: '7' },
+        router: bound,
+      });
+    })();
+
+    expect(serving(scoped, 'books', () => host.status.status)).toBeUndefined();
+    expect(serving(scoped, 'books', () => host.status.exact)).toBe(false);
     expect(
-      () =>
-        new (class extends LitElement {
-          readonly status = new SrefStatusController(this, {
-            state: '.detail',
-            router,
-          });
-        })(),
-    ).toThrow("No reference point given for path '.detail'");
+      serving(bound, 'books', () =>
+        withRouterSync(scoped, () => host.status.exact),
+      ),
+    ).toBe(true);
   });
 });

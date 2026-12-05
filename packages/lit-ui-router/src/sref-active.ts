@@ -28,6 +28,7 @@ import {
 } from './ui-sref-active.js';
 import type { ParentView } from './events.js';
 import { UiView } from './ui-view.js';
+import { awaitViewState } from './view-state.js';
 
 /**
  * Which state an attribute-part active directive watches. Name a state, or
@@ -139,8 +140,7 @@ export abstract class SrefStatusDirective<
 
     if (!router) return this.status;
     this.targets.params = params;
-    this.targets.seed(router);
-    this.status = this.targets.status();
+    this.status = this.targets.scopedStatus(router);
 
     return this.status;
   }
@@ -188,8 +188,11 @@ export abstract class SrefStatusDirective<
     }
 
     this.parentView = UiView.seekParentView(element);
+    this.targets.view = this.parentView;
+    this._deregister.push(
+      awaitViewState(element, this.parentView, this.onViewKnown),
+    );
     this.targets.attach(this.uiRouter);
-    this.targets.relative = this.parentView?.viewContext?.name;
     this.targets.setExplicit();
 
     // listened for in named mode too: a re-render may drop the name
@@ -254,6 +257,13 @@ export abstract class SrefStatusDirective<
     this.refresh();
   };
 
+  /** The enclosing view learned its state: build the name that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this.targets.waiting) return;
+    this.targets.setExplicit();
+    this.refresh();
+  };
+
   /** @internal */
   onUiSrefTargetEvent = (event: UiSrefTargetEvent): void => {
     this.targets.onLink(event);
@@ -314,6 +324,7 @@ export abstract class SrefStatusDirective<
   /** @internal */
   disconnected(): void {
     this.unwatch();
+    this.targets.view = undefined;
     this._deregister.forEach((deregister) => deregister());
     this._deregister = [];
     this._firstUpdated = false;

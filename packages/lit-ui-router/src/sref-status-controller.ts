@@ -18,6 +18,7 @@ import {
   SrefStatus,
 } from './ui-sref-active.js';
 import { UiView } from './ui-view.js';
+import { awaitViewState } from './view-state.js';
 
 /** @internal */
 type DeregisterFn = () => void;
@@ -39,14 +40,20 @@ export interface SrefStatusControllerOptions extends SrefTargetParams {
    *
    * Passing it explicitly also moves the first status computation into the
    * constructor, so the status is there for the very first render and needs
-   * no DOM.
+   * no DOM. A relative `state` still waits for the host's view.
    *
    * Without it, a host that is not connected — as under `@lit-labs/ssr`,
    * which never connects one — reads its status from the router the enclosing
    * `withRouterSync` scoped, afresh on every read and without keeping it, so
-   * the server writes the status the client computes on connect. The server
-   * has no enclosing view to resolve a relative `state` against: pass
-   * `options.relative`, or the server leaves the status off.
+   * the server writes the status the client computes on connect.
+   *
+   * A relative `state` resolves against the state of the enclosing
+   * `<ui-view>`, for the router that view renders for. On the server that is
+   * the view `lit-ui-router-ssr` is serving; with none, pass
+   * `options.relative`, or the server leaves the status off. On the client, a
+   * view that does not know its state yet leaves the status `undefined` and
+   * tells the host once it does. Outside any `<ui-view>`, a relative `state`
+   * throws on connect, as core does.
    *
    * The client computes on connect, before lit hydrates the host, and
    * hydration keeps the served attributes. A host the client boots into
@@ -201,10 +208,8 @@ export class SrefStatusController implements ReactiveController {
     host.addController(this);
 
     if (options.router) {
-      // no DOM needed: the target and its status are known already
+      // no DOM needed: the target and its status are known already, unless a relative name waits for the host's view
       this.targets.attach(options.router);
-      // a server render has no view to resolve a relative name against
-      this.targets.awaitingContext = !!getScopedRouter();
       this.targets.setExplicit();
       this.compute();
     }
@@ -303,10 +308,7 @@ export class SrefStatusController implements ReactiveController {
     const { host } = this;
     this.connected = true;
 
-    if (this.options.router) {
-      // clears a server render's hold on relative names
-      this.targets.attach(this.options.router);
-    } else {
+    if (!this.options.router) {
       const { router, unsubscribe } = subscribeRouter(
         host,
         this.onRouterReplaced,
@@ -319,7 +321,10 @@ export class SrefStatusController implements ReactiveController {
       }
     }
 
-    this.targets.relative = UiView.seekParentView(host)?.viewContext?.name;
+    // sought once per connection and read live from then on
+    const view = UiView.seekParentView(host);
+    this.targets.view = view;
+    this.deregisterFns.push(awaitViewState(host, view, this.onViewKnown));
     this.targets.setExplicit();
 
     // links announce themselves from inside the render root, if there is one;
@@ -367,6 +372,7 @@ export class SrefStatusController implements ReactiveController {
   /** @internal */
   hostDisconnected(): void {
     this.connected = false;
+    this.targets.view = undefined;
     this.unwatch();
 
     while (this.deregisterFns.length) {
@@ -401,9 +407,15 @@ export class SrefStatusController implements ReactiveController {
   private readonly onRouterReplaced = (router: UIRouter): void => {
     this.unwatch();
     this.targets.attach(router);
-    this.targets.relative = UiView.seekParentView(this.host)?.viewContext?.name;
     this.targets.rebuild();
     this.watch(router);
+    this.refresh();
+  };
+
+  /** The enclosing view learned its state: build the name that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this.targets.waiting) return;
+    this.targets.setExplicit();
     this.refresh();
   };
 
