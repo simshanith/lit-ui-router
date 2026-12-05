@@ -1,18 +1,31 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { getByText } from '@testing-library/dom';
+import { ContextProvider } from '@lit/context';
+import { memoryLocationPlugin } from '@uirouter/core';
 import { html, LitElement, nothing } from 'lit';
 import type { TemplateResult } from 'lit';
-import { customElement } from 'lit/decorators.js';
+import { customElement, property } from 'lit/decorators.js';
+import { cache } from 'lit/directives/cache.js';
 
+import {
+  isContextRequest,
+  provideRouter,
+  requestContext,
+  routerContext,
+} from '../context.js';
 import { UIRouterLit } from '../core.js';
+import type { ParentView } from '../events.js';
 import { LitStateDeclaration } from '../interface.js';
 import { srefActiveClass, srefAriaCurrent } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import { SrefStatusController } from '../sref-status-controller.js';
+import { SrefTargets } from '../sref-status.js';
 import { uiSref } from '../ui-sref.js';
 import { uiSrefActive } from '../ui-sref-active.js';
 import { UIRouterLitElement } from '../ui-router.js';
 import { UiView } from '../ui-view.js';
+import { srefTransitionOptions } from '../sref-internals.js';
+import { viewStateContext } from '../view-state.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
 import { appendParentFirst } from '@tools/happy-dom/append.ts';
@@ -106,19 +119,37 @@ interface Served<T> {
   host: T;
 }
 
+/** A host parsed into a view, as {@link parseInto} leaves it. */
+type Parsed<T> = Omit<Served<T>, 'routerEl'>;
+
 const serve = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
+  viewName?: string,
 ): Served<HTMLElementTagNameMap[K]> => {
   const routerEl = document.createElement('ui-router');
   document.body.append(routerEl);
+  const { view, host } = parseInto(routerEl, tag, viewName);
+
+  return { routerEl, view, host };
+};
+
+/** Parses a host into a fresh `<ui-view>` under `parent`, ahead of the view's first state. */
+const parseInto = <K extends keyof HTMLElementTagNameMap>(
+  parent: Element,
+  tag: K,
+  viewName?: string,
+): Parsed<HTMLElementTagNameMap[K]> => {
   const view = document.createElement('ui-view');
+
+  if (viewName) view.name = viewName;
+
   view.append(document.createComment('lit-part'));
   const wrapper = document.createElement('div');
   const host = document.createElement(tag);
   wrapper.append(host);
-  appendParentFirst(routerEl, view, wrapper);
+  appendParentFirst(parent, view, wrapper);
 
-  return { routerEl, view, host };
+  return { view, host };
 };
 
 /**
@@ -243,16 +274,50 @@ describe('a view that adopts a router already settled', () => {
     expect(getByText(host, 'Leaf').getAttribute('aria-current')).toBe('page');
   });
 
-  it('pushes the state once: a later state of the view reaches no host', async () => {
+  it('pushes the state once: a later state of the view reaches no subscriber', async () => {
     const { routerEl, host } = serve('view-state-relative');
+    const seen: (string | undefined)[] = [];
+
+    requestContext(host, viewStateContext, {
+      subscribe: true,
+      callback: (view) => seen.push(view.viewContext?.name),
+    });
+
     await boot('settled', routerEl, router);
-
     await routerGo(router, 'other');
+    await tick();
 
-    expect(host.leaf.targetStates.map((target) => target.name())).toEqual([
-      'rel.leaf',
-    ]);
-    expect(host.leaf.exact).toBe(false);
+    expect(seen).toEqual([undefined, 'rel']);
+  });
+
+  it('re-renders a waiting srefHref and uiSref once, and asks nothing for an absolute name', async () => {
+    const { routerEl, host } = serve('view-state-href-counts');
+    const asked: string[] = [];
+
+    const onRequest = (event: Event): void => {
+      if (isContextRequest(event, viewStateContext)) {
+        // SAFETY: a context-request is dispatched from the element that asks
+        asked.push((event.target as Element).textContent);
+      }
+    };
+
+    document.addEventListener('context-request', onRequest, true);
+    const href = router.stateService.href.bind(router.stateService);
+    const hrefs: unknown[] = [];
+
+    router.stateService.href = (state, ...rest) => {
+      hrefs.push(state);
+
+      return href(state, ...rest);
+    };
+
+    await boot('settled', routerEl, router);
+    document.removeEventListener('context-request', onRequest, true);
+
+    expect(getByText(host, 'Relative').getAttribute('href')).toBe('#/rel/leaf');
+    expect(getByText(host, 'Element').getAttribute('href')).toBe('#/rel/leaf');
+    expect(asked.sort()).toEqual(['Element', 'Relative']);
+    expect(hrefs.filter((state) => state === '.leaf')).toHaveLength(2);
   });
 });
 
@@ -335,41 +400,53 @@ describe('a view that never learns its state', () => {
   });
 });
 
-/** A routed class watching `.leaf` relative to its own state, recording when it is replaced. */
+/** What an outgoing host showed on one of its renders. */
+interface OutgoingRender {
+  connected: boolean;
+  href: string | null;
+  sref: string | null;
+  targets: string[];
+}
+
+/** A routed class watching `.leaf` relative to its own state, recording each render's links and targets. */
 @customElement('view-state-outgoing')
 class OutgoingHost extends LitElement {
-  static last?: OutgoingHost;
+  static renders: OutgoingRender[] = [];
 
   readonly leaf = new SrefStatusController(this, { state: '.leaf' });
-
-  constructor() {
-    super();
-    OutgoingHost.last = this;
-  }
 
   override createRenderRoot(): this {
     return this;
   }
 
   override render(): TemplateResult {
-    return html`<a href=${srefHref('.leaf')}>Out</a>`;
+    return html`<a
+        href=${srefHref('.leaf')}
+        class=${srefActiveClass({ state: '.leaf', activeClasses: ['active'] })}
+        aria-current=${srefAriaCurrent({ state: '.leaf' })}
+        >Out</a
+      ><a ${uiSref('.leaf', {}, { assignHref: 'auto' })}>Sref</a>`;
+  }
+
+  override updated(): void {
+    OutgoingHost.renders.push({
+      connected: this.isConnected,
+      href: getByText(this, 'Out').getAttribute('href'),
+      sref: getByText(this, 'Sref').getAttribute('href'),
+      targets: this.leaf.targetStates.map((target) => target.name()),
+    });
   }
 }
 
-/** The class that replaces it, reading the outgoing host while both stand. */
+/** The class that replaces it, re-rendering the outgoing host while both stand. */
 @customElement('view-state-incoming')
 class IncomingHost extends LitElement {
-  static seen?: { connected: boolean; targets: string[]; href: string | null };
+  static outgoing?: OutgoingHost;
 
   override connectedCallback(): void {
     super.connectedCallback();
-    const outgoing = OutgoingHost.last!;
-
-    IncomingHost.seen = {
-      connected: outgoing.isConnected,
-      targets: outgoing.leaf.targetStates.map((target) => target.name()),
-      href: outgoing.querySelector('a')!.getAttribute('href'),
-    };
+    IncomingHost.outgoing = document.querySelector('view-state-outgoing')!;
+    IncomingHost.outgoing.requestUpdate();
   }
 }
 
@@ -383,21 +460,66 @@ describe('a class swap', () => {
       { name: 'p.b.leaf', url: '/leaf' },
     ]);
 
+    OutgoingHost.renders = [];
     const routerEl = document.createElement('ui-router');
     routerEl.uiRouter = swap;
     routerEl.append(document.createElement('ui-view'));
     document.body.append(routerEl);
-    await routerGo(swap, 'p.a');
+    await routerGo(swap, 'p.a.leaf');
+    await tick();
+    const served = OutgoingHost.renders.length;
+
+    await routerGo(swap, 'p.b.leaf');
+    await IncomingHost.outgoing?.updateComplete;
     await tick();
 
-    await routerGo(swap, 'p.b');
-    await tick();
+    const during = OutgoingHost.renders
+      .slice(served)
+      .filter((seen) => seen.connected);
 
-    expect(IncomingHost.seen).toEqual({
-      connected: true,
-      targets: ['p.a.leaf'],
-      href: '#/p/a/leaf',
-    });
+    expect(during.length).toBeGreaterThan(0);
+
+    for (const seen of during) {
+      expect(seen).toEqual({
+        connected: true,
+        href: '#/p/a/leaf',
+        sref: '#/p/a/leaf',
+        targets: ['p.a.leaf'],
+      });
+    }
+
+    swap.dispose();
+  });
+
+  it("keeps a status directive's or controller's base until the next connection", () => {
+    const swap = createTestRouter([
+      { name: 'p', url: '/p' },
+      { name: 'p.a', url: '/a' },
+      { name: 'p.a.leaf', url: '/leaf' },
+      { name: 'p.b', url: '/b' },
+      { name: 'p.b.leaf', url: '/leaf' },
+    ]);
+
+    const context = (name: string) => swap.stateRegistry.matcher.find(name);
+    const view = { fqn: 'v', viewContext: context('p.a'), uiRouter: swap };
+    const targets = new SrefTargets();
+    targets.params = { state: '.leaf' };
+    targets.attach(swap);
+    targets.connect(view);
+    targets.setExplicit();
+    const names = (): string[] => targets.list().map((target) => target.name());
+
+    expect(names()).toEqual(['p.a.leaf']);
+
+    view.viewContext = context('p.b');
+    targets.rebuild();
+
+    expect(names()).toEqual(['p.a.leaf']);
+
+    targets.connect(view);
+    targets.setExplicit();
+
+    expect(names()).toEqual(['p.b.leaf']);
     swap.dispose();
   });
 });
@@ -478,8 +600,383 @@ describe('a relative name outside any view', () => {
   });
 });
 
+/** Named consumers of `.missing` beside an unrelated link, which none of them may count. */
+@customElement('view-state-named')
+class NamedHost extends LitElement {
+  readonly missing = new SrefStatusController(this, { state: '.missing' });
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<span
+      class=${srefActiveClass({ state: '.missing', activeClasses: ['active'] })}
+      aria-current=${srefAriaCurrent({ state: '.missing' })}
+      >Missing <a href=${srefHref('other')}>Other</a></span
+    >`;
+  }
+}
+
+describe('a named consumer waiting on its view', () => {
+  it('counts none of the links it encloses', async () => {
+    await routerGo(router, 'other');
+    const routerEl = document.createElement('ui-router');
+    routerEl.uiRouter = router;
+    document.body.append(routerEl);
+    // `other` fills no `side` view, so this one never learns a state
+    const { view, host } = parseInto(routerEl, 'view-state-named', 'side');
+    await tick();
+    await tick();
+    await host.updateComplete;
+
+    expect(view.viewContext).toBeUndefined();
+    const missing = getByText(host, /^Missing/);
+
+    expect(getByText(host, 'Other').getAttribute('href')).toBe('#/other');
+    expect(host.missing.status).toBeUndefined();
+    expect(host.missing.active).toBe(false);
+    expect(missing.classList.contains('active')).toBe(false);
+    expect(missing.hasAttribute('aria-current')).toBe(false);
+  });
+});
+
+/** Every consumer of `.leaf`, for the provider specs. */
+@customElement('view-state-all')
+class AllHost extends LitElement {
+  readonly leaf = new SrefStatusController(this, { state: '.leaf' });
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a
+        href=${srefHref('.leaf')}
+        class=${srefActiveClass({ state: '.leaf', activeClasses: ['active'] })}
+        aria-current=${srefAriaCurrent({ state: '.leaf' })}
+        >Attrs</a
+      ><a
+        ${uiSref('.leaf', {}, { assignHref: 'auto' })}
+        ${uiSrefActive({ activeClasses: ['active'] })}
+        >Parts</a
+      ><b aria-current=${this.leaf.ariaCurrent()}>Status</b>`;
+  }
+}
+
+/** Lets every directive run the deferred seek its first update scheduled. */
+const seeked = async (): Promise<void> => {
+  await tick();
+  await tick();
+};
+
+/** Asserts every consumer in an {@link AllHost} resolved `.leaf` against `rel` and marks it. */
+const expectAllResolved = async (host: AllHost): Promise<void> => {
+  await tick();
+  await host.updateComplete;
+
+  expect(errors).toEqual([]);
+  expect(host.leaf.exact).toBe(true);
+  expect(getByText(host, 'Status').getAttribute('aria-current')).toBe('page');
+  expect(getByText(host, 'Attrs').getAttribute('href')).toBe('#/rel/leaf');
+  expect(getByText(host, 'Attrs').classList.contains('active')).toBe(true);
+  expect(getByText(host, 'Attrs').getAttribute('aria-current')).toBe('page');
+  expect(getByText(host, 'Parts').getAttribute('href')).toBe('#/rel/leaf');
+  expect(getByText(host, 'Parts').classList.contains('active')).toBe(true);
+};
+
+describe('a view under another router provider, learning its state after the host connects', () => {
+  it('reaches every waiting consumer under a @lit/context ContextProvider', async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    new ContextProvider(root, { context: routerContext, initialValue: router });
+    const { host } = parseInto(root, 'view-state-all');
+    await seeked();
+
+    await routerGo(router, 'rel.leaf');
+    await expectAllResolved(host);
+  });
+
+  it("reaches every waiting consumer under lit-ui-router/context's provideRouter", async () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    provideRouter(root, router);
+    const { host } = parseInto(root, 'view-state-all');
+    await seeked();
+
+    await routerGo(router, 'rel.leaf');
+    await expectAllResolved(host);
+  });
+
+  it("reaches every waiting consumer under the router a <ui-router> minted, used as the app's", async () => {
+    const routerEl = document.createElement('ui-router');
+    document.body.append(routerEl);
+    const { host } = parseInto(routerEl, 'view-state-all');
+    await seeked();
+    const minted = routerEl.uiRouter!;
+    router.dispose();
+    router = minted;
+    minted.plugin(memoryLocationPlugin);
+    states().forEach((state) => minted.stateRegistry.register(state));
+
+    await routerGo(minted, 'rel.leaf');
+    await expectAllResolved(host);
+  });
+
+  it('reaches a controller given options.router once its view moves onto that router', async () => {
+    const first = createTestRouter(states());
+    await routerGo(first, 'rel');
+    const root = document.createElement('div');
+    document.body.append(root);
+
+    const replacing = new Set<
+      (value: UIRouterLit, unsubscribe: () => void) => void
+    >();
+
+    let current = first;
+
+    // a provider that replaces its router once, calling back the subscribers it had
+    root.addEventListener('context-request', (event) => {
+      if (!isContextRequest(event, routerContext)) return;
+      event.stopImmediatePropagation();
+      const { callback } = event;
+
+      if (event.subscribe) {
+        replacing.add(callback);
+        callback(current, () => replacing.delete(callback));
+      } else {
+        callback(current);
+      }
+    });
+
+    const view = document.createElement('ui-view');
+    root.append(view);
+    await view.updateComplete;
+    await tick();
+
+    expect(view.viewContext?.name).toBe('rel');
+
+    explicitRouter = router;
+    const host = document.createElement('view-state-relative');
+    view.append(host);
+    await host.updateComplete;
+
+    expect(host.leaf.status).toBeUndefined();
+
+    await routerGo(router, 'rel.leaf');
+    current = router;
+
+    for (const callback of [...replacing]) callback(router, () => {});
+
+    await tick();
+    await host.updateComplete;
+
+    expect(view.uiRouter).toBe(router);
+    expect(errors).toEqual([]);
+    expect(host.leaf.exact).toBe(true);
+    expect(getByText(host, 'Leaf').getAttribute('aria-current')).toBe('page');
+    first.dispose();
+  });
+});
+
+/** A relative srefActiveClass and srefAriaCurrent that `cache()` can take away and give back. */
+@customElement('view-state-cached')
+class CachedHost extends LitElement {
+  @property({ type: Boolean }) shown = true;
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`${cache(
+      this.shown
+        ? html`<a
+            class=${srefActiveClass({
+              state: '.leaf',
+              activeClasses: ['active'],
+            })}
+            aria-current=${srefAriaCurrent({ state: '.leaf' })}
+            >Cached</a
+          >`
+        : html`<p>Away</p>`,
+    )}`;
+  }
+}
+
+describe('a relative status directive cache() gives back', () => {
+  it('keeps its status on the restoring render, before the re-seek', async () => {
+    const cached = createTestRouter([
+      { name: 'c', url: '/c', component: CachedHost },
+      { name: 'c.leaf', url: '/leaf' },
+    ]);
+
+    const routerEl = document.createElement('ui-router');
+    routerEl.uiRouter = cached;
+    routerEl.append(document.createElement('ui-view'));
+    document.body.append(routerEl);
+    await routerGo(cached, 'c.leaf');
+    await tick();
+    const host = routerEl.querySelector('view-state-cached')!;
+    const link = getByText(host, 'Cached');
+
+    expect(link.classList.contains('active')).toBe(true);
+
+    const flashes: string[] = [];
+
+    const observer = new MutationObserver(() => {
+      if (!link.isConnected) return;
+
+      if (!link.classList.contains('active')) flashes.push('class');
+
+      if (!link.hasAttribute('aria-current')) flashes.push('aria-current');
+    });
+
+    observer.observe(link, { attributes: true });
+    host.shown = false;
+    await host.updateComplete;
+    host.shown = true;
+    await host.updateComplete;
+
+    expect(link.isConnected).toBe(true);
+    expect(link.classList.contains('active')).toBe(true);
+    expect(link.getAttribute('aria-current')).toBe('page');
+
+    await tick();
+    observer.disconnect();
+
+    expect(flashes).toEqual([]);
+    expect(link.classList.contains('active')).toBe(true);
+    expect(link.getAttribute('aria-current')).toBe('page');
+    cached.dispose();
+  });
+});
+
+/** Names that climb: `^` to the view's parent, `^.other` to its sibling. */
+@customElement('view-state-climb')
+class ClimbHost extends LitElement {
+  readonly sibling = new SrefStatusController(this, { state: '^.b' });
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a
+        href=${srefHref('^')}
+        class=${srefActiveClass({ state: '^', activeClasses: ['active'] })}
+        aria-current=${srefAriaCurrent({ state: '^' })}
+        >Up</a
+      ><a
+        ${uiSref('^.b', {}, { assignHref: 'auto' })}
+        aria-current=${this.sibling.ariaCurrent()}
+        >Sibling</a
+      >`;
+  }
+}
+
+describe('a name that climbs from the view', () => {
+  const climbStates = (): LitStateDeclaration[] => [
+    { name: 'p', url: '/p', component: () => html`<ui-view></ui-view>` },
+    { name: 'p.a', url: '/a', component: ClimbHost },
+    { name: 'p.b', url: '/b', component: () => html`` },
+  ];
+
+  it('resolves ^ and ^.sibling against the view that renders the host', async () => {
+    const climb = createTestRouter(climbStates());
+    const routerEl = document.createElement('ui-router');
+    routerEl.uiRouter = climb;
+    routerEl.append(document.createElement('ui-view'));
+    document.body.append(routerEl);
+    await routerGo(climb, 'p.a');
+    await tick();
+    const host = routerEl.querySelector('view-state-climb')!;
+    await host.updateComplete;
+    const up = getByText(host, 'Up');
+
+    expect(errors).toEqual([]);
+    expect(up.getAttribute('href')).toBe('#/p');
+    expect(up.classList.contains('active')).toBe(true);
+    expect(up.hasAttribute('aria-current')).toBe(false);
+    expect(getByText(host, 'Sibling').getAttribute('href')).toBe('#/p/b');
+    expect(host.sibling.targetStates.map((target) => target.name())).toEqual([
+      'p.b',
+    ]);
+    expect(host.sibling.active).toBe(false);
+    climb.dispose();
+  });
+
+  it.each<Flow>(['adopted', 'late', 'settled'])(
+    'waits for a sleeping view, then resolves ^.sibling (%s)',
+    async (flow) => {
+      const { routerEl, host } = serve('view-state-climb-top');
+      await boot(flow, routerEl, router);
+      await host.updateComplete;
+
+      expect(errors).toEqual([]);
+      expect(getByText(host, 'Other').getAttribute('href')).toBe('#/other');
+      expect(host.other.targetStates.map((target) => target.name())).toEqual([
+        'other',
+      ]);
+      expect(host.other.active).toBe(false);
+    },
+  );
+});
+
+/** `^.other` from the top-level view: the sibling of `rel`. */
+@customElement('view-state-climb-top')
+class ClimbTopHost extends LitElement {
+  readonly other = new SrefStatusController(this, { state: '^.other' });
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a
+      href=${srefHref('^.other')}
+      class=${srefActiveClass({ state: '^.other', activeClasses: ['active'] })}
+      >Other</a
+    >`;
+  }
+}
+
+/** One relative srefHref, one relative uiSref and one absolute srefHref. */
+@customElement('view-state-href-counts')
+class HrefCountsHost extends LitElement {
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a href=${srefHref('.leaf')}>Relative</a
+      ><a ${uiSref('.leaf', {}, { assignHref: 'auto' })}>Element</a
+      ><a href=${srefHref('rel.leaf')}>Absolute</a>`;
+  }
+}
+
+describe('the deprecated srefTransitionOptions', () => {
+  it("defaults relative to the view's state when called with two arguments", () => {
+    // SAFETY: the function reads `viewContext.name` alone
+    const view = { fqn: 'v', viewContext: { name: 'p' } } as ParentView;
+
+    expect(srefTransitionOptions(view, { reload: true })).toEqual({
+      relative: 'p',
+      inherit: true,
+      source: 'sref',
+      reload: true,
+    });
+  });
+});
+
 declare global {
   interface HTMLElementTagNameMap {
+    'view-state-named': NamedHost;
+    'view-state-all': AllHost;
+    'view-state-cached': CachedHost;
+    'view-state-climb': ClimbHost;
+    'view-state-climb-top': ClimbTopHost;
+    'view-state-href-counts': HrefCountsHost;
     'view-state-relative': RelativeHost;
     'view-state-directives': DirectivesHost;
     'view-state-element-parts': ElementPartsHost;

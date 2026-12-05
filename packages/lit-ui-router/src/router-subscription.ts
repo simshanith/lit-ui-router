@@ -6,9 +6,9 @@ import type { ContextType, RouterContext, UnknownContext } from './context.js';
 import type { UIRouterLit } from './core.js';
 import { uiRouterContextEventName } from './events.js';
 import type { UiRouterContextEvent } from './events.js';
+import { noUnsubscribe } from './no-unsubscribe.js';
 
-/** The unsubscribe a provider hands out when its router is final: it will not call again. */
-export const noUnsubscribe = (): void => {};
+export { noUnsubscribe };
 
 /**
  * The `subscribe: true` requests a provider answered while its value was

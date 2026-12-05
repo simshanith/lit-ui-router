@@ -441,12 +441,9 @@ export class UiView extends LitElement {
   /** Set while this view registers with a router that replaced its placeholder. */
   private adopting = false;
 
-  /** Whether this view renders a state for a router no provider will replace. */
+  /** Whether this view renders a state; a placeholder router never gives it one. */
   private knowsState(): boolean {
-    return (
-      !!this.viewContext &&
-      !(this.providerSubscription && this.uiRouter === this.soughtRouter)
-    );
+    return !!this.viewContext;
   }
 
   /** Answers a `context-request` for the view state with itself. */

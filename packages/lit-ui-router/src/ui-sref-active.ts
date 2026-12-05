@@ -29,7 +29,7 @@ import {
 } from './sref-internals.js';
 import type { ParentView } from './events.js';
 import { UiView } from './ui-view.js';
-import { awaitViewState, viewBase } from './view-state.js';
+import { ViewBase } from './view-state.js';
 
 export {
   /**
@@ -230,15 +230,11 @@ export class UiSrefActiveDirective extends AsyncDirective {
   /** @internal */
   seekParentView(): void {
     this.parentView = UiView.seekParentView(this.element!);
-    this._unsubscribeView = awaitViewState(
-      this.element!,
-      this.parentView,
-      this.onViewKnown,
-    );
+    this.base.view = this.parentView;
   }
 
-  /** drops the wait for the enclosing view's state */
-  private _unsubscribeView: deregisterFn | undefined;
+  /** the enclosing view's base, kept once known, and the wait for it */
+  private readonly base = new ViewBase();
 
   /** the explicit target is left out until the enclosing view knows its state */
   private waiting = false;
@@ -461,7 +457,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
   /** @internal */
   getOptions(): TransitionOptions {
     const defaultOpts: TransitionOptions = {
-      relative: viewBase(this.uiRouter, this.parentView),
+      relative: this.base.for(this.uiRouter),
     };
 
     return { ...defaultOpts, ...this.options };
@@ -628,7 +624,9 @@ export class UiSrefActiveDirective extends AsyncDirective {
     this.targetStates.clear();
     this.waiting = !!this.parentView && unresolvableRelative(state, options);
 
-    if (!this.waiting) {
+    if (this.waiting) {
+      this.base.wait(this.element!, this.onViewKnown);
+    } else {
       this.targetStates.add(
         router.stateService.target(state, this.params, options),
       );
@@ -675,8 +673,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
     this.unwatch();
     this._unsubscribeRouter?.();
     this._unsubscribeRouter = undefined;
-    this._unsubscribeView?.();
-    this._unsubscribeView = undefined;
+    this.base.view = undefined;
 
     if (!this.element) {
       return;

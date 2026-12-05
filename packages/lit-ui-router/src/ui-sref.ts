@@ -14,13 +14,13 @@ import {
   clickBelongsToBrowser,
   isNativeLink,
   sameTarget,
-  srefTransitionOptions,
+  srefOptions,
   uiSrefTargetEvent,
   uiSrefTargetRemovedEvent,
   unresolvableRelative,
 } from './sref-internals.js';
 import type { UiSrefElement } from './sref-internals.js';
-import { awaitViewState } from './view-state.js';
+import { ViewBase } from './view-state.js';
 
 export {
   /**
@@ -203,7 +203,7 @@ export class UiSrefDirective extends AsyncDirective {
 
   /** the transition options with `relative` defaulted to the enclosing view */
   getOptions(opts: TransitionOptions = this.options): TransitionOptions {
-    return srefTransitionOptions(this.parentView, opts, this.uiRouter);
+    return srefOptions(this.base.for(this.uiRouter), opts);
   }
 
   /** @internal */
@@ -230,7 +230,9 @@ export class UiSrefDirective extends AsyncDirective {
     const opts = this.getOptions(options);
 
     // the enclosing view does not know its state yet: leave the element as it stands
-    if (this.parentView && unresolvableRelative(state, opts)) {
+    this._waiting = !!this.parentView && unresolvableRelative(state, opts);
+
+    if (this._waiting) {
       return noChange;
     }
 
@@ -322,6 +324,21 @@ export class UiSrefDirective extends AsyncDirective {
     this.uiRouter = router;
     this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
     this.doRender();
+    this.awaitView();
+  };
+
+  /** Waits for the enclosing view's state while the last render waited on it. */
+  private awaitView(): void {
+    if (this._waiting && this.element) {
+      this.base.wait(this.element, this.onViewKnown);
+    }
+  }
+
+  /** The enclosing view learned its state: render the name that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this._waiting) return;
+    this.doRender();
+    this.awaitView();
   };
 
   /**
@@ -343,15 +360,14 @@ export class UiSrefDirective extends AsyncDirective {
   /** @internal */
   seekParentView(): void {
     this.parentView = UiView.seekParentView(this.element!);
-    this._unsubscribeView = awaitViewState(
-      this.element!,
-      this.parentView,
-      this.doRender,
-    );
+    this.base.view = this.parentView;
   }
 
-  /** drops the wait for the enclosing view's state */
-  private _unsubscribeView: (() => void) | undefined;
+  /** the enclosing view's base, kept once known, and the wait for it */
+  private readonly base = new ViewBase();
+
+  /** the last render left a relative name for a base that may still arrive */
+  private _waiting = false;
 
   /** @internal */
   disconnected(): void {
@@ -367,8 +383,7 @@ export class UiSrefDirective extends AsyncDirective {
     this.unsubscribe = undefined;
     this._unsubscribeRouter?.();
     this._unsubscribeRouter = undefined;
-    this._unsubscribeView?.();
-    this._unsubscribeView = undefined;
+    this.base.view = undefined;
     // re-arming is what `reconnected` does; without this it would no-op
     this._firstUpdated = false;
   }
@@ -477,6 +492,7 @@ export class UiSrefDirective extends AsyncDirective {
     }
 
     this.doRender();
+    this.awaitView();
     this._firstUpdated = true;
   }
 }
