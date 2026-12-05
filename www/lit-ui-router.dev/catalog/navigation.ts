@@ -87,6 +87,7 @@ const GUIDES: Record<GuideTopic, NavLink[]> = {
       link: '/guides/development-builds',
     },
     { text: 'Linting', link: '/guides/linting' },
+    { text: 'Tracing Transitions', link: '/guides/tracing' },
   ],
   migration: [
     { text: 'Coming from UI-Router', link: '/guides/coming-from-ui-router' },

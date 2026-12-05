@@ -16,6 +16,7 @@ import type {
   ShelfCard,
   LightClassCard,
   NavCard,
+  LinkCard,
   RoutedCard,
   StickyCard,
   UnderscoreCard,
@@ -251,6 +252,33 @@ describe('a prerendered routed LitElement class', () => {
     expect(child.classList.contains('active')).toBe(false);
     expect(nav.getAttribute('aria-current')).toBe('page');
   });
+
+  it.each([
+    ['top-level', '/link'],
+    ['nested', '/nest/link'],
+  ])(
+    'navigates from a %s srefHref link the adopted element hydrated, and reports its target',
+    async (_where, path) => {
+      const { container } = serve(await drawClass(path));
+      const served = container.querySelector<LinkCard>('link-card')!;
+
+      const { outcomes, router } = await bootClass(container, path);
+      await served.updateComplete;
+
+      expect(outcomes.every((outcome) => outcome === 'adopted')).toBe(true);
+      expect(
+        served.section.targetStates.map((target) => target.name()),
+      ).toEqual(['other']);
+
+      // SAFETY: a ShadowRoot is a ParentNode, all testing-library's queries read
+      // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a ShadowRoot is a DocumentFragment, never an HTMLElement
+      const root = served.shadowRoot as unknown as HTMLElement;
+      getByRole(root, 'link', { name: 'Other' }).click();
+      await vi.waitFor(() => {
+        expect(router.globals.current.name).toBe('other');
+      });
+    },
+  );
 
   it('swaps the adopted element out on a later transition', async () => {
     const { container } = serve(await drawClass('/card'));

@@ -207,6 +207,93 @@ describe('redirect verdicts', () => {
   });
 });
 
+describe('a future state', () => {
+  const reportsMounts = {
+    '/': {
+      routes: [
+        { name: 'reports', url: '/reports' },
+        { name: 'reports.summary', url: '/summary' },
+        { name: 'reports.old', url: '/old' },
+      ],
+      config: { strict: false },
+    },
+  } satisfies Record<string, MountConfig>;
+
+  const reportsRouter = (): UIRouterLit => {
+    const router = new UIRouterLit();
+    installServerLocation(router, { urlConfig: { strict: false } });
+    router.stateRegistry.register({
+      name: 'reports.**',
+      url: '/reports',
+      lazyLoad: () =>
+        Promise.resolve({
+          states: [
+            { name: 'reports', url: '/reports' },
+            { name: 'reports.summary', url: '/summary' },
+            {
+              name: 'reports.old',
+              url: '/old',
+              redirectTo: 'reports.summary',
+              redirectStatusCode: 301,
+            },
+          ],
+        }),
+    });
+
+    return router;
+  };
+
+  it('writes the page its lazy load lands on, with no redirect line', async () => {
+    const router = reportsRouter();
+
+    const { files, result } = await run({
+      mounts: reportsMounts,
+      router,
+      paths: ['/reports/summary'],
+      notFound: false,
+      renderShell: async (_verdict, { path }) => {
+        await settle(router, path);
+
+        return html`<p>${router.globals.current.name}</p>`;
+      },
+    });
+
+    expect([...files.keys()]).toEqual(['dist/reports/summary/index.html']);
+    expect(result.rules).toEqual([]);
+    expect(
+      getByText(
+        parseHtml(files.get('dist/reports/summary/index.html')!).body,
+        'reports.summary',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('writes a redirect line at the loaded state’s status when it redirects', async () => {
+    const router = reportsRouter();
+
+    const { files, result } = await run({
+      mounts: reportsMounts,
+      router,
+      paths: ['/reports/old', '/reports/summary'],
+      notFound: false,
+      renderShell: async (_verdict, { path }) => {
+        await settle(router, path);
+
+        return html`<p>${router.globals.current.name}</p>`;
+      },
+    });
+
+    expect([...files.keys()]).toEqual([
+      'dist/reports/summary/index.html',
+      'dist/_redirects',
+    ]);
+    expect(result.rules).toEqual([
+      { from: '/reports/old', to: '/reports/summary', status: 301 },
+      { from: '/reports/old/', to: '/reports/summary', status: 301 },
+    ]);
+  });
+});
+
 describe('a path that begins with //', () => {
   // ':lang' matches an empty segment, so '//about' names 'page' with an empty lang as written.
   const langMounts = {
