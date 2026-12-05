@@ -38,9 +38,9 @@ export class SrefTargets {
   relative: string | undefined;
 
   /**
-   * The relative base is not known yet, as on the server outside a served view
-   * or under a view still asleep: a relative name stays unbuilt instead of
-   * throwing. {@link SrefTargets.attach} clears it.
+   * The relative base is not known, as in a server render, which has no
+   * enclosing view: a relative name stays unbuilt instead of throwing.
+   * {@link SrefTargets.attach} clears it.
    */
   awaitingContext = false;
 
@@ -80,37 +80,22 @@ export class SrefTargets {
         : null;
   }
 
-  /** A relative named target left unbuilt until its base is known. */
-  awaitsRelative(): boolean {
-    const { state } = this.params;
-
-    return (
-      this.awaitingContext &&
-      !!state &&
-      unresolvableRelative(state, this.options())
-    );
-  }
-
   /**
-   * The server path: builds the named target against a render-scoped router,
-   * relative to the served view's state. Outside any served view a relative
-   * name has no base, so it stays unbuilt.
+   * The server path: builds the named target against a render-scoped router.
+   * Without an explicit `options.relative`, a relative name has no base there,
+   * so it stays unbuilt.
    */
-  seed(router: UIRouter, relative: string | undefined): void {
+  seed(router: UIRouter): void {
     this._router = router;
     this.awaitingContext = true;
-    this.relative = relative;
     this.setExplicit();
   }
 
   /** A one-off status against a server render's router, leaving these targets as they were. */
-  scopedStatus(
-    router: UIRouter,
-    relative: string | undefined,
-  ): SrefStatus | undefined {
+  scopedStatus(router: UIRouter): SrefStatus | undefined {
     const targets = new SrefTargets();
     targets.params = this.params;
-    targets.seed(router, relative);
+    targets.seed(router);
 
     return targets.status();
   }

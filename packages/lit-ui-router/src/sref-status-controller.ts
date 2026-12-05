@@ -4,7 +4,6 @@ import { nothing, ReactiveController, ReactiveControllerHost } from 'lit';
 import { getScopedRouter } from './context.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
-import { servedViewContext } from './scoped-view-context.js';
 import type { SrefTargetParams } from './sref-active.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
@@ -45,13 +44,9 @@ export interface SrefStatusControllerOptions extends SrefTargetParams {
    * Without it, a host that is not connected — as under `@lit-labs/ssr`,
    * which never connects one — reads its status from the router the enclosing
    * `withRouterSync` scoped, afresh on every read and without keeping it, so
-   * the server writes the status the client computes on connect. A relative
-   * `state` resolves against the `<ui-view>` that `lit-ui-router-ssr` is
-   * serving; outside one, as in a shell element, pass `options.relative` or
-   * the server leaves the status off. On the client, a relative `state`
-   * inside a served `<ui-view>` that has not woken yet waits for that view's
-   * state instead of throwing; outside any `<ui-view>` it throws on connect,
-   * as core does.
+   * the server writes the status the client computes on connect. The server
+   * has no enclosing view to resolve a relative `state` against: pass
+   * `options.relative`, or the server leaves the status off.
    *
    * The client computes on connect, before lit hydrates the host, and
    * hydration keeps the served attributes. A host the client boots into
@@ -206,9 +201,10 @@ export class SrefStatusController implements ReactiveController {
     host.addController(this);
 
     if (options.router) {
-      // no DOM needed: the target and its status are known already, unless a relative name waits for the host's view
+      // no DOM needed: the target and its status are known already
       this.targets.attach(options.router);
-      this.targets.awaitingContext = true;
+      // a server render has no view to resolve a relative name against
+      this.targets.awaitingContext = !!getScopedRouter();
       this.targets.setExplicit();
       this.compute();
     }
@@ -291,34 +287,10 @@ export class SrefStatusController implements ReactiveController {
   private get current(): SrefStatus | undefined {
     const scoped = this.scopedRouter();
 
-    if (scoped) {
-      return this.targets.scopedStatus(
-        this.targets.router ?? scoped,
-        servedViewContext(scoped),
-      );
-    }
-
-    if (this.settleContext()) this.compute();
-
-    return this._status;
-  }
-
-  /** Takes the enclosing view's state as the relative base; a served view still asleep has none yet. */
-  private seekContext(): void {
-    const parentView = UiView.seekParentView(this.host);
-    this.targets.relative = parentView?.viewContext?.name;
-    this.targets.awaitingContext = !!parentView && !this.targets.relative;
-  }
-
-  /** Builds a relative target that waited on a sleeping view, once that view has woken; true when it did. */
-  private settleContext(): boolean {
-    if (!this.connected || !this.targets.awaitsRelative()) return false;
-    this.seekContext();
-
-    if (this.targets.awaitingContext) return false;
-    this.targets.setExplicit();
-
-    return true;
+    // an explicit router stays the one read; the scope only marks a server render
+    return scoped
+      ? this.targets.scopedStatus(this.options.router ?? scoped)
+      : this._status;
   }
 
   /** `@lit-labs/ssr` never connects the host: a server render reaches it only through the scope. */
@@ -331,7 +303,10 @@ export class SrefStatusController implements ReactiveController {
     const { host } = this;
     this.connected = true;
 
-    if (!this.options.router) {
+    if (this.options.router) {
+      // clears a server render's hold on relative names
+      this.targets.attach(this.options.router);
+    } else {
       const { router, unsubscribe } = subscribeRouter(
         host,
         this.onRouterReplaced,
@@ -344,7 +319,7 @@ export class SrefStatusController implements ReactiveController {
       }
     }
 
-    this.seekContext();
+    this.targets.relative = UiView.seekParentView(host)?.viewContext?.name;
     this.targets.setExplicit();
 
     // links announce themselves from inside the render root, if there is one;
@@ -426,7 +401,7 @@ export class SrefStatusController implements ReactiveController {
   private readonly onRouterReplaced = (router: UIRouter): void => {
     this.unwatch();
     this.targets.attach(router);
-    this.seekContext();
+    this.targets.relative = UiView.seekParentView(this.host)?.viewContext?.name;
     this.targets.rebuild();
     this.watch(router);
     this.refresh();
@@ -439,8 +414,6 @@ export class SrefStatusController implements ReactiveController {
    * @internal
    */
   refresh(event?: TransEvt): void {
-    this.settleContext();
-
     if (this.compute(event)) {
       this.host.requestUpdate();
     }

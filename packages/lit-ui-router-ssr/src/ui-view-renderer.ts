@@ -56,19 +56,6 @@ export const collectDrawnViews = <T>(draw: () => T): [T, string[]] => {
   }
 };
 
-/**
- * Keys, on the render's router, the state the served view now rendering is
- * for; `lit-ui-router` reads it as the relative base of an sref. A
- * `Symbol.for` key, not an import, so a `lit-ui-router` that predates it
- * ignores it.
- */
-const viewContextSlot: unique symbol = Symbol.for('lit-ui-router#view-context');
-
-/** A router as the served view writes it; `UIRouter` declares no such member. */
-interface ViewContextSlot {
-  [viewContextSlot]?: string;
-}
-
 /** The registration a server `<ui-view>` hands core, before any config arrives. */
 type Registration = Omit<ActiveUIView, 'config'> & { config?: ViewConfig };
 
@@ -303,30 +290,25 @@ export class UiViewRenderer extends ElementRenderer {
 
     drawnViews?.push(this.fqn);
 
+    const result = routedViewTemplate(
+      component,
+      router,
+      new ResolveContext(config.path),
+    );
+
+    const isClass =
+      isRoutedLitElement(component) || isRoutedClassRenderer(component);
+
+    // SAFETY: core renders a routed class as an instance of that LitElement subclass
+    const element = isClass
+      ? (routedElementOf(result) as LitElement | undefined)
+      : undefined;
+
     return [
       () => {
         openViews.push(this);
-        // SAFETY: the slot is an optional member `UIRouter` does not declare
-        const slot = router as ViewContextSlot;
-        const outer = slot[viewContextSlot];
-        // Relative sref names inside, constructors included, resolve against this view's state, as the client's `viewContext` does.
-        slot[viewContextSlot] = config.viewDecl.$context?.name;
 
         try {
-          const result = routedViewTemplate(
-            component,
-            router,
-            new ResolveContext(config.path),
-          );
-
-          const isClass =
-            isRoutedLitElement(component) || isRoutedClassRenderer(component);
-
-          // SAFETY: core renders a routed class as an instance of that LitElement subclass
-          const element = isClass
-            ? (routedElementOf(result) as LitElement | undefined)
-            : undefined;
-
           // renderValue writes the `<!--lit-part digest-->` pair the element's own render() hydrates against; collecting it here is what lets the interior be prefixed.
           return prefixInterior(
             element
@@ -334,7 +316,6 @@ export class UiViewRenderer extends ElementRenderer {
               : collectResultSync(renderValue(result, renderInfo)),
           );
         } finally {
-          slot[viewContextSlot] = outer;
           openViews.pop();
           deregister();
         }

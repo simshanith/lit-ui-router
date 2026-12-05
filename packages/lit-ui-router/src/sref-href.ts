@@ -8,7 +8,6 @@ import { getScopedRouter } from './context.js';
 import { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
-import { servedViewContext } from './scoped-view-context.js';
 import {
   clickBelongsToBrowser,
   sameTarget,
@@ -82,11 +81,8 @@ export class SrefHrefDirective extends AsyncDirective {
   }
 
   /** @internal */
-  getOptions(
-    opts: TransitionOptions = this.options,
-    served?: string,
-  ): TransitionOptions {
-    return srefTransitionOptions(this.parentView, opts, served);
+  getOptions(opts: TransitionOptions = this.options): TransitionOptions {
+    return srefTransitionOptions(this.parentView, opts);
   }
 
   /**
@@ -113,9 +109,9 @@ export class SrefHrefDirective extends AsyncDirective {
       return noChange;
     }
 
-    const opts = this.getOptions(options, scoped && servedViewContext(scoped));
+    const opts = this.getOptions(options);
 
-    // outside any served view, a server render has no base for a relative name
+    // a server render has no enclosing view to resolve a relative name against
     if (scoped && unresolvableRelative(state, opts)) {
       return noChange;
     }
