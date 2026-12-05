@@ -192,6 +192,7 @@
         "**/*.js",
         "!**/node_modules/**",
         "!**/client_modules/**",
+        "!**/.parcel-cache/**",
         "!**/dist/**",
         "!**/coverage/**",
         "!**/coverage-effect3/**",
@@ -341,6 +342,7 @@
         "{apps,examples,packages,tools,www}/**/*.{css,vue,ts,mts,cts,js,mjs,cjs}",
         "!**/node_modules/**",
         "!**/client_modules/**",
+        "!**/.parcel-cache/**",
         "!**/dist/**",
         "!**/coverage/**",
         "!**/coverage-effect3/**",
@@ -359,6 +361,7 @@
         "**/package.json",
         "!**/node_modules/**",
         "!**/client_modules/**",
+        "!**/.parcel-cache/**",
         "!.claude/worktrees/**",
         "!**/.vitepress/cache/**",
         "eslint.config.ts",
@@ -379,6 +382,7 @@
         "**/*.md",
         "!**/node_modules/**",
         "!**/client_modules/**",
+        "!**/.parcel-cache/**",
         // rumdl lints tracked .md only, and this glob is not gitignore-pruned:
         // the sample apps stage READMEs into dist, typedoc writes www api/,
         // docs:release-stubs writes www package-releases/, cf build copies
@@ -431,6 +435,7 @@
         "**/*.toml",
         "!**/node_modules/**",
         "!**/client_modules/**",
+        "!**/.parcel-cache/**",
         // gitignored mise overrides (setup writes one per worktree)
         "!$TURBO_ROOT$/.config/mise/**/*.local.toml",
         "$TURBO_ROOT$/.config/taplo.toml",
@@ -446,6 +451,7 @@
         "**/*.bash",
         "!**/node_modules/**",
         "!**/client_modules/**",
+        "!**/.parcel-cache/**",
         "$TURBO_ROOT$/.config/mise/tasks/**",
         "$TURBO_ROOT$/.config/mise/mise.lock"
       ]
@@ -604,6 +610,7 @@
         "**/*.{ts,js,mjs,cjs,json,jsonc,md,yml,yaml,html,vue,css}",
         "!**/node_modules/**",
         "!**/client_modules/**",
+        "!**/.parcel-cache/**",
         "!**/dist/**",
         "!**/coverage/**",
         "!**/coverage-effect3/**",
@@ -634,6 +641,7 @@
         "**/*.toml",
         "!**/node_modules/**",
         "!**/client_modules/**",
+        "!**/.parcel-cache/**",
         // gitignored mise overrides (setup writes one per worktree)
         "!$TURBO_ROOT$/.config/mise/**/*.local.toml",
         "$TURBO_ROOT$/.config/taplo.toml",
