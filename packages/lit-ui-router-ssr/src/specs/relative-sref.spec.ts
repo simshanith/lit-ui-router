@@ -84,7 +84,7 @@ class PlainElementParts extends LitElement {
 
 customElements.define('plain-element-parts', PlainElementParts);
 
-/** An opted-in routed class whose status controller watches `.leaf`, served and then hydrated. */
+/** An opted-in routed class watching `.leaf` through its controller and the status directives, served and then hydrated. */
 class RelativeCard extends LightDomHydrating(LitElement) {
   uiViewProps?: UIViewInjectedProps;
 
@@ -97,10 +97,15 @@ class RelativeCard extends LightDomHydrating(LitElement) {
 
   override render(): TemplateResult {
     return html`<a
-      href=${srefHref('.leaf')}
-      aria-current=${this.leaf.ariaCurrent()}
-      >Card leaf</a
-    >`;
+        href=${srefHref('.leaf')}
+        aria-current=${this.leaf.ariaCurrent()}
+        >Card leaf</a
+      ><a
+        href=${srefHref('.leaf')}
+        class=${srefActiveClass({ state: '.leaf', activeClasses: ['active'] })}
+        aria-current=${srefAriaCurrent({ state: '.leaf' })}
+        >Card directives</a
+      >`;
   }
 }
 
@@ -323,13 +328,18 @@ describe.each<Flow>(['bootstrap', 'late-bootstrap', 'settled-hydrateRoot'])(
     });
 
     it('serves and keeps a light-DOM routed class status', async () => {
-      const { container } = await trip('/card/leaf', flow, 'relative-card a', {
-        served: (page) => {
-          expect(
-            getByText(page, 'Card leaf').getAttribute('aria-current'),
-          ).toBe('page');
+      const { container, router } = await trip(
+        '/card/leaf',
+        flow,
+        'relative-card, relative-card a',
+        {
+          served: (page) => {
+            expect(
+              getByText(page, 'Card leaf').getAttribute('aria-current'),
+            ).toBe('page');
+          },
         },
-      });
+      );
 
       const card = container.querySelector<RelativeCard>('relative-card')!;
 
@@ -338,13 +348,51 @@ describe.each<Flow>(['bootstrap', 'late-bootstrap', 'settled-hydrateRoot'])(
       expect(getByText(card, 'Card leaf').getAttribute('aria-current')).toBe(
         'page',
       );
+
+      await router.stateService.go('card');
+      await card.updateComplete;
+
+      expect(getByText(card, 'Card leaf').hasAttribute('aria-current')).toBe(
+        false,
+      );
+    });
+
+    it('serves and keeps the srefActiveClass and srefAriaCurrent a routed class renders', async () => {
+      const { container, router } = await trip(
+        '/card/leaf',
+        flow,
+        'relative-card, relative-card a',
+        {
+          served: (page) => {
+            const link = getByText(page, 'Card directives');
+
+            expect(link.getAttribute('href')).toBe('/card/leaf');
+            expect(link.classList.contains('active')).toBe(true);
+            expect(link.getAttribute('aria-current')).toBe('page');
+          },
+        },
+      );
+
+      const link = getByText(container, 'Card directives');
+
+      expect(errors).toEqual([]);
+      expect(link.getAttribute('href')).toBe('/card/leaf');
+      expect(link.classList.contains('active')).toBe(true);
+      expect(link.getAttribute('aria-current')).toBe('page');
+
+      await router.stateService.go('card');
+      await tick();
+
+      expect(link.isConnected).toBe(true);
+      expect(link.classList.contains('active')).toBe(false);
+      expect(link.hasAttribute('aria-current')).toBe(false);
     });
 
     it('serves and keeps the status in nested and named views', async () => {
       const { container } = await trip(
         '/outer/inner/leaf',
         flow,
-        'relative-card a',
+        'relative-card, relative-card a',
         {
           served: (page) => {
             for (const view of ['section', 'aside']) {
