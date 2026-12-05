@@ -902,7 +902,8 @@ A `redirectTo` chain settles on its final state.
 then returns `{ url, status }` for a transition a redirect moved, a `redirectTo`
 function's included: the mount-relative url it landed on, query included, and
 the [`redirectStatusCode`](/reference/ui-router-server/redirects/interfaces/RouteDeclaration#redirectstatuscode)
-of the state the url matched, `302` by default. It returns `undefined` for any
+of the state the url matched, or of the first state a redirect moved on from,
+`302` by default. It returns `undefined` for any
 other transition, so a host answers a redirect found at settle as a 30x; see
 [which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when).
 
