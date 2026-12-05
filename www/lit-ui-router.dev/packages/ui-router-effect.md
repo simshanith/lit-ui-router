@@ -29,15 +29,17 @@ npm install ui-router-effect effect
 
 ### Effect 3 and 4
 
-Both majors are supported (`effect@^3.22.0 || ^4.0.2`). `routeRef` is the
-same on either; the examples below are written for Effect 4. Two differences
-show up around it:
+Both majors are supported (`effect@^3.22.0 || ^4.0.2`). `routeRef` and
+`stateScope` are the same on either; the examples below are written for
+Effect 4. Three differences show up around them:
 
 - Effect 4 reads a ref's stream with `SubscriptionRef.changes(ref)`; on
   Effect 3 it is the ref's own `ref.changes` property.
 - Effect 4's `Equal.equals` compares plain objects structurally. Effect 3
   compares them by reference, so wrap a selected object in `Data.struct(...)`
   for `Equal.equals` to see two equal selections as unchanged.
+- Effect 4 turns a scoped side-effect into a `Layer` with
+  `Layer.effectDiscard(effect)`; on Effect 3 it is `Layer.scopedDiscard(effect)`.
 
 ## routeRef
 
@@ -134,6 +136,69 @@ Effect.runFork(
     Effect.sync(() => (document.body.dataset.routeStatus = value)),
   ),
 );
+```
+
+## stateScope
+
+[`stateScope(router, state, effect)`](/reference/ui-router-effect/functions/stateScope)
+returns a scoped `Effect` that binds an Effect `Scope` to an exact state's
+active lifetime (not a glob). The registration lives in the caller's `Scope`
+(such as `Layer.effectDiscard`, `Layer.scopedDiscard` on Effect 3, or
+`Effect.scoped`) and captures the caller's context, so services and the
+configured logger reach `effect` directly. While
+`state` is in the router's settled current path — including while any
+descendant is current — one `Scope` is open and `effect` runs with that `Scope`
+provided, so `Effect.acquireRelease`, `Effect.addFinalizer` and
+`Effect.forkScoped` stay alive until the state exits. If `state` is already
+active when `stateScope` runs, the scope opens immediately. `effect` starts
+after the synchronous `onSuccess` hook turn completes, so later-registered
+`onSuccess` hooks (such as `routeRef`) have settled first.
+
+Lifetimes follow settled transitions (`onSuccess`) only:
+
+- An aborted, superseded, redirected-away, ignored or failed transition opens
+  and closes nothing.
+- A parent's scope stays open across transitions between its children.
+- `reload: true` closes and reopens; a parent above the reload state stays open.
+- Registering from inside an `onSuccess` hook with priority above 10000 during
+  the transition that enters the state does not open for that transition.
+- When `state` exits, the running fiber is interrupted and the scope closes
+  with `Exit.void` (normal exit). Closing is not awaited by `onSuccess`, but
+  close and open are sequenced per registration: on a parameter change that
+  re-enters `state`, the previous fiber stops and its finalizers complete
+  before the next scope runs `effect`. A finalizer that never finishes blocks
+  re-entry for that registration, and the close of the caller's `Scope`.
+  `effect` has no fixed start order relative to the transition's promise.
+- A failure or defect in `effect` — or a finalizer that dies during close —
+  never throws out of `onSuccess` or breaks the router; it is logged with
+  `Effect.logError` through the caller's logger, and any finalizers registered
+  before a body failure still run on exit. Pure exit-driven interruption is not
+  logged.
+- Closing the caller's `Scope` removes the `onSuccess` hook, interrupts the
+  body fiber, and awaits the open state scope's finalizers inline.
+  Close it from a detached fiber, never from inside `effect` or one of its
+  finalizers: that close waits on the fiber making it and never finishes.
+- Router dispose starts closing the scope; closing the caller's `Scope`
+  afterwards waits for it.
+
+```ts
+import { Effect, Layer, ManagedRuntime } from 'effect';
+import { stateScope } from 'ui-router-effect';
+
+const inboxScope = Layer.effectDiscard(
+  stateScope(
+    router,
+    'inbox',
+    Effect.gen(function* () {
+      yield* Effect.acquireRelease(openInboxSocket(), (socket) =>
+        Effect.sync(() => socket.close()),
+      );
+      yield* Effect.forkScoped(pollInbox());
+    }),
+  ),
+);
+
+const runtime = ManagedRuntime.make(inboxScope.pipe(Layer.provide(appLayer)));
 ```
 
 ## RouteSnapshot
