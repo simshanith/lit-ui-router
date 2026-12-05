@@ -169,8 +169,9 @@ export class RouterStore {
   ): this is TypedStoreNarrowing<N>;
   includes(stateOrName: TypedStoreTarget, params?: RawParams): boolean;
   includes(stateOrName: StateOrName, params?: RawParams): boolean {
-    // Touch the observables so MobX tracks this read in observer renders.
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- MobX tracks this read in observer renders
     void this.current;
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- MobX tracks this read in observer renders
     void this.params;
 
     return this.router?.stateService.includes(stateOrName, params) ?? false;

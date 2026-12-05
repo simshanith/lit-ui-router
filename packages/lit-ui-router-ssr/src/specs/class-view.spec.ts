@@ -312,6 +312,7 @@ describe('a prerendered routed LitElement class', () => {
     expect(child.classList.contains('active')).toBe(false);
     expect(nav.getAttribute('aria-current')).toBe('page');
   });
+
   it.each([
     ['top-level', '/link'],
     ['nested', '/nest/link'],

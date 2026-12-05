@@ -5,6 +5,8 @@ import {
   OtelPlugin,
   type OtelPluginOptions,
   type ProcessedSpan,
+  type Redaction,
+  type ReportOptions,
   type SpanRecord,
   type SpanSink,
 } from 'ui-router-otel';
@@ -13,18 +15,38 @@ const router = new UIRouter();
 
 const tracer: Tracer = trace.getTracer('fixture');
 
-const options: OtelPluginOptions = {
-  tracer,
-  redaction: { params: ['id'], messages: false },
-  timeResolves: true,
-  activateHookSpans: true,
-  activateLazyLoadSpans: true,
+const redaction: Redaction = { params: ['id'], messages: false };
+
+const reportOptions: ReportOptions = {
+  redaction,
   includeIgnored: false,
 };
 
+const options: OtelPluginOptions = {
+  ...reportOptions,
+  tracer,
+  timeResolves: true,
+  activateResolveSpans: true,
+  activateHookSpans: true,
+  activateLazyLoadSpans: true,
+};
+
+const defaultOptions: OtelPluginOptions = {};
+
 const plugin: OtelPlugin = router.plugin(OtelPlugin, options);
 
-export const dispose: () => void = () => plugin.dispose();
+const defaultPlugin: OtelPlugin = router.plugin(OtelPlugin);
+
+const directPlugin: OtelPlugin = new OtelPlugin(router);
+
+const minimalPlugin: OtelPlugin = new OtelPlugin(router, defaultOptions);
+
+export const dispose: () => void = () => {
+  plugin.dispose();
+  defaultPlugin.dispose();
+  directPlugin.dispose();
+  minimalPlugin.dispose();
+};
 
 const sink: SpanSink = { addSpan: (_span: SpanRecord) => {} };
 
