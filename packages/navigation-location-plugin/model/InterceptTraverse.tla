@@ -54,7 +54,7 @@ VARIABLES
   rerunActive,       \* TRUE if a second unmemoized settle() is running
   rerunCount,        \* how many times the browser invoked the intercept handler (0..2)
   aborted,           \* event.signal.aborted
-  abortCleanupDone,  \* aborted.then(stopWatching) microtask has run
+  abortCleanupDone,  \* the abort listener has run stopWatching
   handlerGot,        \* last transition handed to option handler ("unset" until called)
   handlerRuns        \* how many times option handler was called
 
@@ -166,7 +166,7 @@ AbortTraversal ==
   /\ UNCHANGED <<status, phase, watching, tracked, awaited, rerunAwaited, rerunActive,
                  rerunCount, abortCleanupDone, handlerGot, handlerRuns>>
 
-\* Microtask: aborted.then(stopWatching) runs after AbortTraversal.
+\* The abort listener runs stopWatching in the same task as AbortTraversal; a separate step over-approximates it.
 AbortCleanup ==
   /\ aborted /\ ~abortCleanupDone
   /\ abortCleanupDone' = TRUE
