@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build:types": {
+      // One pass emits the whole copy, JS included, so dependents' ^build:types and ^build both reach it.
+      // The lockfile's resolved @uirouter/core keys the task, beside the patch.
+      "inputs": ["$TURBO_DEFAULT$", "rollback.patch"],
+      "outputs": ["dist/**"]
+    }
+  }
+}
