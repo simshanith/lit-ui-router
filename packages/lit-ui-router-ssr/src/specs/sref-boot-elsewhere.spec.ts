@@ -63,11 +63,17 @@ const makeNavRouter = (): UIRouterLit => {
   return router;
 };
 
-/** Serves the document drawn for `drawn`, then boots a client at `booted`. */
+const leaves = ['a', 'b'] as const;
+
+/** Each leaf's link, by its text. */
+const links = (container: HTMLElement): HTMLElement[] =>
+  leaves.map((leaf) => getByText(container, `Leaf ${leaf}`));
+
+/** Serves the document drawn for `drawn`, then boots a client at `booted`; returns the links served and the links standing after. */
 const bootElsewhere = async (
   drawn: string,
   booted: string,
-): Promise<HTMLElement> => {
+): Promise<{ served: HTMLElement[]; live: HTMLElement[] }> => {
   // bootstrap() warns that the document was drawn for another state
   vi.spyOn(console, 'warn').mockImplementation(() => {});
   const server = makeNavRouter();
@@ -77,8 +83,10 @@ const bootElsewhere = async (
     renderPage(rootTemplate(server), server, new EventTarget(), lightRenderers),
   );
 
-  expect(getByText(container, 'Leaf a').getAttribute('aria-current')).toBe(
-    drawn === '/nav/a' ? 'page' : null,
+  const served = links(container);
+
+  expect(served.map((link) => link.getAttribute('aria-current'))).toEqual(
+    leaves.map((leaf) => (drawn === `/nav/${leaf}` ? 'page' : null)),
   );
 
   const client = makeNavRouter();
@@ -86,7 +94,7 @@ const bootElsewhere = async (
   await bootstrap(client, container, rootTemplate(client));
   await drain(container);
 
-  return container;
+  return { served, live: links(container) };
 };
 
 afterEach(() => {
@@ -101,15 +109,16 @@ describe('a served sref status in a layout the client boots past', () => {
   ])(
     'drawn for %s, booted into %s: writes the live status over the served one',
     async (drawn, booted) => {
-      const container = await bootElsewhere(drawn, booted);
+      const { served, live } = await bootElsewhere(drawn, booted);
 
-      for (const leaf of ['a', 'b']) {
-        const link = getByText(container, `Leaf ${leaf}`);
-        const live = booted === `/nav/${leaf}`;
+      live.forEach((link, i) => {
+        const current = booted === `/nav/${leaves[i]}`;
 
-        expect(link.classList.contains('active')).toBe(live);
-        expect(link.getAttribute('aria-current')).toBe(live ? 'page' : null);
-      }
+        // the layout was adopted, so the served links are the ones that stand
+        expect(link).toBe(served[i]);
+        expect(link.classList.contains('active')).toBe(current);
+        expect(link.getAttribute('aria-current')).toBe(current ? 'page' : null);
+      });
     },
   );
 });

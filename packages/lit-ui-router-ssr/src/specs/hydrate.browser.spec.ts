@@ -229,6 +229,40 @@ describe('a server-rendered page hydrated in a real browser', () => {
     });
   });
 
+  describe.each([
+    ['/parent/child', '/parent/sibling'],
+    ['/parent/sibling', '/parent/child'],
+  ] as const)('drawn for %s, booted into %s', (drawn, booted) => {
+    it("rewrites the adopted parent's link status", async () => {
+      // bootstrap() warns that the document was drawn for another state
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const root = serve(drawn);
+
+      const served = ['child', 'sibling'].map((name) =>
+        link(cardRoot(root, 'parent-card'), name),
+      );
+
+      expect(served.map((a) => a.getAttribute('aria-current'))).toEqual(
+        served.map((a) => (drawn.endsWith(a.textContent) ? 'page' : null)),
+      );
+
+      router = makeRouter();
+      router.urlService.url(booted);
+      await bootstrap(router, root, page(router));
+
+      await vi.waitFor(() => {
+        for (const a of served) {
+          const current = booted.endsWith(a.textContent);
+
+          // the served node stands: the parent was adopted, not redrawn
+          expect(link(cardRoot(root, 'parent-card'), a.textContent)).toBe(a);
+          expect(a.classList.contains('active')).toBe(current);
+          expect(a.getAttribute('aria-current')).toBe(current ? 'page' : null);
+        }
+      });
+    });
+  });
+
   it('navigates by the relative links ^, .sibling and ^.child, and updates status', async () => {
     const root = serve('/parent/child');
     const booted = await boot(root, '/parent/child');
