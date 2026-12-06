@@ -16,7 +16,9 @@
     "src/**/*",
     "vitest.config.ts",
     "vitest.setup.ts",
-    "vitest.setup.client.ts"
+    "vitest.setup.client.ts",
+    "vitest.setup.browser.ts",
+    "vitest.render-ssr.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }
