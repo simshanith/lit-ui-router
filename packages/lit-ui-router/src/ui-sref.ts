@@ -14,11 +14,13 @@ import {
   clickBelongsToBrowser,
   isNativeLink,
   sameTarget,
-  srefTransitionOptions,
+  srefOptions,
   uiSrefTargetEvent,
   uiSrefTargetRemovedEvent,
+  unresolvableRelative,
 } from './sref-internals.js';
 import type { UiSrefElement } from './sref-internals.js';
+import { ViewBase } from './view-state.js';
 
 export {
   /**
@@ -201,7 +203,7 @@ export class UiSrefDirective extends AsyncDirective {
 
   /** the transition options with `relative` defaulted to the enclosing view */
   getOptions(opts: TransitionOptions = this.options): TransitionOptions {
-    return srefTransitionOptions(this.parentView, opts);
+    return srefOptions(this.base.for(this.uiRouter), opts);
   }
 
   /** @internal */
@@ -225,12 +227,23 @@ export class UiSrefDirective extends AsyncDirective {
       return noChange;
     }
 
-    const targetState = $state.target(state, params, this.getOptions(options));
+    const opts = this.getOptions(options);
+
+    // the enclosing view does not know its state yet: leave the element as it stands
+    this._waiting = !!this.parentView && unresolvableRelative(state, opts);
+
+    if (this._waiting) {
+      this.withdraw();
+
+      return noChange;
+    }
+
+    const targetState = $state.target(state, params, opts);
     const targetChanged = !sameTarget(this.targetState, targetState);
     this.element.targetState = this.targetState = targetState;
 
     // core returns null from href() for a state whose navigable has no url
-    this.href = $state.href(state, params, this.getOptions(options));
+    this.href = $state.href(state, params, opts);
 
     if (this.shouldAssignHref()) {
       if (this.href !== this.element.getAttribute('href')) {
@@ -313,6 +326,21 @@ export class UiSrefDirective extends AsyncDirective {
     this.uiRouter = router;
     this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
     this.doRender();
+    this.awaitView();
+  };
+
+  /** Waits for the enclosing view's state while the last render waited on it. */
+  private awaitView(): void {
+    if (this._waiting && this.element) {
+      this.base.wait(this.element, this.onViewKnown);
+    }
+  }
+
+  /** The enclosing view learned its state: render the name that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this._waiting) return;
+    this.doRender();
+    this.awaitView();
   };
 
   /**
@@ -334,7 +362,14 @@ export class UiSrefDirective extends AsyncDirective {
   /** @internal */
   seekParentView(): void {
     this.parentView = UiView.seekParentView(this.element!);
+    this.base.view = this.parentView;
   }
+
+  /** the enclosing view's base, kept once known, and the wait for it */
+  private readonly base = new ViewBase();
+
+  /** the last render left a relative name for a base that may still arrive */
+  private _waiting = false;
 
   /** @internal */
   disconnected(): void {
@@ -350,6 +385,7 @@ export class UiSrefDirective extends AsyncDirective {
     this.unsubscribe = undefined;
     this._unsubscribeRouter?.();
     this._unsubscribeRouter = undefined;
+    this.base.view = undefined;
     // re-arming is what `reconnected` does; without this it would no-op
     this._firstUpdated = false;
   }
@@ -387,7 +423,11 @@ export class UiSrefDirective extends AsyncDirective {
     }
 
     // SAFETY: `currentTarget` is the link element this listener was added to
-    if (clickBelongsToBrowser(event, event.currentTarget as Element)) {
+    if (
+      clickBelongsToBrowser(event, event.currentTarget as Element) ||
+      // waiting on the view's state: the href as it stands is the link
+      unresolvableRelative(state, options)
+    ) {
       return;
     }
 
@@ -423,7 +463,19 @@ export class UiSrefDirective extends AsyncDirective {
       }, 0);
     }
 
-    return this.doRender();
+    this.doRender();
+
+    // a name that turned relative while the view sleeps waits like a first one
+    if (this._firstUpdated) this.awaitView();
+
+    return noChange;
+  }
+
+  /** A waiting link has no target: a container drops the one it announced, and hears the next. */
+  private withdraw(): void {
+    if (!this.targetState) return;
+    this.targetState = null;
+    this.element!.dispatchEvent(uiSrefTargetRemovedEvent());
   }
 
   /** @internal */
@@ -454,6 +506,7 @@ export class UiSrefDirective extends AsyncDirective {
     }
 
     this.doRender();
+    this.awaitView();
     this._firstUpdated = true;
   }
 }
