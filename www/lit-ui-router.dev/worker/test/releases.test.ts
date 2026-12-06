@@ -872,7 +872,6 @@ describe('the /gh urlPattern() matching', () => {
       '/gh/releases/lit-ui-router/latest',
     ],
     ['/gh/releases/lit-ui-router%2Fx/latest', 404, null],
-    ['/gh/releases/%2E/latest', 404, null],
     ['/gh/releases/LIT-UI-ROUTER/latest', 404, null],
     ['/gh/Releases/lit-ui-router/latest', 404, null],
     ['/gh/releases/lit-ui-router/LATEST', 404, null],

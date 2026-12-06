@@ -36,8 +36,8 @@
     },
     "docs:release-stubs": {
       // One search stub per published package: the manifests under packages/
-      // are the only input outside this package.
-      // The stubs import the mount table, whose urlPattern() urls load ui-router-server's dist.
+      // are the only input outside this package. The script loads the mount
+      // table, whose urlPattern() urls import ui-router-server's built JS.
       "dependsOn": ["ui-router-server#build:js"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/package.json"],
       "outputs": ["package-releases/**"]
