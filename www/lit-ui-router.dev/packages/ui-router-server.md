@@ -123,10 +123,10 @@ package's own esbuild probe:
 | `ui-router-server/location`           | yes (optional peer)                   | ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/url-config`         | no; it configures the router you pass | ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
 | `ui-router-server/url-pattern`        | no                                    | ~1.2 KiB gzip            | a state url declared in URLPattern syntax, as plain data (experimental)                |
-| `ui-router-server/url-pattern/client` | no; it plugs into the router you pass | ~2.1 KiB gzip            | match those urls in a client router with the platform `URLPattern`                     |
+| `ui-router-server/url-pattern/client` | no; it plugs into the router you pass | ~2.2 KiB gzip            | match those urls in a client router with the platform `URLPattern`                     |
 | `ui-router-server/url-pattern/server` | no                                    | ~4.8 KiB gzip            | match those urls in a mount, on either strategy                                        |
 | `ui-router-server/prerender`          | only for a `simulate` mount           | ~10.3 KiB gzip           | which files and host rules does this mount table make, around your render              |
-| `ui-router-server/ssr`                | yes (optional peer)                   | ~1.9 KiB gzip            | land a server router, reset it between paths, hand its resolves to the client          |
+| `ui-router-server/ssr`                | yes (optional peer)                   | ~2.1 KiB gzip            | land a server router, reset it between paths, hand its resolves to the client          |
 | `ui-router-server/ssr/client`         | yes (optional peer)                   | ~1.1 KiB gzip            | let the client's boot transition adopt the resolves a server render drew               |
 
 The dependency-free tiers are a standalone port of core's matching subset,
