@@ -27,9 +27,9 @@
  */
 
 /** URLPattern components; every one but `pathname` must be absent or `*`. */
-export interface UrlPatternComponents {
+export interface UrlPatternComponents<Pathname extends string = string> {
   /** The pathname pattern, in URLPattern syntax. */
-  readonly pathname: string;
+  readonly pathname: Pathname;
   /** Must be absent or `*`. */
   readonly protocol?: string;
   /** Must be absent or `*`. */
@@ -47,9 +47,11 @@ export interface UrlPatternComponents {
 }
 
 /** Options for {@link urlPattern}. */
-export interface UrlPatternOptions {
+export interface UrlPatternOptions<
+  Query extends readonly string[] = readonly string[],
+> {
   /** Query param names, as ui-router's `?q&page`: each becomes a search param with core's types, defaults and squash. */
-  readonly query?: readonly string[];
+  readonly query?: Query;
 }
 
 declare const urlPatternBrand: unique symbol;
@@ -59,10 +61,25 @@ declare const urlPatternBrand: unique symbol;
  * fits core's string-typed `StateDeclaration.url`, but at runtime it is a
  * frozen declaration object, never a string: read it with
  * {@link urlPatternOf}, not string methods.
+ *
+ * `Pathname` and `Query` keep the literal pathname and query names that
+ * {@link urlPattern} was given, under the phantom `~urlPattern` key, so a
+ * typed registry can read params from them without importing this package.
+ * Bare `UrlPatternUrl` accepts any of them.
  */
-export type UrlPatternUrl = string & {
+export type UrlPatternUrl<
+  Pathname extends string = string,
+  Query extends readonly string[] = readonly string[],
+> = string & {
   /** Marks a {@link urlPattern} value; never present at runtime. */
   readonly [urlPatternBrand]: true;
+  /** The declared pathname and query names, for types only; never present at runtime. */
+  readonly '~urlPattern': {
+    /** The pathname pattern, in URLPattern syntax. */
+    readonly pathname: Pathname;
+    /** The declared query param names. */
+    readonly query: Query;
+  };
 };
 
 /** What a {@link urlPattern} url declares, as {@link urlPatternOf} reads it. */
@@ -250,7 +267,8 @@ const pathnameOf = (input: string | UrlPatternComponents): string => {
  * pattern, a URLPattern init, or a `URLPattern` itself (its unset components
  * read `*`). Throws for anything outside the supported subset, so a pattern
  * that can't be formatted back into a url never registers. The result is a
- * {@link UrlPatternUrl}, so it sits on a state's `url` with no cast.
+ * {@link UrlPatternUrl}, so it sits on a state's `url` with no cast, and
+ * its type keeps a literal pathname and query names.
  *
  * @example
  * ```ts
@@ -259,10 +277,13 @@ const pathnameOf = (input: string | UrlPatternComponents): string => {
  * const user = { name: 'user', url: urlPattern('/users/:id(\\d+)') };
  * ```
  */
-export function urlPattern(
-  input: string | UrlPatternComponents,
-  options: UrlPatternOptions = {},
-): UrlPatternUrl {
+export function urlPattern<
+  const Pathname extends string,
+  const Query extends readonly string[] = readonly [],
+>(
+  input: Pathname | UrlPatternComponents<Pathname>,
+  options: UrlPatternOptions<Query> = {},
+): UrlPatternUrl<Pathname, Query> {
   const pathname = pathnameOf(input);
 
   if (!pathname.startsWith('/'))
@@ -299,7 +320,7 @@ export function urlPattern(
 
   // SAFETY: the runtime value is the frozen declaration object, not a string; urlPatternOf and the url builders read it back.
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the brand's one cast, keeping declaration sites cast-free
-  return declaration as unknown as UrlPatternUrl;
+  return declaration as unknown as UrlPatternUrl<Pathname, Query>;
 }
 
 /**

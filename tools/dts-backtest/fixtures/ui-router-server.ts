@@ -470,6 +470,12 @@ const usersPattern: UrlPatternUrl = urlPattern(
   patternOptions,
 );
 
+// The literal pathname and query names survive into the type on every leg.
+export const literalPattern: UrlPatternUrl<
+  '/users/:id(\\d+)',
+  readonly ['sort']
+> = urlPattern({ pathname: '/users/:id(\\d+)' }, { query: ['sort'] });
+
 export function patternRouter(router: UIRouter): UrlPatternDeclaration | null {
   router.plugin(urlPatternPlugin);
   router.stateRegistry.register({ name: 'users', url: usersPattern });

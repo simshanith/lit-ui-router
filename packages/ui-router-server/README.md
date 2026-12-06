@@ -315,6 +315,10 @@ wildcard; the states it loads can use `urlPattern()`. `href()` and redirect targ
 for values the pattern rejects. Apply the plugin before `applyUrlConfig`, so a trailing-slash
 policy formats these urls too.
 
+`urlPattern()` returns `UrlPatternUrl<Pathname, Query>`, a `string` brand that keeps the literal
+pathname and query names it was given, so `url` stays assignable to core's `StateDeclaration` while
+types can read the declaration. A bare `UrlPatternUrl` annotation accepts any of them.
+
 A mount that declares a `urlPattern()` url without `urlPattern: urlPatternCompiler` throws at
 construction, and a table of string urls loads no URLPattern code. `execRoute(route, path)` and
 `formatRoute(route, params)` from `ui-router-server/redirects` match and format a compiled route
