@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -60,8 +66,10 @@ describe('page frontmatter', () => {
     assert.ok(pages.every(({ path }) => path !== 'index.md'));
   });
 
-  it('skips generated pages and build output at any depth, as VitePress does', () => {
+  it('skips generated pages and build output at any depth, as VitePress does', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'page-sources-'));
+
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
 
     const files = [
       'introduction.md',
