@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { getByText } from '@testing-library/dom';
 import { ContextProvider } from '@lit/context';
 import { memoryLocationPlugin } from '@uirouter/core';
+import type { UIRouter } from '@uirouter/core';
 import { html, LitElement, nothing } from 'lit';
 import type { TemplateResult } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
@@ -1045,8 +1046,10 @@ const replacingProvider = (
   root: Element,
   initial: UIRouterLit,
 ): ReplacingProvider => {
-  const subscribers = new Set<
-    (value: UIRouterLit, unsubscribe: () => void) => void
+  // one unsubscribe per subscriber, handed out on every call, as @lit/context does
+  const subscribers = new Map<
+    (value: UIRouterLit, unsubscribe: () => void) => void,
+    () => void
   >();
 
   let current = initial;
@@ -1059,8 +1062,12 @@ const replacingProvider = (
     const { callback } = event;
 
     if (event.subscribe) {
-      subscribers.add(callback);
-      callback(current, () => subscribers.delete(callback));
+      const unsubscribe = (): void => {
+        subscribers.delete(callback);
+      };
+
+      subscribers.set(callback, unsubscribe);
+      callback(current, unsubscribe);
     } else {
       callback(current);
     }
@@ -1071,8 +1078,8 @@ const replacingProvider = (
       current = next;
 
       // each subscriber stays subscribed, as a @lit/context provider keeps it
-      for (const callback of [...subscribers]) {
-        callback(next, () => subscribers.delete(callback));
+      for (const [callback, unsubscribe] of [...subscribers]) {
+        callback(next, unsubscribe);
       }
     },
     requests: () => requests,
@@ -1273,5 +1280,71 @@ describe('awaitViewState', () => {
     });
 
     expect(awaitViewState(target, sleeping(), () => {})).toBe(noUnsubscribe);
+  });
+});
+
+describe('an adoption that a swap overtakes while the view registers', () => {
+  it('tells a waiting subscriber the last router, then the state', async () => {
+    const empty = createTestRouter(states());
+    const settled = createTestRouter(states());
+    const later = createTestRouter(states());
+
+    await routerGo(settled, 'rel.leaf');
+    await routerGo(later, 'rel');
+    const root = document.createElement('div');
+
+    document.body.append(root);
+    const provider = replacingProvider(root, empty);
+    const view = document.createElement('ui-view');
+
+    root.append(view);
+    await view.updateComplete;
+    await tick();
+    const probe = document.createElement('div');
+
+    view.append(probe);
+    const heard: string[] = [];
+
+    const named = (value: UIRouter | undefined): string =>
+      value === later ? 'later' : value === settled ? 'settled' : 'empty';
+
+    requestContext(probe, routerContext, {
+      subscribe: true,
+      callback: (value) => heard.push(`router ${named(value)}`),
+    });
+    requestContext(probe, viewStateContext, {
+      subscribe: true,
+      callback: (value) =>
+        heard.push(
+          `state ${value.viewContext?.name} on ${named(value.uiRouter)}`,
+        ),
+    });
+
+    const register = settled.viewService.registerUIView.bind(
+      settled.viewService,
+    );
+
+    // the swap lands inside the registration it overtakes
+    settled.viewService.registerUIView = (uiView) => {
+      settled.viewService.registerUIView = register;
+      provider.replace(later);
+
+      return register(uiView);
+    };
+
+    provider.replace(settled);
+    await tick();
+
+    expect(errors).toEqual([]);
+    expect(view.uiRouter).toBe(later);
+    expect(heard).toEqual([
+      'router empty',
+      'state undefined on empty',
+      'router later',
+      'state rel on later',
+    ]);
+    empty.dispose();
+    settled.dispose();
+    later.dispose();
   });
 });
