@@ -130,9 +130,9 @@ A redirect that started from a URL (a typed address, a bookmark, Back) runs
 with `location: 'replace'`: the redirecting URL gives up its history entry, so
 Back does not bounce off it. Two exceptions:
 
-- a target that sets `location: false`, as the login guard above does, leaves
-  the address bar and history alone;
-- the stock `hashLocationPlugin` ignores `replace` and always pushes, so the
+- A target that sets `location: false`, as the login guard above does, leaves
+  the address bar and history alone.
+- The stock `hashLocationPlugin` ignores `replace` and always pushes, so the
   redirecting URL stays in history. See
   [`replace` under the hash plugin](./unmatched-urls#replace-under-the-hash-plugin).
 
@@ -164,14 +164,14 @@ router.urlService.rules.when(/^\/?$/, () => ({
 ```
 
 - `urlService.rules.initial({ state: 'home' })` matches the empty root path
-  **only before the first transition has run**. If you also register an
+  only before the first transition has run. If you also register an
   `otherwise` rule for 404s, use `when(/^\/?$/, ...)` with
   `location: 'replace'` instead so navigating Back to `/` does not fall through
   to 404 — see [Unmatched URLs (404)](./unmatched-urls#caveat-the-app-root) and
   [Location Plugins](./location-plugins#the-initial-rule).
 - `urlService.rules.when(pattern, handler)` is matched on every URL sync; its
   handler returns a replacement URL string, a `{ state, params, options }`
-  object or a `TargetState`.
+  object, or a `TargetState`.
 
 ## On a server
 
