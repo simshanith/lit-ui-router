@@ -88,31 +88,43 @@ const groupParam = (
   return param;
 };
 
-// A urlPattern() chain, root first, with the chain's merged params; throws without a global URLPattern.
+// One url of a chain and the params of the state that declares it.
+interface OwnedUrl {
+  readonly url: ParsedUrlPattern;
+  readonly params: ResolvedConfig['params'];
+}
+
+// A urlPattern() chain, root first; throws without a global URLPattern.
 function compileUrlPattern(
-  chain: readonly ParsedUrlPattern[],
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- a route's params, as RouteDeclaration.params
-  params: Record<string, unknown>,
+  chain: readonly OwnedUrl[],
   config: Required<UrlMatcherCompilerConfig>,
   where: string,
 ): CompiledUrlPattern {
   requireUrlPattern();
-  const resolved = { ...config, params };
-  const pathname = chain.map((url) => url.pathname).join('');
-  const query = chain.flatMap((url) => url.query);
+  const pathname = chain.map(({ url }) => url.pathname).join('');
+  const query = chain.flatMap(({ url }) => url.query);
   const segments = [''];
   const pathParams: CompiledParam[] = [];
   const groupPatterns: (string | null)[] = [];
+  const searchParams: CompiledParam[] = [];
 
-  for (const token of chain.flatMap((url) => url.tokens)) {
-    if (token.kind === 'text') {
-      segments[segments.length - 1] += token.text;
-      continue;
+  // As core: a state's own url params take their config from that state's params.
+  for (const { url, params } of chain) {
+    const resolved = { ...config, params };
+
+    for (const token of url.tokens) {
+      if (token.kind === 'text') {
+        segments[segments.length - 1] += token.text;
+        continue;
+      }
+
+      pathParams.push(groupParam(token.name, token.regexp, resolved, where));
+      groupPatterns.push(token.regexp ?? null);
+      segments.push('');
     }
 
-    pathParams.push(groupParam(token.name, token.regexp, resolved, where));
-    groupPatterns.push(token.regexp ?? null);
-    segments.push('');
+    for (const name of url.query)
+      searchParams.push(compileParam(name, null, true, resolved, where));
   }
 
   const ids = [...pathParams.map((param) => param.id), ...query];
@@ -138,9 +150,7 @@ function compileUrlPattern(
   const parts = {
     segments: Object.freeze(segments),
     pathParams: Object.freeze(pathParams),
-    searchParams: Object.freeze(
-      query.map((name) => compileParam(name, null, true, resolved, where)),
-    ),
+    searchParams: Object.freeze(searchParams),
     decodeParams: config.decodeParams,
   };
 
@@ -211,11 +221,10 @@ const mixedChain = (
 // A route's chain, root first: every url-bearing route in it must be a urlPattern() url, as the client plugin requires.
 const compileRouteChain: UrlPatternCompiler['compile'] = (
   chain,
-  params,
   config,
   name,
 ) => {
-  const urls: ParsedUrlPattern[] = [];
+  const urls: OwnedUrl[] = [];
   let nearest: RouteDeclaration | null = null;
 
   for (const ancestor of chain) {
@@ -234,12 +243,12 @@ const compileRouteChain: UrlPatternCompiler['compile'] = (
     )
       throw mixedChain(ancestor, nearest);
 
-    if (parsed) urls.push(parsed);
+    if (parsed) urls.push({ url: parsed, params: ancestor.params ?? {} });
 
     if (parsed || ancestor.url) nearest = ancestor;
   }
 
-  return compileUrlPattern(urls, params, config, `Route '${name}'`);
+  return compileUrlPattern(urls, config, `Route '${name}'`);
 };
 
 /**

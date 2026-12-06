@@ -202,8 +202,6 @@ export interface UrlPatternCompiler {
    */
   readonly compile: (
     chain: readonly RouteDeclaration[],
-    // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- a route's params, as RouteDeclaration.params
-    params: Record<string, unknown>,
     config: Required<UrlMatcherCompilerConfig>,
     name: string,
   ) => CompiledUrlPattern;
@@ -315,16 +313,6 @@ const ownedParams = (
   return params;
 };
 
-// A urlPattern() chain's params merged rootward: a leaf's declaration wins.
-const mergedParams = (chain: RouteDeclaration[]): RouteParams => {
-  const params: RouteParams = {};
-
-  for (let depth = chain.length - 1; depth >= 0; depth--)
-    Object.assign(params, chain[depth].params);
-
-  return params;
-};
-
 // A leaf-first chain's full string pattern. As core's UrlMatcher.append:
 // paths join in order, search parts all apply.
 const composePattern = (chain: RouteDeclaration[]): string => {
@@ -365,7 +353,6 @@ export function compileRoutes(
   const compilePattern = (
     route: RouteDeclaration,
     chain: RouteDeclaration[],
-    params: NonNullable<RouteDeclaration['params']>,
   ): CompiledUrlPattern => {
     if (!options.urlPattern)
       throw new Error(
@@ -374,7 +361,6 @@ export function compileRoutes(
 
     return options.urlPattern.compile(
       chain.reverse(),
-      params,
       resolveCompilerConfig(config),
       route.name,
     );
@@ -473,7 +459,7 @@ export function compileRoutes(
     const chain = chainOf(route);
 
     const matcher = chain.some((ancestor) => isPatternUrl(ancestor.url))
-      ? compilePattern(route, chain, mergedParams(chain))
+      ? compilePattern(route, chain)
       : compile(composePattern(chain), { params: paramsOf(chain) });
 
     compiled.push({

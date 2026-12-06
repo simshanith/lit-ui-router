@@ -462,6 +462,12 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
   const builder: BuilderFunction = (state, parent) => {
     const parsed = parsedUrlPattern(state.self.url);
 
+    // Core widens a future state's url with a wildcard group, which a URLPattern url can't format.
+    if (parsed && state.name.endsWith('.**'))
+      throw new Error(
+        `State '${state.name}': a future state's url can't be a URLPattern url; declare it as a string url and its loaded states with urlPattern()`,
+      );
+
     return parsed
       ? buildMatcher(router, state, parsed)
       : builtByCore(state, parent);

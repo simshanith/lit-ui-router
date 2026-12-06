@@ -20,6 +20,7 @@ import {
 } from '../src/redirects.ts';
 import type { CompiledRoute, RouteDeclaration } from '../src/redirects.ts';
 import { compileRouteTrie, routeTrie } from '../src/route-trie.ts';
+import { redirectedTo, settle } from '../src/ssr.ts';
 import { createHeadlessRouter, onceSettled } from '../src/simulate.ts';
 import type { UrlMatcherCompilerConfig } from '../src/url-matcher.ts';
 import { urlPatternPlugin } from '../src/url-pattern-client.ts';
@@ -284,6 +285,13 @@ describe('urlPatternPlugin in a @uirouter/core router', () => {
           { name: 'a.b', url: '/b' },
         ]),
       /String url '\/b' can't extend URLPattern url '\/a'/,
+    );
+  });
+
+  it('rejects a future state with a URLPattern url', () => {
+    assert.throws(
+      () => routerFor([{ name: 'reports.**', url: url('/reports') }]),
+      /State 'reports\.\*\*': a future state's url can't be a URLPattern url/,
     );
   });
 
@@ -621,6 +629,117 @@ describe('server tiers over urlPattern routes', () => {
       assert.deepEqual(matchRoute(routes, path), engine, path);
       assert.deepEqual(trie.match(path), engine, path);
     }
+  });
+
+  it('configures each url param from the state whose url declares it, as core does', () => {
+    // A descendant redeclaring an ancestor's group or query param, and one declaring an undeclared ancestor group.
+    const owners = (): RouteDeclaration[] => [
+      {
+        name: 'org',
+        url: url('/orgs/:org', { query: ['view'] }),
+        params: { org: { type: 'int' }, view: { type: 'int' } },
+      },
+      {
+        name: 'org.team',
+        url: url('/teams/:team'),
+        params: { org: { type: 'string' }, view: { type: 'string' } },
+      },
+      { name: 'repo', url: url('/repos/:repo') },
+      {
+        name: 'repo.issue',
+        url: url('/issues/:issue'),
+        params: { repo: { type: 'int' }, issue: { type: 'int' } },
+      },
+    ];
+
+    const router = routerFor(owners());
+    const routes = compileRoutes(owners());
+    const trie = compileRouteTrie(routes);
+
+    for (const path of [
+      '/orgs/7/teams/core',
+      '/orgs/x/teams/core',
+      '/repos/7/issues/3',
+      '/repos/x/issues/3',
+      '/repos/x/issues/y',
+    ]) {
+      const engine = coreMatch(router, path);
+      assert.deepEqual(matchRoute(routes, path), engine, path);
+      assert.deepEqual(trie.match(path), engine, path);
+    }
+
+    const team = routes.find((route) => route.name === 'org.team')!;
+    const issue = routes.find((route) => route.name === 'repo.issue')!;
+
+    for (const [state, route, values] of [
+      ['org.team', team, { org: 'x', team: 'core' }],
+      ['org.team', team, { org: 7, team: 'core', view: 2 }],
+      ['repo.issue', issue, { repo: 'x', issue: 3 }],
+    ] as const)
+      assert.equal(
+        formatRoute(route, values),
+        router.stateService.href(state, values),
+        `${state} ${JSON.stringify(values)}`,
+      );
+  });
+
+  it("serves an abstract urlPattern state's children and never the state itself", async () => {
+    const abstractTable = (): RouteDeclaration[] => [
+      { name: 'org', url: url('/orgs/:org'), abstract: true },
+      { name: 'org.home', url: url('/') },
+      { name: 'org.team', url: url('/teams/:team') },
+    ];
+
+    const router = routerFor(abstractTable());
+    const routes = compileRoutes(abstractTable());
+    const trie = compileRouteTrie(routes);
+    assert.deepEqual(
+      routes.map((route) => route.name),
+      ['org.home', 'org.team'],
+    );
+
+    for (const path of ['/orgs/7', '/orgs/7/', '/orgs/7/teams/core']) {
+      const engine = coreMatch(router, path);
+      assert.deepEqual(matchRoute(routes, path), engine, path);
+      assert.deepEqual(trie.match(path), engine, path);
+    }
+
+    assert.equal(matchRoute(routes, '/orgs/7'), null);
+
+    for (const strategy of ['matcher', 'simulate'] as const) {
+      const server = createServerRouter({
+        mounts: {
+          '/app': {
+            routes: abstractTable(),
+            strategy,
+            ignoreDiagnostics: ['bareBaseNotFound'],
+            urlPattern: urlPatternCompiler,
+          },
+        },
+      });
+
+      for (const [path, kind] of [
+        ['/app/orgs/7/teams/core', 'shell'],
+        ['/app/orgs/7/', 'shell'],
+        ['/app/orgs/7', 'notFound'],
+      ] as const)
+        assert.equal(
+          (await server.resolve(path)).kind,
+          kind,
+          `${strategy} ${path}`,
+        );
+    }
+  });
+
+  it('rejects urlPattern children under an abstract string url', () => {
+    assert.throws(
+      () =>
+        compileRoutes([
+          { name: 'a', url: '/a', abstract: true },
+          { name: 'a.b', url: url('/b') },
+        ]),
+      /Route 'a\.b': URLPattern url '\/b' can't extend string url '\/a'/,
+    );
   });
 
   it('agrees on non-strict and case-insensitive configs', () => {
@@ -967,4 +1086,61 @@ describe('server tiers over urlPattern routes', () => {
       ] as const)
         assert.equal((await server.resolve(path)).kind, kind, path);
     });
+});
+
+describe('settle and redirectedTo over urlPattern states', () => {
+  const later = <T>(value: T): Promise<T> =>
+    new Promise((resolve) => {
+      setTimeout(() => resolve(value), 5);
+    });
+
+  it('reports a redirectTo between urlPattern states with its status', async () => {
+    const router = routerFor([
+      ...table(),
+      {
+        name: 'old',
+        url: url('/old/:id'),
+        redirectTo: 'users.detail',
+        redirectStatusCode: 301,
+      },
+    ]);
+
+    assert.deepEqual(redirectedTo(router, await settle(router, '/old/7')), {
+      url: '/users/7',
+      status: 301,
+    });
+  });
+
+  it('reports nothing when a lazy urlPattern state retries itself', async () => {
+    const router = routerFor([
+      ...table(),
+      { name: 'lazy', url: url('/lazy/:id'), lazyLoad: () => later({}) },
+    ]);
+
+    const transition = await settle(router, '/lazy/3');
+    assert.equal(transition.to().name, 'lazy');
+    assert.notEqual(transition.redirectedFrom(), null);
+    assert.equal(redirectedTo(router, transition), undefined);
+  });
+
+  it('reports nothing when a future state loads the urlPattern state the url matched', async () => {
+    const router = routerFor([
+      ...table(),
+      {
+        name: 'reports.**',
+        url: '/reports',
+        lazyLoad: () =>
+          later({
+            states: [
+              { name: 'reports', url: url('/reports') },
+              { name: 'reports.detail', url: url('/detail/:id') },
+            ],
+          }),
+      },
+    ]);
+
+    const transition = await settle(router, '/reports/detail/7');
+    assert.equal(transition.to().name, 'reports.detail');
+    assert.equal(redirectedTo(router, transition), undefined);
+  });
 });

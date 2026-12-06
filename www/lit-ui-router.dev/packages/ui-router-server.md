@@ -954,9 +954,12 @@ states can apply it.
 - **Params:** a group's string goes through the state's declared param, so
   `params: { id: { type: 'int' } }` matches `/users/42` as `42` and doesn't match `/users/abc`. A
   group takes a regexp or a declared `type`, not both, and no default or array mode. Query params
-  are declared by name and keep core's types, defaults and squash.
-- **Nesting:** a child `urlPattern()` url joins its parent's pathname. A chain can't mix it with
-  string urls, in either direction; a table can hold both kinds side by side.
+  are declared by name and keep core's types, defaults and squash. Each param takes its config from
+  the `params` of the state whose url declares it, as a string url's does.
+- **Nesting:** a child `urlPattern()` url joins its parent's pathname, an abstract parent's
+  included. A chain can't mix it with string urls, in either direction; a table can hold both kinds
+  side by side. A future state (`name.**`) keeps a string url, which core widens with a wildcard;
+  the states it loads can use `urlPattern()`.
 - **Formatting:** `href()` and a redirect's target are built from the declared groups, then run
   through the engine: they come out in the spelling it matches (`/café` as `/caf%C3%A9`), or
   `null` for values the pattern rejects. Apply the

@@ -307,10 +307,13 @@ literal text, `:name` groups and `:name(regexp)` groups, in `pathname` only. `ur
 for a wildcard (`*`), an unnamed or `{}` group, a `?`, `*` or `+` modifier, a literal `.` or `..`
 segment, and any other component. A path the engine would rewrite before matching (dot segments,
 unencoded characters) doesn't match, as it doesn't match a string url. A group takes a regexp or a declared param `type`, not both, and no default or array
-mode. Query params are declared by name and keep core's types, defaults and squash. A child
-`urlPattern()` url joins its parent's pathname; a chain can't mix it with string urls, in either
-direction. `href()` and redirect targets return `null` for values the pattern rejects. Apply the
-plugin before `applyUrlConfig`, so a trailing-slash policy formats these urls too.
+mode. Query params are declared by name and keep core's types, defaults and squash. Each param
+takes its config from the `params` of the state whose url declares it. A child `urlPattern()` url
+joins its parent's pathname, an abstract parent's included; a chain can't mix it with string urls,
+in either direction. A future state (`name.**`) keeps a string url, which core widens with a
+wildcard; the states it loads can use `urlPattern()`. `href()` and redirect targets return `null`
+for values the pattern rejects. Apply the plugin before `applyUrlConfig`, so a trailing-slash
+policy formats these urls too.
 
 A mount that declares a `urlPattern()` url without `urlPattern: urlPatternCompiler` throws at
 construction, and a table of string urls loads no URLPattern code. `execRoute(route, path)` and
