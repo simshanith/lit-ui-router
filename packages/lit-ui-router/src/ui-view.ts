@@ -7,7 +7,6 @@ import type {
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { DirectiveResult } from 'lit/directive.js';
-import { keyed } from 'lit/directives/keyed.js';
 import {
   ActiveUIView,
   ResolveContext,
@@ -31,6 +30,7 @@ import {
   UiOnParamsChanged,
   NormalizedLitViewDeclaration,
 } from './interface.js';
+import { keyedView } from './keyed-view.js';
 import { LitViewConfig, UIRouterLit, isRoutedLitElement } from './core.js';
 import {
   isRoutedClassRenderer,
@@ -1304,7 +1304,7 @@ export class UiView extends LitElement {
       this.dropElements();
 
       // Two states sharing a template would otherwise reuse its nodes, which read the old state's context at connect.
-      return keyed(this._uiViewData.config, result);
+      return keyedView(this._uiViewData.config, result);
     }
 
     return this.placeElement(element);

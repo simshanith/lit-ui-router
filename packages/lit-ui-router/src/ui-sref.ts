@@ -234,6 +234,7 @@ export class UiSrefDirective extends AsyncDirective {
 
     if (this._waiting) {
       this.withdraw();
+      this.dropHref();
 
       return noChange;
     }
@@ -468,6 +469,19 @@ export class UiSrefDirective extends AsyncDirective {
     if (this._firstUpdated) this.awaitView();
 
     return noChange;
+  }
+
+  /** A base deregistered since it was read stops the wait and drops the href, as a missing absolute target does; a sleeping view keeps it. */
+  private dropHref(): void {
+    if (!this.base.deregistered(this.uiRouter)) return;
+    this._waiting = false;
+    this.href = null;
+
+    // the render's rule: an href this link may write goes, even one it matched rather than wrote
+    if (this.shouldAssignHref() || this._ownsHref) {
+      this.element!.removeAttribute('href');
+      this._ownsHref = false;
+    }
   }
 
   /** A waiting link has no target: a container drops the one it announced, and hears the next. */
