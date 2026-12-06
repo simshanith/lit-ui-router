@@ -2,6 +2,40 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.12.0 (2026-12-06)
+
+<!-- notes-through: 05e64b6bdfe4a4fe79e4350ea3c202abe3ffc53f -->
+
+### Features
+
+* **ui-router-server:** add a ui-router-server/router/matcher entry for single-file bundles ([#2407](https://github.com/simshanith/lit-ui-router/issues/2407)) ([e1a3e43](https://github.com/simshanith/lit-ui-router/commit/e1a3e437558755ef7be1e62413b1289ece4462de)), references [#2309](https://github.com/simshanith/lit-ui-router/issues/2309)
+* **ui-router-server:** add urlPattern() state urls matched by the platform URLPattern ([#2279](https://github.com/simshanith/lit-ui-router/issues/2279)) ([3116070](https://github.com/simshanith/lit-ui-router/commit/311607086e425df1fbd1f88ae9f8c03be9b39280)), closes [#2272](https://github.com/simshanith/lit-ui-router/issues/2272) [#2382](https://github.com/simshanith/lit-ui-router/issues/2382), references [#2437](https://github.com/simshanith/lit-ui-router/issues/2437)
+* **ui-router-server:** coerce a urlPattern() url to its readable pattern ([#2589](https://github.com/simshanith/lit-ui-router/issues/2589)) ([05e64b6](https://github.com/simshanith/lit-ui-router/commit/05e64b6bdfe4a4fe79e4350ea3c202abe3ffc53f))
+* **ui-router-server:** export resetRouter from ui-router-server/ssr ([#2595](https://github.com/simshanith/lit-ui-router/issues/2595)) ([2cbe2ea](https://github.com/simshanith/lit-ui-router/commit/2cbe2ea2369e3116d5817a0645fb59bc9795508d)), references [#2388](https://github.com/simshanith/lit-ui-router/issues/2388)
+* **ui-router-server:** keep the pattern literal in urlPattern()'s return type ([#2590](https://github.com/simshanith/lit-ui-router/issues/2590)) ([10b2b90](https://github.com/simshanith/lit-ui-router/commit/10b2b905833836239ee7c4d5ade2a19121d68491)), references [#2274](https://github.com/simshanith/lit-ui-router/issues/2274)
+* **ui-router-server:** serve the children of an abstract state that has a url ([#2212](https://github.com/simshanith/lit-ui-router/issues/2212)) ([06c1156](https://github.com/simshanith/lit-ui-router/commit/06c1156dd4fa68f6231fd2393819a8fd72135066))
+* **ui-router-server:** take a urlPattern option on installServerLocation ([#2586](https://github.com/simshanith/lit-ui-router/issues/2586)) ([8f6129e](https://github.com/simshanith/lit-ui-router/commit/8f6129e09ac241fd1ce60476e263b99d05055ee3)), closes [#2581](https://github.com/simshanith/lit-ui-router/issues/2581)
+
+### Bug Fixes
+
+* **ui-router-server:** escape decoded-path spaces and refuse dot-segment hrefs in urlPattern() ([#2579](https://github.com/simshanith/lit-ui-router/issues/2579)) ([789ce49](https://github.com/simshanith/lit-ui-router/commit/789ce4954a9dadcff89aaba0bde79eb89bf0f849)), references [#2578](https://github.com/simshanith/lit-ui-router/issues/2578) [#2277](https://github.com/simshanith/lit-ui-router/issues/2277)
+* **ui-router-server:** reject backslashes in urlPattern() so both URLPattern engines agree ([#2588](https://github.com/simshanith/lit-ui-router/issues/2588)) ([24de09c](https://github.com/simshanith/lit-ui-router/commit/24de09c168c24fd0fb41812e2e0153421aa66416)), references [#2578](https://github.com/simshanith/lit-ui-router/issues/2578) [#2584](https://github.com/simshanith/lit-ui-router/issues/2584)
+* **ui-router-server:** skip core's lazy load retry in redirectedTo ([#2544](https://github.com/simshanith/lit-ui-router/issues/2544)) ([e8579dc](https://github.com/simshanith/lit-ui-router/commit/e8579dc48a63a20772ba63e4ee33017bc04a7286)), closes [#2542](https://github.com/simshanith/lit-ui-router/issues/2542)
+* **ui-router-server:** take a url param's config from the state whose url declares it ([#2437](https://github.com/simshanith/lit-ui-router/issues/2437)) ([d0ff039](https://github.com/simshanith/lit-ui-router/commit/d0ff0394087224601bde41c0f8750e3df1862455))
+
+### Code Refactoring
+
+* **ui-router-server:** share the matcher's param code and mayMatchSlash for a second route kind ([#2278](https://github.com/simshanith/lit-ui-router/issues/2278)) ([1e881f5](https://github.com/simshanith/lit-ui-router/commit/1e881f5b361f15aff45048e6fc30a4237c4c874a)), references [#2272](https://github.com/simshanith/lit-ui-router/issues/2272)
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-registry:** infer params from a urlPattern() url's literal ([#2591](https://github.com/simshanith/lit-ui-router/pull/2591))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.12.0/) · [Diff from 0.11.3](https://lit-ui-router.dev/releases/ui-router-server/diff/0.11.3...0.12.0/)
+
 ## 0.11.3 (2026-11-26)
 
 <!-- notes-through: e211ca93457aca5140c1d4c678d64c633a786495 -->
