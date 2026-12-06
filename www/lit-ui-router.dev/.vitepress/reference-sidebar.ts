@@ -22,10 +22,12 @@ const liftModules = (
     if (node.link === undefined) {
       return liftModules(node.items ?? [], `${prefix}${node.text}/`);
     }
+
     const text = `${prefix}${node.text}`;
     const children = node.items ?? [];
     const groups = children.filter((child) => child.link === undefined);
     const submodules = children.filter((child) => child.link !== undefined);
+
     return [
       { ...node, text, items: node.items && groups },
       ...liftModules(submodules, `${text}/`),

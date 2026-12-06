@@ -89,6 +89,7 @@ describe('entrySidebar', () => {
       'urlPattern',
       'urlPatternOf',
     );
+
     urlPattern.items = [
       {
         text: 'Interfaces',
@@ -153,6 +154,7 @@ describe('entrySidebar', () => {
         link: '/reference/pkg/url-pattern/server/variables/urlPatternCompiler.md',
       },
     ]);
+
     for (const entry of sidebar) {
       assert.ok(
         entry.items?.every((member) => member.items === undefined),
