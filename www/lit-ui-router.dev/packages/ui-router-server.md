@@ -937,7 +937,7 @@ imports:
 | ------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ui-router-server/url-pattern`        | the shared states   | [`urlPattern(input, { query })`](/reference/ui-router-server/url-pattern/functions/urlPattern) declares a url as plain data; [`urlPatternOf(url)`](/reference/ui-router-server/url-pattern/functions/urlPatternOf) reads it back |
 | `ui-router-server/url-pattern/client` | the client router   | [`urlPatternPlugin`](/reference/ui-router-server/url-pattern/client/functions/urlPatternPlugin), a `@uirouter/core` plugin                                                                                                       |
-| `ui-router-server/url-pattern/server` | the server's mounts | [`urlPatternCompiler`](/reference/ui-router-server/url-pattern/server/variables/urlPatternCompiler), for a mount's `urlPattern` option                                                                                           |
+| `ui-router-server/url-pattern/server` | the server's mounts | [`urlPatternCompiler`](/reference/ui-router-server/url-pattern/server/variables/urlPatternCompiler), for a mount's `urlPattern` option and a page router's `installServerLocation`                                               |
 
 ```ts check
 // states.ts: data only, shared by the client and the server
@@ -982,7 +982,27 @@ const server = createServerRouter({
 });
 ```
 
-The compiler also goes to `compileRoutes(routes, config, { urlPattern })` and a `RedirectTable`.
+```ts check
+// server render: the page router takes the same compiler
+import { servicesPlugin, UIRouter } from '@uirouter/core';
+import { installServerLocation } from 'ui-router-server/location';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+installServerLocation(router, {
+  url: '/users/42/',
+  urlConfig: { strict: false, trailingSlash: { pages: 'always' } },
+  urlPattern: urlPatternCompiler,
+});
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+```
+
+The compiler also goes to `compileRoutes(routes, config, { urlPattern })`, a `RedirectTable`, and
+a server render's page router through
+[`installServerLocation(router, { urlPattern })`](/reference/ui-router-server/location/variables/installServerLocation),
+which applies its plugin before the `urlConfig`.
 A mount that declares a `urlPattern()` url without it throws at construction, and a table of
 string urls loads no URLPattern code.
 
@@ -1012,7 +1032,7 @@ states can apply it.
   through the engine: they come out in the spelling it matches (`/café` as `/caf%C3%A9`), or
   `null` for values the pattern rejects. Apply the
   plugin before `applyUrlConfig`, so a [trailing-slash policy](#trailing-slashes) formats these
-  urls too.
+  urls too; applied after one, the plugin throws when it builds a url the policy respells.
 - **Compiled routes:** [`execRoute(route, path)`](/reference/ui-router-server/redirects/functions/execRoute)
   and [`formatRoute(route, params)`](/reference/ui-router-server/redirects/functions/formatRoute)
   match and format a compiled route of either kind.

@@ -26,6 +26,8 @@ import type {
   UrlMatcher,
 } from '@uirouter/core';
 
+import { slashPolicies } from './slash-policies.ts';
+import { slashOf } from './trailing-slash.ts';
 import {
   isRewrittenPath,
   parsedUrlPattern,
@@ -444,7 +446,8 @@ const applied = new WeakMap<UIRouter, UIRouterPlugin>();
  * `urlPattern()` becomes a duck-typed `UrlMatcher`, every other `url`
  * goes to core's builder. Apply it before registering states, and before
  * {@link url-config!applyUrlConfig | applyUrlConfig} so a trailing-slash
- * policy formats these urls too. Applying it again to the same router
+ * policy formats these urls too: applied after a policy, it throws when it
+ * builds a url the policy respells. Applying it again to the same router
  * returns the plugin already applied. A URLPattern
  * url extends a URLPattern parent's url or the root; a string url can't
  * extend a URLPattern one, nor the reverse.
@@ -469,8 +472,20 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
   // A second decorator would wrap the first; a repeat application hands back the live plugin.
   if (live) return live;
 
+  // applyUrlConfig's href decorator, installed first, sits beneath this builder and never sees a URLPattern url.
+  const respellBeneath = slashPolicies.has(router);
+
   const builder: BuilderFunction = (state, parent) => {
     const parsed = parsedUrlPattern(state.self.url);
+
+    if (
+      parsed &&
+      respellBeneath &&
+      slashOf(state.self, slashPolicies.get(router)) !== 'as-requested'
+    )
+      throw new Error(
+        `State '${state.name}': urlPatternPlugin was applied after applyUrlConfig's trailingSlash policy, which then can't respell this url; apply the plugin first, or pass urlPattern to installServerLocation`,
+      );
 
     // Core widens a future state's url with a wildcard group, which a URLPattern url can't format.
     if (parsed && state.name.endsWith('.**'))
