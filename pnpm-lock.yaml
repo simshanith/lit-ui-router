@@ -2501,9 +2501,6 @@ importers:
       '@repo/dev-gate':
         specifier: catalog:workspace
         version: link:../shared/dev-gate
-      '@repo/router-reset':
-        specifier: catalog:workspace
-        version: link:../shared/router-reset
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2

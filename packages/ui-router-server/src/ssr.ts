@@ -1,6 +1,7 @@
 /**
  * The server side of server-side rendering, for any renderer: moving a server
- * router to a path and waiting for its transition to land, and drawing the
+ * router to a path and waiting for its transition to land, resetting it
+ * between paths, and drawing the
  * resolved values it landed with for `seed` from `ui-router-server/ssr/client`
  * to hand the client's boot transition, plus the types a response state's
  * handler is bound by.
@@ -38,6 +39,8 @@ export type {
   ResolvePayload,
   Transporter,
 } from './resolve-payload.ts';
+
+export { resetRouter } from './router-reset.ts';
 
 /** Resolved values by token, as a transition hands them over: any value a resolve returns. */
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- a resolve returns any value
@@ -146,8 +149,8 @@ const landIgnoredRedirect = (
  * which becomes the router's last landed one, unless it leaves the url in
  * place (`location: false`). A path that changes only a `dynamic` param of
  * the state the router stands on keeps that state's resolves, so a loop that
- * must re-run them builds a router per page, or leaves the loop to
- * `lit-ui-router-ssr`'s `prerender`, which resets the router before each path.
+ * must re-run them calls `resetRouter` before each path, as
+ * `lit-ui-router-ssr`'s `prerender` does.
  *
  * A failed transition still reaches `stateService.defaultErrorHandler`,
  * which logs it unless replaced.
@@ -166,7 +169,7 @@ const landIgnoredRedirect = (
  * ```ts
  * import type { UIRouter } from '@uirouter/core';
  * import { installServerLocation } from 'ui-router-server/location';
- * import { settle } from 'ui-router-server/ssr';
+ * import { resetRouter, settle } from 'ui-router-server/ssr';
  *
  * declare const router: UIRouter;
  * declare const pages: Map<string, string>;
@@ -175,6 +178,7 @@ const landIgnoredRedirect = (
  * installServerLocation(router, { urlConfig: { strict: false } });
  *
  * for (const path of ['/', '/sheet/7B']) {
+ *   resetRouter(router);
  *   await settle(router, path);
  *   pages.set(path, render(router));
  * }
