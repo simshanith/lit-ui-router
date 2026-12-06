@@ -30,7 +30,8 @@ import {
   uiSrefTargetEvent,
 } from '../sref-internals.js';
 import type { UiSrefTargetEvent } from '../sref-internals.js';
-import { viewStateContext } from '../view-state.js';
+import { noUnsubscribe } from '../no-unsubscribe.js';
+import { awaitViewState, viewStateContext } from '../view-state.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
 import { appendParentFirst } from '@tools/happy-dom/append.ts';
@@ -1213,5 +1214,32 @@ describe('a link switched from an absolute name to a relative one', () => {
     expect(getByText(host, 'Href').getAttribute('href')).toBe('#/rel/leaf');
     expect(getByText(host, 'Sref').getAttribute('href')).toBe('#/rel/leaf');
     expect(names()).toEqual(['rel.leaf', 'rel.leaf']);
+  });
+});
+
+describe('awaitViewState', () => {
+  const sleeping = (): ParentView => ({
+    fqn: 'v',
+    viewContext: undefined,
+    uiRouter: router,
+  });
+
+  it('returns noUnsubscribe when nobody answers', () => {
+    const target = document.createElement('div');
+
+    expect(awaitViewState(target, sleeping(), () => {})).toBe(noUnsubscribe);
+  });
+
+  it('returns noUnsubscribe when the answer is final', () => {
+    const root = document.createElement('div');
+    const target = document.createElement('div');
+    root.append(target);
+    root.addEventListener('context-request', (event) => {
+      if (!isContextRequest(event, viewStateContext)) return;
+      event.stopImmediatePropagation();
+      event.callback(sleeping(), noUnsubscribe);
+    });
+
+    expect(awaitViewState(target, sleeping(), () => {})).toBe(noUnsubscribe);
   });
 });
