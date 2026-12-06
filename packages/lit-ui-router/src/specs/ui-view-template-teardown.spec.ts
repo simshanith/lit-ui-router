@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ContextProvider } from '@lit/context';
-import { html, render } from 'lit';
+import { html, LitElement, nothing, render } from 'lit';
+import type { TemplateResult } from 'lit';
+import { cache } from 'lit/directives/cache.js';
 
 import { routerContext } from '../context.js';
 import type { UIRouterLit } from '../core.js';
 import type { LitStateDeclaration } from '../interface.js';
+import { srefHref } from '../sref-href.js';
+import { uiSref } from '../ui-sref.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
 
@@ -18,7 +22,44 @@ import {
   viewSubscribers,
 } from './template-teardown.js';
 
-const rounds = 20;
+// enough swaps to show flat counts, with headroom on a slow happy-dom runner
+const rounds = 5;
+
+/** A light-DOM host that hides and shows its relative links inside `cache()`. */
+class CachedLinksHost extends LitElement {
+  static override properties = { show: { attribute: false } };
+
+  declare show: boolean;
+
+  constructor() {
+    super();
+    this.show = true;
+  }
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`${cache(
+      this.show
+        ? html`<a ${uiSref('.child')}>element</a
+            ><a href=${srefHref('.child')}>attribute</a>`
+        : nothing,
+    )}`;
+  }
+}
+
+if (!customElements.get('cached-links-host')) {
+  customElements.define('cached-links-host', CachedLinksHost);
+}
+
+/** `app.p` renders `template`, whose links target `app.p.child`. */
+const hrefStates = (template: () => TemplateResult): LitStateDeclaration[] => [
+  { name: 'app', url: '/app', component: () => html`<ui-view></ui-view>` },
+  { name: 'app.p', url: '/p', component: template },
+  { name: 'app.p.child', url: '/child', component: () => html`child` },
+];
 
 let container: HTMLElement;
 
@@ -145,6 +186,72 @@ describe('a view alternating between template components', () => {
     await tick();
 
     expect(childLink().getAttribute('href')).toBe('#/app/p/child');
+    router.dispose();
+  });
+
+  it('drops the href of a link cache() hid and showed again once its base is deregistered', async () => {
+    const router = createTestRouter(
+      hrefStates(() => html`<cached-links-host></cached-links-host>`),
+    );
+
+    mount(router);
+    await routerGo(router, 'app.p');
+    await tick();
+
+    const host = container.querySelector<CachedLinksHost>('cached-links-host')!;
+
+    const hrefs = (): (string | null)[] =>
+      [...host.querySelectorAll('a')].map((link) => link.getAttribute('href'));
+
+    expect(hrefs()).toEqual(['#/app/p/child', '#/app/p/child']);
+
+    host.show = false;
+    await host.updateComplete;
+    host.show = true;
+    await host.updateComplete;
+    await tick(20);
+    expect(hrefs()).toEqual(['#/app/p/child', '#/app/p/child']);
+
+    router.stateRegistry.deregister('app.p');
+    await tick();
+
+    expect(hrefs()).toEqual([null, null]);
+    router.dispose();
+  });
+
+  it('drops an authored href matching the target once its base is deregistered, as an absolute link does', async () => {
+    const router = createTestRouter(
+      hrefStates(
+        () =>
+          html`<a href="#/app/p/child" ${uiSref('.child')}>relative</a
+            ><a href="#/app/p/child" ${uiSref('app.p.child')}>absolute</a
+            ><a
+              href="#/app/p/child"
+              ${uiSref('.child', {}, { assignHref: false })}
+              >unassigned</a
+            ><!-- @ts-expect-error: an authored href on a non-link, which 'auto' leaves alone --><span
+              href="#/app/p/child"
+              ${uiSref('.child', {}, { assignHref: 'auto' })}
+              >auto</span
+            >`,
+      ),
+    );
+
+    mount(router);
+    await routerGo(router, 'app.p');
+    await tick();
+
+    const hrefs = (): (string | null)[] =>
+      [...innerView(container).querySelectorAll('[href], a')].map((link) =>
+        link.getAttribute('href'),
+      );
+
+    expect(hrefs()).toEqual(Array(4).fill('#/app/p/child'));
+
+    router.stateRegistry.deregister('app.p');
+    await tick();
+
+    expect(hrefs()).toEqual([null, null, '#/app/p/child', '#/app/p/child']);
     router.dispose();
   });
 

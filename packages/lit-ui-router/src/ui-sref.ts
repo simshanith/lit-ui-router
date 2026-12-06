@@ -477,7 +477,8 @@ export class UiSrefDirective extends AsyncDirective {
     this._waiting = false;
     this.href = null;
 
-    if (this._ownsHref) {
+    // the render's rule: an href this link may write goes, even one it matched rather than wrote
+    if (this.shouldAssignHref() || this._ownsHref) {
       this.element!.removeAttribute('href');
       this._ownsHref = false;
     }
