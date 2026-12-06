@@ -15,6 +15,8 @@ import type {
 
 declare const widePathname: string;
 
+declare const wideOptions: { readonly query: readonly string[] };
+
 const states = [
   // Groups read as core's `path` type, the one the plugin gives a group by default.
   { name: 'user', url: urlPattern('/users/:id') },
@@ -61,8 +63,10 @@ const states = [
     url: '/search?q',
     params: { q: { type: 'query', value: undefined } },
   },
-  // A widened pathname declares nothing the registry can read.
+  // A widened pathname or query list declares nothing the registry can read; the other part still types.
   { name: 'wide', url: urlPattern(widePathname) },
+  { name: 'wideQuery', url: urlPattern(widePathname, { query: ['q'] }) },
+  { name: 'wideNames', url: urlPattern('/users/:id', wideOptions) },
 ] as const;
 
 declare module 'ui-router-registry' {
@@ -150,6 +154,10 @@ accepts<
 >(true);
 
 accepts<Equal<keyof ParamsOf<'wide'>, '#'>>(true);
+
+accepts<Equal<keyof ParamsOf<'wideQuery'>, 'q' | '#'>>(true);
+
+accepts<Equal<ParamsOf<'wideNames'>, ParamsOf<'userTwin'>>>(true);
 
 // -- go, href and uiSref check them -------------------------------------------
 
