@@ -20,7 +20,7 @@ catalog:
   '@cloudflare/config': 1.0.0-rc.1
   '@codecov/bundle-analyzer': ^2.0.1
 
-  oxc-project-runtime: 'npm:@oxc-project/runtime@0.160.0'
+  oxc-project-runtime: 'npm:@oxc-project/runtime@0.161.0'
   '@commitlint/cli': ^21.3.0
   '@commitlint/config-conventional': ^21.2.4
   '@commitlint/types': ^21.2.3
@@ -106,9 +106,9 @@ catalog:
   markdown-it: ^14.3.3
   minisearch: ^7.2.0
   mobx: ^7.1.8
-  oxc-minify: 0.160.0
-  oxc-parser: 0.160.0
-  oxc-transform: 0.160.0
+  oxc-minify: 0.161.0
+  oxc-parser: 0.161.0
+  oxc-transform: 0.161.0
   oxfmt: 0.81.0
   oxlint: 1.96.0
   oxlint-tsgolint: 7.0.2009
@@ -330,7 +330,7 @@ overrides:
   'd3-color@<3.1.0': ^3.1.0
   'dompurify@<3.4.17': ^3.4.17
   'get-uri>basic-ftp': ^6.2.1
-  'knip>oxc-parser': 0.160.0
+  'knip>oxc-parser': 0.161.0
   'lit-dialog>lit': ^3.3.3
   'miniflare>ws': ^8.23.1
 
