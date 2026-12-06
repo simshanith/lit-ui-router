@@ -489,10 +489,15 @@ export class UiView extends LitElement {
   private static registering?: UiView;
 
   private seekParentView() {
+    this.parentView = this.findParentView();
+  }
+
+  /** The view enclosing this one now, which may differ from the one it registered under. */
+  private findParentView(): ParentView | null {
     UiView.registering = this;
 
     try {
-      this.parentView = this.constructor.seekParentView(this);
+      return this.constructor.seekParentView(this);
     } finally {
       UiView.registering = undefined;
     }
@@ -584,10 +589,27 @@ export class UiView extends LitElement {
       this.providerSubscription = undefined;
     }
 
-    // Adopted as pushed: seeking again would subscribe inside the provider's own delivery.
-    if (this.isConnected && this.uiRouter === this.soughtRouter) {
-      this.adoptRouter(router);
+    if (!this.isConnected || this.uiRouter !== this.soughtRouter) {
+      return;
     }
+
+    const setup = this.setupCount;
+    const parentView = this.findParentView();
+
+    // The seek ran app code that registered this view again, or detached it.
+    if (setup !== this.setupCount) {
+      return;
+    }
+
+    // A view that connected after this one now encloses it: follow that view, which has yet to adopt.
+    if (parentView !== this.parentView) {
+      this.adoptProvidedRouter();
+
+      return;
+    }
+
+    // Adopted as pushed: seeking again would subscribe inside the provider's own delivery.
+    this.adoptRouter(router);
   };
 
   /**
@@ -885,8 +907,8 @@ export class UiView extends LitElement {
     this._uiViewData = registration as ActiveUIView;
     setViewHost(this._uiViewData, this);
 
-    // A seek can run app code that detaches this view; `disconnectedCallback` has then run already.
-    if (!router || !this.isConnected) {
+    // A seek can run app code that detaches this view, or registers it again; either has already run.
+    if (!router || !this.isConnected || setup !== this.setupCount) {
       return false;
     }
 

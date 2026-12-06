@@ -179,9 +179,13 @@ export const subscribeRouter = (
       previous?.();
     }
 
-    if (!seeking && value) {
-      onReplaced(value, next === noUnsubscribe);
+    if (seeking || !value) {
+      return;
     }
+
+    // A final answer ends the subscription: a provider that ignores unsubscribe must not reach it again.
+    live = next !== noUnsubscribe;
+    onReplaced(value, !live);
   };
 
   const router = requestRouter(target, { subscribe: true, callback });

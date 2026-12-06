@@ -553,6 +553,53 @@ describe('lit-ui-router/context with @lit/context', () => {
         expect(third.viewService.available()).toEqual([]);
       });
 
+      it('settles on the router set while it looks for a new parent view', async () => {
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+
+        host.addEventListener(
+          UIRouterLitElement.uiViewContextEventName,
+          () => provider.setValue(third),
+          { once: true },
+        );
+
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(third);
+        expect(other.viewService.available()).toEqual([]);
+        expect(third.viewService.available()).toHaveLength(1);
+      });
+
+      it('hooks the router set while it seeks its parent view once', async () => {
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+        const onBefore = third.transitionService.getHooks('onBefore').length;
+        const onSuccess = third.transitionService.getHooks('onSuccess').length;
+
+        let done = false;
+
+        // the seek of the registration for `other`, not the one before it
+        host.addEventListener(UIRouterLitElement.uiViewContextEventName, () => {
+          if (!done && uiView.uiRouter === other) {
+            done = true;
+            provider.setValue(third);
+          }
+        });
+
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(third);
+        expect(third.transitionService.getHooks('onBefore')).toHaveLength(
+          onBefore + 1,
+        );
+        expect(third.transitionService.getHooks('onSuccess')).toHaveLength(
+          onSuccess + 1,
+        );
+        expect(other.transitionService.getHooks('onBefore')).toHaveLength(
+          router.transitionService.getHooks('onBefore').length,
+        );
+      });
+
       it('registers nothing when its own seek detaches it', () => {
         const late = document.createElement('ui-view');
         host.addEventListener('context-request', () => late.remove(), {
