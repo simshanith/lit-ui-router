@@ -221,7 +221,7 @@ A route table of [`urlPattern()`](https://lit-ui-router.dev/packages/ui-router-s
 - **Both answers on the page.** `src/server.ts` also wraps the router in `createFetchHandler`, the `Request` to `Response` function a Worker, Deno or Bun would serve. The page calls it for every url it sends to the client router and prints the status beside the state. A browser has `URLPattern` too, so the embed on the docs site, a static host with no server of its own, still shows what a server answers
 - **A static host.** The docs site serves the built example as files, so there a reload on `/planets/3` asks a host that has no such file and gets its 404. Under `npm run dev` the server router answers the reload
 - **`/planets/9`.** It is an `int`, so both sides match it and the view says there is no ninth planet. The table types a param; which values exist is the app's data
-- **Node before 24.** `vite.config.ts` loads [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill) when there is no global `URLPattern`, before the server module compiles its mount
+- **No `URLPattern`.** `src/polyfill.ts` loads [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill) when there is no global `URLPattern`, as in Node before 24 and older browsers. `vite.config.ts` and `src/main.ts` import it first, because the server module compiles its mount as it loads
 
 ## Running Locally
 

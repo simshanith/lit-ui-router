@@ -1,3 +1,5 @@
+import './polyfill.ts';
+
 import { css, html, LitElement } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { pushStateLocationPlugin, type RawParams } from '@uirouter/core';
@@ -121,8 +123,8 @@ const clientStates: LitStateDeclaration[] = [
   legacy,
   {
     ...notFound,
-    // The unmatched path, so a second unmatched url is a new transition and not one the router ignores.
-    params: { path: '' },
+    // The unmatched url, so a second unmatched url is a new transition and not one the router ignores.
+    params: { url: '' },
     component: () =>
       html`<h3>Not found</h3>
         <p>
@@ -240,9 +242,9 @@ export class AppRoot extends LitElement {
 
     for (const clientState of clientStates)
       this.router.stateRegistry.register(clientState);
-    this.router.urlService.rules.otherwise((_match, url) => ({
+    this.router.urlService.rules.otherwise(() => ({
       ...otherwise,
-      params: { path: url?.path },
+      params: { url: this.router.urlService.url() },
     }));
 
     this.router.transitionService.onSuccess({}, (transition) => {
@@ -302,7 +304,8 @@ export class AppRoot extends LitElement {
     const typed = this.renderRoot.querySelector('input')?.value ?? '';
     const path = typed.trim().replace(/^\/+/, '');
 
-    this.visit(new URL(path || './', document.baseURI).href);
+    // Joined as text, so whatever is typed stays a path under the base.
+    this.visit(new URL(BASE + path, location.origin).href);
   };
 
   private renderAnswer({ path, status, location }: Answer) {
