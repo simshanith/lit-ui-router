@@ -1030,18 +1030,22 @@ A server render reads the router only once its transition has landed.
 with the transition that landed, resolves included, so a synchronous render
 after it reads every value. A page loop calls it once per path on the same
 router, started or not. A path that changes only a `dynamic` param of the
-state the router stands on keeps that state's resolves, so such a loop builds
-a router per page, or leaves the loop to
-[`lit-ui-router-ssr`'s `prerender`](/packages/lit-ui-router-ssr), which resets
-the router before each path.
+state the router stands on keeps that state's resolves, so such a loop calls
+[`resetRouter(router)`](/reference/ui-router-server/ssr/functions/resetRouter)
+before each path: it restores the globals a new router starts with and
+deactivates every view, so the next transition runs every resolve as a fresh
+load does. The router must have no transition in flight.
+[`lit-ui-router-ssr`'s `prerender`](/packages/lit-ui-router-ssr) resets the
+router before each path itself.
 
 ```ts
 import { installServerLocation } from 'ui-router-server/location';
-import { settle } from 'ui-router-server/ssr';
+import { resetRouter, settle } from 'ui-router-server/ssr';
 
 installServerLocation(router, { urlConfig: { strict: false } });
 
 for (const path of ['/', '/sheet/7B']) {
+  resetRouter(router);
   await settle(router, path);
   pages.set(path, render(router));
 }

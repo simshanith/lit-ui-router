@@ -7,9 +7,9 @@
  * simulate-tier.ts, and matcher-only configs must never load @uirouter/core.
  */
 
-import { resetRouter } from '@repo/router-reset';
 import type { UIRouter } from '@uirouter/core';
 
+import { resetRouter } from './router-reset.ts';
 import { POOL_MAX_IDLE } from './server-router.ts';
 
 /**
