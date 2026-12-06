@@ -1,6 +1,7 @@
 // States whose url is a ui-router-server `urlPattern()`, against string-url twins. `urlPattern()` returns a branded
-// `string` with no literal pathname, so the registry reads no params from it; declaring each group and query name in
-// `params` types them as the twin's placeholders. `tsc --noEmit` is the assertion; nothing runs this file.
+// `string` with no literal pathname, so the registry reads no params from it; declaring each path group in `params`
+// types it as the twin's placeholder, and a query name declared there only partly. `tsc --noEmit` is the assertion;
+// nothing runs this file.
 import { uiSref as untypedUiSref } from 'lit-ui-router';
 import type { UiSrefTransitionOptions } from 'lit-ui-router';
 import { urlPattern } from 'ui-router-server/url-pattern';
@@ -109,7 +110,11 @@ accepts<Equal<ResolvedParamsOf<'user'>, ResolvedParamsOf<'userTwin'>>>(true);
 
 accepts<Equal<ParamsOf<'count'>, ParamsOf<'countTwin'>>>(true);
 
+accepts<Equal<ResolvedParamsOf<'count'>, ResolvedParamsOf<'countTwin'>>>(true);
+
 accepts<Equal<ParamsOf<'code'>, ParamsOf<'codeTwin'>>>(true);
+
+accepts<Equal<ResolvedParamsOf<'code'>, ResolvedParamsOf<'codeTwin'>>>(true);
 
 accepts<Equal<ParamsOf<'org.team'>, ParamsOf<'orgTwin.team'>>>(true);
 
