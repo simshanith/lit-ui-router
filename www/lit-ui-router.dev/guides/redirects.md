@@ -37,7 +37,7 @@ const galaxyState = {
 Navigating directly to `galaxy` (or visiting `/galaxy`) forwards straight into
 `galaxy.stars`. Navigating to another child such as `galaxy.astronaut` enters
 `galaxy` as a parent without triggering `redirectTo`, because `redirectTo` runs
-only when the state itself is the **target** of the transition.
+only when the state itself is the target of the transition.
 
 The [Hello Galaxy tutorial](/tutorial/hellogalaxy#parent-child-relationships)
 uses this on `galaxy`.

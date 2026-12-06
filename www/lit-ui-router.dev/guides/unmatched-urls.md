@@ -48,7 +48,7 @@ urlService.rules.initial({ state: 'welcome' });
 
 So the root works on load, then 404s the moment it is synced again. The common
 way to hit that: the root pushes a _new_ history entry when it redirects, so
-`/app` → `/app/welcome` leaves `/app` sitting in history. Pressing **Back**
+`/app` → `/app/welcome` leaves `/app` sitting in history. Pressing Back
 returns to `/app`, `initial` no longer matches, and `otherwise()` renders the
 404 — with an empty attempted path, since the root is the empty path.
 
