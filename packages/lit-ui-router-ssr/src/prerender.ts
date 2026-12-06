@@ -1,6 +1,5 @@
 // provideRouter() on a render root for the run, render.ts's lit render inside ui-router-server's prerender loop.
 import type { RenderInfo } from '@lit-labs/ssr';
-import { resetRouter } from '@repo/router-reset';
 import type { TemplateResult } from 'lit';
 import type { Transition } from '@uirouter/core';
 import type { UIRouterLit } from 'lit-ui-router';
@@ -23,6 +22,7 @@ import type {
 import {
   dehydrate as dehydrateLanded,
   redirectedTo,
+  resetRouter,
   settle,
 } from 'ui-router-server/ssr';
 import type {
