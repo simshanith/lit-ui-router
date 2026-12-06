@@ -438,8 +438,8 @@ export class UiView extends LitElement {
   /** Requests made while this view did not know its state, owed one call once it does. */
   private readonly stateSubscribers = new ContextSubscribers(viewStateContext);
 
-  /** Set while this view registers with a router that replaced its placeholder. */
-  private adopting = false;
+  /** Open adoptions: a registration can adopt again before the outer one returns. */
+  private adopting = 0;
 
   /** Whether this view renders a state; a placeholder router never gives it one. */
   private knowsState(): boolean {
@@ -658,14 +658,14 @@ export class UiView extends LitElement {
       this.soughtRouter = router;
     }
 
-    this.adopting = true;
+    this.adopting++;
 
     try {
       this.deregisterAll();
       this.uiRouter = router;
       this.setupUiView();
     } finally {
-      this.adopting = false;
+      this.adopting--;
     }
 
     this.routerSubscribers.deliver(router);

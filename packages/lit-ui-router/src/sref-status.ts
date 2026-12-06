@@ -1,4 +1,10 @@
-import { TargetState, TransitionOptions, UIRouter } from '@uirouter/core';
+import {
+  isString,
+  StateOrName,
+  TargetState,
+  TransitionOptions,
+  UIRouter,
+} from '@uirouter/core';
 import { nothing } from 'lit';
 
 import type { ParentView } from './events.js';
@@ -147,16 +153,27 @@ export class SrefTargets {
 
   /**
    * A `TargetState` pins its definition when built, so one made before its
-   * state was registered stays non-existent: rebuild every target.
+   * state was registered stays non-existent: rebuild every target. A
+   * relative link's base belongs to the router it was built against, so one
+   * built against another router is dropped until the link announces again.
    */
   rebuild(): void {
     this.setExplicit();
-    const $state = this._router!.stateService;
+    const router = this._router!;
 
     for (const [element, target] of this.links) {
+      if (relativeName(target.identifier()) && !builtOn(router, target)) {
+        this.links.delete(element);
+        continue;
+      }
+
       this.links.set(
         element,
-        $state.target(target.identifier(), target.params(), target.options()),
+        router.stateService.target(
+          target.identifier(),
+          target.params(),
+          target.options(),
+        ),
       );
     }
   }
@@ -189,6 +206,16 @@ export class SrefTargets {
       : undefined;
   }
 }
+
+const relativeName = (identifier: StateOrName): boolean =>
+  isString(identifier) && /^[.^]/.test(identifier);
+
+/** Whether `target` resolved to one of `router`'s own states. */
+const builtOn = (router: UIRouter, target: TargetState): boolean => {
+  const state = target.$state();
+
+  return !!state && router.stateRegistry.get(state.name)?.$$state?.() === state;
+};
 
 /**
  * The `aria-current` token for a status, or `nothing` to leave the attribute

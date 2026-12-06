@@ -44,7 +44,8 @@ export const viewBase = (
 
 /**
  * Asks `view`, from `target`, to call `onKnown` once it learns its state;
- * returns the unsubscribe. A view that knows it already is not asked.
+ * returns the unsubscribe, or {@link noUnsubscribe} when nothing was kept. A
+ * view that knows it already is not asked.
  *
  * @internal
  */
@@ -68,7 +69,8 @@ export const awaitViewState = (
     },
   });
 
-  return () => unsubscribe();
+  // unanswered, or answered for good: nothing to drop, and `ViewBase.wait` sees no open wait
+  return unsubscribe === noUnsubscribe ? noUnsubscribe : () => unsubscribe();
 };
 
 /**

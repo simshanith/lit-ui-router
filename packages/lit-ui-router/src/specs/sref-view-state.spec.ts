@@ -24,8 +24,14 @@ import { uiSref } from '../ui-sref.js';
 import { uiSrefActive } from '../ui-sref-active.js';
 import { UIRouterLitElement } from '../ui-router.js';
 import { UiView } from '../ui-view.js';
-import { srefTransitionOptions } from '../sref-internals.js';
-import { viewStateContext } from '../view-state.js';
+import {
+  srefTransitionOptions,
+  UI_SREF_TARGET_EVENT,
+  uiSrefTargetEvent,
+} from '../sref-internals.js';
+import type { UiSrefTargetEvent } from '../sref-internals.js';
+import { noUnsubscribe } from '../no-unsubscribe.js';
+import { awaitViewState, viewStateContext } from '../view-state.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
 import { appendParentFirst } from '@tools/happy-dom/append.ts';
@@ -326,7 +332,11 @@ describe('a view that never learns its state', () => {
     const { host } = serve('view-state-relative');
     await host.updateComplete;
     let dispatched = 0;
-    const count = (): void => void dispatched++;
+
+    const count = (): void => {
+      dispatched++;
+    };
+
     document.addEventListener('context-request', count, true);
     document.addEventListener('ui-view-context', count, true);
 
@@ -365,7 +375,9 @@ describe('a view that never learns its state', () => {
     await tick();
 
     let transitions = 0;
-    router.transitionService.onStart({}, () => void transitions++);
+    router.transitionService.onStart({}, () => {
+      transitions++;
+    });
 
     for (const link of [getByText(attrs, 'Leaf'), getByText(parts, 'Linked')]) {
       const click = new MouseEvent('click', {
@@ -405,6 +417,10 @@ interface OutgoingRender {
   connected: boolean;
   href: string | null;
   sref: string | null;
+  activeClass: boolean;
+  ariaCurrent: string | null;
+  /** whether the router still had the outgoing `p.a.leaf` active then */
+  outgoingActive: boolean;
   targets: string[];
 }
 
@@ -433,6 +449,9 @@ class OutgoingHost extends LitElement {
       connected: this.isConnected,
       href: getByText(this, 'Out').getAttribute('href'),
       sref: getByText(this, 'Sref').getAttribute('href'),
+      activeClass: getByText(this, 'Out').classList.contains('active'),
+      ariaCurrent: getByText(this, 'Out').getAttribute('aria-current'),
+      outgoingActive: !!this.leaf.router?.stateService.is('p.a.leaf'),
       targets: this.leaf.targetStates.map((target) => target.name()),
     });
   }
@@ -446,50 +465,59 @@ class IncomingHost extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     IncomingHost.outgoing = document.querySelector('view-state-outgoing')!;
+    // rebuilt while the view already shows the incoming state
+    IncomingHost.outgoing.leaf.retarget({ state: '.leaf' });
     IncomingHost.outgoing.requestUpdate();
   }
 }
 
 describe('a class swap', () => {
-  it('leaves the outgoing element on its own base while both stand', async () => {
-    const swap = createTestRouter([
-      { name: 'p', url: '/p', component: () => html`<ui-view></ui-view>` },
-      { name: 'p.a', url: '/a', component: OutgoingHost },
-      { name: 'p.a.leaf', url: '/leaf' },
-      { name: 'p.b', url: '/b', component: IncomingHost },
-      { name: 'p.b.leaf', url: '/leaf' },
-    ]);
+  it.each(['p.a.leaf', 'p.a'])(
+    'leaves the outgoing element on its own base while both stand, from %s',
+    async (from) => {
+      const swap = createTestRouter([
+        { name: 'p', url: '/p', component: () => html`<ui-view></ui-view>` },
+        { name: 'p.a', url: '/a', component: OutgoingHost },
+        { name: 'p.a.leaf', url: '/leaf' },
+        { name: 'p.b', url: '/b', component: IncomingHost },
+        { name: 'p.b.leaf', url: '/leaf' },
+      ]);
 
-    OutgoingHost.renders = [];
-    const routerEl = document.createElement('ui-router');
-    routerEl.uiRouter = swap;
-    routerEl.append(document.createElement('ui-view'));
-    document.body.append(routerEl);
-    await routerGo(swap, 'p.a.leaf');
-    await tick();
-    const served = OutgoingHost.renders.length;
+      OutgoingHost.renders = [];
+      const routerEl = document.createElement('ui-router');
+      routerEl.uiRouter = swap;
+      routerEl.append(document.createElement('ui-view'));
+      document.body.append(routerEl);
+      await routerGo(swap, from);
+      await tick();
+      const served = OutgoingHost.renders.length;
 
-    await routerGo(swap, 'p.b.leaf');
-    await IncomingHost.outgoing?.updateComplete;
-    await tick();
+      await routerGo(swap, 'p.b.leaf');
+      await IncomingHost.outgoing?.updateComplete;
+      await tick();
 
-    const during = OutgoingHost.renders
-      .slice(served)
-      .filter((seen) => seen.connected);
+      const during = OutgoingHost.renders
+        .slice(served)
+        .filter((seen) => seen.connected);
 
-    expect(during.length).toBeGreaterThan(0);
+      // the router settles on p.b.leaf while the outgoing element still stands
+      expect(during.some((seen) => !seen.outgoingActive)).toBe(true);
 
-    for (const seen of during) {
-      expect(seen).toEqual({
-        connected: true,
-        href: '#/p/a/leaf',
-        sref: '#/p/a/leaf',
-        targets: ['p.a.leaf'],
-      });
-    }
+      for (const seen of during) {
+        expect(seen).toEqual({
+          connected: true,
+          href: '#/p/a/leaf',
+          sref: '#/p/a/leaf',
+          activeClass: seen.outgoingActive,
+          ariaCurrent: seen.outgoingActive ? 'page' : null,
+          outgoingActive: seen.outgoingActive,
+          targets: ['p.a.leaf'],
+        });
+      }
 
-    swap.dispose();
-  });
+      swap.dispose();
+    },
+  );
 
   it("keeps a status directive's or controller's base until the next connection", () => {
     const swap = createTestRouter([
@@ -983,5 +1011,267 @@ declare global {
     'view-state-outgoing': OutgoingHost;
     'view-state-incoming': IncomingHost;
     'view-state-client-only': ClientOnlyHost;
+    'view-state-container': ContainerHost;
+    'view-state-switching': SwitchingHost;
   }
 }
+
+/** A container controller over one relative link, routed as the `b` view. */
+@customElement('view-state-container')
+class ContainerHost extends LitElement {
+  readonly section = new SrefStatusController(this);
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a href=${srefHref('.leaf')}>Leaf</a>`;
+  }
+}
+
+/** A provider on `root` that hands out `current`, and replaces it for every subscriber on `replace`. */
+/** A router provider a spec drives, counting what it was asked. */
+interface ReplacingProvider {
+  /** Hands `next` to every subscriber, which stays subscribed. */
+  replace: (next: UIRouterLit) => void;
+  /** The `context-request`s it answered. */
+  requests: () => number;
+  /** The subscriptions it holds. */
+  subscribed: () => number;
+}
+
+const replacingProvider = (
+  root: Element,
+  initial: UIRouterLit,
+): ReplacingProvider => {
+  const subscribers = new Set<
+    (value: UIRouterLit, unsubscribe: () => void) => void
+  >();
+
+  let current = initial;
+  let requests = 0;
+
+  root.addEventListener('context-request', (event) => {
+    if (!isContextRequest(event, routerContext)) return;
+    event.stopImmediatePropagation();
+    requests++;
+    const { callback } = event;
+
+    if (event.subscribe) {
+      subscribers.add(callback);
+      callback(current, () => subscribers.delete(callback));
+    } else {
+      callback(current);
+    }
+  });
+
+  return {
+    replace(next) {
+      current = next;
+
+      // each subscriber stays subscribed, as a @lit/context provider keeps it
+      for (const callback of [...subscribers]) {
+        callback(next, () => subscribers.delete(callback));
+      }
+    },
+    requests: () => requests,
+    subscribed: () => subscribers.size,
+  };
+};
+
+describe('a controller given options.router, waiting on its view', () => {
+  it('holds one router subscription across moves, and drops it once the name stops waiting', async () => {
+    const first = createTestRouter(states());
+    const mid = createTestRouter(states());
+    await routerGo(first, 'rel');
+    const root = document.createElement('div');
+    document.body.append(root);
+    replacingProvider(root, first);
+    const view = document.createElement('ui-view');
+    root.append(view);
+    await view.updateComplete;
+    await tick();
+    const wrapper = document.createElement('div');
+    view.append(wrapper);
+    // stands between the host and its view, counting what the host asks
+    const between = replacingProvider(wrapper, first);
+
+    explicitRouter = router;
+    const host = document.createElement('view-state-relative');
+    wrapper.append(host);
+    await host.updateComplete;
+
+    expect(host.leaf.status).toBeUndefined();
+    expect(between.requests()).toBe(1);
+    expect(between.subscribed()).toBe(1);
+
+    between.replace(mid);
+    between.replace(first);
+
+    expect(between.requests()).toBe(1);
+    expect(between.subscribed()).toBe(1);
+
+    host.leaf.retarget({ state: 'other' });
+
+    expect(between.subscribed()).toBe(0);
+    expect(errors).toEqual([]);
+    first.dispose();
+    mid.dispose();
+  });
+});
+
+describe('a router replacement under enclosed relative links', () => {
+  it('drops a link whose base the new router lacks, without throwing', async () => {
+    const before = createTestRouter([
+      { name: 'b', url: '/b', component: ContainerHost },
+      { name: 'b.leaf', url: '/leaf' },
+    ]);
+
+    const after = createTestRouter([{ name: 'other', url: '/other' }]);
+
+    await routerGo(before, 'b.leaf');
+    const root = document.createElement('div');
+    document.body.append(root);
+    const provider = replacingProvider(root, before);
+    root.append(document.createElement('ui-view'));
+    await tick();
+    await tick();
+    const host = root.querySelector('view-state-container')!;
+
+    expect(host.section.targetStates.map((target) => target.name())).toEqual([
+      'b.leaf',
+    ]);
+
+    expect(() => provider.replace(after)).not.toThrow();
+    await tick();
+
+    expect(errors).toEqual([]);
+    expect(host.section.targetStates).toEqual([]);
+    before.dispose();
+    after.dispose();
+  });
+
+  it("rebuilds no relative link against another router's state of the same name", () => {
+    const first = createTestRouter([{ name: 'b' }, { name: 'b.leaf' }]);
+
+    const second = createTestRouter([
+      { name: 'b' },
+      { name: 'b.leaf' },
+      { name: 'abs' },
+    ]);
+
+    const targets = new SrefTargets();
+
+    targets.attach(first);
+    const link = document.createElement('a');
+    const kept = document.createElement('a');
+
+    document.body.append(link, kept);
+    link.addEventListener(UI_SREF_TARGET_EVENT, (event) => {
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      targets.onLink(event as UiSrefTargetEvent);
+    });
+    kept.addEventListener(UI_SREF_TARGET_EVENT, (event) => {
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      targets.onLink(event as UiSrefTargetEvent);
+    });
+    link.dispatchEvent(
+      uiSrefTargetEvent(
+        first.stateService.target('.leaf', {}, { relative: 'b' }),
+      ),
+    );
+    kept.dispatchEvent(uiSrefTargetEvent(first.stateService.target('abs')));
+
+    targets.attach(second);
+    targets.rebuild();
+
+    expect(targets.list().map((target) => target.name())).toEqual(['abs']);
+
+    link.dispatchEvent(
+      uiSrefTargetEvent(
+        second.stateService.target('.leaf', {}, { relative: 'b' }),
+      ),
+    );
+    targets.rebuild();
+
+    expect(targets.list().map((target) => target.$state())).toEqual([
+      second.stateRegistry.matcher.find('abs'),
+      second.stateRegistry.matcher.find('b.leaf'),
+    ]);
+    first.dispose();
+    second.dispose();
+  });
+});
+
+/** A link whose state a property sets, absolute first. */
+@customElement('view-state-switching')
+class SwitchingHost extends LitElement {
+  @property() state = 'other';
+
+  readonly section = new SrefStatusController(this);
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a href=${srefHref(this.state)}>Href</a
+      ><a ${uiSref(this.state, {}, { assignHref: 'auto' })}>Sref</a>`;
+  }
+}
+
+describe('a link switched from an absolute name to a relative one', () => {
+  it('withdraws its target, waits for the sleeping view, then resolves', async () => {
+    const { routerEl, host } = serve('view-state-switching');
+    routerEl.uiRouter = router;
+    await seeked();
+
+    const names = (): string[] =>
+      host.section.targetStates.map((target) => target.name());
+
+    expect(getByText(host, 'Href').getAttribute('href')).toBe('#/other');
+    expect(names()).toEqual(['other', 'other']);
+
+    host.state = '.leaf';
+    await host.updateComplete;
+
+    // the links withdraw what they announced while their base sleeps
+    expect(names()).toEqual([]);
+
+    await routerGo(router, 'rel.leaf');
+    await tick();
+
+    expect(errors).toEqual([]);
+    expect(getByText(host, 'Href').getAttribute('href')).toBe('#/rel/leaf');
+    expect(getByText(host, 'Sref').getAttribute('href')).toBe('#/rel/leaf');
+    expect(names()).toEqual(['rel.leaf', 'rel.leaf']);
+  });
+});
+
+describe('awaitViewState', () => {
+  const sleeping = (): ParentView => ({
+    fqn: 'v',
+    viewContext: undefined,
+    uiRouter: router,
+  });
+
+  it('returns noUnsubscribe when nobody answers', () => {
+    const target = document.createElement('div');
+
+    expect(awaitViewState(target, sleeping(), () => {})).toBe(noUnsubscribe);
+  });
+
+  it('returns noUnsubscribe when the answer is final', () => {
+    const root = document.createElement('div');
+    const target = document.createElement('div');
+    root.append(target);
+    root.addEventListener('context-request', (event) => {
+      if (!isContextRequest(event, viewStateContext)) return;
+      event.stopImmediatePropagation();
+      event.callback(sleeping(), noUnsubscribe);
+    });
+
+    expect(awaitViewState(target, sleeping(), () => {})).toBe(noUnsubscribe);
+  });
+});

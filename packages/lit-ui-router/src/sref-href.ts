@@ -126,6 +126,8 @@ export class SrefHrefDirective extends AsyncDirective {
       (!!scoped || !!this.parentView) && unresolvableRelative(state, opts);
 
     if (this._waiting) {
+      this.withdraw();
+
       return noChange;
     }
 
@@ -167,7 +169,19 @@ export class SrefHrefDirective extends AsyncDirective {
       }, 0);
     }
 
-    return this.render(state, params, options);
+    const value = this.render(state, params, options);
+
+    // a name that turned relative while the view sleeps waits like a first one
+    if (this._firstUpdated) this.awaitView();
+
+    return value;
+  }
+
+  /** A waiting link has no target: a container drops the one it announced, and hears the next. */
+  private withdraw(): void {
+    if (!this.targetState) return;
+    this.targetState = null;
+    this.element?.dispatchEvent(uiSrefTargetRemovedEvent());
   }
 
   /** @internal */

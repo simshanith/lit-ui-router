@@ -3,6 +3,7 @@ import { nothing, ReactiveController, ReactiveControllerHost } from 'lit';
 
 import { getScopedRouter } from './context.js';
 import { warnMissingRouter } from './dev-warn.js';
+import { noUnsubscribe } from './no-unsubscribe.js';
 import { subscribeRouter } from './router-subscription.js';
 import type { SrefTargetParams } from './sref-active.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
@@ -434,15 +435,25 @@ export class SrefStatusController implements ReactiveController {
     this.targets.setExplicit(unseekable);
 
     if (!this.options.router || !this.connected || !this.targets.waiting) {
+      this.stopViewRouterWait();
+
       return;
     }
 
-    this.stopViewRouterWait();
-    this.viewRouterUnsubscribe = subscribeRouter(
-      this.host,
-      this.onViewKnown,
-    ).unsubscribe;
+    // one subscription hears every move; a final answer has none to make
+    this.viewRouterUnsubscribe ??=
+      subscribeRouter(this.host, this.onViewRouterReplaced).unsubscribe ??
+      noUnsubscribe;
   }
+
+  /** The view's router moved: a spent subscription is asked again only while the name still waits. */
+  private readonly onViewRouterReplaced = (
+    _router: UIRouter,
+    ended: boolean,
+  ): void => {
+    if (ended) this.viewRouterUnsubscribe = undefined;
+    this.onViewKnown();
+  };
 
   private stopViewRouterWait(): void {
     this.viewRouterUnsubscribe?.();
