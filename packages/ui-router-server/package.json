@@ -228,6 +228,7 @@
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "@uirouter/core-floor": "catalog:peerFloor",
+    "fast-check": "catalog:",
     "happy-dom": "catalog:",
     "hono": "catalog:",
     "hono-floor": "catalog:peerFloor",
@@ -241,6 +242,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "urlpattern-polyfill": "catalog:",
     "vite": "catalog:",
     "vite-7": "catalog:vite7-compat",
     "vitest": "catalog:"

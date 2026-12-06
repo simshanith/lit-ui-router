@@ -134,6 +134,15 @@ const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
 
 const QUERY_NAME = /^\w+([-.]+\w+)*$/;
 
+/**
+ * Whether `path` has a '.' or '..' segment, which URLPattern resolves away
+ * before matching.
+ *
+ * @internal
+ */
+export const hasDotSegment = (path: string): boolean =>
+  path.split('/').some((piece) => DOT_SEGMENT.test(piece));
+
 const closingParen = (pathname: string, open: number): number => {
   let depth = 0;
 

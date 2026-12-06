@@ -26,7 +26,11 @@ import type {
   UrlMatcher,
 } from '@uirouter/core';
 
-import { parsedUrlPattern, requireUrlPattern } from './url-pattern.ts';
+import {
+  hasDotSegment,
+  parsedUrlPattern,
+  requireUrlPattern,
+} from './url-pattern.ts';
 import type { ParsedUrlPattern, UrlPatternToken } from './url-pattern.ts';
 
 type Token = UrlPatternToken;
@@ -244,8 +248,9 @@ export class UrlPatternMatcher {
   }
 
   #decodedGroups(path: string): Groups | null {
+    // Spaces and controls go in escaped: urlpattern-polyfill trims trailing ones, and both engines drop tabs and newlines.
     const match = this.#engine.exec({
-      pathname: path.replace(/[%?#]/g, escapeChar),
+      pathname: path.replace(/[%?# \p{Cc}]/gu, escapeChar),
     });
 
     // Canonical only if the engine just percent-encoded: decoding its input gives `path` back.
@@ -312,6 +317,9 @@ export class UrlPatternMatcher {
       if (!isString(encoded) || encoded === '') return null;
       path += param.raw ? encoded : encodeURIComponent(encoded);
     }
+
+    // A value that spells a dot segment would format a path meaning another value.
+    if (hasDotSegment(path)) return null;
 
     // The engine's own spelling of the path, so exec accepts what format builds.
     const canonical = this.#engine.exec({ pathname: path })?.pathname.input;
