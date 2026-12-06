@@ -21,6 +21,8 @@ const browserOnlySpecs = [
   'src/specs/ui-view-late-parent.browser.spec.ts',
   // native scoped custom element registries, which happy-dom lacks
   'src/specs/scoped-registry.browser.spec.ts',
+  // real engines' click listener bookkeeping when a template component is dropped
+  'src/specs/ui-view-template-teardown.browser.spec.ts',
 ];
 
 // Plain node under the @lit-labs/ssr DOM shim; happy-dom would mask the shim's gaps.

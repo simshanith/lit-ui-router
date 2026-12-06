@@ -12,12 +12,26 @@ import {
 import { html } from 'lit';
 import type { TemplateResult } from 'lit';
 
+import type { ViewConfig } from '@uirouter/core';
+
 import '../register.js';
+import { keyedView } from '../keyed-view.js';
 import { srefActiveClass, srefAriaCurrent } from '../sref-active.js';
 
 const emit = (template: TemplateResult) => collectResultSync(render(template));
 
 describe('@lit-labs/ssr emit', () => {
+  it('renders a keyed view template, which the server never updates', () => {
+    // SAFETY: the server render reads no field of the config, only its identity
+    const config = {} as ViewConfig;
+
+    const out = emit(
+      html`<div>${keyedView(config, html`<p>served</p>`)}</div>`,
+    );
+
+    expect(getByText(parseHtml(out).body, 'served').localName).toBe('p');
+  });
+
   it('leaves the sref status attributes as authored without a router', () => {
     const out = emit(
       html`<a

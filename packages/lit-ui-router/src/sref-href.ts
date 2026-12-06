@@ -128,7 +128,7 @@ export class SrefHrefDirective extends AsyncDirective {
     if (this._waiting) {
       this.withdraw();
 
-      return noChange;
+      return this.dropHref() ? nothing : noChange;
     }
 
     const targetState = $state.target(state, params, opts);
@@ -175,6 +175,15 @@ export class SrefHrefDirective extends AsyncDirective {
     if (this._firstUpdated) this.awaitView();
 
     return value;
+  }
+
+  /** A base deregistered since it was read stops the wait and drops the href, as a missing absolute target does; a sleeping view keeps it. */
+  private dropHref(): boolean {
+    if (!this.base.deregistered(this.uiRouter)) return false;
+    this._waiting = false;
+    this.href = null;
+
+    return true;
   }
 
   /** A waiting link has no target: a container drops the one it announced, and hears the next. */

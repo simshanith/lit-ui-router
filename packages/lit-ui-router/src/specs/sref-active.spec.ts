@@ -173,6 +173,23 @@ describe('attribute-part active directives', () => {
       expect(item.classList.contains('active')).toBe(false);
     });
 
+    it("matches a glob state as core's includes() does", async () => {
+      const link = (state: string) =>
+        html`<a class=${srefActiveClass({ state, activeClasses: ['active'] })}
+          >Link</a
+        >`;
+
+      const wrapper = await mount(link('home'));
+
+      await goTo('users.detail', { userId: 1 });
+      render(link('users.**'), wrapper);
+      await tick();
+
+      expect(wrapper.querySelector('a')!.classList.contains('active')).toBe(
+        true,
+      );
+    });
+
     it('follows a re-render that names another state', async () => {
       const link = (state: string) =>
         html`<a class=${srefActiveClass({ state, activeClasses: ['active'] })}
