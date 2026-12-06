@@ -2,6 +2,38 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.12.0 (2026-12-06)
+
+<!-- notes-through: f0f92648223eaa6fa697b6e54026d34e7621912d -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.11.0 to ^0.12.0.
+
+### Features
+
+* **lit-ui-router-ssr:** narrow the ui-router-server peer to ^0.12.0 ([#2575](https://github.com/simshanith/lit-ui-router/issues/2575)) ([88f2116](https://github.com/simshanith/lit-ui-router/commit/88f211639c0d36c3446863205499c87d340b8c20))
+
+### Bug Fixes
+
+* **lit-ui-router-ssr:** mark the served view state for relative sref names ([#2558](https://github.com/simshanith/lit-ui-router/issues/2558)) ([a2a252d](https://github.com/simshanith/lit-ui-router/commit/a2a252dba17bbf7dbaff9a7bdc9a80babfa8e6bd)), closes [#2551](https://github.com/simshanith/lit-ui-router/issues/2551)
+
+### Code Refactoring
+
+* **lit-ui-router-ssr:** import resetRouter from ui-router-server and delete `@repo/router-reset` ([#2608](https://github.com/simshanith/lit-ui-router/issues/2608)) ([f0f9264](https://github.com/simshanith/lit-ui-router/commit/f0f92648223eaa6fa697b6e54026d34e7621912d))
+
+<details>
+<summary>Also touched this package (4)</summary>
+
+* **lit-ui-router:** serve the status a router-discovering SrefStatusController hydrates with ([#2545](https://github.com/simshanith/lit-ui-router/pull/2545))
+* **ui-router-server:** skip core's lazy load retry in redirectedTo ([#2544](https://github.com/simshanith/lit-ui-router/pull/2544))
+* **lit-ui-router:** render a fresh routed class element when a served view falls back ([#2531](https://github.com/simshanith/lit-ui-router/pull/2531))
+* **lit-ui-router:** keep routing into a ui-view after a trailing parent part swaps its fallback ([#2423](https://github.com/simshanith/lit-ui-router/pull/2423))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.12.0/) · [Diff from 0.11.2](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.11.2...0.12.0/)
+
 ## 0.11.2 (2026-11-22)
 
 ### Bug Fixes
