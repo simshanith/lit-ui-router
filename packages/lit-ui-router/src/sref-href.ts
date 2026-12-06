@@ -13,6 +13,7 @@ import {
   sameTarget,
   srefTransitionOptions,
   uiSrefTargetEvent,
+  unresolvableRelative,
   uiSrefTargetRemovedEvent,
 } from './sref-internals.js';
 import type { ParentView } from './events.js';
@@ -97,7 +98,8 @@ export class SrefHrefDirective extends AsyncDirective {
     params?: RawParams,
     options?: TransitionOptions,
   ): string | typeof nothing | typeof noChange {
-    const $state = (this.uiRouter ?? getScopedRouter())?.stateService;
+    const scoped = this.uiRouter ? undefined : getScopedRouter();
+    const $state = (this.uiRouter ?? scoped)?.stateService;
 
     if (!$state) {
       if (this._seekedRouter) {
@@ -107,12 +109,19 @@ export class SrefHrefDirective extends AsyncDirective {
       return noChange;
     }
 
-    const targetState = $state.target(state, params, this.getOptions(options));
+    const opts = this.getOptions(options);
+
+    // a server render has no enclosing view to resolve a relative name against
+    if (scoped && unresolvableRelative(state, opts)) {
+      return noChange;
+    }
+
+    const targetState = $state.target(state, params, opts);
     const targetChanged = !sameTarget(this.targetState, targetState);
     this.targetState = targetState;
 
     // core returns null from href() for a state whose navigable has no url
-    this.href = $state.href(state, params, this.getOptions(options));
+    this.href = $state.href(state, params, opts);
 
     // the href is not the target: a url-less state has none, and non-url
     // params change the target without changing it

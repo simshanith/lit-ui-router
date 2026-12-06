@@ -9,6 +9,7 @@ import {
   toAriaCurrentValues,
   TransEvt,
   UiSrefTargetEvent,
+  unresolvableRelative,
 } from './sref-internals.js';
 import {
   AriaCurrentValue,
@@ -28,13 +29,20 @@ import {
  */
 export class SrefTargets {
   /** the router the targets are built against; unset until one is found */
-  router: UIRouter | undefined;
+  private _router: UIRouter | undefined;
 
   /** the latest params seen; `state` picks named over container mode */
   params: SrefTargetParams = {};
 
   /** the enclosing view's state name, the default for `options.relative` */
   relative: string | undefined;
+
+  /**
+   * The relative base is not known, as in a server render, which has no
+   * enclosing view: a relative name stays unbuilt instead of throwing.
+   * {@link SrefTargets.attach} clears it.
+   */
+  awaitingContext = false;
 
   /** the named target, or `null` in container mode */
   private explicit: TargetState | null = null;
@@ -49,13 +57,47 @@ export class SrefTargets {
     return { ...defaultOpts, ...this.params.options };
   }
 
+  /** The router the targets are built against; unset until one is found. */
+  get router(): UIRouter | undefined {
+    return this._router;
+  }
+
+  /** Builds against a router found on the client, or none; the caller rebuilds. */
+  attach(router: UIRouter | undefined): void {
+    this._router = router;
+    this.awaitingContext = false;
+  }
+
   /** (Re)builds the named target from `params`, `relative` and `router`. */
   setExplicit(): void {
     const { state, params = {} } = this.params;
+    const options = this.options();
     this.explicit =
-      state && this.router
-        ? this.router.stateService.target(state, params, this.options())
+      state &&
+      this.router &&
+      !(this.awaitingContext && unresolvableRelative(state, options))
+        ? this.router.stateService.target(state, params, options)
         : null;
+  }
+
+  /**
+   * The server path: builds the named target against a render-scoped router.
+   * Without an explicit `options.relative`, a relative name has no base there,
+   * so it stays unbuilt.
+   */
+  seed(router: UIRouter): void {
+    this._router = router;
+    this.awaitingContext = true;
+    this.setExplicit();
+  }
+
+  /** A one-off status against a server render's router, leaving these targets as they were. */
+  scopedStatus(router: UIRouter): SrefStatus | undefined {
+    const targets = new SrefTargets();
+    targets.params = this.params;
+    targets.seed(router);
+
+    return targets.status();
   }
 
   /** Records the target an enclosed link just announced. */
@@ -74,7 +116,7 @@ export class SrefTargets {
    */
   rebuild(): void {
     this.setExplicit();
-    const $state = this.router!.stateService;
+    const $state = this._router!.stateService;
 
     for (const [element, target] of this.links) {
       this.links.set(
@@ -97,7 +139,7 @@ export class SrefTargets {
 
   /** The merged status of every target, or `undefined` when there is none. */
   status(event?: TransEvt): SrefStatus | undefined {
-    const router = this.router;
+    const router = this._router;
     const targets = this.list();
 
     return router && targets.length

@@ -2,6 +2,7 @@
 import { html, LitElement } from 'lit';
 import type { TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
+import { classMap } from 'lit/directives/class-map.js';
 import {
   SrefStatusController,
   srefHref,
@@ -93,6 +94,51 @@ export class BoundCard extends RoutedCard {
 
 customElements.define('bound-card', BoundCard);
 
+/** A link marked by a router-discovering {@link SrefStatusController}. */
+const statusLink = (
+  name: string,
+  state: string,
+  status: SrefStatusController,
+): TemplateResult =>
+  html`<a
+    href=${srefHref(state)}
+    class=${classMap({ active: status.active })}
+    aria-current=${status.ariaCurrent()}
+    >${name}</a
+  >`;
+
+/** A shadow-DOM routed class marking its own links through router-discovering {@link SrefStatusController}s. */
+export class NavCard extends RoutedCard {
+  private readonly status = new SrefStatusController(this, { state: 'nav' });
+
+  private readonly child = new SrefStatusController(this, {
+    state: 'nav.child',
+  });
+
+  override render(): TemplateResult {
+    return html`${statusLink('Nav', 'nav', this.status)}
+    ${statusLink('Child', 'nav.child', this.child)}`;
+  }
+}
+
+customElements.define('nav-card', NavCard);
+
+/** A sticky parent view marking its child states, so one instance serves every child path. */
+export class ShelfCard extends RoutedCard {
+  static sticky = true;
+
+  private readonly a = new SrefStatusController(this, { state: 'shelf.a' });
+
+  private readonly b = new SrefStatusController(this, { state: 'shelf.b' });
+
+  override render(): TemplateResult {
+    return html`${statusLink('A', 'shelf.a', this.a)}
+    ${statusLink('B', 'shelf.b', this.b)}`;
+  }
+}
+
+customElements.define('shelf-card', ShelfCard);
+
 /** A shadow-DOM routed class linking out through `srefHref`, under a container-mode controller its link reports to. */
 export class LinkCard extends RoutedCard {
   readonly section = new SrefStatusController(this);
@@ -162,6 +208,16 @@ export const makeClassRouter = (): UIRouterLit => {
       component: BoundCard,
       resolve: { detail: () => 'bound leaf' },
     },
+    {
+      name: 'nav',
+      url: '/nav',
+      component: NavCard,
+      resolve: { detail: () => 'nav leaf' },
+    },
+    { name: 'nav.child', url: '/child' },
+    { name: 'shelf', url: '/shelf', component: ShelfCard },
+    { name: 'shelf.a', url: '/a' },
+    { name: 'shelf.b', url: '/b' },
     {
       name: 'light',
       url: '/light',

@@ -13,7 +13,9 @@ import { UiViewRenderer } from '../ui-view-renderer.js';
 import { boundClicks, makeClassRouter } from './class-fixture.js';
 import type {
   BoundCard,
+  ShelfCard,
   LightClassCard,
+  NavCard,
   LinkCard,
   RoutedCard,
   StickyCard,
@@ -59,6 +61,12 @@ const bootClass = async (
 
   return { outcomes, view, router };
 };
+
+/** A card's shadow root, which testing-library queries as a ParentNode. */
+const shadowOf = (card: Element): HTMLElement =>
+  // SAFETY: a ShadowRoot is a ParentNode, all testing-library's queries read
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a ShadowRoot is a DocumentFragment, never an HTMLElement
+  card.shadowRoot as unknown as HTMLElement;
 
 /** The node the server drew inside a card's shadow root. */
 const servedLeaf = (card: Element | null): Element | null | undefined =>
@@ -151,6 +159,34 @@ describe('a prerendered routed LitElement class', () => {
     expect(leaf?.textContent).toBe('sticky leaf');
   });
 
+  it('serves a sticky class the status of each path one router prerenders', async () => {
+    const router = makeClassRouter();
+
+    const draw = async (path: string): Promise<HTMLElement> => {
+      await settle(router, path);
+
+      const { container } = serve(
+        renderPage(rootTemplate(router), router, new EventTarget(), [
+          UiViewRenderer,
+        ]),
+      );
+
+      return shadowOf(container.querySelector<ShelfCard>('shelf-card')!);
+    };
+
+    const first = await draw('/shelf/a');
+    getByRole(first, 'link', { name: 'A', current: 'page' });
+    expect(
+      getByRole(first, 'link', { name: 'B' }).hasAttribute('aria-current'),
+    ).toBe(false);
+
+    const second = await draw('/shelf/b');
+    getByRole(second, 'link', { name: 'B', current: 'page' });
+    expect(
+      getByRole(second, 'link', { name: 'A' }).hasAttribute('aria-current'),
+    ).toBe(false);
+  });
+
   it('keeps the node markers its own render binds against, so inner bindings hydrate', async () => {
     const markup = await drawClass('/bound');
     const { container } = serve(markup);
@@ -166,6 +202,55 @@ describe('a prerendered routed LitElement class', () => {
     expect(served.shadowRoot?.querySelector('button')).toBe(button);
     button?.click();
     expect(boundClicks).toEqual(['bound leaf']);
+  });
+
+  it('serves and hydrates the link status a router-discovering SrefStatusController reports', async () => {
+    const { container } = serve(await drawClass('/nav'));
+    const served = container.querySelector<NavCard>('nav-card')!;
+
+    const link = getByRole(shadowOf(served), 'link', {
+      name: 'Nav',
+      current: 'page',
+    });
+
+    expect(link.classList.contains('active')).toBe(true);
+
+    const { outcomes } = await bootClass(container, '/nav');
+    await served.updateComplete;
+
+    expect(outcomes).toEqual(['adopted']);
+    expect(served.shadowRoot?.querySelector('a')).toBe(link);
+    expect(link.getAttribute('aria-current')).toBe('page');
+    expect(link.classList.contains('active')).toBe(true);
+  });
+
+  it('serves the child link status, and moves it on the adopted links after a transition', async () => {
+    const { container } = serve(await drawClass('/nav/child'));
+    const served = container.querySelector<NavCard>('nav-card')!;
+    const nav = getByRole(shadowOf(served), 'link', { name: 'Nav' });
+
+    const child = getByRole(shadowOf(served), 'link', {
+      name: 'Child',
+      current: 'page',
+    });
+
+    expect(child.getAttribute('href')).toBe('/nav/child');
+    expect(nav.hasAttribute('aria-current')).toBe(false);
+    expect(nav.classList.contains('active')).toBe(true);
+
+    const { outcomes, router } = await bootClass(container, '/nav/child');
+    await served.updateComplete;
+
+    expect(outcomes).toEqual(['adopted']);
+    expect(child.getAttribute('aria-current')).toBe('page');
+
+    await router.stateService.go('nav');
+    await served.updateComplete;
+
+    expect(getByRole(shadowOf(served), 'link', { name: 'Child' })).toBe(child);
+    expect(child.hasAttribute('aria-current')).toBe(false);
+    expect(child.classList.contains('active')).toBe(false);
+    expect(nav.getAttribute('aria-current')).toBe('page');
   });
 
   it.each([
