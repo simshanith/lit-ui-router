@@ -1,12 +1,12 @@
 ---
 title: Hello Solar System
-description: Learn about resolves and state parameters
+description: Fetch data before entering a state with resolves, declare URL state parameters, and redirect numbered URLs
 type: tutorial
 ---
 
 # Hello Solar System
 
-Building on [Hello World](./helloworld), this tutorial introduces data fetching with **resolves** and **state parameters**. We'll build a list/detail tour of the solar system — the Sun, all eight planets, and one beloved dwarf planet — with real facts and CSS-gradient planet visuals.
+Building on [Hello World](./helloworld), this tutorial introduces data fetching with **resolves** and **state parameters** through a list/detail tour of the solar system — the Sun, eight planets, and Pluto — with facts and CSS-gradient visuals.
 
 ## Live Demo
 
@@ -32,11 +32,11 @@ npx tiged simshanith/lit-ui-router/examples/hellosolarsystem my-app
 
 ### What is a Resolve?
 
-A **resolve** fetches data before a state is entered. The state's component only renders after all resolves have completed. This ensures your component always has the data it needs.
+A **resolve** fetches data before a state is entered. The state's component renders only after all resolves complete, so the data is already available.
 
 ### The Solar System Service
 
-First, we create a data service. Each body carries real data plus a CSS gradient used to draw it:
+The data service holds each body's facts and the CSS gradient used to draw it:
 
 ```typescript check
 interface SolarBody {
@@ -79,7 +79,7 @@ const SolarSystemService = {
 };
 ```
 
-The `delay` helper makes each fetch take ~300ms, like a real API call. The router waits for it — notice the pause before each view appears.
+The `delay` helper delays each fetch by 300 ms to simulate an API call. The router waits for the resolve, so there is a brief pause before each view appears.
 
 ### Adding Resolves to States
 
@@ -190,7 +190,7 @@ const planetState: LitStateDeclaration = {
 };
 ```
 
-- **`:planetId`**: Defines a URL parameter. For `/planets/earth`, `planetId` would be `"earth"`
+- **`:planetId`**: Defines a URL parameter. For `/planets/earth`, `planetId` is `"earth"`
 - **`deps: ['$transition$']`**: Inject the current transition object
 - **`$transition$.params()`**: Access all state parameters
 
@@ -253,7 +253,7 @@ class PlanetDetailComponent extends LitElement {
 }
 ```
 
-Note the graceful fallback: if the URL contains an unknown id (say `/planets/vulcan`), the resolve returns `undefined` and the component renders "Body not found" with a link back to the list.
+If the URL contains an unknown ID (such as `/planets/vulcan`), the resolve returns `undefined` and the component renders "Body not found" with a link back to the list.
 
 ### Redirecting Numbered URLs
 
@@ -289,7 +289,7 @@ On a server or a prerendered site, the same function becomes an HTTP redirect. S
 
 ## Router Setup
 
-The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It adds the [`ui-router-devtools`](/packages/ui-router-devtools) panel, which shows the state tree, each transition and its resolves, loaded only when the page url has `?devtools`, before the `#`. Try it on the <a href="/examples/hellosolarsystem/?devtools" target="_self">running example</a>.
+The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It adds the [`ui-router-devtools`](/packages/ui-router-devtools) panel, which shows the state tree, each transition, and its resolves, loaded only when the page URL has `?devtools`, before the `#`. Try it on the <a href="/examples/hellosolarsystem/?devtools" target="_self">running example</a>.
 
 ```typescript
 const router = new UIRouterLit();
@@ -320,12 +320,12 @@ The complete source — including all ten solar bodies and the starfield styling
 
 ## URL Persistence
 
-Notice that the URL contains all the state information:
+The URL encodes the full application state:
 
-- `/#/planets` - The full list
-- `/#/planets/earth` - Earth's details
+- `/#/planets` — The full list
+- `/#/planets/earth` — Earth's details
 
-You can bookmark these URLs or refresh the page, and the application will restore to the same state — the resolves re-run and the data is re-fetched. This is one of the key benefits of state-based routing.
+You can bookmark these URLs or refresh the page, and the application restores the same state — the resolves re-run and the data is re-fetched.
 
 ---
 

@@ -1,12 +1,12 @@
 ---
 title: Hello World
-description: Getting started with lit-ui-router
+description: Build a two-state lit-ui-router application with links, active-link styling, and hash URLs
 type: tutorial
 ---
 
 # Hello World
 
-This tutorial will guide you through building your first lit-ui-router application. We'll create a simple app with two "pages" (`hello` and `about`), each with its own URL. You'll be able to click links to navigate between pages, and the active link will be highlighted.
+Build a two-state `lit-ui-router` application (`hello` and `about`), each with its own URL, navigation links, and active-link highlighting.
 
 ## Live Demo
 
@@ -29,7 +29,7 @@ on GitHub, and it runs in the browser on
 Its [`index.html`](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld/index.html)
 holds the `<div id="root">` host element the app renders into, and declares
 `:root { color-scheme: light dark; }` so the page and the component's
-`light-dark()` colours follow the system theme.
+`light-dark()` colors follow the system theme.
 
 To add the router to an existing Vite project, install it with its peers:
 
@@ -44,7 +44,7 @@ Vite's `lit-ts` template already sets both (see
 
 ## Full Source Code
 
-Here's the complete source code for this tutorial. Don't worry if it looks overwhelming - we'll break it down step by step below.
+Here is the complete source code for the app; the sections below walk through each part.
 
 ```typescript check
 import { html, LitElement, css } from 'lit';
@@ -128,8 +128,6 @@ render(
 
 ## Building Hello World
 
-Let's break down the code step by step.
-
 ### ES Module Imports
 
 ```typescript check
@@ -153,7 +151,7 @@ We import the essential dependencies:
 
 ### Creating Components
 
-Each "page" in our application is a simple function that returns a Lit html template:
+Each "page" is a function that returns a Lit HTML template:
 
 ```typescript
 () => html`<h3>Hello World!</h3>`;
@@ -163,7 +161,7 @@ Each "page" in our application is a simple function that returns a Lit html temp
     <p>This is a simple lit-ui-router application.</p>`;
 ```
 
-These are standard Lit templates. When navigation occurs, lit-ui-router will render the appropriate component based on the current state.
+When navigation occurs, `lit-ui-router` renders the component for the active state.
 
 ### State Definitions
 
@@ -213,7 +211,7 @@ class AppRoot extends LitElement {
 - **`<ui-view>`**: The viewport where routed components are rendered.
 
 ::: tip What is `sref`?
-`sref` stands for "State Reference" - it's similar to an `href` but references a state by name instead of a URL path.
+`sref` stands for "State Reference" — it is similar to an `href` but references a state by name instead of a URL path.
 :::
 
 ### Router Configuration
@@ -260,7 +258,7 @@ render(
 
 ## Next Steps
 
-Now that you understand the basics, continue to [Hello Solar System](./hellosolarsystem) to learn about:
+Continue to [Hello Solar System](./hellosolarsystem) to learn about:
 
 - Fetching data with **resolves**
 - Using **state parameters** in URLs

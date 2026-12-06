@@ -1,12 +1,12 @@
 ---
 title: Hello Galaxy
-description: Learn about nested states and views
+description: Build nested states and nested ui-view layouts with relative state references, resolve inheritance, and sibling states
 type: tutorial
 ---
 
 # Hello Galaxy
 
-Building on [Hello Solar System](./hellosolarsystem), this tutorial introduces **nested states** and **nested ui-views**. We'll zoom out to the Milky Way and build a star catalog — ten real stars with spectral class, constellation, distance, and magnitude — in a list/detail layout where the list stays visible. And since we're out here anyway, a sibling state renders a 3D astronaut.
+Building on [Hello Solar System](./hellosolarsystem), this tutorial introduces **nested states** and **nested ui-views** through a ten-star catalog in a list/detail layout where the list stays visible, alongside a sibling state that renders a 3D astronaut.
 
 ## Live Demo
 
@@ -116,7 +116,7 @@ class GalaxyShellComponent extends LitElement {
 }
 ```
 
-Note that `uiSrefActive` matches by state _inclusion_: the Stars tab stays highlighted even when the deeper `galaxy.stars.star` state is active.
+`uiSrefActive` matches by state _inclusion_: the Stars tab stays highlighted while the child `galaxy.stars.star` state is active.
 
 ### Nested ui-view with Fallback Content
 
@@ -209,7 +209,7 @@ ${uiSref('.star', { starId: star.id })}
 ${uiSref('galaxy.stars.star', { starId: star.id })}
 ```
 
-The `.` means "relative to the current state's context." This is useful because:
+The `.` means "relative to the current state's context":
 
 - It's shorter to write
 - If you rename an ancestor state, child references still work
@@ -251,11 +251,7 @@ const starState: LitStateDeclaration = {
 };
 ```
 
-This is powerful because:
-
-- The parent's data is already loaded
-- No need to fetch the entire catalog again
-- The child resolve can filter or transform parent data
+Because the parent resolve is already loaded, the child resolve avoids fetching the catalog again and filters the inherited data directly.
 
 Like Hello Solar System's `:planetId`, the `:starId` parameter is a string slug (`sirius`, `proxima-centauri`), so the resolve compares it to each star's `id` as is.
 
@@ -314,13 +310,13 @@ const astronautState: LitStateDeclaration = {
 
 Routed components and third-party web components compose naturally — `<model-viewer>` is just another custom element inside a Lit template.
 
-Note the resolve: instead of a top-level `import '@google/model-viewer'`, the state's `resolveFn` dynamically imports the library. Resolves can await **code, not just data** — the `<model-viewer>` element is registered on state activation, and the bundler splits the (large) library into its own chunk that's only fetched when someone visits the astronaut.
+Instead of a top-level `import '@google/model-viewer'`, the state's `resolveFn` dynamically imports the library. Resolves can await code as well as data: `<model-viewer>` is registered on state activation, and the bundler splits the library into its own chunk fetched only when a user visits the astronaut state.
 
 ---
 
 ## Router Setup
 
-As in Hello Solar System, the router logs each transition to the browser console, and the [`ui-router-devtools`](/packages/ui-router-devtools) panel loads only when the page url has `?devtools`, before the `#`. Try it on the <a href="/examples/hellogalaxy/?devtools" target="_self">running example</a>.
+As in Hello Solar System, the router logs each transition to the browser console, and the [`ui-router-devtools`](/packages/ui-router-devtools) panel loads only when the page URL has `?devtools`, before the `#`. Try it on the <a href="/examples/hellogalaxy/?devtools" target="_self">running example</a>.
 
 ```typescript
 const router = new UIRouterLit();
@@ -387,7 +383,7 @@ Here is the screen at a single URL. Each child state's URL appends to its parent
 
 ## Summary
 
-You've now learned the core concepts of lit-ui-router:
+The three tutorials cover the core concepts of `lit-ui-router`:
 
 | Tutorial           | Concepts                                                                                  |
 | ------------------ | ----------------------------------------------------------------------------------------- |
