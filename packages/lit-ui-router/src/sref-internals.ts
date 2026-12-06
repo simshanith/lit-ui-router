@@ -370,12 +370,19 @@ export function srefStatus(
     ? tc?.to
     : undefined;
 
+  // an unregistered relative target keeps its raw name, which core would resolve against the current state
+  const registered = srefTarget.exists();
+
   // core types these boolean, yet returns undefined for a state that is not registered
   const included = (): boolean | undefined =>
-    router.stateService.includes(srefTarget.name(), srefTarget.params());
+    registered
+      ? router.stateService.includes(srefTarget.name(), srefTarget.params())
+      : undefined;
 
   const current = (): boolean | undefined =>
-    router.stateService.is(srefTarget.name(), srefTarget.params());
+    registered
+      ? router.stateService.is(srefTarget.name(), srefTarget.params())
+      : undefined;
 
   const isActive = () =>
     activePath
