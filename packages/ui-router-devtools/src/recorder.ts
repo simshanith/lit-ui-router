@@ -13,22 +13,32 @@ import {
   type RouterEvent,
   type Session,
   type StatesEvent,
+  type ViewsEvent,
 } from './schema.ts';
 
+/** Options for {@link record}: the adapter's, plus the ring buffer's size and the views snapshot. */
 export interface RecordOptions extends ObserveOptions {
   /** Ring-buffer size for transition-scoped events; snapshots are kept outside it, and a full buffer drops its oldest transitions whole. */
   limit?: number;
+  /** Record a `views` snapshot of the router's `ui-view`s whenever core syncs them; on unless set to false. */
+  views?: boolean;
 }
 
+/** A recording of one router's events, from {@link record}. */
 export interface Recorder {
+  /** The router's id on this page, shared by every recorder of that router. */
   readonly routerId: string;
+  /** The ring buffer's transition-scoped events, in order; the snapshots are in `session()` only. */
   readonly events: readonly RouterEvent[];
   /** Events discarded since recording began, by the ring buffer or by `clear()`. */
   readonly dropped: number;
   /** The recording as a session file; `redaction` defaults to param keys without their values, messages kept. */
   session(redaction?: Partial<Redaction>): Session;
+  /** Empties the ring buffer, counting its events in `dropped`; the snapshots stay. */
   clear(): void;
+  /** Stops recording and detaches from the router. */
   stop(): void;
+  /** Calls `listener` with each event as it is recorded; the returned function unsubscribes. */
   subscribe(listener: (event: RouterEvent) => void): () => void;
 }
 
@@ -37,6 +47,7 @@ interface Snapshots {
   config?: ConfigEvent;
   states?: StatesEvent;
   current?: CurrentEvent;
+  views?: ViewsEvent;
 }
 
 const GENERATOR: Session['generator'] = {
@@ -81,15 +92,19 @@ const uuid = (): string => {
   ].join('-');
 };
 
-type Buffered = Exclude<RouterEvent, ConfigEvent | StatesEvent | CurrentEvent>;
+type Buffered = Exclude<
+  RouterEvent,
+  ConfigEvent | StatesEvent | CurrentEvent | ViewsEvent
+>;
 
 // A transition's events share its id; an invalid target is one event of its own.
 const keyOf = (event: Buffered): number =>
   'id' in event ? event.id : -event.seq;
 
+/** Records a router's events into a ring buffer, through the adapter `observe`. */
 export const record = (
   router: UIRouter,
-  { limit = 2000, ...options }: RecordOptions = {},
+  { limit = 2000, views = true, ...options }: RecordOptions = {},
 ): Recorder => {
   const id = uuid();
   let ring: Buffered[] = [];
@@ -156,15 +171,21 @@ export const record = (
       if (event.type === 'config') snapshots.config = event;
       else if (event.type === 'states') snapshots.states = event;
       else if (event.type === 'current') snapshots.current = event;
+      else if (event.type === 'views') snapshots.views = event;
       else keep(event);
 
       for (const listener of listeners) listener(event);
     },
-    options,
+    { ...options, views },
   );
 
   const snapshotEvents = () =>
-    [snapshots.config, snapshots.states, snapshots.current].filter(
+    [
+      snapshots.config,
+      snapshots.states,
+      snapshots.current,
+      snapshots.views,
+    ].filter(
       (event): event is NonNullable<typeof event> => event !== undefined,
     );
 

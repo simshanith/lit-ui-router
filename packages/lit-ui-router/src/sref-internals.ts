@@ -53,7 +53,7 @@ export enum TransitionStateChange {
 /** Whether `value` is the per-state object form rather than a shorthand. */
 const isAriaCurrentValues = (
   value: UiSrefActiveParams['ariaCurrentValue'],
-): value is AriaCurrentValues => typeof value === 'object';
+): value is AriaCurrentValues => value !== null && typeof value === 'object';
 
 /**
  * Widens the shorthand forms to the per-state shape. A token, `false`, or
@@ -160,22 +160,47 @@ export function sameTarget(a: TargetState | null, b: TargetState): boolean {
 }
 
 /**
+ * A relative name (`.child`, `^`) with no base to resolve against, which core
+ * rejects, `''` included: what a server render outside a served `<ui-view>`
+ * sees, and a client one under a view that does not know its state yet.
+ * @internal
+ */
+export function unresolvableRelative(
+  state: string,
+  opts: TransitionOptions,
+): boolean {
+  return /^[.^]/.test(state) && !opts.relative;
+}
+
+/**
+ * Core's transition options as an sref sends them: relative to `relative`,
+ * inheriting params, attributed to `sref`. Shared by the element-part
+ * {@link uiSref} and the attribute-part `srefHref`.
+ * @internal
+ */
+export function srefOptions(
+  relative: string | undefined,
+  opts: TransitionOptions = {},
+): TransitionOptions {
+  const defaultOpts: TransitionOptions = {
+    relative,
+    inherit: true,
+    source: 'sref',
+  };
+
+  return { ...defaultOpts, ...opts };
+}
+
+/**
  * Core's transition options as an sref sends them: relative to the enclosing
- * view's state, inheriting params, attributed to `sref`. Shared by the
- * element-part {@link uiSref} and the attribute-part `srefHref`.
+ * view's state, inheriting params, attributed to `sref`.
  * @internal
  */
 export function srefTransitionOptions(
   parentView: ParentView | null,
   opts: TransitionOptions = {},
 ): TransitionOptions {
-  const defaultOpts: TransitionOptions = {
-    relative: parentView?.viewContext?.name,
-    inherit: true,
-    source: 'sref',
-  };
-
-  return { ...defaultOpts, ...opts };
+  return srefOptions(parentView?.viewContext?.name, opts);
 }
 
 /**
@@ -339,19 +364,28 @@ export function srefStatus(
 
   const isStartEvent = event?.evt === 'start';
   const isSuccessEvent = event?.evt === 'success';
-  const activePath: PathNode[] | undefined = isSuccessEvent ? tc?.to : tc?.from;
+
+  // start and error read the router: even the latest start can carry a stale `from`
+  const activePath: PathNode[] | undefined = isSuccessEvent
+    ? tc?.to
+    : undefined;
+
+  // core types these boolean, yet returns undefined for a state that is not registered
+  const included = (): boolean | undefined =>
+    router.stateService.includes(srefTarget.name(), srefTarget.params());
+
+  const current = (): boolean | undefined =>
+    router.stateService.is(srefTarget.name(), srefTarget.params());
 
   const isActive = () =>
     activePath
       ? spreadToSubPaths([], activePath)
           .map(pathMatchesTarget)
           .reduce(anyTrueR, false)
-      : router.stateService.includes(srefTarget.name(), srefTarget.params());
+      : (included() ?? false);
 
   const isExact = () =>
-    activePath
-      ? pathMatchesTarget(activePath)
-      : router.stateService.is(srefTarget.name(), srefTarget.params());
+    activePath ? pathMatchesTarget(activePath) : (current() ?? false);
 
   const isEntering = () =>
     spreadToSubPaths(tc!.retained, tc!.entering)

@@ -8,15 +8,18 @@ import { getScopedRouter } from './context.js';
 import { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
+import { servedViewContext } from './scoped-view-context.js';
 import {
   clickBelongsToBrowser,
   sameTarget,
-  srefTransitionOptions,
+  srefOptions,
   uiSrefTargetEvent,
+  unresolvableRelative,
   uiSrefTargetRemovedEvent,
 } from './sref-internals.js';
 import type { ParentView } from './events.js';
 import { UiView } from './ui-view.js';
+import { ViewBase } from './view-state.js';
 
 /**
  * The attribute-part sibling of {@link UiSrefDirective}: the same link, bound
@@ -65,6 +68,12 @@ export class SrefHrefDirective extends AsyncDirective {
   /** drops the subscription to a provider that may still replace its router */
   private _unsubscribeRouter: (() => void) | undefined;
 
+  /** the enclosing view's base, kept once known, and the wait for it */
+  private readonly base = new ViewBase();
+
+  /** the last render left a relative name for a base that may still arrive */
+  private _waiting = false;
+
   /** @internal */
   constructor(partInfo: PartInfo) {
     super(partInfo);
@@ -81,7 +90,7 @@ export class SrefHrefDirective extends AsyncDirective {
 
   /** @internal */
   getOptions(opts: TransitionOptions = this.options): TransitionOptions {
-    return srefTransitionOptions(this.parentView, opts);
+    return srefOptions(this.base.for(this.uiRouter), opts);
   }
 
   /**
@@ -97,7 +106,8 @@ export class SrefHrefDirective extends AsyncDirective {
     params?: RawParams,
     options?: TransitionOptions,
   ): string | typeof nothing | typeof noChange {
-    const $state = (this.uiRouter ?? getScopedRouter())?.stateService;
+    const scoped = this.uiRouter ? undefined : getScopedRouter();
+    const $state = (this.uiRouter ?? scoped)?.stateService;
 
     if (!$state) {
       if (this._seekedRouter) {
@@ -107,12 +117,26 @@ export class SrefHrefDirective extends AsyncDirective {
       return noChange;
     }
 
-    const targetState = $state.target(state, params, this.getOptions(options));
+    const opts = scoped
+      ? srefOptions(servedViewContext(scoped), options)
+      : this.getOptions(options);
+
+    // a base that may still arrive leaves the href as it stands: a server render outside a served view, or a view yet to learn its state
+    this._waiting =
+      (!!scoped || !!this.parentView) && unresolvableRelative(state, opts);
+
+    if (this._waiting) {
+      this.withdraw();
+
+      return noChange;
+    }
+
+    const targetState = $state.target(state, params, opts);
     const targetChanged = !sameTarget(this.targetState, targetState);
     this.targetState = targetState;
 
     // core returns null from href() for a state whose navigable has no url
-    this.href = $state.href(state, params, this.getOptions(options));
+    this.href = $state.href(state, params, opts);
 
     // the href is not the target: a url-less state has none, and non-url
     // params change the target without changing it
@@ -145,7 +169,19 @@ export class SrefHrefDirective extends AsyncDirective {
       }, 0);
     }
 
-    return this.render(state, params, options);
+    const value = this.render(state, params, options);
+
+    // a name that turned relative while the view sleeps waits like a first one
+    if (this._firstUpdated) this.awaitView();
+
+    return value;
+  }
+
+  /** A waiting link has no target: a container drops the one it announced, and hears the next. */
+  private withdraw(): void {
+    if (!this.targetState) return;
+    this.targetState = null;
+    this.element?.dispatchEvent(uiSrefTargetRemovedEvent());
   }
 
   /** @internal */
@@ -156,6 +192,8 @@ export class SrefHrefDirective extends AsyncDirective {
 
     const element = this.element!;
 
+    this._unsubscribeRouter?.();
+
     const { router, unsubscribe } = subscribeRouter(
       element,
       this.onRouterReplaced,
@@ -165,6 +203,7 @@ export class SrefHrefDirective extends AsyncDirective {
     this._unsubscribeRouter = unsubscribe;
     this._seekedRouter = true;
     this.parentView = UiView.seekParentView(element);
+    this.base.view = this.parentView;
     // SAFETY: a 'click' event is a MouseEvent
     element.addEventListener('click', this.onClick as EventListener);
 
@@ -177,16 +216,31 @@ export class SrefHrefDirective extends AsyncDirective {
     // the update that scheduled this rendered before the seek: push the value
     // it could not, or let the no-op report itself
     this.doRender();
+    this.awaitView();
     this._firstUpdated = true;
   }
 
   /** What a disconnect and reconnect would do, for the router that replaced the one found. */
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
-    this._unsubscribeRouter = undefined;
     this.unsubscribe?.();
     this.uiRouter = router;
     this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
     this.doRender();
+    this.awaitView();
+  };
+
+  /** Waits for the enclosing view's state while the last render waited on it. */
+  private awaitView(): void {
+    if (this._waiting && this.element) {
+      this.base.wait(this.element, this.onViewKnown);
+    }
+  }
+
+  /** The enclosing view learned its state: render the name that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this._waiting) return;
+    this.doRender();
+    this.awaitView();
   };
 
   /** @internal */
@@ -211,13 +265,19 @@ export class SrefHrefDirective extends AsyncDirective {
       return;
     }
 
+    const options = this.getOptions();
+
     // SAFETY: `currentTarget` is the link element this listener was added to
-    if (clickBelongsToBrowser(event, event.currentTarget as Element)) {
+    if (
+      clickBelongsToBrowser(event, event.currentTarget as Element) ||
+      // waiting on the view's state: the served href is the link
+      unresolvableRelative(state, options)
+    ) {
       return;
     }
 
     // fire-and-forget: @uirouter/core handles transition promise rejections
-    void $state.go(state, params, this.getOptions());
+    void $state.go(state, params, options);
     event.preventDefault();
   };
 
@@ -244,6 +304,7 @@ export class SrefHrefDirective extends AsyncDirective {
     this.unsubscribe = undefined;
     this._unsubscribeRouter?.();
     this._unsubscribeRouter = undefined;
+    this.base.view = undefined;
     this._firstUpdated = false;
   }
 

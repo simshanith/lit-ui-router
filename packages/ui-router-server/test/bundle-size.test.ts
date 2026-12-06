@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path, { basename } from 'node:path';
+import { after, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-import { bundleEntry, bundlers } from '@tools/bundle-probe';
+import { bundleEntry, bundlers, DEVELOPMENT_DEFINE } from '@tools/bundle-probe';
 import { readPackageProbe } from '@tools/bundle-probe/entries';
 
 // Entries derive from the exports map — new exports join the report without
@@ -22,6 +25,53 @@ const { declared, entries } = readPackageProbe(
 const matcher = entries.find((entry) => entry.label === 'matcher');
 
 const reported = entries.filter((entry) => entry !== matcher);
+
+const router = entries.find((entry) => entry.label === 'router/matcher');
+
+assert.ok(router, 'expected a router/matcher export');
+
+const matcherOnly = [
+  { build: 'production', file: router.file },
+  {
+    build: 'development',
+    file: router.file.replace(
+      /router-matcher\.js$/,
+      'development/router-matcher.js',
+    ),
+  },
+];
+
+// Each module a handler bundles beside router/matcher, as its entry label and dist file stem.
+const COMPANIONS = [
+  { label: 'fetch', stem: 'fetch' },
+  { label: 'connect', stem: 'connect' },
+  { label: 'hono', stem: 'hono' },
+  { label: 'url-pattern/server', stem: 'url-pattern-server' },
+] as const;
+
+const probeDir = mkdtempSync(path.join(tmpdir(), 'router-matcher-'));
+
+after(() => rmSync(probeDir, { recursive: true, force: true }));
+
+// One module importing both, as a handler does: no export of either may be shaken away.
+const combined = (file: string, stem: string): string => {
+  const entry = path.join(
+    probeDir,
+    `${basename(path.dirname(file))}-${stem}.ts`,
+  );
+
+  const imported = (target: string): string => JSON.stringify(target);
+
+  writeFileSync(
+    entry,
+    [
+      `export * from ${imported(file)};`,
+      `export * from ${imported(path.join(path.dirname(file), `${stem}.js`))};`,
+    ].join('\n'),
+  );
+
+  return entry;
+};
 
 const gzipBytes = (code: string): number => gzipSync(code).byteLength;
 
@@ -69,11 +119,127 @@ for (const bundler of bundlers) {
       });
 
       const loop = inputs.filter((input) =>
-        /[/\\](prerender|index)\.js$/.test(input),
+        /[/\\](prerender|index|server-router)\.js$/.test(input),
       );
 
       assert.deepEqual(loop, [], 'ssr pulled in the prerender loop');
     });
+
+    it('keeps URLPattern code out of the entries that take a string table', async () => {
+      for (const label of [
+        'index',
+        'redirects',
+        'simulate',
+        'fetch',
+        'connect',
+        'hono',
+        'matcher',
+        'router/matcher',
+      ]) {
+        const entry = entries.find((candidate) => candidate.label === label);
+        assert.ok(entry, `expected a ${label} export`);
+
+        const { inputs } = await bundleEntry(entry.file, bundler, {
+          external: declared,
+        });
+
+        assert.deepEqual(
+          inputs.filter((input) => /[/\\]url-pattern[^/\\]*\.js$/.test(input)),
+          [],
+          `${label} pulled in URLPattern code`,
+        );
+      }
+    });
+
+    it('bundles the url-pattern declarations and client plugin without the server compiler', async () => {
+      const server =
+        /[/\\](url-pattern-server|url-matcher|redirects|regexp-slash)\.js$/;
+
+      for (const [label, own] of [
+        ['url-pattern', ['url-pattern.js']],
+        [
+          'url-pattern/client',
+          [
+            'url-pattern-client.js',
+            'url-pattern.js',
+            'slash-policies.js',
+            'trailing-slash.js',
+          ],
+        ],
+      ] as const) {
+        const entry = entries.find((candidate) => candidate.label === label);
+        assert.ok(entry, `expected a ${label} export`);
+
+        const { inputs } = await bundleEntry(entry.file, bundler, {
+          external: declared,
+        });
+
+        assert.deepEqual(
+          inputs.filter((input) => server.test(input)),
+          [],
+          `${label} pulled in the server compiler`,
+        );
+        assert.deepEqual(
+          new Set(inputs.map((input) => input.split(/[/\\]/).pop())),
+          new Set(own),
+        );
+      }
+    });
+
+    // The plugin rides along on purpose: urlPatternCompiler.plugin serves the simulate strategy (#2582).
+    it('bundles the url-pattern compiler from the declarations, the plugin and the matcher tier only', async () => {
+      const entry = entries.find(
+        (candidate) => candidate.label === 'url-pattern/server',
+      );
+
+      assert.ok(entry, 'expected a url-pattern/server export');
+
+      const { inputs } = await bundleEntry(entry.file, bundler, {
+        external: declared,
+      });
+
+      assert.deepEqual(
+        new Set(inputs.map((input) => input.split(/[/\\]/).pop())),
+        new Set([
+          'url-pattern-server.js',
+          'url-pattern-client.js',
+          'url-pattern.js',
+          'slash-policies.js',
+          'trailing-slash.js',
+          'url-matcher.js',
+          'regexp-slash.js',
+        ]),
+      );
+    });
+
+    // A single-file bundler inlines every import(), so nothing router/matcher, an adapter or the url-pattern compiler reaches may import core.
+    for (const { build, file } of matcherOnly) {
+      for (const companion of [undefined, ...COMPANIONS]) {
+        const probe = companion
+          ? `router/matcher + ${companion.label}`
+          : 'router/matcher';
+
+        it(`bundles ${probe} (${build}) into one chunk without @uirouter/core`, async () => {
+          const entry = companion ? combined(file, companion.stem) : file;
+
+          const { chunks, inputs } = await bundleEntry(entry, bundler, {
+            annotations: false,
+            define: DEVELOPMENT_DEFINE,
+          });
+
+          assert.deepEqual(
+            inputs.filter((input) => input.includes('@uirouter/core')),
+            [],
+          );
+
+          assert.deepEqual(
+            chunks.map((chunk) => chunk.name),
+            [basename(entry).replace(/\.ts$/, '.js')],
+          );
+          assert.doesNotMatch(chunks[0]?.code ?? '', /@uirouter\/core/);
+        });
+      }
+    }
 
     it('reports the remaining entry sizes (visibility, not a gate)', async (t) => {
       for (const { label, file } of reported) {

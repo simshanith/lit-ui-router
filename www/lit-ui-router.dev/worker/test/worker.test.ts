@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it } from 'node:test';
 
+import { SECURITY_HEADERS } from '../../catalog/security-headers.ts';
 import worker from '../index.ts';
 import { fixtureLedger } from './ledger-stub/rows.ts';
 import { memoryEdge } from './memory-cache.ts';
+import { FIXTURE_NOTES } from './notes-stub.ts';
 
 // The docs worker's HTTP contract, exercised on the production code path: the
 // real module (real sample-app-routes mounts, real ui-router-server fetch
@@ -47,6 +49,10 @@ const ASSET_TABLE = {
   '/app-signals/404.html': {
     body: 'signals-404-page',
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  },
+  '/releases/_notes/lit-ui-router.json': {
+    body: JSON.stringify(FIXTURE_NOTES['lit-ui-router']),
+    headers: { 'Content-Type': 'application/json' },
   },
 } satisfies Record<string, Asset>;
 
@@ -100,6 +106,9 @@ const env: Env = {
   // SAFETY: these mounts never reach the release diffs; a call would throw on the missing method.
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- an empty object shares no members with the binding
   RELEASE_DIFFS: {} as unknown as Env['RELEASE_DIFFS'],
+  // SAFETY: these mounts never reach the snapshot; a call would throw on the missing method.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- an empty object shares no members with the binding
+  DOCS_V1: {} as unknown as Env['DOCS_V1'],
   ASSETS: {
     connect: () => {
       throw new Error('the assets binding has no sockets');
@@ -329,12 +338,26 @@ describe('/simulated-routing (the simulate-strategy exhibit)', () => {
 });
 
 describe('/releases (the release pages)', () => {
-  it('renders the pages from the ledger, never the assets binding', async () => {
+  it('renders the pages from the ledger, reading only the prebuilt notes from the assets binding', async () => {
     const res = await dispatch('/releases/lit-ui-router/');
     assert.equal(res.status, 200);
-    assert.deepEqual(assetCalls, []);
+    assert.deepEqual(assetCalls, ['/releases/_notes/lit-ui-router.json']);
+    assert.deepEqual(assetMethods, ['GET']);
+    assert.match(await res.text(), /<h3 id="v1\.10\.0">/);
     assert.match(res.headers.get('Content-Type') ?? '', /text\/html/);
     assert.equal(res.headers.get('X-Robots-Tag'), null);
+  });
+
+  it('reads no notes for a package outside the catalog', async () => {
+    const res = await dispatch('/releases/a-new-package/');
+    assert.equal(res.status, 404);
+    assert.deepEqual(assetCalls, []);
+  });
+
+  it('answers 503 when a cataloged package has no notes file', async () => {
+    const res = await dispatch('/releases/ui-router-server/');
+    assert.equal(res.status, 503);
+    assert.deepEqual(assetCalls, ['/releases/_notes/ui-router-server.json']);
   });
 });
 
@@ -365,5 +388,103 @@ describe('outside the mounts', () => {
     assert.deepEqual(assetCalls, ['/guides/']);
     assert.equal(res.status, 404);
     assert.equal(res.headers.get('X-Robots-Tag'), null);
+  });
+});
+
+describe('the security headers', () => {
+  const carried = (res: Response) =>
+    Object.fromEntries(
+      Object.keys(SECURITY_HEADERS).map((name) => [
+        name,
+        res.headers.get(name),
+      ]),
+    );
+
+  it('ride every worker-built response: a release page, redirects, 404s, the sitemap', async () => {
+    const statuses = {
+      '/releases/lit-ui-router/': 200,
+      '/releases/sitemap.xml': 200,
+      '/releases/lit-ui-router/latest': 302,
+      '/gh/releases/lit-ui-router/latest': 302,
+      '/app': 302,
+      '/releases/no-such-package/': 404,
+      '/app/definitely-not-a-route': 404,
+      '/not-found-naive/anything': 200,
+      '/releases/ui-router-server/': 503,
+    };
+
+    for (const [path, status] of Object.entries(statuses)) {
+      const res = await dispatch(path);
+
+      assert.equal(res.status, status, path);
+      assert.deepEqual(carried(res), SECURITY_HEADERS, path);
+    }
+  });
+
+  it('ride an edge-cached answer without being stored in it', async () => {
+    const path = '/gh/releases/lit-ui-router/latest';
+
+    await dispatch(path);
+    await memory.settled();
+
+    const hit = await memory.edge.cache.match(new Request(`${ORIGIN}${path}`));
+
+    assert.ok(hit);
+    assert.deepEqual(
+      carried(hit),
+      Object.fromEntries(
+        Object.keys(SECURITY_HEADERS).map((name) => [name, null]),
+      ),
+    );
+    assert.deepEqual(carried(await dispatch(path)), SECURITY_HEADERS);
+  });
+
+  // The snapshot Worker and the assets binding answer with their own _headers output.
+  it('fill in only what a passed-through response lacks, never a second value', async () => {
+    const own = {
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy': "frame-ancestors 'none'",
+    };
+
+    const answers = {
+      '/v1/': new Response('snapshot', { headers: own }),
+      '/v1/assets/app.js': new Response(null, {
+        status: 304,
+        headers: { ...SECURITY_HEADERS, ETag: '"a"' },
+      }),
+    };
+
+    const snapshot = {
+      ...env,
+      // SAFETY: the worker calls only fetch on the snapshot binding.
+      // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a one-method object shares too few members with the binding
+      DOCS_V1: {
+        fetch: (request: Request) =>
+          Promise.resolve(
+            new URL(request.url).pathname === '/v1/'
+              ? answers['/v1/']
+              : answers['/v1/assets/app.js'],
+          ),
+      } as unknown as Env['DOCS_V1'],
+    };
+
+    const page = await worker.fetch(
+      new Request(`${ORIGIN}/v1/`),
+      snapshot,
+      ctx,
+    );
+
+    assert.deepEqual(carried(page), { ...SECURITY_HEADERS, ...own });
+    assert.equal(await page.text(), 'snapshot');
+
+    const unchanged = await worker.fetch(
+      new Request(`${ORIGIN}/v1/assets/app.js`),
+      snapshot,
+      ctx,
+    );
+
+    assert.equal(unchanged, answers['/v1/assets/app.js']);
+    assert.equal(unchanged.status, 304);
+    assert.equal(unchanged.headers.get('ETag'), '"a"');
   });
 });

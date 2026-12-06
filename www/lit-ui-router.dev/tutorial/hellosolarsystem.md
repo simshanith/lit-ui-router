@@ -12,6 +12,12 @@ Building on [Hello World](./helloworld), this tutorial introduces data fetching 
 
 <LiveExample name="hellosolarsystem" />
 
+To run this step locally, copy this example with [tiged](https://github.com/tiged/tiged), then run `npm install` and `npm run dev` in `my-app`:
+
+```bash
+npx tiged simshanith/lit-ui-router/examples/hellosolarsystem my-app
+```
+
 ## What We're Building
 
 - A `planets` state listing every body in the solar system, ordered by distance from the Sun
@@ -112,18 +118,13 @@ import type { UIViewInjectedProps } from 'lit-ui-router';
 
 @customElement('planet-list')
 class PlanetListComponent extends LitElement {
-  // The router constructs routed components with injected props.
+  // Assigned by <ui-view> before the first render, then each time the view renders.
   @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this.uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ planets: SolarBody[] }>;
 
   // Populated by the `planets` resolve on the list state.
   get planets(): SolarBody[] {
-    return this.uiViewProps.resolves!.planets;
+    return this.uiViewProps?.resolves.planets ?? [];
   }
 
   render() {
@@ -153,7 +154,7 @@ class PlanetListComponent extends LitElement {
 Key points:
 
 - **`uiViewProps`**: Injected by `<ui-view>`, contains `resolves`, `router`, and `transition`
-- **Constructor parameter**: The props are passed to the constructor when the component is created
+- **Assigned as a property**: `<ui-view>` assigns `uiViewProps` before the element first renders, and again each time the view renders, so the class needs no constructor. Declaring it with `@property` re-renders the element when the props change
 - **`resolves.planets`**: Access data using the resolve's token name
 
 Each list item draws its body as a `radial-gradient` circle. A `dotSize` helper log-scales the circle by real diameter, so the Sun and Pluto fit on the same screen:
@@ -211,16 +212,11 @@ The detail view renders a larger orb plus a definition list of facts:
 @customElement('planet-detail')
 class PlanetDetailComponent extends LitElement {
   @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this.uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ planet: SolarBody | undefined }>;
 
   // Populated by the `planet` resolve, keyed off the :planetId route param.
   get planet(): SolarBody | undefined {
-    return this.uiViewProps.resolves!.planet;
+    return this.uiViewProps?.resolves.planet;
   }
 
   render() {
@@ -281,7 +277,11 @@ const planetState: LitStateDeclaration = {
 };
 ```
 
-Returning `undefined` lets the transition proceed. Returning a target state redirects, before any resolve runs. A redirect from a URL replaces the browser history entry, so the Back button skips the numbered URL.
+Returning `undefined` lets the transition proceed. Returning a target state
+redirects, before any resolve runs. With a path location plugin, a redirect from
+a URL replaces the browser history entry, so the Back button skips the numbered
+URL; the hash plugin this tutorial uses always adds an entry (see
+[`replace` under the hash plugin](/guides/unmatched-urls#replace-under-the-hash-plugin)).
 
 On a server or a prerendered site, the same function becomes an HTTP redirect. See [Page, response state or redirect](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when).
 
@@ -289,15 +289,21 @@ On a server or a prerendered site, the same function becomes an HTTP redirect. S
 
 ## Router Setup
 
-The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It adds the [UI Router visualizer](https://github.com/ui-router/visualizer), a diagram of the state tree and its transitions, loaded only when the page url has `?visualizer`, before the `#`. Try it on the <a href="/examples/hellosolarsystem/?visualizer" target="_self">running example</a>.
+The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It adds the [`ui-router-devtools`](/packages/ui-router-devtools) panel, which shows the state tree, each transition and its resolves, loaded only when the page url has `?devtools`, before the `#`. Try it on the <a href="/examples/hellosolarsystem/?devtools" target="_self">running example</a>.
 
 ```typescript
 const router = new UIRouterLit();
 router.plugin(hashLocationPlugin);
 router.trace.enable('TRANSITION');
-if (new URLSearchParams(location.search).has('visualizer')) {
-  void import('@uirouter/visualizer').then(({ Visualizer }) =>
-    router.plugin(Visualizer),
+if (new URLSearchParams(location.search).has('devtools')) {
+  void Promise.all([
+    import('ui-router-devtools/plugin'),
+    import('ui-router-devtools/lit-ui-router'),
+  ]).then(([{ DevtoolsPlugin }, { litViewLocator }]) =>
+    router.plugin(DevtoolsPlugin, {
+      timeResolves: true,
+      viewLocator: litViewLocator,
+    }),
   );
 }
 router.stateRegistry.register(planetsState);

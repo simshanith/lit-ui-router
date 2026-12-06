@@ -10,8 +10,10 @@ import {
   type Tracer,
 } from '@opentelemetry/api';
 import { redactionOf } from '@repo/router-events/redaction';
+import { errorNameOf, messageOf } from '@repo/router-events/thrown';
 import type {
   InvalidEvent,
+  KnownPhase,
   Outcome,
   Params,
   PhaseEvent,
@@ -23,12 +25,13 @@ import type {
 } from '@repo/router-events/schema';
 
 // Every target runtime has it; declared here so the module compiles without DOM or node types.
-declare const performance: { readonly timeOrigin: number };
+declare const performance: { readonly timeOrigin: number; now(): number };
 
+/** What reaches a span, and which transitions are reported; `OtelPluginOptions` extends it. */
 export interface ReportOptions {
   /**
    * What reaches a span, in the devtools export's shape: only the params `params` lists (`'all'` for every one)
-   * become `uirouter.param.<key>` attributes, and the rest are omitted rather than redacted; `messages: false` keeps
+   * become `uirouter.transition.param.<key>` attributes, and the rest are omitted rather than redacted; `messages: false` keeps
    * error messages out of span status and exception events. By default no param is kept and messages are.
    */
   redaction?: Partial<Redaction>;
@@ -39,6 +42,21 @@ export interface ReportOptions {
 export interface TracerReporter {
   /** Feeds one adapter event to the reporter. */
   report(event: RouterEvent): void;
+  /** Starts a resolve's span now, as a child of its transition's span; none when the transition is not known. */
+  startResolve(id: number, token: string, state: string): Span | undefined;
+  /** Starts a lazy load's span now, as a child of its transition's span; none when the transition is not known. */
+  startLazyLoad(id: number, state: string): Span | undefined;
+  /** The span of a phase that is open now, started on first need; none when the phase or transition is not. */
+  phaseSpan(
+    id: number,
+    phase: KnownPhase,
+    state?: string | null,
+  ): Span | undefined;
+  /** Ends a span `startResolve` or `startLazyLoad` started. */
+  endSpan(span: Span): void;
+  /** Ends a span `startResolve` or `startLazyLoad` started as failed: its function threw or rejected with `error`. */
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason, which the app types
+  failSpan(span: Span, error: unknown): void;
   /** Ends every span still open and stops reporting. */
   dispose(): void;
 }
@@ -49,6 +67,8 @@ interface Tx {
   parent: Context;
   span?: Span;
   open: Map<string, PhaseEvent>;
+  // Spans of open phases started while the phase ran, so an app hook could run with one active.
+  live: Map<string, Span>;
   // Phases that ended before the transition passed onBefore, where core may still ignore it.
   held: [start: PhaseEvent, end: number][] | null;
   settled: boolean;
@@ -75,7 +95,7 @@ const paramAttributes = (
 
       return [
         [
-          `uirouter.param.${key}`,
+          `uirouter.transition.param.${key}`,
           Array.isArray(value) ? value.map(String) : value,
         ],
       ];
@@ -95,19 +115,19 @@ const transitionAttributes = (
   }: TransitionEvent,
   keep: Redaction['params'],
 ): Attributes => ({
-  'uirouter.transition_id': id,
-  'uirouter.from': from,
-  'uirouter.to': to,
-  'uirouter.source': options.source,
-  'uirouter.reload': options.reload !== false,
+  'uirouter.transition.id': id,
+  'uirouter.transition.from': from,
+  'uirouter.transition.to': to,
+  'uirouter.transition.source': options.source,
+  'uirouter.transition.reload': options.reload !== false,
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the schema's own union: a flag or the reloaded state's name
   ...(typeof options.reload === 'string' && {
-    'uirouter.reload_state': options.reload,
+    'uirouter.transition.reload_state': options.reload,
   }),
-  'uirouter.location': String(options.location),
-  'uirouter.entering': entering,
-  'uirouter.exiting': exiting,
-  'uirouter.retained': retained,
+  'uirouter.transition.location': String(options.location),
+  'uirouter.transition.entering_states': entering,
+  'uirouter.transition.exiting_states': exiting,
+  'uirouter.transition.retained_states': retained,
   ...paramAttributes(toParams, keep),
 });
 
@@ -119,14 +139,24 @@ const resultAttributes = ({
   ResultEvent,
   'outcome' | 'errorName' | 'invalidParams'
 >): Attributes => ({
-  'uirouter.outcome': outcome,
-  ...(invalidParams && { 'uirouter.invalid_params': invalidParams }),
+  'uirouter.transition.outcome': outcome,
+  ...(invalidParams && { 'uirouter.transition.invalid_params': invalidParams }),
   ...(outcome === 'invalid' && { 'error.type': 'invalid' }),
   ...(outcome === 'error' && { 'error.type': errorName ?? OTHER }),
 });
 
-const phaseKey = ({ phase, state }: PhaseEvent): string =>
-  state ? `${phase} ${state}` : phase;
+const resolveAttributes = (token: string, state: string): Attributes => ({
+  'uirouter.resolve': token,
+  'uirouter.state': state,
+});
+
+const phaseKey = ({
+  phase,
+  state,
+}: {
+  phase: PhaseEvent['phase'];
+  state?: string | null;
+}): string => (state ? `${phase} ${state}` : phase);
 
 /** Turns the adapter's event stream into spans on `tracer`; feed it with `report`. */
 export const reportToTracer = (
@@ -195,9 +225,12 @@ export const reportToTracer = (
 
   // A phase cut short by a redirect, a supersede or dispose() ends with it.
   const endOpen = (tx: Tx, t?: number) => {
-    for (const start of tx.open.values())
-      phaseSpan(tx, start).end(t === undefined ? undefined : at(t));
+    for (const [key, start] of tx.open)
+      (tx.live.get(key) ?? phaseSpan(tx, start)).end(
+        t === undefined ? undefined : at(t),
+      );
     tx.open.clear();
+    tx.live.clear();
   };
 
   const onPhase = (tx: Tx, event: PhaseEvent) => {
@@ -214,6 +247,15 @@ export const reportToTracer = (
     if (!start) return;
     tx.open.delete(key);
 
+    const live = tx.live.get(key);
+
+    if (live) {
+      tx.live.delete(key);
+      live.end(at(event.t));
+
+      return;
+    }
+
     // The before phase ends after core's ignore check, so only then is the transition sure to run.
     if (tx.held && event.phase !== 'before') tx.held.push([start, event.t]);
     else phaseSpan(tx, start).end(at(event.t));
@@ -222,10 +264,12 @@ export const reportToTracer = (
   const onResolve = (tx: Tx, event: ResolveEvent) => {
     if (event.cached) return;
 
-    const span = childOf(tx, `resolve ${event.token}`, event.start, {
-      'uirouter.resolve': event.token,
-      'uirouter.state': event.state,
-    });
+    const span = childOf(
+      tx,
+      `resolve ${event.token}`,
+      event.start,
+      resolveAttributes(event.token, event.state),
+    );
 
     if (!event.ok) {
       span.setAttribute('error.type', event.errorName ?? OTHER);
@@ -277,8 +321,8 @@ export const reportToTracer = (
         kind: SpanKind.INTERNAL,
         startTime: at(event.t),
         attributes: {
-          'uirouter.from': event.from,
-          'uirouter.to': event.to,
+          'uirouter.transition.from': event.from,
+          'uirouter.transition.to': event.to,
           ...resultAttributes({ outcome: 'invalid' }),
           ...paramAttributes(event.toParams, params),
         },
@@ -303,12 +347,55 @@ export const reportToTracer = (
   };
 
   return {
+    startResolve: (id, token, state) => {
+      const tx = txs.get(id);
+
+      return tx && !tx.settled
+        ? childOf(
+            tx,
+            `resolve ${token}`,
+            performance.now(),
+            resolveAttributes(token, state),
+          )
+        : undefined;
+    },
+    startLazyLoad: (id, state) => {
+      const tx = txs.get(id);
+
+      return tx && !tx.settled
+        ? childOf(tx, `lazy load ${state}`, performance.now(), {
+            'uirouter.state': state,
+          })
+        : undefined;
+    },
+    phaseSpan: (id, phase, state) => {
+      const tx = txs.get(id);
+      const key = phaseKey({ phase, state });
+      const start = tx?.open.get(key);
+
+      if (!tx || !start) return undefined;
+
+      const span = tx.live.get(key) ?? phaseSpan(tx, start);
+
+      tx.live.set(key, span);
+
+      return span;
+    },
+    endSpan: (span) => span.end(at(performance.now())),
+    failSpan: (span, error) => {
+      const t = performance.now();
+
+      span.setAttribute('error.type', errorNameOf(error) ?? OTHER);
+      fail(span, messageOf(error), t);
+      span.end(at(t));
+    },
     report: (event) => {
       if (event.type === 'transition')
         txs.set(event.id, {
           start: event,
           parent: context.active(),
           open: new Map(),
+          live: new Map(),
           held: [],
           settled: false,
         });

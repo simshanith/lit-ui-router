@@ -17,6 +17,7 @@ import type {
   UrlMatcherCompileConfig,
 } from '@uirouter/core';
 
+import { slashPolicies } from './slash-policies.ts';
 import { assertRespellable, respell, slashOf } from './trailing-slash.ts';
 import type { TrailingSlashPolicy } from './trailing-slash.ts';
 
@@ -57,14 +58,11 @@ export interface RouterUrlConfig extends Pick<
   trailingSlash?: TrailingSlashPolicy;
 }
 
-// The policy each router formats with; applyUrlConfig installs the decorator once per router.
-const policies = new WeakMap<UIRouter, TrailingSlashPolicy | undefined>();
-
 const respellFormat = (router: UIRouter): void => {
   const builder: BuilderFunction = (state: StateObject, parent) => {
     // SAFETY: core's url builder chain returns the state's UrlMatcher, or null for a url-less state.
     const url = parent?.(state) as UrlMatcher | null;
-    const slash = slashOf(state.self, policies.get(router));
+    const slash = slashOf(state.self, slashPolicies.get(router));
 
     if (!url || state.self.url === undefined || slash === 'as-requested')
       return url;
@@ -164,8 +162,8 @@ export function applyUrlConfig<T extends UIRouter>(
       trailingSlash: config.trailingSlash,
     });
 
-    if (!policies.has(router)) respellFormat(router);
-    policies.set(router, config.trailingSlash);
+    if (!slashPolicies.has(router)) respellFormat(router);
+    slashPolicies.set(router, config.trailingSlash);
   }
 
   return router;

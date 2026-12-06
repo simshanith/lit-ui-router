@@ -1,7 +1,9 @@
 import {
+  adoptStyles,
   html,
   LitElement,
   nothing,
+  type CSSResult,
   type CSSResultGroup,
   type PropertyDeclarations,
   type PropertyValues,
@@ -12,6 +14,7 @@ import { record, type Recorder } from '../recorder.ts';
 import {
   ancestorsOf,
   apply,
+  bareName,
   durationOf,
   emptyModel,
   fold,
@@ -30,8 +33,13 @@ import {
   type Params,
   type Redaction,
   type Session,
+  type SpanRecord,
   type StateInfo,
+  type ViewInfo,
 } from '../schema.ts';
+import { spansDuring, upsertSpan } from '../spans.ts';
+import type { ViewLocator } from '../views.ts';
+import type { WaterfallInput } from './waterfall.ts';
 import {
   closeGlyph,
   depthClass,
@@ -66,16 +74,27 @@ export interface Row {
   posinset: number;
 }
 
-type Inspect = 'none' | 'router' | 'state' | 'tx';
+type Inspect = 'none' | 'router' | 'state' | 'tx' | 'view';
 
 type MapLayout = 'nested' | 'tree';
 
 type MapModule = typeof import('./map.ts');
 
+type TimelineModule = typeof import('./timeline.ts');
+
+type ViewMapModule = typeof import('./viewmap.ts');
+
+type StateView = 'outline' | 'map' | 'timeline' | 'views';
+
 type SessionReader = typeof import('../session-schema.ts');
 
 // Kept outside the recorder's ring buffer, so not counted as recorded events.
-const SNAPSHOTS: ReadonlySet<string> = new Set(['config', 'states', 'current']);
+const SNAPSHOTS: ReadonlySet<string> = new Set([
+  'config',
+  'states',
+  'current',
+  'views',
+]);
 
 interface SessionFacts {
   routerId: string;
@@ -91,6 +110,17 @@ interface Notice {
 
 const MAP_FAILED = 'The Map did not load. Switch views to retry.';
 
+const TIMELINE_FAILED = 'The Timeline did not load. Switch views to retry.';
+
+const VIEWS_FAILED = 'The Views did not load. Switch views to retry.';
+
+const HEADINGS: Record<StateView, string> = {
+  outline: 'States',
+  map: 'States',
+  timeline: 'Timeline',
+  views: 'Views',
+};
+
 /** Below this inline size the nested layout is the Outline with borders, so it is not offered. */
 const NESTED_MIN_WIDTH = 560;
 
@@ -101,6 +131,9 @@ const SETTLE = 200;
 const ASIDE = 320;
 
 const MARGIN = 12;
+
+/** How far a press travels before it is a drag; `mapview.ts` pans past as much. */
+const DRAG = 4;
 
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 
@@ -127,6 +160,24 @@ const storeLayout = (layout: MapLayout): void => {
   }
 };
 
+const VIEWS_KEY = 'ui-router-devtools:map-views';
+
+const storedViews = (): boolean => {
+  try {
+    return localStorage.getItem(VIEWS_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+};
+
+const storeViews = (shown: boolean): void => {
+  try {
+    localStorage.setItem(VIEWS_KEY, shown ? 'on' : 'off');
+  } catch {
+    // the choice still holds for this page
+  }
+};
+
 const rectOf = (element: Element, origin: DOMRect): Rect => {
   const rect = element.getBoundingClientRect();
 
@@ -137,6 +188,14 @@ const rectOf = (element: Element, origin: DOMRect): Rect => {
     height: Math.round(rect.height),
   };
 };
+
+// Where the popover may stand over the dock: clear of the header strip and the transitions strip.
+const popBounds = (origin: Size): Rect => ({
+  x: 8,
+  y: 34,
+  width: origin.width - 16,
+  height: origin.height - 70,
+});
 
 // The Map's root and every element that stands for a state, parents first.
 const MOVERS = ':is(.nested, .map), [data-name]';
@@ -237,11 +296,14 @@ export class DevtoolsPanel extends LitElement {
     history: { type: Number },
     timeResolves: { type: Boolean, attribute: 'time-resolves' },
     redaction: { attribute: false },
+    viewLocator: { attribute: false },
     _live: { state: true },
     _imported: { state: true },
     _tab: { state: true },
     _view: { state: true },
     _layoutPref: { state: true },
+    _mapViews: { state: true },
+    _pathFocus: { state: true },
     _max: { state: true },
     _mapSize: { state: true },
     _mapOpen: { state: true },
@@ -255,10 +317,19 @@ export class DevtoolsPanel extends LitElement {
     _focusState: { state: true },
     _collapsed: { state: true },
     _announcement: { state: true },
+    _copied: { state: true },
     _now: { state: true },
     _keepValues: { state: true },
     _keepMessages: { state: true },
     _notice: { state: true },
+    _timelineFailed: { state: true },
+    _timelineFocus: { state: true },
+    _timelineSelected: { state: true },
+    _timelineCollapsed: { state: true },
+    _spanCount: { state: true },
+    _viewsFailed: { state: true },
+    _viewFocus: { state: true },
+    _viewSelected: { state: true },
   };
 
   declare router: UIRouter | undefined;
@@ -266,11 +337,17 @@ export class DevtoolsPanel extends LitElement {
   /** Time resolves by wrapping their `resolveFn`; read when the router attaches. */
   declare timeResolves: boolean;
   declare redaction: Redaction;
+  /** Finds a view's element on the page, for the Views; a renderer's subpath supplies it. */
+  declare viewLocator: ViewLocator | undefined;
   declare _live: Model;
   declare _imported: { session: Session; model: Model } | null;
   declare _tab: 'tree' | 'log';
-  declare _view: 'outline' | 'map';
+  declare _view: StateView;
   declare _layoutPref: MapLayout;
+  // The viewer's choice to draw the view path under the Map.
+  declare _mapViews: boolean;
+  // The view path's item that takes Tab, by its key.
+  declare _pathFocus: string | null;
   declare _max: boolean;
   declare _mapSize: Size;
   declare _mapOpen: ReadonlyMap<string, boolean>;
@@ -284,20 +361,59 @@ export class DevtoolsPanel extends LitElement {
   declare _selectedState: string | null;
   declare _inspect: Inspect;
   declare _focusState: string | null;
+  /** The nested Map box the last first click landed on, for the double-click that click may start. */
+  _pressed: string | null = null;
   declare _collapsed: ReadonlySet<string>;
   declare _announcement: string;
+  // Which inspector copy button shows its check; it clears after a moment.
+  declare _copied: string | null;
   declare _now: number;
   // Export's toggles, reset from `redaction` whenever it is set.
   declare _keepValues: boolean;
   declare _keepMessages: boolean;
   declare _notice: Notice | null;
+  // The Timeline's chunk failed to load; choosing the Timeline again retries it.
+  declare _timelineFailed: boolean;
+  // The Timeline row with the roving tab stop, the one whose details show, and the rows closed by hand.
+  declare _timelineFocus: string | null;
+  declare _timelineSelected: string | null;
+  declare _timelineCollapsed: ReadonlySet<string>;
+  // Bumped by every span added, so the Timeline redraws.
+  declare _spanCount: number;
+  // The Views' chunk failed to load; choosing the Views again retries it.
+  declare _viewsFailed: boolean;
+  // The view with the roving tab stop, and the one whose details show, by the renderer's view id.
+  declare _viewFocus: number | null;
+  declare _viewSelected: number | null;
 
   _mapWidths: Map<string, number> = new Map();
   _moveFocus = false;
+  _copiedTimer: ReturnType<typeof setTimeout> | undefined;
   // The validator loads on first import, so a panel that never imports does not pay for it; a spec swaps it to fail the load.
   _importReader = (): Promise<SessionReader> => import('../session-schema.ts');
   // Loads the Map's chunk; a spec swaps it to fail the load.
   _importMap = (): Promise<MapModule> => import('./map.ts');
+  // Loads the Timeline's chunk; a spec swaps it to fail the load.
+  _importTimeline = (): Promise<TimelineModule> => import('./timeline.ts');
+  // The Timeline's waterfall and its render, loaded on first use of the Timeline view.
+  _timeline: TimelineModule | undefined;
+  #timelineLoading = false;
+  // Loads the Views' chunk; a spec swaps it to fail the load.
+  _importViews = (): Promise<ViewMapModule> => import('./viewmap.ts');
+  _viewMap: ViewMapModule | undefined;
+  #viewsLoading = false;
+  // The state whose view path a view was selected from, which the path keeps drawing while the view is selected.
+  #pathFrom: string | null = null;
+  // The states the selection was last checked against; a registration or a lazy load replaces the list.
+  #statesSeen: Model['states'] | undefined;
+  // The view path's item that had focus before an update, kept while a re-render that removed it leaves none.
+  #pathFocused: Element | null = null;
+  // The view under the pointer, and the one the locator last marked on the page.
+  #pointedView: number | null = null;
+  #markedView: ViewInfo | null = null;
+  readonly #adopted = new Set<CSSResult>();
+  // Spans from a tracer, by span id, oldest first.
+  #spans = new Map<string, SpanRecord>();
   // The fit ladder's last rung, for its hysteresis.
   _rung: Rung | undefined;
   // The Map's layouts and edge router, loaded on first use of the Map tab.
@@ -319,11 +435,17 @@ export class DevtoolsPanel extends LitElement {
   #resize: ResizeObserver | undefined;
   #observed: Element | null = null;
   #recorder: Recorder | undefined;
+  // A recorder set from outside, which the panel uses for `router` and never stops.
+  #given: Recorder | undefined;
+  #owned = false;
+  #givenChanged = false;
   #attached: UIRouter | undefined;
   #unsubscribe: (() => void) | undefined;
   #ticker: ReturnType<typeof setInterval> | undefined;
   // The scrubber and newest tick last scrolled to, so a render that adds no transition leaves the strip be.
   #newestTick: { ticks: Element; id: number | undefined } | undefined;
+  // Where the last press on the Map began, so a click that ends a drag is told from one that does not.
+  #press: { x: number; y: number } | undefined;
 
   constructor() {
     super();
@@ -335,6 +457,8 @@ export class DevtoolsPanel extends LitElement {
     this._tab = 'tree';
     this._view = 'outline';
     this._layoutPref = storedLayout();
+    this._mapViews = storedViews();
+    this._pathFocus = null;
     this._max = false;
     this._mapSize = { width: 0, height: 0 };
     this._mapFailed = false;
@@ -345,13 +469,67 @@ export class DevtoolsPanel extends LitElement {
     this.#resetSelection();
     this._collapsed = new Set();
     this._announcement = '';
+    this._copied = null;
     this._now = performance.now();
     this._notice = null;
+    this._timelineFailed = false;
+    this._timelineCollapsed = new Set();
+    this._spanCount = 0;
+    this._viewsFailed = false;
   }
 
-  // The recorder behind the panel, for reporters that should share it.
+  // The recorder behind the panel, for reporters that should share it; one set here is replayed, then followed.
   get recorder(): Recorder | undefined {
-    return this.#recorder;
+    return this.#recorder ?? this.#given;
+  }
+
+  // The getter prefers the attached recorder, so a change is flagged here rather than through Lit's old-value comparison.
+  set recorder(recorder: Recorder | undefined) {
+    if (recorder === this.#given) return;
+    this.#given = recorder;
+    this.#givenChanged = true;
+    this.requestUpdate();
+  }
+
+  /** Spans from a tracer, for the Timeline; setting it replaces them all. */
+  get spans(): readonly SpanRecord[] {
+    return [...this.#spans.values()];
+  }
+
+  set spans(spans: readonly SpanRecord[]) {
+    this.#spans = new Map();
+
+    for (const span of spans) upsertSpan(this.#spans, span);
+    this._spanCount += 1;
+  }
+
+  /** Adds a span, or replaces the one with its `spanId`, so a started span is sent again when it ends. */
+  addSpan(span: SpanRecord): void {
+    upsertSpan(this.#spans, span);
+    this._spanCount += 1;
+  }
+
+  // The spans the Timeline joins: an imported session's own, else the ones given to the panel.
+  _spanList(): readonly SpanRecord[] {
+    return this._imported ? (this._imported.session.spans ?? []) : this.spans;
+  }
+
+  // The epoch time of the event clock's zero.
+  get _timeOrigin(): number {
+    return this._imported?.session.timeOrigin ?? performance.timeOrigin;
+  }
+
+  _timelineInput(): Omit<WaterfallInput, 'tx'> {
+    const model = this._model;
+
+    return {
+      txs: model.txs,
+      states: model.states,
+      clock: this._clock,
+      timeResolves: this._imported?.session.timeResolves ?? this.timeResolves,
+      spans: this._spanList(),
+      timeOrigin: this._timeOrigin,
+    };
   }
 
   get _model(): Model {
@@ -378,6 +556,7 @@ export class DevtoolsPanel extends LitElement {
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#mark(null);
     this.#detach();
     this.#resize?.disconnect();
     this.#observed = null;
@@ -389,7 +568,10 @@ export class DevtoolsPanel extends LitElement {
       this._keepMessages = this.redaction.messages;
     }
 
-    if (changed.has('router') && this.#attached !== this.router) {
+    const given = this.#givenChanged;
+    this.#givenChanged = false;
+
+    if ((changed.has('router') || given) && this.#stale()) {
       this.#detach();
       this._live = emptyModel();
       this.#resetSelection();
@@ -397,24 +579,22 @@ export class DevtoolsPanel extends LitElement {
       if (this.router && this.isConnected) this.#attach(this.router);
     }
 
-    if (
-      this._view === 'map' &&
-      !this._map &&
-      !this.#mapLoading &&
-      (!this._mapFailed || changed.has('_view'))
-    )
-      this.#loadMap();
-
+    this.#followGoneStates();
+    this.#forgetGoneViews();
+    this.#dropStrandedView();
+    this.#loadViews(changed);
     this.#followMap(changed);
     this.#syncTicker();
   }
 
-  // Durations of a live transition tick while it runs.
+  // Durations of a live transition tick while it runs, and on the Timeline so do the spans still running.
   #syncTicker() {
     const running =
       Boolean(this.#recorder) &&
       !this._imported &&
-      this._live.txs.some((tx) => !tx.result);
+      (this._live.txs.some((tx) => !tx.result) ||
+        (this._view === 'timeline' &&
+          this.spans.some((span) => span.endTime === undefined)));
 
     if (running && !this.#ticker)
       this.#ticker = setInterval(() => (this._now = performance.now()), 100);
@@ -423,6 +603,69 @@ export class DevtoolsPanel extends LitElement {
       clearInterval(this.#ticker);
       this.#ticker = undefined;
     }
+  }
+
+  // The Map, the Timeline and the Views load on first use; a failed load retries when the view, or the view path, is chosen again.
+  #loadViews(changed: PropertyValues<this>) {
+    const retry = changed.has('_view') || changed.has('_mapViews');
+
+    const due = (
+      shown: boolean,
+      loaded: boolean,
+      loading: boolean,
+      failed: boolean,
+    ) => shown && !loaded && !loading && (!failed || retry);
+
+    if (
+      due(
+        this._view === 'map',
+        Boolean(this._map),
+        this.#mapLoading,
+        this._mapFailed,
+      )
+    )
+      this.#loadMap();
+
+    if (
+      due(
+        this._view === 'timeline',
+        Boolean(this._timeline),
+        this.#timelineLoading,
+        this._timelineFailed,
+      )
+    )
+      this.#loadTimeline();
+
+    // The Map draws the view path under it, so it loads the views too.
+    const views =
+      this._view === 'views' ||
+      (this._view === 'map' && this._mapViews && this.#holdsViews());
+
+    if (
+      due(views, Boolean(this._viewMap), this.#viewsLoading, this._viewsFailed)
+    )
+      this.#loadViewMap();
+  }
+
+  #loadViewMap() {
+    this.#viewsLoading = true;
+    this._viewsFailed = false;
+
+    if (this._announcement === VIEWS_FAILED) this._announcement = '';
+
+    void this._importViews().then(
+      (views) => {
+        this._viewMap = views;
+        this.#viewsLoading = false;
+        this.#adopt(views.viewMapStyles);
+        this.requestUpdate();
+      },
+      () => {
+        this._viewsFailed = true;
+        this.#viewsLoading = false;
+        this._announcement = VIEWS_FAILED;
+      },
+    );
   }
 
   #loadMap() {
@@ -443,6 +686,37 @@ export class DevtoolsPanel extends LitElement {
         this._announcement = MAP_FAILED;
       },
     );
+  }
+
+  #loadTimeline() {
+    this.#timelineLoading = true;
+    this._timelineFailed = false;
+
+    if (this._announcement === TIMELINE_FAILED) this._announcement = '';
+
+    void this._importTimeline().then(
+      (timeline) => {
+        this._timeline = timeline;
+        this.#timelineLoading = false;
+        this.#adopt(timeline.timelineStyles);
+        this.requestUpdate();
+      },
+      () => {
+        this._timelineFailed = true;
+        this.#timelineLoading = false;
+        this._announcement = TIMELINE_FAILED;
+      },
+    );
+  }
+
+  // A chunk's own rules join the panel's and those of chunks loaded before it; lit falls back to style elements where sheets cannot be adopted.
+  #adopt(styles: CSSResult) {
+    this.#adopted.add(styles);
+    // SAFETY: a LitElement renders into its open shadow root unless createRenderRoot is overridden, and this one's is not
+    adoptStyles(this.renderRoot as ShadowRoot, [
+      ...DevtoolsPanel.elementStyles,
+      ...this.#adopted,
+    ]);
   }
 
   // A panned view follows its layout: a zoom holds the middle of the room still, and a re-pack the focused box.
@@ -482,8 +756,17 @@ export class DevtoolsPanel extends LitElement {
 
   // A re-pack can move the focused box to another row, which rebuilds it; focus then returns to the same state.
   protected update(changed: PropertyValues<this>): void {
-    if (this.shadowRoot?.activeElement?.matches('.box > .head'))
-      this._moveFocus = true;
+    const focused = this.shadowRoot?.activeElement;
+
+    if (focused?.matches('.box > .head')) this._moveFocus = true;
+
+    // A path drawn between snapshots can have no items; focus its removal dropped is still the path's.
+    const dropped =
+      !focused &&
+      document.activeElement === document.body &&
+      this.#pathFocused?.isConnected === false;
+
+    if (!dropped) this.#pathFocused = focused?.closest('.vp') ? focused : null;
 
     this.#before = this.#mapMoved() ? this.#measureMovers() : null;
     super.update(changed);
@@ -638,12 +921,17 @@ export class DevtoolsPanel extends LitElement {
 
   protected updated(): void {
     this.#observeMap();
+    this.#markPointed();
+
+    if (this._view === 'views') this._viewMap?.measureViewMap(this);
     this.#measureMap();
     this.#placePopover();
     this.#showTick();
 
     if (this.#before) this.#flip(this.#before);
     this.#before = null;
+
+    this.#keepPathFocus();
 
     if (!this._moveFocus) return;
     this._moveFocus = false;
@@ -652,9 +940,29 @@ export class DevtoolsPanel extends LitElement {
       ?.focus();
   }
 
-  // The nested Map packs for the Map viewport, so the viewport's content box is observed.
+  // Focus in the view path stays there when a re-render replaces its items, on the path's tab stop.
+  #keepPathFocus() {
+    if (!this.#pathFocused) return;
+
+    if (!this._pathShown()) {
+      this.#pathFocused = null;
+
+      return;
+    }
+
+    const stop =
+      this.renderRoot.querySelector<HTMLElement>('.vp [tabindex="0"]');
+
+    if (!stop) return;
+
+    this.#pathFocused = stop;
+
+    if (this.shadowRoot?.activeElement !== stop) stop.focus();
+  }
+
+  // The nested Map packs for the Map viewport, and the Views for the area beside their details, so that content box is observed.
   #observeMap() {
-    const scroller = this.renderRoot.querySelector('.map-scroll');
+    const scroller = this.renderRoot.querySelector('.map-scroll, .vm-main');
 
     if (scroller === this.#observed) return;
 
@@ -675,6 +983,23 @@ export class DevtoolsPanel extends LitElement {
   #placePopover() {
     const panel = this.#panel;
     const popover = this.renderRoot.querySelector('.inspector-pane');
+
+    if (!panel || !popover || this._view !== 'map' || this._max) return;
+
+    const origin = panel.getBoundingClientRect();
+
+    const place =
+      this._inspect === 'view'
+        ? this.#viewPlace(popover.getBoundingClientRect(), origin)
+        : this.#anchoredPlace(popover, origin);
+
+    if (!place) return;
+
+    panel.style.setProperty('--uird-pop-x', `${place.x}px`);
+    panel.style.setProperty('--uird-pop-y', `${place.y}px`);
+  }
+
+  #anchoredPlace(popover: Element, origin: DOMRect) {
     const root = this.renderRoot.querySelector<HTMLElement>('.nested');
     const nested = root && this._nested();
 
@@ -682,9 +1007,6 @@ export class DevtoolsPanel extends LitElement {
       ...this.renderRoot.querySelectorAll('.map-node.anchor, .brand.anchor'),
     ].at(-1);
 
-    if (!panel || !popover || this._view !== 'map' || this._max) return;
-
-    const origin = panel.getBoundingClientRect();
     // The diagram's place in the panel as drawn, its viewport's translation included.
     const drawn = root?.getBoundingClientRect();
 
@@ -701,40 +1023,57 @@ export class DevtoolsPanel extends LitElement {
     const box = nested && this._map?.anchorRect(this, nested);
     const anchor = box ? inPanel(box) : marked && rectOf(marked, origin);
 
-    if (!anchor) return;
+    if (!anchor) return undefined;
 
-    const place = this.#popoverPlace(
+    return this.#popoverPlace(
       anchor,
       popover.getBoundingClientRect(),
       origin,
       nested && box ? { nested, at } : undefined,
     );
+  }
 
-    panel.style.setProperty('--uird-pop-x', `${place.x}px`);
-    panel.style.setProperty('--uird-pop-y', `${place.y}px`);
+  // A view is selected from the path under the Map, and its popover stands beside its item, off the other items.
+  #viewPlace(size: Size, origin: DOMRect) {
+    const item = this.renderRoot.querySelector('.vp-chip[aria-pressed="true"]');
+
+    if (!item) return undefined;
+
+    const anchor = rectOf(item, origin);
+
+    return placeBeside(anchor, size, popBounds(origin), [
+      { ...anchor, weight: 1000 },
+      ...this.#chips(origin),
+    ]);
+  }
+
+  // The view path's items, which a popover keeps off where it can.
+  #chips(origin: DOMRect) {
+    return [...this.renderRoot.querySelectorAll('.vp-chip')].map((chip) => ({
+      ...rectOf(chip, origin),
+      weight: 1,
+    }));
+  }
+
+  // The popover's own column, at the end of the dock.
+  #besidePlace(size: Size, origin: Size) {
+    const rtl = getComputedStyle(this).direction === 'rtl';
+
+    return { x: rtl ? MARGIN : origin.width - MARGIN - size.width, y: 38 };
   }
 
   // Beside the diagram the popover has a column of its own; over it, it takes the place that covers least.
   #popoverPlace(
     anchor: Rect,
     size: Size,
-    origin: Size,
+    origin: DOMRect,
     map?: { nested: NestedLayout; at: { x: number; y: number } },
   ) {
-    const bounds = {
-      x: 8,
-      y: 34,
-      width: origin.width - 16,
-      height: origin.height - 70,
-    };
+    const bounds = popBounds(origin);
 
     if (!map) return placeBeside(anchor, size, bounds);
 
-    if (this._beside(map.nested)) {
-      const rtl = getComputedStyle(this).direction === 'rtl';
-
-      return { x: rtl ? MARGIN : origin.width - MARGIN - size.width, y: 38 };
-    }
+    if (this._beside(map.nested)) return this.#besidePlace(size, origin);
 
     const clear = this._map?.keepClear(this, map.nested) ?? [];
 
@@ -745,6 +1084,7 @@ export class DevtoolsPanel extends LitElement {
         x: rect.x + map.at.x,
         y: rect.y + map.at.y,
       })),
+      ...this.#chips(origin),
     ]);
   }
 
@@ -804,41 +1144,93 @@ export class DevtoolsPanel extends LitElement {
     return this.renderRoot.querySelector<HTMLElement>('.panel');
   }
 
+  // A selected or focused state the registry no longer has gives way to the state a lazy load put in its place, `name`
+  // for `name.**`; with none in its place, the selection clears and the inspector with it.
+  #followGoneStates() {
+    const { states } = this._model;
+
+    if (states === this.#statesSeen) return;
+
+    this.#statesSeen = states;
+
+    const names = new Set(states.map((state) => state.name));
+
+    const follow = (name: string | null) => {
+      if (name === null || names.has(name)) return name;
+
+      const loaded = bareName(name);
+
+      return names.has(loaded) ? loaded : null;
+    };
+
+    this._focusState = follow(this._focusState);
+    this.#pathFrom = follow(this.#pathFrom);
+
+    const selected = follow(this._selectedState);
+
+    if (selected === this._selectedState) return;
+
+    this._selectedState = selected;
+
+    if (selected === null && this._inspect === 'state') this._inspect = 'none';
+  }
+
   #resetSelection() {
     this._selectedTx = null;
     this._previewTx = null;
     this._selectedState = null;
     this._focusState = null;
+    this._timelineFocus = null;
+    this._timelineSelected = null;
+    this._viewFocus = null;
+    this._viewSelected = null;
 
     if (this._inspect !== 'router') this._inspect = 'none';
+  }
+
+  // Attached to another router than `router`, or to another recorder than the one given.
+  #stale(): boolean {
+    return (
+      this.#attached !== this.router ||
+      (this.#attached !== undefined &&
+        (this.#given ? this.#recorder !== this.#given : !this.#owned))
+    );
   }
 
   #attach(router: UIRouter) {
     this.#attached = router;
 
-    const recorder = record(router, {
-      limit: this.history * 40,
-      timeResolves: this.timeResolves,
-    });
+    const recorder =
+      this.#given ??
+      record(router, {
+        limit: this.history * 40,
+        timeResolves: this.timeResolves,
+      });
 
     this.#recorder = recorder;
-    this._live = fold(recorder.session({ params: 'all' }).events);
+    this.#owned = recorder !== this.#given;
+    this._live = this.#kept(fold(recorder.session({ params: 'all' }).events));
     this.#unsubscribe = recorder.subscribe((event) => {
-      const next = apply(this._live, event);
-      this._live =
-        next.txs.length > this.history
-          ? { ...next, txs: next.txs.slice(-this.history) }
-          : next;
+      this._live = this.#kept(apply(this._live, event));
 
       if (event.type === 'result' || event.type === 'invalid')
         this.#announce(event.type === 'result' ? event.id : -event.seq);
     });
   }
 
+  // The latest `history` transitions of the model.
+  #kept(model: Model): Model {
+    return model.txs.length > this.history
+      ? { ...model, txs: model.txs.slice(-this.history) }
+      : model;
+  }
+
   #detach() {
     this.#unsubscribe?.();
-    this.#recorder?.stop();
+
+    if (this.#owned) this.#recorder?.stop();
     this.#recorder = undefined;
+    this.#owned = false;
     this.#attached = undefined;
     this.#unsubscribe = undefined;
     clearInterval(this.#ticker);
@@ -873,6 +1265,7 @@ export class DevtoolsPanel extends LitElement {
   #open() {
     this.#pill?.hidePopover();
     this.#panel?.showPopover();
+    this.#markPointed();
     void this.updateComplete.then(() =>
       this.renderRoot.querySelector<HTMLElement>('.close')?.focus(),
     );
@@ -880,25 +1273,65 @@ export class DevtoolsPanel extends LitElement {
 
   #close() {
     this.#panel?.hidePopover();
+    this.#markPointed();
     this.#pill?.showPopover();
     this.#pill?.focus();
   }
 
+  // The Map holds one selection at a time, so a state or transition takes the place of a view selected from its path.
+  #dropView() {
+    if (this._inspect === 'view') this._viewSelected = null;
+  }
+
   _selectTx(id: number | null): void {
+    this.#dropView();
     this._selectedTx = id;
     this._inspect = id === null ? 'none' : 'tx';
   }
 
-  _selectState(name: string): void {
-    this._selectedState = this._selectedState === name ? null : name;
+  // A click toggles; the second click of a double-click keeps the state selected.
+  _selectState(name: string, keep = false): void {
+    this.#dropView();
+    this._selectedState = keep || this._selectedState !== name ? name : null;
     this._focusState = name;
     this._inspect = this._selectedState ? 'state' : 'none';
+  }
+
+  // The Go button and a double-click share this rule.
+  _canGo(state: StateInfo): boolean {
+    return (
+      !this._imported &&
+      !state.abstract &&
+      // A lazy placeholder's params are its own, not those of the state it loads.
+      (state.future || state.params.every((p) => p.optional)) &&
+      !!this.router
+    );
+  }
+
+  _go(state: StateInfo): void {
+    if (this._canGo(state))
+      void this.router?.stateService.go(bareName(state.name)).catch(() => {});
+  }
+
+  // The second press of a double-click would select the word under it; a drag still selects text.
+  _keepText(event: MouseEvent): void {
+    if (event.detail > 1) event.preventDefault();
+  }
+
+  // A double-click selects the state and goes to it when it can be gone to.
+  _goState(name: string): void {
+    const state = this._model.states.find((s) => s.name === name);
+
+    this._selectState(name, true);
+
+    if (state) this._go(state);
   }
 
   // Selects a state named in the inspector and moves focus to its row or box.
   _revealState(name: string): void {
     const hidden = new Set(ancestorsOf(this._model.states, name));
 
+    this.#dropView();
     this._selectedState = name;
     this._focusState = name;
     this._inspect = 'state';
@@ -911,10 +1344,180 @@ export class DevtoolsPanel extends LitElement {
     this._moveFocus = true;
   }
 
+  _selectView(id: number | null): void {
+    const map = this._view === 'map';
+
+    const again =
+      id === this._viewSelected && (!map || this._inspect === 'view');
+
+    this._viewSelected = again ? null : id;
+
+    if (id !== null) this._viewFocus = id;
+
+    if (!map) return;
+
+    if (this._inspect !== 'view') this.#pathFrom = this._pathState();
+
+    // On the Map a view is shown in the panel's inspector, in place of a state or transition.
+    this._selectedState = null;
+    this._selectedTx = null;
+    this._inspect = this._viewSelected === null ? 'none' : 'view';
+  }
+
+  _pointView(id: number | null): void {
+    this.#pointedView = id;
+    this.#markPointed();
+  }
+
+  // Selects a state named in a view's details: on the Map, else in the Outline.
+  _showState(name: string): void {
+    if (this._view !== 'map') this._view = 'outline';
+    this._revealState(name);
+  }
+
+  // The locator marks the view under the pointer, else the selected one, while views of the live router are drawn.
+  #markPointed() {
+    const tab = this._view === 'views';
+    const beside = this._view === 'map' && this._pathShown();
+
+    const shown =
+      (tab || beside) &&
+      !this._imported &&
+      Boolean(this.#panel?.matches(':popover-open'));
+
+    const chosen = tab || this._inspect === 'view' ? this._viewSelected : null;
+    const id = shown ? (this.#pointedView ?? chosen) : null;
+    const view = this.#viewOf(id);
+
+    // A new snapshot is a new object, so the mark follows a view that changed or left.
+    if (view !== this.#markedView) this.#mark(view);
+  }
+
+  #viewOf(id: number | null): ViewInfo | null {
+    return this._model.views?.views.find((view) => view.id === id) ?? null;
+  }
+
+  #mark(view: ViewInfo | null) {
+    this.#markedView = view;
+    this.viewLocator?.highlight(view);
+  }
+
+  // A view that left the snapshot is no longer selected or pointed at.
+  #forgetGoneViews() {
+    if (this.#viewOf(this._viewSelected) === null) {
+      this._viewSelected = null;
+
+      if (this._inspect === 'view') this._inspect = 'none';
+    }
+
+    if (this.#viewOf(this.#pointedView) === null) this.#pointedView = null;
+  }
+
+  // A view is inspected on the Map only from its path; once the path goes, so do the inspection and the page's outline.
+  #dropStrandedView() {
+    if (this._inspect !== 'view') return;
+
+    if (this._view === 'map' && this._pathShown()) return;
+
+    // The Views tab keeps its selection for its own details.
+    if (this._view !== 'views') this._viewSelected = null;
+    this._inspect = 'none';
+  }
+
+  // The states tied to the view selected on the Map, and how: the one whose content created it, and the one that fills it.
+  _linkedStates(): ReadonlyMap<string, string> {
+    const view = this._inspect === 'view' && this.#viewOf(this._viewSelected);
+
+    if (!view) return new Map();
+
+    const ties: [string, string][] = [
+      [view.context, 'created the selected view'],
+      [view.fill?.state ?? '', 'fills the selected view'],
+    ];
+
+    return new Map(ties.filter(([name]) => name));
+  }
+
   _clearSelection(): void {
+    this.#dropView();
     this._selectedState = null;
     this._selectedTx = null;
     this._inspect = 'none';
+  }
+
+  // Clears the selection; focus inside the inspector, which then hides, goes back to where the selection was made.
+  _dismiss(): void {
+    const from = this.#selectionSources();
+
+    const held = this.shadowRoot?.activeElement?.closest(
+      '.inspector-pane, .router-pane',
+    );
+
+    this._clearSelection();
+
+    if (!held) return;
+
+    void this.updateComplete.then(() =>
+      from
+        .find((element) => element?.isConnected && element.checkVisibility())
+        ?.focus(),
+    );
+  }
+
+  // Where the current selection was made, most specific first, then the Map or Outline's tab stop.
+  #selectionSources(): (HTMLElement | null)[] {
+    const find = (selector: string) =>
+      this.renderRoot.querySelector<HTMLElement>(selector);
+
+    const tx = this._inspect === 'tx';
+
+    return [
+      this._inspect === 'router' ? find('.brand') : null,
+      tx ? find('.ticks') : null,
+      tx ? find('.log .tx.selected > .line') : null,
+      this._inspect === 'state' ? find('.map-node.selected') : null,
+      this._inspect === 'view' ? find('.vp-chip[aria-pressed="true"]') : null,
+      find('[role="treeitem"][tabindex="0"]'),
+      find('.map-node'),
+      // The narrowest panel shows only its tabs.
+      find('.tabs [aria-selected="true"]'),
+    ];
+  }
+
+  // Escape anywhere in the panel clears a selection, once whatever had focus has passed it up.
+  #onKey(event: KeyboardEvent) {
+    // SAFETY: the listener is on the panel, whose event targets are its own elements
+    const target = event.target as Element;
+
+    if (
+      event.key !== 'Escape' ||
+      event.defaultPrevented ||
+      this._inspect === 'none' ||
+      target.closest('input, textarea, select, [contenteditable]')
+    )
+      return;
+
+    event.preventDefault();
+    this._dismiss();
+  }
+
+  // A click on the Map's empty room clears the selection; one on anything drawn, or that ends a drag, does not.
+  #onMapClick(event: MouseEvent) {
+    const press = this.#press;
+    // SAFETY: the listener is on the Map viewport, whose event targets are its own elements
+    const target = event.target as Element;
+
+    this.#press = undefined;
+
+    if (
+      this._inspect === 'none' ||
+      !target.matches('.map-scroll, .nested, .map') ||
+      (press &&
+        Math.hypot(event.clientX - press.x, event.clientY - press.y) >= DRAG)
+    )
+      return;
+
+    this._dismiss();
   }
 
   // The state the inspector popover sits beside: the selected state, or a selected transition's target.
@@ -1040,21 +1643,62 @@ export class DevtoolsPanel extends LitElement {
     return this._map.layoutNested(this);
   }
 
+  // Whether the view path is drawn under the Map: wanted, loaded, and for a session that holds views.
+  _pathShown(): boolean {
+    return (
+      this._view === 'map' &&
+      this._mapViews &&
+      Boolean(this._viewMap) &&
+      this.#holdsViews()
+    );
+  }
+
+  // The state whose view path is drawn: the selected state, the one a selected view was picked from, else the active one.
+  _pathState(): string {
+    if (this._inspect === 'state' && this._selectedState !== null)
+      return this._selectedState;
+
+    if (this._inspect === 'view' && this.#pathFrom !== null)
+      return this.#pathFrom;
+
+    return this._model.current.name;
+  }
+
   #chooseLayout(layout: MapLayout) {
     this._layoutPref = layout;
     storeLayout(layout);
   }
 
+  #chooseViews(shown: boolean) {
+    this._mapViews = shown;
+    storeViews(shown);
+  }
+
   // Session export and import
 
   session(redaction?: Partial<Redaction>): Session | undefined {
-    const session =
-      this._imported?.session ?? this.#recorder?.session({ params: 'all' });
+    const session = this._imported?.session ?? this.#liveSession();
 
     return (
       session &&
       redactSession(session, redactionOf({ ...this.redaction, ...redaction }))
     );
+  }
+
+  // The recorder's session, with the spans that ran during its transitions when the panel was given any.
+  #liveSession(): Session | undefined {
+    const session = this.#recorder?.session({ params: 'all' });
+
+    if (!session || !this.#spans.size) return session;
+
+    const spans = spansDuring(
+      this.spans,
+      fold(session.events).txs,
+      session.timeOrigin,
+      session.t,
+    );
+
+    return spans.length ? { ...session, spans } : session;
   }
 
   importSession(session: Session): void {
@@ -1160,11 +1804,21 @@ export class DevtoolsPanel extends LitElement {
 
     this.importSession(read.session);
 
-    if (read.skipped)
-      this._notice = {
-        text: `${read.skipped} ${read.skipped === 1 ? 'event' : 'events'} of a kind this version does not read skipped`,
-        fault: false,
-      };
+    const skipped = [
+      ...(read.skipped
+        ? [
+            `${read.skipped} ${read.skipped === 1 ? 'event' : 'events'} of a kind this version does not read`,
+          ]
+        : []),
+      ...(read.skippedSpans
+        ? [
+            `${read.skippedSpans} ${read.skippedSpans === 1 ? 'span' : 'spans'} that did not read`,
+          ]
+        : []),
+    ];
+
+    if (skipped.length)
+      this._notice = { text: `${skipped.join(' and ')} skipped`, fault: false };
   }
 
   #onDrop(event: DragEvent) {
@@ -1286,6 +1940,7 @@ export class DevtoolsPanel extends LitElement {
         ?data-imported=${imported}
         @dragover=${(e: DragEvent) => e.preventDefault()}
         @drop=${this.#onDrop}
+        @keydown=${this.#onKey}
       >
         ${this.#renderTitle()}
         <div class="body">
@@ -1295,11 +1950,11 @@ export class DevtoolsPanel extends LitElement {
             role="tabpanel"
             aria-labelledby="h-states"
           >
-            ${this.#sectionHead('1', 'States', 'h-states')}
+            ${this.#sectionHead('1', HEADINGS[this._view], 'h-states')}
             <div class="pane-switch">${this.#renderSwitch()}</div>
             ${this.#renderStates()}
           </section>
-          ${this._view === 'map' ? renderScrubber(this) : nothing}
+          ${this._view === 'outline' ? nothing : renderScrubber(this)}
           <section
             class="pane log-pane"
             id="pane-log"
@@ -1310,7 +1965,18 @@ export class DevtoolsPanel extends LitElement {
             <div class="scroll">${renderLog(this)}</div>
           </section>
           <section class="pane inspector-pane" aria-labelledby="h-insp">
-            ${this.#sectionHead('3', 'Inspector', 'h-insp', inspected ? seq(inspected.id) || 'Invalid target' : this.#inspectorAside())}
+            ${this.#sectionHead('3', 'Inspector', 'h-insp', inspected ? seq(inspected.id) || 'Invalid target' : this.#inspectorAside())}${
+              this._inspect === 'none'
+                ? nothing
+                : html`<button
+                    class="icon dismiss"
+                    aria-label="Close inspector"
+                    title="Close (Esc)"
+                    @click=${() => this._dismiss()}
+                  >
+                    ${closeGlyph}
+                  </button>`
+            }
             <div
               class="scroll"
               tabindex="0"
@@ -1362,17 +2028,49 @@ export class DevtoolsPanel extends LitElement {
         ${renderOutline(this)}
       </div>`;
 
+    if (this._view === 'timeline')
+      return html`<div class="scroll timeline-scroll">
+        ${
+          this._timeline
+            ? this._timeline.renderTimeline(this)
+            : this._timelineFailed
+              ? html`<p class="empty">${TIMELINE_FAILED}</p>`
+              : nothing
+        }
+      </div>`;
+
+    if (this._view === 'views')
+      return html`<div class="scroll views-scroll">
+        ${
+          this._viewMap
+            ? this._viewMap.renderViewMap(this)
+            : this._viewsFailed
+              ? html`<p class="empty">${VIEWS_FAILED}</p>`
+              : nothing
+        }
+      </div>`;
+
     const nested = this._nested();
     const map = this._map;
 
+    /* oxlint-disable lit-a11y/click-events-have-key-events -- Escape anywhere in the panel clears the selection too */
     return html`<div
-      class="scroll map-scroll"
-      ?data-pan=${nested && this._pans(nested)}
-      @pointerdown=${(event: PointerEvent) => map?.startPan(this, event)}
-      @wheel=${this.#onWheel}
-    >
-      ${map ? (nested ? map.renderNested(this, nested) : map.renderMap(this)) : this.#mapNotice()}
-    </div>`;
+        class="scroll map-scroll"
+        ?data-pan=${nested && this._pans(nested)}
+        @pointerdown=${(event: PointerEvent) => {
+          this.#press = { x: event.clientX, y: event.clientY };
+          map?.startPan(this, event);
+        }}
+        @click=${this.#onMapClick}
+        @wheel=${this.#onWheel}
+      >
+        ${map ? (nested ? map.renderNested(this, nested) : map.renderMap(this)) : this.#mapNotice()}
+      </div>
+      ${
+        // SAFETY: the path is drawn only once the views' module has loaded
+        this._pathShown() ? this._viewMap!.renderPath(this) : nothing
+      }`;
+    /* oxlint-enable lit-a11y/click-events-have-key-events */
   }
 
   #mapNotice() {
@@ -1388,7 +2086,7 @@ export class DevtoolsPanel extends LitElement {
     const why = `Nested boxes need ${NESTED_MIN_WIDTH}px of width`;
 
     return html`<div class="switch" role="group" aria-label="State view">
-        ${(['outline', 'map'] as const).map(
+        ${(['outline', 'map', 'timeline', 'views'] as const).map(
           (view) =>
             html`<button
               aria-pressed=${this._view === view}
@@ -1417,9 +2115,31 @@ export class DevtoolsPanel extends LitElement {
                   Tree
                 </button>
               </div>
-              ${layout ? this.#renderViewTools(layout) : nothing}`
+              ${layout ? this.#renderViewTools(layout) : nothing}
+              ${this.#holdsViews() ? this.#renderViewsToggle() : nothing}`
           : nothing
       }`;
+  }
+
+  // Draws the view path under the Map; the viewer's choice is kept, and pressed means wanted, so the press and the click agree while the module loads.
+  #renderViewsToggle() {
+    const failed = this._mapViews && this._viewsFailed;
+
+    return html`<div class="switch" role="group" aria-label="Under the Map">
+      <button
+        aria-pressed=${this._mapViews && !failed}
+        ?disabled=${failed}
+        title=${failed ? VIEWS_FAILED : this._mapViews ? 'Hide the view path under the Map' : 'Show the view path under the Map'}
+        @click=${() => this.#chooseViews(!this._mapViews)}
+      >
+        View path
+      </button>
+    </div>`;
+  }
+
+  // Whether the session's views snapshot holds any view; an empty one is no snapshot to the path.
+  #holdsViews(): boolean {
+    return Boolean(this._model.views?.views.length);
   }
 
   // The view of the Map: its type step, and the way back to the fitted view.
@@ -1463,6 +2183,8 @@ export class DevtoolsPanel extends LitElement {
   #inspectorAside(): string | undefined {
     if (this._inspect === 'state') return undefined;
 
+    if (this._inspect === 'view') return 'View';
+
     return this._inspect === 'none' || this._inspect === 'router'
       ? 'Router'
       : undefined;
@@ -1472,6 +2194,10 @@ export class DevtoolsPanel extends LitElement {
     if (inspected) return renderTxInspector(this, inspected);
 
     if (this._inspect === 'state') return renderStateInspector(this);
+
+    // SAFETY: a view is selected on the Map only from its path, which the views' module draws
+    if (this._inspect === 'view')
+      return this._viewMap!.renderViewInspector(this);
 
     return renderRouterCard(this);
   }
@@ -1528,6 +2254,7 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #toggleRouter() {
+    this.#dropView();
     this._inspect = this._inspect === 'router' ? 'none' : 'router';
     this._selectedTx = null;
     this._selectedState = null;

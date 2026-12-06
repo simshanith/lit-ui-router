@@ -1,0 +1,13 @@
+{
+  // The same program with ui-router-server/url-pattern mapped onto the ui-router-server-floor
+  // alias, which pnpm links to the workspace copy while both sit at one version.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "ui-router-registry": ["../../src/index.ts"],
+      "ui-router-server/url-pattern": [
+        "../../node_modules/ui-router-server-floor/dist/url-pattern.d.ts"
+      ]
+    }
+  }
+}

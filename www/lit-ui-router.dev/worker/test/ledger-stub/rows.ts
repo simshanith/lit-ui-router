@@ -2,7 +2,11 @@
 import type { VersionRow } from '@tools/release-ledger';
 import { ROWS } from '@tools/release-ledger/fixtures';
 
-import type { LedgerReader, LedgerVersion } from '../../releases/ledger.ts';
+import type {
+  DistTagRow,
+  LedgerReader,
+  LedgerVersion,
+} from '../../releases/ledger.ts';
 
 const releaseUrl = (name: string, version: string) =>
   `https://github.com/simshanith/lit-ui-router/releases/tag/${encodeURIComponent(`${name}@${version}`)}`;
@@ -55,6 +59,47 @@ const latestRow = (name: string): LedgerVersion | null =>
       candidate.name === name && candidate.version === FIXTURE_LATEST.get(name),
   ) ?? null;
 
+const tagRow = (name: string, tag: string, version: string): DistTagRow => ({
+  name,
+  tag,
+  version,
+  updated_at: '2026-01-01T00:00:00.000Z',
+});
+
+/** npm's dist-tags, each package's `latest` among them. */
+export const FIXTURE_TAGS: readonly DistTagRow[] = [
+  ...[...FIXTURE_LATEST].map(([name, version]) =>
+    tagRow(name, 'latest', version),
+  ),
+  tagRow('lit-ui-router', 'next', '1.11.0-rc.0'),
+];
+
+const taggedRow = (name: string, tag: string): LedgerVersion | null => {
+  const tagged = FIXTURE_TAGS.find(
+    (candidate) => candidate.name === name && candidate.tag === tag,
+  );
+
+  return (
+    FIXTURE_ROWS.find(
+      (candidate) =>
+        candidate.name === name && candidate.version === tagged?.version,
+    ) ?? null
+  );
+};
+
+/** The one fixture version a publish run claimed; the rest predate claims. */
+export const FIXTURE_RUN = {
+  name: 'lit-ui-router',
+  version: '1.10.0',
+  run: {
+    repository: 'simshanith/lit-ui-router',
+    job_workflow_ref:
+      'simshanith/lit-ui-router/.github/workflows/publish-npm.yml@refs/tags/lit-ui-router@1.10.0',
+    run_id: '18273645',
+    run_attempt: 1,
+  },
+} as const;
+
 /** A LedgerReader over the fixture rows. */
 export const fixtureLedger: LedgerReader = {
   packages: () =>
@@ -63,10 +108,35 @@ export const fixtureLedger: LedgerReader = {
         .sort()
         .map((name) => ({ name, latest: latestRow(name) })),
     ),
-  tagged: (name, tag) =>
-    Promise.resolve(tag === 'latest' ? latestRow(name) : null),
+  distTags: (name) =>
+    Promise.resolve(
+      FIXTURE_TAGS.filter((candidate) => candidate.name === name),
+    ),
+  tagged: (name, tag) => Promise.resolve(taggedRow(name, tag)),
   versions: (name) =>
     Promise.resolve(
       FIXTURE_ROWS.filter((candidate) => candidate.name === name),
+    ),
+  publishRun: (name, version) =>
+    Promise.resolve(
+      name === FIXTURE_RUN.name && version === FIXTURE_RUN.version
+        ? FIXTURE_RUN.run
+        : null,
+    ),
+  recent: (limit) =>
+    Promise.resolve(
+      FIXTURE_ROWS.filter(
+        ({ version, npm_published_at }) =>
+          !version.includes('-') && npm_published_at !== null,
+      )
+        .sort(
+          (a, b) =>
+            (b.npm_published_at ?? '').localeCompare(
+              a.npm_published_at ?? '',
+            ) ||
+            a.name.localeCompare(b.name) ||
+            a.version.localeCompare(b.version),
+        )
+        .slice(0, limit),
     ),
 };

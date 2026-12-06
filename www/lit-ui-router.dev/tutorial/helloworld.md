@@ -27,7 +27,9 @@ The source is
 on GitHub, and it runs in the browser on
 [StackBlitz](https://stackblitz.com/github/simshanith/lit-ui-router/tree/main/examples/helloworld?file=src%2Fmain.ts).
 Its [`index.html`](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld/index.html)
-holds the `<div id="root">` host element the app renders into.
+holds the `<div id="root">` host element the app renders into, and declares
+`:root { color-scheme: light dark; }` so the page and the component's
+`light-dark()` colours follow the system theme.
 
 To add the router to an existing Vite project, install it with its peers:
 
@@ -35,8 +37,10 @@ To add the router to an existing Vite project, install it with its peers:
 npm install lit-ui-router lit @uirouter/core
 ```
 
-See [Getting started](../introduction#add-to-an-existing-project) for the
-TypeScript settings the code below needs.
+The code below uses TypeScript decorators (`@customElement`). In `tsconfig.json`,
+set `"experimentalDecorators": true` and `"useDefineForClassFields": false` —
+Vite's `lit-ts` template already sets both (see
+[Getting started](../introduction#add-to-an-existing-project)).
 
 ## Full Source Code
 
@@ -60,24 +64,25 @@ class AppRoot extends LitElement {
     nav a {
       padding: 8px 16px;
       text-decoration: none;
-      color: #333;
-    }
-    nav a.active {
-      font-weight: bold;
-      background: #e0e0e0;
+      color: inherit;
       border-radius: 4px;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      nav a:hover {
+        background: light-dark(#f0f0f0, #2c2c2c);
+      }
+    }
+    nav a[aria-current='page'] {
+      background: light-dark(#1f1f1f, #ededed);
+      color: light-dark(#fff, #111);
     }
   `;
 
   render() {
     return html`
       <nav aria-label="Hello World">
-        <a ${uiSrefActive({ activeClasses: ['active'] })} ${uiSref('hello')}
-          >Hello</a
-        >
-        <a ${uiSrefActive({ activeClasses: ['active'] })} ${uiSref('about')}
-          >About</a
-        >
+        <a ${uiSrefActive({})} ${uiSref('hello')}>Hello</a>
+        <a ${uiSrefActive({})} ${uiSref('about')}>About</a>
       </nav>
       <ui-view></ui-view>
     `;
@@ -102,6 +107,7 @@ const aboutState: LitStateDeclaration = {
 // Router setup
 const router = new UIRouterLit();
 router.plugin(hashLocationPlugin);
+router.trace.enable('TRANSITION');
 router.stateRegistry.register(helloState);
 router.stateRegistry.register(aboutState);
 router.urlService.rules.initial({ state: 'hello' });
@@ -161,7 +167,7 @@ These are standard Lit templates. When navigation occurs, lit-ui-router will ren
 
 ### State Definitions
 
-States are the fundamental building blocks of UI Router. Each state defines a URL and the component to render:
+States are the fundamental building blocks of UI-Router. Each state defines a URL and the component to render:
 
 ```typescript
 const helloState: LitStateDeclaration = {
@@ -193,12 +199,8 @@ class AppRoot extends LitElement {
   render() {
     return html`
       <nav aria-label="Hello World">
-        <a ${uiSrefActive({ activeClasses: ['active'] })} ${uiSref('hello')}
-          >Hello</a
-        >
-        <a ${uiSrefActive({ activeClasses: ['active'] })} ${uiSref('about')}
-          >About</a
-        >
+        <a ${uiSrefActive({})} ${uiSref('hello')}>Hello</a>
+        <a ${uiSrefActive({})} ${uiSref('about')}>About</a>
       </nav>
       <ui-view></ui-view>
     `;
@@ -207,7 +209,7 @@ class AppRoot extends LitElement {
 ```
 
 - **`uiSref('hello')`**: Creates a link to the `hello` state. The directive sets the `href` attribute and handles click events.
-- **`uiSrefActive({ activeClasses: ['active'] })`**: Adds the `active` class when the linked state is currently active. On a link it also sets `aria-current="page"` when that exact state is active, so screen reader users get the same "you are here" cue as the highlight.
+- **`uiSrefActive({})`**: Sets `aria-current="page"` on the link while its state is active. Screen readers announce it as the current page, and the `nav a[aria-current='page']` rule draws the highlight from the same attribute, so the look cannot drift from what assistive technology reports. Pass `activeClasses` to add CSS classes as well.
 - **`<ui-view>`**: The viewport where routed components are rendered.
 
 ::: tip What is `sref`?

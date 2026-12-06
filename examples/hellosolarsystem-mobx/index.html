@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hello Solar System (MobX) - lit-ui-router Tutorial</title>
     <style>
+      :root {
+        color-scheme: dark;
+      }
       html {
         min-height: 100%;
         background:
@@ -36,20 +39,6 @@
           margin: 16px auto;
           padding: 0 12px;
         }
-      }
-      /* The visualizer overlay covers content on phones; keep it desktop-only.
-         !important outranks the visualizer's own injected stylesheet. */
-      @media (max-width: 600px) {
-        #uirStateVisualizer,
-        #uirTransitionVisualizer {
-          display: none !important;
-        }
-      }
-      /* The visualizer's popover and modal are light panels, but it never sets
-         a base text color, so they inherit the page's light body color. */
-      #uirTransitionVisualizer,
-      #uirTranVis_modal {
-        color: #1f2328;
       }
     </style>
   </head>

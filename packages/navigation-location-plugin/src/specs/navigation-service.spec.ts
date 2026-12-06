@@ -103,12 +103,18 @@ function fakeCurrentEntryChangeEvent(
   return fake as NavigationCurrentEntryChangeEvent;
 }
 
+/** The transition a stubbed URL sync started, once it has run. */
+interface UrlSync {
+  done?: Promise<unknown>;
+}
+
 interface FakeNavigateEvent {
   canIntercept: boolean;
   info?: unknown;
   intercept: Mock<NavigateEvent['intercept']>;
   navigationType: NavigationType;
   signal: AbortSignal;
+  defaultPrevented: boolean;
 }
 
 function fakeNavigateEvent(
@@ -116,16 +122,18 @@ function fakeNavigateEvent(
   canIntercept = true,
   navigationType: NavigationType = 'push',
   signal = new AbortController().signal,
+  defaultPrevented = false,
 ): NavigateEvent & FakeNavigateEvent {
   const fake: FakeNavigateEvent = {
     canIntercept,
+    defaultPrevented,
     info,
     intercept: vi.fn<NavigateEvent['intercept']>(),
     navigationType,
     signal,
   };
 
-  // SAFETY: the service reads only canIntercept, info, intercept, navigationType and signal off a navigate event.
+  // SAFETY: the service reads only canIntercept, defaultPrevented, info, intercept, navigationType and signal off a navigate event.
   return fake as NavigateEvent & FakeNavigateEvent;
 }
 
@@ -306,6 +314,20 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       expect(event.intercept).not.toHaveBeenCalled();
     });
 
+    it('leaves a navigation an earlier listener cancelled alone', () => {
+      const event = fakeNavigateEvent(
+        { uiRouter: router },
+        true,
+        'push',
+        undefined,
+        true,
+      );
+
+      registeredInterceptor()(event);
+
+      expect(event.intercept).not.toHaveBeenCalled();
+    });
+
     it('leaves a navigation it did not start alone', () => {
       const event = fakeNavigateEvent();
 
@@ -326,9 +348,9 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
   describe('currententrychange', () => {
     let onChange: ReturnType<typeof vi.fn<EventListener>>;
 
-    function historyEntry(): NavigationHistoryEntry {
-      // SAFETY: the service compares history entries by identity only.
-      return {} as NavigationHistoryEntry;
+    function historyEntry(url = '/current'): NavigationHistoryEntry {
+      // SAFETY: the service reads only a history entry's identity and url.
+      return { url } as NavigationHistoryEntry;
     }
 
     function dispatch(
@@ -349,13 +371,28 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
     });
 
     it.each(['push', 'replace', 'traverse'] as const)(
-      'notifies listeners of a %s to another entry',
+      'notifies listeners of a %s from another URL',
       (navigationType) => {
-        dispatch(navigationType, historyEntry());
+        dispatch(navigationType, historyEntry('/previous'));
 
         expect(onChange).toHaveBeenCalledOnce();
       },
     );
+
+    it.each(['push', 'replace', 'reload'] as const)(
+      'skips a %s that keeps the URL',
+      (navigationType) => {
+        dispatch(navigationType, historyEntry());
+
+        expect(onChange).not.toHaveBeenCalled();
+      },
+    );
+
+    it('notifies listeners of a traversal to another entry with the same URL', () => {
+      dispatch('traverse', historyEntry());
+
+      expect(onChange).toHaveBeenCalledOnce();
+    });
 
     it('skips a repeated traversal change from the entry it is already on', () => {
       dispatch('traverse', stub.currentEntry!);
@@ -563,6 +600,31 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         });
       });
 
+      /** Has each URL sync start a transition to `state`, as `urlService.sync()` would. */
+      function syncTo(state: string): UrlSync {
+        const sync: UrlSync = {};
+        service!.onChange(() => {
+          sync.done = router.stateService
+            .go(state, {}, { location: false })
+            .catch(() => undefined);
+        });
+
+        return sync;
+      }
+
+      /** Dispatches the traversal's currententrychange, which runs the URL sync. */
+      function entryChange(navigationType: NavigationType = 'traverse'): void {
+        // SAFETY: the service reads only a history entry's identity and url.
+        stub.currentEntry = { url: '/to' } as NavigationHistoryEntry;
+        registeredEntryChangeListener()(
+          fakeCurrentEntryChangeEvent({
+            navigationType,
+            // SAFETY: as above.
+            from: { url: '/from' } as NavigationHistoryEntry,
+          }),
+        );
+      }
+
       async function settles(promise: Promise<unknown>): Promise<boolean> {
         let settled = false;
         void promise.finally(() => (settled = true));
@@ -578,15 +640,16 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
           router.locationService = service = new TestableService(router, {
             interceptTraverse: () => ({ handler }),
           });
+          const sync = syncTo(state);
           const event = fakeTraverseEvent();
           registeredInterceptor()(event);
-          const done = router.stateService.go(state, {}, { location: false });
+          entryChange();
 
           const waiting = Promise.resolve(interceptedHandler(event)());
 
           expect(await settles(waiting)).toBe(false);
           release();
-          await done;
+          await sync.done;
           await waiting;
           expect(router.globals.current.name).toBe('slow');
           expect(handler).toHaveBeenCalledOnce();
@@ -599,11 +662,10 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         router.locationService = service = new TestableService(router, {
           interceptTraverse: () => ({ handler }),
         });
+        syncTo('slow');
         const event = fakeTraverseEvent();
         registeredInterceptor()(event);
-        void router.stateService
-          .go('slow', {}, { location: false })
-          .catch(() => undefined);
+        entryChange();
 
         const waiting = Promise.resolve(interceptedHandler(event)());
         controller.abort();
@@ -613,7 +675,136 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         release();
       });
 
-      it('stops watching for transitions when the traversal is aborted before its handler runs', async () => {
+      it("hands the option handler the traversal's transition, not an in-flight transition's redirect created before currententrychange", async () => {
+        let releaseInFlight!: () => void;
+
+        const inFlight = new Promise<void>(
+          (resolve) => (releaseInFlight = resolve),
+        );
+
+        router.stateRegistry.register({ name: 'inFlight' });
+        router.stateRegistry.register({ name: 'elsewhere' });
+        router.stateRegistry.register({ name: 'home' });
+        router.transitionService.onStart({ to: 'inFlight' }, () =>
+          inFlight.then(() => router.stateService.target('elsewhere')),
+        );
+        const handler = vi.fn(async (_transition?: Transition) => {});
+        router.locationService = service = new TestableService(router, {
+          interceptTraverse: () => ({ handler }),
+        });
+        const created: Transition[] = [];
+        router.transitionService.onCreate({}, (transition) => {
+          created.push(transition);
+        });
+        const sync = syncTo('home');
+        void router.stateService
+          .go('inFlight', {}, { location: false })
+          .catch(() => undefined);
+        const event = fakeTraverseEvent();
+        registeredInterceptor()(event);
+
+        releaseInFlight();
+        await new Promise((resolve) => setTimeout(resolve));
+        expect(created.map((transition) => transition.to().name)).toEqual([
+          'inFlight',
+          'elsewhere',
+        ]);
+        entryChange();
+        await interceptedHandler(event)();
+        await sync.done;
+
+        expect(handler).toHaveBeenCalledOnce();
+        expect(handler.mock.calls[0]?.[0]?.to().name).toBe('home');
+      });
+
+      it("hands the option handler the traversal's transition, not one the app starts before currententrychange", async () => {
+        router.stateRegistry.register({ name: 'elsewhere' });
+        router.stateRegistry.register({ name: 'home' });
+        const handler = vi.fn(async (_transition?: Transition) => {});
+        router.locationService = service = new TestableService(router, {
+          interceptTraverse: () => ({ handler }),
+        });
+        const sync = syncTo('home');
+        const event = fakeTraverseEvent();
+        registeredInterceptor()(event);
+
+        void router.stateService
+          .go('elsewhere', {}, { location: false })
+          .catch(() => undefined);
+        entryChange();
+        await interceptedHandler(event)();
+        await sync.done;
+
+        expect(handler).toHaveBeenCalledOnce();
+        expect(handler.mock.calls[0]?.[0]?.to().name).toBe('home');
+      });
+
+      it("hands the option handler no transition when only another navigation's entry change synced the URL", async () => {
+        router.stateRegistry.register({ name: 'home' });
+        const handler = vi.fn(async (_transition?: Transition) => {});
+        router.locationService = service = new TestableService(router, {
+          interceptTraverse: () => ({ handler }),
+        });
+        const sync = syncTo('home');
+        const event = fakeTraverseEvent();
+        registeredInterceptor()(event);
+
+        entryChange('push');
+        await interceptedHandler(event)();
+        await sync.done;
+
+        expect(handler).toHaveBeenCalledExactlyOnceWith(undefined);
+      });
+
+      it("hands the option handler the traversal's transition when an earlier listener causes a nested entry change", async () => {
+        router.stateRegistry.register({ name: 'home' });
+        const handler = vi.fn(async (_transition?: Transition) => {});
+        router.locationService = service = new TestableService(router, {
+          interceptTraverse: () => ({ handler }),
+        });
+        let nested = false;
+        service.onChange(() => {
+          if (nested) {
+            return;
+          }
+
+          nested = true;
+          entryChange('push');
+        });
+        const event = fakeTraverseEvent();
+        registeredInterceptor()(event);
+        const sync = syncTo('home');
+
+        entryChange();
+        await interceptedHandler(event)();
+        await sync.done;
+
+        expect(handler).toHaveBeenCalledOnce();
+        expect(handler.mock.calls[0]?.[0]?.to().name).toBe('home');
+      });
+
+      it('hands the option handler no transition when the URL sync started none, though the app starts one before the handler runs', async () => {
+        router.stateRegistry.register({ name: 'elsewhere' });
+        const handler = vi.fn(async (_transition?: Transition) => {});
+        router.locationService = service = new TestableService(router, {
+          interceptTraverse: () => ({ handler }),
+        });
+        const event = fakeTraverseEvent();
+        registeredInterceptor()(event);
+
+        entryChange();
+
+        const done = router.stateService
+          .go('elsewhere', {}, { location: false })
+          .catch(() => undefined);
+
+        await interceptedHandler(event)();
+        await done;
+
+        expect(handler).toHaveBeenCalledExactlyOnceWith(undefined);
+      });
+
+      it('stops watching for transitions when the traversal is aborted before its handler runs', () => {
         service = new TestableService(router, { interceptTraverse: true });
 
         const hooks = () =>
@@ -624,10 +815,42 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         expect(hooks()).toBe(before + 1);
 
         controller.abort();
-        await Promise.resolve();
 
         expect(hooks()).toBe(before);
       });
+
+      it.each([
+        [
+          'the option',
+          () => {
+            throw new Error('option');
+          },
+          () => {},
+        ],
+        [
+          'event.intercept()',
+          () => ({}),
+          (event: FakeNavigateEvent) =>
+            event.intercept.mockImplementation(() => {
+              throw new Error('intercept');
+            }),
+        ],
+      ])(
+        'stops watching for transitions when %s throws',
+        (_, interceptTraverse, arrange) => {
+          service = new TestableService(router, { interceptTraverse });
+
+          const hooks = () =>
+            router.transitionService.getHooks('onCreate').length;
+
+          const before = hooks();
+          const event = fakeTraverseEvent();
+          arrange(event);
+
+          expect(() => registeredInterceptor()(event)).toThrow();
+          expect(hooks()).toBe(before);
+        },
+      );
     });
   });
 

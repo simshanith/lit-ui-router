@@ -7,7 +7,16 @@
   "main": "./worker/index.ts",
   // Resolved from this directory, where every wrangler script runs.
   "alias": { "lit-html/is-server.js": "./worker/is-server.ts" },
-  "observability": { "enabled": true },
+  "observability": {
+    "enabled": true,
+    // Names a destination set up on the account, which holds the endpoint and key.
+    "traces": {
+      "enabled": true,
+      // Stored traces count toward the account's Observability usage; Honeycomb holds them.
+      "persist": false,
+      "destinations": ["honeycomb-traces"],
+    },
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
@@ -44,6 +53,12 @@
       "/releases/*",
       "/gh",
       "/gh/*",
+      // The frozen 1.x docs, handed whole to their own Worker.
+      "/v1",
+      "/v1/*",
+      // The unreleased docs' alias, redirected to the root.
+      "/main",
+      "/main/*",
     ],
   },
   // Read-only RPC into the release ledger worker; the docs worker holds no D1 binding.
@@ -55,5 +70,7 @@
     },
     // The release-diffs worker's default entrypoint: each pair's npm diff, built once into R2.
     { "binding": "RELEASE_DIFFS", "service": "release-diffs" },
+    // The frozen 1.x docs: an assets-only Worker (www/v1.versions.lit-ui-router.dev), deployed by hand.
+    { "binding": "DOCS_V1", "service": "lit-ui-router-docs-v1" },
   ],
 }

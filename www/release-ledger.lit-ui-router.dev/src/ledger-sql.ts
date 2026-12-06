@@ -75,6 +75,31 @@ export const findTagged = (request: typeof NameTag.Type) =>
     })(request);
   });
 
+const PublishRunSchema = Schema.Struct({
+  repository: Schema.String,
+  job_workflow_ref: Schema.String,
+  run_id: Schema.String,
+  run_attempt: Schema.Number,
+});
+
+/** The Actions run whose claim a version's publish posted. */
+export type PublishRun = typeof PublishRunSchema.Type;
+
+/** A version's earliest run claim; only the publish job's last step posts one. */
+export const findPublishRun = (request: typeof NameVersion.Type) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    return yield* SqlSchema.findOneOption({
+      Request: NameVersion,
+      Result: PublishRunSchema,
+      execute: ({ name, version }) =>
+        sql`SELECT repository, job_workflow_ref, run_id, run_attempt FROM claims
+            WHERE name = ${name} AND version = ${version} AND origin = 'run'
+            ORDER BY id LIMIT 1`,
+    })(request);
+  });
+
 /** A package the ledger has recorded, with the version its npm `latest` dist-tag points at. */
 export interface LedgerPackage {
   name: string;
@@ -107,6 +132,30 @@ export const findPackages = Effect.gen(function* () {
     latest: latest.version === null ? null : latest,
   }));
 });
+
+/** The most `recent` reads at once; a larger or malformed limit reads this many, or one. */
+export const RECENT_MAX = 100;
+
+const Limit = Schema.Struct({ limit: Schema.Number });
+
+/**
+ * The newest stable versions npm has published, across packages, newest first by npm publish time.
+ * Stable only: a version with a prerelease identifier, a canary among them, is left out.
+ */
+export const findRecent = (request: typeof Limit.Type) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    return yield* SqlSchema.findAll({
+      Request: Limit,
+      Result: LedgerVersionSchema,
+      execute: ({ limit }) =>
+        sql`${sql.literal(LEDGER_VERSIONS)}
+            WHERE npm_published_at IS NOT NULL AND version NOT LIKE '%-%'
+            ORDER BY npm_published_at DESC, name, version
+            LIMIT ${Math.min(Math.max(Math.trunc(limit) || 1, 1), RECENT_MAX)}`,
+    })(request);
+  });
 
 /** Every version with its derived states and every dist-tag, as the reconcile check reads them. */
 export const findLedger = Effect.gen(function* () {

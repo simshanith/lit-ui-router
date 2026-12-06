@@ -1,6 +1,8 @@
 import { Transition } from '@uirouter/core';
 
 import { App } from '../global/appModules.js';
+import { MessagesStorage } from '../global/dataSources.js';
+import type { Message } from '../mymessages/interface.js';
 import { appTable } from 'sample-app-routes/state-table/app';
 import type { AssertNoCollisions, StatesOf } from 'ui-router-registry';
 
@@ -35,6 +37,28 @@ function returnTo($transition$: Transition) {
 
   // If the fromState's name is empty, then this was the initial transition. Just return them to the home state
   return $state.target('home');
+}
+
+/**
+ * Sends a message permalink to the message in whichever folder holds it, or
+ * to notFound when no message has that id. A function, so the client decides
+ * it: the server's verdict for the url is the shell.
+ */
+async function messageByPermalink($transition$: Transition) {
+  const messageId = String($transition$.params().messageId);
+  // SAFETY: the fake REST client is untyped JS; the messages store holds Messages
+  const message = (await MessagesStorage.get(messageId)) as Message | undefined;
+  const $state = $transition$.router.stateService;
+
+  if (!message?.folder)
+    return $state.target('notFound', {
+      attemptedPath: $transition$.router.urlService.path(),
+    });
+
+  return $state.target('mymessages.messagelist.message', {
+    folderId: message.folder,
+    messageId,
+  });
 }
 
 /**
@@ -75,6 +99,17 @@ export default function appStates() {
         component: Login,
         data: { title: 'Log in' },
         resolve: { returnTo: { deps: ['$transition$'], resolveFn: returnTo } },
+      },
+      /**
+       * Not in the upstream sample apps: a link to one message that holds
+       * whatever folder it sits in. The table declares its url with
+       * urlPattern(), so the browser and the server match it with the same
+       * URLPattern engine. It requires auth like the messages it points at,
+       * so a signed-out visitor logs in first and then lands on the message.
+       */
+      messagePermalink: {
+        data: { requiresAuth: true, title: 'Message' },
+        redirectTo: messageByPermalink,
       },
       /**
        * This is the 404 state. The `urlService.rules.otherwise` rule in

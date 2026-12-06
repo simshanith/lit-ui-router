@@ -490,7 +490,7 @@ const resolverOf = (
  * import { mkdir, writeFile } from 'node:fs/promises';
  * import { dirname } from 'node:path';
  * import { prerender, type PrerenderOptions } from 'ui-router-server/prerender';
- * import { settle } from 'ui-router-server/ssr';
+ * import { resetRouter, settle } from 'ui-router-server/ssr';
  *
  * declare const mounts: PrerenderOptions['mounts'];
  * declare const router: UIRouter;
@@ -505,6 +505,7 @@ const resolverOf = (
  *   },
  *   paths: ['/', '/sheet/7B', '/legacy'],
  *   render: async (verdict, { path }) => {
+ *     resetRouter(router);
  *     await settle(router, path);
  *     return page(router);
  *   },

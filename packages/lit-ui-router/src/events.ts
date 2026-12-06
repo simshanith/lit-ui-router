@@ -1,5 +1,5 @@
 // The house events `<ui-router>` and `<ui-view>` seek each other with.
-import type { ViewContext } from '@uirouter/core';
+import type { UIRouter, ViewContext } from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
 
@@ -30,6 +30,8 @@ export type UiRouterContextEvent = CustomEvent<UiRouterContextEventDetail>;
 export interface ParentView {
   readonly fqn: string | undefined;
   readonly viewContext: ViewContext | undefined;
+  /** The router the view renders for; its `viewContext` is a base for that router's names only. */
+  readonly uiRouter?: UIRouter;
 }
 
 interface UiViewContextEventDetail {

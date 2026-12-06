@@ -18,6 +18,10 @@ direction, and [devtools scope](devtools.md) the package's wider plans.
   beside the diagram. The maximised panel gives the diagram three fifths of
   its height and shows the full log and inspector below it. On the sheets the
   Map takes the Outline's place above the log.
+- **The view path sits under the Map.** One row under the diagram shows the
+  [view path](views.md#the-view-path) of the selected state, else the active
+  one; the diagram keeps the rest of the room. A view, a state and a
+  transition are one selection, shown in the one inspector.
 - **Boxes keep their natural size.** A leaf is its label and padding. A
   compound shrink-wraps its children. Nothing stretches to fill the viewport;
   the diagram sits in the room [left for it](#the-inspector-popover).
@@ -33,6 +37,11 @@ direction, and [devtools scope](devtools.md) the package's wider plans.
 - **Selection is a layer of its own.** A selected box gets a ring outside
   its border, in `--uird-select`. The border goes on saying what it said:
   identity at rest, status while a transition is in focus.
+- **A double-click goes.** A double-click on a box, a node of the tree or a
+  row of the Outline goes to its state, as the inspector's Go button does,
+  and leaves the state selected. A state Go cannot reach (abstract, with a
+  required param, in an imported session) is only selected. A fold button
+  only closes and opens its compound.
 - **Red means fault.** A failed transition's edge and the state that failed
   are red, and no identity colour is near it.
 - **Type is 12px in the dock.** The fitted layout may shrink to the caption
@@ -305,6 +314,25 @@ Reserving the column at every width was weighed and left out: the stress tree
 needs the dock's whole width. So was a start-aligned diagram, which leaves
 the same column free and reads as a document, not a drawing.
 
+The popover shows a selected state or transition, or the Router card that the
+`Router` button opens, and hides when that is dismissed, which leaves every
+box where it is. It is dismissed by:
+
+- the inspector's `Close inspector` button, which shows wherever the
+  inspector pane shows a selection or the Router card. A panel of 880px or
+  less shows the Router card in a pane of its own, which has no such button
+  and is left by the `Router` button or the tabs;
+- a click on the Map's empty room, outside any box, the minimap and the
+  controls; a press that travels past 4px is a pan and dismisses nothing;
+- a click on the selected box, tick or log row again, or on the `Router`
+  button while its card shows;
+- `Escape` anywhere in the panel, once the element with focus has passed it
+  on. With nothing selected and no Router card, `Escape` does nothing.
+
+Focus that was in the popover goes back to where the selection was made: the
+selected tick's strip or log row, the selected state's item, or the `Router`
+button.
+
 ## Motion
 
 A box changes place and size between modes, and the eye follows a state
@@ -506,7 +534,9 @@ pay.
 The nested layout, the packer, the edge router, the chips, the viewport and the node-link tree, with
 `d3-hierarchy`, are one module, `src/element/map.ts`, that the panel imports
 on first use of the Map tab. A panel that only ever shows the Outline does not
-load it. The package's build emits a module per source file, so the import is
+load it. The view path under the Map is the [view map's](views.md#loading)
+module, loaded with it once a views snapshot is recorded. The package's build
+emits a module per source file, so the import is
 a relative `import('./element/map.js')` in `dist`, which a bundler turns into
 a chunk of its own.
 
@@ -534,8 +564,19 @@ tab stop: the left and right arrow keys do the same on the item.
 A truncated name carries its full name as the label, so there the label and
 the visible text differ.
 
+A box shows the last segment of its name, and the diagram's text cannot be
+selected, since a drag pans it. The inspector holds the full name, with
+`Copy state name` and `Copy URL` buttons beside the name and the URL. A copy
+is announced in the panel's live region, `Copied mymessages.messagelist`, and
+the button's glyph turns to a check for 1.5s without moving anything. Where
+the clipboard is unavailable, the text is selected in the inspector instead,
+and the announcement says so.
+
 The scrubber is a `listbox` of transitions. Left and right arrows move the
 selection, and the selected transition's notation sits beside it.
+
+`Escape` dismisses a selection or the Router card from anywhere in the panel;
+the inspector's close button is named `Close inspector`.
 
 The edge overlay, count chips included, is hidden from assistive technology. The WAI-ARIA Graphics
 Module defines no connector role, and `aria-flowto` support is partial. The

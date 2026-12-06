@@ -25,9 +25,11 @@
         "lit-ui-router-mobx#build",
         "lit-ui-router-signals#build",
         "lit-ui-router-ssr#build",
+        "ui-router-devtools#build",
         "ui-router-effect#build",
         "ui-router-mobx#build",
         "ui-router-navigation-location-plugin#build",
+        "ui-router-otel#build",
         "ui-router-registry#build",
         "ui-router-server#build",
         "ui-router-signals#build"
@@ -53,6 +55,7 @@
         // $TURBO_ROOT$ globs are not gitignore-pruned, so the line above
         // otherwise hashes every installed dependency's manifest too
         "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/**/client_modules/**",
         "!$TURBO_ROOT$/**/.vitepress/cache/**",
         "!$TURBO_ROOT$/.claude/**",
         "$TURBO_ROOT$/pnpm-workspace.yaml",
@@ -63,7 +66,9 @@
     },
     "resolve:published": {
       // Reads the live registry (the only mutable state here); never cache.
-      "cache": false
+      "cache": false,
+      // RELEASED_PACKAGE_VERSION turns on the wait for npm; GITHUB_ACTIONS makes a timed-out wait a run annotation.
+      "passThroughEnv": ["RELEASED_PACKAGE_VERSION", "GITHUB_ACTIONS"]
     },
     "check:published-diff": {
       // Cached: the verdict is a pure function of the pack surface and the

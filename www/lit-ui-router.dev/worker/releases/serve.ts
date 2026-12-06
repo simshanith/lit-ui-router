@@ -6,6 +6,7 @@ import { prerender, responder, settle } from 'lit-ui-router-ssr';
 import { createServerRouter, mergeSearch } from 'ui-router-server';
 import type { ServerRouter, Verdict } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
 import type { ReleaseDiffs } from './diff-data.ts';
 import { DIFF_SCRIPT, type PageHead, releaseDocument } from './document.ts';
@@ -16,6 +17,8 @@ import {
   type LedgerVersion,
   NotInLedger,
 } from './ledger.ts';
+import { PRERELEASES_PARAM } from './lines.ts';
+import type { NotesReader } from './notes.ts';
 import { mounts, urlConfig } from './routes.ts';
 import {
   type ReleaseState,
@@ -43,10 +46,11 @@ const seriesOf = (router: UIRouterLit): Pick<PageHead, 'prev' | 'next'> => {
 
   const href = (row: LedgerVersion | null) =>
     row
-      ? router.stateService.href('releases.package.version', {
-          pkg: row.name,
-          version: row.version,
-        })
+      ? router.stateService.href(
+          'releases.package.version',
+          { pkg: row.name, version: row.version },
+          { inherit: false },
+        )
       : undefined;
 
   return { prev: href(older), next: href(newer) };
@@ -56,6 +60,8 @@ const headOf = (router: UIRouterLit): PageHead => {
   const { current, params } = router.globals;
   const pkg = String(params.pkg);
   const version = String(params.version);
+  // Any spelling of the view is a filtered copy of a page the sitemap lists.
+  const filtered = router.urlService.search()[PRERELEASES_PARAM] !== undefined;
 
   if (current.name === 'releases.package.compare') {
     const [from, to] = [String(params.from), String(params.to)];
@@ -71,20 +77,24 @@ const headOf = (router: UIRouterLit): PageHead => {
   if (current.name === 'releases.package.version')
     return {
       title: `${pkg}@${version}`,
-      description: `The ${pkg}@${version} release: its npm publish, git tag and GitHub release.`,
+      description: `The ${pkg}@${version} release: its release notes, npm publish, git tag and GitHub release.`,
       ...seriesOf(router),
+      noindex: filtered,
     };
 
   if (current.name === 'releases.package')
     return {
       title: `${pkg} releases`,
-      description: `Every ${pkg} release, newest first, linking to each GitHub release.`,
+      description: `Every ${pkg} release, newest first, with its release notes.`,
+      noindex: filtered,
     };
 
   if (current.name === 'releases')
     return {
       title: 'Releases',
-      description: 'The latest stable release of every lit-ui-router package.',
+      index: true,
+      description:
+        'The newest stable releases across the lit-ui-router packages, and the latest stable release of each.',
     };
 
   return {
@@ -114,15 +124,16 @@ const routerFor = (
   mount: string,
   ledger: LedgerReader,
   diffs: ReleaseDiffs,
+  notes: NotesReader,
 ) => {
-  const router = installServerLocation(new UIRouterLit(), {
-    baseHref: `${mount}/`,
-    urlConfig,
-  });
+  const router = new UIRouterLit();
+  // Before the url config, so its trailing-slash policy formats urlPattern() urls too.
+  router.plugin(urlPatternPlugin);
+  installServerLocation(router, { baseHref: `${mount}/`, urlConfig });
 
   const states = new Map<string, ReleaseState>();
 
-  for (const state of releaseStates(mount, ledger, diffs)) {
+  for (const state of releaseStates(mount, ledger, diffs, notes)) {
     router.stateRegistry.register(state);
     states.set(state.name, state);
   }
@@ -161,7 +172,11 @@ const render = async (
     renderShell: async (_verdict, { subpath }) => {
       try {
         if (failure) throw failure;
-        const landed = await settle(router, subpath);
+
+        const landed = await settle(
+          router,
+          `${subpath}${new URL(request.url).search}`,
+        );
 
         if (landed.redirectedFrom()) {
           page = {
@@ -287,11 +302,12 @@ const cacheKeyOf = (
     ? states.get(verdict.state)?.cacheKey?.(request)
     : undefined;
 
-/** Serves a /releases or /gh request, or returns null for a path neither mount owns; `edge` caches the states that name a key. */
+/** Serves a /releases or /gh request, or returns null for a path neither mount owns; `notes` are the prebuilt release notes, and `edge` caches the states that name a key. */
 export const serveReleases = async (
   request: Request,
   ledger: LedgerReader,
   diffs: ReleaseDiffs,
+  notes: NotesReader,
   edge?: EdgeCache,
 ): Promise<Response | null> => {
   const url = new URL(request.url);
@@ -309,7 +325,7 @@ export const serveReleases = async (
   // Both mounts project otherwise and name no delegates, so only pages and response states remain.
   if (verdict.kind !== 'shell' && verdict.kind !== 'response') return null;
 
-  const pageRouter = routerFor(mount, ledger, diffs);
+  const pageRouter = routerFor(mount, ledger, diffs, notes);
   const fresh = () => answer(request, pageRouter, verdict);
 
   const key = cacheKeyOf(pageRouter, verdict, request);

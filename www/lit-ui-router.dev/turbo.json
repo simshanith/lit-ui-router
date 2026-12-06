@@ -36,7 +36,9 @@
     },
     "docs:release-stubs": {
       // One search stub per published package: the manifests under packages/
-      // are the only input outside this package.
+      // are the only input outside this package. The script loads the mount
+      // table, whose urlPattern() urls import ui-router-server's built JS.
+      "dependsOn": ["ui-router-server#build:js"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/*/package.json"],
       "outputs": ["package-releases/**"]
     },
@@ -66,9 +68,11 @@
         "lit-ui-router-mobx#docs:api",
         "lit-ui-router-signals#docs:api",
         "lit-ui-router-ssr#docs:api",
+        "ui-router-devtools#docs:api",
         "ui-router-effect#docs:api",
         "ui-router-mobx#docs:api",
         "ui-router-navigation-location-plugin#docs:api",
+        "ui-router-otel#docs:api",
         "ui-router-registry#docs:api",
         "ui-router-server#docs:api",
         "ui-router-signals#docs:api",
@@ -76,19 +80,22 @@
         "docs:release-stubs",
         "types:worker"
       ],
-      // The generated index pages read these manifests, the embeds list and the example sources.
+      // The generated index pages read these manifests, the embeds list and the example sources; the release notes and the llms changelogs read each CHANGELOG.md; a README-sourced package page includes its README.
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/packages/*/README.md",
+        "$TURBO_ROOT$/packages/*/CHANGELOG.md",
         "$TURBO_ROOT$/apps/sample-app-lit-*/package.json",
         "$TURBO_ROOT$/examples/embeds.ts",
         "$TURBO_ROOT$/examples/*/package.json",
         "$TURBO_ROOT$/examples/*/*.js",
         "$TURBO_ROOT$/examples/*/src/**",
-        "$TURBO_ROOT$/examples/*/public/**"
+        "$TURBO_ROOT$/examples/*/public/**",
+        "!$TURBO_ROOT$/examples/*/public/client_modules/**"
       ],
       "outputs": ["dist/**"],
-      "env": ["VITE_GOOGLE_ANALYTICS_TRACKING_ID"]
+      "env": ["VITE_GOOGLE_ANALYTICS_TRACKING_ID", "WWW_VERSION_MENU"]
     },
     // restates the root umbrella's list, plus this package's own leaves
     "typecheck": {
@@ -113,9 +120,11 @@
         "lit-ui-router-mobx#docs:api",
         "lit-ui-router-signals#docs:api",
         "lit-ui-router-ssr#docs:api",
+        "ui-router-devtools#docs:api",
         "ui-router-effect#docs:api",
         "ui-router-mobx#docs:api",
         "ui-router-navigation-location-plugin#docs:api",
+        "ui-router-otel#docs:api",
         "ui-router-registry#docs:api",
         "ui-router-server#docs:api",
         "ui-router-signals#docs:api"
@@ -126,7 +135,8 @@
       // sources resolve directly (no build), but the root task's src/**
       // inputs would miss worker/**, so over-approximate. The index-page tests
       // read the same files the build does. The published-link test reads the
-      // generated API reference and what each package ships.
+      // generated API reference and what each package ships. The footer test
+      // reads the root LICENSE.
       "dependsOn": [
         "^build",
         "lit-ui-router#docs:api",
@@ -134,17 +144,21 @@
         "lit-ui-router-mobx#docs:api",
         "lit-ui-router-signals#docs:api",
         "lit-ui-router-ssr#docs:api",
+        "ui-router-devtools#docs:api",
         "ui-router-effect#docs:api",
         "ui-router-mobx#docs:api",
         "ui-router-navigation-location-plugin#docs:api",
+        "ui-router-otel#docs:api",
         "ui-router-registry#docs:api",
         "ui-router-server#docs:api",
         "ui-router-signals#docs:api"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/LICENSE",
         "$TURBO_ROOT$/packages/*/package.json",
         "$TURBO_ROOT$/packages/*/README.md",
+        "$TURBO_ROOT$/packages/*/CHANGELOG.md",
         "$TURBO_ROOT$/packages/*/src/*.ts",
         "$TURBO_ROOT$/packages/*/docs/**",
         "$TURBO_ROOT$/apps/sample-app-lit-*/package.json",
@@ -152,7 +166,8 @@
         "$TURBO_ROOT$/examples/*/package.json",
         "$TURBO_ROOT$/examples/*/*.js",
         "$TURBO_ROOT$/examples/*/src/**",
-        "$TURBO_ROOT$/examples/*/public/**"
+        "$TURBO_ROOT$/examples/*/public/**",
+        "!$TURBO_ROOT$/examples/*/public/client_modules/**"
       ]
     },
     "typecheck:worker": {
@@ -188,9 +203,11 @@
         "lit-ui-router-mobx#docs:api",
         "lit-ui-router-signals#docs:api",
         "lit-ui-router-ssr#docs:api",
+        "ui-router-devtools#docs:api",
         "ui-router-effect#docs:api",
         "ui-router-mobx#docs:api",
         "ui-router-navigation-location-plugin#docs:api",
+        "ui-router-otel#docs:api",
         "ui-router-registry#docs:api",
         "ui-router-server#docs:api",
         "ui-router-signals#docs:api",
@@ -199,8 +216,8 @@
       ],
       "cache": false,
       "persistent": true,
-      // dev-server browser open toggle (vite.config.ts server.open)
-      "env": ["E2E_TEST"]
+      // dev-server browser open toggle (vite.config.ts server.open); the version menu switch
+      "env": ["E2E_TEST", "WWW_VERSION_MENU"]
     },
     "typecheck:vue": {
       "dependsOn": ["^build:types"],

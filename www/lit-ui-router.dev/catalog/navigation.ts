@@ -1,13 +1,26 @@
 // Data only: .vitepress/config.ts hands it to VitePress as the sidebar and nav, attaching the generated API references.
 import { SAMPLE_APPS } from './examples.ts';
-import { PACKAGES, ROLES, type Role } from './packages.ts';
-import { API_REFERENCES } from './references.ts';
+import { PROJECT_LINKS } from './footer.ts';
+import {
+  PACKAGES,
+  packagePagePath,
+  ROLES,
+  type PackageName,
+  type Role,
+} from './packages.ts';
+import {
+  API_REFERENCES,
+  ELEMENT_REFERENCES,
+  type ElementReference,
+} from './references.ts';
 
 /** A page link, in VitePress's shape. */
 export interface NavLink {
   text: string;
   link: string;
   target?: string;
+  /** A pattern over the page path that marks the link current; without one only its own page does. */
+  activeMatch?: string;
 }
 
 /** A sidebar entry, in VitePress's shape. */
@@ -16,17 +29,20 @@ export interface SidebarEntry {
   link?: string;
   target?: string;
   collapsed?: boolean;
+  /** The entry's label in the prev/next pager, in place of its sidebar text. */
+  docFooterText?: string;
   items?: SidebarEntry[];
 }
 
 /** The Guides sidebar groups, in sidebar order; a guide's `topic` names one. */
 export const GUIDE_TOPICS = [
   { id: 'urls', label: 'URLs & Location' },
-  { id: 'server', label: 'Server-side' },
   { id: 'transitions', label: 'Transitions & Guards' },
-  { id: 'markup', label: 'Links & Markup' },
-  { id: 'builds', label: 'Builds & Diagnostics' },
+  { id: 'views', label: 'Views & Links' },
   { id: 'reactivity', label: 'Reactivity' },
+  { id: 'server', label: 'Server-side' },
+  { id: 'builds', label: 'Builds & Diagnostics' },
+  { id: 'migration', label: 'Coming from Another Router' },
 ] as const;
 
 export type GuideTopic = (typeof GUIDE_TOPICS)[number]['id'];
@@ -35,7 +51,27 @@ export type GuideTopic = (typeof GUIDE_TOPICS)[number]['id'];
 const GUIDES: Record<GuideTopic, NavLink[]> = {
   urls: [
     { text: 'Location Plugins', link: '/guides/location-plugins' },
+    { text: 'State Parameters', link: '/guides/state-parameters' },
     { text: 'Unmatched URLs (404)', link: '/guides/unmatched-urls' },
+  ],
+  transitions: [
+    { text: 'Route Guards', link: '/guides/route-guards' },
+    { text: 'Redirects', link: '/guides/redirects' },
+    {
+      text: 'Loading and Error Views',
+      link: '/guides/loading-and-error-views',
+    },
+  ],
+  views: [
+    { text: 'Routed Components', link: '/guides/routed-components' },
+    { text: 'Named Views', link: '/guides/named-views' },
+    { text: 'View Fallback Content', link: '/guides/view-fallback-content' },
+    { text: 'Component Lifecycle Hooks', link: '/guides/component-lifecycle' },
+    { text: 'Links and Navigation', link: '/guides/links-and-navigation' },
+    { text: 'Design System Links', link: '/guides/design-system-links' },
+  ],
+  reactivity: [
+    { text: 'Reactive Components', link: '/guides/reactive-components' },
   ],
   server: [
     { text: 'Server-Side Routing', link: '/guides/server-route-matching' },
@@ -45,28 +81,16 @@ const GUIDES: Record<GuideTopic, NavLink[]> = {
       link: '/guides/prerender-with-eleventy',
     },
   ],
-  transitions: [
-    { text: 'Route Guards', link: '/guides/route-guards' },
-    {
-      text: 'Loading and Error Views',
-      link: '/guides/loading-and-error-views',
-    },
-    { text: 'Component Lifecycle Hooks', link: '/guides/component-lifecycle' },
-    { text: 'Routed Components', link: '/guides/routed-components' },
-  ],
-  markup: [
-    { text: 'Named Views', link: '/guides/named-views' },
-    { text: 'View Fallback Content', link: '/guides/view-fallback-content' },
-    { text: 'Design System Links', link: '/guides/design-system-links' },
-  ],
   builds: [
     {
       text: 'Development and Production Builds',
       link: '/guides/development-builds',
     },
+    { text: 'Linting', link: '/guides/linting' },
+    { text: 'Tracing Transitions', link: '/guides/tracing' },
   ],
-  reactivity: [
-    { text: 'Reactive Components', link: '/guides/reactive-components' },
+  migration: [
+    { text: 'Coming from UI-Router', link: '/guides/coming-from-ui-router' },
   ],
 };
 
@@ -83,61 +107,49 @@ export const guideGroups = GUIDE_TOPICS.map(({ id, label }) => ({
   items: GUIDES[id],
 }));
 
+/** A package's page, labelled by its npm name as its URL and API reference are. */
+const packagePage = (name: PackageName): SidebarEntry => ({
+  text: name,
+  link: packagePagePath(name),
+});
+
 // Keyed by role, so a new role fails typecheck until it has a group.
 const PACKAGE_PAGES: Record<Role, SidebarEntry[]> = {
-  renderer: [{ text: 'lit-ui-router', link: '/packages/lit-ui-router' }],
+  renderer: [packagePage('lit-ui-router')],
   reactivity: [
     {
       text: 'Effect',
       link: '/packages/effect',
       collapsed: true,
       items: [
-        { text: 'ui-router-effect', link: '/packages/ui-router-effect' },
-        {
-          text: 'lit-ui-router-effect',
-          link: '/packages/lit-ui-router-effect',
-        },
+        packagePage('ui-router-effect'),
+        packagePage('lit-ui-router-effect'),
       ],
     },
     {
       text: 'MobX',
       link: '/packages/mobx',
       collapsed: true,
-      items: [
-        { text: 'ui-router-mobx', link: '/packages/ui-router-mobx' },
-        { text: 'lit-ui-router-mobx', link: '/packages/lit-ui-router-mobx' },
-      ],
+      items: [packagePage('ui-router-mobx'), packagePage('lit-ui-router-mobx')],
     },
     {
       text: 'Signals',
       link: '/packages/signals',
       collapsed: true,
       items: [
-        { text: 'ui-router-signals', link: '/packages/ui-router-signals' },
-        {
-          text: 'lit-ui-router-signals',
-          link: '/packages/lit-ui-router-signals',
-        },
+        packagePage('ui-router-signals'),
+        packagePage('lit-ui-router-signals'),
       ],
     },
   ],
-  location: [
-    {
-      text: 'Navigation API Plugin',
-      link: '/packages/ui-router-navigation-location-plugin',
-    },
-  ],
-  server: [
-    { text: 'Server', link: '/packages/ui-router-server' },
-    {
-      text: 'Server-Side Rendering (SSR)',
-      link: '/packages/lit-ui-router-ssr',
-    },
-  ],
+  location: [packagePage('ui-router-navigation-location-plugin')],
+  server: [packagePage('ui-router-server'), packagePage('lit-ui-router-ssr')],
   dx: [
-    { text: 'Registry', link: '/packages/ui-router-registry' },
-    { text: 'ESLint Plugin', link: '/packages/eslint-plugin-lit-ui-router' },
+    packagePage('ui-router-registry'),
+    packagePage('ui-router-devtools'),
+    packagePage('eslint-plugin-lit-ui-router'),
   ],
+  observability: [packagePage('ui-router-otel')],
 };
 
 /** The Packages sidebar groups, labelled and ordered by the catalog's roles. */
@@ -147,17 +159,23 @@ export const packageGroups = ROLES.map(({ id, label }) => ({
   items: PACKAGE_PAGES[id],
 }));
 
-// The top nav and the sidebar both list these.
-const sampleAppItems: NavLink[] = [
-  { text: 'Overview', link: '/sample-app' },
-  ...Object.entries(SAMPLE_APPS).map(([link, { label: text }]) => ({
-    text,
-    link,
-    target: '_self',
-  })),
-];
+const elementReferences: Partial<Record<PackageName, ElementReference>> =
+  ELEMENT_REFERENCES;
 
-/** The sidebar sections, in order; each API reference entry gets its generated members in config.ts. */
+/** The hand-written pages inside a package's API reference, ahead of its generated members. */
+const referencePages = (name: PackageName): SidebarEntry[] => {
+  const elements = elementReferences[name];
+
+  return elements ? [{ text: 'Elements', link: elements.link }] : [];
+};
+
+const sampleAppOverview: NavLink = { text: 'Overview', link: '/sample-app' };
+
+const sampleAppMounts: NavLink[] = Object.entries(SAMPLE_APPS).map(
+  ([link, { label: text }]) => ({ text, link, target: '_self' }),
+);
+
+/** The sidebar sections, in order, with the Project menu's sections in the menu's order; each API reference entry gets its generated members in config.ts. An Overview entry names its section in the pager. */
 export const SIDEBAR: SidebarEntry[] = [
   {
     text: 'Introduction',
@@ -170,8 +188,6 @@ export const SIDEBAR: SidebarEntry[] = [
       { text: 'Hello World', link: '/tutorial/helloworld' },
       { text: 'Hello Solar System', link: '/tutorial/hellosolarsystem' },
       { text: 'Hello Galaxy', link: '/tutorial/hellogalaxy' },
-      { text: 'All Examples', link: '/examples/' },
-      { text: 'Live Examples', link: '/examples/live' },
     ],
   },
   {
@@ -179,7 +195,7 @@ export const SIDEBAR: SidebarEntry[] = [
     text: 'Guides',
     collapsed: true,
     items: [
-      { text: 'Overview', link: '/guides/' },
+      { text: 'Overview', link: '/guides/', docFooterText: 'Guides' },
       ...guideGroups.map(({ text, link, items }) => ({
         text,
         link,
@@ -188,12 +204,11 @@ export const SIDEBAR: SidebarEntry[] = [
       })),
     ],
   },
-  { text: 'Releases', link: '/releases/', target: '_self', items: [] },
   {
     text: 'Packages',
     collapsed: true,
     items: [
-      { text: 'Overview', link: '/packages/' },
+      { text: 'Overview', link: '/packages/', docFooterText: 'Packages' },
       ...packageGroups.map(({ text, items }) => ({
         text,
         collapsed: false,
@@ -201,19 +216,44 @@ export const SIDEBAR: SidebarEntry[] = [
       })),
     ],
   },
-  { text: 'Sample App', collapsed: true, items: sampleAppItems },
+  { text: 'Releases', link: '/releases/', target: '_self', items: [] },
+  {
+    text: 'Examples',
+    collapsed: true,
+    items: [
+      { text: 'Overview', link: '/examples/', docFooterText: 'Examples' },
+      { text: 'Live examples', link: '/examples/live' },
+    ],
+  },
+  {
+    text: 'Sample App',
+    collapsed: true,
+    items: [
+      { ...sampleAppOverview, docFooterText: 'Sample App' },
+      ...sampleAppMounts,
+    ],
+  },
   {
     text: 'API',
     collapsed: true,
     items: [
-      { text: 'Overview', link: '/reference/' },
+      { text: 'Overview', link: '/reference/', docFooterText: 'API' },
       ...ROLES.map(({ id, label }) => ({
         text: label,
         collapsed: false,
         items: PACKAGES.flatMap(({ name, role }) => {
           const link = role === id ? API_REFERENCES[name] : null;
 
-          return link ? [{ text: name, link, collapsed: true }] : [];
+          return link
+            ? [
+                {
+                  text: name,
+                  link,
+                  collapsed: true,
+                  items: referencePages(name),
+                },
+              ]
+            : [];
         }),
       })),
     ],
@@ -225,20 +265,24 @@ export const SIDEBAR: SidebarEntry[] = [
   },
 ];
 
-/** The top nav: links, and menus of links. */
+/** The top nav: links, and menus of links, in the sidebar's order. The site title links home. */
 export const NAV: (NavLink | { text: string; items: NavLink[] })[] = [
-  { text: 'Home', link: '/' },
   {
-    text: 'Docs',
+    // The introduction and the tutorial are the guides' first pages.
+    text: 'Guides',
+    link: '/guides/',
+    activeMatch: '^/(?:introduction$|tutorial/|guides/)',
+  },
+  {
+    // Named for the footer's Project group, whose links it shares; Packages and Examples are the menu's alone.
+    text: 'Project',
     items: [
-      { text: 'Introduction', link: '/introduction' },
-      { text: 'Tutorial', link: '/tutorial/helloworld' },
-      { text: 'Guides', link: '/guides/' },
-      { text: 'Releases', link: '/releases/', target: '_self' },
-      { text: 'Packages', link: '/packages/' },
-      { text: 'API', link: '/reference/' },
+      { text: 'Packages', link: '/packages/', activeMatch: '^/packages/' },
+      PROJECT_LINKS.releases,
+      { text: 'Examples', link: '/examples/', activeMatch: '^/examples/' },
+      PROJECT_LINKS.sampleApp,
+      PROJECT_LINKS.atlas,
     ],
   },
-  { text: 'Sample App', items: sampleAppItems },
-  { text: 'Atlas', link: 'https://atlas.lit-ui-router.dev' },
+  { text: 'API', link: '/reference/', activeMatch: '^/reference/' },
 ];

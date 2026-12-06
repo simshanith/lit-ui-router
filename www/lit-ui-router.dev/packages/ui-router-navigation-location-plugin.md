@@ -1,5 +1,5 @@
 ---
-title: Navigation API Plugin
+title: ui-router-navigation-location-plugin
 description: Manage URLs with the modern browser Navigation API using ui-router-navigation-location-plugin
 type: package
 ---
@@ -20,11 +20,7 @@ something the classic plugins cannot do.
 
 It works with **any** `@uirouter/core`-based router, not just lit-ui-router.
 
-The real round-trip specs — `index.spec.ts` and `url-shape.spec.ts`, where
-navigations actually commit and events actually fire — run on Chromium on every
-pull request via `test`/`test:coverage`, and on Firefox and WebKit on every
-push to `main` via `test:engines` (on demand through a `ci-main/` branch or the
-`mainGraph` dispatch). The Playwright end-to-end suite runs in Chrome only.
+Tested in Chromium, Firefox, and WebKit.
 
 ## How location plugins fit in
 
@@ -191,8 +187,8 @@ Pass a function instead of `true` to return the
 `navigate` time, before the router transition exists, so its `focusReset` and
 `scroll` are fixed before the destination state is known. Its `handler` runs
 after the router transition settles, which is the place to wait for views that
-render later ([#982](https://github.com/simshanith/lit-ui-router/issues/982)
-tracks a `lit-ui-router` signal for that moment), and receives that transition,
+render later ([`viewRendered(router, transition)`](/guides/component-lifecycle#after-the-transition-waiting-for-the-view-to-render)
+resolves once `lit-ui-router`'s views have updated), and receives that transition,
 or `undefined` when the traversal's URL started none. To restore scroll only
 for some states, return `scroll: 'manual'` and call `event.scroll()` from the
 handler:
@@ -388,10 +384,9 @@ See the full [API reference](/reference/ui-router-navigation-location-plugin/).
 
 ## Further reading
 
+- [Releases](/releases/ui-router-navigation-location-plugin/){target="_self"} — every version, newest first, with its release notes
 - [MDN — Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API)
 - [Chrome for Developers — Modern client-side routing: the Navigation API](https://developer.chrome.com/docs/web-platform/navigation-api)
 - [Can I Use — Navigation API](https://caniuse.com/mdn-api_navigation)
 - [@uirouter/core — LocationPlugin](https://ui-router.github.io/core/docs/latest/interfaces/_vanilla_interface_.locationplugin.html)
-- [On the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=ui-router-navigation-location-plugin) — this package as
-  a brick in sheet 2's model in the round, sized by its authored files and
-  seated on what it peers
+- [Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=ui-router-navigation-location-plugin) — package size and dependency map

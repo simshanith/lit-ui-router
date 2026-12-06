@@ -8,7 +8,9 @@
  * resolves, or injected services to decide belongs to the simulate tier.
  */
 
-import type { RawParams } from '@uirouter/core';
+import type { RawParams, UIRouter, UIRouterPlugin } from '@uirouter/core';
+
+import type { InexpressibleRoute } from './route-trie.ts';
 
 import {
   assertRespellable,
@@ -18,9 +20,16 @@ import {
 } from './trailing-slash.ts';
 import type { TrailingSlash } from './trailing-slash.ts';
 import type { RouterUrlConfig } from './url-config.ts';
-import { compare, exec, format, urlMatcherFactory } from './url-matcher.ts';
+import {
+  compareParts,
+  exec,
+  format,
+  resolveCompilerConfig,
+  urlMatcherFactory,
+} from './url-matcher.ts';
 import type {
   CompiledMatcher,
+  CompiledParam,
   UrlMatcherCompilerConfig,
 } from './url-matcher.ts';
 
@@ -50,8 +59,21 @@ export interface RouteDeclaration {
    * `parent` is rejected at compile, as core rejects it at registration.
    */
   parent?: string;
-  /** Url segment appended to the ancestors' segments; a url-less state is structural only (never matched, never a redirect target). */
+  /**
+   * Url segment appended to the ancestors' segments; a url-less state is
+   * structural only (never matched, never a redirect target). A
+   * {@link url-pattern!urlPattern | urlPattern} url is matched by the
+   * platform `URLPattern` and needs the table's
+   * {@link CompileRoutesOptions.urlPattern | `urlPattern`} compiler; it
+   * extends only urlPattern() ancestors, and a string url can't extend it.
+   */
   url?: string;
+  /**
+   * Marks an abstract state, as core's `StateDeclaration.abstract`: its url
+   * and params still prefix its descendants' patterns, and it is never
+   * matched and never a redirect or `otherwise` target itself.
+   */
+  abstract?: boolean;
   /** Param declarations for this state's own placeholders (shorthand defaults or {@link matcher!ParamDeclaration | ParamDeclaration}s). */
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- published; a shorthand default is any value, as core's state.params
   params?: Record<string, unknown>;
@@ -126,16 +148,96 @@ export interface RedirectTable {
   rules?: RedirectRule[];
   /** Url options (defaults: strict, case-sensitive, slashes as requested). */
   config?: RouteTableConfig;
+  /** The compiler for the table's urlPattern() urls (see {@link CompileRoutesOptions.urlPattern}). */
+  urlPattern?: UrlPatternCompiler;
 }
 
-/** One url-addressable state, compiled by {@link compileRoutes}. */
+/**
+ * A {@link url-pattern!urlPattern | urlPattern} route chain compiled for the
+ * server strategies: the platform `URLPattern` matches it, as the client
+ * plugin does, and the matcher tier's params type, decode and format its
+ * groups.
+ *
+ * @internal
+ */
+export interface CompiledUrlPattern {
+  /** The full pattern: the joined pathname, then `?` and the query names. */
+  readonly pattern: string;
+  /** The pathname pattern the engine compiled, in URLPattern syntax. */
+  readonly urlPattern: string;
+  /** The literal text between path groups (length: path params + 1). */
+  readonly segments: readonly string[];
+  /** The path groups' params, in pattern order. */
+  readonly pathParams: readonly CompiledParam[];
+  /** The query params; they never affect path matching. */
+  readonly searchParams: readonly CompiledParam[];
+  /** Each path group's regexp, or null for URLPattern's segment wildcard. */
+  readonly groupPatterns: readonly (string | null)[];
+  /** False when the engine also accepts one trailing `/`. */
+  readonly strict: boolean;
+  /** Whether the engine ignores case. */
+  readonly caseInsensitive: boolean;
+  /** Whether matched values are percent-decoded. */
+  readonly decodeParams: boolean;
+  /** Why the route trie can't express it, or null when it can. */
+  readonly inexpressible: Omit<InexpressibleRoute, 'route'> | null;
+  /** Matches a path: the typed params, or null when the engine or a param rejects it. */
+  readonly exec: (path: string) => RawParams | null;
+  /** Builds a url, or null when a value is invalid or the engine rejects the path. */
+  readonly format: (values?: RawParams) => string | null;
+}
+
+/**
+ * Compiles {@link url-pattern!urlPattern | urlPattern} urls for the server
+ * strategies. The one value of this type is
+ * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}; a
+ * table hands it over explicitly, so a table of string urls loads no
+ * URLPattern code.
+ */
+export interface UrlPatternCompiler {
+  /**
+   * Compiles a route's chain, root first; `name` is the route's.
+   *
+   * @internal
+   */
+  readonly compile: (
+    chain: readonly RouteDeclaration[],
+    config: Required<UrlMatcherCompilerConfig>,
+    name: string,
+  ) => CompiledUrlPattern;
+  /**
+   * The plugin a headless router applies before registering these urls.
+   *
+   * @internal
+   */
+  readonly plugin: (router: UIRouter) => UIRouterPlugin;
+}
+
+/** Options for {@link compileRoutes}, beside the url config. */
+export interface CompileRoutesOptions {
+  /**
+   * The compiler for {@link url-pattern!urlPattern | urlPattern} urls:
+   * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}.
+   * Compiling a urlPattern() url without it throws.
+   */
+  urlPattern?: UrlPatternCompiler;
+}
+
+/**
+ * One url-addressable state, compiled by {@link compileRoutes}. Match it with
+ * {@link execRoute} and build its urls with {@link formatRoute}.
+ */
 export interface CompiledRoute {
   /** The state name the pattern came from. */
   name: string;
   /** The full pattern: this state's url appended to its ancestors'. */
   pattern: string;
-  /** The compiled pattern, for {@link matcher!exec | exec} and {@link matcher!format | format}. */
-  matcher: CompiledMatcher;
+  /**
+   * The compiled pattern, of either url kind.
+   *
+   * @internal
+   */
+  matcher: CompiledMatcher | CompiledUrlPattern;
   /** The state's declared redirect, carried through unresolved (see {@link RouteDeclaration.redirectTo}). */
   redirectTo?: string | RedirectTarget;
   /** The state's declared redirect status (see {@link RouteDeclaration.redirectStatusCode}). */
@@ -163,43 +265,107 @@ const splitSearch = (url: string): [path: string, search: string] => {
   return index < 0 ? [url, ''] : [url.slice(0, index), url.slice(index + 1)];
 };
 
-// A leaf-first chain's full pattern and merged params. As core's
-// UrlMatcher.append: paths join in order, search parts all apply.
-const composeChain = (chain: RouteDeclaration[]) => {
-  let path = '';
-  const searches: string[] = [];
-  const params: NonNullable<RouteDeclaration['params']> = {};
+// A urlPattern() url is a frozen declaration object behind its string type.
+const isPatternUrl = (url: string | undefined): boolean => {
+  const value: unknown = url;
 
-  for (let depth = chain.length - 1; depth >= 0; depth--) {
-    const ancestor = chain[depth];
+  return value instanceof Object;
+};
 
-    if (ancestor.url) {
-      const [own, search] = splitSearch(ancestor.url);
-      path += own;
+/**
+ * True for a route matcher a {@link UrlPatternCompiler} built.
+ *
+ * @internal
+ */
+export const isCompiledUrlPattern = (
+  matcher: CompiledMatcher | CompiledUrlPattern,
+): matcher is CompiledUrlPattern => 'urlPattern' in matcher;
 
-      if (search) searches.push(search);
+type RouteParams = NonNullable<RouteDeclaration['params']>;
+
+// Whether a state's `params` names a placeholder another state's url may
+// declare. A substring test: a false positive only costs the name lookup.
+const sharesParamName = (chain: RouteDeclaration[]): boolean =>
+  chain.some(
+    (state) =>
+      state.params !== undefined &&
+      Object.keys(state.params).some((key) =>
+        chain.some((other) => other !== state && other.url?.includes(key)),
+      ),
+  );
+
+// Core compiles each state's url against that state's own `params`, so a
+// placeholder is configured by the state whose url declares it.
+const ownedParams = (
+  chain: RouteDeclaration[],
+  namesOf: (route: RouteDeclaration) => readonly string[],
+): RouteParams => {
+  const params: RouteParams = {};
+
+  // A name two urls declare never gets here to matter: the full pattern throws.
+  for (const state of chain) {
+    for (const name of namesOf(state)) {
+      if (state.params && Object.hasOwn(state.params, name))
+        params[name] = state.params[name];
     }
-
-    if (ancestor.params) Object.assign(params, ancestor.params);
   }
 
-  return {
-    pattern: searches.length ? `${path}?${searches.join('&')}` : path,
-    params,
-  };
+  return params;
+};
+
+// A leaf-first chain's full string pattern. As core's UrlMatcher.append:
+// paths join in order, search parts all apply.
+const composePattern = (chain: RouteDeclaration[]): string => {
+  let path = '';
+  const searches: string[] = [];
+
+  for (let depth = chain.length - 1; depth >= 0; depth--) {
+    const { url } = chain[depth];
+
+    if (!url || isPatternUrl(url)) continue;
+    const [own, search] = splitSearch(url);
+    path += own;
+
+    if (search) searches.push(search);
+  }
+
+  return searches.length ? `${path}?${searches.join('&')}` : path;
 };
 
 /**
  * Compiles the url-addressable routes of a declaration set: each state's url
  * appended to its ancestors' (a state's parent is its `parent`, else its
- * dotted prefix, as in ui-router), params merged rootward. Url-less states
- * contribute nothing and match nothing, as in ui-router.
+ * dotted prefix, as in ui-router), each url param configured by the `params`
+ * of the state whose url declares it. Url-less states contribute nothing and
+ * match nothing, and an abstract state contributes its url and params to its
+ * descendants and matches nothing, as in ui-router. A chain holding a
+ * {@link url-pattern!urlPattern | urlPattern} url compiles through
+ * {@link CompileRoutesOptions.urlPattern | `options.urlPattern`}.
  */
 export function compileRoutes(
   routes: readonly RouteDeclaration[],
   config: UrlMatcherCompilerConfig = {},
+  options: CompileRoutesOptions = {},
 ): CompiledRoute[] {
   const { compile } = urlMatcherFactory(config);
+
+  // The route's chain, leaf first, through the urlPattern compiler.
+  const compilePattern = (
+    route: RouteDeclaration,
+    chain: RouteDeclaration[],
+  ): CompiledUrlPattern => {
+    if (!options.urlPattern)
+      throw new Error(
+        `Route '${route.name}': a urlPattern() url needs the server compiler; pass urlPattern: urlPatternCompiler from 'ui-router-server/url-pattern/server'`,
+      );
+
+    return options.urlPattern.compile(
+      chain.reverse(),
+      resolveCompilerConfig(config),
+      route.name,
+    );
+  };
+
   const byName = new Map<string, RouteDeclaration>();
   const parents = new Map<RouteDeclaration, string>();
 
@@ -209,7 +375,12 @@ export function compileRoutes(
 
     // Naive appending turns '/parent' + 'edit' into '/parentedit'; a url
     // must contribute a path segment ('/...') or a search part ('?...').
-    if (route.url && !route.url.startsWith('/') && !route.url.startsWith('?'))
+    if (
+      route.url &&
+      !isPatternUrl(route.url) &&
+      !route.url.startsWith('/') &&
+      !route.url.startsWith('?')
+    )
       throw new Error(
         `Route '${route.name}': url '${route.url}' must start with '/' or '?'`,
       );
@@ -253,22 +424,104 @@ export function compileRoutes(
     return chain;
   };
 
+  const ownNames = new Map<RouteDeclaration, readonly string[]>();
+
+  // The placeholders a state's own url declares, read off a compile of it.
+  const namesOf = (state: RouteDeclaration): readonly string[] => {
+    let names = ownNames.get(state);
+
+    if (!names) {
+      const own = state.url ? compile(state.url) : null;
+
+      names = own
+        ? [...own.pathParams, ...own.searchParams].map((param) => param.id)
+        : [];
+      ownNames.set(state, names);
+    }
+
+    return names;
+  };
+
+  // The names are only needed where a declaration could reach another state's url.
+  const paramsOf = (chain: RouteDeclaration[]): RouteParams => {
+    if (sharesParamName(chain)) return ownedParams(chain, namesOf);
+    const params: RouteParams = {};
+
+    for (const state of chain) Object.assign(params, state.params);
+
+    return params;
+  };
+
   const compiled: CompiledRoute[] = [];
 
   for (const route of routes) {
-    if (route.url === undefined) continue;
-    const { pattern, params } = composeChain(chainOf(route));
+    if (route.url === undefined || route.abstract) continue;
+    const chain = chainOf(route);
+
+    const matcher = chain.some((ancestor) => isPatternUrl(ancestor.url))
+      ? compilePattern(route, chain)
+      : compile(composePattern(chain), { params: paramsOf(chain) });
 
     compiled.push({
       name: route.name,
-      pattern,
-      matcher: compile(pattern, { params }),
+      pattern: matcher.pattern,
+      matcher,
       redirectTo: route.redirectTo,
       redirectStatusCode: route.redirectStatusCode,
     });
   }
 
   return compiled;
+}
+
+/**
+ * Matches a path against a compiled route's full pattern: the extracted
+ * params, typed and defaulted, or null when the path doesn't match or a
+ * value fails its param's validation. Works for either url kind; a string
+ * pattern compiled on its own goes through {@link matcher!exec | exec}.
+ *
+ * @example
+ * ```ts
+ * import { compileRoutes, execRoute } from 'ui-router-server/redirects';
+ *
+ * const [user] = compileRoutes([{ name: 'user', url: '/users/:id' }]);
+ * execRoute(user, '/users/42'); // { id: '42' }
+ * ```
+ */
+export function execRoute(
+  route: CompiledRoute,
+  path: string,
+): RawParams | null {
+  const { matcher } = route;
+
+  return isCompiledUrlPattern(matcher)
+    ? matcher.exec(path)
+    : exec(matcher, path);
+}
+
+/**
+ * Builds a url from a compiled route's full pattern, or null when a value is
+ * invalid (or, for a URLPattern route, the built path doesn't match). Works
+ * for either url kind; a string pattern compiled on its own goes through
+ * {@link matcher!format | format}.
+ *
+ * @example
+ * ```ts
+ * import { compileRoutes, formatRoute } from 'ui-router-server/redirects';
+ *
+ * const [user] = compileRoutes([{ name: 'user', url: '/users/:id' }]);
+ * formatRoute(user, { id: 42 }); // '/users/42'
+ * ```
+ */
+export function formatRoute(
+  route: CompiledRoute,
+  params: RawParams = {},
+): string | null {
+  const { matcher } = route;
+
+  return isCompiledUrlPattern(matcher)
+    ? matcher.format(params)
+    : format(matcher, params);
 }
 
 /** What {@link matchRoute} reports for a matched pathname. */
@@ -281,7 +534,7 @@ export interface RouteMatch {
 
 /**
  * Returns which route's pattern the pathname matched, with the extracted
- * params. The most specific match wins ({@link compare}); ties go to
+ * params. The most specific match wins ({@link matcher!compare | compare}); ties go to
  * declaration order.
  */
 export function matchRoute(
@@ -289,17 +542,20 @@ export function matchRoute(
   pathname: string,
 ): RouteMatch | null {
   let best: RouteMatch | null = null;
-  let bestMatcher: CompiledMatcher | null = null;
+  let bestRoute: CompiledRoute | null = null;
 
-  for (const { name, matcher } of routes) {
-    const params = exec(matcher, pathname);
+  for (const route of routes) {
+    const params = execRoute(route, pathname);
 
     if (params === null) continue;
 
     // Strict < keeps the earlier declaration on ties.
-    if (bestMatcher === null || compare(matcher, bestMatcher) < 0) {
-      best = { state: name, params };
-      bestMatcher = matcher;
+    if (
+      bestRoute === null ||
+      compareParts(route.matcher, bestRoute.matcher) < 0
+    ) {
+      best = { state: route.name, params };
+      bestRoute = route;
     }
   }
 
@@ -369,10 +625,18 @@ export function compileResolver(
   index: RouteIndex = scanRoutes,
 ): CompiledResolver {
   assertRespellable('Route table', table.config ?? {});
-  const routes = compileRoutes(table.routes, table.config);
+
+  const routes = compileRoutes(table.routes, table.config, {
+    urlPattern: table.urlPattern,
+  });
+
   const match = index(routes);
   const byName = new Map(routes.map((route) => [route.name, route]));
   const { compile } = urlMatcherFactory(table.config);
+
+  const abstracts = new Set(
+    table.routes.filter((route) => route.abstract).map((route) => route.name),
+  );
 
   const slashes = new Map(
     table.routes.map((route) => [
@@ -389,6 +653,9 @@ export function compileResolver(
     where: string,
   ): RedirectTarget => {
     const target = toTarget(to);
+
+    if (abstracts.has(target.state))
+      throw new Error(`${where} redirects to abstract state '${target.state}'`);
 
     if (!byName.has(target.state))
       throw new Error(
@@ -437,7 +704,7 @@ export function compileResolver(
       state = byName.get(next.state)!;
     }
 
-    const formatted = format(state.matcher, carried);
+    const formatted = formatRoute(state, carried);
 
     const path =
       formatted === null
@@ -493,7 +760,7 @@ export function compileResolver(
  * Compiles a redirect table into an evaluator: pathname in, redirected path
  * out — or null when the pathname does not redirect (no rule or redirecting
  * state matched, target params were invalid, or the redirect lands where it
- * started). Unknown or unaddressable targets and redirect cycles are
+ * started). Unknown, abstract or url-less targets and redirect cycles are
  * configuration errors and throw here, not at evaluation.
  */
 export function compileRedirects(

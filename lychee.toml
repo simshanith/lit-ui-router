@@ -1,8 +1,9 @@
 # lychee config for `mise run check_links` and the `acceptance (links)` job.
 # Keys: https://lychee.cli.rs/guides/config/
 
-# External URLs only; relative links are the docs build's job.
-scheme = ["https", "http"]
+# External URLs only; relative links are the docs build's job. `file` admits
+# this repo's own blob and tree links, which check_links remaps into the checkout.
+scheme = ["https", "http", "file"]
 exclude_all_private = true
 
 no_progress = true
@@ -14,20 +15,28 @@ max_cache_age = "1d"
 cache_exclude_status = "429, 500.."
 
 timeout = 20
+# Retries wait 5, 10 and 20 seconds.
 max_retries = 3
-retry_wait_time = 2
+retry_wait_time = 5
 max_concurrency = 16
 host_concurrency = 4
 user_agent = "Mozilla/5.0 (compatible; lychee link checker)"
 
 # Manifest `repository.url` is a git+https clone URL; check its web page.
-# npmjs.com answers datacenter runners 403; the registry checks the same package.
+# npmjs.com answers datacenter runners 403 and npmx.dev rate-limits them with 429;
+# the registry checks the same package.
 remap = [
   '^git\+(https://github\.com/.+)\.git$ $1',
   '^https://www\.npmjs\.com/package/((@[^/]+/)?[^/?#]+)/?$ https://registry.npmjs.org/$1',
+  '^https://npmx\.dev/package/((@[^/]+/)?[^/?#]+)/?$ https://registry.npmjs.org/$1',
 ]
 
+# The remapped own-repo links check the PR's tree, not main's.
+include = ['^file://[^?#]*\?own-repo-link$']
+
 exclude = [
+  # Relative links in the inputs; include outranks this for the remapped own-repo links.
+  '^file://',
   # Owned by the offline published-link check in the build.
   '^https?://(www\.)?lit-ui-router\.dev',
   # Placeholder and documentation hosts.
@@ -35,8 +44,15 @@ exclude = [
   '^https?://([a-z0-9-]+\.)*(localhost|test|invalid)(:\d+)?([/?#]|$)',
   # npmjs.com answers datacenter runners 403, and the home page has no registry twin.
   '^https://www\.npmjs\.com/?$',
+  # npmx.dev is a small community site; any shape the remap misses stays unrequested.
+  '^https?://([a-z0-9-]+\.)*npmx\.dev([/?#:]|$)',
 ]
 
 # The abbreviated packument keeps registry checks small.
 [hosts."registry.npmjs.org"]
 headers = { "accept" = "application/vnd.npm.install-v1+json" }
+
+# github.com answers a burst of blob page requests with 503.
+[hosts."github.com"]
+concurrency = 2
+request_interval = "1s"

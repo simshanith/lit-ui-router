@@ -12,9 +12,11 @@ import { gzipSync } from 'node:zlib';
 import { build, defineConfig, Plugin } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
+import { changelogAssetsPlugin } from './changelog.ts';
 import { llmsPlugins } from './llms.ts';
 import { redirectsPlugin } from './redirects.ts';
 import { indexPagesPlugin } from './index-pages.ts';
+import { referenceLandingPlugin } from './reference-landing.ts';
 
 // The mount shells as the dev server serves them. Production (worker/)
 // serves each at its bare mount via Cloudflare's html_handling; the dev server
@@ -272,9 +274,11 @@ export default defineConfig({
   plugins: [
     // Ahead of the llms plugin, which reads each page's source.
     indexPagesPlugin(),
+    referenceLandingPlugin(),
     ...llmsPlugins(),
     chunkSizePlugin(),
     releasePagesStylesheetPlugin(),
+    changelogAssetsPlugin(),
     releaseDiffScriptPlugin(),
     serverRouterPlugin(router, {
       shellPath: (mount) => SHELL_PATHS.get(mount) ?? mount,
@@ -409,12 +413,24 @@ export default defineConfig({
   ],
 
   resolve: {
-    // VitePress's documented internal-component override; only VPContent imports this path.
+    // VitePress's documented internal-component override; one theme file imports each path.
     alias: [
       {
         find: /^\.\/VPHome\.vue$/,
         replacement: fileURLToPath(
           new URL('./theme/components/VPHomeMain.vue', import.meta.url),
+        ),
+      },
+      {
+        find: /^\.\/components\/VPFooter\.vue$/,
+        replacement: fileURLToPath(
+          new URL('./theme/components/SiteFooter.vue', import.meta.url),
+        ),
+      },
+      {
+        find: /^\.\/VPDocFooter\.vue$/,
+        replacement: fileURLToPath(
+          new URL('./theme/components/VPDocFooterPager.vue', import.meta.url),
         ),
       },
     ],

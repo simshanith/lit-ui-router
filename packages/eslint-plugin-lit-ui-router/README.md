@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/eslint-plugin-lit-ui-router)
 
-ESLint rules that understand [lit-ui-router](https://lit-ui-router.dev) directives.
+An ESLint plugin with rules that understand [lit-ui-router](https://lit-ui-router.dev) directives.
 
 A lit-ui-router anchor carries no static `href` — the element-part directive assigns one at runtime — so stock accessibility rules report every correct call site. These rules keep the base rules' real coverage while understanding what the directives do.
 
@@ -27,6 +27,18 @@ Flat config (`eslint.config.js`):
 import litUiRouter from 'eslint-plugin-lit-ui-router';
 
 export default [...litUiRouter.configs.recommended];
+```
+
+The recommended config sets no `files`, so ESLint applies it only to the `.js`, `.mjs` and `.cjs` files it lints by default and skips `.ts` sources without a message. A TypeScript app needs a config entry whose `files` glob covers `.ts` and that sets a TypeScript parser. [`typescript-eslint`](https://typescript-eslint.io/)'s `recommended` does both; its `base` config or a bare `languageOptions.parser` sets no `files` and still lints nothing. Spread it first, as [`examples/lint-eslint`](https://github.com/simshanith/lit-ui-router/tree/main/examples/lint-eslint) does:
+
+```js
+import litUiRouter from 'eslint-plugin-lit-ui-router';
+import tseslint from 'typescript-eslint';
+
+export default [
+  ...tseslint.configs.recommended,
+  ...litUiRouter.configs.recommended,
+];
 ```
 
 With lit-a11y alongside, `configs.recommended` must come **after** lit-a11y's config: it turns `lit-a11y/anchor-is-valid` off in favor of ours, which reports the same three messages plus the `uiSref` carve-out.

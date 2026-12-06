@@ -4,6 +4,7 @@ import type {
   RouteDeclaration,
   RouteIndex,
 } from 'ui-router-server';
+import { urlPatternOf } from 'ui-router-server/url-pattern';
 
 /** Each url-bearing state's full url, nested urls appended, in declaration order. */
 export const routeUrls = (routes: readonly RouteDeclaration[]): string[] => {
@@ -13,7 +14,9 @@ export const routeUrls = (routes: readonly RouteDeclaration[]): string[] => {
     if (route.url === undefined) continue;
 
     const parent = route.name.substring(0, route.name.lastIndexOf('.'));
-    urlOf.set(route.name, `${urlOf.get(parent) ?? ''}${route.url}`);
+    const url = urlPatternOf(route.url)?.pathname ?? route.url;
+
+    urlOf.set(route.name, `${urlOf.get(parent) ?? ''}${url}`);
   }
 
   return [...urlOf.values()];

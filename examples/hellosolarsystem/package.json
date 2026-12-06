@@ -10,16 +10,13 @@
   },
   "dependencies": {
     "@uirouter/core": "^6.1.2",
-    "@uirouter/visualizer": "^7.2.1",
     "lit": "^3.3.3",
-    "lit-ui-router": "^1.20.0"
+    "lit-ui-router": "^1.20.3",
+    "ui-router-devtools": "^0.2.0"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
-  },
-  "overrides": {
-    "d3-color": "3.1.0"
+    "vite": "^8.4.1"
   },
   "devEngines": {
     "packageManager": {
@@ -29,8 +26,5 @@
   },
   "allowScripts": {
     "fsevents@2.3.3": true
-  },
-  "patchedDependencies": {
-    "@uirouter/visualizer@7.2.1": "patches/@uirouter/visualizer@7.2.1.patch"
   }
 }

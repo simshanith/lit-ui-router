@@ -1,5 +1,5 @@
 ---
-title: Server-Side Rendering (SSR)
+title: lit-ui-router-ssr
 description: A ui-router-server mount table in, an emitted static site out, with lit-ui-router-ssr
 type: package
 ---
@@ -11,10 +11,12 @@ type: package
 <a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-ssr/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-ssr@*" /></a>
 </p>
 
-[`lit-ui-router-ssr`](https://npmx.dev/package/lit-ui-router-ssr) turns a
-[`ui-router-server`](/packages/ui-router-server) mount table into an emitted static
-site. `prerender()` asks the table for a verdict per path and makes each one
-an artefact: a shell verdict becomes `<subpath>/index.html`, a redirect
+[`lit-ui-router-ssr`](https://npmx.dev/package/lit-ui-router-ssr) adds
+server-side rendering (SSR) and static prerendering for `lit-ui-router`: it
+renders a Lit template with a settled router per request, or turns a
+[`ui-router-server`](/packages/ui-router-server) mount table into an emitted
+static site. `prerender()` asks the table for a verdict per path and makes each
+one an artefact: a shell verdict becomes `<subpath>/index.html`, a redirect
 becomes a host rules line and no page, and the mount's `otherwise` projection
 becomes the 404 document.
 
@@ -42,9 +44,10 @@ The `lit-ui-router` peer is `^1.20.0`: the server renders a view through the
 helper `<ui-view>` renders through, and the client hands a served class element
 to the view it wakes.
 
-The `ui-router-server` peer is `^0.11.0`: `prerender` asks its `redirectedTo`
+The `ui-router-server` peer is `^0.12.0`: `prerender` asks its `redirectedTo`
 whether a page's `redirectTo` fired, and reads the status from the redirecting
-state's `redirectStatusCode`.
+state's `redirectStatusCode`. From 0.12, `redirectedTo` skips core's lazy load
+retry, so a future state's page renders instead of redirecting to itself.
 
 ## What this package owns
 
@@ -109,7 +112,10 @@ resolves included.
 package re-exports, sets the url, syncs the router to it, and resolves with the
 transition that landed, so the synchronous render after it reads every resolve.
 A `redirectTo` chain settles on its final state, and a path the router already
-stands on resolves at once.
+stands on resolves at once. A path that changes only a `dynamic` param keeps
+the earlier path's resolves, so `prerender` resets the router before each path.
+Every page is then entered from the root, so ancestor resolves run once per page
+rather than once per build, as on a client boot.
 [`redirectedTo`](#page-response-state-or-redirect-which-decides-when) reports
 where a redirected transition landed.
 
@@ -213,9 +219,10 @@ redirects its numbered URLs the same way.
   transition rather than redirecting one, so `redirectedTo` reports nothing
   for it. Declare it in the mount's `redirects` and the verdict answers it.
 - `settle` on a path the router already stands on resolves with the
-  transition that brought it there, which may be an earlier path's redirect.
-  `prerender` only reads a transition its hook landed; a live host settles a
-  router built for the request.
+  transition that brought it there, which may be an earlier path's redirect,
+  and a path that changes only a `dynamic` param keeps the earlier path's
+  resolves. `prerender` resets the router before each path, so every page is
+  drawn as a fresh load; a live host settles a router built for the request.
 
 ## Rendering one page per request
 
@@ -610,17 +617,20 @@ them through the `development` export condition — see
 [Development and Production Builds](/guides/development-builds) for the
 mechanism.
 
-Three warnings come from `prerender()`. The first two come from the
+Four warnings can fire during `prerender()`. Two come from the
 `ui-router-server/prerender` loop, prefixed `ui-router-server: prerender:`, and
-follow that package's build. A path that verdicts `notFound` with
-no `otherwise` projection to fall back on logs a console warning naming that
-path, because nothing was emitted for it; `result.warnings` carries the same
-list in both builds. A mount that refuses the first page's trailing-slash
-spelling logs one warning naming that page — see
-[Static hosts add a trailing slash](#static-hosts-add-a-trailing-slash). A
-registry that holds no `<ui-view>` when the call starts logs one warning,
-because every view on those pages would render empty. Plain `node` resolves
-the production build; `node --conditions=development` resolves this one.
+follow that package's build: a path that verdicts `notFound` with no
+`otherwise` projection logs a console warning naming that path (`result.warnings`
+carries the same list in both builds), and a mount that refuses the first page's
+trailing-slash spelling logs one warning naming that page — see
+[Static hosts add a trailing slash](#static-hosts-add-a-trailing-slash). Two
+more come from `lit-ui-router-ssr`: a registry that holds no `<ui-view>` when
+the call starts logs one warning (every view on those pages would render empty),
+and a shadow-DOM `LitElement` that reaches no renderer logs once per tag. This
+package's other ten fire in the browser, during hydration and adoption (twelve
+`lit-ui-router-ssr` development warnings in total). Plain `node` resolves the development build through the `node` export condition and
+warns unless `NODE_ENV=production`; pass `node -C production` or set
+`NODE_ENV=production` to silence them.
 
 ## Registering the elements
 
@@ -1041,6 +1051,7 @@ expect(await page.evaluate('countRetained(servedStamp)')).toMatchObject({
 ## Further reading
 
 - [API reference](/reference/lit-ui-router-ssr/)
+- [Releases](/releases/lit-ui-router-ssr/){target="_self"} — every version, newest first, with its release notes
 - [Server-Side Routing guide](/guides/server-route-matching) — the verdicts
   this consumes, and the router hand-off it performs
 - [`ui-router-server`](/packages/ui-router-server) — the mount table and its verdicts
@@ -1049,6 +1060,4 @@ expect(await page.evaluate('countRetained(servedStamp)')).toMatchObject({
 - [The Altitude Atlas](https://atlas.lit-ui-router.dev) and
   [its source](https://github.com/simshanith/lit-ui-router/tree/www/atlas/www/atlas.lit-ui-router.dev)
   on `www/atlas` — the dogfood consumer whose prerender build shaped this package
-- [On the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-ssr) — this package as
-  a brick in sheet 2's model in the round, sized by its authored files and
-  seated on what it peers
+- [Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-ssr) — package size and dependency map

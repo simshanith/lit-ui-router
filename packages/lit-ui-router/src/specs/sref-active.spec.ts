@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { RejectType, type RawParams } from '@uirouter/core';
+import { getByRole } from '@testing-library/dom';
 import { html, nothing, render, TemplateResult } from 'lit';
 import { cache } from 'lit/directives/cache.js';
 import { AttributePartInfo, PartInfo, PartType } from 'lit/directive.js';
@@ -9,6 +10,7 @@ import {
   SrefActiveClassDirective,
   srefAriaCurrent,
   SrefAriaCurrentDirective,
+  type SrefAriaCurrentParams,
 } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import '../ui-view.register.js';
@@ -343,6 +345,26 @@ describe('attribute-part active directives', () => {
       expect(anchor.getAttribute('aria-current')).toBe('location');
     });
 
+    it('treats a null value from an untyped caller as omitted', async () => {
+      const params: SrefAriaCurrentParams = {
+        state: 'users',
+        // @ts-expect-error outside the type, but untyped callers can pass it
+        value: null,
+      };
+
+      const wrapper = await mount(
+        html`<a aria-current=${srefAriaCurrent(params)}>Users</a>`,
+      );
+
+      const anchor = wrapper.querySelector('a')!;
+
+      await goTo('users');
+      expect(anchor.getAttribute('aria-current')).toBe('page');
+
+      await goTo('users.detail', { userId: 1 });
+      expect(anchor.hasAttribute('aria-current')).toBe(false);
+    });
+
     it('watches the srefHref links inside it when no state is named', async () => {
       const wrapper = await mount(
         html`<li aria-current=${srefAriaCurrent({})}>
@@ -481,6 +503,147 @@ describe('attribute-part active directives', () => {
       expect(anchor.classList.contains('active')).toBe(true);
     });
 
+    it('ignores a superseded transition that rejects after its successor succeeded', async () => {
+      const wrapper = await mount(
+        html`<a
+          class=${srefActiveClass({ state: 'users', activeClasses: ['active'] })}
+          >Users</a
+        >`,
+      );
+
+      const anchor = wrapper.querySelector('a')!;
+      const gate = defer();
+      router.stateRegistry.register({
+        name: 'slow',
+        url: '/slow',
+        resolve: [{ token: 'gate', resolveFn: () => gate.promise }],
+      });
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      await goTo('home');
+      expect(anchor.classList.contains('active')).toBe(false);
+
+      gate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(anchor.classList.contains('active')).toBe(false);
+    });
+
+    describe('when a stale `from` reaches the latest start', () => {
+      const nav = () =>
+        html`<a
+            href=${srefHref('users')}
+            class=${srefActiveClass({
+              state: 'users',
+              activeClasses: ['active'],
+            })}
+            >Users</a
+          >
+          <a
+            href=${srefHref('home')}
+            class=${srefActiveClass({
+              state: 'home',
+              activeClasses: ['active'],
+            })}
+            >Home</a
+          >`;
+
+      const link = (wrapper: HTMLElement, name: string) =>
+        getByRole<HTMLAnchorElement>(wrapper, 'link', { name });
+
+      it('settles on the router when a transition parked before its start aborts after another succeeded', async () => {
+        const wrapper = await mount(nav());
+        router.stateRegistry.register({
+          name: 'refused',
+          url: '/refused',
+          onEnter: () => false,
+        });
+        await goTo('users');
+
+        const beforeGate = defer();
+        router.transitionService.onBefore(
+          { to: 'refused' },
+          () => beforeGate.promise,
+        );
+        router.stateService.defaultErrorHandler(() => {});
+        const aborted = router.stateService.go('refused');
+        await tick();
+        await goTo('home');
+
+        beforeGate.resolve();
+        await expect(aborted).rejects.toMatchObject({
+          type: RejectType.ABORTED,
+        });
+        await tick(20);
+        expect(router.stateService.is('home')).toBe(true);
+        expect(link(wrapper, 'Users').classList.contains('active')).toBe(false);
+        expect(link(wrapper, 'Home').classList.contains('active')).toBe(true);
+      });
+
+      it('reads the router while a transition parked before its start is in flight', async () => {
+        const wrapper = await mount(nav());
+        const slowerGate = defer();
+        router.stateRegistry.register({
+          name: 'slower',
+          url: '/slower',
+          resolve: [{ token: 'gate', resolveFn: () => slowerGate.promise }],
+        });
+        await goTo('users');
+
+        const beforeGate = defer();
+        router.transitionService.onBefore(
+          { to: 'slower' },
+          () => beforeGate.promise,
+        );
+        const parked = router.stateService.go('slower');
+        await tick();
+        await goTo('home');
+
+        beforeGate.resolve();
+        await tick(20);
+        expect(router.stateService.is('home')).toBe(true);
+        expect(router.globals.transition?.to().name).toBe('slower');
+        expect(link(wrapper, 'Users').classList.contains('active')).toBe(false);
+        expect(link(wrapper, 'Home').classList.contains('active')).toBe(true);
+
+        slowerGate.resolve();
+        await parked;
+      });
+
+      it('settles on the router when a transition issued from the last onFinish aborts', async () => {
+        const wrapper = await mount(nav());
+        router.stateRegistry.register({
+          name: 'refused',
+          url: '/refused',
+          onEnter: () => false,
+        });
+        await goTo('users');
+
+        let aborted: Promise<unknown> | undefined;
+        router.transitionService.onFinish({ to: 'home' }, () => {
+          queueMicrotask(() => {
+            aborted = router.stateService.go('refused');
+          });
+        });
+        router.stateService.defaultErrorHandler(() => {});
+        await goTo('home');
+
+        await expect(aborted).rejects.toMatchObject({
+          type: RejectType.ABORTED,
+        });
+        await tick(20);
+        expect(router.stateService.is('home')).toBe(true);
+        expect(link(wrapper, 'Users').classList.contains('active')).toBe(false);
+        expect(link(wrapper, 'Home').classList.contains('active')).toBe(true);
+      });
+    });
+
     it('follows a state registered after the first render', async () => {
       const wrapper = await mount(
         html`<a
@@ -582,6 +745,66 @@ describe('attribute-part active directives', () => {
       expect(item.classList.contains('active')).toBe(true);
     });
 
+    describe('a cached container whose link re-targets while swapped out', () => {
+      it('takes the new target in its class', async () => {
+        const view = (shown: boolean, target: string) =>
+          html`${cache(
+            shown
+              ? html`<li
+                  class=${srefActiveClass({ activeClasses: ['active'] })}
+                >
+                  <a href=${srefHref(target)}>Link</a>
+                </li>`
+              : nothing,
+          )}`;
+
+        const wrapper = await mount(view(true, 'users'));
+        const item = wrapper.querySelector('li')!;
+        await goTo('users');
+        expect(item.classList.contains('active')).toBe(true);
+
+        render(view(false, 'users'), wrapper);
+        await tick();
+        await goTo('home');
+
+        render(view(true, 'home'), wrapper);
+        await tick(20);
+        expect(wrapper.querySelector('li')).toBe(item);
+        expect(item.classList.contains('active'), 'new target').toBe(true);
+
+        await goTo('users');
+        expect(item.classList.contains('active'), 'old target').toBe(false);
+      });
+
+      it('takes the new target in its aria-current', async () => {
+        const view = (shown: boolean, target: string) =>
+          html`${cache(
+            shown
+              ? html`<li aria-current=${srefAriaCurrent({})}>
+                  <a href=${srefHref(target)}>Link</a>
+                </li>`
+              : nothing,
+          )}`;
+
+        const wrapper = await mount(view(true, 'users'));
+        const item = wrapper.querySelector('li')!;
+        await goTo('users');
+        expect(item.getAttribute('aria-current')).toBe('page');
+
+        render(view(false, 'users'), wrapper);
+        await tick();
+        await goTo('home');
+
+        render(view(true, 'home'), wrapper);
+        await tick(20);
+        expect(wrapper.querySelector('li')).toBe(item);
+        expect(item.getAttribute('aria-current'), 'new target').toBe('page');
+
+        await goTo('users');
+        expect(item.hasAttribute('aria-current'), 'old target').toBe(false);
+      });
+    });
+
     it('drops a class a re-render no longer names', async () => {
       const link = (classes: string[]) =>
         html`<a
@@ -654,6 +877,44 @@ describe('attribute-part active directives', () => {
       await tick();
       await goTo('late');
       expect(item.classList.contains('active')).toBe(true);
+    });
+  });
+
+  describe('relative to the enclosing view', () => {
+    it('resolves against the state now filling the view when two states share a template', async () => {
+      const layout = () =>
+        html`<a
+          class=${srefActiveClass({ state: '.list', activeClasses: ['on'] })}
+          href=${srefHref('.list')}
+          >List</a
+        >`;
+
+      router = createTestRouter([
+        { name: 'admin', url: '/admin', component: layout },
+        { name: 'admin.list', url: '/list' },
+        { name: 'settings', url: '/settings', component: layout },
+        { name: 'settings.list', url: '/list' },
+      ]);
+      const uiRouter = document.createElement('ui-router');
+      uiRouter.uiRouter = router;
+      uiRouter.appendChild(document.createElement('ui-view'));
+      container.appendChild(uiRouter);
+      await waitForUpdate(uiRouter);
+      router.start();
+
+      await goTo('admin.list');
+      await tick(20);
+      const link = uiRouter.querySelector('a')!;
+      expect(link.getAttribute('href')).toBe('#/admin/list');
+      expect(link.classList.contains('on')).toBe(true);
+
+      await goTo('settings.list');
+      await tick(20);
+
+      const next = uiRouter.querySelector('a')!;
+      expect(next).not.toBe(link);
+      expect(next.getAttribute('href')).toBe('#/settings/list');
+      expect(next.classList.contains('on')).toBe(true);
     });
   });
 

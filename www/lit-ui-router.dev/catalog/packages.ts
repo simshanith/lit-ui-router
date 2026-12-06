@@ -7,6 +7,7 @@ export const ROLES = [
   { id: 'location', label: 'Location' },
   { id: 'server', label: 'Server' },
   { id: 'dx', label: 'DX' },
+  { id: 'observability', label: 'Observability' },
 ] as const;
 
 export type Role = (typeof ROLES)[number]['id'];
@@ -123,6 +124,13 @@ export const PACKAGES = [
     runtime: ['type-check'],
   },
   {
+    name: 'ui-router-devtools',
+    role: 'dx',
+    subject: 'router',
+    layer: 'agnostic',
+    runtime: ['browser'],
+  },
+  {
     // Peers only on eslint, so no peer decides its layer; it lints lit-ui-router templates.
     name: 'eslint-plugin-lit-ui-router',
     role: 'dx',
@@ -130,6 +138,24 @@ export const PACKAGES = [
     layer: 'lit',
     runtime: ['editor', 'ci'],
   },
+  {
+    name: 'ui-router-otel',
+    role: 'observability',
+    subject: 'router',
+    layer: 'agnostic',
+    runtime: ['browser', 'server'],
+  },
 ] as const satisfies readonly PackageEntry[];
 
 export type PackageName = (typeof PACKAGES)[number]['name'];
+
+/** Packages whose page takes its sections from the README's regions; `.vitepress/test/readme-sourced.test.ts` holds each page to them. */
+export const README_SOURCED: readonly PackageName[] = ['ui-router-registry'];
+
+/** Narrows a name to a package the catalog lists. */
+export const isPackageName = (name: string): name is PackageName =>
+  PACKAGES.some((entry) => entry.name === name);
+
+/** A package's docs page; `.vitepress/test/catalog.test.ts` holds each to its source file. */
+export const packagePagePath = (name: PackageName): string =>
+  `/packages/${name}`;

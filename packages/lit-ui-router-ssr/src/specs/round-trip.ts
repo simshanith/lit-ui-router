@@ -1,6 +1,7 @@
 // The round trip both client lanes run: draw a document on the server, serve it into a live container, boot a client into it.
 import type { RenderInfo } from '@lit-labs/ssr';
 import type { TemplateResult } from 'lit';
+import { Directive } from 'lit/directive.js';
 import type { UIRouterLit } from 'lit-ui-router/pure';
 import { settle } from 'ui-router-server/ssr';
 import { bootstrap, hydrateRoot } from '../client.js';
@@ -50,8 +51,12 @@ export interface Served {
   stamp: ServedStamp;
 }
 
-/** Parses `markup` into a live container and stamps every element it holds. */
+// `@lit-labs/ssr` swaps lit's base directive resolve for a render-only one, which a browser never loads.
+const clientDirective = Object.getOwnPropertyDescriptors(Directive.prototype);
+
+/** Parses `markup` into a live container and stamps every element it holds, with lit's directives back on their client resolve. */
 export const serve = (markup: string): Served => {
+  Object.defineProperties(Directive.prototype, clientDirective);
   const container = document.createElement('div');
   document.body.append(container);
   container.innerHTML = markup;

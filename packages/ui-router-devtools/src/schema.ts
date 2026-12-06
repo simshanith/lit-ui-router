@@ -20,8 +20,13 @@ export {
   type SchemaVersion,
   type Session,
   type Source,
+  type SpanAttributeValue,
+  type SpanRecord,
   type StateInfo,
   type StatesEvent,
   type TransitionEvent,
   type TransitionOptionsInfo,
+  type ViewFill,
+  type ViewInfo,
+  type ViewsEvent,
 } from '@repo/router-events/schema';

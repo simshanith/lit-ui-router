@@ -192,6 +192,8 @@ export class NavigationLocationService extends BaseLocationServices {
 
   private readonly _options: NavigationLocationPluginOptions;
 
+  private _inEntryChangeListener = false;
+
   /**
    * Creates a new NavigationLocationService instance.
    * @param router - The UIRouter instance (required despite optional type signature)
@@ -218,23 +220,36 @@ export class NavigationLocationService extends BaseLocationServices {
     this._navigation().addEventListener(NAVIGATE_EVENT, this._intercept);
   }
 
-  // Firefox repeats currententrychange, from the entry it is already on, after an intercepted traversal in an iframe (#1192).
+  // An entry change that keeps the URL never fires popstate, so it leaves the router alone; traversals always sync.
   private readonly _onCurrentEntryChange = (
     event: NavigationCurrentEntryChangeEvent,
   ): void => {
+    const current = this._navigation().currentEntry;
+
+    // Firefox repeats currententrychange, from the entry it is already on, after an intercepted traversal in an iframe (#1192).
     if (
-      event.navigationType === 'traverse' &&
-      event.from === this._navigation().currentEntry
+      event.navigationType === 'traverse'
+        ? event.from === current
+        : event.from.url === current?.url
     ) {
       return;
     }
 
-    this._listener(event);
+    // A listener can cause a nested entry change; restore, so the outer sync still reads its own.
+    const outer = this._inEntryChangeListener;
+    this._inEntryChangeListener = event.navigationType === 'traverse';
+
+    try {
+      this._listener(event);
+    } finally {
+      this._inEntryChangeListener = outer;
+    }
   };
 
   // Keeps this service's own navigations same-document; another router's are not ours.
   private readonly _intercept = (event: NavigateEvent): void => {
-    if (!event.canIntercept) {
+    // intercept() throws on an event an earlier listener cancelled.
+    if (!event.canIntercept || event.defaultPrevented) {
       return;
     }
 
@@ -264,6 +279,7 @@ export class NavigationLocationService extends BaseLocationServices {
       return;
     }
 
+    const { handler, ...options } = option === true ? {} : option(event);
     // currententrychange runs the URL sync before the handler, so the transition is created by then.
     let transition: Transition | undefined;
 
@@ -271,21 +287,28 @@ export class NavigationLocationService extends BaseLocationServices {
     const stopWatching = this._router.transitionService.onCreate(
       {},
       (created) => {
+        // Only the traversal's URL sync starts the chain; a redirect or app go() in the navigate window must not (#2491).
         if (
-          !transition ||
-          created.originalTransition() === transition.originalTransition()
+          transition
+            ? created.originalTransition() === transition.originalTransition()
+            : this._inEntryChangeListener
         ) {
           transition = created;
         }
       },
     ) as () => void;
 
+    // The aborting navigation's currententrychange fires before a microtask would, so the watcher goes synchronously.
     const aborted = new Promise<void>((resolve) =>
-      event.signal.addEventListener('abort', () => resolve(), { once: true }),
+      event.signal.addEventListener(
+        'abort',
+        () => {
+          stopWatching();
+          resolve();
+        },
+        { once: true },
+      ),
     );
-
-    void aborted.then(stopWatching);
-    const { handler, ...options } = option === true ? {} : option(event);
 
     const settle = async (): Promise<void> => {
       // A redirect replaces the awaited transition before its promise settles.
@@ -299,17 +322,24 @@ export class NavigationLocationService extends BaseLocationServices {
       if (!event.signal.aborted) {
         await handler?.(transition);
         // Firefox, and WebKit in an iframe, restore scroll against the last layout, so the restored view must be laid out (#1193, #1194).
+        // oxlint-disable-next-line typescript/no-meaningless-void-operator -- the read forces that layout
         void globalRoot.document.documentElement.scrollHeight;
       }
     };
 
     // Firefox reruns a pending handler of an intercepted traversal in an iframe (#1192).
     let settled: Promise<void> | undefined;
-    event.intercept({
-      focusReset: 'manual',
-      ...options,
-      handler: () => (settled ??= settle()),
-    });
+
+    try {
+      event.intercept({
+        focusReset: 'manual',
+        ...options,
+        handler: () => (settled ??= settle()),
+      });
+    } catch (error) {
+      stopWatching();
+      throw error;
+    }
   }
 
   /**
@@ -395,13 +425,19 @@ export class NavigationLocationService extends BaseLocationServices {
   ): void {
     const fullUrl = composeNavigateUrl(url, this._config.baseHref());
 
-    this._navigation().navigate(fullUrl, {
+    const { committed } = this._navigation().navigate(fullUrl, {
       state,
       info: {
         uiRouter: this._router,
         title,
       } satisfies UIRouterNavigateInfo,
       history: replace ? 'replace' : 'push',
+    });
+
+    // A navigation cancelled or superseded before it commits rejects committed with an AbortError, which nothing else awaits.
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason is untyped; only its name is read
+    void committed?.catch((error: unknown) => {
+      if (!(error instanceof Error && error.name === 'AbortError')) throw error;
     });
   }
 

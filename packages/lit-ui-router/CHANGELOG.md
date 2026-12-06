@@ -1,6 +1,69 @@
 # Changelog
 
-Prereleases and canaries are not listed here; see [all releases on GitHub](https://github.com/simshanith/lit-ui-router/releases?q=lit-ui-router%40&expanded=true).
+Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
+
+## 1.20.4 (2026-12-06)
+
+<!-- notes-through: f3b84cd9c66a1051035851c19c74f04ba8f0d1bf -->
+
+### Bug Fixes
+
+* **lit-ui-router:** keep link status on the router's state when transitions settle out of order ([#2498](https://github.com/simshanith/lit-ui-router/issues/2498)) ([4d6680b](https://github.com/simshanith/lit-ui-router/commit/4d6680b8ffbe9da4db3694c9318be831be7435c9)), closes [#2492](https://github.com/simshanith/lit-ui-router/issues/2492)
+* **lit-ui-router:** keep srefActiveClass hearing a child link that re-targets while cache() holds it ([#2500](https://github.com/simshanith/lit-ui-router/issues/2500)) ([e9417fb](https://github.com/simshanith/lit-ui-router/commit/e9417fbf6275b390972c6fe1fc0785739b93c5a5))
+* **lit-ui-router:** keep uiSrefActive following the router after cache() swaps it back in ([#2496](https://github.com/simshanith/lit-ui-router/issues/2496)) ([103b412](https://github.com/simshanith/lit-ui-router/commit/103b4125dfe62ff214e2a3cb3d9012113d03a958))
+* **lit-ui-router:** resolve relative sref names against the view that renders them ([#2561](https://github.com/simshanith/lit-ui-router/issues/2561)) ([879c977](https://github.com/simshanith/lit-ui-router/commit/879c9773b1fcef9d6ab64cffc25b520a9acda9e4))
+* **lit-ui-router:** serve the status a router-discovering SrefStatusController hydrates with ([#2545](https://github.com/simshanith/lit-ui-router/issues/2545)) ([3d2e696](https://github.com/simshanith/lit-ui-router/commit/3d2e696e91bf0743c5024f9b894429a1f0724515))
+* **lit-ui-router:** stop ui-view re-requesting the router when a ContextProvider replaces it ([#2564](https://github.com/simshanith/lit-ui-router/issues/2564)) ([2f4933f](https://github.com/simshanith/lit-ui-router/commit/2f4933f1c13b6af211f902203bb83888e53ac1bf))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-registry:** infer params from a urlPattern() url's literal ([#2591](https://github.com/simshanith/lit-ui-router/pull/2591))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.20.4/) · [Diff from 1.20.3](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.20.3...1.20.4/)
+
+## 1.20.3 (2026-12-03)
+
+<!-- notes-through: c088250d5d201888e28e1d5da68dee539ffae7fa -->
+
+### Bug Fixes
+
+* **lit-ui-router:** render a fresh routed class element when a served view falls back ([#2531](https://github.com/simshanith/lit-ui-router/issues/2531)) ([c088250](https://github.com/simshanith/lit-ui-router/commit/c088250d5d201888e28e1d5da68dee539ffae7fa)), closes [#2530](https://github.com/simshanith/lit-ui-router/issues/2530)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.20.3/) · [Diff from 1.20.2](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.20.2...1.20.3/)
+
+## 1.20.2 (2026-11-26)
+
+<!-- notes-through: 164c9fe8ea7593cb9d5baad507d02affc262cc9e -->
+
+### Bug Fixes
+
+* **lit-ui-router:** keep routing into a ui-view after a trailing parent part swaps its fallback ([#2423](https://github.com/simshanith/lit-ui-router/issues/2423)) ([e2247fe](https://github.com/simshanith/lit-ui-router/commit/e2247fea8fe811dcf1b57939eda02f533ceb7356))
+* **lit-ui-router:** read a null ariaCurrentValue as omitted instead of throwing ([#2422](https://github.com/simshanith/lit-ui-router/issues/2422)) ([31181b8](https://github.com/simshanith/lit-ui-router/commit/31181b81e60d6623ec03a37f68d350dfa58300cd))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.20.2/) · [Diff from 1.20.1](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.20.1...1.20.2/)
+
+## 1.20.1 (2026-11-22)
+
+### Bug Fixes
+
+* **lit-ui-router:** keep a re-attached ui-view's routed class element instead of rebuilding it ([#2348](https://github.com/simshanith/lit-ui-router/issues/2348)) ([89a7c10](https://github.com/simshanith/lit-ui-router/commit/89a7c108a1f10766a1765d82cc971ca811f4e624))
+
+  A re-attached class element is no longer rebuilt, so its constructor and `firstUpdated` do not run again; an app that relied on re-attach to reset the element's state sees a change. `uiOnParamsChanged` now runs on re-attach with the params that changed while the view was detached.
+
+* **lit-ui-router:** resolve a relative sref in a ui-view's fallback content against the parent state ([#2333](https://github.com/simshanith/lit-ui-router/issues/2333)) ([102dc9a](https://github.com/simshanith/lit-ui-router/commit/102dc9abc74613d197989c00a84bd9fcb790b4f9))
+* **lit-ui-router:** resolve a template shared by two states against the state now filling the view ([#2350](https://github.com/simshanith/lit-ui-router/issues/2350)) ([23003bb](https://github.com/simshanith/lit-ui-router/commit/23003bb6411ab44dc9e57a166c252275345b2256))
+
+  A template component now rebuilds its DOM when its own state is re-entered (a non-dynamic param change or a reload), as class components already do. A `dynamic: true` param keeps the nodes.
+
+### Documentation
+
+* **lit-ui-router:** fix the README quick start and the development warning count ([#2287](https://github.com/simshanith/lit-ui-router/issues/2287)) ([bfee1f3](https://github.com/simshanith/lit-ui-router/commit/bfee1f39ef60c57afed31ba90949fb4240fc8c86))
+* **lit-ui-router:** make the viewRendered() focus and View Transition examples safe to copy ([#2330](https://github.com/simshanith/lit-ui-router/issues/2330)) ([7a3284d](https://github.com/simshanith/lit-ui-router/commit/7a3284d1a9a7793ac3d7dd0d8dee153507dac2bd))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.20.1/) · [Diff from 1.20.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.20.0...1.20.1/)
 
 ## 1.20.0 (2026-11-12)
 

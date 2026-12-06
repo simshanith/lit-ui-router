@@ -12,11 +12,24 @@ import {
   queryByText,
   within,
 } from '@testing-library/dom';
+import { render } from '@lit-labs/ssr';
+import { collectResult } from '@lit-labs/ssr/lib/render-result.js';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
+import { UIRouterLit } from 'lit-ui-router/pure';
+import { installServerLocation } from 'ui-router-server/location';
 import { LAYOUT } from '@www/release-diffs.lit-ui-router.dev/layout';
 
+import {
+  COPYRIGHT,
+  FOOTER_BAR,
+  FOOTER_REFERENCES,
+} from '../../catalog/footer.ts';
+import { FLAMES_MARK } from '../../catalog/mark.ts';
+import { NAV } from '../../catalog/navigation.ts';
+import { PACKAGES } from '../../catalog/packages.ts';
 import '../dom-shim.ts';
 import type { ReleaseDiffs } from '../releases/diff-data.ts';
+import type { NotesReader } from '../releases/notes.ts';
 import {
   DIFF_SCRIPT,
   releaseDocument,
@@ -24,17 +37,27 @@ import {
 } from '../releases/document.ts';
 import {
   type LedgerReader,
+  type LedgerVersion,
   latestOf,
   NotInLedger,
   previousIn,
+  recentOf,
   versionIn,
   versionsOf,
 } from '../releases/ledger.ts';
 import { FRESH_MS, KEEP_MS, STORED_AT } from '../releases/edge-cache.ts';
+import { releaseNotes } from '../../.vitepress/changelog.ts';
+import { RECENT_PARAM, RELEASES_MOUNT, urlConfig } from '../releases/routes.ts';
 import { serveReleases } from '../releases/serve.ts';
-import { diffUrl } from '../releases/views.ts';
-import { FIXTURE_ROWS, fixtureLedger } from './ledger-stub/rows.ts';
+import { releaseStates } from '../releases/states.ts';
+import { diffUrl, RecentReleasesView, REPOSITORY } from '../releases/views.ts';
+import {
+  FIXTURE_ROWS,
+  FIXTURE_RUN,
+  fixtureLedger,
+} from './ledger-stub/rows.ts';
 import { memoryEdge } from './memory-cache.ts';
+import { fixtureNotes } from './notes-stub.ts';
 
 const ORIGIN = 'http://docs.test';
 
@@ -49,12 +72,19 @@ const NO_DIFFS: ReleaseDiffs = {
 };
 
 const serve = (path: string, init?: RequestInit, ledger = fixtureLedger) =>
-  serveReleases(new Request(`${ORIGIN}${path}`, init), ledger, NO_DIFFS);
+  serveReleases(
+    new Request(`${ORIGIN}${path}`, init),
+    ledger,
+    NO_DIFFS,
+    fixtureNotes,
+  );
 
 const DOWN: LedgerReader = {
   packages: () => Promise.reject(new Error('ledger down')),
+  distTags: () => Promise.reject(new Error('ledger down')),
   tagged: () => Promise.reject(new Error('ledger down')),
   versions: () => Promise.reject(new Error('ledger down')),
+  recent: () => Promise.reject(new Error('ledger down')),
 };
 
 describe('the ledger queries', () => {
@@ -93,6 +123,56 @@ describe('the ledger queries', () => {
       latestOf(fixtureLedger)({ pkg: 'ui-router-signals' }),
       NotInLedger,
     );
+  });
+
+  const [released] = FIXTURE_ROWS;
+  assert.ok(released);
+
+  const publishedOn = (name: string, version: string, day: number) => ({
+    ...released,
+    name,
+    version,
+    npm_published_at: `2026-03-${String(day).padStart(2, '0')}T12:00:00.000Z`,
+  });
+
+  it('reads the recent releases in the order the ledger gives, stable only, up to the limit', async () => {
+    const asked: number[] = [];
+
+    const ledger: LedgerReader = {
+      ...fixtureLedger,
+      recent: (limit) => {
+        asked.push(limit);
+
+        return Promise.resolve([
+          publishedOn('ui-router-server', '0.4.0', 9),
+          publishedOn('lit-ui-router', '2.0.0-rc.0', 8),
+          publishedOn('lit-ui-router', '1.12.0-canary.3', 7),
+          publishedOn('lit-ui-router', '1.11.0', 6),
+          publishedOn('ui-router-server', '0.3.1', 5),
+        ]);
+      },
+    };
+
+    const recent = await recentOf(ledger)({ limit: 2 });
+
+    assert.deepEqual(asked, [2]);
+    assert.deepEqual(
+      recent?.map(({ name, version }) => `${name}@${version}`),
+      ['ui-router-server@0.4.0', 'lit-ui-router@1.11.0'],
+    );
+  });
+
+  it('reads no recent releases, without failing, from a ledger that cannot list them', async () => {
+    assert.equal(await recentOf(DOWN)({ limit: 10 }), null);
+
+    // A deployed ledger from before the query has no such method.
+    const older = { ...fixtureLedger, recent: undefined };
+
+    // SAFETY: the binding is typed by this interface, not by what the deployed ledger serves.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the object deliberately lacks a method the interface requires
+    const ledger = older as unknown as LedgerReader;
+
+    assert.equal(await recentOf(ledger)({ limit: 10 }), null);
   });
 });
 
@@ -158,6 +238,18 @@ describe('the /releases verdicts', () => {
     ['/releases/lit-ui-router/1.10.0/', 200, null],
     ['/releases/lit-ui-router/latest', 302, '/releases/lit-ui-router/1.10.0/'],
     ['/releases/lit-ui-router/latest/', 302, '/releases/lit-ui-router/1.10.0/'],
+    [
+      '/releases/lit-ui-router/next',
+      302,
+      '/releases/lit-ui-router/1.11.0-rc.0/',
+    ],
+    [
+      '/releases/lit-ui-router/next/',
+      302,
+      '/releases/lit-ui-router/1.11.0-rc.0/',
+    ],
+    ['/releases/lit-ui-router/canary/', 404, null],
+    ['/releases/ui-router-server/next', 404, null],
     ['/releases/lit-ui-router/9.9.9/', 404, null],
     ['/releases/ui-router-signals/latest', 404, null],
     ['/releases/ui-router-signals/', 404, null],
@@ -182,6 +274,32 @@ describe('the /releases verdicts', () => {
       '/releases/lit-ui-router/1.10.0/?ref=badge',
     );
     assert.equal(response?.headers.get('Cache-Control'), 'public, max-age=60');
+  });
+
+  it('redirects a dist-tag as it does latest, search kept', async () => {
+    const response = await serve('/releases/lit-ui-router/next?ref=badge');
+
+    assert.equal(
+      response?.headers.get('Location'),
+      '/releases/lit-ui-router/1.11.0-rc.0/?ref=badge',
+    );
+    assert.equal(response?.headers.get('Cache-Control'), 'public, max-age=60');
+  });
+
+  it('reads a segment that parses as a version as one, whatever the tags say', async () => {
+    const tags: string[] = [];
+
+    const response = await serve('/releases/lit-ui-router/1.9.0/', undefined, {
+      ...fixtureLedger,
+      tagged: (name, tag) => {
+        tags.push(tag);
+
+        return fixtureLedger.tagged(name, tag === 'latest' ? tag : 'next');
+      },
+    });
+
+    assert.equal(response?.status, 200);
+    assert.deepEqual(tags, ['latest']);
   });
 
   it('passes paths outside the mounts to the host', async () => {
@@ -431,6 +549,118 @@ describe('the /releases/<pkg>/diff/<from>...<to> pages', () => {
     );
   });
 
+  // 1.9.0 gains a section, so a range can hold two versions with notes.
+  const twoNoted: NotesReader = async (name) => ({
+    ...(await fixtureNotes(name)),
+    '1.9.0': { date: '2026-02-01', html: '<p>Deprecated since.</p>\n' },
+  });
+
+  const comparePage = async (path: string, notes = fixtureNotes) => {
+    const response = await serveReleases(
+      new Request(`${ORIGIN}${path}`),
+      fixtureLedger,
+      NO_DIFFS,
+      notes,
+    );
+
+    return {
+      location: response?.headers.get('Location'),
+      doc: parseHtml((await response?.text()) ?? ''),
+    };
+  };
+
+  const noted = (doc: Document) =>
+    getAllByRole(doc.body, 'article').map((article) =>
+      article.getAttribute('aria-labelledby'),
+    );
+
+  it("shows each version's notes once, newest first, folded above the diff", async () => {
+    const { doc } = await comparePage(
+      `${FILES}/1.2.0...1.11.0-rc.0/`,
+      twoNoted,
+    );
+
+    const main = getByRole(doc.body, 'main');
+    const notes = getByRole(main, 'group', { name: 'Release notes' });
+
+    assert.equal(notes.tagName, 'DETAILS');
+    assert.equal(notes.hasAttribute('open'), false);
+    within(notes).getByRole('heading', { level: 2, name: 'Release notes' });
+    within(notes).getByText('2 versions');
+    assert.deepEqual(noted(doc), ['v1.10.0', 'v1.9.0']);
+
+    // The older end of the range is the baseline, so its notes stay out.
+    assert.deepEqual(
+      within(notes)
+        .getAllByRole('heading', { level: 3 })
+        .map((heading) => heading.textContent),
+      ['1.10.0', '1.9.0'],
+    );
+    assert.equal(within(notes).queryByText('first fix'), null);
+    within(notes).getByRole('heading', { level: 4, name: 'Features' });
+    within(notes).getByText('Deprecated since.');
+    assert.equal(
+      within(notes)
+        .getByRole('link', { name: 'Release page for 1.10.0' })
+        .getAttribute('href'),
+      '/releases/lit-ui-router/1.10.0/',
+    );
+
+    // A version with no section is one line, as on the package page.
+    assert.equal(
+      within(notes)
+        .getByRole('link', { name: 'lit-ui-router@1.11.0-rc.0' })
+        .getAttribute('href'),
+      '/releases/lit-ui-router/1.11.0-rc.0/',
+    );
+
+    assert.ok(
+      notes.compareDocumentPosition(
+        getByRole(main, 'region', { name: 'Changed files' }),
+      ) & notes.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it('opens the notes of a range with one noted version', async () => {
+    const { doc } = await comparePage(`${FILES}/1.2.0...1.10.0/`);
+    const notes = getByRole(doc.body, 'group', { name: 'Release notes' });
+
+    assert.equal(notes.tagName, 'DETAILS');
+    assert.equal(notes.hasAttribute('open'), true);
+    within(notes).getByText('1 version');
+    assert.deepEqual(noted(doc), ['v1.10.0']);
+    assert.equal(
+      within(notes)
+        .getByRole('link', { name: 'lit-ui-router@1.9.0' })
+        .getAttribute('href'),
+      '/releases/lit-ui-router/1.9.0/',
+    );
+  });
+
+  it('shows a reversed range the same versions, at the ordered url', async () => {
+    const reversed = await comparePage(
+      `${FILES}/1.11.0-rc.0...1.2.0/`,
+      twoNoted,
+    );
+
+    assert.equal(reversed.location, `${FILES}/1.2.0...1.11.0-rc.0/`);
+
+    const { doc } = await comparePage(reversed.location ?? '', twoNoted);
+
+    assert.deepEqual(noted(doc), ['v1.10.0', 'v1.9.0']);
+  });
+
+  it('renders no notes section for a range with no noted version', async () => {
+    const { doc } = await comparePage(`${FILES}/1.10.0...1.11.0-rc.0/`);
+    const main = getByRole(doc.body, 'main');
+
+    assert.equal(queryByRole(main, 'group', { name: 'Release notes' }), null);
+    assert.equal(queryByRole(main, 'heading', { name: 'Release notes' }), null);
+    assert.equal(queryByRole(main, 'article'), null);
+    assert.equal(queryByRole(main, 'link', { name: /^lit-ui-router@/ }), null);
+    getByRole(main, 'region', { name: 'Changed files' });
+  });
+
   it('links no DiffsHub compare without both tags', async () => {
     const ledger: LedgerReader = {
       ...fixtureLedger,
@@ -564,6 +794,7 @@ describe('the /gh verdicts', () => {
     const reads: string[] = [];
 
     const ledger: LedgerReader = {
+      ...fixtureLedger,
       packages: () => {
         reads.push('packages');
 
@@ -578,6 +809,11 @@ describe('the /gh verdicts', () => {
         reads.push('versions');
 
         return fixtureLedger.versions(name);
+      },
+      recent: (limit) => {
+        reads.push('recent');
+
+        return fixtureLedger.recent(limit);
       },
     };
 
@@ -618,6 +854,51 @@ describe('the /gh verdicts', () => {
   });
 });
 
+describe('the /gh urlPattern() matching', () => {
+  const cases = [
+    [
+      '/gh/releases/%6Cit-ui-router/latest',
+      302,
+      `${GITHUB}/lit-ui-router%401.10.0`,
+    ],
+    [
+      '/gh/releases/lit%2Dui-router/latest/',
+      302,
+      `${GITHUB}/lit-ui-router%401.10.0`,
+    ],
+    [
+      '/gh//releases/lit-ui-router/latest',
+      302,
+      '/gh/releases/lit-ui-router/latest',
+    ],
+    ['/gh/releases/lit-ui-router%2Fx/latest', 404, null],
+    ['/gh/releases/LIT-UI-ROUTER/latest', 404, null],
+    ['/gh/Releases/lit-ui-router/latest', 404, null],
+    ['/gh/releases/lit-ui-router/LATEST', 404, null],
+    ['/gh/releases/lit-ui-router/latest//', 404, null],
+    ['/gh/releases/lit-ui-router/latest/extra', 404, null],
+    ['/gh/releases/lit-ui-router/latest.json', 404, null],
+  ] as const;
+
+  for (const [path, status, location] of cases) {
+    it(`answers ${path} with ${status}`, async () => {
+      const response = await serve(path);
+
+      assert.equal(response?.status, status);
+      assert.equal(response?.headers.get('Location'), location);
+    });
+  }
+
+  it('answers an empty package segment with 404, without reading the ledger', async () => {
+    for (const path of ['/gh/releases//latest', '/gh/releases//latest/']) {
+      const response = await serve(path, {}, DOWN);
+
+      assert.equal(response?.status, 404);
+      assert.equal(response?.headers.get('Location'), null);
+    }
+  });
+});
+
 describe('the /gh edge cache', () => {
   const LATEST = '/gh/releases/lit-ui-router/latest';
 
@@ -625,6 +906,7 @@ describe('the /gh edge cache', () => {
     let reads = 0;
 
     const ledger: LedgerReader = {
+      ...base,
       packages: () => {
         reads += 1;
 
@@ -639,6 +921,11 @@ describe('the /gh edge cache', () => {
         reads += 1;
 
         return base.versions(name);
+      },
+      recent: (limit) => {
+        reads += 1;
+
+        return base.recent(limit);
       },
     };
 
@@ -669,6 +956,7 @@ describe('the /gh edge cache', () => {
       new Request(`${ORIGIN}${path}`, init),
       ledger,
       NO_DIFFS,
+      fixtureNotes,
       memory.edge,
     );
 
@@ -821,6 +1109,7 @@ describe('the /gh edge cache', () => {
     const memory = memoryEdge();
     await serveVia(memory, '/releases/lit-ui-router/', fixtureLedger);
     await serveVia(memory, '/releases/lit-ui-router/latest', fixtureLedger);
+    await serveVia(memory, '/releases/lit-ui-router/next', fixtureLedger);
     await memory.settled();
 
     assert.deepEqual(memory.calls, []);
@@ -828,8 +1117,8 @@ describe('the /gh edge cache', () => {
 });
 
 describe('the /releases pages', () => {
-  const page = async (path: string) =>
-    parseHtml((await (await serve(path))?.text()) ?? '');
+  const page = async (path: string, ledger = fixtureLedger) =>
+    parseHtml((await (await serve(path, undefined, ledger))?.text()) ?? '');
 
   const hrefOf = (container: HTMLElement, name: string) =>
     getByRole(container, 'link', { name }).getAttribute('href');
@@ -846,6 +1135,231 @@ describe('the /releases pages', () => {
     assert.equal(doc.title, 'Releases | Lit UI Router');
     // A meta element has no role.
     assert.equal(doc.querySelector('meta[name="robots"]'), null);
+  });
+
+  it('says what the index lists, in words a reader has met', async () => {
+    const doc = await page('/releases/');
+
+    getByText(
+      getByRole(doc.body, 'main'),
+      "The ten most recent stable releases, then the latest stable release of each package, grouped by role. Each package's releases page lists every version, with notes for each stable release.",
+    );
+  });
+
+  describe('the header', () => {
+    const siteLinks = (doc: Document) =>
+      within(getByRole(doc.body, 'navigation', { name: 'Site' })).getAllByRole(
+        'link',
+      );
+
+    it("links the docs navigation's destinations, in its order, then GitHub", async () => {
+      // The menu that lists the releases is spread out; any other is its first page.
+      const destinations = NAV.flatMap((entry) => {
+        if (!('items' in entry)) return [[entry.text, entry.link]];
+
+        return entry.items.some(({ link }) => link === '/releases/')
+          ? entry.items.map(({ text, link }) => [text, link])
+          : [[entry.text, entry.items[0]?.link]];
+      });
+
+      for (const path of [
+        '/releases/',
+        '/releases/lit-ui-router/',
+        '/releases/lit-ui-router/1.10.0/',
+        '/releases/no-such-package/',
+      ]) {
+        const doc = await page(path);
+
+        assert.deepEqual(
+          siteLinks(doc).map((link) => [
+            link.textContent,
+            link.getAttribute('href'),
+          ]),
+          [...destinations, ['GitHub', REPOSITORY]],
+          path,
+        );
+        assert.equal(
+          hrefOf(getByRole(doc.body, 'banner'), 'Lit UI Router'),
+          '/',
+        );
+      }
+    });
+
+    it('marks Releases as the current page on the index and as the current section below it', async () => {
+      const current = async (path: string, ledger = fixtureLedger) =>
+        siteLinks(await page(path, ledger))
+          .filter((link) => link.hasAttribute('aria-current'))
+          .map((link) => [link.textContent, link.getAttribute('aria-current')]);
+
+      assert.deepEqual(await current('/releases/'), [['Releases', 'page']]);
+      assert.deepEqual(await current('/releases/lit-ui-router/'), [
+        ['Releases', 'true'],
+      ]);
+      assert.deepEqual(await current('/releases/lit-ui-router/1.10.0/'), [
+        ['Releases', 'true'],
+      ]);
+      assert.deepEqual(await current('/releases/no-such-package/'), [
+        ['Releases', 'true'],
+      ]);
+      // The index's url, answering as the unavailable page.
+      assert.deepEqual(await current('/releases/', DOWN), [
+        ['Releases', 'true'],
+      ]);
+    });
+  });
+
+  describe('the footer', () => {
+    const PATHS = [
+      '/releases/',
+      '/releases/lit-ui-router/',
+      '/releases/lit-ui-router/1.10.0/',
+      '/releases/no-such-package/',
+    ];
+
+    const footerOf = (doc: Document) => getByRole(doc.body, 'contentinfo');
+
+    const barLinks = (doc: Document) =>
+      within(
+        within(footerOf(doc)).getByRole('navigation', { name: 'Footer' }),
+      ).getAllByRole('link');
+
+    it("is the page's one contentinfo landmark, with the site's name", async () => {
+      for (const path of PATHS) {
+        const doc = await page(path);
+
+        assert.equal(getAllByRole(doc.body, 'contentinfo').length, 1, path);
+        within(footerOf(doc)).getByText('Lit UI Router');
+      }
+    });
+
+    it('links its mark and name home as one link, as the header logo does', async () => {
+      for (const path of PATHS) {
+        const doc = await page(path);
+
+        const brand = within(footerOf(doc)).getByRole('link', {
+          name: 'Lit UI Router',
+        });
+
+        assert.equal(brand.getAttribute('href'), '/', path);
+        assert.equal(
+          brand.getAttribute('href'),
+          hrefOf(getByRole(doc.body, 'banner'), 'Lit UI Router'),
+        );
+        assert.equal(brand.hasAttribute('aria-current'), false);
+        assert.equal(
+          brand.querySelector('svg')?.getAttribute('aria-hidden'),
+          'true',
+        );
+        assert.equal(brand.querySelectorAll('a').length, 0);
+      }
+    });
+
+    it("lists the docs footer bar's links, in its order", async () => {
+      for (const path of PATHS) {
+        assert.deepEqual(
+          barLinks(await page(path)).map((link) => [
+            link.textContent,
+            link.getAttribute('href'),
+          ]),
+          FOOTER_BAR.map(({ text, link }) => [text, link]),
+          path,
+        );
+      }
+    });
+
+    it('opens another site in a new tab, as the docs footer does', async () => {
+      const doc = await page('/releases/');
+
+      for (const link of within(footerOf(doc)).getAllByRole('link')) {
+        const external = !link.getAttribute('href')?.startsWith('/');
+
+        assert.equal(
+          link.getAttribute('target'),
+          external ? '_blank' : null,
+          link.textContent,
+        );
+        assert.equal(link.getAttribute('rel'), external ? 'noopener' : null);
+      }
+    });
+
+    it('marks Releases as the header does: the current page on the index, the current section below it', async () => {
+      const current = async (path: string, ledger = fixtureLedger) =>
+        barLinks(await page(path, ledger))
+          .filter((link) => link.hasAttribute('aria-current'))
+          .map((link) => [link.textContent, link.getAttribute('aria-current')]);
+
+      assert.deepEqual(await current('/releases/'), [['Releases', 'page']]);
+      assert.deepEqual(await current('/releases/lit-ui-router/'), [
+        ['Releases', 'true'],
+      ]);
+      assert.deepEqual(await current('/releases/lit-ui-router/1.10.0/'), [
+        ['Releases', 'true'],
+      ]);
+      assert.deepEqual(await current('/releases/', DOWN), [
+        ['Releases', 'true'],
+      ]);
+      // A page after another form's: each form of the footer is rendered once and kept.
+      assert.deepEqual(await current('/releases/'), [['Releases', 'page']]);
+    });
+
+    it("says what the site is and names LICENSE's copyright line", async () => {
+      const footer = within(footerOf(await page('/releases/')));
+
+      for (const [name, href] of [
+        ['UI-Router', FOOTER_REFERENCES.uiRouter],
+        ['Lit', FOOTER_REFERENCES.lit],
+        ['MIT License', FOOTER_REFERENCES.license],
+      ] as const)
+        assert.equal(
+          footer.getByRole('link', { name }).getAttribute('href'),
+          href,
+        );
+
+      footer.getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          element.textContent === 'UI-Router for Lit web components.',
+      );
+      footer.getByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          element.textContent ===
+            `MIT License \u00b7 Copyright \u00a9 ${COPYRIGHT}.`,
+      );
+    });
+
+    it('draws the flames mark as a decorative inline svg', async () => {
+      const mark = footerOf(await page('/releases/')).querySelector('svg');
+
+      assert.equal(mark?.getAttribute('viewBox'), FLAMES_MARK.viewBox);
+      assert.equal(mark?.getAttribute('aria-hidden'), 'true');
+      assert.equal(
+        mark?.querySelector('path')?.getAttribute('d'),
+        FLAMES_MARK.path,
+      );
+      assert.equal(
+        mark?.querySelector('path')?.getAttribute('fill'),
+        'currentColor',
+      );
+    });
+
+    it('leaves where the pages are read from to the end of main', async () => {
+      for (const path of PATHS) {
+        const doc = await page(path);
+
+        const note = within(getByRole(doc.body, 'main')).getByText(
+          /^Read from the/,
+        );
+
+        assert.equal(
+          hrefOf(note, 'release ledger'),
+          '/site/#the-release-ledger',
+        );
+        assert.equal(hrefOf(note, 'GitHub'), `${REPOSITORY}/releases`);
+        assert.equal(note.nextElementSibling, null, path);
+        assert.equal(within(footerOf(doc)).queryByText(/^Read from the/), null);
+      }
+    });
   });
 
   it('groups the packages by role, in catalog order, unknown ones last', async () => {
@@ -872,7 +1386,13 @@ describe('the /releases pages', () => {
       (heading) => heading.textContent,
     );
 
-    assert.deepEqual(groups, ['Renderer', 'Reactivity', 'Server', 'Other']);
+    assert.deepEqual(groups, [
+      'Recent releases',
+      'Renderer',
+      'Reactivity',
+      'Server',
+      'Other',
+    ]);
 
     const packagesIn = (group: string) =>
       getAllByRole(
@@ -890,33 +1410,460 @@ describe('the /releases pages', () => {
     assert.equal(hrefOf(doc.body, 'a-new-package'), '/releases/a-new-package/');
   });
 
-  it("lists a package's versions, each linking to its GitHub release", async () => {
+  describe('the recent releases', () => {
+    const [released] = FIXTURE_ROWS;
+    assert.ok(released);
+
+    const at = (day: number) =>
+      `2026-03-${String(day).padStart(2, '0')}T12:00:00.000Z`;
+
+    // Newest first, as the ledger answers; the versions deliberately not in semver order.
+    const RECENT = [
+      { ...released, name: 'ui-router-server', version: '0.3.0' },
+      { ...released, name: 'lit-ui-router', version: '1.9.0' },
+      { ...released, name: 'lit-ui-router', version: '1.10.0' },
+    ].map((row, index) => ({ ...row, npm_published_at: at(20 - index) }));
+
+    const recording = (rows = RECENT) => {
+      const asked: number[] = [];
+
+      const ledger: LedgerReader = {
+        ...fixtureLedger,
+        recent: (limit) => {
+          asked.push(limit);
+
+          return Promise.resolve(rows.slice(0, limit));
+        },
+      };
+
+      return { ledger, asked };
+    };
+
+    const recentIn = (doc: Document) =>
+      getByRole(doc.body, 'region', { name: 'Recent releases' });
+
+    it('lists them above the packages under their own heading, as the ledger orders them, each linking its version page', async () => {
+      const { ledger, asked } = recording();
+      const doc = await page('/releases/', ledger);
+      const region = recentIn(doc);
+
+      assert.deepEqual(asked, [10]);
+      assert.deepEqual(
+        getAllByRole(region, 'link').map((link) => [
+          link.textContent?.replaceAll(/\s+/g, ' ').trim(),
+          link.getAttribute('href'),
+        ]),
+        [
+          ['ui-router-server 0.3.0', '/releases/ui-router-server/0.3.0/'],
+          ['lit-ui-router 1.9.0', '/releases/lit-ui-router/1.9.0/'],
+          ['lit-ui-router 1.10.0', '/releases/lit-ui-router/1.10.0/'],
+        ],
+      );
+      assert.deepEqual(
+        getAllByRole(region, 'time').map((time) => [
+          time.getAttribute('datetime'),
+          time.textContent,
+        ]),
+        [
+          [at(20), 'Mar 20, 2026'],
+          [at(19), 'Mar 19, 2026'],
+          [at(18), 'Mar 18, 2026'],
+        ],
+      );
+      assert.equal(getAllByRole(region, 'listitem').length, 3);
+
+      const [first] = getAllByRole(doc.body, 'heading', { level: 2 });
+      assert.equal(first?.textContent, 'Recent releases');
+    });
+
+    it('leaves out a prerelease the ledger answers with', async () => {
+      const { ledger } = recording([
+        { ...released, version: '2.0.0-rc.0', npm_published_at: at(21) },
+        ...RECENT,
+      ]);
+
+      const region = recentIn(await page('/releases/', ledger));
+
+      assert.equal(queryByRole(region, 'link', { name: /rc/ }), null);
+      assert.equal(getAllByRole(region, 'listitem').length, 3);
+    });
+
+    it('renders the page without the list while the ledger cannot list them', async () => {
+      const ledger: LedgerReader = {
+        ...fixtureLedger,
+        recent: () => Promise.reject(new Error('no such method')),
+      };
+
+      const response = await serve('/releases/', undefined, ledger);
+      const doc = parseHtml((await response?.text()) ?? '');
+
+      assert.equal(response?.status, 200);
+      assert.equal(
+        response?.headers.get('Cache-Control'),
+        'public, max-age=60',
+      );
+      assert.equal(
+        queryByRole(doc.body, 'heading', { name: 'Recent releases' }),
+        null,
+      );
+      assert.equal(
+        hrefOf(doc.body, 'lit-ui-router'),
+        '/releases/lit-ui-router/',
+      );
+    });
+
+    it('renders no heading for a ledger with nothing published', async () => {
+      const doc = await page('/releases/', recording([]).ledger);
+
+      assert.equal(
+        queryByRole(doc.body, 'heading', { name: 'Recent releases' }),
+        null,
+      );
+    });
+
+    it('reads them for the index alone', async () => {
+      const { ledger, asked } = recording();
+
+      for (const path of [
+        '/releases/lit-ui-router/',
+        '/releases/lit-ui-router/1.10.0/',
+        '/releases/lit-ui-router/latest',
+        '/releases/sitemap.xml',
+        '/releases/no-such-package/',
+      ])
+        await serve(path, undefined, ledger);
+
+      assert.deepEqual(asked, []);
+    });
+
+    it("takes its length from the state's param, and renders on its own", async () => {
+      const { ledger, asked } = recording();
+
+      const router = installServerLocation(new UIRouterLit(), {
+        baseHref: `${RELEASES_MOUNT}/`,
+        urlConfig,
+      });
+
+      for (const state of releaseStates(
+        RELEASES_MOUNT,
+        ledger,
+        NO_DIFFS,
+        fixtureNotes,
+      ))
+        router.stateRegistry.register(state);
+
+      await router.stateService.go(
+        'releases',
+        { [RECENT_PARAM]: 2 },
+        { location: false },
+      );
+
+      const transition = router.globals.successfulTransitions.peekTail();
+      assert.ok(transition);
+
+      const fragment = parseHtml(
+        await collectResult(
+          render(
+            RecentReleasesView({
+              router,
+              transition,
+              resolves: {
+                recent: transition
+                  .injector()
+                  .get<LedgerVersion[] | null>('recent'),
+              },
+            }),
+          ),
+        ),
+      );
+
+      assert.deepEqual(asked, [2]);
+      assert.deepEqual(
+        getAllByRole(recentIn(fragment), 'link').map((link) =>
+          link.getAttribute('href'),
+        ),
+        ['/releases/ui-router-server/0.3.0/', '/releases/lit-ui-router/1.9.0/'],
+      );
+      assert.equal(queryByRole(fragment.body, 'heading', { level: 1 }), null);
+    });
+  });
+
+  it("lists a package's stable versions newest first, notes inline where its changelog has a section", async () => {
     const doc = await page('/releases/lit-ui-router/');
+    const main = getByRole(doc.body, 'main');
 
     assert.deepEqual(
-      getAllByRole(getByRole(doc.body, 'table'), 'rowheader').map((header) =>
-        within(header).getByRole('link').getAttribute('href'),
-      ),
-      ['1.11.0-rc.0', '1.10.0', '1.9.0', '1.2.0'].map(
+      getAllByRole(main, 'link', {
+        name: /^(lit-ui-router@|Release page)/,
+      }).map((link) => link.getAttribute('href')),
+      ['1.10.0', '1.9.0', '1.2.0'].map(
         (version) => `/releases/lit-ui-router/${version}/`,
       ),
     );
-    assert.equal(
-      hrefOf(doc.body, 'GitHub release for lit-ui-router@1.10.0'),
-      'https://github.com/simshanith/lit-ui-router/releases/tag/lit-ui-router%401.10.0',
+    assert.deepEqual(
+      getAllByRole(main, 'article').map((article) => [
+        within(article).getByRole('heading', { level: 3 }).id,
+        article.getAttribute('aria-labelledby'),
+      ]),
+      [
+        ['v1.10.0', 'v1.10.0'],
+        ['v1.2.0', 'v1.2.0'],
+      ],
     );
-    getByRole(doc.body, 'rowheader', { name: '1.11.0-rc.0 prerelease' });
+
+    const release = getByRole(main, 'article', { name: '1.10.0' });
+
+    // The notes' own headings sit a level below the version's.
+    within(release).getByRole('heading', { level: 4, name: 'Features' });
+    within(release).getByRole('group');
     assert.equal(
-      hrefOf(doc.body, 'Diff from 1.9.0 to 1.10.0'),
+      hrefOf(release, 'Diff from 1.9.0 to 1.10.0'),
       `${DIFFS}/lit-ui-router%401.9.0...lit-ui-router%401.10.0`,
     );
+
+    // A body that links its own release page keeps the only copy of that line.
+    const linked = getByRole(main, 'article', { name: '1.2.0' });
+
+    assert.deepEqual(
+      within(linked)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+      ['Release page'],
+    );
+  });
+
+  it('keeps a version with no section, a prerelease among them, to one line', async () => {
+    const doc = await page('/releases/lit-ui-router/?prereleases=show');
+    const main = getByRole(doc.body, 'main');
+
+    const lines = getAllByRole(main, 'listitem').filter(
+      (item) => queryByRole(item, 'link', { name: /^lit-ui-router@/ }) !== null,
+    );
+
+    assert.deepEqual(
+      lines.map((item) => within(item).getAllByRole('link')[0]?.textContent),
+      ['lit-ui-router@1.11.0-rc.0', 'lit-ui-router@1.9.0'],
+    );
+    assert.ok(within(lines[0] ?? main).getByText('prerelease'));
+    assert.equal(queryByRole(lines[1] ?? main, 'heading'), null);
+    assert.deepEqual(
+      lines.map(({ id }) => id),
+      ['v1.11.0-rc.0', 'v1.9.0'],
+    );
+  });
+
+  it('leaves out a section the ledger does not list yet', async () => {
+    const doc = await page('/releases/lit-ui-router/');
+
+    assert.equal(queryByRole(doc.body, 'heading', { name: '1.12.0' }), null);
+    assert.equal(queryByText(doc.body, 'Not released yet.'), null);
+  });
+
+  for (const [view, path, lines] of [
+    ['default', '/releases/lit-ui-router/', ['1.10', '1.9', '1.2']],
+    [
+      'revealed',
+      '/releases/lit-ui-router/?prereleases=show',
+      ['1.11', '1.10', '1.9', '1.2'],
+    ],
+  ] as const)
+    it(`outlines the ${view} view's minor lines in a nav that needs no script, each anchor unique`, async () => {
+      const doc = await page(path);
+      const outline = getByRole(doc.body, 'navigation', { name: 'Versions' });
+
+      const targets = within(outline)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'));
+
+      assert.deepEqual(
+        targets,
+        lines.map((line) => `#line-${line}`),
+      );
+      assert.deepEqual(
+        getAllByRole(getByRole(doc.body, 'main'), 'region').map(
+          (region) => getByRole(region, 'heading', { level: 2 }).textContent,
+        ),
+        lines,
+      );
+
+      // An id has no role; the anchors must be unique for the outline to land.
+      const ids = [...doc.querySelectorAll('[id]')].map(({ id }) => id);
+
+      assert.equal(new Set(ids).size, ids.length);
+
+      for (const target of targets)
+        assert.ok(ids.includes(target?.slice(1) ?? ''));
+    });
+
+  it('hides prereleases by default, counts them and links the view that shows them', async () => {
+    const doc = await page('/releases/lit-ui-router/');
+    const main = getByRole(doc.body, 'main');
+
+    assert.equal(queryByRole(main, 'link', { name: /-rc\./ }), null);
+    getByText(main, /^1 prerelease hidden\./);
     assert.equal(
-      hrefOf(doc.body, 'Diff from 1.10.0 to 1.11.0-rc.0'),
-      `${DIFFS}/lit-ui-router%401.10.0...lit-ui-router%401.11.0-rc.0`,
+      hrefOf(main, 'Show prereleases'),
+      '/releases/lit-ui-router/?prereleases=show',
+    );
+    assert.equal(queryByRole(main, 'link', { name: 'Hide prereleases' }), null);
+    // A meta element has no role.
+    assert.equal(doc.querySelector('meta[name="robots"]'), null);
+  });
+
+  it('shows prereleases in their minor line when the url asks, off the index', async () => {
+    const doc = await page('/releases/lit-ui-router/?prereleases=show');
+    const main = getByRole(doc.body, 'main');
+    const line = getByRole(main, 'region', { name: '1.11' });
+
+    assert.equal(
+      hrefOf(line, 'lit-ui-router@1.11.0-rc.0'),
+      '/releases/lit-ui-router/1.11.0-rc.0/',
+    );
+    getByText(main, /^Showing 1 prerelease\./);
+    assert.equal(hrefOf(main, 'Hide prereleases'), '/releases/lit-ui-router/');
+    assert.equal(queryByRole(main, 'link', { name: 'Show prereleases' }), null);
+    assert.equal(
+      getByRole(main, 'form', { name: 'Compare two versions' }).getAttribute(
+        'action',
+      ),
+      '/releases/lit-ui-router/diff',
     );
     assert.equal(
-      getAllByRole(doc.body, 'link', { name: /^Diff from / }).length,
-      3,
+      doc.querySelector('meta[name="robots"]')?.getAttribute('content'),
+      'noindex',
+    );
+  });
+
+  it('reads an unknown view as the default, off the index', async () => {
+    const response = await serve('/releases/lit-ui-router/?prereleases=all');
+    const doc = parseHtml((await response?.text()) ?? '');
+    const main = getByRole(doc.body, 'main');
+
+    assert.equal(response?.status, 200);
+    assert.equal(queryByRole(main, 'region', { name: '1.11' }), null);
+    assert.equal(
+      hrefOf(main, 'Show prereleases'),
+      '/releases/lit-ui-router/?prereleases=show',
+    );
+    assert.equal(
+      doc.querySelector('meta[name="robots"]')?.getAttribute('content'),
+      'noindex',
+    );
+  });
+
+  it('keeps a version page that carries the view off the index, with clean neighbour links', async () => {
+    const response = await serve(
+      '/releases/lit-ui-router/1.10.0/?prereleases=show',
+    );
+
+    const doc = parseHtml((await response?.text()) ?? '');
+
+    assert.equal(response?.status, 200);
+    assert.equal(
+      doc.querySelector('meta[name="robots"]')?.getAttribute('content'),
+      'noindex',
+    );
+
+    const hrefs = [
+      ...doc.querySelectorAll('link[rel="prev"], link[rel="next"]'),
+      ...getByRole(doc.body, 'navigation', {
+        name: 'Previous and next versions',
+      }).querySelectorAll('a'),
+    ].map((link) => link.getAttribute('href') ?? '');
+
+    assert.equal(hrefs.length, 4);
+
+    for (const href of hrefs) assert.ok(!href.includes('?'), href);
+  });
+
+  it('keeps the view across the trailing-slash redirect', async () => {
+    const response = await serve('/releases/lit-ui-router?prereleases=show');
+
+    assert.equal(response?.status, 308);
+    assert.equal(
+      response?.headers.get('Location'),
+      '/releases/lit-ui-router/?prereleases=show',
+    );
+  });
+
+  const ledgerOf = (
+    name: string,
+    versions: readonly string[],
+  ): LedgerReader => {
+    const [base] = FIXTURE_ROWS;
+    assert.ok(base);
+
+    return {
+      ...fixtureLedger,
+      versions: (pkg) =>
+        Promise.resolve(
+          pkg === name
+            ? versions.map((version) => ({ ...base, name, version }))
+            : [],
+        ),
+    };
+  };
+
+  it('groups a 0.x package by its minor', async () => {
+    const ledger = ledgerOf('ui-router-server', [
+      '0.1.0',
+      '0.2.0',
+      '0.2.1',
+      '0.3.0-rc.0',
+      '0.3.0',
+    ]);
+
+    const main = getByRole(
+      (await page('/releases/ui-router-server/', ledger)).body,
+      'main',
+    );
+
+    assert.deepEqual(
+      getAllByRole(main, 'region').map((region) => [
+        getByRole(region, 'heading', { level: 2 }).id,
+        getAllByRole(region, 'listitem').map(({ id }) => id),
+      ]),
+      [
+        ['line-0.3', ['v0.3.0']],
+        ['line-0.2', ['v0.2.1', 'v0.2.0']],
+        ['line-0.1', ['v0.1.0']],
+      ],
+    );
+    getByText(main, /^1 prerelease hidden\./);
+  });
+
+  it('lists no line for a package with only prereleases until they are shown', async () => {
+    const ledger = ledgerOf('ui-router-server', ['0.1.0-rc.0', '0.1.0-rc.1']);
+
+    const hidden = await page('/releases/ui-router-server/', ledger);
+
+    const shown = await page(
+      '/releases/ui-router-server/?prereleases=show',
+      ledger,
+    );
+
+    assert.equal(queryByRole(hidden.body, 'region'), null);
+    getByText(hidden.body, /^2 prereleases hidden\./);
+    assert.deepEqual(
+      getAllByRole(
+        getByRole(shown.body, 'region', { name: '0.1' }),
+        'listitem',
+      ).map(({ id }) => id),
+      ['v0.1.0-rc.1', 'v0.1.0-rc.0'],
+    );
+  });
+
+  it('lists a package with no notes without an outline', async () => {
+    const doc = await page('/releases/ui-router-server/');
+
+    assert.equal(
+      queryByRole(doc.body, 'navigation', { name: 'Versions' }),
+      null,
+    );
+    assert.equal(queryByRole(doc.body, 'article'), null);
+    assert.equal(
+      hrefOf(doc.body, 'ui-router-server@0.3.0'),
+      '/releases/ui-router-server/0.3.0/',
     );
   });
 
@@ -1007,6 +1954,410 @@ describe('the /releases pages', () => {
       hrefOf(files as HTMLElement, 'Diff from 1.2.0 to 1.9.0'),
       `${FILES}/1.2.0...1.9.0/`,
     );
+  });
+
+  // A term takes no accessible name from its content, so its text finds it and its definition.
+  const factOf = (doc: Document, term: string) =>
+    getByText(doc.body, term, { selector: 'dt' }).nextElementSibling;
+
+  it('keeps the integrity hash beside a deprecation message', async () => {
+    const doc = await page('/releases/lit-ui-router/1.9.0/');
+    const row = FIXTURE_ROWS.find(({ version }) => version === '1.9.0');
+
+    assert.equal(factOf(doc, 'Deprecated')?.textContent, 'use 2.0');
+    assert.equal(factOf(doc, 'Integrity')?.textContent, row?.npm_integrity);
+  });
+
+  it('links the run that published a version, at its attempt', async () => {
+    const doc = await page('/releases/lit-ui-router/1.10.0/');
+    const { run } = FIXTURE_RUN;
+
+    assert.equal(
+      hrefOf(doc.body, `publish-npm.yml run ${run.run_id}`),
+      `https://github.com/simshanith/lit-ui-router/actions/runs/${run.run_id}/attempts/1`,
+    );
+    assert.equal(
+      factOf(doc, 'Published by')?.textContent?.trim(),
+      `publish-npm.yml run ${run.run_id}`,
+    );
+  });
+
+  it('names a later attempt beside the run link', async () => {
+    const doc = await page('/releases/lit-ui-router/1.10.0/', {
+      ...fixtureLedger,
+      publishRun: () => Promise.resolve({ ...FIXTURE_RUN.run, run_attempt: 3 }),
+    });
+
+    const fact = factOf(doc, 'Published by');
+
+    assert.match(fact?.textContent ?? '', /, attempt 3\s*$/);
+    assert.equal(
+      // SAFETY: a dt's sibling in a parsed page is an HTML element.
+      hrefOf(
+        fact as HTMLElement,
+        `publish-npm.yml run ${FIXTURE_RUN.run.run_id}`,
+      ),
+      `https://github.com/simshanith/lit-ui-router/actions/runs/${FIXTURE_RUN.run.run_id}/attempts/3`,
+    );
+  });
+
+  const noRunFact = (doc: Document) => {
+    assert.equal(
+      queryByText(doc.body, 'Published by', { selector: 'dt' }),
+      null,
+    );
+    assert.equal(queryByRole(doc.body, 'link', { name: /\brun\b/ }), null);
+    // The rest of the page is the page as it was.
+    assert.ok(factOf(doc, 'Integrity')?.textContent);
+  };
+
+  it('shows no run link or placeholder for a version no run claimed', async () => {
+    noRunFact(await page('/releases/lit-ui-router/1.2.0/'));
+  });
+
+  const withRun = (publishRun: LedgerReader['publishRun']): LedgerReader => ({
+    ...fixtureLedger,
+    publishRun,
+  });
+
+  it('renders the page without a run link when the ledger lacks the method or fails the read', async (t) => {
+    t.mock.method(console, 'warn', () => {});
+
+    const { publishRun: _absent, ...older } = fixtureLedger;
+
+    noRunFact(await page('/releases/lit-ui-router/1.10.0/', older));
+    noRunFact(
+      await page(
+        '/releases/lit-ui-router/1.10.0/',
+        withRun(() => Promise.reject(new Error('no such method'))),
+      ),
+    );
+  });
+
+  it('links no run outside this repository or with an id that is not one', async () => {
+    for (const forged of [
+      { repository: 'someone/else' },
+      { run_id: '1/../../x' },
+      { run_attempt: 0 },
+    ]) {
+      noRunFact(
+        await page(
+          '/releases/lit-ui-router/1.10.0/',
+          withRun(() => Promise.resolve({ ...FIXTURE_RUN.run, ...forged })),
+        ),
+      );
+    }
+  });
+
+  it("shows a version's notes above its facts when its changelog has a section", async () => {
+    const doc = await page('/releases/lit-ui-router/1.10.0/');
+    const main = getByRole(doc.body, 'main');
+
+    const notes = getByRole(main, 'heading', {
+      level: 2,
+      name: 'Release notes',
+    });
+
+    within(main).getByRole('heading', { level: 3, name: 'Features' });
+    getByRole(main, 'group');
+
+    const github = getByText(main, 'GitHub release', { selector: 'dt' });
+
+    assert.ok(
+      notes.compareDocumentPosition(github) & notes.DOCUMENT_POSITION_FOLLOWING,
+    );
+    assert.equal(queryByText(main, 'Release notes', { selector: 'dt' }), null);
+    assert.equal(
+      hrefOf(main, 'GitHub release for lit-ui-router@1.10.0'),
+      'https://github.com/simshanith/lit-ui-router/releases/tag/lit-ui-router%401.10.0',
+    );
+  });
+
+  it('links the GitHub release as before for a version with no section', async () => {
+    const response = await serveReleases(
+      new Request(`${ORIGIN}/releases/lit-ui-router/1.10.0/`),
+      fixtureLedger,
+      NO_DIFFS,
+      () => Promise.resolve({}),
+    );
+
+    const main = getByRole(
+      parseHtml((await response?.text()) ?? '').body,
+      'main',
+    );
+
+    assert.equal(queryByRole(main, 'heading', { name: 'Release notes' }), null);
+
+    // A definition takes no accessible name from its content, so its term finds it.
+    const notes = getByText(main, 'Release notes', {
+      selector: 'dt',
+    }).nextElementSibling;
+
+    assert.ok(notes);
+    assert.equal(
+      // SAFETY: a dt's sibling in a parsed page is an HTML element.
+      hrefOf(notes as HTMLElement, 'GitHub release for lit-ui-router@1.10.0'),
+      'https://github.com/simshanith/lit-ui-router/releases/tag/lit-ui-router%401.10.0',
+    );
+  });
+
+  // A 0.x minor whose changelog section carries the breaking-change heading, built as the docs build builds it.
+  const BREAKING_NOTES = releaseNotes(
+    'ui-router-server',
+    [
+      '# Changelog',
+      '',
+      '## 0.3.0 (2026-01-02)',
+      '',
+      '### ⚠ BREAKING CHANGES',
+      '',
+      '* drop the old option',
+      '',
+      '### Features',
+      '',
+      '* add the new one',
+    ].join('\n'),
+  );
+
+  const breakingPage = async (path: string, ledger = fixtureLedger) => {
+    const response = await serveReleases(
+      new Request(`${ORIGIN}${path}`),
+      ledger,
+      NO_DIFFS,
+      (name) =>
+        Promise.resolve(name === 'ui-router-server' ? BREAKING_NOTES : {}),
+    );
+
+    return parseHtml((await response?.text()) ?? '');
+  };
+
+  it('marks a 0.x minor with a breaking change beside its version on the package page, linking the heading', async () => {
+    const doc = await breakingPage('/releases/ui-router-server/');
+
+    const release = getByRole(doc.body, 'article', {
+      name: '0.3.0 Breaking changes',
+    });
+
+    const mark = within(release).getByRole('link', {
+      name: 'Breaking changes',
+    });
+
+    const target = doc.getElementById(
+      (mark.getAttribute('href') ?? '').slice(1),
+    );
+
+    assert.ok(target && release.contains(target));
+    assert.equal(target.textContent, '⚠ BREAKING CHANGES');
+    assert.equal(
+      within(release).getByRole('heading', {
+        level: 4,
+        name: target.textContent,
+      }),
+      target,
+    );
+  });
+
+  it('marks it under the heading of its version page, linking the heading', async () => {
+    const doc = await breakingPage('/releases/ui-router-server/0.3.0/');
+    const main = getByRole(doc.body, 'main');
+
+    const notice = getAllByRole(main, 'note').find((note) =>
+      /^\s*Breaking\b/.test(note.textContent),
+    );
+
+    assert.ok(notice);
+    assert.equal(
+      getByRole(main, 'heading', { level: 3, name: '⚠ BREAKING CHANGES' }).id,
+      hrefOf(notice, 'breaking changes')?.slice(1),
+    );
+  });
+
+  it('leaves a version without a breaking change, or without a section, unmarked', async () => {
+    for (const path of [
+      '/releases/lit-ui-router/',
+      '/releases/lit-ui-router/?prereleases=show',
+      '/releases/lit-ui-router/1.10.0/',
+      '/releases/lit-ui-router/1.9.0/',
+    ]) {
+      const main = getByRole((await page(path)).body, 'main');
+
+      assert.equal(queryByText(main, /breaking/i), null, path);
+    }
+
+    // The same package and version, its changelog without the section.
+    const bare = getByRole(
+      (await page('/releases/ui-router-server/0.3.0/')).body,
+      'main',
+    );
+
+    assert.equal(queryByText(bare, /breaking/i), null);
+    assert.equal(queryByRole(bare, 'note'), null);
+  });
+
+  it('shows the install command pinned to the exact version, a prerelease included', async () => {
+    for (const version of ['1.10.0', '1.11.0-rc.0']) {
+      const doc = await page(`/releases/lit-ui-router/${version}/`);
+
+      assert.equal(
+        getByText(doc.body, 'Install', { selector: 'dt' }).nextElementSibling
+          ?.textContent,
+        `npm install lit-ui-router@${version}`,
+      );
+    }
+  });
+
+  it("shows a deprecated version's install command under its deprecation", async () => {
+    const doc = await page('/releases/lit-ui-router/1.9.0/');
+    const install = getByText(doc.body, 'Install', { selector: 'dt' });
+
+    assert.equal(
+      install.previousElementSibling?.previousElementSibling?.textContent,
+      'Deprecated',
+    );
+  });
+
+  it('shows no install command for a version npm lacks', async () => {
+    const [base] = FIXTURE_ROWS;
+    assert.ok(base);
+
+    const ledger: LedgerReader = {
+      ...fixtureLedger,
+      versions: () => Promise.resolve([{ ...base, npm_integrity: null }]),
+    };
+
+    const doc = await page(`/releases/lit-ui-router/${base.version}/`, ledger);
+
+    getByText(doc.body, 'Not published', { selector: 'dd' });
+    assert.equal(queryByText(doc.body, 'Install', { selector: 'dt' }), null);
+  });
+
+  it('shows no notes for a prerelease', async () => {
+    const doc = await page('/releases/lit-ui-router/1.11.0-rc.0/');
+
+    assert.equal(
+      queryByRole(doc.body, 'heading', { name: 'Release notes' }),
+      null,
+    );
+    assert.equal(
+      getByText(doc.body, 'Release notes', {
+        selector: 'dt',
+      }).nextElementSibling?.textContent?.trim(),
+      'None recorded',
+    );
+  });
+
+  const tagLabels = (item: HTMLElement) =>
+    within(item)
+      .queryAllByText('npm dist-tag')
+      .map((label) => label.parentElement?.textContent);
+
+  it('labels each tagged version with its dist-tags', async () => {
+    const doc = await page('/releases/lit-ui-router/?prereleases=show');
+    const main = getByRole(doc.body, 'main');
+
+    assert.deepEqual(tagLabels(main), [
+      'npm dist-tag next',
+      'npm dist-tag latest',
+    ]);
+    assert.deepEqual(
+      tagLabels(getByRole(main, 'article', { name: '1.10.0' })),
+      ['npm dist-tag latest'],
+    );
+    assert.deepEqual(
+      tagLabels(
+        getAllByRole(main, 'listitem').find(
+          ({ id }) => id === 'v1.11.0-rc.0',
+        ) ?? main,
+      ),
+      ['npm dist-tag next'],
+    );
+  });
+
+  it('lists a version with several dist-tags latest first', async () => {
+    const doc = await page('/releases/lit-ui-router/', {
+      ...fixtureLedger,
+      distTags: (name) =>
+        Promise.resolve(
+          ['stable', 'latest', 'lts'].map((tag) => ({
+            name,
+            tag,
+            version: '1.10.0',
+            updated_at: '2026-01-01T00:00:00.000Z',
+          })),
+        ),
+    });
+
+    assert.deepEqual(tagLabels(getByRole(doc.body, 'main')), [
+      'npm dist-tag latest',
+      'npm dist-tag lts',
+      'npm dist-tag stable',
+    ]);
+  });
+
+  it('renders the package page without labels while the ledger cannot list dist-tags', async () => {
+    const response = await serve('/releases/lit-ui-router/', undefined, {
+      ...fixtureLedger,
+      distTags: () => Promise.reject(new TypeError('no such method')),
+    });
+
+    assert.equal(response?.status, 200);
+
+    const main = getByRole(
+      parseHtml((await response?.text()) ?? '').body,
+      'main',
+    );
+
+    getByRole(main, 'article', { name: '1.10.0' });
+    assert.deepEqual(tagLabels(main), []);
+  });
+
+  it('reads the dist-tags only for the package page', async () => {
+    const reads: string[] = [];
+
+    for (const path of [
+      '/releases/',
+      '/releases/lit-ui-router/',
+      '/releases/lit-ui-router/1.10.0/',
+      '/releases/lit-ui-router/next',
+      `${FILES}/1.9.0...1.10.0/`,
+    ])
+      await serve(path, undefined, {
+        ...fixtureLedger,
+        distTags: (name) => {
+          reads.push(name);
+
+          return fixtureLedger.distTags(name);
+        },
+      });
+
+    assert.deepEqual(reads, ['lit-ui-router']);
+  });
+
+  it('reads notes only for the package, version and compare pages', async () => {
+    const reads: string[] = [];
+
+    const counting = (name: string) => {
+      reads.push(name);
+
+      return fixtureNotes(name);
+    };
+
+    for (const path of [
+      '/releases/',
+      '/releases/lit-ui-router/',
+      '/releases/lit-ui-router/1.10.0/',
+      `${FILES}/1.9.0...1.10.0/`,
+      '/releases/lit-ui-router/diff?from=1.9.0&to=1.10.0',
+      `${FILES}/1.9.0...1.10.0/${LAYOUT}/index.json`,
+    ])
+      await serveReleases(
+        new Request(`${ORIGIN}${path}`),
+        fixtureLedger,
+        NO_DIFFS,
+        counting,
+      );
+
+    assert.deepEqual(reads, Array(3).fill('lit-ui-router'));
   });
 
   it('reads the versions once for a version page and its diff', async () => {
@@ -1149,8 +2500,11 @@ describe('the version page navigation', () => {
       note.textContent?.replace(/\s+/g, ' ').trim(),
     );
 
-  // Rows of a package the catalog lacks, with no `latest` tag.
-  const uncataloged = (versions: readonly string[]): LedgerReader => {
+  // Rows of one package, with no `latest` tag.
+  const ledgerOf = (
+    name: string,
+    versions: readonly string[],
+  ): LedgerReader => {
     const [base] = FIXTURE_ROWS;
     assert.ok(base);
 
@@ -1159,14 +2513,14 @@ describe('the version page navigation', () => {
       tagged: () => Promise.resolve(null),
       versions: () =>
         Promise.resolve(
-          versions.map((version) => ({
-            ...base,
-            name: 'a-new-package',
-            version,
-          })),
+          versions.map((version) => ({ ...base, name, version })),
         ),
     };
   };
+
+  // Rows of a package the catalog lacks.
+  const uncataloged = (versions: readonly string[]): LedgerReader =>
+    ledgerOf('a-new-package', versions);
 
   it('links both neighbours of a stable version in the middle, and the latest', async () => {
     const doc = await page('/releases/lit-ui-router/1.9.0/');
@@ -1297,6 +2651,54 @@ describe('the version page navigation', () => {
     ]);
   });
 
+  const hrefOf = (container: HTMLElement, name: string) =>
+    getByRole(container, 'link', { name }).getAttribute('href');
+
+  // A paragraph has no accessible name, so its link finds it.
+  const sentenceOf = (link: HTMLElement) =>
+    link.parentElement?.textContent?.replace(/\s+/g, ' ').trim();
+
+  it("links a package's docs page from its releases page, beside its npm page", async () => {
+    const doc = await page('/releases/lit-ui-router/');
+
+    const link = getByRole(getByRole(doc.body, 'main'), 'link', {
+      name: 'lit-ui-router package page',
+    });
+
+    assert.equal(link.getAttribute('href'), '/packages/lit-ui-router');
+    assert.equal(
+      sentenceOf(link),
+      'Its docs start at the lit-ui-router package page, and its npm page is lit-ui-router on npm.',
+    );
+  });
+
+  it('links only the npm page from the releases page of a package the catalog lacks', async () => {
+    const doc = await page('/releases/a-new-package/', uncataloged(['0.2.0']));
+    const main = getByRole(doc.body, 'main');
+
+    getByRole(main, 'heading', { level: 1, name: 'a-new-package' });
+    assert.equal(queryByRole(main, 'link', { name: /package page$/i }), null);
+    assert.equal(
+      sentenceOf(getByRole(main, 'link', { name: 'a-new-package on npm' })),
+      'Its npm page is a-new-package on npm.',
+    );
+  });
+
+  it('links a docs page that exists, for every package the catalog lists', async () => {
+    const site = join(import.meta.dirname, '../..');
+
+    for (const { name } of PACKAGES) {
+      const ledger = ledgerOf(name, ['1.0.0']);
+      const releases = await page(`/releases/${name}/`, ledger);
+      const version = await page(`/releases/${name}/1.0.0/`, ledger);
+
+      const href = hrefOf(releases.body, `${name} package page`);
+
+      assert.ok(href && existsSync(join(site, `${href}.md`)), name);
+      assert.equal(hrefOf(version.body, 'Package page'), href);
+    }
+  });
+
   it('gives each fact a stable id, unique on the page', async () => {
     for (const version of ['1.9.0', '1.10.0', '1.11.0-rc.0']) {
       const doc = await page(`/releases/lit-ui-router/${version}/`);
@@ -1315,7 +2717,9 @@ describe('the version page navigation', () => {
     assert.deepEqual(termIds, [
       'status',
       'npm',
+      'integrity',
       'deprecated',
+      'install',
       'tag',
       'diff',
       'files',

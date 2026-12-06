@@ -220,6 +220,21 @@ These run in the `release signals (npm)` job. A separate `release signals (cloud
 job posts the `workers-builds (triggers)` and `pages-deploy (altitude-atlas)` check runs
 ([`www/DEPLOY.md`](../www/DEPLOY.md)), so a failure in one job never skips the other.
 
+On the post-publish dispatch, Publish to NPM passes the new release as the
+`release` input. npm's dist-tags lag a publish by minutes, and its tarball
+downloads can lag the dist-tags, so `published-diff` first waits until a
+dist-tag points at that version and at the workspace version of every other
+package already on npm, and until a `HEAD` on each listed version's tarball
+responds. It re-reads with the release ledger's policy, exponential and
+jittered with a capped delay: reads come at most 30 seconds apart, for about
+five minutes, unless npm rate-limits a read and names a longer wait. Each
+post-publish run thus covers the whole batch of releases, and a bump whose
+publish is still running or failed holds that run for the whole wait. Once
+the wait runs out, the run fails naming each version npm lists but still
+doesn't serve; otherwise it warns with each version npm still doesn't list
+and compares against what npm lists. A push to `main` cancels a waiting run, and the push's own run does not
+wait, so its verdict can be stale until the next run.
+
 The cloudflare job also posts the `release-ledger` check run. It reads the
 release ledger's `GET /ledger` with its OIDC id-token
 ([`www/release-ledger.lit-ui-router.dev`](../www/release-ledger.lit-ui-router.dev/README.md))
@@ -342,6 +357,12 @@ these check runs.
    - Check Actions for publish-npm workflow
    - Verify on [npmjs.com/package/lit-ui-router](https://www.npmjs.com/package/lit-ui-router)
    - Check GitHub Releases page
+
+5. **Refresh the frozen 1.x docs, once per release round:**
+   - When the last package of the round has published, rebuild and redeploy
+     the `/v1/` snapshot from that release's tag
+     ([DEPLOY: Frozen 1.x docs](../www/DEPLOY.md#frozen-1x-docs-at-v1)).
+     Nothing automates or checks this step
 
 ### Prerelease / Custom Version
 
@@ -577,6 +598,9 @@ which refuses a manifest that disagrees with its lock.
   would list reached `main` after the notes were rendered and before the
   release commit, and the release PR's check last ran before it landed. The
   version is tagged and unpublished; the maintainer decides how to recover.
+  `no <version> section with a notes-through marker`: the marker line under
+  the version's heading was removed or edited. Restore it from the release
+  commit.
 
 ### Fork PRs not running CI
 
@@ -618,10 +642,10 @@ A package's range is the commits that touched its directory, plus commits to
 (`tools/release-config/src/catalog-commits.ts`).
 
 The changelog lists its commit types explicitly, with the `conventionalcommits`
-preset's section names. A package range made only of unlisted types renders
-empty, and release-it silently falls back to a flat repo-wide git log; a range
-mixing listed and unlisted types silently omits the unlisted commits. Preview
-with `pnpm --silent changelog` before a bump.
+preset's section names. A package range made only of unlisted types opens
+with the no-commits line described under [Release notes](#release-notes); a
+range mixing listed and unlisted types silently omits the unlisted commits.
+Preview with `pnpm --silent changelog` before a bump.
 
 It is code rather than JSON because `conventional-changelog-writer` 9 takes
 template partials as functions.
@@ -633,13 +657,15 @@ A stable release's notes live in its package's `CHANGELOG.md`, one
 ([file contract](../tools/changelog/README.md#file-contract)). The bump
 renders them and writes the section, dated the bump day in UTC, from
 release-it's `after:bump` hook, so it lands in the release commit (`bumpArgs`
-in `tools/release/src/steps/release-it.core.ts`). The release commit and PR
-body name that section and end with a `Notes-Through: <sha>` trailer: the
-commit the release branch was cut from, where the notes were rendered. The
-publish passes `--github.releaseNotes` a command that prints the section
-(`tools/changelog/src/extract.ts`), so the GitHub release body is the section
-as merged. To change the notes, edit the section on the release branch before
-merging.
+in `tools/release/src/steps/release-it.core.ts`). The section opens with a
+`<!-- notes-through: <sha> -->` marker naming the commit the release branch
+was cut from, where the notes were rendered; the release commit and PR body
+name the section. The marker rides in the file rather than the commit message
+because a squash merge from some clients drops the commit body. The publish
+passes `--github.releaseNotes` a command that prints the section without its
+marker (`tools/changelog/src/extract.ts`), so the GitHub release body is the
+section as merged. To change the notes, edit the section on the release branch
+before merging, leaving the marker line in place.
 
 #### Correcting published notes
 
@@ -696,6 +722,13 @@ The writer's `finalizeContext` and `footerPartial`
   `Also touched this package (N)` list, each revert pair annotated. When
   nothing else remains, the body opens with `No changes to this package's
   published code.`
+- A range with no commits to list (none left after the path and type
+  filters, as when only built output drifted, or only types the notes leave
+  out) opens with `No commits to list for this package in this release.` The notes never
+  render empty, since release-it would fall back to an unfiltered repo-wide
+  `git log`. The generator can't tell why the release is owed, and a hidden
+  type such as a `chore(deps)` bump can still change what ships, so name the
+  cause on the release branch from the published diff.
 - Peer changes come from the manifests (`peer-changes.ts`): the previous
   release tag's manifest and the manifest about to publish, each with its
   `catalog:` specs resolved through that revision's catalogs. A narrowed
@@ -723,14 +756,18 @@ too. Without `releaseVersion`, the links are left out.
 
 A commit that lands on `main` after the bump rendered the notes and before
 the release PR merges would ship in the tarball without appearing in any
-notes. `tools/release/src/checks/check-notes-through.ts` fails when
-`<Notes-Through>..<tip>` holds a commit the notes would list: one in the
+notes. `tools/release/src/checks/check-notes-through.ts` reads the sha from
+the version's section marker at the commit being checked and fails when
+`<sha>..<tip>` holds a commit the notes would list: one in the
 notes' path (`gitRawCommitsOpts.path`), of a listed type, breaking, a git
 revert or carrying a `release-as:` line, and not skipped as an unconsumed
 catalog change. Scopes are not consulted, since the notes list a foreign-scope
 commit too, in `Also touched this package`. A test, chore or CI commit that is
-none of those never trips it, and since it reads only commits, hand edits to
-the section never do either. It runs twice:
+none of those never trips it, and since `CHANGELOG.md` is outside the notes'
+path, hand edits to the section never do either. The commit that wrote the
+marker line, found by `git log -S`, is left out of the range, so a release
+commit with a listed header (a squash title, say) does not trip it. It runs
+twice:
 
 - On release PRs (the `release` label), as the last step of
   `build_and_test / run`, against the base branch's tip
@@ -738,7 +775,10 @@ the section never do either. It runs twice:
 - In the publish driver, against the tagged commit, before anything is
   published.
 
-A stable release commit without the trailer fails it. On a release PR, the
+A section bumped before the marker existed has none; the check then falls
+back to the newest commit that changed `CHANGELOG.md` and carries a
+`Notes-Through: <sha>` trailer, the form those bumps wrote into the release
+commit. A stable section with neither fails it. On a release PR, the
 remedy is to close the PR, delete its branch and run the bump again, which
 renders the notes through the new tip; carry over any hand edits to the
 section.

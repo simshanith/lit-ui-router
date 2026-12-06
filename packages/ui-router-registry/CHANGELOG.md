@@ -1,6 +1,81 @@
 # Changelog
 
-Prereleases and canaries are not listed here; see [all releases on GitHub](https://github.com/simshanith/lit-ui-router/releases?q=ui-router-registry%40&expanded=true).
+Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
+
+## 0.6.0 (2026-12-06)
+
+<!-- notes-through: 872ab9a1fc7cb470a36130c8274f99c243285dad -->
+
+### Features
+
+* **ui-router-registry:** infer params from a urlPattern() url's literal ([#2591](https://github.com/simshanith/lit-ui-router/issues/2591)) ([3b323cb](https://github.com/simshanith/lit-ui-router/commit/3b323cbcce2aa2846c4ed03fcf0b1170742c61a5)), references [#2274](https://github.com/simshanith/lit-ui-router/issues/2274) [#2577](https://github.com/simshanith/lit-ui-router/issues/2577)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.6.0/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.5.0...0.6.0/)
+
+## 0.5.0 (2026-11-30)
+
+<!-- notes-through: 4b155c8f9b32163b0a65682720b7310b1f8a6eab -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** a param whose default is a function returning null now
+  reads back, and takes, null as core does.
+* **ui-router-registry:** ResolvedParamsOf (and the reactive packages' narrowed
+  snapshot.params) for a state that redeclares an ancestor's param now types it
+  as the state's own declaration instead of the intersection of all of them.
+* **ui-router-registry:** a query param in core's auto array mode (its name does
+  not end in `[]` and its config does not set `array` to `true` or `false`) now
+  takes one value or an array. One declared `array: 'auto'` reads back as one
+  value or an array, as core returns it, so code that read it as a single value
+  has to narrow. ([#2472](https://github.com/simshanith/lit-ui-router/issues/2472))
+* **ui-router-registry:** an array path param whose type matches an empty url
+  segment (untyped, or `string`, `path`, `json`, `any`, `query` or `hash`) now
+  reads back as an array or `undefined`, unless a default fills it in. A default
+  that is, or returns, `undefined` counts as no default, so a query param with
+  one is optional to read. ([#2421](https://github.com/simshanith/lit-ui-router/issues/2421))
+
+### Features
+
+* **ui-router-registry:** type auto-mode query params as a value or an array ([#2472](https://github.com/simshanith/lit-ui-router/issues/2472)) ([9c12f3b](https://github.com/simshanith/lit-ui-router/commit/9c12f3b983d574bf2f5a203cb57e410f49669475)), closes [#2392](https://github.com/simshanith/lit-ui-router/issues/2392)
+
+### Bug Fixes
+
+* **ui-router-registry:** read a redeclared param back as its nearest declaration ([#2481](https://github.com/simshanith/lit-ui-router/issues/2481)) ([4b155c8](https://github.com/simshanith/lit-ui-router/commit/4b155c8f9b32163b0a65682720b7310b1f8a6eab)), closes [#2475](https://github.com/simshanith/lit-ui-router/issues/2475)
+* **ui-router-registry:** type an empty array path param as undefined on read-back ([#2421](https://github.com/simshanith/lit-ui-router/issues/2421)) ([4e5a730](https://github.com/simshanith/lit-ui-router/commit/4e5a7309d46322591edf15076da8eae9cd807f8d))
+* **ui-router-registry:** type null for a default function that returns null ([#2478](https://github.com/simshanith/lit-ui-router/issues/2478)) ([cff3737](https://github.com/simshanith/lit-ui-router/commit/cff3737a1e9d798b7c66e07ddbe1a7ceb10594e4))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **www:** build the ui-router-registry page from its README ([#2374](https://github.com/simshanith/lit-ui-router/pull/2374))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.5.0/) · [Diff from 0.4.2](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.4.2...0.5.0/)
+
+## 0.4.2 (2026-11-22)
+
+### Bug Fixes
+
+* **ui-router-registry:** read url params the way core's UrlMatcher does ([#2361](https://github.com/simshanith/lit-ui-router/issues/2361)) ([d8fad4b](https://github.com/simshanith/lit-ui-router/commit/d8fad4b8967fcf6204b5ecdccedbb46123172022))
+
+  `ParamsOf` keys change wherever the old scanner misread a url, so code that compiled against the wrong keys can stop compiling:
+
+  - a catch-all `*path` param is now a key, and required in `go()`;
+  - params inside a segment (`/item-:itemId`, `/raw/{rest:[^/]*}`) are now keys, and required;
+  - `:docId.json` yields `docId` instead of `docId.json`, and `{from}-{to}` yields `from` and `to`;
+  - in a query, `?b=c` yields `b` and `c`, and `?:page` yields `page`;
+  - `{n: int}` types `n` as `number` instead of `string`.
+
+* **ui-router-registry:** type array params as arrays ([#2358](https://github.com/simshanith/lit-ui-router/issues/2358)) ([1ae8af3](https://github.com/simshanith/lit-ui-router/commit/1ae8af33714b9714fbd4c1130cddc7895541c191)), closes [#2361](https://github.com/simshanith/lit-ui-router/issues/2361)
+
+  A param declared `array: true`, or a `name[]` id whose config leaves `array` unset, now reads back as an array (`T[]`) instead of `T`, so code that read it as a single value stops compiling. `go()`, `href()` and sref params take one value or an array, readonly arrays included.
+
+### Documentation
+
+* add plain-language opening sentences to package pages and READMEs ([#2315](https://github.com/simshanith/lit-ui-router/issues/2315)) ([7e298d1](https://github.com/simshanith/lit-ui-router/commit/7e298d119ce5acc6678a58bb83bfc49f820964e0))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.4.2/) · [Diff from 0.4.1](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.4.1...0.4.2/)
 
 ## 0.4.1 (2026-11-13)
 

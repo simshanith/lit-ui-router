@@ -6,16 +6,22 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import { mounts as appMounts } from 'sample-app-routes';
 import { createServerRouter } from 'ui-router-server';
 import * as v from 'valibot';
-import { createMarkdownRenderer, type MarkdownRenderer } from 'vitepress';
+import {
+  createMarkdownRenderer,
+  type MarkdownEnv,
+  type MarkdownRenderer,
+} from 'vitepress';
 
 import { PACKAGES } from '../catalog/packages.ts';
 import { REDIRECTS } from '../catalog/redirects.ts';
 import { mounts as releaseMounts } from '../worker/releases/routes.ts';
 import { matchRedirect, redirectLines } from './redirects.ts';
 import { surfaceOf } from './surfaces.ts';
+import { TOUR_LANDMARK } from './theme/components/features-tour-states.ts';
+import { SITE_ORIGIN } from './versions.ts';
 
 /** The origin package READMEs, manifests and doc comments link. */
-export const ORIGIN = 'https://lit-ui-router.dev';
+export const ORIGIN = SITE_ORIGIN;
 
 const SITE = join(import.meta.dirname, '..');
 
@@ -155,11 +161,15 @@ const pageSource = (path: string): string | undefined => {
   return candidates.find(exactFile);
 };
 
+/** The ids a page's components render, which its Markdown source has no heading for. */
+export const COMPONENT_ANCHORS: ReadonlyMap<string, readonly string[]> =
+  new Map([['index.md', [TOUR_LANDMARK]]]);
+
 let renderer: Promise<MarkdownRenderer> | undefined;
 
 const anchorCache = new Map<string, Set<string>>();
 
-/** The heading ids VitePress gives a page source. */
+/** The heading ids VitePress gives a page source, and the ids its components render. */
 async function anchors(source: string): Promise<Set<string>> {
   const cached = anchorCache.get(source);
 
@@ -167,18 +177,27 @@ async function anchors(source: string): Promise<Set<string>> {
 
   renderer ??= createMarkdownRenderer(SITE);
 
-  const tokens = (await renderer).parse(
-    readFileSync(join(SITE, source), 'utf8'),
-    {},
-  );
+  const md = await renderer;
 
-  const ids = new Set(
-    tokens.flatMap((token) => {
+  const env: MarkdownEnv = {
+    path: join(SITE, source),
+    relativePath: source,
+    cleanUrls: true,
+  };
+
+  // Rendering expands the page's includes into env.src: a README-sourced page's headings are in its README.
+  await md.renderAsync(readFileSync(join(SITE, source), 'utf8'), env);
+
+  const tokens = md.parse(env.src ?? '', {});
+
+  const ids = new Set([
+    ...(COMPONENT_ANCHORS.get(source) ?? []),
+    ...tokens.flatMap((token) => {
       const id = token.type === 'heading_open' && token.attrGet('id');
 
       return id ? [id] : [];
     }),
-  );
+  ]);
 
   anchorCache.set(source, ids);
 
@@ -200,7 +219,7 @@ async function workerProblem(path: string): Promise<string | undefined> {
     : undefined;
 }
 
-/** Why a page path is no page: no source, or no heading for its fragment. */
+/** Why a page path is no page: no source, or no heading or component id for its fragment. */
 async function pageProblem(
   path: string,
   fragment: string,

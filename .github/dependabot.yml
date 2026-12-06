@@ -24,6 +24,10 @@ updates:
       # cf pins @cloudflare/config exactly; bumped apart they split and fail check:single-version, so bump both manually
       - dependency-name: 'cf'
       - dependency-name: '@cloudflare/config'
+      # the knip>oxc-parser override and the oxc-project-runtime alias move with these, and dependabot edits neither, so bump all five manually
+      - dependency-name: 'oxc-parser'
+      - dependency-name: 'oxc-minify'
+      - dependency-name: 'oxc-transform'
       # each release pins a Playwright minor, so it moves with playwright (repo-checks playwright-cli-pin.test.ts)
       - dependency-name: '@playwright/cli'
       # a Playwright minor needs the @playwright/cli release built against it, so minors move by hand; patches stay in range
@@ -36,7 +40,7 @@ updates:
       # vite pins rolldown to a tilde range, so a rolldown minor waits for the vite release that adopts it
       - dependency-name: 'rolldown'
         update-types: ['version-update:semver-minor']
-      # postcss-lit hands its babel 7 AST to postcss-lit-html, so babel 8 waits for a postcss-lit release on it
+      # postcss-lit hands its babel 7 AST to @tools/postcss-lit-html, so babel 8 waits for a postcss-lit release on it
       - dependency-name: '@babel/parser'
         update-types: ['version-update:semver-major']
       - dependency-name: '@babel/types'
@@ -44,6 +48,11 @@ updates:
       # typedoc and vitepress-plugin-llms pin markdown-it 14; md-content-mapper moves with them
       - dependency-name: 'markdown-it'
         update-types: ['version-update:semver-major']
+      # distilled peers effect ~4.1.7, so effect and @effect/sql-d1 minors wait for a distilled release that admits them
+      - dependency-name: 'effect'
+        update-types: ['version-update:semver-minor']
+      - dependency-name: '@effect/sql-d1'
+        update-types: ['version-update:semver-minor']
     commit-message:
       prefix: 'chore'
       include: 'scope'

@@ -13,11 +13,12 @@ import {
   compileRedirects,
   compileRoutes,
   evaluateRedirects,
+  execRoute,
+  formatRoute,
   matchRoute,
 } from '../src/redirects.ts';
 import type { RedirectTable, RouteDeclaration } from '../src/redirects.ts';
 import { createHeadlessRouter, onceSettled } from '../src/simulate.ts';
-import { exec, format } from '../src/url-matcher.ts';
 
 describe('compileRoutes', () => {
   it('appends nested urls along dotted names and merges params rootward', () => {
@@ -31,7 +32,7 @@ describe('compileRoutes', () => {
       compiled.map((route) => route.pattern),
       ['/contacts', '/contacts/:contactId', '/contacts/:contactId/edit'],
     );
-    assert.deepEqual(exec(compiled[1].matcher, '/contacts/3'), {
+    assert.deepEqual(execRoute(compiled[1], '/contacts/3'), {
       contactId: '3',
     });
   });
@@ -47,6 +48,29 @@ describe('compileRoutes', () => {
       ['app.home'],
     );
     assert.equal(compiled[0].pattern, '/home');
+  });
+
+  it('skips an abstract state but prefixes its descendants with its url and params', () => {
+    const compiled = compileRoutes([
+      {
+        name: 'mission',
+        url: '/mission/{id:int}',
+        abstract: true,
+        params: { id: 7 },
+      },
+      { name: 'mission.log', url: '/log' },
+    ]);
+
+    assert.deepEqual(
+      compiled.map((route) => [route.name, route.pattern]),
+      [['mission.log', '/mission/{id:int}/log']],
+    );
+    assert.equal(matchRoute(compiled, '/mission/3'), null);
+    assert.deepEqual(matchRoute(compiled, '/mission/3/log'), {
+      state: 'mission.log',
+      params: { id: 3 },
+    });
+    assert.equal(formatRoute(compiled[0], {}), '/mission/7/log');
   });
 
   it('nests under an ancestor with search params, splicing paths before the search part', () => {
@@ -144,7 +168,7 @@ describe('compileRoutes: parent', () => {
     );
   });
 
-  it('lets a descendant param declaration win over an ancestor one', () => {
+  it("keeps an ancestor url param's own declaration when a descendant redeclares it", () => {
     const appParams = Object.freeze({ lang: 'en' });
 
     const [, child] = compileRoutes([
@@ -152,8 +176,31 @@ describe('compileRoutes: parent', () => {
       { name: 'app.docs', url: '/docs', params: { lang: 'fr' } },
     ]);
 
-    assert.equal(format(child.matcher, {}), '/fr/docs');
+    assert.equal(formatRoute(child, {}), '/en/docs');
     assert.deepEqual(appParams, { lang: 'en' });
+  });
+
+  it('leaves an ancestor url param unconfigured when only a descendant declares it', () => {
+    const [, child] = compileRoutes([
+      { name: 'app', url: '/:lang' },
+      { name: 'app.docs', url: '/docs', params: { lang: 'fr' } },
+    ]);
+
+    assert.equal(formatRoute(child, {}), null);
+    assert.equal(formatRoute(child, { lang: 'de' }), '/de/docs');
+  });
+
+  it("configures a descendant url param from the descendant, not an ancestor's non-url param", () => {
+    const [, child] = compileRoutes([
+      { name: 'a', url: '/a', params: { x: '1' } },
+      { name: 'a.b', url: '/b/:x' },
+    ]);
+
+    assert.equal(formatRoute(child, {}), null);
+    assert.deepEqual(matchRoute([child], '/a/b/2'), {
+      state: 'a.b',
+      params: { x: '2' },
+    });
   });
 
   it('merges params across a parent: link', () => {
@@ -171,12 +218,12 @@ describe('compileRoutes: parent', () => {
       },
     ]);
 
-    assert.deepEqual(exec(help.matcher, '/contacts/vip/help/search'), {
+    assert.deepEqual(execRoute(help, '/contacts/vip/help/search'), {
       section: 'vip',
       topic: 'search',
     });
     assert.equal(
-      format(help.matcher, { section: 'all', topic: 'intro' }),
+      formatRoute(help, { section: 'all', topic: 'intro' }),
       '/contacts/all/help/intro',
     );
   });
@@ -288,9 +335,9 @@ describe('differential: core href vs matcher, along parent', () => {
 
       assert.equal(rule.state.name, route.name, href);
       // SAFETY: the loop skipped url-less fixtures, so compileRoutes emitted this name.
-      const { matcher } = compiled.find(({ name }) => name === route.name)!;
+      const own = compiled.find(({ name }) => name === route.name)!;
 
-      assert.equal(format(matcher, params), href);
+      assert.equal(formatRoute(own, params), href);
     });
   }
 });

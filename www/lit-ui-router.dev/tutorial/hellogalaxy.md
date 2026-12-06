@@ -6,18 +6,24 @@ type: tutorial
 
 # Hello Galaxy
 
-Building on [Hello Solar System](./hellosolarsystem), this tutorial introduces **nested states** and **nested ui-views**. We'll zoom out to the Milky Way and build a star catalog — ten real stars with spectral class, constellation, distance, and magnitude — in a master-detail layout where the list stays visible. And since we're out here anyway, a sibling state renders a 3D astronaut.
+Building on [Hello Solar System](./hellosolarsystem), this tutorial introduces **nested states** and **nested ui-views**. We'll zoom out to the Milky Way and build a star catalog — ten real stars with spectral class, constellation, distance, and magnitude — in a list/detail layout where the list stays visible. And since we're out here anyway, a sibling state renders a 3D astronaut.
 
 ## Live Demo
 
 <LiveExample name="hellogalaxy" />
+
+To run this step locally, copy this example with [tiged](https://github.com/tiged/tiged), then run `npm install` and `npm run dev` in `my-app`:
+
+```bash
+npx tiged simshanith/lit-ui-router/examples/hellogalaxy my-app
+```
 
 ## What We're Building
 
 A three-level state tree:
 
 - `galaxy` — a parent shell with section navigation and its own nested `<ui-view>`
-- `galaxy.stars` — a master-detail star list; the catalog loads via an async resolve
+- `galaxy.stars` — a list/detail star list; the catalog loads via an async resolve
 - `galaxy.stars.star` — a detail panel for the selected star, at `/:starId`, rendered in a second nested `<ui-view>`
 - `galaxy.astronaut` — a sibling of `galaxy.stars` that renders the Smithsonian's 3D scan of Neil Armstrong's spacesuit with [`@google/model-viewer`](https://modelviewer.dev/)
 
@@ -27,7 +33,7 @@ A three-level state tree:
 
 ### Parent-Child Relationships
 
-In UI Router, states form parent-child relationships using dot notation:
+In UI-Router, states form parent-child relationships using dot notation:
 
 ```typescript
 // Parent shell state; owns the section nav and a nested <ui-view>
@@ -88,14 +94,6 @@ The `galaxy` state's component is a shell: section navigation plus a `<ui-view>`
 ```typescript
 @customElement('galaxy-shell')
 class GalaxyShellComponent extends LitElement {
-  @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this.uiViewProps = props;
-  }
-
   render() {
     return html`
       <nav aria-label="Hello Galaxy">
@@ -128,15 +126,10 @@ The `galaxy.stars` component splits into a list column and a detail panel. The d
 @customElement('stars-container')
 class StarsContainerComponent extends LitElement {
   @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this.uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ stars: Star[] }>;
 
   get stars(): Star[] {
-    return this.uiViewProps.resolves!.stars;
+    return this.uiViewProps?.resolves.stars ?? [];
   }
 
   render() {
@@ -270,19 +263,11 @@ Like Hello Solar System's `:planetId`, the `:starId` parameter is a string slug 
 
 ## A Sibling State: the Astronaut
 
-Nested views aren't just for master-detail. `galaxy.astronaut` is a _sibling_ of `galaxy.stars`: activating it swaps the entire stars UI out of the shell's `<ui-view>` and renders a 3D model instead — the Smithsonian's high-resolution scan of Neil Armstrong's Apollo 11 spacesuit, displayed with the `<model-viewer>` web component:
+Nested views aren't just for list/detail layouts. `galaxy.astronaut` is a _sibling_ of `galaxy.stars`: activating it swaps the entire stars UI out of the shell's `<ui-view>` and renders a 3D model instead — the Smithsonian's high-resolution scan of Neil Armstrong's Apollo 11 spacesuit, displayed with the `<model-viewer>` web component:
 
 ```typescript
 @customElement('astronaut-detail')
 class AstronautDetailComponent extends LitElement {
-  @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this.uiViewProps = props;
-  }
-
   render() {
     return html`
       <h2>Someone is exploring out here too</h2>
@@ -335,15 +320,21 @@ Note the resolve: instead of a top-level `import '@google/model-viewer'`, the st
 
 ## Router Setup
 
-As in Hello Solar System, the router logs each transition to the browser console, and the [UI Router visualizer](https://github.com/ui-router/visualizer) loads only when the page url has `?visualizer`, before the `#`. Try it on the <a href="/examples/hellogalaxy/?visualizer" target="_self">running example</a>.
+As in Hello Solar System, the router logs each transition to the browser console, and the [`ui-router-devtools`](/packages/ui-router-devtools) panel loads only when the page url has `?devtools`, before the `#`. Try it on the <a href="/examples/hellogalaxy/?devtools" target="_self">running example</a>.
 
 ```typescript
 const router = new UIRouterLit();
 router.plugin(hashLocationPlugin);
 router.trace.enable('TRANSITION');
-if (new URLSearchParams(location.search).has('visualizer')) {
-  void import('@uirouter/visualizer').then(({ Visualizer }) =>
-    router.plugin(Visualizer),
+if (new URLSearchParams(location.search).has('devtools')) {
+  void Promise.all([
+    import('ui-router-devtools/plugin'),
+    import('ui-router-devtools/lit-ui-router'),
+  ]).then(([{ DevtoolsPlugin }, { litViewLocator }]) =>
+    router.plugin(DevtoolsPlugin, {
+      timeResolves: true,
+      viewLocator: litViewLocator,
+    }),
   );
 }
 router.stateRegistry.register(galaxyState);
@@ -406,10 +397,17 @@ You've now learned the core concepts of lit-ui-router:
 
 ## What's Next?
 
-Explore the <a href="/app" target="_self">Sample App</a> to see a more complete example with:
+The tutorial uses hash URLs (`/#/galaxy/stars`) so each example works on any static host. When you move on to a real application, continue into the [Guides](/guides/):
 
-- Authentication and protected routes
-- Lazy-loaded states (see [Routed Components](/guides/routed-components#lazy-loading-a-route-s-element))
-- Sticky states and deep state redirect
-- Complex view targeting
-- And more!
+- [Location Plugins](/guides/location-plugins) — switch from hash URLs to real paths with `pushState` or the Navigation API
+- [Unmatched URLs (404)](/guides/unmatched-urls) — route unknown URLs to a 404 state without losing the attempted path
+- [Route Guards](/guides/route-guards) — protect subtrees with transition hooks and redirect unauthenticated users
+- [Loading and Error Views](/guides/loading-and-error-views) — show a pending indicator during slow resolves, `NOWAIT` skeletons, and an error view with retry
+- [Routed Components](/guides/routed-components) — type resolves and lazy-load feature modules with `.**` future states
+- [Reactive Components](/guides/reactive-components) — keep components outside `<ui-view>` in sync with `TransitionController`
+
+To see these patterns combined in one application (authentication, lazy loading,
+sticky states, named views, and 404 handling), open the
+<a href="/app" target="_self">live Sample App</a>, browse its
+[shared route source](https://github.com/simshanith/lit-ui-router/tree/main/apps/sample-app-shared/src/app),
+or read the [Sample App overview](/sample-app).

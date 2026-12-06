@@ -449,7 +449,9 @@ rate-limited (`gh variable set PULLFROG_MODEL --body opencode/big-pickle`, and
 `gh variable delete PULLFROG_MODEL` to go back). The job signs in to
 OpenCode over OIDC, so no provider key is stored, and no other credential
 reaches it: the OpenCode workspace decides which models can run, so a metered
-model runs only if the workspace allows it. Which PRs it reviews is set in
+model runs only if the workspace allows it. The model reaches the action as an
+environment variable, so a model picked in the Pullfrog console or a `--model=`
+flag on a comment does not apply, and Pullfrog's hosted trial models stay off. Which PRs it reviews is set in
 the Pullfrog console, and what it looks for in
 [`.github/pullfrog/review.md`](../.github/pullfrog/review.md). Comment
 `@pullfrog` on a PR to ask for a run; only collaborators can. It cannot push. It
@@ -682,10 +684,12 @@ advisory.
 
 The check runs `pnpm audit` and splits its findings by what reaches them. The
 tree the workspace ships and tests must have no finding at or above `high`.
-Findings only a `peerFloor*` catalog alias reaches are accepted: a peer floor is
-a compatibility claim, and consumers choose their own versions in the range. A
-floor finding at or above `high` with no patched version in the package's
-published peer range fails, since keeping that floor is a support decision.
+Findings only a floor alias reaches are accepted: a `peerFloor*` catalog alias
+for a peer, or a `<dep>-floor` alias in any catalog for a published dependency,
+as `floor-guard` reads them. A floor is a compatibility claim, and consumers
+choose their own versions in the range. A floor finding at or above `high` with
+no patched version in the package's published range fails, since keeping that
+floor is a support decision.
 Accepted real-tree advisories go in the `audit:` section of
 `pnpm-workspace.yaml`.
 

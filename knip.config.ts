@@ -62,6 +62,8 @@ function typeTestEntries(dir: string): string[] {
 
 const workspaces = {
   '.': {
+    // knip's mise plugin only turns on for a root mise.toml, and members keep their own
+    mise: { config: ['.config/mise/config.toml', '*/*/mise.toml'] },
     ignoreDependencies: [
       // run ad hoc at the repo root; cf sites declare their own
       'cf',
@@ -150,6 +152,10 @@ const workspaces = {
     entry: ['src/steps/*.pnpmfile.mjs'],
   },
   'tools/shared': { entry: ['src/**/*.test-d.ts'] },
+  'tools/workers-builds': {
+    // run by path from the member's mise.toml, which knip does not read
+    entry: ['preview-deployment.ts'],
+  },
   'www/lit-ui-router.dev': {
     // is-server.ts is the wrangler alias target for lit-html/is-server.js
     entry: ['.vitepress/vite.config.ts', 'worker/is-server.ts'],
@@ -166,6 +172,10 @@ const workspaces = {
   // knip has no cf plugin
   'www/release-diffs.lit-ui-router.dev': {
     entry: ['cloudflare.config.ts'],
+  },
+  // cf reads both configs from its working directory
+  'www/v1.versions.lit-ui-router.dev': {
+    entry: ['cloudflare.config.ts', 'wrangler.config.ts'],
   },
 } satisfies Record<string, WorkspaceProjectConfig>;
 

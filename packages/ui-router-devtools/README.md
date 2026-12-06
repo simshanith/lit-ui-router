@@ -1,30 +1,92 @@
 # ui-router-devtools
 
+[![npm version](https://img.shields.io/npm/v/ui-router-devtools.svg)](https://npmx.dev/package/ui-router-devtools)
+[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-devtools@*)](https://lit-ui-router.dev/gh/releases/ui-router-devtools/latest)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/ui-router-devtools)
+[![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=ui-router-devtools)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=ui-router-devtools)
+
 Devtools for any [UI-Router](https://ui-router.github.io) `@uirouter/core` router: a recorder of versioned, JSON-safe transition events, a Lit panel that shows the state tree and the transition log, and reporters for the browser's Performance panel and console.
+
+## Installation
+
+```bash
+npm install --save-dev ui-router-devtools
+```
+
+## The panel
 
 The outline marks what a declaration says about a state: a box in place of the ring for `abstract`, a dot and arrow for `redirectTo` (drawn on the rail into a default child), a circled H for `dsr` or `deepStateRedirect` from `@uirouter/dsr`, and a box split by a dashed line for `sticky` from `@uirouter/sticky-states`. The inspector names each in words.
 
-The Map tab draws the state tree two ways, chosen in the panel header and remembered per viewer: nested boxes, child states inside their parent, and a node-link tree. The nested layout keeps every box at its natural size, composes them for the panel's shape and steps down a fit ladder when the tree is too large; under 560px of width the tree shows. A layout that still does not fit, or one zoomed with `−` and `+` in the panel header, is panned: by a drag, the wheel, Shift with an arrow key or the minimap that shows while it overflows, and `Fit` returns to the fitted view. Zoom moves between whole type sizes and never scales the drawing. No edge is drawn at rest: selecting a transition draws its edge, and selecting a state draws the traffic it has seen, with a count on a line travelled more than once. Boxes move to their new places when the layout changes, and edges draw in after them; under reduced motion nothing moves. The Map's code loads on first use of the tab. The rules are in [the nested Map](../../docs/visualizer-proposal/map.md).
+The Map tab draws the state tree two ways, chosen in the panel header and remembered per viewer: nested boxes, child states inside their parent, and a node-link tree. The nested layout keeps every box at its natural size, composes them for the panel's shape and steps down a fit ladder when the tree is too large; under 560px of width the tree shows. A layout that still does not fit, or one zoomed with `−` and `+` in the panel header, is panned: by a drag, the wheel, Shift with an arrow key or the minimap that shows while it overflows, and `Fit` returns to the fitted view. Zoom moves between whole type sizes and never scales the drawing. No edge is drawn at rest: selecting a transition draws its edge, and selecting a state draws the traffic it has seen, with a count on a line travelled more than once. The inspector's close button, a click on the Map's empty room, a second click on the selection or `Escape` anywhere in the panel clears the selection or closes the Router card, and on the Map hides the inspector popover. Boxes move to their new places when the layout changes, and edges draw in after them; under reduced motion nothing moves. The Map's code loads on first use of the tab. The rules are in [the nested Map](../../docs/visualizer-proposal/map.md).
+
+A click on a state in the Outline, on the Map or in the tree selects it, and a second click clears the selection. A double-click goes to the state, as the inspector's Go button does, and leaves it selected; a lazy state loads first, and the selection moves from `reports.**` to the `reports` its load registers. A selected state the router lets go of with nothing in its place is no longer selected. A state the Go button does not offer, one that is abstract, has a required param or belongs to an imported session, is only selected.
+
+The inspector shows a state's full name, which a box on the Map shortens to its last segment. A copy button beside the name copies it as a target for `go()`, so a lazy `reports.**` copies `reports`, and one beside the URL copies the URL pattern. Each says what it copied through the panel's live region and shows a check for a moment. Where the Clipboard API is missing or refuses, it selects the text in the inspector to copy by hand and says so. Copying works in an imported session too.
 
 A state has one colour wherever it appears: its box on the Map, its glyph and rail in the Outline, its node in the tree and its name in the inspector. The colour follows the state's depth in the tree, from a cycle of four, `--uird-depth-1` to `--uird-depth-4`. While a transition is selected, previewed or running, those colours recede and `--uird-active` and `--uird-exit` mark what it enters, retains and exits. Set the four depth tokens to one value for a monochrome panel.
 
 `observedEdges(session)` folds a recorded session into one edge per ordered pair of states, with its count and outcomes, for exporters as well as the Map.
 
-The package is private and unpublished, so it is workspace-only for now. The design, the screenshots and the open decisions are in the [router visualizer proposal](../../docs/visualizer-proposal/README.md) and its [devtools scope](../../docs/visualizer-proposal/devtools.md).
+The design, the screenshots and the open decisions are in the [router visualizer proposal](../../docs/visualizer-proposal/README.md) and its [devtools scope](../../docs/visualizer-proposal/devtools.md).
+
+## Timeline
+
+The Timeline view draws the transition in focus, or the latest, as a waterfall: the transition and its redirect chain as top bars, and its phases and resolves under them on one time axis, each row with its start and its duration as text. A running transition's bars grow with the clock. A phase cut short by a redirect or a supersede, a cached resolve and the resolves of a session recorded without `timeResolves` are tagged, not drawn as bars. The rows are a `tree` with the Outline's keys; Enter shows a bar's details. Its code and styles load on first use of the view. The rules are in [the Timeline](../../docs/visualizer-proposal/timeline.md).
+
+Given spans from a tracer, the Timeline nests the ones that ran during the transition under it, each tagged by how the panel knows it belongs: a child of the router's own span, a span of the same trace, or `during` when it only overlaps in time. The element takes spans in a shape that names no tracing library, `SpanRecord`:
+
+| Member          | Effect                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `spans`         | The spans the panel holds, the latest 2000; setting it replaces them all                   |
+| `addSpan(span)` | Adds a span, or replaces the one with its `spanId`, so a span can be sent at start and end |
+
+[`ui-router-otel`](../ui-router-otel/README.md#the-devtools-timeline)'s `DevtoolsSpanProcessor` feeds it from an OpenTelemetry tracer provider. A panel that is given no span shows nothing about spans.
+
+The Timeline shows one transition and its redirect chain at a time. It has no search or filter across spans and does not compare transitions; a trace viewer does that from the same spans, as in [other trace viewers](../ui-router-otel/README.md#other-trace-viewers).
+
+## Views
+
+The Views tab draws the router's `ui-view`s as nested boxes, a view inside the view its content sits in, each named with the state that fills it. An empty view is a dashed box tagged `Empty`, and a view a state off the active path still fills, as a sticky state does, is dashed and tagged `Inactive`. View configs no `ui-view` took are listed under the boxes. Selecting a view shows its path, renderer type, creating state, filling state, declaration, target and component; a state there opens the Outline with it selected. Its code and styles load on first use of the view, or of the Map once a views snapshot is recorded.
+
+Under the Map, one row shows the view path of the selected state, else the active one: the views it fills inside the views that hold them, coloured by the state that fills each, then a count of the other views that opens the Views tab. Below 880px of viewport the same items stack as nested boxes. A long path scrolls. `View path` in the panel header hides or shows the row, and the choice is remembered per viewer. The row is one tab stop, stepped through with the arrow keys. A view selected there shows in the panel's own inspector, one selection at a time, and marks the state that fills it and the one whose content created it. The rules, the data and what other renderers would need are in [the view map](../../docs/visualizer-proposal/views.md).
+
+The view data comes from `@uirouter/core` alone and works for any renderer; finding a view on the page needs the renderer, through an optional `ViewLocator` the panel calls when one is set:
+
+| Member            | Effect                                                                        |
+| ----------------- | ----------------------------------------------------------------------------- |
+| `highlight(view)` | Marks the view's place on the page while the views point at it; `null` clears |
+| `describe(view)`  | Optional: where the page shows the view, in words, for the details            |
+
+`litViewLocator` from `ui-router-devtools/lit-ui-router` is the `lit-ui-router` one: it matches `<ui-view>` elements by router and path through open shadow roots and outlines the one in focus. It imports neither `lit-ui-router` nor `lit`.
+
+```ts
+import { UIRouter } from '@uirouter/core';
+import { DevtoolsPlugin } from 'ui-router-devtools/plugin';
+import { litViewLocator } from 'ui-router-devtools/lit-ui-router';
+
+declare const router: UIRouter;
+
+router.plugin(DevtoolsPlugin, { viewLocator: litViewLocator });
+```
+
+`viewTree(views)` nests a views snapshot by path, for exporters as well as the panel.
 
 ## Entry points
 
-| Subpath                 | Contents                                                                                                                        |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `.`                     | `observe` (the adapter), `record` (a ring-buffered recorder), `observedEdges`, `SCHEMA_VERSION` and the event and session types |
-| `./define`              | Registers `<ui-router-devtools>`; set its `router` property                                                                     |
-| `./plugin`              | `DevtoolsPlugin`, for `router.plugin(DevtoolsPlugin)`; it appends the element to `document.body`                                |
-| `./performance`         | `reportToPerformance(events \| recorder)`: User Timing track entries for the Performance panel                                  |
-| `./console`             | `reportToConsole(events \| recorder)`: one collapsed group per settled transition                                               |
-| `./testing`             | `transitions(session \| recorder)`, a snapshot-stable log, and `settled(recorder)`                                              |
-| `./session.schema.json` | The session file's JSON Schema                                                                                                  |
+| Subpath                 | Contents                                                                                                                                                          |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`                     | `observe` (the adapter), `record` (a ring-buffered recorder), `observedEdges`, `viewTree`, `SCHEMA_VERSION`, the event, session and span types, and `ViewLocator` |
+| `./define`              | Registers `<ui-router-devtools>`; set its `router` property                                                                                                       |
+| `./plugin`              | `DevtoolsPlugin`, for `router.plugin(DevtoolsPlugin)`; it appends the element to `document.body`                                                                  |
+| `./lazy`                | `LazyDevtoolsPlugin`: records from registration and loads the element on `mount(target)`, without lit, d3 or the element in the startup chunk                     |
+| `./performance`         | `reportToPerformance(events \| recorder)`: User Timing track entries for the Performance panel                                                                    |
+| `./console`             | `reportToConsole(events \| recorder)`: one collapsed group per settled transition                                                                                 |
+| `./testing`             | `transitions(session \| recorder)`, a snapshot-stable log, and `settled(recorder)`                                                                                |
+| `./lit-ui-router`       | `litViewLocator(router)`: finds and outlines a `<ui-view>` for the Views                                                                                          |
+| `./session.schema.json` | The session file's JSON Schema                                                                                                                                    |
 
-`lit` and `valibot` are dependencies and `@uirouter/core` the only peer; `valibot` reads an imported session file, in a chunk the panel loads on first import. The adapter and its event schema live in private shared source, [`@repo/router-events`](../shared/router-events/), which the build inlines into `dist/shared/`; [`ui-router-otel`](../ui-router-otel/README.md) carries its own copy. The adapter reads only public hooks, with two exceptions, each isolated in its own module: `options().source`, typed `@internal` in core, tells a URL sync from a `go()` (`transition-source.ts`), and the opt-in `timeResolves` option wraps each transition's `resolveFn` copies to time resolves (`resolve-timing.ts`). `timeResolves` is off by default, because core has no resolve notification and the wrapper patches core objects.
+`lit`, `valibot` and `d3-hierarchy` are dependencies and `@uirouter/core` the only peer; `valibot` reads an imported session file, in a chunk the panel loads on first import. The adapter and its event schema live in private shared source, [`@repo/router-events`](../shared/router-events/), which the build inlines into `dist/shared/`; [`ui-router-otel`](../ui-router-otel/README.md) carries its own copy. The adapter reads only public hooks, with three exceptions, each isolated in its own module: `options().source`, typed `@internal` in core, tells a URL sync from a `go()` (`transition-source.ts`); the opt-in `timeResolves` option wraps each transition's `resolveFn` copies to time resolves (`resolve-timing.ts`); and the `views` option, which `record` turns on, reads the registered `ui-view`s through `viewService._pluginapi`, also typed `@internal`, after each sync (`views.ts`). `timeResolves` is off by default, because core has no resolve notification and the wrapper patches core objects.
 
 ```ts
 import { UIRouter } from '@uirouter/core';
@@ -37,11 +99,50 @@ const { element } = router.plugin(DevtoolsPlugin, { timeResolves: true });
 if (element.recorder) reportToPerformance(element.recorder);
 ```
 
+## Loading the panel on demand
+
+`DevtoolsPlugin` loads the element, lit and d3 with the app. `LazyDevtoolsPlugin` from `ui-router-devtools/lazy` loads only the recorder: registered before the router starts, it records the first transition and everything after it, and `mount(target)` loads `<ui-router-devtools>`, hands it that recorder and appends it to `target`. The panel replays what was recorded, then follows the router. It takes `DevtoolsPlugin`'s options, plus `history`, and its `recorder` is there for the reporters from the start.
+
+```ts
+import { UIRouter } from '@uirouter/core';
+import { LazyDevtoolsPlugin } from 'ui-router-devtools/lazy';
+import { litViewLocator } from 'ui-router-devtools/lit-ui-router';
+
+declare const router: UIRouter;
+
+const devtools = router.plugin(LazyDevtoolsPlugin, {
+  timeResolves: true,
+  viewLocator: litViewLocator,
+});
+
+const container = document.createElement('aside');
+document.body.append(container);
+
+let shown = false;
+
+addEventListener('keydown', (event) => {
+  if (!event.altKey || event.key !== 'd') return;
+  shown = !shown;
+  if (shown)
+    devtools.mount(container).catch((error: unknown) => {
+      shown = false;
+      console.error(error);
+    });
+  else devtools.unmount();
+});
+```
+
+`mount()` resolves once the element is in the DOM, as `devtools.element`; it shows the pill, which opens the panel when clicked. `unmount()` removes the element and keeps recording, so the next `mount()` replays everything since registration; called while `mount()` is still loading, it cancels the append. `mount()` rejects while the plugin is mounted or mounting, and `unmount()` throws while it is not. Disposing the plugin stops the recorder and unmounts the element. `DevtoolsPlugin` and `LazyDevtoolsPlugin` share the plugin name `devtools`, so register one or the other. The element's `recorder` property takes any recorder of its `router` the same way, and the panel leaves a recorder it was given running when it is removed.
+
 ## Session files and redaction
 
-`recorder.session()` and the panel's Export button write a session file: an envelope (`format: 'ui-router-session'`, `v`, a session `id`, the `generator`'s name and version, `routerId`, `timeOrigin`, the event clock `t` at export, the count of `dropped` events, `timeResolves` and the `redaction` applied) around the latest config, states and current snapshots and the recorded events. The `id` names the recording, not the file: every export of one recorder carries the same `id`, and `(id, seq)` identifies an event across them. The types are `Session` and `RouterEvent` in [`src/schema.ts`](src/schema.ts); [`./session.schema.json`](src/session-schema.ts) describes the file for other tools.
+`recorder.session()` and the panel's Export button write a session file: an envelope (`format: 'ui-router-session'`, `v`, a session `id`, the `generator`'s name and version, `routerId`, `timeOrigin`, the event clock `t` at export, the count of `dropped` events, `timeResolves` and the `redaction` applied) around the latest config, states, current and views snapshots and the recorded events. The `id` names the recording, not the file: every export of one recorder carries the same `id`, and `(id, seq)` identifies an event across them. The types are `Session` and `RouterEvent` in [`src/schema.ts`](src/schema.ts); [`./session.schema.json`](src/session-schema.ts) describes the file for other tools.
 
-A recorder's ring buffer drops whole transitions, oldest first, and counts the events it dropped in `dropped`; the panel notes them at the end of the log and in the router card. The panel's Import reads a file through the same schema: it refuses a file that is not a session, and skips and counts events of a type it does not know.
+A session file from a panel that was given spans also holds them, in an optional `spans` field: the spans that overlap any of its transitions, with epoch times. An export keeps a span's name, ids, times and status, and scrubs its attributes by the `params` field below: with `'all'` every value stays; otherwise the router's own `uirouter.*` attributes stay, a `uirouter.transition.param.<key>` stays when `params` lists the key, and every other attribute keeps its key with `[redacted]` for its value, since span attributes carry URLs and query strings. A file without spans has no field.
+
+The views snapshot is a `views` event: per `ui-view` its id, name, path, renderer type, creating state and what fills it, and the active view configs no view took. It names states and views only, so a redaction leaves it as it is. A file recorded without views imports as before, and its Views say so.
+
+A recorder's ring buffer drops whole transitions, oldest first, and counts the events it dropped in `dropped`; the panel notes them at the end of the log and in the router card. The panel's Import reads a file through the same schema: it refuses a file that is not a session, and skips and counts events of a type it does not know and spans that do not read.
 
 An export is scrubbed by a `Redaction`, the model `ui-router-otel` shares:
 
@@ -76,12 +177,12 @@ The published JSON Schema writes an open enum as `anyOf` of the known values and
 pnpm -C packages/ui-router-devtools dev --port 5391 --strictPort
 ```
 
-Open `http://localhost:5391/?demo=1` to play a fixed sequence: a success, a param change, a redirect, a superseded transition, two ignored, an error, a URL change, `location: 'replace'`, `reload: true`, an invalid target and a transition with an invalid param value. `?perf=1` and `?console=1` turn on the two reporters. The demo opts into `timeResolves`. `?stress=1` registers a 60-state tree instead, six levels deep with 20 top-level siblings and a 40-character segment, to exercise the nested Map's fit ladder.
+Open `http://localhost:5391/?demo=1` to play a fixed sequence: a success, a param change, a redirect, a superseded transition, two ignored, an error, a URL change, `location: 'replace'`, `reload: true`, an invalid target and a transition with an invalid param value. `?perf=1` and `?console=1` turn on the two reporters. The demo opts into `timeResolves`. `?spans` sends the panel spans as an instrumented app would: a router span per transition and a fetch span per resolve, the `stars` fetch under a resolve span as `ui-router-otel`'s `activateResolveSpans` sends it, and the others in traces of their own, for the Timeline. `?stress=1` registers a 60-state tree instead, six levels deep with 20 top-level siblings and a 40-character segment, to exercise the nested Map's fit ladder.
 
 The demo fakes what a real app would supply:
 
-- States have no components; the page renders a stub line on success.
-- Resolves are `setTimeout` stubs (40 to 200 ms). `galaxy.blackhole` (a rejecting resolve), `mission` (an abstract state) and `admin.**` (a lazy future state) exist only here.
+- States have no components; the page renders a stub line on success, and registers no `ui-view`, so the Views have nothing to draw. The sample apps show them.
+- Resolves are `setTimeout` stubs (40 to 200 ms), and with `?spans` their fetch spans are made up too. `galaxy.blackhole` (a rejecting resolve), `mission` (an abstract state) and `admin.**` (a lazy future state) exist only here.
 - `galaxy.stars` declares `dsr` and `sticky` to show their marks; neither plugin is loaded, so the properties do nothing.
 - Inspector subsections for hooks and views are not built.
 
@@ -97,3 +198,6 @@ Two scripts work against the running demo: `pnpm shots` writes the proposal scre
 - An edge's sides are chosen before it is routed, so one that has to go round a third box can take a bend more than it needs; [map.md](../../docs/visualizer-proposal/map.md#edge-routing) lists what still reads poorly.
 - Maximised, edges and arrowheads keep their dock weight beside the larger type.
 - The transition strip and the log name states in ink; identity colour is on the Map, the Outline, the tree and the inspector.
+- The Views show the latest views snapshot, not a history, and have no fit ladder, zoom or pan: a tree larger than the panel scrolls.
+- The view path does not take a transition's status colours, since the snapshot holds the latest views only; the configs no view took are listed in the Views tab alone.
+- `litViewLocator` matches an element by path, since `<ui-view>`'s registration id is not public; of two views with one path it outlines the first.

@@ -55,6 +55,16 @@ export const SURFACES = [
     deadLinks: 'check',
   },
   {
+    // Hand-written pages inside a typedoc reference; catalog/references.ts lists them.
+    id: 'element-references',
+    paths: ['/reference/lit-ui-router/elements'],
+    renderer: 'vitepress',
+    sitemap: true,
+    llms: 'pages',
+    search: true,
+    deadLinks: 'check',
+  },
+  {
     id: 'release-stubs',
     paths: ['/package-releases/*'],
     renderer: 'vitepress',
@@ -71,6 +81,26 @@ export const SURFACES = [
     llms: false,
     search: false,
     deadLinks: 'ignore',
+  },
+  {
+    // The frozen 1.x docs: the worker hands the whole prefix to their own Worker, with its llms.txt and 404 page.
+    id: 'snapshot-v1',
+    paths: ['/v1', '/v1/*'],
+    renderer: 'worker',
+    sitemap: false,
+    llms: false,
+    search: false,
+    deadLinks: 'ignore',
+  },
+  {
+    // The unreleased docs' alias: the worker redirects the whole prefix to the same path at the root.
+    id: 'main-alias',
+    paths: ['/main', '/main/*'],
+    renderer: 'worker',
+    sitemap: false,
+    llms: false,
+    search: false,
+    deadLinks: 'check',
   },
   {
     id: 'sample-apps',
@@ -120,6 +150,16 @@ export const SURFACES = [
     paths: ['/releases', '/releases/*'],
     renderer: 'worker',
     sitemap: true,
+    llms: 'section',
+    search: false,
+    deadLinks: 'check',
+  },
+  {
+    // Each package's CHANGELOG.md, copied for llms.txt; the release pages show the same notes.
+    id: 'changelogs',
+    paths: ['/changelogs/*'],
+    renderer: 'static',
+    sitemap: false,
     llms: 'section',
     search: false,
     deadLinks: 'check',

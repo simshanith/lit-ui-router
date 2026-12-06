@@ -227,7 +227,6 @@ class GalaxyShellComponent extends SignalWatcher(LitElement) {
       color: #0b1020;
       background: #7aa2ff;
       border-color: #7aa2ff;
-      font-weight: 600;
     }
     .charted {
       align-self: center;
@@ -255,7 +254,6 @@ class GalaxyShellComponent extends SignalWatcher(LitElement) {
     }
     .crumbs [aria-current] {
       color: #f2f6fc;
-      font-weight: 600;
     }
     .panel {
       background: rgba(9, 12, 20, 0.72);
@@ -292,14 +290,6 @@ class GalaxyShellComponent extends SignalWatcher(LitElement) {
       }
     }
   `;
-
-  @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this.uiViewProps = props;
-  }
 
   // The shell's own props never change while its children do, so it follows
   // the route through a controller, re-rendering only when the crumbs change.
@@ -441,18 +431,13 @@ class StarsContainerComponent extends LitElement {
   `;
 
   @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps<{ stars: Star[] }>;
-
-  constructor(props: UIViewInjectedProps<{ stars: Star[] }>) {
-    super();
-    this.uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ stars: Star[] }>;
 
   // The list stays mounted while galaxy.stars.star changes beneath it.
   private readonly charted = new SignalController(this, () => charted.get());
 
   get stars(): Star[] {
-    return this.uiViewProps.resolves.stars;
+    return this.uiViewProps?.resolves.stars ?? [];
   }
 
   render() {
@@ -540,7 +525,6 @@ class StarDetailComponent extends LitElement {
       border-color: #7aa2ff;
       background: #7aa2ff;
       color: #0b1020;
-      font-weight: 600;
     }
     @media (max-width: 640px) {
       button {
@@ -560,17 +544,12 @@ class StarDetailComponent extends LitElement {
   `;
 
   @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps<{ star: Star | undefined }>;
-
-  constructor(props: UIViewInjectedProps<{ star: Star | undefined }>) {
-    super();
-    this.uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ star: Star | undefined }>;
 
   private readonly charted = new SignalController(this, () => charted.get());
 
   get star(): Star | undefined {
-    return this.uiViewProps.resolves.star;
+    return this.uiViewProps?.resolves.star;
   }
 
   firstUpdated() {
@@ -653,14 +632,6 @@ class AstronautDetailComponent extends LitElement {
       }
     }
   `;
-
-  @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this.uiViewProps = props;
-  }
 
   render() {
     return html`
@@ -806,10 +777,16 @@ router.plugin(hashLocationPlugin);
 // Logs each transition to the console.
 router.trace.enable('TRANSITION');
 
-// The state visualizer is opt-in: add ?visualizer to the page url, before the #.
-if (new URLSearchParams(location.search).has('visualizer')) {
-  void import('@uirouter/visualizer').then(({ Visualizer }) =>
-    router.plugin(Visualizer),
+// The devtools panel is opt-in: add ?devtools to the page url, before the #.
+if (new URLSearchParams(location.search).has('devtools')) {
+  void Promise.all([
+    import('ui-router-devtools/plugin'),
+    import('ui-router-devtools/lit-ui-router'),
+  ]).then(([{ DevtoolsPlugin }, { litViewLocator }]) =>
+    router.plugin(DevtoolsPlugin, {
+      timeResolves: true,
+      viewLocator: litViewLocator,
+    }),
   );
 }
 

@@ -1,6 +1,6 @@
 {
   "name": "ui-router-registry",
-  "version": "0.4.1",
+  "version": "0.6.0",
   "description": "Typed state names and params for UI-Router: a types-only registry for @uirouter/core",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-registry",
   "bugs": {
@@ -51,16 +51,19 @@
     "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-registry && typedoc",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
+    "generate:lineage-differential": "node test/lineage-differential.ts",
     "lint:oxlint": "oxlint .",
-    "typecheck:peer-floor": "floor-guard && floor-types-guard tsconfig.peer-floor.json && tsc -p tsconfig.peer-floor.json --noEmit",
+    "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
+    "typecheck:peer-floor": "floor-guard && floor-types-guard tsconfig.peer-floor.json && tsc -p tsconfig.peer-floor.json --noEmit && floor-types-guard test-d/url-pattern/tsconfig.peer-floor.json && tsc -p test-d/url-pattern/tsconfig.peer-floor.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tsc": "tsc -p tsconfig.json --noEmit && tsc -p test-d/tsconfig.json --noEmit && tsc -p test-d/routed-components/tsconfig.json --noEmit"
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit && tsc -p test-d/tsconfig.json --noEmit && tsc -p test-d/routed-components/tsconfig.json --noEmit && tsc -p test-d/lineage-differential/tsconfig.json --noEmit && tsc -p test-d/url-pattern/tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
     "@tools/compat-guards": "catalog:workspace",
     "@tools/oxc-emit": "catalog:workspace",
     "@tools/release-config": "catalog:workspace",
+    "@tools/shared": "catalog:workspace",
     "@tools/typedoc-plugin-lit-ui-router": "catalog:workspace",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
@@ -82,6 +85,8 @@
     "typescript-7": "catalog:",
     "ui-router-effect": "catalog:workspace",
     "ui-router-mobx": "catalog:workspace",
+    "ui-router-server": "catalog:workspace",
+    "ui-router-server-floor": "catalog:registry-floor",
     "ui-router-signals": "catalog:workspace"
   },
   "peerDependencies": {

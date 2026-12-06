@@ -3,13 +3,33 @@ import { describe, it } from 'node:test';
 
 import {
   extractSection,
+  findSection,
+  hasBreakingChanges,
   insertSection,
   mergeSections,
   parseChangelog,
   preamble,
+  notesThroughMarker,
   renderChangelog,
   sectionHeading,
 } from './changelog.ts';
+
+const SHA = 'a'.repeat(40);
+
+const MARKED = `${preamble('lit-ui-router')}
+
+## 1.21.0 (2026-11-13)
+
+<!-- notes-through: ${SHA} -->
+
+### Bug Fixes
+
+* two
+
+## 1.20.0 (2026-11-12)
+
+<!-- notes-through: ${SHA} -->
+`;
 
 const FILE = `${preamble('lit-ui-router')}
 
@@ -29,10 +49,17 @@ const FILE = `${preamble('lit-ui-router')}
 `;
 
 describe('preamble', () => {
-  it('links the package’s GitHub releases with the @ encoded', () => {
+  it('links the package’s releases page on the docs site', () => {
     assert.match(
       preamble('lit-ui-router'),
-      /\(https:\/\/github\.com\/simshanith\/lit-ui-router\/releases\?q=lit-ui-router%40&expanded=true\)/,
+      /\[all releases\]\(https:\/\/lit-ui-router\.dev\/releases\/lit-ui-router\/\)/,
+    );
+  });
+
+  it('encodes a scoped name as one path segment', () => {
+    assert.match(
+      preamble('@uirouter/lit'),
+      /\(https:\/\/lit-ui-router\.dev\/releases\/%40uirouter%2Flit\/\)/,
     );
   });
 });
@@ -94,6 +121,49 @@ describe('extractSection', () => {
   });
 });
 
+describe('hasBreakingChanges', () => {
+  it('finds the heading the release tooling writes, a 0.x minor included', () => {
+    const text = [
+      '# Changelog',
+      '',
+      '## 0.3.0 (2026-01-02)',
+      '',
+      '### ⚠ BREAKING CHANGES',
+      '',
+      '* drop the old option',
+      '',
+      '### Features',
+      '',
+      '* add the new one',
+      '',
+      '## 0.2.0 (2026-01-01)',
+      '',
+      '### Features',
+      '',
+      '* BREAKING CHANGES are described in prose here',
+    ].join('\n');
+
+    assert.deepEqual(
+      parseChangelog(text).sections.map(({ version, body }) => [
+        version,
+        hasBreakingChanges(body),
+      ]),
+      [
+        ['0.3.0', true],
+        ['0.2.0', false],
+      ],
+    );
+  });
+
+  it('reads a heading inside a code fence as body text', () => {
+    assert.equal(
+      hasBreakingChanges('```md\n### ⚠ BREAKING CHANGES\n```\n'),
+      false,
+    );
+    assert.equal(hasBreakingChanges(''), false);
+  });
+});
+
 describe('mergeSections', () => {
   const changelog = parseChangelog(FILE);
 
@@ -132,6 +202,43 @@ describe('mergeSections', () => {
     const { added } = mergeSections(changelog, [section, section]);
 
     assert.equal(added.length, 1);
+  });
+});
+
+describe('the notes-through marker', () => {
+  it('lifts the marker opening a section out of its body', () => {
+    assert.deepEqual(
+      parseChangelog(MARKED).sections.map(({ body, notesThrough }) => [
+        body,
+        notesThrough,
+      ]),
+      [
+        ['### Bug Fixes\n\n* two', SHA],
+        ['', SHA],
+      ],
+    );
+  });
+
+  it('leaves the marker out of the extracted body', () => {
+    assert.equal(extractSection(MARKED, '1.21.0'), '### Bug Fixes\n\n* two');
+    assert.equal(findSection(MARKED, '1.21.0')?.notesThrough, SHA);
+  });
+
+  it('reads a marker below the body’s first line as body text', () => {
+    const text = FILE.replace('* one', `* one\n\n${notesThroughMarker(SHA)}`);
+
+    assert.equal(findSection(text, '1.20.0')?.notesThrough, undefined);
+  });
+
+  it('round-trips through renderChangelog', () => {
+    assert.equal(
+      renderChangelog('lit-ui-router', parseChangelog(MARKED).sections),
+      MARKED,
+    );
+  });
+
+  it('refuses a sha that is not a full commit sha', () => {
+    assert.throws(() => notesThroughMarker('HEAD'), /not a full commit sha/);
   });
 });
 
@@ -185,6 +292,21 @@ describe('insertSection', () => {
     assert.ok(
       next.endsWith(
         '## 1.2.0 (2026-06-01)\n\n## 1.0.0 (2026-11-13)\n\n### Bug Fixes\n\n* two\n',
+      ),
+    );
+  });
+
+  it('opens the section with the marker when given a notes-through sha', () => {
+    const next = insertSection('lit-ui-router', FILE, {
+      ...section,
+      notesThrough: SHA,
+    });
+
+    assert.equal(
+      next,
+      FILE.replace(
+        '## 1.20.0',
+        `## 1.21.0 (2026-11-13)\n\n<!-- notes-through: ${SHA} -->\n\n### Bug Fixes\n\n* two\n\n## 1.20.0`,
       ),
     );
   });

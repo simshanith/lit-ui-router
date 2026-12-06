@@ -10,7 +10,9 @@
 # whether atlas.lit-ui-router.dev serves it. action_required renders orange =
 # a release, a floor-bump, a dashboard apply, an atlas deploy or a ledger fix
 # is owed; neutral renders grey = the check could not reach a verdict. Never a
-# CI failure — both jobs succeed whatever the signals say.
+# CI failure — both jobs succeed whatever the signals say, with one exception:
+# the post-publish run fails when npm lists a new version but still doesn't
+# serve its tarball after the wait, because the diff can't fetch it.
 name: Release signals
 
 on:
@@ -30,7 +32,11 @@ on:
     - cron: '17 7 * * *'
   # Dispatched by publish-npm.yml after a successful publish: release-it
   # pushes the bump commit before npm `latest` moves, so the push-triggered
-  # run sees stale drift; the post-publish run flips the badge green.
+  # run sees stale drift; the post-publish run flips the badge green. npm's
+  # dist-tags lag the publish by minutes and its tarballs can lag the
+  # dist-tags, so that run's published diff first waits for npm to list and
+  # serve the `release` input and every other published package's version on
+  # main.
   workflow_dispatch:
     inputs:
       packages:
@@ -39,7 +45,7 @@ on:
         default: ''
         type: string
       release:
-        description: 'The <name>@<version> just published; the release-ledger check compares its tarball digest with npm. Empty skips that comparison.'
+        description: 'The <name>@<version> that was just published; the publish workflow sets it. The published diff then waits for npm to list the new version and serve its tarball, and the release-ledger check compares its tarball digest with npm. Empty skips both.'
         required: false
         default: ''
         type: string
@@ -90,6 +96,8 @@ jobs:
           # Empty on push, schedule, and post-publish runs = full set (the
           # empty string the tool treats as "all").
           PUBLISHED_DIFF_PACKAGES: ${{ inputs.packages }}
+          # Set only by the post-publish dispatch; empty = no wait for npm.
+          RELEASED_PACKAGE_VERSION: ${{ inputs.release }}
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
           TURBO_API: ${{ secrets.TURBO_API }}
@@ -139,6 +147,7 @@ jobs:
             www/lit-ui-router.dev/.turbo/turbo-*.log
             www/release-diffs.lit-ui-router.dev/.turbo/turbo-*.log
             www/release-ledger.lit-ui-router.dev/.turbo/turbo-*.log
+            www/v1.versions.lit-ui-router.dev/.turbo/turbo-*.log
           include-hidden-files: true
           retention-days: 5
           if-no-files-found: warn

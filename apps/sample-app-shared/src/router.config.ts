@@ -15,10 +15,16 @@ import {
   type NavigationLocationPluginOptions,
 } from 'ui-router-navigation-location-plugin';
 import { shellMounts } from 'sample-app-routes/shell-mounts';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
 import appStates from './app/main/states.js';
 import reqAuthHook from './app/global/requiresAuth.hook.js';
 import routeFocusHook from './app/global/routeFocus.hook.js';
+import {
+  exportsSpans,
+  startAfterDevtools,
+  tryInstallDevtools,
+} from './app/global/devtools.js';
 import googleAnalyticsHook from './app/util/ga.js';
 import {
   featureFlags,
@@ -120,12 +126,6 @@ export function configureRouter(router = new UIRouterLit()) {
   router.plugin(locationPlugin, options);
   console.info(message);
 
-  if (featureFlags.get('enable-devtools')) {
-    void import('ui-router-devtools/plugin').then(({ DevtoolsPlugin }) =>
-      router.plugin(DevtoolsPlugin),
-    );
-  }
-
   if (featureFlags.get('enable-visualizer')) {
     void import('@uirouter/visualizer').then(({ Visualizer }) =>
       router.plugin(Visualizer),
@@ -134,6 +134,8 @@ export function configureRouter(router = new UIRouterLit()) {
 
   router.plugin(DSRPlugin);
   router.plugin(StickyStatesPlugin);
+  // Before appStates registers: the messagePermalink url is a urlPattern().
+  router.plugin(urlPatternPlugin);
 
   const { stateService, stateRegistry, urlService } = router;
 
@@ -196,7 +198,15 @@ export function configureRouter(router = new UIRouterLit()) {
   routeFocusHook(router.transitionService);
   googleAnalyticsHook(router.transitionService);
 
-  router.start();
+  // An exporting page waits for the install so its first transition is traced; any other starts at once.
+  if (!featureFlags.get('enable-devtools')) {
+    router.start();
+  } else if (exportsSpans()) {
+    void startAfterDevtools(router, () => router.start());
+  } else {
+    void tryInstallDevtools(router);
+    router.start();
+  }
 
   return router;
 }

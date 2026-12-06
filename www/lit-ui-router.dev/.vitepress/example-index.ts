@@ -12,9 +12,9 @@ import {
   EXAMPLE_KINDS,
   type ExampleFacets,
   type ExampleKind,
-  SAMPLE_APPS,
 } from '../catalog/examples.ts';
-import { code, selfLink } from './index-markdown.ts';
+import { packagePagePath } from '../catalog/packages.ts';
+import { code, markdownLink } from './index-markdown.ts';
 import { pageUrl } from './surfaces.ts';
 import {
   EXAMPLES,
@@ -22,11 +22,14 @@ import {
   stackblitzOpenSrc,
   staticSrc,
 } from './theme/components/examples.ts';
+import {
+  type FacetDefinition,
+  type FacetIndexData,
+  type FacetLink,
+  splitReferences,
+} from './theme/components/faceted-index.ts';
 
 const SITE = join(import.meta.dirname, '..');
-
-const GITHUB_APPS =
-  'https://github.com/simshanith/lit-ui-router/tree/main/apps';
 
 const manifestIn = (dir: string): PackageManifest => {
   const manifest = readManifest(dir);
@@ -43,7 +46,7 @@ const depsOf = ({ dependencies, devDependencies }: PackageManifest) => ({
 
 const BINDINGS = ['mobx', 'signals', 'effect'] as const;
 
-/** Facets an app's dependencies decide: its Lit bindings, prerendering, the registry and the lint plugin. */
+/** Facets an app's dependencies decide: its Lit bindings, prerendering, the registry and its own lint plugin. */
 export function dependencyFacets(deps: DependencyMap): ExampleFacets {
   const bindings = BINDINGS.filter((name) => `lit-ui-router-${name}` in deps);
 
@@ -58,8 +61,9 @@ export function dependencyFacets(deps: DependencyMap): ExampleFacets {
   };
 }
 
+// replaceAwareHashLocationPlugin is the unmatched-urls guide's HashLocationService subclass: a hash location.
 const LOCATION_PLUGIN =
-  /\.plugin\(\s*(navigation|pushState|hash)LocationPlugin\b/g;
+  /\.plugin\(\s*(navigation|pushState|hash|replaceAwareHash)LocationPlugin\b/g;
 
 /** The one location plugin an example's sources hand the router. */
 export function locationOf(
@@ -67,7 +71,9 @@ export function locationOf(
 ): NonNullable<ExampleFacets['location']> {
   const found = new Set(
     sources.flatMap((source) =>
-      Array.from(source.matchAll(LOCATION_PLUGIN), ([, plugin]) => plugin),
+      Array.from(source.matchAll(LOCATION_PLUGIN), ([, plugin]) =>
+        plugin === 'replaceAwareHash' ? 'hash' : plugin,
+      ),
     ),
   );
 
@@ -86,7 +92,7 @@ export function locationOf(
 const KIND_PREFIXES = {
   'lit-ui-router-tutorial-': 'tutorial',
   'lit-ui-router-example-': 'example',
-} as const satisfies Record<string, Exclude<ExampleKind, 'sample-app'>>;
+} as const satisfies Record<string, ExampleKind>;
 
 /** An example's kind, from its package name. */
 export function kindOf(packageName = ''): ExampleKind {
@@ -197,6 +203,33 @@ export const unembeddedExamples = (
 
 export const EMPTY_LIVE_EXAMPLES = `every example is embedded on a docs page, so ${LIVE_EXAMPLES.url} would be empty: delete examples/live.md, its sidebar link in catalog/navigation.ts and its path in catalog/surfaces.ts`;
 
+type SummaryLink = Extract<
+  (typeof EXAMPLES)[ExampleName],
+  { links: unknown }
+>['links'][number];
+
+/** What an example's summary names, as the site links it: a package to its page, a root path to the site, anything else to a new tab. */
+export function summaryLinks(name: ExampleName): FacetLink[] {
+  const entry = EXAMPLES[name];
+  const links: readonly SummaryLink[] = 'links' in entry ? entry.links : [];
+
+  return links.map((link) =>
+    'package' in link
+      ? { text: link.label, href: packagePagePath(link.package) }
+      : {
+          text: link.label,
+          href: link.href,
+          ...(!link.href.startsWith('/') && { external: true }),
+        },
+  );
+}
+
+/** An example's summary with each `[label]` written as a Markdown link. */
+export const linkedSummary = (name: ExampleName): string =>
+  splitReferences(EXAMPLES[name].summary, summaryLinks(name))
+    .map(({ text, link }) => (link ? markdownLink(link) : text))
+    .join('');
+
 /** One section per example no other page embeds, each under its examples-index heading. */
 export function liveExamples(
   pages: ReadonlyMap<string, readonly PageLink[]> = embeddingPages(),
@@ -207,12 +240,12 @@ export function liveExamples(
 
   return names
     .flatMap((name) => {
-      const { title, summary } = EXAMPLES[name];
+      const { title } = EXAMPLES[name];
 
       return [
         `## ${title}`,
         '',
-        `${summary}. [Facets and links](/examples/#${headingSlug(title)}).`,
+        `${linkedSummary(name)}. [Facets and links](/examples/#${headingSlug(title)}).`,
         '',
         `<LiveExample name="${name}" />`,
         '',
@@ -223,26 +256,31 @@ export function liveExamples(
 
 const pageLink = ({ title, url }: PageLink): string => `[${title}](${url})`;
 
+function exampleLinks(name: ExampleName): FacetLink[] {
+  return [
+    { text: 'Run it', href: staticSrc(name), self: true },
+    { text: 'StackBlitz', href: stackblitzOpenSrc(name), external: true },
+    { text: 'Source', href: githubTreeSrc(name), external: true },
+  ];
+}
+
 function exampleEntry(
   name: ExampleName,
   facets: ExampleFacets,
   pages: readonly PageLink[],
 ): string[] {
-  const { title, summary } = EXAMPLES[name];
-
-  const links = [
-    selfLink('Run it', staticSrc(name)),
-    `[Open in StackBlitz](${stackblitzOpenSrc(name)})`,
-    `[Source](${githubTreeSrc(name)})`,
-  ];
+  const { title } = EXAMPLES[name];
+  const links = exampleLinks(name).map(markdownLink);
+  const named = summaryLinks(name).map(markdownLink);
 
   return [
     `### ${title}`,
     '',
-    `${summary}.`,
+    `${linkedSummary(name)}.`,
     '',
     `- Facets: ${facetLine(facets)}`,
     `- ${links.join(' · ')}`,
+    ...(named.length > 0 ? [`- Links: ${named.join(' · ')}`] : []),
     `- Embedded in: ${
       pages.length > 0
         ? pages.map(pageLink).join(', ')
@@ -255,25 +293,118 @@ function exampleEntry(
   ];
 }
 
-/** One sample-app mount's facets: the app package's dependencies decide them. */
-export function sampleAppFacets(app: string): ExampleFacets {
+const EXAMPLE_FACET_DEFINITIONS: readonly FacetDefinition[] = [
+  {
+    key: 'kind',
+    hint: 'tutorial / example',
+    description:
+      '`tutorial` for a tutorial rung or a variant of one; `example` for an app that shows one feature.',
+    values: EXAMPLE_FACETS.kind,
+    showOnRow: false,
+  },
+  {
+    key: 'lang',
+    hint: 'ts / js',
+    description:
+      '`ts` (TypeScript) or `js` (plain JavaScript with no build step).',
+    values: EXAMPLE_FACETS.lang,
+    defaultValue: 'ts',
+  },
+  {
+    key: 'location',
+    hint: 'URL plugin',
+    description:
+      'The location plugin handed to the router: `navigation`, `pushState`, or `hash`. A hash URL keeps navigation inside an embed frame.',
+    values: EXAMPLE_FACETS.location,
+    defaultValue: 'hash',
+  },
+  {
+    key: 'bindings',
+    hint: 'reactivity adapter',
+    description:
+      'The reactivity bindings used for route state: `none`, `mobx`, `signals`, or `effect`.',
+    values: EXAMPLE_FACETS.bindings,
+    defaultValue: 'none',
+  },
+  {
+    key: 'render',
+    hint: 'client / prerender',
+    description:
+      '`client` when the browser renders every page; `prerender` when a build emits static HTML with `lit-ui-router-ssr`.',
+    values: EXAMPLE_FACETS.render,
+    defaultValue: 'client',
+  },
+  {
+    key: 'registry',
+    hint: 'typed routes',
+    description:
+      '`on` when the example types its state names and params with `ui-router-registry`.',
+    values: EXAMPLE_FACETS.registry,
+    defaultValue: 'off',
+  },
+  {
+    key: 'lint',
+    hint: 'own ESLint config',
+    description:
+      "`on` when the example's own project runs `eslint-plugin-lit-ui-router`, so a copy keeps the rules. The repository's lint runs the same rules over every example either way.",
+    values: EXAMPLE_FACETS.lint,
+    defaultValue: 'off',
+  },
+];
+
+const EXAMPLE_PICKER_ORDER = [
+  'bindings',
+  'render',
+  'location',
+  'kind',
+  'lang',
+  'registry',
+  'lint',
+] as const;
+
+/** Structured catalog data for the interactive /examples/ faceted index. */
+export function exampleIndexData(): FacetIndexData {
+  const pages = embeddingPages();
+
   return {
-    kind: 'sample-app',
-    ...dependencyFacets(depsOf(manifestIn(join(workspaceRoot, 'apps', app)))),
+    itemSingular: 'example',
+    itemPlural: 'examples',
+    defaultFacet: 'bindings',
+    pickerOrder: EXAMPLE_PICKER_ORDER,
+    facets: EXAMPLE_FACET_DEFINITIONS,
+    groups: EXAMPLE_KINDS.map(({ id, label }) => ({ id, label })),
+    entries: EXAMPLE_NAMES.map((name) => {
+      const { title, summary } = EXAMPLES[name];
+      const facets = exampleFacets(name);
+      const embedded = pages.get(name) ?? [];
+      const slug = headingSlug(title);
+
+      return {
+        id: name,
+        slug,
+        title,
+        summary: `${summary}.`,
+        summaryLinks: summaryLinks(name),
+        group: facets.kind ?? 'example',
+        facets: Object.fromEntries(
+          Object.entries(facets).flatMap(([k, v]) => (v ? [[k, [v]]] : [])),
+        ),
+        links: exampleLinks(name),
+        embeddedIn:
+          embedded.length > 0
+            ? embedded.map(({ title: text, url: href }) => ({ text, href }))
+            : [
+                {
+                  text: LIVE_EXAMPLES.title,
+                  href: `${LIVE_EXAMPLES.url}#${slug}`,
+                },
+              ],
+      };
+    }),
   };
 }
 
-function sampleAppEntries(): string[] {
-  return Object.entries(SAMPLE_APPS).flatMap(([mount, { label, app }]) => [
-    `### ${label} sample app`,
-    '',
-    `- Facets: ${facetLine(sampleAppFacets(app))}`,
-    `- ${selfLink(`Open ${code(mount)}`, mount)} · [Source](${GITHUB_APPS}/${app})`,
-    '',
-  ]);
-}
-
-/** One section per kind, in vocabulary order: the embedded examples, then the live sample-app mounts. */
+/** One section per kind, in vocabulary order. */
 export function exampleIndex(): string {
   const pages = embeddingPages();
 
@@ -284,11 +415,9 @@ export function exampleIndex(): string {
   return EXAMPLE_KINDS.flatMap(({ id, label }) => [
     `## ${label}`,
     '',
-    ...(id === 'sample-app'
-      ? sampleAppEntries()
-      : EXAMPLE_NAMES.filter((name) => facets.get(name)?.kind === id).flatMap(
-          (name) =>
-            exampleEntry(name, facets.get(name) ?? {}, pages.get(name) ?? []),
-        )),
+    ...EXAMPLE_NAMES.filter((name) => facets.get(name)?.kind === id).flatMap(
+      (name) =>
+        exampleEntry(name, facets.get(name) ?? {}, pages.get(name) ?? []),
+    ),
   ]).join('\n');
 }

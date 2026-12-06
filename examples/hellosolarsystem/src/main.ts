@@ -216,18 +216,13 @@ class PlanetListComponent extends LitElement {
     }
   `;
 
-  // The router constructs routed components with injected props.
+  // Assigned by <ui-view> before the first render, then each time the view renders.
   @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps<{ planets: SolarBody[] }>;
-
-  constructor(props: UIViewInjectedProps<{ planets: SolarBody[] }>) {
-    super();
-    this.uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ planets: SolarBody[] }>;
 
   // Populated by the `planets` resolve on the list state.
   get planets(): SolarBody[] {
-    return this.uiViewProps.resolves.planets;
+    return this.uiViewProps?.resolves.planets ?? [];
   }
 
   render() {
@@ -320,16 +315,11 @@ class PlanetDetailComponent extends LitElement {
   `;
 
   @property({ attribute: false })
-  uiViewProps!: UIViewInjectedProps<{ planet: SolarBody | undefined }>;
-
-  constructor(props: UIViewInjectedProps<{ planet: SolarBody | undefined }>) {
-    super();
-    this.uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ planet: SolarBody | undefined }>;
 
   // Populated by the `planet` resolve, keyed off the :planetId route param.
   get planet(): SolarBody | undefined {
-    return this.uiViewProps.resolves.planet;
+    return this.uiViewProps?.resolves.planet;
   }
 
   render() {
@@ -391,7 +381,6 @@ export class AppRoot extends LitElement {
       text-decoration: none;
     }
     nav a.active {
-      font-weight: bold;
       border-bottom: 2px solid #8ab4f8;
     }
     /* ≥44px tap targets on touch-sized screens */
@@ -433,8 +422,8 @@ const planetState: LitStateDeclaration<{ planet: SolarBody | undefined }> = {
   name: 'planet',
   url: '/planets/:planetId',
   component: PlanetDetailComponent,
-  // A numbered url redirects to the slug, the canonical url. A redirect from
-  // the address bar replaces its history entry.
+  // A numbered url redirects to the slug, the canonical url. The hash plugin
+  // pushes the redirect; a path location plugin replaces the history entry.
   redirectTo: ($transition$: Transition) => {
     const planetId = numberedPlanetId(
       $transition$.params<{ planetId: string }>().planetId,
@@ -465,10 +454,16 @@ router.plugin(hashLocationPlugin);
 // Logs each transition to the console.
 router.trace.enable('TRANSITION');
 
-// The state visualizer is opt-in: add ?visualizer to the page url, before the #.
-if (new URLSearchParams(location.search).has('visualizer')) {
-  void import('@uirouter/visualizer').then(({ Visualizer }) =>
-    router.plugin(Visualizer),
+// The devtools panel is opt-in: add ?devtools to the page url, before the #.
+if (new URLSearchParams(location.search).has('devtools')) {
+  void Promise.all([
+    import('ui-router-devtools/plugin'),
+    import('ui-router-devtools/lit-ui-router'),
+  ]).then(([{ DevtoolsPlugin }, { litViewLocator }]) =>
+    router.plugin(DevtoolsPlugin, {
+      timeResolves: true,
+      viewLocator: litViewLocator,
+    }),
   );
 }
 

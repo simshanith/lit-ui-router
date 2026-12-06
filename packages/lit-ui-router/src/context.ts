@@ -6,6 +6,7 @@
 import type { UIRouter } from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
+import { noUnsubscribe } from './no-unsubscribe.js';
 
 /**
  * A context key branded with the type of the value it references, as the
@@ -387,7 +388,7 @@ export const provideContext: <T extends UnknownContext>(
   const listener = (event: Event): void => {
     if (!isContextRequest(event, key)) return;
     event.stopImmediatePropagation();
-    event.callback(value, event.subscribe ? () => {} : undefined);
+    event.callback(value, event.subscribe ? noUnsubscribe : undefined);
   };
 
   root.addEventListener(contextRequestEventName, listener);
@@ -474,7 +475,9 @@ export type ParentUiViewContext = Context<ParentUiViewContextKey, ParentUiView>;
  *
  * A `<ui-view>` seeks its own parent over the house `ui-view-context` event;
  * this key is the protocol form of that answer, for everyone else. The nearest
- * enclosing view wins, and no view answers its own request.
+ * enclosing view wins. No view answers its own request, nor one from its
+ * fallback set: that markup was authored in the enclosing view's template, so
+ * the view above answers it.
  *
  * @example
  * ```ts

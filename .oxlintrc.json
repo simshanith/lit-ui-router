@@ -414,6 +414,17 @@
       }
     },
     {
+      // Type tests and backtest fixtures `void` a typed value to keep it in use.
+      "files": [
+        "**/*.test-d.ts",
+        "**/*.types.ts",
+        "tools/dts-backtest/fixtures/**"
+      ],
+      "rules": {
+        "typescript/no-meaningless-void-operator": "off"
+      }
+    },
+    {
       // The example's own ESLint run reports this gallery; here it would be a standing CI warning.
       "files": ["**/lint-eslint/src/violations.ts"],
       "rules": {
@@ -472,6 +483,7 @@
         "tools/shared/**/*.test.ts",
         "tools/turbo-summary/**/*.test.ts",
         "tools/workers-builds/**/*.test.ts",
+        "packages/ui-router-registry/test/**/*.test.ts",
         "packages/ui-router-server/test/**/*.test.ts",
         "apps/sample-app-lit-e2e/scripts/**/*.test.ts",
         "apps/sample-app-routes/test/**/*.test.ts",
@@ -540,8 +552,13 @@
       "files": [
         "packages/ui-router-server/src/index.ts",
         "packages/ui-router-server/src/redirects.ts",
+        "packages/ui-router-server/src/router-pool.ts",
+        "packages/ui-router-server/src/simulate-tier.ts",
         "packages/ui-router-server/src/url-config.ts",
-        "packages/ui-router-server/src/url-matcher.ts"
+        "packages/ui-router-server/src/url-matcher.ts",
+        "packages/ui-router-server/src/url-pattern-client.ts",
+        "packages/ui-router-server/src/url-pattern-server.ts",
+        "packages/ui-router-server/src/url-pattern.ts"
       ],
       "rules": {
         "no-restricted-imports": [
@@ -552,6 +569,58 @@
                 "name": "@uirouter/core",
                 "allowTypeImports": true,
                 "message": "matcher tier stays core-free — a static @uirouter/core import defeats the lazy simulate boundary (the `bundleProbe.free` claims under check:bundle enforce the bundle); use `import type` or a dynamic import()."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Mirrors bundleProbe["./router/matcher"].free; a single-file bundle inlines even a lazy import() of the simulate tier. Lists every module router/matcher or an adapter reaches; this later override replaces the matcher-tier one above for the files both list.
+      "files": [
+        "packages/ui-router-server/src/base-path.ts",
+        "packages/ui-router-server/src/connect.ts",
+        "packages/ui-router-server/src/delegate-registry.ts",
+        "packages/ui-router-server/src/dev-gate.node.ts",
+        "packages/ui-router-server/src/dev-gate.ts",
+        "packages/ui-router-server/src/dev-warn.ts",
+        "packages/ui-router-server/src/fetch.ts",
+        "packages/ui-router-server/src/hono.ts",
+        "packages/ui-router-server/src/redirects.ts",
+        "packages/ui-router-server/src/regexp-slash.ts",
+        "packages/ui-router-server/src/route-trie.ts",
+        "packages/ui-router-server/src/router-matcher.ts",
+        "packages/ui-router-server/src/server-router.ts",
+        "packages/ui-router-server/src/state-routes.ts",
+        "packages/ui-router-server/src/trailing-slash.ts",
+        "packages/ui-router-server/src/url-matcher.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@uirouter/core",
+                "allowTypeImports": true,
+                "message": "ui-router-server/router/matcher bundles into one file without @uirouter/core; use `import type`. The simulate tier enters through src/simulate-tier.ts, which only the root entry imports."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "./simulate*",
+                  "./location*",
+                  "./index*",
+                  "./router-pool*",
+                  "./ssr*",
+                  "./dehydrate*",
+                  "./resolve-payload*",
+                  "./prerender*",
+                  "./url-pattern*",
+                  "@uirouter/core/**"
+                ],
+                "message": "ui-router-server/router/matcher and its adapters bundle into one file without @uirouter/core; import from src/server-router.ts. The simulate tier enters through src/simulate-tier.ts, which only the root entry imports."
               }
             ]
           }

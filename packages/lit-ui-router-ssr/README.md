@@ -6,8 +6,11 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/lit-ui-router-ssr)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=lit-ui-router-ssr)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=lit-ui-router-ssr)
 
-Static prerendering for [lit-ui-router](https://lit-ui-router.dev): a
-[`ui-router-server`](https://lit-ui-router.dev/packages/ui-router-server) mount table in, an emitted site out.
+Server-side rendering (SSR) and static prerendering for
+[lit-ui-router](https://lit-ui-router.dev): render a Lit template with a
+settled router per request, or turn a
+[`ui-router-server`](https://lit-ui-router.dev/packages/ui-router-server) mount
+table into an emitted static site.
 
 `prerender()` asks the mount table for a verdict per path and turns each one into an artefact: a
 shell verdict becomes `<subpath>/index.html`, a redirect becomes a host rules line and no page, and
@@ -63,8 +66,10 @@ install it when you import `lit-ui-router-ssr/client`. `lit-ui-router-ssr/vite` 
 The `lit-ui-router` peer is `^1.20.0`: the server renders a view through the helper `<ui-view>`
 renders through, and the client hands a served class element to the view it wakes.
 
-The `ui-router-server` peer is `^0.11.0`: `prerender` asks its `redirectedTo` whether a page's
-`redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`.
+The `ui-router-server` peer is `^0.12.0`: `prerender` asks its `redirectedTo` whether a page's
+`redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`. From
+0.12, `redirectedTo` skips core's lazy load retry, so a future state's page renders instead of
+redirecting to itself.
 
 ## Quick Start
 
@@ -131,7 +136,10 @@ A server render reads the router only once its transition has landed, resolves i
 `settle(router, path)`, the `ui-router-server/ssr` step this package re-exports, sets the url, syncs
 the router to it, and resolves with the transition that landed, so the synchronous render after it
 reads every resolve. A `redirectTo` chain settles on its final state, and a path the router already
-stands on resolves at once. `redirectedTo` reports where a redirected transition landed.
+stands on resolves at once. A path that changes only a `dynamic` param keeps the earlier path's
+resolves, so `prerender` resets the router before each path. Every page is then entered from the
+root, so ancestor resolves run once per page rather than once per build, as on a client boot.
+`redirectedTo` reports where a redirected transition landed.
 
 A page fails to land in four ways, and each rejects rather than hangs:
 

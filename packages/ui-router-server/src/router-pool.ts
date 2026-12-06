@@ -3,18 +3,14 @@
  * checked out by at most one request at a time, so concurrent requests never
  * share one; release restores a fresh router's globals before reuse.
  *
- * Type-only core imports: index.ts imports this statically, and matcher-only
- * configs must never load @uirouter/core.
+ * Type-only core imports: the root entry reaches this statically through
+ * simulate-tier.ts, and matcher-only configs must never load @uirouter/core.
  */
 
 import type { UIRouter } from '@uirouter/core';
 
-/**
- * Idle routers kept per mount; a burst past it builds extras and drops them.
- *
- * @internal
- */
-export const POOL_MAX_IDLE = 16;
+import { resetRouter } from './router-reset.ts';
+import { POOL_MAX_IDLE } from './server-router.ts';
 
 /**
  * A checked-out router: one request owns it until {@link PooledRouter.release}.
@@ -48,17 +44,6 @@ export interface RouterPool {
   warm(build: () => UIRouter, count: number): void;
 }
 
-// Restores the globals the UIRouter constructor leaves: the url-rule handler and transitionTo read them.
-const reset = (router: UIRouter): void => {
-  const { globals, stateRegistry } = router;
-  globals.transitionHistory.clear();
-  globals.successfulTransitions.clear();
-  globals.$current = stateRegistry.root();
-  globals.current = globals.$current.self;
-
-  for (const key of Object.keys(globals.params)) delete globals.params[key];
-};
-
 const pooledRouter = (router: UIRouter, idle: PooledRouter[]): PooledRouter => {
   let settle: ((succeeded: boolean) => void) | null = null;
   let failed = false;
@@ -84,7 +69,7 @@ const pooledRouter = (router: UIRouter, idle: PooledRouter[]): PooledRouter => {
       if (failed || router.globals.transition || idle.length >= POOL_MAX_IDLE)
         return;
 
-      reset(router);
+      resetRouter(router);
       idle.push(pooled);
     },
   };

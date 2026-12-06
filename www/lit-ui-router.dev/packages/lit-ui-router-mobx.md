@@ -253,16 +253,18 @@ The Edit in StackBlitz tab boots the workspace from the published
 `lit-ui-router-mobx` package, so it doubles as an install check.
 
 Read it as the minimal case: the vanilla tutorial with the store layered in,
-not a rewrite. The sample apps below are where the two idioms are compared
-directly, at the scale of a whole application.
+not a rewrite. The sample apps below compare the reactivity idioms directly, at
+the scale of a whole application.
 
 ## See it in a real app
 
 The <a href="/app-mobx" target="_self">MobX sample app</a> is a complete
 application built on these controllers. It is behaviorally identical to the
 <a href="/app" target="_self">vanilla sample app</a> (which uses
-`TransitionController`), so the
-[two codebases](https://github.com/simshanith/lit-ui-router/tree/main/apps)
+`TransitionController`), the
+<a href="/app-effect" target="_self">Effect sample app</a>, and the
+<a href="/app-signals" target="_self">Signals sample app</a>, so the
+[four codebases](https://github.com/simshanith/lit-ui-router/tree/main/apps)
 can be compared file-by-file to see exactly what the MobX idiom changes.
 
 ## Releases
@@ -272,9 +274,8 @@ can be compared file-by-file to see exactly what the MobX idiom changes.
 ## Further reading
 
 - [API reference](/reference/lit-ui-router-mobx/)
+- [Releases](/releases/lit-ui-router-mobx/){target="_self"} — every version, newest first, with its release notes
 - [ui-router-mobx](/packages/ui-router-mobx)
 - [MobX — reactions](https://mobx.js.org/reactions.html)
 - [Lit — Reactive Controllers](https://lit.dev/docs/composition/controllers/)
-- [On the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-mobx) — this package as
-  a brick in sheet 2's model in the round, sized by its authored files and
-  seated on what it peers
+- [Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-mobx) — package size and dependency map

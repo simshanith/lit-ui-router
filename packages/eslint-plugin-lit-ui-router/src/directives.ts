@@ -1,6 +1,9 @@
 // Syntax-only, so the rules also load into oxlint jsPlugins (#676).
 import type { Rule, Scope, SourceCode } from 'eslint';
-import type { Parse5Element } from 'eslint-plugin-lit/lib/util.js';
+import type {
+  AttributeLocation,
+  Parse5Element,
+} from 'eslint-plugin-lit/lib/util.js';
 
 export type { Parse5Element };
 
@@ -19,6 +22,9 @@ const ELEMENT_PART = /^\{\{__q:(\d+)__\}\}$/i;
 // is where an attribute part lands. Global, so a value that mixes text and
 // expressions is counted rather than only matched.
 const ATTRIBUTE_PART = /\{\{__q:(\d+)__\}\}/gi;
+
+// Any placeholder at all, without the global flag's `lastIndex` state.
+const HAS_ATTRIBUTE_PART = /\{\{__q:\d+__\}\}/i;
 
 // lit's other bindings reach parse5 as attributes too, but a property, event or
 // boolean part is not an attribute part and throws the same way.
@@ -161,24 +167,31 @@ const ourSourcesOf = (
   return (source) => entries.some((entry) => isSubpathOf(source, entry));
 };
 
-/** The definition an identifier resolves to; `undefined` when it is unbound. */
-const definitionOf = (
+/** The variable `name` resolves to from `node`'s scope; `undefined` when it is unbound. */
+const variableAt = (
   context: Rule.RuleContext,
   node: Node,
-): Scope.Definition | undefined => {
-  if (!isIdentifier(node)) return undefined;
-  const { name } = node;
-
+  name: string,
+): Scope.Variable | undefined => {
   let scope: Scope.Scope | null = context.sourceCode.getScope(toEstree(node));
 
   for (; scope !== null; scope = scope.upper) {
     const variable = scope.set.get(name);
 
-    if (variable !== undefined) return variable.defs[0];
+    if (variable !== undefined) return variable;
   }
 
   return undefined;
 };
+
+/** The definition an identifier resolves to; `undefined` when it is unbound. */
+const definitionOf = (
+  context: Rule.RuleContext,
+  node: Node,
+): Scope.Definition | undefined =>
+  isIdentifier(node)
+    ? variableAt(context, node, node.name)?.defs[0]
+    : undefined;
 
 /** The import an identifier resolves to, or nothing: a shadowing local wins. */
 const importBindingOf = (context: Rule.RuleContext, node: Node) => {
@@ -193,7 +206,7 @@ const importBindingOf = (context: Rule.RuleContext, node: Node) => {
 };
 
 /** `name` imported from an accepted source, or `ns.name` with `ns` such a namespace. */
-const importedAs = (
+export const importedAs = (
   context: Rule.RuleContext,
   node: Node,
   name: string,
@@ -280,31 +293,51 @@ export const attributePartsOf = (
  *
  * The last expression, never the matched one, so `class="nav ${a} ${b}"` lands
  * after the quote rather than inside the value.
+ *
+ * `html` is the analyzer's source, which parse5's offsets index. It is the
+ * template's raw text with placeholders, so the static tail measures in raw
+ * characters, entities undecoded. Whether CRLF is folded to LF depends on the
+ * parser.
+ *
+ * `quasis` are the template's own, whose ranges span their `}` and `${`
+ * delimiters under espree, typescript-eslint and oxlint alike.
  */
 export const attributeEnd = (
   text: string,
+  html: string,
   element: Parse5Element,
   attribute: string,
-  expressions: readonly Node[],
+  quasis: readonly Node[],
 ): number | undefined => {
   const value = element.attribs[attribute];
 
-  if (value === undefined) return undefined;
+  // SAFETY: the analyzer parses with sourceCodeLocationInfo, which records attrs
+  const tag = element.sourceCodeLocation as
+    | AttributeLocation
+    | null
+    | undefined;
+
+  const location = tag?.attrs[attribute];
+
+  if (value === undefined || location == null) return undefined;
   const last = [...value.matchAll(ATTRIBUTE_PART)].at(-1);
 
-  if (last?.index === undefined) return undefined;
-  const range = expressions[Number(last[1])]?.range;
+  if (last === undefined) return undefined;
+  // The next quasi opens on the `}` that closes the expression.
+  const close = quasis[Number(last[1]) + 1]?.range?.[0];
+  const placeholder = html.lastIndexOf(last[0], location.endOffset);
 
-  if (range === undefined) return undefined;
-  // The expression's own text stops short of the template's `}`.
-  const close = text.indexOf('}', range[1]);
+  if (close === undefined || placeholder === -1) return undefined;
+  const tail = html.slice(placeholder + last[0].length, location.endOffset);
+  let end = close + 1;
 
-  if (close === -1) return undefined;
-  // parse5 keeps the static text around the placeholder, so the raw source
-  // resumes with it, and the value's quote (if any) follows.
-  let end = close + 1 + (value.length - last.index - last[0].length);
+  // eslint-plugin-lit quotes a bare `name=${x}` placeholder itself.
+  if (tail === '"' && text[end] !== '"') return end;
 
-  if (text[end] === '"' || text[end] === "'") end += 1;
+  // Raw text keeps CRLF under typescript-eslint; espree and oxc fold it to LF.
+  for (let unit = 0; unit < tail.length; unit += 1) {
+    end += tail[unit] === '\n' && text.startsWith('\r\n', end) ? 2 : 1;
+  }
 
   return end;
 };
@@ -336,6 +369,77 @@ export const isLinkElement = (
 export const hasAriaCurrent = (element: Parse5Element): boolean =>
   Object.keys(element.attribs).some((key) => ARIA_CURRENT.has(key));
 
+/** lit's boolean binding, which writes `aria-current=""`: ARIA's `false`, never exposed. */
+const BOOLEAN_ARIA_CURRENT = '?aria-current';
+
+/** Whether the element carries a `?aria-current` bound to any expression. */
+export const hasBooleanAriaCurrent = (element: Parse5Element): boolean =>
+  HAS_ATTRIBUTE_PART.test(element.attribs[BOOLEAN_ARIA_CURRENT] ?? '');
+
+/**
+ * Where `head`, the analyzer's text of an attribute up to its first
+ * placeholder, starts in the raw source, given the raw `${` that ends it.
+ */
+const rawStart = (text: string, head: string, open: number): number => {
+  let start = open;
+  let prefix = head;
+
+  // eslint-plugin-lit quotes a bare `name=${x}` placeholder itself.
+  if (prefix.endsWith('"') && text[start - 1] !== '"') {
+    prefix = prefix.slice(0, -1);
+  }
+
+  // Raw text keeps CRLF under typescript-eslint; espree and oxc fold it to LF.
+  for (let unit = prefix.length - 1; unit >= 0; unit -= 1) {
+    const folded =
+      prefix[unit] === '\n' &&
+      prefix[unit - 1] !== '\r' &&
+      text.startsWith('\r\n', start - 2);
+
+    start -= folded ? 2 : 1;
+  }
+
+  return start;
+};
+
+/**
+ * The raw source range of a bound `?aria-current` attribute, name to closing
+ * quote, for a fix to replace; `undefined` when its value holds no expression.
+ */
+const booleanAriaCurrentRange = (
+  text: string,
+  html: string,
+  element: Parse5Element,
+  quasis: readonly Node[],
+): [number, number] | undefined => {
+  const end = attributeEnd(text, html, element, BOOLEAN_ARIA_CURRENT, quasis);
+
+  // SAFETY: the analyzer parses with sourceCodeLocationInfo, which records attrs
+  const tag = element.sourceCodeLocation as
+    | AttributeLocation
+    | null
+    | undefined;
+
+  const location = tag?.attrs[BOOLEAN_ARIA_CURRENT];
+  const value = element.attribs[BOOLEAN_ARIA_CURRENT] ?? '';
+  const first = [...value.matchAll(ATTRIBUTE_PART)][0];
+
+  if (end === undefined || location == null || first === undefined) {
+    return undefined;
+  }
+
+  // The quasi before the expression closes on its `${`.
+  const open = quasis[Number(first[1])]?.range?.[1];
+  const placeholder = html.indexOf(first[0], location.startOffset);
+
+  if (open === undefined || placeholder === -1) return undefined;
+
+  return [
+    rawStart(text, html.slice(location.startOffset, placeholder), open - 2),
+    end,
+  ];
+};
+
 /** Own (non-computed) `Property` nodes of an object literal, keyed by name. */
 export const propertyNamed = (
   object: ObjectNode,
@@ -350,20 +454,36 @@ export const propertyNamed = (
   return undefined;
 };
 
-/** Named specifiers of every lit-ui-router import in this file. */
+type ImportDeclarationNode = Extract<
+  SourceCode['ast']['body'][number],
+  { type: 'ImportDeclaration' }
+>;
+
+type ImportNode =
+  | ImportDeclarationNode
+  | ImportDeclarationNode['specifiers'][number];
+
+/** typescript-eslint's `import type` marker, which eslint's ESTree types omit. */
+const isTypeOnly = (node: ImportNode): boolean =>
+  'importKind' in node && node.importKind === 'type';
+
+/** Named value specifiers of every lit-ui-router import in this file. */
 const ourSpecifiers = (
   source: SourceCode,
   isOurs: (source: string) => boolean,
 ) =>
   source.ast.body.flatMap((statement) => {
-    if (statement.type !== 'ImportDeclaration') return [];
+    if (statement.type !== 'ImportDeclaration' || isTypeOnly(statement)) {
+      return [];
+    }
+
     const from = statement.source.value;
 
     if (!isString(from) || !isOurs(from)) return [];
 
-    return statement.specifiers.filter(
-      (specifier) => specifier.type === 'ImportSpecifier',
-    );
+    return statement.specifiers
+      .filter((specifier) => specifier.type === 'ImportSpecifier')
+      .filter((specifier) => !isTypeOnly(specifier));
   });
 
 /** How a fix spells a lit-ui-router export, and the import edits it needs. */
@@ -375,7 +495,8 @@ export interface SiblingBinding {
 /**
  * Spell `name` the way `callee` reaches lit-ui-router: through the same
  * namespace, an existing specifier, or a specifier added after `callee`'s own.
- * `undefined` when `callee`'s import cannot be found to extend.
+ * `undefined` when `callee`'s import cannot be found to extend, or `name` is
+ * taken or shadowed at `callee`.
  */
 export const siblingBinding = (
   fixer: Rule.RuleFixer,
@@ -400,14 +521,22 @@ export const siblingBinding = (
   );
 
   if (existing !== undefined) {
-    return { binding: existing.local.name, edits: [] };
+    // A nearer binding of the same name would take the call at the fix site.
+    const reaches =
+      variableAt(context, callee, existing.local.name)?.defs[0]?.node ===
+      existing;
+
+    return reaches ? { binding: existing.local.name, edits: [] } : undefined;
   }
 
   const anchor = specifiers.find(
     (specifier) => specifier.local.name === callee.name,
   );
 
-  if (anchor === undefined) return undefined;
+  // Another binding already holds the name, so the added specifier would redeclare it.
+  if (anchor === undefined || variableAt(context, callee, name) !== undefined) {
+    return undefined;
+  }
 
   return {
     binding: name,
@@ -563,4 +692,42 @@ export const createDirectiveTracker = (
       return init != null && isControllerNew(asNode(init));
     },
   };
+};
+
+/** Whether `text[at]` ends an attribute: whitespace, `>` or the template's end. */
+const endsAttribute = (text: string, at: number): boolean =>
+  /^[\s>`]?$/.test(text.charAt(at));
+
+/**
+ * The fix edit for an `aria-current` binding: in place of a boolean binding
+ * when there is one, else right after `attribute`'s value. The binding is
+ * emitted bare, so a space follows it unless the next character already
+ * ends an unquoted value.
+ */
+export const placeAriaCurrent = (
+  fixer: Rule.RuleFixer,
+  text: string,
+  html: string,
+  element: Parse5Element,
+  attribute: string,
+  quasis: readonly Node[],
+  binding: string,
+): Rule.Fix | undefined => {
+  if (hasBooleanAriaCurrent(element)) {
+    const range = booleanAriaCurrentRange(text, html, element, quasis);
+
+    if (range === undefined) return undefined;
+    const [start, end] = range;
+    const before = /\s/.test(text.charAt(start - 1)) ? '' : ' ';
+    const after = endsAttribute(text, end) ? '' : ' ';
+
+    return fixer.replaceTextRange(range, `${before}${binding}${after}`);
+  }
+
+  const insert = attributeEnd(text, html, element, attribute, quasis);
+
+  if (insert === undefined) return undefined;
+  const after = endsAttribute(text, insert) ? '' : ' ';
+
+  return fixer.insertTextAfterRange([insert, insert], ` ${binding}${after}`);
 };

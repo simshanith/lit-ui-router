@@ -26,6 +26,7 @@ import '../define.ts';
 import { DevtoolsPlugin } from '../plugin.ts';
 import type { DevtoolsPanel } from '../element/panel.ts';
 import { UIRouterDevtools } from '../ui-router-devtools.ts';
+import { laidOut } from './laid-out.ts';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
@@ -104,6 +105,45 @@ it('shows the pill with the current state and opens the panel', async () => {
       getByRole(shadow(element), 'button', { name: 'Collapse devtools' }),
     ).toBe(element.shadowRoot?.activeElement),
   );
+});
+
+it('keeps the duration inside the pill beside a long state name', async () => {
+  const router = bareRouter();
+  router.stateRegistry.register({ name: 'administration', url: '/a' });
+  router.stateRegistry.register({
+    name: 'administration.messagelists',
+    url: '/m',
+  });
+  const element = router.plugin(DevtoolsPlugin).element;
+  await router.stateService.go('administration.messagelists');
+  await element.updateComplete;
+
+  const pill = await waitFor(() =>
+    getByRole(shadow(element), 'button', { name: /Router .*messagelists/ }),
+  );
+
+  const unit = within(pill).getByText('ms');
+  const name = within(pill).getByText('administration.messagelists');
+
+  const whole = () =>
+    expect(unit.getBoundingClientRect().right).toBeLessThanOrEqual(
+      pill.getBoundingClientRect().right - pill.clientLeft,
+    );
+
+  whole();
+  expect(name.scrollWidth).toBe(name.clientWidth);
+
+  // Too narrow for the pill's content, so the name gives way and nothing else does.
+  await page.viewport(240, 800);
+
+  try {
+    await waitFor(() =>
+      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth),
+    );
+    whole();
+  } finally {
+    await page.viewport(1280, 720);
+  }
 });
 
 it('collapses to the pill, and switches views from the tabs and the Router button', async () => {
@@ -290,6 +330,292 @@ it('draws the default-child arrow to a lazy child', async () => {
   );
 });
 
+it('goes to a lazy state from the inspector, loading it', async () => {
+  const router = makeRouter();
+  router.stateRegistry.register({
+    name: 'reports.**',
+    url: '/reports',
+    lazyLoad: () =>
+      Promise.resolve({ states: [{ name: 'reports', url: '/reports' }] }),
+  });
+  const element = router.plugin(DevtoolsPlugin).element;
+  await page.viewport(1280, 800);
+  await router.stateService.go('home');
+  await element.updateComplete;
+  getByRole(shadow(element), 'button', { name: /Router .*home/ }).click();
+  await element.updateComplete;
+
+  getByRole(shadow(element), 'treeitem', { name: /reports/ }).click();
+  await element.updateComplete;
+  getByRole(shadow(element), 'button', { name: 'Go' }).click();
+
+  await waitFor(() => expect(router.globals.current.name).toBe('reports'));
+});
+
+// A browser fires both clicks of a double-click, then the dblclick; the panel renders between them.
+const doubleClick = async (
+  element: UIRouterDevtools,
+  target: () => HTMLElement,
+  afterSecond: () => void = () => {},
+) => {
+  for (const [type, detail] of [
+    ['click', 1],
+    ['click', 2],
+    ['dblclick', 2],
+  ] as const) {
+    target().dispatchEvent(
+      new MouseEvent(type, { bubbles: true, composed: true, detail }),
+    );
+    await element.updateComplete;
+
+    if (type === 'click' && detail === 2) afterSecond();
+  }
+};
+
+describe('a double-click in the Outline', () => {
+  const openOutline = async () => {
+    await page.viewport(1280, 800);
+    const router = makeRouter();
+    router.stateRegistry.register({ name: 'shell', abstract: true });
+    router.stateRegistry.register({ name: 'item', url: '/item/:id' });
+    router.stateRegistry.register({ name: 'a', url: '/a' });
+    router.stateRegistry.register({ name: 'a.b', url: '/b' });
+    const { element } = router.plugin(DevtoolsPlugin);
+    await router.stateService.go('home');
+    await element.updateComplete;
+    getByRole(shadow(element), 'button', { name: /Router .*home/ }).click();
+    await element.updateComplete;
+
+    const row = (name: RegExp) => () =>
+      getByRole(shadow(element), 'treeitem', { name });
+
+    return { router, element, panel: panelOf(element), row };
+  };
+
+  it('goes to the state and leaves it selected, whether or not it was selected', async () => {
+    const { router, element, panel, row } = await openOutline();
+
+    await doubleClick(element, row(/\bb$/), () =>
+      expect(panel._selectedState).toBe('a.b'),
+    );
+    await waitFor(() => expect(router.globals.current.name).toBe('a.b'));
+    expect(row(/\bb$/)().getAttribute('aria-selected')).toBe('true');
+
+    await doubleClick(element, row(/\bhome$/), () =>
+      expect(panel._selectedState).toBe('home'),
+    );
+    await waitFor(() => expect(router.globals.current.name).toBe('home'));
+    expect(panel._selectedState).toBe('home');
+    expect(panel._inspect).toBe('state');
+
+    // A double-click on the row that is already selected goes too, and ends selected.
+    await router.stateService.go('a.b');
+    await doubleClick(element, row(/\bhome$/));
+    await waitFor(() => expect(router.globals.current.name).toBe('home'));
+    expect(panel._selectedState).toBe('home');
+    expect(panel._inspect).toBe('state');
+  });
+
+  it('keeps the second press of a double-click from selecting text, and leaves a single press alone', async () => {
+    const { row } = await openOutline();
+
+    const press = (detail: number) => {
+      const event = new MouseEvent('mousedown', {
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+        detail,
+      });
+
+      row(/\bhome$/)().dispatchEvent(event);
+
+      return event.defaultPrevented;
+    };
+
+    expect(press(1)).toBe(false);
+    expect(press(2)).toBe(true);
+  });
+
+  it('selects an abstract state or one with a required param without going', async () => {
+    const { router, element, panel, row } = await openOutline();
+    const txs = panel._model.txs.length;
+
+    for (const [name, label] of [
+      ['shell', /\bshell$/],
+      ['item', /\bitem$/],
+    ] as const) {
+      await doubleClick(element, row(label));
+      expect(panel._selectedState).toBe(name);
+    }
+
+    expect(queryByRole(shadow(element), 'button', { name: 'Go' })).toBeNull();
+    expect(router.globals.current.name).toBe('home');
+    // An attempt would log a failed target.
+    expect(panel._model.txs).toHaveLength(txs);
+  });
+
+  it("leaves a row's expanded state as it was", async () => {
+    const { router, element, panel, row } = await openOutline();
+
+    await doubleClick(element, row(/\ba$/));
+    await waitFor(() => expect(router.globals.current.name).toBe('a'));
+    expect(row(/\ba$/)().getAttribute('aria-expanded')).toBe('true');
+
+    panel._collapsed = new Set(['a']);
+    await element.updateComplete;
+    await doubleClick(element, row(/\ba$/));
+    expect(row(/\ba$/)().getAttribute('aria-expanded')).toBe('false');
+    expect(panel._selectedState).toBe('a');
+  });
+});
+
+describe('copying from the inspector', () => {
+  const inspect = async (name: string) => {
+    await page.viewport(1280, 800);
+    const router = makeRouter();
+    router.stateRegistry.register({ name: 'mymessages', url: '/messages' });
+    router.stateRegistry.register({ name: 'mymessages.messagelist' });
+    router.stateRegistry.register({
+      name: 'reports.**',
+      url: '/reports',
+      lazyLoad: () => new Promise(() => {}),
+    });
+    const { element } = router.plugin(DevtoolsPlugin);
+    const panel = panelOf(element);
+    await router.stateService.go('home');
+    await element.updateComplete;
+    getByRole(shadow(element), 'button', { name: /Router .*home/ }).click();
+    panel._selectState(name);
+    await element.updateComplete;
+
+    const button = (label: string) =>
+      getByRole(shadow(element), 'button', { name: label });
+
+    const announced = () => getByRole(shadow(element), 'status').textContent;
+
+    return { panel, element, button, announced };
+  };
+
+  const writeText = () =>
+    vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    getSelection()?.removeAllRanges();
+  });
+
+  it("copies a state's full name and says so, and its check clears after a moment", async () => {
+    const write = writeText();
+
+    const { element, button, announced } = await inspect(
+      'mymessages.messagelist',
+    );
+
+    expect(button('Copy state name').getAttribute('title')).toBe(
+      'Copy state name',
+    );
+    expect(queryByRole(shadow(element), 'button', { name: 'Copy URL' })).toBe(
+      null,
+    );
+
+    button('Copy state name').click();
+
+    await waitFor(() =>
+      expect(announced()).toContain('Copied mymessages.messagelist'),
+    );
+    expect(write).toHaveBeenCalledWith('mymessages.messagelist');
+    await element.updateComplete;
+    expect(button('Copy state name').hasAttribute('data-copied')).toBe(true);
+    expect(button('Copy state name').querySelector('.glyph.copied')).not.toBe(
+      null,
+    );
+
+    await waitFor(
+      () =>
+        expect(button('Copy state name').hasAttribute('data-copied')).toBe(
+          false,
+        ),
+      { timeout: 3000 },
+    );
+    expect(button('Copy state name').querySelector('.glyph.copy')).not.toBe(
+      null,
+    );
+  });
+
+  it('copies a lazy state by the name a target uses', async () => {
+    const write = writeText();
+    const { button } = await inspect('reports.**');
+
+    button('Copy state name').click();
+
+    await waitFor(() => expect(write).toHaveBeenCalledWith('reports'));
+  });
+
+  it("copies a state's URL", async () => {
+    const write = writeText();
+    const { element, button, announced } = await inspect('mymessages');
+
+    button('Copy URL').click();
+
+    await waitFor(() => expect(announced()).toContain('Copied /messages'));
+    expect(write).toHaveBeenCalledWith('/messages');
+    await element.updateComplete;
+    expect(button('Copy URL').hasAttribute('data-copied')).toBe(true);
+    expect(button('Copy state name').hasAttribute('data-copied')).toBe(false);
+  });
+
+  it('selects the name and says so when the clipboard refuses', async () => {
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(
+      new DOMException('Write permission denied.', 'NotAllowedError'),
+    );
+    const { button, announced } = await inspect('reports.**');
+
+    button('Copy state name').click();
+
+    await waitFor(() =>
+      expect(announced()).toContain(
+        'Could not copy; the state name is selected',
+      ),
+    );
+    expect(getSelection()?.toString()).toBe('reports');
+    expect(button('Copy state name').hasAttribute('data-copied')).toBe(false);
+  });
+
+  it('selects the URL and says so without the Clipboard API', async () => {
+    // An insecure context has no `navigator.clipboard`.
+    vi.stubGlobal(
+      'navigator',
+      Object.create(navigator, { clipboard: { value: undefined } }),
+    );
+    const { button, announced } = await inspect('mymessages');
+
+    button('Copy URL').click();
+
+    await waitFor(() =>
+      expect(announced()).toContain('Could not copy; the URL is selected'),
+    );
+    expect(getSelection()?.toString()).toBe('/messages');
+  });
+
+  it('copies in an imported session', async () => {
+    const write = writeText();
+    const { panel, element, button, announced } = await inspect('mymessages');
+    panel.importSession(panel.session({ params: 'all' })!);
+    panel._selectState('mymessages.messagelist');
+    await element.updateComplete;
+
+    expect(panel._imported).not.toBe(null);
+    expect(queryByRole(shadow(element), 'button', { name: 'Go' })).toBe(null);
+    button('Copy state name').click();
+
+    await waitFor(() =>
+      expect(announced()).toContain('Copied mymessages.messagelist'),
+    );
+    expect(write).toHaveBeenCalledWith('mymessages.messagelist');
+  });
+});
+
 describe('session files', () => {
   const open = async () => {
     await page.viewport(1280, 800);
@@ -463,6 +789,38 @@ describe('session files', () => {
     expect(
       getByRole(shadow(element), 'button', { name: /^Live/ }),
     ).toBeTruthy();
+  });
+
+  it('says how many events and spans an import skipped, in the plural or singular each needs', async () => {
+    const { element } = await open();
+    const session = element.session({ params: 'all' })!;
+    const later = (seq: number) => ({ v: 1, seq, t: 1, type: 'teleport' });
+    const span = { traceId: 't', spanId: 's', name: 'GET', startTime: 1 };
+
+    importFile(
+      element,
+      JSON.stringify({
+        ...session,
+        events: [...session.events, later(98), later(99)],
+        spans: [span, { spanId: 'no trace' }],
+      }),
+    );
+    await waitFor(() =>
+      getByText(
+        shadow(element),
+        '2 events of a kind this version does not read and 1 span that did not read skipped',
+      ),
+    );
+
+    getByRole(shadow(element), 'button', { name: /^Live/ }).click();
+    await element.updateComplete;
+    importFile(
+      element,
+      JSON.stringify({ ...session, spans: [{ name: 'a' }, { name: 'b' }] }),
+    );
+    await waitFor(() =>
+      getByText(shadow(element), '2 spans that did not read skipped'),
+    );
   });
 
   it("re-exports an imported session under the recording's id, generator and stricter redaction", async () => {
@@ -668,10 +1026,12 @@ describe('the nested Map', () => {
   };
 
   // The Map is lazy and is laid out from a ResizeObserver entry, which waits on the engine's next rendering update.
-  const tree = (element: UIRouterDevtools) =>
-    waitFor(() => getByRole(shadow(element), 'tree', { name: 'State map' }), {
-      timeout: 5000,
-    });
+  const tree = async (element: UIRouterDevtools) => {
+    await waitFor(() => expect(panelOf(element)._map).toBeDefined());
+    await laidOut(element);
+
+    return getByRole(shadow(element), 'tree', { name: 'State map' });
+  };
 
   beforeAll(() => import('../element/map.ts'));
 
@@ -870,12 +1230,13 @@ describe('the nested Map', () => {
     pills(24, 208);
 
     getByRole(shadow(element), 'button', { name: 'Maximise devtools' }).click();
-    await waitFor(() => {
-      const scroller = element.renderRoot.querySelector('.map-scroll')!;
-      expect(scroller.clientHeight).toBeGreaterThan(300);
-    });
+    await laidOut(element);
     await finish(element);
     const max = margins(element);
+
+    expect(
+      element.renderRoot.querySelector('.map-scroll')!.clientHeight,
+    ).toBeGreaterThan(300);
 
     expect(Math.abs(max.left - max.right)).toBeLessThanOrEqual(1);
     expect(Math.abs(max.top - max.bottom)).toBeLessThanOrEqual(1);
@@ -899,8 +1260,9 @@ describe('the nested Map', () => {
     expect(queryByRole(shadow(element), 'listbox')).toBeNull();
   });
 
-  it('moves nothing when a state is selected, and keeps the popover off the selected box', async () => {
-    for (const width of [1280, 1000]) {
+  it.each([1280, 1000])(
+    'moves nothing when a state is selected, and keeps the popover off the selected box, in a %ipx panel',
+    async (width) => {
       const element = await openMap(width);
       const map = await tree(element);
       await finish(element);
@@ -940,10 +1302,8 @@ describe('the nested Map', () => {
           ).toBe(true);
         });
       }
-
-      element.remove();
-    }
-  });
+    },
+  );
 
   it('closes and opens a compound from its fold button', async () => {
     const element = await openMap(1280);
@@ -985,6 +1345,84 @@ describe('the nested Map', () => {
     await waitFor(() =>
       expect(getByRole(map, 'treeitem', { name: 'edit' })).toBeTruthy(),
     );
+  });
+
+  it('goes to a box on a double-click and leaves it selected, but not from its fold button', async () => {
+    const element = await openMap(1280);
+    const map = await tree(element);
+    const contacts = () => getByRole(map, 'treeitem', { name: 'contacts' });
+
+    await doubleClick(element, contacts, () =>
+      expect(contacts().getAttribute('aria-selected')).toBe('true'),
+    );
+    await waitFor(() =>
+      expect(element.router!.globals.current.name).toBe('app.contacts'),
+    );
+    expect(contacts().getAttribute('aria-selected')).toBe('true');
+
+    await doubleClick(element, () =>
+      getByRole(map, 'button', { name: /(Collapse|Expand) mymessages/ }),
+    );
+    expect(element.router!.globals.current.name).toBe('app.contacts');
+    expect(panelOf(element)._selectedState).toBe('app.contacts');
+  });
+
+  it('goes to the box a double-click began on when its first click moves the boxes', async () => {
+    const element = await openMap(1280);
+    const map = await tree(element);
+    const root = element.renderRoot.querySelector<HTMLElement>('.nested')!;
+
+    const fire = async (target: HTMLElement, type: string, detail: number) => {
+      target.dispatchEvent(
+        new MouseEvent(type, { bubbles: true, composed: true, detail }),
+      );
+      await element.updateComplete;
+    };
+
+    // The second click and the double-click land on the diagram, as they do once the box has left the pointer.
+    await fire(getByRole(map, 'treeitem', { name: 'contacts' }), 'click', 1);
+    await fire(root, 'click', 2);
+    await fire(root, 'dblclick', 2);
+
+    await waitFor(() =>
+      expect(element.router!.globals.current.name).toBe('app.contacts'),
+    );
+    expect(panelOf(element)._selectedState).toBe('app.contacts');
+
+    // Or on a fold button that the re-pack put under the pointer, which then stays as it was.
+    const fold = () =>
+      getByRole(map, 'button', { name: /(Collapse|Expand) contacts/ });
+
+    const label = fold().getAttribute('aria-label');
+
+    await fire(getByRole(map, 'treeitem', { name: 'login' }), 'click', 1);
+    await fire(fold(), 'click', 2);
+    await fire(fold(), 'dblclick', 2);
+
+    await waitFor(() =>
+      expect(element.router!.globals.current.name).toBe('app.login'),
+    );
+    expect(panelOf(element)._selectedState).toBe('app.login');
+    expect(fold().getAttribute('aria-label')).toBe(label);
+  });
+
+  it('goes to a node of the node-link tree on a double-click and leaves it selected', async () => {
+    const element = await openMap(800, 800, '--uird-sheet-width: 480px');
+
+    const group = await waitFor(() =>
+      getByRole(shadow(element), 'group', { name: 'State map' }),
+    );
+
+    const contacts = () =>
+      getByRole(group, 'button', { name: /^app\.contacts,/ });
+
+    await doubleClick(element, contacts, () =>
+      expect(contacts().getAttribute('aria-pressed')).toBe('true'),
+    );
+    await waitFor(() =>
+      expect(element.router!.globals.current.name).toBe('app.contacts'),
+    );
+    expect(contacts().getAttribute('aria-pressed')).toBe('true');
   });
 
   it('colours a state by its depth on the Map and in the Outline, and by status while a transition is in focus', async () => {
@@ -1401,6 +1839,289 @@ describe('the nested Map', () => {
     });
   });
 
+  const popoverShown = (element: UIRouterDevtools) =>
+    element.renderRoot.querySelector('.inspector-pane')!.getClientRects()
+      .length > 0;
+
+  const selectTick = async (element: UIRouterDevtools, index: number) => {
+    const listbox = getByRole(shadow(element), 'listbox', {
+      name: /Transitions/,
+    });
+
+    getAllByRole(listbox, 'option')[index].click();
+    await waitFor(() => expect(popoverShown(element)).toBe(true));
+
+    return listbox;
+  };
+
+  // A future state stands in for a tree its lazy load registers, and the load takes the placeholder away.
+  const withFuture = (element: UIRouterDevtools) => {
+    // SAFETY: the element `./define` registers is a DevtoolsPanel, and the plugin set its router
+    const router = panelOf(element).router!;
+
+    router.stateRegistry.register({
+      name: 'later.**',
+      lazyLoad: () => Promise.resolve({ states: [{ name: 'later' }] }),
+    });
+
+    return router;
+  };
+
+  const LAYOUTS = [
+    [
+      'nested',
+      (element: UIRouterDevtools, name: RegExp) =>
+        getByRole(shadow(element), 'treeitem', { name }),
+      'aria-selected',
+    ],
+    [
+      'node-link',
+      (element: UIRouterDevtools, name: RegExp) =>
+        getByRole(shadow(element), 'button', { name }),
+      'aria-pressed',
+    ],
+  ] as const;
+
+  const inLayout = async (element: UIRouterDevtools, layout: string) => {
+    await tree(element);
+
+    if (layout === 'node-link')
+      getByRole(shadow(element), 'button', { name: 'Tree' }).click();
+
+    await element.updateComplete;
+  };
+
+  it.each(LAYOUTS)(
+    'follows a selected future state to the state its lazy load registered, in the %s layout',
+    async (layout, node, selected) => {
+      const element = await openMap(1280);
+      const router = withFuture(element);
+      const panel = panelOf(element);
+
+      await inLayout(element, layout);
+      (await waitFor(() => node(element, /^later\b/))).click();
+      await waitFor(() => expect(panel._selectedState).toBe('later.**'));
+      await waitFor(() => expect(popoverShown(element)).toBe(true));
+
+      await router.stateService.go('later');
+
+      await waitFor(() => expect(panel._selectedState).toBe('later'));
+      await waitFor(() =>
+        expect(node(element, /^later(,|$)/).getAttribute(selected)).toBe(
+          'true',
+        ),
+      );
+      expect(panel._inspect).toBe('state');
+      expect(popoverShown(element)).toBe(true);
+      expect(
+        within(
+          getByRole(shadow(element), 'region', { name: /Inspector/ }),
+        ).getByText('later', { selector: '.name' }),
+      ).toBeTruthy();
+    },
+  );
+
+  it.each(LAYOUTS)(
+    'clears a selected state the registry lets go of with nothing in its place, in the %s layout',
+    async (layout, node) => {
+      const element = await openMap(1280);
+      const router = withFuture(element);
+      const panel = panelOf(element);
+
+      await inLayout(element, layout);
+      (await waitFor(() => node(element, /^later\b/))).click();
+      await waitFor(() => expect(popoverShown(element)).toBe(true));
+
+      router.stateRegistry.deregister('later.**');
+
+      await waitFor(() => expect(panel._selectedState).toBeNull());
+      expect(panel._inspect).toBe('none');
+      await waitFor(() => expect(popoverShown(element)).toBe(false));
+    },
+  );
+
+  it('closes the inspector from its close button and returns focus to the scrubber', async () => {
+    const element = await openMap(1280);
+    await tree(element);
+    const listbox = await selectTick(element, 3);
+    // The boxes may still be easing from the Map's first draw to their laid-out place.
+    await finish(element);
+
+    const diagram = element.renderRoot
+      .querySelector('.nested')!
+      .getBoundingClientRect();
+
+    const close = getByRole(shadow(element), 'button', {
+      name: 'Close inspector',
+    });
+
+    close.focus();
+    close.click();
+
+    await waitFor(() => expect(popoverShown(element)).toBe(false));
+    expect(panelOf(element)._inspect).toBe('none');
+    expect(queryAllByRole(listbox, 'option', { selected: true })).toHaveLength(
+      0,
+    );
+    expect(element.shadowRoot?.activeElement).toBe(listbox);
+    expect(
+      queryByRole(shadow(element), 'button', { name: 'Close inspector' }),
+    ).toBeNull();
+
+    await finish(element);
+    expect(
+      element.renderRoot
+        .querySelector('.nested')!
+        .getBoundingClientRect()
+        .toJSON(),
+    ).toEqual(diagram.toJSON());
+  });
+
+  it('clears a selected transition when it is clicked again, in the scrubber and in the log', async () => {
+    const element = await openMap(1280);
+    await tree(element);
+    const listbox = await selectTick(element, 3);
+    const tick = getAllByRole(listbox, 'option')[3];
+
+    tick.click();
+    await waitFor(() => expect(popoverShown(element)).toBe(false));
+    expect(tick.getAttribute('aria-selected')).toBe('false');
+    expect(listbox.hasAttribute('aria-activedescendant')).toBe(false);
+
+    getByRole(shadow(element), 'button', { name: 'outline' }).click();
+    await element.updateComplete;
+
+    const log = getByRole(shadow(element), 'tabpanel', { name: /Transitions/ });
+    const line = getAllByRole(log, 'button', { expanded: false })[0];
+
+    line.click();
+    await element.updateComplete;
+    expect(line.getAttribute('aria-expanded')).toBe('true');
+    expect(panelOf(element)._inspect).toBe('tx');
+
+    line.click();
+    await element.updateComplete;
+    expect(line.getAttribute('aria-expanded')).toBe('false');
+    expect(panelOf(element)._inspect).toBe('none');
+  });
+
+  it('clears the selection on a click on the empty Map, but not on one that ends a drag', async () => {
+    const element = await openMap(1280);
+    await tree(element);
+    await selectTick(element, 3);
+
+    const scroller =
+      element.renderRoot.querySelector<HTMLElement>('.map-scroll')!;
+
+    const { x, y } = scroller.getBoundingClientRect();
+
+    const press = (type: string, dx: number) =>
+      scroller.dispatchEvent(
+        new MouseEvent(type, {
+          clientX: x + 4 + dx,
+          clientY: y + 4,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+
+    // A press that travels past the drag threshold and lets go on the empty room.
+    scroller.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        clientX: x + 4,
+        clientY: y + 4,
+        button: 0,
+        bubbles: true,
+      }),
+    );
+    press('click', 20);
+    await element.updateComplete;
+    expect(popoverShown(element)).toBe(true);
+
+    scroller.dispatchEvent(
+      new PointerEvent('pointerdown', {
+        clientX: x + 4,
+        clientY: y + 4,
+        button: 0,
+        bubbles: true,
+      }),
+    );
+    press('click', 0);
+    await waitFor(() => expect(popoverShown(element)).toBe(false));
+    expect(panelOf(element)._inspect).toBe('none');
+  });
+
+  it.each([600, 400])(
+    'returns focus to a shown control when Escape leaves the Router card in a %ipx panel',
+    async (width) => {
+      const element = await openMap(width);
+      // The side sheet opens the Router card from its brand button, the narrowest panel from its tab.
+      (
+        queryByRole(shadow(element), 'tab', { name: /Router/ }) ??
+        element.renderRoot.querySelector<HTMLElement>('.brand')!
+      ).click();
+      await element.updateComplete;
+      expect(panelOf(element)._inspect).toBe('router');
+
+      const card = element.renderRoot.querySelector<HTMLElement>(
+        '.router-pane [tabindex="0"]',
+      )!;
+
+      card.focus();
+      card.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
+
+      await waitFor(() => expect(panelOf(element)._inspect).toBe('none'));
+      await waitFor(() =>
+        expect(element.shadowRoot?.activeElement?.checkVisibility()).toBe(true),
+      );
+    },
+  );
+
+  it('clears the selection on Escape anywhere in the panel, and leaves an Escape already handled', async () => {
+    const element = await openMap(1280);
+    await tree(element);
+    await selectTick(element, 3);
+
+    const nested = getByRole(shadow(element), 'button', { name: 'Nested' });
+    const handled = (event: Event) => event.preventDefault();
+
+    const escape = () =>
+      nested.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+        }),
+      );
+
+    // A control that takes Escape for itself keeps it.
+    nested.addEventListener('keydown', handled);
+    escape();
+    await element.updateComplete;
+    expect(popoverShown(element)).toBe(true);
+    nested.removeEventListener('keydown', handled);
+
+    expect(escape()).toBe(false);
+    await waitFor(() => expect(popoverShown(element)).toBe(false));
+    expect(panelOf(element)._inspect).toBe('none');
+
+    // With nothing selected Escape is left alone, and the panel stays open.
+    expect(escape()).toBe(true);
+    expect(
+      getByRole(shadow(element), 'region', {
+        name: 'Router devtools',
+      }).matches(':popover-open'),
+    ).toBe(true);
+  });
+
   const nestedRoot = (element: UIRouterDevtools) =>
     element.renderRoot.querySelector<HTMLElement>('.nested')!;
 
@@ -1429,12 +2150,13 @@ describe('the nested Map', () => {
     const fitted = margins(element);
 
     await page.viewport(1240, 800);
-    await waitFor(() => expect(margins(element).left).not.toBe(fitted.left));
+    await laidOut(element);
     await finish(element);
 
     const after = margins(element);
 
     expect(placesIn(element)).toEqual(before);
+    expect(after.left).not.toBe(fitted.left);
     expect(Math.abs(after.top - after.bottom)).toBeLessThanOrEqual(1);
     expect(after.right).toBeGreaterThanOrEqual(320);
     expect(element.renderRoot.querySelector('.minimap')).toBeNull();
@@ -1804,14 +2526,13 @@ describe('the nested Map', () => {
       getByRole(shadow(element), 'button', {
         name: 'Maximise devtools',
       }).click();
-      await waitFor(() =>
-        expect(
-          getComputedStyle(element.renderRoot.querySelector('.nested')!)
-            .fontSize,
-        ).not.toBe('12px'),
-      );
+      await laidOut(element);
 
       const placed = margins(element);
+
+      expect(
+        getComputedStyle(element.renderRoot.querySelector('.nested')!).fontSize,
+      ).not.toBe('12px');
 
       expect(moving(element)).toHaveLength(0);
       expect(Math.abs(placed.left - placed.right)).toBeLessThanOrEqual(1);
@@ -1841,5 +2562,492 @@ describe('the nested Map', () => {
       expect(border('messagelist')).toBe(border('mymessages'));
       expect(eased(element)).toEqual([]);
     });
+  });
+});
+
+describe('the Timeline', () => {
+  const sleep = (ms: number) =>
+    new Promise((resolve) => setTimeout(resolve, ms));
+
+  const showTimeline = async (element: UIRouterDevtools) => {
+    getByRole(shadow(element), 'button', { name: /Router/ }).click();
+    await element.updateComplete;
+    getByRole(shadow(element), 'button', { name: 'timeline' }).click();
+  };
+
+  const open = async ({ timeResolves = true } = {}) => {
+    await page.viewport(1280, 800);
+
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'users',
+      url: '/users',
+      resolve: [{ token: 'users', resolveFn: () => sleep(20) }],
+    });
+
+    const { element } = router.plugin(DevtoolsPlugin, { timeResolves });
+
+    await router.stateService.go('users');
+    await element.updateComplete;
+    await showTimeline(element);
+
+    const tree = await waitFor(() =>
+      getByRole(shadow(element), 'tree', { name: /Timeline/ }),
+    );
+
+    return { router, element, tree };
+  };
+
+  const press = (element: UIRouterDevtools, key: string) =>
+    element.shadowRoot?.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true, composed: true }),
+    );
+
+  // Whether the Timeline took the key: it prevents the default of a key it handles.
+  const handles = (element: UIRouterDevtools, key: string): boolean => {
+    const event = new KeyboardEvent('keydown', {
+      key,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+
+    element.shadowRoot?.activeElement?.dispatchEvent(event);
+
+    return event.defaultPrevented;
+  };
+
+  const details = (element: UIRouterDevtools, name: string | RegExp) =>
+    queryByRole(shadow(element), 'region', { name });
+
+  it('shows the latest transition as a tree of bars, each named with when it ran and how long it took', async () => {
+    const { tree } = await open();
+    const top = getByRole(tree, 'treeitem', { name: /^000 succeeded: users/ });
+
+    expect(top.getAttribute('aria-level')).toBe('1');
+    expect(top.getAttribute('aria-expanded')).toBe('true');
+    expect(top.getAttribute('aria-label')).toMatch(/at 0 ms, took \d/);
+
+    const resolve = getByRole(tree, 'treeitem', {
+      name: /^resolve users, at /,
+    });
+
+    expect(resolve.getAttribute('aria-level')).toBe('2');
+    // the duration is text in the row, not only a bar's length
+    expect(resolve.textContent).toMatch(/\d+ ms/);
+    expect(
+      getAllByRole(tree, 'treeitem').map(
+        (item) => item.getAttribute('aria-label')?.split(',')[0],
+      ),
+    ).toEqual(
+      expect.arrayContaining(['before', 'start', 'enter users', 'success']),
+    );
+    // With no spans given, nothing about spans is drawn.
+    expect(queryByText(tree, /during|in trace/i)).toBeNull();
+  });
+
+  it('moves, opens and closes with the tree keys, and shows a bar’s details on Enter', async () => {
+    const { element, tree } = await open();
+    const items = () => getAllByRole(tree, 'treeitem');
+    const top = items()[0];
+
+    top.focus();
+    press(element, 'ArrowDown');
+    await waitFor(() =>
+      expect(element.shadowRoot?.activeElement).toBe(items()[1]),
+    );
+    press(element, 'End');
+    await waitFor(() =>
+      expect(element.shadowRoot?.activeElement).toBe(items().at(-1)),
+    );
+    press(element, 'Enter');
+    await waitFor(() =>
+      expect(items().at(-1)?.getAttribute('aria-selected')).toBe('true'),
+    );
+    expect(
+      getByRole(shadow(element), 'region', { name: 'success' }),
+    ).toBeTruthy();
+    press(element, 'Escape');
+    await waitFor(() =>
+      expect(
+        queryByRole(shadow(element), 'region', { name: 'success' }),
+      ).toBeNull(),
+    );
+
+    press(element, 'ArrowLeft');
+    await waitFor(() =>
+      expect(element.shadowRoot?.activeElement).toBe(items()[0]),
+    );
+    press(element, 'ArrowLeft');
+    await waitFor(() => expect(items()).toHaveLength(1));
+    expect(items()[0].getAttribute('aria-expanded')).toBe('false');
+    press(element, 'ArrowRight');
+    await waitFor(() => expect(items().length).toBeGreaterThan(1));
+  });
+
+  it('nests a span that ran during the transition, says it only overlapped, and exports it redacted', async () => {
+    const { router, element, tree } = await open();
+    const panel = panelOf(element);
+    const tx = panel._model.txs[0];
+    const at = (t: number) => performance.timeOrigin + t;
+
+    element.addSpan({
+      traceId: 'a'.repeat(32),
+      spanId: 'b'.repeat(16),
+      name: 'GET /api/users',
+      startTime: at(tx.t + 1),
+      attributes: { 'url.full': 'https://example.test/users?token=x' },
+    });
+
+    const fetch = await waitFor(() =>
+      getByRole(tree, 'treeitem', { name: /^GET \/api\/users, .*during$/ }),
+    );
+
+    expect(fetch.getAttribute('aria-label')).toMatch(/running for/);
+
+    element.addSpan({
+      ...element.spans[0],
+      endTime: at((tx.result?.t ?? tx.t) - 1),
+      status: 'ok',
+    });
+    await waitFor(() =>
+      expect(
+        getByRole(tree, 'treeitem', { name: /^GET \/api\/users, .* took / }),
+      ).toBeTruthy(),
+    );
+    expect(element.spans).toHaveLength(1);
+
+    const exported = element.session();
+
+    expect(exported?.spans).toEqual([
+      expect.objectContaining({
+        name: 'GET /api/users',
+        attributes: { 'url.full': '[redacted]' },
+      }),
+    ]);
+    expect(element.session({ params: 'all' })?.spans?.[0]?.attributes).toEqual({
+      'url.full': 'https://example.test/users?token=x',
+    });
+
+    // An imported session shows its own spans, and the live ones stay with the live router.
+    element.spans = [];
+    element.importSession(exported!);
+    await element.updateComplete;
+    await waitFor(() =>
+      getByRole(
+        getByRole(shadow(element), 'tree', { name: /Timeline/ }),
+        'treeitem',
+        { name: /^GET \/api\/users/ },
+      ),
+    );
+    expect(router.globals.current.name).toBe('users');
+  });
+
+  it('leaves the session file without spans when none were given', async () => {
+    const { element } = await open();
+
+    expect(element.session()).not.toHaveProperty('spans');
+  });
+
+  it('says so when the Timeline fails to load', async () => {
+    await page.viewport(1280, 800);
+    const router = makeRouter();
+    const { element } = router.plugin(DevtoolsPlugin);
+    const panel = panelOf(element);
+    panel._importTimeline = () => Promise.reject(new Error('chunk failed'));
+    await router.stateService.go('home');
+    await element.updateComplete;
+    getByRole(shadow(element), 'button', { name: /Router .*home/ }).click();
+    await element.updateComplete;
+    getByRole(shadow(element), 'button', { name: 'timeline' }).click();
+
+    await waitFor(() =>
+      getByText(shadow(element), /The Timeline did not load/, {
+        selector: 'p',
+      }),
+    );
+    expect(panel._timeline).toBeUndefined();
+    expect(getByRole(shadow(element), 'status').textContent).toContain(
+      'The Timeline did not load',
+    );
+
+    // Choosing the Timeline again retries the load and clears the failure.
+    panel._importTimeline = () => import('../element/timeline.ts');
+    getByRole(shadow(element), 'button', { name: 'outline' }).click();
+    await element.updateComplete;
+    getByRole(shadow(element), 'button', { name: 'timeline' }).click();
+    await waitFor(() =>
+      getByRole(shadow(element), 'tree', { name: /Timeline/ }),
+    );
+    expect(getByRole(shadow(element), 'status').textContent).not.toContain(
+      'did not load',
+    );
+  });
+
+  it('selects a bar with a click and shows its details, and a second click hides them', async () => {
+    const { element, tree } = await open();
+    const resolve = getByRole(tree, 'treeitem', { name: /^resolve users, / });
+
+    resolve.click();
+    await waitFor(() =>
+      expect(resolve.getAttribute('aria-selected')).toBe('true'),
+    );
+
+    const facts = within(details(element, 'resolve users')!);
+
+    expect(facts.getByText('State').nextElementSibling?.textContent).toBe(
+      'users',
+    );
+    expect(facts.getByText('Took').nextElementSibling?.textContent).toMatch(
+      /^\d+ ms$/,
+    );
+    expect(facts.queryByText('Joined')).toBeNull();
+
+    // A transition's details name no state of their own: the bar is the transition to it.
+    const top = getAllByRole(tree, 'treeitem')[0];
+
+    top.click();
+    await waitFor(() => expect(details(element, 'users')).not.toBeNull());
+    expect(within(details(element, 'users')!).queryByText('State')).toBeNull();
+
+    top.click();
+    await waitFor(() => expect(details(element, 'users')).toBeNull());
+    expect(top.getAttribute('aria-selected')).toBe('false');
+  });
+
+  it('closes and opens an item from its fold mark without selecting it', async () => {
+    const { tree } = await open();
+    const top = () => getAllByRole(tree, 'treeitem')[0];
+
+    // The fold mark is the pointer's way to do what the arrow keys do, so it has no role of its own.
+    top().querySelector<HTMLElement>('.tl-fold')?.click();
+    await waitFor(() => expect(getAllByRole(tree, 'treeitem')).toHaveLength(1));
+    expect(top().getAttribute('aria-expanded')).toBe('false');
+    expect(top().getAttribute('aria-selected')).toBe('false');
+
+    top().querySelector<HTMLElement>('.tl-fold')?.click();
+    await waitFor(() =>
+      expect(getAllByRole(tree, 'treeitem').length).toBeGreaterThan(1),
+    );
+  });
+
+  it('moves into an open item, up and home, and leaves keys it does not use alone', async () => {
+    const { element, tree } = await open();
+    const items = () => getAllByRole(tree, 'treeitem');
+    const focused = () => element.shadowRoot?.activeElement;
+
+    items()[0].focus();
+    expect(handles(element, 'ArrowRight')).toBe(true);
+    await waitFor(() => expect(focused()).toBe(items()[1]));
+
+    // A leaf has nothing to open: the key is taken and focus stays.
+    expect(handles(element, 'ArrowRight')).toBe(true);
+    await element.updateComplete;
+    expect(focused()).toBe(items()[1]);
+
+    press(element, 'ArrowDown');
+    await waitFor(() => expect(focused()).toBe(items()[2]));
+    press(element, 'ArrowUp');
+    await waitFor(() => expect(focused()).toBe(items()[1]));
+    press(element, 'Home');
+    await waitFor(() => expect(focused()).toBe(items()[0]));
+
+    expect(handles(element, 'Escape')).toBe(false);
+    expect(handles(element, 'a')).toBe(false);
+  });
+
+  it('mirrors left and right in a right-to-left page', async () => {
+    const { element, tree } = await open();
+    const top = () => getAllByRole(tree, 'treeitem')[0];
+
+    element.setAttribute('dir', 'rtl');
+    top().focus();
+    press(element, 'ArrowRight');
+    await waitFor(() =>
+      expect(top().getAttribute('aria-expanded')).toBe('false'),
+    );
+    press(element, 'ArrowLeft');
+    await waitFor(() =>
+      expect(top().getAttribute('aria-expanded')).toBe('true'),
+    );
+  });
+
+  it('shows a span’s status, ids, how it was joined and its attributes in its details', async () => {
+    const { element, tree } = await open();
+    const tx = panelOf(element)._model.txs[0];
+
+    element.addSpan({
+      traceId: 'c'.repeat(32),
+      spanId: 'd'.repeat(16),
+      name: 'GET /api/roles',
+      startTime: performance.timeOrigin + tx.t + 1,
+      attributes: { 'http.request.method': 'GET', tags: ['a', 'b'] },
+    });
+
+    const fetch = await waitFor(() =>
+      getByRole(tree, 'treeitem', { name: /^GET \/api\/roles, / }),
+    );
+
+    fetch.click();
+
+    const facts = within(
+      await waitFor(() =>
+        getByRole(shadow(element), 'region', { name: 'GET /api/roles' }),
+      ),
+    );
+
+    // A span sent at its start, before it has a status, reads as unset.
+    expect(facts.getByText('Status').nextElementSibling?.textContent).toBe(
+      'unset',
+    );
+    expect(facts.getByText('Joined').nextElementSibling?.textContent).toBe(
+      'during the transition, not traced to it',
+    );
+    expect(facts.getByText('Span').nextElementSibling?.textContent).toBe(
+      'd'.repeat(16),
+    );
+    expect(facts.getByText('tags').nextElementSibling?.textContent).toBe(
+      'a, b',
+    );
+  });
+
+  it('lists resolves the session did not time, with no bar and a note in their details', async () => {
+    const { element, tree } = await open({ timeResolves: false });
+
+    const resolve = getByRole(tree, 'treeitem', {
+      name: 'resolve users, untimed',
+    });
+
+    expect(resolve.textContent).toContain('—');
+
+    resolve.click();
+
+    const facts = within(
+      await waitFor(() =>
+        getByRole(shadow(element), 'region', { name: 'resolve users' }),
+      ),
+    );
+
+    expect(facts.getByText('Note').nextElementSibling?.textContent).toBe(
+      'untimed',
+    );
+    expect(facts.queryByText('Took')).toBeNull();
+  });
+
+  it('says when there is no transition to draw, and that an invalid target ran none', async () => {
+    await page.viewport(1280, 800);
+
+    const router = makeRouter();
+    router.stateService.defaultErrorHandler(() => {});
+
+    const { element } = router.plugin(DevtoolsPlugin);
+
+    await element.updateComplete;
+    await showTimeline(element);
+
+    // The log says the same in its own pane, so the Timeline's pane is read alone.
+    const pane = () =>
+      within(getByRole(shadow(element), 'tabpanel', { name: /Timeline/ }));
+
+    await waitFor(() =>
+      expect(
+        pane().getByText('No transitions yet.', { selector: 'p' }),
+      ).toBeTruthy(),
+    );
+    expect(panelOf(element)._timeline).toBeDefined();
+
+    await router.stateService.go('typo').catch(() => {});
+    await waitFor(() =>
+      expect(
+        pane().getByText(/^Invalid target/, { selector: 'p' }).textContent,
+      ).toMatch(/Invalid target\s+typo: no transition ran\./),
+    );
+  });
+
+  it('draws an imported session: a long transition in seconds, and one of only ignored transitions', async () => {
+    const { router, element } = await open();
+
+    await router.stateService.go('users');
+
+    const session = element.session()!;
+    const start = session.events.find((event) => event.type === 'transition')!;
+
+    // The first transition took a second and a half in this copy of the file.
+    element.importSession({
+      ...session,
+      events: session.events.map((event) =>
+        event.type === 'result' && event.id === 0
+          ? { ...event, t: start.t + 1500 }
+          : event,
+      ),
+    });
+
+    const tree = () => getByRole(shadow(element), 'tree', { name: /Timeline/ });
+
+    // The latest transition is ignored, so the latest one that ran is shown.
+    await waitFor(() =>
+      expect(
+        getAllByRole(tree(), 'treeitem')[0].getAttribute('aria-label'),
+      ).toMatch(/^000 succeeded: users, at 0 ms, took 1\.50 s/),
+    );
+
+    // A file whose ring buffer kept only the ignored transition still draws it.
+    element.importSession({
+      ...session,
+      events: session.events.filter(
+        (event) => !('id' in event) || event.id === 1,
+      ),
+    });
+    await waitFor(() =>
+      expect(
+        getAllByRole(tree(), 'treeitem')[0].getAttribute('aria-label'),
+      ).toMatch(/^001 ignored: users/),
+    );
+  });
+
+  it('redraws when a list of the same length replaces the spans', async () => {
+    const { element, tree } = await open();
+    const tx = panelOf(element)._model.txs[0];
+    const at = performance.timeOrigin + tx.t + 1;
+
+    // Ended spans only, so no running span keeps the panel's clock ticking and redrawing on its own.
+    const fetch = {
+      traceId: 'a'.repeat(32),
+      spanId: 'b'.repeat(16),
+      name: 'GET /api/users',
+      startTime: at,
+      endTime: at + 5,
+    };
+
+    const item = (took: string) =>
+      getByRole(tree, 'treeitem', {
+        name: new RegExp(
+          `^GET /api/users, at [\\d.]+ ms, took ${took}, during$`,
+        ),
+      });
+
+    element.spans = [fetch];
+    await waitFor(() => item('5\\.0 ms'));
+
+    // The same span with a later end: one span in, one span out.
+    element.spans = [{ ...fetch, endTime: at + 9 }];
+    await waitFor(() => item('9\\.0 ms'));
+  });
+
+  it('leaves a span that overlaps no transition out of the session file', async () => {
+    const { element } = await open();
+    const tx = panelOf(element)._model.txs[0];
+    const after = performance.timeOrigin + (tx.result?.t ?? tx.t) + 5000;
+
+    element.addSpan({
+      traceId: 'e'.repeat(32),
+      spanId: 'f'.repeat(16),
+      name: 'GET /api/later',
+      startTime: after,
+      endTime: after + 10,
+    });
+
+    expect(element.spans).toHaveLength(1);
+    expect(element.session()).not.toHaveProperty('spans');
   });
 });

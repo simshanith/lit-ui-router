@@ -1,6 +1,35 @@
 # Changelog
 
-Prereleases and canaries are not listed here; see [all releases on GitHub](https://github.com/simshanith/lit-ui-router/releases?q=ui-router-navigation-location-plugin%40&expanded=true).
+Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/).
+
+## 1.2.4 (2026-12-05)
+
+<!-- notes-through: 9effc7d7439fa15c552c93443e6909f3742892cb -->
+
+### Bug Fixes
+
+* **navigation-location-plugin:** adopt only the transition the traversal's URL sync creates ([#2495](https://github.com/simshanith/lit-ui-router/issues/2495)) ([82b7afd](https://github.com/simshanith/lit-ui-router/commit/82b7afd03bd8ad393e0abffe406c59d16a41de87)), closes [#2491](https://github.com/simshanith/lit-ui-router/issues/2491), references [#2336](https://github.com/simshanith/lit-ui-router/issues/2336)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.2.4/) · [Diff from 1.2.3](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.2.3...1.2.4/)
+
+## 1.2.3 (2026-11-26)
+
+<!-- notes-through: 164c9fe8ea7593cb9d5baad507d02affc262cc9e -->
+
+### Bug Fixes
+
+* **navigation-location-plugin:** leave the router alone when an entry change keeps the URL ([#2413](https://github.com/simshanith/lit-ui-router/issues/2413)) ([e9f3cae](https://github.com/simshanith/lit-ui-router/commit/e9f3caec9ada1d4bff4c5d4f9bffaedb624b3283))
+* **navigation-location-plugin:** stop throwing when a navigate listener cancels a router navigation ([#2418](https://github.com/simshanith/lit-ui-router/issues/2418)) ([24efa67](https://github.com/simshanith/lit-ui-router/commit/24efa6739f67decfa81ba152eca40025689858f5))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.2.3/) · [Diff from 1.2.2](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.2.2...1.2.3/)
+
+## 1.2.2 (2026-11-22)
+
+### Documentation
+
+* **navigation-location-plugin:** trim CI runner details from README ([#2290](https://github.com/simshanith/lit-ui-router/issues/2290)) ([eccf916](https://github.com/simshanith/lit-ui-router/commit/eccf916c1c6c3928a636fc788073c917b61a461a))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.2.2/) · [Diff from 1.2.1](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.2.1...1.2.2/)
 
 ## 1.2.1 (2026-11-13)
 

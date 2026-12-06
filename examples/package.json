@@ -4,11 +4,15 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./embeds": "./embeds.ts"
+    "./embeds": "./embeds.ts",
+    "./features-tour/embed": "./features-tour/src/embed.ts",
+    "./features-tour/replace-aware-hash-location": "./features-tour/src/replace-aware-hash-location.ts",
+    "./features-tour/state-links": "./features-tour/src/state-links.ts"
   },
   "scripts": {
     "build:embeds": "node build-embeds.ts",
     "example:install:design-system-links": "npm ci --prefix design-system-links",
+    "example:install:features-tour": "npm ci --prefix features-tour",
     "example:install:hellogalaxy": "npm ci --prefix hellogalaxy",
     "example:install:hellogalaxy-effect": "npm ci --prefix hellogalaxy-effect",
     "example:install:hellogalaxy-signals": "npm ci --prefix hellogalaxy-signals",
@@ -19,6 +23,7 @@
     "example:install:hellosolarsystem-ssr": "npm ci --prefix hellosolarsystem-ssr",
     "example:install:helloworld": "npm ci --prefix helloworld",
     "example:install:helloworld-buildless": "npm ci --prefix helloworld-buildless",
+    "example:install:helloworld-nudeps": "npm ci --prefix helloworld-nudeps",
     "example:install:lint-eslint": "npm ci --prefix lint-eslint",
     "example:install:loading-and-error-views": "npm ci --prefix loading-and-error-views",
     "example:install:navigation-api": "npm ci --prefix navigation-api",
@@ -30,6 +35,7 @@
     "lint:oxlint": "oxlint .",
     "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"*.test.ts\"",
     "typecheck:example:design-system-links": "tsc -p design-system-links",
+    "typecheck:example:features-tour": "tsc -p features-tour",
     "typecheck:example:hellogalaxy": "tsc -p hellogalaxy",
     "typecheck:example:hellogalaxy-effect": "tsc -p hellogalaxy-effect",
     "typecheck:example:hellogalaxy-signals": "tsc -p hellogalaxy-signals",
@@ -40,6 +46,7 @@
     "typecheck:example:hellosolarsystem-ssr": "tsc -p hellosolarsystem-ssr",
     "typecheck:example:helloworld": "tsc -p helloworld",
     "typecheck:example:helloworld-buildless": "tsc -p helloworld-buildless",
+    "typecheck:example:helloworld-nudeps": "tsc -p helloworld-nudeps",
     "typecheck:example:lint-eslint": "tsc -p lint-eslint",
     "typecheck:example:loading-and-error-views": "tsc -p loading-and-error-views",
     "typecheck:example:navigation-api": "tsc -p navigation-api",

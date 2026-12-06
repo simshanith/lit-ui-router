@@ -4,11 +4,14 @@ import type { LitStateDeclaration } from 'lit-ui-router/pure';
 import type { ResponseHandlers } from 'lit-ui-router-ssr';
 import { mergeSearch } from 'ui-router-server';
 import type { ResponseState } from 'ui-router-server';
+import * as v from 'valibot';
 import { LAYOUT } from '@www/release-diffs.lit-ui-router.dev/layout';
 
 import type { DiffIndex, DiffPair, ReleaseDiffs } from './diff-data.ts';
 import { type CacheKey, FRESH_MS, urlKey } from './edge-cache.ts';
 import {
+  type DistTags,
+  distTagsOf,
   type LedgerPackage,
   type LedgerReader,
   type LedgerVersion,
@@ -18,11 +21,23 @@ import {
   ordered,
   packagesOf,
   type PublishedPair,
+  type PublishRun,
+  publishRunOf,
+  recentOf,
+  taggedOf,
   versionIn,
   versionsOf,
 } from './ledger.ts';
 import { FILE_FILTERS, type FileFilter } from './npm-diff/file-filter.ts';
-import { GH_MOUNT, ghRoutes, RELEASES_MOUNT, releaseRoutes } from './routes.ts';
+import type { NotesReader, ReleaseNotes } from './notes.ts';
+import {
+  DEFAULT_RECENT,
+  GH_MOUNT,
+  ghRoutes,
+  RECENT_PARAM,
+  RELEASES_MOUNT,
+  releaseRoutes,
+} from './routes.ts';
 import {
   inSitemap,
   type SitemapEntry,
@@ -48,13 +63,23 @@ type ResponseName = ResponseState<Route>;
 
 /** What each state's view or responder reads from its resolves. */
 interface ResolvesOf {
-  releases: { packages: readonly LedgerPackage[] };
+  releases: {
+    packages: readonly LedgerPackage[];
+    recent: LedgerVersion[] | null;
+  };
   'releases.sitemap': { sitemap: SitemapEntry[] };
-  'releases.package': { versions: LedgerVersion[] };
+  'releases.package': {
+    versions: LedgerVersion[];
+    notes: ReleaseNotes;
+    distTags: DistTags;
+  };
   'releases.package.latest': { latest: LedgerVersion };
+  'releases.package.tag': { tagged: LedgerVersion };
   'releases.package.diff': { compare: string };
   'releases.package.compare': {
     pair: PublishedPair;
+    versions: LedgerVersion[];
+    notes: ReleaseNotes;
   };
   'releases.package.compare.index': { index: DiffIndex };
   'releases.package.compare.files': { files: ReadableStream<Uint8Array> };
@@ -66,6 +91,8 @@ interface ResolvesOf {
     release: LedgerVersion;
     versions: LedgerVersion[];
     latest: LedgerVersion | null;
+    notes: ReleaseNotes;
+    publishRun: PublishRun | null;
   };
   githubRelease: { latest: LedgerVersion };
   notFound: object;
@@ -85,7 +112,7 @@ type Attached = {
 
 // SAFETY: every param these states declare is a string, and the url sets each one.
 const paramsOf = (trans: Transition) =>
-  trans.params() as { pkg: string; version: string };
+  trans.params() as { pkg: string; version: string; tag: string };
 
 // SAFETY: an absent query param is undefined and a repeated one an array, neither of which names a version.
 const diffParamsOf = (trans: Transition) =>
@@ -146,6 +173,16 @@ const latestResolve = (ledger: LedgerReader) => ({
   token: 'latest',
   deps: ['$transition$'],
   resolveFn: (trans: Transition) => latestOf(ledger)(paramsOf(trans)),
+});
+
+/** The package page alone labels versions; its child states never read the tags. */
+const distTagsResolve = (ledger: LedgerReader) => ({
+  token: 'distTags',
+  deps: ['$transition$'],
+  resolveFn: (trans: Transition): Promise<DistTags> =>
+    trans.to().name === 'releases.package'
+      ? distTagsOf(ledger)(paramsOf(trans))
+      : Promise.resolve(new Map()),
 });
 
 const IMMUTABLE = 'public, max-age=31536000, immutable';
@@ -212,10 +249,51 @@ const presetOf = (trans: Transition): FileFilter => {
 const patchFilename = ({ from, to }: PublishedPair): string =>
   `${to.name.replace('/', '-')}-${from.version}...${to.version}.patch`;
 
-const attach = (ledger: LedgerReader, diffs: ReleaseDiffs): Attached => ({
+/** The pages that show notes; the redirects and data routes below the package never read them. */
+const SHOWS_NOTES = new Set([
+  'releases.package',
+  'releases.package.version',
+  'releases.package.compare',
+]);
+
+const notesResolve = (notes: NotesReader) => ({
+  token: 'notes',
+  deps: ['$transition$'],
+  resolveFn: (trans: Transition): Promise<ReleaseNotes> =>
+    SHOWS_NOTES.has(trans.to().name ?? '')
+      ? notes(paramsOf(trans).pkg)
+      : Promise.resolve({}),
+});
+
+/** The recent list's length: the state's param when it is a positive integer, the default otherwise. */
+const RecentParam = v.fallback(
+  v.pipe(v.number(), v.integer(), v.minValue(1)),
+  DEFAULT_RECENT,
+);
+
+/** The index alone lists recent releases; the pages below it never read them. */
+const recentResolve = (ledger: LedgerReader) => ({
+  token: 'recent',
+  deps: ['$transition$'],
+  resolveFn: (trans: Transition): Promise<LedgerVersion[] | null> =>
+    trans.to().name === 'releases'
+      ? recentOf(ledger)({
+          limit: v.parse(RecentParam, trans.params()[RECENT_PARAM]),
+        })
+      : Promise.resolve(null),
+});
+
+const attach = (
+  ledger: LedgerReader,
+  diffs: ReleaseDiffs,
+  notes: NotesReader,
+): Attached => ({
   releases: {
     component: ReleasesView,
-    resolve: [{ token: 'packages', resolveFn: packagesOf(ledger) }],
+    resolve: [
+      { token: 'packages', resolveFn: packagesOf(ledger) },
+      recentResolve(ledger),
+    ],
   },
   'releases.sitemap': {
     resolve: [
@@ -231,9 +309,20 @@ const attach = (ledger: LedgerReader, diffs: ReleaseDiffs): Attached => ({
         deps: ['$transition$'],
         resolveFn: (trans: Transition) => versionsOf(ledger)(paramsOf(trans)),
       },
+      notesResolve(notes),
+      distTagsResolve(ledger),
     ],
   },
   'releases.package.latest': { resolve: [latestResolve(ledger)] },
+  'releases.package.tag': {
+    resolve: [
+      {
+        token: 'tagged',
+        deps: ['$transition$'],
+        resolveFn: (trans: Transition) => taggedOf(ledger)(paramsOf(trans)),
+      },
+    ],
+  },
   'releases.package.diff': {
     resolve: [
       {
@@ -314,6 +403,11 @@ const attach = (ledger: LedgerReader, diffs: ReleaseDiffs): Attached => ({
         resolveFn: (trans: Transition) =>
           ledger.tagged(paramsOf(trans).pkg, 'latest'),
       },
+      {
+        token: 'publishRun',
+        deps: ['$transition$'],
+        resolveFn: (trans: Transition) => publishRunOf(ledger)(paramsOf(trans)),
+      },
     ],
   },
   githubRelease: { resolve: [latestResolve(ledger)], cacheKey: urlKey },
@@ -333,6 +427,10 @@ export const releaseResponses = {
     found(
       mergeSearch(versionPath(resolves.latest), new URL(request.url).search),
     ),
+  'releases.package.tag': ({ resolves, request }) =>
+    found(
+      mergeSearch(versionPath(resolves.tagged), new URL(request.url).search),
+    ),
   // The search only names the pair, which the target spells in its own url.
   'releases.package.diff': ({ resolves }) => found(resolves.compare),
   'releases.package.compare.index': ({ resolves }) =>
@@ -351,13 +449,14 @@ export const releaseResponses = {
     ),
 } satisfies ResponseHandlers<Route, ResolvesOf>;
 
-/** The states of the tree at `mount` for one request, reading `ledger` and, for the diff page's data, `diffs`. */
+/** The states of the tree at `mount` for one request, reading `ledger`, the package, version and compare pages' `notes` and, for the diff page's data, `diffs`. */
 export const releaseStates = (
   mount: string,
   ledger: LedgerReader,
   diffs: ReleaseDiffs,
+  notes: NotesReader,
 ): ReleaseState[] => {
-  const attached = attach(ledger, diffs);
+  const attached = attach(ledger, diffs, notes);
   const routes = mount === GH_MOUNT ? ghRoutes : releaseRoutes;
 
   return routes.map((route) => ({ ...route, ...attached[route.name] }));

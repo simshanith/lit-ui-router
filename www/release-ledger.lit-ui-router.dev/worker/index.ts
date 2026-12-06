@@ -4,7 +4,7 @@
 // service binding.
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { D1Client } from '@effect/sql-d1';
-import type { LedgerVersion } from '@tools/release-ledger';
+import type { DistTagRow, LedgerVersion } from '@tools/release-ledger';
 import { makeCloudflareTracer } from 'cloudflare-effect-tracer';
 import { Effect, Layer, Option, Tracer } from 'effect';
 import { FetchHttpClient } from 'effect/http';
@@ -13,11 +13,15 @@ import type { Claim } from '../src/claim.ts';
 import { consume } from '../src/consume.ts';
 import { respond } from '../src/ingest.ts';
 import {
+  findDistTags,
   findLedger,
   findPackages,
+  findPublishRun,
+  findRecent,
   findTagged,
   findVersions,
   type LedgerPackage,
+  type PublishRun,
 } from '../src/ledger-sql.ts';
 import { ObserverLive } from '../src/observe.ts';
 import { LEDGER_PATH, readLedger } from '../src/read.ts';
@@ -53,6 +57,14 @@ export class LedgerReader extends WorkerEntrypoint<LedgerEnv> {
     );
   }
 
+  /** Every dist-tag of a package, with the version it points at. */
+  distTags(name: string): Promise<readonly DistTagRow[]> {
+    return run(
+      'ledger.reader.distTags',
+      findDistTags({ name }).pipe(Effect.provide(database(this.env))),
+    );
+  }
+
   /** Every recorded version of a package with its derived states, oldest first. */
   versions(name: string): Promise<readonly LedgerVersion[]> {
     return run(
@@ -61,11 +73,33 @@ export class LedgerReader extends WorkerEntrypoint<LedgerEnv> {
     );
   }
 
+  /** The Actions run that published a version, from its earliest run claim, or null for a version no run claimed. */
+  publishRun(name: string, version: string): Promise<PublishRun | null> {
+    return run(
+      'ledger.reader.publish-run',
+      findPublishRun({ name, version }).pipe(
+        Effect.map(Option.getOrNull),
+        Effect.provide(database(this.env)),
+      ),
+    );
+  }
+
   /** Every package with a recorded version, by name, each with its `latest` row or null. */
   packages(): Promise<readonly LedgerPackage[]> {
     return run(
       'ledger.reader.packages',
       findPackages.pipe(Effect.provide(database(this.env))),
+    );
+  }
+
+  /**
+   * The newest stable versions npm has published, across packages, newest first by npm publish time; at most `limit`.
+   * Stable only: prereleases and canaries are left out.
+   */
+  recent(limit: number): Promise<readonly LedgerVersion[]> {
+    return run(
+      'ledger.reader.recent',
+      findRecent({ limit }).pipe(Effect.provide(database(this.env))),
     );
   }
 }

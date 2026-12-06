@@ -1,6 +1,59 @@
 # Changelog
 
-Prereleases and canaries are not listed here; see [all releases on GitHub](https://github.com/simshanith/lit-ui-router/releases?q=lit-ui-router-ssr%40&expanded=true).
+Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
+
+## 0.12.0 (2026-12-06)
+
+<!-- notes-through: f0f92648223eaa6fa697b6e54026d34e7621912d -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.11.0 to ^0.12.0.
+
+### Features
+
+* **lit-ui-router-ssr:** narrow the ui-router-server peer to ^0.12.0 ([#2575](https://github.com/simshanith/lit-ui-router/issues/2575)) ([88f2116](https://github.com/simshanith/lit-ui-router/commit/88f211639c0d36c3446863205499c87d340b8c20))
+
+### Bug Fixes
+
+* **lit-ui-router-ssr:** mark the served view state for relative sref names ([#2558](https://github.com/simshanith/lit-ui-router/issues/2558)) ([a2a252d](https://github.com/simshanith/lit-ui-router/commit/a2a252dba17bbf7dbaff9a7bdc9a80babfa8e6bd)), closes [#2551](https://github.com/simshanith/lit-ui-router/issues/2551)
+
+### Code Refactoring
+
+* **lit-ui-router-ssr:** import resetRouter from ui-router-server and delete `@repo/router-reset` ([#2608](https://github.com/simshanith/lit-ui-router/issues/2608)) ([f0f9264](https://github.com/simshanith/lit-ui-router/commit/f0f92648223eaa6fa697b6e54026d34e7621912d))
+
+<details>
+<summary>Also touched this package (4)</summary>
+
+* **lit-ui-router:** serve the status a router-discovering SrefStatusController hydrates with ([#2545](https://github.com/simshanith/lit-ui-router/pull/2545))
+* **ui-router-server:** skip core's lazy load retry in redirectedTo ([#2544](https://github.com/simshanith/lit-ui-router/pull/2544))
+* **lit-ui-router:** render a fresh routed class element when a served view falls back ([#2531](https://github.com/simshanith/lit-ui-router/pull/2531))
+* **lit-ui-router:** keep routing into a ui-view after a trailing parent part swaps its fallback ([#2423](https://github.com/simshanith/lit-ui-router/pull/2423))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.12.0/) · [Diff from 0.11.2](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.11.2...0.12.0/)
+
+## 0.11.2 (2026-11-22)
+
+### Bug Fixes
+
+* **lit-ui-router-ssr:** prerender each page with its own resolves when only a dynamic param changes ([#2356](https://github.com/simshanith/lit-ui-router/issues/2356)) ([454e43f](https://github.com/simshanith/lit-ui-router/commit/454e43fa99332174b8b405906dc015bc8c8aa4ae))
+
+  `prerender` now enters every page from the router's root, so ancestor resolves run once per page instead of once per build, as on a client boot. The `baseHref` check also runs on pages it used to skip (those an earlier path had already navigated to), so a router with a wrong `baseHref` that built before can now throw.
+
+### Documentation
+
+* add plain-language opening sentences to package pages and READMEs ([#2315](https://github.com/simshanith/lit-ui-router/issues/2315)) ([7e298d1](https://github.com/simshanith/lit-ui-router/commit/7e298d119ce5acc6678a58bb83bfc49f820964e0))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **lit-ui-router:** resolve a relative sref in a ui-view's fallback content against the parent state ([#2333](https://github.com/simshanith/lit-ui-router/pull/2333))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.11.2/) · [Diff from 0.11.1](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.11.1...0.11.2/)
 
 ## 0.11.1 (2026-11-14)
 

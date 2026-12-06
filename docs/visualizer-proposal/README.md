@@ -4,10 +4,12 @@ A replacement for `@uirouter/visualizer`: a Lit custom element that shows the
 state tree and the transition log of any `@uirouter/core` router. This is a
 research proposal. Its implementation is
 [`packages/ui-router-devtools`](../../packages/ui-router-devtools/README.md),
-a private package that is not published.
+the `ui-router-devtools` package.
 
 [Devtools scope and ecosystem](devtools.md) covers what the package can provide
 beyond the panel and which devtools hosts it can plug into.
+[The nested Map](map.md) and [the Timeline](timeline.md) record the rules of
+the panel's two drawings.
 
 ## Summary
 
@@ -49,19 +51,21 @@ npm is a metadata change. Upstream moved the package into its monorepo unchanged
 and the 2026 work there is build modernisation, not features. It still has about
 32,000 weekly downloads.
 
-Five examples load it, and each one carries:
+The sample apps load it, and the workspace carries for it:
 
 - a patch that makes the transition-history scroller focusable and labelled, to
   clear two axe rules (#1902);
-- a `d3-color` override for an advisory reached through `d3-interpolate =1.4.0`;
-- CSS that hides both overlays below 600px or 640px;
-- a text-colour fix, because the panels set a light background and no text colour.
+- a `d3-color` override for an advisory reached through `d3-interpolate =1.4.0`.
+
+Five examples loaded it too, each with its own copy of the patch and override,
+CSS that hid both overlays below 600px or 640px and a text-colour fix, because
+the panels set a light background and no text colour. They load
+`ui-router-devtools` instead.
 
 It also installs a body-wide `mousemove` listener, opens details only on hover,
 has no `aria` or `role` attributes of its own, injects its CSS at runtime, and
 reads core internals (`$$state()`, `PathNode.resolvables`,
-`globals.successfulTransitions`). `examples/hellosolarsystem-mobx/index.html`
-still carries the hiding CSS although it no longer loads the plugin.
+`globals.successfulTransitions`).
 
 What upstream users asked for, from the visualizer's issue tracker:
 
@@ -73,8 +77,8 @@ What upstream users asked for, from the visualizer's issue tracker:
 | CSP-safe styling                                                     | 12, 15                    |
 | Hooks for sticky and deep-state-redirect labels                      | 281                       |
 
-Accessibility and dark mode were never asked for upstream. Our examples patch
-both.
+Accessibility and dark mode were never asked for upstream. Our patch and the
+examples' text-colour fix added both.
 
 ## Options compared
 
@@ -161,7 +165,7 @@ import 'ui-router-devtools/define';
 html`<ui-router-devtools .router=${router}></ui-router-devtools>`;
 
 // 3. Opt-in loading, so examples pay nothing by default.
-if (new URLSearchParams(location.search).has('visualizer')) {
+if (new URLSearchParams(location.search).has('devtools')) {
   const { DevtoolsPlugin } = await import('ui-router-devtools/plugin');
   router.plugin(DevtoolsPlugin);
 }
@@ -173,7 +177,7 @@ if (new URLSearchParams(location.search).has('visualizer')) {
 | Events            | `devtools-toggle`; `devtools-select-state`, cancelable                                                                                                                                                                                                                       |
 | Custom properties | `--uird-surface`, `--uird-surface-raised`, `--uird-ink`, `--uird-muted`, `--uird-rule`, `--uird-rule-strong`, `--uird-red`, `--uird-active`, `--uird-exit`, `--uird-active-wash`, `--uird-depth-1` to `--uird-depth-4`, `--uird-ease-out`, `--uird-font`, `--uird-font-mono` |
 | Parts             | `pill`, `panel`, `tree`, `node`, `log`, `transition`, `inspector`                                                                                                                                                                                                            |
-| Entry points      | `.` (adapter, recorder, schema), `./define`, `./plugin`, `./performance`, `./console`, `./testing`                                                                                                                                                                           |
+| Entry points      | `.` (adapter, recorder, schema), `./define`, `./plugin`, `./performance`, `./console`, `./testing`, `./lit-ui-router`                                                                                                                                                        |
 
 The name `ui-router-devtools` follows the repo's convention: `ui-router-*` for
 packages that work with any adapter, `lit-ui-router-*` for Lit-only ones. Lit is
@@ -200,6 +204,7 @@ words its reason from:
 | `invalid`    | from, to, params of a target that names no state                                                                       | `stateService.onInvalid`                                         |
 | `config`     | location kind, base href, hash prefix, strict mode, plugin names                                                       | `urlService.config`, `getPlugin()`                               |
 | `current`    | name, params                                                                                                           | `globals.current`, `globals.params`                              |
+| `views`      | each registered `ui-view`'s id, name, fqn, type, creating state and fill; configs no view took                         | `viewService._pluginapi._onSync`; see [the view map](views.md)   |
 
 ### What the adapter established about the data
 
@@ -239,8 +244,9 @@ Stage 1 is what replaces the plugin in the five examples.
 | Router config card; session export and import                                            |                                                                   |
 | Console and Performance-panel reporters; a test recorder                                 |                                                                   |
 
-Stage 1 removes the patch, the `d3-color` override, the hiding CSS and the
-text-colour fix from the five examples, and closes #1902.
+Stage 1 removed the patch, the `d3-color` override, the hiding CSS and the
+text-colour fix from the five examples. #1902 closes once the sample apps stop
+loading the visualizer too.
 
 Later stages:
 
@@ -449,8 +455,8 @@ so the exact red and the letterspacing rules are not taken from it.
   [package README](../../packages/ui-router-devtools/README.md). The demo registers the
   `examples/hellogalaxy` states plus a rejecting resolve, a redirect and a lazy
   state, and `?demo=1` plays a fixed sequence.
-- The package is a private workspace member: the repo's build, typecheck, lint
-  and test lanes cover it, and it has no release wiring.
+- The repo's build, typecheck, lint and test lanes cover the package, and it
+  releases through the same pipeline as the other packages.
 - Known weak spots: the outline's exit rail is overdrawn by the fault rail where
   they share a trunk; under RTL the rails mirror but Latin text is not
   bidi-isolated; durations vary between runs.

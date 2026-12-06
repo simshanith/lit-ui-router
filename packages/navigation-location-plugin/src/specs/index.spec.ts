@@ -391,6 +391,51 @@ describe.skipIf(!hasNavigationAPI)('traversal interception', () => {
     await restoreUrl(originalHref);
   });
 
+  it('leaves a navigation an earlier listener cancelled alone', async () => {
+    const problems: string[] = [];
+
+    const onError = (event: ErrorEvent): void => {
+      const { error } = event;
+
+      problems.push(`error: ${error instanceof Error ? error.name : 'other'}`);
+      event.preventDefault();
+    };
+
+    const onRejection = (event: PromiseRejectionEvent): void => {
+      const { reason } = event;
+
+      problems.push(
+        `unhandledrejection: ${reason instanceof Error ? reason.name : 'other'}`,
+      );
+      event.preventDefault();
+    };
+
+    const cancel = (event: NavigateEvent): void => {
+      if (event.destination.url.endsWith('/traverse-b')) {
+        event.preventDefault();
+      }
+    };
+
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    // Registered before the plugin's own listener.
+    window.navigation.addEventListener('navigate', cancel);
+
+    try {
+      startRouter({});
+      await go('a');
+      await router.stateService.go('b');
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(window.location.pathname).toBe('/traverse-a');
+      expect(problems).toEqual([]);
+    } finally {
+      window.navigation.removeEventListener('navigate', cancel);
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    }
+  });
+
   it('runs the option handler once the transition the traversal started has settled', async () => {
     const handlerSaw: (string | undefined)[] = [];
     startRouter({
@@ -498,5 +543,65 @@ describe.skipIf(!hasNavigationAPI)('traversal interception', () => {
     expect(router.globals.transition?.to().name).toBe('a');
     await push;
     expect(window.location.pathname).toBe('/traverse-a');
+  });
+
+  describe('an entry change that keeps the URL', () => {
+    const touches = [
+      ['history.replaceState', () => history.replaceState({ draft: 1 }, '')],
+      [
+        'navigation.updateCurrentEntry',
+        () => window.navigation.updateCurrentEntry({ state: { draft: 1 } }),
+      ],
+    ] as const;
+
+    it.each(touches)(
+      'keeps a state entered with location: false when other code calls %s',
+      async (_, touch) => {
+        startRouter({});
+        await go('a');
+        await router.stateService.go('b', {}, { location: false });
+        const started: (string | undefined)[] = [];
+        router.transitionService.onStart({}, (transition) => {
+          started.push(transition.to().name);
+        });
+
+        touch();
+        await new Promise((resolve) => setTimeout(resolve, 150));
+
+        expect(started).toEqual([]);
+        expect(router.globals.current.name).toBe('b');
+      },
+    );
+
+    it.each(touches)(
+      'keeps a state without a url when other code calls %s',
+      async (_, touch) => {
+        startRouter({});
+        router.stateRegistry.register({ name: 'dialog' });
+        await go('a');
+        await router.stateService.go('dialog');
+
+        touch();
+        await new Promise((resolve) => setTimeout(resolve, 150));
+
+        expect(router.globals.current.name).toBe('dialog');
+      },
+    );
+
+    it('does not restart the transition a traversal started', async () => {
+      startRouter({});
+      await go('a');
+      await go('b');
+      const created: (string | undefined)[] = [];
+      router.transitionService.onCreate({}, (transition) => {
+        created.push(transition.to().name);
+      });
+
+      await window.navigation.back().committed;
+      window.navigation.updateCurrentEntry({ state: { draft: 1 } });
+      await vi.waitFor(() => expect(router.globals.current.name).toBe('a'));
+
+      expect(created).toEqual(['a']);
+    });
   });
 });

@@ -7,27 +7,25 @@ class AppRoot extends LitElement {
     nav a {
       padding: 8px 16px;
       text-decoration: none;
-      color: #333;
+      color: inherit;
       border-radius: 4px;
     }
-    nav a:hover {
-      background: #f0f0f0;
+    @media (hover: hover) and (pointer: fine) {
+      nav a:hover {
+        background: light-dark(#f0f0f0, #2c2c2c);
+      }
     }
-    nav a.active {
-      font-weight: bold;
-      background: #e0e0e0;
+    nav a[aria-current='page'] {
+      background: light-dark(#1f1f1f, #ededed);
+      color: light-dark(#fff, #111);
     }
   `;
 
   render() {
     return html`
       <nav aria-label="Hello World (No Build)">
-        <a ${uiSrefActive({ activeClasses: ['active'] })} ${uiSref('hello')}
-          >Hello</a
-        >
-        <a ${uiSrefActive({ activeClasses: ['active'] })} ${uiSref('about')}
-          >About</a
-        >
+        <a ${uiSrefActive({})} ${uiSref('hello')}>Hello</a>
+        <a ${uiSrefActive({})} ${uiSref('about')}>About</a>
       </nav>
       <ui-view></ui-view>
     `;

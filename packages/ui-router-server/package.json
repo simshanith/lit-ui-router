@@ -1,6 +1,6 @@
 {
   "name": "ui-router-server",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "description": "Server-side UI-Router state matching for Connect, Vite, Hono, and fetch handlers",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-server",
   "bugs": {
@@ -113,6 +113,14 @@
       "node": "./dist/development/redirects.js",
       "default": "./dist/redirects.js"
     },
+    "./router/matcher": {
+      "types": "./dist/router-matcher.d.ts",
+      "development": "./dist/development/router-matcher.js",
+      "production": "./dist/router-matcher.js",
+      "deno": "./dist/router-matcher.js",
+      "node": "./dist/development/router-matcher.js",
+      "default": "./dist/router-matcher.js"
+    },
     "./simulate": {
       "types": "./dist/simulate.d.ts",
       "development": "./dist/development/simulate.js",
@@ -144,6 +152,30 @@
       "deno": "./dist/url-config.js",
       "node": "./dist/development/url-config.js",
       "default": "./dist/url-config.js"
+    },
+    "./url-pattern": {
+      "types": "./dist/url-pattern.d.ts",
+      "development": "./dist/development/url-pattern.js",
+      "production": "./dist/url-pattern.js",
+      "deno": "./dist/url-pattern.js",
+      "node": "./dist/development/url-pattern.js",
+      "default": "./dist/url-pattern.js"
+    },
+    "./url-pattern/client": {
+      "types": "./dist/url-pattern-client.d.ts",
+      "development": "./dist/development/url-pattern-client.js",
+      "production": "./dist/url-pattern-client.js",
+      "deno": "./dist/url-pattern-client.js",
+      "node": "./dist/development/url-pattern-client.js",
+      "default": "./dist/url-pattern-client.js"
+    },
+    "./url-pattern/server": {
+      "types": "./dist/url-pattern-server.d.ts",
+      "development": "./dist/development/url-pattern-server.js",
+      "production": "./dist/url-pattern-server.js",
+      "deno": "./dist/url-pattern-server.js",
+      "node": "./dist/development/url-pattern-server.js",
+      "default": "./dist/url-pattern-server.js"
     },
     "./vite": {
       "types": "./dist/vite.d.ts",
@@ -195,6 +227,7 @@
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "@uirouter/core-floor": "catalog:peerFloor",
+    "fast-check": "catalog:",
     "happy-dom": "catalog:",
     "hono": "catalog:",
     "hono-floor": "catalog:peerFloor",
@@ -208,6 +241,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "urlpattern-polyfill": "catalog:",
     "vite": "catalog:",
     "vite-7": "catalog:vite7-compat",
     "vitest": "catalog:"
@@ -278,6 +312,11 @@
         "@uirouter/core"
       ]
     },
+    "./router/matcher": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
     "./ssr": {
       "free": [
         "@lit-labs/ssr",
@@ -299,6 +338,21 @@
       ]
     },
     "./url-config": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-pattern": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-pattern/client": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-pattern/server": {
       "free": [
         "@uirouter/core"
       ]

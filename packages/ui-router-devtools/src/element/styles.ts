@@ -347,7 +347,7 @@ export const styles: CSSResult = css`
     gap: var(--uird-gap);
     block-size: var(--uird-row);
     inline-size: max-content;
-    max-inline-size: 240px;
+    max-inline-size: calc(100% - 2 * var(--uird-margin));
     padding: 0 12px;
     border: 1px solid var(--uird-rule-strong);
     border-radius: 2px;
@@ -360,7 +360,11 @@ export const styles: CSSResult = css`
     display: none;
   }
 
+  /* A zero minimum lets the name shrink below its text, so in a narrow viewport it gives way and the duration stays whole; clip keeps it unscrollable. */
   .pill-name {
+    min-inline-size: 0;
+    overflow: clip;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -662,6 +666,26 @@ export const styles: CSSResult = css`
     grid-column: 1 / -1;
   }
 
+  .inspector-pane {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .inspector-pane > .scroll {
+    grid-column: 1 / -1;
+  }
+
+  .inspector-pane > .section:has(+ .dismiss) {
+    padding-inline-end: 0;
+  }
+
+  /* The close button sits on the heading's band, so the band's hairline runs under it. */
+  .icon.dismiss {
+    block-size: var(--uird-band);
+    margin-block-end: 4px;
+    margin-inline-end: calc(var(--uird-margin) - 8px);
+    border-block-end: 1px solid var(--uird-rule);
+  }
+
   .map-scroll {
     padding-block-start: 12px;
     padding-inline: var(--uird-margin);
@@ -840,6 +864,11 @@ export const styles: CSSResult = css`
       border-block-end: 1px solid var(--uird-rule);
     }
 
+    /* A previewed transition redraws the Timeline, and a sync the Views; a fixed height keeps the log from moving under the pointer. */
+    .panel:is([data-view='timeline'], [data-view='views']) .tree-pane {
+      block-size: 40svh;
+    }
+
     .panel[data-inspect='router'] .body {
       grid-template-rows: minmax(0, 1fr);
     }
@@ -911,22 +940,38 @@ export const styles: CSSResult = css`
       padding-inline: var(--uird-margin);
     }
 
-    /* On the Map the diagram owns the panel: the log is a strip and the inspector a popover. */
-    .panel[data-view='map'] .body {
+    /* On the Map, the Timeline and the Views the drawing owns the panel: the log is a strip, and the Map's inspector a popover. */
+    .panel:is([data-view='map'], [data-view='timeline'], [data-view='views'])
+      .body {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: minmax(0, 1fr) auto;
     }
 
-    .panel[data-view='map'] .tree-pane {
+    .panel:is([data-view='map'], [data-view='timeline'], [data-view='views'])
+      .tree-pane {
       grid-template-rows: minmax(0, 1fr);
     }
 
-    .panel[data-view='map'] .tree-pane > .section,
-    .panel[data-view='map']:not([data-max]) .log-pane {
+    .panel:is([data-view='map'], [data-view='timeline'], [data-view='views'])
+      .tree-pane
+      > .section,
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      ):not([data-max])
+      .log-pane,
+    .panel:is([data-view='timeline'], [data-view='views']):not([data-max])
+      .inspector-pane {
       display: none;
     }
 
-    .panel[data-view='map']:not([data-max]) .scrubber {
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      ):not([data-max])
+      .scrubber {
       display: flex;
     }
 
@@ -961,25 +1006,41 @@ export const styles: CSSResult = css`
       .panel[data-view='map']:not([data-max]):is(
           [data-inspect='state'],
           [data-inspect='tx'],
-          [data-inspect='router']
+          [data-inspect='router'],
+          [data-inspect='view']
         )
         .inspector-pane {
         opacity: 0;
       }
     }
 
-    /* Maximised: the diagram above the full log and inspector. */
-    .panel[data-view='map'][data-max] .body {
+    /* Maximised: the drawing above the full log and inspector. */
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .body {
       grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
       grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
     }
 
-    .panel[data-view='map'][data-max] .tree-pane {
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .tree-pane {
       grid-column: 1 / -1;
       border-block-end: 1px solid var(--uird-rule);
     }
 
-    .panel[data-view='map'][data-max] .log-pane {
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .log-pane {
       border-inline-start: 0;
     }
   }
@@ -1867,6 +1928,42 @@ export const styles: CSSResult = css`
     font-size: var(--uird-size-small);
     letter-spacing: 0.08em;
     text-transform: uppercase;
+  }
+
+  /* A row-high target that sits in a line of text without making the line taller. */
+  .copy {
+    flex: none;
+    inline-size: var(--uird-row);
+    margin-block: -4px;
+    color: var(--uird-muted);
+  }
+
+  .copy[data-copied] {
+    color: var(--uird-ink);
+  }
+
+  .copy:dir(rtl) .glyph.copy {
+    scale: -1 1;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .copy:hover {
+      color: var(--uird-ink);
+    }
+  }
+
+  .insp-title .copy {
+    margin-inline-start: -8px;
+  }
+
+  .facts .copyable {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .facts .copyable > span {
+    overflow-wrap: anywhere;
   }
 
   .facts {

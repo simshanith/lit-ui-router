@@ -27,6 +27,40 @@ without it either installs it as a dev dependency or keeps `skipLibCheck` on.
 Full docs:
 [lit-ui-router.dev/packages/ui-router-server](https://lit-ui-router.dev/packages/ui-router-server).
 
+## Single-file bundles
+
+A bundler that emits one file, the usual shape of a Lambda or other function zip, inlines every
+dynamic `import()`. The root entry reaches the simulate tier through one, so a single file built
+from it hoists the simulate tier's static `@uirouter/core` import to the top of the bundle, even
+when every mount is `'matcher'`. With `@uirouter/core` external and not installed, the bundle throws
+`ERR_MODULE_NOT_FOUND` when it loads; without it external, the build fails to resolve it.
+
+When no mount is `'simulate'`, take `createServerRouter` from `ui-router-server/router/matcher`
+instead. Nothing it or the adapters import reaches `@uirouter/core`, so one file bundles without the
+peer. See
+[matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
+
+A router with a `'simulate'` mount keeps the root entry and needs `@uirouter/core` installed, since
+that mount loads it. Either bundle it or keep it out of the entry chunk:
+
+- Leave `@uirouter/core` out of `external`. A single file then builds and loads, with core inside
+  it.
+
+- Keep code splitting, mark `@uirouter/core` external and install it where the bundle runs. The
+  simulate tier stays in its own chunk until a simulate mount first answers, so ship the output
+  directory rather than one file:
+
+  ```bash
+  esbuild handler.ts --bundle --splitting --format=esm --platform=node \
+    --conditions=production --external:@uirouter/core --outdir=dist
+  ```
+
+  A Vite library build splits by default; list `@uirouter/core` in `external` and leave
+  `inlineDynamicImports` (Vite 7) or `codeSplitting` (Vite 8) unset.
+
+With `--platform=node`, esbuild matches the `node` export condition, which maps to the development
+build; pass `--conditions=production` to bundle the production one.
+
 ## When to use it
 
 Use it when a server has to honour a ui-router state tree that already exists for another reason,
@@ -93,9 +127,37 @@ const router = createServerRouter({
 });
 ```
 
-Each route keeps only the fields a mount reads, and a function or `TargetState` `redirectTo`, or an
-abstract state with a url, throws at the call. See
+Each route keeps only the fields a mount reads, and a function or `TargetState` `redirectTo` throws
+at the call. An abstract state with a url prefixes its children and is never matched itself. See
 [sharing states with the client](https://lit-ui-router.dev/packages/ui-router-server#sharing-states-with-the-client).
+
+## Matcher-only routers
+
+`ui-router-server/router/matcher` exports the root entry's `createServerRouter`, types and helpers
+without the simulate tier. Nothing it imports reaches `@uirouter/core`, not even through a dynamic
+`import()`, so a bundler that emits one file, the usual shape of a Lambda or other function zip,
+bundles it without the optional peer. Its declaration files still name core's types, so
+type-checking without the peer installed needs `skipLibCheck`. A mount with `strategy: 'simulate'`
+throws at construction; take `createServerRouter` from the root entry for one. Its routers work with
+every adapter and with `diagnoseMounts`.
+
+```ts
+import {
+  createServerRouter,
+  routesFromStates,
+} from 'ui-router-server/router/matcher';
+
+import { states } from './src/states.ts';
+
+const router = createServerRouter({
+  mounts: {
+    '/': { routes: routesFromStates(states), otherwise: { state: 'notFound' } },
+  },
+});
+```
+
+See
+[matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
 
 ## After `vite build`
 
@@ -215,6 +277,167 @@ state's other spelling onto the canonical path it was listed at. A
 Cloudflare `assets.html_handling` of `force-trailing-slash` maps to `{ pages: 'always' }`, and
 `drop-trailing-slash` to `{ pages: 'never' }`. See
 [trailing slashes](https://lit-ui-router.dev/packages/ui-router-server#trailing-slashes).
+
+## URLPattern urls
+
+**Experimental:** the three `url-pattern` entries can change in a minor release.
+
+A state can declare its url in [URLPattern](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API)
+pathname syntax, and the client router and both server strategies then match it with the
+platform's `URLPattern`, so one engine decides on both sides. The work is split over three
+entries, and a bundle carries only the ones it imports:
+
+- `ui-router-server/url-pattern`: `urlPattern(input, { query })` declares a url as plain data and
+  `urlPatternOf(url)` reads it back. No matching code.
+- `ui-router-server/url-pattern/client`: `urlPatternPlugin`, for a `@uirouter/core` router.
+- `ui-router-server/url-pattern/server`: `urlPatternCompiler`, for a mount's `urlPattern` option,
+  `compileRoutes(routes, config, { urlPattern })`, a `RedirectTable` and
+  `installServerLocation(router, { urlPattern })`.
+
+```ts check
+// states.ts: data only, shared by the client and the server
+import type { StateDeclaration } from '@uirouter/core';
+import { urlPattern } from 'ui-router-server/url-pattern';
+
+export const states = [
+  { name: 'users', url: urlPattern('/users', { query: ['sort'] }) },
+  {
+    name: 'users.detail',
+    url: urlPattern('/:id'),
+    params: { id: { type: 'int' } },
+  },
+  { name: 'codes', url: urlPattern('/codes/:code([a-z]{3})') },
+] satisfies StateDeclaration[];
+```
+
+```ts check
+// client: the plugin goes on before the states register
+import { UIRouter } from '@uirouter/core';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
+
+const router = new UIRouter();
+router.plugin(urlPatternPlugin);
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+```
+
+```ts check
+// server: the mount names the compiler, on either strategy
+import { createServerRouter } from 'ui-router-server';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+
+const server = createServerRouter({
+  mounts: {
+    '/': {
+      routes: [{ name: 'user', url: urlPattern('/users/:id') }],
+      urlPattern: urlPatternCompiler,
+    },
+  },
+});
+```
+
+```ts check
+// server render: the page router takes the same compiler
+import { servicesPlugin, UIRouter } from '@uirouter/core';
+import { installServerLocation } from 'ui-router-server/location';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+installServerLocation(router, {
+  url: '/users/42/',
+  urlConfig: { strict: false, trailingSlash: { pages: 'always' } },
+  urlPattern: urlPatternCompiler,
+});
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+```
+
+A `urlPattern()` url is typed `string` but is a frozen `{ pathname, query }` object at runtime.
+Coerced to a string, as in an error message, it reads `urlPattern(/users/:id?sort)`. That text is
+deliberately not a url: a string url built from it never matches the paths it reads as. Declare a
+child with its own `urlPattern()` instead of concatenating.
+
+The plugin imports only types from `@uirouter/core`, so it works with any framework built on it.
+Apply it before the first `urlPattern()` state registers, or core rejects that url. Applying it
+again to the same router returns the plugin already applied, so each module that registers such
+states can apply it.
+
+The subset is what can also be formatted back into a url, since `URLPattern` only matches:
+literal text, `:name` groups and `:name(regexp)` groups, in `pathname` only. `urlPattern()` throws
+for a wildcard (`*`), an unnamed or `{}` group, a `?`, `*` or `+` modifier, a literal `.` or `..`
+segment, a literal `\`, and any other component. A path the engine would rewrite before matching
+(dot segments, unencoded characters) doesn't match, as it doesn't match a string url; a path with a
+raw `\` doesn't match either. A group takes a regexp or a declared param `type`, not both, and no default or array
+mode. Query params are declared by name and keep core's types, defaults and squash. Each param
+takes its config from the `params` of the state whose url declares it. A child `urlPattern()` url
+joins its parent's pathname, an abstract parent's included; a chain can't mix it with string urls,
+in either direction. A future state (`name.**`) keeps a string url, which core widens with a
+wildcard; the states it loads can use `urlPattern()`. `href()` and redirect targets return `null`
+for values the pattern rejects. Apply the plugin before `applyUrlConfig`, so a trailing-slash
+policy formats these urls too; applied after one, the plugin throws when it builds a url the
+policy respells. `installServerLocation(router, { urlPattern, urlConfig })` applies the plugin
+before the url config.
+
+`urlPattern()` returns `UrlPatternUrl<Pathname, Query>`, a `string` brand that keeps the literal
+pathname and query names it was given, so `url` stays assignable to core's `StateDeclaration` while
+types can read the declaration. A bare `UrlPatternUrl` annotation accepts any of them.
+[`ui-router-registry`](https://lit-ui-router.dev/packages/ui-router-registry) reads it to type the
+state's params as it would a string url's.
+
+A mount that declares a `urlPattern()` url without `urlPattern: urlPatternCompiler` throws at
+construction, and a table of string urls loads no URLPattern code. `execRoute(route, path)` and
+`formatRoute(route, params)` from `ui-router-server/redirects` match and format a compiled route
+of either kind. `routeTrie` expresses a URLPattern route unless a regexp group may match a `/` or
+its literal text holds a character URLPattern percent-encodes.
+
+Node 24, Deno, workerd and current browsers ship `URLPattern`. Node 22 and older browsers need
+[`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill) loaded first; without a
+global `URLPattern`, registering or compiling a URLPattern state throws an error naming it. See
+[URLPattern urls](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls).
+
+### Differences from string urls
+
+A param value is written the same way in both syntaxes, in a plain group (`:v`, or `{v}` in a
+string url) and in a regexp group (`:v(.*)`, or `{v:.*}`). `href()` and `formatRoute()` write it
+percent-encoded, and the client and the server match it back to the same value:
+
+| Value   | Written as |
+| ------- | ---------- |
+| `/`     | `%2F`      |
+| `~`     | `~`        |
+| `%`     | `%25`      |
+| a space | `%20`      |
+| `?`     | `%3F`      |
+| `#`     | `%23`      |
+| `+`     | `%2B`      |
+| `é`     | `%C3%A9`   |
+
+`@uirouter/angularjs` replaces the path type so that `/` is written `~2F` and `~` is written `~~`.
+Its `href()` writes those spellings in both syntaxes, while the server's `formatRoute()` still
+writes `%2F` and `~`.
+
+A string url's `{pkg}` matches an empty segment, and `href()` with an empty `pkg` builds
+`/releases//latest`. `:pkg` in a `urlPattern()` url doesn't match an empty segment, and `href()`
+with an empty value returns `null`.
+
+### Polyfill limits
+
+`urlpattern-polyfill` differs from the native engines in two ways that `urlPattern()` doesn't
+smooth over:
+
+- **Group regexps:** native engines compile a group's regexp with the `v` flag and the polyfill
+  with `u`. Under `v`, a `/` inside a character class must be escaped, so `:id([^/]+)` throws when
+  a native engine compiles it and works on the polyfill. `:id([^\/]+)` works on both.
+- **A leading `//`:** the polyfill reads a path that starts with `//` as a host name. `/:rest(.*)`
+  matches `//a` with `rest` as `/a` on a native engine, and doesn't match it on the polyfill.
+
+A backslash behaves the same on both. The polyfill reads a raw `\` as `/`, as the URL parser does
+for an http url, so `urlPattern()` throws for a literal `\` in a pattern, and a path with a raw
+`\` doesn't match, though a string url matches it. `href()` writes a backslash in a value as `%5C`,
+which matches on both, and returns `null` for a `raw` param type that would write it unescaped. Under `@uirouter/angularjs`, which
+matches decoded paths, a `\` in the path matches as `%5C` does.
 
 ## Values beyond plain JSON
 

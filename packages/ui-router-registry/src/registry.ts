@@ -204,35 +204,251 @@ type ParentName<D> = D extends { parent: infer P extends string }
 
 // ---- params from the url ---------------------------------------------------
 
-type Split<
-  S extends string,
-  Sep extends string,
-> = S extends `${infer Head}${Sep}${infer Tail}` ? Head | Split<Tail, Sep> : S;
-
 type UrlOf<D> = D extends { url: infer U extends string } ? U : '';
 
-type PathPart<U extends string> = U extends `${infer P}?${string}` ? P : U;
+type WordChars<S extends string, Acc = never> = S extends `${infer C}${infer R}`
+  ? WordChars<R, Acc | C>
+  : Acc;
 
-type QueryPart<U extends string> = U extends `${string}?${infer Q}` ? Q : '';
+// Core's placeholder name characters: `[\w\[\]]`.
+type WordChar =
+  WordChars<'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_[]'>;
 
-// [name, type] for `:name`, `{name}` and `{name:type}`.
-type PlaceholderEntry<S extends string> = S extends `:${infer Name}`
-  ? [Name, 'path']
-  : S extends `{${infer Body}}`
-    ? Body extends `${infer Name}:${infer Type}`
-      ? [Name, Type]
-      : [Body, 'path']
+// JavaScript's `\s`.
+type Space =
+  | ' '
+  | '\t'
+  | '\n'
+  | '\r'
+  | '\f'
+  | '\v'
+  | '\u00a0'
+  | '\u1680'
+  | '\u2000'
+  | '\u2001'
+  | '\u2002'
+  | '\u2003'
+  | '\u2004'
+  | '\u2005'
+  | '\u2006'
+  | '\u2007'
+  | '\u2008'
+  | '\u2009'
+  | '\u200a'
+  | '\u2028'
+  | '\u2029'
+  | '\u202f'
+  | '\u205f'
+  | '\u3000'
+  | '\ufeff';
+
+// Walks the url as core's `placeholder` regex does: [path entries, query string].
+type ScanPath<S extends string, Acc = never> = S extends `${infer C}${infer R}`
+  ? C extends '?' | ':' | '*' | '{'
+    ? C extends '?'
+      ? [Acc, R]
+      : C extends '{'
+        ? ScanCurly<R, '', Acc, R>
+        : ScanName<R, '', Acc>
+    : ScanPath<R, Acc>
+  : [Acc, ''];
+
+type ScanName<
+  S extends string,
+  Name extends string,
+  Acc,
+> = S extends `${infer C}${infer R}`
+  ? C extends WordChar
+    ? ScanName<R, `${Name}${C}`, Acc>
+    : Name extends ''
+      ? ScanPath<S, Acc>
+      : ScanPath<S, Acc | [Name, 'path']>
+  : Name extends ''
+    ? [Acc, '']
+    : [Acc | [Name, 'path'], ''];
+
+// `{name}` or `{name:body}`; anything else leaves the `{` as literal text, resuming at `Resume`.
+type ScanCurly<
+  S extends string,
+  Name extends string,
+  Acc,
+  Resume extends string,
+> = S extends `${infer C}${infer R}`
+  ? C extends WordChar
+    ? ScanCurly<R, `${Name}${C}`, Acc, Resume>
+    : Name extends ''
+      ? ScanPath<Resume, Acc>
+      : C extends '}'
+        ? ScanPath<R, Acc | [Name, 'path']>
+        : C extends ':'
+          ? ScanBody<SkipSpace<R>, Name, '', false, Acc, Resume>
+          : ScanPath<Resume, Acc>
+  : ScanPath<Resume, Acc>;
+
+type SkipSpace<S extends string> = S extends `${infer C}${infer R}`
+  ? C extends Space
+    ? SkipSpace<R>
+    : S
+  : S;
+
+// The characters JavaScript's `.` doesn't match.
+type LineTerminator = '\n' | '\r' | '\u2028' | '\u2029';
+
+// A body is one or more of: a non-brace character, a `\` escape, or one level of `{...}`.
+// `Q` resumes in the query scanner instead of the path scanner.
+type ScanBody<
+  S extends string,
+  Name extends string,
+  Body extends string,
+  Nested extends boolean,
+  Acc,
+  Resume extends string,
+  Q extends boolean = false,
+> = S extends `${infer C}${infer R}`
+  ? C extends '\\'
+    ? R extends `${infer E}${infer T}`
+      ? E extends LineTerminator
+        ? ScanNext<Q, Resume, Acc>
+        : ScanBody<T, Name, `${Body}${C}${E}`, Nested, Acc, Resume, Q>
+      : ScanNext<Q, Resume, Acc>
+    : C extends '{'
+      ? Nested extends true
+        ? ScanNext<Q, Resume, Acc>
+        : ScanBody<R, Name, `${Body}${C}`, true, Acc, Resume, Q>
+      : C extends '}'
+        ? Nested extends true
+          ? ScanBody<R, Name, `${Body}${C}`, false, Acc, Resume, Q>
+          : Body extends ''
+            ? ScanNext<Q, Resume, Acc>
+            : ScanNext<Q, R, Acc | [Name, Body]>
+        : ScanBody<R, Name, `${Body}${C}`, Nested, Acc, Resume, Q>
+  : ScanNext<Q, Resume, Acc>;
+
+type ScanNext<Q extends boolean, S extends string, Acc> = Q extends true
+  ? ScanQuery<S, Acc>
+  : ScanPath<S, Acc>;
+
+// A string url scans to [path entries, query entries].
+type ScanUrl<U extends string> =
+  ScanPath<U> extends [infer P, infer Q extends string]
+    ? [P, ScanQuery<Q>]
     : never;
 
-type QueryEntry<S extends string> = S extends ''
+// A ui-router-server `urlPattern()` url keeps its declaration under this phantom key, read structurally.
+type Scan<D> =
+  UrlOf<D> extends infer U extends string
+    ? U extends {
+        readonly '~urlPattern': {
+          readonly pathname: infer P extends string;
+          readonly query: infer Q extends readonly string[];
+        };
+      }
+      ? [ScanPattern<P>, QueryNames<Q[number]>]
+      : ScanUrl<U>
+    : never;
+
+// URLPattern group names: `[A-Za-z_]\w*`, as `urlPattern()` accepts them.
+type PatternNameChar = Exclude<WordChar, '[' | ']'>;
+
+// Walks a `urlPattern()` pathname as its parser does: a `\` escapes the next character; `:name` and
+// `:name(regexp)` groups read as core's `path` type, the one the plugin gives a group by default.
+type ScanPattern<
+  S extends string,
+  Acc = never,
+> = S extends `${infer Head}:${infer Rest}`
+  ? Head extends `${string}\\${string}`
+    ? S extends `${string}\\${string}${infer After}`
+      ? ScanPattern<After, Acc>
+      : Acc
+    : ScanPatternName<Rest, '', Acc>
+  : Acc;
+
+type ScanPatternName<
+  S extends string,
+  Name extends string,
+  Acc,
+> = S extends `${infer C}${infer R}`
+  ? C extends PatternNameChar
+    ? ScanPatternName<R, `${Name}${C}`, Acc>
+    : C extends '('
+      ? SkipRegexp<R, [], Acc | [Name, 'path']>
+      : ScanPattern<S, Acc | [Name, 'path']>
+  : Acc | [Name, 'path'];
+
+// Skips a group's regexp up to its closing `)`, through nested parens and `\` escapes.
+type SkipRegexp<
+  S extends string,
+  Depth extends readonly unknown[],
+  Acc,
+> = S extends `${infer C}${infer R}`
+  ? C extends '\\'
+    ? R extends `${string}${infer T}`
+      ? SkipRegexp<T, Depth, Acc>
+      : Acc
+    : C extends '('
+      ? SkipRegexp<R, [...Depth, C], Acc>
+      : C extends ')'
+        ? Depth extends readonly [unknown, ...infer Up]
+          ? SkipRegexp<R, Up, Acc>
+          : ScanPattern<R, Acc>
+        : SkipRegexp<R, Depth, Acc>
+  : Acc;
+
+// Declared query names; a widened `string` declares none.
+type QueryNames<N> = string extends N
   ? never
-  : S extends `{${string}}`
-    ? PlaceholderEntry<S>
-    : [S, 'query'];
+  : N extends string
+    ? [N, 'query']
+    : never;
 
-type PathEntries<D> = PlaceholderEntry<Split<PathPart<UrlOf<D>>, '/'>>;
+// Core's query name characters: `[\w\[\].-]`.
+type QueryChar = WordChar | '.' | '-';
 
-type QueryEntries<D> = QueryEntry<Split<QueryPart<UrlOf<D>>, '&'>>;
+// Walks the query as core's `searchPlaceholder` regex does; other characters only separate names.
+type ScanQuery<S extends string, Acc = never> = S extends `${infer C}${infer R}`
+  ? C extends QueryChar
+    ? ScanQueryName<R, C, Acc>
+    : C extends ':'
+      ? ScanQueryName<R, '', Acc>
+      : C extends '{'
+        ? ScanQueryCurly<R, '', Acc, R>
+        : ScanQuery<R, Acc>
+  : Acc;
+
+type ScanQueryName<
+  S extends string,
+  Name extends string,
+  Acc,
+> = S extends `${infer C}${infer R}`
+  ? C extends QueryChar
+    ? ScanQueryName<R, `${Name}${C}`, Acc>
+    : Name extends ''
+      ? ScanQuery<S, Acc>
+      : ScanQuery<S, Acc | [Name, 'query']>
+  : Name extends ''
+    ? Acc
+    : Acc | [Name, 'query'];
+
+type ScanQueryCurly<
+  S extends string,
+  Name extends string,
+  Acc,
+  Resume extends string,
+> = S extends `${infer C}${infer R}`
+  ? C extends QueryChar
+    ? ScanQueryCurly<R, `${Name}${C}`, Acc, Resume>
+    : Name extends ''
+      ? ScanQuery<Resume, Acc>
+      : C extends '}'
+        ? ScanQuery<R, Acc | [Name, 'query']>
+        : C extends ':'
+          ? ScanBody<SkipSpace<R>, Name, '', false, Acc, Resume, true>
+          : ScanQuery<Resume, Acc>
+  : ScanQuery<Resume, Acc>;
+
+type PathEntries<D> = Scan<D>[0];
+
+type QueryEntries<D> = Scan<D>[1];
 
 // Core's built-in param types; a regex placeholder (`{id:[0-9]+}`) or a custom type reads as `string`.
 type BuiltInType<T> = T extends 'int'
@@ -271,6 +487,14 @@ type HasDefault<C> =
       : false
     : true;
 
+// A default that is, or returns, `undefined` leaves the read-back `undefined`.
+type FillsDefault<C> =
+  HasDefault<C> extends true
+    ? undefined extends Invoked<DefaultOf<C>>
+      ? false
+      : true
+    : false;
+
 type Widen<V> = V extends () => infer R
   ? Widen<R>
   : V extends string
@@ -283,15 +507,65 @@ type Widen<V> = V extends () => infer R
           ? unknown
           : V;
 
-// A `value: null` default is a legal value to pass and what an absent param reads back.
-type NullDefault<C> = null extends DefaultOf<C> ? null : never;
+// A default that is, or returns, `null` is a legal value to pass and what an absent param reads back.
+type NullDefault<C> = null extends Invoked<DefaultOf<C>> ? null : never;
+
+// Core's array mode: an explicit `array` wins, then a `name[]` id, then `'auto'` for a query param.
+type IsArray<C, K, Q = false> = C extends { array: infer A }
+  ? QueryAuto<A, Q>
+  : K extends `${string}[]`
+    ? true
+    : Q extends true
+      ? 'query-default'
+      : false;
+
+// Core throws on `'auto'` outside the query, so such a config stays scalar.
+type QueryAuto<A, Q> = A extends 'auto' ? (Q extends true ? A : false) : A;
+
+// Core wraps a scalar passed to an array param; an unset query `array` reads back scalar, an approximation.
+type ArrayOf<T, A, Mode> = A extends true
+  ? Mode extends 'input'
+    ? T | readonly T[]
+    : T[]
+  : A extends 'auto' | 'query-default'
+    ? Mode extends 'input'
+      ? T | readonly T[]
+      : A extends 'auto'
+        ? T | T[]
+        : T
+    : T;
+
+// Only `go` (`inherit: true`) wraps a scalar default on an array param; `transitionTo` reads it back as is.
+type ScalarDefault<C, K> =
+  IsArray<C, K> extends true
+    ? Exclude<Invoked<DefaultOf<C>>, readonly unknown[] | null | undefined>
+    : never;
+
+type Invoked<V> = V extends () => infer R ? R : V;
+
+// A scalar default and an array one both name the element type.
+type DefaultElement<V> = [V] extends [never]
+  ? unknown
+  : Widen<V> extends infer W
+    ? [W] extends [readonly (infer E)[]]
+      ? [E] extends [never]
+        ? unknown
+        : Widen<E>
+      : W
+    : never;
 
 // An untyped non-url param is core's `any`, so only its default's type is known.
-type ConfigType<C, UrlType> = C extends { type: infer T extends string }
-  ? BuiltInType<T> | NullDefault<C>
+type ConfigType<C, UrlType, K, Mode, Q> = C extends {
+  type: infer T extends string;
+}
+  ? WithDefaults<ArrayOf<BuiltInType<T>, IsArray<C, K, Q>, Mode>, C, K>
   : [UrlType] extends [never]
-    ? Widen<DefaultOf<C>>
-    : UrlType | NullDefault<C>;
+    ? IsArray<C, K> extends true
+      ? WithDefaults<ArrayOf<DefaultElement<DefaultOf<C>>, true, Mode>, C, K>
+      : Widen<DefaultOf<C>>
+    : WithDefaults<ArrayOf<UrlType, IsArray<C, K, Q>, Mode>, C, K>;
+
+type WithDefaults<T, C, K> = T | NullDefault<C> | ScalarDefault<C, K>;
 
 type UrlKeys<D> = PathEntries<D>[0] | QueryEntries<D>[0];
 
@@ -301,9 +575,47 @@ type UrlType<D, K> = BuiltInType<
   Extract<PathEntries<D> | QueryEntries<D>, [K, string]>[1]
 >;
 
-type KeyType<D, K> = K extends keyof ParamsBlock<D>
-  ? ConfigType<ParamsBlock<D>[K], K extends UrlKeys<D> ? UrlType<D, K> : never>
-  : UrlType<D, K>;
+type DeclaredType<D, K, Mode> = K extends keyof ParamsBlock<D>
+  ? ConfigType<
+      ParamsBlock<D>[K],
+      K extends UrlKeys<D> ? UrlType<D, K> : never,
+      K,
+      Mode,
+      IsQuery<D, K>
+    >
+  : ArrayOf<UrlType<D, K>, IsArray<unknown, K, IsQuery<D, K>>, Mode>;
+
+// The built-in types whose pattern matches an empty path segment; a regex or custom type stays as declared.
+type EmptyMatching = 'path' | 'string' | 'json' | 'any' | 'query' | 'hash';
+
+// A `ParamType` object maps to a name outside `EmptyMatching`.
+type PathTypeName<C, D, K> = C extends { type: infer T }
+  ? T extends string
+    ? T
+    : 'custom'
+  : Extract<PathEntries<D>, [K, string]>[1];
+
+type EmptyArray<C, D, K> =
+  true extends IsArray<C, K>
+    ? PathTypeName<C, D, K> extends infer T
+      ? T extends EmptyMatching
+        ? undefined
+        : never
+      : never
+    : never;
+
+// Core reads an empty array path segment back as `undefined` when no default fills it in.
+type EmptySegment<D, K> = K extends PathEntries<D>[0]
+  ? K extends keyof ParamsBlock<D>
+    ? FillsDefault<ParamsBlock<D>[K]> extends true
+      ? never
+      : EmptyArray<ParamsBlock<D>[K], D, K>
+    : EmptyArray<unknown, D, K>
+  : never;
+
+type KeyType<D, K, Mode> =
+  | DeclaredType<D, K, Mode>
+  | (Mode extends 'output' ? EmptySegment<D, K> : never);
 
 type IsQuery<D, K> = K extends QueryEntries<D>[0] ? true : false;
 
@@ -318,7 +630,7 @@ type IsOptionalInput<D, K> = K extends keyof ParamsBlock<D>
 type IsOptionalOutput<D, K> =
   IsQuery<D, K> extends true
     ? K extends keyof ParamsBlock<D>
-      ? HasDefault<ParamsBlock<D>[K]> extends true
+      ? FillsDefault<ParamsBlock<D>[K]> extends true
         ? false
         : true
       : true
@@ -331,7 +643,7 @@ type OwnParams<D, Optional extends 'input' | 'output'> = {
     ) extends true
       ? never
       : K
-  ]: KeyType<D, K>;
+  ]: KeyType<D, K, Optional>;
 } & {
   [
     K in OwnKeys<D> as (
@@ -339,15 +651,283 @@ type OwnParams<D, Optional extends 'input' | 'output'> = {
     ) extends true
       ? K
       : never
-  ]?: KeyType<D, K>;
+  ]?: KeyType<D, K, Optional>;
 };
 
-type LineageParams<N, Optional extends 'input' | 'output'> = [
+type LineageParams<N, Optional extends 'input' | 'output'> =
+  Redeclares<N> extends true
+    ? Collect<N, Optional, never, unknown>
+    : Plain<N, Optional>;
+
+// Without a redeclared key, each level adds its own params, and siblings share the ancestors' type.
+type Plain<N, Optional extends 'input' | 'output'> = [
   DeclarationOf<N>,
 ] extends [never]
   ? unknown
   : OwnParams<DeclarationOf<N>, Optional> &
-      LineageParams<ParentName<DeclarationOf<N>>, Optional>;
+      Plain<ParentName<DeclarationOf<N>>, Optional>;
+
+type Redeclares<N> = [DeclarationOf<N>] extends [never]
+  ? false
+  : [
+        Extract<
+          OwnKeys<DeclarationOf<N>>,
+          LineageKeys<ParentName<DeclarationOf<N>>>
+        >,
+      ] extends [never]
+    ? Redeclares<ParentName<DeclarationOf<N>>>
+    : true;
+
+// Walks up from the target, so each level types only the keys no nearer declaration took.
+type Collect<N, Optional extends 'input' | 'output', Below, Acc> = [
+  DeclarationOf<N>,
+] extends [never]
+  ? Acc
+  : Collect<
+      ParentName<DeclarationOf<N>>,
+      Optional,
+      Below | OwnKeys<DeclarationOf<N>>,
+      Acc &
+        LevelParams<
+          DeclarationOf<N>,
+          Optional,
+          Extract<OwnKeys<DeclarationOf<N>>, Below>,
+          Extract<
+            Exclude<OwnKeys<DeclarationOf<N>>, Below>,
+            LineageKeys<ParentName<DeclarationOf<N>>>
+          >
+        >
+    >;
+
+type LineageKeys<N, Acc = never> = [DeclarationOf<N>] extends [never]
+  ? Acc
+  : LineageKeys<ParentName<DeclarationOf<N>>, Acc | OwnKeys<DeclarationOf<N>>>;
+
+// Core reads back the nearest declaration of a key but checks the value it takes against every one.
+type LevelParams<D, Optional extends 'input' | 'output', Hidden, S> = [
+  Hidden | S,
+] extends [never]
+  ? OwnParams<D, Optional>
+  : Optional extends 'input'
+    ? Without<OwnParams<D, 'input'>, Hidden | S> & RedeclaredInput<D, S>
+    : Without<
+        OwnParams<D, 'output'>,
+        Hidden | PassKeys<D, S> | AbsentPath<D, S>
+      > &
+        PassedOutput<D, PassKeys<D, S>> & {
+          [K in AbsentPath<D, S> & string]?: KeyType<D, K, 'output'>;
+        };
+
+type Without<T, S> = { [K in keyof T as K extends S ? never : K]: T[K] };
+
+// The values of `C` that `A` also accepts, member by member.
+type Narrow<C, A> = C extends unknown
+  ? [C] extends [A]
+    ? C
+    : Extract<A, C>
+  : never;
+
+// Root first, so each declaration narrows what the ones above it take.
+type Ancestry<N, Acc extends readonly unknown[] = []> = [
+  DeclarationOf<N>,
+] extends [never]
+  ? Acc
+  : Ancestry<ParentName<DeclarationOf<N>>, [DeclarationOf<N>, ...Acc]>;
+
+// The first declaration takes its own type; a later pass-through takes what the ones above it take.
+type Taking<L, K, Acc = never, First = true> = L extends readonly [
+  infer D,
+  ...infer R,
+]
+  ? K extends OwnKeys<D>
+    ? Taking<
+        R,
+        K,
+        First extends true
+          ? KeyType<D, K, 'input'>
+          : Narrow<DeclaredInput<D, K>, Exclude<Acc, undefined>>,
+        false
+      >
+    : Taking<R, K, Acc, First>
+  : Acc;
+
+// A pass-through is core's `any`, so it takes whatever its ancestors take.
+type DeclaredInput<D, K> = [PassKeys<D, K>] extends [never]
+  ? KeyType<D, K, 'input'>
+  : unknown;
+
+type RedeclaredValue<D, K> = Narrow<
+  DeclaredInput<D, K>,
+  Exclude<Taking<Ancestry<ParentName<D>>, K>, undefined>
+>;
+
+type FillsOwn<D, K> = K extends keyof ParamsBlock<D>
+  ? FillsDefault<ParamsBlock<D>[K]>
+  : false;
+
+type HasOwnDefault<D, K> = K extends keyof ParamsBlock<D>
+  ? HasDefault<ParamsBlock<D>[K]>
+  : false;
+
+type OwnDefault<D, K> = Invoked<
+  DefaultOf<ParamsBlock<D>[K & keyof ParamsBlock<D>]>
+>;
+
+// Only the nearest declaration's default fills the key, and core checks it against every declaration.
+type IsOptionalRedeclared<D, K> =
+  HasOwnDefault<D, K> extends true
+    ? LineageAccepts<OwnDefault<D, K>, D, K>
+    : LineageAccepts<undefined, D, K>;
+
+type LineageAccepts<V, D, K> = [D] extends [never]
+  ? true
+  : (K extends OwnKeys<D> ? Accepts<V, D, K> : true) extends true
+    ? LineageAccepts<V, DeclarationOf<ParentName<D>>, K>
+    : false;
+
+// `any` takes every value; an optional declaration also takes an absent or `null` one. Each member of `V` counts.
+type Accepts<V, D, K> = [PassKeys<D, K>] extends [never]
+  ? V extends null | undefined
+    ? IsOptionalInput<D, K>
+    : V extends KeyType<D, K, 'input'>
+      ? true
+      : false
+  : true;
+
+type RedeclaredInput<D, S> = {
+  [
+    K in S & string as IsOptionalRedeclared<D, K> extends true ? never : K
+  ]: RedeclaredValue<D, K>;
+} & {
+  [
+    K in S & string as IsOptionalRedeclared<D, K> extends true ? K : never
+  ]?: RedeclaredValue<D, K>;
+};
+
+// An untyped non-url param is core's `any`, so it keeps the value an ancestor's url decoded.
+type PassKeys<D, S> =
+  S extends UrlKeys<D>
+    ? never
+    : S extends keyof ParamsBlock<D>
+      ? ParamsBlock<D>[S] extends { type: unknown }
+        ? never
+        : S
+      : never;
+
+// Core validates an absent value as a `bool`, so a query ancestor's absent value reads back from a `bool` path param.
+type AbsentPath<D, S> = S extends PathEntries<D>[0]
+  ? (
+      S extends keyof ParamsBlock<D> ? ParamsBlock<D>[S] : unknown
+    ) extends infer C
+    ? PathTypeName<C, D, S> extends 'bool'
+      ? FillsOwn<D, S> extends true
+        ? never
+        : QueryAbove<ParentName<D>, S>
+      : never
+    : never
+  : never;
+
+type QueryAbove<N, K> = [DeclarationOf<N>] extends [never]
+  ? never
+  : IsQuery<DeclarationOf<N>, K> extends true
+    ? K
+    : QueryAbove<ParentName<DeclarationOf<N>>, K>;
+
+type PassedOutput<D, P> = [P] extends [never]
+  ? unknown
+  : {
+      [
+        K in P & string as MayBeAbsent<D, K> extends true ? never : K
+      ]: PassedValue<D, K>;
+    } & {
+      [
+        K in P & string as MayBeAbsent<D, K> extends true ? K : never
+      ]?: PassedValue<D, K>;
+    };
+
+type PassedValue<D, K> =
+  | DefaultRead<D, K>
+  | Wrapped<
+      Exclude<Held<ParentName<D>, K>, undefined>,
+      IsArray<ParamsBlock<D>[K & keyof ParamsBlock<D>], K>
+    >;
+
+// A default that may return `undefined` or `null` reads back what it returns otherwise, and that `null`.
+type DefaultRead<D, K> =
+  FillsOwn<D, K> extends true
+    ? null extends OwnDefault<D, K>
+      ? Defaulted<D, K>
+      : KeyType<D, K, 'output'>
+    : HasOwnDefault<D, K> extends true
+      ? Defaulted<D, K>
+      : never;
+
+type Defaulted<D, K> =
+  Widen<Exclude<OwnDefault<D, K>, null | undefined>> extends infer V
+    ? | V
+      | Wrapped<V, IsArray<ParamsBlock<D>[K & keyof ParamsBlock<D>], K>>
+      | Extract<OwnDefault<D, K>, null>
+    : never;
+
+// Without its own default, a pass-through reads `undefined` when every declaration lets the key go unset.
+type MayBeAbsent<D, K> =
+  FillsOwn<D, K> extends true
+    ? false
+    : LineageAccepts<undefined, D, K> extends true
+      ? true
+      : undefined extends Held<ParentName<D>, K>
+        ? true
+        : false;
+
+type Wrapped<V, A> = A extends true
+  ? V extends readonly unknown[]
+    ? V
+    : V[]
+  : V;
+
+// A url's nearest query decoding overwrites every path one; `go` passes what every declaration, and the root `any` one's default, takes.
+type Held<N, K, Go = unknown, Path = never, Root = unknown> = [
+  DeclarationOf<N>,
+] extends [never]
+  ? Path | Narrow<Go, Root>
+  : K extends OwnKeys<DeclarationOf<N>>
+    ? IsQuery<DeclarationOf<N>, K> extends true
+      ? | Taken<DeclarationOf<N>, K>
+        | (unknown extends Go
+            ? never
+            : Narrow<Go, Mutable<KeyType<DeclarationOf<N>, K, 'input'>>>)
+      : [PassKeys<DeclarationOf<N>, K>] extends [never]
+        ? Held<
+            ParentName<DeclarationOf<N>>,
+            K,
+            Narrow<Go, Taken<DeclarationOf<N>, K>>,
+            [Path] extends [never]
+              ? K extends UrlKeys<DeclarationOf<N>>
+                ? Taken<DeclarationOf<N>, K>
+                : never
+              : Path
+          >
+        : Held<
+            ParentName<DeclarationOf<N>>,
+            K,
+            Go,
+            Path,
+            Mutable<KeyType<DeclarationOf<N>, K, 'input'>>
+          >
+    : Held<ParentName<DeclarationOf<N>>, K, Go, Path, Root>;
+
+type Mutable<V> = V extends readonly (infer E)[] ? E[] : V;
+
+// An array param reads a scalar back unwrapped once an `any` param took it; an absent query value reads `undefined`.
+type Taken<D, K> =
+  | KeyType<D, K, 'output'>
+  | (IsArray<
+      K extends keyof ParamsBlock<D> ? ParamsBlock<D>[K] : unknown,
+      K
+    > extends true
+      ? Extract<KeyType<D, K, 'output'>, readonly unknown[]>[number]
+      : never)
+  | (IsQuery<D, K> extends true ? undefined : never);
 
 type Simplify<T> = { [K in keyof T]: T[K] };
 
@@ -355,12 +935,21 @@ type Simplify<T> = { [K in keyof T]: T[K] };
 // object non-empty, so an undeclared key is an excess property.
 type HashParam = { '#'?: string | null };
 
-/** The params a state accepts: its own and its ancestors', defaults optional. */
+/**
+ * The params a state accepts: its own and its ancestors', defaults optional.
+ * A redeclared key takes only what every declaration of it accepts.
+ */
 export type ParamsOf<N extends StateName> = IsRegistered extends true
   ? Simplify<LineageParams<N, 'input'> & HashParam>
   : RawParams;
 
-/** The params a state reads back once active: defaults filled in. */
+/**
+ * The params a state reads back once active: defaults filled in, a redeclared
+ * key as its nearest declaration types it. A query param
+ * reads back as one value unless it declares `array: 'auto'` or `array: true`,
+ * or is a `name[]` id, though core also reads an unset `array` back as an array
+ * of two or more.
+ */
 export type ResolvedParamsOf<N extends StateName> = IsRegistered extends true
   ? Simplify<LineageParams<N, 'output'> & HashParam>
   : RawParams;

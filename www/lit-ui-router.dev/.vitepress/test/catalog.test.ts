@@ -3,12 +3,19 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import matter from '@11ty/gray-matter';
 import { readManifest } from '@tools/bootstrap/manifest.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import * as v from 'valibot';
 import type { DefaultTheme } from 'vitepress';
 
-import { packageGroups } from '../../catalog/navigation.ts';
-import { PACKAGES } from '../../catalog/packages.ts';
+import {
+  NAV,
+  packageGroups,
+  SIDEBAR,
+  type SidebarEntry,
+} from '../../catalog/navigation.ts';
+import { PACKAGES, packagePagePath } from '../../catalog/packages.ts';
 
 const site = join(import.meta.dirname, '../..');
 
@@ -21,11 +28,13 @@ const published = readdirSync(packagesDir)
 
 const cataloged = PACKAGES.map(({ name }) => name);
 
+const entries = (
+  items: readonly DefaultTheme.SidebarItem[],
+): DefaultTheme.SidebarItem[] =>
+  items.flatMap((item) => [item, ...entries(item.items ?? [])]);
+
 const links = (items: readonly DefaultTheme.SidebarItem[]): string[] =>
-  items.flatMap(({ link, items: children = [] }) => [
-    ...(link ? [link] : []),
-    ...links(children),
-  ]);
+  entries(items).flatMap(({ link }) => (link ? [link] : []));
 
 // A package page leads with its own npm badge; a family page has none.
 const packageOf = (link: string): string[] => {
@@ -68,5 +77,71 @@ describe('the package catalog', () => {
         role,
       );
     }
+  });
+
+  it("finds each package's page at its path", () => {
+    for (const { name } of PACKAGES)
+      assert.deepEqual(packageOf(packagePagePath(name)), [name]);
+  });
+
+  it('gives each package page one name: its npm name as sidebar label, title and heading', () => {
+    const pages = packageGroups
+      .flatMap(({ items }) => entries(items))
+      .flatMap(({ text, link }) =>
+        link ? packageOf(link).map((name) => ({ text, link, name })) : [],
+      );
+
+    assert.equal(pages.length, PACKAGES.length);
+
+    for (const { text, link, name } of pages) {
+      const { data, content } = matter(
+        readFileSync(join(site, `${link}.md`), 'utf8'),
+      );
+
+      const { title } = v.parse(v.looseObject({ title: v.string() }), data);
+
+      assert.deepEqual(
+        { text, title, heading: /^# (.+)$/m.exec(content)?.[1] },
+        { text: name, title: name, heading: name },
+        link,
+      );
+    }
+  });
+});
+
+const entriesOf = (items: readonly SidebarEntry[]): SidebarEntry[] =>
+  items.flatMap((entry) => [entry, ...entriesOf(entry.items ?? [])]);
+
+describe('the sidebar', () => {
+  // The pager prints an entry's sidebar text, and "Overview" names no section.
+  it('labels every Overview entry with its section in the pager', () => {
+    const overviews = SIDEBAR.flatMap(({ text: section, items = [] }) =>
+      entriesOf(items)
+        .filter(({ text }) => text === 'Overview')
+        .map(({ link, docFooterText }) => ({ link, section, docFooterText })),
+    );
+
+    assert.notDeepEqual(overviews, []);
+    assert.deepEqual(
+      overviews,
+      overviews.map((entry) => ({ ...entry, docFooterText: entry.section })),
+    );
+  });
+
+  it("lists the top nav's sections in the nav's order", () => {
+    const nav = NAV.flatMap((entry) =>
+      'items' in entry ? entry.items.map(({ text }) => text) : [entry.text],
+    );
+
+    const sections = SIDEBAR.map(({ text }) => text);
+
+    assert.deepEqual(
+      sections.filter((text) => nav.includes(text)),
+      nav.filter((text) => sections.includes(text)),
+    );
+    assert.deepEqual(
+      nav.filter((text) => sections.includes(text)),
+      ['Guides', 'Packages', 'Releases', 'Examples', 'Sample App', 'API'],
+    );
   });
 });
