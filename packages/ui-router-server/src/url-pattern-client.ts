@@ -447,7 +447,7 @@ const loseRespelling = (
   if (last?.kind === 'group')
     return slash === 'always' && !matcher.parameter(last.name)?.raw;
 
-  return (last?.text.endsWith('/') ?? false) === (slash === 'never');
+  return matcher.chain.pathname.endsWith('/') === (slash === 'never');
 };
 
 // Core's own builder chain returns any; this keeps it unknown.
