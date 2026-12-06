@@ -532,6 +532,10 @@ catalogs:
     valibot:
       specifier: ^1.0.0
       version: 1.6.0
+  registry-floor:
+    ui-router-server-floor:
+      specifier: npm:ui-router-server@0.12.0
+      version: npm:ui-router-server@0.12.0
   typescript6:
     typescript:
       specifier: ^6.0.3
@@ -2484,6 +2488,9 @@ importers:
         version: link:../ui-router-mobx
       ui-router-server:
         specifier: catalog:workspace
+        version: link:../ui-router-server
+      ui-router-server-floor:
+        specifier: catalog:registry-floor
         version: link:../ui-router-server
       ui-router-signals:
         specifier: catalog:workspace

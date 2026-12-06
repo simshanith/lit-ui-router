@@ -1,0 +1,13 @@
+{
+  // The same program against the oldest published ui-router-server with
+  // urlPattern() (the ui-router-server-floor alias), not the workspace copy.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "ui-router-registry": ["../../src/index.ts"],
+      "ui-router-server/url-pattern": [
+        "../../node_modules/ui-router-server-floor/dist/url-pattern.d.ts"
+      ]
+    }
+  }
+}

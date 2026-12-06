@@ -223,6 +223,8 @@ catalogs:
     lit: ^3.1.2
     lit-ui-router: ^1.20.0
     ui-router-server: ^0.11.0
+  registry-floor:
+    ui-router-server-floor: npm:ui-router-server@0.12.0
   vite7-compat:
     vite-7: npm:vite@^7.3.7
   typescript6-compat:
