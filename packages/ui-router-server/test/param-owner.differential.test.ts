@@ -6,10 +6,9 @@ import type { RawParams, StateRule } from '@uirouter/core';
 
 import { createServerRouter, routeTrie } from '../src/index.ts';
 import type { MountConfig } from '../src/index.ts';
-import { compileRoutes, matchRoute } from '../src/redirects.ts';
+import { compileRoutes, formatRoute, matchRoute } from '../src/redirects.ts';
 import type { RouteDeclaration, RouteMatch } from '../src/redirects.ts';
 import { compileRouteTrie } from '../src/route-trie.ts';
-import { format } from '../src/url-matcher.ts';
 
 // The divergence guard for param ownership: a real core router registers the
 // same table, and matching, formatting and every strategy's verdict must agree.
@@ -238,15 +237,15 @@ for (const { label, routes, urls, formats } of cases) {
 
     it('formats the urls core formats', () => {
       const compiled = new Map(
-        compileRoutes(routes).map((route) => [route.name, route.matcher]),
+        compileRoutes(routes).map((route) => [route.name, route]),
       );
 
       for (const [state, values] of formats) {
-        const matcher = compiled.get(state);
-        assert.ok(matcher, state);
+        const route = compiled.get(state);
+        assert.ok(route, state);
 
         assert.equal(
-          format(matcher, values),
+          formatRoute(route, values),
           coreFormat(core, state, values),
           `${state} ${JSON.stringify(values)}`,
         );
