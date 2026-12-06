@@ -115,19 +115,19 @@ package's own esbuild probe:
 
 | Entry point                           | Needs `@uirouter/core` at runtime?    | Cost                     | What it answers                                                                        |
 | ------------------------------------- | ------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
-| `ui-router-server/matcher`            | no                                    | ~2.9 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
-| `ui-router-server/redirects`          | no                                    | ~3.6 KiB gzip            | given routes and a redirect table, where does this pathname go                         |
-| `ui-router-server` (root)             | only for a `simulate` mount           | ~4.7 KiB gzip            | mounts in, verdicts out                                                                |
+| `ui-router-server/matcher`            | no                                    | ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/redirects`          | no                                    | ~4.8 KiB gzip            | given routes and a redirect table, where does this pathname go                         |
+| `ui-router-server` (root)             | only for a `simulate` mount           | ~9.2 KiB gzip            | mounts in, verdicts out                                                                |
 | `ui-router-server/router/matcher`     | no; a `simulate` mount throws         | ~0.8 KiB gzip under root | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
-| `ui-router-server/simulate`           | yes (optional peer)                   | +~27.4 KiB, lazy         | what would the real router do                                                          |
-| `ui-router-server/location`           | yes (optional peer)                   | ~0.3 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/url-config`         | no; it configures the router you pass | ~0.4 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
+| `ui-router-server/simulate`           | yes (optional peer)                   | +~27.9 KiB, lazy         | what would the real router do                                                          |
+| `ui-router-server/location`           | yes (optional peer)                   | ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/url-config`         | no; it configures the router you pass | ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
 | `ui-router-server/url-pattern`        | no                                    | ~1.2 KiB gzip            | a state url declared in URLPattern syntax, as plain data (experimental)                |
-| `ui-router-server/url-pattern/client` | no; it plugs into the router you pass | ~2.0 KiB gzip            | match those urls in a client router with the platform `URLPattern`                     |
-| `ui-router-server/url-pattern/server` | no                                    | ~4.6 KiB gzip            | match those urls in a mount, on either strategy                                        |
-| `ui-router-server/prerender`          | only for a `simulate` mount           | ~6.3 KiB gzip            | which files and host rules does this mount table make, around your render              |
-| `ui-router-server/ssr`                | yes (optional peer)                   | ~1.1 KiB gzip            | land a server router, reset it between paths, hand its resolves to the client          |
-| `ui-router-server/ssr/client`         | yes (optional peer)                   | ~0.7 KiB gzip            | let the client's boot transition adopt the resolves a server render drew               |
+| `ui-router-server/url-pattern/client` | no; it plugs into the router you pass | ~2.1 KiB gzip            | match those urls in a client router with the platform `URLPattern`                     |
+| `ui-router-server/url-pattern/server` | no                                    | ~4.8 KiB gzip            | match those urls in a mount, on either strategy                                        |
+| `ui-router-server/prerender`          | only for a `simulate` mount           | ~10.3 KiB gzip           | which files and host rules does this mount table make, around your render              |
+| `ui-router-server/ssr`                | yes (optional peer)                   | ~1.9 KiB gzip            | land a server router, reset it between paths, hand its resolves to the client          |
+| `ui-router-server/ssr/client`         | yes (optional peer)                   | ~1.1 KiB gzip            | let the client's boot transition adopt the resolves a server render drew               |
 
 The dependency-free tiers are a standalone port of core's matching subset,
 type-pinned to core's signatures and differential-tested against its output.
