@@ -284,8 +284,9 @@ const pathnameOf = (input: string | UrlPatternComponents): string => {
  * that can't be formatted back into a url never registers. The result is a
  * {@link UrlPatternUrl}, so it sits on a state's `url` with no cast, and
  * its type keeps a literal pathname and query names. It coerces to the
- * pathname then `?` and the query names, for messages only: that text is
- * not a string url with the same meaning.
+ * pattern wrapped as `urlPattern(/users/:id?sort)`: readable in an error
+ * message, and deliberately not a url, so a string url built from it
+ * never matches the paths it reads as.
  *
  * @example
  * ```ts
@@ -328,7 +329,8 @@ export function urlPattern<
     claim(name);
   }
 
-  const text = query.length ? `${pathname}?${query.join('&')}` : pathname;
+  // Never starts with '/', so a string url built from it matches no path it reads as.
+  const text = `urlPattern(${query.length ? `${pathname}?${query.join('&')}` : pathname})`;
 
   // Non-enumerable, so keys, spread, JSON and structuredClone see the plain declaration.
   const declaration: UrlPatternDeclaration = Object.freeze(
