@@ -18,6 +18,10 @@ const browserOnlySpecs = [
   'src/specs/index.spec.ts',
   'src/specs/intercept-traverse.spec.ts',
   'src/specs/url-shape.spec.ts',
+  'src/specs/rollback-app-state.spec.ts',
+  'src/specs/rollback-navigation.spec.ts',
+  'src/specs/rollback-none.spec.ts',
+  'src/specs/rollback-push-state.spec.ts',
 ];
 
 // TLA+ model checks; run by test:model only.

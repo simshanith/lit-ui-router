@@ -175,6 +175,28 @@ See [What else observes navigation](https://lit-ui-router.dev/packages/ui-router
 
 A `navigate` listener of the app's own is correct for a navigation the router does not own, such as a link that leaves the app while a draft is unsaved. On the router's own navigations it is a smell: guard those with transition hooks and do extra work through `intercept`. See [Reaching past the router](https://lit-ui-router.dev/packages/ui-router-navigation-location-plugin#reaching-past-the-router) for when each applies, with a live example.
 
+## Rolling Back Rejected URL Changes
+
+When a guard rejects a transition that came from the URL (a back or forward, a link, `navigation.navigate()`, a hash change), the browser has already moved to the new entry. `@uirouter/core` puts the last good URL back by **replacing** that entry, so a rejected back turns history `[A, B]` into `[B, B]`. The `ui-router-navigation-location-plugin/rollback` entry traverses back to the last good entry instead, and history stays `[A, B]`:
+
+```ts check
+import { UIRouter, servicesPlugin } from '@uirouter/core';
+import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+import { locationRollbackPlugin } from 'ui-router-navigation-location-plugin/rollback';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+router.plugin(navigationLocationPlugin);
+// after the location plugin
+router.plugin(locationRollbackPlugin);
+```
+
+- It requires the Navigation API, and tracks its entry keys under this plugin and under core's `pushStateLocationPlugin`; `history.state` is left alone. Without the Navigation API, or under any other location service such as `memoryLocationPlugin`, it is a no-op and core's replace stands. The returned plugin's `strategy` reads `'navigation'` or `'none'`, so an app can check which it got.
+- Only an aborted transition rolls back, including a URL change redirected into a rejection. An ignored one keeps core's replace, which canonicalizes an equivalent URL.
+- A rejected push still leaves the rejected URL as a forward entry.
+- A replace that overtakes a rollback traversal can land on the restored entry once the traversal completes, so history ends `[C, C]` instead of `[A, C]`.
+- It wraps `router.urlRouter.update` (deprecated) and `router.urlService.sync`. An optional `rollback()` hook on core's `LocationServices` would replace both.
+
 ## API
 
 ### `navigationLocationPlugin`
@@ -267,6 +289,10 @@ interface UIRouterNavigateInfo {
   uiRouter: UIRouter;
 }
 ```
+
+### `locationRollbackPlugin`
+
+Imported from `ui-router-navigation-location-plugin/rollback`. Pass it to `router.plugin(...)` after the location plugin; see [Rolling Back Rejected URL Changes](#rolling-back-rejected-url-changes).
 
 ## Browser Compatibility
 
