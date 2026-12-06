@@ -39,14 +39,17 @@ describe(`history.state under ${pushStateVariant.name}`, () => {
     expect(history.state).toEqual({ app: 1, [ROLLBACK_INDEX_KEY]: 1 });
   });
 
-  it('leaves non-object state alone', async () => {
-    history.replaceState('app-owned', '');
+  it.each([
+    ['a string', 'app-owned'],
+    ['an array', ['app-owned']],
+  ])('leaves %s as state alone', async (_, state) => {
+    history.replaceState(state, '');
     probe.router.urlService.url('/probe/locked', false);
     await vi.waitFor(() => expect(probe.started).toContain('locked'));
     await settle(probe.router);
 
     expect(window.location.pathname).toBe('/probe/a');
-    expect(history.state).toBe('app-owned');
+    expect(history.state).toEqual(state);
   });
 });
 
@@ -66,15 +69,21 @@ describe(`unstamped entries under ${pushStateVariant.name}`, () => {
     expect(history.state).toEqual({ [ROLLBACK_INDEX_KEY]: 1 });
   });
 
-  it('stamps a router replace over non-object state', async () => {
-    probe = await createProbe(pushStateVariant);
-    history.replaceState('app-owned', '');
+  it.each([
+    ['a string', 'app-owned'],
+    ['an array', ['app-owned']],
+  ])(
+    'stamps a router replace over %s as state, as core replaces it',
+    async (_, state) => {
+      probe = await createProbe(pushStateVariant);
+      history.replaceState(state, '');
 
-    await probe.router.stateService.go('b', {}, { location: 'replace' });
-    await settle(probe.router);
+      await probe.router.stateService.go('b', {}, { location: 'replace' });
+      await settle(probe.router);
 
-    expect(history.state).toEqual({ [ROLLBACK_INDEX_KEY]: 1 });
-  });
+      expect(history.state).toEqual({ [ROLLBACK_INDEX_KEY]: 1 });
+    },
+  );
 
   it('falls back to core’s replace from an entry the router didn’t write', async () => {
     probe = await createProbe(pushStateVariant);

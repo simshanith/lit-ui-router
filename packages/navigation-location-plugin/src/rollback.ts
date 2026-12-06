@@ -54,10 +54,20 @@ export interface LocationRollbackOptions {
   strategy?: RollbackStrategy;
 }
 
+// history.state is structured-cloned, so a plain object has this realm's Object.prototype; arrays, Maps and Dates don't.
+const PlainObject = v.custom<object>(
+  (input) =>
+    input instanceof Object &&
+    Object.getPrototypeOf(input) === Object.prototype,
+);
+
 // App keys pass through untouched; only the index is read.
-const StampedState = v.looseObject({
-  [ROLLBACK_INDEX_KEY]: v.optional(v.number()),
-});
+const StampedState = v.pipe(
+  PlainObject,
+  v.looseObject({
+    [ROLLBACK_INDEX_KEY]: v.optional(v.number()),
+  }),
+);
 
 type StampedState = v.InferOutput<typeof StampedState>;
 
