@@ -391,6 +391,9 @@ catalogs:
     typescript-7.1:
       specifier: npm:typescript@7.1.0-beta
       version: 7.1.0-beta
+    urlpattern-polyfill:
+      specifier: ^10.1.0
+      version: 10.1.0
     valibot:
       specifier: ^1.6.0
       version: 1.6.0
@@ -1178,6 +1181,9 @@ importers:
       ui-router-server:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-server
+      urlpattern-polyfill:
+        specifier: 'catalog:'
+        version: 10.1.0
     devDependencies:
       '@tools/lit-test-env':
         specifier: catalog:workspace
@@ -10429,6 +10435,9 @@ packages:
     resolution: {integrity: sha512-GrPbZO5/Il4fCWGbvu9nWsanTvCBOPluHf3lzCA+NlfTyObhpt4T6MufVyRj4HAkh3XARV1OTPGHmJfj6LI/jg==}
     engines: {node: ^12.20.0 || ^14.13.1 || >=16.0.0}
 
+  urlpattern-polyfill@10.1.0:
+    resolution: {integrity: sha512-IGjKp/o0NL3Bso1PymYURCJxMPNAf/ILOpendP9f5B6e1rTJgdgiOvgfoT8VxCAdY+Wisb9uhGaJJf3yZ2V9nw==}
+
   util-deprecate@1.0.2:
     resolution: {integrity: sha512-EPD5q1uXyFxJpCrLnCc1nHnq3gOa6DZBocAIiI2TaSCA7VCJ1UJDMagCzIkXNsUYfD1daK//LTEQ8xiIbrHtcw==}
 
@@ -17237,6 +17246,8 @@ snapshots:
       punycode: 2.3.1
 
   url-join@6.0.0: {}
+
+  urlpattern-polyfill@10.1.0: {}
 
   util-deprecate@1.0.2: {}
 

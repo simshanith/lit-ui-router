@@ -1,4 +1,13 @@
-import { authenticate, expect, logIn, syncUrl, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+
+import {
+  authenticate,
+  expect,
+  firstTransition,
+  logIn,
+  syncUrl,
+  test,
+} from './fixtures.ts';
 
 // A travel-folder message addressed to the logged-in user.
 const MESSAGE_ID = '5648b50b2bef540ed717bcb6';
@@ -46,4 +55,59 @@ test.describe('message permalink', () => {
     );
     await expect(page.getByRole('heading', { name: SUBJECT })).toBeVisible();
   });
+
+  // The app imports urlpattern-polyfill only when the browser lacks URLPattern.
+  test('fetches no polyfill where URLPattern is native', async ({
+    page,
+    visit,
+  }) => {
+    const polyfill = polyfillRequests(page);
+
+    await visit('/home');
+    await firstTransition(page);
+    expect(polyfill).toEqual([]);
+  });
+
+  test.describe('without a global URLPattern', () => {
+    test.beforeEach(async ({ page }) => {
+      await page.addInitScript(() => {
+        // SAFETY: deleting the WebIDL global is what an engine without URLPattern looks like to the app
+        delete (globalThis as { URLPattern?: unknown }).URLPattern;
+      });
+    });
+
+    authenticate();
+
+    test('loads the polyfill and opens the message', async ({
+      page,
+      visit,
+    }) => {
+      const polyfill = polyfillRequests(page);
+
+      await visit(`/messages/${MESSAGE_ID}`);
+      await expect(page).toHaveURL(
+        new RegExp(`/mymessages/travel/${MESSAGE_ID}`),
+      );
+      await expect(page.getByRole('heading', { name: SUBJECT })).toBeVisible();
+      expect(polyfill).not.toEqual([]);
+    });
+
+    test('serves an ordinary route', async ({ page, visit }) => {
+      await visit('/contacts');
+      await expect(
+        page.getByRole('heading', { name: 'Select a contact' }),
+      ).toBeVisible();
+    });
+  });
 });
+
+/** Collects the urlpattern-polyfill module requests the page makes from here on. */
+function polyfillRequests(page: Page): string[] {
+  const urls: string[] = [];
+
+  page.on('request', (request) => {
+    if (request.url().includes('urlpattern-polyfill')) urls.push(request.url());
+  });
+
+  return urls;
+}
