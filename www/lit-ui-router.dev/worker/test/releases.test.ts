@@ -854,6 +854,52 @@ describe('the /gh verdicts', () => {
   });
 });
 
+describe('the /gh urlPattern() matching', () => {
+  const cases = [
+    [
+      '/gh/releases/%6Cit-ui-router/latest',
+      302,
+      `${GITHUB}/lit-ui-router%401.10.0`,
+    ],
+    [
+      '/gh/releases/lit%2Dui-router/latest/',
+      302,
+      `${GITHUB}/lit-ui-router%401.10.0`,
+    ],
+    [
+      '/gh//releases/lit-ui-router/latest',
+      302,
+      '/gh/releases/lit-ui-router/latest',
+    ],
+    ['/gh/releases/lit-ui-router%2Fx/latest', 404, null],
+    ['/gh/releases/%2E/latest', 404, null],
+    ['/gh/releases/LIT-UI-ROUTER/latest', 404, null],
+    ['/gh/Releases/lit-ui-router/latest', 404, null],
+    ['/gh/releases/lit-ui-router/LATEST', 404, null],
+    ['/gh/releases/lit-ui-router/latest//', 404, null],
+    ['/gh/releases/lit-ui-router/latest/extra', 404, null],
+    ['/gh/releases/lit-ui-router/latest.json', 404, null],
+  ] as const;
+
+  for (const [path, status, location] of cases) {
+    it(`answers ${path} with ${status}`, async () => {
+      const response = await serve(path);
+
+      assert.equal(response?.status, status);
+      assert.equal(response?.headers.get('Location'), location);
+    });
+  }
+
+  it('answers an empty package segment with 404, without reading the ledger', async () => {
+    for (const path of ['/gh/releases//latest', '/gh/releases//latest/']) {
+      const response = await serve(path, {}, DOWN);
+
+      assert.equal(response?.status, 404);
+      assert.equal(response?.headers.get('Location'), null);
+    }
+  });
+});
+
 describe('the /gh edge cache', () => {
   const LATEST = '/gh/releases/lit-ui-router/latest';
 
