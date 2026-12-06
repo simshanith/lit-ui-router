@@ -5,9 +5,9 @@ import { isRouterContextRequest, requestRouter } from './context.js';
 import type { UIRouterLit } from './core.js';
 import { uiRouterContextEventName } from './events.js';
 import type { UiRouterContextEvent } from './events.js';
+import { noUnsubscribe } from './no-unsubscribe.js';
 
-/** The unsubscribe a provider hands out when its router is final: it will not call again. */
-export const noUnsubscribe = (): void => {};
+export { noUnsubscribe };
 
 /** One kept `subscribe: true` request: its callback, and the unsubscribe it was handed. */
 interface RouterSubscriber {
@@ -23,6 +23,9 @@ interface RouterSubscriber {
  */
 export class RouterSubscribers {
   private readonly pending = new Set<RouterSubscriber>();
+
+  /** Counts deliveries, so one overtaken from inside a subscriber can tell. */
+  private deliveries = 0;
 
   /**
    * Answers a router `context-request`. A subscriber is kept, with an
@@ -67,12 +70,18 @@ export class RouterSubscribers {
    * be replaced again, each stays subscribed and keeps its unsubscribe.
    *
    * A subscriber that throws does not keep the router from the others; its
-   * error goes to {@link reportFailures} once all have it.
+   * error goes to {@link reportFailures} once all have it. One that starts
+   * another delivery ends this one: the newer router has reached the rest.
    */
   deliver(router: UIRouterLit, keep = false): void {
     const failures: unknown[] = [];
+    const delivery = ++this.deliveries;
 
     for (const subscriber of [...this.pending]) {
+      if (delivery !== this.deliveries) {
+        break;
+      }
+
       // An earlier subscriber may have disconnected this one, unsubscribing it.
       if (!this.pending.has(subscriber)) {
         continue;
@@ -162,7 +171,13 @@ export const subscribeRouter = (
       return next?.();
     }
 
+    const previous = offered;
     offered = next;
+
+    // Another provider took this request over: the one before it would keep calling.
+    if (previous !== next) {
+      previous?.();
+    }
 
     if (!seeking && value) {
       onReplaced(value, next === noUnsubscribe);
@@ -174,10 +189,10 @@ export const subscribeRouter = (
   seeking = false;
 
   if (router) {
-    return {
-      router,
-      unsubscribe: offered === noUnsubscribe ? undefined : unsubscribe,
-    };
+    // A final answer leaves nothing to drop, so a later one drops itself.
+    live = offered !== noUnsubscribe;
+
+    return { router, unsubscribe: live ? unsubscribe : undefined };
   }
 
   // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
@@ -192,8 +207,7 @@ export const subscribeRouter = (
   const { uiRouter } = event.detail;
 
   // The house answer is final unless a context provider also holds this request.
-  return {
-    router: uiRouter,
-    unsubscribe: uiRouter && !offered ? undefined : unsubscribe,
-  };
+  live = !uiRouter || !!offered;
+
+  return { router: uiRouter, unsubscribe: live ? unsubscribe : undefined };
 };

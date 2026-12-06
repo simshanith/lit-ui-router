@@ -20,11 +20,15 @@ import {
 } from '@lit/context';
 
 import {
+  provideRouter,
   requestRouter,
   routerContext,
   type RouterContextKey,
 } from '../context.js';
 import { UIRouterLit } from '../core.js';
+import { uiRouterContextEventName } from '../events.js';
+import type { UiRouterContextEvent } from '../events.js';
+import { noUnsubscribe } from '../no-unsubscribe.js';
 import { srefHref } from '../sref-href.js';
 import { TransitionController } from '../transition-controller.js';
 import { UIRouterLitElement } from '../ui-router.js';
@@ -560,6 +564,210 @@ describe('lit-ui-router/context with @lit/context', () => {
 
         expect(late.isConnected).toBe(false);
         expect(router.viewService.available()).toHaveLength(1);
+        expect(provider.subscriberCount).toBe(1);
+      });
+
+      it('settles on the router set back while it registers with another', async () => {
+        const other = await routerAt('other');
+
+        const register = other.viewService.registerUIView.bind(
+          other.viewService,
+        );
+
+        other.viewService.registerUIView = (view) => {
+          const deregister = register(view);
+          provider.setValue(router);
+
+          return deregister;
+        };
+
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(router);
+        expect(other.viewService.available()).toEqual([]);
+        expect(router.viewService.available()).toHaveLength(1);
+      });
+
+      it('delivers once a router it returns to while two registrations are open', async () => {
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+        const delivered: UIRouterLit[] = [];
+
+        requestRouter(uiView.appendChild(document.createElement('div')), {
+          subscribe: true,
+          callback: (value) => delivered.push(value),
+        });
+
+        /** sets `next` on the provider the first time `from` registers a view */
+        const setDuringRegister = (from: UIRouterLit, next: UIRouterLit) => {
+          const register = from.viewService.registerUIView.bind(
+            from.viewService,
+          );
+
+          let done = false;
+
+          from.viewService.registerUIView = (view) => {
+            const deregister = register(view);
+
+            if (!done) {
+              done = true;
+              provider.setValue(next);
+            }
+
+            return deregister;
+          };
+        };
+
+        setDuringRegister(other, third);
+        setDuringRegister(third, other);
+
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(other);
+        expect(delivered).toEqual([router, other]);
+        expect(other.viewService.available()).toHaveLength(1);
+        expect(third.viewService.available()).toEqual([]);
+      });
+
+      it('registers nothing when the swap it registers for detaches it', async () => {
+        const other = await routerAt('other');
+        const delivered: UIRouterLit[] = [];
+
+        requestRouter(uiView.appendChild(document.createElement('div')), {
+          subscribe: true,
+          callback: (value) => delivered.push(value),
+        });
+
+        const register = other.viewService.registerUIView.bind(
+          other.viewService,
+        );
+
+        other.viewService.registerUIView = (view) => {
+          const deregister = register(view);
+          uiView.remove();
+
+          return deregister;
+        };
+
+        provider.setValue(other);
+
+        expect(other.viewService.available()).toEqual([]);
+        expect(delivered).toEqual([router]);
+        expect(provider.subscriberCount).toBe(0);
+      });
+
+      it('reaches views nested three deep that were inserted together', async () => {
+        uiView.remove();
+        const outer = document.createElement('ui-view');
+        const middle = document.createElement('ui-view');
+        const inner = document.createElement('ui-view');
+        middle.name = 'middle';
+        inner.name = 'inner';
+        middle.appendChild(inner);
+        outer.appendChild(middle);
+        host.appendChild(outer);
+        await waitForUpdate(outer);
+        await waitForUpdate(middle);
+        await waitForUpdate(inner);
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+
+        provider.setValue(other);
+
+        expect(middle.uiRouter).toBe(other);
+        expect(inner.uiRouter).toBe(other);
+
+        provider.setValue(third);
+
+        expect(inner.uiRouter).toBe(third);
+        expect(provider.subscriberCount).toBe(1);
+      });
+
+      it('follows the provider it is moved under before its first update', async () => {
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+        const otherHost = container.appendChild(document.createElement('div'));
+
+        const otherProvider = new BoundedProvider(otherHost, {
+          context: routerContext,
+          initialValue: other,
+        });
+
+        const moved = document.createElement('ui-view');
+        host.appendChild(moved);
+        otherHost.appendChild(moved);
+
+        expect(moved.uiRouter).toBe(other);
+        expect(provider.subscriberCount).toBe(1);
+        expect(otherProvider.subscriberCount).toBe(1);
+
+        otherProvider.setValue(third);
+
+        expect(moved.uiRouter).toBe(third);
+      });
+
+      describe('an inner provider mounted under it', () => {
+        let inner: HTMLElement;
+
+        /** the inner provider arrives late, and announces itself as a host controller would */
+        function provideInner(value: UIRouterLit): BoundedProvider {
+          const innerProvider = new BoundedProvider(inner, {
+            context: routerContext,
+            initialValue: value,
+          });
+
+          innerProvider.hostConnected();
+
+          return innerProvider;
+        }
+
+        beforeEach(() => {
+          inner = host.appendChild(document.createElement('div'));
+        });
+
+        it('moves a <ui-view> to the inner provider', async () => {
+          inner.appendChild(uiView);
+          await waitForUpdate(uiView);
+          const other = await routerAt('other');
+          const third = await routerAt('third');
+
+          const innerProvider = provideInner(other);
+
+          expect(uiView.uiRouter).toBe(other);
+          expect(provider.subscriberCount).toBe(0);
+          expect(innerProvider.subscriberCount).toBe(1);
+
+          provider.setValue(third);
+
+          expect(uiView.uiRouter).toBe(other);
+
+          uiView.remove();
+
+          expect(innerProvider.subscriberCount).toBe(0);
+        });
+
+        it('moves a TransitionController to the inner provider', async () => {
+          uiView.remove();
+
+          const element = document.createElement(
+            'test-lit-context-transitions',
+          );
+
+          inner.appendChild(element);
+          await waitForUpdate(element);
+          const other = await routerAt('other');
+          const third = await routerAt('third');
+
+          const innerProvider = provideInner(other);
+
+          expect(element.transitions.router).toBe(other);
+          expect(provider.subscriberCount).toBe(0);
+          expect(innerProvider.subscriberCount).toBe(1);
+
+          provider.setValue(third);
+
+          expect(element.transitions.router).toBe(other);
+        });
       });
 
       it('subscribes once more on reconnect, then follows a swap', async () => {
@@ -606,6 +814,28 @@ describe('lit-ui-router/context with @lit/context', () => {
           provider.setValue(other);
 
           expect(subscriber.calls).toHaveLength(3);
+        });
+
+        it('hands a later sibling only the router a subscriber set during delivery', async () => {
+          const other = await routerAt('other');
+          const third = await routerAt('third');
+
+          requestRouter(uiView.appendChild(document.createElement('div')), {
+            subscribe: true,
+            callback: (value) => {
+              if (value === other) {
+                provider.setValue(third);
+              }
+            },
+          });
+
+          const later = document.createElement('test-lit-context-subscriber');
+          uiView.appendChild(later);
+          await waitForUpdate(later);
+
+          provider.setValue(other);
+
+          expect(later.calls.map(([value]) => value)).toEqual([router, third]);
         });
 
         it('hands a TransitionController every swap', async () => {
@@ -776,6 +1006,47 @@ describe('lit-ui-router/context with @lit/context', () => {
 
         expect(provider.subscriberCount).toBe(0);
         expect(uiView.uiRouter).toBeUndefined();
+      });
+
+      it('leaves no subscription for a view the house event answered', async () => {
+        uiView.remove();
+        // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path under test (#874)
+        host.addEventListener(uiRouterContextEventName, (event) => {
+          // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
+          // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path under test (#874)
+          (event as UiRouterContextEvent).detail.uiRouter = router;
+        });
+
+        const housed = document.createElement('ui-view');
+        host.appendChild(housed);
+        await waitForUpdate(housed);
+
+        const provider = provideLate(await routerAt('other'));
+
+        expect(provider.subscriberCount).toBe(0);
+        expect(housed.uiRouter).toBe(router);
+      });
+    });
+
+    describe('under provideRouter', () => {
+      it('hands a subscriber inside a <ui-view> the final unsubscribe', async () => {
+        const host = document.createElement('div');
+        container.appendChild(host);
+        const uninstall = provideRouter(host, router);
+        const uiView = document.createElement('ui-view');
+        host.appendChild(uiView);
+        await waitForUpdate(uiView);
+        const handed: unknown[] = [];
+
+        requestRouter(uiView.appendChild(document.createElement('div')), {
+          subscribe: true,
+          callback: (_value, unsubscribe) => handed.push(unsubscribe),
+        });
+
+        uninstall();
+
+        expect(handed).toHaveLength(1);
+        expect(handed[0]).toBe(noUnsubscribe);
       });
     });
 

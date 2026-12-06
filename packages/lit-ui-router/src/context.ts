@@ -6,6 +6,7 @@
 import type { UIRouter } from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
+import { noUnsubscribe } from './no-unsubscribe.js';
 
 /**
  * A context key branded with the type of the value it references, as the
@@ -387,7 +388,7 @@ export const provideContext: <T extends UnknownContext>(
   const listener = (event: Event): void => {
     if (!isContextRequest(event, key)) return;
     event.stopImmediatePropagation();
-    event.callback(value, event.subscribe ? () => {} : undefined);
+    event.callback(value, event.subscribe ? noUnsubscribe : undefined);
   };
 
   root.addEventListener(contextRequestEventName, listener);

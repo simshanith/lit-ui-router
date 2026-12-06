@@ -95,6 +95,12 @@ const composedContains = (host: Node, node: Node): boolean => {
   return current === host;
 };
 
+/** The element a `context-request` was made for; `@lit/context` names it on a request it dispatches again. */
+const contextRequester = (event: Event): EventTarget | undefined =>
+  // SAFETY: `contextTarget` is the optional field `@lit/context` adds to its own request event
+  (event as Event & { contextTarget?: EventTarget }).contextTarget ??
+  event.composedPath()[0];
+
 /** The attribute marking a view's routed element. */
 const ROUTED_ATTRIBUTE = 'routed';
 
@@ -432,6 +438,7 @@ export class UiView extends LitElement {
   /** @internal */
   connectedCallback(): void {
     super.connectedCallback();
+    this.attached = true;
     this.addEventListener(
       this.constructor.uiViewContextEventName,
       // SAFETY: only `UiViewContextEvent`s are dispatched under this name
@@ -441,11 +448,15 @@ export class UiView extends LitElement {
       contextRequestEventName,
       this.onParentViewContextRequest,
     );
+    const held = !!this.uiRouter;
     this.setupUiView();
 
-    if (this.hasUpdated) {
-      // Re-attached under another provider: the seek above was skipped, the router it holds may no longer be the enclosing one.
+    // Re-attached, perhaps under another provider: the seek above was skipped, and the subscription went at disconnect.
+    if (this.hasUpdated || (held && !this.providerSubscription)) {
       this.adoptProvidedRouter();
+    }
+
+    if (this.hasUpdated) {
       this.syncRoutedMark();
     } else {
       // Past the first render the children are lit's own nodes and part markers, never authored content.
@@ -510,11 +521,16 @@ export class UiView extends LitElement {
    * this view adopts.
    */
   private readonly onContextRequest = (event: Event) => {
-    if (this.seekingProvidedRouter) {
+    // Our own request, a provider's replay of it included, is for the provider above.
+    if (contextRequester(event) === this) {
       return;
     }
 
-    this.routerSubscribers.answer(event, this.uiRouter, this.followsProvider);
+    this.routerSubscribers.answer(
+      event,
+      this.uiRouter,
+      this.followsProvider || !this.attached,
+    );
   };
 
   private seekRouter() {
@@ -547,6 +563,9 @@ export class UiView extends LitElement {
 
   /** Set only for the synchronous span of our own re-seek. */
   private seekingProvidedRouter = false;
+
+  /** Set between connect and disconnect: outside it this view holds no subscription, so its router is not final. */
+  private attached = false;
 
   /** Drops this view's subscription to its provider; set while the provider may still replace its router. */
   private providerSubscription?: () => void;
@@ -587,6 +606,13 @@ export class UiView extends LitElement {
         this,
         this.onProvidedRouterReplaced,
       );
+
+      // The request ran app code that detached this view; `disconnectedCallback` had no subscription to drop yet.
+      if (!this.isConnected) {
+        unsubscribe?.();
+
+        return undefined;
+      }
 
       this.providerSubscription = unsubscribe;
 
@@ -646,15 +672,16 @@ export class UiView extends LitElement {
   private register(router: UIRouterLit): void {
     this.deregisterAll();
     this.uiRouter = router;
-    this.setupUiView();
 
-    // A router adopted while that one registered has been delivered already.
-    if (this.registeredRouter === router) {
+    // An overtaken registration leaves delivery to the one that overtook it.
+    if (this.setupUiView()) {
       this.routerSubscribers.deliver(router, this.followsProvider);
     }
   }
 
   private deregisterAll(): void {
+    this.registeredRouter = undefined;
+
     while (this.disconnectedHandlers.length) {
       const handler = this.disconnectedHandlers.shift();
       handler?.();
@@ -825,10 +852,11 @@ export class UiView extends LitElement {
 
   private readonly disconnectedHandlers: deregisterFn[] = [];
 
-  /** Counts registrations, so one overtaken while it synced can tell. */
+  /** Counts registrations and disconnects, so a registration overtaken while it synced can tell. */
   private setupCount = 0;
 
-  private setupUiView() {
+  /** Registers this view with its router; false when there was none, or the registration was overtaken. */
+  private setupUiView(): boolean {
     const setup = ++this.setupCount;
     this.seekRouter();
     this.seekParentView();
@@ -859,7 +887,7 @@ export class UiView extends LitElement {
 
     // A seek can run app code that detaches this view; `disconnectedCallback` has then run already.
     if (!router || !this.isConnected) {
-      return;
+      return false;
     }
 
     // SAFETY: hook registration returns its deregistration function
@@ -878,13 +906,17 @@ export class UiView extends LitElement {
 
     const deregister = router.viewService.registerUIView(this._uiViewData);
 
-    // The sync above ran app code that moved this view to another router.
-    if (setup !== this.setupCount) {
-      return deregister();
+    // The sync above ran app code that moved this view to another router, or detached it.
+    if (setup !== this.setupCount || !this.isConnected) {
+      deregister();
+
+      return false;
     }
 
     this.disconnectedHandlers.push(deregister);
     this.registeredRouter = router;
+
+    return true;
   }
 
   /** @internal */
@@ -900,6 +932,8 @@ export class UiView extends LitElement {
       this.onParentViewContextRequest,
     );
 
+    this.setupCount++;
+    this.attached = false;
     this.providerSubscription?.();
     this.providerSubscription = undefined;
     this.deregisterAll();
