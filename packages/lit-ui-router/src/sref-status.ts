@@ -1,4 +1,5 @@
 import {
+  isString,
   StateOrName,
   TargetState,
   TransitionOptions,
@@ -207,7 +208,7 @@ export class SrefTargets {
 }
 
 const relativeName = (identifier: StateOrName): boolean =>
-  typeof identifier === 'string' && /^[.^]/.test(identifier);
+  isString(identifier) && /^[.^]/.test(identifier);
 
 /** Whether `target` resolved to one of `router`'s own states. */
 const builtOn = (router: UIRouter, target: TargetState): boolean => {

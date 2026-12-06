@@ -332,9 +332,11 @@ describe('a view that never learns its state', () => {
     const { host } = serve('view-state-relative');
     await host.updateComplete;
     let dispatched = 0;
+
     const count = (): void => {
       dispatched++;
     };
+
     document.addEventListener('context-request', count, true);
     document.addEventListener('ui-view-context', count, true);
 
@@ -1009,6 +1011,8 @@ declare global {
     'view-state-outgoing': OutgoingHost;
     'view-state-incoming': IncomingHost;
     'view-state-client-only': ClientOnlyHost;
+    'view-state-container': ContainerHost;
+    'view-state-switching': SwitchingHost;
   }
 }
 
@@ -1027,14 +1031,20 @@ class ContainerHost extends LitElement {
 }
 
 /** A provider on `root` that hands out `current`, and replaces it for every subscriber on `replace`. */
+/** A router provider a spec drives, counting what it was asked. */
+interface ReplacingProvider {
+  /** Hands `next` to every subscriber, which stays subscribed. */
+  replace: (next: UIRouterLit) => void;
+  /** The `context-request`s it answered. */
+  requests: () => number;
+  /** The subscriptions it holds. */
+  subscribed: () => number;
+}
+
 const replacingProvider = (
   root: Element,
   initial: UIRouterLit,
-): {
-  replace: (next: UIRouterLit) => void;
-  requests: () => number;
-  subscribed: () => number;
-} => {
+): ReplacingProvider => {
   const subscribers = new Set<
     (value: UIRouterLit, unsubscribe: () => void) => void
   >();
@@ -1117,7 +1127,9 @@ describe('a router replacement under enclosed relative links', () => {
       { name: 'b', url: '/b', component: ContainerHost },
       { name: 'b.leaf', url: '/leaf' },
     ]);
+
     const after = createTestRouter([{ name: 'other', url: '/other' }]);
+
     await routerGo(before, 'b.leaf');
     const root = document.createElement('div');
     document.body.append(root);
@@ -1142,15 +1154,19 @@ describe('a router replacement under enclosed relative links', () => {
 
   it("rebuilds no relative link against another router's state of the same name", () => {
     const first = createTestRouter([{ name: 'b' }, { name: 'b.leaf' }]);
+
     const second = createTestRouter([
       { name: 'b' },
       { name: 'b.leaf' },
       { name: 'abs' },
     ]);
+
     const targets = new SrefTargets();
+
     targets.attach(first);
     const link = document.createElement('a');
     const kept = document.createElement('a');
+
     document.body.append(link, kept);
     link.addEventListener(UI_SREF_TARGET_EVENT, (event) => {
       // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
@@ -1180,8 +1196,8 @@ describe('a router replacement under enclosed relative links', () => {
     targets.rebuild();
 
     expect(targets.list().map((target) => target.$state())).toEqual([
-      second.stateRegistry.get('abs')!.$$state!(),
-      second.stateRegistry.get('b.leaf')!.$$state!(),
+      second.stateRegistry.matcher.find('abs'),
+      second.stateRegistry.matcher.find('b.leaf'),
     ]);
     first.dispose();
     second.dispose();

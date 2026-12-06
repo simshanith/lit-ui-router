@@ -127,6 +127,7 @@ export class SrefHrefDirective extends AsyncDirective {
 
     if (this._waiting) {
       this.withdraw();
+
       return noChange;
     }
 

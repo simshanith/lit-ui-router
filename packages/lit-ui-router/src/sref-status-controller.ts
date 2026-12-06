@@ -436,6 +436,7 @@ export class SrefStatusController implements ReactiveController {
 
     if (!this.options.router || !this.connected || !this.targets.waiting) {
       this.stopViewRouterWait();
+
       return;
     }
 
