@@ -121,7 +121,7 @@ const server = createServerRouter({ mounts: { '/app': app } });
 The same `urlPattern: urlPatternCompiler` option is accepted by every server entry point that compiles or registers routes:
 
 - **Mounts:** `MountConfig.urlPattern` in `createServerRouter` (both `'matcher'` and `'simulate'` strategies).
-- **Route and redirect tables:** `compileRoutes(routes, config, { urlPattern: urlPatternCompiler })` and `compileRedirects({ routes, redirects, config, urlPattern: urlPatternCompiler })`.
+- **Route and redirect tables:** `compileRoutes(routes, config, { urlPattern: urlPatternCompiler })` and `compileRedirects({ routes, rules, config, urlPattern: urlPatternCompiler })`.
 - **Headless routers:** `createHeadlessRouter(states, config, { urlPattern: urlPatternCompiler })` in `ui-router-server/simulate`.
 - **Server-render page routers:** `installServerLocation(router, { url, urlConfig, urlPattern: urlPatternCompiler })` in `ui-router-server/location`, which applies the plugin before `urlConfig` automatically.
 
