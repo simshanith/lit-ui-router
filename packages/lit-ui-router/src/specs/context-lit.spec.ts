@@ -629,6 +629,58 @@ describe('lit-ui-router/context with @lit/context', () => {
         expect(router.viewService.available()).toHaveLength(1);
       });
 
+      it('keeps a router the app assigns while it looks for a new parent view', async () => {
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+
+        host.addEventListener(
+          UIRouterLitElement.uiViewContextEventName,
+          () => {
+            uiView.uiRouter = third;
+          },
+          { once: true },
+        );
+
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(third);
+        expect(other.viewService.available()).toEqual([]);
+      });
+
+      it('keeps the parent view a registration found when it overtakes another', async () => {
+        const outer = host.appendChild(document.createElement('ui-view'));
+        outer.name = 'outer';
+        await waitForUpdate(outer);
+        // `outer` takes the swap first, so no later delivery corrects the leaf
+        uiView.remove();
+        host.appendChild(uiView);
+        await waitForUpdate(uiView);
+        const wrapper = uiView.appendChild(document.createElement('div'));
+        const leaf = wrapper.appendChild(document.createElement('ui-view'));
+        leaf.name = 'leaf';
+        await waitForUpdate(leaf);
+        const other = await routerAt('other');
+        let done = false;
+
+        // the seek of the registration for `other` moves the view under `outer`
+        wrapper.addEventListener(
+          UIRouterLitElement.uiViewContextEventName,
+          () => {
+            if (!done && leaf.uiRouter === other) {
+              done = true;
+              outer.appendChild(leaf);
+            }
+          },
+        );
+
+        provider.setValue(other);
+
+        expect(leaf.parentElement).toBe(outer);
+        expect(leaf.uiViewData?.fqn).toBe('outer.leaf');
+        // private: `render()` asks this view whether it retires the leaf
+        expect(leaf['parentView']).toBe(outer);
+      });
+
       it('hooks the router set while it seeks its parent view once', async () => {
         const other = await routerAt('other');
 

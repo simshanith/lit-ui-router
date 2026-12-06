@@ -488,10 +488,6 @@ export class UiView extends LitElement {
   /** The view seeking its own parent to register; the seek dispatches synchronously. */
   private static registering?: UiView;
 
-  private seekParentView() {
-    this.parentView = this.findParentView();
-  }
-
   /** The view enclosing this one now, which may differ from the one it registered under. */
   private findParentView(): ParentView | null {
     UiView.registering = this;
@@ -601,8 +597,12 @@ export class UiView extends LitElement {
     const setup = this.setupCount;
     const parentView = this.findParentView();
 
-    // The seek ran app code that registered this view again, detached it, or pushed another router.
-    if (setup !== this.setupCount || this.pushedRouter !== router) {
+    // The seek ran app code that registered this view again, detached it, pushed another router, or assigned one.
+    if (
+      setup !== this.setupCount ||
+      this.pushedRouter !== router ||
+      this.uiRouter !== this.soughtRouter
+    ) {
       return;
     }
 
@@ -886,14 +886,15 @@ export class UiView extends LitElement {
   private setupUiView(): boolean {
     const setup = ++this.setupCount;
     this.seekRouter();
-    this.seekParentView();
+    const parentView = this.findParentView();
 
-    // The seek ran app code that registered this view again; that registration owns `_uiViewData`.
+    // The seeks ran app code that registered this view again or detached it; a newer registration owns `_uiViewData` and `parentView`.
     if (setup !== this.setupCount) {
       return false;
     }
 
-    const { viewId, uiRouter: router, parentView } = this;
+    this.parentView = parentView;
+    const { viewId, uiRouter: router } = this;
     const name = this.name || '$default';
 
     const parentFqn = parentView?.fqn;
@@ -918,7 +919,7 @@ export class UiView extends LitElement {
     this._uiViewData = registration as ActiveUIView;
     setViewHost(this._uiViewData, this);
 
-    // A seek can run app code that detaches this view.
+    // No router, or a detach before the seeks began (a controller's `hostConnected`); a detach during them returned above.
     if (!router || !this.isConnected) {
       return false;
     }
