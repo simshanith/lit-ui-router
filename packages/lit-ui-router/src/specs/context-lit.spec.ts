@@ -10,6 +10,7 @@ import {
 import { html, LitElement, type TemplateResult } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { getByRole } from '@testing-library/dom';
+import type { Transition } from '@uirouter/core';
 import {
   consume,
   Context,
@@ -112,8 +113,29 @@ class LitContextLink extends LitElement {
   }
 }
 
+/** a routed class component that answers `uiCanExit` */
+@customElement('test-lit-context-exit')
+class LitContextExit extends LitElement {
+  readonly exits: Transition[] = [];
+
+  uiCanExit(trans: Transition) {
+    this.exits.push(trans);
+
+    return true;
+  }
+
+  createRenderRoot() {
+    return this;
+  }
+
+  render() {
+    return html`<h1>Exit</h1>`;
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
+    'test-lit-context-exit': LitContextExit;
     'test-lit-context-transitions': LitContextTransitions;
     'test-lit-context-link': LitContextLink;
     'test-lit-context-consumer': LitContextConsumer;
@@ -590,9 +612,34 @@ describe('lit-ui-router/context with @lit/context', () => {
         expect(third.viewService.available()).toHaveLength(1);
       });
 
+      it('settles on the router set back while it looks for a new parent view', async () => {
+        const other = await routerAt('other');
+
+        host.addEventListener(
+          UIRouterLitElement.uiViewContextEventName,
+          () => provider.setValue(router),
+          { once: true },
+        );
+
+        provider.setValue(other);
+
+        expect(provider.value).toBe(router);
+        expect(uiView.uiRouter).toBe(router);
+        expect(other.viewService.available()).toEqual([]);
+        expect(router.viewService.available()).toHaveLength(1);
+      });
+
       it('hooks the router set while it seeks its parent view once', async () => {
         const other = await routerAt('other');
-        const third = await routerAt('third');
+
+        const third = createTestRouter([
+          ...otherStates,
+          { name: 'exit', url: '/exit', component: LitContextExit },
+        ]);
+
+        others.push(third);
+        third.start();
+        await routerGo(third, 'exit');
         const onBefore = third.transitionService.getHooks('onBefore').length;
         const onSuccess = third.transitionService.getHooks('onSuccess').length;
 
@@ -618,6 +665,20 @@ describe('lit-ui-router/context with @lit/context', () => {
         expect(other.transitionService.getHooks('onBefore')).toHaveLength(
           router.transitionService.getHooks('onBefore').length,
         );
+        expect(uiView.viewContext?.name).toBe('exit');
+        expect(uiView.uiViewData?.config).toBeDefined();
+
+        await waitForUpdate(uiView);
+        const exit = uiView.routedElement;
+
+        if (!(exit instanceof LitContextExit)) {
+          throw new Error('the view did not render the exit component');
+        }
+
+        await third.stateService.go('third');
+
+        expect(exit.exits).toHaveLength(1);
+        expect(third.globals.current.name).toBe('third');
       });
 
       it('registers nothing when its own seek detaches it', () => {

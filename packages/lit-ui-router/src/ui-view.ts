@@ -580,11 +580,16 @@ export class UiView extends LitElement {
     return !!this.providerSubscription && this.uiRouter === this.soughtRouter;
   }
 
+  /** The router the provider pushed last, so a delivery overtaken by another can tell. */
+  private pushedRouter?: UIRouterLit;
+
   /** The provider replaced the router this view sought: adopt it, and pass it on. */
   private readonly onProvidedRouterReplaced = (
     router: UIRouterLit,
     ended: boolean,
   ) => {
+    this.pushedRouter = router;
+
     if (ended) {
       this.providerSubscription = undefined;
     }
@@ -596,8 +601,8 @@ export class UiView extends LitElement {
     const setup = this.setupCount;
     const parentView = this.findParentView();
 
-    // The seek ran app code that registered this view again, or detached it.
-    if (setup !== this.setupCount) {
+    // The seek ran app code that registered this view again, detached it, or pushed another router.
+    if (setup !== this.setupCount || this.pushedRouter !== router) {
       return;
     }
 
@@ -882,6 +887,12 @@ export class UiView extends LitElement {
     const setup = ++this.setupCount;
     this.seekRouter();
     this.seekParentView();
+
+    // The seek ran app code that registered this view again; that registration owns `_uiViewData`.
+    if (setup !== this.setupCount) {
+      return false;
+    }
+
     const { viewId, uiRouter: router, parentView } = this;
     const name = this.name || '$default';
 
@@ -907,8 +918,8 @@ export class UiView extends LitElement {
     this._uiViewData = registration as ActiveUIView;
     setViewHost(this._uiViewData, this);
 
-    // A seek can run app code that detaches this view, or registers it again; either has already run.
-    if (!router || !this.isConnected || setup !== this.setupCount) {
+    // A seek can run app code that detaches this view.
+    if (!router || !this.isConnected) {
       return false;
     }
 
