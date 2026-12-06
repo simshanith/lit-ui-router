@@ -328,7 +328,78 @@ type ScanNext<Q extends boolean, S extends string, Acc> = Q extends true
   ? ScanQuery<S, Acc>
   : ScanPath<S, Acc>;
 
-type Scan<D> = ScanPath<UrlOf<D>>;
+// A string url scans to [path entries, query entries].
+type ScanUrl<U extends string> =
+  ScanPath<U> extends [infer P, infer Q extends string]
+    ? [P, ScanQuery<Q>]
+    : never;
+
+// A ui-router-server `urlPattern()` url keeps its declaration under this phantom key, read structurally.
+type Scan<D> =
+  UrlOf<D> extends infer U extends string
+    ? U extends {
+        readonly '~urlPattern': {
+          readonly pathname: infer P extends string;
+          readonly query: infer Q extends readonly string[];
+        };
+      }
+      ? [ScanPattern<P>, QueryNames<Q[number]>]
+      : ScanUrl<U>
+    : never;
+
+// URLPattern group names: `[A-Za-z_]\w*`, as `urlPattern()` accepts them.
+type PatternNameChar = Exclude<WordChar, '[' | ']'>;
+
+// Walks a `urlPattern()` pathname as its parser does: a `\` escapes the next character; `:name` and
+// `:name(regexp)` groups read as core's `path` type, the one the plugin gives a group by default.
+type ScanPattern<
+  S extends string,
+  Acc = never,
+> = S extends `${infer Head}:${infer Rest}`
+  ? Head extends `${string}\\${string}`
+    ? S extends `${string}\\${string}${infer After}`
+      ? ScanPattern<After, Acc>
+      : Acc
+    : ScanPatternName<Rest, '', Acc>
+  : Acc;
+
+type ScanPatternName<
+  S extends string,
+  Name extends string,
+  Acc,
+> = S extends `${infer C}${infer R}`
+  ? C extends PatternNameChar
+    ? ScanPatternName<R, `${Name}${C}`, Acc>
+    : C extends '('
+      ? SkipRegexp<R, [], Acc | [Name, 'path']>
+      : ScanPattern<S, Acc | [Name, 'path']>
+  : Acc | [Name, 'path'];
+
+// Skips a group's regexp up to its closing `)`, through nested parens and `\` escapes.
+type SkipRegexp<
+  S extends string,
+  Depth extends readonly unknown[],
+  Acc,
+> = S extends `${infer C}${infer R}`
+  ? C extends '\\'
+    ? R extends `${string}${infer T}`
+      ? SkipRegexp<T, Depth, Acc>
+      : Acc
+    : C extends '('
+      ? SkipRegexp<R, [...Depth, C], Acc>
+      : C extends ')'
+        ? Depth extends readonly [unknown, ...infer Up]
+          ? SkipRegexp<R, Up, Acc>
+          : ScanPattern<R, Acc>
+        : SkipRegexp<R, Depth, Acc>
+  : Acc;
+
+// Declared query names; a widened `string` declares none.
+type QueryNames<N> = string extends N
+  ? never
+  : N extends string
+    ? [N, 'query']
+    : never;
 
 // Core's query name characters: `[\w\[\].-]`.
 type QueryChar = WordChar | '.' | '-';
@@ -377,7 +448,7 @@ type ScanQueryCurly<
 
 type PathEntries<D> = Scan<D>[0];
 
-type QueryEntries<D> = ScanQuery<Scan<D>[1]>;
+type QueryEntries<D> = Scan<D>[1];
 
 // Core's built-in param types; a regex placeholder (`{id:[0-9]+}`) or a custom type reads as `string`.
 type BuiltInType<T> = T extends 'int'

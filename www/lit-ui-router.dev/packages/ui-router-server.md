@@ -973,7 +973,8 @@ states can apply it.
 - **Types:** `urlPattern()` returns `UrlPatternUrl<Pathname, Query>`, a `string` brand that keeps
   the literal pathname and query names it was given, so `url` stays assignable to core's
   `StateDeclaration` while types can read the declaration. A bare `UrlPatternUrl` annotation
-  accepts any of them.
+  accepts any of them. [`ui-router-registry`](/packages/ui-router-registry) reads it to type the
+  state's params as it would a string url's.
 
 Node 24, Deno, workerd and current browsers ship `URLPattern`. Node 22 and older browsers need
 [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill) loaded first; without a

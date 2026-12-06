@@ -1,7 +1,7 @@
-// States whose url is a ui-router-server `urlPattern()`, against string-url twins. `urlPattern()` returns a branded
-// `string` with no literal pathname, so the registry reads no params from it; declaring each path group in `params`
-// types it as the twin's placeholder, and a query name declared there only partly. `tsc --noEmit` is the assertion;
-// nothing runs this file.
+// States whose url is a ui-router-server `urlPattern()`, against string-url twins. `urlPattern()` keeps its pathname
+// and query names in its return type, so the registry reads the same params from it as from the twin's placeholders,
+// and a `params` declaration overrides them as it does for a string url. `tsc --noEmit` is the assertion; nothing runs
+// this file.
 import { uiSref as untypedUiSref } from 'lit-ui-router';
 import type { UiSrefTransitionOptions } from 'lit-ui-router';
 import { urlPattern } from 'ui-router-server/url-pattern';
@@ -13,45 +13,56 @@ import type {
   TypedStateService,
 } from 'ui-router-registry';
 
+declare const widePathname: string;
+
 const states = [
-  // Bare patterns: registered by name, no params.
-  { name: 'bare', url: urlPattern('/users/:id') },
-  { name: 'bare.regexp', url: urlPattern('/codes/:code(\\d+)') },
-  { name: 'barequery', url: urlPattern('/search', { query: ['q'] }) },
-  // Each group and query name declared in `params`, with the type the plugin gives it by default.
-  {
-    name: 'user',
-    url: urlPattern('/users/:id'),
-    params: { id: { type: 'path' } },
-  },
+  // Groups read as core's `path` type, the one the plugin gives a group by default.
+  { name: 'user', url: urlPattern('/users/:id') },
   { name: 'userTwin', url: '/users/:id' },
+  { name: 'code', url: urlPattern('/codes/:code(\\d+)') },
+  { name: 'codeTwin', url: '/codes/{code:\\d+}' },
+  { name: 'components', url: urlPattern({ pathname: '/users/:id' }) },
+  // A regexp with nested groups and escapes, and an escaped `:` in literal text.
+  { name: 'nested', url: urlPattern('/v/:a((?:x|y)\\))/:b\\:c/:d(\\(\\d)') },
+  { name: 'nestedTwin', url: '/v/:a/:b/:d' },
+  // An explicit `params` declaration overrides the group's type, as for a string url.
   { name: 'count', url: urlPattern('/n/:n'), params: { n: { type: 'int' } } },
   { name: 'countTwin', url: '/n/{n:int}' },
   {
-    name: 'code',
-    url: urlPattern('/codes/:code(\\d+)'),
-    params: { code: { type: 'path' } },
+    name: 'declared',
+    url: urlPattern('/users/:id'),
+    params: { id: { type: 'path' } },
   },
-  { name: 'codeTwin', url: '/codes/{code:\\d+}' },
-  {
-    name: 'org',
-    url: urlPattern('/orgs/:orgId'),
-    params: { orgId: { type: 'path' } },
-  },
-  {
-    name: 'org.team',
-    url: urlPattern('/teams/:teamId'),
-    params: { teamId: { type: 'path' } },
-  },
+  // A nested chain adds each level's groups.
+  { name: 'org', url: urlPattern('/orgs/:orgId') },
+  { name: 'org.team', url: urlPattern('/teams/:teamId') },
   { name: 'orgTwin', url: '/orgs/:orgId' },
   { name: 'orgTwin.team', url: '/teams/:teamId' },
+  // Declared query names read as the twin's `?q`.
+  { name: 'search', url: urlPattern('/search', { query: ['q'] }) },
+  { name: 'searchTwin', url: '/search?q' },
   {
-    name: 'search',
+    name: 'list',
+    url: urlPattern('/lists/:listId', { query: ['sort', 'page'] }),
+    params: { page: { type: 'int', value: 1 } },
+  },
+  {
+    name: 'listTwin',
+    url: '/lists/:listId?sort&page',
+    params: { page: { type: 'int', value: 1 } },
+  },
+  {
+    name: 'searchDeclared',
     url: urlPattern('/search', { query: ['q'] }),
-    // `value: undefined` is core's default; without it the registry reads a required non-url param.
     params: { q: { type: 'query', value: undefined } },
   },
-  { name: 'searchTwin', url: '/search?q' },
+  {
+    name: 'searchDeclaredTwin',
+    url: '/search?q',
+    params: { q: { type: 'query', value: undefined } },
+  },
+  // A widened pathname declares nothing the registry can read.
+  { name: 'wide', url: urlPattern(widePathname) },
 ] as const;
 
 declare module 'ui-router-registry' {
@@ -74,47 +85,36 @@ const uiSref: <T extends StateName>(
 
 // -- names --------------------------------------------------------------------
 
-accepts<StateName>('bare');
-
-accepts<StateName>('bare.regexp');
+accepts<StateName>('user');
 
 accepts<StateName>('org.team');
 
 // @ts-expect-error a misspelled state name
 accepts<StateName>('usr');
 
-// -- a bare pattern declares no params ----------------------------------------
-
-accepts<Equal<keyof ParamsOf<'bare'>, '#'>>(true);
-
-accepts<Equal<keyof ParamsOf<'bare.regexp'>, '#'>>(true);
-
-accepts<Equal<keyof ParamsOf<'barequery'>, '#'>>(true);
-
-void $state.go('bare');
-
-// @ts-expect-error the group the pattern names is not a param the registry knows
-void $state.go('bare', { id: '42' });
-
-// @ts-expect-error nor is a query name
-$state.href('barequery', { q: 'lit' });
-
-// @ts-expect-error nor is a regexp group
-uiSref('bare.regexp', { code: '7' });
-
-// -- groups declared in params read as the twin's placeholders ----------------
+// -- params read as the twin's placeholders -----------------------------------
 
 accepts<Equal<ParamsOf<'user'>, ParamsOf<'userTwin'>>>(true);
 
 accepts<Equal<ResolvedParamsOf<'user'>, ResolvedParamsOf<'userTwin'>>>(true);
 
-accepts<Equal<ParamsOf<'count'>, ParamsOf<'countTwin'>>>(true);
-
-accepts<Equal<ResolvedParamsOf<'count'>, ResolvedParamsOf<'countTwin'>>>(true);
+accepts<Equal<ParamsOf<'components'>, ParamsOf<'userTwin'>>>(true);
 
 accepts<Equal<ParamsOf<'code'>, ParamsOf<'codeTwin'>>>(true);
 
 accepts<Equal<ResolvedParamsOf<'code'>, ResolvedParamsOf<'codeTwin'>>>(true);
+
+accepts<Equal<ParamsOf<'nested'>, ParamsOf<'nestedTwin'>>>(true);
+
+accepts<Equal<keyof ParamsOf<'nested'>, 'a' | 'b' | 'd' | '#'>>(true);
+
+accepts<Equal<ParamsOf<'count'>, ParamsOf<'countTwin'>>>(true);
+
+accepts<Equal<ResolvedParamsOf<'count'>, ResolvedParamsOf<'countTwin'>>>(true);
+
+accepts<Equal<ParamsOf<'count'>['n'], number>>(true);
+
+accepts<Equal<ParamsOf<'declared'>, ParamsOf<'userTwin'>>>(true);
 
 accepts<Equal<ParamsOf<'org.team'>, ParamsOf<'orgTwin.team'>>>(true);
 
@@ -122,20 +122,34 @@ accepts<Equal<ResolvedParamsOf<'org.team'>, ResolvedParamsOf<'orgTwin.team'>>>(
   true,
 );
 
-// A query name declared in params is a non-url param to the registry: no array input, and it resolves as defined.
-accepts<Equal<ParamsOf<'search'>['q'], string | undefined>>(true);
+accepts<Equal<ParamsOf<'search'>, ParamsOf<'searchTwin'>>>(true);
+
+accepts<Equal<ResolvedParamsOf<'search'>, ResolvedParamsOf<'searchTwin'>>>(
+  true,
+);
+
+accepts<Equal<ParamsOf<'search'>['q'], string | readonly string[] | undefined>>(
+  true,
+);
+
+accepts<Equal<ResolvedParamsOf<'search'>['q'], string | undefined>>(true);
+
+accepts<Equal<ParamsOf<'list'>, ParamsOf<'listTwin'>>>(true);
+
+accepts<Equal<ResolvedParamsOf<'list'>, ResolvedParamsOf<'listTwin'>>>(true);
+
+accepts<Equal<ParamsOf<'searchDeclared'>, ParamsOf<'searchDeclaredTwin'>>>(
+  true,
+);
 
 accepts<
-  Equal<ParamsOf<'searchTwin'>['q'], string | readonly string[] | undefined>
+  Equal<
+    ResolvedParamsOf<'searchDeclared'>,
+    ResolvedParamsOf<'searchDeclaredTwin'>
+  >
 >(true);
 
-accepts<Equal<ResolvedParamsOf<'search'>['q'], string>>(true);
-
-accepts<Equal<ResolvedParamsOf<'searchTwin'>['q'], string | undefined>>(true);
-
-accepts<Equal<ParamsOf<'user'>['id'], string>>(true);
-
-accepts<Equal<ParamsOf<'count'>['n'], number>>(true);
+accepts<Equal<keyof ParamsOf<'wide'>, '#'>>(true);
 
 // -- go, href and uiSref check them -------------------------------------------
 
@@ -160,6 +174,11 @@ uiSref('code', { code: '7' });
 uiSref('search');
 
 uiSref('search', { q: 'lit' }, { inherit: false });
+
+uiSref('list', { listId: 'l1', sort: 'name', page: 2 });
+
+// @ts-expect-error an int query name takes a number
+uiSref('list', { listId: 'l1', page: '2' });
 
 // @ts-expect-error a misspelled param
 uiSref('search', { query: 'lit' });
