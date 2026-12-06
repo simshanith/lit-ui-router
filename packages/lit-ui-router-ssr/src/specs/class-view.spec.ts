@@ -17,6 +17,7 @@ import type {
   LightClassCard,
   NavCard,
   LinkCard,
+  RelativeShelfCard,
   RoutedCard,
   StickyCard,
   UnderscoreCard,
@@ -185,6 +186,65 @@ describe('a prerendered routed LitElement class', () => {
     expect(
       getByRole(second, 'link', { name: 'A' }).hasAttribute('aria-current'),
     ).toBe(false);
+  });
+
+  it('serves a sticky class the status of each path by relative name', async () => {
+    const router = makeClassRouter();
+
+    const draw = async (path: string): Promise<HTMLElement> => {
+      await settle(router, path);
+
+      const { container } = serve(
+        renderPage(rootTemplate(router), router, new EventTarget(), [
+          UiViewRenderer,
+        ]),
+      );
+
+      return shadowOf(
+        container.querySelector<RelativeShelfCard>('relative-shelf-card')!,
+      );
+    };
+
+    const first = await draw('/rshelf/a');
+    const a = getByRole(first, 'link', { name: 'A', current: 'page' });
+    expect(a.getAttribute('href')).toBe('/rshelf/a');
+    expect(
+      getByRole(first, 'link', { name: 'B' }).hasAttribute('aria-current'),
+    ).toBe(false);
+
+    const second = await draw('/rshelf/b');
+    getByRole(second, 'link', { name: 'B', current: 'page' });
+    expect(
+      getByRole(second, 'link', { name: 'A' }).hasAttribute('aria-current'),
+    ).toBe(false);
+  });
+
+  it('hydrates the relative link status a shadow-DOM class served, and moves it on a transition', async () => {
+    const { container } = serve(await drawClass('/rshelf/a'));
+
+    const served = container.querySelector<RelativeShelfCard>(
+      'relative-shelf-card',
+    )!;
+
+    const a = getByRole(shadowOf(served), 'link', {
+      name: 'A',
+      current: 'page',
+    });
+
+    const { outcomes, router } = await bootClass(container, '/rshelf/a');
+    await served.updateComplete;
+
+    expect(outcomes).toEqual(['adopted']);
+    expect(container.querySelector('relative-shelf-card')).toBe(served);
+    expect(getByRole(shadowOf(served), 'link', { name: 'A' })).toBe(a);
+    expect(a.getAttribute('aria-current')).toBe('page');
+    expect(served.a.exact).toBe(true);
+
+    await router.stateService.go('rshelf.b');
+    await served.updateComplete;
+
+    expect(a.hasAttribute('aria-current')).toBe(false);
+    getByRole(shadowOf(served), 'link', { name: 'B', current: 'page' });
   });
 
   it('keeps the node markers its own render binds against, so inner bindings hydrate', async () => {

@@ -20,7 +20,9 @@ import type {
   Element,
 } from '@tools/lit-test-env/ssr-tree.ts';
 import { html, LitElement } from 'lit';
-import { withRouterSync } from 'lit-ui-router/context';
+import type { TemplateResult } from 'lit';
+import { Directive, directive } from 'lit/directive.js';
+import { getScopedRouter, withRouterSync } from 'lit-ui-router/context';
 import { UIRouterLit } from 'lit-ui-router/pure';
 import type { LitStateDeclaration } from 'lit-ui-router/pure';
 import { installServerLocation } from 'ui-router-server/location';
@@ -29,7 +31,10 @@ import { describe, expect, it } from 'vitest';
 
 import { UiViewRenderer } from '../ui-view-renderer.js';
 import { constructed, makeClassRouter } from './class-fixture.js';
-import { makeRouter, rootTemplate } from './fixture.js';
+import { makeRouter, rootTemplate, uiView } from './fixture.js';
+
+// What `lit-ui-router` reads as a served view's relative sref base.
+const viewContextSlot = Symbol.for('lit-ui-router#view-context');
 
 const draw = (router: UIRouterLit): string =>
   withRouterSync(router, () =>
@@ -245,6 +250,111 @@ describe('UiViewRenderer', () => {
     const slow = element(parseMarkup(draw(router)), 'p', { class: 'slow' });
 
     expect(text(slow).trim()).toBe('promise');
+  });
+});
+
+/** The served view state each {@link SlotProbe} saw while it was built, and after its nested view rendered. */
+const seenSlots: unknown[] = [];
+
+/** Records the served view state on the scoped router. */
+const readSlot = (): void => {
+  // SAFETY: the slot is an optional member `UIRouter` does not declare
+  const router = getScopedRouter() as { [viewContextSlot]?: string };
+  seenSlots.push(router[viewContextSlot]);
+};
+
+/** Reads the slot where the server reaches it in the template, after the parts ahead of it rendered. */
+const slotAfter = directive(
+  class extends Directive {
+    render(): string {
+      readSlot();
+
+      return '';
+    }
+  },
+);
+
+/** A routed class recording the served view state its constructor runs in, and the one after its nested view. */
+class SlotProbe extends LitElement {
+  constructor() {
+    super();
+    readSlot();
+  }
+
+  override render(): TemplateResult {
+    return html`<div>${uiView()}</div>
+      ${slotAfter()}`;
+  }
+}
+
+customElements.define('slot-probe', SlotProbe);
+
+/** A routed class whose constructor throws, as one reading a resolve it was not given would. */
+class ThrowingView extends LitElement {
+  constructor() {
+    super();
+    throw new Error('constructor failed');
+  }
+}
+
+customElements.define('throwing-view', ThrowingView);
+
+const slotRouter = (): UIRouterLit => {
+  const router = installServerLocation(new UIRouterLit(), {
+    urlConfig: { strict: false },
+  });
+
+  const states: LitStateDeclaration[] = [
+    { name: 'outer', url: '/outer', component: SlotProbe },
+    { name: 'outer.inner', url: '/inner', component: SlotProbe },
+    { name: 'outer.broken', url: '/broken', component: ThrowingView },
+  ];
+
+  for (const state of states) router.stateRegistry.register(state);
+
+  return router;
+};
+
+describe('UiViewRenderer, for relative sref names', () => {
+  it('marks the router with each view state while that view is built and rendered', async () => {
+    const router = slotRouter();
+    await settle(router, '/outer/inner');
+    seenSlots.length = 0;
+
+    draw(router);
+
+    // core builds a routed class once per slot it renders into
+    expect([...new Set(seenSlots)]).toEqual(['outer', 'outer.inner']);
+  });
+
+  it("restores the outer view's state once a nested view ends", async () => {
+    const router = slotRouter();
+    await settle(router, '/outer/inner');
+    seenSlots.length = 0;
+
+    draw(router);
+
+    const runs = seenSlots.filter((slot, i) => slot !== seenSlots[i - 1]);
+
+    expect(runs).toEqual(['outer', 'outer.inner', 'outer']);
+  });
+
+  it('drops the registration and the slot when a routed constructor throws', async () => {
+    const router = slotRouter();
+    await settle(router, '/outer/broken');
+
+    expect(() => draw(router)).toThrow('constructor failed');
+    expect(router.viewService.available()).toEqual([]);
+    expect(Object.getOwnPropertySymbols(router)).not.toContain(viewContextSlot);
+  });
+
+  it('leaves no slot on the router once the render ends', async () => {
+    const router = slotRouter();
+    await settle(router, '/outer/inner');
+
+    draw(router);
+
+    expect(Object.getOwnPropertySymbols(router)).not.toContain(viewContextSlot);
   });
 });
 
