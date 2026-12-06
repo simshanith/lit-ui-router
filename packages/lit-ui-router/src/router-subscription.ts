@@ -124,7 +124,7 @@ export interface RouterSubscription {
 
 /**
  * Seeks the router from `target` and subscribes to its replacement, which
- * reaches `onReplaced`.
+ * reaches `onReplaced`; `ended` tells it the provider will not call again.
  *
  * Asks over `context-request` with `subscribe: true`, falling back to the house
  * `ui-router-context` event, which cannot subscribe, when nobody answered.
@@ -133,7 +133,7 @@ export interface RouterSubscription {
  */
 export const subscribeRouter = (
   target: Element,
-  onReplaced: (router: UIRouterLit) => void,
+  onReplaced: (router: UIRouterLit, ended: boolean) => void,
 ): RouterSubscription => {
   let seeking = true;
   let unsubscribe: (() => void) | undefined;
@@ -144,7 +144,7 @@ export const subscribeRouter = (
       unsubscribe = offered === noUnsubscribe ? undefined : offered;
 
       if (!seeking) {
-        onReplaced(value);
+        onReplaced(value, offered === noUnsubscribe);
       }
     },
   });

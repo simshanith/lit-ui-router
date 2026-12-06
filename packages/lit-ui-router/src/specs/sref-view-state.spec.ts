@@ -1013,16 +1013,22 @@ class ContainerHost extends LitElement {
 const replacingProvider = (
   root: Element,
   initial: UIRouterLit,
-): { replace: (next: UIRouterLit) => void } => {
+): {
+  replace: (next: UIRouterLit) => void;
+  requests: () => number;
+  subscribed: () => number;
+} => {
   const subscribers = new Set<
     (value: UIRouterLit, unsubscribe: () => void) => void
   >();
 
   let current = initial;
+  let requests = 0;
 
   root.addEventListener('context-request', (event) => {
     if (!isContextRequest(event, routerContext)) return;
     event.stopImmediatePropagation();
+    requests++;
     const { callback } = event;
 
     if (event.subscribe) {
@@ -1037,10 +1043,56 @@ const replacingProvider = (
     replace(next) {
       current = next;
 
-      for (const callback of [...subscribers]) callback(next, () => {});
+      // each subscriber stays subscribed, as a @lit/context provider keeps it
+      for (const callback of [...subscribers]) {
+        callback(next, () => subscribers.delete(callback));
+      }
     },
+    requests: () => requests,
+    subscribed: () => subscribers.size,
   };
 };
+
+describe('a controller given options.router, waiting on its view', () => {
+  it('holds one router subscription across moves, and drops it once the name stops waiting', async () => {
+    const first = createTestRouter(states());
+    const mid = createTestRouter(states());
+    await routerGo(first, 'rel');
+    const root = document.createElement('div');
+    document.body.append(root);
+    replacingProvider(root, first);
+    const view = document.createElement('ui-view');
+    root.append(view);
+    await view.updateComplete;
+    await tick();
+    const wrapper = document.createElement('div');
+    view.append(wrapper);
+    // stands between the host and its view, counting what the host asks
+    const between = replacingProvider(wrapper, first);
+
+    explicitRouter = router;
+    const host = document.createElement('view-state-relative');
+    wrapper.append(host);
+    await host.updateComplete;
+
+    expect(host.leaf.status).toBeUndefined();
+    expect(between.requests()).toBe(1);
+    expect(between.subscribed()).toBe(1);
+
+    between.replace(mid);
+    between.replace(first);
+
+    expect(between.requests()).toBe(1);
+    expect(between.subscribed()).toBe(1);
+
+    host.leaf.retarget({ state: 'other' });
+
+    expect(between.subscribed()).toBe(0);
+    expect(errors).toEqual([]);
+    first.dispose();
+    mid.dispose();
+  });
+});
 
 describe('a router replacement under enclosed relative links', () => {
   it('drops a link whose base the new router lacks, without throwing', async () => {
