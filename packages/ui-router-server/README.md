@@ -372,8 +372,8 @@ in either direction. A future state (`name.**`) keeps a string url, which core w
 wildcard; the states it loads can use `urlPattern()`. `href()` and redirect targets return `null`
 for values the pattern rejects. Apply the plugin before `applyUrlConfig`, so a trailing-slash
 policy formats these urls too; applied after one, the plugin throws when it builds a url the
-policy respells. `installServerLocation(router, { urlConfig, urlPattern })` applies them in that
-order.
+policy respells. `installServerLocation(router, { urlPattern, urlConfig })` applies the plugin
+before the url config.
 
 `urlPattern()` returns `UrlPatternUrl<Pathname, Query>`, a `string` brand that keeps the literal
 pathname and query names it was given, so `url` stays assignable to core's `StateDeclaration` while
