@@ -153,16 +153,21 @@ export class SrefTargets {
 
   /**
    * A `TargetState` pins its definition when built, so one made before its
-   * state was registered stays non-existent: rebuild every target. A
-   * relative link's base belongs to the router it was built against, so one
-   * built against another router is dropped until the link announces again.
+   * state was registered stays non-existent: rebuild every target. After a
+   * router replacement, a relative link's base belongs to the router it was
+   * built against, so one built against another router is dropped until the
+   * link announces again.
    */
-  rebuild(): void {
+  rebuild(replaced = false): void {
     this.setExplicit();
     const router = this._router!;
 
     for (const [element, target] of this.links) {
-      if (relativeName(target.identifier()) && !builtOn(router, target)) {
+      if (
+        replaced &&
+        relativeName(target.identifier()) &&
+        !builtOn(router, target)
+      ) {
         this.links.delete(element);
         continue;
       }

@@ -28,6 +28,7 @@ import { UiView } from '../ui-view.js';
 import {
   srefTransitionOptions,
   UI_SREF_TARGET_EVENT,
+  UI_SREF_TARGET_REMOVED_EVENT,
   uiSrefTargetEvent,
 } from '../sref-internals.js';
 import type { UiSrefTargetEvent } from '../sref-internals.js';
@@ -1013,7 +1014,8 @@ declare global {
     'view-state-incoming': IncomingHost;
     'view-state-client-only': ClientOnlyHost;
     'view-state-container': ContainerHost;
-    'view-state-switching': SwitchingHost;
+    'view-state-switching-href': SwitchingHrefHost;
+    'view-state-switching-sref': SwitchingSrefHost;
   }
 }
 
@@ -1159,6 +1161,42 @@ describe('a router replacement under enclosed relative links', () => {
     after.dispose();
   });
 
+  it('keeps a link whose state is unregistered through a states change on the same router', async () => {
+    const same = createTestRouter([
+      { name: 'b', url: '/b', component: ContainerHost },
+    ]);
+
+    await routerGo(same, 'b');
+    const root = document.createElement('div');
+    document.body.append(root);
+    replacingProvider(root, same);
+    root.append(document.createElement('ui-view'));
+    await tick();
+    await tick();
+    const host = root.querySelector('view-state-container')!;
+
+    const names = (): string[] =>
+      host.section.targetStates.map((target) => target.name());
+
+    // a target built before its state exists keeps the name it was given
+    expect(names()).toEqual(['.leaf']);
+    expect(host.section.status).toMatchObject({ active: false });
+
+    same.stateRegistry.register({ name: 'unrelated', url: '/unrelated' });
+    await tick();
+
+    expect(names()).toEqual(['.leaf']);
+    expect(host.section.status).toMatchObject({ active: false });
+
+    same.stateRegistry.register({ name: 'b.leaf', url: '/leaf' });
+    await routerGo(same, 'b.leaf');
+    await tick();
+
+    expect(errors).toEqual([]);
+    expect(host.section.status).toMatchObject({ active: true, exact: true });
+    same.dispose();
+  });
+
   it("rebuilds no relative link against another router's state of the same name", () => {
     const first = createTestRouter([{ name: 'b' }, { name: 'b.leaf' }]);
 
@@ -1191,7 +1229,7 @@ describe('a router replacement under enclosed relative links', () => {
     kept.dispatchEvent(uiSrefTargetEvent(first.stateService.target('abs')));
 
     targets.attach(second);
-    targets.rebuild();
+    targets.rebuild(true);
 
     expect(targets.list().map((target) => target.name())).toEqual(['abs']);
 
@@ -1200,7 +1238,7 @@ describe('a router replacement under enclosed relative links', () => {
         second.stateService.target('.leaf', {}, { relative: 'b' }),
       ),
     );
-    targets.rebuild();
+    targets.rebuild(true);
 
     expect(targets.list().map((target) => target.$state())).toEqual([
       second.stateRegistry.matcher.find('abs'),
@@ -1211,48 +1249,66 @@ describe('a router replacement under enclosed relative links', () => {
   });
 });
 
-/** A link whose state a property sets, absolute first. */
-@customElement('view-state-switching')
-class SwitchingHost extends LitElement {
+/** An `srefHref` link whose state a property sets, absolute first; no container re-renders it. */
+@customElement('view-state-switching-href')
+class SwitchingHrefHost extends LitElement {
   @property() state = 'other';
-
-  readonly section = new SrefStatusController(this);
 
   override createRenderRoot(): this {
     return this;
   }
 
   override render(): TemplateResult {
-    return html`<a href=${srefHref(this.state)}>Href</a
-      ><a ${uiSref(this.state, {}, { assignHref: 'auto' })}>Sref</a>`;
+    return html`<a href=${srefHref(this.state)}>Link</a>`;
   }
 }
 
-describe('a link switched from an absolute name to a relative one', () => {
+/** The same, as a `uiSref` link. */
+@customElement('view-state-switching-sref')
+class SwitchingSrefHost extends LitElement {
+  @property() state = 'other';
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a ${uiSref(this.state, {}, { assignHref: 'auto' })}>Link</a>`;
+  }
+}
+
+describe.each([
+  ['srefHref', 'view-state-switching-href'],
+  ['uiSref', 'view-state-switching-sref'],
+] as const)('%s switched from an absolute name to a relative one', (_, tag) => {
   it('withdraws its target, waits for the sleeping view, then resolves', async () => {
-    const { routerEl, host } = serve('view-state-switching');
+    const { routerEl, host } = serve(tag);
+    const announced: string[] = [];
+
+    host.addEventListener(UI_SREF_TARGET_EVENT, (event) => {
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      announced.push((event as UiSrefTargetEvent).detail.targetState.name());
+    });
+    host.addEventListener(UI_SREF_TARGET_REMOVED_EVENT, () => {
+      announced.push('withdrawn');
+    });
     routerEl.uiRouter = router;
     await seeked();
 
-    const names = (): string[] =>
-      host.section.targetStates.map((target) => target.name());
-
-    expect(getByText(host, 'Href').getAttribute('href')).toBe('#/other');
-    expect(names()).toEqual(['other', 'other']);
+    expect(getByText(host, 'Link').getAttribute('href')).toBe('#/other');
 
     host.state = '.leaf';
     await host.updateComplete;
 
-    // the links withdraw what they announced while their base sleeps
-    expect(names()).toEqual([]);
+    expect(announced.at(-1)).toBe('withdrawn');
 
+    // nothing else re-renders the host: the link's own wait must
     await routerGo(router, 'rel.leaf');
     await tick();
 
     expect(errors).toEqual([]);
-    expect(getByText(host, 'Href').getAttribute('href')).toBe('#/rel/leaf');
-    expect(getByText(host, 'Sref').getAttribute('href')).toBe('#/rel/leaf');
-    expect(names()).toEqual(['rel.leaf', 'rel.leaf']);
+    expect(getByText(host, 'Link').getAttribute('href')).toBe('#/rel/leaf');
+    expect(announced.at(-1)).toBe('rel.leaf');
   });
 });
 
