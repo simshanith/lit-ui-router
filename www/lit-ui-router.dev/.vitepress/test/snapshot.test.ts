@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import {
   existsSync,
-  globSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -40,6 +39,7 @@ import {
 } from '../snapshot.ts';
 import { pageUrl, surfaceOf } from '../surfaces.ts';
 import { BUNDLED_MANIFEST, SITE_ORIGIN } from '../versions.ts';
+import { pageSources } from './page-sources.ts';
 
 const site = join(import.meta.dirname, '../..');
 
@@ -320,12 +320,7 @@ describe('the committed 1.x manifest', () => {
 
   // The build checks every target against its output; generated pages exist only there.
   it('points every hand-written canonical at a page or a redirect', () => {
-    const sources = new Set(
-      globSync('**/*.md', {
-        cwd: site,
-        exclude: ['node_modules/**', 'dist/**', ...GENERATED_PAGES],
-      }).map(pageUrl),
-    );
+    const sources = new Set(pageSources(site).map(pageUrl));
 
     const generated = GENERATED_PAGES.map(
       (glob) => `/${glob.slice(0, glob.indexOf('*'))}`,

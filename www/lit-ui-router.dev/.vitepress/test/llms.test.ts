@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { globSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
@@ -10,7 +10,7 @@ import {
   llmsSidebar,
   transformMarkdownForLlms,
 } from '../llms.ts';
-import { GENERATED_PAGES } from '../page-meta.ts';
+import { pageSources } from './page-sources.ts';
 
 const SITE_DIR = join(import.meta.dirname, '../..');
 
@@ -124,15 +124,7 @@ function loneClosingAngleLines(markdown: string): number[] {
 }
 
 function authoredDocsPages(): string[] {
-  return globSync('**/*.md', {
-    cwd: SITE_DIR,
-    exclude: [
-      '**/node_modules/**',
-      '**/dist/**',
-      '.vitepress/**',
-      ...GENERATED_PAGES,
-    ],
-  }).sort();
+  return pageSources(SITE_DIR, ['.vitepress/**']);
 }
 
 const ID = '/docs/tutorial/helloworld.md';
