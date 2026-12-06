@@ -1,6 +1,6 @@
 ---
 title: Server-Side Routing
-description: Serve routing verdicts at the edge with ui-router-server - the spectrum from zero server requirements to a shared router, every level live on this site
+description: Serve routing verdicts at the edge with ui-router-server — the spectrum from zero server requirements to a shared router, every level live on this site
 type: guide
 topic: server
 ---
@@ -430,7 +430,7 @@ routed mount with a single call: `createFetchHandler` turns the router into a
 `(Request) => Promise<Response | null>`, and the worker supplies only what the
 generic adapter can't know. The adapter owns the
 verdict → HTTP mechanics — status mapping, `mergeSearch` on redirect
-`Location`s, stripping validators and relabelling status'd shells, and the
+`Location`s, stripping validators and relabeling status'd shells, and the
 canonical `Link` header, which names the request's own path (status-less
 shells only — a 404 is not a page to index). The worker supplies the host IO (`serveShell` /
 `serveNotFound` over `env.ASSETS`) and the site policy the adapter has no seam
@@ -732,11 +732,11 @@ other half, and the two directive forms differ there.
 [`uiSrefActive`](/reference/lit-ui-router/directives/uiSrefActive) are element parts:
 they sit on the element and write to it from the outside, which only a live
 browser does. A server renderer runs `render()` and never `update()`, so what
-it emits is an `<a>` with no `href` — and a static analyser reading the
+it emits is an `<a>` with no `href` — and a static analyzer reading the
 template sees the same thing.
 
 [`srefHref`](/reference/lit-ui-router/directives/srefHref),
-[`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent) and
+[`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent), and
 [`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass) bind from
 inside the attribute they affect, so the `href` is a real attribute in the
 template. A whole nav:
@@ -869,7 +869,7 @@ above by hand. [The Altitude Atlas](https://atlas.lit-ui-router.dev) prerenders
 every page this way, and on each render reads a `lit-ui-router-effect`
 `RouterRefController` under `withRouterSync` to check it sees the settled route.
 
-**The attribute directives read the slot.** `srefHref`, `srefActiveClass` and
+**The attribute directives read the slot.** `srefHref`, `srefActiveClass`, and
 `srefAriaCurrent` have no element to seek from, so they take the router
 `withRouterSync` scoped and nothing else: a `provideRouter` on the render root
 serves elements, not attribute parts. A nav rendered inside `withRouterSync`
