@@ -508,7 +508,7 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
       loseRespelling(matcher, slashOf(state.self, slashPolicies.get(router)))
     )
       throw new Error(
-        `State '${state.name}': urlPatternPlugin was applied after applyUrlConfig's trailingSlash policy, which then can't respell this url; apply the plugin first, or pass urlPattern to installServerLocation`,
+        `State '${state.name}': urlPatternPlugin was applied after applyUrlConfig's trailingSlash policy, which then can't respell this url; apply the plugin first, or pass it to installServerLocation as urlPattern beside urlConfig`,
       );
 
     return matcher;

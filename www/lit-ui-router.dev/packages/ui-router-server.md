@@ -161,7 +161,7 @@ Picking one:
   server, and want its `href()`s to match what the client writes: paths by
   default, for a [pushState](/guides/location-plugins#html5-pushstate) client,
   or `#` fragments under `html5Mode: false`.
-  `installServerLocation(router, { url, baseHref, urlConfig, html5Mode })`.
+  `installServerLocation(router, { url, baseHref, urlConfig, html5Mode, urlPattern })`.
 - **`/url-config`** — the client router and the mounts should compile urls
   alike. `applyUrlConfig(router, config)` applies a mount's `config` to any
   `@uirouter/core` router before its states register, and imports no server

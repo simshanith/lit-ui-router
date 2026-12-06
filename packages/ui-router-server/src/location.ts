@@ -107,8 +107,9 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
   baseHref?: string;
   /**
    * The url options the router compiles its urls with, applied through
-   * {@link url-config!applyUrlConfig | `applyUrlConfig`} before anything else,
-   * so a mount's `config` passes as is.
+   * {@link url-config!applyUrlConfig | `applyUrlConfig`} before the location
+   * plugin and after only {@link ServerLocationOptions.urlPattern | `urlPattern`}'s
+   * plugin, so a mount's `config` passes as is.
    */
   urlConfig?: RouterUrlConfig;
   /**

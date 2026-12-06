@@ -316,7 +316,7 @@ describe('urlPatternPlugin applied after a trailing-slash policy', () => {
           }),
         {
           message:
-            "State 'release': urlPatternPlugin was applied after applyUrlConfig's trailingSlash policy, which then can't respell this url; apply the plugin first, or pass urlPattern to installServerLocation",
+            "State 'release': urlPatternPlugin was applied after applyUrlConfig's trailingSlash policy, which then can't respell this url; apply the plugin first, or pass it to installServerLocation as urlPattern beside urlConfig",
         },
       );
     });
