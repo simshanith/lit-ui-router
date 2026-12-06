@@ -413,7 +413,7 @@ export class SrefStatusController implements ReactiveController {
   private readonly onRouterReplaced = (router: UIRouter): void => {
     this.unwatch();
     this.targets.attach(router);
-    this.targets.rebuild();
+    this.targets.rebuild(true);
     this.watch(router);
     this.refresh();
   };

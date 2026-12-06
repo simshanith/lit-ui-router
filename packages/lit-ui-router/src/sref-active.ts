@@ -255,7 +255,7 @@ export abstract class SrefStatusDirective<
     this.unwatch();
     this.uiRouter = router;
     this.targets.attach(router);
-    this.targets.rebuild();
+    this.targets.rebuild(true);
     this.watch(router);
     this.refresh();
   };
