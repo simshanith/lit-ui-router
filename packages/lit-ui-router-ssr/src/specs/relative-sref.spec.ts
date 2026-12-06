@@ -111,6 +111,33 @@ class RelativeCard extends LightDomHydrating(LitElement) {
 
 customElements.define('relative-card', RelativeCard);
 
+/** An opted-in routed class at `climb.a`, linking up to its parent and across to a sibling. */
+class ClimbCard extends LightDomHydrating(LitElement) {
+  uiViewProps?: UIViewInjectedProps;
+
+  readonly up = new SrefStatusController(this, { state: '^' });
+
+  constructor(props?: UIViewInjectedProps) {
+    super();
+    this.uiViewProps = props;
+  }
+
+  override render(): TemplateResult {
+    return html`<a
+        href=${srefHref('^')}
+        class=${srefActiveClass({ state: '^', activeClasses: ['active'] })}
+        aria-current=${this.up.ariaCurrent({ active: 'true' })}
+        >Up</a
+      ><a
+        href=${srefHref('^.b')}
+        aria-current=${srefAriaCurrent({ state: '^.b' })}
+        >Sibling</a
+      >`;
+  }
+}
+
+customElements.define('climb-card', ClimbCard);
+
 // A wrapper keeps the view from forwarding its own updates to the host.
 const RelView: RoutedLitTemplate = () =>
   html`<div><plain-relative></plain-relative></div>`;
@@ -120,6 +147,8 @@ const DirView: RoutedLitTemplate = () =>
 
 const PartsView: RoutedLitTemplate = () =>
   html`<div><plain-element-parts></plain-element-parts></div>`;
+
+const ClimbView: RoutedLitTemplate = () => html`<section>${uiView()}</section>`;
 
 /** A parent template with a default and a named child view. */
 const Outer: RoutedLitTemplate = () =>
@@ -147,6 +176,9 @@ const makeRelativeRouter = (): UIRouterLit => {
       views: { $default: RelativeCard, side: RelativeCard },
     },
     { name: 'outer.inner.leaf', url: '/leaf' },
+    { name: 'climb', url: '/climb', component: ClimbView },
+    { name: 'climb.a', url: '/a', component: ClimbCard },
+    { name: 'climb.b', url: '/b' },
   ];
 
   for (const state of states) router.stateRegistry.register(state);
@@ -421,6 +453,38 @@ describe.each<Flow>(['bootstrap', 'late-bootstrap', 'settled-hydrateRoot'])(
   },
 );
 
+/** Asserts `^` resolved to `climb`, active as an ancestor, and `^.b` to `climb.b`, inactive. */
+const expectClimbed = (page: HTMLElement): void => {
+  const up = getByText(page, 'Up');
+  const sibling = getByText(page, 'Sibling');
+
+  expect(up.getAttribute('href')).toBe('/climb');
+  expect(up.classList.contains('active')).toBe(true);
+  expect(up.getAttribute('aria-current')).toBe('true');
+  expect(sibling.getAttribute('href')).toBe('/climb/b');
+  expect(sibling.hasAttribute('aria-current')).toBe(false);
+};
+
+describe.each<Flow>(['bootstrap', 'late-bootstrap', 'settled-hydrateRoot'])(
+  'a name that climbs from a served view (%s)',
+  (flow) => {
+    it('serves and keeps ^ and ^.b, relative to the view that renders the class', async () => {
+      const { container } = await trip(
+        '/climb/a',
+        flow,
+        'climb-card, climb-card a',
+        { served: expectClimbed },
+      );
+
+      expect(errors).toEqual([]);
+      expect(container.querySelector<ClimbCard>('climb-card')!.up.active).toBe(
+        true,
+      );
+      expectClimbed(container);
+    });
+  },
+);
+
 describe('a relative sref name in a served view that never wakes', () => {
   it('reads 50 statuses from fields, dispatching nothing and throwing nothing', async () => {
     watchErrors();
@@ -428,7 +492,11 @@ describe('a relative sref name in a served view that never wakes', () => {
     await tick();
     const host = container.querySelector<PlainRelative>('plain-relative')!;
     let dispatched = 0;
-    const count = (): void => void dispatched++;
+
+    const count = (): void => {
+      dispatched++;
+    };
+
     container.addEventListener('context-request', count, true);
     container.addEventListener('ui-view-context', count, true);
 
