@@ -6,6 +6,7 @@ import { prerender, responder, settle } from 'lit-ui-router-ssr';
 import { createServerRouter, mergeSearch } from 'ui-router-server';
 import type { ServerRouter, Verdict } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
 import type { ReleaseDiffs } from './diff-data.ts';
 import { DIFF_SCRIPT, type PageHead, releaseDocument } from './document.ts';
@@ -125,10 +126,10 @@ const routerFor = (
   diffs: ReleaseDiffs,
   notes: NotesReader,
 ) => {
-  const router = installServerLocation(new UIRouterLit(), {
-    baseHref: `${mount}/`,
-    urlConfig,
-  });
+  const router = new UIRouterLit();
+  // Before the url config, so its trailing-slash policy formats urlPattern() urls too.
+  router.plugin(urlPatternPlugin);
+  installServerLocation(router, { baseHref: `${mount}/`, urlConfig });
 
   const states = new Map<string, ReleaseState>();
 
