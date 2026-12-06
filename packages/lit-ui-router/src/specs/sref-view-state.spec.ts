@@ -326,7 +326,9 @@ describe('a view that never learns its state', () => {
     const { host } = serve('view-state-relative');
     await host.updateComplete;
     let dispatched = 0;
-    const count = (): void => void dispatched++;
+    const count = (): void => {
+      dispatched++;
+    };
     document.addEventListener('context-request', count, true);
     document.addEventListener('ui-view-context', count, true);
 
@@ -365,7 +367,9 @@ describe('a view that never learns its state', () => {
     await tick();
 
     let transitions = 0;
-    router.transitionService.onStart({}, () => void transitions++);
+    router.transitionService.onStart({}, () => {
+      transitions++;
+    });
 
     for (const link of [getByText(attrs, 'Leaf'), getByText(parts, 'Linked')]) {
       const click = new MouseEvent('click', {
