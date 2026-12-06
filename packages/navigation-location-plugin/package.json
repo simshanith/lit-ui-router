@@ -62,9 +62,6 @@
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
-  "dependencies": {
-    "valibot": "catalog:publishedDependencies"
-  },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
     "@tools/bundle-probe": "catalog:workspace",
@@ -96,12 +93,5 @@
   },
   "peerDependencies": {
     "@uirouter/core": "catalog:publishedPeer"
-  },
-  "bundleProbe": {
-    ".": {
-      "free": [
-        "valibot"
-      ]
-    }
   }
 }

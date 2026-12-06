@@ -22,24 +22,29 @@ export interface Variant {
   location: (router: UIRouter) => object;
   /** The strategy the rollback plugin should detect. */
   strategy: RollbackStrategy;
+  /** Whether the location service syncs on a foreign `navigation.navigate()`. */
+  syncsNavigate: boolean;
 }
 
 export const pushStateVariant: Variant = {
   name: 'pushStateLocationPlugin + locationRollbackPlugin',
   location: (router) => router.plugin(pushStateLocationPlugin),
-  strategy: 'history',
+  strategy: 'navigation',
+  syncsNavigate: false,
 };
 
 export const navigationVariant: Variant = {
   name: 'navigationLocationPlugin + locationRollbackPlugin',
   location: (router) => router.plugin(navigationLocationPlugin),
   strategy: 'navigation',
+  syncsNavigate: true,
 };
 
 export const memoryVariant: Variant = {
   name: 'memoryLocationPlugin + locationRollbackPlugin',
   location: (router) => router.plugin(memoryLocationPlugin),
   strategy: 'none',
+  syncsNavigate: false,
 };
 
 export interface Probe {

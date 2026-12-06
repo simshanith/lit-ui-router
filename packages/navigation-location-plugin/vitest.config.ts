@@ -20,6 +20,7 @@ const browserOnlySpecs = [
   'src/specs/url-shape.spec.ts',
   'src/specs/rollback-app-state.spec.ts',
   'src/specs/rollback-navigation.spec.ts',
+  'src/specs/rollback-no-navigation.spec.ts',
   'src/specs/rollback-push-state.spec.ts',
 ];
 

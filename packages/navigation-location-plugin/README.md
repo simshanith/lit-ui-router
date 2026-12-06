@@ -191,11 +191,11 @@ router.plugin(navigationLocationPlugin);
 router.plugin(locationRollbackPlugin);
 ```
 
-- Under this plugin it tracks Navigation API entry keys. Under core's `pushStateLocationPlugin` it stamps an index into `history.state` under `__uiRouterRollbackIndex`, beside any keys the app stores there, which a router replace keeps. Under any other location service, such as `memoryLocationPlugin`, it does nothing.
+- It requires the Navigation API, and tracks its entry keys under this plugin and under core's `pushStateLocationPlugin`; `history.state` is left alone. Without the Navigation API, or under any other location service such as `memoryLocationPlugin`, it is a no-op and core's replace stands. The returned plugin's `strategy` reads `'navigation'` or `'none'`, so an app can check which it got.
 - Only an aborted transition rolls back, including a URL change redirected into a rejection. An ignored one keeps core's replace, which canonicalizes an equivalent URL.
 - A rejected push still leaves the rejected URL as a forward entry.
-- `popstate` carries no direction, so under `pushStateLocationPlugin` an unstamped entry (one written before install, or by `history.pushState` outside the router) is taken for a fragment navigation and can get the wrong index. The Navigation API strategy has no such gap.
-- It wraps `router.urlRouter.update` (deprecated), the location service's protected `_set`, and `router.urlService.sync`. An optional `rollback()` hook on core's `LocationServices` would replace all three.
+- A replace that overtakes a rollback traversal can land on the restored entry once the traversal completes, so history ends `[C, C]` instead of `[A, C]`.
+- It wraps `router.urlRouter.update` (deprecated) and `router.urlService.sync`. An optional `rollback()` hook on core's `LocationServices` would replace both.
 
 ## API
 
