@@ -22,6 +22,7 @@ const clientSpecs = [
   'src/specs/relative-sref.spec.ts',
   'src/specs/resolve-payload.spec.ts',
   'src/specs/served-view.spec.ts',
+  'src/specs/sref-boot-elsewhere.spec.ts',
   'src/specs/testing.spec.ts',
   'src/specs/trace.spec.ts',
 ];

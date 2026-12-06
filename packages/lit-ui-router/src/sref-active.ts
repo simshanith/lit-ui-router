@@ -91,8 +91,8 @@ export abstract class SrefStatusDirective<
   /** bumped on each start, since a superseded transition can settle after its successor */
   private _transitionEpoch = 0;
 
-  /** the attribute this directive is bound in, for warnings */
-  private readonly attributeName: string;
+  /** the attribute this directive is bound in */
+  protected readonly attributeName: string;
 
   /**
    * @param directiveName the public function's name, for errors and warnings
@@ -565,9 +565,16 @@ export class SrefAriaCurrentDirective extends SrefStatusDirective<
       return this._wrote ? nothing : noChange;
     }
 
+    const value = this.render(this.params!);
+
+    // hydration commits no value, so lit skips a first `nothing`: a token served for another status would stand
+    if (!this._wrote && value === nothing) {
+      this.element?.removeAttribute(this.attributeName);
+    }
+
     this._wrote = true;
 
-    return this.render(this.params!);
+    return value;
   }
 
   /**
