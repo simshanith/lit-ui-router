@@ -28,6 +28,7 @@ import type {
 
 import { slashPolicies } from './slash-policies.ts';
 import { slashOf } from './trailing-slash.ts';
+import type { TrailingSlash } from './trailing-slash.ts';
 import {
   isRewrittenPath,
   parsedUrlPattern,
@@ -434,6 +435,21 @@ const buildMatcher = (
   }
 };
 
+// Whether `slash` changes the urls the matcher formats, whose path ends as its pattern does.
+const loseRespelling = (
+  matcher: UrlPatternMatcher,
+  slash: TrailingSlash,
+): boolean => {
+  if (slash === 'as-requested') return false;
+  const last = matcher.chain.tokens.at(-1);
+
+  // An encoded value never ends in '/'; a raw one may end either way.
+  if (last?.kind === 'group')
+    return slash === 'always' && !matcher.parameter(last.name)?.raw;
+
+  return (last?.text.endsWith('/') ?? false) === (slash === 'never');
+};
+
 // Core's own builder chain returns any; this keeps it unknown.
 const builtByCore = (state: StateObject, parent?: BuilderFunction): unknown =>
   parent?.(state);
@@ -478,24 +494,24 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
   const builder: BuilderFunction = (state, parent) => {
     const parsed = parsedUrlPattern(state.self.url);
 
-    if (
-      parsed &&
-      respellBeneath &&
-      slashOf(state.self, slashPolicies.get(router)) !== 'as-requested'
-    )
-      throw new Error(
-        `State '${state.name}': urlPatternPlugin was applied after applyUrlConfig's trailingSlash policy, which then can't respell this url; apply the plugin first, or pass urlPattern to installServerLocation`,
-      );
-
     // Core widens a future state's url with a wildcard group, which a URLPattern url can't format.
     if (parsed && state.name.endsWith('.**'))
       throw new Error(
         `State '${state.name}': a future state's url can't be a URLPattern url; declare it as a string url and its loaded states with urlPattern()`,
       );
 
-    return parsed
-      ? buildMatcher(router, state, parsed)
-      : builtByCore(state, parent);
+    if (!parsed) return builtByCore(state, parent);
+    const matcher = buildMatcher(router, state, parsed);
+
+    if (
+      respellBeneath &&
+      loseRespelling(matcher, slashOf(state.self, slashPolicies.get(router)))
+    )
+      throw new Error(
+        `State '${state.name}': urlPatternPlugin was applied after applyUrlConfig's trailingSlash policy, which then can't respell this url; apply the plugin first, or pass urlPattern to installServerLocation`,
+      );
+
+    return matcher;
   };
 
   // SAFETY: decorator returns the deregistration function, typed only as Function.

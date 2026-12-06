@@ -321,6 +321,57 @@ describe('urlPatternPlugin applied after a trailing-slash policy', () => {
       );
     });
 
+  const lateRouter = (pages: 'always' | 'never'): UIRouter => {
+    const router = bareRouter();
+    installServerLocation(router, {
+      urlConfig: { strict: false, trailingSlash: { pages } },
+    });
+    router.plugin(urlPatternPlugin);
+
+    return router;
+  };
+
+  for (const [pages, pathname, href] of [
+    ['never', '/releases/:pkg', '/releases/a'],
+    ['always', '/releases/:pkg/', '/releases/a/'],
+  ] as const)
+    it(`builds '${pathname}', which already spells pages: '${pages}'`, () => {
+      const router = lateRouter(pages);
+      router.stateRegistry.register({
+        name: 'release',
+        url: urlPattern(pathname),
+      });
+
+      assert.equal(router.stateService.href('release', { pkg: 'a' }), href);
+    });
+
+  it("throws for '/releases/:pkg/' under pages: 'never'", () => {
+    const router = lateRouter('never');
+
+    assert.throws(
+      () =>
+        router.stateRegistry.register({
+          name: 'release',
+          url: urlPattern('/releases/:pkg/'),
+        }),
+      /State 'release': urlPatternPlugin was applied after/,
+    );
+  });
+
+  it('builds a url ending in a raw group, whose value may end in a slash', () => {
+    const router = lateRouter('always');
+    router.stateRegistry.register({
+      name: 'release',
+      url: urlPattern('/releases/:pkg'),
+      params: { pkg: { type: 'string', raw: true } },
+    });
+
+    assert.equal(
+      router.stateService.href('release', { pkg: 'a/' }),
+      '/releases/a/',
+    );
+  });
+
   it('builds the urls the policy leaves as requested', () => {
     const router = bareRouter();
     installServerLocation(router, { urlConfig: slashed });
