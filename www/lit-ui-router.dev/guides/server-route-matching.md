@@ -250,7 +250,7 @@ Picking a tier:
   path match, with which params. No route table, no verdicts.
 - **`/redirects`** — pattern matching plus declarative redirect evaluation
   over a route table, without mount bookkeeping.
-- **root** — the default. Mounts in, verdicts out; costs matcher-tier bytes
+- **root** — the default. Mounts in, verdicts out; loads no `@uirouter/core`
   until a mount opts into simulation.
 - **`/router/matcher`** — the root entry without the simulate tier, for a
   bundle that must be one file without `@uirouter/core`, such as a Lambda
