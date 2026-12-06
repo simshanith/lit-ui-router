@@ -191,8 +191,8 @@ const planetState: LitStateDeclaration = {
 ```
 
 - **`:planetId`**: Defines a URL parameter. For `/planets/earth`, `planetId` is `"earth"`
-- **`deps: ['$transition$']`**: Inject the current transition object
-- **`$transition$.params()`**: Access all state parameters
+- **`deps: ['$transition$']`**: Injects the current transition object
+- **`$transition$.params()`**: Accesses all state parameters
 
 ### Linking with Parameters
 

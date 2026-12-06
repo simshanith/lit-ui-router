@@ -6,7 +6,7 @@ type: tutorial
 
 # Hello World
 
-Build a `lit-ui-router` application with two "pages", `hello` and `about`. Each has its own URL, links navigate between them, and the active link is highlighted.
+This tutorial will guide you through building your first `lit-ui-router` application. We'll create a simple app with two "pages" (`hello` and `about`), each with its own URL. You'll be able to click links to navigate between pages, and the active link will be highlighted.
 
 ## Live Demo
 
