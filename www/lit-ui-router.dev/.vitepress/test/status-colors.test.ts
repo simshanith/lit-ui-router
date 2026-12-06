@@ -11,6 +11,7 @@ import {
   readStatusColors,
   type Theme,
 } from './color.ts';
+import { VITEPRESS_IGNORE } from './page-sources.ts';
 
 const WHITE = '#ffffff';
 
@@ -64,7 +65,7 @@ function badgeGaps(status: string): string[] {
 
 const badgeTypes = globSync('**/*.md', {
   cwd: site,
-  exclude: (path) => ['node_modules', 'dist'].includes(path),
+  exclude: VITEPRESS_IGNORE,
 }).flatMap((path) =>
   [
     ...readFileSync(join(site, path), 'utf8').matchAll(
