@@ -26,6 +26,7 @@ import type { UrlMatcherCompilerConfig } from '../src/url-matcher.ts';
 import { urlPatternPlugin } from '../src/url-pattern-client.ts';
 import { urlPatternCompiler } from '../src/url-pattern-server.ts';
 import { urlPattern as url, urlPatternOf } from '../src/url-pattern.ts';
+import type { UrlPatternUrl } from '../src/url-pattern.ts';
 
 // compileRoutes with the server compiler handed over, as a mount does.
 const compileRoutes = (
@@ -179,6 +180,178 @@ describe('urlPattern', () => {
     withoutUrlPattern(() => {
       assert.equal(urlPatternOf(url('/users/:id'))?.pathname, '/users/:id');
     });
+  });
+});
+
+describe('urlPattern string coercion', () => {
+  it('coerces to the pattern wrapped as urlPattern(...)', () => {
+    const declared = url('/users/:id(\\d+)', { query: ['sort', 'q'] });
+
+    assert.equal(String(declared), 'urlPattern(/users/:id(\\d+)?sort&q)');
+    assert.equal(`${declared}#`, 'urlPattern(/users/:id(\\d+)?sort&q)#');
+    assert.equal(
+      declared + '/edit',
+      'urlPattern(/users/:id(\\d+)?sort&q)/edit',
+    );
+    assert.equal(String(url('/users')), 'urlPattern(/users)');
+  });
+
+  it('stays a frozen plain declaration', () => {
+    const declared = url('/users/:id', { query: ['q'] });
+    const plain = { pathname: '/users/:id', query: ['q'] };
+
+    assert.ok(Object.isFrozen(declared));
+    assert.equal(Object.getPrototypeOf(declared), Object.prototype);
+    assert.deepEqual(Object.keys(declared), ['pathname', 'query']);
+    assert.deepEqual(declared, plain);
+    assert.deepEqual(Object.assign({}, declared), plain);
+    assert.equal(JSON.stringify(declared), JSON.stringify(plain));
+  });
+
+  it('clones as plain data that urlPatternOf does not recognise', () => {
+    const clone = structuredClone(url('/users/:id'));
+
+    assert.deepEqual(clone, { pathname: '/users/:id', query: [] });
+    assert.equal(String(clone), '[object Object]');
+    assert.equal(urlPatternOf(clone), null);
+    assert.equal(urlPatternOf(JSON.parse(JSON.stringify(url('/a')))), null);
+  });
+});
+
+describe('a coerced urlPattern() url used as a string url', () => {
+  const declarations = (): UrlPatternUrl[] => [
+    url('/users/:id'),
+    url('/users/:id(\\d+)'),
+    url('/users/:id', { query: ['sort', 'q'] }),
+    url('/users/:id(\\d+)', { query: ['sort', 'q'] }),
+  ];
+
+  const paths = ['/', '/users/1', '/users/1/edit', '/users/1/old'];
+
+  const bareRouter = (withPlugin: boolean): UIRouter => {
+    const router = new UIRouter();
+    router.plugin(servicesPlugin);
+    router.plugin(serverLocationPlugin);
+
+    if (withPlugin) router.plugin(urlPatternPlugin);
+    router.stateService.defaultErrorHandler(() => {});
+
+    return router;
+  };
+
+  it('still fails core registration without the plugin, naming the pattern', () => {
+    assert.throws(
+      () =>
+        bareRouter(false).stateRegistry.register({
+          name: 'user',
+          url: url('/users/:id', { query: ['q'] }),
+        }),
+      { message: "Invalid url 'urlPattern(/users/:id?q)' in state 'user'" },
+    );
+  });
+
+  it('throws the mixed-chain error for a concatenated child with the plugin', () => {
+    const user = { name: 'user', url: url('/users/:id(\\d+)') };
+    const router = bareRouter(true);
+    router.stateRegistry.register(user);
+
+    assert.throws(
+      () =>
+        router.stateRegistry.register({
+          name: 'user.edit',
+          url: user.url + '/edit',
+        }),
+      {
+        message:
+          "String url 'urlPattern(/users/:id(\\d+))/edit' can't extend URLPattern url '/users/:id(\\d+)'; declare the child with urlPattern()",
+      },
+    );
+  });
+
+  it('compiles on core but matches no path, with or without the plugin', () => {
+    for (const withPlugin of [false, true])
+      for (const declared of declarations()) {
+        const router = bareRouter(withPlugin);
+        router.stateRegistry.register({ name: 'top', url: declared + '/edit' });
+        router.stateRegistry.register({ name: 'app', url: '/app' });
+        router.stateRegistry.register({
+          name: 'app.edit',
+          url: declared + '/edit',
+        });
+
+        for (const path of paths)
+          assert.equal(
+            router.urlService.match({ path, search: {}, hash: '' }),
+            null,
+            `${String(declared)} matched ${path}`,
+          );
+      }
+  });
+
+  it('formats an href that shows the wrapper', () => {
+    const router = bareRouter(false);
+    router.stateRegistry.register({
+      name: 'top',
+      url: url('/users/:id') + '/edit',
+    });
+
+    assert.equal(
+      router.stateService.href('top', { id: '1' }),
+      'urlPattern(/users/1)/edit',
+    );
+  });
+
+  it('throws on the server compiler unless prefixed, then matches no path', () => {
+    for (const declared of declarations()) {
+      for (const routes of [
+        [{ name: 'top', url: declared + '/edit' }],
+        [
+          { name: 'app', url: '/app' },
+          { name: 'app.edit', url: declared + '/edit' },
+        ],
+      ]) {
+        const name = routes.at(-1)!.name;
+
+        assert.throws(() => compileRoutes(routes), {
+          message: `Route '${name}': url '${String(declared)}/edit' must start with '/' or '?'`,
+        });
+      }
+
+      const routes = compileRoutes([{ name: 'top', url: '/' + declared }]);
+
+      for (const path of paths) assert.equal(matchRoute(routes, path), null);
+    }
+  });
+
+  it('never matches as a redirect rule pattern', () => {
+    for (const declared of declarations()) {
+      const redirect = compileRedirects({
+        routes: [{ name: 'user', url: '/users/:id' }],
+        rules: [{ pattern: declared + '/old', to: 'user' }],
+      });
+
+      for (const path of paths) assert.equal(redirect(path), null);
+    }
+  });
+
+  it('registers a dead future state without the plugin', () => {
+    const router = bareRouter(false);
+    router.stateRegistry.register({ name: 'users.**', url: url('/users') });
+
+    for (const path of paths)
+      assert.equal(
+        router.urlService.match({ path, search: {}, hash: '' }),
+        null,
+      );
+  });
+
+  it('reads as the wrapper in a hand-built href, while href() formats', () => {
+    const user = { name: 'user', url: url('/users/:id') };
+    const router = bareRouter(true);
+    router.stateRegistry.register(user);
+
+    assert.equal(`<a href="${user.url}">`, '<a href="urlPattern(/users/:id)">');
+    assert.equal(router.stateService.href('user', { id: '1' }), '/users/1');
   });
 });
 

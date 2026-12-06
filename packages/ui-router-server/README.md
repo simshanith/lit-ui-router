@@ -354,6 +354,11 @@ installServerLocation(router, {
 router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 ```
 
+A `urlPattern()` url is typed `string` but is a frozen `{ pathname, query }` object at runtime.
+Coerced to a string, as in an error message, it reads `urlPattern(/users/:id?sort)`. That text is
+deliberately not a url: a string url built from it never matches the paths it reads as. Declare a
+child with its own `urlPattern()` instead of concatenating.
+
 The plugin imports only types from `@uirouter/core`, so it works with any framework built on it.
 Apply it before the first `urlPattern()` state registers, or core rejects that url. Applying it
 again to the same router returns the plugin already applied, so each module that registers such
