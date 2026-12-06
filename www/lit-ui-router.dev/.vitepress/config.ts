@@ -36,6 +36,7 @@ import typedocSidebarItemsJson from '../reference/lit-ui-router/typedoc-sidebar.
 import effectSidebarItemsJson from '../reference/lit-ui-router-effect/typedoc-sidebar.json' with { type: 'json' };
 import mobxSidebarItemsJson from '../reference/lit-ui-router-mobx/typedoc-sidebar.json' with { type: 'json' };
 import navigationSidebarItemsJson from '../reference/ui-router-navigation-location-plugin/typedoc-sidebar.json' with { type: 'json' };
+import navigationRollbackSidebarItemsJson from '../reference/ui-router-navigation-location-plugin/rollback/typedoc-sidebar.json' with { type: 'json' };
 import serverSidebarItemsJson from '../reference/ui-router-server/typedoc-sidebar.json' with { type: 'json' };
 import signalsSidebarItemsJson from '../reference/lit-ui-router-signals/typedoc-sidebar.json' with { type: 'json' };
 import ssrSidebarItemsJson from '../reference/lit-ui-router-ssr/typedoc-sidebar.json' with { type: 'json' };
@@ -63,6 +64,10 @@ const mobxSidebarItemsRaw = mobxSidebarItemsJson as DefaultTheme.SidebarItem[];
 // SAFETY: as for typedocSidebarItems
 const navigationSidebarItemsRaw =
   navigationSidebarItemsJson as DefaultTheme.SidebarItem[];
+
+// SAFETY: as for typedocSidebarItems
+const navigationRollbackSidebarItemsRaw =
+  navigationRollbackSidebarItemsJson as DefaultTheme.SidebarItem[];
 
 // SAFETY: as for typedocSidebarItems
 const signalsSidebarItemsRaw =
@@ -99,7 +104,16 @@ const effectSidebarItems = flattenGroups(effectSidebarItemsRaw);
 
 const mobxSidebarItems = flattenGroups(mobxSidebarItemsRaw);
 
-const navigationSidebarItems = flattenGroups(navigationSidebarItemsRaw);
+// The ./rollback entry is a second typedoc pass, nested so the root reference's URLs stay put.
+const navigationSidebarItems = [
+  ...flattenGroups(navigationSidebarItemsRaw),
+  {
+    text: 'ui-router-navigation-location-plugin/rollback',
+    link: '/reference/ui-router-navigation-location-plugin/rollback/',
+    collapsed: true,
+    items: flattenGroups(navigationRollbackSidebarItemsRaw),
+  },
+];
 
 const signalsSidebarItems = flattenGroups(signalsSidebarItemsRaw);
 
