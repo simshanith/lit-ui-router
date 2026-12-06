@@ -149,7 +149,11 @@ describe('urlPattern', () => {
     assert.throws(() => url('users'), /must start with '\/'/);
   });
 
-  it('rejects a query name that repeats a group or another query name', () => {
+  it('rejects a repeated group or query name', () => {
+    assert.throws(
+      () => url('/a/:id/b/:id'),
+      /URLPattern '\/a\/:id\/b\/:id': duplicate parameter name 'id'/,
+    );
     assert.throws(
       () => url('/a/:id', { query: ['id'] }),
       /URLPattern '\/a\/:id': duplicate parameter name 'id'/,

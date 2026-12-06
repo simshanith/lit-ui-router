@@ -270,20 +270,24 @@ export function urlPattern(
   const tokens = parsePathname(pathname);
   const query = [...(options.query ?? [])];
 
-  const names = new Set(
-    tokens.flatMap((token) => (token.kind === 'group' ? [token.name] : [])),
-  );
+  const names = new Set<string>();
+
+  const claim = (name: string): void => {
+    if (names.has(name))
+      throw new Error(
+        `URLPattern '${pathname}': duplicate parameter name '${name}'`,
+      );
+    names.add(name);
+  };
+
+  for (const token of tokens) if (token.kind === 'group') claim(token.name);
 
   for (const name of query) {
     if (!QUERY_NAME.test(name))
       throw new Error(`URLPattern '${pathname}': invalid query name '${name}'`);
 
     // A repeated id would let the query param overwrite the group's value.
-    if (names.has(name))
-      throw new Error(
-        `URLPattern '${pathname}': duplicate parameter name '${name}'`,
-      );
-    names.add(name);
+    claim(name);
   }
 
   const declaration: UrlPatternDeclaration = Object.freeze({
