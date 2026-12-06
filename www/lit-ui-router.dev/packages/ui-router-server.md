@@ -126,7 +126,7 @@ package's own esbuild probe:
 | `ui-router-server/url-pattern/client` | no; it plugs into the router you pass | ~2.0 KiB gzip            | match those urls in a client router with the platform `URLPattern`                     |
 | `ui-router-server/url-pattern/server` | no                                    | ~4.6 KiB gzip            | match those urls in a mount, on either strategy                                        |
 | `ui-router-server/prerender`          | only for a `simulate` mount           | ~6.3 KiB gzip            | which files and host rules does this mount table make, around your render              |
-| `ui-router-server/ssr`                | yes (optional peer)                   | ~1.1 KiB gzip            | when has a server router landed, and which of its resolves can the client adopt        |
+| `ui-router-server/ssr`                | yes (optional peer)                   | ~1.1 KiB gzip            | land a server router, reset it between paths, hand its resolves to the client          |
 | `ui-router-server/ssr/client`         | yes (optional peer)                   | ~0.7 KiB gzip            | let the client's boot transition adopt the resolves a server render drew               |
 
 The dependency-free tiers are a standalone port of core's matching subset,
@@ -169,7 +169,8 @@ Picking one:
 - **`/ssr`** — you render pages from a server router, with any renderer, and
   need each path's transition landed before you draw it, and its resolved
   values handed to the client's boot through `/ssr/client`.
-  [`settle(router, path)`](#settling-a-server-router), then
+  [`settle(router, path)`](#settling-a-server-router), with `resetRouter(router)`
+  before each path of a loop, then
   [`dehydrate` and `seed`](#handing-resolves-to-the-client).
 - **`/prerender`** — you want the mount table written out as a static site:
   a page per shell verdict from your render, a `_redirects` line per
@@ -1191,13 +1192,14 @@ url or a relative path, the path comes back as written.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { prerender } from 'ui-router-server/prerender';
-import { settle } from 'ui-router-server/ssr';
+import { resetRouter, settle } from 'ui-router-server/ssr';
 
 const result = await prerender({
   mounts,
   outDir: 'dist',
   paths: ['/', '/sheet/7B', '/legacy'],
   render: async (verdict, { path }) => {
+    resetRouter(router);
     await settle(router, path);
     return page(router);
   },

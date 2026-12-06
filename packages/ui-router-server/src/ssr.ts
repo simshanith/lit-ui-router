@@ -169,7 +169,7 @@ const landIgnoredRedirect = (
  * ```ts
  * import type { UIRouter } from '@uirouter/core';
  * import { installServerLocation } from 'ui-router-server/location';
- * import { settle } from 'ui-router-server/ssr';
+ * import { resetRouter, settle } from 'ui-router-server/ssr';
  *
  * declare const router: UIRouter;
  * declare const pages: Map<string, string>;
@@ -178,6 +178,7 @@ const landIgnoredRedirect = (
  * installServerLocation(router, { urlConfig: { strict: false } });
  *
  * for (const path of ['/', '/sheet/7B']) {
+ *   resetRouter(router);
  *   await settle(router, path);
  *   pages.set(path, render(router));
  * }
