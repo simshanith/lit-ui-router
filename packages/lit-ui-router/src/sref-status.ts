@@ -98,13 +98,19 @@ export class SrefTargets {
     this._router = router;
   }
 
-  /** (Re)builds the named target from `params`, the view's state and `router`. */
-  setExplicit(): void {
+  /**
+   * (Re)builds the named target from `params`, the view's state and `router`;
+   * `unseekable` builds as though a seek found no view.
+   */
+  setExplicit(unseekable = false): void {
     const { state, params = {} } = this.params;
     const options = this.options();
     // a seek that found no view lets core reject the name, as it always has
     this._waiting =
-      !!state && this.view !== null && unresolvableRelative(state, options);
+      !!state &&
+      !unseekable &&
+      this.view !== null &&
+      unresolvableRelative(state, options);
     this.explicit =
       state && this.router && !this._waiting
         ? this.router.stateService.target(state, params, options)

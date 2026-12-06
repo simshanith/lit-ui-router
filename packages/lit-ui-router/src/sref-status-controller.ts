@@ -273,7 +273,8 @@ export class SrefStatusController implements ReactiveController {
   retarget(params: SrefTargetParams): void {
     this.options = { router: this.options.router, ...params };
     this.targets.params = this.options;
-    this.setExplicit();
+    // unconnected outside a server render, core rejects a relative name with no base, as it always has
+    this.setExplicit(!this.connected && !this.scopedRouter());
     this.refresh();
   }
 
@@ -429,8 +430,8 @@ export class SrefStatusController implements ReactiveController {
    * replacement reaches this controller and the view may already know a
    * state for another router.
    */
-  private setExplicit(): void {
-    this.targets.setExplicit();
+  private setExplicit(unseekable = false): void {
+    this.targets.setExplicit(unseekable);
 
     if (!this.options.router || !this.connected || !this.targets.waiting) {
       return;
