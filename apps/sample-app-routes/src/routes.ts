@@ -8,6 +8,7 @@ import type {
   RedirectRule,
   RouteDeclaration,
 } from 'ui-router-server';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 
 import { stateTable } from './stateTable/index.ts';
 
@@ -37,7 +38,12 @@ export const redirects: (RedirectRule & { to: StateName })[] = [
 // default, requiresAuth) is deliberately absent — the server must not pick a
 // winner. If a rule ever needs hooks or resolves, flipping a mount to
 // 'simulate' is config, not code.
-const app: MountConfig = { routes, redirects, strategy: 'matcher' };
+const app: MountConfig = {
+  routes,
+  redirects,
+  strategy: 'matcher',
+  urlPattern: urlPatternCompiler,
+};
 
 // The not-found-spa exhibit: an honest-404 SPA. It is the flagship mount plus
 // one difference — the miss. Real routes and the root redirect earn a shell-200
@@ -63,6 +69,7 @@ const simulatedRoutingDemo: MountConfig = {
   routes,
   redirects,
   strategy: 'simulate',
+  urlPattern: urlPatternCompiler,
   otherwise: notFound,
   prewarm: 1,
 };

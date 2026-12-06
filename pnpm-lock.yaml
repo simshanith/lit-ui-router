@@ -1175,6 +1175,9 @@ importers:
       ui-router-otel:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-otel
+      ui-router-server:
+        specifier: catalog:workspace
+        version: link:../../packages/ui-router-server
     devDependencies:
       '@tools/lit-test-env':
         specifier: catalog:workspace

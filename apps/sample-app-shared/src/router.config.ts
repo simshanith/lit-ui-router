@@ -15,6 +15,7 @@ import {
   type NavigationLocationPluginOptions,
 } from 'ui-router-navigation-location-plugin';
 import { shellMounts } from 'sample-app-routes/shell-mounts';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
 import appStates from './app/main/states.js';
 import reqAuthHook from './app/global/requiresAuth.hook.js';
@@ -133,6 +134,8 @@ export function configureRouter(router = new UIRouterLit()) {
 
   router.plugin(DSRPlugin);
   router.plugin(StickyStatesPlugin);
+  // Before appStates registers: the messagePermalink url is a urlPattern().
+  router.plugin(urlPatternPlugin);
 
   const { stateService, stateRegistry, urlService } = router;
 
