@@ -376,7 +376,9 @@ const scenarioOf = (engine: EngineName): fc.Arbitrary<Scenario> =>
 interface Verdict {
   client: Settled;
   server: Settled;
-  trie: Settled | 'inexpressible';
+  trie: Settled;
+  // The scan over the routes the trie expresses, as route-trie.differential.test.ts compares.
+  expressed: Settled;
 }
 
 // Every verdict a table gives on one engine: the client plugin, the server scan and the trie.
@@ -385,13 +387,14 @@ const verdicts = (engine: EngineName, { spec, paths }: Scenario): Verdict[] =>
     const router = routerFor(spec, tableOf(spec));
     const routes = compile(spec);
     const trie = compileRouteTrie(routes);
+    const left = new Set(trie.inexpressible.map(({ route }) => route));
+    const expressed = routes.filter((route) => !left.has(route));
 
     return paths.map((path) => ({
       client: settle(() => coreMatch(router, path)),
       server: settle(() => matchRoute(routes, path)),
-      trie: trie.inexpressible.length
-        ? 'inexpressible'
-        : settle(() => trie.match(path)),
+      trie: settle(() => trie.match(path)),
+      expressed: settle(() => matchRoute(expressed, path)),
     }));
   });
 
@@ -436,8 +439,7 @@ describe('urlPattern over generated tables and paths', () => {
               `server '${path}'`,
             );
 
-            if (verdict.trie !== 'inexpressible')
-              assert.deepEqual(verdict.trie, verdict.client, `trie '${path}'`);
+            assert.deepEqual(verdict.trie, verdict.expressed, `trie '${path}'`);
           }
         }),
         runs,
@@ -654,6 +656,24 @@ describe('urlPattern where native and polyfill URLPattern differ', () => {
     ]);
     assert.deepEqual(slugVerdict('polyfill', '/by/a\\b'), [null, null]);
   });
+
+  it(
+    'formats no href through a backslash dot segment on the polyfill',
+    { todo: ISSUE },
+    () => {
+      // The polyfill reads '\' as '/', so '/a\..' resolves to '/'.
+      const dotted = (): RouteDeclaration[] => [
+        { name: 'dotted', url: urlPattern('/a\\\\..') },
+      ];
+
+      withEngine('polyfill', () => {
+        const router = routerFor(strict, dotted());
+        const [route] = compileTable(dotted(), strict.config);
+        assert.equal(router.stateService.href('dotted', {}), null);
+        assert.equal(formatRoute(route, {}), null);
+      });
+    },
+  );
 
   it(
     'matches a backslash on the polyfill as on native URLPattern',
