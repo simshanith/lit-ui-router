@@ -931,7 +931,8 @@ The three `url-pattern` entries can change in a minor release.
 A state can declare its url in [URLPattern](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API)
 pathname syntax. The client router and both server strategies then match it with the platform's
 `URLPattern`, so one engine decides on both sides and a server verdict can't drift from what the
-client renders. The work is split over three entries, and a bundle carries only the ones it
+client renders. For a walkthrough of declaring states and wiring both sides, see
+[URLPattern URLs](/guides/url-pattern). The work is split over three entries, and a bundle carries only the ones it
 imports:
 
 | Entry point                           | For                 | What it holds                                                                                                                                                                                                                    |
