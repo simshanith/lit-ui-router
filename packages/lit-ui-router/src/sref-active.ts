@@ -91,8 +91,8 @@ export abstract class SrefStatusDirective<
   /** bumped on each start, since a superseded transition can settle after its successor */
   private _transitionEpoch = 0;
 
-  /** the attribute this directive is bound in, for warnings */
-  private readonly attributeName: string;
+  /** the attribute this directive is bound in */
+  protected readonly attributeName: string;
 
   /**
    * @param directiveName the public function's name, for errors and warnings
@@ -547,23 +547,16 @@ export class SrefAriaCurrentDirective extends SrefStatusDirective<
   /** whether a status was ever written, so losing every target clears it */
   private _wrote = false;
 
-  /** the attribute this directive owns */
-  private readonly name: string;
-
   /** @internal */
   constructor(partInfo: PartInfo) {
     super(partInfo, 'srefAriaCurrent');
 
     // SAFETY: the base constructor throws unless this is an attribute part
-    const { name, strings } = partInfo as AttributePartInfo;
-
-    if (strings !== undefined) {
+    if ((partInfo as AttributePartInfo).strings !== undefined) {
       throw new Error(
         '`srefAriaCurrent()` must be the only expression in its attribute',
       );
     }
-
-    this.name = name;
   }
 
   /** @internal */
@@ -576,7 +569,7 @@ export class SrefAriaCurrentDirective extends SrefStatusDirective<
 
     // hydration commits no value, so lit skips a first `nothing`: a token served for another status would stand
     if (!this._wrote && value === nothing) {
-      this.element?.removeAttribute(this.name);
+      this.element?.removeAttribute(this.attributeName);
     }
 
     this._wrote = true;
