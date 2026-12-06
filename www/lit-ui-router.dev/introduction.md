@@ -1,6 +1,6 @@
 ---
 title: What is Lit UI Router?
-description: State-based client-side routing for Lit web components, built on @uirouter/core
+description: State-based routing for Lit web components, built on @uirouter/core
 type: concept
 ---
 

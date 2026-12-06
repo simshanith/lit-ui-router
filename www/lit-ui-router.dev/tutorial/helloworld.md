@@ -6,7 +6,7 @@ type: tutorial
 
 # Hello World
 
-Build a two-state `lit-ui-router` application (`hello` and `about`), each with its own URL, navigation links, and active-link highlighting.
+Build a `lit-ui-router` application with two "pages", `hello` and `about`. Each has its own URL, links navigate between them, and the active link is highlighted.
 
 ## Live Demo
 
@@ -151,7 +151,7 @@ We import the essential dependencies:
 
 ### Creating Components
 
-Each "page" is a function that returns a Lit HTML template:
+Each "page" is a function that returns a Lit `html` template:
 
 ```typescript
 () => html`<h3>Hello World!</h3>`;
@@ -211,7 +211,7 @@ class AppRoot extends LitElement {
 - **`<ui-view>`**: The viewport where routed components are rendered.
 
 ::: tip What is `sref`?
-`sref` stands for "State Reference" — it is similar to an `href` but references a state by name instead of a URL path.
+`sref` stands for "State Reference" — it's similar to an `href` but references a state by name instead of a URL path.
 :::
 
 ### Router Configuration
@@ -232,7 +232,7 @@ router.start();
 2. **Add plugins**: `hashLocationPlugin` enables hash-based URLs (`/#/hello`)
 3. **Trace transitions**: `router.trace.enable('TRANSITION')` logs each transition to the browser console, a cheap way to watch the router work
 4. **Register states**: Add each state to the registry
-5. **Set initial state**: Define where to navigate when the app loads with no URL
+5. **Set initial state**: Go to `hello` when the app first loads at the root URL (an empty path or `/`)
 6. **Start**: Begin listening for URL changes and processing state transitions
 
 ### Bootstrap

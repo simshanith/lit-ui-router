@@ -6,7 +6,7 @@ type: tutorial
 
 # Hello Galaxy
 
-Building on [Hello Solar System](./hellosolarsystem), this tutorial introduces **nested states** and **nested ui-views** through a ten-star catalog in a list/detail layout where the list stays visible, alongside a sibling state that renders a 3D astronaut.
+Building on [Hello Solar System](./hellosolarsystem), this tutorial introduces **nested states** and **nested ui-views**. We'll zoom out to the Milky Way and build a star catalog — ten real stars with spectral class, constellation, distance, and magnitude — in a list/detail layout where the list stays visible. A sibling state renders a 3D astronaut.
 
 ## Live Demo
 
@@ -209,7 +209,7 @@ ${uiSref('.star', { starId: star.id })}
 ${uiSref('galaxy.stars.star', { starId: star.id })}
 ```
 
-The `.` means "relative to the current state's context":
+The `.` means "relative to the current state's context". This is useful because:
 
 - It's shorter to write
 - If you rename an ancestor state, child references still work
@@ -251,7 +251,7 @@ const starState: LitStateDeclaration = {
 };
 ```
 
-Because the parent resolve is already loaded, the child resolve avoids fetching the catalog again and filters the inherited data directly.
+The parent's `stars` data is already loaded when the child resolve runs, so the child can filter or transform it instead of fetching the catalog again.
 
 Like Hello Solar System's `:planetId`, the `:starId` parameter is a string slug (`sirius`, `proxima-centauri`), so the resolve compares it to each star's `id` as is.
 
@@ -310,7 +310,7 @@ const astronautState: LitStateDeclaration = {
 
 Routed components and third-party web components compose naturally — `<model-viewer>` is just another custom element inside a Lit template.
 
-Instead of a top-level `import '@google/model-viewer'`, the state's `resolveFn` dynamically imports the library. Resolves can await code as well as data: `<model-viewer>` is registered on state activation, and the bundler splits the library into its own chunk fetched only when a user visits the astronaut state.
+Instead of a top-level `import '@google/model-viewer'`, the state's `resolveFn` dynamically imports the library. Resolves can await code, not just data: `<model-viewer>` is registered on state activation, and the bundler splits the (large) library into its own chunk fetched only when a user visits the astronaut state.
 
 ---
 

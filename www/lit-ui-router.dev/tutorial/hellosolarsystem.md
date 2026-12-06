@@ -6,7 +6,7 @@ type: tutorial
 
 # Hello Solar System
 
-Building on [Hello World](./helloworld), this tutorial introduces data fetching with **resolves** and **state parameters** through a list/detail tour of the solar system — the Sun, eight planets, and Pluto — with facts and CSS-gradient visuals.
+Building on [Hello World](./helloworld), this tutorial introduces data fetching with **resolves** and **state parameters** through a list/detail tour of the solar system — the Sun, all eight planets, and one beloved dwarf planet — with real facts and CSS-gradient planet visuals.
 
 ## Live Demo
 
@@ -253,7 +253,7 @@ class PlanetDetailComponent extends LitElement {
 }
 ```
 
-If the URL contains an unknown ID (such as `/planets/vulcan`), the resolve returns `undefined` and the component renders "Body not found" with a link back to the list.
+If the URL contains an unknown id (such as `/planets/vulcan`), the resolve returns `undefined` and the component renders "Body not found" with a link back to the list.
 
 ### Redirecting Numbered URLs
 
@@ -320,7 +320,7 @@ The complete source — including all ten solar bodies and the starfield styling
 
 ## URL Persistence
 
-The URL encodes the full application state:
+The URL contains all the state information:
 
 - `/#/planets` — The full list
 - `/#/planets/earth` — Earth's details
