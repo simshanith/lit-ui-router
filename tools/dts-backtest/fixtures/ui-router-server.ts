@@ -91,6 +91,7 @@ import {
   type MountConfig as MatcherMountConfig,
   type ServerRouter as MatcherServerRouter,
   type StateRoutes,
+  type UrlPatternCompiler,
   type Verdict as MatcherVerdict,
 } from 'ui-router-server/router/matcher';
 import { createHeadlessRouter, onceSettled } from 'ui-router-server/simulate';
@@ -947,6 +948,14 @@ export const sameRouterType: [
   AssignableTo<MatcherVerdict, Verdict>,
   AssignableTo<MountConfig, MatcherMountConfig>,
 ] = [true, true, true, true];
+
+// The router/matcher compiler slot takes the url-pattern/server compiler.
+export const matcherPatternCompiler: UrlPatternCompiler = urlPatternCompiler;
+
+export const matcherPatternMount: MatcherMountConfig = {
+  routes: [{ name: 'org', url: '/orgs/:org' }],
+  urlPattern: urlPatternCompiler,
+};
 
 export const matcherDiagnostics: MountDiagnostic[] = [
   ...diagnoseMatcherMounts(matcherOnlyRouter),

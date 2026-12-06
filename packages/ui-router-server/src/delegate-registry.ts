@@ -1,4 +1,4 @@
-// What each createServerRouter router delegates, shared by index.ts and the adapters; no package entry exports it.
+// What each createServerRouter router delegates, shared by server-router.ts and the adapters; no package entry exports it.
 
 import type { ServerRouter, Verdict } from './server-router.ts';
 

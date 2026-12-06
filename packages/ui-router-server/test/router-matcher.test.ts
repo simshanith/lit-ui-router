@@ -16,6 +16,8 @@ import {
   routeTrie,
 } from '../src/router-matcher.ts';
 import type { MountConfig } from '../src/router-matcher.ts';
+import { urlPatternCompiler } from '../src/url-pattern-server.ts';
+import { urlPattern } from '../src/url-pattern.ts';
 import { config, hitPaths, MISS, REDIRECTS } from './route-tables.ts';
 
 const app: MountConfig = {
@@ -182,6 +184,94 @@ describe('router/matcher createServerRouter', () => {
     assert.equal(diagnoseMounts(matcher).length, 1);
     assert.deepEqual(diagnoseRootMounts(matcher), diagnoseMounts(matcher));
     assert.deepEqual(diagnoseMounts(root), diagnoseRootMounts(root));
+  });
+});
+
+describe('router/matcher urlPattern mounts', () => {
+  const router = createServerRouter({
+    mounts: {
+      '/app': {
+        routes: [
+          { name: 'users', url: urlPattern('/users') },
+          {
+            name: 'users.detail',
+            url: urlPattern('/:id'),
+            params: { id: { type: 'int' } },
+          },
+          {
+            name: 'old',
+            url: urlPattern('/old/:id'),
+            redirectTo: 'users.detail',
+          },
+        ],
+        ignoreDiagnostics: ['bareBaseNotFound'],
+        urlPattern: urlPatternCompiler,
+      },
+    },
+  });
+
+  it('routes and redirects urlPattern() urls with the server compiler', async () => {
+    assert.deepEqual(await router.resolve('/app/users/7'), {
+      kind: 'shell',
+      mount: '/app',
+    });
+    assert.deepEqual(await router.resolve('/app/old/7'), {
+      kind: 'redirect',
+      mount: '/app',
+      location: '/app/users/7',
+      status: 302,
+    });
+    assert.deepEqual(await router.resolve('/app/users/abc'), {
+      kind: 'notFound',
+      mount: '/app',
+    });
+  });
+});
+
+describe('router/matcher abstract states', () => {
+  const routes: MountConfig['routes'] = [
+    { name: 'mission', url: '/mission', abstract: true },
+    { name: 'mission.log', url: '/log' },
+    { name: 'frame', abstract: true },
+  ];
+
+  const mountOf = (config: Partial<MountConfig>) => () =>
+    createServerRouter({
+      mounts: { '/app': { ...config, routes: config.routes ?? routes } },
+    });
+
+  it("prefixes the children's urls and leaves its own unmatched", async () => {
+    const router = mountOf({ ignoreDiagnostics: ['bareBaseNotFound'] })();
+
+    assert.deepEqual(await router.resolve('/app/mission/log'), {
+      kind: 'shell',
+      mount: '/app',
+    });
+    assert.deepEqual(await router.resolve('/app/mission'), {
+      kind: 'notFound',
+      mount: '/app',
+    });
+  });
+
+  it('rejects an abstract otherwise, delegating or response state', () => {
+    assert.throws(
+      mountOf({ otherwise: { state: 'frame' } }),
+      /otherwise state 'frame' must not be abstract/,
+    );
+    assert.throws(
+      mountOf({
+        routes: [{ name: 'cmd', url: '/cmd', abstract: true, delegate: 'x' }],
+      }),
+      /delegating state 'cmd' cannot be abstract/,
+    );
+    assert.throws(
+      mountOf({
+        routes: [
+          { name: 'feed', url: '/feed', abstract: true, response: true },
+        ],
+      }),
+      /response state 'feed' cannot be abstract/,
+    );
   });
 });
 

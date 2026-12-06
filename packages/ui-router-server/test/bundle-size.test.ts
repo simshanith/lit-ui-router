@@ -41,17 +41,23 @@ const matcherOnly = [
   },
 ];
 
-const ADAPTERS = ['fetch', 'connect', 'hono'] as const;
+// Each module a handler bundles beside router/matcher, as its entry label and dist file stem.
+const COMPANIONS = [
+  { label: 'fetch', stem: 'fetch' },
+  { label: 'connect', stem: 'connect' },
+  { label: 'hono', stem: 'hono' },
+  { label: 'url-pattern/server', stem: 'url-pattern-server' },
+] as const;
 
 const probeDir = mkdtempSync(path.join(tmpdir(), 'router-matcher-'));
 
 after(() => rmSync(probeDir, { recursive: true, force: true }));
 
 // One module importing both, as a handler does: no export of either may be shaken away.
-const combined = (file: string, adapter: (typeof ADAPTERS)[number]): string => {
+const combined = (file: string, stem: string): string => {
   const entry = path.join(
     probeDir,
-    `${basename(path.dirname(file))}-${adapter}.ts`,
+    `${basename(path.dirname(file))}-${stem}.ts`,
   );
 
   const imported = (target: string): string => JSON.stringify(target);
@@ -60,7 +66,7 @@ const combined = (file: string, adapter: (typeof ADAPTERS)[number]): string => {
     entry,
     [
       `export * from ${imported(file)};`,
-      `export * from ${imported(path.join(path.dirname(file), `${adapter}.js`))};`,
+      `export * from ${imported(path.join(path.dirname(file), `${stem}.js`))};`,
     ].join('\n'),
   );
 
@@ -113,7 +119,7 @@ for (const bundler of bundlers) {
       });
 
       const loop = inputs.filter((input) =>
-        /[/\\](prerender|index)\.js$/.test(input),
+        /[/\\](prerender|index|server-router)\.js$/.test(input),
       );
 
       assert.deepEqual(loop, [], 'ssr pulled in the prerender loop');
@@ -125,6 +131,8 @@ for (const bundler of bundlers) {
         'redirects',
         'simulate',
         'fetch',
+        'connect',
+        'hono',
         'matcher',
         'router/matcher',
       ]) {
@@ -170,15 +178,15 @@ for (const bundler of bundlers) {
       }
     });
 
-    // A single-file bundler inlines every import(), so nothing router/matcher or an adapter reaches may import core.
+    // A single-file bundler inlines every import(), so nothing router/matcher, an adapter or the url-pattern compiler reaches may import core.
     for (const { build, file } of matcherOnly) {
-      for (const adapter of [undefined, ...ADAPTERS]) {
-        const probe = adapter
-          ? `router/matcher + ${adapter}`
+      for (const companion of [undefined, ...COMPANIONS]) {
+        const probe = companion
+          ? `router/matcher + ${companion.label}`
           : 'router/matcher';
 
         it(`bundles ${probe} (${build}) into one chunk without @uirouter/core`, async () => {
-          const entry = adapter ? combined(file, adapter) : file;
+          const entry = companion ? combined(file, companion.stem) : file;
 
           const { chunks, inputs } = await bundleEntry(entry, bundler, {
             annotations: false,
