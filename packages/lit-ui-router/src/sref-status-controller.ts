@@ -266,6 +266,8 @@ export class SrefStatusController implements ReactiveController {
   retarget(params: SrefTargetParams): void {
     this.options = { router: this.options.router, ...params };
     this.targets.params = this.options;
+    // a server render has no view to resolve a relative name against
+    this.targets.awaitingContext = !!this.scopedRouter();
     this.targets.setExplicit();
     this.refresh();
   }
