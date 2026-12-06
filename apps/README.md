@@ -44,8 +44,8 @@ simulated REST fixtures in `public/` — is imported from `sample-app-shared`.
 
 ## Divergences from the upstream sample apps
 
-The feature set tracks the ui-router sample apps, with one deliberate
-addition: **404 handling**. The
+The feature set tracks the ui-router sample apps, with two deliberate
+additions. The first is **404 handling**. The
 [angularjs sample](https://github.com/ui-router/sample-app-angularjs) silently
 redirects unmatched URLs to `/welcome`; the
 [angular](https://github.com/ui-router/sample-app-angular) and
@@ -56,6 +56,14 @@ superseded when a URL matches a lazy-loaded future state's prefix but nothing
 inside the loaded module. See the
 [Unmatched URLs (404) guide](https://lit-ui-router.dev/guides/unmatched-urls)
 for the full pattern.
+
+The second is a **message permalink**, `/messages/:messageId`, which opens a
+message in whichever folder holds it. Its row in `sample-app-routes` is the one
+url declared with `urlPattern()` from `ui-router-server/url-pattern`, so the
+browser (through `urlPatternPlugin`) and the docs site's Worker (through
+`urlPatternCompiler` on each mount) match it with the same `URLPattern` engine.
+It sits under the url-less `app` state, so no url chain mixes the two syntaxes,
+and no upstream-derived state or url changes. No link points at it yet.
 
 ## Location plugin selection
 
