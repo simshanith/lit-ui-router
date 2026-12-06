@@ -284,8 +284,9 @@ Cloudflare `assets.html_handling` of `force-trailing-slash` maps to `{ pages: 'a
 
 A state can declare its url in [URLPattern](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API)
 pathname syntax, and the client router and both server strategies then match it with the
-platform's `URLPattern`, so one engine decides on both sides. The work is split over three
-entries, and a bundle carries only the ones it imports:
+platform's `URLPattern`, so one engine decides on both sides. For a walkthrough of declaring states
+and wiring both sides, see [URLPattern URLs](https://lit-ui-router.dev/guides/url-pattern). The
+work is split over three entries, and a bundle carries only the ones it imports:
 
 - `ui-router-server/url-pattern`: `urlPattern(input, { query })` declares a url as plain data and
   `urlPatternOf(url)` reads it back. No matching code.
@@ -353,6 +354,12 @@ installServerLocation(router, {
 });
 router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 ```
+
+The [Shared URLPattern Routes example](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls)
+runs one such table on both sides: a server answers each url with a 200, a 302 or a 404, and the
+client router renders it. Its
+[source](https://github.com/simshanith/lit-ui-router/tree/main/examples/urlpattern-shared-routes)
+is in `examples/urlpattern-shared-routes`.
 
 A `urlPattern()` url is typed `string` but is a frozen `{ pathname, query }` object at runtime.
 Coerced to a string, as in an error message, it reads `urlPattern(/users/:id?sort)`. That text is

@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.6.0 (2026-12-06)
+
+<!-- notes-through: 872ab9a1fc7cb470a36130c8274f99c243285dad -->
+
+### Features
+
+* **ui-router-registry:** infer params from a urlPattern() url's literal ([#2591](https://github.com/simshanith/lit-ui-router/issues/2591)) ([3b323cb](https://github.com/simshanith/lit-ui-router/commit/3b323cbcce2aa2846c4ed03fcf0b1170742c61a5)), references [#2274](https://github.com/simshanith/lit-ui-router/issues/2274) [#2577](https://github.com/simshanith/lit-ui-router/issues/2577)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.6.0/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.5.0...0.6.0/)
+
 ## 0.5.0 (2026-11-30)
 
 <!-- notes-through: 4b155c8f9b32163b0a65682720b7310b1f8a6eab -->

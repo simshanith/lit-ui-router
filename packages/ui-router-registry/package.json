@@ -1,6 +1,6 @@
 {
   "name": "ui-router-registry",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Typed state names and params for UI-Router: a types-only registry for @uirouter/core",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-registry",
   "bugs": {
@@ -54,7 +54,7 @@
     "generate:lineage-differential": "node test/lineage-differential.ts",
     "lint:oxlint": "oxlint .",
     "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
-    "typecheck:peer-floor": "floor-guard && floor-types-guard tsconfig.peer-floor.json && tsc -p tsconfig.peer-floor.json --noEmit",
+    "typecheck:peer-floor": "floor-guard && floor-types-guard tsconfig.peer-floor.json && tsc -p tsconfig.peer-floor.json --noEmit && floor-types-guard test-d/url-pattern/tsconfig.peer-floor.json && tsc -p test-d/url-pattern/tsconfig.peer-floor.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit && tsc -p test-d/tsconfig.json --noEmit && tsc -p test-d/routed-components/tsconfig.json --noEmit && tsc -p test-d/lineage-differential/tsconfig.json --noEmit && tsc -p test-d/url-pattern/tsconfig.json --noEmit && tsc -p test/tsconfig.json --noEmit"
   },
@@ -86,6 +86,7 @@
     "ui-router-effect": "catalog:workspace",
     "ui-router-mobx": "catalog:workspace",
     "ui-router-server": "catalog:workspace",
+    "ui-router-server-floor": "catalog:registry-floor",
     "ui-router-signals": "catalog:workspace"
   },
   "peerDependencies": {
