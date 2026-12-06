@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { createServerRouter, diagnoseMounts } from 'ui-router-server';
+import { urlPatternOf } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 
 import { mounts, routes } from '../src/routes.ts';
 import { shellMounts } from '../src/shellMounts.ts';
@@ -28,6 +30,7 @@ for (const mount of ['/app', '/app-mobx', '/app-effect', '/app-signals']) {
         '/mymessages/compose',
         '/mymessages/inbox',
         '/mymessages/inbox/5',
+        '/messages/5648b50bb5f3a0c45252f64a',
       ]) {
         assert.deepEqual(
           await router.resolve(`${mount}${path}`),
@@ -50,6 +53,9 @@ for (const mount of ['/app', '/app-mobx', '/app-effect', '/app-signals']) {
         '/welcomeextra',
         '/contacts/3/edit/extra',
         '/mymessages/inbox/5/extra',
+        '/messages',
+        '/messages/',
+        '/messages/5/extra',
       ]) {
         assert.deepEqual(
           await router.resolve(`${mount}${path}`),
@@ -187,6 +193,10 @@ describe('/simulated-routing verdicts (the simulate-strategy exhibit)', () => {
       kind: 'shell',
       mount: '/simulated-routing',
     });
+    assert.deepEqual(await router.resolve('/simulated-routing/messages/5'), {
+      kind: 'shell',
+      mount: '/simulated-routing',
+    });
     assert.deepEqual(await router.resolve('/simulated-routing/garbage'), {
       kind: 'shell',
       mount: '/simulated-routing',
@@ -220,6 +230,21 @@ describe('the shared state table', () => {
       assert.ok(root, `${future.name}: no '${name}' row`);
       assert.deepEqual(placement(future), placement(root), future.name);
     }
+  });
+});
+
+describe('the URLPattern state (messagePermalink)', () => {
+  it('declares a urlPattern() url, matched by every mount that serves the table', () => {
+    const row = routes.find((route) => route.name === 'messagePermalink');
+
+    assert.deepEqual(urlPatternOf(row?.url), {
+      pathname: '/messages/:messageId',
+      query: [],
+    });
+
+    for (const [base, config] of Object.entries(mounts))
+      if (config.routes.includes(row!))
+        assert.equal(config.urlPattern, urlPatternCompiler, base);
   });
 });
 

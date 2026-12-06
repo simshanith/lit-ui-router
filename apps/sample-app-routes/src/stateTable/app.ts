@@ -1,4 +1,5 @@
-// Dependency-free on its own `./state-table/app` subpath, like each module's table.
+// On its own `./state-table/app` subpath, like each module's table; its one import is urlPattern's data-only entry.
+import { urlPattern } from 'ui-router-server/url-pattern';
 
 /**
  * The eagerly registered states, plus a future state for each lazy module at
@@ -14,6 +15,12 @@ export const appTable = [
     parent: 'app',
     params: { attemptedPath: null },
     resolves: ['attemptedPath'],
+  },
+  // Not upstream: a folder-independent message link, matched by URLPattern on the client and the server.
+  {
+    name: 'messagePermalink',
+    parent: 'app',
+    url: urlPattern('/messages/:messageId'),
   },
   { name: 'contacts.**', parent: 'app', url: '/contacts' },
   { name: 'prefs.**', parent: 'app', url: '/prefs' },
