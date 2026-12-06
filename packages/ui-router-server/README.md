@@ -291,7 +291,8 @@ entries, and a bundle carries only the ones it imports:
   `urlPatternOf(url)` reads it back. No matching code.
 - `ui-router-server/url-pattern/client`: `urlPatternPlugin`, for a `@uirouter/core` router.
 - `ui-router-server/url-pattern/server`: `urlPatternCompiler`, for a mount's `urlPattern` option,
-  `compileRoutes(routes, config, { urlPattern })` and a `RedirectTable`.
+  `compileRoutes(routes, config, { urlPattern })`, a `RedirectTable` and
+  `installServerLocation(router, { urlPattern })`.
 
 ```ts check
 // states.ts: data only, shared by the client and the server
@@ -336,6 +337,23 @@ const server = createServerRouter({
 });
 ```
 
+```ts check
+// server render: the page router takes the same compiler
+import { servicesPlugin, UIRouter } from '@uirouter/core';
+import { installServerLocation } from 'ui-router-server/location';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+installServerLocation(router, {
+  url: '/users/42/',
+  urlConfig: { strict: false, trailingSlash: { pages: 'always' } },
+  urlPattern: urlPatternCompiler,
+});
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+```
+
 The plugin imports only types from `@uirouter/core`, so it works with any framework built on it.
 Apply it before the first `urlPattern()` state registers, or core rejects that url. Applying it
 again to the same router returns the plugin already applied, so each module that registers such
@@ -353,7 +371,9 @@ joins its parent's pathname, an abstract parent's included; a chain can't mix it
 in either direction. A future state (`name.**`) keeps a string url, which core widens with a
 wildcard; the states it loads can use `urlPattern()`. `href()` and redirect targets return `null`
 for values the pattern rejects. Apply the plugin before `applyUrlConfig`, so a trailing-slash
-policy formats these urls too.
+policy formats these urls too; applied after one, the plugin throws when it builds a url the
+policy respells. `installServerLocation(router, { urlPattern, urlConfig })` applies the plugin
+before the url config.
 
 `urlPattern()` returns `UrlPatternUrl<Pathname, Query>`, a `string` brand that keeps the literal
 pathname and query names it was given, so `url` stays assignable to core's `StateDeclaration` while

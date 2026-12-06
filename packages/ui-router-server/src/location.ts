@@ -17,6 +17,7 @@ import {
 } from '@uirouter/core';
 import type { LocationPlugin, UIRouter } from '@uirouter/core';
 
+import type { UrlPatternCompiler } from './redirects.ts';
 import { applyUrlConfig } from './url-config.ts';
 import type { RouterUrlConfig } from './url-config.ts';
 
@@ -106,10 +107,19 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
   baseHref?: string;
   /**
    * The url options the router compiles its urls with, applied through
-   * {@link url-config!applyUrlConfig | `applyUrlConfig`} before anything else,
-   * so a mount's `config` passes as is.
+   * {@link url-config!applyUrlConfig | `applyUrlConfig`} before the location
+   * plugin and after only {@link ServerLocationOptions.urlPattern | `urlPattern`}'s
+   * plugin, so a mount's `config` passes as is.
    */
   urlConfig?: RouterUrlConfig;
+  /**
+   * The compiler for {@link url-pattern!urlPattern | urlPattern} urls:
+   * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}.
+   * Its plugin is applied before
+   * {@link ServerLocationOptions.urlConfig | `urlConfig`}, so a
+   * `trailingSlash` policy formats these urls too.
+   */
+  urlPattern?: Pick<UrlPatternCompiler, 'plugin'>;
 }
 
 /**
@@ -130,7 +140,7 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  *
  * @typeParam T - the router type, returned unchanged
  * @param router - a freshly constructed router, with no location plugin yet
- * @param options - the request's url, the mount's shape, the url shape, and the url config
+ * @param options - the request's url, the mount's shape, the url shape, the url config, and the urlPattern compiler
  * @returns `router`, for chaining
  * @throws if `urlConfig` is given and a state with a url, or a `when()` url rule, is already registered; the router is left unchanged
  *
@@ -157,6 +167,29 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  * router.urlService.sync();
  * await settled;
  * ```
+ *
+ * @example
+ * States with {@link url-pattern!urlPattern | urlPattern} urls take the
+ * compiler a mount takes:
+ * ```ts
+ * import { servicesPlugin, UIRouter } from '@uirouter/core';
+ * import { installServerLocation } from 'ui-router-server/location';
+ * import { urlPattern } from 'ui-router-server/url-pattern';
+ * import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+ *
+ * const router = new UIRouter();
+ * router.plugin(servicesPlugin);
+ * installServerLocation(router, {
+ *   url: '/releases/lit-ui-router',
+ *   urlConfig: { strict: false, trailingSlash: { pages: 'always' } },
+ *   urlPattern: urlPatternCompiler,
+ * });
+ * router.stateRegistry.register({
+ *   name: 'release',
+ *   url: urlPattern('/releases/:pkg'),
+ * });
+ * router.stateService.href('release', { pkg: 'lit-ui-router' }); // '/releases/lit-ui-router/'
+ * ```
  */
 export const installServerLocation: <T extends UIRouter>(
   router: T,
@@ -165,7 +198,12 @@ export const installServerLocation: <T extends UIRouter>(
   router: T,
   options: ServerLocationOptions = {},
 ): T => {
-  // First, so the ordering guard throws before the plugin or url changes.
+  // With no config, applyUrlConfig only runs its ordering guard: first, so a throw leaves the router unchanged.
+  if (options.urlConfig) applyUrlConfig(router);
+
+  // Before the url config, whose url decorator then wraps the plugin's matchers too.
+  if (options.urlPattern) router.plugin(options.urlPattern.plugin);
+
   if (options.urlConfig) applyUrlConfig(router, options.urlConfig);
 
   router.plugin(serverLocationPlugin, { html5Mode: options.html5Mode });

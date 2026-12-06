@@ -271,7 +271,7 @@ Picking a tier:
   server, and want its `href()`s to be paths rather than `#` fragments, so a
   server render's links match what a
   [pushState](./location-plugins#html5-pushstate) client writes.
-  `installServerLocation(router, { url, baseHref, urlConfig })`.
+  `installServerLocation(router, { url, baseHref, urlConfig, html5Mode, urlPattern })`.
 - **`/url-config`** — you want the client router and the mounts to compile
   urls alike. `applyUrlConfig(router, config)` applies a mount's `config` to
   any `@uirouter/core` router before its states register; it imports no

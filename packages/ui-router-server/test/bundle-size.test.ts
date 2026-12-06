@@ -157,7 +157,15 @@ for (const bundler of bundlers) {
 
       for (const [label, own] of [
         ['url-pattern', ['url-pattern.js']],
-        ['url-pattern/client', ['url-pattern-client.js', 'url-pattern.js']],
+        [
+          'url-pattern/client',
+          [
+            'url-pattern-client.js',
+            'url-pattern.js',
+            'slash-policies.js',
+            'trailing-slash.js',
+          ],
+        ],
       ] as const) {
         const entry = entries.find((candidate) => candidate.label === label);
         assert.ok(entry, `expected a ${label} export`);
@@ -196,6 +204,8 @@ for (const bundler of bundlers) {
           'url-pattern-server.js',
           'url-pattern-client.js',
           'url-pattern.js',
+          'slash-policies.js',
+          'trailing-slash.js',
           'url-matcher.js',
           'regexp-slash.js',
         ]),
