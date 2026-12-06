@@ -218,6 +218,11 @@ export class AppRoot extends LitElement {
       padding-inline-start: 2em;
       columns: 2;
     }
+    ui-view a {
+      display: inline-block;
+      min-height: 24px;
+      padding-block: 3px;
+    }
   `;
 
   private readonly router = new UIRouterLit();
