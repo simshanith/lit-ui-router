@@ -590,6 +590,24 @@ describe('a sticky host read across prerendered paths', () => {
     expect(host.status.status).toBeUndefined();
     expect(host.status.router).toBe(router);
   });
+
+  it('leaves an explicit-router relative retarget unbuilt in a server render', async () => {
+    const router = await booksRouter();
+    const { bound } = new StickyHost(router);
+
+    withRouterSync(router, () => bound.retarget({ state: '.detail' }));
+
+    expect(withRouterSync(router, () => bound.status)).toBeUndefined();
+  });
+
+  it('throws on an explicit-router relative retarget outside a server render, as before', async () => {
+    const router = await booksRouter();
+    const { bound } = withRouterSync(router, () => new StickyHost(router));
+
+    expect(() => bound.retarget({ state: '.detail' })).toThrow(
+      "No reference point given for path '.detail'",
+    );
+  });
 });
 
 /** Runs `run` as a served `<ui-view>` for `state` would, marking `router` as lit-ui-router-ssr does. */
