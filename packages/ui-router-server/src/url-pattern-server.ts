@@ -37,7 +37,11 @@ import type {
   UrlMatcherCompilerConfig,
 } from './url-matcher.ts';
 import { urlPatternPlugin } from './url-pattern-client.ts';
-import { parsedUrlPattern, requireUrlPattern } from './url-pattern.ts';
+import {
+  hasDotSegment,
+  parsedUrlPattern,
+  requireUrlPattern,
+} from './url-pattern.ts';
 import type { ParsedUrlPattern } from './url-pattern.ts';
 
 const isString = (value: unknown): value is string => typeof value === 'string';
@@ -178,6 +182,8 @@ function compileUrlPattern(
 
     if (
       built === null ||
+      // A value that spells a dot segment would format a path meaning another value.
+      hasDotSegment(built.path) ||
       built.encodedPath.some((encoded) => !isString(encoded) || encoded === '')
     )
       return null;
