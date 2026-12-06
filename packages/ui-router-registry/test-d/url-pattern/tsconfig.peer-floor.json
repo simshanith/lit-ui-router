@@ -1,6 +1,6 @@
 {
-  // The same program against the oldest published ui-router-server with
-  // urlPattern() (the ui-router-server-floor alias), not the workspace copy.
+  // The same program with ui-router-server/url-pattern mapped onto the ui-router-server-floor
+  // alias, which pnpm links to the workspace copy while both sit at one version.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "paths": {
