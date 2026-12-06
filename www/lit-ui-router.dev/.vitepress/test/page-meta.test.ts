@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import { globSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import matter from '@11ty/gray-matter';
@@ -8,15 +9,12 @@ import MarkdownIt from 'markdown-it';
 import * as v from 'valibot';
 
 import { GUIDE_TOPICS, guideGroups } from '../../catalog/navigation.ts';
-import { GENERATED_PAGES, PageMeta } from '../page-meta.ts';
+import { PageMeta } from '../page-meta.ts';
+import { pageSources } from './page-sources.ts';
 
 const site = join(import.meta.dirname, '../..');
 
-const pages = globSync('**/*.md', {
-  cwd: site,
-  exclude: ['node_modules/**', 'dist/**', ...GENERATED_PAGES],
-})
-  .sort()
+const pages = pageSources(site)
   .map((path) => ({ path, ...matter(readFileSync(join(site, path), 'utf8')) }))
   // The home page is the one hand-written page without a type.
   .filter(({ data }) => data.layout !== 'home');
@@ -60,6 +58,30 @@ describe('page frontmatter', () => {
   it('finds the hand-written pages', () => {
     assert.ok(pages.some(({ path }) => path === 'introduction.md'));
     assert.ok(pages.every(({ path }) => path !== 'index.md'));
+  });
+
+  it('skips generated pages and build output at any depth, as VitePress does', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'page-sources-'));
+
+    const files = [
+      'introduction.md',
+      'guides/a-guide.md',
+      'dist/README.md',
+      'worker/dist/README.md',
+      'node_modules/pkg/README.md',
+      'examples/demo/node_modules/pkg/README.md',
+      'reference/lit-ui-router/index.md',
+    ];
+
+    for (const file of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), '# Page\n');
+    }
+
+    assert.deepEqual(pageSources(dir), [
+      'guides/a-guide.md',
+      'introduction.md',
+    ]);
   });
 
   it('gives every page a type, and a topic to guides only', () => {
