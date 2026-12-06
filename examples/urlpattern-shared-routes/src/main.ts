@@ -325,7 +325,7 @@ export class AppRoot extends LitElement {
 
     return html`
       <ui-router .uiRouter=${this.router} @click=${this.onClick}>
-        <h2>One route table, two routers</h2>
+        <h2>Route table shared across client and server</h2>
         <p>
           Each url goes to the server's fetch handler and to the client router.
           Both match it against the same <code>urlPattern()</code> states with
