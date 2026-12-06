@@ -273,7 +273,7 @@ Picking a tier:
   [pushState](./location-plugins#html5-pushstate) client writes.
   `installServerLocation(router, { url, baseHref, urlConfig, html5Mode, urlPattern })`.
 - **`/url-config`** — you want the client router and the mounts to compile
-  urls alike. `applyUrlConfig(router, config)` applies a mount's `config` to
+  URLs alike. `applyUrlConfig(router, config)` applies a mount's `config` to
   any `@uirouter/core` router before its states register; it imports no
   server code, so the client bundle can take it.
 
@@ -684,7 +684,7 @@ route like `{ name: 'sheet', url: '/sheet/:num' }` accepts any segment, so
 exists. The client boots, finds nothing, and renders its in-router
 [404 state](./unmatched-urls) under a URL the server vouched for: the
 [level-2 soft 404](#the-server-support-spectrum), reintroduced by the shape
-of the app's own url. Every `:id` route ships it by default.
+of the app's own URL. Every `:id` route ships it by default.
 
 When the ids are known at build time, narrow the param to them. An inline
 `{name:regexp}` placeholder replaces the default segment pattern:
@@ -705,7 +705,7 @@ each param's pattern in its own capture group. If ids can contain regex
 metacharacters, escape each one before joining.
 
 Matching is case-sensitive by default, so with cased ids `/sheet/2a` is now
-a 404 too. When the lowercase form should reach the canonical url, add a
+a 404 too. When the lowercase form should reach the canonical URL, add a
 case-insensitive redirect rule per id:
 
 ```ts
@@ -716,7 +716,7 @@ const redirects: RedirectRule[] = ids.map((num) => ({
 ```
 
 Rules run before route matching, so `/sheet/2a` 302s to `/sheet/2A`; the
-canonical url matches its own rule too, but a redirect that lands where it
+canonical URL matches its own rule too, but a redirect that lands where it
 started is a no-op, and it stays a shell.
 
 This only works for an id set the build can enumerate, and the narrowed
@@ -899,7 +899,7 @@ hand it to both the mount and
 [`applyUrlConfig`](/reference/ui-router-server/url-config/functions/applyUrlConfig)
 on the client router, which throws if a state's url already compiled. A
 static host that serves `<subpath>/index.html` by redirecting onto the
-slashed url makes that relaxation mandatory — see
+slashed URL makes that relaxation mandatory — see
 [static hosts add a trailing slash](/packages/lit-ui-router-ssr#static-hosts-add-a-trailing-slash).
 
 **The 404 UX is asymmetric — by design.** With the flagship pattern,
