@@ -56,8 +56,8 @@ catalogs:
       specifier: 1.0.0-rc.23
       version: 1.0.0-rc.23
     '@effect/sql-d1':
-      specifier: ~4.1.7
-      version: 4.1.7
+      specifier: ~4.2.0
+      version: 4.2.0
     '@iconify-json/lucide':
       specifier: ^1.2.164
       version: 1.2.164
@@ -209,8 +209,8 @@ catalogs:
       specifier: ^9.0.0
       version: 9.0.0
     effect:
-      specifier: ~4.1.7
-      version: 4.1.7
+      specifier: ~4.2.0
+      version: 4.2.0
     esbuild:
       specifier: ^0.28.2
       version: 0.28.2
@@ -881,7 +881,7 @@ importers:
         version: 6.1.2
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -1450,7 +1450,7 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
       effect-3:
         specifier: catalog:effect3-compat
         version: effect@3.22.4
@@ -2190,7 +2190,7 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
       effect-3:
         specifier: catalog:effect3-compat
         version: effect@3.22.4
@@ -2418,7 +2418,7 @@ importers:
         version: '@uirouter/core@6.0.8'
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -2842,13 +2842,13 @@ importers:
     dependencies:
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.1.7)
+        version: 1.0.0-rc.23(effect@4.2.0)
       '@distilled.cloud/core':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.1.7)
+        version: 1.0.0-rc.23(effect@4.2.0)
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -2962,7 +2962,7 @@ importers:
         version: 6.1.2
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
       hono:
         specifier: 'catalog:'
         version: 4.13.23
@@ -3424,7 +3424,7 @@ importers:
         version: 9.0.0
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
       oxfmt:
         specifier: 'catalog:'
         version: 0.81.0
@@ -3482,7 +3482,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -3915,10 +3915,10 @@ importers:
     dependencies:
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
-        version: 1.0.0-rc.23(effect@4.1.7)
+        version: 1.0.0-rc.23(effect@4.2.0)
       '@effect/sql-d1':
         specifier: 'catalog:'
-        version: 4.1.7(effect@4.1.7)
+        version: 4.2.0(effect@4.2.0)
       '@tools/cloudflare-api':
         specifier: catalog:workspace
         version: link:../../tools/cloudflare-api
@@ -3927,10 +3927,10 @@ importers:
         version: link:../../tools/release-ledger
       cloudflare-effect-tracer:
         specifier: 'catalog:'
-        version: 0.3.0(effect@4.1.7)
+        version: 0.3.0(effect@4.2.0)
       effect:
         specifier: 'catalog:'
-        version: 4.1.7
+        version: 4.2.0
       jose:
         specifier: 'catalog:'
         version: 6.2.19
@@ -4368,10 +4368,10 @@ packages:
   '@docsearch/sidepanel-js@4.7.1':
     resolution: {integrity: sha512-uyOKbC6rjHCZBVbLCSZVb1NDWzjbD27WqxTuRYnkTW717laEj2dX+W8Ho1fNHSyG4dqssIlPWlXdg+McGxxxxg==}
 
-  '@effect/sql-d1@4.1.7':
-    resolution: {integrity: sha512-qv+D3+xktP+7vVlUKnNiX5NQhyu0nPtyHgtl/C0xMPrdWodiOZUCtCa6ciY0bjLSTPF1ZUjJLRaGOXxGH0h4Tw==}
+  '@effect/sql-d1@4.2.0':
+    resolution: {integrity: sha512-qsmn9m34NF6hSIlYTxQMtKd7Fe4MD3BRx9vNZjTWXeokaZ2HPY+7ej5u14YfiB8sE2xU+l3R9qG93cbsoP4dYA==}
     peerDependencies:
-      effect: ^4.1.7
+      effect: ^4.2.0
 
   '@emnapi/core@1.11.2':
     resolution: {integrity: sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA==}
@@ -7994,6 +7994,9 @@ packages:
   effect@4.1.7:
     resolution: {integrity: sha512-8QUe2XO3auHF5r7+bfIDWxyXlLA0sso4Sia1QYP+vrYA7qb3sq1u2eJmhyXGmKc8yZ+TY2SNxPozeMdyKmWing==}
 
+  effect@4.2.0:
+    resolution: {integrity: sha512-F5lnrhVrAME4UWzeguo4Wi7PEKzWB9hLWa23FU1ZN5j3mY0EgJkLw0Oi+7Xu06IS+ek6Lyhop1lT3mN0+f6yvQ==}
+
   emoji-regex@10.6.0:
     resolution: {integrity: sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==}
 
@@ -11280,15 +11283,30 @@ snapshots:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.1.7)
       effect: 4.1.7
 
+  '@distilled.cloud/aws4signer@1.0.0-rc.23(effect@4.2.0)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.0)
+      effect: 4.2.0
+
   '@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.1.7)':
     dependencies:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.1.7)
       '@distilled.cloud/s3': 1.0.0-rc.23(effect@4.1.7)
       effect: 4.1.7
 
+  '@distilled.cloud/cloudflare@1.0.0-rc.23(effect@4.2.0)':
+    dependencies:
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.0)
+      '@distilled.cloud/s3': 1.0.0-rc.23(effect@4.2.0)
+      effect: 4.2.0
+
   '@distilled.cloud/core@1.0.0-rc.23(effect@4.1.7)':
     dependencies:
       effect: 4.1.7
+
+  '@distilled.cloud/core@1.0.0-rc.23(effect@4.2.0)':
+    dependencies:
+      effect: 4.2.0
 
   '@distilled.cloud/s3@1.0.0-rc.23(effect@4.1.7)':
     dependencies:
@@ -11296,16 +11314,22 @@ snapshots:
       '@distilled.cloud/core': 1.0.0-rc.23(effect@4.1.7)
       effect: 4.1.7
 
+  '@distilled.cloud/s3@1.0.0-rc.23(effect@4.2.0)':
+    dependencies:
+      '@distilled.cloud/aws4signer': 1.0.0-rc.23(effect@4.2.0)
+      '@distilled.cloud/core': 1.0.0-rc.23(effect@4.2.0)
+      effect: 4.2.0
+
   '@docsearch/css@4.7.1': {}
 
   '@docsearch/js@4.7.1': {}
 
   '@docsearch/sidepanel-js@4.7.1': {}
 
-  '@effect/sql-d1@4.1.7(effect@4.1.7)':
+  '@effect/sql-d1@4.2.0(effect@4.2.0)':
     dependencies:
       '@cloudflare/workers-types': 5.20261129.1
-      effect: 4.1.7
+      effect: 4.2.0
 
   '@emnapi/core@1.11.2':
     dependencies:
@@ -14036,9 +14060,9 @@ snapshots:
 
   clone@2.1.2: {}
 
-  cloudflare-effect-tracer@0.3.0(effect@4.1.7):
+  cloudflare-effect-tracer@0.3.0(effect@4.2.0):
     dependencies:
-      effect: 4.1.7
+      effect: 4.2.0
 
   cloudflare@5.2.0:
     dependencies:
@@ -14348,6 +14372,8 @@ snapshots:
       fast-check: 3.23.2
 
   effect@4.1.7: {}
+
+  effect@4.2.0: {}
 
   emoji-regex@10.6.0: {}
 
