@@ -27,6 +27,7 @@
 /guides/reactive-components lit-ui-router-effect,lit-ui-router-mobx
 /guides/reactive-components#router-discovery lit-ui-router-mobx
 /guides/server-route-matching#real-404s-per-mount ui-router-server
+/guides/url-pattern ui-router-server
 /images/lit-ui-router.svg lit-ui-router
 /packages/effect lit-ui-router-effect
 /packages/eslint-plugin eslint-plugin-lit-ui-router
