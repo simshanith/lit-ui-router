@@ -12,6 +12,7 @@
   "scripts": {
     "build:embeds": "node build-embeds.ts",
     "example:install:design-system-links": "npm ci --prefix design-system-links",
+    "example:install:effect-ui-interop": "npm ci --prefix effect-ui-interop",
     "example:install:features-tour": "npm ci --prefix features-tour",
     "example:install:hellogalaxy": "npm ci --prefix hellogalaxy",
     "example:install:hellogalaxy-effect": "npm ci --prefix hellogalaxy-effect",
@@ -35,6 +36,7 @@
     "lint:oxlint": "oxlint .",
     "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"*.test.ts\"",
     "typecheck:example:design-system-links": "tsc -p design-system-links",
+    "typecheck:example:effect-ui-interop": "tsc -p effect-ui-interop",
     "typecheck:example:features-tour": "tsc -p features-tour",
     "typecheck:example:hellogalaxy": "tsc -p hellogalaxy",
     "typecheck:example:hellogalaxy-effect": "tsc -p hellogalaxy-effect",
