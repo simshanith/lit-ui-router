@@ -180,6 +180,14 @@ describe.skipIf(!hasNavigationAPI)(
       await go('b');
       await go('c');
       const before = onCreateHooks();
+      // Hold the first traversal until the second one's navigate event, so it cannot finish first however slow the engine.
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      router.transitionService.onStart({ to: 'b' }, () => held);
+      let traversals = 0;
+      onTraverse(() => {
+        if (++traversals === 2) release();
+      });
 
       const first = window.navigation.back();
       await first.committed;
