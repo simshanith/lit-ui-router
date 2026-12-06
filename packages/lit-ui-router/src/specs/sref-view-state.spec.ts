@@ -1045,8 +1045,10 @@ const replacingProvider = (
   root: Element,
   initial: UIRouterLit,
 ): ReplacingProvider => {
-  const subscribers = new Set<
-    (value: UIRouterLit, unsubscribe: () => void) => void
+  // one unsubscribe per subscriber, handed out on every call, as @lit/context does
+  const subscribers = new Map<
+    (value: UIRouterLit, unsubscribe: () => void) => void,
+    () => void
   >();
 
   let current = initial;
@@ -1059,8 +1061,12 @@ const replacingProvider = (
     const { callback } = event;
 
     if (event.subscribe) {
-      subscribers.add(callback);
-      callback(current, () => subscribers.delete(callback));
+      const unsubscribe = (): void => {
+        subscribers.delete(callback);
+      };
+
+      subscribers.set(callback, unsubscribe);
+      callback(current, unsubscribe);
     } else {
       callback(current);
     }
@@ -1071,8 +1077,8 @@ const replacingProvider = (
       current = next;
 
       // each subscriber stays subscribed, as a @lit/context provider keeps it
-      for (const callback of [...subscribers]) {
-        callback(next, () => subscribers.delete(callback));
+      for (const [callback, unsubscribe] of [...subscribers]) {
+        callback(next, unsubscribe);
       }
     },
     requests: () => requests,
