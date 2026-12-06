@@ -69,7 +69,11 @@ test.describe('message permalink', () => {
   });
 
   test.describe('without a global URLPattern', () => {
+    let polyfill: string[] = [];
+
+    // Before authenticate(): its login visit can be the load that fetches the polyfill, since hash-mode visits share one document.
     test.beforeEach(async ({ page }) => {
+      polyfill = polyfillRequests(page);
       await page.addInitScript(() => {
         // SAFETY: deleting the WebIDL global is what an engine without URLPattern looks like to the app
         delete (globalThis as { URLPattern?: unknown }).URLPattern;
@@ -82,8 +86,6 @@ test.describe('message permalink', () => {
       page,
       visit,
     }) => {
-      const polyfill = polyfillRequests(page);
-
       await visit(`/messages/${MESSAGE_ID}`);
       await expect(page).toHaveURL(
         new RegExp(`/mymessages/travel/${MESSAGE_ID}`),
