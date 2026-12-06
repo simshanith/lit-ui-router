@@ -994,10 +994,11 @@ states can apply it.
 - **Subset:** what can also be formatted back into a url, since `URLPattern` only matches: literal
   text, `:name` groups and `:name(regexp)` groups, in `pathname` only. `urlPattern()` throws for a
   wildcard (`*`), an unnamed or `{}` group, a `?`, `*` or `+` modifier, a literal `.` or `..`
-  segment, and any other component.
+  segment, a literal `\`, and any other component.
 - **Canonical paths:** `URLPattern` rewrites a path before matching it: it resolves dot segments
   and percent-encodes characters such as a space. A path it would rewrite doesn't match, as it
-  doesn't match a string url, so the scan, the trie and the client agree on `/users/../about`.
+  doesn't match a string url, so the scan, the trie and the client agree on `/users/../about`. A
+  path with a raw `\` doesn't match either.
 - **Params:** a group's string goes through the state's declared param, so
   `params: { id: { type: 'int' } }` matches `/users/42` as `42` and doesn't match `/users/abc`. A
   group takes a regexp or a declared `type`, not both, and no default or array mode. Query params
@@ -1021,6 +1022,48 @@ states can apply it.
 Node 24, Deno, workerd and current browsers ship `URLPattern`. Node 22 and older browsers need
 [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill) loaded first; without a
 global `URLPattern`, registering or compiling a URLPattern state throws an error naming it.
+
+### Differences from string urls
+
+A param value is written the same way in both syntaxes, in a plain group (`:v`, or `{v}` in a
+string url) and in a regexp group (`:v(.*)`, or `{v:.*}`). `href()` and `formatRoute()` write it
+percent-encoded, and the client and the server match it back to the same value:
+
+| Value   | Written as |
+| ------- | ---------- |
+| `/`     | `%2F`      |
+| `~`     | `~`        |
+| `%`     | `%25`      |
+| a space | `%20`      |
+| `?`     | `%3F`      |
+| `#`     | `%23`      |
+| `+`     | `%2B`      |
+| `é`     | `%C3%A9`   |
+
+`@uirouter/angularjs` replaces the path type so that `/` is written `~2F` and `~` is written `~~`.
+Its `href()` writes those spellings in both syntaxes, while the server's `formatRoute()` still
+writes `%2F` and `~`.
+
+A string url's `{pkg}` matches an empty segment, and `href()` with an empty `pkg` builds
+`/releases//latest`. `:pkg` in a `urlPattern()` url doesn't match an empty segment, and `href()`
+with an empty value returns `null`.
+
+### Polyfill limits
+
+`urlpattern-polyfill` differs from the native engines in two ways that `urlPattern()` doesn't
+smooth over:
+
+- **Group regexps:** native engines compile a group's regexp with the `v` flag and the polyfill
+  with `u`. Under `v`, a `/` inside a character class must be escaped, so `:id([^/]+)` throws when
+  a native engine compiles it and works on the polyfill. `:id([^\/]+)` works on both.
+- **A leading `//`:** the polyfill reads a path that starts with `//` as a host name. `/:rest(.*)`
+  matches `//a` with `rest` as `/a` on a native engine, and doesn't match it on the polyfill.
+
+A backslash behaves the same on both. The polyfill reads a raw `\` as `/`, as the URL parser does
+for an http url, so `urlPattern()` throws for a literal `\` in a pattern, and a path with a raw
+`\` doesn't match, though a string url matches it. `href()` writes a backslash in a value as `%5C`,
+which matches on both, and returns `null` for a `raw` param type that would write it unescaped. Under `@uirouter/angularjs`, which
+matches decoded paths, a `\` in the path matches as `%5C` does.
 
 ## Settling a server router
 
