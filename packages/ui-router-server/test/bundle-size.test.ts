@@ -178,6 +178,30 @@ for (const bundler of bundlers) {
       }
     });
 
+    // The plugin rides along on purpose: urlPatternCompiler.plugin serves the simulate strategy (#2582).
+    it('bundles the url-pattern compiler from the declarations, the plugin and the matcher tier only', async () => {
+      const entry = entries.find(
+        (candidate) => candidate.label === 'url-pattern/server',
+      );
+
+      assert.ok(entry, 'expected a url-pattern/server export');
+
+      const { inputs } = await bundleEntry(entry.file, bundler, {
+        external: declared,
+      });
+
+      assert.deepEqual(
+        new Set(inputs.map((input) => input.split(/[/\\]/).pop())),
+        new Set([
+          'url-pattern-server.js',
+          'url-pattern-client.js',
+          'url-pattern.js',
+          'url-matcher.js',
+          'regexp-slash.js',
+        ]),
+      );
+    });
+
     // A single-file bundler inlines every import(), so nothing router/matcher, an adapter or the url-pattern compiler reaches may import core.
     for (const { build, file } of matcherOnly) {
       for (const companion of [undefined, ...COMPANIONS]) {
