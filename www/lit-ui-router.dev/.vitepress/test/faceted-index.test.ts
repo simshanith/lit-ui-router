@@ -75,7 +75,7 @@ describe('faceted-index pure logic', () => {
 
     assert.equal(counts.all, EXAMPLE_NAMES.length);
     assert.deepEqual(counts.values, [
-      { value: 'none', count: 12 },
+      { value: 'none', count: 13 },
       { value: 'mobx', count: 1 },
       { value: 'signals', count: 2 },
       { value: 'effect', count: 1 },

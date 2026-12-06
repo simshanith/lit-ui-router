@@ -14,6 +14,7 @@ export default {
     '**/coverage-effect3/**',
     '**/.turbo/**',
     '**/.cache/**',
+    '**/.parcel-cache/**',
     '**/.vitest/**',
     '**/.wrangler/**',
     '**/.claude/**',
