@@ -6,6 +6,14 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: 05e64b6bdfe4a4fe79e4350ea3c202abe3ffc53f -->
 
+### ⚠ BREAKING CHANGES
+
+* **ui-router-server:** a url param takes its config from the state whose url declares it, as
+  @uirouter/core does. A descendant that redeclares an ancestor's url param no longer overrides
+  it: under a parent `/:lang` that defaults to `en`, a child redeclaring `fr` formats as
+  `/en/docs`, where it was `/fr/docs`. Move the declaration to the state whose url has the
+  placeholder ([#2437](https://github.com/simshanith/lit-ui-router/issues/2437)).
+
 ### Features
 
 * **ui-router-server:** add a ui-router-server/router/matcher entry for single-file bundles ([#2407](https://github.com/simshanith/lit-ui-router/issues/2407)) ([e1a3e43](https://github.com/simshanith/lit-ui-router/commit/e1a3e437558755ef7be1e62413b1289ece4462de)), references [#2309](https://github.com/simshanith/lit-ui-router/issues/2309)
