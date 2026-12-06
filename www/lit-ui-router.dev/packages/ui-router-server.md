@@ -996,9 +996,9 @@ states can apply it.
   wildcard (`*`), an unnamed or `{}` group, a `?`, `*` or `+` modifier, a literal `.` or `..`
   segment, a literal `\`, and any other component.
 - **Canonical paths:** `URLPattern` rewrites a path before matching it: it resolves dot segments
-  and percent-encodes characters such as a space. A path it would rewrite, or one with a raw `\`,
-  doesn't match, as it
-  doesn't match a string url, so the scan, the trie and the client agree on `/users/../about`.
+  and percent-encodes characters such as a space. A path it would rewrite doesn't match, as it
+  doesn't match a string url, so the scan, the trie and the client agree on `/users/../about`. A
+  path with a raw `\` doesn't match either.
 - **Params:** a group's string goes through the state's declared param, so
   `params: { id: { type: 'int' } }` matches `/users/42` as `42` and doesn't match `/users/abc`. A
   group takes a regexp or a declared `type`, not both, and no default or array mode. Query params
@@ -1061,7 +1061,8 @@ smooth over:
 
 A backslash behaves the same on both. The polyfill reads a raw `\` as `/`, as the URL parser does
 for an http url, so `urlPattern()` throws for a literal `\` in a pattern, and a path with a raw
-`\` doesn't match. `href()` writes a backslash in a value as `%5C`, which matches on both. Under `@uirouter/angularjs`, which
+`\` doesn't match, though a string url matches it. `href()` writes a backslash in a value as `%5C`,
+which matches on both, and returns `null` for a `raw` param type that would write it unescaped. Under `@uirouter/angularjs`, which
 matches decoded paths, a `\` in the path matches as `%5C` does.
 
 ## Settling a server router

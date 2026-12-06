@@ -171,8 +171,8 @@ describe('urlPattern', () => {
     );
   });
 
-  it('keeps a trailing backslash out of the literal text', () => {
-    assert.equal(urlPatternOf(url('/a\\'))?.pathname, '/a\\');
+  it('rejects a trailing backslash, which escapes nothing', () => {
+    assert.throws(() => url('/a\\'), /a literal '\\' at index 2/);
   });
 
   it('declares without a global URLPattern', () => {

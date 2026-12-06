@@ -611,7 +611,7 @@ describe('urlPattern where native and polyfill URLPattern differ', () => {
   });
 
   it('rejects a literal backslash at declaration', () => {
-    for (const pathname of ['/a\\\\b', '/a\\\\..', '/:x/\\\\'])
+    for (const pathname of ['/a\\\\b', '/a\\\\..', '/:x/\\\\', '/a\\'])
       assert.throws(() => urlPattern(pathname), /a literal '\\'/, pathname);
 
     // An escape of another character, and a backslash in a group regexp, stay.

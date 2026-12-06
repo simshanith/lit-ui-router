@@ -15,8 +15,9 @@
  * `{}` groups, modifiers (`?`, `*`, `+`), literal `.` and `..` segments, a
  * literal `\` and every other component are rejected when declared. A path
  * the engine would rewrite before matching (dot segments, unencoded
- * characters, a raw `\`) never matches, as it never matches a string url;
- * `%5C` spells a backslash. A group takes a regexp or a declared param `type`,
+ * characters) never matches, as it never matches a string url. Unlike a
+ * string url, a path with a raw `\` never matches either; `%5C` spells a
+ * backslash. A group takes a regexp or a declared param `type`,
  * not both, and never a default or array mode. Query params are declared by
  * name, as ui-router's `?q&page`, and keep core's semantics.
  *
@@ -216,8 +217,8 @@ const parsePathname = (pathname: string): UrlPatternToken[] => {
     const char = pathname[index];
 
     if (char === '\\') {
-      // A literal '\' is a '/' to urlpattern-polyfill and to an http URL parser; native engines keep it.
-      if (pathname[index + 1] === '\\')
+      // A literal or trailing '\' is a '/' to urlpattern-polyfill and to an http URL parser; native engines keep it.
+      if (index + 1 === pathname.length || pathname[index + 1] === '\\')
         throw outsideSubset(pathname, "a literal '\\'", index);
       text += pathname[index + 1] ?? '';
       index += 2;
