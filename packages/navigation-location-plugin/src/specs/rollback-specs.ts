@@ -147,6 +147,42 @@ export function describeRollback(variant: Variant): void {
       expect(trail(probe!).at(-1)).toBe('*/probe/c');
     });
 
+    navigationIt(
+      'a back after a cancelled rollback traversal is not bounced',
+      async () => {
+        const traverseTo = window.navigation.traverseTo;
+        let superseded = false;
+
+        // Stands in for a traversal the browser cancels: it never lands and its promises reject.
+        window.navigation.traverseTo = function () {
+          const aborted = Promise.reject(
+            new DOMException('superseded', 'AbortError'),
+          );
+
+          superseded = true;
+          router().urlService.url('/probe/c', true);
+
+          return { committed: aborted, finished: aborted };
+        };
+
+        try {
+          router().urlService.url('/probe/locked', false);
+          await vi.waitFor(() => expect(superseded).toBe(true));
+          await settle(router());
+        } finally {
+          window.navigation.traverseTo = traverseTo;
+        }
+
+        expect(router().globals.current.name).toBe('c');
+
+        history.back();
+        await vi.waitFor(() => expect(router().globals.current.name).toBe('a'));
+        await settle(router());
+
+        expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/c']);
+      },
+    );
+
     // A guard that decides in microtasks lets the newer push commit before the traversal lands.
     for (const guardDelay of [10, 0]) {
       it(`a push during the rollback traversal wins over it (guards ${guardDelay} ms)`, async () => {

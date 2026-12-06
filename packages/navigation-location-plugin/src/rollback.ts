@@ -26,8 +26,8 @@ interface EntryTracker<Mark> {
   /** The current entry, or `undefined` when it can't be identified. */
   mark(): Mark | undefined;
   isCurrent(mark: Mark): boolean;
-  /** Starts a traversal to `mark`; `false` when it can't. */
-  traverseTo(mark: Mark): boolean;
+  /** Starts a traversal to `mark`; `false` when it can't. `onAbort` runs if a newer navigation cancels it. */
+  traverseTo(mark: Mark, onAbort: () => void): boolean;
   dispose(): void;
 }
 
@@ -150,26 +150,29 @@ function historyTracker(
   };
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason is untyped; only its name is read
-const ignoreAbort = (error: unknown): void => {
-  if (!(error instanceof Error && error.name === 'AbortError')) throw error;
-};
+const onAbortError =
+  (onAbort?: () => void) =>
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason is untyped; only its name is read
+  (error: unknown): void => {
+    if (!(error instanceof Error && error.name === 'AbortError')) throw error;
+    onAbort?.();
+  };
 
 // Navigation API: entries carry stable keys, so the entry to return to is named directly.
 function navigationTracker(navigation: Navigation): EntryTracker<string> {
   return {
     mark: () => navigation.currentEntry?.key,
     isCurrent: (mark) => navigation.currentEntry?.key === mark,
-    traverseTo(mark) {
+    traverseTo(mark, onAbort) {
       if (!navigation.entries().some((entry) => entry.key === mark)) {
         return false;
       }
 
       const { committed, finished } = navigation.traverseTo(mark);
 
-      // A navigation that supersedes the rollback aborts it; nothing else awaits these.
-      void committed?.catch(ignoreAbort);
-      void finished?.catch(ignoreAbort);
+      // A navigation that supersedes the rollback aborts it, and it never lands; nothing else awaits these.
+      void committed?.catch(onAbortError(onAbort));
+      void finished?.catch(onAbortError());
 
       return true;
     },
@@ -214,8 +217,18 @@ function wrapRouter<Mark>(
   let committed = tracker.mark();
   let rejected: Transition | undefined;
   let pending: { mark: Mark } | undefined;
+
   // A rollback traversal a newer navigation overtook, and the entry to return to if it lands at the next sync.
-  let stale: { mark: Mark; returnTo: Mark | undefined } | undefined;
+  let stale:
+    | { attempt: { mark: Mark }; mark: Mark; returnTo: Mark | undefined }
+    | undefined;
+
+  // A traversal the browser cancelled never lands, so neither its pending nor its overtaken record may outlive it.
+  const forget = (attempt: { mark: Mark }) => () => {
+    if (pending === attempt) pending = undefined;
+
+    if (stale?.attempt === attempt) stale = undefined;
+  };
 
   // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
   const stopWatching = router.transitionService.onError({}, (transition) => {
@@ -244,9 +257,10 @@ function wrapRouter<Mark>(
     }
 
     // Set before traversing: a navigation started from inside traverseTo() must not be swallowed.
-    pending = { mark: committed };
+    const attempt = { mark: committed };
+    pending = attempt;
 
-    if (!tracker.traverseTo(committed)) {
+    if (!tracker.traverseTo(committed, forget(attempt))) {
       pending = undefined;
       originalUpdate.call(this);
     }
@@ -269,14 +283,21 @@ function wrapRouter<Mark>(
       overtaken?.returnTo !== undefined &&
       tracker.isCurrent(overtaken.mark)
     ) {
-      pending = { mark: overtaken.returnTo };
+      const attempt = { mark: overtaken.returnTo };
+      pending = attempt;
 
-      if (tracker.traverseTo(overtaken.returnTo)) return;
+      if (tracker.traverseTo(overtaken.returnTo, forget(attempt))) return;
 
       pending = undefined;
     }
 
-    if (pending) stale = { mark: pending.mark, returnTo: tracker.mark() };
+    if (pending) {
+      stale = {
+        attempt: pending,
+        mark: pending.mark,
+        returnTo: tracker.mark(),
+      };
+    }
 
     pending = undefined;
     originalSync.call(this, event);
