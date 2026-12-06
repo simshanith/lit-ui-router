@@ -2,6 +2,28 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.20.4 (2026-12-06)
+
+<!-- notes-through: f3b84cd9c66a1051035851c19c74f04ba8f0d1bf -->
+
+### Bug Fixes
+
+* **lit-ui-router:** keep link status on the router's state when transitions settle out of order ([#2498](https://github.com/simshanith/lit-ui-router/issues/2498)) ([4d6680b](https://github.com/simshanith/lit-ui-router/commit/4d6680b8ffbe9da4db3694c9318be831be7435c9)), closes [#2492](https://github.com/simshanith/lit-ui-router/issues/2492)
+* **lit-ui-router:** keep srefActiveClass hearing a child link that re-targets while cache() holds it ([#2500](https://github.com/simshanith/lit-ui-router/issues/2500)) ([e9417fb](https://github.com/simshanith/lit-ui-router/commit/e9417fbf6275b390972c6fe1fc0785739b93c5a5))
+* **lit-ui-router:** keep uiSrefActive following the router after cache() swaps it back in ([#2496](https://github.com/simshanith/lit-ui-router/issues/2496)) ([103b412](https://github.com/simshanith/lit-ui-router/commit/103b4125dfe62ff214e2a3cb3d9012113d03a958))
+* **lit-ui-router:** resolve relative sref names against the view that renders them ([#2561](https://github.com/simshanith/lit-ui-router/issues/2561)) ([879c977](https://github.com/simshanith/lit-ui-router/commit/879c9773b1fcef9d6ab64cffc25b520a9acda9e4))
+* **lit-ui-router:** serve the status a router-discovering SrefStatusController hydrates with ([#2545](https://github.com/simshanith/lit-ui-router/issues/2545)) ([3d2e696](https://github.com/simshanith/lit-ui-router/commit/3d2e696e91bf0743c5024f9b894429a1f0724515))
+* **lit-ui-router:** stop ui-view re-requesting the router when a ContextProvider replaces it ([#2564](https://github.com/simshanith/lit-ui-router/issues/2564)) ([2f4933f](https://github.com/simshanith/lit-ui-router/commit/2f4933f1c13b6af211f902203bb83888e53ac1bf))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-registry:** infer params from a urlPattern() url's literal ([#2591](https://github.com/simshanith/lit-ui-router/pull/2591))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.20.4/) · [Diff from 1.20.3](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.20.3...1.20.4/)
+
 ## 1.20.3 (2026-12-03)
 
 <!-- notes-through: c088250d5d201888e28e1d5da68dee539ffae7fa -->
