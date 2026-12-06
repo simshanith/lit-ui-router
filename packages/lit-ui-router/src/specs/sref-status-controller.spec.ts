@@ -10,6 +10,7 @@ import {
   SrefStatusControllerOptions,
 } from '../sref-status-controller.js';
 import { srefHref } from '../sref-href.js';
+import { withRouterSync } from '../context.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
 import { UIRouterLit } from '../core.js';
@@ -581,6 +582,17 @@ describe('SrefStatusController', () => {
     });
   });
 
+  describe('a relative name without a base', () => {
+    it('throws on connect outside any `<ui-view>`, as core does', async () => {
+      const uiRouter = await mountRouter();
+      const routed = document.createElement('test-sref-status-relative');
+
+      expect(() => uiRouter.appendChild(routed)).toThrow(
+        "No reference point given for path '.detail'",
+      );
+    });
+  });
+
   describe('container mode', () => {
     it('watches the srefHref links in the host template', async () => {
       const uiRouter = await mountRouter();
@@ -845,6 +857,42 @@ describe('SrefStatusController', () => {
       expect(wrapper.querySelector('test-sref-status-link')).toBe(link);
       expect(link.status.exact).toBe(true);
       expect(anchor(link).classList.contains('active')).toBe(true);
+    });
+  });
+
+  describe('outside a connection', () => {
+    it('leaves the first refresh to render after a status read before connect', async () => {
+      const host = document.createElement('test-sref-status-plain');
+
+      expect(host.status.active).toBe(false);
+      expect(host.updates).toBe(0);
+
+      (await mountRouter()).appendChild(host);
+
+      expect(host.updates).toBe(1);
+    });
+
+    it('stays inert on a connected host with no <ui-router>, even inside withRouterSync', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        router.start();
+        await goTo('users');
+        const host = document.createElement('test-sref-status-link');
+
+        withRouterSync(router, () => {
+          container.appendChild(host);
+          expect(host.status.router).toBeUndefined();
+          expect(host.status.active).toBe(false);
+        });
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        await waitForUpdate(host);
+        expect(host.status.router).toBeUndefined();
+        expect(anchor(host).classList.contains('active')).toBe(false);
+      } finally {
+        warn.mockRestore();
+      }
     });
   });
 });

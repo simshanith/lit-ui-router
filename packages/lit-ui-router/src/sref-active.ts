@@ -140,10 +140,8 @@ export abstract class SrefStatusDirective<
     const router = getScopedRouter();
 
     if (!router) return this.status;
-    this.targets.router = router;
     this.targets.params = params;
-    this.targets.setExplicit();
-    this.status = this.targets.status();
+    this.status = this.targets.scopedStatus(router);
 
     return this.status;
   }
@@ -160,8 +158,8 @@ export abstract class SrefStatusDirective<
       setTimeout(() => {
         this.firstUpdated();
       }, 0);
-    } else if (this.uiRouter) {
-      // a re-render may name a different state
+    } else if (this.uiRouter && this._firstUpdated) {
+      // a re-render may name a different state; before the (re)seek, the status in hand stands
       this.targets.setExplicit();
       this.refresh();
 
@@ -191,8 +189,8 @@ export abstract class SrefStatusDirective<
     }
 
     this.parentView = UiView.seekParentView(element);
-    this.targets.router = this.uiRouter;
-    this.targets.relative = this.parentView?.viewContext?.name;
+    this.targets.connect(this.parentView, element, this.onViewKnown);
+    this.targets.attach(this.uiRouter);
     this.targets.setExplicit();
 
     // listened for in named mode too: a re-render may drop the name
@@ -256,9 +254,16 @@ export abstract class SrefStatusDirective<
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unwatch();
     this.uiRouter = router;
-    this.targets.router = router;
-    this.targets.rebuild();
+    this.targets.attach(router);
+    this.targets.rebuild(true);
     this.watch(router);
+    this.refresh();
+  };
+
+  /** The enclosing view learned its state: build the name that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this.targets.waiting) return;
+    this.targets.setExplicit();
     this.refresh();
   };
 
@@ -323,6 +328,7 @@ export abstract class SrefStatusDirective<
   /** @internal */
   disconnected(): void {
     this.unwatch();
+    this.targets.connect(undefined);
     this.stopListeningForLinks();
     this._deregister.forEach((deregister) => deregister());
     this._deregister = [];

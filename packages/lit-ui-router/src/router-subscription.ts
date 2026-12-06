@@ -1,7 +1,8 @@
 // The subscribe half of the router context: a provider's provisional router, and the one upgrade it may make.
 import { isFunction } from '@uirouter/core';
 
-import { isRouterContextRequest, requestRouter } from './context.js';
+import { isContextRequest, requestRouter, routerContext } from './context.js';
+import type { ContextType, RouterContext, UnknownContext } from './context.js';
 import type { UIRouterLit } from './core.js';
 import { uiRouterContextEventName } from './events.js';
 import type { UiRouterContextEvent } from './events.js';
@@ -10,34 +11,36 @@ import { noUnsubscribe } from './no-unsubscribe.js';
 export { noUnsubscribe };
 
 /** One kept `subscribe: true` request: its callback, and the unsubscribe it was handed. */
-interface RouterSubscriber {
-  callback: (router: UIRouterLit, unsubscribe: () => void) => void;
+interface ContextSubscriber<V> {
+  callback: (value: V, unsubscribe: () => void) => void;
   unsubscribe: () => void;
 }
 
 /**
- * The `subscribe: true` requests a provider answered while its router was
- * provisional, each owed the router that replaces it.
+ * The `subscribe: true` requests a provider answered while its value was
+ * provisional, each owed the value that settles it.
  *
  * @internal
  */
-export class RouterSubscribers {
-  private readonly pending = new Set<RouterSubscriber>();
+export class ContextSubscribers<T extends UnknownContext> {
+  private readonly pending = new Set<ContextSubscriber<ContextType<T>>>();
 
   /** Counts deliveries, so one overtaken from inside a subscriber can tell. */
   private deliveries = 0;
 
+  constructor(private readonly key: T) {}
+
   /**
-   * Answers a router `context-request`. A subscriber is kept, with an
+   * Answers a `context-request` for the key. A subscriber is kept, with an
    * unsubscribe that drops it, only while `provisional`; otherwise it gets
    * {@link noUnsubscribe}.
    */
   answer(
     event: Event,
-    router: UIRouterLit | undefined,
+    value: ContextType<T> | undefined,
     provisional: boolean,
   ): void {
-    if (!router || !isRouterContextRequest(event)) {
+    if (value === undefined || !isContextRequest(event, this.key)) {
       return;
     }
 
@@ -46,34 +49,34 @@ export class RouterSubscribers {
     const { callback, subscribe } = event;
 
     if (!subscribe) {
-      return callback(router);
+      return callback(value);
     }
 
     if (!provisional) {
-      return callback(router, noUnsubscribe);
+      return callback(value, noUnsubscribe);
     }
 
-    const subscriber: RouterSubscriber = {
+    const subscriber: ContextSubscriber<ContextType<T>> = {
       callback,
       unsubscribe: () => this.pending.delete(subscriber),
     };
 
     this.pending.add(subscriber);
-    callback(router, subscriber.unsubscribe);
+    callback(value, subscriber.unsubscribe);
   }
 
   /**
-   * Hands every kept subscriber `router`.
+   * Hands every kept subscriber `value`.
    *
    * By default that is the last call: each subscriber is forgotten and gets
-   * {@link noUnsubscribe}. With `keep`, for a provider whose own router may
+   * {@link noUnsubscribe}. With `keep`, for a provider whose own value may
    * be replaced again, each stays subscribed and keeps its unsubscribe.
    *
-   * A subscriber that throws does not keep the router from the others; its
+   * A subscriber that throws does not keep the value from the others; its
    * error goes to {@link reportFailures} once all have it. One that starts
-   * another delivery ends this one: the newer router has reached the rest.
+   * another delivery ends this one: the newer value has reached the rest.
    */
-  deliver(router: UIRouterLit, keep = false): void {
+  deliver(value: ContextType<T>, keep = false): void {
     const failures: unknown[] = [];
     const delivery = ++this.deliveries;
 
@@ -93,7 +96,7 @@ export class RouterSubscribers {
 
       try {
         subscriber.callback(
-          router,
+          value,
           keep ? subscriber.unsubscribe : noUnsubscribe,
         );
       } catch (thrown) {
@@ -102,6 +105,18 @@ export class RouterSubscribers {
     }
 
     reportFailures(failures);
+  }
+}
+
+/**
+ * {@link ContextSubscribers} for the router: the requests a provider answered
+ * with a placeholder router, each owed the router that replaces it.
+ *
+ * @internal
+ */
+export class RouterSubscribers extends ContextSubscribers<RouterContext> {
+  constructor() {
+    super(routerContext);
   }
 }
 
@@ -123,7 +138,7 @@ const reportFailures = (failures: unknown[]): void => {
 
   throw failures.length === 1
     ? failures[0]
-    : new AggregateError(failures, 'router upgrade subscribers threw');
+    : new AggregateError(failures, 'context subscribers threw');
 };
 
 /**

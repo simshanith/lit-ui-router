@@ -48,6 +48,11 @@ updates:
       # typedoc and vitepress-plugin-llms pin markdown-it 14; md-content-mapper moves with them
       - dependency-name: 'markdown-it'
         update-types: ['version-update:semver-major']
+      # distilled peers effect ~4.1.7, so effect and @effect/sql-d1 minors wait for a distilled release that admits them
+      - dependency-name: 'effect'
+        update-types: ['version-update:semver-minor']
+      - dependency-name: '@effect/sql-d1'
+        update-types: ['version-update:semver-minor']
     commit-message:
       prefix: 'chore'
       include: 'scope'

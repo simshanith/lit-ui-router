@@ -51,7 +51,12 @@ import {
   isContextRequest,
   parentUiViewContext,
 } from './context.js';
-import { RouterSubscribers, subscribeRouter } from './router-subscription.js';
+import {
+  ContextSubscribers,
+  RouterSubscribers,
+  subscribeRouter,
+} from './router-subscription.js';
+import { viewStateContext } from './view-state.js';
 import { setViewHost } from './view-rendered.js';
 
 /** @internal */
@@ -359,6 +364,7 @@ export class UiView extends LitElement {
     }
 
     this.requestUpdate();
+    this.pushViewState();
   }
 
   @state()
@@ -435,6 +441,33 @@ export class UiView extends LitElement {
     event.callback(this, event.subscribe ? noParentViewUnsubscribe : undefined);
   };
 
+  /** Requests made while this view did not know its state, owed one call once it does. */
+  private readonly stateSubscribers = new ContextSubscribers(viewStateContext);
+
+  /** Open adoptions: a registration can adopt again before the outer one returns. */
+  private adopting = 0;
+
+  /** Whether this view renders a state; a placeholder router never gives it one. */
+  private knowsState(): boolean {
+    return !!this.viewContext;
+  }
+
+  /** Answers a `context-request` for the view state with itself. */
+  private readonly onViewStateRequest = (event: Event) => {
+    if (!isContextRequest(event, viewStateContext) || this.passesOn(event)) {
+      return;
+    }
+
+    this.stateSubscribers.answer(event, this, !this.knowsState());
+  };
+
+  /** Tells the hosts that met this view before it knew its state; an adoption tells them after its router. */
+  private pushViewState(): void {
+    if (!this.adopting && this.knowsState()) {
+      this.stateSubscribers.deliver(this);
+    }
+  }
+
   /** @internal */
   connectedCallback(): void {
     super.connectedCallback();
@@ -448,6 +481,7 @@ export class UiView extends LitElement {
       contextRequestEventName,
       this.onParentViewContextRequest,
     );
+    this.addEventListener(contextRequestEventName, this.onViewStateRequest);
     const held = !!this.uiRouter;
     this.setupUiView();
 
@@ -697,13 +731,24 @@ export class UiView extends LitElement {
 
   /** Moves this view's registration to `router`, and hands it to the subscribers this view answered. */
   private register(router: UIRouterLit): void {
-    this.deregisterAll();
-    this.uiRouter = router;
+    let stood = false;
+
+    this.adopting++;
+
+    try {
+      this.deregisterAll();
+      this.uiRouter = router;
+      stood = this.setupUiView();
+    } finally {
+      this.adopting--;
+    }
 
     // An overtaken registration leaves delivery to the one that overtook it.
-    if (this.setupUiView()) {
+    if (stood) {
       this.routerSubscribers.deliver(router, this.followsProvider);
     }
+
+    this.pushViewState();
   }
 
   private deregisterAll(): void {
@@ -965,6 +1010,7 @@ export class UiView extends LitElement {
       contextRequestEventName,
       this.onParentViewContextRequest,
     );
+    this.removeEventListener(contextRequestEventName, this.onViewStateRequest);
 
     this.setupCount++;
     this.attached = false;
