@@ -4,6 +4,7 @@
 import {
   type Probe,
   createProbe,
+  memoryVariant,
   pushStateVariant,
   settle,
   trail,
@@ -38,5 +39,19 @@ describe(`${pushStateVariant.name} without the Navigation API`, () => {
       '/probe/a',
       '*/probe/a',
     ]);
+  });
+});
+
+describe(`${memoryVariant.name} with the Navigation API`, () => {
+  it('resolves no strategy', async () => {
+    const probe = await createProbe(memoryVariant);
+
+    try {
+      expect(probe.router.getPlugin('locationRollback')).toMatchObject({
+        strategy: 'none',
+      });
+    } finally {
+      probe.dispose();
+    }
   });
 });
