@@ -147,39 +147,43 @@ export function describeRollback(variant: Variant): void {
       expect(trail(probe!).at(-1)).toBe('*/probe/c');
     });
 
-    it('a push during the rollback traversal wins over it', async () => {
-      const go = history.go;
-      const traverseTo = window.navigation.traverseTo;
-      let superseded = false;
+    // A guard that decides in microtasks lets the newer push commit before the traversal lands.
+    for (const guardDelay of [10, 0]) {
+      it(`a push during the rollback traversal wins over it (guards ${guardDelay} ms)`, async () => {
+        const go = history.go;
+        const traverseTo = window.navigation.traverseTo;
+        let superseded = false;
+        probe!.guardDelay = guardDelay;
 
-      const supersede = () => {
-        superseded = true;
-        router().urlService.url('/probe/c', false);
-      };
+        const supersede = () => {
+          superseded = true;
+          router().urlService.url('/probe/c', false);
+        };
 
-      history.go = function (delta) {
-        go.call(this, delta);
-        supersede();
-      };
+        history.go = function (delta) {
+          go.call(this, delta);
+          supersede();
+        };
 
-      window.navigation.traverseTo = function (key, options) {
-        const result = traverseTo.call(this, key, options);
-        supersede();
+        window.navigation.traverseTo = function (key, options) {
+          const result = traverseTo.call(this, key, options);
+          supersede();
 
-        return result;
-      };
+          return result;
+        };
 
-      try {
-        router().urlService.url('/probe/locked', false);
-        await vi.waitFor(() => expect(superseded).toBe(true));
-        await settle(router());
-      } finally {
-        history.go = go;
-        window.navigation.traverseTo = traverseTo;
-      }
+        try {
+          router().urlService.url('/probe/locked', false);
+          await vi.waitFor(() => expect(superseded).toBe(true));
+          await settle(router());
+        } finally {
+          history.go = go;
+          window.navigation.traverseTo = traverseTo;
+        }
 
-      expect(router().globals.current.name).toBe('c');
-      expect(trail(probe!).at(-1)).toBe('*/probe/c');
-    });
+        expect(router().globals.current.name).toBe('c');
+        expect(trail(probe!).at(-1)).toBe('*/probe/c');
+      });
+    }
   });
 }

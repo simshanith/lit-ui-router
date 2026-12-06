@@ -106,8 +106,7 @@ function historyTracker(
     const base = replace ? (entryState(history) ?? null) : state;
 
     originalSet.call(this, stamp(base, index), title, url, replace);
-
-    if (indexNow() === index) last = index;
+    last = index;
   };
 
   // Capture runs before the service's own popstate listener, so the index is current when the sync starts.
@@ -136,7 +135,8 @@ function historyTracker(
     traverseTo(mark) {
       const current = indexNow();
 
-      if (current === undefined || current === mark) return false;
+      // An entry the router didn't write carries no index.
+      if (current === undefined) return false;
       history.go(mark - current);
 
       return true;
@@ -214,7 +214,7 @@ function wrapRouter<Mark>(
   let committed = tracker.mark();
   let rejected: Transition | undefined;
   let pending: { mark: Mark } | undefined;
-  // A rollback traversal a newer navigation overtook, and the entry to return to if it still lands.
+  // A rollback traversal a newer navigation overtook, and the entry to return to if it lands at the next sync.
   let stale: { mark: Mark; returnTo: Mark | undefined } | undefined;
 
   // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
@@ -226,7 +226,6 @@ function wrapRouter<Mark>(
     if (read) {
       originalUpdate.call(this, read);
       committed = tracker.mark();
-      stale = undefined;
 
       return;
     }
@@ -262,17 +261,17 @@ function wrapRouter<Mark>(
       return;
     }
 
-    // The History API can't cancel a queued traversal, so an overtaken rollback that still lands is undone.
-    if (
-      stale &&
-      tracker.isCurrent(stale.mark) &&
-      stale.returnTo !== undefined
-    ) {
-      const { returnTo } = stale;
-      stale = undefined;
-      pending = { mark: returnTo };
+    // A queued traversal can land after the newer navigation commits, so only the next sync clears an overtaken rollback.
+    const overtaken = stale;
+    stale = undefined;
 
-      if (tracker.traverseTo(returnTo)) return;
+    if (
+      overtaken?.returnTo !== undefined &&
+      tracker.isCurrent(overtaken.mark)
+    ) {
+      pending = { mark: overtaken.returnTo };
+
+      if (tracker.traverseTo(overtaken.returnTo)) return;
 
       pending = undefined;
     }

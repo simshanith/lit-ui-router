@@ -49,3 +49,42 @@ describe(`history.state under ${pushStateVariant.name}`, () => {
     expect(history.state).toBe('app-owned');
   });
 });
+
+describe(`unstamped entries under ${pushStateVariant.name}`, () => {
+  let probe: Probe | undefined;
+
+  afterEach(() => {
+    probe?.dispose();
+    probe = undefined;
+  });
+
+  it('leaves non-object state at install alone', async () => {
+    history.replaceState('app-owned', '');
+    probe = await createProbe(pushStateVariant);
+
+    // The entry left behind keeps its state; the router's push is the next index.
+    expect(history.state).toEqual({ [ROLLBACK_INDEX_KEY]: 1 });
+  });
+
+  it('stamps a router replace over non-object state', async () => {
+    probe = await createProbe(pushStateVariant);
+    history.replaceState('app-owned', '');
+
+    await probe.router.stateService.go('b', {}, { location: 'replace' });
+    await settle(probe.router);
+
+    expect(history.state).toEqual({ [ROLLBACK_INDEX_KEY]: 1 });
+  });
+
+  it('falls back to core’s replace from an entry the router didn’t write', async () => {
+    probe = await createProbe(pushStateVariant);
+
+    history.pushState(null, '', '/probe/locked');
+    history.replaceState('app-owned', '');
+    probe.router.urlService.sync();
+    await vi.waitFor(() => expect(probe!.started).toContain('locked'));
+    await settle(probe.router);
+
+    expect(window.location.pathname).toBe('/probe/a');
+  });
+});

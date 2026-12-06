@@ -50,6 +50,8 @@ export interface Probe {
   lockedFrom: Set<string>;
   /** Key of the entry the probe started on. */
   startKey: string | undefined;
+  /** How long every guard waits before deciding, in ms; 0 decides in microtasks. */
+  guardDelay: number;
   dispose(): void;
 }
 
@@ -124,6 +126,7 @@ export async function createProbe(variant: Variant): Promise<Probe> {
     started: [],
     lockedFrom: new Set(),
     startKey: window.navigation?.currentEntry?.key,
+    guardDelay: 10,
     dispose() {
       router.dispose();
       restoreUrl(originalHref);
@@ -135,7 +138,9 @@ export async function createProbe(variant: Variant): Promise<Probe> {
   });
 
   router.transitionService.onBefore({}, async (transition) => {
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    if (probe.guardDelay) {
+      await new Promise((resolve) => setTimeout(resolve, probe.guardDelay));
+    }
 
     if (transition.to().name === 'locked') return false;
 
