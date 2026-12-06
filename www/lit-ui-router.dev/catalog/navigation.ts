@@ -1,4 +1,4 @@
-// Data only: .vitepress/config.ts hands it to VitePress as the sidebar and nav, attaching the generated API references.
+// Data only: .vitepress/config.ts hands it to VitePress as the sidebar and nav; .vitepress/sidebar.ts attaches the generated API references.
 import { SAMPLE_APPS } from './examples.ts';
 import { PROJECT_LINKS } from './footer.ts';
 import {
@@ -176,7 +176,7 @@ const sampleAppMounts: NavLink[] = Object.entries(SAMPLE_APPS).map(
   ([link, { label: text }]) => ({ text, link, target: '_self' }),
 );
 
-/** The sidebar sections, in order, with the Project menu's sections in the menu's order; each API reference entry gets its generated members in config.ts. An Overview entry names its section in the pager. */
+/** The sidebar sections, in order, with the Project menu's sections in the menu's order; each API reference entry gets a sidebar of its own, with its generated members, in .vitepress/sidebar.ts. An Overview entry names its section in the pager. */
 export const SIDEBAR: SidebarEntry[] = [
   {
     text: 'Introduction',
