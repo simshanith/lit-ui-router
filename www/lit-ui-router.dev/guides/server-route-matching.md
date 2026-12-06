@@ -210,13 +210,13 @@ min+gzip by its own esbuild probe:
 
 | import                            | needs `@uirouter/core` at runtime?    | cost                                    | what it answers                                                                        |
 | --------------------------------- | ------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ui-router-server/matcher`        | no                                    | ~6.6 KiB min / ~2.9 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
-| `ui-router-server/redirects`      | no                                    | ~8.7 KiB min / ~3.6 KiB gzip            | given routes and a redirect table, where does this pathname go                         |
-| `ui-router-server` (root)         | only when a `simulate` mount resolves | ~11.5 KiB min / ~4.7 KiB gzip           | mounts in, verdict out                                                                 |
+| `ui-router-server/matcher`        | no                                    | ~7.2 KiB min / ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/redirects`      | no                                    | ~12.0 KiB min / ~4.8 KiB gzip           | given routes and a redirect table, where does this pathname go                         |
+| `ui-router-server` (root)         | only when a `simulate` mount resolves | ~24.4 KiB min / ~9.2 KiB gzip           | mounts in, verdict out                                                                 |
 | `ui-router-server/router/matcher` | no; a `simulate` mount throws         | ~2.0 KiB min / ~0.8 KiB gzip under root | mounts in, verdict out, in one file with no `@uirouter/core`                           |
-| `ui-router-server/simulate`       | yes (optional peer)                   | +~92 KiB min / ~27.4 KiB gzip, lazy     | what would the real router do                                                          |
-| `ui-router-server/location`       | yes (optional peer)                   | ~0.5 KiB min / ~0.3 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/url-config`     | no; it configures the router you pass | ~0.6 KiB min / ~0.4 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
+| `ui-router-server/simulate`       | yes (optional peer)                   | +~93 KiB min / ~27.9 KiB gzip, lazy     | what would the real router do                                                          |
+| `ui-router-server/location`       | yes (optional peer)                   | ~2.0 KiB min / ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/url-config`     | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
 
 <DiagramEmbed src="/diagrams/server-route-matching-package-tiers.svg">
 
@@ -238,7 +238,7 @@ and `router/matcher` leaves that import out for a bundler that emits one file.
 That shape gives the matcher tier its contract: dependency-free, and held
 to a borrowed size discipline — AWS CloudFront Functions' 10,240-byte
 ceiling, the tightest edge-runtime budget around, which the package's
-bundle checks log the matcher against and its ~6.6 KiB minified bundle
+bundle checks log the matcher against and its ~7.2 KiB minified bundle
 still clears. A discipline, not a deployment target: a working CloudFront
 function already crowds that ceiling and grows with core fidelity, so the
 plausible path there is generating a route-specific function from the same
@@ -250,7 +250,7 @@ Picking a tier:
   path match, with which params. No route table, no verdicts.
 - **`/redirects`** — pattern matching plus declarative redirect evaluation
   over a route table, without mount bookkeeping.
-- **root** — the default. Mounts in, verdicts out; costs matcher-tier bytes
+- **root** — the default. Mounts in, verdicts out; loads no `@uirouter/core`
   until a mount opts into simulation.
 - **`/router/matcher`** — the root entry without the simulate tier, for a
   bundle that must be one file without `@uirouter/core`, such as a Lambda
