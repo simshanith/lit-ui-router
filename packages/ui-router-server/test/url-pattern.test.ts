@@ -182,6 +182,51 @@ describe('urlPattern', () => {
   });
 });
 
+describe('urlPattern string coercion', () => {
+  it('coerces to the pathname, then ? and the query names', () => {
+    const declared = url('/users/:id(\\d+)', { query: ['sort', 'q'] });
+
+    assert.equal(String(declared), '/users/:id(\\d+)?sort&q');
+    assert.equal(`${declared}#`, '/users/:id(\\d+)?sort&q#');
+    assert.equal('/app' + declared, '/app/users/:id(\\d+)?sort&q');
+    assert.equal(String(url('/users')), '/users');
+  });
+
+  it('stays a frozen plain declaration', () => {
+    const declared = url('/users/:id', { query: ['q'] });
+    const plain = { pathname: '/users/:id', query: ['q'] };
+
+    assert.ok(Object.isFrozen(declared));
+    assert.equal(Object.getPrototypeOf(declared), Object.prototype);
+    assert.deepEqual(Object.keys(declared), ['pathname', 'query']);
+    assert.deepEqual(declared, plain);
+    assert.deepEqual(Object.assign({}, declared), plain);
+    assert.equal(JSON.stringify(declared), JSON.stringify(plain));
+  });
+
+  it('clones as plain data that urlPatternOf does not recognise', () => {
+    const clone = structuredClone(url('/users/:id'));
+
+    assert.deepEqual(clone, { pathname: '/users/:id', query: [] });
+    assert.equal(String(clone), '[object Object]');
+    assert.equal(urlPatternOf(clone), null);
+    assert.equal(urlPatternOf(JSON.parse(JSON.stringify(url('/a')))), null);
+  });
+
+  it('still fails core registration without the plugin, naming the pattern', () => {
+    const router = new UIRouter();
+
+    assert.throws(
+      () =>
+        router.stateRegistry.register({
+          name: 'user',
+          url: url('/users/:id', { query: ['q'] }),
+        }),
+      { message: "Invalid url '/users/:id?q' in state 'user'" },
+    );
+  });
+});
+
 describe('urlPatternPlugin in a @uirouter/core router', () => {
   it('builds urls core accepts as matchers', () => {
     const router = routerFor();
