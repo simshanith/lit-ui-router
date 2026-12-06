@@ -13,16 +13,24 @@ export function flattenGroups(
   return items.flatMap((item) => (item.items ? item.items : [item]));
 }
 
-// A module named with a slash (`@module router/matcher`) arrives as a linkless folder node; lift its modules out under their full name.
-const liftFolders = (
-  modules: DefaultTheme.SidebarItem[],
+// Module nodes carry a link and kind groups don't; a linkless node outside a module is a folder (`router/` in `router/matcher`).
+const liftModules = (
+  nodes: DefaultTheme.SidebarItem[],
   prefix = '',
 ): DefaultTheme.SidebarItem[] =>
-  modules.flatMap((module) =>
-    module.link === undefined && module.items
-      ? liftFolders(module.items, `${prefix}${module.text}/`)
-      : [{ ...module, text: `${prefix}${module.text}` }],
-  );
+  nodes.flatMap((node) => {
+    if (node.link === undefined) {
+      return liftModules(node.items ?? [], `${prefix}${node.text}/`);
+    }
+    const text = `${prefix}${node.text}`;
+    const children = node.items ?? [];
+    const groups = children.filter((child) => child.link === undefined);
+    const submodules = children.filter((child) => child.link !== undefined);
+    return [
+      { ...node, text, items: node.items && groups },
+      ...liftModules(submodules, `${text}/`),
+    ];
+  });
 
 /**
  * Multi-entry packages emit one typedoc module per subpath export, so the
@@ -34,7 +42,7 @@ export function entrySidebar(
   modules: DefaultTheme.SidebarItem[],
 ): DefaultTheme.SidebarItem[] {
   return (
-    liftFolders(modules)
+    liftModules(modules)
       .map((module) => ({
         ...module,
         text: module.text === 'index' ? pkg : `${pkg}/${module.text}`,

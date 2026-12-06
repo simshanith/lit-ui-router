@@ -82,4 +82,82 @@ describe('entrySidebar', () => {
       },
     ]);
   });
+  it('lifts linked submodules out of a linked module, like url-pattern/client and /server', () => {
+    const urlPattern = moduleNode(
+      'url-pattern',
+      'url-pattern',
+      'urlPattern',
+      'urlPatternOf',
+    );
+    urlPattern.items = [
+      {
+        text: 'Interfaces',
+        collapsed: true,
+        items: [
+          {
+            text: 'UrlPatternOptions',
+            link: '/reference/pkg/url-pattern/interfaces/UrlPatternOptions.md',
+          },
+        ],
+      },
+      ...(urlPattern.items ?? []),
+      moduleNode('client', 'url-pattern/client', 'urlPatternPlugin'),
+      {
+        text: 'server',
+        link: '/reference/pkg/url-pattern/server/',
+        collapsed: true,
+        items: [
+          {
+            text: 'Variables',
+            collapsed: true,
+            items: [
+              {
+                text: 'urlPatternCompiler',
+                link: '/reference/pkg/url-pattern/server/variables/urlPatternCompiler.md',
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    const sidebar = entrySidebar('pkg', [
+      moduleNode('index', 'index', 'createServerRouter'),
+      {
+        text: 'router',
+        collapsed: true,
+        items: [moduleNode('matcher', 'router/matcher', 'createServerRouter')],
+      },
+      urlPattern,
+      moduleNode('vite', 'vite', 'serverRouterPlugin'),
+    ]);
+
+    assert.deepEqual(
+      sidebar.map(({ text, link }) => [text, link]),
+      [
+        ['pkg', '/reference/pkg/index/'],
+        ['pkg/router/matcher', '/reference/pkg/router/matcher/'],
+        ['pkg/url-pattern', '/reference/pkg/url-pattern/'],
+        ['pkg/url-pattern/client', '/reference/pkg/url-pattern/client/'],
+        ['pkg/url-pattern/server', '/reference/pkg/url-pattern/server/'],
+        ['pkg/vite', '/reference/pkg/vite/'],
+      ],
+    );
+    assert.deepEqual(
+      sidebar[2]?.items?.map(({ text }) => text),
+      ['UrlPatternOptions', 'urlPattern', 'urlPatternOf'],
+    );
+    assert.deepEqual(sidebar[4]?.items, [
+      {
+        text: 'urlPatternCompiler',
+        link: '/reference/pkg/url-pattern/server/variables/urlPatternCompiler.md',
+      },
+    ]);
+    for (const entry of sidebar) {
+      assert.ok(
+        entry.items?.every((member) => member.items === undefined),
+        `${entry.text} has nested groups`,
+      );
+    }
+  });
 });
