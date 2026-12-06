@@ -106,7 +106,7 @@ test.describe('docs site', () => {
     // A typedoc-authored page must list real exports; an empty or stale
     // generation would render the shell without them.
     await page.goto('/reference/lit-ui-router/');
-    // Scoped to main: the sidebar also links UIRouterLit, but collapsed.
+    // Scoped to main: the sidebar also links UIRouterLit.
     const main = page.getByRole('main');
 
     await expect(
