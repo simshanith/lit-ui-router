@@ -415,6 +415,10 @@ interface OutgoingRender {
   connected: boolean;
   href: string | null;
   sref: string | null;
+  activeClass: boolean;
+  ariaCurrent: string | null;
+  /** whether the router still had the outgoing `p.a.leaf` active then */
+  outgoingActive: boolean;
   targets: string[];
 }
 
@@ -443,6 +447,9 @@ class OutgoingHost extends LitElement {
       connected: this.isConnected,
       href: getByText(this, 'Out').getAttribute('href'),
       sref: getByText(this, 'Sref').getAttribute('href'),
+      activeClass: getByText(this, 'Out').classList.contains('active'),
+      ariaCurrent: getByText(this, 'Out').getAttribute('aria-current'),
+      outgoingActive: !!this.leaf.router?.stateService.is('p.a.leaf'),
       targets: this.leaf.targetStates.map((target) => target.name()),
     });
   }
@@ -456,50 +463,59 @@ class IncomingHost extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     IncomingHost.outgoing = document.querySelector('view-state-outgoing')!;
+    // rebuilt while the view already shows the incoming state
+    IncomingHost.outgoing.leaf.retarget({ state: '.leaf' });
     IncomingHost.outgoing.requestUpdate();
   }
 }
 
 describe('a class swap', () => {
-  it('leaves the outgoing element on its own base while both stand', async () => {
-    const swap = createTestRouter([
-      { name: 'p', url: '/p', component: () => html`<ui-view></ui-view>` },
-      { name: 'p.a', url: '/a', component: OutgoingHost },
-      { name: 'p.a.leaf', url: '/leaf' },
-      { name: 'p.b', url: '/b', component: IncomingHost },
-      { name: 'p.b.leaf', url: '/leaf' },
-    ]);
+  it.each(['p.a.leaf', 'p.a'])(
+    'leaves the outgoing element on its own base while both stand, from %s',
+    async (from) => {
+      const swap = createTestRouter([
+        { name: 'p', url: '/p', component: () => html`<ui-view></ui-view>` },
+        { name: 'p.a', url: '/a', component: OutgoingHost },
+        { name: 'p.a.leaf', url: '/leaf' },
+        { name: 'p.b', url: '/b', component: IncomingHost },
+        { name: 'p.b.leaf', url: '/leaf' },
+      ]);
 
-    OutgoingHost.renders = [];
-    const routerEl = document.createElement('ui-router');
-    routerEl.uiRouter = swap;
-    routerEl.append(document.createElement('ui-view'));
-    document.body.append(routerEl);
-    await routerGo(swap, 'p.a.leaf');
-    await tick();
-    const served = OutgoingHost.renders.length;
+      OutgoingHost.renders = [];
+      const routerEl = document.createElement('ui-router');
+      routerEl.uiRouter = swap;
+      routerEl.append(document.createElement('ui-view'));
+      document.body.append(routerEl);
+      await routerGo(swap, from);
+      await tick();
+      const served = OutgoingHost.renders.length;
 
-    await routerGo(swap, 'p.b.leaf');
-    await IncomingHost.outgoing?.updateComplete;
-    await tick();
+      await routerGo(swap, 'p.b.leaf');
+      await IncomingHost.outgoing?.updateComplete;
+      await tick();
 
-    const during = OutgoingHost.renders
-      .slice(served)
-      .filter((seen) => seen.connected);
+      const during = OutgoingHost.renders
+        .slice(served)
+        .filter((seen) => seen.connected);
 
-    expect(during.length).toBeGreaterThan(0);
+      // the router settles on p.b.leaf while the outgoing element still stands
+      expect(during.some((seen) => !seen.outgoingActive)).toBe(true);
 
-    for (const seen of during) {
-      expect(seen).toEqual({
-        connected: true,
-        href: '#/p/a/leaf',
-        sref: '#/p/a/leaf',
-        targets: ['p.a.leaf'],
-      });
-    }
+      for (const seen of during) {
+        expect(seen).toEqual({
+          connected: true,
+          href: '#/p/a/leaf',
+          sref: '#/p/a/leaf',
+          activeClass: seen.outgoingActive,
+          ariaCurrent: seen.outgoingActive ? 'page' : null,
+          outgoingActive: seen.outgoingActive,
+          targets: ['p.a.leaf'],
+        });
+      }
 
-    swap.dispose();
-  });
+      swap.dispose();
+    },
+  );
 
   it("keeps a status directive's or controller's base until the next connection", () => {
     const swap = createTestRouter([
