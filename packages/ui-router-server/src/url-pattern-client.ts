@@ -27,7 +27,7 @@ import type {
 } from '@uirouter/core';
 
 import {
-  hasDotSegment,
+  isRewrittenPath,
   parsedUrlPattern,
   requireUrlPattern,
 } from './url-pattern.ts';
@@ -239,6 +239,8 @@ export class UrlPatternMatcher {
   }
 
   #encodedGroups(path: string): Groups | null {
+    // urlpattern-polyfill reads a raw '\' as '/'; native engines keep it.
+    if (path.includes('\\')) return null;
     const match = this.#engine.exec({ pathname: path });
 
     // The engine rewrites a non-canonical path before matching; a string url never does.
@@ -248,9 +250,9 @@ export class UrlPatternMatcher {
   }
 
   #decodedGroups(path: string): Groups | null {
-    // Spaces and controls go in escaped: urlpattern-polyfill trims trailing ones, and both engines drop tabs and newlines.
+    // Spaces, controls and '\' go in escaped: urlpattern-polyfill trims trailing spaces and reads '\' as '/', and both engines drop tabs and newlines.
     const match = this.#engine.exec({
-      pathname: path.replace(/[%?# \p{Cc}]/gu, escapeChar),
+      pathname: path.replace(/[%?# \\\p{Cc}]/gu, escapeChar),
     });
 
     // Canonical only if the engine just percent-encoded: decoding its input gives `path` back.
@@ -318,8 +320,8 @@ export class UrlPatternMatcher {
       path += param.raw ? encoded : encodeURIComponent(encoded);
     }
 
-    // A value that spells a dot segment would format a path meaning another value.
-    if (hasDotSegment(path)) return null;
+    // A value that spells a dot segment or a raw '\' would format a path meaning another value.
+    if (isRewrittenPath(path)) return null;
 
     // The engine's own spelling of the path, so exec accepts what format builds.
     const canonical = this.#engine.exec({ pathname: path })?.pathname.input;

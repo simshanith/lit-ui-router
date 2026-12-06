@@ -12,10 +12,11 @@
  * The subset is the one both directions can serve, since URLPattern matches
  * but has no API to build a url back: literal text, `:name` groups and
  * `:name(regexp)` groups, in `pathname` only. Wildcards (`*`), unnamed or
- * `{}` groups, modifiers (`?`, `*`, `+`), literal `.` and `..` segments and
- * every other component are rejected when declared. A path the engine
- * would rewrite before matching (dot segments, unencoded characters) never
- * matches, as it never matches a string url. A group takes a regexp or a declared param `type`,
+ * `{}` groups, modifiers (`?`, `*`, `+`), literal `.` and `..` segments, a
+ * literal `\` and every other component are rejected when declared. A path
+ * the engine would rewrite before matching (dot segments, unencoded
+ * characters, a raw `\`) never matches, as it never matches a string url;
+ * `%5C` spells a backslash. A group takes a regexp or a declared param `type`,
  * not both, and never a default or array mode. Query params are declared by
  * name, as ui-router's `?q&page`, and keep core's semantics.
  *
@@ -135,12 +136,13 @@ const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
 const QUERY_NAME = /^\w+([-.]+\w+)*$/;
 
 /**
- * Whether `path` has a '.' or '..' segment, which URLPattern resolves away
- * before matching.
+ * Whether URLPattern may rewrite `path` before matching: a '.' or '..'
+ * segment resolves away, and `urlpattern-polyfill` reads a raw '\' as '/'.
  *
  * @internal
  */
-export const hasDotSegment = (path: string): boolean =>
+export const isRewrittenPath = (path: string): boolean =>
+  path.includes('\\') ||
   path.split('/').some((piece) => DOT_SEGMENT.test(piece));
 
 const closingParen = (pathname: string, open: number): number => {
@@ -214,6 +216,9 @@ const parsePathname = (pathname: string): UrlPatternToken[] => {
     const char = pathname[index];
 
     if (char === '\\') {
+      // A literal '\' is a '/' to urlpattern-polyfill and to an http URL parser; native engines keep it.
+      if (pathname[index + 1] === '\\')
+        throw outsideSubset(pathname, "a literal '\\'", index);
       text += pathname[index + 1] ?? '';
       index += 2;
       continue;

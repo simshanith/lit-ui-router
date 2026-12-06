@@ -28,9 +28,6 @@ const runs = { seed: 2277, numRuns: 150 } as const;
 // The most groups a table holds: 3 chains of 3 urls of 2 segments of 2 groups.
 const GROUPS = 36;
 
-// The issue tracking the native/polyfill differences below.
-const ISSUE = 'https://github.com/simshanith/lit-ui-router/issues/2578';
-
 const engines = {
   native: URLPattern,
   polyfill: PolyfillURLPattern,
@@ -238,10 +235,6 @@ const compileTable = (
 const compile = (spec: Spec): CompiledRoute[] =>
   compileTable(tableOf(spec), spec.config);
 
-// The polyfill reads '\' as '/', node's engine keeps it (#2578); only native runs see one.
-const withoutBackslash = (engine: EngineName, chars: string[]): string[] =>
-  engine === 'native' ? chars : chars.filter((char) => char !== '\\');
-
 // Value characters: unreserved, sub-delims, ones the engine encodes, and escapes.
 const valueChars = [
   'a',
@@ -270,17 +263,10 @@ const valueChars = [
   '\\',
 ];
 
-const valueOf = (
-  engine: EngineName,
-  exclude: RegExp = /$^/,
-): fc.Arbitrary<string> =>
+const valueOf = (exclude: RegExp = /$^/): fc.Arbitrary<string> =>
   fc
     .array(
-      fc.constantFrom(
-        ...withoutBackslash(engine, valueChars).filter(
-          (char) => !exclude.test(char),
-        ),
-      ),
+      fc.constantFrom(...valueChars.filter((char) => !exclude.test(char))),
       { minLength: 1, maxLength: 5 },
     )
     .map((chars) => chars.join(''));
@@ -313,23 +299,20 @@ const pathChars = [
 ];
 
 // Free-form path text, for spellings no pattern produces.
-const looseOf = (engine: EngineName): fc.Arbitrary<string> =>
-  fc
-    .array(fc.constantFrom(...withoutBackslash(engine, pathChars)), {
-      maxLength: 8,
-    })
-    .map((chars) => chars.join(''));
+const loose: fc.Arbitrary<string> = fc
+  .array(fc.constantFrom(...pathChars), { maxLength: 8 })
+  .map((chars) => chars.join(''));
 
 // A path for one of the table's states: its literals, generated group values, and a mutation.
-const pathFor = (engine: EngineName, spec: Spec): fc.Arbitrary<string> =>
+const pathFor = (spec: Spec): fc.Arbitrary<string> =>
   fc
     .record({
       chain: fc.nat(spec.chains.length - 1),
       depth: fc.nat(2),
-      values: valuesOf(valueOf(engine)),
+      values: valuesOf(valueOf()),
       encode: fc.boolean(),
       mutation: fc.constantFrom('none', 'none', 'slash', 'upper', 'tail'),
-      tail: looseOf(engine),
+      tail: loose,
     })
     .map(({ chain, depth, values, encode, mutation, tail }) => {
       let index = 0;
@@ -359,19 +342,18 @@ interface Scenario {
   paths: string[];
 }
 
-const scenarioOf = (engine: EngineName): fc.Arbitrary<Scenario> =>
-  spec.chain((generated) =>
-    fc.record({
-      spec: fc.constant(generated),
-      paths: fc.array(
-        fc.oneof(
-          pathFor(engine, generated),
-          looseOf(engine).map((loose) => `/${loose}`),
-        ),
-        { minLength: 1, maxLength: 6 },
+const scenario: fc.Arbitrary<Scenario> = spec.chain((generated) =>
+  fc.record({
+    spec: fc.constant(generated),
+    paths: fc.array(
+      fc.oneof(
+        pathFor(generated),
+        loose.map((text) => `/${text}`),
       ),
-    }),
-  );
+      { minLength: 1, maxLength: 6 },
+    ),
+  }),
+);
 
 interface Verdict {
   client: Settled;
@@ -427,7 +409,7 @@ describe('urlPattern over generated tables and paths', () => {
   for (const engine of ['native', 'polyfill'] as const) {
     it(`client plugin, server scan and trie agree on ${engine} URLPattern`, () => {
       fc.assert(
-        fc.property(scenarioOf(engine), (generated) => {
+        fc.property(scenario, (generated) => {
           for (const [index, verdict] of verdicts(
             engine,
             generated,
@@ -448,34 +430,31 @@ describe('urlPattern over generated tables and paths', () => {
 
     it(`formats an href the client and server match back on ${engine} URLPattern`, () => {
       fc.assert(
-        fc.property(
-          nonEmptySpec,
-          valuesOf(valueOf(engine)),
-          (generated, values) =>
-            withEngine(engine, () => {
-              const router = routerFor(generated, tableOf(generated));
-              const routes = compile(generated);
-              const params = paramsFor(values);
+        fc.property(nonEmptySpec, valuesOf(valueOf()), (generated, values) =>
+          withEngine(engine, () => {
+            const router = routerFor(generated, tableOf(generated));
+            const routes = compile(generated);
+            const params = paramsFor(values);
 
-              for (const name of stateNames(generated)) {
-                const href = router.stateService.href(name, params);
-                const route = routes.find((each) => each.name === name)!;
-                assert.equal(formatRoute(route, params), href, name);
+            for (const name of stateNames(generated)) {
+              const href = router.stateService.href(name, params);
+              const route = routes.find((each) => each.name === name)!;
+              assert.equal(formatRoute(route, params), href, name);
 
-                if (href === null) continue;
-                const matched = coreMatch(router, href);
-                assert.notEqual(matched, null, `'${href}' matches`);
-                assert.deepEqual(matchRoute(routes, href), matched, href);
+              if (href === null) continue;
+              const matched = coreMatch(router, href);
+              assert.notEqual(matched, null, `'${href}' matches`);
+              assert.deepEqual(matchRoute(routes, href), matched, href);
 
-                // A '.*' group of another state may take the path first, as with string urls.
-                if (matched!.state === name)
-                  assert.equal(
-                    router.stateService.href(name, matched!.params),
-                    href,
-                    `'${href}' formats back`,
-                  );
-              }
-            }),
+              // A '.*' group of another state may take the path first, as with string urls.
+              if (matched!.state === name)
+                assert.equal(
+                  router.stateService.href(name, matched!.params),
+                  href,
+                  `'${href}' formats back`,
+                );
+            }
+          }),
         ),
         runs,
       );
@@ -484,7 +463,7 @@ describe('urlPattern over generated tables and paths', () => {
     it(`matches a decoded path as its encoded spelling matches on ${engine} URLPattern`, () => {
       // By design they differ on '/' and '~' (the ~2F path type), and on characters the engine
       // keeps as written but encodeURIComponent escapes: decoded, '%5B' and a literal '[' are one path.
-      const values = valuesOf(valueOf(engine, /[/~$+,:@|[]/));
+      const values = valuesOf(valueOf(/[/~$+,:@|[]/));
 
       fc.assert(
         fc.property(spec, values, (generated, generatedValues) =>
@@ -539,14 +518,14 @@ describe('urlPattern over generated tables and paths', () => {
   });
 
   it('native and polyfill URLPattern give the same verdicts', () => {
-    // The polyfill reads a leading '//' as an authority (#2578).
-    const scenario = scenarioOf('polyfill').map(({ spec, paths }) => ({
+    // The polyfill reads a leading '//' as an authority, a documented limit.
+    const collapsed = scenario.map(({ spec, paths }) => ({
       spec,
       paths: paths.map((path) => path.replace(/^\/+/, '/')),
     }));
 
     fc.assert(
-      fc.property(scenario, (generated) => {
+      fc.property(collapsed, (generated) => {
         assert.deepEqual(
           verdicts('polyfill', generated),
           verdicts('native', generated),
@@ -557,7 +536,7 @@ describe('urlPattern over generated tables and paths', () => {
   });
 });
 
-// Fixed cases for the differences the generated runs found; the todos name the issue.
+// Fixed cases for the native/polyfill differences the generated runs found (#2578).
 describe('urlPattern where native and polyfill URLPattern differ', () => {
   const strict = strictSpec;
 
@@ -576,6 +555,7 @@ describe('urlPattern where native and polyfill URLPattern differ', () => {
       matchRoute(compileTable(slug(), strict.config), path),
     ]);
 
+  // A documented polyfill limit: declaration doesn't compile group regexps.
   it('compiles a [^/] group regexp only on the polyfill, which skips the v flag', () => {
     const segment = (): RouteDeclaration[] => [
       { name: 'segment', url: urlPattern('/s/:id([^/]+)') },
@@ -612,19 +592,12 @@ describe('urlPattern where native and polyfill URLPattern differ', () => {
         );
   });
 
-  it(
-    'rejects at declaration a group regexp the v flag rejects',
-    { todo: ISSUE },
-    () => {
-      assert.throws(() => urlPattern('/s/:id([^/]+)'));
-    },
-  );
-
-  const rest = (): RouteDeclaration[] => [
-    { name: 'rest', url: urlPattern('/:rest(.*)') },
-  ];
-
+  // A documented polyfill limit: it parses a leading '//' as an authority.
   it('matches a leading // on native URLPattern only, client and server alike', () => {
+    const rest = (): RouteDeclaration[] => [
+      { name: 'rest', url: urlPattern('/:rest(.*)') },
+    ];
+
     const verdict = (engine: EngineName): [Match | null, Match | null] =>
       withEngine(engine, () => [
         coreMatch(routerFor(strict, rest()), '//a'),
@@ -637,57 +610,73 @@ describe('urlPattern where native and polyfill URLPattern differ', () => {
     assert.deepEqual(verdict('polyfill'), [null, null]);
   });
 
-  it(
-    'matches a leading // on the polyfill as on native URLPattern',
-    { todo: ISSUE },
-    () => {
-      const match = withEngine('polyfill', () =>
-        matchRoute(compileTable(rest(), strict.config), '//a'),
-      );
+  it('rejects a literal backslash at declaration', () => {
+    for (const pathname of ['/a\\\\b', '/a\\\\..', '/:x/\\\\'])
+      assert.throws(() => urlPattern(pathname), /a literal '\\'/, pathname);
 
-      assert.deepEqual(match, { state: 'rest', params: { rest: '/a' } });
-    },
-  );
-
-  it('matches a backslash on native URLPattern only, client and server alike', () => {
-    assert.deepEqual(slugVerdict('native', '/by/a\\b'), [
-      { state: 'slug', params: { slug: 'a\\b' } },
-      { state: 'slug', params: { slug: 'a\\b' } },
-    ]);
-    assert.deepEqual(slugVerdict('polyfill', '/by/a\\b'), [null, null]);
+    // An escape of another character, and a backslash in a group regexp, stay.
+    assert.doesNotThrow(() => urlPattern('/a\\:b/:id(\\d+)'));
   });
 
-  it(
-    'formats no href through a backslash dot segment on the polyfill',
-    { todo: ISSUE },
-    () => {
-      // The polyfill reads '\' as '/', so '/a\..' resolves to '/'.
-      const dotted = (): RouteDeclaration[] => [
-        { name: 'dotted', url: urlPattern('/a\\\\..') },
-      ];
+  it('matches a raw backslash on neither engine, and %5C on both', () => {
+    const match = { state: 'slug', params: { slug: 'a\\b' } };
 
-      withEngine('polyfill', () => {
-        const router = routerFor(strict, dotted());
-        const [route] = compileTable(dotted(), strict.config);
-        assert.equal(router.stateService.href('dotted', {}), null);
-        assert.equal(formatRoute(route, {}), null);
-      });
-    },
-  );
-
-  it(
-    'matches a backslash on the polyfill as on native URLPattern',
-    { todo: ISSUE },
-    () => {
-      assert.deepEqual(
-        slugVerdict('polyfill', '/by/a\\b'),
-        slugVerdict('native', '/by/a\\b'),
-      );
+    for (const engine of ['native', 'polyfill'] as const) {
+      assert.deepEqual(slugVerdict(engine, '/by/a\\b'), [null, null], engine);
+      assert.deepEqual(slugVerdict(engine, '/by/a%5Cb'), [match, match]);
       // A decoded path spells %5C as '\'.
       assert.deepEqual(
-        slugVerdict('polyfill', '/by/a\\b', { decoded: true })[0],
-        { state: 'slug', params: { slug: 'a\\b' } },
+        slugVerdict(engine, '/by/a\\b', { decoded: true })[0],
+        match,
+        `${engine} decoded`,
       );
-    },
-  );
+    }
+  });
+
+  it('formats a backslash value as %5C, and a raw one as no href', () => {
+    // A type core leaves unencoded.
+    const rawType = {
+      name: 'raw',
+      encode: (value: string) => value,
+      decode: (value: string) => value,
+      is: () => true,
+      equals: (a: string, b: string) => a === b,
+      pattern: /[^/]*/,
+      raw: true,
+    };
+
+    // Core takes a registered type's name; the server compiler takes the type.
+    const table = (type: string | typeof rawType): RouteDeclaration[] => [
+      { name: 'slug', url: urlPattern('/by/:slug') },
+      {
+        name: 'raw',
+        url: urlPattern('/raw/:slug'),
+        params: { slug: { type } },
+      },
+    ];
+
+    for (const engine of ['native', 'polyfill'] as const)
+      withEngine(engine, () => {
+        const router = new UIRouter();
+        router.urlService.config.type('raw', rawType);
+        router.plugin(servicesPlugin);
+        router.plugin(serverLocationPlugin);
+        router.plugin(urlPatternPlugin);
+        table('raw').forEach((state) => router.stateRegistry.register(state));
+        const routes = compileTable(table(rawType), strict.config);
+
+        for (const [name, value, href] of [
+          ['slug', 'a\\b', '/by/a%5Cb'],
+          ['slug', '\\..', '/by/%5C..'],
+          ['raw', 'a\\b', null],
+          ['raw', '\\..', null],
+        ] as const) {
+          const route = routes.find((each) => each.name === name)!;
+          const params = { slug: value };
+          const where = `${engine} ${name} ${value}`;
+          assert.equal(router.stateService.href(name, params), href, where);
+          assert.equal(formatRoute(route, params), href, where);
+        }
+      });
+  });
 });

@@ -782,16 +782,14 @@ describe('server tiers over urlPattern routes', () => {
     const routes = compileRoutes([
       { name: 'bracket', url: url('/docs/[id]') },
       { name: 'pipe', url: url('/a|b/:id') },
-      { name: 'backslash', url: url('/a\\\\b') },
     ]);
 
     const trie = compileRouteTrie(routes);
     assert.deepEqual(trie.inexpressible, []);
 
-    for (const path of ['/docs/[id]', '/a|b/1', '/a\\b', '/docs/%5Bid%5D'])
+    for (const path of ['/docs/[id]', '/a|b/1', '/docs/%5Bid%5D'])
       assert.deepEqual(trie.match(path), matchRoute(routes, path), path);
     assert.equal(trie.match('/docs/[id]')?.state, 'bracket');
-    assert.equal(trie.match('/a\\b')?.state, 'backslash');
   });
 
   it('keeps routes the trie would mis-prune out of it', () => {
