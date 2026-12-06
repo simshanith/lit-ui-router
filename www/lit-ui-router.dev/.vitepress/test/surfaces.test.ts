@@ -18,6 +18,7 @@ import {
   surfaceIn,
   surfaceOf,
 } from '../surfaces.ts';
+import { VITEPRESS_IGNORE } from './page-sources.ts';
 
 const site = join(import.meta.dirname, '../..');
 
@@ -106,7 +107,7 @@ describe('catalog/surfaces.ts', () => {
   it('renders every Markdown page in a row VitePress renders', () => {
     const shadowed = globSync('**/*.md', {
       cwd: site,
-      exclude: ['node_modules/**', 'dist/**'],
+      exclude: VITEPRESS_IGNORE,
     }).flatMap((source) => {
       const { id, renderer } = surfaceOf(pageUrl(source));
 
