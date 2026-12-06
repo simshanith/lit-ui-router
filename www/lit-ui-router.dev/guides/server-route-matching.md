@@ -367,7 +367,9 @@ its `parent:`, otherwise its name minus the last dotted segment, and its
 url appends to that parent's. `contacts.contact` appends `/:contactId` to
 `contacts`'s `/contacts`, and `contacts` appends `/contacts` to the
 url-less `app` it names as its `parent:`. An unknown parent or a `parent:`
-cycle throws when the mount compiles.
+cycle throws when the mount compiles. States can also declare URLs with
+`urlPattern()` so both sides match with the platform `URLPattern` engine; see
+[URLPattern URLs](./url-pattern).
 
 The app pins every verdict the worker serves with
 [contract tests](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/test/routes.test.ts)

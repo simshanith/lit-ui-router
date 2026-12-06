@@ -139,6 +139,8 @@ How a Lit component reads parameters depends on where it sits:
 
 ## Further reading
 
+- [URLPattern URLs](./url-pattern) — declaring state URLs with `urlPattern()`
+  to share one route table and matching engine between browser and server
 - [Routed Components](./routed-components#reading-params) — reading and typing
   params through resolves
 - [Component Lifecycle Hooks](./component-lifecycle#uionparamschanged-react-to-dynamic-parameters) —
