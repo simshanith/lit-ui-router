@@ -491,6 +491,26 @@ describe('lit-ui-router/context with @lit/context', () => {
         expect(provider.requests).toBe(before);
       });
 
+      it('keeps a router the app assigned through a swap', async () => {
+        const other = await routerAt('other');
+        const third = await routerAt('third');
+        uiView.uiRouter = third;
+
+        provider.setValue(other);
+
+        expect(uiView.uiRouter).toBe(third);
+        expect(other.viewService.available()).toEqual([]);
+
+        // An assignment takes effect when the view next attaches.
+        uiView.remove();
+        host.appendChild(uiView);
+        await waitForUpdate(uiView);
+
+        expect(getByRole(uiView, 'heading', { name: 'Third' })).toBeInstanceOf(
+          HTMLElement,
+        );
+      });
+
       it.each(['before', 'after'] as const)(
         'settles on the router a subscriber %s it sets during delivery',
         async (position) => {
