@@ -123,6 +123,15 @@ export class ViewBase {
       : undefined;
   }
 
+  /** Whether the base last read for `router` has since been deregistered: links to it lose their href until it returns. */
+  deregistered(router: UIRouter | undefined): boolean {
+    return (
+      !!this.frozen &&
+      router === this.router &&
+      !router?.stateRegistry.get(this.frozen)
+    );
+  }
+
   /**
    * Waits, from `target`, for the view to learn its state; an open wait
    * stands, and a spent one is dropped before the new one is asked.

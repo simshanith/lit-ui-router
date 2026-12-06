@@ -1,12 +1,13 @@
 // Shared by the happy-dom and browser specs: a view alternating between template components, and the listeners its links hold.
 import { expect, vi } from 'vitest';
-import { html, render } from 'lit';
+import { html, LitElement, render } from 'lit';
 import type { TemplateResult } from 'lit';
 import type { UIRouter } from '@uirouter/core';
 
 import type { LitStateDeclaration } from '../interface.js';
 import { srefActiveClass, srefAriaCurrent } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
+import { SrefStatusController } from '../sref-status-controller.js';
 import { uiSref } from '../ui-sref.js';
 import { uiSrefActive } from '../ui-sref-active.js';
 import { UiView } from '../ui-view.js';
@@ -15,21 +16,51 @@ import '../ui-view.register.js';
 
 import { createTestRouter, routerGo } from './test-utils.js';
 
-/** Every kind of sref binding, relative to the state rendering it. */
+/** A light-DOM host whose controller, in container mode, hears the one link it renders. */
+class TeardownStatusHost extends LitElement {
+  static override properties = { target: { attribute: false } };
+
+  declare target: string;
+
+  readonly status = new SrefStatusController(this);
+
+  override createRenderRoot(): this {
+    return this;
+  }
+
+  override render(): TemplateResult {
+    return html`<a href=${srefHref(this.target)}>controller</a>`;
+  }
+}
+
+if (!customElements.get('teardown-status-host')) {
+  customElements.define('teardown-status-host', TeardownStatusHost);
+}
+
+/** Every kind of sref binding, relative to the state rendering it: named, then container mode. */
 const links = (target: string): TemplateResult =>
   html`<nav>
-    <a
-      ${uiSref(target)}
-      ${uiSrefActive({ state: target, activeClasses: ['on'] })}
-      >element</a
-    >
-    <a
-      href=${srefHref(target)}
-      class=${srefActiveClass({ state: target, activeClasses: ['on'] })}
-      aria-current=${srefAriaCurrent({ state: target })}
-      >attribute</a
-    >
-  </nav>`;
+      <a
+        ${uiSref(target)}
+        ${uiSrefActive({ state: target, activeClasses: ['on'] })}
+        >element</a
+      >
+      <a
+        href=${srefHref(target)}
+        class=${srefActiveClass({ state: target, activeClasses: ['on'] })}
+        aria-current=${srefAriaCurrent({ state: target })}
+        >attribute</a
+      >
+    </nav>
+    <ul>
+      <li class=${srefActiveClass({ activeClasses: ['on'] })}>
+        <a href=${srefHref(target)}>class container</a>
+      </li>
+      <li aria-current=${srefAriaCurrent({})}>
+        <a href=${srefHref(target)}>aria container</a>
+      </li>
+    </ul>
+    <teardown-status-host .target=${target}></teardown-status-host>`;
 
 /** `app` holds links and a view that alternates between the template components `app.p` and `app.sib`. */
 export const teardownStates = (): LitStateDeclaration[] => [

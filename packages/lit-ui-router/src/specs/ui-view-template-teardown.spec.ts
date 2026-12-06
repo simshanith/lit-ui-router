@@ -135,6 +135,7 @@ describe('a view alternating between template components', () => {
 
     await routerGo(router, 'app.p');
     await routerGo(router, 'app.sib');
+    await tick();
     expect(listeners).toEqual(left);
 
     expect(() => router.stateRegistry.deregister('app.p')).not.toThrow();
@@ -155,15 +156,27 @@ describe('a view alternating between template components', () => {
     await routerGo(router, 'app.p');
     await tick();
 
-    const link = childLink();
+    const hrefs = (): (string | null)[] =>
+      [...innerView(container).querySelectorAll('a')].map((link) =>
+        link.getAttribute('href'),
+      );
 
-    expect(link.getAttribute('href')).toBe('#/app/p/child');
+    expect(childLink().getAttribute('href')).toBe('#/app/p/child');
+    expect(new Set(hrefs())).toEqual(new Set(['#/app/p/child']));
+
     expect(() => router.stateRegistry.deregister('app.p')).not.toThrow();
-    expect(() => router.stateRegistry.register(p)).not.toThrow();
-    expect(() => router.stateRegistry.register(child)).not.toThrow();
     await tick();
 
-    expect(link.getAttribute('href')).toBe('#/app/p/child');
+    // a deregistered base drops the href, as an absolute link to the missing state does
+    expect(new Set(hrefs())).toEqual(new Set([null]));
+
+    expect(() => router.stateRegistry.register(p)).not.toThrow();
+    expect(() =>
+      router.stateRegistry.register({ ...child, url: '/kid' }),
+    ).not.toThrow();
+    await tick();
+
+    expect(new Set(hrefs())).toEqual(new Set(['#/app/p/kid']));
     router.dispose();
   });
 });

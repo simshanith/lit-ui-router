@@ -1,8 +1,13 @@
 // lit's `keyed()` resets the part's committed value before the part clears it, so the dropped template's async directives never disconnect.
+import { nothing } from 'lit';
 import type { TemplateResult } from 'lit';
 import { Directive, directive } from 'lit/directive.js';
 import type { ChildPart, DirectiveResult } from 'lit/directive.js';
-import { clearPart, setCommittedValue } from 'lit/directive-helpers.js';
+import {
+  clearPart,
+  getCommittedValue,
+  setCommittedValue,
+} from 'lit/directive-helpers.js';
 import type { ViewConfig } from '@uirouter/core';
 
 class KeyedView extends Directive {
@@ -16,15 +21,15 @@ class KeyedView extends Directive {
     part: ChildPart,
     [config, template]: [ViewConfig, TemplateResult],
   ): TemplateResult {
-    if (config !== this.config) {
-      // a first config leaves the part alone: hydration adopts the nodes it holds
-      if (this.config) clearPart(part);
-
+    // a first render and hydration both commit nothing yet: hydration adopts the nodes the part holds
+    if (config !== this.config && getCommittedValue(part) !== nothing) {
+      clearPart(part);
       setCommittedValue(part);
-      this.config = config;
     }
 
-    return template;
+    this.config = config;
+
+    return this.render(config, template);
   }
 }
 

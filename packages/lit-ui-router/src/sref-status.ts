@@ -156,7 +156,8 @@ export class SrefTargets {
    * state was registered stays non-existent: rebuild every target. After a
    * router replacement, a relative link's base belongs to the router it was
    * built against, so one built against another router is dropped until the
-   * link announces again.
+   * link announces again. So is one whose base was deregistered, as
+   * {@link ViewBase.for} gives no base for it.
    */
   rebuild(replaced = false): void {
     this.setExplicit();
@@ -164,9 +165,9 @@ export class SrefTargets {
 
     for (const [element, target] of this.links) {
       if (
-        replaced &&
         relativeName(target.identifier()) &&
-        !builtOn(router, target)
+        ((replaced && !builtOn(router, target)) ||
+          !baseRegistered(router, target))
       ) {
         this.links.delete(element);
         continue;
@@ -214,6 +215,13 @@ export class SrefTargets {
 
 const relativeName = (identifier: StateOrName): boolean =>
   isString(identifier) && /^[.^]/.test(identifier);
+
+/** Whether the base a relative `target` resolves against is still registered. */
+const baseRegistered = (router: UIRouter, target: TargetState): boolean => {
+  const { relative } = target.options();
+
+  return !!relative && !!router.stateRegistry.get(relative);
+};
 
 /** Whether `target` resolved to one of `router`'s own states. */
 const builtOn = (router: UIRouter, target: TargetState): boolean => {
