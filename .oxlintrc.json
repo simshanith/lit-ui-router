@@ -541,6 +541,8 @@
       "files": [
         "packages/ui-router-server/src/index.ts",
         "packages/ui-router-server/src/redirects.ts",
+        "packages/ui-router-server/src/router-pool.ts",
+        "packages/ui-router-server/src/simulate-tier.ts",
         "packages/ui-router-server/src/url-config.ts",
         "packages/ui-router-server/src/url-matcher.ts",
         "packages/ui-router-server/src/url-pattern-client.ts",
@@ -574,6 +576,7 @@
         "packages/ui-router-server/src/fetch.ts",
         "packages/ui-router-server/src/hono.ts",
         "packages/ui-router-server/src/redirects.ts",
+        "packages/ui-router-server/src/regexp-slash.ts",
         "packages/ui-router-server/src/route-trie.ts",
         "packages/ui-router-server/src/router-matcher.ts",
         "packages/ui-router-server/src/server-router.ts",
@@ -603,6 +606,7 @@
                   "./dehydrate*",
                   "./resolve-payload*",
                   "./prerender*",
+                  "./url-pattern*",
                   "@uirouter/core/**"
                 ],
                 "message": "ui-router-server/router/matcher and its adapters bundle into one file without @uirouter/core; import from src/server-router.ts. The simulate tier enters through src/simulate-tier.ts, which only the root entry imports."
