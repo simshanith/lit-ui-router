@@ -547,16 +547,23 @@ export class SrefAriaCurrentDirective extends SrefStatusDirective<
   /** whether a status was ever written, so losing every target clears it */
   private _wrote = false;
 
+  /** the attribute this directive owns */
+  private readonly name: string;
+
   /** @internal */
   constructor(partInfo: PartInfo) {
     super(partInfo, 'srefAriaCurrent');
 
     // SAFETY: the base constructor throws unless this is an attribute part
-    if ((partInfo as AttributePartInfo).strings !== undefined) {
+    const { name, strings } = partInfo as AttributePartInfo;
+
+    if (strings !== undefined) {
       throw new Error(
         '`srefAriaCurrent()` must be the only expression in its attribute',
       );
     }
+
+    this.name = name;
   }
 
   /** @internal */
@@ -565,9 +572,16 @@ export class SrefAriaCurrentDirective extends SrefStatusDirective<
       return this._wrote ? nothing : noChange;
     }
 
+    const value = this.render(this.params!);
+
+    // hydration commits no value, so lit skips a first `nothing`: a token served for another status would stand
+    if (!this._wrote && value === nothing) {
+      this.element?.removeAttribute(this.name);
+    }
+
     this._wrote = true;
 
-    return this.render(this.params!);
+    return value;
   }
 
   /**
