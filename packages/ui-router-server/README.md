@@ -355,6 +355,12 @@ installServerLocation(router, {
 router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 ```
 
+The [Shared URLPattern Routes example](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls)
+runs one such table on both sides: a server answers each url with a 200, a 302 or a 404, and the
+client router renders it. Its
+[source](https://github.com/simshanith/lit-ui-router/tree/main/examples/urlpattern-shared-routes)
+is in `examples/urlpattern-shared-routes`.
+
 A `urlPattern()` url is typed `string` but is a frozen `{ pathname, query }` object at runtime.
 Coerced to a string, as in an error message, it reads `urlPattern(/users/:id?sort)`. That text is
 deliberately not a url: a string url built from it never matches the paths it reads as. Declare a

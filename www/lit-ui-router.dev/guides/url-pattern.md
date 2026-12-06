@@ -163,6 +163,7 @@ configureRouter(router);
 
 ## Further reading
 
+- [Shared URLPattern Routes](/examples/#shared-urlpattern-routes) — a runnable example: one `urlPattern()` table answered by a server (200, 302, 404) and rendered by the client router
 - [`ui-router-server` — URLPattern URLs](/packages/ui-router-server#urlpattern-urls) — entry points, subset rules, encoding table, and polyfill limits
 - [State Parameters](./state-parameters) — `@uirouter/core` parameter types, defaults, `squash`, and dynamic params
 - [Server-Side Routing](./server-route-matching) — sharing a route table between client and server mounts
