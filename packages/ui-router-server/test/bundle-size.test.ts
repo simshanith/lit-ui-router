@@ -204,6 +204,8 @@ for (const bundler of bundlers) {
           'url-pattern-server.js',
           'url-pattern-client.js',
           'url-pattern.js',
+          'slash-policies.js',
+          'trailing-slash.js',
           'url-matcher.js',
           'regexp-slash.js',
         ]),
