@@ -10,6 +10,12 @@ import { noUnsubscribe } from './no-unsubscribe.js';
 
 export { noUnsubscribe };
 
+/** One kept `subscribe: true` request: its callback, and the unsubscribe it was handed. */
+interface ContextSubscriber<V> {
+  callback: (value: V, unsubscribe: () => void) => void;
+  unsubscribe: () => void;
+}
+
 /**
  * The `subscribe: true` requests a provider answered while its value was
  * provisional, each owed the value that settles it.
@@ -17,7 +23,10 @@ export { noUnsubscribe };
  * @internal
  */
 export class ContextSubscribers<T extends UnknownContext> {
-  private readonly pending = new Set<(value: ContextType<T>) => void>();
+  private readonly pending = new Set<ContextSubscriber<ContextType<T>>>();
+
+  /** Counts deliveries, so one overtaken from inside a subscriber can tell. */
+  private deliveries = 0;
 
   constructor(private readonly key: T) {}
 
@@ -47,28 +56,49 @@ export class ContextSubscribers<T extends UnknownContext> {
       return callback(value, noUnsubscribe);
     }
 
-    const deliver = (next: ContextType<T>) => callback(next, noUnsubscribe);
-    this.pending.add(deliver);
-    callback(value, () => this.pending.delete(deliver));
+    const subscriber: ContextSubscriber<ContextType<T>> = {
+      callback,
+      unsubscribe: () => this.pending.delete(subscriber),
+    };
+
+    this.pending.add(subscriber);
+    callback(value, subscriber.unsubscribe);
   }
 
   /**
-   * Hands every kept subscriber `value`, once, and forgets them.
+   * Hands every kept subscriber `value`.
+   *
+   * By default that is the last call: each subscriber is forgotten and gets
+   * {@link noUnsubscribe}. With `keep`, for a provider whose own value may
+   * be replaced again, each stays subscribed and keeps its unsubscribe.
    *
    * A subscriber that throws does not keep the value from the others; its
-   * error goes to {@link reportFailures} once all have it.
+   * error goes to {@link reportFailures} once all have it. One that starts
+   * another delivery ends this one: the newer value has reached the rest.
    */
-  deliver(value: ContextType<T>): void {
+  deliver(value: ContextType<T>, keep = false): void {
     const failures: unknown[] = [];
+    const delivery = ++this.deliveries;
 
-    for (const deliver of [...this.pending]) {
+    for (const subscriber of [...this.pending]) {
+      if (delivery !== this.deliveries) {
+        break;
+      }
+
       // An earlier subscriber may have disconnected this one, unsubscribing it.
-      if (!this.pending.delete(deliver)) {
+      if (!this.pending.has(subscriber)) {
         continue;
       }
 
+      if (!keep) {
+        this.pending.delete(subscriber);
+      }
+
       try {
-        deliver(value);
+        subscriber.callback(
+          value,
+          keep ? subscriber.unsubscribe : noUnsubscribe,
+        );
       } catch (thrown) {
         failures.push(thrown);
       }
@@ -113,7 +143,7 @@ const reportFailures = (failures: unknown[]): void => {
 
 /**
  * What {@link subscribeRouter} found: the router, and the unsubscribe to call
- * on disconnect, absent when the provider's router is final.
+ * on disconnect, absent when no provider can call again.
  *
  * @internal
  */
@@ -129,6 +159,10 @@ export interface RouterSubscription {
  * Asks over `context-request` with `subscribe: true`, falling back to the house
  * `ui-router-context` event, which cannot subscribe, when nobody answered.
  *
+ * The unsubscribe stays good for the subscription's whole life: it drops
+ * whichever unsubscribe the provider handed out last, and one handed out
+ * after it ran. A provider with no router to give yet is not a replacement.
+ *
  * @internal
  */
 export const subscribeRouter = (
@@ -136,23 +170,48 @@ export const subscribeRouter = (
   onReplaced: (router: UIRouterLit, ended: boolean) => void,
 ): RouterSubscription => {
   let seeking = true;
-  let unsubscribe: (() => void) | undefined;
+  let live = true;
+  let offered: (() => void) | undefined;
 
-  const router = requestRouter(target, {
-    subscribe: true,
-    callback: (value, offered) => {
-      unsubscribe = offered === noUnsubscribe ? undefined : offered;
+  const unsubscribe = (): void => {
+    live = false;
+    offered?.();
+    offered = undefined;
+  };
 
-      if (!seeking) {
-        onReplaced(value, offered === noUnsubscribe);
-      }
-    },
-  });
+  // A `@lit/context` provider with no value yet calls back with undefined.
+  const callback = (value: UIRouterLit | undefined, next?: () => void) => {
+    if (!live) {
+      // A provider that mounted late, or ignores unsubscribe, reaching a dropped subscription.
+      return next?.();
+    }
+
+    const previous = offered;
+    offered = next;
+
+    // Another provider took this request over: the one before it would keep calling.
+    if (previous !== next) {
+      previous?.();
+    }
+
+    if (seeking || !value) {
+      return;
+    }
+
+    // A final answer ends the subscription: a provider that ignores unsubscribe must not reach it again.
+    live = next !== noUnsubscribe;
+    onReplaced(value, !live);
+  };
+
+  const router = requestRouter(target, { subscribe: true, callback });
 
   seeking = false;
 
   if (router) {
-    return { router, unsubscribe };
+    // A final answer leaves nothing to drop, so a later one drops itself.
+    live = offered !== noUnsubscribe;
+
+    return { router, unsubscribe: live ? unsubscribe : undefined };
   }
 
   // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
@@ -164,5 +223,10 @@ export const subscribeRouter = (
 
   target.dispatchEvent(event);
 
-  return { router: event.detail.uiRouter, unsubscribe: undefined };
+  const { uiRouter } = event.detail;
+
+  // The house answer is final unless a context provider also holds this request.
+  live = !uiRouter || !!offered;
+
+  return { router: uiRouter, unsubscribe: live ? unsubscribe : undefined };
 };

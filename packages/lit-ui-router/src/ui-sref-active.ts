@@ -654,7 +654,6 @@ export class UiSrefActiveDirective extends AsyncDirective {
 
   /** What a disconnect and reconnect would do, for the router that replaced the one found. */
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
-    this._unsubscribeRouter = undefined;
     this.unwatch();
     this.uiRouter = router;
 

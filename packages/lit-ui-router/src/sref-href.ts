@@ -192,6 +192,8 @@ export class SrefHrefDirective extends AsyncDirective {
 
     const element = this.element!;
 
+    this._unsubscribeRouter?.();
+
     const { router, unsubscribe } = subscribeRouter(
       element,
       this.onRouterReplaced,
@@ -220,7 +222,6 @@ export class SrefHrefDirective extends AsyncDirective {
 
   /** What a disconnect and reconnect would do, for the router that replaced the one found. */
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
-    this._unsubscribeRouter = undefined;
     this.unsubscribe?.();
     this.uiRouter = router;
     this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);

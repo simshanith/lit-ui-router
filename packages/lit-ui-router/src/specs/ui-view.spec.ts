@@ -967,6 +967,31 @@ describe('UiView', () => {
 
       expect(afterHookCount).toBeLessThan(initialHookCount);
     });
+
+    it('registers nothing when a controller detaches it on connect', () => {
+      router = createTestRouter(homeStates);
+      const before = router.transitionService.getHooks('onBefore').length;
+      const uiView = document.createElement('ui-view');
+      uiView.uiRouter = router;
+      let detached = false;
+
+      uiView.addController({
+        hostConnected() {
+          if (!detached) {
+            detached = true;
+            uiView.remove();
+          }
+        },
+      });
+
+      container.appendChild(uiView);
+
+      expect(uiView.isConnected).toBe(false);
+      expect(router.viewService.available()).toEqual([]);
+      expect(router.transitionService.getHooks('onBefore')).toHaveLength(
+        before,
+      );
+    });
   });
 
   // A re-attached ancestor runs `connectedCallback` again on views that have
