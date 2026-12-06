@@ -66,8 +66,10 @@ install it when you import `lit-ui-router-ssr/client`. `lit-ui-router-ssr/vite` 
 The `lit-ui-router` peer is `^1.20.0`: the server renders a view through the helper `<ui-view>`
 renders through, and the client hands a served class element to the view it wakes.
 
-The `ui-router-server` peer is `^0.11.0`: `prerender` asks its `redirectedTo` whether a page's
-`redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`.
+The `ui-router-server` peer is `^0.12.0`: `prerender` asks its `redirectedTo` whether a page's
+`redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`. From
+0.12, `redirectedTo` skips core's lazy load retry, so a future state's page renders instead of
+redirecting to itself.
 
 ## Quick Start
 
