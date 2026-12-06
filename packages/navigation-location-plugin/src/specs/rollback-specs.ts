@@ -177,6 +177,35 @@ export function describeRollback(variant: Variant): void {
       expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/c']);
     });
 
+    it('syncs to a late-landing rollback when the entry to bounce back to is gone', async () => {
+      const { entries, traverseTo } = window.navigation;
+      let superseded = false;
+      probe!.guardDelay = 0;
+
+      window.navigation.traverseTo = function (key, options) {
+        const result = traverseTo.call(this, key, options);
+        superseded = true;
+        router().urlService.url('/probe/c', false);
+        window.navigation.entries = () => [];
+
+        return result;
+      };
+
+      try {
+        router().urlService.url('/probe/locked', false);
+        await vi.waitFor(() => expect(superseded).toBe(true));
+        await settle(router());
+      } finally {
+        window.navigation.entries = entries;
+        window.navigation.traverseTo = traverseTo;
+      }
+
+      // Whichever entry the browser ends on, the router follows its URL.
+      expect(router().urlService.url()).toBe(
+        `/probe/${router().globals.current.name}`,
+      );
+    });
+
     // A guard that decides in microtasks lets the newer push commit before the traversal lands.
     for (const guardDelay of [10, 0]) {
       it(`a push during the rollback traversal wins over it (guards ${guardDelay} ms)`, async () => {
