@@ -197,6 +197,7 @@ export class NavigationLocationService extends BaseLocationServices {
    * @param router - The UIRouter instance (required despite optional type signature)
    * @param options - How the service intercepts its own navigations
    * @throws Error if router is not provided
+   * @throws Error if the Navigation API is unavailable
    */
   constructor(
     router?: UIRouter,
@@ -207,6 +208,13 @@ export class NavigationLocationService extends BaseLocationServices {
     }
 
     super(router, false);
+
+    if (!this._navigation()) {
+      throw new Error(
+        'NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable',
+      );
+    }
+
     this._router = router;
     this._options = options;
     this._config = router.urlService.config;
