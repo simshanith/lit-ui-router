@@ -1000,6 +1000,15 @@ installServerLocation(router, {
 router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 ```
 
+In the example below, one table holds a redirect and a param typed `int`. A server answers each
+url and the client router renders it. The page prints the status the server's fetch handler
+answers beside the state the client matched: `/planets/3` is a 200 and the number `3`,
+`/solar-system` a 302, and `/planets/abc` a 404 that the client also matches to no state. Its
+[source](https://github.com/simshanith/lit-ui-router/tree/main/examples/urlpattern-shared-routes)
+runs the same server router in `vite dev`.
+
+<LiveExample name="urlpattern-shared-routes" />
+
 The compiler also goes to `compileRoutes(routes, config, { urlPattern })`, a `RedirectTable`, and
 a server render's page router through
 [`installServerLocation(router, { urlPattern })`](/reference/ui-router-server/location/variables/installServerLocation),
