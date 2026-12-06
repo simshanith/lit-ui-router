@@ -1,6 +1,6 @@
 ---
 title: Prerender with Vite
-description: Emit one HTML page per route, a 404.html and a _redirects file from vite build, decided by the route table the app runs
+description: Emit one HTML page per route, a 404.html, and a _redirects file from vite build, decided by the route table the app runs
 type: guide
 topic: server
 ---
@@ -11,11 +11,11 @@ One plugin option and one script turn `vite build` into a static site
 generator (SSG) that writes one HTML page per route, a `404.html`, and a
 `_redirects` file for the host. The
 same route table the app runs decides which path gets which, so a static host
-answers a deep link, a redirect and a typo the way the
+answers a deep link, a redirect, and a typo the way the
 [server](/guides/server-route-matching) would.
 
 The example below is the Hello Solar System rung built this way: its pages,
-404 page and redirect come from `vite build`, and the client adopts the
+404 page, and redirect come from `vite build`, and the client adopts the
 served page on boot.
 
 <LiveExample name="hellosolarsystem-ssr" />
@@ -24,8 +24,8 @@ Three terms carry the rest of this page:
 
 - The **route table** is the `mounts` object
   [`ui-router-server`](/packages/ui-router-server#quick-start) compiles. Each key is a
-  mount, the url prefix an app is served under (`/` here), and holds that
-  app's route names and urls as plain data, with no components, so
+  mount, the URL prefix an app is served under (`/` here), and holds that
+  app's route names and URLs as plain data, with no components, so
   `vite.config.ts` and a server can import it.
 - A **verdict** is the route table's answer for one path: a page, a redirect,
   or no route at all.
@@ -37,9 +37,9 @@ Three terms carry the rest of this page:
 
 The app below keeps its route table in `src/routes.ts`: a `home` state at
 `/`, `about` at `/about`, `legacy` at `/legacy` redirecting to `about`, and a
-url-less `notFound` state that the mount's `otherwise` rule sends every
+URL-less `notFound` state that the mount's `otherwise` rule sends every
 unmatched path to. Its `src/app.ts` holds the Lit side: `states`, the same
-names and urls with their components, and `page(router)`, the template
+names and URLs with their components, and `page(router)`, the template
 `src/main.ts` renders in the browser. That template's `<ui-view>` holds
 [`uiViewSlot()`](/packages/lit-ui-router-ssr#the-hydration-model) from
 `lit-ui-router-ssr/client`, the hole the server render fills with the routed
@@ -82,7 +82,7 @@ whose callback receives `site` and returns the options for
 [`lit-ui-router-ssr`'s `prerender()`](/reference/lit-ui-router-ssr/index/functions/prerender):
 
 - `site.outDir`: Vite's output directory, absolute.
-- `site.base`: Vite's resolved `base`, the url path `outDir` is served at.
+- `site.base`: Vite's resolved `base`, the URL path `outDir` is served at.
 - `site.shellHtml`: the built `index.html`, as a string.
 - `site.write`: writes a file, creating its directory.
 
@@ -156,7 +156,7 @@ places name it:
   Vite fills in, so the browser router builds its hrefs under the base.
 - The prerender script builds its router with the base, so the server render
   does too. `prerender()` throws when a page's router settles where its links
-  don't reach the page: `baseHref()` plus the router's url has to spell
+  don't reach the page: `baseHref()` plus the router's URL has to spell
   `site.base` plus the path.
 - Nothing else: the plugin reads `base` from Vite's config.
 
@@ -197,7 +197,7 @@ with the same `base` answers the same redirects and 404s.
 Four parties share one `vite build`. Vite runs the client build and owns
 `dist/`. `ui-router-server` owns the plugin and the verdicts, and never
 imports Lit. `lit-ui-router-ssr` wraps that plugin with the Lit preloads and
-owns the Lit render. Your app owns the route table, the paths, the router
+owns the Lit render. Your app owns the route table, the paths, the router,
 and the page. Everything after the plugin runs in a worker thread, the solid
 outline, which ends once the result is back. The <span style="color: var(--vp-c-brand-1)">tinted</span> boxes are
 lit-ui-router's part; the tinted files are the ones it adds to `dist/`.
@@ -210,7 +210,7 @@ lit-ui-router's part; the tinted files are the ones it adds to `dist/`.
 
 `lit-ui-router-ssr`'s `prerender()` supplies the Lit render and hands the
 rest to `ui-router-server`'s, which visits the paths, asks the route table
-for each verdict and writes the files. The diagrams below follow each step.
+for each verdict, and writes the files. The diagrams below follow each step.
 
 ### What the plugin hands the script
 
@@ -220,7 +220,7 @@ preloads, then the prerender script, and calls its default export with
 `site`. That export, from `definePrerender`, hands `site` to your callback,
 spreads it under the options the callback returns, and calls
 `lit-ui-router-ssr`'s `prerender()`. The worker posts the result back to the
-plugin: the pages, the `_redirects` lines, the warnings and the delegated
+plugin: the pages, the `_redirects` lines, the warnings, and the delegated
 paths. A non-empty `warnings` fails the build; otherwise the plugin logs a
 summary line.
 
