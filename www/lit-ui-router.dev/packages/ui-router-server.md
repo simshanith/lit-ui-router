@@ -1018,6 +1018,10 @@ states can apply it.
   match and format a compiled route of either kind.
 - **Route trie:** `routeTrie` expresses a URLPattern route unless a regexp group may match a `/`
   or its literal text holds a character URLPattern percent-encodes.
+- **Types:** `urlPattern()` returns `UrlPatternUrl<Pathname, Query>`, a `string` brand that keeps
+  the literal pathname and query names it was given, so `url` stays assignable to core's
+  `StateDeclaration` while types can read the declaration. A bare `UrlPatternUrl` annotation
+  accepts any of them.
 
 Node 24, Deno, workerd and current browsers ship `URLPattern`. Node 22 and older browsers need
 [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill) loaded first; without a
