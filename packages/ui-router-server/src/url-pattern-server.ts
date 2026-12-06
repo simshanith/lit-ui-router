@@ -37,13 +37,17 @@ import type {
   UrlMatcherCompilerConfig,
 } from './url-matcher.ts';
 import { urlPatternPlugin } from './url-pattern-client.ts';
-import { parsedUrlPattern, requireUrlPattern } from './url-pattern.ts';
+import {
+  isRewrittenPath,
+  parsedUrlPattern,
+  requireUrlPattern,
+} from './url-pattern.ts';
 import type { ParsedUrlPattern } from './url-pattern.ts';
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 
 // The printable ASCII a URL path keeps as written; URLPattern encodes any other literal.
-const pathSafe = /^[\w\-.~!$&'()*+,;=:@/%[\]|\\]*$/;
+const pathSafe = /^[\w\-.~!$&'()*+,;=:@/%[\]|]*$/;
 
 // Why the route trie can't express the pattern, if it can't.
 const inexpressibleOf = (
@@ -156,6 +160,8 @@ function compileUrlPattern(
 
   // As core's url rule: the engine matches, then every value must validate.
   const exec = (path: string): RawParams | null => {
+    // urlpattern-polyfill reads a raw '\' as '/'; native engines keep it.
+    if (path.includes('\\')) return null;
     const match = engine.exec({ pathname: path });
 
     // The engine rewrites a non-canonical path before matching; a string url never does, nor the trie.
@@ -178,6 +184,8 @@ function compileUrlPattern(
 
     if (
       built === null ||
+      // A value that spells a dot segment or a raw '\' would format a path meaning another value.
+      isRewrittenPath(built.path) ||
       built.encodedPath.some((encoded) => !isString(encoded) || encoded === '')
     )
       return null;

@@ -26,7 +26,14 @@ import type {
   UrlMatcher,
 } from '@uirouter/core';
 
-import { parsedUrlPattern, requireUrlPattern } from './url-pattern.ts';
+import { slashPolicies } from './slash-policies.ts';
+import { slashOf } from './trailing-slash.ts';
+import type { TrailingSlash } from './trailing-slash.ts';
+import {
+  isRewrittenPath,
+  parsedUrlPattern,
+  requireUrlPattern,
+} from './url-pattern.ts';
 import type { ParsedUrlPattern, UrlPatternToken } from './url-pattern.ts';
 
 type Token = UrlPatternToken;
@@ -235,6 +242,8 @@ export class UrlPatternMatcher {
   }
 
   #encodedGroups(path: string): Groups | null {
+    // urlpattern-polyfill reads a raw '\' as '/'; native engines keep it.
+    if (path.includes('\\')) return null;
     const match = this.#engine.exec({ pathname: path });
 
     // The engine rewrites a non-canonical path before matching; a string url never does.
@@ -244,8 +253,9 @@ export class UrlPatternMatcher {
   }
 
   #decodedGroups(path: string): Groups | null {
+    // Spaces, controls and '\' go in escaped: urlpattern-polyfill trims trailing spaces and reads '\' as '/', and both engines drop tabs and newlines.
     const match = this.#engine.exec({
-      pathname: path.replace(/[%?#]/g, escapeChar),
+      pathname: path.replace(/[%?# \\\p{Cc}]/gu, escapeChar),
     });
 
     // Canonical only if the engine just percent-encoded: decoding its input gives `path` back.
@@ -312,6 +322,9 @@ export class UrlPatternMatcher {
       if (!isString(encoded) || encoded === '') return null;
       path += param.raw ? encoded : encodeURIComponent(encoded);
     }
+
+    // A value that spells a dot segment or a raw '\' would format a path meaning another value.
+    if (isRewrittenPath(path)) return null;
 
     // The engine's own spelling of the path, so exec accepts what format builds.
     const canonical = this.#engine.exec({ pathname: path })?.pathname.input;
@@ -422,6 +435,21 @@ const buildMatcher = (
   }
 };
 
+// Whether `slash` changes the urls the matcher formats, whose path ends as its pattern does.
+const loseRespelling = (
+  matcher: UrlPatternMatcher,
+  slash: TrailingSlash,
+): boolean => {
+  if (slash === 'as-requested') return false;
+  const last = matcher.chain.tokens.at(-1);
+
+  // An encoded value never ends in '/'; a raw one may end either way.
+  if (last?.kind === 'group')
+    return slash === 'always' && !matcher.parameter(last.name)?.raw;
+
+  return matcher.chain.pathname.endsWith('/') === (slash === 'never');
+};
+
 // Core's own builder chain returns any; this keeps it unknown.
 const builtByCore = (state: StateObject, parent?: BuilderFunction): unknown =>
   parent?.(state);
@@ -434,7 +462,8 @@ const applied = new WeakMap<UIRouter, UIRouterPlugin>();
  * `urlPattern()` becomes a duck-typed `UrlMatcher`, every other `url`
  * goes to core's builder. Apply it before registering states, and before
  * {@link url-config!applyUrlConfig | applyUrlConfig} so a trailing-slash
- * policy formats these urls too. Applying it again to the same router
+ * policy formats these urls too: applied after a policy, it throws when it
+ * builds a url the policy respells. Applying it again to the same router
  * returns the plugin already applied. A URLPattern
  * url extends a URLPattern parent's url or the root; a string url can't
  * extend a URLPattern one, nor the reverse.
@@ -459,6 +488,9 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
   // A second decorator would wrap the first; a repeat application hands back the live plugin.
   if (live) return live;
 
+  // applyUrlConfig's href decorator, installed first, sits beneath this builder and never sees a URLPattern url.
+  const respellBeneath = slashPolicies.has(router);
+
   const builder: BuilderFunction = (state, parent) => {
     const parsed = parsedUrlPattern(state.self.url);
 
@@ -468,9 +500,18 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
         `State '${state.name}': a future state's url can't be a URLPattern url; declare it as a string url and its loaded states with urlPattern()`,
       );
 
-    return parsed
-      ? buildMatcher(router, state, parsed)
-      : builtByCore(state, parent);
+    if (!parsed) return builtByCore(state, parent);
+    const matcher = buildMatcher(router, state, parsed);
+
+    if (
+      respellBeneath &&
+      loseRespelling(matcher, slashOf(state.self, slashPolicies.get(router)))
+    )
+      throw new Error(
+        `State '${state.name}': urlPatternPlugin was applied after applyUrlConfig's trailingSlash policy, which then can't respell this url; apply the plugin first, or pass it to installServerLocation as urlPattern beside urlConfig`,
+      );
+
+    return matcher;
   };
 
   // SAFETY: decorator returns the deregistration function, typed only as Function.

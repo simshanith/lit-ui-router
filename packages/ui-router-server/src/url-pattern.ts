@@ -12,10 +12,12 @@
  * The subset is the one both directions can serve, since URLPattern matches
  * but has no API to build a url back: literal text, `:name` groups and
  * `:name(regexp)` groups, in `pathname` only. Wildcards (`*`), unnamed or
- * `{}` groups, modifiers (`?`, `*`, `+`), literal `.` and `..` segments and
- * every other component are rejected when declared. A path the engine
- * would rewrite before matching (dot segments, unencoded characters) never
- * matches, as it never matches a string url. A group takes a regexp or a declared param `type`,
+ * `{}` groups, modifiers (`?`, `*`, `+`), literal `.` and `..` segments, a
+ * literal `\` and every other component are rejected when declared. A path
+ * the engine would rewrite before matching (dot segments, unencoded
+ * characters) never matches, as it never matches a string url. Unlike a
+ * string url, a path with a raw `\` never matches either; `%5C` spells a
+ * backslash. A group takes a regexp or a declared param `type`,
  * not both, and never a default or array mode. Query params are declared by
  * name, as ui-router's `?q&page`, and keep core's semantics.
  *
@@ -27,9 +29,9 @@
  */
 
 /** URLPattern components; every one but `pathname` must be absent or `*`. */
-export interface UrlPatternComponents {
+export interface UrlPatternComponents<Pathname extends string = string> {
   /** The pathname pattern, in URLPattern syntax. */
-  readonly pathname: string;
+  readonly pathname: Pathname;
   /** Must be absent or `*`. */
   readonly protocol?: string;
   /** Must be absent or `*`. */
@@ -47,9 +49,11 @@ export interface UrlPatternComponents {
 }
 
 /** Options for {@link urlPattern}. */
-export interface UrlPatternOptions {
+export interface UrlPatternOptions<
+  Query extends readonly string[] = readonly string[],
+> {
   /** Query param names, as ui-router's `?q&page`: each becomes a search param with core's types, defaults and squash. */
-  readonly query?: readonly string[];
+  readonly query?: Query;
 }
 
 declare const urlPatternBrand: unique symbol;
@@ -59,10 +63,25 @@ declare const urlPatternBrand: unique symbol;
  * fits core's string-typed `StateDeclaration.url`, but at runtime it is a
  * frozen declaration object, never a string: read it with
  * {@link urlPatternOf}, not string methods.
+ *
+ * `Pathname` and `Query` keep the literal pathname and query names that
+ * {@link urlPattern} was given, under the phantom `~urlPattern` key, so a
+ * typed registry can read params from them without importing this package.
+ * Bare `UrlPatternUrl` accepts any of them.
  */
-export type UrlPatternUrl = string & {
+export type UrlPatternUrl<
+  Pathname extends string = string,
+  Query extends readonly string[] = readonly string[],
+> = string & {
   /** Marks a {@link urlPattern} value; never present at runtime. */
   readonly [urlPatternBrand]: true;
+  /** The declared pathname and query names, for types only; never present at runtime. */
+  readonly '~urlPattern': {
+    /** The pathname pattern, in URLPattern syntax. */
+    readonly pathname: Pathname;
+    /** The declared query param names. */
+    readonly query: Query;
+  };
 };
 
 /** What a {@link urlPattern} url declares, as {@link urlPatternOf} reads it. */
@@ -133,6 +152,16 @@ const NAME = /[A-Za-z_]\w*/y;
 const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/i;
 
 const QUERY_NAME = /^\w+([-.]+\w+)*$/;
+
+/**
+ * Whether URLPattern may rewrite `path` before matching: a '.' or '..'
+ * segment resolves away, and `urlpattern-polyfill` reads a raw '\' as '/'.
+ *
+ * @internal
+ */
+export const isRewrittenPath = (path: string): boolean =>
+  path.includes('\\') ||
+  path.split('/').some((piece) => DOT_SEGMENT.test(piece));
 
 const closingParen = (pathname: string, open: number): number => {
   let depth = 0;
@@ -205,6 +234,9 @@ const parsePathname = (pathname: string): UrlPatternToken[] => {
     const char = pathname[index];
 
     if (char === '\\') {
+      // A literal or trailing '\' is a '/' to urlpattern-polyfill and to an http URL parser; native engines keep it.
+      if (index + 1 === pathname.length || pathname[index + 1] === '\\')
+        throw outsideSubset(pathname, "a literal '\\'", index);
       text += pathname[index + 1] ?? '';
       index += 2;
       continue;
@@ -250,7 +282,11 @@ const pathnameOf = (input: string | UrlPatternComponents): string => {
  * pattern, a URLPattern init, or a `URLPattern` itself (its unset components
  * read `*`). Throws for anything outside the supported subset, so a pattern
  * that can't be formatted back into a url never registers. The result is a
- * {@link UrlPatternUrl}, so it sits on a state's `url` with no cast.
+ * {@link UrlPatternUrl}, so it sits on a state's `url` with no cast, and
+ * its type keeps a literal pathname and query names. It coerces to the
+ * pattern wrapped as `urlPattern(/users/:id?sort)`: readable in an error
+ * message, and deliberately not a url, so a string url built from it
+ * never matches the paths it reads as.
  *
  * @example
  * ```ts
@@ -259,10 +295,13 @@ const pathnameOf = (input: string | UrlPatternComponents): string => {
  * const user = { name: 'user', url: urlPattern('/users/:id(\\d+)') };
  * ```
  */
-export function urlPattern(
-  input: string | UrlPatternComponents,
-  options: UrlPatternOptions = {},
-): UrlPatternUrl {
+export function urlPattern<
+  const Pathname extends string,
+  const Query extends readonly string[] = readonly [],
+>(
+  input: Pathname | UrlPatternComponents<Pathname>,
+  options: UrlPatternOptions<Query> = {},
+): UrlPatternUrl<Pathname, Query> {
   const pathname = pathnameOf(input);
 
   if (!pathname.startsWith('/'))
@@ -290,16 +329,23 @@ export function urlPattern(
     claim(name);
   }
 
-  const declaration: UrlPatternDeclaration = Object.freeze({
-    pathname,
-    query: Object.freeze(query),
-  });
+  // Never starts with '/', so a string url built from it matches no path it reads as.
+  const text = `urlPattern(${query.length ? `${pathname}?${query.join('&')}` : pathname})`;
+
+  // Non-enumerable, so keys, spread, JSON and structuredClone see the plain declaration.
+  const declaration: UrlPatternDeclaration = Object.freeze(
+    Object.defineProperty(
+      { pathname, query: Object.freeze(query) },
+      'toString',
+      { value: () => text },
+    ),
+  );
 
   parsedUrls.set(declaration, { ...declaration, tokens });
 
   // SAFETY: the runtime value is the frozen declaration object, not a string; urlPatternOf and the url builders read it back.
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the brand's one cast, keeping declaration sites cast-free
-  return declaration as unknown as UrlPatternUrl;
+  return declaration as unknown as UrlPatternUrl<Pathname, Query>;
 }
 
 /**

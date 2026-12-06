@@ -60,4 +60,7 @@ if (!router || router !== routerFromElement) {
 
 console.info('obtained ui-router from element');
 
+// configureRouter registers a urlPattern() state; only a browser without URLPattern fetches the polyfill.
+if (!('URLPattern' in globalThis)) await import('urlpattern-polyfill');
+
 configureRouter(router);

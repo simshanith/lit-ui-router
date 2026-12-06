@@ -1,6 +1,6 @@
 {
   "name": "ui-router-server",
-  "version": "0.11.3",
+  "version": "0.12.0",
   "description": "Server-side UI-Router state matching for Connect, Vite, Hono, and fetch handlers",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-server",
   "bugs": {
@@ -113,6 +113,14 @@
       "node": "./dist/development/redirects.js",
       "default": "./dist/redirects.js"
     },
+    "./router/matcher": {
+      "types": "./dist/router-matcher.d.ts",
+      "development": "./dist/development/router-matcher.js",
+      "production": "./dist/router-matcher.js",
+      "deno": "./dist/router-matcher.js",
+      "node": "./dist/development/router-matcher.js",
+      "default": "./dist/router-matcher.js"
+    },
     "./simulate": {
       "types": "./dist/simulate.d.ts",
       "development": "./dist/development/simulate.js",
@@ -205,7 +213,6 @@
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
     "@repo/dev-gate": "catalog:workspace",
-    "@repo/router-reset": "catalog:workspace",
     "@testing-library/dom": "catalog:",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",
@@ -220,6 +227,7 @@
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "@uirouter/core-floor": "catalog:peerFloor",
+    "fast-check": "catalog:",
     "happy-dom": "catalog:",
     "hono": "catalog:",
     "hono-floor": "catalog:peerFloor",
@@ -233,6 +241,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "urlpattern-polyfill": "catalog:",
     "vite": "catalog:",
     "vite-7": "catalog:vite7-compat",
     "vitest": "catalog:"
@@ -299,6 +308,11 @@
       ]
     },
     "./redirects": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./router/matcher": {
       "free": [
         "@uirouter/core"
       ]

@@ -1,6 +1,6 @@
 {
   "name": "lit-ui-router",
-  "version": "1.20.3",
+  "version": "1.20.4",
   "description": "State-based routing for Lit",
   "homepage": "https://lit-ui-router.dev",
   "license": "MIT",
@@ -124,6 +124,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-server": "catalog:workspace",
     "vitest": "catalog:"
   },
   "peerDependencies": {
