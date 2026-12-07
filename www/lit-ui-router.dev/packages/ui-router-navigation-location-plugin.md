@@ -8,7 +8,7 @@ type: package
 
 <p class="badges">
 <a href="https://npmx.dev/package/ui-router-navigation-location-plugin" target="_blank" class="badge"><img alt="NPM Version" src="https://img.shields.io/npm/v/ui-router-navigation-location-plugin" /></a>
-<a href="https://lit-ui-router.dev/gh/releases/ui-router-navigation-location-plugin/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-navigation-location-plugin@*" /></a>
+<a href="https://lit-ui-router.dev/gh/releases/ui-router-navigation-location-plugin/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-navigation-location-plugin@*&color=blue" /></a>
 </p>
 
 [`ui-router-navigation-location-plugin`](https://npmx.dev/package/ui-router-navigation-location-plugin)
