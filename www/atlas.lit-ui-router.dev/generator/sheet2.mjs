@@ -24,6 +24,10 @@ const CORE = [CORE_ROW.name, CORE_ROW.version, CORE_ROW.files, CORE_ROW.sloc];
 const REGISTRY = row('ui-router-registry');
 const LINT = row('eslint-plugin-lit-ui-router');
 export const COMPILE_TIME = [REGISTRY, LINT];
+// the published runtime packages that watch the router and seat no brick: each a router.plugin() on stud A, moulded in the tray
+const DEVTOOLS = row('ui-router-devtools');
+const OTEL = row('ui-router-otel');
+export const INSTRUMENTS = [DEVTOOLS, OTEL];
 const TABLE = { 'ui-router-registry': 'types', 'eslint-plugin-lit-ui-router': 'lint' };
 // census-couplings.json supplies the peer ranges the schedule quotes
 const COUPLINGS = JSON.parse(readFileSync(new URL('../data/census-couplings.json', import.meta.url), 'utf8'));
@@ -92,9 +96,18 @@ for (const name of Object.keys(BRICK_HUES))
   if (!BRICKS.some((b) => b.name === name)) throw new Error(`sheet2: brick-hues.mjs colours ${name}, which is no brick on this plate`);
 // the family is every census row but the baseplate; each member is a brick or a compile-time part
 const FAMILY = PLATE.rows.filter((r) => r.name !== CORE_ROW.name);
-const unseated = FAMILY.filter((r) => !BRICKS.some((b) => b.name === r.name) && !COMPILE_TIME.includes(r));
-if (unseated.length || FAMILY.length !== BRICKS.length + COMPILE_TIME.length)
-  throw new Error(`sheet2: ${FAMILY.length} published packages but ${BRICKS.length} bricks + ${COMPILE_TIME.length} compile-time parts — seat the newcomer (${unseated.map((r) => r.name)})`);
+const unseated = FAMILY.filter((r) => !BRICKS.some((b) => b.name === r.name) && !COMPILE_TIME.includes(r) && !INSTRUMENTS.includes(r));
+if (unseated.length || FAMILY.length !== BRICKS.length + INSTRUMENTS.length + COMPILE_TIME.length)
+  throw new Error(`sheet2: ${FAMILY.length} published packages but ${BRICKS.length} bricks + ${INSTRUMENTS.length} instruments + ${COMPILE_TIME.length} compile-time parts — seat the newcomer (${unseated.map((r) => r.name)})`);
+// an instrument peers core and no brick; one that peers a brick seats on it and is a brick
+{
+  const names = new Set(BRICKS.map((b) => b.name));
+  for (const r of INSTRUMENTS) {
+    const peers = COUPLINGS.rows.filter((c) => c.kind === 'peer' && c.from === r.name);
+    if (!peers.some((c) => c.to === '@uirouter/core') || peers.some((c) => names.has(c.to)))
+      throw new Error(`sheet2: ${r.name} stands in the instruments tray, which holds packages that peer core and no brick — it peers [${peers.map((c) => c.to)}]`);
+  }
+}
 const B = (n) => BRICKS.find((b) => b.n === n);
 
 // ---- iso brick geometry: the kit at this sheet's pitch --------------------------------
@@ -141,7 +154,7 @@ const COUPLES = [
   if (peers.join('|') !== drawn.join('|'))
     throw new Error(`sheet2: brick-to-brick peers are [${peers.join(', ')}] but the drawing seats [${drawn.join(', ')}]`);
 }
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const ONTO = (n) => COUPLES.filter(([, b]) => b === n).map(([a]) => a);         // who seats on brick n
 const ON1 = ONTO(1), ON4 = ONTO(4);
@@ -178,13 +191,13 @@ const NAMED = new Map([
 // or the tower reads as standing on the ground behind the plate.
 const LIT = [160, 0, 120];     // 1 — its drop is the one at the back-right seat, clear of its own face
 const NAV = [0, 0, 128];       // 2 — over the LOCATION SEAT
-const MBX = [240, 40, 432];    // 3 — highest, over F '2,1': clear of the bridge's cap where it stands behind it
-const EFF = [160, 40, 380];    // 5 — overhangs brick 1's front edge by one stud, its flank clear of brick 7's fall
-const SIG = [200, 0, 400];     // 7 — between bricks 5 and 3, its front corner clear above its stud
+const MBX = [240, 40, 456];    // 3 — highest, over F '2,1': clear of the bridge's cap where it stands behind it
+const EFF = [160, 40, 404];    // 5 — overhangs brick 1's front edge by one stud, its flank clear of brick 7's fall
+const SIG = [200, 0, 424];     // 7 — between bricks 5 and 3, its front corner clear above its stud
 const UEF = [120, 200, 126];   // 8 — over stud C itself, its cap under brick 2's lettering
 const USG = [280, 120, 100];   // 9 — over stud E itself, lowest, clear of brick 1's drop
 const UMX = [240, 200, 120];   // 10 — the C rail's far seat, clear of every drop and leader
-const SSR = [280, -40, 340];   // 6 — its near end over brick 1, its far end over brick 4
+const SSR = [280, -40, 364];   // 6 — its near end over brick 1, its far end over brick 4
 const litTop = LIT[2] + B(1).courses * CRS;
 for (const [n, z] of [[3, MBX[2]], [5, EFF[2]], [6, SSR[2]], [7, SIG[2]]]) if (!(z > litTop)) throw new Error(`sheet2: brick ${n} hovers at ${z}, at or under brick 1's cap at ${litTop} — lift the bricks on its cap together`);
 
@@ -221,7 +234,7 @@ const SRV_NAMED = new Map([
   ['1,0', RING],
   ['1,2', RING],
 ]);
-const srvZ0 = 100, srvTop = srvZ0 + B(4).courses * CRS;
+const srvZ0 = 52, srvTop = srvZ0 + B(4).courses * CRS;
 const serverIsland = `${plate(OX2, OY2, 4, 4, { edge: 'sks', dash: '6 4', named: SRV_NAMED })}
 ${drop(OX2, OY2, 60, 20, srvZ0, PT)}
 ${drop(OX2, OY2, 60, 100, srvZ0, PT)}
@@ -316,7 +329,7 @@ ${Array.from({ length: ws * ds }, (_, i) => {
 const mouldOf = (b) => `${shapeName(b.shape)} · ${b.courses} course${b.courses > 1 ? 's' : ''}`;
 
 // A row is as tall as its own brick, so no part stands over the row above it.
-const PARTS_MU = 8, PARTS_MC = 3, PARTS_ROW_MIN = 24, PARTS_GAP = 4, PARTS_TOP = 70, PARTS_FLOOR = 452;
+const PARTS_MU = 8, PARTS_MC = 3, PARTS_ROW_MIN = 24, PARTS_GAP = 4, PARTS_TOP = 52, PARTS_FLOOR = 452;
 const PARTS = BRICKS.reduce((rows, b) => {
   const above = b.courses * PARTS_MC + MSH + MRY, below = ((b.shape[0] + b.shape[1]) * PARTS_MU) / 2;
   const top = rows.length ? rows.at(-1).bottom + PARTS_GAP : PARTS_TOP;
@@ -324,9 +337,9 @@ const PARTS = BRICKS.reduce((rows, b) => {
   return [...rows, { b, oy: top + (h - above - below) / 2 + above, mid: top + h / 2, bottom: top + h }];
 }, []);
 const PARTS_BOTTOM = PARTS.at(-1).bottom + 8;
-const partsBox = `<rect x="30" y="34" width="246" height="${PARTS_BOTTOM - 34}" class="skf fnone"/>
-${txt(44, 56, `PARTS — ${BRICKS.length} BRICKS, 2 PLATES`, 'lbls')}
-${leader(30, 64, 276, 64)}
+const partsBox = `<rect x="30" y="16" width="246" height="${PARTS_BOTTOM - 16}" class="skf fnone"/>
+${txt(44, 38, `PARTS — ${BRICKS.length} BRICKS, 2 PLATES`, 'lbls')}
+${leader(30, 46, 276, 46)}
 ${PARTS.map(({ b, oy, mid }) => `${miniBrick(92, oy, b.shape[0], b.shape[1], b.courses, '', b.hue, { mu: PARTS_MU, mc: PARTS_MC })}
 ${badge(48, mid - 4, b.n)}
 ${txt(120, mid - 2, b.disp, 'lbl')}
@@ -342,11 +355,27 @@ ${[70, 130, 190, 250].map((x) => miniBrick(x, SPY + 52, 1, 1, 1, '3 2')).join('\
 ${lines(44, SPY + 82, SPARE, 'lblf', 'start', 12)}
 ${txt(44, SPY + 134, `all ${WORD[SPARE.length]} queue on stud A — sheet 4`, 'lblf')}`;
 
+// ---- the instruments tray: published plugins on stud A that watch the router --------------
+const INSTR_MOULD = INSTRUMENTS.map((r) => ({ r, shape: SHAPE(STUDS(r.sloc)), courses: COURSES(r.files) }));
+for (const { r, shape, courses } of INSTR_MOULD)
+  if (`${shape[0]}x${shape[1]}` !== r.shape || courses !== r.courses)
+    throw new Error(`sheet2: ${r.name} moulds ${shapeName(shape)} × ${courses} here but ${r.shape} × ${r.courses} in census-bricks.json`);
+const INY = 718, INX = 996, INW = 380, IN_COL = [1030, 1214];
+const INSTR_BASE = INY + 92;
+const instrBox = `<rect x="${INX}" y="${INY}" width="${INW}" height="118" class="skf fnone" stroke-dasharray="5 4"/>
+${txt(INX + 14, INY + 20, 'INSTRUMENTS — STUD A, IN THIS SET, SEATING NO BRICK', 'lbls')}
+${INSTR_MOULD.map(({ r, shape, courses }, i) => `${miniBrick(IN_COL[i], INSTR_BASE - ((shape[0] + shape[1]) * PARTS_MU) / 2, shape[0], shape[1], courses, '', null, { mu: PARTS_MU, mc: PARTS_MC })}
+${txt(IN_COL[i] + 34, INSTR_BASE - 30, r.name, 'lbl')}
+${txt(IN_COL[i] + 34, INSTR_BASE - 18, `${r.version} · ${r.files}f · ${fmt(r.sloc)} sloc`, 'lblf')}
+${txt(IN_COL[i] + 34, INSTR_BASE - 6, `x1 · ${shapeName(shape)} · ${courses} course${courses > 1 ? 's' : ''}`, 'lblf')}`).join('\n')}
+${txt(INX + 14, INY + 110, 'both queue on stud A and watch the router — pull either off and nothing routed breaks', 'lblf')}`;
+
 // ---- stud schedule: the published surface each brick seats on ------------------------
 const STUDROWS = [
   ['A', 'router.plugin(factory)'],
   ['', `the back rail, ${WORD[RAIL_SEATS]} seats — brick 1 registers servicesPlugin on it`],
   ['', 'the red ring: ONE location plugin per router — brick 2 SWAPS core’s out'],
+  ['', `the instruments tray queues here too — ${listOf(INSTRUMENTS.map((r) => r.name))}`],
   ['B', 'stateRegistry.decorator(…)'],
   ['', 'brick 1 — decorator(‘views’, litViewsBuilder) is the whole Lit graft'],
   ['C', 'transitionService.onSuccess() — a front rail, a hook per caller'],
@@ -389,29 +418,29 @@ const STUDS_TABLE = schedule('STUD SCHEDULE — the published surface each brick
 // each badge between its block and its mass; the bridge and brick 4 letter at the right
 const stats = (b) => `${b.files}f · ${fmt(b.sloc)} sloc · ${mouldOf(b)}`;
 const lettering = `
-${badge(562, 54, 3, 'ska fp', 'lbla')}
-${txt(546, 58, `${B(3).name} ${B(3).ver}`, 'lblb', 'end')}
-${txt(546, 70, stats(B(3)), 'lblf', 'end')}
-${txt(546, 82, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
-${txt(546, 94, `AND PEERS BRICK ${REACH('K')[1]} — K · RouterStore.for()`, 'lbla', 'end')}
+${badge(562, 30, 3, 'ska fp', 'lbla')}
+${txt(546, 34, `${B(3).name} ${B(3).ver}`, 'lblb', 'end')}
+${txt(546, 46, stats(B(3)), 'lblf', 'end')}
+${txt(546, 58, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
+${txt(546, 70, `AND PEERS BRICK ${REACH('K')[1]} — K · RouterStore.for()`, 'lbla', 'end')}
 
-${badge(534, 118, 7, 'ska fp', 'lbla')}
-${txt(516, 112, `${B(7).name} ${B(7).ver}`, 'lblb', 'end')}
-${txt(516, 124, stats(B(7)), 'lblf', 'end')}
-${txt(516, 136, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
-${txt(516, 148, `AND PEERS BRICK ${REACH('J')[1]} — J · RouterSignals.for()`, 'lbla', 'end')}
+${badge(534, 94, 7, 'ska fp', 'lbla')}
+${txt(516, 88, `${B(7).name} ${B(7).ver}`, 'lblb', 'end')}
+${txt(516, 100, stats(B(7)), 'lblf', 'end')}
+${txt(516, 112, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
+${txt(516, 124, `AND PEERS BRICK ${REACH('J')[1]} — J · RouterSignals.for()`, 'lbla', 'end')}
 
-${badge(466, 166, 5, 'ska fp', 'lbla')}
-${txt(450, 170, `${B(5).name} ${B(5).ver}`, 'lblb', 'end')}
-${txt(450, 182, stats(B(5)), 'lblf', 'end')}
-${txt(450, 194, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
-${txt(450, 206, `AND PEERS BRICK ${REACH('I')[1]} — I · routeRef()`, 'lbla', 'end')}
+${badge(466, 142, 5, 'ska fp', 'lbla')}
+${txt(450, 146, `${B(5).name} ${B(5).ver}`, 'lblb', 'end')}
+${txt(450, 158, stats(B(5)), 'lblf', 'end')}
+${txt(450, 170, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
+${txt(450, 182, `AND PEERS BRICK ${REACH('I')[1]} — I · routeRef()`, 'lbla', 'end')}
 
-${badge(490, 268, 1, 'ska fp', 'lbla')}
-${txt(466, 240, `${B(1).name} ${B(1).ver}`, 'lblb', 'end')}
-${txt(466, 252, stats(B(1)), 'lblf', 'end')}
-${txt(466, 264, 'STUDS A · B · D', 'lbla', 'end')}
-${txt(466, 276, 'extends UIRouter · carries F · G', 'lbla', 'end')}
+${badge(490, 244, 1, 'ska fp', 'lbla')}
+${txt(466, 216, `${B(1).name} ${B(1).ver}`, 'lblb', 'end')}
+${txt(466, 228, stats(B(1)), 'lblf', 'end')}
+${txt(466, 240, 'STUDS A · B · D', 'lbla', 'end')}
+${txt(466, 252, 'extends UIRouter · carries F · G', 'lbla', 'end')}
 
 ${badge(394, 372, 2, 'ska fp', 'lbla')}
 ${txt(364, 389, 'ui-router-navigation-', 'lblb', 'end')}
@@ -438,11 +467,11 @@ ${txt(734, 682, 'carries J — RouterSignals.for()', 'lbla')}
 
 ${badge(744, 118, 6, 'ska fp', 'lbla')}
 <!-- east of the bridge's cap, over brick 4's -->
-${txt(812, 49, `${B(6).name} ${B(6).ver}`, 'lblb')}
-${txt(812, 61, stats(B(6)), 'lblf')}
-${txt(812, 73, 'SEATS ON BRICK 1 — G · context-request', 'lbla')}
-${txt(812, 85, 'AND ON BRICK 4 — H · createServerRouter()', 'lbla')}
-${txt(812, 97, 'the bridge — a drop line onto each assembly', 'lblf')}
+${txt(818, 37, `${B(6).name} ${B(6).ver}`, 'lblb')}
+${txt(818, 49, stats(B(6)), 'lblf')}
+${txt(818, 61, 'SEATS ON BRICK 1 — G · context-request', 'lbla')}
+${txt(818, 73, 'AND ON BRICK 4 — H · createServerRouter()', 'lbla')}
+${txt(818, 85, 'the bridge — a drop line onto each assembly', 'lblf')}
 
 ${badge(974, 472, 4, 'ska fp', 'lbla')}
 ${txt(990, 476, `${B(4).name} ${B(4).ver}`, 'lblb')}
@@ -631,6 +660,14 @@ const SCHED = [
     [BRICKS.length + 2, LINT.name, LINT.version, LINT.files, LINT.sloc, 'not a brick', 'no stud on any router plate'],
     `    a lint package: it plugs into ESLint/oxlint hosts, never into @uirouter/core — rows ${BRICKS.length + 1} and ${BRICKS.length + 2} are the ${WORD[COMPILE_TIME.length]} published parts of ${WORD[FAMILY.length]} that live on a different table — ${COMPILE_TIME.map((r) => TABLE[r.name]).join(' and ')}`,
   ],
+  [
+    [BRICKS.length + COMPILE_TIME.length + 1, DEVTOOLS.name, DEVTOOLS.version, DEVTOOLS.files, DEVTOOLS.sloc, `${mouldOf(INSTR_MOULD[0])} · in the tray`, `stud A · peers core ${peerRange(DEVTOOLS.name, '@uirouter/core')} and nothing in this repo`],
+    '    DevtoolsPlugin implements UIRouterPlugin — router.plugin(DevtoolsPlugin) appends a <ui-router-devtools> for the router to document.body; LazyDevtoolsPlugin records from registration and loads the panel on demand · depends on lit, d3-hierarchy and valibot   [src/plugin.ts, src/lazy.ts]',
+  ],
+  [
+    [BRICKS.length + COMPILE_TIME.length + 2, OTEL.name, OTEL.version, OTEL.files, OTEL.sloc, `${mouldOf(INSTR_MOULD[1])} · in the tray`, `stud A · peers core ${peerRange(OTEL.name, '@uirouter/core')} and nothing in this repo`],
+    `    OtelPlugin implements UIRouterPlugin — router.plugin(OtelPlugin, { tracer }) reports the router’s transitions as OpenTelemetry spans; dispose() ends the open ones · peers @opentelemetry/api ${peerRange(OTEL.name, '@opentelemetry/api')}   [src/plugin.ts]`,
+  ],
 ];
 if (COMPILE_TIME.some((r) => !TABLE[r.name])) throw new Error('sheet2: every compile-time part names its table');
 const TOT_F = BRICKS.reduce((a, b) => a + b.files, 0);
@@ -677,6 +714,7 @@ ${txt(1370, 16, 'SCALE — plan = whole studs (1 stud per 150 sloc, rounded up t
 
 ${partsBox}
 ${spareBox}
+${instrBox}
 
 ${assembly}
 ${lettering}
@@ -685,7 +723,7 @@ ${finishedBand}
 </svg>`;
 
 export const sheet2 = {
-  num: 2, id: 'companions', rev: 'L',
+  num: 2, id: 'companions', rev: 'M',
   title: 'THE BRICK ASSEMBLY',
   sub: `ALTITUDE 2 — one baseplate, ${WORD[BRICKS.length]} bricks, ${TOT_F} authored files · an exploded LEGO assembly with every coupling named to the API call that makes it, brick and stud faces drawn opaque so nothing reads through a mass in front of it · REV J 2026-10-24: ${REGISTRY.name} takes schedule row ${BRICKS.length + 1}, a compile-time part beside the lint plugin — types only, no stud, not drawn · source ${COUNTED}`,
   scale: `${WORD[BRICKS.length].toUpperCase()} PACKAGES`,
@@ -702,7 +740,7 @@ export const sheet2 = {
 <p><strong>The fourth brick has no stud on the client plate, and that is the design.</strong> ${npmLink('ui-router-server')} declares <code>@uirouter/core</code> as an <em>optional</em> peer (<code>peerDependenciesMeta</code>); its default <code>'matcher'</code> tier is dependency-free pattern matching and never loads core, and its <code>'simulate'</code> tier reaches plates of its own behind a lazy <code>import()</code> — a pool of headless routers per mount, each a <code>new UIRouter()</code> with <code>servicesPlugin</code> and the package’s own <code>serverLocationPlugin</code>, the mount’s matcher config replayed onto it, built on first use or up front by <code>prewarm</code>, reset between requests and dropped after a failed transition, because core mutates registrations and no two requests may hold one at the same time. Drawing it over a dashed second plate is the only truthful placement: it is the same mould, a different assembly, and the tie back to the client plate is crossed out. Seated, that plate stands on a shelf of its own: server ground, a request runtime with no DOM (node ${SRV_NODE}; <a href="${HOME.connect}">Connect</a>, <a href="${HOME.vite}">Vite</a>, fetch and <a href="${HOME.hono}">Hono</a> adapters), drawn ${WORD[P2_UP]} courses above the browser ground because brick ${BRIDGE} must meet brick 4's cap at the height of brick 1's. The plate on it is dashed — an optional peer, reached by lazy import — and the ground is not. It does carry a stud of its own, H — <code>createServerRouter({ mounts })</code>, whose <code>resolve(path)</code> returns a verdict.</p>
 <p><strong>Brick ${BRIDGE} is the bridge.</strong> <code>lit-ui-router-ssr</code> peers <code>lit-ui-router</code> ${peerRange(row6.name, 'lit-ui-router')} <em>and</em> <code>ui-router-server</code> ${peerRange(row6.name, 'ui-router-server')}, and it is the one part in the family that takes a drop line onto each of this sheet's two assemblies: G on brick 1, H on brick 4. <code>prerender()</code> compiles the mount table with <code>createServerRouter()</code>, asks it for a verdict per path, and turns shell verdicts into pages, redirects into host rules and the <code>otherwise</code> projection into the 404 document. It never reaches the second plate's studs itself — that plate is ui-router-server's to load or not. Its other two peers, <a href="${HOME.ssr}"><code>@lit-labs/ssr</code></a> ${peerRange(row6.name, '@lit-labs/ssr')} and <a href="${HOME.ssrClient}"><code>@lit-labs/ssr-client</code></a> ${peerRange(row6.name, '@lit-labs/ssr-client')}, are a render table, not a router plate, so they take no stud here.</p>
 <p><strong>Massing, quantized.</strong> Continuous mass would have made these bricks unbuildable shapes, so the census is rounded to LEGO: <em>plan</em> is one stud per 150 sloc rounded up to the next standard shape (1×1, 1×2, 2×2, 2×3, 2×4), <em>height</em> is one course per three authored files. The result is legible and it is a finding — the ${WORD[BIG.length]} bricks that carry a renderer, a server and the prerender bridge between them are all 2×4s; the ${WORD[TILES.length]} that plug the router into something are ${tileShapes} tile${TILES.length > 1 ? 's' : ''}, ${listOf(TILES.map((b) => fmt(b.sloc)))} lines. A plug that needed to be a 2×4 would be <code>lit-ui-router</code>'s problem to absorb, not a package. The baseplate is deliberately <em>not</em> massed: ${CORE[2]} files and ${fmt(CORE[3])} lines of core is ground, and ground has no height.</p>
-<p><strong>${Cap(WORD[FAMILY.length])} published packages; ${WORD[BRICKS.length]} bricks in this assembly.</strong> Every runtime companion is a brick, and every one is drawn. The remaining ${WORD[COMPILE_TIME.length]} packages are compile-time parts, and neither is a brick: they take no stud on any router plate. ${npmLink(REGISTRY.name)} ${REGISTRY.version} (${REGISTRY.files} files, ${fmt(REGISTRY.sloc)} sloc) is types only — it peers <code>@uirouter/core</code> for the declarations it narrows, and an app's module augmentation of <code>Register</code> is the whole of its coupling, so nothing of it reaches a running router. ${npmLink(LINT.name)} ${LINT.version} (${LINT.files} files, ${fmt(LINT.sloc)} sloc) couples to <a href="${HOME.eslint}">ESLint</a> and <a href="${HOME.oxlint}">oxlint</a>, not to <code>@uirouter/core</code>. Every number on this sheet is read from <code>www/atlas.lit-ui-router.dev/data/census-bricks.json</code> — ${COUNTED}.</p>`,
+<p><strong>${Cap(WORD[FAMILY.length])} published packages; ${WORD[BRICKS.length]} bricks in this assembly.</strong> Every runtime companion that routes is a brick, and every one is drawn. ${Cap(WORD[INSTRUMENTS.length])} more run at runtime and only watch: ${npmLink(DEVTOOLS.name)} ${DEVTOOLS.version} (${DEVTOOLS.files} files, ${fmt(DEVTOOLS.sloc)} sloc) appends a panel that records the router’s transitions, and ${npmLink(OTEL.name)} ${OTEL.version} (${OTEL.files} files, ${fmt(OTEL.sloc)} sloc) reports them as OpenTelemetry spans. Each is a <code>router.plugin()</code> on stud A that peers <code>@uirouter/core</code> and nothing in this repo, so they stand in the instruments tray, moulded by the same rule, ${listOf(INSTR_MOULD.map((m) => mouldOf(m)))}, and unseated: an app can pull either off and nothing it routes breaks. The remaining ${WORD[COMPILE_TIME.length]} packages are compile-time parts, and neither is a brick: they take no stud on any router plate. ${npmLink(REGISTRY.name)} ${REGISTRY.version} (${REGISTRY.files} files, ${fmt(REGISTRY.sloc)} sloc) is types only — it peers <code>@uirouter/core</code> for the declarations it narrows, and an app's module augmentation of <code>Register</code> is the whole of its coupling, so nothing of it reaches a running router. ${npmLink(LINT.name)} ${LINT.version} (${LINT.files} files, ${fmt(LINT.sloc)} sloc) couples to <a href="${HOME.eslint}">ESLint</a> and <a href="${HOME.oxlint}">oxlint</a>, not to <code>@uirouter/core</code>. Every number on this sheet is read from <code>www/atlas.lit-ui-router.dev/data/census-bricks.json</code> — ${COUNTED}.</p>`,
   key: [
     keyRow('<polygon points="4,12 16,5 30,12 30,16 16,9 4,16" class="sk fp"/><ellipse cx="10" cy="8" rx="4" ry="2.3" class="sk fp2"/><ellipse cx="24" cy="8" rx="4" ry="2.3" class="sk fp2"/>', 'a published package — plan ∝ quantized sloc, courses ∝ files'),
     keyRow('<ellipse cx="24" cy="9" rx="6" ry="3.5" class="ska fp"/><ellipse cx="24" cy="9" rx="11" ry="6.5" class="ska fnone"/>', 'a stud — a published extension point, on core or on a brick'),

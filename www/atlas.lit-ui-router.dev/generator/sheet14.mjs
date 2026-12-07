@@ -14,7 +14,7 @@ const GRAPH = JSON.parse(readFileSync(new URL('../data/census-plate.json', impor
 const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha}`;
 const fmt = (v) => v.toLocaleString('en-US');
 const day = (iso) => String(iso).slice(0, 10);
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
 const TIMES = ['never', 'once', 'twice'];
 const word = (n) => WORD[n] ?? fmt(n);
 const plural = (n, one, many = `${one}s`) => `${word(n)} ${n === 1 ? one : many}`;
@@ -435,7 +435,7 @@ const topLine = TOP
   : 'no work takes a consignment';
 
 export const sheet14 = {
-  num: 14, id: 'upstream', rev: 'F',
+  num: 14, id: 'upstream', rev: 'G',
   title: 'THE UPSTREAM WORKS',
   sub: `ALTITUDE 14 — the city among the commons it builds on · ${consWord} to ${yardsWord} cited by the city's own record, ${fmt(SENT)} sent and ${fmt(WATCHED)} watched, ${fmt(TRACKED)} tracked, ${fmt(RETURNED)} returned home, ${fmt(OFF_RIVER)} off the river${GONE.length ? ` (${fmt(GONE.length)} missing)` : ''} · ${BASIS}`,
   scale: 'CITY × COMMONS',

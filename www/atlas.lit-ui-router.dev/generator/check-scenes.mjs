@@ -205,9 +205,11 @@ const capAt = async (page, n, drop) => {
   await page.evaluate(([k, l]) => {
     const mv = document.querySelector('#cs-viewer');
     const { position: p } = mv.queryHotspot(`hotspot-${k}`);
+    const at = `${p.x}m ${p.y - l}m ${p.z}m`;
     let el = mv.querySelector('[slot="hotspot-cap-probe"]');
-    if (!el) { el = document.createElement('span'); el.slot = 'hotspot-cap-probe'; mv.appendChild(el); }
-    mv.updateHotspot({ name: 'hotspot-cap-probe', position: `${p.x}m ${p.y - l}m ${p.z}m` });
+    // a hotspot registers on slotchange, so a new one carries its position in the markup
+    if (!el) { el = document.createElement('span'); el.slot = 'hotspot-cap-probe'; el.dataset.position = at; mv.appendChild(el); }
+    mv.updateHotspot({ name: 'hotspot-cap-probe', position: at });
   }, [n, drop]);
   await page.waitForTimeout(100);
   return page.evaluate(() => {

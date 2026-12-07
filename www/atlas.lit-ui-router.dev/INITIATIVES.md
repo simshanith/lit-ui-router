@@ -1,8 +1,8 @@
 # Census pipeline rework — design record
 
 **COMPLETE.** Initiatives I1–I8 all landed 2026-09-02/03; the cabinet has since been
-refreshed nine times and stands at `origin/main` @ **fe44598e** (commit
-2026-09-25T21:07:00-07:00), 17 plates all pinned to the same ref.
+refreshed thirty-one times and stands at `origin/main` @ **3bb1d4f2e** (commit
+2026-12-06T07:52:58Z), 23 census plates all pinned to the same ref.
 
 The architecture that came out of it: `generator/basis.mjs` materializes any ref once (`git
 archive` → tmpdir), one `scc --by-file` pass over that archive is the master per-file
@@ -528,6 +528,30 @@ sitting); order is dependency order.
   gz; nm 173,820 lines / 41,155 d.ts; mass3b 13,307 hashes over 235 real tasks and 3,029 command
   sloc; the ci graph 864 / 235 / 3,024 edges; steam 643 commits; weather 448 dated files; 7A 11,937
   of 19,307 metered sloc lit over 25 members.
+- 2026-12-06 — THE THIRTY-FIRST REFRESH, at `origin/main` @ 3bb1d4f2e (commit 2026-12-06), the
+  census plates re-run at the one ref after the 0.12 server and ssr releases and registry 0.6. The
+  user: "time for a refresh". The refresh raised six calls and the owner took them whole: "go with
+  your recommendations on all six". ui-router-devtools and ui-router-otel publish and stand as
+  INSTRUMENTS: on `router.plugin()`, named and guarded through sheet 2's family (2, 2A, 2B, 2C, 2E,
+  2F and `/builds`), seating no brick; devtools is sheet 7's named annex exception, worded from
+  `THIN_ANNEX.length`, and hangs in a lot of its own on sheet 4. `examples/*/client_modules/` is a
+  district of its own, `vendored`, on sheets 9 and A4. Sheet 11 prices 13 new doors on a stepped
+  height scale, 200 gz a pixel within 420 px, the coordinator's choice under the owner's go. Sheet
+  13 keeps "second-largest, behind the packages".
+  What the refresh taught: A GLB BUDGET IS A DESIGN CONSTANT, AND IT MOVES BY THE OWNER'S WORD:
+  `plant.glb` measured 658,452 bytes against 640 KiB and the build stopped; the owner: "raise it to
+  672 and ship". A PROBE THAT NEVER MOVED PROVES NOTHING: check-scenes' cap probe was created
+  without a position, so every reading under member 1's pin read the scene's centre; it carries its
+  position in its markup and the city's readings land on member 1's cap. The plant's reading 22 px
+  under member 1's pin lands in a 4-px gap between crown parts at this ref, and check-scenes stops
+  there; a scratch run at 18 px held all 114 checks, and the offset is the owner's call. A FRAME
+  WIDTH TYPED BY HAND OUTGROWS ITS SHEET: sheet 13's 1,560 lost its shopfront and its eighteenth
+  month, and A4's 1,520 rows could not seat the vendored lot at 0.7×; both widths derive now.
+  THE NUMBERS: city 64 members, 701 src files / 77,974 sloc and 424 spec / 91,223; 14 published
+  packages; doors 49 at 958,278 min / 334,462 gz; the bundle 232,649 gz in 39 chunks; the deploy
+  3,686 files / 15,868,198 gz; the ci graph 1,661 nodes / 7,396 edges; upstream 47 yards, 109
+  consignments; pins 60; city.glb 336,344 bytes, plant.glb 658,452, the-atlas.glb 132,548; audit
+  escapes 0, hits 0, text-on-text 123; 37 card pictures × 2 themes.
 - 2026-10-30 — THE TWENTY-SIXTH REFRESH, at `origin/main` @ 3f55e419 (commit 2026-10-30), the
   census plates re-run at the one ref, 16 commits past the twenty-fifth (08ee3c27): `ui-router-server`
   0.7.1 with response states, `shouldDehydrate` and named transporters, and `lit-ui-router-ssr` 0.7.0

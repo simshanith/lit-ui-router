@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "aa7f8bfb",
-  "commitDate": "2026-11-14T19:09:11Z",
-  "generatedAtTime": "2026-11-14T20:31:43.061Z",
+  "sha": "3bb1d4f2e",
+  "commitDate": "2026-12-06T07:52:58Z",
+  "generatedAtTime": "2026-12-06T23:18:56.054Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-shipped.mjs",
-  "used": "git archive origin/main @ aa7f8bfb + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build -> www/lit-ui-router.dev/dist",
+  "used": "git archive origin/main @ 3bb1d4f2e + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build -> www/lit-ui-router.dev/dist",
   "wasAssociatedWith": [
     "pnpm (mise-provisioned)",
     "turbo",
@@ -28,27 +28,28 @@
     "examples/*/_redirects"
   ],
   "totals": {
-    "files": 2273,
-    "rawBytes": 110217105,
-    "gzBytes": 11458646
+    "files": 3686,
+    "rawBytes": 164519029,
+    "gzBytes": 15868198
   },
   "rows": [
     {"district":"inter fonts","files":16,"gz":869033,"top":{"name":"assets/inter-italic-latin-ext.DvFXn_K6.woff2","gz":141152}},
-    {"district":"html pages","files":453,"gz":4919080,"top":{"name":"guides/server-route-matching.html","gz":44924}},
-    {"district":"markdown pages","files":431,"gz":652693,"top":{"name":"llms-full.txt","gz":248409}},
-    {"district":"examples","files":89,"gz":1743054,"top":{"name":"examples/hellogalaxy-effect/assets/model-viewer-DgoO7Igl.js","gz":282314}},
-    {"district":"page chunks","files":888,"gz":927717,"top":{"name":"assets/guides_server-route-matching.md.CyLgR9Bz.js","gz":26926}},
-    {"district":"vp framework","files":12,"gz":306017,"top":{"name":"assets/chunks/@localSearchIndexroot.BQLi1Rhn.js","gz":182757}},
-    {"district":"release diff","files":190,"gz":1181340,"top":{"name":"assets/release-diff/highlights-CpZm9DAR.BaERgbKm.js","gz":200842}},
-    {"district":"images","files":106,"gz":343510,"top":{"name":"images/social-card.png","gz":167486}},
-    {"district":"diagrams","files":28,"gz":55365,"top":{"name":"diagrams/prerender-with-vite-build-flow.svg","gz":4359}},
-    {"district":"app: vanilla","files":27,"gz":184246,"top":{"name":"assets/api-docs-Dw7hTdbt.js","gz":28897}},
-    {"district":"app: mobx","files":9,"gz":45961,"top":{"name":"assets/index-BXFnIC76.js","gz":17578}},
-    {"district":"app: effect","files":10,"gz":111233,"top":{"name":"assets/index-BpxkKdLO.js","gz":31052}},
-    {"district":"app: hash","files":4,"gz":17135,"top":{"name":"assets/main-B9PL7RNC.js","gz":8653}},
-    {"district":"app: signals","files":2,"gz":18094,"top":{"name":"assets/index-DllKf_5y.js","gz":9445}},
+    {"district":"html pages","files":560,"gz":7275723,"top":{"name":"guides/server-route-matching.html","gz":47246}},
+    {"district":"markdown pages","files":550,"gz":905307,"top":{"name":"llms-full.txt","gz":326908}},
+    {"district":"examples","files":123,"gz":2021230,"top":{"name":"examples/hellogalaxy-effect/assets/model-viewer-jS0Z896b.js","gz":282069}},
+    {"district":"vendored","files":901,"gz":954817,"top":{"name":"examples/helloworld-nudeps/client_modules/@uirouter/core@6.1.2/_bundles/ui-router-core.js","gz":87723}},
+    {"district":"page chunks","files":1103,"gz":1154026,"top":{"name":"assets/packages_ui-router-server.md.C7n5ueBo.js","gz":29176}},
+    {"district":"vp framework","files":16,"gz":455046,"top":{"name":"assets/chunks/@localSearchIndexroot.DY_iNXPN.js","gz":227887}},
+    {"district":"release diff","files":204,"gz":1248858,"top":{"name":"assets/release-diff/highlights-CpZm9DAR.B_ieNfzm.js","gz":200826}},
+    {"district":"images","files":108,"gz":343926,"top":{"name":"images/social-card.png","gz":167486}},
+    {"district":"diagrams","files":28,"gz":55290,"top":{"name":"diagrams/prerender-with-vite-build-flow.svg","gz":4359}},
+    {"district":"app: vanilla","files":40,"gz":240164,"top":{"name":"assets/api-docs-DTDMu0qq.js","gz":29609}},
+    {"district":"app: mobx","files":10,"gz":61197,"top":{"name":"assets/index-BIo_UMRR.js","gz":17638}},
+    {"district":"app: effect","files":11,"gz":130867,"top":{"name":"assets/index-y99pfN6I.js","gz":31730}},
+    {"district":"app: hash","files":5,"gz":30402,"top":{"name":"assets/main-O_OySTAg.js","gz":11223}},
+    {"district":"app: signals","files":3,"gz":30948,"top":{"name":"assets/main-TCAWxURX.js","gz":11224}},
     {"district":"static data","files":4,"gz":50739,"top":{"name":"static/data/messages.json","gz":47757}},
-    {"district":"site css","files":4,"gz":33429,"top":{"name":"assets/style.Dcopjr1_.css","gz":23290}}
+    {"district":"site css","files":4,"gz":40625,"top":{"name":"assets/style.CpUp9paq.css","gz":29074}}
   ],
   "orphans": [
 

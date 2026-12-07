@@ -23,7 +23,7 @@ import { basisStrip, laneCss, laneHints, LANE_TOK_JS } from './lane-chrome.mjs';
 import { CYTOSCAPE_URL } from './pipeline-graph.mjs';
 import { SPRITES, spriteSvg } from './sprites.mjs';
 
-export const REV = 'I';
+export const REV = 'J';
 
 const C = JSON.parse(readFileSync(new URL('../data/census-couplings.json', import.meta.url), 'utf8'));
 const B = JSON.parse(readFileSync(new URL('../data/census-bricks.json', import.meta.url), 'utf8'));
@@ -66,6 +66,9 @@ const BENCH = new Map([
   ['lit-ui-router-effect', { x: 900, y: -160, short: 'lit-ui-router-effect' }],
   ['lit-ui-router-ssr', { x: 900, y: 120, band: 'THE BRIDGE — FLAGSHIP AND SERVER', short: 'lit-ui-router-ssr', halign: 'center' }],
   ['eslint-plugin-lit-ui-router', { x: 1120, y: -300, band: 'A BAY OF ITS OWN — COUPLES TO NOTHING HERE', short: 'eslint-plugin-lit-ui-router', halign: 'center' }],
+  // sheet 2's instruments stand under the wall: the devtools east of its foot, so its tie to lit clears the wall's block
+  ['ui-router-otel', { x: 40, y: 260, short: 'ui-router-otel' }],
+  ['ui-router-devtools', { x: 260, y: 260, band: 'INSTRUMENTS — ON router.plugin(), SEATING NO BRICK', short: 'ui-router-devtools', halign: 'center' }],
 ]);
 for (const n of C.nodes) {
   if (!BENCH.has(n.key)) throw new Error(`coupling-bench: ${n.key} is on the plate but has no place on the bench`);

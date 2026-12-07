@@ -11,7 +11,7 @@ import { LOOP as R, loopWalkLane } from './loop-walk.mjs';
 
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-loop.json', import.meta.url), 'utf8'));
 const BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (commit ${PLATE.commitDate.slice(0, 10)})`;
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
 const word = (n) => WORD[n] ?? String(n);
 const K = R.byKind;
 const WALK_OF = esc(R.walkOf);
@@ -87,7 +87,7 @@ excerpt and every count are the plate's.</p>`;
 export const sheet1i = {
   num: '1i',
   id: 'loop-walked',
-  rev: 'A',
+  rev: 'B',
   title: 'THE RENDER LOOP, WALKED',
   scale: 'ONE PACKAGE',
   form: 'INTERACTIVE CIRCUIT',

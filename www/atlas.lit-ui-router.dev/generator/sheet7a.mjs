@@ -265,7 +265,7 @@ const NOTE = {
   14: 'no self-suite — it IS the d.ts test',
   15: SH.get(15).shadow?.join() === 'src/branch-ci-gate.ts,src/upload-bundle-stats.ts' ? 'the gate\'s core lit, both CLI wrappers in shadow' : guardFail(15, 'both CLI wrappers are in shadow and the gate\'s core is lit'),
   16: `${SH.get(16).shadow.map((f) => f.replace(/^src\//, '')).join(' + ')} in shadow · the rest lit`,
-  17: SH.get(17).shadow?.length === 0 ? 'the deploy watch, every file lit' : guardFail(17, 'every file is lit'),
+  17: SH.get(17).shadow?.join() === 'preview-deployment.ts' ? 'the deploy watch lit; the preview-deployment CLI in shadow' : guardFail(17, 'only preview-deployment.ts is in shadow'),
   18: 'size probe, advisory · its cores lit',
   19: 'ranges.ts lit; the CI guards unmetered',
   20: 'the check lane, lit by its own suite',
@@ -297,21 +297,22 @@ const NOTE = {
   47: barrelAndTypes(47, 'the store'),
   48: SH.get(48).shadow?.join() === 'src/ci-logs.ts' ? 'the CLI wrapper in shadow, the cores lit' : guardFail(48, 'only the CLI wrapper is in shadow'),
   49: SH.get(49).shadow?.length === 0 && SH.get(49).litFiles === 2 ? 'private · both halves of the gate lit' : guardFail(49, 'both halves are lit'),
-  50: SH.get(50).cat === 'n' ? 'types only, dark by design — its type tests run under typecheck' : guardFail(50, 'no test script'),
+  50: SH.get(50).cat === 'm' && SH.get(50).litFiles === 0 ? 'types only, dark by design — its node tests light no source, its type tests run under typecheck' : guardFail(50, 'its node tests light no source'),
   51: SH.get(51).shadow?.length === 0 ? 'the ledger model and its fixtures, lit wall to wall' : guardFail(51, 'lit wall to wall'),
   52: SH.get(52).shadow?.length === 0 ? 'the diff worker, every file lit' : guardFail(52, 'every file is lit'),
   53: SH.get(53).shadow?.length === 0 ? 'the ledger worker, every file lit' : guardFail(53, 'every file is lit'),
   54: SH.get(54).shadow?.length === 0 ? 'private · the status mirror, lit wall to wall' : guardFail(54, 'lit wall to wall'),
   55: SH.get(55).shadow?.length && SH.get(55).shadow.every((f) => !f.endsWith('.core.ts')) ? `${SH.get(55).shadow.length} CLI wrappers in shadow, the cores lit` : guardFail(55, 'only CLI wrappers are in shadow'),
-  56: SH.get(56).shadow?.length === 0 ? 'private · the syntax, lit wall to wall' : guardFail(56, 'lit wall to wall'),
+  56: SH.get(56).shadow?.length === 0 ? 'the syntax, lit wall to wall' : guardFail(56, 'lit wall to wall'),
   57: SH.get(57).shadow?.length === 0 ? 'the example checker, every file lit' : guardFail(57, 'every file is lit'),
   58: `${SH.get(58).shadow.map((f) => f.replace(/^src\//, '')).join(' + ')} in shadow · the rest lit`,
   59: SH.get(59).shadow?.length === 0 ? 'the Cloudflare client, every file lit' : guardFail(59, 'every file is lit'),
   60: SH.get(60).shadow?.length === 0 ? 'the JSON output flags, lit wall to wall' : guardFail(60, 'lit wall to wall'),
-  61: `private · ${SH.get(61).shadow.map((f) => f.replace(/^src\//, '')).join(' + ')} in shadow · the recorder and the panel lit`,
-  62: barrelOnly(62, 'private · the span reporter'),
+  61: `${SH.get(61).shadow.map((f) => f.replace(/^src\//, '')).join(' + ')} in shadow · the recorder and the panel lit`,
+  62: barrelOnly(62, 'the span reporter'),
   63: SH.get(63).shadow?.length === 0 ? 'private · the event adapter, lit wall to wall' : guardFail(63, 'lit wall to wall'),
   64: SH.get(64).shadow?.join() === 'src/backfill.ts' ? 'the backfill CLI wrapper in shadow, the readers and writers lit' : guardFail(64, 'only the backfill CLI wrapper is in shadow'),
+  65: SH.get(65).cat === 'n' ? 'the frozen 1.x docs worker — config only, no test script' : guardFail(65, 'no test script'),
 };
 const pctS = (v) => (v == null ? '—' : `${v}%`);
 // №12's callout stands under the shopfront district and east of the yard's edge; its leader ends on the lamp's east face
@@ -422,7 +423,7 @@ ${leader(594, YARD_Y - 4, X(g(16).x + g(16).s / 2), +Y(g(16).y + g(16).s) + 2)}
 </svg>`;
 
 export const sheet7a = {
-  num: '7A', id: 'shadow', rev: 'M',
+  num: '7A', id: 'shadow', rev: 'N',
   title: 'THE SHADOW SURVEY',
   sub: `ALTITUDE 3½ — ALTERNATE PLATE TO SHEET 7: the measured city under its own test light · same city as sheet 7, ${M.length} members · reach = the source each suite loads, brightness = line coverage of what it loads · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

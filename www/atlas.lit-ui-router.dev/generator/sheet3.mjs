@@ -54,7 +54,7 @@ const HOME = {
 const PUBLISHED = FILES.members.filter((m) => !m.private).length;
 const PKG_MEMBERS = FILES.members.filter((m) => m.dir.startsWith('packages/'));
 const PKG_PRIVATE = PKG_MEMBERS.filter((m) => m.private).length;
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
 const word = (n) => { if (!WORD[n]) throw new Error(`sheet 3: no number word for ${n} — extend WORD`); return WORD[n]; };
 const SRC_NOTE = `${word(PKG_MEMBERS.length - PKG_PRIVATE)} published${PKG_PRIVATE ? ` + ${word(PKG_PRIVATE)} private` : ''} — the material`;
 // the sample-apps slab is every apps/ member but the e2e harness, named by its suffix
@@ -115,7 +115,7 @@ const M = [
   [5,  'publish — release-it',      'line',   PUB_X,  49.6,  ...C('publish — release-it'), null, null, 'bump · tag · push · publish steps'],
   [6,  'npm registry',              'off',    REG_X,  36,     0,    0,   70,   32, 'immutable once crossed'],
   // --- instrument yard, row A: the checks that stop a pull request --------------
-  [7,  'tests — vitest harness',    'pr',     358,   215,    ...C('tests — vitest harness'), null, null, 'lit-test-env + happy-dom · 3 real browsers'],
+  [7,  'tests — vitest harness',    'pr',     360,   215,    ...C('tests — vitest harness'), null, null, 'lit-test-env + happy-dom · 3 real browsers'],
   [8,  'compat-guards',             'pr',     399,   215,    ...C('compat-guards'), null, null, 'the lit 2 / mobx 6 / effect 3 / vite 7 lanes'],
   [9,  'dts-backtest',              'pr',     230,   215,    ...C('dts-backtest'), null, null, `${C('dts-backtest')[0]} file${C('dts-backtest')[0] === 1 ? '' : 's'} · ${C('dts-backtest')[1]} lines hold the TS 5.0 floor`],
   [10, 'check:exports',             'pr',     276,   215,    ...C('check:exports'), null, null, 'publint + attw over the raw pack'],
@@ -383,17 +383,17 @@ ${txt(1060, 613 + DY, 'beyond the boundary a release is immutable', 'lblf')}
 ${txt(1060, 625 + DY, 'and only published-diff still reads it', 'lblf')}
 <line x1="1054" y1="${596 + DY}" x2="1037" y2="${593 + DY}" class="skf"/>
 
-${txt(560, 535 + DY, 'published-diff — the only halt', 'lblr')}
-${txt(560, 548 + DY, `${nf(11)} files, ${fmt(nl(11))} sloc`, 'lblf')}
-<line x1="554" y1="${532 + DY}" x2="455" y2="${499 + DY}" class="skf"/>
+${txt(572, 535 + DY, 'published-diff — the only halt', 'lblr')}
+${txt(572, 548 + DY, `${nf(11)} files, ${fmt(nl(11))} sloc`, 'lblf')}
+<line x1="566" y1="${532 + DY}" x2="455" y2="${499 + DY}" class="skf"/>
 
-${txt(490, 812 + DY, 'docs deploy — gates the site', 'lbls')}
-<line x1="566" y1="${799 + DY}" x2="578" y2="${768 + DY}" class="skf"/>
+${txt(490, 832 + DY, 'docs deploy — gates the site', 'lbls')}
+<line x1="566" y1="${820 + DY}" x2="578" y2="${768 + DY}" class="skf"/>
 
-${txt(600, 645 + DY, `SAMPLE APPS — ${nf(18)}f · ${fmt(nl(18))} sloc`, 'lblb')}
-${txt(600, 658 + DY, `the ${rankOf(18)} mass on the sheet`, 'lblf')}
-${txt(600, 670 + DY, 'gates nothing at all', 'lblf')}
-<line x1="594" y1="${652 + DY}" x2="582" y2="${712 + DY}" class="skf"/>
+${txt(614, 645 + DY, `SAMPLE APPS — ${nf(18)}f · ${fmt(nl(18))} sloc`, 'lblb')}
+${txt(614, 658 + DY, `the ${rankOf(18)} mass on the sheet`, 'lblf')}
+${txt(614, 670 + DY, 'gates nothing at all', 'lblf')}
+<line x1="608" y1="${652 + DY}" x2="582" y2="${712 + DY}" class="skf"/>
 
 ${txt(90, 555 + DY, 'e2e — playwright · stops the line', 'lblr')}
 ${txt(90, 568 + DY, 'and drives the apps beside it', 'lblf')}
@@ -410,7 +410,7 @@ ${txt(700, 830 + DY, 'apps/ + www/ — proving ground & shopfront', 'lblf')}
 </svg>`;
 
 export const sheet3 = {
-  num: 3, id: 'monorepo', rev: 'K',
+  num: 3, id: 'monorepo', rev: 'L',
   title: 'THE INSTRUMENT YARD',
   sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · one packer, many readers · every mass ${COUNTED} from www/atlas.lit-ui-router.dev/data/census-yard.json on scc Code lines — ${TOT_F} authored files and ${fmt(TOT_L)} sloc across ${massed.length} massed structures, with the task-manager inset reading the same two plates sheet 3A draws`,
   scale: 'THE MONOREPO',

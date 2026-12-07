@@ -1,18 +1,18 @@
 {
   "ref": "origin/main",
-  "sha": "aa7f8bfb",
-  "commitDate": "2026-11-14T19:09:11Z",
-  "generatedAtTime": "2026-11-14T20:21:41.522Z",
+  "sha": "3bb1d4f2e",
+  "commitDate": "2026-12-06T07:52:58Z",
+  "generatedAtTime": "2026-12-06T19:43:23.698Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-handoff.mjs",
-  "used": "git archive origin/main @ aa7f8bfb",
+  "used": "git archive origin/main @ 3bb1d4f2e",
   "wasAssociatedWith": [
     "git"
   ],
   "workflows": {
-    "files": 16,
-    "calling": 11,
-    "callSites": 66,
-    "targets": 39
+    "files": 17,
+    "calling": 12,
+    "callSites": 70,
+    "targets": 41
   },
   "mise": {
     "tasks": 68,
@@ -22,11 +22,11 @@
     "dependsEdges": 17
   },
   "turbo": {
-    "files": 34,
+    "files": 36,
     "distinctNames": 103,
-    "definitions": 167,
+    "definitions": 171,
     "rootDefinitions": 57,
-    "memberDefinitions": 110,
+    "memberDefinitions": 114,
     "cacheFalse": 16,
     "rootCacheFalse": 8,
     "memberCacheFalse": 8
@@ -42,6 +42,7 @@
     {"file":"deflake-e2e.yml","name":"deflake-e2e","callSites":3},
     {"file":"dependency-audit.yml","name":"dependency-audit","callSites":0},
     {"file":"lint-workflows.yml","name":"lint-workflows","callSites":1},
+    {"file":"preview-deployments.yml","name":"preview-deployments","callSites":4},
     {"file":"publish-gh.yml","name":"publish-gh","callSites":4},
     {"file":"publish-npm.yml","name":"publish-npm","callSites":8},
     {"file":"pullfrog.yml","name":"pullfrog","callSites":1},
@@ -78,6 +79,8 @@
     {"target":"//tools/turbo-summary:format_patch","calls":1},
     {"target":"//tools/turbo-summary:mark_session","calls":3},
     {"target":"//tools/turbo-summary:turbo_summary","calls":6},
+    {"target":"//tools/workers-builds:preview_deployment","calls":1},
+    {"target":"//tools/workers-builds:retire_preview_deployments","calls":1},
     {"target":"bench_pulse","calls":1},
     {"target":"check_links","calls":1},
     {"target":"ci_graph","calls":1},
@@ -87,7 +90,7 @@
     {"target":"ledger_claim","calls":1},
     {"target":"lint_workflows","calls":1},
     {"target":"npm_diff_parity","calls":1},
-    {"target":"setup","calls":13},
+    {"target":"setup","calls":15},
     {"target":"test_e2e","calls":2}
   ],
   "miseHomes": [
@@ -112,9 +115,10 @@
     {"file":"packages/lit-ui-router-ssr/turbo.json","root":false,"definitions":5,"cacheFalse":0},
     {"file":"packages/lit-ui-router/turbo.json","root":false,"definitions":3,"cacheFalse":0},
     {"file":"packages/navigation-location-plugin/turbo.json","root":false,"definitions":1,"cacheFalse":0},
-    {"file":"packages/ui-router-devtools/turbo.json","root":false,"definitions":2,"cacheFalse":0},
+    {"file":"packages/ui-router-devtools/turbo.json","root":false,"definitions":3,"cacheFalse":0},
     {"file":"packages/ui-router-effect/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"packages/ui-router-mobx/turbo.json","root":false,"definitions":1,"cacheFalse":0},
+    {"file":"packages/ui-router-otel/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"packages/ui-router-registry/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"packages/ui-router-server/turbo.json","root":false,"definitions":6,"cacheFalse":0},
     {"file":"packages/ui-router-signals/turbo.json","root":false,"definitions":1,"cacheFalse":0},
@@ -131,6 +135,7 @@
     {"file":"turbo.json","root":true,"definitions":57,"cacheFalse":8},
     {"file":"www/lit-ui-router.dev/turbo.json","root":false,"definitions":17,"cacheFalse":4},
     {"file":"www/release-diffs.lit-ui-router.dev/turbo.json","root":false,"definitions":6,"cacheFalse":1},
-    {"file":"www/release-ledger.lit-ui-router.dev/turbo.json","root":false,"definitions":6,"cacheFalse":0}
+    {"file":"www/release-ledger.lit-ui-router.dev/turbo.json","root":false,"definitions":6,"cacheFalse":0},
+    {"file":"www/v1.versions.lit-ui-router.dev/turbo.json","root":false,"definitions":2,"cacheFalse":0}
   ]
 }

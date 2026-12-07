@@ -127,10 +127,11 @@ const TAIL_ROOT = TAIL.filter(([id]) => id.startsWith('//#')).length;
 // the deepest chain in the ci graph — hand-traced path; its length and every
 // rung's fill are checked against the plate.
 const CHAIN = [
-  '@tools/bootstrap#build:types', '@tools/shared#build:types',
-  '@tools/build_and_test#build:types', '@tools/bundle-probe#build:types',
-  'ui-router-server#build:types', 'sample-app-routes#build:types',
-  'sample-app-routes#build', 'sample-app-shared#build',
+  '@tools/bootstrap#build:js', '@tools/bootstrap#build',
+  '@tools/shared#build', '@tools/build_and_test#build',
+  '@tools/bundle-probe#build', 'ui-router-server#build',
+  'lit-ui-router#build', 'ui-router-devtools#build',
+  'sample-app-shared#build',
   'sample-app-lit-vanilla#build:hash', 'sample-app-lit-vanilla#build',
   '@www/lit-ui-router.dev#build', 'sample-app-lit-e2e#build',
   'sample-app-lit-e2e#ci:pull_request', 'sample-app-lit-e2e#ci',
@@ -396,7 +397,7 @@ const HOME = {
 };
 
 export const sheet12 = {
-  num: 12, id: 'graph', rev: 'H',
+  num: 12, id: 'graph', rev: 'I',
   title: 'THE REGISTER PLATE',
   sub: `ALTITUDE 3¼ — the monorepo as its CI reads it · every task node punched · ${BASIS}`,
   scale: 'PR CI GRAPH',

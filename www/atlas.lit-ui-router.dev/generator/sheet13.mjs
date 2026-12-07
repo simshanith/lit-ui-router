@@ -68,24 +68,24 @@ const PLACED = [
   // sheet 7's lots; the yard and the shopfront stand 30 south of them and the release-diffs worker east of examples, so the
   // lettering between the districts and the sheet's east edge both clear; 9 and 40 a step south, their badges clear of 45 and 12
   [1, 'lit-ui-router', 'packages/lit-ui-router', 'pkg', 0, 20],
-  [2, 'ui-router-server', 'packages/ui-router-server', 'pkg', 266, 20],
+  [2, 'ui-router-server', 'packages/ui-router-server', 'pkg', 312, 20],
   [3, 'lit-ui-router-mobx', 'packages/lit-ui-router-mobx', 'pkg', 30, 152],
-  [4, 'navigation-location-plugin', 'packages/navigation-location-plugin', 'pkg', 504, 246],
-  [5, 'sample-app-shared', 'apps/sample-app-shared', 'app', 658, 10],
-  [6, 'sample-app-lit-vanilla', 'apps/sample-app-lit-vanilla', 'app', 808, 10],
-  [7, 'sample-app-lit-mobx', 'apps/sample-app-lit-mobx', 'app', 808, 90],
-  [8, 'sample-app-routes', 'apps/sample-app-routes', 'app', 788, 150],
-  [9, 'sample-app-lit-e2e', 'apps/sample-app-lit-e2e', 'app', 668, 156],
-  [10, 'docs', 'www/lit-ui-router.dev', 'site', 680, 400],
-  [11, 'examples', 'examples', 'site', 680, 512],
+  [4, 'navigation-location-plugin', 'packages/navigation-location-plugin', 'pkg', 398, 222],
+  [5, 'sample-app-shared', 'apps/sample-app-shared', 'app', 688, 10],
+  [6, 'sample-app-lit-vanilla', 'apps/sample-app-lit-vanilla', 'app', 852, 10],
+  [7, 'sample-app-lit-mobx', 'apps/sample-app-lit-mobx', 'app', 852, 90],
+  [8, 'sample-app-routes', 'apps/sample-app-routes', 'app', 818, 150],
+  [9, 'sample-app-lit-e2e', 'apps/sample-app-lit-e2e', 'app', 698, 156],
+  [10, 'docs', 'www/lit-ui-router.dev', 'site', 682, 380],
+  [11, 'examples', 'examples', 'site', 682, 530],
   [12, '@tools/release', 'tools/release', 'tool', 0, 470],
   [13, '@tools/typedoc-plugin', 'tools/typedoc-plugin-lit-ui-router', 'tool', 486, 630],
   [14, '@tools/dts-backtest', 'tools/dts-backtest', 'tool', 8, 380],
-  [15, '@tools/build_and_test', 'tools/build_and_test', 'tool', 230, 524],
-  [16, '@tools/shared', 'tools/shared', 'tool', 200, 642],
-  [17, '@tools/workers-builds', 'tools/workers-builds', 'tool', 220, 580],
-  [18, '@tools/bundle-probe', 'tools/bundle-probe', 'tool', 346, 580],
-  [19, '@tools/compat-guards', 'tools/compat-guards', 'tool', 130, 580],
+  [15, '@tools/build_and_test', 'tools/build_and_test', 'tool', 239, 524],
+  [16, '@tools/shared', 'tools/shared', 'tool', 200, 666],
+  [17, '@tools/workers-builds', 'tools/workers-builds', 'tool', 220, 589],
+  [18, '@tools/bundle-probe', 'tools/bundle-probe', 'tool', 375, 580],
+  [19, '@tools/compat-guards', 'tools/compat-guards', 'tool', 130, 590],
   [20, '@tools/oxc-emit', 'tools/oxc-emit', 'tool', 234, 380],
   [21, '@tools/release-config', 'tools/release-config', 'tool', 316, 380],
   [22, '@tools/lit-template-lint', 'tools/lit-template-lint', 'tool', 490, 380],
@@ -94,44 +94,45 @@ const PLACED = [
   [25, '@tools/lcov-rebase', 'tools/lcov-rebase', 'tool', 180, 425],
   [26, '@tools/happy-dom', 'tools/happy-dom', 'tool', 174, 380],
   [27, '@tools/wintercg-globals', 'tools/wintercg-globals', 'tool', 214, 380],
-  [28, '@tools/lint-elements', 'tools/lint-elements', 'tool', 426, 580],
+  [28, '@tools/lint-elements', 'tools/lint-elements', 'tool', 455, 580],
   [30, '@tools/eslint-ts-parser', 'tools/eslint-ts-parser', 'tool', 54, 380],
-  [31, 'eslint-plugin-lit-ui-router', 'packages/eslint-plugin-lit-ui-router', 'pkg', 356, 170],
+  [31, 'eslint-plugin-lit-ui-router', 'packages/eslint-plugin-lit-ui-router', 'pkg', 130, 197],
   [32, '@tools/embed-heights', 'tools/embed-heights', 'tool', 476, 538],
   [33, '@tools/bootstrap', 'tools/bootstrap', 'tool', 444, 380],
   [34, '@tools/eslint', 'tools/eslint', 'tool', 514, 582],
   [35, '@tools/repo-checks', 'tools/repo-checks', 'tool', 440, 464],
-  [36, 'sample-app-lit-effect', 'apps/sample-app-lit-effect', 'app', 748, 100],
+  [36, 'sample-app-lit-effect', 'apps/sample-app-lit-effect', 'app', 778, 98],
   [37, 'lit-ui-router-effect', 'packages/lit-ui-router-effect', 'pkg', 30, 200],
-  [38, 'lit-ui-router-ssr', 'packages/lit-ui-router-ssr', 'pkg', 130, 178],
+  [38, 'lit-ui-router-ssr', 'packages/lit-ui-router-ssr', 'pkg', 0, -144],
   [39, '@tools/crap', 'tools/crap', 'tool', 560, 630],
   [40, '@tools/oxlint-anti-slop', 'tools/oxlint-anti-slop', 'tool', 0, 592],
-  [41, 'lit-ui-router-signals', 'packages/lit-ui-router-signals', 'pkg', 514, 180],
-  [42, 'ui-router-signals', 'packages/ui-router-signals', 'pkg', 548, -2],
-  [43, 'ui-router-effect', 'packages/ui-router-effect', 'pkg', 548, 92],
-  [44, '@repo/route-snapshot', 'packages/shared/route-snapshot', 'pkg', 548, 122],
-  [45, 'sample-app-lit-signals', 'apps/sample-app-lit-signals', 'app', 678, 100],
+  [41, 'lit-ui-router-signals', 'packages/lit-ui-router-signals', 'pkg', 310, 197],
+  [42, 'ui-router-signals', 'packages/ui-router-signals', 'pkg', 571, -199],
+  [43, 'ui-router-effect', 'packages/ui-router-effect', 'pkg', 571, -100],
+  [44, '@repo/route-snapshot', 'packages/shared/route-snapshot', 'pkg', 571, -71],
+  [45, 'sample-app-lit-signals', 'apps/sample-app-lit-signals', 'app', 708, 98],
   [46, '@tools/a11y', 'tools/a11y', 'tool', 540, 538],
-  [47, 'ui-router-mobx', 'packages/ui-router-mobx', 'pkg', 548, 58],
-  [48, '@tools/ci-logs', 'tools/ci-logs', 'tool', 295, 642],
-  [49, '@repo/dev-gate', 'packages/shared/dev-gate', 'pkg', 548, 27],
-  [50, 'ui-router-registry', 'packages/ui-router-registry', 'pkg', 444, 256],
-  [51, '@tools/release-ledger', 'tools/release-ledger', 'tool', 392, 620],
-  [52, 'release-diffs', 'www/release-diffs.lit-ui-router.dev', 'site', 842, 570],
-  [53, 'release-ledger', 'www/release-ledger.lit-ui-router.dev', 'site', 774, 282],
-  [54, '@repo/transition-status', 'packages/shared/transition-status', 'pkg', 548, 146],
+  [47, 'ui-router-mobx', 'packages/ui-router-mobx', 'pkg', 571, -139],
+  [48, '@tools/ci-logs', 'tools/ci-logs', 'tool', 295, 666],
+  [49, '@repo/dev-gate', 'packages/shared/dev-gate', 'pkg', 571, -166],
+  [50, 'ui-router-registry', 'packages/ui-router-registry', 'pkg', 507, 200],
+  [51, '@tools/release-ledger', 'tools/release-ledger', 'tool', 392, 624],
+  [52, 'release-diffs', 'www/release-diffs.lit-ui-router.dev', 'site', 870, 540],
+  [53, 'release-ledger', 'www/release-ledger.lit-ui-router.dev', 'site', 910, 287],
+  [54, '@repo/transition-status', 'packages/shared/transition-status', 'pkg', 571, -45],
   [55, '@tools/turbo-summary', 'tools/turbo-summary', 'tool', 236, 436],
-  [56, 'postcss-lit-html', 'packages/postcss-lit-html', 'pkg', 356, 256],
+  [56, '@tools/postcss-lit-html', 'tools/postcss-lit-html', 'tool', 520, 670],
   [57, '@tools/doc-example-check', 'tools/doc-example-check', 'tool', 319, 524],
   [58, '@tools/md-content-mapper', 'tools/md-content-mapper', 'tool', 393, 524],
   // a step south of sheet 7's lot, its badge clear of 19's ticks
-  [59, '@tools/cloudflare-api', 'tools/cloudflare-api', 'tool', 130, 633],
+  [59, '@tools/cloudflare-api', 'tools/cloudflare-api', 'tool', 130, 643],
   [60, '@tools/cli', 'tools/cli', 'tool', 585, 586],
-  [61, 'ui-router-devtools', 'packages/ui-router-devtools', 'pkg', 250, -168],
-  [62, 'ui-router-otel', 'packages/ui-router-otel', 'pkg', 511, -160],
-  [63, '@repo/router-events', 'packages/shared/router-events', 'pkg', 511, -110],
+  [61, 'ui-router-devtools', 'packages/ui-router-devtools', 'pkg', 253, -210],
+  [62, 'ui-router-otel', 'packages/ui-router-otel', 'pkg', 0, -246],
+  [63, '@repo/router-events', 'packages/shared/router-events', 'pkg', 134, -239],
   // west of sheet 7's lot, clear of the typedoc plugin's callout
   [64, '@tools/changelog', 'tools/changelog', 'tool', 105, 670],
+  [65, 'v1.versions', 'www/v1.versions.lit-ui-router.dev', 'site', 870, 596],
 ];
 // every census member stands on a lot, so the totals and the blocks cannot disagree
 const UNPLACED = CITY.rows.filter((r) => !PLACED.some((p) => p[2] === r.member)).map((r) => r.member);
@@ -370,14 +371,15 @@ const NAV_SIZE_TXT = SIZE_ORD[NAV_SIZE_RANK];
 if (!NAV_SIZE_TXT) throw new Error(`sheet 13: navigation-location-plugin ranks ${NAV_SIZE_RANK + 1} by size among the packages — extend SIZE_ORD`);
 // the docs callout and the notes call config.ts the most-weathered wall in the city
 if (PLATE.rows.some((r) => r.touches > DCFG.touches)) throw new Error('sheet 13: the docs callout calls .vitepress/config.ts the most-weathered wall, and the plate has a file touched more');
-if (['pkg', 'app', 'site'].some((d) => distSloc(d) > distSloc('tool'))) throw new Error('sheet 13: the notes call the instrument yard the largest district by mass, and the plate says otherwise');
+const BY_MASS = ['pkg', 'app', 'site', 'tool'].sort((a, b) => distSloc(b) - distSloc(a));
+if (BY_MASS[0] !== 'pkg' || BY_MASS[1] !== 'tool') throw new Error(`sheet 13: the notes call the instrument yard the second-largest district by mass, behind the packages, and the plate ranks ${BY_MASS}`);
 // the examples callout hangs under its block, below the district's frame
 const EXB = g(11);
 const EX_X = EXB.x, EX_Y = EXB.y2 + 70;
 const EX_LINES = [
   [EX_Y - 26, 'examples/ — THE OLDEST UNTOUCHED STONE', 'lbls'],
   [EX_Y - 12, `${NUMW[SEALED_VITE]} vite configs sealed ${days(SOLAR.last)} days,`, 'lblf'],
-  [EX_Y, `${days(HELLO.last) > SEAL ? `helloworld/main.ts sealed ${days(HELLO.last)} — ` : ''}${SEALED_WINTER ? `${SEALED_F === 2 ? 'both' : `all ${SEALED_F}`} winter-built` : 'not all of them winter stone'}`, 'lblf'],
+  [EX_Y + 1, `${days(HELLO.last) > SEAL ? `helloworld/main.ts sealed ${days(HELLO.last)} — ` : ''}${SEALED_WINTER ? `${SEALED_F === 2 ? 'both' : `all ${SEALED_F}`} winter-built` : 'not all of them winter stone'}`, 'lblf'],
 ];
 // no bbox helper exists: each line's rect is estimated at 6.3 px per character, a margin over the data face
 const LINE_H = { lbls: 10.5, lblf: 10 };
@@ -400,11 +402,12 @@ for (const [x, set, what] of [[EX_X, EX_LINES, 'examples'], [DOC_X, DOC_LINES, '
   if (hit) throw new Error(`sheet 13: the ${what} callout line "${s}" lands on №${hit[0]} ${hit[1]} — move it`);
 }
 const callouts = `
-${txt(60, 534 + DY, 'lit-ui-router — THE ORIGINAL MASONRY', 'lbla')}
-${txt(60, 548 + DY, `${PORT_LUR.length} of ${g(1).src[0]} src walls laid ${SREF.first}, the first day —`, 'lblf')}
-${txt(60, 560 + DY, `mean ×${(PORT_LUR.reduce((a, r) => a + r.touches, 0) / PORT_LUR.length).toFixed(1)} touches each, and still under the chisel:`, 'lblf')}
-${txt(60, 572 + DY, `ui-sref.ts ×${SREF.touches}, last touched ${SREF.last}`, 'lblf')}
-${leader(58, 524 + DY, 56, 242 + DY)}
+${txt(60, 520 + DY, 'lit-ui-router —', 'lbla')}
+${txt(60, 534 + DY, 'THE ORIGINAL MASONRY', 'lbla')}
+${txt(60, 548 + DY, `${PORT_LUR.length} of ${g(1).src[0]} src walls laid ${SREF.first},`, 'lblf')}
+${txt(60, 560 + DY, `the first day — mean ×${(PORT_LUR.reduce((a, r) => a + r.touches, 0) / PORT_LUR.length).toFixed(1)} touches each,`, 'lblf')}
+${txt(60, 572 + DY, `still under the chisel: ui-sref.ts ×${SREF.touches}, last touched ${SREF.last}`, 'lblf')}
+${leader(58, 510 + DY, 56, 242 + DY)}
 
 ${DOC_LINES.map(([y, s, cls]) => txt(DOC_X, y, s, cls)).join('\n')}
 ${leader(DOC_X + 2, DOC_Y + 31, g(10).x + 5, g(10).y - 2)}
@@ -412,12 +415,16 @@ ${leader(DOC_X + 2, DOC_Y + 31, g(10).x + 5, g(10).y - 2)}
 ${EX_LINES.map(([y, s, cls]) => txt(EX_X, y, s, cls)).join('\n')}
 ${leader(EX_X + 60, EX_Y - 38, EXB.x + EXB.s * 0.4, EXB.y2 + 14)}
 
-${txt(g(13).x2, g(13).y2 + 40, '@tools/typedoc-plugin — THE YARD’S ONE WINTER WALL', 'lbls', 'end')}
-${txt(g(13).x2, g(13).y2 + 54, `index.ts laid ${SYM.first}, still under the chisel — ×${SYM.touches}, idle ${days(SYM.last)}d`, 'lblf', 'end')}
+${txt(g(13).x2, g(13).y2 + 24, '@tools/typedoc-plugin —', 'lbls', 'end')}
+${txt(g(13).x2, g(13).y2 + 37, 'THE YARD’S ONE WINTER WALL', 'lbls', 'end')}
+${txt(g(13).x2, g(13).y2 + 51, `index.ts laid ${SYM.first},`, 'lblf', 'end')}
+${txt(g(13).x2, g(13).y2 + 63, 'still under the chisel —', 'lblf', 'end')}
+${txt(g(13).x2, g(13).y2 + 75, `×${SYM.touches}, idle ${days(SYM.last)}d`, 'lblf', 'end')}
 
-${txt(60, g(12).y - 67, `@tools/release — ${filesOf(row(12))} walls, every one summer-built`, 'lbl')}
-${txt(60, g(12).y - 53, `the yard’s largest building is ${days(row(12)[9])} days old`, 'lblf')}
-${leader(150, g(12).y - 48, 166, g(12).y - 2)}
+${txt(60, g(12).y - 55, `@tools/release — ${filesOf(row(12))} walls,`, 'lbl')}
+${txt(60, g(12).y - 43, 'every one summer-built;', 'lbl')}
+${txt(60, g(12).y - 30, `the yard’s largest building is ${days(row(12)[9])} days old`, 'lblf')}
+${leader(214, g(12).y - 26, 226, g(12).y - 2)}
 
 ${txt(g(4).x - 92, 620 + DY, `navigation-location-plugin — ×${tpf(4)}/f`, 'lbls')}
 ${txt(g(4).x - 92, 634 + DY, `its ${MONTH(NAV_IDX.first)} index.ts chiselled ${NAV_IDX.touches} times;`, 'lblf')}
@@ -427,7 +434,9 @@ ${leader(g(4).x + g(4).s / 2, 609 + DY, g(4).x + g(4).s / 2, g(4).y + g(4).s + 1
 // ---- assemble --------------------------------------------------------------------
 // the figure ends 20 px under the timeline's season lettering
 const H = TLY + 5 * ROWH + 58;
-const svg = `<svg viewBox="0 0 1560 ${H}" role="img" aria-label="A flat plan-view weathering map of the lit-ui-router workspace: the same city as sheet 7, same four dashed districts and same footprints, but every building is coloured by when its files were first committed and edged by how often they are touched. Each footprint is striped like masonry courses, oldest at the base: dense ink hatch for Season One, the July 2025 port; accent hatch for Season Two, the January 2026 winter works; plain paper for Season Three, the summer campaign that built ${SEASON_N[2]} of the ${TOT_F} files since July fourth. Under each building a tick gauge counts touches per file; ${HOT_BLOCKS} buildings carry red hot edges at six or more touches per file, and buildings touched less than twice are drawn faint. Dashed crosses seal ${SEALED_BLOCKS.length === 1 ? `the ${SEALED_BLOCKS[0]} slab` : `${NUMW[SEALED_BLOCKS.length]} slabs`}, where ${NUMW[SEALED_F] ?? SEALED_F} files stand untouched for over ${SEAL} days. A ${MONTHS.length}-month timeline below shows all activity concentrated in ${ALIVE} months separated by silence, and a structure schedule below the drawing dates every member. Mean touches per file falls from ${SEASON_TPF[0]} for the port cohort to ${SEASON_TPF[2]} for the summer cohort — the oldest walls are the most chiselled.">
+// the frame holds every block's district pad and the timeline's axis, 40 px clear
+const VB_W = Math.max(1560, Math.ceil(Math.max(...D.map((r) => g(r[0]).x2)) + 22 + 40), TLX + MONTHS.length * TLW + 24);
+const svg = `<svg viewBox="0 0 ${VB_W} ${H}" role="img" aria-label="A flat plan-view weathering map of the lit-ui-router workspace: the same city as sheet 7, same four dashed districts and same footprints, but every building is coloured by when its files were first committed and edged by how often they are touched. Each footprint is striped like masonry courses, oldest at the base: dense ink hatch for Season One, the July 2025 port; accent hatch for Season Two, the January 2026 winter works; plain paper for Season Three, the summer campaign that built ${SEASON_N[2]} of the ${TOT_F} files since July fourth. Under each building a tick gauge counts touches per file; ${HOT_BLOCKS} buildings carry red hot edges at six or more touches per file, and buildings touched less than twice are drawn faint. Dashed crosses seal ${SEALED_BLOCKS.length === 1 ? `the ${SEALED_BLOCKS[0]} slab` : `${NUMW[SEALED_BLOCKS.length]} slabs`}, where ${NUMW[SEALED_F] ?? SEALED_F} files stand untouched for over ${SEAL} days. A ${MONTHS.length}-month timeline below shows all activity concentrated in ${ALIVE} months separated by silence, and a structure schedule below the drawing dates every member. Mean touches per file falls from ${SEASON_TPF[0]} for the port cohort to ${SEASON_TPF[2]} for the summer cohort — the oldest walls are the most chiselled.">
 ${defs(P)}
 <defs>
   <pattern id="${P}-w1" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -438,19 +447,18 @@ ${defs(P)}
   </pattern>
 </defs>
 
-${txt(1520, 34, 'DATING — first-commit and last-touch per file from one pass over the history behind the measured ref, renames followed', 'lbls', 'end')}
+${txt(VB_W - 40, 34, 'DATING — first-commit and last-touch per file from one pass over the history behind the measured ref, renames followed', 'lbls', 'end')}
 
 ${districts}
 ${bodies}
 ${callouts}
 
-<!-- the district's north wall reaches x 187 now, so the note takes two short lines -->
-${txt(X(0), Y(NORTH) - 16, 'packages/ — THE PRODUCT', 'lblb')}
-${txt(X(0), Y(NORTH) - 3, 'the only district with stone', 'lblf')}
-${txt(X(0), Y(NORTH) + 9, 'from all three seasons', 'lblf')}
+<!-- the district's north row stands under its north wall, so the note sits above it -->
+${txt(X(0), Y(NORTH) - 52, 'packages/ — THE PRODUCT', 'lblb')}
+${txt(X(0), Y(NORTH) - 39, 'the only district with stone from all three seasons', 'lblf')}
 
 ${txt(APP_LEFT, APP_BOTTOM + 14, 'apps/ — THE PROVING GROUND', 'lblb')}
-${txt(APP_LEFT, APP_BOTTOM + 26, 'port-born shell, summer-rebuilt interior', 'lblf')}
+${txt(APP_LEFT, APP_BOTTOM + 27, 'port-born shell, summer-rebuilt interior', 'lblf')}
 
 ${txt(SITE_LEFT + 6, SITE_TOP - 7, 'www/ + examples/ — THE SHOPFRONT', 'lblb')}
 
@@ -467,7 +475,7 @@ const tree = (path) => `${REPO}/tree/main/${path}`;
 const blob = (path) => `${REPO}/blob/main/${path}`;
 
 export const sheet13 = {
-  num: 13, id: 'weathering', rev: 'N',
+  num: 13, id: 'weathering', rev: 'O',
   title: 'THE WEATHERING MAP',
   sub: `ALTITUDE t — the same city as sheet 7, surveyed in time · ${TOT_F} files dated from the whole history · three construction seasons, ${MONTHS.length - ALIVE} silent months · ${BASIS}`,
   scale: 'WORKSPACE × TIME',
@@ -479,7 +487,7 @@ export const sheet13 = {
 <p><strong>Method — one pass, renames followed.</strong> Every date on this sheet is read at build time from the checked-in plate <code>www/atlas.lit-ui-router.dev/data/census-weather.json</code>, ${BASIS}. Each file in the shared city universe was dated from a single <a href="${GIT_LOG}"><code>git log --name-status -M</code></a> pass over the history behind that ref, walked newest to oldest with rename chains followed backwards — equivalent to per-file <code>--follow</code> (spot-verified against it, including <code>tools/shared/workspace.ts</code>, which the plain path log mis-dates by a week) but one process instead of ${TOT_F}. Per file: first-commit date, last-touch date, touch count. Merge commits list no files under the default log, so a touch is a non-merge commit — the standard convention. <code>TODAY</code> is not a wall-clock date: it is the measured ref's own commit date, ${TODAY}, so every age and idle figure below is reproducible from the sha rather than from the day the sheet was drawn. Footprints come from sheet 7's plate, <code>www/atlas.lit-ui-router.dev/data/census-city.json</code>, reused as pure geometry so the two sheets reconcile by eye — and by count: ${TOT_F} dated files here against the same ${TOT_F} there.</p>
 <p><strong>The bands are campaigns, not round numbers.</strong> The age histogram is not a slope, it is three spikes: files born around day ${days('2025-07-21')} (July 2025), around day ${days('2026-01-11')} (January 2026), and within the last ${days(SEASON_FIRST[2])} days — with <em>nothing</em> between them, because the repo has source births or touches in only ${ALIVE} of its ${MONTHS.length} calendar months. So the map bins by season, where the distribution actually cuts: SEASON I, the port — ${SEASON_N[0]} files that arrived 2025-07-21 with the upstream sample-app lineage; SEASON II, the winter works — ${SEASON_N[1]} files including the <a href="${tree('tools/typedoc-plugin-lit-ui-router')}">typedoc plugin</a> and the <a href="${tree('examples')}">examples</a>; SEASON III, the summer — ${SEASON_N[2]} files, ${Math.round((SEASON_N[2] / TOT_F) * 100)}% of the city, none older than ${SEASON_FIRST[2]}. Churn tiers are editorial cuts on touches per file: HOT is ≥${HOT}, where ${HOT_BLOCKS} of the ${DATED_BLOCKS} dated blocks stand, and COLD sits below ${COLD}, under the per-file median of ${PER_FILE_MED}. SEALED is idle &gt;${SEAL} days — the idle histogram is empty from ${IDLE_GAP[0]} to ${IDLE_GAP[1]}, and ${SEALED_F} files sit beyond the gap.</p>
 <p><strong>The verdict: age and churn run opposite ways.</strong> Mean touches per file falls monotonically with youth — ×${SEASON_TPF[0]} for the port cohort, ×${SEASON_TPF[1]} for winter, ×${SEASON_TPF[2]} for summer — and ${ONCE} of ${TOT_F} files (${Math.round((ONCE / TOT_F) * 100)}%) have been touched exactly once, ever. The port's masonry is not museum stone: ${SREF.path.split('/').pop()} is at ×${SREF.touches} with the last chisel-mark dated ${SREF.last}, and the two most-weathered walls in the city are the port-era <a href="${tree('www/lit-ui-router.dev/.vitepress')}"><code>www/lit-ui-router.dev/.vitepress</code></a> pair — <a href="${blob('www/lit-ui-router.dev/.vitepress/config.ts')}"><code>config.ts</code></a> at ×${DCFG.touches} and <a href="${blob('www/lit-ui-router.dev/.vitepress/vite.config.ts')}"><code>vite.config.ts</code></a> at ×${file('www/lit-ui-router.dev/.vitepress/vite.config.ts').touches}. What survives from the first day is precisely what keeps being worked.</p>
-<p><strong>What each district's weather says.</strong> The instrument yard — ${fmt(distSloc('tool'))} sloc, the city's largest district by mass — logged <em>zero</em> touches before 2026 and is almost entirely summer stone: infrastructure arrived late, fast, and mostly settled on the first cut. Its one winter building is the <a href="${tree('tools/typedoc-plugin-lit-ui-router')}">typedoc plugin</a>, whose <code>index.ts</code> was laid ${SYM.first} and is still under the chisel — idle ${dayN(days(SYM.last))}; every sealed file on this map stands in <a href="${tree('examples')}"><code>examples/</code></a>. The shopfront splits in two: <code>docs</code> carries the most-weathered wall in the city, <code>.vitepress/config.ts</code>, repainted ${DCFG.touches} times, while <code>examples</code> holds the oldest untouched stone — ${NUMW[SEALED_VITE]} vite configs idle ${dayN(days(SOLAR.last))}. And ${NAV_SIZE_TXT} package on the map still runs hot: <a href="${tree('packages/navigation-location-plugin')}"><code>navigation-location-plugin</code></a>'s ${MONTH(NAV_IDX.first)} <code>index.ts</code> has been chiselled ${NAV_IDX.touches} times, and its ${g(4).src[0]}-file block averages ×${tpf(4)}/f, ${NAV_RANK_TXT} on the map — matching its history as the extracted plugin that every routing change touches.</p>
+<p><strong>What each district's weather says.</strong> The instrument yard — ${fmt(distSloc('tool'))} sloc, the city's second-largest district by mass, behind the packages' ${fmt(distSloc('pkg'))} — logged <em>zero</em> touches before 2026 and is almost entirely summer stone: infrastructure arrived late, fast, and mostly settled on the first cut. Its one winter building is the <a href="${tree('tools/typedoc-plugin-lit-ui-router')}">typedoc plugin</a>, whose <code>index.ts</code> was laid ${SYM.first} and is still under the chisel — idle ${dayN(days(SYM.last))}; every sealed file on this map stands in <a href="${tree('examples')}"><code>examples/</code></a>. The shopfront splits in two: <code>docs</code> carries the most-weathered wall in the city, <code>.vitepress/config.ts</code>, repainted ${DCFG.touches} times, while <code>examples</code> holds the oldest untouched stone — ${NUMW[SEALED_VITE]} vite configs idle ${dayN(days(SOLAR.last))}. And ${NAV_SIZE_TXT} package on the map still runs hot: <a href="${tree('packages/navigation-location-plugin')}"><code>navigation-location-plugin</code></a>'s ${MONTH(NAV_IDX.first)} <code>index.ts</code> has been chiselled ${NAV_IDX.touches} times, and its ${g(4).src[0]}-file block averages ×${tpf(4)}/f, ${NAV_RANK_TXT} on the map — matching its history as the extracted plugin that every routing change touches.</p>
 <p><strong>See also — appendix A1, THE SPRITE STUDY.</strong> This map draws age and churn <em>flat</em>, as fills and edges, so the dating stays readable at city scale. The sprited reading of the same two measurements — wreck &amp; ruin ↔ shine &amp; splendor on the building itself — is the research filed as appendix A1, and its recommendation is what sheet 7B draws.</p>
 <p><strong>Approximations, so the numbers stay honest.</strong> Dates are author dates (<a href="${GIT_LOG}"><code>%as</code></a>); on this repo's squash-merge convention they equal the merge day of the PR that landed the change. Rename detection is git's <code>-M</code> heuristic: a file moved <em>and</em> rewritten in one commit can read as a fresh birth — the July 2026 <code>scripts/ → tools/</code> graduations are dated to that graduation where git saw no rename, which the yard's notes above already state as its story. Generated and vendored trees were never in the universe (the shared city rules); nothing else was excluded.</p>`,
   key: [

@@ -273,7 +273,7 @@ const HOME = {
 };
 
 export const sheetA3 = {
-  num: 'A3', id: 'self', rev: 'E',
+  num: 'A3', id: 'self', rev: 'F',
   head: 'APPENDIX A3 · META',
   appendix: true,
   title: 'THE ATLAS, MEASURED',

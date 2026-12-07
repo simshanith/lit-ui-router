@@ -34,6 +34,7 @@ const ORDER = {
   workspace: [
     'sample-app-shared', 'ui-router-server', 'lit-ui-router',
     'sample-app-routes', 'ui-router-navigation-location-plugin', 'ui-router-devtools',
+    'ui-router-otel',
   ],
   registry: [
     'lodash-es', 'dompurify', '@uirouter/core', 'marked', 'lit-html',
@@ -42,6 +43,9 @@ const ORDER = {
     'd3-interpolate', 'd3-color', '@lit-labs/ssr-dom-shim', 'lit-element', 'lit',
     'lit-dialog', '@api-viewer/docs', '@api-viewer/tabs', '@api-viewer/common',
     'custom-elements-manifest', 'escape-html', '@types/marked', '@types/dompurify', '@types/trusted-types',
+    '@opentelemetry/api', '@opentelemetry/sdk-trace', '@opentelemetry/resources', '@opentelemetry/exporter-trace-otlp-http',
+    '@opentelemetry/core', '@opentelemetry/otlp-exporter-base', '@opentelemetry/otlp-transformer', '@opentelemetry/sdk-logs',
+    '@opentelemetry/sdk-metrics', '@opentelemetry/semantic-conventions', 'urlpattern-polyfill',
   ],
 };
 
@@ -114,8 +118,8 @@ function pack(items, x0, y0, maxW, gap = 24) {
 let n = 0;
 const all = [];
 for (const [district, x0, y0, maxW] of [
-  ['registry', 170, 10, 600],
-  ['workspace', 10, 500, 430],
+  ['registry', 170, 10, 590],
+  ['workspace', 10, 500, 450],
   ['consumer', 560, 540, 200],
 ]) {
   const items = DATA[district].slice().sort((a, b) => SIDE(b.f) - SIDE(a.f));
@@ -211,7 +215,7 @@ export const sheet8 = {
   num: 8, id: 'delivered',
   title: 'THE DELIVERED CITY',
   sub: `ALTITUDE 1½ — what npm actually installs for one consumer · sample-app-lit-vanilla · ${DELIVERED} delivered packages, ${fmt(TOT_L)} lines of code and ${fmt(TOT_DL)} d.ts lines on disk, footprint from files and height from lines — ${BASIS}`,
-  rev: 'H',
+  rev: 'I',
   scale: 'ONE CONSUMER',
   form: 'DELIVERED CITY',
   svg,

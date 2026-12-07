@@ -14,6 +14,7 @@ import { ASSEMBLE_SECONDS, PITCH, assembleMotion } from './brick-glb.mjs';
 import { BUILD_GLB_BUDGET, atModel, buildGlb, explodeOf } from './builds-glb.mjs';
 import { fovAttrs, frameCss, mvJs, orbitAt, partsCss, partsMarkup, pinCss } from './mv-kit.mjs';
 import { BUILD_BOX, BUILD_MODELS } from './sheet2c.mjs';
+import { INSTRUMENTS } from './sheet2.mjs';
 import { BASE } from '../app/src/routes.ts';
 
 const APP_PKG = JSON.parse(readFileSync(new URL('../app/package.json', import.meta.url), 'utf8'));
@@ -27,7 +28,7 @@ const glbOf = (m) => `${BUILDS_GLB_DIR}/${m.slug}.glb`;
 export const buildsGlbs = () => BUILD_MODELS.map((m) => [glbOf(m), buildGlb(m)]);
 
 const fmt = (v) => v.toLocaleString('en-US');
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 const shapeName = ([w, d]) => `${w}×${d}`;
@@ -74,7 +75,9 @@ const plateNote = (p) => {
   ];
   return `${p.headless ? 'The same core, headless, on a server shelf at sheet 2’s offset from brick 1, the ground under every other plate raised to meet it. ' : ''}In this build it ${listOf(here)}. Peered by brick${p.peeredBy.length > 1 ? 's' : ''} ${listOf(p.peeredBy)} across the family${p.optional ? ', each as an optional peer' : ''}.`;
 };
-const consumersLine = (m) => `${plural(m.consumers, 'consumer')} · ${m.kinds}${m.atlas ? ` · ${m.words}` : ''}`;
+// sheet 2's instruments ride with a build's consumers but seat no brick: named in the line, never modelled
+for (const m of BUILD_MODELS) for (const n of m.instruments) if (!INSTRUMENTS.some((r) => r.name === n) || m.bricks.some((b) => b.name === n)) throw new Error(`builds-scene: build ${m.numeral} carries ${n}, which is not an unseated instrument`);
+const consumersLine = (m) => `${plural(m.consumers, 'consumer')} · ${m.kinds}${m.atlas ? ` · ${m.words}` : ''}${m.instruments.length ? ` · + ${m.instruments.join(', ')}, not seated` : ''}`;
 const FIRST = BUILD_MODELS[0];
 const hrefOf = (m, key) => `?build=${m.slug}${key === undefined ? '' : `&focus=${key}`}`;
 
@@ -133,7 +136,7 @@ if (ATLAS.length !== 1) throw new Error(`builds-scene: ${ATLAS.length} builds ca
 export const BUILDS_META = {
   id: 'builds',
   head: 'SHEET 2C · 3D',
-  rev: 'A',
+  rev: 'B',
   title: 'THE BUILDS, IN THE ROUND',
   sub: `sheet 2C's ${WORD[BUILD_MODELS.length]} builds in the round — ${listOf(NAMES)} · ${WORD[BRICKS_IN.size]} of the box's ${WORD[BUILD_BOX.bricks]} bricks and ${WORD[PLATES_IN.size]} of its ${WORD[BUILD_BOX.plates]} plates built · one glTF binary per build · each build's explosion half again as high as its one clip, assemble ⇄ explode · the camera turns to three corners`,
 };

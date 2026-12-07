@@ -6,7 +6,9 @@ import { HT, ROLES, SIDE } from './sheet9.mjs';
 import { THUMB_H, THUMB_SCALE, THUMB_W } from './thumb-spec.mjs';
 
 const P = 'sA4';
-const VB_W = 1560;
+// the rows' width: the frame is this plus a 40 px margin
+const ROW_W = 1740;
+const VB_W = ROW_W + 40;
 
 // ---- the ruler is sheet 9's: its constants are read back off the imported functions, and this module defines none
 const KS = SIDE(1e6) / 1000;
@@ -27,7 +29,7 @@ const fmt = (v) => v.toLocaleString('en-US');
 const KB = (gz) => `${(gz / 1024).toFixed(gz < 100000 ? 1 : 0)} KB`;
 const MB = (b) => `${(b / 1048576).toFixed(1)} MB`;
 const pct = (a, b) => `${Math.round((a / b) * 100)}%`;
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 // vite hashes: an 8-char mixed-case segment, dot- or dash-joined, before the extension
 const tenant = (p) => p.split('/').pop().replace(
   /([.-])([A-Za-z0-9_-]{8})(?=(\.lean)?\.[a-z0-9]+$)/,
@@ -67,9 +69,9 @@ const roleOf = (deploy, district) => (deploy === 'docs' ? ROLES : ATLAS_ROLES).f
 
 // ---- the city lots, back to front: the tallest stand at the back, and a district with no lot is a build error
 const DOCS_LOTS = [
-  ['html pages', 'markdown pages', 'examples', 'release diff', 'inter fonts'],
-  ['page chunks', 'images', 'vp framework', 'diagrams'],
-  ['app: vanilla', 'app: signals', 'app: effect', 'app: mobx', 'app: hash', 'static data', 'site css'],
+  ['html pages', 'markdown pages', 'release diff', 'examples'],
+  ['page chunks', 'vendored', 'images'],
+  ['inter fonts', 'vp framework', 'diagrams', 'app: vanilla', 'app: signals', 'app: effect', 'app: mobx', 'app: hash', 'static data', 'site css'],
 ];
 const ATLAS_LOTS = [
   ['card pictures', 'routed pages', 'model viewer', 'bare plates'],
@@ -174,18 +176,18 @@ const west = (row) => row.filter((g) => g.deploy === 'docs');
 const east = (row) => row.filter((g) => g.deploy === 'atlas');
 const slot = (g) => Math.max(g.w, g.kind === 'role' ? SLOT_MIN : 0);
 const need = (row) => row.reduce((a, g) => a + slot(g), 0) + SEAM_W + GAP_MIN * (row.length - 2) + 40;
-// the largest hundredth of sheet 9's ruler at which both rows fit 1520 with their minimum gaps and slot floors
+// the largest hundredth of sheet 9's ruler at which both rows fit ROW_W with their minimum gaps and slot floors
 let ZOOM = 1;
 for (;;) {
   massAll(ZOOM);
   for (const g of GROUPS) { place(g, 0, 0); g.w = g.right; }
-  if (Math.max(need(ROLE_ROW), need(CITY_ROW)) <= 1520) break;
+  if (Math.max(need(ROLE_ROW), need(CITY_ROW)) <= ROW_W) break;
   ZOOM = Math.round(ZOOM * 100 - 1) / 100;
-  if (ZOOM < ZOOM_MIN) throw new Error(`appendix A4: the rows need ${need(ROLE_ROW).toFixed(0)} and ${need(CITY_ROW).toFixed(0)} px even at ${ZOOM_MIN}× sheet 9's ruler, past the sheet's 1520 — the ${SLOT_MIN} px slot floors and ${GAP_MIN} px gaps leave no fit`);
+  if (ZOOM < ZOOM_MIN) throw new Error(`appendix A4: the rows need ${need(ROLE_ROW).toFixed(0)} and ${need(CITY_ROW).toFixed(0)} px even at ${ZOOM_MIN}× sheet 9's ruler, past the sheet's ${ROW_W} — the ${SLOT_MIN} px slot floors and ${GAP_MIN} px gaps leave no fit`);
 }
 const ZOOM_LINE = ZOOM === 1
-  ? `drawn at full scale: both rows fit 1,520 px with ${GAP_MIN} px gaps and ${SLOT_MIN} px lettering slots`
-  : `drawn at ${ZOOM}× that ruler, the largest hundredth at which both rows fit 1,520 px with ${GAP_MIN} px gaps and ${SLOT_MIN} px lettering slots`;
+  ? `drawn at full scale: both rows fit ${fmt(ROW_W)} px with ${GAP_MIN} px gaps and ${SLOT_MIN} px lettering slots`
+  : `drawn at ${ZOOM}× that ruler, the largest hundredth at which both rows fit ${fmt(ROW_W)} px with ${GAP_MIN} px gaps and ${SLOT_MIN} px lettering slots`;
 // heights take the largest hundredth of sheet 9's HT(), at most the plan's, at which the tallest block stands within RISE_MAX
 const TALLEST = Math.max(...GROUPS.flatMap((g) => g.members.map((m) => HT(m.gz))));
 const VZOOM = Math.min(ZOOM, Math.floor((RISE_MAX / TALLEST) * 100) / 100);
@@ -195,10 +197,10 @@ for (const g of GROUPS) { place(g, 0, 0); g.w = g.right; }
 const VERT_LINE = VZOOM === ZOOM
   ? 'heights at the plan\'s scale'
   : `heights at ${VZOOM}× it, 1 px ≈ ${(BYTES_PER_PX / VZOOM / 1024).toFixed(1)} KB gzipped, the largest hundredth at which the tallest block stands within ${RISE_MAX} px`;
-// a row's blocks stand on one ground line under the header, or under the row above; the gap between them closes up to fit 1520
+// a row's blocks stand on one ground line under the header, or under the row above; the gap between them closes up to fit ROW_W
 const layRow = (row, gy) => {
-  const GAP = Math.min(40, (1520 - 40 - SEAM_W - row.reduce((a, g) => a + slot(g), 0)) / (row.length - 2));
-  if (GAP < GAP_MIN) throw new Error(`appendix A4: a row of ${row.length} blocks needs ${need(row).toFixed(0)} px at ${ZOOM}× sheet 9's ruler, past the sheet's 1520`);
+  const GAP = Math.min(40, (ROW_W - 40 - SEAM_W - row.reduce((a, g) => a + slot(g), 0)) / (row.length - 2));
+  if (GAP < GAP_MIN) throw new Error(`appendix A4: a row of ${row.length} blocks needs ${need(row).toFixed(0)} px at ${ZOOM}× sheet 9's ruler, past the sheet's ${ROW_W}`);
   let sx = 40, seam = 0;
   for (const g of row) {
     if (g.deploy === 'atlas' && !seam) { sx += SEAM_W - GAP; seam = sx - SEAM_W / 2; }
@@ -207,7 +209,7 @@ const layRow = (row, gy) => {
     g.slotL = sx; g.slotR = sx + slot(g);
     sx = g.slotR + GAP;
   }
-  if (row.at(-1).slotR - 1520 > 1e-6) throw new Error(`appendix A4: the row runs to ${row.at(-1).slotR.toFixed(0)}, past the sheet's 1520`);
+  if (row.at(-1).slotR - ROW_W > 1e-6) throw new Error(`appendix A4: the row runs to ${row.at(-1).slotR.toFixed(0)}, past the sheet's ${ROW_W}`);
   return seam;
 };
 // lettering under a role: name, its districts wrapped to the slot, the wire, the summing line
@@ -289,10 +291,11 @@ const cityLabels = CITY_ROW.map((g) => {
 // the seam between the two deploys, in each row, and the row's reading
 const seams = `<line x1="${SX1.toFixed(0)}" y1="${HEAD + 14}" x2="${SX1.toFixed(0)}" y2="${GY1 + LABEL_H1 + 6}" class="skf" stroke-dasharray="2 5"/>
 ${txt(40, GY1 + LABEL_H1 - 8, `BY ROLE · WEST — THE DOCS DEPLOY, FROM data/census-shipped.json · ${DOCS_BASIS} · sheet 9's ${WORD[west(ROLE_ROW).length]} roles, each summed`, 'lblf')}
-${txt(1520, GY1 + LABEL_H1 - 8, `EAST — THE ATLAS DEPLOY, FROM data/survey-shipped.json · ${SELF_BASIS} · ${WORD[east(ROLE_ROW).length]} roles, each summed, in sheet 9's order`, 'lblf', 'end')}
+${txt(ROW_W, GY1 + LABEL_H1 - 21, `EAST — THE ATLAS DEPLOY, FROM data/survey-shipped.json · ${SELF_BASIS}`, 'lblf', 'end')}
+${txt(ROW_W, GY1 + LABEL_H1 - 8, `${WORD[east(ROLE_ROW).length]} roles, each summed, in sheet 9's order`, 'lblf', 'end')}
 <line x1="${SX2.toFixed(0)}" y1="${GY1 + LABEL_H1 + 20}" x2="${SX2.toFixed(0)}" y2="${GY2 + LABEL_H2 + 6}" class="skf" stroke-dasharray="2 5"/>
 ${txt(40, GY2 + LABEL_H2 - 8, `BY DISTRICT · WEST — THE DOCS DEPLOY, sheet 9's ${WORD[DOCS.k]} districts on their own lots`, 'lblf')}
-${txt(1520, GY2 + LABEL_H2 - 8, `EAST — THE ATLAS DEPLOY, ${WORD[AT.k]} districts on their own lots, outside the cabinet`, 'lblf', 'end')}`;
+${txt(ROW_W, GY2 + LABEL_H2 - 8, `EAST — THE ATLAS DEPLOY, ${WORD[AT.k]} districts on their own lots, outside the cabinet`, 'lblf', 'end')}`;
 
 const AY = GY2 + LABEL_H2 + 34;
 // the headline only: the other claims are the notes' "What the drawing says"
@@ -343,11 +346,11 @@ const ARIA = `An isometric survey of the atlas's own deploy, standing beside the
 const svg = `<svg viewBox="0 0 ${VB_W} ${VB_H}" role="img" aria-label="${ARIA}">
 ${defs(P)}
 
-${txt(1520, 34, `SCALE — footprint area ∝ files (side = ${KS} · √files, floored at ${FLOOR}) · 1 px of height ≈ ${KB_PER_PX} KB gzipped, floored at ${HT_FLOOR} — sheet 9's functions, read back, not a copy`, 'lbls', 'end')}
-${txt(1520, 48, `${ZOOM_LINE} · height is gzip level 9 of every file, the honest wire measure`, 'lblf', 'end')}
-${txt(1520, 62, VERT_LINE, 'lblf', 'end')}
-${txt(1520, 76, 'the atlas deploy is app/dist built from an archive of its own branch — the routed pages, the bare plates, the fragments, the pictures, the models and the scripts', 'lblf', 'end')}
-${txt(1520, 90, 'every number on this sheet is read from data/census-shipped.json and data/survey-shipped.json at build time', 'lblf', 'end')}
+${txt(ROW_W, 34, `SCALE — footprint area ∝ files (side = ${KS} · √files, floored at ${FLOOR}) · 1 px of height ≈ ${KB_PER_PX} KB gzipped, floored at ${HT_FLOOR} — sheet 9's functions, read back, not a copy`, 'lbls', 'end')}
+${txt(ROW_W, 48, `${ZOOM_LINE} · height is gzip level 9 of every file, the honest wire measure`, 'lblf', 'end')}
+${txt(ROW_W, 62, VERT_LINE, 'lblf', 'end')}
+${txt(ROW_W, 76, 'the atlas deploy is app/dist built from an archive of its own branch — the routed pages, the bare plates, the fragments, the pictures, the models and the scripts', 'lblf', 'end')}
+${txt(ROW_W, 90, 'every number on this sheet is read from data/census-shipped.json and data/survey-shipped.json at build time', 'lblf', 'end')}
 
 ${CITY_ROW.map(frame).join('\n')}
 ${masses}
@@ -368,7 +371,7 @@ const HOME = {
 };
 
 export const sheetA4 = {
-  num: 'A4', id: 'self-shipped', rev: 'F',
+  num: 'A4', id: 'self-shipped', rev: 'G',
   head: 'APPENDIX A4 · META',
   appendix: true,
   title: 'THE ATLAS, SHIPPED',

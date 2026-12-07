@@ -284,7 +284,7 @@ function badge(n) {
 ${txt(bx.toFixed(1), (cy + 3.4).toFixed(1), String(n), t.num, 'middle')}`;
 }
 // badges lifted clear of roofs AND of their own steam plumes
-const BADGE_LIFT = { 1: 46, 2: 34, 5: 40, 6: 35, 7: 52, 9: 28, 10: 11, 11: 18, 12: 20, 16: 30, 20: 26, 21: 34, 23: 34, 26: 13, 27: 34 };
+const BADGE_LIFT = { 1: 46, 2: 34, 5: 48, 6: 35, 7: 52, 9: 28, 10: 11, 11: 18, 12: 20, 16: 30, 20: 26, 21: 34, 23: 34, 26: 13, 27: 34 };
 
 // ---- districts: sheet 7's padded plan bounds, imported ---------------------------
 const districts = Object.values(DISTRICT_BOUNDS).map(([x1, y1, x2, y2]) => {
@@ -359,11 +359,11 @@ ${districts}
 ${bodies}
 
 <!-- district lettering -->
-<!-- east of the flagship annex's roof edge, which reaches x 804 at the third line -->
-${txt(812, 74, 'packages/ — THE PRODUCT LINE', 'lblb')}
-${txt(812, 87, `all metered lamps lit (90–100% light) · ${dsteam('pkg')} commits/90d`, 'lblf')}
-${txt(812, 99, `the lint plugin stands at rust ${RUST_T[g(31).rust]}, fully metered — ${g(31).lamps} lamps (${g(31).eff}% lit)`, 'lblf')}
-${leader(806, 90, 742 + DX, 168 + DY)}
+<!-- east of the devtools annex's roof, clear of the north row's plants -->
+${txt(1000, 74, 'packages/ — THE PRODUCT LINE', 'lblb')}
+${txt(1000, 87, `all metered lamps lit (90–100% light) · ${dsteam('pkg')} commits/90d`, 'lblf')}
+${txt(1000, 99, `the lint plugin stands at rust ${RUST_T[g(31).rust]}, fully metered — ${g(31).lamps} lamps (${g(31).eff}% lit)`, 'lblf')}
+${leader(994, 90, 742 + DX, 168 + DY)}
 
 ${txt(1540, 388 + DY, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
 ${txt(1540, 401 + DY, `${dsteam('app')} commits/90d · accent lamps: real e2e light,`, 'lblf', 'end')}
@@ -376,8 +376,9 @@ ${txt(1540, SITE_NE[1] + 45, `examples: ${PUFFS(g(11).steam)} puffs (${g(11).ste
 ${lead(SITE_NE[0] + 78, SITE_NE[1] + 12, DISTRICT_BOUNDS.site[2], DISTRICT_BOUNDS.site[1])}
 
 ${txt(60 + DX, 576 + DY, 'tools/ — THE INSTRUMENT YARD', 'lblb')}
-${txt(60 + DX, 589 + DY, `${dsteam('tool')} commits/90d across ${TOOLN} machines · pipes all green`, 'lblf')}
-${txt(60 + DX, 601 + DY, `rust: ${TOOLRUST} of the ${TOOLN} carry any at all, the rest stand at ${RUST_T[0]}`, 'lblf')}
+${txt(60 + DX, 589 + DY, `${dsteam('tool')} commits/90d across ${TOOLN} machines,`, 'lblf')}
+${txt(60 + DX, 601 + DY, 'pipes all green', 'lblf')}
+${txt(60 + DX, 613 + DY, `rust: ${TOOLRUST} of the ${TOOLN} carry any at all, the rest stand at ${RUST_T[0]}`, 'lblf')}
 ${leader(300 + DX, 568 + DY, 330 + DX, 538 + DY)}
 
 <!-- callouts -->
@@ -389,14 +390,14 @@ ${txt(495 + DX, 722 + DY, `@tools/typedoc-plugin — rust ${RUST_T[g(13).rust]},
 ${txt(495 + DX, 734 + DY, TDP_SPLIT ? `${TDP.files} files: index.ts live, ${TDP.idlestFile.split('/').pop()} idle ${TDP.idlestDays}d` : `${TDP.files} files, each touched within ${TDP.idlestDays}d`, 'lblf', 'end')}
 ${leader(490 + DX, 710 + DY, ...pt(g(13).x + g(13).s / 2, g(13).y + g(13).s + 3))}
 
-${txt(20 + DX, 626 + DY, '@tools/happy-dom — a spec annex lit by its own canary:', 'lbls')}
-${txt(20 + DX, 639 + DY, `it lights the workaround it guards, ${g(26).eff}% of its ${g(26).sl} lines`, 'lblf')}
-${leader(20 + DX, 612 + DY, 146 + DX, 418 + DY)}
+${txt(20 + DX, 638 + DY, '@tools/happy-dom — a spec annex lit by its own canary:', 'lbls')}
+${txt(20 + DX, 651 + DY, `it lights the workaround it guards, ${g(26).eff}% of its ${g(26).sl} lines`, 'lblf')}
+${leader(20 + DX, 624 + DY, 146 + DX, 418 + DY)}
 
 </svg>`;
 
 export const sheet7b = {
-  num: '7B', id: 'working', rev: 'N',
+  num: '7B', id: 'working', rev: 'O',
   title: 'THE WORKING CITY',
   sub: `ALTITUDE 3½ — SYNTHESIS PLATE TO SHEET 7: the census city as a working plant · weathering (13) × test light (7A) × gates (7) × live build, one sprite per member · steam window ${WINDOW} · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

@@ -52,11 +52,11 @@ const peerRange = (from, to) => {
 // this repo's router limbs: the flagship and the bay, each column top to bottom
 const BAY_COLS = [
   ['ui-router-server', 'lit-ui-router-ssr'],
-  ['ui-router-navigation-location-plugin', 'ui-router-mobx', 'lit-ui-router-mobx', 'ui-router-registry'],
+  ['ui-router-navigation-location-plugin', 'ui-router-mobx', 'lit-ui-router-mobx', 'ui-router-registry', 'ui-router-otel'],
   ['ui-router-effect', 'lit-ui-router-effect', 'ui-router-signals', 'lit-ui-router-signals'],
 ];
 const COMP_NAMES = BAY_COLS.flat();
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'];
 const word = (n) => { if (!WORD[n]) throw new Error(`sheet 4: no number word for ${n} — extend WORD`); return WORD[n]; };
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const CORE_GATE = (() => {
@@ -95,9 +95,12 @@ const INSTRUMENTS = [
 ];
 const DISP = { 'ui-router-navigation-location-plugin': '…-nav-location-plugin' };
 const COMPANIONS = COMP_NAMES.map((n) => brick(n, CORE_GATE, 'peer', 'this', DISP[n] ?? n));
+// this repo's devtools hangs in a lot of its own below the spine, outside the bay
+const LOT_NAME = 'ui-router-devtools';
+const DEVTOOLS = brick(LOT_NAME, peerRange(LOT_NAME, '@uirouter/core'), 'peer', 'this');
 // every published package but the lint plugin is a limb on this sheet; a newcomer throws until it has a bay row
 {
-  const limbs = COUPLINGS.nodes.filter((n) => n.kind === 'published' && n.key !== 'eslint-plugin-lit-ui-router' && n.key !== 'lit-ui-router').map((n) => n.key).sort();
+  const limbs = COUPLINGS.nodes.filter((n) => n.kind === 'published' && n.key !== 'eslint-plugin-lit-ui-router' && n.key !== 'lit-ui-router' && n.key !== LOT_NAME).map((n) => n.key).sort();
   if (limbs.join() !== [...COMP_NAMES].sort().join()) throw new Error(`sheet 4: the bay holds [${COMP_NAMES}] but the plate publishes [${limbs}]`);
 }
 // the companions that declare on the flagship as well as the spine, read off the plate
@@ -252,6 +255,27 @@ ${stem(BAY_CX, BAY_B + 8, RAIL_T - 7, 'ska', '', 'aa')}
 ${gate(BAY_CX, 272, CORE_GATE, 'peer')}
 ${txt(BAY_CX + 18, 288, `all ${word(COMPANIONS.length)}`, 'lblf')}`;
 
+// ---- the devtools lot (this repo's instrument, below the spine east of the upstream instruments) ----
+const LOT_X = 1060, LOT_R = BAY_R, LOT_T = 322, LOT_B = 470;
+{
+  const upstreamR = Math.max(...INSTRUMENTS.map((m, i) => CENTERS[i] + Math.max(W(m[4]), 7 * `${m[0]} ${m[1]}`.length) / 2));
+  if (LOT_X < BAY_X || LOT_T <= Math.max(RAIL_B, BAY_B)) throw new Error(`sheet 4: the devtools lot at x ${LOT_X}, y ${LOT_T} reaches into the adapters' span west of x ${BAY_X} or the bay above y ${BAY_B}`);
+  if (LOT_X <= upstreamR) throw new Error(`sheet 4: the devtools lot at x ${LOT_X} runs into the upstream instruments, which reach x ${upstreamR.toFixed(1)}`);
+}
+const lot = (() => {
+  const [name, ver, , files, sloc, range, kind, status, href] = DEVTOOLS;
+  const w = W(sloc), h = H(files), x = LOT_X + 16, cx = x + w / 2, lx = x + w + 14;
+  if (lx + 150 > LOT_R || BASE_DN + h + 10 > LOT_B) throw new Error(`sheet 4: ${name}'s block (${w.toFixed(1)} × ${h.toFixed(1)}) outgrows its lot — relay the lot`);
+  return `<rect x="${LOT_X}" y="${LOT_T}" width="${LOT_R - LOT_X}" height="${LOT_B - LOT_T}" class="skf fnone" stroke-dasharray="5 4"/>
+${txt(LOT_R - 12, LOT_T + 18, 'INSTRUMENT — this repo, on router.plugin()', 'lbls', 'end')}
+${stem(cx.toFixed(1), BASE_DN - 8, RAIL_B + 7, 'ska', '', 'aa')}
+${gate(cx, 338, range, kind)}
+<rect x="${x}" y="${BASE_DN}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" class="${blockCls(status)}"/>
+${link(href, txt(lx, BASE_DN + 10, `${name} ${ver}`, nameCls(status)))}
+${txt(lx, BASE_DN + 22, `${files} files · ${fmt(sloc)} sloc`, 'lblf')}
+${txt(lx, BASE_DN + 34, 'a panel, not a limb that routes', 'lblf')}`;
+})();
+
 // each Lit binding's bay column, read off the drawn bay: the bindings named by their short names, column by column
 const ORDINAL = ['first', 'second', 'third'];
 const BOUND_COLS = [...BOUND.reduce((m, [a]) => {
@@ -260,7 +284,11 @@ const BOUND_COLS = [...BOUND.reduce((m, [a]) => {
 }, new Map())].sort(([x], [y]) => x - y);
 
 // ---- totals ----------------------------------------------------------------------
-const ALL = [CORE, ...ADAPTERS, ...INSTRUMENTS, ...COMPANIONS].sort((a, b) => b[4] - a[4]);
+const ALL = [CORE, ...ADAPTERS, ...INSTRUMENTS, ...COMPANIONS, DEVTOOLS].sort((a, b) => b[4] - a[4]);
+// the notes call the visualizer the largest upstream limb and the devtools the largest on the sheet
+const UPSTREAM_TOP = [...ADAPTERS, ...INSTRUMENTS].filter((r) => r[7] !== 'this').sort((a, b) => b[4] - a[4])[0];
+if (UPSTREAM_TOP[0] !== '@uirouter/visualizer') throw new Error(`sheet 4: the notes call @uirouter/visualizer the largest upstream limb, but ${UPSTREAM_TOP[0]} is`);
+if (ALL[0] !== DEVTOOLS) throw new Error(`sheet 4: the notes call ${LOT_NAME} the largest mass on the sheet, but ${ALL[0][0]} is`);
 const TOT_F = ALL.reduce((a, r) => a + r[3], 0);
 const TOT_L = ALL.reduce((a, r) => a + r[4], 0);
 const CORE_SHARE = Math.round((CORE[4] / TOT_L) * 100);
@@ -303,6 +331,7 @@ ${spine}
 ${adapterArt}
 ${instrumentArt}
 ${bay}
+${lot}
 
 ${txt(70, 520, 'PLUGINS & INSTRUMENTS — hanging below the spine', 'lbls')}
 ${lines(70, 540, VUE_NOTE, 'lblf', 'start', 12)}
@@ -318,7 +347,7 @@ ${txt(1515, 546, `upstream adapters and instruments — files and sloc: no plate
 </svg>`;
 
 export const sheet4 = {
-  num: 4, id: 'family', rev: 'K',
+  num: 4, id: 'family', rev: 'L',
   title: 'THE FAMILY SPINE',
   sub: `ALTITUDE 4 — one core, four living adapters, four dormant instruments, massed by authored source and gated on the core range each admits · versions ${REGISTRY}, mass ${COUNTED}`,
   scale: 'UI-ROUTER ECOSYSTEM',
@@ -330,8 +359,9 @@ export const sheet4 = {
 <p><strong>Method — four provenances, kept apart.</strong> <a href="${HOME}">This repo</a>'s own gates — the core range its ${word(COMPANIONS.length + 1)} router packages share and the ${word(LIT_PEERS.size)} ranges declared on <code>lit-ui-router</code> itself — are read from <code>www/atlas.lit-ui-router.dev/data/census-couplings.json</code> (${COUPLINGS.ref} @ ${COUPLINGS.sha}); the upstream limbs' gates are read from their manifests by hand. Versions and last-publish dates are not typed on this sheet: every one is read by name from <code>www/atlas.lit-ui-router.dev/data/census-npm.json</code> (<code>npm view</code>, ${REGISTRY}), and a drawn package missing from that plate throws the build. Mass has two sources. ${npmLink('@uirouter/core')} and this repo's own packages are read from <code>www/atlas.lit-ui-router.dev/data/census-bricks.json</code> — scc <code>Code</code> over authored <code>.ts/.tsx/.js/.mjs</code> under each source dir, <code>*.d.ts</code>, specs and typedoc stubs excluded, ${COUNTED}. The upstream adapters and instruments have no plate at all: their file and line counts are ${CLONED} of the <a href="${ORG}"><code>ui-router</code></a> org repositories, carried in this file by hand and labelled as such. ${ALL.length} packages, ${TOT_F} authored files, ${fmt(TOT_L)} lines.</p>
 <p><strong>An isometric city would still lie here.</strong> Adjacent blocks imply interaction, and the adapters have none — each rib touches only the spine. So the plan stays radial and the new ink is mass: block width ∝ √sloc, block height ∝ file count, which lets a two-file, 233-line package like ${npmLink('@uirouter/sticky-states', 'sticky-states')} read as the sliver it is beside core's ${CORE[3]}-file slab. Core alone is ${fmt(CORE[4])} lines — ${CORE_SHARE}% of the family's authored mass, and more than the four adapters combined.</p>
 <p><strong>The gates disagree, and that is the finding.</strong> Every limb declares a range on ${npmLink('@uirouter/core')}, drawn here as a hatched tablet where the limb's stem crosses toward the rail. The dormant instruments still admit core 5 (<code>&gt;=5.0.0</code>, <code>&gt;=5.0.1</code>); ${npmLink('@uirouter/rx', 'rx')} admits <code>&gt;=6.0.1</code>; ${npmLink('@uirouter/angularjs', 'angularjs')} and ${npmLink('@uirouter/angular', 'angular')} carets on <code>^6.1.2</code>; this repo's ${word(COMPANIONS.length + 1)} router packages sit on <code>${CORE_GATE}</code>. One gate is red: ${npmLink('@uirouter/react')} pins core at exactly <code>6.1.2</code> <em>and ships it as a dependency, not a peer</em> — the only limb that can install a second copy of the state machine into a consumer's tree, and the only one that cannot be moved forward without a react release.</p>
-<p><strong>Mass does not track liveness.</strong> The largest limb on the sheet is the dormant ${npmLink('@uirouter/visualizer')} (34 files, 2,018 lines, last published ${npmRow('@uirouter/visualizer').published}) — it carries a preact/d3 rendering stack, so it out-masses every living adapter. The limb this repo builds, ${npmLink('lit-ui-router')}, is ${ADAPTERS[3][3]} files and ${fmt(ADAPTERS[3][4])} lines at ${ADAPTERS[3][1]}, and it is the only limb growing limbs of its own: the companion bay adds another ${fmt(BAY_L)} lines behind a single shared gate, and ${LIT_PEERS.size} of its ${COMPANIONS.length} members peer the limb as well as the spine — ${listOf([...LIT_PEERS].map(([n, r]) => `${npmLink(n)} at ${r}`))}. Sheet 2 draws ${OFF_SHEET2.length ? `every one of them as a brick but ${listOf(OFF_SHEET2.map((n) => `<code>${n}</code>`))}, which it schedules` : `all ${word(COMPANIONS.length)} as bricks`}.</p>
+<p><strong>Mass does not track liveness.</strong> The largest upstream limb is the dormant ${npmLink('@uirouter/visualizer')} (34 files, 2,018 lines, last published ${npmRow('@uirouter/visualizer').published}) — it carries a preact/d3 rendering stack, so it out-masses every living adapter. The limb this repo builds, ${npmLink('lit-ui-router')}, is ${ADAPTERS[3][3]} files and ${fmt(ADAPTERS[3][4])} lines at ${ADAPTERS[3][1]}, and it is the only limb growing limbs of its own: the companion bay adds another ${fmt(BAY_L)} lines behind a single shared gate, and ${LIT_PEERS.size} of its ${COMPANIONS.length} members peer the limb as well as the spine — ${listOf([...LIT_PEERS].map(([n, r]) => `${npmLink(n)} at ${r}`))}. Sheet 2 draws ${OFF_SHEET2.length ? `every one of them as a brick but ${listOf(OFF_SHEET2.map((n) => `<code>${n}</code>`))}, which it schedules` : `all ${word(COMPANIONS.length)} as bricks`}.</p>
 <p><strong>${word(BRIDGES.length)[0].toUpperCase() + word(BRIDGES.length).slice(1)} companions each stand under a companion they peer.</strong> ${npmLink('lit-ui-router-ssr')} declares on ${npmLink('lit-ui-router')} ${LIT_PEERS.get('lit-ui-router-ssr')} <em>and</em> on ${npmLink('ui-router-server')} ${SSR_SERVER_GATE}, so it cannot be installed without both. That is why it is drawn taking two arrows rather than one — it is a bridge between the element library and the server router, not a limb hanging off either — and it stands under the server in the bay's first column. ${listOf(BOUND.map(([a, b, r]) => `${npmLink(a)} declares on the flagship ${LIT_PEERS.get(a)} <em>and</em> on ${npmLink(b)} ${r}, ${BINDS[b]} it binds to a Lit host`))}, so each Lit binding stands under its renderer-free package — ${listOf(BOUND_COLS.map(([c, names]) => `${listOf(names)} in the bay's ${ORDINAL[c]} column`))} — its bridge run up that column's right gutter. ${listOf(BOUND.map(([, b]) => `<code>${b}</code>`))} declare on the spine and on no other limb, as the navigation plugin does. ${npmLink('ui-router-registry')} declares on the spine and, <em>optionally</em>, on ${listOf(OPT_BRIDGES.map(([, b, r]) => `${npmLink(b)} ${r}`))}, whose route state its adapter entries type; an install may skip an optional peer, so the bay runs no bridge for them. ${RC_NOTE}</p>
+<p><strong>This repo's instrument hangs in a lot of its own.</strong> ${npmLink(LOT_NAME)} (${DEVTOOLS[3]} files, ${fmt(DEVTOOLS[4])} lines at ${DEVTOOLS[1]}) is the largest mass on the sheet, the spine included. It registers on <code>router.plugin()</code> and peers the spine at ${DEVTOOLS[5]}, but it is a panel, not a limb that routes, so it hangs below the rail beside the upstream instruments rather than standing in the companion bay, in a dashed lot east of them and clear of the bay above.</p>
 <p><strong>Publish dates sort the family into three states.</strong> ${npmLink('@uirouter/angular')} stands at ${npmRow('@uirouter/angular').version} (${npmRow('@uirouter/angular').published}), a major of its own, so it is drawn <em>active</em>; ${npmLink('@uirouter/angularjs', 'angularjs')} and ${npmLink('@uirouter/react', 'react')} carry only the ${npmRow('@uirouter/core').published} patch wave that followed core inside a day, so they are drawn <em>wave</em>. Below the rail nothing is current — the newest instrument publish is ${npmLink('@uirouter/rx', 'rx')} at ${npmRow('@uirouter/rx').published}, the rest 2019–2020 — and the dashes say so. <code>@uirouter/vue</code> holds a seat with no registry row at all: an absence, not a package.</p>`,
   key: [
     keyRow('<rect x="4" y="4" width="40" height="11" class="sk fp2"/>', 'member — width ∝ √sloc, height ∝ files'),

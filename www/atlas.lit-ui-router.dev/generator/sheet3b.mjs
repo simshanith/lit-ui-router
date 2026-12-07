@@ -92,15 +92,15 @@ const fmt = (v) => v.toLocaleString('en-US');
 const TERRACE = [
   '@tools/a11y', '@tools/bootstrap', '@tools/build_and_test', '@tools/bundle-probe', '@tools/changelog', '@tools/ci-logs', '@tools/cli', '@tools/cloudflare-api', '@tools/compat-guards', '@tools/crap', '@tools/doc-example-check', '@tools/embed-heights',
   '@tools/eslint', '@tools/eslint-ts-parser', '@tools/happy-dom', '@tools/lcov-rebase', '@tools/lint-elements', '@tools/lit-template-lint',
-  '@tools/lit-test-env', '@tools/md-content-mapper', '@tools/oxc-emit', '@tools/oxlint-anti-slop', '@tools/release-config', '@tools/release-ledger', '@tools/turbo-summary', '@tools/vue-check',
+  '@tools/lit-test-env', '@tools/md-content-mapper', '@tools/oxc-emit', '@tools/oxlint-anti-slop', '@tools/postcss-lit-html', '@tools/release-config', '@tools/release-ledger', '@tools/turbo-summary', '@tools/vue-check',
   '@tools/wintercg-globals', '@tools/workers-builds',
 ];
 const APPS = [
   'sample-app-lit-e2e', 'sample-app-lit-effect', 'sample-app-lit-mobx', 'sample-app-lit-signals', 'sample-app-lit-vanilla',
   'sample-app-routes', 'sample-app-shared',
 ];
-// the harbour holds the docs site and its two release workers
-const WWW = ['@www/lit-ui-router.dev', '@www/release-diffs.lit-ui-router.dev', '@www/release-ledger.lit-ui-router.dev'];
+// the harbour holds the docs site, its two release workers and the frozen 1.x docs
+const WWW = ['@www/lit-ui-router.dev', '@www/release-diffs.lit-ui-router.dev', '@www/release-ledger.lit-ui-router.dev', '@www/v1.versions.lit-ui-router.dev'];
 const ROOT = BY_PKG.get('//') ?? [];
 const SURFACE = row('//#lint:root').inputs;  // the shared root glob the equal slabs watch
 // the tower's lot is the whole dts-backtest block, not just the task that stands on it
@@ -120,9 +120,9 @@ if (!SIZE_ORD[NAV_RANK]) throw new Error(`sheet 3B: the plugin ranks ${NAV_RANK 
 const NAV_SIZE_NOTE = `${SIZE_ORD[NAV_RANK]} quarter by watched files, same block shape`;
 const MOBX_GUARDED = (BY_PKG.get('lit-ui-router-mobx') ?? []).filter((r) => r.cites.some((c) => /(lit2|mobx6)-compat-guard\.ts/.test(c))).length;
 
-// the root glob's slabs stand at their own side plus 1.5, packed west from the tower's lot at x 196
+// the root glob's slabs stand at their own side plus 1.5, packed west from x 192, clear of the flagship's quarter at x 248
 const PITCH = Math.ceil(S(SURFACE) + 1.5);
-const COL = (k) => 196 - (4 - k) * PITCH, ROW2 = PITCH + 1;
+const COL = (k) => 192 - (4 - k) * PITCH, ROW2 = PITCH + 1, ROW3 = 2 * PITCH + 1;
 // [n, name, x, y, plate selector (task id, package, or packages), schedule note]
 const M = [
   // --- the guard house: a package of its own, sited by what it gates -------------
@@ -131,43 +131,42 @@ const M = [
   // --- the root yard (`//`) — every //# task drawn alone -------------------------
   // the tall slabs take the north edge's east end, where nothing stands behind them
   [2,  '//#format:check:root', COL(0),    0, '//#format:check:root', `one oxfmt line · the ${fmt(SURFACE)}-file root glob`],
-  [3,  '//#format:check:toml',   88,  110, '//#format:check:toml', `mise run + tasks/${cite('//#format:check:toml')} — plate 3A, seam C`],
-  [4,  '//#lint:actionlint',    144,  110, '//#lint:actionlint', 'mise run + config.toml run line'],
+  [3,  '//#format:check:toml',   88, ROW3, '//#format:check:toml', `mise run + tasks/${cite('//#format:check:toml')} — plate 3A, seam C`],
+  [4,  '//#lint:actionlint',    144, ROW3, '//#lint:actionlint', 'mise run + config.toml run line'],
   [5,  '//#lint:css',          COL(1), ROW2, '//#lint:css', `one stylelint line · the same ${fmt(SURFACE)}-file surface`],
-  [6,  '//#lint:markdown',       56,  110, '//#lint:markdown', `mise run + tasks/${cite('//#lint:markdown')}`],
+  [6,  '//#lint:markdown',       56, ROW3, '//#lint:markdown', `mise run + tasks/${cite('//#lint:markdown')}`],
   [7,  '//#lint:package-json',  COL(3), ROW2, '//#lint:package-json', `one eslint line · the same ${fmt(SURFACE)}-file surface`],
   [8,  '//#lint:root',          COL(1),    0, '//#lint:root', `one oxlint line · the same ${fmt(SURFACE)}-file surface`],
-  [9,  '//#lint:shellcheck',     28,  110, '//#lint:shellcheck', `mise run + tasks/${cite('//#lint:shellcheck')}`],
+  [9,  '//#lint:shellcheck',     28, ROW3, '//#lint:shellcheck', `mise run + tasks/${cite('//#lint:shellcheck')}`],
   [10, '//#lint:templates',    COL(4),    0, '//#lint:templates', `${cite('//#lint:templates')} lowers every lit template and type-checks it`],
-  [11, '//#lint:toml',          116,  110, '//#lint:toml', `mise run + tasks/${cite('//#lint:toml')} — chain hop ③`],
-  [12, '//#lint:zizmor',        172,  110, '//#lint:zizmor', 'mise run + config.toml run line'],
+  [11, '//#lint:toml',          116, ROW3, '//#lint:toml', `mise run + tasks/${cite('//#lint:toml')} — chain hop ③`],
+  [12, '//#lint:zizmor',        172, ROW3, '//#lint:zizmor', 'mise run + config.toml run line'],
   [13, '//#typecheck:root',     COL(0), ROW2, '//#typecheck:root', `one tsc line · the same ${fmt(SURFACE)}-file surface`],
   [14, '//#lint:complexity',    COL(2), ROW2, '//#lint:complexity', `one eslint line · the same ${fmt(SURFACE)}-file surface`],
   // --- the package quarters — one block per packages/ member ----------------------
-  [15, 'lit-ui-router',         250,   30, 'lit-ui-router', 'guards + oxc-emit + bundle-probe bins behind every task'],
-  [16, 'lit-ui-router-mobx',    291.8, 30, 'lit-ui-router-mobx', `the lit2 and mobx6 guards ride ${numw(MOBX_GUARDED)} tasks`],
-  [17, 'nav-location-plugin',   367.4, 30, 'ui-router-navigation-location-plugin', NAV_SIZE_NOTE],
-  [18, 'ui-router-server',      318.6, 30, 'ui-router-server', 'node:test + runtime-globals lanes'],
-  [19, 'eslint-plugin',         386.2, 30, 'eslint-plugin-lit-ui-router', 'the fifth quarter — rules, docs and oxlint lanes'],
+  [15, 'lit-ui-router',         248,   30, 'lit-ui-router', 'guards + oxc-emit + bundle-probe bins behind every task'],
+  [16, 'lit-ui-router-mobx',    291.5, 30, 'lit-ui-router-mobx', `the lit2 and mobx6 guards ride ${numw(MOBX_GUARDED)} tasks`],
+  [17, 'nav-location-plugin',   370.9, 30, 'ui-router-navigation-location-plugin', NAV_SIZE_NOTE],
+  [18, 'ui-router-server',      318.4, 30, 'ui-router-server', 'node:test + runtime-globals lanes'],
+  [19, 'eslint-plugin',         394.2, 30, 'eslint-plugin-lit-ui-router', 'the fifth quarter — rules, docs and oxlint lanes'],
   // born 2026-09-12 (#833)
-  [20, 'lit-ui-router-effect',  412.6, 30, 'lit-ui-router-effect', 'the sixth quarter — the effect bindings, running every lane'],
+  [20, 'lit-ui-router-effect',  420.9, 30, 'lit-ui-router-effect', 'the sixth quarter — the effect bindings, running every lane'],
   // born 2026-09-14 (#806)
-  [21, 'lit-ui-router-ssr',     439.4, 30, 'lit-ui-router-ssr', 'the seventh quarter — the prerender bridge'],
+  [21, 'lit-ui-router-ssr',     447.7, 30, 'lit-ui-router-ssr', 'the seventh quarter — the prerender bridge'],
   // born 2026-10-12/13 (#1185): the row's east end, west of the release road's x 560 leg
-  [30, 'lit-ui-router-signals', 477.1, 30, 'lit-ui-router-signals', 'the eighth quarter — the signals bindings'],
-  [31, 'ui-router-signals',     501.4, 30, 'ui-router-signals', 'the ninth quarter — the framework-agnostic signal mirror'],
-  [32, 'ui-router-effect',      519,   30, 'ui-router-effect', 'the tenth quarter — the framework-agnostic SubscriptionRef'],
+  [30, 'lit-ui-router-signals', 485.6, 30, 'lit-ui-router-signals', 'the eighth quarter — the signals bindings'],
+  [31, 'ui-router-signals',     510, 30, 'ui-router-signals', 'the ninth quarter — the framework-agnostic signal mirror'],
+  [32, 'ui-router-effect',      527.6,   30, 'ui-router-effect', 'the tenth quarter — the framework-agnostic SubscriptionRef'],
   [33, '@repo/route-snapshot',   440,   78, '@repo/route-snapshot', `the eleventh quarter — private, ${numw(SNAP.length)} one-line lanes, nothing to build`],
-  [34, 'ui-router-mobx',        539.9, 30, 'ui-router-mobx', 'the twelfth quarter — the framework-agnostic MobX store'],
+  [34, 'ui-router-mobx',        548.6, 30, 'ui-router-mobx', 'the twelfth quarter — the framework-agnostic MobX store'],
   // the private and the small quarters stand in a second row south of the arteries, their badges south of them
   [35, '@repo/dev-gate',         462,   78, '@repo/dev-gate', `the thirteenth quarter — private, the two halves of each package's #dev-gate import`],
   [36, 'ui-router-registry',     528,   78, 'ui-router-registry', 'the fourteenth quarter — types only, no test lane'],
-  [37, 'postcss-lit-html',       506,   78, 'postcss-lit-html', 'the fifteenth quarter — private, the PostCSS syntax stylelint reads lit templates through'],
-  [38, '@repo/transition-status', 484,  78, '@repo/transition-status', 'the sixteenth quarter — private, the transition status each agnostic core mirrors'],
+  [38, '@repo/transition-status', 491.7,  78, '@repo/transition-status', 'the fifteenth quarter — private, the transition status each agnostic core mirrors'],
   // born 2026-11-13 (#2069, #2104): the devtools east of the registry, the two small ones in the second row's gaps
-  [41, 'ui-router-devtools',     548,   72, 'ui-router-devtools', 'the seventeenth quarter — private, the recorder, the panel and its JSON schema'],
-  [42, 'ui-router-otel',         470.5, 78, 'ui-router-otel', 'the eighteenth quarter — private, OpenTelemetry spans'],
-  [43, '@repo/router-events',    448.5, 78, '@repo/router-events', 'the nineteenth quarter — private, the event adapter devtools and otel share, nothing to build'],
+  [41, 'ui-router-devtools',     552.6,   72, 'ui-router-devtools', 'the sixteenth quarter — the recorder, the panel and its JSON schema'],
+  [42, 'ui-router-otel',         470.5, 78, 'ui-router-otel', 'the seventeenth quarter — OpenTelemetry spans'],
+  [43, '@repo/router-events',    448.5, 78, '@repo/router-events', 'the eighteenth quarter — private, the event adapter devtools and otel share, nothing to build'],
   // born 2026-11-09 (#1769, #1663): two more slabs on the root surface, each a checker of its own behind one bin
   [39, '//#lint:doc-examples',  COL(3),    0, '//#lint:doc-examples', `${cite('//#lint:doc-examples')} type-checks the @example blocks`],
   [40, '//#lint:md-examples',   COL(2),    0, '//#lint:md-examples', `${cite('//#lint:md-examples')} type-checks the Markdown ts fences`],
@@ -392,7 +391,7 @@ ${txt(560, 740, `the harbour (${NO('www — the harbour')}): the site's build wa
 </svg>`;
 
 export const sheet3b = {
-  num: '3B', id: 'graphcity', rev: 'O',
+  num: '3B', id: 'graphcity', rev: 'P',
   title: 'THE WATCHED CITY',
   sub: `ALTITUDE 3 · ALTERNATE PLATE B — the PR ci graph as a city: ${CI.real} real tasks in ${M.length} massed structures · footprint = watched files (${fmt(TOT_I)} task-file hashes) · height = command sloc (${fmt(TOT_M)}) · ${fmt(PHANTOM)} phantom plots · every number imported from www/atlas.lit-ui-router.dev/data/census-mass3b.json, ${BASIS}`,
   scale: 'THE CI TASK GRAPH',

@@ -52,6 +52,14 @@ const GROUPS = [
   [/node_modules\/ui-router-devtools[@/]/, 'ui-router-devtools'],
   [/node_modules\/valibot@|node_modules\/valibot\//, 'ui-router-devtools'],
   [/\.pnpm\/d3-hierarchy@3\./, 'ui-router-devtools'],
+  // the span reporter the sample apps load, with the OpenTelemetry SDK it brings
+  [/(^|\/)packages\/ui-router-otel\//, 'ui-router-otel'],
+  [/node_modules\/ui-router-otel[@/]/, 'ui-router-otel'],
+  [/node_modules\/@opentelemetry\+|node_modules\/@opentelemetry\//, 'ui-router-otel'],
+  // the urlPattern() permalink: the server's URLPattern entries, with the polyfill they bring
+  [/(^|\/)packages\/ui-router-server\//, 'ui-router-server'],
+  [/node_modules\/ui-router-server[@/]/, 'ui-router-server'],
+  [/node_modules\/urlpattern-polyfill@|node_modules\/urlpattern-polyfill\//, 'ui-router-server'],
   [/node_modules\/tslib@|node_modules\/tslib\//, 'runtime helpers'],
   [/^\0?(vite|rolldown|rollup)[/:]|^\0/, 'runtime helpers'],
   [/(^|\/)apps\/sample-app-shared\//, 'sample-app-shared'],

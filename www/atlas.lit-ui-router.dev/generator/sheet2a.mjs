@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
 import { txt, keyRow, npmUrl, schedule, face, leader, dimH, dimV, rad, nb, DIMENSIONAL } from './helpers.mjs';
-import { COMPILE_TIME } from './sheet2.mjs';
+import { COMPILE_TIME, INSTRUMENTS } from './sheet2.mjs';
 import { PITCH, CRS, PT, SH, SR, SEG } from './brick-glb.mjs';
 import { brickKit } from './brick-iso.mjs';
 import { CORD_CAP, capTop, cordKit } from './connector-iso.mjs';
@@ -31,10 +31,10 @@ const UMX = brick('ui-router-mobx');
 const fmt = (v) => v.toLocaleString('en-US');
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const Cap = (w) => w[0].toUpperCase() + w.slice(1);
-// every block drawn here; the plate holds every census row but the wall and sheet 2's compile-time parts
+// every block drawn here; the plate holds every census row but the wall, sheet 2's compile-time parts and its instruments
 const DRAWN = [LIT, NAV, MBX, SRV, EFF, SSR, SIG, UEF, USG, UMX];
 {
-  const plate = B.rows.map((r) => r.name).filter((n) => n !== CORE[0] && !COMPILE_TIME.some((c) => c.name === n)).sort();
+  const plate = B.rows.map((r) => r.name).filter((n) => n !== CORE[0] && !COMPILE_TIME.some((c) => c.name === n) && !INSTRUMENTS.some((c) => c.name === n)).sort();
   const drawn = DRAWN.map(([n]) => n).sort();
   if (plate.join() !== drawn.join()) throw new Error(`sheet 2A: census-bricks.json carries [${plate}] but the plan draws [${drawn}] — place the newcomer`);
 }
@@ -60,6 +60,9 @@ const MBX_LIT = peerRange('lit-ui-router-mobx', 'lit-ui-router'), MBX_UMX = peer
 const ON_PLATE = new Set(DRAWN.map(([n]) => n));
 const CC = COUPLINGS.rows.filter((r) => r.kind === 'peer' && ON_PLATE.has(r.from) && ON_PLATE.has(r.to));
 const CC_FROM = [...new Set(CC.map((r) => r.from))];
+// the instruments plug nothing drawn here: a peer from one onto a block on this plate would need a joint
+const INSTR_PEERS = COUPLINGS.rows.filter((r) => r.kind === 'peer' && INSTRUMENTS.some((c) => c.name === r.from) && ON_PLATE.has(r.to));
+if (INSTR_PEERS.length) throw new Error(`sheet 2A: the notes say the instruments plug no block on this plan, and the census peers ${INSTR_PEERS.map((r) => `${r.from} → ${r.to}`).join(', ')}`);
 const CC_SPAN = CC_FROM.filter((f) => CC.filter((r) => r.from === f).length > 1);
 if (CC.length !== 8 || CC_SPAN.join() !== 'lit-ui-router-effect,lit-ui-router-mobx,lit-ui-router-signals,lit-ui-router-ssr')
   throw new Error(`sheet 2A: the drawing letters eight companion-to-companion joints and four two-armed companions (effect, mobx, signals, ssr); the census peers ${CC.length}: ${CC.map((r) => `${r.from} → ${r.to}`).join(', ')}`);
@@ -471,7 +474,7 @@ ${mouldPanel}
 </svg>`;
 
 export const sheet2a = {
-  num: '2A', id: 'companions-couplings', rev: 'J',
+  num: '2A', id: 'companions-couplings', rev: 'K',
   title: 'THE COUPLING PLAN',
   sub: `ALTITUDE 2 — ALTERNATE PLATE: the ${WORD[DRAWN.length]} companions sheet 2 schedules, laid out for reading — core central as a socket wall, companions at its right, the server below the no-DOM line — with every coupling drawn disengaged and lettered to its API call · rows read census-bricks.json @ ${B.sha}`,
   scale: `${WORD[DRAWN.length].toUpperCase()} PACKAGES`,
@@ -486,6 +489,7 @@ export const sheet2a = {
 <p><strong>The seat under the flagship gets its own axis.</strong> ${npmLink('lit-ui-router-mobx')} takes it: its upward socket waits under a stud on <code>lit-ui-router</code>’s underside — <code>seekRouter(host)</code>, the bubbling <code>ui-router-context</code> event it falls back to when no <a href="${HOME.protocol}"><code>context-request</code></a> provider answers — and it holds no hook of its own: it takes <code>RouterStore.for()</code> from ${npmLink('ui-router-mobx')} ${MBX_UMX} (block 10) through a stud on that block's face, and reacts to the store, never a write.</p>
 <p><strong>${Cap(WORD[CC.length])} joints never touch the wall, and one of them spans the sheet.</strong> They come from ${WORD[CC_FROM.length]} companions, and ${WORD[CC_SPAN.length]} of those reach two blocks. <code>lit-ui-router-mobx</code> reaches two: the seat under block 1, ${MBX_LIT}, and a stud on block 10's face, ${MBX_UMX}. The other three leave studs on block 1's right face as nested L's, the highest arm turning down farthest out, so no arm crosses another. ${npmLink('lit-ui-router-ssr')} (block 6, ${SSR[2]} files, ${fmt(SSR[3])} sloc) takes the highest: it peers ${npmLink('lit-ui-router')} ${SSR_LIT} <em>and</em> ${npmLink('ui-router-server')} ${SSR_SRV}, so its arm runs down the right edge of the plate, crosses the no-DOM line, and meets a second stud on block 4's face below it. Nothing else here crosses; a package that prerenders Lit for a server router is exactly the thing that would. ${npmLink('lit-ui-router-effect')} (block 5, ${EFF[2]} files, ${fmt(EFF[3])} sloc) takes the middle stud, ${EFF_LIT}, and plugs a stud on top of ${npmLink('ui-router-effect')} ${EFF_UEF}, whose <code>routeRef()</code> and <code>snapshotRoute()</code> it re-exports and binds to a Lit host. ${npmLink('lit-ui-router-signals')} (block 7, ${SIG[2]} files, ${fmt(SIG[3])} sloc) takes the lowest, ${SIG_LIT}, and plugs a stud on top of ${npmLink('ui-router-signals')} ${SIG_USG}, whose <code>RouterSignals.for()</code> and <code>watchSelection()</code> it binds to a Lit host. Each binding stands over the block it plugs and holds no hook of its own.</p>
 <p><strong>${Cap(WORD[AGN.length])} blocks tap the wall and plug no companion.</strong> <code>ui-router-effect</code> (block 8, ${fmt(UEF[3])} sloc), <code>ui-router-signals</code> (block 9, ${fmt(USG[3])} sloc) and ${npmLink('ui-router-mobx')} (block 10, ${fmt(UMX[3])} sloc) peer <code>@uirouter/core</code> and nothing in this repo: each holds one <code>onSuccess</code> hook on stud C and reads <code>globals</code> on stud E, into an Effect <code>SubscriptionRef</code>, a <code>Signal.State</code> or MobX observables. Block 10 holds the C and E plugs, and a dashed tap runs from blocks 8 and 9 back to its E plug, because those are the studs block 10 plugs: one stud, a hook per consumer. Each carries a stud for its Lit binding — blocks 8 and 9 on the top face, block 10 on its right face, beside block 3 — and the binding plugs it. Sheet 2 seats all ${WORD[AGN.length]} on the plate; this plan seats nothing, so it draws their joints.</p>
+<p><strong>${Cap(WORD[INSTRUMENTS.length])} instruments queue on the wall's rail and plug nothing here.</strong> ${INSTRUMENTS.map((r) => npmLink(r.name)).join(' and ')} each register through <code>router.plugin()</code> and peer <code>@uirouter/core</code> alone, so no joint on this plan reaches them; sheet 2 moulds them in its instruments tray, unseated.</p>
 <p><strong>The missing coupling is drawn only to be crossed out.</strong> <code>ui-router-server</code> takes no stud: ${npmLink('@uirouter/core')} is an <em>optional</em> peer (<a href="${HOME.peerMeta}"><code>peerDependenciesMeta</code></a>), its default <code>'matcher'</code> tier is dependency-free, and its <code>'simulate'</code> tier lazily imports a wall of its own. Blocks are sized roughly by mass — front-face area ≈ 35 px² per sloc, from <code>census-bricks.json</code> counted at ${B.ref} @ ${B.sha}, which puts <code>lit-ui-router</code> at ${fmt(LIT[3])} sloc — with the two smallest companions (${SMALL_SHAPES}) clamped up to a legible minimum, because at true scale they would be postage stamps, and their smallness is already sheet 2’s finding.</p>
 <p><strong>The mould.</strong> Every brick on sheets 2, 2C, 2E and 2F, in the models in the round and in the panel under this plan is cast from six numbers — P1 pitch, C1 course, P2 plate, S1 stud height, R1 stud radius and N1 segments — which live once, as exports of <code>generator/brick-glb.mjs</code>; the cord cap adds two, K1 and K2, in <code>generator/connector-iso.mjs</code>. The panel draws one 2×2 brick from them at 2:1 in third-angle projection, the top over the front and the right beside it, with section A–A cut through a row of studs and the cap on a stud of its own. THE MOULD under the plate reads the same identifiers the drawing does, its derived rows written as formulas, and the sheet throws when a scheduled value and the kit that draws the bricks disagree. The panel follows <a href="${DIMENSIONAL.skill}"><code>dimensional-drawing</code></a> by enesozturk (MIT), after <a href="${DIMENSIONAL.apple}">Apple's accessory dimensional drawings</a>, its physical-product branch: third-angle views, a hatched section, codes on every dimension.</p>`,
   key: [

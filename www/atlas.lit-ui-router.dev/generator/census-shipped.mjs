@@ -99,7 +99,9 @@ const hashmapSeeds = () => {
 const MIRROR = (f) => f.endsWith('.md') || /^llms(-full)?\.txt$/.test(f);
 const PLATFORM = new Set(['_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'sitemap-pages.xml', 'release-pages.css', 'release-diff.js']);
 const DIRECTIVE = (f) => /^examples\/[^/]+\/_redirects$/.test(f);
-const SEEDED = (f) => f.startsWith('images/') || f.startsWith('static/') || f.startsWith('diagrams/') || MIRROR(f) || PLATFORM.has(f) || DIRECTIVE(f);
+// a no-bundler example copies whole packages and resolves them through its import map; the worker reads each package's release notes
+const VENDORED = (f) => /^examples\/[^/]+\/client_modules\//.test(f) || /^releases\/_notes\/[^/]+\.json$/.test(f);
+const SEEDED = (f) => f.startsWith('images/') || f.startsWith('static/') || f.startsWith('diagrams/') || MIRROR(f) || PLATFORM.has(f) || DIRECTIVE(f) || VENDORED(f);
 
 const bfs = (seeds) => {
   const seen = new Set(seeds);
@@ -135,16 +137,17 @@ const PATTERNS = [
   ['inter fonts', /^assets\/inter-[^/]+\.woff2$/],
   ['images', /^images\/|^favicon\.ico$|^apple-touch-icon\.png$/],
   ['diagrams', /^diagrams\/[^/]+\.svg$/],
+  ['vendored', /^examples\/[^/]+\/client_modules\//],
   ['examples', /^examples\//],
   ['html pages', /\.html$/],
   ['markdown pages', /\.md$|^llms(-full)?\.txt$/],
   ['site css', /\.css$/],
-  ['release diff', /^release-diff\.js$|^assets\/release-diff\//],
-  ['vp framework', /^assets\/chunks\/|^assets\/app\.[\w-]+\.js$|^hashmap\.json$|^_headers$|^_redirects$|^robots\.txt$|^sitemap(-pages)?\.xml$/],
-  ['page chunks', /^assets\/[\w-]+\.md\.[\w-]+(\.lean)?\.js$/],
+  ['release diff', /^release-diff\.js$|^assets\/release-diff\/|^releases\/_notes\//],
+  ['vp framework', /^assets\/chunks\/|^assets\/app\.[\w-]+\.js$|^hashmap\.json$|^_headers$|^_redirects$|^robots\.txt$|^sitemap(-pages)?\.xml$|^versions\.json$/],
+  ['page chunks', /^assets\/[\w-]+\.md\.[\w-]+(\.lean)?\.js$|^assets\/custom-elements\.[\w-]+\.json$/],
 ];
 const ORDER = [
-  'demo corpora', 'inter fonts', 'html pages', 'markdown pages', 'examples', 'page chunks', 'vp framework', 'release diff',
+  'demo corpora', 'inter fonts', 'html pages', 'markdown pages', 'examples', 'vendored', 'page chunks', 'vp framework', 'release diff',
   'images', 'diagrams', 'app: vanilla', 'app: mobx', 'app: effect', 'app: hash', 'app: signals', 'static data', 'site css',
   'orphans', 'unclassified',
 ];

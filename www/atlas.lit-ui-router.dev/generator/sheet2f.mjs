@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
 import { txt, keyRow, npmUrl, schedule } from './helpers.mjs';
 import { brickKit } from './brick-iso.mjs';
-import { BRICK_ROWS, COMPILE_TIME } from './sheet2.mjs';
+import { BRICK_ROWS, COMPILE_TIME, INSTRUMENTS } from './sheet2.mjs';
 import { BUILD_MODELS } from './sheet2c.mjs';
 import { SHEET2E_TAGS } from './sheet2e.mjs';
 
@@ -20,7 +20,7 @@ if (PINS.basis.atlasApp.sha !== BUILDS.basis.atlasApp.sha) throw new Error('shee
 const ATLAS_APP = PINS.basis.atlasApp;
 const COUNTED = `counted at ${PINS.ref} @ ${PINS.sha} (${PINS.generatedAtTime.slice(0, 10)}), the atlas app at ${ATLAS_APP.ref} @ ${ATLAS_APP.sha}`;
 const fmt = (v) => v.toLocaleString('en-US');
-const WORD = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four'];
+const WORD = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight'];
 const word = (n) => {
   if (!WORD[n]) throw new Error(`sheet 2F: no number word for ${n} — extend WORD`);
   return WORD[n];
@@ -30,7 +30,12 @@ const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
 
 // ---- the family: sheet 2's bricks and its compile-time parts, numbered and hued as sheet 2 draws them ----
 for (const { name } of COMPILE_TIME) if (!BRICKS.rows.some((r) => r.name === name)) throw new Error(`sheet 2F: census-bricks.json has no ${name} row`);
-const FAMILY = [...BRICK_ROWS.map((b) => ({ n: b.n, name: b.name, hue: b.hue })), ...COMPILE_TIME.map(({ name }, i) => ({ n: BRICK_ROWS.length + 1 + i, name, hue: null }))];
+for (const { name } of INSTRUMENTS) if (!BRICKS.rows.some((r) => r.name === name)) throw new Error(`sheet 2F: census-bricks.json has no instrument ${name}`);
+// sheet 2's instruments are pinned like any part and numbered as its schedule numbers them, but seat no brick, so no build is keyed by them
+const FAMILY = [...BRICK_ROWS.map((b) => ({ n: b.n, name: b.name, hue: b.hue })), ...COMPILE_TIME.map(({ name }, i) => ({ n: BRICK_ROWS.length + 1 + i, name, hue: null })),
+  ...INSTRUMENTS.map(({ name }, i) => ({ n: BRICK_ROWS.length + COMPILE_TIME.length + 1 + i, name, hue: null, instrument: true }))];
+const INSTR = new Set(INSTRUMENTS.map((r) => r.name));
+const lift = (xs) => xs.filter((p) => !INSTR.has(p));
 const part = (name) => FAMILY.find((b) => b.name === name) ?? (() => { throw new Error(`sheet 2F: ${name} is not a family part`); })();
 
 // ---- the consumers: the second reading, numbered and lettered as sheet 2E tags them, each in its sheet 2C build ----
@@ -44,10 +49,11 @@ const WS = PINS.workspace;
 const CONSUMERS = SHEET2E_TAGS.map((tag) => {
   const r = ROWS.find((x) => x.name === tag.name), b = BUILDS.withAtlas.consumers.find((x) => x.name === tag.name);
   if (!r || !b || r.kind !== tag.kind) throw new Error(`sheet 2F: sheet 2E tags ${tag.k} ${tag.name}, which census-pins.json or census-builds.json reads otherwise`);
-  if (b.parts.length && !MODEL_OF.has(keyOf(b.parts))) throw new Error(`sheet 2F: ${r.name}'s build ${keyOf(b.parts)} is no model on sheet 2C`);
+  const parts = lift(b.parts);
+  if (parts.length && !MODEL_OF.has(keyOf(parts))) throw new Error(`sheet 2F: ${r.name}'s build ${keyOf(parts)} is no model on sheet 2C`);
   if (r.pins.map((p) => p.name).join() !== b.pinned.join()) throw new Error(`sheet 2F: ${r.name} pins [${r.pins.map((p) => p.name)}] here but [${b.pinned}] in census-builds.json`);
   const pins = r.pins.map((p) => ({ ...p, part: part(p.name) })).sort((x, y) => x.part.n - y.part.n);
-  return { ...r, k: tag.k, letter: tag.letter, kindWord: KIND[r.kind], pins, model: b.parts.length ? MODEL_OF.get(keyOf(b.parts)) : null, atlas: r.kind === 'atlas-app' };
+  return { ...r, k: tag.k, letter: tag.letter, kindWord: KIND[r.kind], pins, model: parts.length ? MODEL_OF.get(keyOf(parts)) : null, atlas: r.kind === 'atlas-app' };
 });
 const fromTree = (p) => p.resolved === 'tree';
 const versionOf = (p) => (fromTree(p) ? p.treeVersion : p.resolved);
@@ -213,7 +219,7 @@ ${laid.map(panelSvg).join('\n')}
 </svg>`;
 
 export const sheet2f = {
-  num: '2F', id: 'companions-pins', rev: 'D',
+  num: '2F', id: 'companions-pins', rev: 'E',
   title: 'THE PINNED BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE PINS: the ${word(CAB.consumers)} consumers in the cabinet’s tree and the atlas’s own app as stacks of what they pin, a course per family part and a plate per runtime dependency, each read where its installer reads it — the tree for a pnpm member, its own lockfile for an npm consumer — against npm’s latest · rows read census-pins.json, both readings, @ ${PINS.sha}`,
   scale: SHEET2F_SCALE,
@@ -225,6 +231,7 @@ export const sheet2f = {
 <p><strong>Two altitudes.</strong> Sheet 2E seats each consumer on the family parts it pins; this plate opens the pin itself. A pnpm member — the sample apps and the docs site — names a family part <code>catalog:workspace</code>, which the workspace's catalog reads <code>workspace:*</code>, and resolves it to the tree: the part's own build at the ref, linked, its version the member's own. An embedded example under <code>examples/&lt;key&gt;/</code> and the atlas's own app install with npm from the registry, each through its own <code>package-lock.json</code>, so each pin is a published version. Of ${plural(ALL.pins, 'family pin')}, ${fmt(ALL.fromTree)} read from the tree and ${fmt(ALL.fromLock)} from a lockfile, ${fmt(CAB.fromLock)} of them in the cabinet's tree and ${fmt(ALL.fromLock - CAB.fromLock)} the atlas app's, read from <code>git archive ${ATLAS_APP.ref}</code> @ ${ATLAS_APP.sha}.</p>
 <p><strong>The npm layer.</strong> The npm consumers' lockfiles are ${listOf(LOCK_VERSIONS.map((v) => `version ${v} in ${word(lockCount(v))}`))}. Their overrides and patches are their own manifests': ${extrasGroups(NPM).join('; ')}. The pnpm members install under the workspace's ${plural(Object.keys(WS.overrides ?? {}).length, 'override')} and ${fmt(PATCHED_TREE.size)} patch${PATCHED_TREE.size === 1 ? '' : 'es'} in <code>pnpm-workspace.yaml</code>: ${listOf([...PATCHED_TREE].map((n) => `<code>${n}</code>`))}.</p>
 <p><strong>Where the layers part.</strong> Below the family courses each stack carries a plate per runtime dependency, its version read the same way: ${deps(ALL.runtime)} over the ${word(CONSUMERS.length)} consumers. ${PARTED.length ? `Where the tree and the npm layer run different majors, ${listOf(PARTED.map(partedLine))}.` : 'The tree and the npm layer run the same majors.'}${SPREAD.length ? ` Across the npm consumers alone, ${listOf(SPREAD.map(spreadLine))}, each lockfile holding its own resolution of the range.` : ''}</p>
+<p><strong>The instruments are pins too.</strong> ${listOf(INSTRUMENTS.map(({ name }) => { const n = CONSUMERS.filter((c) => c.pins.some((p) => p.name === name)).length; return `${word(n)} consumer${n === 1 ? '' : 's'} pin${n === 1 ? 's' : ''} <a href="${npmUrl(name)}"><code>${name}</code></a>, part ${part(name).n}`; }))}: sheet 2's instruments, numbered as its schedule numbers them. Each is a course in its consumer's column like any pin, but it seats no brick, so sheet 2C keys no build by it.</p>
 <p><strong>Against latest.</strong> Every family pin is read against the <code>latest</code> tag ${npmLink('lit-ui-router')} and its siblings carry in <code>census-npm.json</code> at the same sha. Pins trailing it: ${TRAIL_WORDS}; pins ahead of it: ${word(AHEAD.length)}. A trailing course is hatched red. Every number on this sheet is read from <code>www/atlas.lit-ui-router.dev/data/census-pins.json</code>, <code>census-builds.json</code> and <code>census-bricks.json</code> — ${COUNTED}.</p>`,
   key: [
     keyRow('<polygon points="4,10 16,4 36,10 36,15 16,9 4,15" class="sk fp"/><ellipse cx="13" cy="7" rx="4" ry="2.3" class="sk fp2"/><ellipse cx="26" cy="7" rx="4" ry="2.3" class="sk fp2"/>', 'a family pin — one brick course in its sheet 2 hue, read from a lockfile: the npm consumer’s own'),

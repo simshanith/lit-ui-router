@@ -3,7 +3,7 @@ import { defs } from './chrome.mjs';
 import { txt, keyRow, npmUrl, schedule } from './helpers.mjs';
 import { brickKit, paintOrder } from './brick-iso.mjs';
 import { cordHit, cordKit } from './connector-iso.mjs';
-import { BRICK_ROWS, COMPILE_TIME, COURSES, FILES_PER_COURSE, SHAPE, SLOC_PER_STUD, STUDS } from './sheet2.mjs';
+import { BRICK_ROWS, COMPILE_TIME, INSTRUMENTS, COURSES, FILES_PER_COURSE, SHAPE, SLOC_PER_STUD, STUDS } from './sheet2.mjs';
 import { BUILD_MODELS } from './sheet2c.mjs';
 
 const P = 's2e';
@@ -18,7 +18,7 @@ for (const [name, plate] of [['census-builds.json', BUILDS], ['census-bricks.jso
 if (CONS.basis.atlasApp.sha !== BUILDS.basis.atlasApp.sha) throw new Error('sheet 2E: census-consumers.json and census-builds.json read the atlas app at two shas');
 const COUNTED = `counted at ${CONS.ref} @ ${CONS.sha} (${CONS.generatedAtTime.slice(0, 10)}), the atlas app at ${CONS.basis.atlasApp.ref} @ ${CONS.basis.atlasApp.sha}`;
 const fmt = (v) => v.toLocaleString('en-US');
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight'];
 const Cap = (w) => w[0].toUpperCase() + w.slice(1);
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
@@ -34,19 +34,27 @@ for (const r of COMPILED) {
   const b = FAMILY.find((x) => x.name === r.name);
   if (b.shape.join('x') !== r.shape || b.courses !== r.courses) throw new Error(`sheet 2E: ${r.name} moulds differently here than in census-bricks.json`);
 }
-if (FAMILY.length !== BRICKS.rows.length - 1) throw new Error(`sheet 2E: census-bricks.json lists ${BRICKS.rows.length - 1} family parts but ${FAMILY.length} are drawn`);
+// sheet 2's instruments seat no brick: they stay out of the family, and a consumer's pins and build are its parts with them lifted off
+const INSTR = new Set(INSTRUMENTS.map((r) => r.name));
+for (const n of INSTR) if (!BRICKS.rows.some((r) => r.name === n)) throw new Error(`sheet 2E: census-bricks.json has no instrument ${n}`);
+if (FAMILY.length !== BRICKS.rows.length - 1 - INSTR.size) throw new Error(`sheet 2E: census-bricks.json lists ${BRICKS.rows.length - 1 - INSTR.size} family parts besides the instruments but ${FAMILY.length} are drawn`);
 const byName = (name) => FAMILY.find((b) => b.name === name) ?? (() => { throw new Error(`sheet 2E: ${name} is not a family part`); })();
 const FB = (n) => FAMILY.find((b) => b.n === n);
 
 // ---- the consumers: both readings; the second carries the atlas app ----
 const KIND = { 'sample-app': ['S', 'sample app'], 'docs-site': ['D', 'docs site'], example: ['E', 'example'], 'atlas-app': ['A', 'atlas app'] };
-const ROWS = CONS.withAtlas.rows;
+const keyOf = (names) => [...names].sort().join(' + ');
+const lift = (xs) => xs.filter((p) => !INSTR.has(p));
+const ROWS = CONS.withAtlas.rows.map((r) => {
+  if (r.build !== (r.parts.length ? keyOf(r.parts) : null)) throw new Error(`sheet 2E: ${r.name}'s build key disagrees with its parts`);
+  const parts = lift(r.parts);
+  return { ...r, parts, pinned: lift(r.pinned), build: parts.length ? keyOf(parts) : null, instruments: r.parts.filter((p) => INSTR.has(p)) };
+});
 if (ROWS.length !== CONS.withAtlas.totals.consumers || CONS.rows.length !== CONS.totals.consumers) throw new Error('sheet 2E: census-consumers.json totals disagree with its rows');
 if (ROWS.length !== BUILDS.withAtlas.consumers.length) throw new Error('sheet 2E: census-consumers.json and census-builds.json survey different consumers');
 const ATLAS_ROWS = ROWS.filter((r) => r.kind === 'atlas-app');
 if (ATLAS_ROWS.length !== 1 || CONS.rows.some((r) => r.kind === 'atlas-app')) throw new Error('sheet 2E: the second reading should add the atlas app alone');
 // build order is sheet 2C's; the consumer with no build after the cabinet's builds, the atlas app last
-const keyOf = (names) => [...names].sort().join(' + ');
 const MODEL_OF = new Map(BUILD_MODELS.map((m) => [keyOf(m.bricks.map((b) => b.name)), m]));
 const KIND_RANK = Object.keys(KIND);
 const rank = (r) => (r.kind === 'atlas-app' ? 1e3 : r.build ? BUILD_MODELS.indexOf(MODEL_OF.get(r.build)) : BUILD_MODELS.length - 0.5);
@@ -532,7 +540,8 @@ const cordsLine = (c) => {
   const how = (t) => (t.hang ? ' hanging' : t.curve.via.length ? ' winding' : ' from the top');
   return mine.length ? ` · cords to ${listOf(mine.map((t) => `${t.b.n}${how(t)}`))}` : '';
 };
-const schedNote = (c) => `${c.dir}/{${c.dirs.join(',')}} · ${c.pins.length ? `pins ${listOf(c.pins.map((b) => `${b.n} ${b.name}`))} · on ${seatOf(c).n}` : 'pins no family part'}${cordsLine(c)}`;
+const schedNote = (c) => `${c.dir}/{${c.dirs.join(',')}} · ${c.pins.length ? `pins ${listOf(c.pins.map((b) => `${b.n} ${b.name}`))} · on ${seatOf(c).n}` : 'pins no family part'}${cordsLine(c)}${c.instruments.length ? ` · also pins the instrument${c.instruments.length > 1 ? 's' : ''} ${listOf(c.instruments)}, not seated` : ''}`;
+const INSTR_BY = [...INSTR].map((n) => [n, CONSUMERS.filter((c) => c.instruments.includes(n))]);
 
 // ---- the findings, derived ----
 const CARRY = FAMILY.map((b) => ({ b, by: CONSUMERS.filter((c) => c.pins.includes(b)) })).sort((x, y) => y.by.length - x.by.length || x.b.n - y.b.n);
@@ -549,7 +558,8 @@ if (HUB.b.name !== 'lit-ui-router' || ON_ANCHOR(HUB.b).length * 2 <= HUB.by.leng
 // read once the panels seat: the builds with no consumer on the hub, and the hub's consumers seated elsewhere
 const OFF_HUB = () => BUILD_MODELS.filter((m) => !CONSUMERS.some((c) => c.model === m && seatOf(c) === HUB.b));
 const OFF_SEAT = () => HUB.by.filter((c) => seatOf(c) !== HUB.b);
-if (HEAVIEST !== ATLAS_C) throw new Error(`sheet 2E: the notes call the atlas app the heaviest consumer, but ${HEAVIEST.name} is`);
+// the heaviest consumer, as the caption and verdict letter it
+const HEAVY = HEAVIEST === ATLAS_C ? 'the atlas app, on its own branch,' : `${HEAVIEST.name}, the ${HEAVIEST.kindWord},`;
 const kindCount = (cs) => listOf(KIND_RANK.map((k) => [k, cs.filter((c) => c.kind === k).length]).filter(([, n]) => n).map(([k, n]) => `${WORD[n]} ${KIND[k][1]}${n > 1 ? 's' : ''} (${KIND[k][0]})`));
 
 // ---- compose the booklet ----
@@ -633,7 +643,7 @@ export const SHEET2E_CORDS = { drawn: CORDS.length, hung: HUNG.length, straight:
 /** Each consumer's tag as this sheet numbers it, in its order, for the sheets that cite a consumer by it. */
 export const SHEET2E_TAGS = CONSUMERS.map((c) => ({ k: c.k, letter: c.letter, name: c.name, kind: c.kind }));
 export const SHEET2E_SCALE = `${WORD[CONSUMERS.length].toUpperCase()} CONSUMERS`;
-export const SHEET2E_VERDICT = `the consumers as bricks: ${WORD[CONSUMERS.length]} consumers, ${WORD[CAB.consumers]} in the cabinet’s tree and the atlas app on its own branch; ${WORD[HUB.by.length]} pin brick ${HUB.b.n}, ${HUB.b.name}, and ${listOf(BARE.map((c) => c.name))} pins none; the atlas app is the heaviest at ${plural(HEAVIEST.studs, 'stud')}, ${TALLEST.name} the tallest at ${plural(TALLEST.courses, 'course')}`;
+export const SHEET2E_VERDICT = `the consumers as bricks: ${WORD[CONSUMERS.length]} consumers, ${WORD[CAB.consumers]} in the cabinet’s tree and the atlas app on its own branch; ${WORD[HUB.by.length]} pin brick ${HUB.b.n}, ${HUB.b.name}, and ${listOf(BARE.map((c) => c.name))} pins none; ${HEAVY.replace(/,$/, '')} is the heaviest at ${plural(HEAVIEST.studs, 'stud')}, ${TALLEST.name} the tallest at ${plural(TALLEST.courses, 'course')}`;
 const ARIA = `An exploded isometric LEGO drawing of the repository's consumers as bricks. ${ARIA_BODY} A schedule below the drawing lists the ${WORD[CONSUMERS.length]} consumers by number and kind letter, with each one's files, sloc, pins and build.`;
 
 const svg = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${ARIA}">
@@ -642,18 +652,19 @@ ${ART}
 </svg>`;
 
 export const sheet2e = {
-  num: '2E', id: 'companions-consumers', rev: 'F',
+  num: '2E', id: 'companions-consumers', rev: 'G',
   title: 'THE CONSUMER BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE CONSUMERS: the ${WORD[CAB.consumers]} consumers in the cabinet’s tree and the atlas’s own app as bricks at sheet 2’s mould, each seated on the family parts it pins · rows read census-consumers.json, both readings, @ ${CONS.sha}`,
   scale: SHEET2E_SCALE,
   form: 'BUILD INSTRUCTIONS',
   svg,
   schedule: SCHEDULE,
-  caption: `The repository's own consumers drawn as bricks on the family they pin. ${Cap(WORD[HUB.by.length])} of ${WORD[CONSUMERS.length]} pin ${HUB.b.name}, brick ${HUB.b.n}; ${listOf(BARE.map((c) => c.name))} pins no family part; the atlas app, on its own branch, is the heaviest at ${plural(HEAVIEST.studs, 'stud')}.`,
+  caption: `The repository's own consumers drawn as bricks on the family they pin. ${Cap(WORD[HUB.by.length])} of ${WORD[CONSUMERS.length]} pin ${HUB.b.name}, brick ${HUB.b.n}; ${listOf(BARE.map((c) => c.name))} pins no family part; ${HEAVY} is the heaviest at ${plural(HEAVIEST.studs, 'stud')}.`,
   notes: `
 <p><strong>Up from the family.</strong> Sheet 2 seats the family on <code>@uirouter/core</code>; sheet 2C goes down to the runtimes the family peers. This plate goes up: the sample apps, the docs site, the embedded examples and the atlas's own app, each massed at sheet 2's mould from its authored source — the city ruler's files under its <code>src/</code> (the docs site's <code>.vitepress/</code>, <code>worker/</code> and <code>src/</code>), specs aside — and seated on the parts its manifest pins.</p>
 <p><strong>One hub.</strong> ${Cap(WORD[HUB.by.length])} of the ${WORD[CONSUMERS.length]} consumers pin ${npmLink(HUB.b.name)}, ${OFF_SEAT().length ? `it is the heaviest part ${ON_ANCHOR(HUB.b).length === HUB.by.length ? 'each pins' : `${WORD[ON_ANCHOR(HUB.b).length]} of them pin`}, and ${WORD[HUB.by.length - OFF_SEAT().length]} of them hover over it; ${listOf(OFF_SEAT().map((c) => `${c.name} hovers over brick ${seatOf(c).n}, ${seatOf(c).name}, ${seatOf(c) === c.anchor ? 'the heaviest part it pins' : `since from over brick ${c.anchor.n} no cord to it runs clear`}`))}` : 'and every one of them hovers over it, since it is the heaviest part each pins'}: the builds split the ${WORD[HUB.by.length]} into their panels, and every build but ${listOf(OFF_HUB().map((m) => m.name.toUpperCase()))} stands its consumers on brick ${HUB.b.n}. Of the other parts, ${listOf(CARRY.filter((x) => x.by.length && x !== HUB).map((x) => `${x.b.name} is pinned by ${WORD[x.by.length]}`))}${UNPINNED.length ? `, and ${listOf(UNPINNED.map((b) => b.name))} by none` : ''}.</p>
 <p><strong>Cords.</strong> A consumer seats on the heaviest part it pins — or, where no cord runs clear from over it, on the pinned part that lets every cord run — and reaches each other part by a string with end studs, a 1×1 round plate at either end and a cord between. Every consumer hovers, so a string hangs from a free stud of its underside where the cord drops clear, and otherwise leaves a ringed stud of its top; the far plate seats on a ringed stud of the pinned part. The sheet draws ${plural(CORDS.length, 'cord')}, one for every pin past a consumer's seat: ${WORD[HUNG.length]} hang, ${WORD[CORDS.length - HUNG.length]} ${CORDS.length - HUNG.length === 1 ? 'leaves' : 'leave'} the top${WOUND.length ? `, and where no straight cord passes every mass above or in front of it the string bends and winds round what stands in its way, as ${WORD[WOUND.length]} do — ${listOf(WOUND.map((t) => `${t.part.consumer.name} to brick ${t.b.n}`))}` : ''}.${SHARED_CAPS.length ? ` ${Cap(listOf(SHARED_CAPS.map((x) => `brick ${x.n}`)))} ${SHARED_CAPS.length === 1 ? 'has' : 'have'} fewer free studs than cords to take, so two cords share one round plate there.` : ''}</p>
+<p><strong>The instruments seat nothing.</strong> ${listOf(INSTR_BY.map(([n, cs]) => `${Cap(WORD[cs.length])} consumer${cs.length === 1 ? '' : 's'} pin${cs.length === 1 ? 's' : ''} <a href="${npmUrl(n)}"><code>${n}</code></a>`))}: sheet 2's instruments, which register on <code>router.plugin()</code> and seat no brick, so no panel draws them and no consumer drops onto them; the schedule names them in each consumer's note.</p>
 <p><strong>The examples are thin.</strong> An embedded example is a file or two under <code>examples/&lt;key&gt;/src/</code>, so most mould a single course; ${TALLEST.name}, at ${plural(TALLEST.files, 'file')}, stands ${plural(TALLEST.courses, 'course')} tall.</p>`,
   key: [
     keyRow('<polygon points="4,12 16,5 30,12 30,16 16,9 4,16" class="sk fp"/><ellipse cx="10" cy="8" rx="4" ry="2.3" class="sk fp2"/><ellipse cx="24" cy="8" rx="4" ry="2.3" class="sk fp2"/>', `a consumer brick, drawn plain — 1 stud per ${SLOC_PER_STUD} sloc, a course per ${FILES_PER_COURSE} authored files`),

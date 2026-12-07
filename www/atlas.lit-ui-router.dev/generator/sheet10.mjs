@@ -77,6 +77,7 @@ const PLACED = [
   ['lit-ui-router', 'machine'],
   ['router plugins', 'machine'],
   ['runtime helpers', 'machine'],
+  ['ui-router-server', 'machine'],
   ['@uirouter/visualizer', 'chrome', true],
   ['marked', 'chrome'],
   ['dompurify', 'chrome'],
@@ -87,6 +88,7 @@ const PLACED = [
   ['app own src', 'app'],
   ['sample-app-routes', 'app'],
   ['ui-router-devtools', 'devtools'],
+  ['ui-router-otel', 'otel'],
 ];
 // every group the plate carries stands on the plan, the loud other row among them, so no byte drops off the drawing
 const UNPLACED = PLATE.rows.filter((r) => !PLACED.some(([name]) => name === r.group)).map((r) => r.group);
@@ -102,6 +104,8 @@ const PLAN = {
   'lit-ui-router': [195, 105],
   'router plugins': [276, 124],
   'runtime helpers': [332, 132],
+  // the north-east corner of the machine, east of lit
+  'ui-router-server': [290, 30],
   '@uirouter/visualizer': [435, 10],
   'marked': [560, 15],
   'dompurify': [630, 100],
@@ -113,6 +117,8 @@ const PLAN = {
   'sample-app-routes': [345, 385],
   // its own lot behind the routing machine, where its height hides nothing and no lettering stands
   'ui-router-devtools': [60, -175],
+  // its own lot west of the machine, south of the devtools
+  'ui-router-otel': [-200, 140],
 };
 
 const all = PLACED.map(([name, district, opaque], i) => {
@@ -159,6 +165,7 @@ const TOPS = {
   'lit-ui-router': 'the subject — directives and ui-view',
   'router plugins': 'dsr · sticky-states · nav-location',
   'runtime helpers': 'oxc · vite · tslib — the bundler tax',
+  'ui-router-server': 'urlPatternPlugin from ./url-pattern/client, with urlpattern-polyfill',
   '@uirouter/visualizer': 'ships prebundled, opaque',
   'marked': 'one file, whole — lazy chunk',
   'dompurify': 'one file, whole — lazy chunk',
@@ -169,6 +176,7 @@ const TOPS = {
   'app own src': 'the vanilla shell and its views',
   'sample-app-routes': 'the route table the sample apps and the docs site share',
   'ui-router-devtools': 'the devtools panel the sample apps load, with valibot and d3-hierarchy 3',
+  'ui-router-otel': 'the sample apps’ OpenTelemetry spans, with the trace SDK and its OTLP exporter',
 };
 const SCHEDULE = schedule(
   'STRUCTURE SCHEDULE — source bytes the bundler kept · gzipped wire share · modules · note',
@@ -181,11 +189,16 @@ const SCHEDULE = schedule(
 const LDY = OY - 210;
 // the doors strip stands 25 px under the lowest ground corner on the plan and 40 under the app district's lettering, or at 700
 const DY = Math.max(700, Math.ceil(Math.max(...all.map((b) => isoPt(OX, OY, b.x + b.s, b.y + b.s)[1])) + 25), 660 + LDY + 40);
-const NUMW = (n) => { const w = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen'][n]; if (!w) throw new Error(`sheet 10: no number word for ${n}`); return w; };
+const NUMW = (n) => { const w = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen'][n]; if (!w) throw new Error(`sheet 10: no number word for ${n}`); return w; };
 // the devtools' frame stands 12 out from its block, its lettering off the frame's east corner
 const DEV = G('ui-router-devtools');
 const DEV_FRAME = [DEV.x - 12, DEV.y - 12, DEV.x + DEV.s + 12, DEV.y + DEV.s + 12];
 const DEV_LABEL = isoPt(OX, OY, DEV_FRAME[2], DEV_FRAME[1]);
+// the reporter's frame the same, 12 out from its block, its lettering west of the frame's south corner
+const OTEL = G('ui-router-otel');
+const OTEL_FRAME = [OTEL.x - 12, OTEL.y - 12, OTEL.x + OTEL.s + 12, OTEL.y + OTEL.s + 12];
+const OTEL_LABEL = isoPt(OX, OY, OTEL_FRAME[2], OTEL_FRAME[3]);
+if (OTEL_FRAME[2] >= 20 || OTEL_FRAME[1] <= DEV_FRAME[3]) throw new Error('sheet 10: the reporter\'s frame runs into the machine or the devtools — move its lot');
 // the doors strip is the plate's lowest lettering
 const VB_H = DY + 30 + 20;
 
@@ -222,6 +235,7 @@ ${defs(P)}
 ${groupOutline(20, 0, 395, 200, 'the routing machine', 150, 330 + LDY)}
 ${groupOutline(420, 0, 712, 212, 'the demo chrome', 872, 220 + LDY)}
 ${groupOutline(...DEV_FRAME, 'the devtools', DEV_LABEL[0] - 14, DEV_LABEL[1] + 18)}
+${groupOutline(...OTEL_FRAME, 'the OpenTelemetry reporter', OTEL_LABEL[0] - 14, OTEL_LABEL[1] + 4, 'end')}
 ${groupOutline(150, 270, 430, 412, 'the app itself', 336, 660 + LDY)}
 
 ${bodies}
@@ -248,7 +262,7 @@ ${doors}
 </svg>`;
 
 export const sheet10 = {
-  num: 10, id: 'bundled', rev: 'G',
+  num: 10, id: 'bundled', rev: 'H',
   title: 'THE BUNDLED CITY',
   sub: `ALTITUDE 2⅞ — inside the wire: what the bundler kept · one production bundle: ${all.length} package groups in ${T.chunks} chunks, ${fmt(T.gz)} gz, footprint from source kept and height from wire share — ${BASIS}`,
   scale: 'ONE BUNDLE',

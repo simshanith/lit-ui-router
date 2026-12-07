@@ -16,10 +16,10 @@ each sheet argue where that form fits and where it lies.
 | [1i](https://atlas.lit-ui-router.dev/sheet/1i) | ONE PACKAGE | INTERACTIVE CIRCUIT |
 | [2](https://atlas.lit-ui-router.dev/sheet/2) | TEN PACKAGES | BRICK ASSEMBLY |
 | [2A](https://atlas.lit-ui-router.dev/sheet/2A) | TEN PACKAGES | COUPLING PLAN |
-| [2B](https://atlas.lit-ui-router.dev/sheet/2B) | 14 NODES · 27 DRAWN CONTRACTS | INTERACTIVE COUPLING GRAPH |
+| [2B](https://atlas.lit-ui-router.dev/sheet/2B) | 16 NODES · 30 DRAWN CONTRACTS | INTERACTIVE COUPLING GRAPH |
 | [2C](https://atlas.lit-ui-router.dev/sheet/2C) | ONE BOX, ELEVEN BUILDS | BUILD INSTRUCTIONS |
-| [2E](https://atlas.lit-ui-router.dev/sheet/2E) | TWENTY-THREE CONSUMERS | BUILD INSTRUCTIONS |
-| [2F](https://atlas.lit-ui-router.dev/sheet/2F) | TWENTY-THREE CONSUMERS, PIN BY PIN | BUILD INSTRUCTIONS |
+| [2E](https://atlas.lit-ui-router.dev/sheet/2E) | TWENTY-FIVE CONSUMERS | BUILD INSTRUCTIONS |
+| [2F](https://atlas.lit-ui-router.dev/sheet/2F) | TWENTY-FIVE CONSUMERS, PIN BY PIN | BUILD INSTRUCTIONS |
 | [3](https://atlas.lit-ui-router.dev/sheet/3) | THE MONOREPO | ISOMETRIC CITY |
 | [3A](https://atlas.lit-ui-router.dev/sheet/3A) | TWO TASK MANAGERS | COUPLING SCHEMATIC |
 | [3B](https://atlas.lit-ui-router.dev/sheet/3B) | THE CI TASK GRAPH | ISOMETRIC GRAPH CITY |
@@ -32,7 +32,7 @@ each sheet argue where that form fits and where it lies.
 | [8](https://atlas.lit-ui-router.dev/sheet/8) | ONE CONSUMER | DELIVERED CITY |
 | [9](https://atlas.lit-ui-router.dev/sheet/9) | ONE DEPLOY | SHIPPED CITY |
 | [10](https://atlas.lit-ui-router.dev/sheet/10) | ONE BUNDLE | BUNDLED CITY |
-| [11](https://atlas.lit-ui-router.dev/sheet/11) | TWELVE PACKAGES | ENTRY QUARTERS |
+| [11](https://atlas.lit-ui-router.dev/sheet/11) | FOURTEEN PACKAGES | ENTRY QUARTERS |
 | [12](https://atlas.lit-ui-router.dev/sheet/12) | PR CI GRAPH | REGISTER PLATE |
 | [12i](https://atlas.lit-ui-router.dev/sheet/12i) | PR CI GRAPH | INTERACTIVE REGISTER |
 | [13](https://atlas.lit-ui-router.dev/sheet/13) | WORKSPACE × TIME | WEATHERING MAP |
@@ -102,7 +102,7 @@ lit-ui-router app (see `app/README.md`); `HISTORY.md` is the verbatim revision r
 into the app's `/log` at build time. This file is written by `build.mjs`; edit the emitter, not the output.
 
 **The cabinet.** Every figure on every plate is read from `data/*.json`, written by the
-`generator/census-*.mjs` probes at one ref — currently origin/main @ aa7f8bfb — on the scc 4.0.0
+`generator/census-*.mjs` probes at one ref — currently origin/main @ 3bb1d4f2e — on the scc 4.0.0
 `Code` basis. Lookups throw on a missing row; nothing is hand-pasted. Three plates stand outside the
 cabinet: `data/survey-self.json` and `data/survey-shipped.json`, which `generator/survey-self.mjs` and
 `generator/survey-shipped.mjs` measure from an archive of the atlas's own branch for appendices A3 and
