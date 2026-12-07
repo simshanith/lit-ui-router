@@ -277,8 +277,8 @@ try {
       const pal = probeMaterials(`${tag} tier lane`, await materialsOf(page), 'tier');
       // under member 1's pin: the city shows its cap, line tier, no roof wash; the plant, its crown
       await page.evaluate(() => window.__cityScene.photo());
-      // the city's probe lands on member 1's cap, the pin's own lift under it; the plant's 22 px under its pin, on the crown
-      const p1 = id === 'plant' ? await pinAt(page, 1).then((p) => ({ x: p.x, y: p.y + 22 })) : await capAt(page, 1, cityModel({ plant: false }).layout.lift);
+      // the city's probe lands on member 1's cap, the pin's own lift under it; the plant's 18 px under its pin, on the crown
+      const p1 = id === 'plant' ? await pinAt(page, 1).then((p) => ({ x: p.x, y: p.y + 18 })) : await capAt(page, 1, cityModel({ plant: false }).layout.lift);
       const crown = /^(plant-|lamp-|band-)/, foot = id === 'plant' ? CROWN_FOOT : 1;
       await probePixel(page, `${tag} under member 1's pin`, p1.x, p1.y, id === 'plant' ? crown : /^cap-line$/, cityDress(pal, (await materialsOf(page)).M, 'tier'), foot);
       await page.locator('#cs-lane').check();
