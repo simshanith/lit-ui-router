@@ -70,6 +70,9 @@ are done by hand between the steps.
 6. **`stage`** runs [generator/stage-site.mjs](../generator/stage-site.mjs) in the atlas dir.
    `mise exec` supplies `VITE_ADOBE_FONTS_KIT` and `VITE_GOOGLE_ANALYTICS_TRACKING_ID` from the
    gitignored `.config/mise/cloudflare.local.env`; the step stops on `Adobe Fonts kit: none`.
+   The same file may name `VITE_OTLP_TRACES_ENDPOINT` and `VITE_OTLP_TRACES_HEADERS`, the span
+   receiver ([app/README.md](../app/README.md), "Spans"); without them the log reads
+   `staging without span export`.
    A fork worktree has no such file and never deploys (the stager's header). `dist/` is the
    staged app only; `app/dist` one level down is the raw vite build with Google font links
    and no GA tag. The stager also writes the 301 rules that land every retired `/set/…` and

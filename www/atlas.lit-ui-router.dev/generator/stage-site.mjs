@@ -21,10 +21,12 @@
 // (sheets/atlas.css?v=<sha>), so a chrome change can never be served from a
 // stale cache.
 //
-// Two <head> injections, staged copies only: the GA tag on every page
-// (env-gated on VITE_GOOGLE_ANALYTICS_TRACKING_ID) and the Adobe Fonts kit on
-// every page (env-gated on VITE_ADOBE_FONTS_KIT). Both ids are public and both
-// live in .config/mise/cloudflare.local.env, which is gitignored.
+// Three <head> injections, staged copies only: the GA tag on every page
+// (env-gated on VITE_GOOGLE_ANALYTICS_TRACKING_ID), the Adobe Fonts kit on
+// every page (env-gated on VITE_ADOBE_FONTS_KIT) and the span receiver
+// (env-gated on VITE_OTLP_TRACES_ENDPOINT, with VITE_OTLP_TRACES_HEADERS). All
+// are readable in the page source and all live in
+// .config/mise/cloudflare.local.env, which is gitignored.
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
@@ -118,6 +120,18 @@ if (GA_ID) {
   }
 } else {
   console.warn('VITE_GOOGLE_ANALYTICS_TRACKING_ID missing — staging without analytics');
+}
+
+// --- the span receiver, staged copies only ----------------------------------
+// The app exports its router's spans only when the page names a receiver (app/src/telemetry.ts).
+const OTLP_ENDPOINT = process.env.VITE_OTLP_TRACES_ENDPOINT;
+if (OTLP_ENDPOINT) {
+  const target = { endpoint: OTLP_ENDPOINT, headers: process.env.VITE_OTLP_TRACES_HEADERS };
+  const tag = `<script>globalThis.__OTLP_TRACES__=${JSON.stringify(target).replaceAll('<', '\\u003c')}</script>\n`;
+  for (const p of walkHtml(dist)) writeFileSync(p, readFileSync(p, 'utf8').replace('</head>', `${tag}</head>`));
+  console.log(`span receiver: ${new URL(OTLP_ENDPOINT).origin} named on every staged page`);
+} else {
+  console.warn('VITE_OTLP_TRACES_ENDPOINT missing — staging without span export');
 }
 
 // --- the type, on every staged page ----------------------------------------

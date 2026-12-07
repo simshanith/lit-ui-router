@@ -5,6 +5,7 @@ import type { FocusDetail, XrefDetail } from './fragment.ts';
 import { installLightbox } from './lightbox.ts';
 import { createRouter } from './router.ts';
 import { installPrefs, installTrace } from './prefs.ts';
+import { installTelemetry } from './telemetry.ts';
 import { applyTheme, readTheme } from './theme.ts';
 import { page } from './views.ts';
 import type { TypedStateService } from 'ui-router-registry';
@@ -46,6 +47,8 @@ const root = document.getElementById('root');
 if (!root) throw new Error('#root is missing from index.html');
 
 installTrace();
+// before the boot, so the first transition has its span
+await installTelemetry(router);
 // THE BOOT: seed from the signature's payload, start, adopt or render cold; resolves when every awake <ui-view> has updated.
 const { outcome, signature, error } = await bootstrap(router, root, page(router), {
   // Every served view reports its wake; anything but an adoption is a finding.

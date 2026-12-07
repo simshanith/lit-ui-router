@@ -137,6 +137,20 @@ the generator's fragment links derive from the same constant.
 prerender's lines, each retired standalone url → its bare plate, and `/app/*` → `/:splat`). It also writes `sitemap.xml` from the pages' own canonical links, a
 `robots.txt` that names it, and a `_headers` that caches the content-hashed `/assets/*` as immutable.
 
+## Spans
+
+The router reports each transition as an OpenTelemetry span through
+[`ui-router-otel`](https://npmx.dev/package/ui-router-otel) when the page names an OTLP/HTTP
+receiver. `src/telemetry.ts` reads `globalThis.__OTLP_TRACES__` (`{ endpoint, headers? }`) before
+the boot; with a receiver named it loads `src/telemetry-otlp.ts` as its own chunk, which holds the
+plugin, the tracer provider and the exporter, and the spans carry `service.name` `altitude-atlas`.
+A page that names none loads nothing, and the artifact build never does.
+
+`generator/stage-site.mjs` writes that global onto every staged page from
+`VITE_OTLP_TRACES_ENDPOINT` and `VITE_OTLP_TRACES_HEADERS` (`name=value` pairs joined by commas),
+so the receiver's header is readable in the page source: give it an ingest-only key. A span
+carries the `num`, `focus` and `build` params and no error message.
+
 ## Base vs experimental
 
 The app is deliberately two layers, and they do not mix.
