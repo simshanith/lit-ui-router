@@ -1,4 +1,5 @@
 import {
+  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -998,7 +999,12 @@ describe('the nested Map', () => {
 
   const MESSAGE = 'app.mymessages.messagelist.message';
 
-  const openMap = async (width: number, height = 800, sheet = '') => {
+  const openMap = async (
+    width: number,
+    height = 800,
+    sheet = '',
+    extra: readonly string[] = [],
+  ) => {
     await page.viewport(width, height);
 
     const router = sampleRouter();
@@ -1013,6 +1019,7 @@ describe('the nested Map', () => {
       MESSAGE,
       'app.mymessages.messagelist',
       MESSAGE,
+      ...extra,
     ])
       await router.stateService.go(state);
 
@@ -1025,15 +1032,35 @@ describe('the nested Map', () => {
     return element;
   };
 
+  // Default waitFor observes document.body, which sees no ShadowRoot mutations and falls back to 50ms polling.
+  const waitInShadow = <T>(
+    element: UIRouterDevtools,
+    callback: () => T | Promise<T>,
+  ) => waitFor(callback, { container: shadow(element) });
+
   // The Map is lazy and is laid out from a ResizeObserver entry, which waits on the engine's next rendering update.
   const tree = async (element: UIRouterDevtools) => {
-    await waitFor(() => expect(panelOf(element)._map).toBeDefined());
     await laidOut(element);
 
-    return getByRole(shadow(element), 'tree', { name: 'State map' });
+    return waitInShadow(element, () =>
+      getByRole(shadow(element), 'tree', { name: 'State map' }),
+    );
   };
 
+  // Boxes are measured where they stand, so none is caught moving; motion specs opt back in.
+  beforeAll(() => commands.reduceMotion(true));
   beforeAll(() => import('../element/map.ts'));
+  afterAll(() => commands.reduceMotion(false));
+
+  const withMotion = async (run: () => Promise<void>) => {
+    await commands.reduceMotion(false);
+
+    try {
+      await run();
+    } finally {
+      await commands.reduceMotion(true);
+    }
+  };
 
   const edges = (element: UIRouterDevtools) =>
     element.renderRoot.querySelectorAll('.nedge');
@@ -1061,22 +1088,13 @@ describe('the nested Map', () => {
       box.getAnimations().filter((a) => a.id.startsWith('uird-')),
     );
 
-  // A move that interrupts another cancels it, so a cancelled one is waited past too.
-  const settled = async (element: UIRouterDevtools) => {
-    let flights = moving(element);
-
-    while (flights.length > 0) {
-      await Promise.allSettled(flights.map((flight) => flight.finished));
-      flights = moving(element);
-    }
-  };
-
-  // An infinite animation cannot be finished, so it is left running.
+  // An infinite animation cannot be finished, and a forwards-filled one stays in getAnimations() once finished.
   const finite = (element: UIRouterDevtools) =>
     element
       .shadowRoot!.getAnimations()
       .filter(
         (animation) =>
+          animation.playState !== 'finished' &&
           animation.effect?.getComputedTiming().iterations !== Infinity,
       );
 
@@ -1137,9 +1155,16 @@ describe('the nested Map', () => {
     const panel = panelOf(element);
     expect(panel._map).toBeUndefined();
     getByRole(shadow(element), 'button', { name: 'map' }).click();
-    await waitFor(() => expect(panel._map).toBeDefined());
     expect(await tree(element)).toBeTruthy();
+    expect(panel._map).toBeDefined();
   });
+
+  it('draws the nested Map in place on first open without animating from an unmeasured layout', () =>
+    withMotion(async () => {
+      const element = await openMap(1280);
+      await tree(element);
+      expect(moving(element)).toHaveLength(0);
+    }));
 
   it('leads a redirect to its lazy child', async () => {
     await page.viewport(1280, 800);
@@ -1158,13 +1183,11 @@ describe('the nested Map', () => {
     getByRole(shadow(element), 'button', { name: 'map' }).click();
     await tree(element);
 
-    await waitFor(() =>
-      expect(
-        [...element.renderRoot.querySelectorAll('.box.led')].map((box) =>
-          box.getAttribute('data-name'),
-        ),
-      ).toEqual(['admin.users.**']),
-    );
+    expect(
+      [...element.renderRoot.querySelectorAll('.box.led')].map((box) =>
+        box.getAttribute('data-name'),
+      ),
+    ).toEqual(['admin.users.**']);
   });
 
   it('says so when the Map fails to load, and retries when the Map is chosen again', async () => {
@@ -1182,7 +1205,7 @@ describe('the nested Map', () => {
       getByRole(shadow(element), 'button', { name }).click();
 
     view('map');
-    await waitFor(() =>
+    await waitInShadow(element, () =>
       getByText(shadow(element), /The Map did not load/, { selector: 'p' }),
     );
     expect(getByRole(shadow(element), 'status').textContent).toContain(
@@ -1199,66 +1222,69 @@ describe('the nested Map', () => {
     expect(queryByText(shadow(element), /The Map did not load/)).toBeNull();
   });
 
-  it("keeps boxes at their natural size in the dock, with the popover's column free, and enlarges them maximised", async () => {
-    const element = await openMap(1280);
-    const map = await tree(element);
+  it("keeps boxes at their natural size in the dock, with the popover's column free, and enlarges them maximised", () =>
+    withMotion(async () => {
+      const element = await openMap(1280);
+      const map = await tree(element);
 
-    const pills = (height: number, widest: number) => {
-      for (const name of ['login', 'message', 'edit']) {
-        const pill = getByRole(map, 'treeitem', { name }).parentElement!;
-        const rect = pill.getBoundingClientRect();
-        const text = pill.querySelector('.name')!;
+      const pills = (height: number, widest: number) => {
+        for (const name of ['login', 'message', 'edit']) {
+          const pill = getByRole(map, 'treeitem', { name }).parentElement!;
+          const rect = pill.getBoundingClientRect();
+          const text = pill.querySelector('.name')!;
 
-        expect(rect.height).toBe(height);
-        expect(rect.width).toBeLessThanOrEqual(widest);
-        // A pill is its label and padding, so its text is never clipped and never has slack beside it.
-        expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
-        expect(rect.right - text.getBoundingClientRect().right).toBeLessThan(
-          height,
-        );
-      }
-    };
+          expect(rect.height).toBe(height);
+          expect(rect.width).toBeLessThanOrEqual(widest);
+          // A pill is its label and padding, so its text is never clipped and never has slack beside it.
+          expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+          expect(rect.right - text.getBoundingClientRect().right).toBeLessThan(
+            height,
+          );
+        }
+      };
 
-    await finish(element);
-    const dock = margins(element);
+      await finish(element);
+      const dock = margins(element);
 
-    // The diagram is centred when a column is free either side, and otherwise as near the middle as leaves one free at the end.
-    expect(Math.abs(dock.top - dock.bottom)).toBeLessThanOrEqual(1);
-    expect(dock.left).toBeGreaterThanOrEqual(0);
-    expect(dock.left).toBeLessThanOrEqual(dock.right + 1);
-    expect(dock.right).toBeGreaterThanOrEqual(320);
-    pills(24, 208);
+      // The diagram is centred when a column is free either side, and otherwise as near the middle as leaves one free at the end.
+      expect(Math.abs(dock.top - dock.bottom)).toBeLessThanOrEqual(1);
+      expect(dock.left).toBeGreaterThanOrEqual(0);
+      expect(dock.left).toBeLessThanOrEqual(dock.right + 1);
+      expect(dock.right).toBeGreaterThanOrEqual(320);
+      pills(24, 208);
 
-    getByRole(shadow(element), 'button', { name: 'Maximise devtools' }).click();
-    await laidOut(element);
-    await finish(element);
-    const max = margins(element);
+      getByRole(shadow(element), 'button', {
+        name: 'Maximise devtools',
+      }).click();
+      await laidOut(element);
+      await finish(element);
+      const max = margins(element);
 
-    expect(
-      element.renderRoot.querySelector('.map-scroll')!.clientHeight,
-    ).toBeGreaterThan(300);
+      expect(
+        element.renderRoot.querySelector('.map-scroll')!.clientHeight,
+      ).toBeGreaterThan(300);
 
-    expect(Math.abs(max.left - max.right)).toBeLessThanOrEqual(1);
-    expect(Math.abs(max.top - max.bottom)).toBeLessThanOrEqual(1);
-    // Maximised, the diagram takes a larger step and still keeps a margin.
-    expect(max.left).toBeGreaterThan(40);
-    expect(max.top).toBeGreaterThan(12);
-    expect(
-      getComputedStyle(element.renderRoot.querySelector('.nested')!).fontSize,
-    ).not.toBe('12px');
+      expect(Math.abs(max.left - max.right)).toBeLessThanOrEqual(1);
+      expect(Math.abs(max.top - max.bottom)).toBeLessThanOrEqual(1);
+      // Maximised, the diagram takes a larger step and still keeps a margin.
+      expect(max.left).toBeGreaterThan(40);
+      expect(max.top).toBeGreaterThan(12);
+      expect(
+        getComputedStyle(element.renderRoot.querySelector('.nested')!).fontSize,
+      ).not.toBe('12px');
 
-    const { height } = getByRole(map, 'treeitem', {
-      name: 'login',
-    }).parentElement!.getBoundingClientRect();
+      const { height } = getByRole(map, 'treeitem', {
+        name: 'login',
+      }).parentElement!.getBoundingClientRect();
 
-    expect([32, 40]).toContain(height);
-    pills(height, 348);
-    // Maximised, the full log and the inspector sit below the diagram.
-    expect(
-      getByRole(shadow(element), 'heading', { name: /Inspector/ }),
-    ).toBeTruthy();
-    expect(queryByRole(shadow(element), 'listbox')).toBeNull();
-  });
+      expect([32, 40]).toContain(height);
+      pills(height, 348);
+      // Maximised, the full log and the inspector sit below the diagram.
+      expect(
+        getByRole(shadow(element), 'heading', { name: /Inspector/ }),
+      ).toBeTruthy();
+      expect(queryByRole(shadow(element), 'listbox')).toBeNull();
+    }));
 
   it.each([1280, 1000])(
     'moves nothing when a state is selected, and keeps the popover off the selected box, in a %ipx panel',
@@ -1279,73 +1305,68 @@ describe('the nested Map', () => {
       for (const name of ['message', 'login', 'contacts']) {
         const item = getByRole(map, 'treeitem', { name });
         item.click();
-        await waitFor(() =>
-          expect(item.getAttribute('aria-selected')).toBe('true'),
-        );
         await element.updateComplete;
 
+        expect(item.getAttribute('aria-selected')).toBe('true');
         expect(rects()).toEqual(before);
 
         const box = item.parentElement!.getBoundingClientRect();
 
-        await waitFor(() => {
-          const popover = element.renderRoot
-            .querySelector('.inspector-pane')!
-            .getBoundingClientRect();
+        const popover = element.renderRoot
+          .querySelector('.inspector-pane')!
+          .getBoundingClientRect();
 
-          expect(popover.width).toBeGreaterThan(0);
-          expect(
-            popover.left >= box.right ||
-              popover.right <= box.left ||
-              popover.top >= box.bottom ||
-              popover.bottom <= box.top,
-          ).toBe(true);
-        });
+        expect(popover.width).toBeGreaterThan(0);
+        expect(
+          popover.left >= box.right ||
+            popover.right <= box.left ||
+            popover.top >= box.bottom ||
+            popover.bottom <= box.top,
+        ).toBe(true);
       }
     },
   );
 
-  it('closes and opens a compound from its fold button', async () => {
-    const element = await openMap(1280);
-    const map = await tree(element);
+  it('closes and opens a compound from its fold button', () =>
+    withMotion(async () => {
+      const element = await openMap(1280);
+      const map = await tree(element);
 
-    getByRole(map, 'button', { name: 'Collapse contacts' }).click();
-    await waitFor(() =>
+      getByRole(map, 'button', { name: 'Collapse contacts' }).click();
+      await element.updateComplete;
       expect(
         getByRole(map, 'treeitem', { name: 'contacts 3' }).getAttribute(
           'aria-expanded',
         ),
-      ).toBe('false'),
-    );
+      ).toBe('false');
 
-    // The collapsing box and the root that shrinks around it ease their size as well as their place.
-    const sized = (name: string) =>
-      element.renderRoot
-        .querySelector(`.box[data-name="${name}"]`)!
-        .getAnimations()
-        .flatMap((animation) =>
-          animation.id === 'uird-flip' &&
-          animation.effect instanceof KeyframeEffect
-            ? animation.effect.getKeyframes()
-            : [],
-        )
-        .some((frame) => 'width' in frame && 'height' in frame);
+      // The collapsing box and the root that shrinks around it ease their size as well as their place.
+      const sized = (name: string) =>
+        element.renderRoot
+          .querySelector(`.box[data-name="${name}"]`)!
+          .getAnimations()
+          .flatMap((animation) =>
+            animation.id === 'uird-flip' &&
+            animation.effect instanceof KeyframeEffect
+              ? animation.effect.getKeyframes()
+              : [],
+          )
+          .some((frame) => 'width' in frame && 'height' in frame);
 
-    expect(sized('app.contacts')).toBe(true);
-    expect(sized('app')).toBe(true);
-    await settled(element);
-    expect(queryByRole(map, 'treeitem', { name: 'edit' })).toBeNull();
-    expect(
-      getByRole(map, 'treeitem', { name: 'contacts 3' }).getAttribute(
-        'aria-selected',
-      ),
-    ).toBe('false');
+      expect(sized('app.contacts')).toBe(true);
+      expect(sized('app')).toBe(true);
+      await finish(element);
+      expect(queryByRole(map, 'treeitem', { name: 'edit' })).toBeNull();
+      expect(
+        getByRole(map, 'treeitem', { name: 'contacts 3' }).getAttribute(
+          'aria-selected',
+        ),
+      ).toBe('false');
 
-    getByRole(map, 'button', { name: 'Expand contacts' }).click();
-    await waitFor(() =>
-      expect(getByRole(map, 'treeitem', { name: 'edit' })).toBeTruthy(),
-    );
-  });
+      getByRole(map, 'button', { name: 'Expand contacts' }).click();
+      await element.updateComplete;
+      expect(getByRole(map, 'treeitem', { name: 'edit' })).toBeTruthy();
+    }));
 
   it('goes to a box on a double-click and leaves it selected, but not from its fold button', async () => {
     const element = await openMap(1280);
@@ -1408,8 +1429,9 @@ describe('the nested Map', () => {
 
   it('goes to a node of the node-link tree on a double-click and leaves it selected', async () => {
     const element = await openMap(800, 800, '--uird-sheet-width: 480px');
+    await laidOut(element);
 
-    const group = await waitFor(() =>
+    const group = await waitInShadow(element, () =>
       getByRole(shadow(element), 'group', { name: 'State map' }),
     );
 
@@ -1419,7 +1441,7 @@ describe('the nested Map', () => {
     await doubleClick(element, contacts, () =>
       expect(contacts().getAttribute('aria-pressed')).toBe('true'),
     );
-    await waitFor(() =>
+    await waitInShadow(element, () =>
       expect(element.router!.globals.current.name).toBe('app.contacts'),
     );
     expect(contacts().getAttribute('aria-pressed')).toBe('true');
@@ -1454,12 +1476,11 @@ describe('the nested Map', () => {
 
     // The second transition enters mymessages and messagelist.
     options[1].click();
-    await waitFor(() =>
-      expect(
-        getByRole(shadow(element), 'region', { name: 'Router devtools' })
-          .dataset.mode,
-      ).toBe('tx'),
-    );
+    await element.updateComplete;
+    expect(
+      getByRole(shadow(element), 'region', { name: 'Router devtools' }).dataset
+        .mode,
+    ).toBe('tx');
     await finish(element);
     expect(border('messagelist')).not.toBe(resting);
     expect(border('messagelist')).toBe(border('mymessages'));
@@ -1491,11 +1512,10 @@ describe('the nested Map', () => {
 
     const select = async (name: string) => {
       getByRole(map, 'treeitem', { name }).click();
-      await waitFor(() =>
-        expect(
-          getByRole(map, 'treeitem', { name }).getAttribute('aria-selected'),
-        ).toBe('true'),
-      );
+      await element.updateComplete;
+      expect(
+        getByRole(map, 'treeitem', { name }).getAttribute('aria-selected'),
+      ).toBe('true');
     };
 
     // Identity at rest: the ring is added and the border keeps its colour, weight and line.
@@ -1523,18 +1543,23 @@ describe('the nested Map', () => {
     );
 
     options[1].click();
-    await waitFor(() => expect(mode()).toBe('tx'));
+    await element.updateComplete;
+    expect(mode()).toBe('tx');
     await finish(element);
     expect(border('messagelist')).not.toEqual(resting);
     expect(border('messagelist')[0]).toBe(border('mymessages')[0]);
-    expect(map.getAnimations({ subtree: true })).toHaveLength(0);
+    expect(
+      map
+        .getAnimations({ subtree: true })
+        .filter((animation) => animation.playState !== 'finished'),
+    ).toHaveLength(0);
 
     const status = border('mymessages');
 
     expect(ring('messagelist')).toEqual(['solid', '1px', '2px']);
     await select('mymessages');
     expect(mode()).toBe('tx');
-    await waitFor(() => expect(border('mymessages')).toEqual(status));
+    expect(border('mymessages')).toEqual(status);
     expect(ring('mymessages')).toEqual(['solid', '1px', '2px']);
     expect(ring('messagelist')[0]).toBe('none');
 
@@ -1542,7 +1567,7 @@ describe('the nested Map', () => {
     const head = getByRole(map, 'treeitem', { name: 'mymessages' });
 
     head.focus({ focusVisible: true });
-    await waitFor(() =>
+    await waitInShadow(element, () =>
       expect(getComputedStyle(head).outlineStyle).toBe('solid'),
     );
     expect(parseFloat(getComputedStyle(head).outlineOffset)).toBeLessThan(-2);
@@ -1561,17 +1586,16 @@ describe('the nested Map', () => {
 
     item('message').focus();
     press('ArrowUp');
-    await waitFor(() =>
-      expect(element.shadowRoot?.activeElement).toBe(item('messagelist')),
-    );
+    await element.updateComplete;
+    expect(element.shadowRoot?.activeElement).toBe(item('messagelist'));
     press('ArrowLeft');
-    await waitFor(() =>
-      // collapsed, its label carries the count of the states inside
-      expect(item('messagelist 1').getAttribute('aria-expanded')).toBe('false'),
-    );
+    await element.updateComplete;
+    // collapsed, its label carries the count of the states inside
+    expect(item('messagelist 1').getAttribute('aria-expanded')).toBe('false');
     expect(queryByRole(map, 'treeitem', { name: 'message' })).toBeNull();
     press('ArrowRight');
-    await waitFor(() => expect(item('message')).toBeTruthy());
+    await element.updateComplete;
+    expect(item('message')).toBeTruthy();
   });
 
   it("draws no edge at rest and a state's traffic once it is selected", async () => {
@@ -1580,8 +1604,9 @@ describe('the nested Map', () => {
     expect(edges(element)).toHaveLength(0);
 
     getByRole(map, 'treeitem', { name: 'message' }).click();
+    await element.updateComplete;
     // messagelist to message and back as a stub each, and one line both ways between contact and message
-    await waitFor(() => expect(edges(element)).toHaveLength(3));
+    expect(edges(element)).toHaveLength(3);
     expect(
       getByRole(map, 'treeitem', { name: 'message' }).getAttribute(
         'aria-selected',
@@ -1665,17 +1690,22 @@ describe('the nested Map', () => {
     expect(inspector.textContent).toMatch(/Arrived/);
     expect(inspector.textContent).toMatch(/Left/);
     within(inspector).getAllByRole('button', { name: 'contact' })[0].click();
+    await element.updateComplete;
 
-    const contact = await waitFor(() => {
-      const box = getByRole(map, 'treeitem', { name: 'contact' });
-      expect(box.getAttribute('aria-selected')).toBe('true');
+    const contact = getByRole(map, 'treeitem', { name: 'contact' });
+    expect(contact.getAttribute('aria-selected')).toBe('true');
+    expect(element.shadowRoot?.activeElement).toBe(contact);
 
-      return box;
-    });
-
-    await waitFor(() =>
-      expect(element.shadowRoot?.activeElement).toBe(contact),
+    // Clearing the current state's selection lets its edges withdraw without re-packing and leave the DOM.
+    const current = getByRole(map, 'treeitem', { name: 'message' });
+    current.click();
+    await element.updateComplete;
+    current.click();
+    await element.updateComplete;
+    expect(element.renderRoot.querySelectorAll('.nedge.leaving')).toHaveLength(
+      3,
     );
+    await waitInShadow(element, () => expect(edges(element)).toHaveLength(0));
   });
 
   it('shows a selected transition from the scrubber as an edge', async () => {
@@ -1690,18 +1720,18 @@ describe('the nested Map', () => {
     expect(options).toHaveLength(7);
 
     options[3].click();
-    await waitFor(() => expect(edges(element)).toHaveLength(1));
+    await element.updateComplete;
+    expect(edges(element)).toHaveLength(1);
     expect(options[3].getAttribute('aria-selected')).toBe('true');
     expect(listbox.getAttribute('aria-activedescendant')).toBe(options[3].id);
 
     listbox.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
     );
-    await waitFor(() =>
-      expect(
-        getAllByRole(listbox, 'option')[4].getAttribute('aria-selected'),
-      ).toBe('true'),
-    );
+    await element.updateComplete;
+    expect(
+      getAllByRole(listbox, 'option')[4].getAttribute('aria-selected'),
+    ).toBe('true');
   });
 
   it('starts the scrubber keys at the first or last transition when none is selected', async () => {
@@ -1738,16 +1768,15 @@ describe('the nested Map', () => {
     expect(await press('ArrowRight')).toBe(6);
   });
 
+  const MANY = Array.from({ length: 12 }, () => [
+    'app.login',
+    'app.welcome',
+  ]).flat();
+
   it('scrolls the scrubber to its newest transition only when one is added', async () => {
     // Just wide enough to show the strip, so few transitions overflow it.
-    const element = await openMap(900);
+    const element = await openMap(900, 800, '', MANY);
     const router = routers.at(-1)!;
-
-    for (let i = 0; i < 12; i++) {
-      await router.stateService.go('app.login');
-      await router.stateService.go('app.welcome');
-    }
-
     await element.updateComplete;
 
     const listbox = getByRole(shadow(element), 'listbox', {
@@ -1756,7 +1785,7 @@ describe('the nested Map', () => {
 
     const end = () => listbox.scrollWidth - listbox.clientWidth;
     expect(end()).toBeGreaterThan(0);
-    await waitFor(() => expect(listbox.scrollLeft).toBeCloseTo(end(), 0));
+    expect(listbox.scrollLeft).toBeCloseTo(end(), 0);
 
     listbox.scrollLeft = 0;
     getAllByRole(listbox, 'option')[0].dispatchEvent(
@@ -1772,20 +1801,16 @@ describe('the nested Map', () => {
 
   it('scrolls the scrubber to its newest transition when a hidden strip is shown again', async () => {
     // Just wide enough to show the strip, so few transitions overflow it.
-    const element = await openMap(900);
+    const element = await openMap(900, 800, '', MANY);
     const router = routers.at(-1)!;
-
-    for (let i = 0; i < 12; i++) {
-      await router.stateService.go('app.login');
-      await router.stateService.go('app.welcome');
-    }
+    await element.updateComplete;
 
     const listbox = getByRole(shadow(element), 'listbox', {
       name: /Transitions/,
     });
 
     const end = () => listbox.scrollWidth - listbox.clientWidth;
-    await waitFor(() => expect(listbox.scrollLeft).toBeCloseTo(end(), 0));
+    expect(listbox.scrollLeft).toBeCloseTo(end(), 0);
 
     const maximise = getByRole(shadow(element), 'button', {
       name: 'Maximise devtools',
@@ -1793,15 +1818,17 @@ describe('the nested Map', () => {
 
     listbox.scrollLeft = 0;
     maximise.click();
-    await waitFor(() => expect(listbox.clientWidth).toBe(0));
+    await element.updateComplete;
+    expect(listbox.clientWidth).toBe(0);
 
     // A transition recorded while the strip is hidden cannot scroll it.
     await router.stateService.go('app.login');
     await element.updateComplete;
 
     maximise.click();
-    await waitFor(() => expect(end()).toBeGreaterThan(0));
-    await waitFor(() => expect(listbox.scrollLeft).toBeCloseTo(end(), 0));
+    await element.updateComplete;
+    expect(end()).toBeGreaterThan(0);
+    expect(listbox.scrollLeft).toBeCloseTo(end(), 0);
   });
 
   it('places the inspector popover clear of the selection, its edges and the boxes they end at', async () => {
@@ -1809,34 +1836,31 @@ describe('the nested Map', () => {
     const element = await openMap(1680);
     const map = await tree(element);
     getByRole(map, 'treeitem', { name: 'message' }).click();
-    await waitFor(() => expect(edges(element)).toHaveLength(3));
+    await element.updateComplete;
+    expect(edges(element)).toHaveLength(3);
 
-    await waitFor(() => {
-      const panel = getByRole(shadow(element), 'region', {
-        name: 'Router devtools',
-      });
-
-      const popover = element.renderRoot
-        .querySelector('.inspector-pane')!
-        .getBoundingClientRect();
-
-      const bounds = panel.getBoundingClientRect();
-
-      expect(popover.width).toBeGreaterThan(0);
-      expect(popover.left).toBeGreaterThanOrEqual(bounds.left);
-      expect(popover.right).toBeLessThanOrEqual(bounds.right);
-      expect(popover.bottom).toBeLessThanOrEqual(bounds.bottom);
-
-      for (const name of ['message', 'messagelist', 'contact']) {
-        const box = getByRole(map, 'treeitem', {
-          name,
-        }).parentElement!.getBoundingClientRect();
-
-        expect(popover.left >= box.right || popover.right <= box.left).toBe(
-          true,
-        );
-      }
+    const panel = getByRole(shadow(element), 'region', {
+      name: 'Router devtools',
     });
+
+    const popover = element.renderRoot
+      .querySelector('.inspector-pane')!
+      .getBoundingClientRect();
+
+    const bounds = panel.getBoundingClientRect();
+
+    expect(popover.width).toBeGreaterThan(0);
+    expect(popover.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(popover.right).toBeLessThanOrEqual(bounds.right);
+    expect(popover.bottom).toBeLessThanOrEqual(bounds.bottom);
+
+    for (const name of ['message', 'messagelist', 'contact']) {
+      const box = getByRole(map, 'treeitem', {
+        name,
+      }).parentElement!.getBoundingClientRect();
+
+      expect(popover.left >= box.right || popover.right <= box.left).toBe(true);
+    }
   });
 
   const popoverShown = (element: UIRouterDevtools) =>
@@ -1849,7 +1873,8 @@ describe('the nested Map', () => {
     });
 
     getAllByRole(listbox, 'option')[index].click();
-    await waitFor(() => expect(popoverShown(element)).toBe(true));
+    await element.updateComplete;
+    expect(popoverShown(element)).toBe(true);
 
     return listbox;
   };
@@ -1899,18 +1924,16 @@ describe('the nested Map', () => {
       const panel = panelOf(element);
 
       await inLayout(element, layout);
-      (await waitFor(() => node(element, /^later\b/))).click();
-      await waitFor(() => expect(panel._selectedState).toBe('later.**'));
-      await waitFor(() => expect(popoverShown(element)).toBe(true));
+      node(element, /^later\b/).click();
+      await element.updateComplete;
+      expect(panel._selectedState).toBe('later.**');
+      expect(popoverShown(element)).toBe(true);
 
       await router.stateService.go('later');
+      await element.updateComplete;
 
-      await waitFor(() => expect(panel._selectedState).toBe('later'));
-      await waitFor(() =>
-        expect(node(element, /^later(,|$)/).getAttribute(selected)).toBe(
-          'true',
-        ),
-      );
+      expect(panel._selectedState).toBe('later');
+      expect(node(element, /^later(,|$)/).getAttribute(selected)).toBe('true');
       expect(panel._inspect).toBe('state');
       expect(popoverShown(element)).toBe(true);
       expect(
@@ -1929,14 +1952,16 @@ describe('the nested Map', () => {
       const panel = panelOf(element);
 
       await inLayout(element, layout);
-      (await waitFor(() => node(element, /^later\b/))).click();
-      await waitFor(() => expect(popoverShown(element)).toBe(true));
+      node(element, /^later\b/).click();
+      await element.updateComplete;
+      expect(popoverShown(element)).toBe(true);
 
       router.stateRegistry.deregister('later.**');
+      await element.updateComplete;
 
-      await waitFor(() => expect(panel._selectedState).toBeNull());
+      expect(panel._selectedState).toBeNull();
       expect(panel._inspect).toBe('none');
-      await waitFor(() => expect(popoverShown(element)).toBe(false));
+      expect(popoverShown(element)).toBe(false);
     },
   );
 
@@ -1944,7 +1969,6 @@ describe('the nested Map', () => {
     const element = await openMap(1280);
     await tree(element);
     const listbox = await selectTick(element, 3);
-    // The boxes may still be easing from the Map's first draw to their laid-out place.
     await finish(element);
 
     const diagram = element.renderRoot
@@ -1957,13 +1981,16 @@ describe('the nested Map', () => {
 
     close.focus();
     close.click();
+    await element.updateComplete;
 
-    await waitFor(() => expect(popoverShown(element)).toBe(false));
+    expect(popoverShown(element)).toBe(false);
     expect(panelOf(element)._inspect).toBe('none');
     expect(queryAllByRole(listbox, 'option', { selected: true })).toHaveLength(
       0,
     );
-    expect(element.shadowRoot?.activeElement).toBe(listbox);
+    await waitInShadow(element, () =>
+      expect(element.shadowRoot?.activeElement).toBe(listbox),
+    );
     expect(
       queryByRole(shadow(element), 'button', { name: 'Close inspector' }),
     ).toBeNull();
@@ -1984,7 +2011,8 @@ describe('the nested Map', () => {
     const tick = getAllByRole(listbox, 'option')[3];
 
     tick.click();
-    await waitFor(() => expect(popoverShown(element)).toBe(false));
+    await element.updateComplete;
+    expect(popoverShown(element)).toBe(false);
     expect(tick.getAttribute('aria-selected')).toBe('false');
     expect(listbox.hasAttribute('aria-activedescendant')).toBe(false);
 
@@ -2047,7 +2075,8 @@ describe('the nested Map', () => {
       }),
     );
     press('click', 0);
-    await waitFor(() => expect(popoverShown(element)).toBe(false));
+    await element.updateComplete;
+    expect(popoverShown(element)).toBe(false);
     expect(panelOf(element)._inspect).toBe('none');
   });
 
@@ -2076,9 +2105,10 @@ describe('the nested Map', () => {
           composed: true,
         }),
       );
+      await element.updateComplete;
 
-      await waitFor(() => expect(panelOf(element)._inspect).toBe('none'));
-      await waitFor(() =>
+      expect(panelOf(element)._inspect).toBe('none');
+      await waitInShadow(element, () =>
         expect(element.shadowRoot?.activeElement?.checkVisibility()).toBe(true),
       );
     },
@@ -2110,7 +2140,8 @@ describe('the nested Map', () => {
     nested.removeEventListener('keydown', handled);
 
     expect(escape()).toBe(false);
-    await waitFor(() => expect(popoverShown(element)).toBe(false));
+    await element.updateComplete;
+    expect(popoverShown(element)).toBe(false);
     expect(panelOf(element)._inspect).toBe('none');
 
     // With nothing selected Escape is left alone, and the panel stays open.
@@ -2165,92 +2196,91 @@ describe('the nested Map', () => {
     ).toHaveProperty('disabled', true);
   });
 
-  it('zooms in whole type steps, pans what then overflows, shows the minimap, and fits again', async () => {
-    const element = await openMap(1280);
-    const map = await tree(element);
-    const scroller = element.renderRoot.querySelector('.map-scroll')!;
-    const zoomIn = getByRole(shadow(element), 'button', { name: 'Zoom in' });
-    const fit = getByRole(shadow(element), 'button', { name: 'Fit' });
+  it('zooms in whole type steps, pans what then overflows, shows the minimap, and fits again', () =>
+    withMotion(async () => {
+      const element = await openMap(1280);
+      const map = await tree(element);
+      const scroller = element.renderRoot.querySelector('.map-scroll')!;
+      const zoomIn = getByRole(shadow(element), 'button', { name: 'Zoom in' });
+      const fit = getByRole(shadow(element), 'button', { name: 'Fit' });
 
-    await finish(element);
-    expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('12px');
-    expect(scroller.hasAttribute('data-pan')).toBe(false);
+      await finish(element);
+      expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('12px');
+      expect(scroller.hasAttribute('data-pan')).toBe(false);
 
-    zoomIn.click();
-    await element.updateComplete;
-    zoomIn.click();
-    await waitFor(() =>
-      expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('20px'),
-    );
-    await finish(element);
+      zoomIn.click();
+      await element.updateComplete;
+      zoomIn.click();
+      await element.updateComplete;
+      expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('20px');
+      await finish(element);
 
-    // The largest step is the last, and its diagram is taller than the dock.
-    expect(zoomIn).toHaveProperty('disabled', true);
-    expect(fit).toHaveProperty('disabled', false);
-    expect(scroller.hasAttribute('data-pan')).toBe(true);
-    expect(element.renderRoot.querySelector('.minimap')).toBeTruthy();
-    expect(getComputedStyle(scroller).overflow).toBe('clip');
+      // The largest step is the last, and its diagram is taller than the dock.
+      expect(zoomIn).toHaveProperty('disabled', true);
+      expect(fit).toHaveProperty('disabled', false);
+      expect(scroller.hasAttribute('data-pan')).toBe(true);
+      expect(element.renderRoot.querySelector('.minimap')).toBeTruthy();
+      expect(getComputedStyle(scroller).overflow).toBe('clip');
 
-    // Every box sits on whole pixels: the view is a translation by whole pixels, never a scale.
-    for (const box of element.renderRoot.querySelectorAll('.box')) {
-      const rect = box.getBoundingClientRect();
+      // Every box sits on whole pixels: the view is a translation by whole pixels, never a scale.
+      for (const box of element.renderRoot.querySelectorAll('.box')) {
+        const rect = box.getBoundingClientRect();
 
-      expect([rect.x, rect.y].map((value) => Math.abs(value % 1))).toEqual([
-        0, 0,
-      ]);
-      expect(rect.height % 4).toBe(0);
-    }
+        expect([rect.x, rect.y].map((value) => Math.abs(value % 1))).toEqual([
+          0, 0,
+        ]);
+        expect(rect.height % 4).toBe(0);
+      }
 
-    const places = placesIn(element);
+      const places = placesIn(element);
 
-    // How far the top of the diagram is above the top of the room.
-    const above = () =>
-      scroller.getBoundingClientRect().top +
-      parseFloat(getComputedStyle(scroller).paddingTop) -
-      nestedRoot(element).getBoundingClientRect().top;
+      // How far the top of the diagram is above the top of the room.
+      const above = () =>
+        scroller.getBoundingClientRect().top +
+        parseFloat(getComputedStyle(scroller).paddingTop) -
+        nestedRoot(element).getBoundingClientRect().top;
 
-    // A press at the top of the minimap brings the top of the diagram into view.
-    const mini = element.renderRoot.querySelector('.minimap')!;
-    const thumb = mini.getBoundingClientRect();
+      // A press at the top of the minimap brings the top of the diagram into view.
+      const mini = element.renderRoot.querySelector('.minimap')!;
+      const thumb = mini.getBoundingClientRect();
 
-    mini.dispatchEvent(
-      new PointerEvent('pointerdown', {
-        clientX: thumb.x + thumb.width / 2,
-        clientY: thumb.y + 5,
-        pointerId: 1,
-        bubbles: true,
-      }),
-    );
-    await element.updateComplete;
-    expect(above()).toBe(0);
+      mini.dispatchEvent(
+        new PointerEvent('pointerdown', {
+          clientX: thumb.x + thumb.width / 2,
+          clientY: thumb.y + 5,
+          pointerId: 1,
+          bubbles: true,
+        }),
+      );
+      await element.updateComplete;
+      expect(above()).toBe(0);
 
-    getByRole(map, 'treeitem', { name: 'app' }).focus();
-    map.dispatchEvent(
-      new KeyboardEvent('keydown', {
-        key: 'ArrowDown',
-        shiftKey: true,
-        bubbles: true,
-        composed: true,
-      }),
-    );
-    await element.updateComplete;
-    await finish(element);
+      getByRole(map, 'treeitem', { name: 'app' }).focus();
+      map.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'ArrowDown',
+          shiftKey: true,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      await element.updateComplete;
+      await finish(element);
 
-    // Shift and an arrow pans, and moves neither focus nor any box inside the diagram.
-    expect(above()).toBeGreaterThan(0);
-    expect(above() % 1).toBe(0);
-    expect(placesIn(element)).toEqual(places);
-    expect(element.shadowRoot?.activeElement).toBe(
-      getByRole(map, 'treeitem', { name: 'app' }),
-    );
+      // Shift and an arrow pans, and moves neither focus nor any box inside the diagram.
+      expect(above()).toBeGreaterThan(0);
+      expect(above() % 1).toBe(0);
+      expect(placesIn(element)).toEqual(places);
+      expect(element.shadowRoot?.activeElement).toBe(
+        getByRole(map, 'treeitem', { name: 'app' }),
+      );
 
-    fit.click();
-    await waitFor(() =>
-      expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('12px'),
-    );
-    expect(element.renderRoot.querySelector('.minimap')).toBeNull();
-    expect(fit).toHaveProperty('disabled', true);
-  });
+      fit.click();
+      await element.updateComplete;
+      expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('12px');
+      expect(element.renderRoot.querySelector('.minimap')).toBeNull();
+      expect(fit).toHaveProperty('disabled', true);
+    }));
 
   it('pans by the wheel and by a drag, and changes the type step by the wheel with Control', async () => {
     const element = await openMap(1280);
@@ -2264,9 +2294,8 @@ describe('the nested Map', () => {
     zoomIn.click();
     await element.updateComplete;
     zoomIn.click();
-    await waitFor(() =>
-      expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('20px'),
-    );
+    await element.updateComplete;
+    expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('20px');
     await finish(element);
 
     const above = () =>
@@ -2370,14 +2399,12 @@ describe('the nested Map', () => {
     await element.updateComplete;
     expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('20px');
     expect(wheel({ deltaY: 30, ctrlKey: true }).defaultPrevented).toBe(true);
-    await waitFor(() =>
-      expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('16px'),
-    );
+    await element.updateComplete;
+    expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('16px');
 
     getByRole(shadow(element), 'button', { name: 'Zoom out' }).click();
-    await waitFor(() =>
-      expect(getComputedStyle(nestedRoot(element)).fontSize).not.toBe('16px'),
-    );
+    await element.updateComplete;
+    expect(getComputedStyle(nestedRoot(element)).fontSize).not.toBe('16px');
   });
 
   it('counts a line travelled both ways once in each direction', async () => {
@@ -2387,14 +2414,13 @@ describe('the nested Map', () => {
     await element.router!.stateService.go('app.contacts.contact');
     await element.router!.stateService.go(MESSAGE);
     getByRole(map, 'treeitem', { name: 'message' }).click();
+    await element.updateComplete;
 
-    await waitFor(() =>
-      expect(
-        [...element.renderRoot.querySelectorAll('.chip')].map((chip) =>
-          [...chip.querySelectorAll('text')].map((text) => text.textContent),
-        ),
-      ).toEqual(expect.arrayContaining([['2', '2']])),
-    );
+    expect(
+      [...element.renderRoot.querySelectorAll('.chip')].map((chip) =>
+        [...chip.querySelectorAll('text')].map((text) => text.textContent),
+      ),
+    ).toEqual(expect.arrayContaining([['2', '2']]));
   });
 
   it('pans a state into view when focus moves to it by keyboard', async () => {
@@ -2406,9 +2432,8 @@ describe('the nested Map', () => {
     zoomIn.click();
     await element.updateComplete;
     zoomIn.click();
-    await waitFor(() =>
-      expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('20px'),
-    );
+    await element.updateComplete;
+    expect(getComputedStyle(nestedRoot(element)).fontSize).toBe('20px');
     await finish(element);
 
     const press = (key: string) =>
@@ -2425,23 +2450,19 @@ describe('the nested Map', () => {
 
       const name = key === 'End' ? 'message' : 'app';
 
-      await waitFor(() =>
-        expect(element.shadowRoot?.activeElement).toBe(
-          getByRole(map, 'treeitem', { name }),
-        ),
+      expect(element.shadowRoot?.activeElement).toBe(
+        getByRole(map, 'treeitem', { name }),
       );
 
       // The header of the focused state is inside the Map's room.
-      await waitFor(() => {
-        const room = scroller.getBoundingClientRect();
+      const room = scroller.getBoundingClientRect();
 
-        const head = getByRole(map, 'treeitem', {
-          name,
-        }).getBoundingClientRect();
+      const head = getByRole(map, 'treeitem', {
+        name,
+      }).getBoundingClientRect();
 
-        expect(head.top).toBeGreaterThanOrEqual(room.top);
-        expect(head.bottom).toBeLessThanOrEqual(room.bottom);
-      });
+      expect(head.top).toBeGreaterThanOrEqual(room.top);
+      expect(head.bottom).toBeLessThanOrEqual(room.bottom);
     }
   });
 
@@ -2449,12 +2470,11 @@ describe('the nested Map', () => {
     const element = await openMap(1280);
     await tree(element);
     getByRole(shadow(element), 'button', { name: 'Tree' }).click();
+    await element.updateComplete;
 
-    await waitFor(() =>
-      expect(
-        queryByRole(shadow(element), 'tree', { name: 'State map' }),
-      ).toBeNull(),
-    );
+    expect(
+      queryByRole(shadow(element), 'tree', { name: 'State map' }),
+    ).toBeNull();
     expect(
       getByRole(shadow(element), 'group', { name: 'State map' }),
     ).toBeTruthy();
@@ -2463,11 +2483,12 @@ describe('the nested Map', () => {
     element.remove();
 
     const next = await openMap(1280);
-    await waitFor(() =>
-      expect(
+    await laidOut(next);
+    expect(
+      await waitInShadow(next, () =>
         getByRole(shadow(next), 'group', { name: 'State map' }),
-      ).toBeTruthy(),
-    );
+      ),
+    ).toBeTruthy();
     expect(queryAllByRole(shadow(next), 'tree')).toHaveLength(0);
 
     getByRole(shadow(next), 'button', { name: 'Nested' }).click();
@@ -2479,8 +2500,9 @@ describe('the nested Map', () => {
 
   it('shows the node-link tree, and does not offer nested boxes, under 560px', async () => {
     const element = await openMap(800, 800, '--uird-sheet-width: 480px');
+    await laidOut(element);
 
-    const nodeLink = await waitFor(() =>
+    const nodeLink = await waitInShadow(element, () =>
       getByRole(shadow(element), 'group', { name: 'State map' }),
     );
 
@@ -2503,8 +2525,6 @@ describe('the nested Map', () => {
       await commands.reduceMotion(true);
       expect(matchMedia('(prefers-reduced-motion: reduce)').matches).toBe(true);
     });
-
-    afterEach(() => commands.reduceMotion(false));
 
     const timing = new Set(['offset', 'computedOffset', 'easing', 'composite']);
 
