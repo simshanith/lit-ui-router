@@ -64,8 +64,9 @@ set up the router's services for you. A plain `@uirouter/core` `UIRouter` needs
 ### Feature-detect with a fallback
 
 The Navigation API is supported in Chrome/Edge 102+, Firefox 147+, and Safari
-26.2+ ([caniuse](https://caniuse.com/mdn-api_navigation)). For older browsers,
-fall back to the History API — the URLs are identical:
+26.2+ ([caniuse](https://caniuse.com/mdn-api_navigation)). Without it, the
+`NavigationLocationService` constructor throws an `Error` naming the missing
+API. For older browsers, fall back to the History API — the URLs are identical:
 
 ```ts
 import { pushStateLocationPlugin } from '@uirouter/core';

@@ -283,7 +283,7 @@ Check [caniuse.com](https://caniuse.com/mdn-api_navigation) for current support 
 
 Tested in Chromium, Firefox, and WebKit.
 
-For older browsers, consider using:
+Without the Navigation API, the `NavigationLocationService` constructor throws an `Error` naming the missing API. For older browsers, consider using:
 
 - `pushStateLocationPlugin` - History API based (wide support)
 - `hashLocationPlugin` - Hash-based URLs (universal support)
