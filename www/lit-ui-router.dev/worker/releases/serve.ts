@@ -192,7 +192,8 @@ const render = async (
         }
       } catch (error) {
         // A path or declared search param its route cannot decode: the not-found view, at 400.
-        malformed = error instanceof Error && error.cause instanceof URIError;
+        malformed =
+          error instanceof Error && error.name === 'MalformedUrlError';
 
         if (!malformed && !(error instanceof Error && isNotInLedger(error))) {
           page = { status: 503, head: UNAVAILABLE };

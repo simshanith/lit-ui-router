@@ -483,7 +483,7 @@ a path a more specific route matches cleanly is never decoded by a less
 specific one, and a path no route matches gets `otherwise` or `notFound` as
 usual. `resolve` reads the pathname alone, so a malformed declared search
 param leaves the plain shell; [`settle`](#settling-a-server-router) rejects
-it, the `URIError` its `cause`.
+it with an error named `MalformedUrlError`, the `URIError` its `cause`.
 
 A mount's `malformedUrl`, beside `otherwise`, answers with another verdict,
 written as data without its `mount`:
@@ -639,8 +639,8 @@ export default {
 The adapter owns the verdict → HTTP mechanics: status mapping, `mergeSearch`
 on redirect `Location`s, stripping validators and relabelling status'd
 shells, and the canonical `Link` header, which names the request's own path
-with the base on and the query dropped (status-less shells only — a 404 is
-not a page to index).
+with the base on and the query dropped (status-less shells only — a
+status'd shell is an error page, not a page to index).
 
 This site's Worker
 ([`www/lit-ui-router.dev/worker/index.ts`](https://github.com/simshanith/lit-ui-router/blob/main/www/lit-ui-router.dev/worker/index.ts))
@@ -1212,7 +1212,7 @@ for (const path of ['/', '/sheet/7B']) {
 ```
 
 It rejects rather than hangs: on a url no rule matches, on a url its route
-cannot decode (an error naming the url, the `URIError` its `cause`; a
+cannot decode (a `MalformedUrlError` naming the url, the `URIError` its `cause`; a
 [malformed url](#malformed-urls) verdict warns a host of a malformed path
 before it renders, but only this rejection reports a malformed declared search
 param), on a failed transition, and past its

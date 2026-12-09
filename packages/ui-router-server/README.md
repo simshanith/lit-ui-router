@@ -87,7 +87,7 @@ percent-escape (the `100%` in `/contacts/100%`), gets the shell at 400,
 `{ kind: 'shell', mount, status: 400 }`, on either strategy; a mount's `malformedUrl` answers with
 another verdict instead, such as `{ kind: 'notFound' }`. The verdict reads the pathname alone, so a
 malformed escape in a declared search param gets the plain shell, and `settle` rejects such a url
-with an error naming it, the `URIError` its `cause`. A path that begins with `//` below its mount
+with an error named `MalformedUrlError`, the `URIError` its `cause`. A path that begins with `//` below its mount
 (`//about`, `/docs//about` in a `/docs` mount) is answered from its collapsed spelling, so no state
 matches it with an empty leading param:
 a `302` to that spelling, the redirect that spelling itself answers, or `notFound` when it matches

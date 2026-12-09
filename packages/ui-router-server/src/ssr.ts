@@ -193,7 +193,7 @@ const landIgnoredRedirect = (
  * @param options - how long to wait, and how many url rewrites to follow
  * @returns the transition that landed
  * @throws an `Error` when no url rule matches `path` and the router declares no `otherwise`
- * @throws an `Error` naming `path` when a path or declared search param holds a malformed percent-escape its route cannot decode; its `cause` is the `URIError`
+ * @throws an `Error` named `MalformedUrlError`, its message naming `path`, when a path or declared search param holds a malformed percent-escape its route cannot decode; its `cause` is the `URIError`
  * @throws an `Error` whose `cause` is the transition's `Rejection` when it fails, a failed resolve's error in that rejection's `detail`
  * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition heading elsewhere, other than its redirect, supersedes its own
  * @throws an `Error` whose `cause` is the `ABORTED` `Rejection` when the transition that answers it is aborted

@@ -117,6 +117,7 @@ describe('settle on a url its route cannot decode', () => {
             error.message,
             `settle: '${path}' holds a malformed percent-escape, which its route cannot decode`,
           );
+          assert.equal(error.name, 'MalformedUrlError');
           assert.ok(error.cause instanceof URIError);
 
           return true;
@@ -135,6 +136,7 @@ describe('settle on a url its route cannot decode', () => {
       throw thrown;
     });
     await assert.rejects(settle(router, '/throws'), {
+      name: 'Error',
       message: 'settle: syncing /throws threw',
       cause: thrown,
     });

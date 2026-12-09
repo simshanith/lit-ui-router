@@ -26,8 +26,9 @@ export function decodeUrl<T>(match: () => T):
 }
 
 /**
- * The error a caller that cannot answer with a verdict rejects with: it names
- * the url, and its `cause` is the decode's `URIError`.
+ * The error a caller that cannot answer with a verdict rejects with: its
+ * `name` is `MalformedUrlError`, its message names the url, and its `cause`
+ * is the decode's `URIError`.
  *
  * @internal
  */
@@ -36,7 +37,10 @@ export const malformedUrlError = (
   url: string,
   cause: URIError,
 ): Error =>
-  new Error(
-    `${caller}: '${url}' holds a malformed percent-escape, which its route cannot decode`,
-    { cause },
+  Object.assign(
+    new Error(
+      `${caller}: '${url}' holds a malformed percent-escape, which its route cannot decode`,
+      { cause },
+    ),
+    { name: 'MalformedUrlError' },
   );

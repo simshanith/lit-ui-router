@@ -1215,6 +1215,7 @@ describe('prerender path encoding', () => {
           error.message,
           `prerender: '${path}' holds a malformed percent-escape, which its route cannot decode`,
         );
+        assert.equal(error.name, 'MalformedUrlError');
         assert.ok(error.cause instanceof URIError);
 
         return true;
