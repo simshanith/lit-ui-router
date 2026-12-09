@@ -27,62 +27,25 @@ const HOME = {
 const KEY = [
   keyRow('<rect x="10" y="2" width="28" height="14" fill="none" stroke="var(--ink)" stroke-width="1.6"/>'
     + '<rect x="20" y="9" width="8" height="7" fill="var(--accent)" stroke="var(--ink)" stroke-width="1"/>',
-    `a station on the route — ${R.onRing} of ${R.stations}`),
+    `station on the route—${R.onRing} of ${R.stations}`),
   keyRow('<line x1="12" y1="16" x2="14" y2="6" stroke="var(--ink)" stroke-width="1.4"/><line x1="36" y1="16" x2="34" y2="6" stroke="var(--ink)" stroke-width="1.4"/>'
     + '<rect x="11" y="2" width="26" height="5" fill="none" stroke="var(--ink)" stroke-width="1.4"/>',
-    `an overlay inside the ring — ${OVERLAYS.join(', ')}`),
+    `overlay inside the ring—${OVERLAYS.join(', ')}`),
   keyRow('<line x1="4" y1="9" x2="44" y2="9" stroke="var(--ink)" stroke-width="2"/>',
-    `a loop leg — ${K.loop} of ${R.legs}; ink once walked, faint before`),
+    `loop leg—${K.loop} of ${R.legs}; ink after walking, faint before`),
   keyRow('<line x1="4" y1="9" x2="44" y2="9" stroke="var(--accent)" stroke-width="3"/>',
-    'the leg lit by the current step'),
+    'leg lit by the current step'),
   keyRow('<line x1="4" y1="9" x2="44" y2="9" stroke="var(--ink-soft)" stroke-width="1.2" stroke-dasharray="4 3"/>',
-    `an event rising or a hook tap — ${K.event} events, ${K.tap} taps`),
+    `bubbling event or hook tap—${K.event} events, ${K.tap} taps`),
 ].join('\n');
 
 const NOTES = `
-<p><strong>Method — what is drawn, and from where.</strong> Everything on this page comes out of
-<code>www/atlas.lit-ui-router.dev/data/census-loop.json</code>, the checked-in plate <code>generator/census-loop.mjs</code> reads off
-a materialized archive of the ref — ${BASIS}. It is a T1 tree probe: nothing runs, ${word(R.files)} files under
-<a href="${HOME.src}"><code>packages/lit-ui-router/src/</code></a> are read line by line. The plate carries the ${R.stations} stations of
-sheet 1 (each anchored to the line where lit-ui-router implements it), the ${R.legs} legs between them (each with the
-call or event that carries it), and the walk — ${R.steps} steps, ${R.evidence} evidence lines in all. Every
-evidence entry is filed as <code>file:line</code> plus the verbatim source at that line, and the probe
-<em>throws</em> if the line it was told to cite no longer reads what it expected: a refactor that moves a hook
-breaks this plate rather than letting it narrate stale code. The lane cross-checks the plate at build time and
-throws again if the walk names a leg that is not on it, a leg joins a station that is not on it, or the tallies
-disagree with the lists.</p>
-<p><strong>The walk, defined.</strong> One navigation: ${WALK_OF}. The steps are ordered by the source, not by
-memory — the click handler's own guards and its <code>$state.go</code>, then core's sequence stated only through
-the hooks lit-ui-router registers in it: <code>&lt;ui-view&gt;</code>'s <code>onBefore</code> (uiCanExit) and
-<code>onSuccess</code> (uiOnParamsChanged), <code>uiSrefActive</code>'s <code>onStart</code> tap and its
-<code>trans.promise</code>, <code>TransitionController</code>'s default <code>['onSuccess']</code>. No line of
-<a href="${HOME.core}"><code>@uirouter/core</code></a> is cited, so where the machine itself moves — matching, resolving, writing the url —
-the step says so and cites the wire lit-ui-router owns at that point. Step ${R.clickStep} is the click; step 1 is
-the circuit at rest, because before any click the stations have already found each other by composed DOM
-events, and that wiring is the only reason the click has anywhere to go.</p>
-<p><strong>Layout — sheet 1's ring, computed at build time.</strong> The stations stand in sheet 1's own order
-around a ring: location, core, the transition hall, the view with its child below it, Lit render, the document
-with the link on it. The ${word(R.overlays.length)} stations sheet 1 draws elevated — ${OVERLAYS.join(' and ')}
-— stand <em>inside</em> the ring here, because they are not on the route: sheet 1's key says "elevated = overlay",
-and inside is the flat drawing's word for the same thing. Positions are computed here and drawn with <a href="${HOME.preset}">cytoscape
-<code>preset</code></a>: no physics, so a station is always in the same place when you come back to it. Loop legs
-run straight; the legs that would otherwise be read as passing through a building bow clear of it.</p>
-<p><strong>Sprites.</strong> ${word(R.stations).replace(/^./, (c) => c.toUpperCase())} skins, one per station,
-authored to the house recipe — the girding frame drawn first and a semi-opaque wall washed over it, so the frame
-reads through and the themed node body tints the building. The document keeps sheet 1's one metaphor break: it is
-the only station that is not a building but a window with its DOM rising in plates, and the link is that topmost
-plate alone. Both palettes are baked at build time and swapped with the page's theme, the register's pattern
-exactly.</p>
-<p><strong>What this shows that sheet 1 cannot.</strong> Sheet 1 proves the loop is a circuit; here it has an
-order. The hall is tapped ${word(K.tap)} times by the overlays and
-those taps fire at different bays — the perch hears <code>onStart</code> before any view has changed, the view
-hears <code>onSuccess</code> after every view has — which is why <code>.active</code> can flip before the page
-does. The two overlays never light a loop leg at all, in ${R.steps} steps. And the last step is honest about the
-one leg this package does not own: core writes the url; lit-ui-router's part of that wire is the
-<code>listen()</code> that carries the next back-button press in.</p>
-<p><strong>What is editorial.</strong> The ring and where the overlays stand; the sprite drawings and the colours;
-the <a href="${HOME.lucide}">Lucide</a> glyphs (ISC, restroked) that mark the lane's controls and panel heads; the narration sentences and this prose. The stations, the legs, the order of the steps, every line number, every
-excerpt and every count are the plate's.</p>`;
+<p><strong>Method and basis.</strong> Everything on this plate reads <code>www/atlas.lit-ui-router.dev/data/census-loop.json</code>, generated by <code>generator/census-loop.mjs</code> from a materialized archive (${BASIS}). The T1 tree probe executes nothing; it reads ${R.files} files under <a href="${HOME.src}"><code>packages/lit-ui-router/src/</code></a> line by line, filing sheet 1's ${R.stations} stations, ${R.legs} legs, and ${R.steps} walk steps across ${R.evidence} verbatim <code>file:line</code> citations. The probe throws if any cited line diverges from its expected source, and the lane cross-checks all station, leg, and tally references at build time so stale narration fails the build.</p>
+<p><strong>Step order.</strong> One navigation—${WALK_OF}—steps in source execution order: the click handler's guards and <code>$state.go</code>, followed by core's transition sequence observed through the hooks <code>lit-ui-router</code> registers (<code>&lt;ui-view&gt;</code>'s <code>onBefore</code> for <code>uiCanExit</code> and <code>onSuccess</code> for <code>uiOnParamsChanged</code>, <code>uiSrefActive</code>'s <code>onStart</code> tap and <code>trans.promise</code>, and <code>TransitionController</code>'s default <code>['onSuccess']</code>). Because the plate cites no lines inside <a href="${HOME.core}"><code>@uirouter/core</code></a>, core-internal steps (matching, resolving, writing the URL) state core's action and cite the <code>lit-ui-router</code> wire at that boundary. Step 1 shows the circuit at rest—where composed DOM events wire the stations together—and step ${R.clickStep} is the click.</p>
+<p><strong>Ring layout.</strong> The stations stand in sheet 1's sequence around a ring: location, core, the transition hall, the view with its child below it, Lit render, and the document with the link on top. The ${R.overlays.length} stations sheet 1 elevates—${OVERLAYS.join(' and ')}—sit <em>inside</em> the ring, expressing the same off-route status ("elevated = overlay") in 2D. Positions compute at build time and render via Cytoscape's <a href="${HOME.preset}"><code>preset</code></a> layout without physics so coordinates stay deterministic; loop legs run straight unless they would cross another building, where they bow clear.</p>
+<p><strong>Station sprites.</strong> ${word(R.stations).replace(/^./, (c) => c.toUpperCase())} custom skins draw each station with a structural frame under a semi-opaque wall wash tinted by the active theme. The document preserves sheet 1's single exception—a browser window with rising DOM plates, with the link isolated as the topmost plate. Both theme palettes bake at build time and swap with the page theme.</p>
+<p><strong>Hook ordering and overlays.</strong> Where sheet 1 shows topology, this walk shows execution order. The overlays tap the transition hall ${K.tap} times at different bays—<code>uiSrefActive</code> fires on <code>onStart</code> before views update, while <code>&lt;ui-view&gt;</code> fires on <code>onSuccess</code> afterward—explaining why <code>.active</code> can toggle before the page renders. Neither overlay lights a loop leg across all ${R.steps} steps. The final step marks the package boundary: core writes the URL, while <code>lit-ui-router</code> owns the <code>listen()</code> hook that catches the next back-button navigation.</p>
+<p><strong>Editorial boundary.</strong> The ring geometry, overlay placement, sprite artwork, colors, restroked <a href="${HOME.lucide}">Lucide</a> glyphs (ISC), step narration, and these notes are editorial. Every station, leg, step order, line number, verbatim excerpt, and count comes from the plate.</p>`;
 
 export const sheet1i = {
   num: '1i',
@@ -92,7 +55,7 @@ export const sheet1i = {
   scale: 'ONE PACKAGE',
   form: 'INTERACTIVE CIRCUIT',
   sub: `ALTITUDE 1 — sheet 1's circuit, stepped · one navigation walked leg by leg · ${R.stations} stations · ${R.legs} legs · ${R.steps} steps · ${BASIS}`,
-  caption: `The circuit, stood up and stepped. ${R.stations} stations and ${R.legs} legs, then one click — ${WALK_OF} — walked in ${R.steps} steps under the pointer, every step standing on the ${R.evidence} source lines the plate cites verbatim.`,
+  caption: `One click—${WALK_OF}—traverses ${R.stations} stations and ${R.legs} legs in ${R.steps} source-ordered steps, each backed by verbatim citations across ${R.evidence} lines of lit-ui-router. The interactive ring exposes the hook firing order sheet 1 cannot show: the ${R.overlays.length} overlays tap the transition hall at different bays (onStart before view changes, onSuccess after) and never light a loop leg.`,
   notes: NOTES,
   key: KEY,
 };

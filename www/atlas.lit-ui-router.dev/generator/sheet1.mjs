@@ -105,7 +105,7 @@ const bubbleArc = arrow(P, `M${bx.toFixed(1)},${(by - 3).toFixed(1)} C 146,240 1
 // Skybridge tap into a hall bay
 const tap = arrow(P, `M758,326 L735,366`, 'as', 'sks', '4 3');
 
-const svg = `<svg viewBox="-150 0 1300 790" role="img" aria-label="The lit-ui-router render loop drawn as a spread-out isometric scene, client-side only: a location gatehouse feeds the core matching plant, a transition hall with hook bays, a ui-view building with its child view stacked on its roof, and a Lit render hall that commits onto the document. The loop itself runs as roads on the isometric grid — each leg turns along the grid axes rather than cutting across it, and every arrowhead stops short of the wall it points at — which alone breaks the city metaphor: it is drawn as a browser window whose DOM rises as stacked translucent plates, Firefox-Tilt style, with the uiSref link as the topmost plate. A click on that plate flies back to location as an elevated arc; uiSrefTarget events rise past the plates to a watchtower; a TransitionController skybridge taps the hall from above. Six entry doors line the bottom edge.">
+const svg = `<svg viewBox="-150 0 1300 790" role="img" aria-label="The lit-ui-router client-side render loop drawn as an isometric scene: a location gatehouse feeds the core matching plant, a transition hall with hook bays, a ui-view building with a child view stacked on its roof, and a Lit render hall committing onto the document. Each loop leg runs as a road along the isometric grid axes and stops short of the wall it points at. The document alone breaks the building metaphor, drawn as a browser window whose DOM rises in stacked translucent plates—Firefox Tilt style—with the uiSref link on top. A click on that top plate arcs back to location; uiSrefTarget events rise past the plates to a watchtower; a TransitionController skybridge taps the hall from above. Six package entry doors line the bottom edge.">
 ${defs(P)}
 
 ${legs.join('\n')}
@@ -194,22 +194,22 @@ ${txt(x + 8, 751, sub, 'lblf')}`;
 export const sheet1 = {
   num: 1, id: 'package', rev: 'H',
   title: 'THE RENDER LOOP',
-  sub: `ALTITUDE 1 — lit-ui-router ${LIT_V} · the client circuit drawn as one isometric scene: every leg of the loop is a road on the grid, the document a browser window whose DOM rises in plates, and the six package entries a door strip along the footer · version read from census-files.json`,
+  sub: `ALTITUDE 1 — lit-ui-router ${LIT_V} · client render loop as one isometric circuit, DOM as stacked plates, and 6 entry doors · version from census-files.json`,
   scale: 'ONE PACKAGE',
   form: 'ISO CIRCUIT',
   svg,
-  caption: 'The loop sits on the ground: every leg is a road that turns along the iso axes and stops short of the wall it points at. The city breaks its metaphor once, on purpose — the document is not a building but a browser window whose DOM rises in plates. The core matches, the hall runs its hook bays, Lit commits onto a layer, and a click on the topmost plate flies back to location.',
+  caption: 'lit-ui-router closes a client-side render circuit around @uirouter/core: location feeds matching, transition hooks, nested <ui-view> containment, and Lit rendering onto a browser document whose DOM rises as stacked plates, and a click on the top uiSref link arcs back to location. The vertical axis separates runtime relations that sit off the route—nested views stack, uiSrefTarget events bubble up to uiSrefActive, and TransitionController taps the transition hall from above.',
   notes: `
-<p><strong>Why redraw a 2D loop in 3D:</strong> the cycle itself is flat, but the third axis is free to carry the relations flat arrows kept fumbling. Containment: the child <code>&lt;ui-view&gt;</code> literally stands on its parent's roof — nesting is stacking, not a box-in-a-box. Propagation: <code>uiSrefTarget</code> events <em>rise</em> past the document's plates to the <code>uiSrefActive</code> perch, which is how link tracking works — no registry, just bubbling. Instrumentation: <code>TransitionController</code> is a skybridge that taps the hall without standing on the route.</p>
-<p><strong>The document breaks the metaphor on purpose.</strong> Every other station is a building; the document is drawn the way Firefox's old <a href="${HOME.tilt}">Tilt</a> inspector drew it — a browser window whose DOM rises as stacked plates by depth, window → body → app shell → <code>&lt;ui-view&gt;</code> content → the <code>&lt;a&gt;</code> element on top. It is the one structure on this sheet that really is layered, so it alone earns the literal treatment. Sheet 1A draws that window flat and dimensioned: the sample app's contacts page, measured in a browser.</p>
-<p><strong>Service discovery is still DOM events.</strong> A nested view finds its parent with a <a href="${HOME.composed}">composed</a> context <a href="${HOME.customEvent}">CustomEvent</a>; every <code>uiSref</code> announces its <code>targetState</code> upward. The document tree is the dependency graph — which is exactly why the drawing can stand everything in one window.</p>
-<p><strong>The six doors are one seam.</strong> The bare entry registers custom elements as a side effect; <code>./pure</code> is the same API with registration torn off. <code>sideEffects</code> in <a href="${HOME.manifest}">the manifest</a> names exactly the four register files.</p>`,
+<p><strong>Third axis.</strong> The render cycle is flat, so the vertical axis carries three orthogonal relations: (1) containment—the child <code>&lt;ui-view&gt;</code> stacks on its parent's roof; (2) propagation—<code>uiSrefTarget</code> events rise past the document's plates to the <code>uiSrefActive</code> watchtower, implementing link tracking through DOM bubbling without a central registry; and (3) instrumentation—<code>TransitionController</code> taps the transition hall from a skybridge without standing on the route.</p>
+<p><strong>Stacked document.</strong> Every other station is a solid block, whereas the document renders as a browser window whose DOM rises in stacked plates by depth—window → body → app shell → <code>&lt;ui-view&gt;</code> content → <code>&lt;a&gt;</code>—after Firefox's <a href="${HOME.tilt}">Tilt</a> inspector. Sheet 1A draws this window flat and dimensioned from the sample app's contacts page.</p>
+<p><strong>DOM event discovery.</strong> A nested view finds its parent via a <a href="${HOME.composed}">composed</a> context <a href="${HOME.customEvent}"><code>CustomEvent</code></a>, and each <code>uiSref</code> announces its <code>targetState</code> upward. The document tree acts as the dependency graph, keeping the entire client circuit inside one window.</p>
+<p><strong>Six entry points.</strong> The root entry registers custom elements as a side effect, while <code>./pure</code> exports the same API without registration. <code>sideEffects</code> in <a href="${HOME.manifest}">the package manifest</a> lists the 4 registration entry files.</p>`,
   key: [
-    keyRow('<line x1="2" y1="9" x2="40" y2="9" class="sk2"/>', 'the render loop (roads on the iso grid)'),
-    keyRow('<line x1="2" y1="14" x2="40" y2="4" class="ska"/>', 'the click flying back to location'),
-    keyRow('<line x1="2" y1="14" x2="40" y2="4" class="sks" stroke-dasharray="4 3"/>', 'events rising / hook taps'),
+    keyRow('<line x1="2" y1="9" x2="40" y2="9" class="sk2"/>', 'render loop (roads on the isometric grid)'),
+    keyRow('<line x1="2" y1="14" x2="40" y2="4" class="ska"/>', 'click return arc to location'),
+    keyRow('<line x1="2" y1="14" x2="40" y2="4" class="sks" stroke-dasharray="4 3"/>', 'bubbling events and hook taps'),
     keyRow('<polygon points="8,13 22,8 36,13 22,18" class="sk fp"/><polygon points="8,7 22,2 36,7 22,12" class="sk fp2"/>', 'plates = DOM depth (window → link)'),
-    keyRow('<rect x="10" y="2" width="24" height="8" class="sk fp"/><line x1="34" y1="10" x2="34" y2="16" class="sks" stroke-dasharray="2 3"/>', 'elevated = overlay, not on the route'),
-    keyRow('<polygon points="8,12 22,6 36,12 22,18" class="skf fnone"/>', 'faint plate = scenery (your content)'),
+    keyRow('<rect x="10" y="2" width="24" height="8" class="sk fp"/><line x1="34" y1="10" x2="34" y2="16" class="sks" stroke-dasharray="2 3"/>', 'elevated = overlay (off the route)'),
+    keyRow('<polygon points="8,12 22,6 36,12 22,18" class="skf fnone"/>', 'faint plate = application content'),
   ].join('\n'),
 };
