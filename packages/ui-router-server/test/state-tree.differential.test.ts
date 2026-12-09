@@ -39,6 +39,17 @@ const parentOf = (router: EngineRouter, state: string) =>
 const pathOf = (href: string | null) =>
   href === null ? null : new URL(href, 'http://origin.invalid').pathname;
 
+// A thrown error's message, compared across engines.
+const thrown = (run: () => void): string => {
+  try {
+    run();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+
+  return 'no error';
+};
+
 const register = (router: EngineRouter, states: EngineState[]) => {
   for (const state of states) router.stateRegistry.register(state);
 };
@@ -69,6 +80,156 @@ const cases: TreeCase[] = [
       child: 'a.b',
       relative: 'a.b',
       missing: null,
+    },
+  },
+  {
+    label: 'parent: names a declaration',
+    needs: ['stateTree'],
+    run(engine) {
+      const router = engine.create();
+      const a = { name: 'a', url: '/a' };
+      register(router, [a, { name: 'b', parent: 'a' }]);
+      register(router, [{ name: 'c', parent: a }]);
+
+      return {
+        parents: ['a', 'b', 'c'].map((name) => parentOf(router, name)),
+        root: router.stateRegistry.root().name,
+      };
+    },
+    expected: { parents: ['', 'a', 'a'], root: '' },
+  },
+  {
+    label: 'relative and object lookups',
+    needs: ['stateTree'],
+    run(engine) {
+      const router = engine.create();
+      const a = { name: 'a' };
+      const registered = router.stateRegistry.register(a);
+      register(router, [{ name: 'a.b' }, { name: 'a.c' }]);
+      const { stateRegistry } = router;
+
+      const lookup = (name: string, base?: string) =>
+        stateRegistry.get(name, base)?.name ?? null;
+
+      return {
+        relative: [
+          lookup('^', 'a.b'),
+          lookup('^', 'a'),
+          lookup('^.c', 'a.b'),
+          lookup('.', 'a'),
+          lookup('.c', 'a'),
+          lookup('^.nope', 'a.b'),
+          lookup('a.b', 'nope'),
+        ],
+        // SAFETY: core looks a registered StateObject up as its declaration.
+        byState: stateRegistry.get(registered as EngineState) === a,
+        byDeclaration: stateRegistry.get(a) === a,
+        byLookalike: stateRegistry.get({ name: 'a' }),
+        byNameless: stateRegistry.get({}),
+      };
+    },
+    expected: {
+      relative: ['a', '', 'a.c', 'a', 'a.c', null, 'a.b'],
+      byState: true,
+      byDeclaration: true,
+      byLookalike: null,
+      byNameless: null,
+    },
+  },
+  {
+    label: 'registration and lookup errors',
+    needs: ['stateTree'],
+    run(engine) {
+      const router = engine.create();
+      register(router, [{ name: 'a' }, { name: 'q.orphan' }]);
+      const { stateRegistry } = router;
+
+      return [
+        () => stateRegistry.register({ name: 'a' }),
+        () => stateRegistry.register({ name: 'q.orphan' }),
+        () => stateRegistry.register({}),
+        () => stateRegistry.deregister('nope'),
+        () => stateRegistry.get('^'),
+        () => stateRegistry.get('^', ''),
+        () => stateRegistry.get('^.^', 'a'),
+        // Core throws once it flushes, so this one goes last.
+        () => stateRegistry.register({ name: 'a.b', parent: 'a' }),
+      ].map(thrown);
+    },
+    expected: [
+      "State 'a' is already defined",
+      "State 'q.orphan' is already defined",
+      'State must have a valid name',
+      "Can't deregister state; not found: nope",
+      "No reference point given for path '^'",
+      "No reference point given for path '^'",
+      "Path '^.^' not valid for state 'a'",
+      "States that specify the 'parent:' property should not have a '.' in their name (a.b)",
+    ],
+  },
+  {
+    label: 'data inherits by prototype',
+    needs: ['stateTree'],
+    run(engine) {
+      const router = engine.create();
+      const child = { name: 'p.c', data: { b: 2, shared: 'child' } };
+      const childData = child.data;
+      register(router, [
+        { name: 'p', data: { a: 1, shared: 'parent' } },
+        child,
+        { name: 'p.c.leaf' },
+        { name: 'bare' },
+      ]);
+      const { stateRegistry } = router;
+
+      // SAFETY: the declarations above set TreeData, or none.
+      const dataOf = (name: string) =>
+        stateRegistry.get(name)?.data as TreeData;
+
+      const leaf = dataOf('p.c.leaf');
+
+      return {
+        child: { ...dataOf('p.c') },
+        leaf: {
+          a: leaf.a,
+          b: leaf.b,
+          shared: leaf.shared,
+          own: Object.keys(leaf),
+        },
+        replaced: child.data !== childData,
+        bare: dataOf('bare'),
+      };
+    },
+    expected: {
+      child: { b: 2, shared: 'child' },
+      leaf: { a: 1, b: 2, shared: 'child', own: [] },
+      replaced: true,
+      bare: undefined,
+    },
+  },
+  {
+    label: 'deregister and listeners',
+    needs: ['stateTree'],
+    run(engine) {
+      const router = engine.create();
+      const changes: string[] = [];
+      const a = { name: 'a' };
+
+      const stop = router.stateRegistry.onStatesChanged((event, states) =>
+        changes.push(`${event} ${sorted(names(states)).join(',')}`),
+      );
+
+      register(router, [a, { name: 'a.b' }, { name: 'x.y' }]);
+      const removed = names(router.stateRegistry.deregister(a));
+      stop();
+      register(router, [{ name: 'x' }]);
+
+      return { removed, changes, all: names(router.stateRegistry.get()) };
+    },
+    expected: {
+      removed: ['a.b', 'a'],
+      changes: ['registered a', 'registered a.b', 'deregistered a,a.b'],
+      all: ['', 'x', 'x.y'],
     },
   },
   {

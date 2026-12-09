@@ -108,6 +108,7 @@ class StubRouter implements EngineRouter {
   };
 
   readonly stateRegistry = {
+    root: () => ({ name: '' }),
     register: (state: EngineState) => {
       this.#states.push(state);
 
