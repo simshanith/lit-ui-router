@@ -152,6 +152,11 @@ const landIgnoredRedirect = (
  * must re-run them calls `resetRouter` before each path, as
  * `lit-ui-router-ssr`'s `prerender` does.
  *
+ * It answers only for the transition its url sync starts and that
+ * transition's redirects, so a transition another caller starts on the same
+ * router, or one an earlier call left running past its timeout, never
+ * settles it.
+ *
  * A failed transition still reaches `stateService.defaultErrorHandler`,
  * which logs it unless replaced.
  *
@@ -161,6 +166,7 @@ const landIgnoredRedirect = (
  * @returns the transition that landed
  * @throws an `Error` when no url rule matches `path` and the router declares no `otherwise`
  * @throws an `Error` whose `cause` is the transition's `Rejection` when it fails, a failed resolve's error in that rejection's `detail`
+ * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition this call did not start supersedes its own
  * @throws an `Error` when nothing lands within {@link SettleOptions.timeout | `timeout`}
  * @throws an `Error` when url rules rewrite the url more than {@link SettleOptions.maxRewrites | `maxRewrites`} times
  * @throws an `Error` whose `cause` is what a url rule threw while syncing `path`
@@ -195,7 +201,12 @@ export const settle = (
   return new Promise<Transition>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+    // The transitions this call started: its url sync's and their redirects.
+    const owned = new WeakSet<Transition>();
+    let starting = false;
+
     const done = (): void => {
+      offCreate();
       offLazyLoad();
       offSuccess();
       offError();
@@ -216,10 +227,18 @@ export const settle = (
     const lazyLoading = new WeakMap<Transition, string>();
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const offCreate = transitionService.onCreate({}, (transition) => {
+      const from = transition.redirectedFrom();
+
+      if (starting || (from && owned.has(from))) owned.add(transition);
+    }) as () => void;
+
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offLazyLoad = transitionService.onBefore(
       { entering: (state) => !!state?.lazyLoad },
       (transition) => {
-        lazyLoading.set(transition, urlService.url());
+        if (owned.has(transition))
+          lazyLoading.set(transition, urlService.url());
       },
       { priority: Number.MIN_VALUE },
     ) as () => void;
@@ -245,17 +264,27 @@ export const settle = (
     };
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
-    const offSuccess = transitionService.onSuccess({}, land) as () => void;
+    const offSuccess = transitionService.onSuccess({}, (transition) => {
+      if (owned.has(transition)) land(transition);
+    }) as () => void;
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offError = transitionService.onError({}, (transition) => {
+      if (!owned.has(transition)) return;
+
       const rejection = transition.error();
 
       if (rejection.type === RejectType.SUPERSEDED) {
-        if (rejection.redirected && isLazyLoadRetry(transition))
-          lazyLoadRetries.add(transition);
+        if (rejection.redirected) {
+          if (isLazyLoadRetry(transition)) lazyLoadRetries.add(transition);
 
-        return;
+          return;
+        }
+
+        // Superseded by a transition this call did not start: nothing of its own will land.
+        const current = globals.transition;
+
+        if (current && owned.has(current)) return;
       }
 
       if (rejection.type === RejectType.IGNORED) {
@@ -329,6 +358,7 @@ export const settle = (
     };
 
     try {
+      starting = true;
       start();
     } catch (error) {
       // Core throws a failing onCreate hook's error as the transition's `Rejection`; a url rule may throw anything.
@@ -340,6 +370,8 @@ export const settle = (
           { cause: error },
         ),
       );
+    } finally {
+      starting = false;
     }
   });
 };

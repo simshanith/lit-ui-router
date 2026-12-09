@@ -85,6 +85,7 @@ const makeRouter = (otherwise = false): UIRouter => {
 };
 
 const hookCount = (router: UIRouter): number =>
+  router.transitionService.getHooks('onCreate').length +
   router.transitionService.getHooks('onBefore').length +
   router.transitionService.getHooks('onSuccess').length +
   router.transitionService.getHooks('onError').length;
@@ -250,6 +251,53 @@ describe('settle', () => {
     await assert.rejects(settle(router, '/stuck', { timeout: 20 }), {
       message: 'settle: /stuck did not land within 20ms',
     });
+  });
+
+  it('lands the next path after one times out and its transition then fails', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'slowFail',
+      url: '/slowfail',
+      resolve: {
+        title: () =>
+          later(null, 40).then(() => Promise.reject(new Error('late'))),
+      },
+    });
+    router.stateRegistry.register({
+      name: 'slow',
+      url: '/slow',
+      resolve: { title: () => later('slow', 80) },
+    });
+    await assert.rejects(settle(router, '/slowfail', { timeout: 10 }), {
+      message: 'settle: /slowfail did not land within 10ms',
+    });
+    const transition = await settle(router, '/slow');
+    assert.equal(transition.to().name, 'slow');
+  });
+
+  it('answers concurrent calls each with the transition it started', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'slow',
+      url: '/slow',
+      resolve: { title: () => later('slow', 20) },
+    });
+
+    const [first, second] = await Promise.allSettled([
+      settle(router, '/sheet/7B'),
+      settle(router, '/slow'),
+    ]);
+
+    assert.equal(
+      second.status === 'fulfilled' && second.value.to().name,
+      'slow',
+    );
+    assert.ok(
+      first.status === 'rejected' &&
+        first.reason instanceof Error &&
+        first.reason.cause instanceof Rejection &&
+        first.reason.cause.type === RejectType.SUPERSEDED,
+    );
   });
 });
 
