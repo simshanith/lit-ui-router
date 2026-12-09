@@ -1,7 +1,7 @@
 /** @module url-pattern */
 
 /**
- * URLPattern urls for state `url` declarations, as plain data:
+ * URLPattern urls for state `url` declarations, validated when declared:
  * {@link urlPattern} declares a pathname in URLPattern syntax and
  * {@link urlPatternOf} reads the declaration back. This entry holds no
  * matching code. A client router matches the declaration with the plugin in

@@ -3,7 +3,8 @@
 /**
  * The server half of URLPattern urls: {@link urlPatternCompiler} compiles
  * {@link url-pattern!urlPattern | urlPattern} routes for both server
- * strategies. The platform `URLPattern` matches a route, as the client
+ * strategies, and {@link urlPatternMatcherCompiler} for 'matcher' mounts
+ * only, without the client plugin's bytes. The platform `URLPattern` matches a route, as the client
  * plugin's matcher does, while the matcher tier's params type, decode and
  * format its groups. Hand it to a mount's
  * {@link index!MountConfig.urlPattern | `urlPattern`} option, or to
@@ -22,6 +23,7 @@ import type {
   CompiledUrlPattern,
   RouteDeclaration,
   UrlPatternCompiler,
+  UrlPatternMatcherCompiler,
 } from './redirects.ts';
 import { mayMatchSlash } from './regexp-slash.ts';
 import type { InexpressibleRoute } from './route-trie.ts';
@@ -227,7 +229,7 @@ const mixedChain = (
 };
 
 // A route's chain, root first: every url-bearing route in it must be a urlPattern() url, as the client plugin requires.
-const compileRouteChain: UrlPatternCompiler['compile'] = (
+const compileRouteChain: UrlPatternMatcherCompiler['compile'] = (
   chain,
   config,
   name,
@@ -259,6 +261,8 @@ const compileRouteChain: UrlPatternCompiler['compile'] = (
   return compileUrlPattern(urls, config, `Route '${name}'`);
 };
 
+// Plain literals: bundlers keep an Object.freeze call, and the plugin with it, even when unused.
+
 /**
  * Compiles {@link url-pattern!urlPattern | urlPattern} routes for the
  * server strategies: a 'matcher' mount matches them with the platform
@@ -281,7 +285,34 @@ const compileRouteChain: UrlPatternCompiler['compile'] = (
  * });
  * ```
  */
-export const urlPatternCompiler: UrlPatternCompiler = Object.freeze({
+export const urlPatternCompiler: UrlPatternCompiler = {
   compile: compileRouteChain,
   plugin: urlPatternPlugin,
-});
+};
+
+/**
+ * {@link urlPatternCompiler} without the client plugin, for 'matcher' mounts
+ * and route tables only: an app that imports only this leaves
+ * `ui-router-server/url-pattern/client` out of its bundle. A 'simulate'
+ * mount, `createHeadlessRouter` or `installServerLocation` given it throws
+ * at construction.
+ *
+ * @example
+ * ```ts
+ * import { createServerRouter } from 'ui-router-server';
+ * import { urlPattern } from 'ui-router-server/url-pattern';
+ * import { urlPatternMatcherCompiler } from 'ui-router-server/url-pattern/server';
+ *
+ * const router = createServerRouter({
+ *   mounts: {
+ *     '/': {
+ *       routes: [{ name: 'user', url: urlPattern('/users/:id') }],
+ *       urlPattern: urlPatternMatcherCompiler,
+ *     },
+ *   },
+ * });
+ * ```
+ */
+export const urlPatternMatcherCompiler: UrlPatternMatcherCompiler = {
+  compile: compileRouteChain,
+};

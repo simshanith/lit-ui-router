@@ -125,6 +125,10 @@ The same `urlPattern: urlPatternCompiler` option is accepted by every server ent
 - **Headless routers:** `createHeadlessRouter(states, config, { urlPattern: urlPatternCompiler })` in `ui-router-server/headless`.
 - **Server-render page routers:** `installServerLocation(router, { url, urlConfig, urlPattern: urlPatternCompiler })` in `ui-router-server/location`, which applies the plugin before `urlConfig` automatically.
 
+A server with only `'matcher'` mounts and route tables can pass [`urlPatternMatcherCompiler`](/reference/ui-router-server/url-pattern/server/variables/urlPatternMatcherCompiler) instead.
+It compiles the same routes without the client plugin, so a bundle that imports only it leaves `ui-router-server/url-pattern/client` out.
+A `'simulate'` mount, `createHeadlessRouter` or `installServerLocation` given it throws, naming `urlPatternCompiler`.
+
 When a `'matcher'` mount opts into `routeIndex: routeTrie`, the trie indexes `urlPattern()` routes unless a regexp group may match a `/` or literal text contains a character `URLPattern` percent-encodes.
 
 ## Typed params with ui-router-registry

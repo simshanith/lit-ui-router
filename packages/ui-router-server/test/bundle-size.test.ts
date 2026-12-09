@@ -183,7 +183,7 @@ for (const bundler of bundlers) {
       }
     });
 
-    // The plugin rides along on purpose: urlPatternCompiler.plugin serves the simulate strategy (#2582).
+    // The plugin rides along on purpose: urlPatternCompiler.plugin serves the simulate strategy.
     it('bundles the url-pattern compiler from the declarations, the plugin and the matcher tier only', async () => {
       const entry = entries.find(
         (candidate) => candidate.label === 'url-pattern/server',
@@ -207,6 +207,39 @@ for (const bundler of bundlers) {
           'regexp-slash.js',
         ]),
       );
+    });
+
+    it('bundles urlPatternMatcherCompiler alone without the client plugin', async () => {
+      const entry = entries.find(
+        (candidate) => candidate.label === 'url-pattern/server',
+      );
+
+      assert.ok(entry, 'expected a url-pattern/server export');
+
+      for (const [name, plugin] of [
+        ['urlPatternCompiler', true],
+        ['urlPatternMatcherCompiler', false],
+      ] as const) {
+        const probe = path.join(probeDir, `${name}.ts`);
+
+        writeFileSync(
+          probe,
+          `export { ${name} } from ${JSON.stringify(entry.file)};`,
+        );
+
+        const { chunks } = await bundleEntry(probe, bundler, {
+          external: declared,
+        });
+
+        const code = chunks.map((chunk) => chunk.code).join('\n');
+
+        assert.equal(
+          code.includes('url-pattern-client.js') ||
+            /\bUrlPatternMatcher\b/.test(code),
+          plugin,
+          `${name} ${plugin ? 'lost' : 'bundled'} the client plugin`,
+        );
+      }
     });
 
     // A single-file bundler inlines every import(), so nothing the root entry, an adapter or the url-pattern compiler reaches may import core.

@@ -155,7 +155,7 @@ export interface RedirectTable {
   /** Url options (defaults: strict, case-sensitive, slashes as requested). */
   config?: RouteTableConfig;
   /** The compiler for the table's urlPattern() urls (see {@link CompileRoutesOptions.urlPattern}). */
-  urlPattern?: UrlPatternCompiler;
+  urlPattern?: UrlPatternMatcherCompiler;
 }
 
 /**
@@ -194,13 +194,13 @@ export interface CompiledUrlPattern {
 }
 
 /**
- * Compiles {@link url-pattern!urlPattern | urlPattern} urls for the server
- * strategies. The one value of this type is
- * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}; a
- * table hands it over explicitly, so a table of string urls loads no
- * URLPattern code.
+ * Compiles {@link url-pattern!urlPattern | urlPattern} urls for 'matcher'
+ * mounts and route tables only. Its one value is
+ * {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`},
+ * which carries no client plugin; a 'simulate' mount needs
+ * {@link UrlPatternCompiler}.
  */
-export interface UrlPatternCompiler {
+export interface UrlPatternMatcherCompiler {
   /**
    * Compiles a route's chain, root first; `name` is the route's.
    *
@@ -211,6 +211,16 @@ export interface UrlPatternCompiler {
     config: Required<UrlMatcherCompilerConfig>,
     name: string,
   ) => CompiledUrlPattern;
+}
+
+/**
+ * Compiles {@link url-pattern!urlPattern | urlPattern} urls for the server
+ * strategies. The one value of this type is
+ * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}; a
+ * table hands it over explicitly, so a table of string urls loads no
+ * URLPattern code.
+ */
+export interface UrlPatternCompiler extends UrlPatternMatcherCompiler {
   /**
    * The plugin a headless router applies before registering these urls.
    *
@@ -223,10 +233,11 @@ export interface UrlPatternCompiler {
 export interface CompileRoutesOptions {
   /**
    * The compiler for {@link url-pattern!urlPattern | urlPattern} urls:
-   * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}.
-   * Compiling a urlPattern() url without it throws.
+   * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}, or
+   * {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`}
+   * without the client plugin. Compiling a urlPattern() url without it throws.
    */
-  urlPattern?: UrlPatternCompiler;
+  urlPattern?: UrlPatternMatcherCompiler;
 }
 
 /**
