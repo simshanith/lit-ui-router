@@ -109,6 +109,9 @@ const compiledUrl = (router: UIRouter): string | undefined => {
  * never reaches an already registered url. This helper throws instead of
  * silently doing nothing in that case.
  *
+ * A route table's `types` is not applied here: register the same param
+ * types with `urlService.config.type()`.
+ *
  * Undefined options keep the router's current value. An invalid
  * `defaultSquashPolicy` throws core's own error.
  *

@@ -3,15 +3,20 @@ import { describe, it } from 'node:test';
 
 import {
   services,
+  servicesPlugin,
   UIRouter,
   UrlMatcher as CoreUrlMatcher,
 } from '@uirouter/core';
 import type {
   ParamType,
+  ParamTypeDefinition,
   RawParams,
   UrlMatcherCompileConfig,
 } from '@uirouter/core';
 
+import { serverLocationPlugin } from '../src/location.ts';
+import { compileRedirects } from '../src/redirects.ts';
+import type { RouteDeclaration } from '../src/redirects.ts';
 import {
   compare,
   exec,
@@ -20,6 +25,7 @@ import {
 } from '../src/url-matcher.ts';
 import type {
   ParamDeclaration,
+  ParamTypes,
   UrlMatcherCompileOptions,
 } from '../src/url-matcher.ts';
 
@@ -1054,3 +1060,288 @@ describe('differential: invalid defaultSquashPolicy rejected by both implementat
     });
   }
 });
+
+// Custom and replaced param types: one definition set registered with core
+// (type() for a new name, patched in place for a built-in, as
+// @uirouter/angularjs patches path) and handed to the compiler as `types`.
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof -- ParamType members take core's untyped values */
+const isText = (value: unknown): value is string => typeof value === 'string';
+
+const typeDefinitions = {
+  hex: {
+    pattern: /[0-9a-f]+/,
+    is: (value: unknown) =>
+      typeof value === 'number' && Number.isInteger(value) && value >= 0,
+    encode: (value: unknown) => Number(value).toString(16),
+    decode: (value: string) => parseInt(value, 16),
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  slug: {
+    pattern: /[a-z0-9-]+/,
+    is: (value: unknown) => isText(value) && /^[a-z0-9-]*$/.test(value),
+    encode: (value: unknown) => String(value),
+    decode: (value: string) => value,
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  verbatim: {
+    pattern: /[^/]*/,
+    raw: true,
+    is: isText,
+    encode: (value: unknown) => String(value),
+    decode: (value: string) => value,
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  // Ng1LocationServices.monkeyPatchPathParameterType.
+  path: {
+    pattern: /[^/]*/,
+    is: isText,
+    encode: (value: unknown) =>
+      String(value).replace(/~|\//g, (m) => (m === '~' ? '~~' : '~2F')),
+    decode: (value: string) =>
+      value.replace(/~~|~2F/g, (m) => (m === '~~' ? '~' : '/')),
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  query: {
+    pattern: /.*/,
+    is: isText,
+    encode: (value: unknown) => String(value).replace(/ /g, '_'),
+    decode: (value: string) => value.replace(/_/g, ' '),
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  bool: {
+    pattern: /yes|no/,
+    is: (value: unknown) => typeof value === 'boolean',
+    encode: (value: unknown) => (value ? 'yes' : 'no'),
+    decode: (value: string) => value === 'yes',
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+} satisfies Record<string, ParamTypeDefinition>;
+/* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
+
+type TypeName = keyof typeof typeDefinitions;
+
+// SAFETY: Object.keys of a literal object lists exactly its keys.
+const typeNames = Object.keys(typeDefinitions) as TypeName[];
+
+// A router whose registry holds every definition: new names registered, built-ins patched.
+const typedRouter = (): UIRouter => {
+  const router = new UIRouter();
+  router.plugin(servicesPlugin);
+  router.plugin(serverLocationPlugin);
+  const { config } = router.urlService;
+
+  for (const name of typeNames) {
+    // SAFETY: core types its type registry's getter as any.
+    const builtin = config.type(name) as ParamType | undefined;
+
+    if (builtin) Object.assign(builtin, typeDefinitions[name]);
+    else config.type(name, typeDefinitions[name]);
+  }
+
+  return router;
+};
+
+// The compiler's `types`: plain objects, or the core router's own ParamType instances.
+const typeSources = {
+  'plain objects': (): ParamTypes =>
+    Object.fromEntries(
+      typeNames.map((name) => [name, { name, ...typeDefinitions[name] }]),
+    ),
+  'core ParamType instances': (): ParamTypes => {
+    const { config } = typedRouter().urlService;
+
+    return Object.fromEntries(
+      // SAFETY: core types its type registry's getter as any; each name is registered.
+      typeNames.map((name) => [name, config.type(name) as ParamType]),
+    );
+  },
+};
+
+interface TypedCase {
+  pattern: string;
+  params?: UrlMatcherCompileOptions['params'];
+  urls: string[];
+  values: RawParams[];
+}
+
+const typedCases: TypedCase[] = [
+  {
+    pattern: '/h/{n:hex}',
+    urls: ['/h/ff', '/h/FF', '/h/0', '/h/', '/h/xyz'],
+    values: [{ n: 255 }, { n: 0 }, { n: 'ff' }, { n: -1 }, { n: 'zz' }, {}],
+  },
+  {
+    pattern: '/h/:n',
+    params: { n: { type: 'hex', value: 16, squash: true } },
+    urls: ['/h', '/h/', '/h/10', '/h/1f'],
+    values: [{}, { n: 16 }, { n: 31 }],
+  },
+  {
+    pattern: '/s/{v:string}',
+    params: { v: { type: 'hex' } },
+    urls: ['/s/ff', '/s/zz'],
+    values: [{ v: 255 }, { v: 'x' }],
+  },
+  {
+    pattern: '/h?{n:hex}',
+    urls: ['/h'],
+    values: [{ n: 255 }, { n: [1, 255] }, { n: [] }, { n: 'zz' }, {}],
+  },
+  {
+    pattern: '/h?n',
+    params: { n: { type: 'hex', value: [1, 2] } },
+    urls: ['/h'],
+    values: [{}, { n: [1, 2] }, { n: [2, 1] }, { n: [] }, { n: 3 }],
+  },
+  {
+    pattern: '/s/{v:slug}',
+    urls: ['/s/a-b', '/s/A', '/s/'],
+    values: [{ v: 'a-b' }, { v: 'A B' }, { v: '' }],
+  },
+  {
+    pattern: '/r/{v:verbatim}?{w:verbatim}',
+    urls: ['/r/a%20b', '/r/é'],
+    values: [{ v: 'a b', w: 'c d' }, { v: 'é' }],
+  },
+  {
+    pattern: '/p/:v',
+    urls: ['/p/a~2Fb~~c', '/p/a', '/p/a%2Fb', '/p/'],
+    values: [{ v: 'a/b~c' }, { v: '~' }, { v: '' }, { v: ' ' }, {}],
+  },
+  {
+    pattern: '/p/{v:[a-z~0-9]+}',
+    urls: ['/p/a~2Fb', '/p/A', '/p/a~~'],
+    values: [{ v: 'a/b' }, { v: 'A' }, { v: 'a~' }],
+  },
+  {
+    pattern: '/p/*rest',
+    urls: ['/p/a~2Fb/c', '/p/'],
+    values: [{ rest: 'a/b' }, { rest: 'a~b/c' }],
+  },
+  {
+    pattern: '/p/{v:path}',
+    urls: ['/p/a~2Fb'],
+    values: [{ v: 'a/b' }],
+  },
+  {
+    pattern: '/q?v&{w:query}',
+    urls: ['/q'],
+    values: [{ v: 'a b', w: 'c d' }, { v: ['a b', 'c'] }, { v: '' }, {}],
+  },
+  {
+    pattern: '/q?v',
+    params: { v: { value: 'a b', squash: true } },
+    urls: ['/q'],
+    values: [{}, { v: 'a b' }, { v: 'a_b' }],
+  },
+  {
+    pattern: '/b/{on:bool}',
+    urls: ['/b/yes', '/b/no', '/b/1'],
+    values: [{ on: true }, { on: false }, { on: 'yes' }, { on: 1 }, {}],
+  },
+  {
+    pattern: '/b/:on',
+    params: { on: { type: 'bool', value: false, squash: true } },
+    urls: ['/b', '/b/yes', '/b/no'],
+    values: [{}, { on: true }, { on: false }],
+  },
+];
+
+for (const [source, types] of Object.entries(typeSources))
+  describe(`differential: custom and replaced param types (${source}) vs @uirouter/core`, () => {
+    // eslint-disable-next-line typescript/no-deprecated -- the control group needs core's factory itself, not the urlService facade
+    const { urlMatcherFactory: typedFactory } = typedRouter();
+    const typed = urlMatcherFactory({ types: types() });
+
+    for (const { pattern, params, urls, values } of typedCases)
+      it(params ? `${pattern} ${JSON.stringify(params)}` : pattern, () => {
+        const expectedMatcher = coreCompile(pattern, { params }, typedFactory);
+        const actualMatcher = typed.compile(pattern, { params });
+
+        for (const url of urls)
+          assert.deepStrictEqual(
+            outcome(() => exec(actualMatcher, url)),
+            outcome(() => expectedMatcher.exec(url)),
+            `'${pattern}' × '${url}'`,
+          );
+
+        for (const value of values)
+          assert.deepStrictEqual(
+            outcome(() => format(actualMatcher, value)),
+            outcome(() => expectedMatcher.format(value)),
+            `'${pattern}'.format(${JSON.stringify(value)})`,
+          );
+      });
+
+    it('compare', () => {
+      const specificity = [
+        '/h/{n:hex}',
+        '/h/new',
+        '/h/:n',
+        '/p/{v:[a-z]+}',
+        '/p/x',
+        '/b/{on:bool}?{n:hex}',
+      ];
+
+      for (const left of specificity)
+        for (const right of specificity)
+          assert.equal(
+            sign(compare(typed.compile(left), typed.compile(right))),
+            sign(
+              CoreUrlMatcher.compare(
+                coreCompile(left, {}, typedFactory),
+                coreCompile(right, {}, typedFactory),
+              ),
+            ),
+            `compare('${left}', '${right}')`,
+          );
+    });
+
+    it('redirects', () => {
+      const routes = (): RouteDeclaration[] => [
+        { name: 'item', url: '/items/{n:hex}' },
+        { name: 'search', url: '/search?q&{on:bool}' },
+      ];
+
+      const rules = [
+        { pattern: '/old/{n:hex}', to: 'item' },
+        { pattern: '/find/:q', to: 'search' },
+        { pattern: '/flag/{on:bool}', to: 'search' },
+      ];
+
+      const router = typedRouter();
+      router.stateService.defaultErrorHandler(() => {});
+      routes().forEach((state) => router.stateRegistry.register(state));
+      // eslint-disable-next-line typescript/no-deprecated -- the control group needs core's factory itself, not the urlService facade
+      const { urlMatcherFactory: routerFactory } = router;
+
+      const redirect = compileRedirects({
+        routes: routes(),
+        rules,
+        config: { types: types() },
+      });
+
+      // Core's side: the rule's matcher reads the params, the target state's href spells them.
+      const coreRedirect = (pathname: string): string | null => {
+        for (const { pattern, to } of rules) {
+          const params = coreCompile(pattern, {}, routerFactory).exec(pathname);
+
+          if (params) return router.stateService.href(to, params);
+        }
+
+        return null;
+      };
+
+      for (const pathname of [
+        '/old/ff',
+        '/old/zz',
+        '/find/a~2Fb~~c',
+        '/find/a%20b',
+        '/flag/yes',
+        '/flag/no',
+        '/flag/1',
+        '/elsewhere',
+      ])
+        assert.equal(redirect(pathname), coreRedirect(pathname), pathname);
+    });
+  });

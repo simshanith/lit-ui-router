@@ -95,7 +95,8 @@ The parameter declaration model comes from `@uirouter/core`:
   [`router.urlService.config.type()`](https://ui-router.github.io/core/docs/latest/classes/_url_urlconfig_.urlconfig.html#type)
   before registering any state that names it (URLs compile synchronously at
   registration, so an unregistered type name in `{slug:slug}` is treated as a
-  regex).
+  regex). A [`ui-router-server`](/packages/ui-router-server) route table takes
+  the same types in its config's `types`.
 
 ## Dynamic parameters
 

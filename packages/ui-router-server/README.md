@@ -416,8 +416,18 @@ percent-encoded, and the client and the server match it back to the same value:
 | `é`     | `%C3%A9`   |
 
 `@uirouter/angularjs` replaces the path type so that `/` is written `~2F` and `~` is written `~~`.
-Its `href()` writes those spellings in both syntaxes, while the server's `formatRoute()` still
-writes `%2F` and `~`.
+Its `href()` writes those spellings in both syntaxes. The server's `formatRoute()` writes `%2F` and
+`~` until its url config's `types` hands it the same path type, as on the client. Keep the default `decodeParams: true`, since adapters hand the matcher the raw,
+percent-encoded pathname:
+
+```ts
+const config = {
+  types: { path: angularjsRouter.urlService.config.type('path') },
+};
+```
+
+`types` also registers custom param type names, for `{id:name}` and `type: 'name'`, as core's
+`urlService.config.type()` does on the client.
 
 A string url's `{pkg}` matches an empty segment, and `href()` with an empty `pkg` builds
 `/releases//latest`. `:pkg` in a `urlPattern()` url doesn't match an empty segment, and `href()`

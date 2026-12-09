@@ -10,14 +10,15 @@
  * where upstream routes them through a service locator).
  *
  * In scope: pattern parsing, path/search placeholders, inline regexps, the
- * built-in `string`/`path`/`query`/`int`/`bool`/`date` types, strict and
+ * built-in `string`/`path`/`query`/`int`/`bool`/`date` types and a
+ * compiler's own `types` (custom or replacing a built-in), strict and
  * case-insensitive modes, static defaults and squash policies, search params'
  * `'auto'` array mode (array defaults, repeated query keys), `exec`, and
  * `format` (the inverse: params in, url out, with core's squash/encode
  * semantics). Out of scope (compile errors, never silent divergence):
  * array params (core's `array: true` mode, which a `name[]` id gets unless
  * its config sets `array`), `replace` configs, function (injected) defaults, and the
- * `json`/`hash`/`any` types — erroring beats compiling `{x:json}` into the
+ * `json`/`hash`/`any` types unless `types` registers them — erroring beats compiling `{x:json}` into the
  * literal regexp /json/, which is what an unregistered name means to the
  * parser. Search params parse but never affect path matching; `exec`
  * resolves them to their static defaults.
@@ -153,12 +154,16 @@ const builtinTypes = {
   }),
 } satisfies Record<string, ParamType>;
 
-const isBuiltinName = (name: string): name is keyof typeof builtinTypes =>
-  Object.hasOwn(builtinTypes, name);
+/** A name-keyed set of param types: the built-ins, plus a compiler's {@link UrlMatcherCompilerConfig.types}. */
+export type ParamTypes = Readonly<Record<string, ParamType>>;
 
-/** The built-in type a name spells, from own keys only: never an Object.prototype member. */
-const builtinType = (name: string): ParamType | undefined =>
-  isBuiltinName(name) ? builtinTypes[name] : undefined;
+/** The type a name spells, from own keys only: never an Object.prototype member. */
+const typeNamed = (types: ParamTypes, name: string): ParamType | undefined =>
+  Object.hasOwn(types, name) ? types[name] : undefined;
+
+// The positional default: 'query' for a search param, 'path' for a path param.
+const defaultType = (types: ParamTypes, isSearch: boolean): ParamType =>
+  types[isSearch ? 'query' : 'path'];
 
 // Upstream registers these, but they only mean something with url building
 // or search-value handling; rejected at compile (see the module docblock).
@@ -179,7 +184,7 @@ export interface ParamDeclaration extends Pick<
   CoreParamDeclaration,
   'value' | 'squash' | 'dynamic' | 'inherit'
 > {
-  /** Type for params not already typed inline (`{id:int}`) — a built-in name or a {@link ParamType}. */
+  /** Type for params not already typed inline (`{id:int}`) — a built-in name, a name registered in {@link UrlMatcherCompilerConfig.types | `config.types`}, or a {@link ParamType}. */
   type?: string | ParamType;
 }
 
@@ -201,7 +206,15 @@ const isLonghandDeclaration = (config: unknown): config is FullDeclaration =>
 const unwrapShorthand = (config: unknown): FullDeclaration =>
   isLonghandDeclaration(config) ? config : { value: config };
 
+const assertSupported = (types: ParamTypes, name: string): void => {
+  if (unsupportedTypes.has(name) && !Object.hasOwn(types, name))
+    throw new Error(
+      `Param type '${name}' is not supported by the standalone matcher`,
+    );
+};
+
 const resolveType = (
+  types: ParamTypes,
   declared: string | ParamType | undefined,
   urlType: ParamType | null,
   isSearch: boolean,
@@ -210,48 +223,50 @@ const resolveType = (
   if (declared && urlType && urlType.name !== 'string')
     throw new Error(`Param '${id}' has two type configurations.`);
 
-  if (isString(declared) && unsupportedTypes.has(declared))
-    throw new Error(
-      `Param type '${declared}' is not supported by the standalone matcher`,
-    );
+  if (isString(declared)) assertSupported(types, declared);
 
-  const declaredBuiltin = isString(declared)
-    ? builtinType(declared)
+  const declaredNamed = isString(declared)
+    ? typeNamed(types, declared)
     : undefined;
 
-  if (urlType && declaredBuiltin) return declaredBuiltin;
+  if (urlType && declaredNamed) return declaredNamed;
 
   if (urlType) return urlType;
 
-  if (!declared) return builtinTypes[isSearch ? 'query' : 'path'];
+  if (!declared) return defaultType(types, isSearch);
 
   if (isParamTypeObject(declared)) return declared;
 
-  if (!declaredBuiltin)
+  if (!declaredNamed)
     throw new Error(
-      `Unknown type '${declared}' for param '${id}'; built-in types: ${Object.keys(builtinTypes).join(', ')}`,
+      `Unknown type '${declared}' for param '${id}'; known types: ${Object.keys(types).join(', ')}`,
     );
 
-  return declaredBuiltin;
+  return declaredNamed;
 };
 
-// An inline '{name:...}' body: a built-in type name, or a raw regexp that
-// adopts the positional default type's semantics.
+const withPattern = (base: ParamType, pattern: RegExp): ParamType =>
+  // SAFETY: Object.create returns any; the prototype supplies every ParamType member but pattern.
+  Object.create(base, {
+    pattern: { value: pattern, enumerable: true },
+  }) as ParamType;
+
+// An inline '{name:...}' body: a known type name, or a raw regexp that
+// inherits the positional default type (core's inherit, so a class instance keeps its methods).
 const resolveInlineType = (
+  types: ParamTypes,
   inline: string,
   isSearch: boolean,
   caseInsensitive: boolean,
 ): ParamType => {
-  if (unsupportedTypes.has(inline))
-    throw new Error(
-      `Param type '${inline}' is not supported by the standalone matcher`,
-    );
+  assertSupported(types, inline);
 
   return (
-    builtinType(inline) ?? {
-      ...builtinTypes[isSearch ? 'query' : 'path'],
-      pattern: new RegExp(inline, caseInsensitive ? 'i' : undefined),
-    }
+    typeNamed(types, inline) ??
+    withPattern(
+      defaultType(types, isSearch),
+      new RegExp(inline, caseInsensitive ? 'i' : undefined),
+    )
   );
 };
 
@@ -419,7 +434,13 @@ export const compileParam = (
     config.defaultSquashPolicy,
   );
 
-  const scalarType = resolveType(declared.type, urlType, isSearch, id);
+  const scalarType = resolveType(
+    config.types,
+    declared.type,
+    urlType,
+    isSearch,
+    id,
+  );
 
   const type = arrayMode === 'auto' ? autoArrayType(scalarType) : scalarType;
 
@@ -534,7 +555,37 @@ export interface UrlMatcherCompileOptions<M = undefined> extends Pick<
 export interface UrlMatcherCompilerConfig
   extends
     Omit<RouterUrlConfig, 'trailingSlash'>,
-    Pick<UrlMatcherCompileConfig, 'decodeParams'> {}
+    Pick<UrlMatcherCompileConfig, 'decodeParams'> {
+  /**
+   * Param types by name, beside the built-ins: a custom type for `{id:name}`
+   * and `type: 'name'`, or a built-in name to replace that type, as core's
+   * `urlService.config.type()` registers one and a client router may patch
+   * one. Replacing `path` or `query` changes every untyped param in that
+   * position and every inline regexp's base type. Each type's `name` must be
+   * its key. Register the same types on the client router.
+   *
+   * @example
+   * ```ts
+   * import type { UrlMatcherCompilerConfig } from 'ui-router-server/url-matcher';
+   *
+   * // @uirouter/angularjs's path type: '/' as ~2F, '~' as ~~
+   * export const config = {
+   *   types: {
+   *     path: {
+   *       name: 'path',
+   *       pattern: new RegExp('[^/]*'),
+   *       is: (value: unknown) => typeof value === 'string',
+   *       encode: (value: unknown) =>
+   *         String(value).replace(/~|\//g, (m) => (m === '~' ? '~~' : '~2F')),
+   *       decode: (value: string) =>
+   *         value.replace(/~~|~2F/g, (m) => (m === '~~' ? '~' : '/')),
+   *     },
+   *   },
+   * } satisfies UrlMatcherCompilerConfig;
+   * ```
+   */
+  types?: ParamTypes;
+}
 
 /**
  * A compiler config with its defaults applied, plus one pattern's params.
@@ -613,7 +664,12 @@ const compileMatcher = <M>(
       );
 
     const urlType = inline
-      ? resolveInlineType(inline, isSearch, config.caseInsensitive)
+      ? resolveInlineType(
+          config.types,
+          inline,
+          isSearch,
+          config.caseInsensitive,
+        )
       : null;
 
     return compileParam(id, urlType, isSearch, config, pattern);
@@ -923,6 +979,15 @@ export function resolveCompilerConfig(
     defaultSquashPolicy = false,
   } = config;
 
+  for (const [name, type] of Object.entries(config.types ?? {})) {
+    if (type.name !== name)
+      throw new Error(
+        `Param type '${name}' is registered with name '${type.name}'; a type's name must be its key`,
+      );
+  }
+
+  const types = { ...builtinTypes, ...config.types };
+
   // Same validation and message as ui-router's UrlConfig.defaultSquashPolicy().
   if (
     defaultSquashPolicy !== true &&
@@ -933,7 +998,7 @@ export function resolveCompilerConfig(
       `Invalid squash policy: ${String(defaultSquashPolicy)}. Valid policies: false, true, arbitrary-string`,
     );
 
-  return { strict, caseInsensitive, decodeParams, defaultSquashPolicy };
+  return { strict, caseInsensitive, decodeParams, defaultSquashPolicy, types };
 }
 
 /**
@@ -948,7 +1013,7 @@ export function urlMatcherFactory(config: UrlMatcherCompilerConfig = {}): {
     options?: UrlMatcherCompileOptions<M>,
   ) => CompiledMatcher<M>;
 } {
-  const { strict, caseInsensitive, decodeParams, defaultSquashPolicy } =
+  const { strict, caseInsensitive, decodeParams, defaultSquashPolicy, types } =
     resolveCompilerConfig(config);
 
   // oxlint-disable-next-line anti-slop/no-known-value-widening -- published return shape; naming it would add a matcher export
@@ -964,6 +1029,7 @@ export function urlMatcherFactory(config: UrlMatcherCompilerConfig = {}): {
           caseInsensitive: options.caseInsensitive ?? caseInsensitive,
           decodeParams,
           defaultSquashPolicy,
+          types,
           params: options.params ?? {},
         },
         // SAFETY: omitted meta is the declared default: `compile(p)` → M = undefined.
