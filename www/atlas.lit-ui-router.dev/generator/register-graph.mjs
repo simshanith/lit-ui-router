@@ -204,9 +204,9 @@ $$FOCUS  // The cytoscape tag is deferred; deferred scripts run BEFORE DOMConten
   var info = document.getElementById('rg-info');
   if (!stage || !info) return;
   if (typeof cytoscape === 'undefined') {
-    info.innerHTML = '\\u003ch3\\u003eTHE REGISTER\\u003c/h3\\u003e\\u003cp class="hint"\\u003ecytoscape did not load, so the '
-      + 'walkable graph is not available here. Sheet 12 draws the same measurement as a static plate, '
-      + 'and www/atlas.lit-ui-router.dev/data/census-plate.json carries every node and edge of it.\\u003c/p\\u003e';
+    info.innerHTML = '\\u003ch3\\u003eTHE REGISTER\\u003c/h3\\u003e\\u003cp class="hint"\\u003eCytoscape did not load, so the '
+      + 'walkable graph is unavailable here. Sheet 12 draws the same measurement as a static plate, '
+      + 'and www/atlas.lit-ui-router.dev/data/census-plate.json carries every node and edge.\\u003c/p\\u003e';
     return;
   }
   var G = JSON.parse(document.getElementById('rg-graph').textContent);
@@ -507,11 +507,10 @@ export function registerLane() {
       out: glyph('arrow-up-from-line'),
     },
     footLabel: `${fmt(NODES.length)} NODES · ${REAL_N} RUN A COMMAND · ${fmt(EDGES.length)} EDGES · ${REAL_E} JOIN TWO REAL TASKS`,
-    idle: 'Hover or tap any building for its package, its task, whether it runs anything, and everything it '
-      + 'waits on. What you are looking at is the REAL subgraph alone — the '
-      + `${REAL_N} tasks that run a command and the ${REAL_E} edges that join two of them. Tick PHANTOM `
-      + `SHROUD to flood the other ${NODES.length - REAL_N} in. A tap pins a building and the link in the address `
-      + 'bar carries the pin; tap it again or the ground to clear it.',
+    idle: 'Hover or tap any building to inspect its package, task, command status, and dependencies. '
+      + `The default view shows the real subgraph alone—${REAL_N} command-bearing tasks and ${REAL_E} edges `
+      + `joining them. Toggle PHANTOM SHROUD to flood in the other ${fmt(NODES.length - REAL_N)} placeholder `
+      + 'nodes. Tapping pins a building into the URL; tap it again or tap the background to clear.',
     hintReal: HINT_REAL,
     hintShroud: `ALL ${fmt(NODES.length)} NODES · ${PHANTOM_PCT.toFixed(1)}% RUN NOTHING`,
   };
@@ -537,10 +536,10 @@ export function registerLane() {
   </div>
 </div>
 <div class="rg-stage fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
-  <div class="rg-cy" id="rg-cy" role="application" tabindex="0" aria-label="An interactive register of the pull-request CI task graph: ${PKGS.length} packages as rows against ${COLS.length} task names as columns, ordered by dependency depth. By default only the ${REAL_N} command-bearing tasks and the ${REAL_E} edges joining two of them are drawn; the phantom shroud floods in the remaining ${NODES.length - REAL_N} placeholder nodes and ${fmt(EDGES.length - REAL_E)} edges. With the graph focused, the arrow keys step the pin through the buildings and Escape clears it."></div>
+  <div class="rg-cy" id="rg-cy" role="application" tabindex="0" aria-label="An interactive register of the pull-request CI task graph: ${PKGS.length} packages as rows against ${COLS.length} task names as columns, ordered by dependency depth. By default only the ${REAL_N} command-bearing tasks and the ${REAL_E} edges joining them are drawn; toggling the phantom shroud floods in the remaining ${fmt(NODES.length - REAL_N)} placeholder nodes and ${fmt(EDGES.length - REAL_E)} edges. With the graph focused, arrow keys step the pin through buildings and Escape clears it."></div>
   <aside class="rg-info" id="rg-info"></aside>
 </div>
-${basisStrip('rg', `<code>turbo run ${PIPE} --dry=json</code> against a materialized, installed archive of ${PLATE.ref} @ ${PLATE.sha} (commit <span class="nw">${PLATE.commitDate.slice(0, 10)}</span>) · ${TURBO} · all ${fmt(NODES.length)} nodes and ${fmt(EDGES.length)} edges read verbatim from <code>www/atlas.lit-ui-router.dev/data/census-plate.json</code>'s <code>graphNodes</code> / <code>graphEdges</code> and embedded here unaggregated; columns ranked from those edges at build time and drawn with cytoscape <code>preset</code> — no physics, so the picture is the same on every load.`)}
+${basisStrip('rg', `<code>turbo run ${PIPE} --dry=json</code> against a materialized, installed archive of ${PLATE.ref} @ ${PLATE.sha} (commit <span class="nw">${PLATE.commitDate.slice(0, 10)}</span>) · ${TURBO} · all ${fmt(NODES.length)} nodes and ${fmt(EDGES.length)} edges read verbatim from <code>www/atlas.lit-ui-router.dev/data/census-plate.json</code>'s <code>graphNodes</code> / <code>graphEdges</code> and embedded unaggregated; columns ranked from those edges at build time and rendered with Cytoscape <code>preset</code>—no physics, so the layout is identical on every load.`)}
 <script type="application/json" id="rg-graph">${json({ nodes: NODES, edges: EDGES })}</script>
 <script type="application/json" id="rg-layout">${json(island)}</script>
 <script defer src="${CYTOSCAPE_URL}"></script>
