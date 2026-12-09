@@ -1,5 +1,5 @@
 /** @module url-matcher */
-/* oxlint-disable anti-slop/no-unknown-parameters -- param values are core's untyped (`any`) values; this port keeps them unknown */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are core's untyped (`any`) values; this port keeps them unknown */
 // Derived from @uirouter/core (MIT, Copyright (c) 2013-2015 The AngularUI Team, Karsten Sperling) — UrlMatcher/Param/ParamTypes, https://github.com/ui-router/core
 
 /**
@@ -11,7 +11,8 @@
  *
  * In scope: pattern parsing, path/search placeholders, inline regexps, the
  * built-in `string`/`path`/`query`/`int`/`bool`/`date` types, strict and
- * case-insensitive modes, static defaults and squash policies, `exec`, and
+ * case-insensitive modes, static defaults and squash policies, search params'
+ * `'auto'` array mode (array defaults, repeated query keys), `exec`, and
  * `format` (the inverse: params in, url out, with core's squash/encode
  * semantics). Out of scope (compile errors, never silent divergence):
  * array params (core's `array: true` mode, which a `name[]` id gets unless
@@ -316,8 +317,64 @@ export interface CompiledParam {
   readonly defaultValue: unknown;
 }
 
-// Search params in core's 'auto' array mode; kept off the public CompiledParam shape.
-const autoArrayParams = new WeakSet<CompiledParam>();
+// Core's ParamType.$normalize: a value the type accepts as-is, else its decoding.
+const scalarNormalize = (type: ParamType, val: unknown): unknown =>
+  // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
+  type.is(val) ? val : type.decode(val as string);
+
+// Array wrappers' own $normalize, per element as core's; kept off the public ParamType shape.
+const arrayNormalizers = new WeakMap<ParamType, (val: unknown) => unknown>();
+
+const normalize = (type: ParamType, val: unknown): unknown => {
+  const arrayNormalize = arrayNormalizers.get(type);
+
+  return arrayNormalize ? arrayNormalize(val) : scalarNormalize(type, val);
+};
+
+const arrayWrap = (val: unknown): unknown[] =>
+  Array.isArray(val) ? val : val === undefined ? [] : [val];
+
+// 'auto' mode: no values read as absent, one as a scalar, several as an array.
+const autoUnwrap = (vals: unknown[]): unknown =>
+  vals.length > 1 ? vals : vals[0];
+
+// Core's arrayHandler: an empty array passes through, anything else maps per element.
+const eachValue =
+  (fn: (val: unknown) => unknown) =>
+  (val: unknown): unknown =>
+    Array.isArray(val) && val.length === 0
+      ? val
+      : autoUnwrap(arrayWrap(val).map(fn));
+
+/** A search param's type in core's 'auto' array mode (core's ArrayType). */
+const autoArrayType = (type: ParamType): ParamType => {
+  const wrapped = freeze<ParamType>({
+    name: type.name,
+    pattern: type.pattern,
+    raw: type.raw,
+    is: (val: unknown) => arrayWrap(val).every((item) => type.is(item)),
+    // SAFETY: core's wrapper hands each element to the scalar decode as-is.
+    decode: eachValue((val) => type.decode(val as string)),
+    // SAFETY: core's encode returns the scalar encodings, unwrapped.
+    encode: eachValue((val) => typeEncode(type, val)) as ParamType['encode'],
+    equals: (a: unknown, b: unknown) => {
+      const left = arrayWrap(a);
+      const right = arrayWrap(b);
+
+      return (
+        left.length === right.length &&
+        left.every((item, index) => typeEquals(type, item, right[index]))
+      );
+    },
+  });
+
+  arrayNormalizers.set(
+    wrapped,
+    eachValue((val) => scalarNormalize(type, val)),
+  );
+
+  return wrapped;
+};
 
 /**
  * Compiles one param of `pattern` from its declaration in `config.params`.
@@ -362,12 +419,14 @@ export const compileParam = (
     config.defaultSquashPolicy,
   );
 
-  const type = resolveType(declared.type, urlType, isSearch, id);
+  const scalarType = resolveType(declared.type, urlType, isSearch, id);
+
+  const type = arrayMode === 'auto' ? autoArrayType(scalarType) : scalarType;
 
   const param = freeze<CompiledParam>({
     id,
     type,
-    raw: declared.raw === undefined ? !!type.raw : !!declared.raw,
+    raw: declared.raw === undefined ? !!scalarType.raw : !!declared.raw,
     isSearch,
     isOptional,
     squash,
@@ -375,13 +434,10 @@ export const compileParam = (
     defaultValue: declared.value,
   });
 
-  if (arrayMode === 'auto') autoArrayParams.add(param);
-
   return param;
 };
 
 /** The typed value for a decoded input, or the static default when absent (core's Param.value). */
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- a param value, which core types any
 const paramValue = (param: CompiledParam, input: unknown): unknown => {
   for (const { from, to } of param.replace) {
     if (from === input) {
@@ -403,24 +459,14 @@ const paramValue = (param: CompiledParam, input: unknown): unknown => {
     return value;
   }
 
-  // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
-  return param.type.is(input) ? input : param.type.decode(input as string);
+  return normalize(param.type, input);
 };
 
 /** True when the typed value equals the param's default (core's Param.isDefaultValue). */
 const paramIsDefault = (param: CompiledParam, input: unknown): boolean => {
   if (!param.isOptional) return false;
-  const defaultValue = paramValue(param, undefined);
 
-  // Auto-array params compare an absent value as the empty array upstream:
-  // equal only to another absent value.
-  if (
-    autoArrayParams.has(param) &&
-    (defaultValue === undefined || input === undefined)
-  )
-    return defaultValue === undefined && input === undefined;
-
-  return typeEquals(param.type, defaultValue, input);
+  return typeEquals(param.type, paramValue(param, undefined), input);
 };
 
 /**
@@ -435,10 +481,7 @@ export const paramValidates = (
   // No value, but the param is optional.
   if ((input === undefined || input === null) && param.isOptional) return true;
 
-  // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
-  const normalized: unknown = param.type.is(input)
-    ? input
-    : param.type.decode(input as string);
+  const normalized = normalize(param.type, input);
 
   if (!param.type.is(normalized)) return false;
   // Of the right type, but its encoded form escapes the type's pattern.
@@ -797,13 +840,7 @@ export function formatParts(
     const isDefaultValue = paramIsDefault(param, value);
     // Squashing only ever applies to a param sitting at its default.
     const squash = isDefaultValue ? param.squash : false;
-
-    // Auto-array wrapping again: an absent value encodes to undefined (the
-    // empty array unwraps), skipping the scalar encoder.
-    const encoded =
-      autoArrayParams.has(param) && value === undefined
-        ? undefined
-        : typeEncode(param.type, value);
+    const encoded = typeEncode(param.type, value);
 
     return { param, isValid, isDefaultValue, squash, encoded };
   };

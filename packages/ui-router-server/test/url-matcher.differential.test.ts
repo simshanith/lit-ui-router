@@ -18,7 +18,10 @@ import {
   format,
   urlMatcherFactory,
 } from '../src/url-matcher.ts';
-import type { UrlMatcherCompileOptions } from '../src/url-matcher.ts';
+import type {
+  ParamDeclaration,
+  UrlMatcherCompileOptions,
+} from '../src/url-matcher.ts';
 
 // The divergence guard for the standalone extraction: every pattern/url pair
 // runs through BOTH matchers and must produce identical verdicts and
@@ -411,8 +414,10 @@ describe('differential: array modes vs @uirouter/core', () => {
               { [name]: 'd' },
               { [name]: true },
               { [name]: false },
-              // Repeated values: a scalar mode stringifies them, as core.
-              ...(mode ? [] : [{ [name]: ['a', 'b'] }]),
+              // A scalar mode stringifies an array; 'auto' repeats the key.
+              { [name]: ['a', 'b'] },
+              { [name]: ['a'] },
+              { [name]: [] },
             ];
 
             for (const value of values) {
@@ -424,6 +429,139 @@ describe('differential: array modes vs @uirouter/core', () => {
             }
           });
         }
+});
+
+// An outcome both implementations must share: a value, or a throw.
+const outcome = <T>(fn: () => T): { value: T } | { threw: true } => {
+  try {
+    return { value: fn() };
+  } catch {
+    return { threw: true };
+  }
+};
+
+// 'auto'-mode search params: array defaults, empty arrays and repeated
+// values, through exec and format, against core's ArrayType.
+const autoArrayPatterns = ['/s?one', '/s?{one:int}', '/s?{one:bool}'];
+
+const autoArrayDefaults: unknown[] = [
+  undefined,
+  [],
+  ['a'],
+  ['a', 'b'],
+  'a',
+  [1, 2],
+  [true],
+  [''],
+];
+
+const autoArraySquash = [undefined, false, true, '~'] as const;
+
+const autoArrayValues: { one?: unknown }[] = [
+  {},
+  { one: [] },
+  { one: ['a'] },
+  { one: ['a', 'b'] },
+  { one: ['b', 'a'] },
+  { one: ['a', 'a', 'a'] },
+  { one: 'a' },
+  { one: '' },
+  { one: null },
+  { one: [''] },
+  { one: [null] },
+  { one: ['a b', 'c&d=e', 'ü'] },
+  { one: [1, 2] },
+  { one: ['1', 2] },
+  { one: [true, false] },
+  { one: [0, 1] },
+  { one: ['x', 3] },
+  { one: '~' },
+];
+
+describe('differential: auto array mode query params vs @uirouter/core', () => {
+  for (const pattern of autoArrayPatterns)
+    for (const value of autoArrayDefaults)
+      for (const squash of autoArraySquash) {
+        const declaration: ParamDeclaration = {};
+
+        if (value !== undefined) declaration.value = value;
+
+        if (squash !== undefined) declaration.squash = squash;
+
+        const options = { params: { one: declaration } };
+
+        it(`${pattern} ${JSON.stringify(declaration)}`, () => {
+          const expectedMatcher = coreCompile(pattern, options);
+          const actualMatcher = compile(pattern, options);
+
+          assert.deepStrictEqual(
+            outcome(() => exec(actualMatcher, '/s')),
+            outcome(() => expectedMatcher.exec('/s')),
+            `'${pattern}' × '/s'`,
+          );
+
+          for (const values of autoArrayValues) {
+            assert.deepStrictEqual(
+              outcome(() => format(actualMatcher, values)),
+              outcome(() => expectedMatcher.format(values)),
+              `'${pattern}'.format(${JSON.stringify(values)})`,
+            );
+          }
+        });
+      }
+
+  // Shorthand array defaults, an explicit 'auto', and a [] suffix opted out of true mode.
+  const declarationForms: {
+    pattern: string;
+    params: UrlMatcherCompileOptions['params'];
+  }[] = [
+    { pattern: '/s?one', params: { one: ['a', 'b'] } },
+    { pattern: '/s?one', params: { one: [] } },
+    { pattern: '/s?one', params: { one: { value: ['a'], array: 'auto' } } },
+    { pattern: '/s?one[]', params: { 'one[]': { value: [], array: 'auto' } } },
+    {
+      pattern: '/s?one&two',
+      params: { one: ['a'], two: { value: ['x', 'y'] } },
+    },
+    {
+      pattern: '/s/:id?one',
+      params: { one: { value: ['a', 'b'], squash: true } },
+    },
+  ];
+
+  for (const { pattern, params } of declarationForms)
+    it(`${pattern} ${JSON.stringify(params)}`, () => {
+      const expectedMatcher = coreCompile(pattern, { params });
+      const actualMatcher = compile(pattern, { params });
+
+      assert.deepStrictEqual(
+        outcome(() => exec(actualMatcher, '/s')),
+        outcome(() => expectedMatcher.exec('/s')),
+      );
+
+      for (const values of autoArrayValues) {
+        const withPath = { id: 'p', ...values, two: values.one };
+
+        assert.deepStrictEqual(
+          outcome(() => format(actualMatcher, withPath)),
+          outcome(() => expectedMatcher.format(withPath)),
+          `'${pattern}'.format(${JSON.stringify(withPath)})`,
+        );
+      }
+    });
+
+  // Scalar params reject an array default in both: at exec/format, never compile.
+  for (const [pattern, params] of [
+    ['/s/:one', { one: { value: ['a'] } }],
+    ['/s?one', { one: { value: ['a'], array: false } }],
+  ] as const)
+    it(`${pattern} ${JSON.stringify(params)} rejects its default`, () => {
+      const expectedMatcher = coreCompile(pattern, { params });
+      const actualMatcher = compile(pattern, { params });
+
+      assert.throws(() => expectedMatcher.format({}));
+      assert.throws(() => format(actualMatcher, {}));
+    });
 });
 
 // Divergences by design: the standalone matcher fails at compile where core
