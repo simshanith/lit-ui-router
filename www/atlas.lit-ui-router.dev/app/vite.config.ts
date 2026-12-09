@@ -1,28 +1,17 @@
 import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join, relative } from 'node:path';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import type { Plugin } from 'vite';
 import { serverRouterPlugin } from 'lit-ui-router-ssr/vite';
 import { createServerRouter } from 'ui-router-server';
 import { viteSingleFile } from 'vite-plugin-singlefile';
-import { viteStaticCopy } from 'vite-plugin-static-copy';
 import { allSheets } from './src/manifest.ts';
 import type { Manifest } from './src/manifest.ts';
 import { BASE, mountsFor } from './src/routes.ts';
 import { prepaintScript } from './src/theme.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
-// The visualizer's css asks for `../../images/…` against the document, so the
-// icons are served at /images/ beside the page, as the sample apps serve them.
-const VISUALIZER_IMAGES = join(
-  dirname(createRequire(import.meta.url).resolve('@uirouter/visualizer/package.json')),
-  'images',
-).replaceAll('\\', '/');
-// static-copy keeps the source's own segments under dest; the rename drops them
-const VISUALIZER_STRIP = relative(HERE, VISUALIZER_IMAGES).split('/').length;
-
 // The generated index is on disk at config time, so the dev server can narrow
 // /sheet/:num to the numbers that were actually drawn — and answer 404 for
 // the ones that were not, exactly as the deployed site will. The appendix is
@@ -47,7 +36,14 @@ const serverRouter = createServerRouter({
  * Every plate, scene and the issue log is a link out to the live site, so the
  * libraries only those pages load resolve to an empty module here.
  */
-const ARTIFACT_STUBS = new Set(['@google/model-viewer', 'cytoscape', '@uirouter/visualizer']);
+const ARTIFACT_STUBS = new Set([
+  '@google/model-viewer',
+  'cytoscape',
+  'ui-router-devtools/plugin',
+  'ui-router-devtools/lit-ui-router',
+  './telemetry-spans.ts',
+  './telemetry-otlp.ts',
+]);
 const STUB = '\0atlas:artifact-stub';
 const artifactStubPlugin: Plugin = {
   name: 'atlas:artifact-stub',
@@ -112,15 +108,6 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       themePrepaintPlugin,
-      viteStaticCopy({
-        targets: [
-          {
-            src: `${VISUALIZER_IMAGES}/**`,
-            dest: 'images',
-            rename: { stripBase: VISUALIZER_STRIP },
-          },
-        ],
-      }),
       serverRouterPlugin(serverRouter, {
         // After the client build the plugin runs the script in a worker, with
         // the DOM shim and `lit-ui-router-ssr/register` loaded first. Preview

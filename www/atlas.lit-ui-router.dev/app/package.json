@@ -22,13 +22,13 @@
     "@opentelemetry/resources": "^3.1.2",
     "@opentelemetry/sdk-trace": "^3.1.2",
     "@uirouter/core": "^6.1.2",
-    "@uirouter/visualizer": "^7.2.1",
     "cytoscape": "^3.35.0",
     "effect": "^4.1.5",
     "lit": "^3.3.3",
     "lit-ui-router": "^1.20.4",
     "lit-ui-router-effect": "^0.7.2",
     "three": "^0.186.1",
+    "ui-router-devtools": "^0.2.0",
     "ui-router-effect": "^0.3.0",
     "ui-router-navigation-location-plugin": "^1.2.4",
     "ui-router-otel": "^0.2.0",
@@ -48,8 +48,7 @@
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "ui-router-registry": "^0.6.0",
     "vite": "^8.3.8",
-    "vite-plugin-singlefile": "^2.3.4",
-    "vite-plugin-static-copy": "^4.1.1"
+    "vite-plugin-singlefile": "^2.3.4"
   },
   "devEngines": {
     "packageManager": {
@@ -63,9 +62,6 @@
   "overrides": {
     "@google/model-viewer": {
       "three": "$three"
-    },
-    "@uirouter/visualizer": {
-      "d3-color": "^3.1.0"
     }
   }
 }

@@ -47,8 +47,9 @@ const root = document.getElementById('root');
 if (!root) throw new Error('#root is missing from index.html');
 
 installTrace();
-// before the boot, so the first transition has its span
+// before the boot, so the first transition is recorded and has its span
 await installTelemetry(router);
+await installPrefs(router);
 // THE BOOT: seed from the signature's payload, start, adopt or render cold; resolves when every awake <ui-view> has updated.
 const { outcome, signature, error } = await bootstrap(router, root, page(router), {
   // Every served view reports its wake; anything but an adoption is a finding.
@@ -60,8 +61,5 @@ const { outcome, signature, error } = await bootstrap(router, root, page(router)
 document.documentElement.dataset.boot = `${outcome}:${signature}`;
 if (import.meta.env.DEV && (outcome !== 'adopted' || signature !== 'matched' || error !== undefined))
   console.warn(`atlas: the boot came to ${outcome}:${signature}`, error);
-// the visualizer switch, applied once the first transition has settled
-installPrefs(router);
-
 // every figure's ENLARGE button and the url's `?enlarge=`, answered by the document's one lightbox
 installLightbox(router);

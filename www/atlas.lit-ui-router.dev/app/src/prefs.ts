@@ -1,7 +1,7 @@
 /**
  * THE PREFERENCES — two live switches over the router, both off by default:
- * the ui-router visualizer, drawn over the page, and @uirouter/core's trace
- * in the console. Each reads a url override first
+ * the ui-router-devtools panel, over the page, with the router's spans on its
+ * Timeline, and @uirouter/core's trace in the console. Each reads a url override first
  * (`?feature-enable-<name>=true|1|false|0`, the sample apps' form, held for
  * the page's life and shown as forced), then localStorage, then the default.
  * The stored value is a convenience, never a requirement.
@@ -9,8 +9,9 @@
 import { Category, trace } from '@uirouter/core';
 import type { UIRouter } from '@uirouter/core';
 import { ARTIFACT } from './mode.ts';
+import { setSpanSink, startSpans, stopSpans } from './telemetry.ts';
 
-export type PrefName = 'visualizer' | 'trace';
+export type PrefName = 'devtools' | 'trace';
 
 export interface PrefState {
   on: boolean;
@@ -18,9 +19,8 @@ export interface PrefState {
   forced: boolean;
 }
 
-const KEYS: Record<PrefName, string> = { visualizer: 'atlas-visualizer', trace: 'atlas-trace' };
+const KEYS: Record<PrefName, string> = { devtools: 'atlas-devtools', trace: 'atlas-trace' };
 const TRACE_CATEGORIES = [Category.TRANSITION, Category.RESOLVE, Category.VIEWCONFIG, Category.UIVIEW];
-const PANES = ['uirStateVisualizer', 'uirTransitionVisualizer'];
 // Read at load: the router's first sync rewrites the url without the feature params.
 // Optional: @lit-labs/ssr's dom shim has no location (prerender.ts).
 const SEARCH = new URLSearchParams(globalThis.location?.search ?? '');
@@ -50,7 +50,7 @@ function writePref(name: PrefName, on: boolean): void {
 }
 
 let router: UIRouter | undefined;
-let visualizer: { dispose(): void } | undefined;
+let devtools: { dispose(): void } | undefined;
 let wanted = false;
 
 function applyTrace(on: boolean): void {
@@ -58,20 +58,31 @@ function applyTrace(on: boolean): void {
   else trace.disable(...TRACE_CATEGORIES);
 }
 
-async function applyVisualizer(on: boolean): Promise<void> {
+async function applyDevtools(on: boolean): Promise<void> {
   wanted = on;
   if (!on) {
-    visualizer?.dispose();
-    visualizer = undefined;
-    // dispose unmounts the two panes and leaves their containers on the body
-    for (const id of PANES) document.getElementById(id)?.remove();
+    devtools?.dispose();
+    devtools = undefined;
+    setSpanSink(undefined);
+    await stopSpans();
     return;
   }
-  if (visualizer || !router) return;
-  const { Visualizer } = await import('@uirouter/visualizer');
-  // the switch may have been thrown back while the chunk loaded
-  if (!wanted || visualizer) return;
-  visualizer = router.plugin(Visualizer);
+  if (devtools || !router) return;
+  // A chunk that fails to load costs the panel and never the page.
+  try {
+    const [{ DevtoolsPlugin }, { litViewLocator }] = await Promise.all([
+      import('ui-router-devtools/plugin'),
+      import('ui-router-devtools/lit-ui-router'),
+    ]);
+    // the switch may have been thrown back while the chunk loaded
+    if (!wanted || devtools) return;
+    const plugin = router.plugin(DevtoolsPlugin, { viewLocator: litViewLocator });
+    devtools = plugin;
+    setSpanSink(plugin.element);
+    await startSpans(router);
+  } catch (error) {
+    console.warn('atlas: the devtools are off', error);
+  }
 }
 
 export function setTrace(on: boolean): void {
@@ -79,9 +90,9 @@ export function setTrace(on: boolean): void {
   applyTrace(on);
 }
 
-export function setVisualizer(on: boolean): Promise<void> {
-  writePref('visualizer', on);
-  return applyVisualizer(on);
+export function setDevtools(on: boolean): Promise<void> {
+  writePref('devtools', on);
+  return applyDevtools(on);
 }
 
 /** Applies the stored trace preference; before the boot, whose hydration the trace logs. */
@@ -89,9 +100,9 @@ export function installTrace(): void {
   applyTrace(readPref('trace').on);
 }
 
-/** Seats the router and applies the stored visualizer preference; after `router.start()`. */
-export function installPrefs(target: UIRouter): void {
+/** Seats the router and applies the stored devtools preference; before the boot, so the panel records the first transition. */
+export async function installPrefs(target: UIRouter): Promise<void> {
   router = target;
-  // the artifact is one offline file with no origin to serve the visualizer's icons
-  if (!ARTIFACT) void applyVisualizer(readPref('visualizer').on);
+  // the artifact is one offline file and carries neither the panel nor the spans
+  if (!ARTIFACT) await applyDevtools(readPref('devtools').on);
 }

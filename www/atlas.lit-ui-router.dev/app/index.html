@@ -835,17 +835,6 @@
           color: var(--ink);
         }
       }
-      /* The visualizer's panes are light panels that set no text colour of their own. */
-      #uirTransitionVisualizer,
-      #uirTranVis_modal {
-        color: oklch(30.3% 0.01 151.5);
-      }
-      @media (max-width: 640px) {
-        #uirStateVisualizer,
-        #uirTransitionVisualizer {
-          display: none !important;
-        }
-      }
       @media (max-width: 900px) {
         .util {
           position: static;
@@ -1720,8 +1709,7 @@
         .plate-data,
         .plate-verdict,
         .route-status,
-        #uirStateVisualizer,
-        #uirTransitionVisualizer {
+        ui-router-devtools {
           display: none !important;
         }
       }

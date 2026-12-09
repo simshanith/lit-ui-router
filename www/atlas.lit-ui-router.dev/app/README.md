@@ -139,17 +139,24 @@ prerender's lines, each retired standalone url → its bare plate, and `/app/*` 
 
 ## Spans
 
-The router reports each transition as an OpenTelemetry span through
-[`ui-router-otel`](https://npmx.dev/package/ui-router-otel) when the page names an OTLP/HTTP
-receiver. `src/telemetry.ts` reads `globalThis.__OTLP_TRACES__` (`{ endpoint, headers? }`) before
-the boot; with a receiver named it loads `src/telemetry-otlp.ts` as its own chunk, which holds the
-plugin, the tracer provider and the exporter, and the spans carry `service.name` `altitude-atlas`.
-A page that names none loads nothing, and the artifact build never does.
+The router reports each transition as an OpenTelemetry span, with a child span per phase and per
+resolve, through [`ui-router-otel`](https://npmx.dev/package/ui-router-otel). Two things ask for
+them, and a page with neither loads nothing; the artifact build never does.
+
+- **The DEVTOOLS switch** in PREFS (`src/prefs.ts`; `?feature-enable-devtools=true` forces it)
+  loads [`ui-router-devtools`](https://npmx.dev/package/ui-router-devtools) and its `lit-ui-router`
+  view locator as one chunk and `src/telemetry-spans.ts` as another, which holds the plugin and a
+  tracer provider whose `DevtoolsSpanProcessor` feeds the panel's Timeline. Stored on, both attach
+  before the boot, so the panel holds the first transition.
+- **An OTLP/HTTP receiver** named in `globalThis.__OTLP_TRACES__` (`{ endpoint, headers? }`),
+  which `src/telemetry.ts` reads before the boot: `src/telemetry-otlp.ts` adds a batching exporter
+  to the same provider, and the spans carry `service.name` `altitude-atlas`.
 
 `generator/stage-site.mjs` writes that global onto every staged page from
 `VITE_OTLP_TRACES_ENDPOINT` and `VITE_OTLP_TRACES_HEADERS` (`name=value` pairs joined by commas),
 so the receiver's header is readable in the page source: give it an ingest-only key. A span
-carries the `num`, `focus` and `build` params and no error message.
+carries the `num`, `focus` and `build` params, and an error message only while no receiver is
+named.
 
 ## Base vs experimental
 
@@ -278,8 +285,8 @@ and each constraint is a line in the build:
   `atlas.about` only, and any other url is replaced by the gallery's, so `#/builds` or
   `#/sheet/7` lands on `#/`. `goHref`, `goClass` and `goCurrent` in `src/views.ts` write a link
   to any other page: the router's link and marks on the site, the live site's url here.
-  `vite.config.ts` resolves `@google/model-viewer`, `cytoscape` and `@uirouter/visualizer` to an
-  empty module, since only pages on the live site load them.
+  `vite.config.ts` resolves `@google/model-viewer`, `cytoscape`, the `ui-router-devtools` entries
+  and the two span modules to an empty module, since only pages on the live site load them.
 - **The host owns the document skeleton.** The published file must carry no
   `<!DOCTYPE>`/`<html>`/`<head>`/`<body>` of its own, and only its first 8KB is scanned for
   `<title>`, so `artifact.ts` strips the wrapper and moves the title to byte 0.

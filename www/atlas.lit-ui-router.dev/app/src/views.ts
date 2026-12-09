@@ -61,7 +61,7 @@ import type { BricksScene } from './generated/bricks-init.js';
 import { initBuilds } from './generated/builds-init.js';
 import type { BuildsScene } from './generated/builds-init.js';
 import { ARTIFACT } from './mode.ts';
-import { readPref, setTrace, setVisualizer } from './prefs.ts';
+import { readPref, setDevtools, setTrace } from './prefs.ts';
 import type { PrefName, PrefState } from './prefs.ts';
 import { href, SITE } from './routes.ts';
 import { titleFor } from './titles.ts';
@@ -490,18 +490,18 @@ customElements.define('atlas-copy-link', AtlasCopyLink);
 export class AtlasPrefs extends LightDomHydrating(LitElement) {
   static override properties = {
     open: { state: true },
-    visualizer: { state: true },
+    devtools: { state: true },
     trace: { state: true },
   };
 
   declare open: boolean;
-  declare visualizer: PrefState;
+  declare devtools: PrefState;
   declare trace: PrefState;
 
   constructor() {
     super();
     this.open = false;
-    this.visualizer = { on: false, forced: false };
+    this.devtools = { on: false, forced: false };
     this.trace = { on: false, forced: false };
   }
 
@@ -509,7 +509,7 @@ export class AtlasPrefs extends LightDomHydrating(LitElement) {
   override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
     if (isServer || this.hasUpdated) return;
-    this.visualizer = readPref('visualizer');
+    this.devtools = readPref('devtools');
     this.trace = readPref('trace');
   }
 
@@ -539,9 +539,9 @@ export class AtlasPrefs extends LightDomHydrating(LitElement) {
   }
 
   #flip(name: PrefName, on: boolean): void {
-    if (name === 'visualizer') {
-      this.visualizer = { on, forced: false };
-      void setVisualizer(on);
+    if (name === 'devtools') {
+      this.devtools = { on, forced: false };
+      void setDevtools(on);
     } else {
       this.trace = { on, forced: false };
       setTrace(on);
@@ -589,9 +589,9 @@ export class AtlasPrefs extends LightDomHydrating(LitElement) {
               ${ARTIFACT
                 ? nothing
                 : this.#row(
-                    'visualizer',
-                    'VISUALIZER',
-                    'the state tree and transition log, drawn over the page',
+                    'devtools',
+                    'DEVTOOLS',
+                    'the state map, the views and a timeline of each transition, in a panel over the page',
                   )}
               ${this.#row('trace', 'TRACE', 'transition, resolve, view config and ui-view logging in the console')}
             </div>
