@@ -16,7 +16,8 @@ import { TargetState } from '../src/runtime-target-state.ts';
 // The async transition pipeline (#2636 R2b) each engine runs without views,
 // resolves or url sync: TransitionService, Transition, the globals and the
 // StateService slice that follows redirects. The oracle is core with the
-// built-in hooks for those subsystems deregistered, so both engines run the
+// built-in hooks for those subsystems deregistered, synchronous no-ops in the
+// resolve hooks' slots and the runtime's dispose, so both engines run the
 // same built-ins and take the same microtasks per step.
 
 export type PipelineParams = Readonly<Record<string, unknown>>;
@@ -231,29 +232,71 @@ const OUT_OF_SCOPE_HOOKS = [
   'lazyLoad',
 ];
 
-export const oraclePipeline = (): PipelineKit => {
+// Core's RESOLVE_HOOK_PRIORITY: the runtime holds the resolve hooks' slots with no-ops.
+const RESOLVE_PRIORITY = 1000;
+
+interface CoreRegisteredHook {
+  _deregistered: boolean;
+}
+
+const coreRouter = () => {
   const router = new CoreRouter();
   router.plugin(servicesPlugin);
   router.plugin(serverLocationPlugin);
 
-  // SAFETY: core keeps each built-in's deregister function on this internal field.
-  const { _deregisterHookFns: builtIns } =
-    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core types the field's functions as bare `Function`
-    router.transitionService as unknown as {
+  return router;
+};
+
+const coreKit = (router: CoreRouter): PipelineKit => ({
+  // SAFETY: core's surface is this slice; its any-typed params and results widen it.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's class and the slice share no declared type
+  router: router as unknown as PipelineRouter,
+  Rejection: CoreRejection,
+  RejectType: CoreRejectType,
+  TargetState: CoreTargetState,
+});
+
+export const oraclePipeline = (): PipelineKit => {
+  const router = coreRouter();
+  const { transitionService } = router;
+
+  // SAFETY: core keeps each built-in's deregister function, and each event's hooks, on these internal fields.
+  const { _deregisterHookFns: builtIns, _registeredHooks: registered } =
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core types the fields' functions as bare `Function`
+    transitionService as unknown as {
       _deregisterHookFns: Record<string, () => void>;
+      _registeredHooks: Record<string, CoreRegisteredHook[]>;
     };
 
   for (const name of OUT_OF_SCOPE_HOOKS) builtIns[name]();
 
-  return {
-    // SAFETY: core's surface is this slice; its any-typed params and results widen it.
-    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's class and the slice share no declared type
-    router: router as unknown as PipelineRouter,
-    Rejection: CoreRejection,
-    RejectType: CoreRejectType,
-    TargetState: CoreTargetState,
+  const noop = () => undefined;
+  const resolveSlot = { priority: RESOLVE_PRIORITY };
+  transitionService.onStart({}, noop, resolveSlot);
+  transitionService.onEnter({ entering: () => true }, noop, resolveSlot);
+  transitionService.onFinish({}, noop, resolveSlot);
+
+  const kept = new Set(
+    Object.entries(registered).flatMap(([event, hooks]) =>
+      event === 'onCreate' ? [] : hooks,
+    ),
+  );
+
+  // Core's dispose drops every other hook; the oracle drops the runtime's set, all but the built-ins after CREATE.
+  transitionService.dispose = () => {
+    for (const hooks of Object.values(registered))
+      for (const hook of [...hooks])
+        if (!kept.has(hook)) {
+          hook._deregistered = true;
+          hooks.splice(hooks.indexOf(hook), 1);
+        }
   };
+
+  return coreKit(router);
 };
+
+/** Core with every built-in and its own dispose: the stock-core cases check outcomes against it. */
+export const stockPipeline = (): PipelineKit => coreKit(coreRouter());
 
 export const runtimePipeline = (): PipelineKit => ({
   // SAFETY: the runtime's surface is this slice; its hook results are typed narrower.

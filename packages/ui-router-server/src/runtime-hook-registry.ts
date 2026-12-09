@@ -361,6 +361,13 @@ export class RegisteredHook<T = unknown> {
   }
 }
 
+/** A registration method: the hook's deregister function back. */
+export type HookRegistration<T, F> = (
+  criteria: HookMatchCriteria<T>,
+  callback: F,
+  options?: HookRegOptions,
+) => () => void;
+
 /** Anything with core's `getHooks`: a service's registry, or a transition's own. */
 export interface HookSource<T = unknown> {
   getHooks(name: HookEventName): readonly RegisteredHook<T>[];
@@ -425,80 +432,68 @@ export class TransitionHookRegistry<T = unknown> implements HookSource<T> {
     EVENT_TYPES.map(({ name }) => [name, []]),
   );
 
-  onBefore(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onBefore', criteria, callback, options);
-  }
+  // Bound per instance, as core's makeEvent: `const { onStart } = trans` works.
+  readonly onBefore: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onBefore', criteria, callback, options);
 
-  onStart(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onStart', criteria, callback, options);
-  }
+  readonly onStart: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onStart', criteria, callback, options);
 
-  onExit(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionStateHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onExit', criteria, callback, options);
-  }
+  readonly onExit: HookRegistration<T, TransitionStateHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onExit', criteria, callback, options);
 
-  onRetain(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionStateHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onRetain', criteria, callback, options);
-  }
+  readonly onRetain: HookRegistration<T, TransitionStateHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onRetain', criteria, callback, options);
 
-  onEnter(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionStateHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onEnter', criteria, callback, options);
-  }
+  readonly onEnter: HookRegistration<T, TransitionStateHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onEnter', criteria, callback, options);
 
-  onFinish(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onFinish', criteria, callback, options);
-  }
+  readonly onFinish: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onFinish', criteria, callback, options);
 
-  onSuccess(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onSuccess', criteria, callback, options);
-  }
+  readonly onSuccess: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onSuccess', criteria, callback, options);
 
-  onError(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onError', criteria, callback, options);
-  }
+  readonly onError: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onError', criteria, callback, options);
 
   /** The event's registered hooks in registration order: the live list, as core's. */
   getHooks(name: HookEventName): RegisteredHook<T>[] {
     return this.#hooks.get(name)!;
   }
 
-  /** @internal Deregisters every hook. */
-  protected _deregisterAll(): void {
-    // Core's forEach-and-splice skips every other hook; this deregisters them all.
-    for (const hooks of this.#hooks.values())
-      for (const hook of hooks.splice(0)) hook._deregistered = true;
+  /** @internal Every registered hook, event by event. */
+  protected _allHooks(): RegisteredHook<T>[] {
+    return [...this.#hooks.values()].flat();
+  }
+
+  /** @internal Deregisters every hook but the kept ones. */
+  protected _deregisterAll(kept: ReadonlySet<RegisteredHook<T>>): void {
+    for (const hook of this._allHooks()) if (!kept.has(hook)) hook.deregister();
   }
 
   /** @internal */
@@ -541,16 +536,14 @@ export class HookRegistry<T = unknown> extends TransitionHookRegistry<T> {
   };
 
   /** @internal Runs while a transition is constructed; plugins only. */
-  onCreate(
-    criteria: HookMatchCriteria<T>,
-    callback: TransitionHookFn<T>,
-    options?: HookRegOptions,
-  ): () => void {
-    return this._register('onCreate', criteria, callback, options);
-  }
+  readonly onCreate: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onCreate', criteria, callback, options);
 
   /** Deregisters every hook. */
   dispose(): void {
-    this._deregisterAll();
+    this._deregisterAll(new Set());
   }
 }

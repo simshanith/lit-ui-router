@@ -18,7 +18,6 @@ import type {
   HookMatchCriterion,
   PathTypeName,
 } from './runtime-hook-registry.ts';
-import type { UIRouterGlobals } from './runtime-globals.ts';
 import { Param, parametersOf } from './runtime-params.ts';
 import {
   buildToPath,
@@ -29,11 +28,7 @@ import {
 import type { Path, PathNode, TreeChanges } from './runtime-path.ts';
 import { defer, silenceUncaught, when } from './runtime-promise.ts';
 import { Rejection, stringify } from './runtime-rejection.ts';
-import type {
-  StateDeclaration,
-  StateObject,
-  StateRegistry,
-} from './runtime-state-tree.ts';
+import type { StateDeclaration, StateObject } from './runtime-state-tree.ts';
 import type {
   RawParams,
   TargetState,
@@ -43,19 +38,7 @@ import {
   buildHooksForPhase,
   TransitionHook,
 } from './runtime-transition-hook.ts';
-import type { TransitionService } from './runtime-transition-service.ts';
-
-/** The router slice a transition reads: core's `UIRouter`. */
-export interface TransitionRouter {
-  readonly $id: number;
-  readonly _disposed: boolean;
-  readonly globals: UIRouterGlobals;
-  readonly stateRegistry: StateRegistry;
-  readonly transitionService: TransitionService;
-  readonly stateService: {
-    defaultErrorHandler(): (error: unknown) => void;
-  };
-}
+import type { UIRouter } from './runtime-router.ts';
 
 /** A transition's options, with core's `current` and `redirectedFrom` typed. */
 export interface TransitionRunOptions extends Omit<
@@ -82,7 +65,7 @@ const selves = (path: Path) => path.map(({ state }) => state.self);
 /** One transition from a path to a target state: core's `Transition`. */
 export class Transition extends TransitionHookRegistry<Transition> {
   readonly $id: number;
-  readonly router: TransitionRouter;
+  readonly router: UIRouter;
   /** Settles with the target's declaration, or rejects with why the transition failed. */
   readonly promise: Promise<StateDeclaration>;
   /** Set once the transition settles: true on success. */
@@ -96,11 +79,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
   #error: unknown;
 
   /** Throws for an invalid target, and rethrows an `onCreate` hook's throw. */
-  constructor(
-    fromPath: Path,
-    targetState: TargetState,
-    router: TransitionRouter,
-  ) {
+  constructor(fromPath: Path, targetState: TargetState, router: UIRouter) {
     super();
     this.promise = this.#deferred.promise;
     this.router = router;

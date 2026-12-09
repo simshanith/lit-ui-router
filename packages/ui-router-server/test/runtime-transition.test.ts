@@ -15,6 +15,7 @@ import { Rejection, RejectType } from '../src/runtime-rejection.ts';
 import { UIRouter } from '../src/runtime-router.ts';
 import type { StateDeclaration } from '../src/runtime-state-tree.ts';
 import { TransitionHook } from '../src/runtime-transition-hook.ts';
+import type { Transition } from '../src/runtime-transition.ts';
 import { defaultTransOpts } from '../src/runtime-transition-service.ts';
 import { drain } from './engine-pipeline.ts';
 import { stubDev } from './import-meta-env.ts';
@@ -43,6 +44,32 @@ const STATES: StateDeclaration[] = [
   } as StateDeclaration,
   // SAFETY: as above, for the state-wide dynamic default.
   { name: 'dyn', url: '/dyn/:d', dynamic: true } as StateDeclaration,
+  // Core's isDefined: null is set, and an own undefined key clears the state's default.
+  // SAFETY: as above.
+  {
+    name: 'defined',
+    url: '/defined/:d?q',
+    dynamic: true,
+    params: {
+      d: { dynamic: null },
+      q: { dynamic: undefined },
+      unset: { value: 1, inherit: null },
+      off: { value: 1, inherit: undefined, dynamic: false },
+    },
+  } as StateDeclaration,
+  // SAFETY: as above, with a null state-wide default.
+  {
+    name: 'nulled',
+    url: '/nulled?q',
+    dynamic: null,
+    reloadOnSearch: false,
+  } as StateDeclaration, // SAFETY: as above, with a false one.
+  {
+    name: 'falsed',
+    url: '/falsed?q',
+    dynamic: false,
+    reloadOnSearch: false,
+  } as StateDeclaration,
 ];
 
 const LOCATIONS = { path: 0, search: 1, config: 2 } as const;
@@ -257,15 +284,19 @@ describe('runtime params', () => {
     ],
     ['an unknown type', { u: { type: 'nope' } }, "Unknown type 'nope' for 'u'"],
   ] as const)
-    it(`reject ${label}`, () => {
+    it(`reject ${label} at register, leaving the state unregistered`, () => {
       const router = new UIRouter();
-      // SAFETY: deliberately unsupported declarations the runtime must reject.
-      router.stateRegistry.register({ name: 'x', params } as StateDeclaration);
 
       assert.throws(
-        () => parametersOf(router.stateRegistry.matcher.find('x')!),
+        // SAFETY: deliberately unsupported declarations the runtime must reject.
+        () =>
+          router.stateRegistry.register({
+            name: 'x',
+            params,
+          } as StateDeclaration),
         { message: new RegExp(message.replaceAll(/[()[\]]/g, '\\$&')) },
       );
+      assert.equal(router.stateRegistry.get('x'), null);
     });
 });
 
@@ -352,6 +383,27 @@ describe('runtime router', () => {
     }
   });
 
+  it("binds each registration method, and types a transition's router as the runtime's", async () => {
+    const router = new UIRouter();
+    const ran: string[] = [];
+
+    for (const name of ['a', 'b', 'c']) router.stateRegistry.register({ name });
+
+    const { onBefore } = router.transitionService;
+
+    onBefore({ to: 'a' }, (trans) => {
+      const { onFinish } = trans;
+      onFinish({}, () => void ran.push('a onFinish'));
+    });
+
+    // A hook reaches the state service through the transition (#349).
+    onBefore({ to: 'c' }, (trans) => trans.router.stateService.target('b'));
+
+    assert.equal((await router.stateService.transitionTo('a')).name, 'a');
+    assert.equal((await router.stateService.transitionTo('c')).name, 'b');
+    assert.deepEqual(ran, ['a onFinish']);
+  });
+
   it('chains hooks from a resolved promise when none is given', async () => {
     assert.equal(await TransitionHook.chain([]), undefined);
   });
@@ -381,27 +433,30 @@ describe('runtime router', () => {
   });
 
   // Core's constructor leaves the onCreate chain's rejection unhandled here.
-  it('leaves no unhandled rejection when an onCreate hook aborts', async () => {
-    const router = new UIRouter();
-    router.stateRegistry.register({ name: 'a', url: '/a' });
-    const unhandled: unknown[] = [];
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- node reports any rejection reason
-    const listener = (reason: unknown) => unhandled.push(reason);
-    process.on('unhandledRejection', listener);
+  for (const [label, hook] of [
+    ['aborts', (trans: Transition) => trans.abort()],
+    ['disposes the router', (trans: Transition) => trans.router.dispose()],
+  ] as const)
+    it(`leaves no unhandled rejection when an onCreate hook ${label}`, async () => {
+      const router = new UIRouter();
+      router.stateRegistry.register({ name: 'a', url: '/a' });
+      const unhandled: unknown[] = [];
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- node reports any rejection reason
+      const listener = (reason: unknown) => unhandled.push(reason);
+      process.on('unhandledRejection', listener);
 
-    try {
-      router.transitionService.onCreate({}, (trans) => trans.abort(), {
-        priority: 1,
-      });
+      try {
+        // Before the globals hook, whose not-current rejection core leaves unhandled.
+        router.transitionService.onCreate({}, hook, { priority: 1 });
 
-      await assert.rejects(
-        router.stateService.transitionTo('a'),
-        (rejection: Rejection) => rejection.type === RejectType.ABORTED,
-      );
-      await drain();
-      assert.deepEqual(unhandled, []);
-    } finally {
-      process.off('unhandledRejection', listener);
-    }
-  });
+        await assert.rejects(
+          router.stateService.transitionTo('a'),
+          (rejection: Rejection) => rejection.type === RejectType.ABORTED,
+        );
+        await drain();
+        assert.deepEqual(unhandled, []);
+      } finally {
+        process.off('unhandledRejection', listener);
+      }
+    });
 });

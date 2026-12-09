@@ -112,15 +112,22 @@ export class StateRegistry {
   readonly #parents = new Map<StateObject, string>();
   readonly #listeners: StatesChangedListener[] = [];
   readonly #root: StateObject;
+  readonly #decorate: (state: StateObject) => void;
 
   /** Core's `stateRegistry.matcher`. */
   readonly matcher: StateMatcher = {
     find: (stateOrName, base) => this.#find(stateOrName, base),
   };
 
-  constructor() {
+  /**
+   * `decorate` runs on each state as it registers, the root's first; a throw
+   * leaves the state unregistered, as a throw from core's state builder does.
+   */
+  constructor(decorate: (state: StateObject) => void = () => undefined) {
+    this.#decorate = decorate;
     this.#root = this.#create({ name: '', url: '^', abstract: true }, '');
     this.#build(this.#root, null);
+    decorate(this.#root);
     this.#states[''] = this.#root;
   }
 
@@ -268,6 +275,7 @@ export class StateRegistry {
         this.#queue.splice(this.#queue.indexOf(state), 1);
         this.#parents.delete(state);
         this.#build(state, parent);
+        this.#decorate(state);
         this.#states[state.name] = state;
         registered.push(state);
         progress = true;

@@ -33,7 +33,7 @@ export interface ParamsDeclaration {
   /** Per param: a declaration object, or a shorthand default value. */
   params?: RawParams;
   /** The default `dynamic` for the state's params. */
-  dynamic?: boolean;
+  dynamic?: boolean | null;
   /** `false` makes the state's search params dynamic. */
   reloadOnSearch?: boolean;
 }
@@ -42,8 +42,8 @@ interface Declaration {
   value?: unknown;
   type?: string | StateParamType;
   array?: unknown;
-  dynamic?: boolean;
-  inherit?: boolean;
+  dynamic?: boolean | null;
+  inherit?: boolean | null;
   replace?: unknown;
 }
 
@@ -205,16 +205,29 @@ export class Param {
     this.location = location;
     this.isOptional = compiled.isOptional;
 
-    const ownerDynamic =
-      owner.dynamic ??
-      (owner.reloadOnSearch === false && location === 'search'
-        ? true
-        : undefined);
+    // Core's isDefined counts null as set; its find keeps looking past a falsy match.
+    let ownerDynamic: boolean | null | undefined;
 
-    this.dynamic = Boolean(
-      declaration.dynamic ?? ownerDynamic ?? this.type.dynamic,
-    );
-    this.inherit = declaration.inherit ?? this.type.inherit ?? true;
+    for (const value of [
+      owner.dynamic,
+      owner.reloadOnSearch === false && location === 'search'
+        ? true
+        : undefined,
+    ])
+      if (!ownerDynamic && value !== undefined) ownerDynamic = value;
+
+    // The declaration's own key, even undefined, replaces the owner's default.
+    const dynamic = Object.hasOwn(declaration, 'dynamic')
+      ? declaration.dynamic
+      : ownerDynamic;
+
+    this.dynamic =
+      dynamic === undefined ? Boolean(this.type.dynamic) : Boolean(dynamic);
+
+    this.inherit =
+      declaration.inherit === undefined
+        ? (this.type.inherit ?? true)
+        : Boolean(declaration.inherit);
   }
 
   /** The params whose values differ between the two sets. */
@@ -315,6 +328,7 @@ const configParam = (id: string, config: Declaration): CompiledParam => {
   };
 };
 
+// TODO(R3): compile through the router's urlService config, so its config.type() registrations apply.
 const compiler = urlMatcherFactory();
 
 const owned = new WeakMap<StateObject, readonly Param[]>();
@@ -358,20 +372,22 @@ const ownParams = (state: StateObject): readonly Param[] => {
   return params;
 };
 
+/** Compiles the state's own params as it registers, so a bad config throws there, as core's state builder does. */
+export const buildParams = (state: StateObject): void => {
+  owned.set(state, ownParams(state));
+};
+
 /**
  * Core's `StateObject.parameters()`: the state's own params, after its
- * ancestors' when `inherit` (the default) is set.
+ * ancestors' when `inherit` (the default) is set. The state must have
+ * registered through a router's registry, which builds them.
  */
 export const parametersOf = (
   state: StateObject,
   { inherit = true }: { inherit?: boolean } = {},
 ): readonly Param[] => {
-  let own = owned.get(state);
-
-  if (!own) {
-    own = ownParams(state);
-    owned.set(state, own);
-  }
+  // SAFETY: the router's registry runs buildParams on every state, the root included, before it is found.
+  const own = owned.get(state)!;
 
   if (!inherit || !state.parent) return own;
 

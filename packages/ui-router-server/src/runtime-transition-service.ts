@@ -2,25 +2,24 @@
  * Core's `TransitionService` for the modular runtime (#2636): the global
  * hook registry, `create()`, and core's built-in hooks that need no views,
  * resolves or url sync, registered in core's order at core's priorities so
- * user hooks interleave with them exactly as they do in core.
+ * user hooks interleave with them exactly as they do in core. No-ops hold
+ * the resolve hooks' slots, so the not-current checks run where they do in
+ * core.
  *
  * @internal
  * @module
  */
 
 import { HookRegistry } from './runtime-hook-registry.ts';
-import type { HookResult } from './runtime-hook-registry.ts';
+import type { HookResult, RegisteredHook } from './runtime-hook-registry.ts';
 import type { Path } from './runtime-path.ts';
 import { when } from './runtime-promise.ts';
 import { Rejection } from './runtime-rejection.ts';
 import type { StateDeclaration, StateOrName } from './runtime-state-tree.ts';
 import { TargetState } from './runtime-target-state.ts';
 import type { RawParams } from './runtime-target-state.ts';
+import type { UIRouter } from './runtime-router.ts';
 import { Transition } from './runtime-transition.ts';
-import type {
-  TransitionRouter,
-  TransitionRunOptions,
-} from './runtime-transition.ts';
 
 /** What a state's `redirectTo` gives: a target, a state name, or a state and params. */
 export type RedirectToResult =
@@ -47,17 +46,6 @@ export interface TransitionStateDeclaration extends StateDeclaration {
   onEnter?: StateHookFn;
   onExit?: StateHookFn;
   onRetain?: StateHookFn;
-}
-
-/** The router slice the service reads: a transition's, plus `stateService.target`. */
-export interface TransitionServiceRouter extends TransitionRouter {
-  readonly stateService: TransitionRouter['stateService'] & {
-    target(
-      identifier: StateOrName,
-      params?: RawParams,
-      options?: TransitionRunOptions,
-    ): TargetState;
-  };
 }
 
 /** Core's `defaultTransOpts`: what `transitionTo` fills in. */
@@ -97,10 +85,7 @@ const invalidHook = (trans: Transition): HookResult => {
   return undefined;
 };
 
-const redirectToHook = (
-  trans: Transition,
-  router: TransitionServiceRouter,
-): HookResult => {
+const redirectToHook = (trans: Transition, router: UIRouter): HookResult => {
   const redirect = declared(trans.to()).redirectTo;
   const { stateService } = router;
 
@@ -171,19 +156,26 @@ const updateGlobals = (trans: Transition): HookResult => {
   return undefined;
 };
 
+// Core's RESOLVE_HOOK_PRIORITY.
+const RESOLVE_PRIORITY = 1000;
+
+// Holds a resolve hook's slot until resolves land (Milestone 2).
+const noop = (): HookResult => undefined;
+
 /** The global transition hooks and the transition factory: core's `TransitionService`. */
 export class TransitionService extends HookRegistry<Transition> {
   /** @internal The next transition's `$id`. */
   _transitionCount = 0;
   /** @internal Each built-in hook's deregister function, by core's name. */
   readonly _deregisterHookFns: Readonly<Record<string, () => void>>;
-  readonly #router: TransitionServiceRouter;
+  readonly #router: UIRouter;
+  readonly #builtIns: ReadonlySet<RegisteredHook<Transition>>;
 
-  constructor(router: TransitionServiceRouter) {
+  constructor(router: UIRouter) {
     super();
     this.#router = router;
 
-    // Core's _registerCoreTransitionHooks order, minus the resolve, view, url and lazyLoad hooks.
+    // Core's _registerCoreTransitionHooks order, minus the view, url and lazyLoad hooks.
     this._deregisterHookFns = {
       ignored: this.onBefore({}, ignoredHook, { priority: -9999 }),
       invalid: this.onBefore({}, invalidHook, { priority: -10000 }),
@@ -203,8 +195,27 @@ export class TransitionService extends HookRegistry<Transition> {
         { entering: hasStateHook('onEnter') },
         stateHook('onEnter'),
       ),
+      eagerResolve: this.onStart({}, noop, { priority: RESOLVE_PRIORITY }),
+      lazyResolve: this.onEnter({ entering: () => true }, noop, {
+        priority: RESOLVE_PRIORITY,
+      }),
+      resolveAll: this.onFinish({}, noop, { priority: RESOLVE_PRIORITY }),
       updateGlobals: this.onCreate({}, updateGlobals),
     };
+    // The globals hook goes with the rest: live, it would reject a later CREATE phase with no handler.
+    const creating = new Set(this.getHooks('onCreate'));
+    this.#builtIns = new Set(
+      this._allHooks().filter((hook) => !creating.has(hook)),
+    );
+  }
+
+  /**
+   * Deregisters every hook but the built-ins after CREATE: their not-current
+   * checks then reject a disposed router's transitions ABORTED, as the
+   * built-ins core's dispose leaves registered do.
+   */
+  override dispose(): void {
+    this._deregisterAll(this.#builtIns);
   }
 
   /**

@@ -12,6 +12,7 @@
 import { devGate } from '#dev-gate';
 
 import { UIRouterGlobals } from './runtime-globals.ts';
+import { buildParams } from './runtime-params.ts';
 import { PathNode } from './runtime-path.ts';
 import type { Path } from './runtime-path.ts';
 import { rejectWith, silenceUncaught, when } from './runtime-promise.ts';
@@ -92,7 +93,10 @@ export class StateService {
     return this.#router.globals.$current;
   }
 
-  /** Sets the handler for transitions that fail other than SUPERSEDED or IGNORED, and returns it. */
+  /**
+   * Sets, and returns, the handler `transitionTo` passes a failure to: every
+   * one but IGNORED, ABORTED and a redirect, so a plain SUPERSEDED reaches it.
+   */
   defaultErrorHandler(handler?: ErrorHandler): ErrorHandler {
     return (this.#defaultErrorHandler = handler || this.#defaultErrorHandler);
   }
@@ -213,7 +217,7 @@ export class UIRouter {
   /** @internal Set by `dispose()`; hooks still queued reject ABORTED. */
   _disposed = false;
   readonly globals: UIRouterGlobals = new UIRouterGlobals();
-  readonly stateRegistry: StateRegistry = new StateRegistry();
+  readonly stateRegistry: StateRegistry = new StateRegistry(buildParams);
   readonly transitionService: TransitionService = new TransitionService(this);
   readonly stateService: StateService = new StateService(this);
 

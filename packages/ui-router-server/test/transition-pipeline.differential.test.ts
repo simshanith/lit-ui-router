@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { drain, recordPipeline, ticks } from './engine-pipeline.ts';
+import {
+  drain,
+  recordPipeline,
+  stockPipeline,
+  ticks,
+} from './engine-pipeline.ts';
 import type {
   PipelineEvent,
   PipelineKit,
+  PipelineRouter,
   PipelineState,
   PipelineTrace,
   PipelineTransition,
@@ -263,13 +269,13 @@ const FAMILIES: Record<string, Recorded> = {
       '#1 onBefore (root)->a.b',
       '#2 onBefore (root)->a.c',
       '#2 onStart (root)->a.c',
+      '#2 onSuccess (root)->a.c',
       '#0 onError (root)->a.b SUPERSEDED by #2',
+      'to a.c resolved a.c',
       'defaultErrorHandler SUPERSEDED by #2',
       '#1 onError (root)->a.b SUPERSEDED by #2',
       'defaultErrorHandler SUPERSEDED by #2',
-      '#2 onSuccess (root)->a.c',
       'to a.b rejected SUPERSEDED by #2',
-      'to a.c resolved a.c',
       'to a.b again rejected SUPERSEDED by #2',
     ],
     globals: {
@@ -360,13 +366,13 @@ const FAMILIES: Record<string, Recorded> = {
       '#1 onBefore (root)->a.b',
       '#2 onBefore (root)->a.c',
       '#2 onStart (root)->a.c',
+      '#2 onSuccess (root)->a.c',
       '#0 onError (root)->a.b SUPERSEDED by #2',
+      'to a.c resolved a.c',
       'defaultErrorHandler SUPERSEDED by #2',
       '#1 onError (root)->a.b SUPERSEDED by #2',
       'defaultErrorHandler SUPERSEDED by #2',
-      '#2 onSuccess (root)->a.c',
       'to a.b rejected SUPERSEDED by #2',
-      'to a.c resolved a.c',
       'to a.b again rejected SUPERSEDED by #2',
     ],
     globals: {
@@ -1231,8 +1237,8 @@ const cases: PipelineCase[] = [
         '#2 onRetain (root)',
         '#2 onRetain a',
         '#2 onEnter a.c',
-        '#2 onFinish a.b->a.c',
         '#3 onError a.b->a.c IGNORED',
+        '#2 onFinish a.b->a.c',
         'to a.c again resolved a.b',
         '#2 onSuccess a.b->a.c',
         'to a.c resolved a.c',
@@ -1704,6 +1710,159 @@ const cases: PipelineCase[] = [
       },
     },
   },
+  {
+    label:
+      'with no RUN hook, a newer transition still supersedes one in flight',
+    events: ['onSuccess', 'onError'],
+    async run({ router }, trace) {
+      const { stateService } = router;
+      const first = stateService.transitionTo('a.b');
+      const second = stateService.transitionTo('a.c');
+      await trace.outcome('to a.b', first);
+      await trace.outcome('to a.c', second);
+    },
+    expected: {
+      events: [
+        '#1 onSuccess (root)->a.c',
+        '#0 onError (root)->a.b SUPERSEDED by #1',
+        'defaultErrorHandler SUPERSEDED by #1',
+        'to a.b rejected SUPERSEDED by #1',
+        'to a.c resolved a.c',
+      ],
+      globals: {
+        current: 'a.c',
+        $current: 'a.c',
+        params: '{"#":null}',
+        transition: 'null',
+        lastStartedTransitionId: 1,
+        successful: '#1',
+        history: '#1',
+      },
+    },
+  },
+  {
+    label:
+      'with no hooks at all, abort() right after transitionTo() still aborts',
+    events: [],
+    async run({ router }, trace) {
+      const pending = router.stateService.transitionTo('a.b');
+      pending.transition!.abort();
+      await trace.outcome('to a.b', pending);
+    },
+    expected: {
+      events: ['to a.b rejected ABORTED'],
+      globals: {
+        current: '(root)',
+        $current: '',
+        params: '{}',
+        transition: 'null',
+        lastStartedTransitionId: 0,
+        successful: 'undefined',
+        history: '#0',
+      },
+    },
+  },
+  {
+    label:
+      'dispose right after transitionTo, with a service RUN hook registered',
+    async run({ router }, trace) {
+      const { stateService, transitionService } = router;
+
+      transitionService.onStart({}, () => trace.log('user onStart ran'));
+      const pending = stateService.transitionTo('a.b');
+      router.dispose();
+      await trace.outcome('to a.b', pending);
+    },
+    expected: {
+      events: [
+        '#0 onBefore (root)->a.b',
+        'to a.b rejected ABORTED "UIRouter instance #N has been stopped (disposed)"',
+      ],
+      globals: {
+        current: '(root)',
+        $current: '',
+        params: '{}',
+        transition: 'null',
+        lastStartedTransitionId: 0,
+        successful: 'undefined',
+        history: 'undefined',
+      },
+    },
+  },
+  {
+    label: 'dispose from an onCreate hook, before the globals hook',
+    async run({ router }, trace) {
+      router.transitionService.onCreate({}, () => router.dispose(), {
+        priority: 1,
+      });
+      await trace.outcome('to a.b', router.stateService.transitionTo('a.b'));
+    },
+    expected: {
+      events: [
+        'to a.b rejected ABORTED "UIRouter instance #N has been stopped (disposed)"',
+      ],
+      globals: {
+        current: '(root)',
+        $current: '',
+        params: '{}',
+        transition: 'null',
+        lastStartedTransitionId: -1,
+        successful: 'undefined',
+        history: 'undefined',
+      },
+    },
+  },
+  {
+    label: 'create() before dispose(), run() after',
+    async run({ router }, trace) {
+      const { stateService, transitionService } = router;
+
+      const trans = transitionService.create(
+        stateService.getCurrentPath(),
+        stateService.target('a.b'),
+      );
+
+      router.dispose();
+      await trace.outcome('run', trans.run());
+    },
+    expected: {
+      events: [
+        'run rejected ABORTED "UIRouter instance #N has been stopped (disposed)"',
+      ],
+      globals: {
+        current: '(root)',
+        $current: '',
+        params: '{}',
+        transition: 'null',
+        lastStartedTransitionId: -1,
+        successful: 'undefined',
+        history: 'undefined',
+      },
+    },
+  },
+  {
+    label:
+      'dispose once the RUN hooks are done lets the transition resolve, without updating the globals',
+    events: [],
+    async run({ router }, trace) {
+      const pending = router.stateService.transitionTo('a.b');
+      await ticks(1);
+      router.dispose();
+      await trace.outcome('to a.b', pending);
+    },
+    expected: {
+      events: ['to a.b resolved a.b'],
+      globals: {
+        current: '(root)',
+        $current: '',
+        params: '{}',
+        transition: 'null',
+        lastStartedTransitionId: 0,
+        successful: 'undefined',
+        history: 'undefined',
+      },
+    },
+  },
 ];
 
 describe('transition pipeline: differential oracle (#2636 R2b)', () => {
@@ -1728,4 +1887,102 @@ describe('transition pipeline: differential oracle (#2636 R2b)', () => {
       }
     });
   }
+});
+
+interface StockCase {
+  label: string;
+  /** Starts the transitions whose outcomes are compared, in order. */
+  run(router: PipelineRouter): Promise<unknown>[];
+}
+
+// With every built-in on and core's own dispose, stock core always has a
+// RUN hook to notice an abort, a newer transition or a disposed router.
+const STOCK_CASES: StockCase[] = [
+  {
+    label: 'back-to-back transitions with no user hooks',
+    run: ({ stateService }) => [
+      stateService.transitionTo('a.b'),
+      stateService.transitionTo('a.c'),
+    ],
+  },
+  {
+    label: 'abort() right after transitionTo()',
+    run: ({ stateService }) => {
+      const pending = stateService.transitionTo('a.b');
+      pending.transition!.abort();
+
+      return [pending];
+    },
+  },
+  {
+    label: 'an async onStart false for a newer transition',
+    run: ({ stateService, transitionService }) => {
+      transitionService.onStart({ to: 'a.c' }, async () => {
+        await ticks(1);
+
+        return false;
+      });
+
+      return [
+        stateService.transitionTo('a.b'),
+        stateService.transitionTo('a.c'),
+      ];
+    },
+  },
+  {
+    label: 'dispose() right after transitionTo(), with a user onStart hook',
+    run: (router) => {
+      router.transitionService.onStart({}, () => undefined);
+      const pending = router.stateService.transitionTo('a.b');
+      router.dispose();
+
+      return [pending];
+    },
+  },
+  {
+    label: 'create() before dispose(), run() after',
+    run: (router) => {
+      const { stateService, transitionService } = router;
+
+      const trans = transitionService.create(
+        stateService.getCurrentPath(),
+        stateService.target('a.b'),
+      );
+
+      router.dispose();
+
+      return [trans.run()];
+    },
+  },
+];
+
+const outcomeOf = async (kit: PipelineKit, run: StockCase['run']) => {
+  const { router } = kit;
+
+  for (const state of STATES) router.stateRegistry.register({ ...state });
+
+  const trace = recordPipeline(kit, { events: [] });
+
+  for (const [index, promise] of run(router).entries())
+    await trace.outcome(`#${index}`, promise);
+
+  await drain();
+
+  return {
+    settled: trace.events.filter((line) => line.startsWith('#')),
+    current: router.globals.current.name,
+  };
+};
+
+describe('transition pipeline: outcomes against stock core (#2636 R2b)', () => {
+  for (const engine of ENGINES)
+    describe(engine.name, () => {
+      for (const { label, run } of STOCK_CASES)
+        it(label, gate(engine, ['pipeline']), async () => {
+          assert.deepEqual(
+            await outcomeOf(pipelineOf(engine), run),
+            await outcomeOf(stockPipeline(), run),
+          );
+        });
+    });
 });
