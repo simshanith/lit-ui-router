@@ -60,6 +60,14 @@ export class StateObject {
   }
 }
 
+/** Core's `StateMatcher`: `find` returns the registered state, not its declaration. */
+export interface StateMatcher {
+  find(
+    stateOrName: StateOrName | null | undefined,
+    base?: StateOrName,
+  ): StateObject | undefined;
+}
+
 const parentNameOf = (state: StateDeclaration, name: string): string => {
   const dotted = dottedParent(name);
   const { parent } = state;
@@ -97,6 +105,11 @@ export class StateRegistry {
   readonly #parents = new Map<StateObject, string>();
   readonly #listeners: StatesChangedListener[] = [];
   readonly #root: StateObject;
+
+  /** Core's `stateRegistry.matcher`. */
+  readonly matcher: StateMatcher = {
+    find: (stateOrName, base) => this.#find(stateOrName, base),
+  };
 
   constructor() {
     this.#root = this.#create({ name: '', url: '^', abstract: true }, '');
