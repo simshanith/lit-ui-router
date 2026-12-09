@@ -116,8 +116,8 @@ export interface RouteDeclaration {
 
 /**
  * A redirect target in state terms; the matcher tier formats it back into a
- * path. `S` is the state names it may target: a mount's names when its
- * routes are `as const`, `string` otherwise.
+ * path. `S` is the state names it may target: a mount's url-full,
+ * non-abstract names when its routes are `as const`, `string` otherwise.
  */
 export interface RedirectTarget<S extends string = string> {
   /** Name of the url-addressable state to redirect to. */

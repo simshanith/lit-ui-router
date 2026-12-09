@@ -7,12 +7,13 @@ import {
   mergeSearch,
   routesFromStates,
   routeTrie,
-  type DeclaredRedirects,
+  type DeclaredTargets,
   type ExclusiveMarkers,
   type MountConfig,
   type MountDiagnostic,
   type MountDiagnosticKind,
   type OtherwiseState,
+  type RedirectState,
   type RedirectRule,
   type ResponseState,
   type RouteDeclaration,
@@ -908,19 +909,35 @@ export const typedTargets = createServerRouter({
 export const otherwiseName: OtherwiseState<(typeof targetRoutes)[number]> =
   'notFound';
 
-export const declaredRedirects: DeclaredRedirects<
-  (typeof targetRoutes)[number]
+export const redirectName: RedirectState<(typeof targetRoutes)[number]> = 'old';
+
+export const declaredTargets: DeclaredTargets<
+  (typeof targetRoutes)[number],
+  'home',
+  'notFound'
 > = {};
 
-export const wrongTargets = createServerRouter({
+const hoistedTargets = {
+  '/': {
+    routes: [...targetRoutes],
+    redirects: [{ pattern: '/start', to: 'home' }],
+    otherwise: { state: 'notFound' },
+  },
+} satisfies Record<string, MountConfig>;
+
+export const hoistedRouter = createServerRouter({ mounts: hoistedTargets });
+
+export const wrongRule = createServerRouter({
   mounts: {
-    '/': {
-      routes: targetRoutes,
-      // @ts-expect-error a rule targets a state of its own mount
-      redirects: [{ pattern: '/start', to: 'hme' }],
-      // @ts-expect-error otherwise names a url-less state
-      otherwise: { state: 'home' },
-    },
+    // @ts-expect-error a rule targets a state of its own mount
+    '/': { routes: targetRoutes, redirects: [{ pattern: '/s', to: 'hme' }] },
+  },
+});
+
+export const wrongOtherwise = createServerRouter({
+  mounts: {
+    // @ts-expect-error otherwise names a url-less state
+    '/': { routes: targetRoutes, otherwise: { state: 'home' } },
   },
 });
 

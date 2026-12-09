@@ -1,11 +1,13 @@
-import { createServerRouter } from '../src/index.ts';
+import { createServerRouter, routesFromStates } from '../src/index.ts';
 import type {
-  DeclaredRedirects,
+  DeclaredTargets,
   MountConfig,
   OtherwiseState,
   RedirectRule,
+  RedirectState,
   RedirectTarget,
   RouteDeclaration,
+  ServerRouterDeclarations,
 } from '../src/index.ts';
 
 // Pure type-level: the `.types.ts` name keeps it out of the node --test glob; the compile is the assertion.
@@ -26,9 +28,51 @@ export const otherwiseState: Equal<OtherwiseState<Route>, 'notFound'> = true;
 
 export const looseOtherwiseState: Equal<OtherwiseState, string> = true;
 
-export const declared: Equal<DeclaredRedirects<Route>, unknown> = true;
+export const redirectState: Equal<
+  RedirectState<Route>,
+  'home' | 'old' | 'older'
+> = true;
 
-export const looseDeclared: Equal<DeclaredRedirects, unknown> = true;
+export const looseRedirectState: Equal<RedirectState, string> = true;
+
+export const declared: Equal<DeclaredTargets<Route>, unknown> = true;
+
+export const looseDeclared: Equal<DeclaredTargets, unknown> = true;
+
+export const declaredRule: Equal<
+  DeclaredTargets<Route, 'hme' | 'home'>,
+  { undeclaredRedirectTargets: 'hme' }
+> = true;
+
+export const declaredOtherwise: Equal<
+  DeclaredTargets<Route, never, 'home'>,
+  { undeclaredOtherwiseState: 'home' }
+> = true;
+
+// A target widened to `string` passes; the construction checks own it.
+export const wideRule: Equal<DeclaredTargets<Route, string>, unknown> = true;
+
+export const wideOtherwise: Equal<
+  DeclaredTargets<Route, never, string>,
+  unknown
+> = true;
+
+declare const anyState: string;
+
+const wideRedirectTo = [
+  { name: 'home', url: '' },
+  { name: 'old', url: '/old', redirectTo: anyState },
+  { name: 'older', url: '/older', redirectTo: { state: anyState } },
+] as const;
+
+export const wideRow: Equal<
+  DeclaredTargets<(typeof wideRedirectTo)[number]>,
+  unknown
+> = true;
+
+export const fromWideRow = createServerRouter({
+  mounts: { '/': { routes: wideRedirectTo } },
+});
 
 // Valid targets compile, in every place a mount names one.
 export const typed = createServerRouter({
@@ -60,35 +104,62 @@ export const wrongTarget: RedirectTarget<Route['name']> = { state: 'hme' };
 
 export const wrongRedirects = createServerRouter({
   mounts: {
+    // @ts-expect-error a rule's target, name or object, names a state of the mount
     '/': {
       routes,
       redirects: [
-        // @ts-expect-error a rule targets a state of the mount
         { pattern: '/start', to: 'hme' },
-        // @ts-expect-error a target object names a state of the mount too
         { pattern: '/legacy', to: { state: 'hme' } },
       ],
     },
   },
 });
 
-export const wrongOtherwise = createServerRouter({
+export const mixedRules = createServerRouter({
   mounts: {
+    // @ts-expect-error one bad target among good ones still fails
     '/': {
       routes,
-      // @ts-expect-error otherwise names a url-less state
-      otherwise: { state: 'home' },
+      redirects: [
+        { pattern: '/start', to: 'home' },
+        { pattern: '/legacy', to: { state: 'odl' } },
+      ],
     },
+  },
+});
+
+export const abstractRule = createServerRouter({
+  mounts: {
+    // @ts-expect-error a rule can't target an abstract state
+    '/': { routes, redirects: [{ pattern: '/x', to: 'admin' }] },
+  },
+});
+
+export const urlLessRule = createServerRouter({
+  mounts: {
+    // @ts-expect-error a rule can't target a url-less state
+    '/': { routes, redirects: [{ pattern: '/x', to: { state: 'notFound' } }] },
+  },
+});
+
+export const wrongOtherwise = createServerRouter({
+  mounts: {
+    // @ts-expect-error otherwise names a url-less state
+    '/': { routes, otherwise: { state: 'home' } },
   },
 });
 
 export const abstractOtherwise = createServerRouter({
   mounts: {
-    '/': {
-      routes,
-      // @ts-expect-error otherwise can't name an abstract state
-      otherwise: { state: 'admin' },
-    },
+    // @ts-expect-error otherwise can't name an abstract state
+    '/': { routes, otherwise: { state: 'admin' } },
+  },
+});
+
+export const misspelledKey = createServerRouter({
+  mounts: {
+    // @ts-expect-error a misspelled mount field is still an excess property
+    '/': { routes, otherwize: { state: 'notFound' } },
   },
 });
 
@@ -100,7 +171,7 @@ const misspelled = [
 ] as const;
 
 export const undeclared: Equal<
-  DeclaredRedirects<(typeof misspelled)[number]>,
+  DeclaredTargets<(typeof misspelled)[number]>,
   { undeclaredRedirectTargets: 'hme' | 'odl' }
 > = true;
 
@@ -115,9 +186,9 @@ export const wrongRedirectTo = createServerRouter({
 export const otherMount = createServerRouter({
   mounts: {
     '/': { routes },
+    // @ts-expect-error 'home' belongs to the other mount
     '/b': {
       routes: [{ name: 'b', url: '/b' }] as const,
-      // @ts-expect-error 'home' belongs to the other mount
       redirects: [{ pattern: '/x', to: 'home' }],
     },
   },
@@ -153,3 +224,86 @@ export const typedFitsBare: MountConfig = {
   routes,
   otherwise: { state: 'notFound' },
 } satisfies MountConfig<typeof routes>;
+
+// A row can't redirect to an abstract or url-less state either.
+const unreachable = [
+  { name: 'admin', url: '/admin', abstract: true },
+  { name: 'old', url: '/old', redirectTo: 'admin' },
+  { name: 'notFound' },
+  { name: 'gone', url: '/gone', redirectTo: { state: 'notFound' } },
+] as const;
+
+export const unreachableRows: Equal<
+  DeclaredTargets<(typeof unreachable)[number]>,
+  { undeclaredRedirectTargets: 'admin' | 'notFound' }
+> = true;
+
+// Hoisted mounts widen their targets to `string` and keep compiling.
+const hoisted = {
+  '/': {
+    routes: [...routes],
+    redirects: [{ pattern: '/start', to: 'home' }],
+    otherwise: { state: 'notFound' },
+  },
+};
+
+export const fromHoisted = createServerRouter({ mounts: hoisted });
+
+const satisfied = {
+  '/': {
+    routes: [...routes],
+    otherwise: { state: 'notFound' },
+  },
+} satisfies Record<string, MountConfig>;
+
+export const fromSatisfied = createServerRouter({ mounts: satisfied });
+
+export const fromSatisfiedTyped: Equal<
+  ServerRouterDeclarations<typeof fromSatisfied>['name'],
+  Route['name']
+> = true;
+
+// A bare RedirectRule[] fits a typed mount.
+declare const bareRules: RedirectRule[];
+
+export const typedWithBareRules = createServerRouter({
+  mounts: { '/': { routes, redirects: bareRules } },
+});
+
+// Widened inline targets pass too.
+export const typedWithWideTargets = createServerRouter({
+  mounts: {
+    '/': {
+      routes,
+      redirects: [
+        { pattern: '/a', to: anyState },
+        { pattern: '/b', to: { state: anyState } },
+      ],
+      otherwise: { state: anyState },
+    },
+  },
+});
+
+// routesFromStates keeps the states' literal names.
+const states = [
+  { name: 'home', url: '' },
+  { name: 'old', url: '/old', redirectTo: 'home' },
+  { name: 'notFound' },
+] as const;
+
+export const fromStates = createServerRouter({
+  mounts: {
+    '/': {
+      routes: routesFromStates(states),
+      redirects: [{ pattern: '/start', to: 'old' }],
+      otherwise: { state: 'notFound' },
+    },
+  },
+});
+
+export const wrongFromStates = createServerRouter({
+  mounts: {
+    // @ts-expect-error routesFromStates keeps the names to check against
+    '/': { routes: routesFromStates(states), otherwise: { state: 'home' } },
+  },
+});

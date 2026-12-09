@@ -41,8 +41,8 @@ export interface MountConfig<
 > {
   /** The mount's state tree; dotted names nest, urls append (see {@link RouteDeclaration}). */
   routes: R;
-  /** when()-style pattern rules, evaluated before per-state redirectTo entries; `to` names a state of `routes`. */
-  redirects?: RedirectRule<R[number]['name']>[];
+  /** when()-style pattern rules, evaluated before per-state redirectTo entries; `to` names a url-full, non-abstract state of `routes`. */
+  redirects?: RedirectRule<RedirectState<R[number]>>[];
   /**
    * 'matcher' (default): dependency-free pattern matching plus data
    * redirects. 'simulate': replay through a headless @uirouter/core router —
@@ -366,37 +366,92 @@ export type OtherwiseState<Decls extends RouteDeclaration = RouteDeclaration> =
           }
       >['name'];
 
-// The state names a row's redirectTo targets, as a name or a RedirectTarget.
-type RedirectToName<Decl> = Decl extends {
-  readonly redirectTo: infer To;
-}
-  ? To extends string
-    ? To
-    : To extends {
-          readonly state: infer S extends string;
+/**
+ * The states a redirect may target: the url-full, non-abstract states of
+ * `as const` routes, or `string` for untyped routes.
+ */
+export type RedirectState<Decls extends RouteDeclaration = RouteDeclaration> =
+  string extends Decls['name']
+    ? string
+    : Exclude<
+        Extract<
+          Decls,
+          {
+            /** A url-full declaration. */
+            readonly url: string;
+          }
+        >,
+        {
+          /** An abstract declaration. */
+          readonly abstract: true;
         }
-      ? S
-      : never
-  : never;
+      >['name'];
 
 /**
- * Rejects, at compile time, an `as const` row whose `redirectTo` names a state
- * missing from its own routes: it requires a property naming the targets.
- * Untyped routes pass.
+ * Rejects, at compile time, a mount whose literal targets its `as const`
+ * routes don't declare: it requires a property naming them. `To` is the
+ * mount's `redirects` targets, names or {@link RedirectTarget}s, and
+ * `Otherwise` its `otherwise` state; a
+ * `redirectTo`, `to` or `state` widened to `string` passes, as do untyped
+ * routes, and the construction checks catch those.
  */
-export type DeclaredRedirects<
+export type DeclaredTargets<
   Decls extends RouteDeclaration = RouteDeclaration,
+  To = never,
+  Otherwise = never,
 > = string extends Decls['name']
   ? unknown
-  : [Exclude<RedirectToName<Decls>, Decls['name']>] extends [never]
-    ? unknown
-    : {
-        /** The `redirectTo` targets no row of the mount declares. */
-        undeclaredRedirectTargets: Exclude<
-          RedirectToName<Decls>,
-          Decls['name']
-        >;
-      };
+  : ([
+      Exclude<
+        | (Decls extends {
+            /** A row's redirect target. */
+            readonly redirectTo: infer Target;
+          }
+            ? Target extends string
+              ? string extends Target
+                ? never
+                : Target
+              : Target extends {
+                    /** A target object's state. */
+                    readonly state: infer State extends string;
+                  }
+                ? string extends State
+                  ? never
+                  : State
+                : never
+            : never)
+        | (To extends string
+            ? string extends To
+              ? never
+              : To
+            : To extends {
+                  /** A target object's state. */
+                  readonly state: infer State extends string;
+                }
+              ? string extends State
+                ? never
+                : State
+              : never),
+        RedirectState<Decls>
+      >,
+    ] extends [infer Missing]
+      ? [Missing] extends [never]
+        ? unknown
+        : {
+            /** The literal redirect targets that name no url-full, non-abstract state of the mount. */
+            undeclaredRedirectTargets: Missing;
+          }
+      : never) &
+      ([Otherwise] extends [string]
+        ? string extends Otherwise
+          ? unknown
+          : [Exclude<Otherwise, OtherwiseState<Decls>>] extends [never]
+            ? unknown
+            : {
+                /** The `otherwise` state, when it names no url-less, non-abstract state of the mount. */
+                undeclaredOtherwiseState: Otherwise;
+              }
+        : unknown);
 
 /** The delegate member of {@link Verdict}. */
 export type DelegateVerdict = Extract<Verdict, { kind: 'delegate' }>;

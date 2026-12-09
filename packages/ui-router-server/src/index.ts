@@ -13,12 +13,14 @@
  * boundary can hold.
  */
 
-import type { RouteDeclaration } from './redirects.ts';
+import type { RedirectRule, RouteDeclaration } from './redirects.ts';
 import { createRouter } from './server-router.ts';
 import type {
-  DeclaredRedirects,
+  DeclaredTargets,
   ExclusiveMarkers,
   MountConfig,
+  OtherwiseState,
+  RedirectState,
   ServerRouter,
   SimulateLoader,
 } from './server-router.ts';
@@ -38,12 +40,13 @@ export { routeTrie } from './route-trie.ts';
 export { diagnoseMounts, mergeSearch } from './server-router.ts';
 
 export type {
-  DeclaredRedirects,
+  DeclaredTargets,
   ExclusiveMarkers,
   MountConfig,
   MountDiagnostic,
   MountDiagnosticKind,
   OtherwiseState,
+  RedirectState,
   ResponseState,
   ServerRouter,
   ServerRouterDeclarations,
@@ -79,9 +82,10 @@ export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
  *
  * The router's `Decls` is the union of every mount's route declarations:
  * typed when each `routes` array is `as const`, {@link RouteDeclaration}
- * otherwise. Typed routes also type each mount's redirect and `otherwise`
- * targets: a target its routes don't declare fails to compile, and the
- * construction checks still catch it for untyped routes.
+ * otherwise. Typed routes also check each mount's literal redirect and
+ * `otherwise` targets (see {@link DeclaredTargets}); a target widened to
+ * `string`, or any target of untyped routes, is left to the construction
+ * checks.
  *
  * A 'simulate' mount needs the `simulate` loader:
  *
@@ -106,6 +110,8 @@ export function createServerRouter<
     string,
     readonly RouteDeclaration[]
   >,
+  To extends Record<string, unknown> = Record<never, never>,
+  Otherwise extends Record<string, unknown> = Record<never, never>,
 >(
   config: {
     /**
@@ -116,7 +122,35 @@ export function createServerRouter<
      */
     base?: string;
     mounts: {
-      [B in keyof M]: MountConfig<M[B]> & DeclaredRedirects<M[B][number]>;
+      [B in keyof M]: Omit<MountConfig<M[B]>, 'redirects' | 'otherwise'> & {
+        /** when()-style pattern rules; a literal `to` names a url-full, non-abstract state of `routes`. */
+        redirects?: RedirectRule<RedirectState<M[B][number]> | (string & {})>[];
+        /** The otherwise() projection; a literal `state` names a url-less, non-abstract state of `routes`. */
+        otherwise?: {
+          /** Name of the declared, url-less, non-abstract state unknown paths verdict as. */
+          state: OtherwiseState<M[B][number]> | (string & {});
+        };
+      } & DeclaredTargets<
+          M[B][number],
+          To[B & keyof To],
+          Otherwise[B & keyof Otherwise]
+        >;
+    } & {
+      [B in keyof To]: {
+        /** Infers the mount's literal rule targets. */
+        redirects?: readonly (RedirectRule & {
+          /** Infers the rule's literal target. */
+          to: To[B];
+        })[];
+      };
+    } & {
+      [B in keyof Otherwise]: {
+        /** Infers the mount's literal otherwise state. */
+        otherwise?: {
+          /** Infers the mount's literal otherwise state. */
+          state: Otherwise[B] & string;
+        };
+      };
     };
     /**
      * Imports the 'simulate' strategy for 'simulate' mounts:
@@ -127,6 +161,5 @@ export function createServerRouter<
     simulate?: SimulateLoader;
   } & ExclusiveMarkers<M[keyof M][number]>,
 ): ServerRouter<M[keyof M][number]> {
-  // SAFETY: each mount is a MountConfig of its routes; TS can't widen one whose targets are conditional on M.
-  return createRouter(config as Parameters<typeof createRouter>[0]);
+  return createRouter(config);
 }
