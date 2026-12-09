@@ -1710,10 +1710,10 @@ export const AboutView: RoutedLitTemplate<ManifestResolves> = (props) => {
           The atlas is ${manifest?.total ?? 14} sheets of static HTML routed as one
           ${ext(npmUrl('lit-ui-router'), html`<code>lit-ui-router</code>`)} application: an abstract
           <code>atlas</code> state renders the rail and a nested
-          <code>&lt;ui-view&gt;</code>, and <code>atlas.sheet</code> resolves 1
+          <code>&lt;ui-view&gt;</code>, and <code>atlas.sheet</code> resolves one
           generated fragment per plate. Every plate is stripped of page chrome by
           ${ext(`${BRANCH}${generatedBy}`, html`<code>${generatedBy}</code>`)} and
-          mounted through 1 state—nothing here is transcribed by hand.
+          mounted through one state—nothing here is transcribed by hand.
         </p>
         <h3>WHAT IS DOGFOODED</h3>
         <p>
@@ -1739,7 +1739,7 @@ export const AboutView: RoutedLitTemplate<ManifestResolves> = (props) => {
         </p>
         <h3>THE BARE PLATE</h3>
         <p>
-          Every sheet is also served at <code>${href.plate('<num>')}</code> as 1 plate in a
+          Every sheet is also served at <code>${href.plate('<num>')}</code> as one plate in a
           bare document with no rail and no client script, prerendered from the same route
           table—a top-level <code>plate</code> state known to the client only as a link target.
           Each sheet's crumb links its own.
@@ -1753,7 +1753,7 @@ export const AboutView: RoutedLitTemplate<ManifestResolves> = (props) => {
           and drives the build-time prerender: every <code>shell</code> verdict gets its own HTML file,
           and redirect verdicts become ${ext(HOME.redirects, html`<code>_redirects</code>`)} lines. The servers
           use its dependency-free <code>matcher</code> tier; the prerender replays paths on the
-          <code>simulate</code> tier using 1 pooled headless <code>@uirouter/core</code> router. See
+          <code>simulate</code> tier using one pooled headless <code>@uirouter/core</code> router. See
           ${ext(`${BRANCH}www/atlas.lit-ui-router.dev/app/SSR-VERDICT.md`, html`<code>SSR-VERDICT.md</code>`)} for the render breakdown.
         </p>
         <h3>PACKAGES</h3>

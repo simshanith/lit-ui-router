@@ -217,7 +217,7 @@ export class AtlasColour extends LitElement {
           <code>light-dark()</code> token in <code>:root</code> of
           <a href=${SOURCES.chrome}><code>chrome.mjs</code></a>, paired with a third print
           value below it (white paper, neutral ink ramp, and semantic hues). This table parses both
-          at build time so it cannot drift from the sheets. Each token takes 1 role from
+          at build time so it cannot drift from the sheets. Each token takes one role from
           <a href=${SOURCES.roles}><code>colour-roles.mjs</code></a>, its allowed grounds, and a
           kind setting its contrast floor: TEXT 4.5:1, MARK 3:1, RULE and SURFACE none (a RULE is a
           hairline or frame carrying no standalone reading, which WCAG non-text contrast excludes).
@@ -280,7 +280,7 @@ export class AtlasColour extends LitElement {
       <ol class="cs-rules">
         <li>
           <strong>Accent on more than 2 elements of a plate, or with a second meaning.</strong>
-          <a href=${SOURCES.isometric}><code>ISOMETRIC.md</code></a> assigns accent 1 meaning per
+          <a href=${SOURCES.isometric}><code>ISOMETRIC.md</code></a> assigns accent one meaning per
           sheet, named in the key. No guard: the frame audit counts escapes, hits, and text-on-text
           without checking color.
         </li>
@@ -298,11 +298,11 @@ export class AtlasColour extends LitElement {
 
       <div class="cs-prose">
         <p>
-          <strong>Method.</strong> The bench follows the color pages of the
+          <strong>The bench follows the NASA manual's color pages.</strong> Page 1.4 of the
           <a href=${NASA_MANUAL.page}>NASA Graphics Standards Manual</a> (NHB 1430.2, January 1976,
-          Danne &amp; Blackburn, <a href=${NASA_MANUAL.pdf}>PDF</a>): page 1.4 sets the mark by
+          Danne &amp; Blackburn, <a href=${NASA_MANUAL.pdf}>PDF</a>) sets the mark by
           background value (echoed in the matrix), pages 1.5 and 2.14 pair each color swatch with
-          1 sentence of usage (echoed in the token rows), and page 7.1's 10-step gray scale flips
+          one sentence of usage (echoed in the token rows), and page 7.1's 10-step gray scale flips
           type from black to white past 40% value (echoed in the value scale using ink and paper).
         </p>
       </div>

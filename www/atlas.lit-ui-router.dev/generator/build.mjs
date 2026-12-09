@@ -235,13 +235,13 @@ const galBody = `<div class="gal-body">
     <p>Above altitude 6, the set shifts from form to measurement. Sheets 7–10 form a survey quartet counting the same subject at 4 boundaries: what the repository holds (monorepo mass), what npm delivers (the sample app's <code>node_modules</code>, ${SHEET8_TIMES}× the app it serves), what the browser downloads (the docs deploy on the wire, where prerendered prose tops the skyline and fonts outweigh every routed app), and what remains after tree-shaking (<code>@uirouter/core</code> takes ${SHEET10_CORE_SHARE} of the bundle; the router itself, ${SHEET10_ROUTER_SHARE}). Sheet 11 slices the same wire by entry point, pricing ${DOOR_PKGS} package quarters and ${DOOR_N} doors individually. Sheet 12 maps the pull-request CI task graph as a punched register plate. Sheet 13 ages the city by commit date, and sheet 14 maps its upstream commons—the external pull requests, issues, and bug reports cited in the repo's record alongside the home work that cites them. Sheet 1A brings sheet 1 down to reading size, dimensioning the sample app's contacts view in a browser. Interactive lanes (1i, 2B, and 12i) walk their companion plates, and the routed app renders sheets 2, 2C, and 7 in the round. The appendix covers the atlas itself: building-sprite research (appendix A1); the introspected census pipeline (appendix A2 and its live lane A2i); the atlas massed on sheet 7's ruler beside the codebase (appendix A3); the atlas deploy weighed on sheet 9's ruler beside the docs deploy (appendix A4); the sheet chrome dimensioned in codes (appendix A5); and the atlas's drawing rules broken beside their valid forms (appendix A6).</p>
   </div>`;
 
-const provenance = `<p class="provenance">SOURCES — module inventory and manifests read from ${link(BRANCH, 'branch www/atlas')} · npm dates from ${link(atlasFile('data/census-npm.json'), 'www/atlas.lit-ui-router.dev/data/census-npm.json')} (registry-read date printed on sheet 4) · every plate in ${link(atlasFile('data', 'tree'), 'www/atlas.lit-ui-router.dev/data/')} counted at ${COUNTED_AT} in 1 pass, including plate 7A's test light metered by ${link(atlasFile('generator/census-shadow.mjs'), 'www/atlas.lit-ui-router.dev/generator/census-shadow.mjs')} · cover general survey = ${COUNTED_AT}, counted ${COUNTED_ON}, from ${link(atlasFile('data/census-files.json'), 'www/atlas.lit-ui-router.dev/data/census-files.json')} · ${link(npmUrl('eslint-plugin-lit-ui-router'), 'eslint-plugin-lit-ui-router')} is counted on every plate and drawn or scheduled on sheets 2, 4, 7, 7A, 7B, 11, 12, and 13 · sheet 5 positions are editorial. FILES — ${link(atlasFile('app', 'tree'), 'www/atlas.lit-ui-router.dev/app/')} routes every plate as one ${link(npmUrl('lit-ui-router'), 'lit-ui-router')} app. DRAWN BY FABLE (${link(HOME.claude, 'CLAUDE')}, AI) FOR ${link(HOME.author, 'SHANE DANIEL')}.</p>`;
+const provenance = `<p class="provenance">SOURCES — module inventory and manifests read from ${link(BRANCH, 'branch www/atlas')} · npm dates from ${link(atlasFile('data/census-npm.json'), 'www/atlas.lit-ui-router.dev/data/census-npm.json')} (registry-read date printed on sheet 4) · every plate in ${link(atlasFile('data', 'tree'), 'www/atlas.lit-ui-router.dev/data/')} counted at ${COUNTED_AT} in one pass, including plate 7A's test light metered by ${link(atlasFile('generator/census-shadow.mjs'), 'www/atlas.lit-ui-router.dev/generator/census-shadow.mjs')} · cover general survey = ${COUNTED_AT}, counted ${COUNTED_ON}, from ${link(atlasFile('data/census-files.json'), 'www/atlas.lit-ui-router.dev/data/census-files.json')} · ${link(npmUrl('eslint-plugin-lit-ui-router'), 'eslint-plugin-lit-ui-router')} is counted on every plate and drawn or scheduled on sheets 2, 4, 7, 7A, 7B, 11, 12, and 13 · sheet 5 positions are editorial. FILES — ${link(atlasFile('app', 'tree'), 'www/atlas.lit-ui-router.dev/app/')} routes every plate as one ${link(npmUrl('lit-ui-router'), 'lit-ui-router')} app. DRAWN BY FABLE (${link(HOME.claude, 'CLAUDE')}, AI) FOR ${link(HOME.author, 'SHANE DANIEL')}.</p>`;
 
 // --- README for the folder ---
 // THESIS and GEN_NOTES ride the manifest as HTML for the routed app's colophon.
 const THESIS = `Riffs on an isometric codebase-visualization form seen in the wild; the
 notes on each sheet argue where that form fits and where it lies.`;
-const GEN_NOTES = `Plates written by ${link(atlasFile('generator/build.mjs'), '`node generator/build.mjs .`')} from this directory: 1 chrome-less fragment
+const GEN_NOTES = `Plates written by ${link(atlasFile('generator/build.mjs'), '`node generator/build.mjs .`')} from this directory: one chrome-less fragment
 per sheet, a manifest for ${link(atlasFile('app', 'tree'), '`app/`')} (the prerendered ${link(npmUrl('lit-ui-router'), 'lit-ui-router')} app), and glTF binaries for its
 4 plates in the round (\`city\`, \`plant\`, \`bricks\`, \`builds\`), rendered in Google's ${link(HOME.modelViewer, 'model-viewer')}. The frame audit and
 card pictures read each sheet as a bare plate under \`app/dist/plate/\`, written by the prerender. The interactive
@@ -249,9 +249,9 @@ lanes (1i, 2B, 12i, and appendix A2i) bundle ${link(HOME.cytoscape, 'cytoscape')
 models and drives the built app's 3D plates in headless ${link(HOME.chromium, 'Chromium')}. The published site is the app alone:
 \`/\`, \`/sheet/7\`, \`/city\`.
 Light theme is graphite-on-vellum; dark is cyanotype.
-Plate labels set in the data face (${link(HOME.din, 'DIN 2014')}, ${link(HOME.barlow, 'Barlow Semi Condensed')} off the kit); monospace is reserved for code.
+Plate labels are set in the data face (${link(HOME.din, 'DIN 2014')}, ${link(HOME.barlow, 'Barlow Semi Condensed')} off the kit); monospace is reserved for code.
 Generated 2026-08-16 by Fable (${link(HOME.claude, 'Claude')}, AI).
-Every plate in ${link(atlasFile('data', 'tree'), '`data/`')}—versions, dates, and all—is counted at ${COUNTED_AT} in 1 pass,
+Every plate in ${link(atlasFile('data', 'tree'), '`data/`')}—versions, dates, and all—is counted at ${COUNTED_AT} in one pass,
 including plate 7A's test light metered by ${link(atlasFile('generator/census-shadow.mjs'), '`generator/census-shadow.mjs`')}. The cover's general survey—every
 tracked file on the ${link(HOME.scc, 'scc')} 4.0.0 \`Code\` basis at ${COUNTED_AT}—comes from
 ${link(atlasFile('data/census-files.json'), '`data/census-files.json`')}, written by ${link(atlasFile('generator/census-scc.mjs'), '`generator/census-scc.mjs`')};
@@ -265,7 +265,7 @@ A drawing set surveying the \`lit-ui-router\` monorepo at every altitude. ${ALTI
 on ${PLATES} plates—the numbered sheets, their A/B alternates, and 3 interactive lanes—each
 in the form that altitude earns, with sheets 2 and 7 rendered in the round in the routed app, plus an appendix of ${appendix.length + appendixLanes.length} plates about the atlas itself. Sheets 7–10 form a survey
 quartet (workspace mass, a consumer's \`node_modules\`, a deploy on the wire, and the inside of
-1 bundle); sheet 11 prices every published entry point alone; appendix A2 draws the census pipeline that
+one bundle); sheet 11 prices every published entry point alone; appendix A2 draws the census pipeline that
 measured the rest; A3 masses the atlas on sheet 7's ruler beside the codebase; A4 weighs its deploy
 on sheet 9's ruler beside the docs deploy; A5 dimensions the sheet chrome; and A6 pairs the atlas's drawing rules broken beside their valid forms. The form riffs on an isometric codebase visualization seen in the wild; each sheet's notes
 argue where that form fits and where it lies.
@@ -281,7 +281,7 @@ ${[...sheets, ...lanes].sort((a, b) => parseInt(a.num, 10) - parseInt(b.num, 10)
 | --- | --- | --- |
 ${[...appendix, ...appendixLanes].map((s) => `| [${s.num}](${SITE}/sheet/${s.num}) | ${s.scale} | ${s.form} |`).join('\n')}
 
-**Build and host.** \`generator/ship.mjs\` runs shipment 1 named step per call from the repo root, in order:
+**Build and host.** \`generator/ship.mjs\` runs shipment one named step per call from the repo root, in order:
 
 \`\`\`bash
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs build     # the generator: fragments, models, manifest, and this README
@@ -296,13 +296,13 @@ mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs artifact  # the
 \`docs/SHIPPING.md\` documents the full run.
 
 **The card pictures.** Every cover card carries a 300×400 picture of its
-plate—\`app/public/thumbs/<id>.webp\` and \`<id>-dark.webp\`, 1 per theme, tracked
+plate—\`app/public/thumbs/<id>.webp\` and \`<id>-dark.webp\`, one per theme, tracked
 generated files beside the fragments. \`generator/thumbs.mjs\` shoots them from
 the built app in headless Chromium (Playwright via
 \`tools/embed-heights\`, with Cytoscape served from \`app/node_modules\`): each sheet's bare plate
 at \`/plate/<num>/\`, and the 4 3D cards (\`city\`, \`plant\`, \`bricks\`, \`builds\`) from \`/city/\`,
 \`/plant/\`, \`/bricks/\`, and \`/builds/\`, each \`<model-viewer>\` on a transparent clear with pins hidden. The
-models (\`app/public/models/city.glb\`, \`plant.glb\`, \`bricks.glb\`, and 1 \`builds/<slug>.glb\` per build) are tracked generated files
+models (\`app/public/models/city.glb\`, \`plant.glb\`, \`bricks.glb\`, and one \`builds/<slug>.glb\` per build) are tracked generated files
 written by \`build.mjs\` (\`generator/city-glb.mjs\`, \`brick-glb.mjs\`, and \`builds-glb.mjs\` on \`glb.mjs\`). \`build.mjs\` refuses to emit a manifest whose card has no picture, so a new
 plate takes the full order:
 
@@ -324,7 +324,7 @@ canvas). To preview a row without touching
 tracked pictures: \`thumbs.mjs <outdir> --only <ids> --out <dir> --tuning <file.json>\`.
 
 Live at <${SITE}/>—the app owns the site (\`/\`, \`/sheet/7/\`, \`/city/\`,
-\`/plant/\`, \`/bricks/\`, \`/builds/\`, \`/log\`). \`/plate/<num>\` serves each sheet as 1 bare plate with no
+\`/plant/\`, \`/bricks/\`, \`/builds/\`, \`/log\`). \`/plate/<num>\` serves each sheet as a bare plate with no
 client bundle, prerendered from the same route table (\`app/prerender.ts\`), and legacy standalone URLs redirect
 there; the frame audit (\`generator/audit-frames.mjs\`, \`shoot.mjs\`) and card pictures read those bare plates
 from \`app/dist/plate/\`. Interactive lanes (1i, 2B, 12i, and A2i) bundle Cytoscape 3.31.0,
@@ -333,7 +333,7 @@ and app-only 3D plates (2·3D, 7·3D, and 7B·3D) bundle \`@google/model-viewer\
 into \`/log\` at build time. This file is generated by \`build.mjs\`; edit the emitter, not the output.
 
 **The cabinet.** Every figure on every plate is read from \`data/*.json\`, written by
-\`generator/census-*.mjs\` probes at 1 ref—currently ${COUNTED_AT}—on the scc 4.0.0
+\`generator/census-*.mjs\` probes at one ref—currently ${COUNTED_AT}—on the scc 4.0.0
 \`Code\` basis. Lookups throw on missing rows. Three plates stand outside the
 cabinet: \`data/survey-self.json\` and \`data/survey-shipped.json\` (\`generator/survey-self.mjs\` and
 \`generator/survey-shipped.mjs\`, measuring an archive of the atlas branch for appendices A3 and
@@ -342,7 +342,7 @@ appendix A5), because main does not hold the atlas. \`INITIATIVES.md\` records
 pipeline design and refresh traps. \`docs/ISOMETRIC.md\` holds the shared isometric recipe,
 \`docs/SHIPPING.md\` the shipment run, and \`docs/COPY.md\` the prose rules; the skills under \`.agents/skills/\` point to them.
 
-**Type and theme.** Plates letter in the data face (DIN 2014 on the site's kit, Barlow Semi
+**Type and theme.** Plates use the data face (DIN 2014 on the site's kit, Barlow Semi
 Condensed off it); monospace is reserved for code. Light is graphite-on-vellum; dark is
 cyanotype. Drawn by Claude (Anthropic) with the maintainer, 2026-08-16 onward.
 `);

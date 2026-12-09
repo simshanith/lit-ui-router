@@ -1654,7 +1654,7 @@ export class AtlasSpecimen extends LitElement {
         <p class="sp-foot">
           ADOBE means the site's Typekit kit answered; STAND-IN means Google Fonts
           answered; SYSTEM means neither loaded or the role intentionally uses a system
-          face. Each host serves 1 source: the staged site carries the kit with no Google
+          face. Each host serves one source: the staged site carries the kit with no Google
           links, so the shipped set reads ADOBE across all 6 distinct families—
           <code>p22-fllw-eaglefeather</code>, <code>p22-flw-exhibition</code>
           (sheet and rail), <code>p22-fllw-eaglefeather-inf</code>,
@@ -1701,7 +1701,7 @@ export class AtlasSpecimen extends LitElement {
           <code>node generator/stage-site.mjs</code> and every staged page (bare plates
           included) receives
           <code>&lt;link rel="stylesheet" href="https://use.typekit.net/&lt;kit&gt;.css"&gt;</code>
-          and drops Google Fonts links so the site uses 1 font host. When unset, staging
+          and drops Google Fonts links so the site uses one font host. When unset, staging
           logs <code>Adobe Fonts kit: none</code>, Google links stay, and stand-ins render
           everywhere. A family omitted from the kit costs nothing: its stack falls back to
           the Google stand-in and reports STAND-IN unless added to the web project. WOFF2
@@ -1764,7 +1764,7 @@ export class AtlasSpecimen extends LitElement {
         faces already ship on the active host, and the GLYPH SIZE table below measures the
         advance delta to a fraction of a percent.<br>
         <b>HAND · ${HANDS[this.hand]?.label ?? 'NONE'}</b> — ${HANDS[this.hand]?.note ?? ''}.
-        The hand applies only to the DRAWN BY value and 1 callout second line—never REV
+        The hand applies only to the DRAWN BY value and one callout second line—never REV
         descriptions, figcaptions, or other callouts—and sets in mixed case.<br>
         ${this.#articleNote()}
       </p>
