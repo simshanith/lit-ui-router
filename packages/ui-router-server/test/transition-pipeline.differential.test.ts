@@ -1321,6 +1321,15 @@ const cases: PipelineCase[] = [
         'reload d',
         stateService.transitionTo('d', { id: '2' }, { reload: 'd' }),
       );
+      // '' names the root, so core reloads the whole tree; false is no reload.
+      await trace.outcome(
+        "reload ''",
+        stateService.transitionTo('d', { id: '2' }, { reload: '' }),
+      );
+      await trace.outcome(
+        'reload false',
+        stateService.transitionTo('d', { id: '2' }, { reload: false }),
+      );
     },
     expected: {
       events: [
@@ -1377,15 +1386,28 @@ const cases: PipelineCase[] = [
         '#5 onFinish d->d',
         '#5 onSuccess d->d',
         'reload d resolved d',
+        '#6 onBefore d->d',
+        '#6 onStart d->d',
+        '#6 dynamic false changed {}',
+        '#6 onExit d',
+        '#6 onExit (root)',
+        '#6 onEnter (root)',
+        '#6 onEnter d',
+        '#6 onFinish d->d',
+        '#6 onSuccess d->d',
+        "reload '' resolved d",
+        '#7 onBefore d->d',
+        '#7 onError d->d IGNORED',
+        'reload false resolved d',
       ],
       globals: {
         current: 'd',
         $current: 'd',
         params: '{"#":null,"id":"2"}',
         transition: 'null',
-        lastStartedTransitionId: 5,
-        successful: '#5',
-        history: '#5',
+        lastStartedTransitionId: 6,
+        successful: '#6',
+        history: '#6',
       },
     },
   },

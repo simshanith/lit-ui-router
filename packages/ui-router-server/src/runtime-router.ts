@@ -126,7 +126,8 @@ export class StateService {
       reload === true
         ? registry.root()
         : registry.matcher.find(
-            reload || undefined,
+            // '' is the root's name: core reloads from it.
+            reload === false ? undefined : reload,
             options.relative ?? undefined,
           );
 

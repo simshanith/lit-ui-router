@@ -239,7 +239,8 @@ const planGo = (
 
   const options: PipelineTransitionOptions = { custom: { n: rng() } };
 
-  if (chance(rng, 0.15)) options.reload = chance(rng, 0.5) ? true : state.name;
+  if (chance(rng, 0.15))
+    options.reload = pick(rng, [true, false, '', state.name]);
 
   if (chance(rng, 0.25)) options.inherit = true;
 
