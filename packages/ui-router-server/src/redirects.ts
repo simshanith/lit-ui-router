@@ -48,7 +48,14 @@ export interface RouteTableConfig
  */
 export type RedirectStatusCode = 301 | 302 | 303 | 307 | 308;
 
-const REDIRECT_STATUS_CODES: readonly number[] = [301, 302, 303, 307, 308];
+/**
+ * The {@link RedirectStatusCode}s, for a construction check.
+ *
+ * @internal
+ */
+export const REDIRECT_STATUS_CODES: readonly number[] = [
+  301, 302, 303, 307, 308,
+];
 
 /** A state's contribution to the url-addressable route set. */
 export interface RouteDeclaration {

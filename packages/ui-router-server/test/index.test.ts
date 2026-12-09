@@ -412,24 +412,28 @@ describe('malformedUrl construction checks', () => {
 
   for (const [malformedUrl, message] of [
     [
+      { kind: 'redirect', location: '/app', status: 304 },
+      /a malformedUrl redirect status must be one of 301, 302, 303, 307, 308/,
+    ],
+    [
       { kind: 'redirect', location: '/app', status: 200 },
-      /a malformedUrl redirect status must be an integer from 300 to 399/,
+      /a malformedUrl redirect status must be one of 301, 302, 303, 307, 308/,
     ],
     [
       { kind: 'shell', status: 99 },
-      /a malformedUrl shell status must be an integer from 200 to 599/,
+      /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
     ],
     [
       { kind: 'shell', status: 400.5 },
-      /a malformedUrl shell status must be an integer from 200 to 599/,
+      /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
     ],
     [
       { kind: 'shell', status: 304 },
-      /a malformedUrl shell status cannot be 304, which carries no body/,
+      /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
     ],
     [
       { kind: 'shell', status: 204 },
-      /a malformedUrl shell status cannot be 204, which carries no body/,
+      /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
     ],
   ] as const)
     it(`throws for status ${malformedUrl.status} on a ${malformedUrl.kind}`, () => {
@@ -454,7 +458,7 @@ describe('malformedUrl construction checks', () => {
             },
           },
         }),
-      /a malformedUrl redirect status must be an integer from 300 to 399/,
+      /a malformedUrl redirect status must be one of 301, 302, 303, 307, 308/,
     );
   });
 });

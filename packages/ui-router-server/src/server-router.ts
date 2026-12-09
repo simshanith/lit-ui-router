@@ -6,7 +6,7 @@ import { mountsUnder, normalizeBase as siteBase, pathOf } from './base-path.ts';
 import { registerDelegates } from './delegate-registry.ts';
 import { warnMountDiagnostics } from './dev-warn.ts';
 import { decodeUrl, malformedUrlVerdict } from './malformed-url.ts';
-import { compileResolver } from './redirects.ts';
+import { compileResolver, REDIRECT_STATUS_CODES } from './redirects.ts';
 import type {
   CompiledResolver,
   RedirectRule,
@@ -132,8 +132,9 @@ export interface MountConfig<
    * answered as written. The router adds `mount`. A path no route matches is
    * never decoded, so it gets `otherwise` or `notFound` as usual. Both
    * strategies honour it. An unknown `kind`, a redirect without a
-   * `location` or a 3xx `status`, or a shell `status` outside 200–599 or
-   * one that carries no body (204, 205, 304) throws at construction.
+   * `location` or a {@link RedirectStatusCode} `status`, or a shell `status`
+   * outside 200–599 or one that carries no body (204, 205, 304) throws at
+   * construction.
    *
    * @example
    * ```ts
@@ -639,15 +640,11 @@ const MALFORMED_URL_KINDS: ReadonlySet<string> = new Set([
 
 const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
 
-const isStatusIn = (
-  status: number | undefined,
-  low: number,
-  high: number,
-): boolean =>
-  status !== undefined &&
+const isShellStatus = (status: number): boolean =>
   Number.isInteger(status) &&
-  status >= low &&
-  status <= high;
+  status >= 200 &&
+  status <= 599 &&
+  !NULL_BODY_STATUSES.has(status);
 
 // Data a JS caller may get wrong; the adapters would throw on it per request instead.
 const validateMalformedUrl = (base: string, config: MountConfig): void => {
@@ -665,22 +662,22 @@ const validateMalformedUrl = (base: string, config: MountConfig): void => {
       `Mount '${base}': a malformedUrl redirect needs a location`,
     );
 
-  const [low, high] = outcome.kind === 'redirect' ? [300, 399] : [200, 599];
-
-  // A Response throws for a status outside 200-599; a redirect must name its 3xx.
   if (
-    outcome.kind !== 'notFound' &&
-    (outcome.status !== undefined || outcome.kind === 'redirect') &&
-    !isStatusIn(outcome.status, low, high)
+    outcome.kind === 'redirect' &&
+    !REDIRECT_STATUS_CODES.includes(outcome.status)
   )
     throw new Error(
-      `Mount '${base}': a malformedUrl ${outcome.kind} status must be an integer from ${low} to ${high}`,
+      `Mount '${base}': a malformedUrl redirect status must be one of ${REDIRECT_STATUS_CODES.join(', ')}`,
     );
 
-  // A status'd shell relabels the shell's body, which a null-body status cannot carry.
-  if (outcome.kind === 'shell' && NULL_BODY_STATUSES.has(outcome.status ?? 0))
+  // A Response throws outside 200-599, and a status'd shell relabels the shell's body, which a null-body status cannot carry.
+  if (
+    outcome.kind === 'shell' &&
+    outcome.status !== undefined &&
+    !isShellStatus(outcome.status)
+  )
     throw new Error(
-      `Mount '${base}': a malformedUrl shell status cannot be ${outcome.status}, which carries no body`,
+      `Mount '${base}': a malformedUrl shell status must be an integer from 200 to 599 that carries a body`,
     );
 };
 
