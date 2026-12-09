@@ -26,6 +26,7 @@ const word = (n) => {
   return WORD[n];
 };
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+const oxford = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`);
 const plural = (n, w) => `${fmt(n)} ${w}${n === 1 ? '' : 's'}`;
 
 // ---- the family: sheet 2's bricks and its compile-time parts, numbered and hued as sheet 2 draws them ----
@@ -103,12 +104,12 @@ const overrideKeys = (o) => Object.entries(o ?? {}).flatMap(([k, v]) => (v && ty
 const installLine = (c) => (c.installer === 'pnpm' ? `pnpm · ${c.lockfile} ${c.lockfileVersion} · the tree` : `npm · its own package-lock.json v${c.lockfileVersion}`);
 const extrasVerbs = (c, one) => {
   const o = overrideKeys(c.overrides), pd = Object.keys(c.patchedDependencies ?? {});
-  return listOf([o.length ? `override${one ? 's' : ''} ${listOf(o)}` : '', pd.length ? `patch${one ? 'es' : ''} ${listOf(pd)}` : ''].filter(Boolean));
+  return oxford([o.length ? `override${one ? 's' : ''} ${oxford(o)}` : '', pd.length ? `patch${one ? 'es' : ''} ${oxford(pd)}` : ''].filter(Boolean));
 };
 const extrasGroups = (cs) => {
   const by = new Map();
   for (const c of cs.filter((x) => extrasLine(x))) by.set(extrasLine(c), [...(by.get(extrasLine(c)) ?? []), c]);
-  return [...by.values()].map((g) => `${listOf(g.map((c) => c.name))} ${extrasVerbs(g[0], g.length === 1)}`);
+  return [...by.values()].map((g) => `${oxford(g.map((c) => c.name))} ${extrasVerbs(g[0], g.length === 1)}`);
 };
 const extrasLine = (c) => {
   const o = overrideKeys(c.overrides), pd = Object.keys(c.patchedDependencies ?? {});
@@ -197,21 +198,21 @@ if (DRAWN.length !== CONSUMERS.length || new Set(DRAWN).size !== CONSUMERS.lengt
 
 // ---- the schedule: one row per consumer ----
 const SCHEDULE = schedule(
-  'PIN SCHEDULE — one row per consumer, numbered as sheet 2E tags it · range as declared → resolved · npm’s latest · S sample app · D docs site · E example · A atlas app',
+  'PIN SCHEDULE — one row per consumer, numbered as sheet 2E tags it · range → resolved · npm’s latest · S sample app · D docs site · E example · A atlas app',
   ['#', 'consumer', 'kind', 'directory', 'install', 'family pins', 'runtime', 'overrides · patches'],
   CONSUMERS.map((c) => [c.k, c.name, `${c.letter} ${c.kindWord}`, c.dir, installLine(c), c.pins.length ? c.pins.map((p) => `${p.part.n} ${p.name} ${pinValues(p)}`).join('; ') : 'no family part', c.runtime.length ? c.runtime.map((d) => runtimeLabel(c, d)).join(', ') : 'none', extrasLine(c) || '—']),
-  `TOTAL — ${plural(CAB.consumers, 'consumer')} · ${plural(CAB.pins, 'family pin')}, ${fmt(CAB.fromTree)} from the tree and ${fmt(CAB.fromLock)} from a lockfile · ${deps(CAB.runtime)} · ${fmt(ALL.consumers)} · ${fmt(ALL.pins)}, ${fmt(ALL.fromTree)} and ${fmt(ALL.fromLock)} · ${fmt(ALL.runtime)} with the atlas app · trailing latest: ${word(ALL.trailing)} · ${COUNTED}`,
+  `TOTAL — ${plural(CAB.consumers, 'consumer')} · ${plural(CAB.pins, 'family pin')}, ${fmt(CAB.fromTree)} from the tree and ${fmt(CAB.fromLock)} from a lockfile · ${deps(CAB.runtime)} · ${fmt(ALL.consumers)} · ${fmt(ALL.pins)}, ${fmt(ALL.fromTree)} and ${fmt(ALL.fromLock)} · ${fmt(ALL.runtime)} with the atlas app · trailing latest: ${ALL.trailing ? fmt(ALL.trailing) : 'none'} · ${COUNTED}`,
 );
 const VH = ART_BOTTOM + 20;
 
 // ---- the findings, derived ----
-const partedLine = (d) => `${d.name} resolves ${listOf(d.tree)} from the tree and ${listOf(d.npm)} in the npm layer`;
-const spreadLine = (d) => `${d.name} resolves ${listOf(d.npm)}`;
-const TRAIL_WORDS = TRAILING.length ? `${word(TRAILING.length)} — ${listOf(TRAILING.map((p) => `${p.name} ${versionOf(p)} under ${p.latest}`))}` : word(0);
+const partedLine = (d) => `${d.name} resolves ${oxford(d.tree)} from the tree and ${oxford(d.npm)} in the npm layer`;
+const spreadLine = (d) => `${d.name} resolves ${oxford(d.npm)}`;
+const TRAIL_WORDS = TRAILING.length ? `${fmt(TRAILING.length)}—${oxford(TRAILING.map((p) => `${p.name} ${versionOf(p)} under ${p.latest}`))}` : 'none';
 
 export const SHEET2F_SCALE = `${word(CONSUMERS.length).toUpperCase()} CONSUMERS, PIN BY PIN`;
-export const SHEET2F_VERDICT = `the consumers’ pins, layer by layer: ${word(PNPM.length)} pnpm members read ${fmt(ALL.fromTree)} family pins from the tree and ${word(NPM.length)} npm consumers, the atlas app among them, read ${fmt(ALL.fromLock)} from their own lockfiles; pins trailing npm’s latest: ${word(TRAILING.length)}${PARTED.length ? `; ${listOf(PARTED.map(partedLine))}` : ''}`;
-const ARIA = `An isometric drawing of the repository's consumers as stacks of pins, in panels by sheet 2C's builds. Each of the ${word(CONSUMERS.length)} consumers is one stack on a two-by-one footprint: a thin plate for each of its runtime dependencies, then a brick course for each family part it pins, in the part's sheet 2 hue, each course lettered at its right with its range, the version it resolves and npm's latest, and each plate with the version it resolves. A pnpm member's family courses are dashed, read from the tree; an npm consumer's are solid, read from its own lockfile. A schedule below the drawing lists every consumer's pins, runtime and overrides.`;
+export const SHEET2F_VERDICT = `the consumers’ pins, layer by layer: ${fmt(PNPM.length)} pnpm members read ${fmt(ALL.fromTree)} family pins from the tree, and ${fmt(NPM.length)} npm consumers (including the atlas app) read ${fmt(ALL.fromLock)} from their own lockfiles; pins trailing npm’s latest: ${TRAILING.length ? fmt(TRAILING.length) : 'none'}${PARTED.length ? `; ${oxford(PARTED.map(partedLine))}` : ''}`;
+const ARIA = `Isometric stacks of the repository's ${fmt(CONSUMERS.length)} consumers grouped by sheet 2C's builds. Each consumer stands on a 2×1 footprint: a thin plate for each runtime dependency, topped by a brick course in its sheet 2 hue for each pinned family part, lettered at the right with its declared range, resolved version, and npm's latest; each runtime plate is lettered with its resolved version. A pnpm member's family courses are dashed (read from the tree); an npm consumer's are solid (read from its own lockfile). A schedule below lists every consumer's pins, runtime dependencies, and overrides.`;
 
 const svg = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${ARIA}">
 ${defs(P)}
@@ -221,24 +222,24 @@ ${laid.map(panelSvg).join('\n')}
 export const sheet2f = {
   num: '2F', id: 'companions-pins', rev: 'E',
   title: 'THE PINNED BUILDS',
-  sub: `ALTITUDE 2 — SIBLING PLATE, THE PINS: the ${word(CAB.consumers)} consumers in the cabinet’s tree and the atlas’s own app as stacks of what they pin, a course per family part and a plate per runtime dependency, each read where its installer reads it — the tree for a pnpm member, its own lockfile for an npm consumer — against npm’s latest · rows read census-pins.json, both readings, @ ${PINS.sha}`,
+  sub: `ALTITUDE 2 — SIBLING PLATE, THE PINS: ${fmt(CAB.consumers)} consumers in the cabinet’s tree and the atlas app as pin stacks (a course per family part, a plate per runtime dependency), read from the tree for pnpm members and from each lockfile for npm consumers against npm’s latest · census-pins.json, both readings, @ ${PINS.sha}`,
   scale: SHEET2F_SCALE,
   form: 'BUILD INSTRUCTIONS',
   svg,
   schedule: SCHEDULE,
-  caption: `The consumers' pins, layer by layer, in sheet 2C's builds. The ${word(PNPM.length)} pnpm members read their ${fmt(ALL.fromTree)} family pins from the tree; the ${word(NPM.length)} npm consumers, the examples and the atlas app, read their ${fmt(ALL.fromLock)} from their own lockfiles. Pins trailing npm's latest: ${word(TRAILING.length)}.`,
+  caption: `The ${fmt(PNPM.length)} pnpm members resolve all ${fmt(ALL.fromTree)} family pins directly from the workspace tree, while the ${fmt(NPM.length)} npm consumers—the examples and the atlas app—resolve ${fmt(ALL.fromLock)} published pins from their own lockfiles. Grouped by sheet 2C's builds, each consumer stands as a stack of runtime plates under family brick courses, measured against npm's latest; pins trailing latest: ${TRAILING.length ? fmt(TRAILING.length) : 'none'}.`,
   notes: `
-<p><strong>Two altitudes.</strong> Sheet 2E seats each consumer on the family parts it pins; this plate opens the pin itself. A pnpm member — the sample apps and the docs site — names a family part <code>catalog:workspace</code>, which the workspace's catalog reads <code>workspace:*</code>, and resolves it to the tree: the part's own build at the ref, linked, its version the member's own. An embedded example under <code>examples/&lt;key&gt;/</code> and the atlas's own app install with npm from the registry, each through its own <code>package-lock.json</code>, so each pin is a published version. Of ${plural(ALL.pins, 'family pin')}, ${fmt(ALL.fromTree)} read from the tree and ${fmt(ALL.fromLock)} from a lockfile, ${fmt(CAB.fromLock)} of them in the cabinet's tree and ${fmt(ALL.fromLock - CAB.fromLock)} the atlas app's, read from <code>git archive ${ATLAS_APP.ref}</code> @ ${ATLAS_APP.sha}.</p>
-<p><strong>The npm layer.</strong> The npm consumers' lockfiles are ${listOf(LOCK_VERSIONS.map((v) => `version ${v} in ${word(lockCount(v))}`))}. Their overrides and patches are their own manifests': ${extrasGroups(NPM).join('; ')}. The pnpm members install under the workspace's ${plural(Object.keys(WS.overrides ?? {}).length, 'override')} and ${fmt(PATCHED_TREE.size)} patch${PATCHED_TREE.size === 1 ? '' : 'es'} in <code>pnpm-workspace.yaml</code>: ${listOf([...PATCHED_TREE].map((n) => `<code>${n}</code>`))}.</p>
-<p><strong>Where the layers part.</strong> Below the family courses each stack carries a plate per runtime dependency, its version read the same way: ${deps(ALL.runtime)} over the ${word(CONSUMERS.length)} consumers. ${PARTED.length ? `Where the tree and the npm layer run different majors, ${listOf(PARTED.map(partedLine))}.` : 'The tree and the npm layer run the same majors.'}${SPREAD.length ? ` Across the npm consumers alone, ${listOf(SPREAD.map(spreadLine))}, each lockfile holding its own resolution of the range.` : ''}</p>
-<p><strong>The instruments are pins too.</strong> ${listOf(INSTRUMENTS.map(({ name }) => { const n = CONSUMERS.filter((c) => c.pins.some((p) => p.name === name)).length; return `${word(n)} consumer${n === 1 ? '' : 's'} pin${n === 1 ? 's' : ''} <a href="${npmUrl(name)}"><code>${name}</code></a>, part ${part(name).n}`; }))}: sheet 2's instruments, numbered as its schedule numbers them. Each is a course in its consumer's column like any pin, but it seats no brick, so sheet 2C keys no build by it.</p>
-<p><strong>Against latest.</strong> Every family pin is read against the <code>latest</code> tag ${npmLink('lit-ui-router')} and its siblings carry in <code>census-npm.json</code> at the same sha. Pins trailing it: ${TRAIL_WORDS}; pins ahead of it: ${word(AHEAD.length)}. A trailing course is hatched red. Every number on this sheet is read from <code>www/atlas.lit-ui-router.dev/data/census-pins.json</code>, <code>census-builds.json</code> and <code>census-bricks.json</code> — ${COUNTED}.</p>`,
+<p><strong>Two installers, two resolutions.</strong> Sheet 2E seats each consumer on the family parts it pins; this plate opens the pins themselves. Every pnpm member—the sample apps and the docs site—declares a family part as <code>catalog:workspace</code>, which the workspace catalog maps to <code>workspace:*</code> and resolves directly to the tree at the ref's own version. Every embedded example under <code>examples/&lt;key&gt;/</code> and the atlas app installs with npm from the registry through its own <code>package-lock.json</code>, resolving published versions. Of ${plural(ALL.pins, 'family pin')}, ${fmt(ALL.fromTree)} resolve from the tree and ${fmt(ALL.fromLock)} from a lockfile—${fmt(CAB.fromLock)} in the cabinet's tree and ${fmt(ALL.fromLock - CAB.fromLock)} in the atlas app, read from <code>git archive ${ATLAS_APP.ref}</code> @ ${ATLAS_APP.sha}.</p>
+<p><strong>Lockfiles, overrides, and patches.</strong> The npm consumers' lockfiles use ${oxford(LOCK_VERSIONS.map((v) => `version ${v} in ${fmt(lockCount(v))}`))}. Their overrides and patches live in their own manifests: ${extrasGroups(NPM).join('; ')}. The pnpm members install under the workspace's ${plural(Object.keys(WS.overrides ?? {}).length, 'override')} and ${fmt(PATCHED_TREE.size)} patch${PATCHED_TREE.size === 1 ? '' : 'es'} in <code>pnpm-workspace.yaml</code>: ${oxford([...PATCHED_TREE].map((n) => `<code>${n}</code>`))}.</p>
+<p><strong>Where the layers part.</strong> Below the family courses, each stack carries one plate per runtime dependency, resolved by the same rule: ${deps(ALL.runtime)} across ${fmt(CONSUMERS.length)} consumers. ${PARTED.length ? `Where the tree and the npm layer diverge by major version, ${oxford(PARTED.map(partedLine))}.` : 'The tree and the npm layer run the same major versions.'}${SPREAD.length ? ` Within the npm layer alone, ${oxford(SPREAD.map(spreadLine))}, each lockfile holding its own resolution of the declared range.` : ''}</p>
+<p><strong>Unseated instrument pins.</strong> ${oxford(INSTRUMENTS.map(({ name }) => { const n = CONSUMERS.filter((c) => c.pins.some((p) => p.name === name)).length; return `${fmt(n)} consumer${n === 1 ? '' : 's'} pin${n === 1 ? 's' : ''} <a href="${npmUrl(name)}"><code>${name}</code></a> (part ${part(name).n})`; }))}—sheet 2's instruments, numbered in schedule order. Each appears as a brick course in its consumer's stack like any other pin, though it seats no brick and sheet 2C keys no build by it.</p>
+<p><strong>Against latest.</strong> Every family pin is checked against the <code>latest</code> tag that ${npmLink('lit-ui-router')} and its siblings carry in <code>census-npm.json</code> at the same SHA. Pins trailing <code>latest</code>: ${TRAIL_WORDS}; pins ahead of it: ${AHEAD.length ? fmt(AHEAD.length) : 'none'}. Trailing courses are hatched red. All counts come from <code>www/atlas.lit-ui-router.dev/data/census-pins.json</code>, <code>census-builds.json</code>, and <code>census-bricks.json</code>—${COUNTED}.</p>`,
   key: [
-    keyRow('<polygon points="4,10 16,4 36,10 36,15 16,9 4,15" class="sk fp"/><ellipse cx="13" cy="7" rx="4" ry="2.3" class="sk fp2"/><ellipse cx="26" cy="7" rx="4" ry="2.3" class="sk fp2"/>', 'a family pin — one brick course in its sheet 2 hue, read from a lockfile: the npm consumer’s own'),
-    keyRow('<polygon points="4,10 16,4 36,10 36,15 16,9 4,15" class="sk fp" stroke-dasharray="3 2"/>', 'a dashed course — a family pin read from the tree: the pnpm member links the part’s own build at the ref'),
+    keyRow('<polygon points="4,10 16,4 36,10 36,15 16,9 4,15" class="sk fp"/><ellipse cx="13" cy="7" rx="4" ry="2.3" class="sk fp2"/><ellipse cx="26" cy="7" rx="4" ry="2.3" class="sk fp2"/>', 'a family pin — one brick course in its sheet 2 hue, resolved from the npm consumer’s own lockfile'),
+    keyRow('<polygon points="4,10 16,4 36,10 36,15 16,9 4,15" class="sk fp" stroke-dasharray="3 2"/>', 'a dashed course — a family pin resolved from the tree: the pnpm member links the part’s build at the ref'),
     keyRow(`<polygon points="4,10 16,4 36,10 36,15 16,9 4,15" class="skr" style="fill:${TRAIL_SIDE}"/>`, 'a red-hatched course — a pin whose resolved version trails npm’s latest'),
-    keyRow('<polygon points="4,12 16,7 36,12 36,14 16,9 4,14" class="sk fp"/>', 'a runtime plate — one per non-family dependency the consumer installs, lettered with its resolved version; dashed when it is a workspace member'),
-    keyRow(`<rect x="8" y="1" width="32" height="17" rx="8.5" class="ska fp"/><text x="24" y="13" class="lbla" text-anchor="middle">9 E</text>`, 'a consumer’s tag — its number and kind as sheet 2E tags it: S sample app, D docs site, E example, A atlas app'),
+    keyRow('<polygon points="4,12 16,7 36,12 36,14 16,9 4,14" class="sk fp"/>', 'a runtime plate — one per non-family dependency, lettered with its resolved version; dashed when a workspace member'),
+    keyRow(`<rect x="8" y="1" width="32" height="17" rx="8.5" class="ska fp"/><text x="24" y="13" class="lbla" text-anchor="middle">9 E</text>`, 'a consumer’s tag — number and kind as sheet 2E tags it: S sample app, D docs site, E example, A atlas app'),
     keyRow('<rect x="4" y="2" width="40" height="14" class="ska fnone" stroke-dasharray="5 4" opacity="0.7"/>', 'an accent-edged panel — the atlas app’s build, on its own branch'),
   ].join('\n'),
 };
