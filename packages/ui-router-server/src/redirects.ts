@@ -74,7 +74,7 @@ export interface RouteDeclaration {
    * matched and never a redirect or `otherwise` target itself.
    */
   abstract?: boolean;
-  /** Param declarations for this state's own placeholders (shorthand defaults or {@link matcher!ParamDeclaration | ParamDeclaration}s). */
+  /** Param declarations for this state's own placeholders (shorthand defaults or {@link url-matcher!ParamDeclaration | ParamDeclaration}s). */
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- published; a shorthand default is any value, as core's state.params
   params?: Record<string, unknown>;
   /**
@@ -478,7 +478,7 @@ export function compileRoutes(
  * Matches a path against a compiled route's full pattern: the extracted
  * params, typed and defaulted, or null when the path doesn't match or a
  * value fails its param's validation. Works for either url kind; a string
- * pattern compiled on its own goes through {@link matcher!exec | exec}.
+ * pattern compiled on its own goes through {@link url-matcher!exec | exec}.
  *
  * @example
  * ```ts
@@ -503,7 +503,7 @@ export function execRoute(
  * Builds a url from a compiled route's full pattern, or null when a value is
  * invalid (or, for a URLPattern route, the built path doesn't match). Works
  * for either url kind; a string pattern compiled on its own goes through
- * {@link matcher!format | format}.
+ * {@link url-matcher!format | format}.
  *
  * @example
  * ```ts
@@ -534,7 +534,7 @@ export interface RouteMatch {
 
 /**
  * Returns which route's pattern the pathname matched, with the extracted
- * params. The most specific match wins ({@link matcher!compare | compare}); ties go to
+ * params. The most specific match wins ({@link url-matcher!compare | compare}); ties go to
  * declaration order.
  */
 export function matchRoute(

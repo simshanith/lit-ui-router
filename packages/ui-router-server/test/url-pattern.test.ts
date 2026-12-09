@@ -21,7 +21,7 @@ import {
 import type { CompiledRoute, RouteDeclaration } from '../src/redirects.ts';
 import { compileRouteTrie, routeTrie } from '../src/route-trie.ts';
 import { redirectedTo, settle } from '../src/ssr.ts';
-import { createHeadlessRouter, onceSettled } from '../src/simulate.ts';
+import { createHeadlessRouter, onceSettled } from '../src/headless.ts';
 import type { UrlMatcherCompilerConfig } from '../src/url-matcher.ts';
 import { urlPatternPlugin } from '../src/url-pattern-client.ts';
 import { urlPatternCompiler } from '../src/url-pattern-server.ts';

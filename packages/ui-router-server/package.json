@@ -72,6 +72,14 @@
       "node": "./dist/development/fetch.js",
       "default": "./dist/fetch.js"
     },
+    "./headless": {
+      "types": "./dist/headless.d.ts",
+      "development": "./dist/development/headless.js",
+      "production": "./dist/headless.js",
+      "deno": "./dist/headless.js",
+      "node": "./dist/development/headless.js",
+      "default": "./dist/headless.js"
+    },
     "./hono": {
       "types": "./dist/hono.d.ts",
       "development": "./dist/development/hono.js",
@@ -87,14 +95,6 @@
       "deno": "./dist/location.js",
       "node": "./dist/development/location.js",
       "default": "./dist/location.js"
-    },
-    "./matcher": {
-      "types": "./dist/url-matcher.d.ts",
-      "development": "./dist/development/url-matcher.js",
-      "production": "./dist/url-matcher.js",
-      "deno": "./dist/url-matcher.js",
-      "node": "./dist/development/url-matcher.js",
-      "default": "./dist/url-matcher.js"
     },
     "./package.json": "./package.json",
     "./prerender": {
@@ -121,14 +121,6 @@
       "node": "./dist/development/router-matcher.js",
       "default": "./dist/router-matcher.js"
     },
-    "./simulate": {
-      "types": "./dist/simulate.d.ts",
-      "development": "./dist/development/simulate.js",
-      "production": "./dist/simulate.js",
-      "deno": "./dist/simulate.js",
-      "node": "./dist/development/simulate.js",
-      "default": "./dist/simulate.js"
-    },
     "./ssr": {
       "types": "./dist/ssr.d.ts",
       "development": "./dist/development/ssr.js",
@@ -152,6 +144,14 @@
       "deno": "./dist/url-config.js",
       "node": "./dist/development/url-config.js",
       "default": "./dist/url-config.js"
+    },
+    "./url-matcher": {
+      "types": "./dist/url-matcher.d.ts",
+      "development": "./dist/development/url-matcher.js",
+      "production": "./dist/url-matcher.js",
+      "deno": "./dist/url-matcher.js",
+      "node": "./dist/development/url-matcher.js",
+      "default": "./dist/url-matcher.js"
     },
     "./url-pattern": {
       "types": "./dist/url-pattern.d.ts",
@@ -290,11 +290,6 @@
         "hono"
       ]
     },
-    "./matcher": {
-      "free": [
-        "@uirouter/core"
-      ]
-    },
     "./prerender": {
       "free": [
         "@uirouter/core",
@@ -338,6 +333,11 @@
       ]
     },
     "./url-config": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-matcher": {
       "free": [
         "@uirouter/core"
       ]

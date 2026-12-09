@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import type { StateDeclaration, Transition } from '@uirouter/core';
 
-import { createHeadlessRouter, onceSettled } from '../src/simulate.ts';
+import { createHeadlessRouter, onceSettled } from '../src/headless.ts';
 
 // Drives a fresh router through one url-sourced transition and reports where
 // the memory location landed — the worker-side replay in miniature.

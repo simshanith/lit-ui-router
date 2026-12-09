@@ -18,7 +18,7 @@ import {
   matchRoute,
 } from '../src/redirects.ts';
 import type { RedirectTable, RouteDeclaration } from '../src/redirects.ts';
-import { createHeadlessRouter, onceSettled } from '../src/simulate.ts';
+import { createHeadlessRouter, onceSettled } from '../src/headless.ts';
 
 describe('compileRoutes', () => {
   it('appends nested urls along dotted names and merges params rootward', () => {

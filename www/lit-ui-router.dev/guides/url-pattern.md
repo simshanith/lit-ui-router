@@ -122,7 +122,7 @@ The same `urlPattern: urlPatternCompiler` option is accepted by every server ent
 
 - **Mounts:** `MountConfig.urlPattern` in `createServerRouter` (both `'matcher'` and `'simulate'` strategies).
 - **Route and redirect tables:** `compileRoutes(routes, config, { urlPattern: urlPatternCompiler })` and `compileRedirects({ routes, rules, config, urlPattern: urlPatternCompiler })`.
-- **Headless routers:** `createHeadlessRouter(states, config, { urlPattern: urlPatternCompiler })` in `ui-router-server/simulate`.
+- **Headless routers:** `createHeadlessRouter(states, config, { urlPattern: urlPatternCompiler })` in `ui-router-server/headless`.
 - **Server-render page routers:** `installServerLocation(router, { url, urlConfig, urlPattern: urlPatternCompiler })` in `ui-router-server/location`, which applies the plugin before `urlConfig` automatically.
 
 When a `'matcher'` mount opts into `routeIndex: routeTrie`, the trie indexes `urlPattern()` routes unless a regexp group may match a `/` or literal text contains a character `URLPattern` percent-encodes.

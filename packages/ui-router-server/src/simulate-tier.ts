@@ -26,7 +26,7 @@ import { onOrigin } from './trailing-slash.ts';
 // Transitions settle in microtasks; the timer is only a degrade-to-shell net.
 const SETTLE_TIMEOUT_MS = 100;
 
-type SimulateModule = typeof import('./simulate.ts');
+type SimulateModule = typeof import('./headless.ts');
 
 const buildHeadlessRouter = (simulate: SimulateModule, mount: Mount) => {
   const router = simulate.createHeadlessRouter(
@@ -217,13 +217,13 @@ const simulateMarked = (
 
 /**
  * The simulate tier for one router. Its first use starts the dynamic import of
- * `./simulate.ts`, so a matcher-only config never loads @uirouter/core.
+ * `./headless.ts`, so a matcher-only config never loads @uirouter/core.
  */
 export const createSimulateTier = (): SimulateTier => {
   let loaded: Promise<SimulateModule> | null = null;
 
   const load = (): Promise<SimulateModule> =>
-    (loaded ??= import('./simulate.ts'));
+    (loaded ??= import('./headless.ts'));
 
   // One pool per mount, made on its first use.
   const pools = new WeakMap<Mount, RouterPool>();

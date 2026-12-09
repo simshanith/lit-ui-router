@@ -6,7 +6,7 @@
     "src/router-matcher.ts",
     "src/redirects.ts",
     "src/prerender.ts",
-    "src/simulate.ts",
+    "src/headless.ts",
     "src/location.ts",
     "src/url-config.ts",
     "src/url-pattern.ts",

@@ -115,11 +115,12 @@ package's own esbuild probe:
 
 | Entry point                           | Needs `@uirouter/core` at runtime?    | Cost                     | What it answers                                                                        |
 | ------------------------------------- | ------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
-| `ui-router-server/matcher`            | no                                    | ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/url-matcher`        | no                                    | ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
 | `ui-router-server/redirects`          | no                                    | ~4.8 KiB gzip            | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)             | only for a `simulate` mount           | ~9.2 KiB gzip            | mounts in, verdicts out                                                                |
 | `ui-router-server/router/matcher`     | no; a `simulate` mount throws         | ~0.8 KiB gzip under root | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
-| `ui-router-server/simulate`           | yes (optional peer)                   | +~27.8 KiB, lazy         | what would the real router do                                                          |
+| `strategy: 'simulate'` on a mount     | yes (optional peer)                   | +~27.8 KiB, lazy         | what would the real router do                                                          |
+| `ui-router-server/headless`           | yes (optional peer)                   | ~27.8 KiB gzip with core | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`           | yes (optional peer)                   | ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/url-config`         | no; it configures the router you pass | ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
 | `ui-router-server/url-pattern`        | no                                    | ~1.3 KiB gzip            | a state url declared in URLPattern syntax, as plain data (experimental)                |
@@ -136,7 +137,7 @@ that bundles as a lazy chunk — a matcher-only configuration never loads it.
 
 Picking one:
 
-- **`/matcher`** — you already have server code and one question: does this
+- **`/url-matcher`** — you already have server code and one question: does this
   path match, with which params. `urlMatcherFactory().compile(pattern)`,
   then [`exec`](https://github.com/simshanith/lit-ui-router/blob/main/packages/ui-router-server/src/url-matcher.ts),
   `format`, and `compare`.
@@ -147,8 +148,8 @@ Picking one:
 - **`/router/matcher`** — the root entry without the simulate tier, for a
   bundle that must be one file without `@uirouter/core`.
   [Matcher-only routers](#matcher-only-routers).
-- **`/simulate`** (or `strategy: 'simulate'` on a mount) — replay the URL
-  through a real headless router, so redirect rules and `otherwise()` run as
+- **`strategy: 'simulate'`** on a mount — replay the URL through a real
+  headless router, so redirect rules and `otherwise()` run as
   actual rules. Both strategies consume the same declaration data and produce
   identical verdicts today (the package tests assert parity), so `strategy`
   is a pure cost knob. A simulate mount's `prewarm` count builds idle routers
@@ -157,6 +158,10 @@ Picking one:
   declaration's own functions (`redirectTo`, resolves, hooks)
   `transition.to()` and `state.self` are the copy, not the app's object;
   compare states by `name`, as UI-Router code does.
+- **`/headless`** — the building block the simulate strategy runs on:
+  `createHeadlessRouter(states, config)` builds core's headless router, and
+  `onceSettled(router)` waits for its transition, for a server that drives one
+  itself.
 - **`/location`** — you drive a real `@uirouter/core` router yourself, on the
   server, and want its `href()`s to match what the client writes: paths by
   default, for a [pushState](/guides/location-plugins#html5-pushstate) client,
@@ -1159,7 +1164,7 @@ server already ran.
 [`dehydrate(transition)`](/reference/ui-router-server/ssr/functions/dehydrate)
 draws the resolved values of a landed transition into a JSON payload, keyed by
 state and token, along with the state and url parameters it was drawn for.
-[`seed(router, payload)`](/reference/ui-router-server/ssr-client/functions/seed)
+[`seed(router, payload)`](/reference/ui-router-server/ssr/client/functions/seed)
 from `ui-router-server/ssr/client`, called on the client router before it
 starts, makes the boot transition adopt those
 values instead of calling their resolve functions.
