@@ -29,6 +29,8 @@ import { onOrigin } from './trailing-slash.ts';
 
 export { dehydrate } from './dehydrate.ts';
 
+export { isMalformedUrlError } from './malformed-url.ts';
+
 export type {
   DehydrateCandidate,
   DehydrateOptions,

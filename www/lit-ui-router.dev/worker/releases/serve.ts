@@ -2,7 +2,12 @@
 import { Rejection } from '@uirouter/core';
 import { UIRouterLit } from 'lit-ui-router/pure';
 import 'lit-ui-router-ssr/register';
-import { prerender, responder, settle } from 'lit-ui-router-ssr';
+import {
+  isMalformedUrlError,
+  prerender,
+  responder,
+  settle,
+} from 'lit-ui-router-ssr';
 import { createServerRouter, mergeSearch } from 'ui-router-server';
 import type { ServerRouter, Verdict } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
@@ -192,8 +197,7 @@ const render = async (
         }
       } catch (error) {
         // A path or declared search param its route cannot decode: the not-found view, at 400.
-        malformed =
-          error instanceof Error && error.name === 'MalformedUrlError';
+        malformed = isMalformedUrlError(error);
 
         if (!malformed && !(error instanceof Error && isNotInLedger(error))) {
           page = { status: 503, head: UNAVAILABLE };

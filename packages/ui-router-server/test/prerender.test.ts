@@ -14,6 +14,7 @@ import type {
   Verdict,
 } from '../src/index.ts';
 import {
+  isMalformedUrlError,
   prerender,
   redirectPage,
   redirectPages,
@@ -1217,6 +1218,7 @@ describe('prerender path encoding', () => {
         );
         assert.equal(error.name, 'MalformedUrlError');
         assert.ok(error.cause instanceof URIError);
+        assert.ok(isMalformedUrlError(error));
 
         return true;
       });

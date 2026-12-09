@@ -35,6 +35,8 @@ import type { TrailingSlash } from './trailing-slash.ts';
 
 export { withBase } from './base-path.ts';
 
+export { isMalformedUrlError } from './malformed-url.ts';
+
 export { redirectPage, redirectPages } from './redirect-pages.ts';
 
 export type { RedirectPagesOptions } from './redirect-pages.ts';

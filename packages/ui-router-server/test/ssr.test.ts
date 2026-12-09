@@ -11,7 +11,12 @@ import {
 } from '@uirouter/core';
 
 import { installServerLocation } from '../src/location.ts';
-import { redirectedTo, resetRouter, settle } from '../src/ssr.ts';
+import {
+  isMalformedUrlError,
+  redirectedTo,
+  resetRouter,
+  settle,
+} from '../src/ssr.ts';
 
 const later = <T>(value: T, ms = 5): Promise<T> =>
   new Promise((resolve) => {
@@ -119,6 +124,7 @@ describe('settle on a url its route cannot decode', () => {
           );
           assert.equal(error.name, 'MalformedUrlError');
           assert.ok(error.cause instanceof URIError);
+          assert.ok(isMalformedUrlError(error));
 
           return true;
         });
@@ -135,12 +141,35 @@ describe('settle on a url its route cannot decode', () => {
     router.urlService.rules.when('/throws', () => {
       throw thrown;
     });
-    await assert.rejects(settle(router, '/throws'), {
-      name: 'Error',
-      message: 'settle: syncing /throws threw',
-      cause: thrown,
+    await assert.rejects(settle(router, '/throws'), (error: Error) => {
+      assert.equal(error.message, 'settle: syncing /throws threw');
+      assert.equal(error.cause, thrown);
+      assert.equal(isMalformedUrlError(error), false);
+
+      return true;
     });
   });
+});
+
+describe('isMalformedUrlError', () => {
+  it('holds for an Error named MalformedUrlError, wherever it was built', () => {
+    const elsewhere = Object.assign(new Error('x', { cause: new URIError() }), {
+      name: 'MalformedUrlError',
+    });
+
+    assert.ok(isMalformedUrlError(elsewhere));
+  });
+
+  for (const [label, value] of [
+    ['a bare URIError', new URIError('URI malformed')],
+    ['an Error of another name', new Error('settle: syncing / threw')],
+    ['a plain object with the name', { name: 'MalformedUrlError' }],
+    ['a string', 'MalformedUrlError'],
+    ['undefined', undefined],
+  ] as const)
+    it(`fails for ${label}`, () => {
+      assert.equal(isMalformedUrlError(value), false);
+    });
 });
 
 describe('settle', () => {
