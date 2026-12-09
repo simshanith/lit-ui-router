@@ -263,7 +263,8 @@ result's `payload` reports the bytes the resolve payload adds to the signature
 and, under `dehydrate`, the resolves left to re-run on the client.
 
 Ask for the verdict before the render, and catch `settle`'s rejection too. A
-path its route cannot decode, such as `/contacts/100%`, verdicts as the shell at 400. The verdict reads the pathname alone, so a malformed escape in a declared
+path its route cannot decode, such as `/contacts/100%`, verdicts as the shell
+at 400. The verdict reads the pathname alone, so a malformed escape in a declared
 search param, such as `/inbox?page=100%`, shows only when `settle` rejects, and
 `isMalformedUrlError` tells that rejection apart. The host serves the unrendered
 shell at 400 for either:

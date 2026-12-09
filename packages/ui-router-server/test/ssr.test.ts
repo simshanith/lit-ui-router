@@ -164,6 +164,10 @@ describe('isMalformedUrlError', () => {
     ['a bare URIError', new URIError('URI malformed')],
     ['an Error of another name', new Error('settle: syncing / threw')],
     ['a plain object with the name', { name: 'MalformedUrlError' }],
+    [
+      'an Error of the name without a URIError cause',
+      Object.assign(new Error('x'), { name: 'MalformedUrlError' }),
+    ],
     ['a string', 'MalformedUrlError'],
     ['undefined', undefined],
   ] as const)

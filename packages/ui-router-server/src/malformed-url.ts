@@ -56,7 +56,10 @@ export const isMalformedUrlError = (
   name: 'MalformedUrlError';
   /** The `URIError` the route's decode threw. */
   cause: URIError;
-} => error instanceof Error && error.name === 'MalformedUrlError';
+} =>
+  error instanceof Error &&
+  error.name === 'MalformedUrlError' &&
+  error.cause instanceof URIError;
 
 /**
  * The error a caller that cannot answer with a verdict rejects with: its
