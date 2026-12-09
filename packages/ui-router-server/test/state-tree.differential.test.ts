@@ -1,16 +1,20 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { StateDeclaration } from '@uirouter/core';
-
-import { ENGINES, recordTrace } from './engines.ts';
-import type { EngineRouter, RouterEngine } from './engines.ts';
+import { ENGINES, gate, recordTrace } from './engines.ts';
+import type {
+  Capability,
+  EngineRouter,
+  EngineState,
+  RouterEngine,
+} from './engines.ts';
 
 // The state tree half of the #2636 oracle: registration, nesting and the
 // stateService queries, recorded from @uirouter/core and replayed per engine.
 
 interface TreeCase {
   label: string;
+  needs: Capability[];
   run(engine: RouterEngine): object | Promise<object>;
   expected: object;
 }
@@ -24,16 +28,25 @@ interface TreeData {
 const names = (states: readonly { name?: string | undefined }[]) =>
   states.map(({ name = '?' }) => name);
 
-const parentOf = (router: EngineRouter, state: string) =>
-  router.stateRegistry.get(state)?.$$state?.().parent?.name;
+// Registration and flush order are core internals; the suites compare sets.
+const sorted = (values: string[]) =>
+  values.sort((left, right) => left.localeCompare(right));
 
-const register = (router: EngineRouter, states: StateDeclaration[]) => {
+const parentOf = (router: EngineRouter, state: string) =>
+  router.stateRegistry.get('^', state)?.name;
+
+// An absolute href's origin is the location's; the suites compare its path.
+const pathOf = (href: string | null) =>
+  href === null ? null : new URL(href, 'http://origin.invalid').pathname;
+
+const register = (router: EngineRouter, states: EngineState[]) => {
   for (const state of states) router.stateRegistry.register(state);
 };
 
 const cases: TreeCase[] = [
   {
     label: 'register and get',
+    needs: ['stateTree'],
     run(engine) {
       const router = engine.create();
       const declaration = { name: 'a', url: '/a' };
@@ -60,6 +73,7 @@ const cases: TreeCase[] = [
   },
   {
     label: 'dotted and parent: nesting',
+    needs: ['stateTree', 'href'],
     run(engine) {
       const router = engine.create();
       register(router, [
@@ -76,16 +90,17 @@ const cases: TreeCase[] = [
     },
     expected: {
       parents: ['', 'a', 'a', 'a.b'],
-      hrefs: ['#/a/b', '#/a/c', '#/a/b/d'],
+      hrefs: ['/a/b', '/a/c', '/a/b/d'],
     },
   },
   {
     label: 'orphans wait for their parent',
+    needs: ['stateTree', 'href'],
     run(engine) {
       const router = engine.create();
       const changes: string[] = [];
       router.stateRegistry.onStatesChanged((event, states) =>
-        changes.push(`${event} ${names(states).join(',')}`),
+        changes.push(`${event} ${sorted(names(states)).join(',')}`),
       );
       register(router, [
         { name: 'a.b.c', url: '/c' },
@@ -99,7 +114,7 @@ const cases: TreeCase[] = [
       return {
         orphaned,
         halfway,
-        all: names(router.stateRegistry.get()),
+        all: sorted(names(router.stateRegistry.get())),
         changes,
         href: router.stateService.href('a.b.c'),
       };
@@ -107,13 +122,14 @@ const cases: TreeCase[] = [
     expected: {
       orphaned: [''],
       halfway: [''],
-      all: ['', 'a', 'a.b', 'x', 'a.b.c'],
-      changes: ['registered a,a.b,x,a.b.c'],
-      href: '#/a/b/c',
+      all: ['', 'a', 'a.b', 'a.b.c', 'x'],
+      changes: ['registered a,a.b,a.b.c,x'],
+      href: '/a/b/c',
     },
   },
   {
     label: 'deregister removes the subtree',
+    needs: ['stateTree', 'href'],
     run(engine) {
       const router = engine.create();
       const changes: string[] = [];
@@ -125,16 +141,12 @@ const cases: TreeCase[] = [
         { name: 'e', url: '/e' },
       ]);
       router.stateRegistry.onStatesChanged((event, states) =>
-        changes.push(`${event} ${names(states).join(',')}`),
+        changes.push(`${event} ${sorted(names(states)).join(',')}`),
       );
 
-      const removed = names(router.stateRegistry.deregister('a')).sort(
-        (left, right) => left.localeCompare(right),
-      );
+      const removed = sorted(names(router.stateRegistry.deregister('a')));
 
-      assert.throws(() => router.stateRegistry.deregister('nope'), {
-        message: "Can't deregister state; not found: nope",
-      });
+      assert.throws(() => router.stateRegistry.deregister('nope'));
 
       return {
         removed,
@@ -146,12 +158,13 @@ const cases: TreeCase[] = [
     expected: {
       removed: ['a', 'a.b', 'a.b.c', 'd'],
       all: ['', 'e'],
-      changes: ['deregistered a.b.c,d,a.b,a'],
+      changes: ['deregistered a,a.b,a.b.c,d'],
       href: null,
     },
   },
   {
     label: 'abstract states',
+    needs: ['stateTree', 'transitions', 'href'],
     async run(engine) {
       const router = engine.create();
       const trace = recordTrace(engine, router, { hooks: [] });
@@ -163,7 +176,10 @@ const cases: TreeCase[] = [
       await trace.outcome('go abs.child', router.stateService.go('abs.child'));
 
       return {
-        events: trace.events,
+        // The ERROR's detail is core's rejection text; only the type is the contract.
+        events: trace.events.map((event) =>
+          event.replace(/ ERROR .*/, ' ERROR'),
+        ),
         href: router.stateService.href('abs'),
         abstract: router.stateRegistry.get('abs')?.abstract,
         snapshot: trace.snapshot(),
@@ -171,11 +187,11 @@ const cases: TreeCase[] = [
     },
     expected: {
       events: [
-        "defaultErrorHandler ERROR Transition Rejection($id: N type: 4, message: This transition is invalid, detail: Cannot transition to abstract state 'abs')",
-        "go abs rejected ERROR Transition Rejection($id: N type: 4, message: This transition is invalid, detail: Cannot transition to abstract state 'abs')",
+        'defaultErrorHandler ERROR',
+        'go abs rejected ERROR',
         'go abs.child resolved abs.child',
       ],
-      href: '#/abs',
+      href: '/abs',
       abstract: true,
       snapshot: {
         current: 'abs.child',
@@ -186,6 +202,7 @@ const cases: TreeCase[] = [
   },
   {
     label: 'urls, params and data inherit down the tree',
+    needs: ['stateTree', 'transitions', 'href'],
     async run(engine) {
       const router = engine.create();
       const trace = recordTrace(engine, router, { hooks: [] });
@@ -199,9 +216,8 @@ const cases: TreeCase[] = [
         { name: 'p.c', url: '/c?s', data: { b: 2, shared: 'child' } },
       ]);
 
-      // SAFETY: both declarations set TreeData; the state object layers them by prototype.
-      const data = router.stateRegistry.get('p.c')?.$$state?.()
-        .data as TreeData;
+      // SAFETY: both declarations set TreeData; registration layers them by prototype.
+      const data = router.stateRegistry.get('p.c')?.data as TreeData;
 
       await trace.outcome(
         'go',
@@ -210,11 +226,6 @@ const cases: TreeCase[] = [
 
       return {
         data: { a: data.a, b: data.b, shared: data.shared },
-        parameters: router.stateRegistry
-          .get('p.c')
-          ?.$$state?.()
-          .parameters()
-          .map(({ id }) => id),
         href: router.stateService.href('p.c', { id: '2' }),
         events: trace.events,
         snapshot: trace.snapshot(),
@@ -222,8 +233,7 @@ const cases: TreeCase[] = [
     },
     expected: {
       data: { a: 1, b: 2, shared: 'child' },
-      parameters: ['#', 'id', 'q', 's'],
-      href: '#/p/2/c?s=z',
+      href: '/p/2/c?s=z',
       events: ['go resolved p.c'],
       snapshot: {
         current: 'p.c',
@@ -234,6 +244,7 @@ const cases: TreeCase[] = [
   },
   {
     label: 'is and includes',
+    needs: ['stateTree', 'transitions'],
     async run(engine) {
       const router = engine.create();
       register(router, [
@@ -272,6 +283,7 @@ const cases: TreeCase[] = [
   },
   {
     label: 'href',
+    needs: ['stateTree', 'transitions', 'href'],
     async run(engine) {
       const router = engine.create();
       register(router, [
@@ -289,7 +301,9 @@ const cases: TreeCase[] = [
         inherited: stateService.href('a.c'),
         uninherited: stateService.href('a.c', {}, { inherit: false }),
         withParams: stateService.href('a.b', { id: 'x y', q: '1' }),
-        absolute: stateService.href('a.b', { id: '2' }, { absolute: true }),
+        absolute: pathOf(
+          stateService.href('a.b', { id: '2' }, { absolute: true }),
+        ),
         relative: stateService.href('^.c', {}, { relative: 'a.b' }),
         noUrl: stateService.href('nourl'),
         missing: stateService.href('nope'),
@@ -297,17 +311,18 @@ const cases: TreeCase[] = [
     },
     expected: {
       before: null,
-      inherited: '#/a/1/c',
+      inherited: '/a/1/c',
       uninherited: null,
-      withParams: '#/a/x%20y/b?q=1',
-      absolute: 'http://localhost/#/a/2/b',
-      relative: '#/a/1/c',
+      withParams: '/a/x%20y/b?q=1',
+      absolute: '/a/2/b',
+      relative: '/a/1/c',
       noUrl: null,
       missing: null,
     },
   },
   {
     label: 'target',
+    needs: ['stateTree', 'transitions'],
     run(engine) {
       const router = engine.create();
       register(router, [
@@ -321,7 +336,8 @@ const cases: TreeCase[] = [
         params: target.params(),
         valid: target.valid(),
         exists: target.exists(),
-        error: target.error() ?? null,
+        // Core's message text is not the contract, only that there is one.
+        error: target.error() !== undefined,
       });
 
       return [
@@ -336,21 +352,21 @@ const cases: TreeCase[] = [
         params: { id: '1' },
         valid: true,
         exists: true,
-        error: null,
+        error: false,
       },
       {
         name: 'a',
         params: {},
         valid: true,
         exists: true,
-        error: null,
+        error: false,
       },
       {
         name: 'nope',
         params: {},
         valid: false,
         exists: false,
-        error: "No such state 'nope'",
+        error: true,
       },
     ],
   },
@@ -358,8 +374,8 @@ const cases: TreeCase[] = [
 
 for (const engine of ENGINES) {
   describe(`differential: state tree on ${engine.name}`, () => {
-    for (const { label, run, expected } of cases) {
-      it(label, async () => {
+    for (const { label, needs, run, expected } of cases) {
+      it(label, gate(engine, needs), async () => {
         assert.deepEqual(await Promise.resolve(run(engine)), expected);
       });
     }

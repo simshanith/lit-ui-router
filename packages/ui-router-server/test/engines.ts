@@ -1,57 +1,282 @@
 import {
-  memoryLocationPlugin,
   Rejection,
   RejectType,
   servicesPlugin,
   TargetState,
   UIRouter,
 } from '@uirouter/core';
-import type {
-  RawParams,
-  StateDeclaration,
-  StateObject,
-  Transition,
-} from '@uirouter/core';
+
+import { serverLocationPlugin } from '../src/location.ts';
 
 // The engine-parametrized differential harness (#2636): every engine runs the
 // same scenario, and its trace must equal the one recorded from @uirouter/core.
+// The Engine* types are structural, so a core-free engine satisfies them.
 
-/** The drop-in surface an engine's router exposes: @uirouter/core's own. */
-export type EngineRouter = Pick<
-  UIRouter,
-  | 'dispose'
-  | 'globals'
-  | 'stateRegistry'
-  | 'stateService'
-  | 'transitionService'
-  | 'urlService'
->;
+/** A param value as the suites pass and read it; `null` is an unset optional. */
+export type EngineParamValue = string | null | undefined;
+
+export type EngineParams = Record<string, EngineParamValue>;
+
+/** A state as the router reports it back. */
+export interface EngineStateRef {
+  readonly name?: string;
+  readonly abstract?: boolean;
+  readonly data?: unknown;
+}
+
+/** A state declaration as the suites register it. */
+export interface EngineState {
+  name?: string;
+  url?: string;
+  parent?: string;
+  abstract?: boolean;
+  params?: Record<string, { value?: string }>;
+  data?: unknown;
+  redirectTo?:
+    | string
+    | ((trans: EngineTransition) => EngineRedirect)
+    | ((trans: EngineTransition) => Promise<EngineRedirect>);
+}
+
+/** What a function `redirectTo` or url rule returns; the suites never return a target. */
+export type EngineRedirect = string | { state: string; params?: EngineParams };
+
+export interface EngineTargetState {
+  name(): string;
+  params(): EngineParams;
+  valid(): boolean;
+  exists(): boolean;
+  error(): string | undefined;
+}
+
+export interface EngineRejection {
+  readonly type: number;
+  readonly redirected?: boolean;
+  readonly detail?: unknown;
+}
+
+/** What a `go()` rejects with, or the default error handler receives. */
+export type Failure = EngineRejection | Error;
+
+export interface EngineTransition {
+  readonly $id: number;
+  readonly promise: Promise<EngineStateRef>;
+  from(): EngineStateRef;
+  to(): EngineStateRef;
+  exiting(): readonly EngineStateRef[];
+  retained(): readonly EngineStateRef[];
+  entering(): readonly EngineStateRef[];
+  params(): EngineParams;
+  error(): EngineRejection | undefined;
+  redirectedFrom(): EngineTransition | null;
+  originalTransition(): EngineTransition;
+  options(): { readonly source?: string };
+}
+
+// Method syntax keeps hook callbacks bivariant: a core hook returns core's TargetState.
+interface HookFns {
+  transition(trans: EngineTransition): EngineHookResult;
+  state(trans: EngineTransition, state: EngineStateRef): EngineHookResult;
+  criterion(state?: EngineStateRef, trans?: EngineTransition): boolean;
+  invalid(to?: EngineTargetState, from?: EngineTargetState): EngineHookResult;
+}
+
+type HookValue = boolean | undefined | EngineTargetState;
+
+export type EngineHookResult = HookValue | Promise<HookValue | void> | void;
+
+export type EngineCriterion = string | boolean | HookFns['criterion'];
+
+// A type alias, not an interface: core's criteria carry a string index signature.
+export type EngineCriteria = {
+  to?: EngineCriterion;
+  from?: EngineCriterion;
+  entering?: EngineCriterion;
+  exiting?: EngineCriterion;
+  retained?: EngineCriterion;
+};
+
+interface HookOptions {
+  priority?: number;
+}
+
+export interface EngineMatch {
+  readonly match: unknown;
+  readonly rule: { readonly type: string };
+}
+
+export interface UrlParts {
+  path: string;
+  search?: Record<string, string>;
+  hash?: string;
+}
+
+/** The drop-in router surface the suites drive: a structural slice of @uirouter/core's. */
+export interface EngineRouter {
+  dispose(): void;
+  readonly globals: {
+    readonly current: EngineStateRef;
+    readonly params: EngineParams;
+    readonly transition?: EngineTransition | null;
+  };
+  readonly stateRegistry: {
+    register(state: EngineState): { readonly name: string };
+    get(): EngineStateRef[];
+    get(name: string, base?: string): EngineStateRef | null;
+    deregister(name: string): readonly { readonly name: string }[];
+    onStatesChanged(
+      listener: (event: string, states: readonly EngineStateRef[]) => void,
+    ): void;
+  };
+  readonly stateService: {
+    go(
+      to: string,
+      params?: EngineParams,
+      options?: { reload?: boolean | string },
+    ): Promise<EngineStateRef>;
+    target(
+      name: string,
+      params?: EngineParams,
+      options?: { relative?: string },
+    ): EngineTargetState;
+    href(
+      name: string,
+      params?: EngineParams,
+      options?: { inherit?: boolean; absolute?: boolean; relative?: string },
+    ): string | null;
+    is(
+      name: string,
+      params?: EngineParams,
+      options?: { relative?: string },
+    ): boolean | undefined;
+    includes(name: string, params?: EngineParams): boolean | undefined;
+    defaultErrorHandler(handler: (failure: Failure) => void): void;
+    onInvalid(callback: HookFns['invalid']): void;
+  };
+  readonly transitionService: {
+    onBefore(
+      criteria: EngineCriteria,
+      callback: HookFns['transition'],
+      options?: HookOptions,
+    ): void;
+    onStart(
+      criteria: EngineCriteria,
+      callback: HookFns['transition'],
+      options?: HookOptions,
+    ): void;
+    onFinish(
+      criteria: EngineCriteria,
+      callback: HookFns['transition'],
+      options?: HookOptions,
+    ): void;
+    onSuccess(
+      criteria: EngineCriteria,
+      callback: HookFns['transition'],
+      options?: HookOptions,
+    ): void;
+    onError(
+      criteria: EngineCriteria,
+      callback: HookFns['transition'],
+      options?: HookOptions,
+    ): void;
+    onExit(
+      criteria: EngineCriteria,
+      callback: HookFns['state'],
+      options?: HookOptions,
+    ): void;
+    onRetain(
+      criteria: EngineCriteria,
+      callback: HookFns['state'],
+      options?: HookOptions,
+    ): void;
+    onEnter(
+      criteria: EngineCriteria,
+      callback: HookFns['state'],
+      options?: HookOptions,
+    ): void;
+  };
+  readonly urlService: {
+    url(next?: string): string;
+    sync(): void;
+    listen(enabled?: boolean): void;
+    parts(): UrlParts;
+    match(url: UrlParts): EngineMatch | undefined;
+    readonly rules: {
+      when(
+        matcher: string,
+        handler: string | ((params: EngineParams) => EngineRedirect),
+      ): void;
+      otherwise(
+        handler: string | ((params: EngineParams) => EngineRedirect),
+      ): void;
+    };
+  };
+}
+
+/**
+ * What a case exercises, so a partial engine joins the suites as it grows:
+ * `stateTree` is the `StateRegistry`, `transitions` the `StateService` and
+ * `TransitionService`, `href` url building, `urlRules` url sync and matching.
+ * `urlListen` and `urlRuleFunctions` are Milestone 2.
+ */
+export type Capability =
+  | 'stateTree'
+  | 'transitions'
+  | 'href'
+  | 'urlRules'
+  | 'urlListen'
+  | 'urlRuleFunctions';
+
+export const CAPABILITIES: readonly Capability[] = [
+  'stateTree',
+  'transitions',
+  'href',
+  'urlRules',
+  'urlListen',
+  'urlRuleFunctions',
+];
 
 export interface RouterEngine {
   readonly name: string;
-  /** A fresh router on in-memory location services. */
+  /** The cases this engine runs; the rest are skipped. */
+  readonly capabilities: ReadonlySet<Capability>;
+  /**
+   * A fresh router on in-memory location services, html5-shaped as a server
+   * render's. A partial engine implements only what its capabilities reach.
+   */
   create(): EngineRouter;
-  readonly Rejection: typeof Rejection;
-  readonly RejectType: typeof RejectType;
-  readonly TargetState: typeof TargetState;
+  readonly Rejection: abstract new (...args: never[]) => EngineRejection;
+  readonly RejectType: {
+    readonly SUPERSEDED: number;
+    readonly [type: number]: string;
+  };
+  readonly TargetState: abstract new (...args: never[]) => EngineTargetState;
 }
 
-export const oracle: RouterEngine = {
+export const oracle = {
   name: '@uirouter/core',
+  capabilities: new Set(CAPABILITIES),
   create() {
     const router = new UIRouter();
     router.plugin(servicesPlugin);
-    router.plugin(memoryLocationPlugin);
+    router.plugin(serverLocationPlugin);
 
     return router;
   },
   Rejection,
   RejectType,
   TargetState,
-};
+} satisfies RouterEngine;
 
 /** Every engine under test; the oracle is the first. */
 export const ENGINES: readonly RouterEngine[] = [oracle];
+
+/** `it()` options that skip a case an engine lacks a capability for. */
+export const gate = (engine: RouterEngine, needs: readonly Capability[]) => {
+  const missing = needs.filter((need) => !engine.capabilities.has(need));
+
+  return { skip: missing.length > 0 && `needs ${missing.join(', ')}` };
+};
 
 const TRANSITION_HOOKS = [
   'onBefore',
@@ -69,28 +294,24 @@ export type HookName =
 
 export interface RouterSnapshot {
   current: string | undefined;
-  params: RawParams;
+  params: EngineParams;
   url: string;
 }
-
-/** What a `go()` rejects with, or the default error handler receives. */
-export type Failure = Rejection | Error;
 
 export interface TraceRecorder {
   /** `#<n> <event>` lines in the order they happened; `n` counts transitions from 1. */
   readonly events: string[];
-  log(event: string, trans?: Transition): void;
+  log(event: string, trans?: EngineTransition): void;
+  /** `#<n>`: the transition's number in this trace. */
+  label(trans: EngineTransition): string;
   /** Records how a `go()`/`transitionTo()` promise settled. */
-  outcome(name: string, promise: Promise<StateObject>): Promise<void>;
-  /** Waits until no transition is running. */
+  outcome(name: string, promise: Promise<EngineStateRef>): Promise<void>;
+  /** Waits until no transition is pending, its BEFORE phase included. */
   settle(): Promise<void>;
   snapshot(): RouterSnapshot;
 }
 
-// Rejection ids count per process, so a stringified rejection drops its id.
-const unnumbered = (message: string) => message.replace(/\$id: \d+/g, '$id: N');
-
-const stateName = (state: StateDeclaration | StateObject | undefined) =>
+const stateName = (state: EngineStateRef | undefined) =>
   state ? state.name || '(root)' : '?';
 
 export interface RecorderOptions {
@@ -101,6 +322,8 @@ export interface RecorderOptions {
 /**
  * Registers a recording hook on each transition phase and replaces the
  * default error handler, so every engine reports the same trace shape.
+ * Failures record their reject type and only the detail a caller authored:
+ * a redirect target, the superseding transition, or a thrown Error.
  */
 export const recordTrace = (
   engine: RouterEngine,
@@ -110,44 +333,63 @@ export const recordTrace = (
   }: RecorderOptions = {},
 ): TraceRecorder => {
   const events: string[] = [];
-  const ids = new Map<number, number>();
+  const ids = new Map<EngineTransition, number>();
+  const pending = new Set<EngineTransition>();
 
-  const label = (trans: Transition) => {
-    let id = ids.get(trans.$id);
+  const label = (trans: EngineTransition) => {
+    let id = ids.get(trans);
 
     if (id === undefined) {
       id = ids.size + 1;
-      ids.set(trans.$id, id);
+      ids.set(trans, id);
     }
 
     return `#${id}`;
   };
 
-  const describe = (failure: Failure): string => {
-    if (failure instanceof Error) return `Error ${unnumbered(failure.message)}`;
+  const describe = (failure: Failure | undefined): string => {
+    if (failure instanceof Error) return `Error ${failure.message}`;
+
+    if (!failure) return 'none';
 
     const type =
       failure.type === engine.RejectType.SUPERSEDED && failure.redirected
         ? 'REDIRECTED'
         : engine.RejectType[failure.type];
 
-    const detail: unknown = failure.detail;
-
-    if (detail === undefined) return type;
+    const { detail } = failure;
 
     if (detail instanceof engine.TargetState)
       return `${type} ${detail.name()} ${JSON.stringify(detail.params())}`;
 
-    if (detail instanceof Error) return `${type} ${unnumbered(detail.message)}`;
+    if (detail instanceof Error) return `${type} ${detail.message}`;
 
-    return `${type} ${JSON.stringify(detail)}`;
+    if (detail instanceof engine.Rejection)
+      return `${type} (${describe(detail)})`;
+
+    const superseding = [...ids.keys()].find((trans) => trans === detail);
+
+    if (superseding) return `${type} by ${label(superseding)}`;
+
+    return type ?? 'unknown';
   };
 
-  const log = (event: string, trans?: Transition) => {
+  const log = (event: string, trans?: EngineTransition) => {
     events.push(trans ? `${label(trans)} ${event}` : event);
   };
 
   const { transitionService, stateService, globals, urlService } = router;
+
+  transitionService.onBefore(
+    {},
+    (trans) => {
+      label(trans);
+      pending.add(trans);
+      const done = () => pending.delete(trans);
+      trans.promise.then(done, done);
+    },
+    { priority: Number.MAX_SAFE_INTEGER },
+  );
 
   for (const hook of TRANSITION_HOOKS) {
     if (!hooks.includes(hook)) continue;
@@ -174,13 +416,14 @@ export const recordTrace = (
     });
   }
 
-  stateService.defaultErrorHandler((failure: Failure) => {
+  stateService.defaultErrorHandler((failure) => {
     log(`defaultErrorHandler ${describe(failure)}`);
   });
 
   return {
     events,
     log,
+    label,
     async outcome(name, promise) {
       try {
         log(`${name} resolved ${stateName(await promise)}`);
@@ -195,7 +438,7 @@ export const recordTrace = (
       for (let i = 0; i < 50; i++) {
         await delay();
 
-        if (!globals.transition) return;
+        if (pending.size === 0 && !globals.transition) return;
       }
 
       throw new Error('a transition never settled');
@@ -203,7 +446,7 @@ export const recordTrace = (
     snapshot() {
       return {
         current: globals.current.name,
-        params: Object.fromEntries(Object.entries(globals.params)),
+        params: { ...globals.params },
         url: urlService.url(),
       };
     },

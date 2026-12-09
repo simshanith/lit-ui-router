@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { StateDeclaration } from '@uirouter/core';
-
-import { delay, ENGINES, recordTrace } from './engines.ts';
+import { delay, ENGINES, gate, recordTrace } from './engines.ts';
 import type {
+  Capability,
   EngineRouter,
+  EngineState,
   RouterEngine,
   RouterSnapshot,
   TraceRecorder,
@@ -21,14 +21,16 @@ interface Recorded {
 
 interface TransitionCase {
   label: string;
-  states?: StateDeclaration[];
+  /** Beyond `stateTree` and `transitions`, which every case needs. */
+  needs?: Capability[];
+  states?: EngineState[];
   /** Hook phases the recorder logs; default all eight. */
   hooks?: Parameters<typeof recordTrace>[2];
-  run(router: EngineRouter, trace: TraceRecorder): Promise<void>;
+  run(router: EngineRouter, trace: TraceRecorder): void | Promise<void>;
   expected: Recorded;
 }
 
-const STATES: StateDeclaration[] = [
+const STATES: EngineState[] = [
   { name: 'a', url: '/a' },
   { name: 'a.b', url: '/b' },
   { name: 'a.c', url: '/c' },
@@ -220,16 +222,16 @@ const cases: TransitionCase[] = [
         '#1 onSuccess (root)->a.b',
         '#2 onBefore a.b->a.c',
         '#2 onStart a.b->a.c',
-        '#2 onError ABORTED "Hook aborted transition"',
-        'go a.c rejected ABORTED "Hook aborted transition"',
+        '#2 onError ABORTED',
+        'go a.c rejected ABORTED',
         '#3 onBefore a.b->d',
         '#3 onStart a.b->d',
         '#3 onExit a.b',
         '#3 onExit a',
         '#3 onRetain (root)',
         '#3 onEnter d',
-        '#3 onError ABORTED "Hook aborted transition"',
-        'go d rejected ABORTED "Hook aborted transition"',
+        '#3 onError ABORTED',
+        'go d rejected ABORTED',
       ],
       snapshot: { current: 'a.b', params: { '#': null }, url: '/a/b' },
     },
@@ -268,7 +270,7 @@ const cases: TransitionCase[] = [
         url: '/legacy/:id',
         redirectTo: (trans) => ({
           state: 'd',
-          params: { id: trans.params<{ id: string }>().id },
+          params: { id: trans.params().id },
         }),
       },
       {
@@ -345,9 +347,9 @@ const cases: TransitionCase[] = [
         '#2 onFinish (root)->a.c',
         '#2 onSuccess (root)->a.c',
         'go a.c resolved a.c',
-        '#1 onError SUPERSEDED null',
-        'defaultErrorHandler SUPERSEDED null',
-        'go a.b rejected SUPERSEDED null',
+        '#1 onError SUPERSEDED',
+        'defaultErrorHandler SUPERSEDED',
+        'go a.b rejected SUPERSEDED',
       ],
       snapshot: { current: 'a.c', params: { '#': null }, url: '/a/c' },
     },
@@ -424,13 +426,14 @@ const cases: TransitionCase[] = [
         '#2 onError ERROR async boom',
         'defaultErrorHandler ERROR async boom',
         'go d rejected ERROR async boom',
-        `go nope rejected INVALID "Could not resolve 'nope' from state ''"`,
+        'go nope rejected INVALID',
       ],
       snapshot: { current: '', params: {}, url: '' },
     },
   },
   {
     label: 'url sync matches state urls',
+    needs: ['urlRules'],
     hooks: PHASES,
     async run({ urlService }, trace) {
       urlService.url('/d/5');
@@ -452,32 +455,35 @@ const cases: TransitionCase[] = [
     },
   },
   {
-    label: 'url rules: when() and otherwise() while listening',
+    label: 'url rules: string when() and otherwise()',
+    needs: ['urlRules'],
     hooks: PHASES,
     async run({ urlService }, trace) {
       urlService.rules.when('/old', '/a/b');
       urlService.rules.when('/legacy/:id', '/d/:id');
       urlService.rules.otherwise('/a');
-      urlService.listen();
-      urlService.url('/old');
-      await trace.settle();
-      trace.log(`at ${urlService.url()}`);
-      urlService.url('/legacy/9');
-      await trace.settle();
-      trace.log(`at ${urlService.url()}`);
-      urlService.url('/missing');
-      await trace.settle();
+
+      // A string rule rewrites the url; the next sync follows it.
+      for (const url of ['/old', '/legacy/9', '/missing']) {
+        urlService.url(url);
+        urlService.sync();
+        await trace.settle();
+        trace.log(`at ${urlService.url()}`);
+        urlService.sync();
+        await trace.settle();
+      }
     },
     expected: {
       events: [
+        'at /a/b',
         '#1 onBefore (root)->a.b',
         '#1 onStart (root)->a.b',
         '#1 onSuccess (root)->a.b',
-        'at /a/b',
+        'at /d/9',
         '#2 onBefore a.b->d',
         '#2 onStart a.b->d',
         '#2 onSuccess a.b->d',
-        'at /d/9',
+        'at /a',
         '#3 onBefore d->a',
         '#3 onStart d->a',
         '#3 onSuccess d->a',
@@ -487,6 +493,7 @@ const cases: TransitionCase[] = [
   },
   {
     label: 'unmatched urls without otherwise() leave the state alone',
+    needs: ['urlRules'],
     hooks: PHASES,
     async run({ stateService, urlService }) {
       await stateService.go('a.b');
@@ -500,6 +507,248 @@ const cases: TransitionCase[] = [
         '#1 onSuccess (root)->a.b',
       ],
       snapshot: { current: 'a.b', params: { '#': null }, url: '/missing' },
+    },
+  },
+  {
+    label: 'hook criteria match by glob and by function',
+    hooks: { hooks: [] },
+    async run({ stateService, transitionService }, trace) {
+      transitionService.onStart({ to: 'a.*' }, (trans) =>
+        trace.log(`to a.* ${trans.to().name}`, trans),
+      );
+      transitionService.onStart({ to: 'a.**' }, (trans) =>
+        trace.log(`to a.** ${trans.to().name}`, trans),
+      );
+      transitionService.onStart({ from: 'a.*', to: 'd' }, (trans) =>
+        trace.log(`from a.* ${trans.from().name}`, trans),
+      );
+      transitionService.onEnter(
+        { entering: (state) => state?.name?.startsWith('a') ?? false },
+        (trans, state) => trace.log(`entering fn ${state.name}`, trans),
+      );
+      transitionService.onExit(
+        { exiting: (state, trans) => trans?.to().name === 'd' && !!state },
+        (trans, state) => trace.log(`exiting fn ${state.name}`, trans),
+      );
+      await trace.outcome('go a', stateService.go('a'));
+      await trace.outcome('go a.b', stateService.go('a.b'));
+      await trace.outcome('go d', stateService.go('d', { id: '1' }));
+    },
+    expected: {
+      events: [
+        '#1 to a.** a',
+        '#1 entering fn a',
+        'go a resolved a',
+        '#2 to a.* a.b',
+        '#2 to a.** a.b',
+        '#2 entering fn a.b',
+        'go a.b resolved a.b',
+        '#3 from a.* a.b',
+        '#3 exiting fn a.b',
+        '#3 exiting fn a',
+        'go d resolved d',
+      ],
+      snapshot: { current: 'd', params: { '#': null, id: '1' }, url: '/d/1' },
+    },
+  },
+  {
+    label: 'redirects record redirectedFrom(), originalTransition() and source',
+    states: [...STATES, { name: 'old', url: '/old', redirectTo: 'a.c' }],
+    needs: ['urlRules'],
+    hooks: { hooks: [] },
+    async run({ stateService, transitionService, urlService }, trace) {
+      transitionService.onStart({}, (trans) => {
+        const from = trans.redirectedFrom();
+        const original = trans.originalTransition();
+
+        trace.log(
+          [
+            `source ${trans.options().source}`,
+            `redirectedFrom ${from ? trace.label(from) : null}`,
+            `original ${trace.label(original)} ${original.options().source}`,
+          ].join(', '),
+          trans,
+        );
+      });
+      transitionService.onStart({ to: 'a.b' }, () =>
+        stateService.target('d', { id: '1' }),
+      );
+      await trace.outcome('go old', stateService.go('old'));
+      await trace.outcome('go a.b', stateService.go('a.b'));
+      urlService.url('/old');
+      urlService.sync();
+      await trace.settle();
+    },
+    expected: {
+      events: [
+        '#2 source redirect, redirectedFrom #1, original #1 unknown',
+        'go old resolved a.c',
+        '#3 source unknown, redirectedFrom null, original #3 unknown',
+        '#4 source redirect, redirectedFrom #3, original #3 unknown',
+        'go a.b resolved d',
+        '#6 source redirect, redirectedFrom #5, original #5 url',
+      ],
+      snapshot: { current: 'a.c', params: { '#': null }, url: '/a/c' },
+    },
+  },
+  {
+    label: 'a superseded transition names the running one that replaced it',
+    hooks: { hooks: ['onError'] },
+    async run({ stateService, transitionService }, trace) {
+      transitionService.onStart({ to: 'a.b' }, () => delay(5));
+      transitionService.onEnter({ entering: 'a.c' }, () => delay(20));
+      const first = trace.outcome('go a.b', stateService.go('a.b'));
+      await delay();
+      const second = trace.outcome('go a.c', stateService.go('a.c'));
+      await Promise.all([first, second]);
+    },
+    expected: {
+      events: [
+        '#1 onError SUPERSEDED by #2',
+        'defaultErrorHandler SUPERSEDED by #2',
+        'go a.b rejected SUPERSEDED by #2',
+        'go a.c resolved a.c',
+      ],
+      snapshot: { current: 'a.c', params: { '#': null }, url: '/a/c' },
+    },
+  },
+  {
+    label: 'settling waits out an async onBefore hook',
+    needs: ['urlRules'],
+    hooks: PHASES,
+    run({ transitionService, urlService }) {
+      transitionService.onBefore({}, () => delay(5));
+      urlService.url('/a/b');
+      urlService.sync();
+    },
+    expected: {
+      events: [
+        '#1 onBefore (root)->a.b',
+        '#1 onStart (root)->a.b',
+        '#1 onSuccess (root)->a.b',
+      ],
+      snapshot: { current: 'a.b', params: { '#': null }, url: '/a/b' },
+    },
+  },
+  {
+    label: 'onInvalid() redirects an unknown target',
+    hooks: PHASES,
+    async run({ stateService }, trace) {
+      stateService.onInvalid((to) => {
+        trace.log(`onInvalid ${to?.name()}`);
+
+        return to?.name() === 'gone' ? stateService.target('a.b') : undefined;
+      });
+      await trace.outcome('go gone', stateService.go('gone'));
+      await trace.outcome('go nope', stateService.go('nope'));
+    },
+    expected: {
+      events: [
+        'onInvalid gone',
+        '#1 onBefore (root)->a.b',
+        '#1 onStart (root)->a.b',
+        '#1 onSuccess (root)->a.b',
+        'go gone resolved a.b',
+        'onInvalid nope',
+        'go nope rejected INVALID',
+      ],
+      snapshot: { current: 'a.b', params: { '#': null }, url: '/a/b' },
+    },
+  },
+  {
+    label: 'urlService.match() reports the winning rule',
+    needs: ['urlRules'],
+    hooks: { hooks: [] },
+    run({ urlService }, trace) {
+      urlService.rules.when('/old', '/a/b');
+
+      // A STATE match carries its params; other rule types are core's own.
+      const describe = (path: string) => {
+        const best = urlService.match({ path, search: {}, hash: '' });
+
+        const found =
+          best?.rule.type === 'STATE'
+            ? `STATE ${JSON.stringify(best.match)}`
+            : best && 'rule';
+
+        trace.log(`match ${path} ${found ?? 'none'}`);
+      };
+
+      describe('/d/5');
+      describe('/old');
+      describe('/missing');
+      urlService.rules.otherwise('/a');
+      describe('/missing');
+      urlService.url('/d/6');
+
+      const { path } = urlService.parts();
+      trace.log(
+        `parts ${path} ${urlService.match(urlService.parts())?.rule.type}`,
+      );
+    },
+    expected: {
+      events: [
+        'match /d/5 STATE {"id":"5"}',
+        'match /old rule',
+        'match /missing none',
+        'match /missing rule',
+        'parts /d/6 STATE',
+      ],
+      snapshot: { current: '', params: {}, url: '/d/6' },
+    },
+  },
+  {
+    label: 'url rules: function when() and otherwise()',
+    needs: ['urlRules', 'urlRuleFunctions'],
+    hooks: PHASES,
+    async run({ urlService }, trace) {
+      urlService.rules.when('/legacy/:id', (params) => ({
+        state: 'd',
+        params: { id: params.id },
+      }));
+      urlService.rules.otherwise(() => ({ state: 'a.c' }));
+
+      for (const url of ['/legacy/4', '/missing']) {
+        urlService.url(url);
+        urlService.sync();
+        await trace.settle();
+        trace.log(`at ${urlService.url()}`);
+      }
+    },
+    expected: {
+      events: [
+        '#1 onBefore (root)->d',
+        '#1 onStart (root)->d',
+        '#1 onSuccess (root)->d',
+        'at /d/4',
+        '#2 onBefore d->a.c',
+        '#2 onStart d->a.c',
+        '#2 onSuccess d->a.c',
+        'at /a/c',
+      ],
+      snapshot: { current: 'a.c', params: { '#': null }, url: '/a/c' },
+    },
+  },
+  {
+    label: 'listen() syncs each url change',
+    needs: ['urlRules', 'urlListen'],
+    hooks: PHASES,
+    async run({ urlService }, trace) {
+      urlService.listen();
+      urlService.url('/d/5');
+      await trace.settle();
+      urlService.url('/a/c');
+    },
+    expected: {
+      events: [
+        '#1 onBefore (root)->d',
+        '#1 onStart (root)->d',
+        '#1 onSuccess (root)->d',
+        '#2 onBefore d->a.c',
+        '#2 onStart d->a.c',
+        '#2 onSuccess d->a.c',
+      ],
+      snapshot: { current: 'a.c', params: { '#': null }, url: '/a/c' },
     },
   },
 ];
@@ -522,7 +771,13 @@ const scenario = async (
 for (const engine of ENGINES) {
   describe(`differential: transitions on ${engine.name}`, () => {
     for (const testCase of cases) {
-      it(testCase.label, async () => {
+      const needs: Capability[] = [
+        'stateTree',
+        'transitions',
+        ...(testCase.needs ?? []),
+      ];
+
+      it(testCase.label, gate(engine, needs), async () => {
         assert.deepEqual(await scenario(engine, testCase), testCase.expected);
       });
     }
