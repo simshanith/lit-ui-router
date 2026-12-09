@@ -187,9 +187,10 @@ export interface ParamDeclaration extends Pick<
 const declarationKeys = ['value', 'type', 'squash', 'array', 'dynamic'];
 
 interface FullDeclaration
-  extends
-    ParamDeclaration,
-    Pick<CoreParamDeclaration, 'array' | 'replace' | 'raw'> {}
+  extends ParamDeclaration, Pick<CoreParamDeclaration, 'array' | 'replace'> {
+  // Unvalidated input: core coerces a defined raw with !!.
+  raw?: unknown;
+}
 
 const isLonghandDeclaration = (config: unknown): config is FullDeclaration =>
   config !== null &&
@@ -301,8 +302,8 @@ export interface CompiledParam {
   readonly id: string;
   /** The {@link ParamType} that decodes, encodes and validates its values. */
   readonly type: ParamType;
-  /** Whether format writes the value unencoded: the declaration's `raw`, else the type's (core's Param.raw). */
-  readonly raw: boolean;
+  /** Whether format writes the value unencoded: the declaration's `raw`, else the type's (core's Param.raw); absent reads the type's. */
+  readonly raw?: boolean;
   /** Whether the placeholder came from the pattern's search part (`?flag`). */
   readonly isSearch: boolean;
   /** Whether the param may be absent — it has a static default, or it is a search param. */
@@ -366,7 +367,7 @@ export const compileParam = (
   const param = freeze<CompiledParam>({
     id,
     type,
-    raw: declared.raw === undefined ? !!type.raw : declared.raw,
+    raw: declared.raw === undefined ? !!type.raw : !!declared.raw,
     isSearch,
     isOptional,
     squash,
@@ -834,9 +835,10 @@ export function formatParts(
 
     if (encoded === null || encoded === undefined) return;
     // SAFETY: as core, encodeURIComponent stringifies whatever the type encoded.
-    result += param.raw
-      ? String(encoded)
-      : encodeURIComponent(encoded as string);
+    result +=
+      (param.raw ?? param.type.raw)
+        ? String(encoded)
+        : encodeURIComponent(encoded as string);
   });
 
   const query = search
@@ -853,7 +855,8 @@ export function formatParts(
 
       return vals
         .map(
-          (val) => `${param.id}=${param.raw ? val : encodeURIComponent(val)}`,
+          (val) =>
+            `${param.id}=${(param.raw ?? param.type.raw) ? val : encodeURIComponent(val)}`,
         )
         .join('&');
     })
