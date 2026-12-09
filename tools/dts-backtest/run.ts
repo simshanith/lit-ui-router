@@ -110,7 +110,7 @@ async function open71(
   };
 }
 
-// open70 is the repo-current leg; open71 tracks the beta alias.
+// open70 is the repo-current leg; open71 tracks the rc alias.
 const NATIVE_LEGS = [open70, open71];
 
 type NativeOpen = (typeof NATIVE_LEGS)[number];
