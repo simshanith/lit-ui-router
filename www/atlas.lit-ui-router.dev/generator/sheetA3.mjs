@@ -63,11 +63,11 @@ const CLAIM_DRAWING = DRAWING.sl > PK.sl
   ? `the drawing office alone, ${fmt(DRAWING.sl)} sloc, outbuilds the product`
   : `the drawing office, ${fmt(DRAWING.sl)} sloc, stands under the product`;
 const CLAIM_DISTRICTS = OUTBUILT === DISTRICTS.length
-  ? `more source than any one district of the codebase`
-  : `more source than ${WORD[OUTBUILT]} of the codebase's ${WORD[DISTRICTS.length]} districts`;
+  ? `more source than any single district of the codebase`
+  : `more source than ${OUTBUILT} of the codebase's ${DISTRICTS.length} districts`;
 const CLAIM_TESTS = PK.sl + PK.pl > AT.sl
-  ? `the product outweighs it only with its tests counted — ${fmt(PK.sl + PK.pl)} sloc, annex and all`
-  : `it outweighs the product even with the product's tests counted — ${fmt(PK.sl + PK.pl)} sloc, annex and all`;
+  ? `the product outweighs it only with its tests counted—${fmt(PK.sl + PK.pl)} sloc, annex and all`
+  : `it outweighs the product even with the product's tests counted—${fmt(PK.sl + PK.pl)} sloc, annex and all`;
 const CLAIM_ANNEX = AT.pf === 0
   ? 'and it carries no annex: not one spec file'
   : `and its annex holds ${AT.pf} spec file${AT.pf === 1 ? '' : 's'}, ${fmt(AT.pl)} sloc`;
@@ -207,7 +207,7 @@ const districtLetters = (p) => `<div class="a3-labels" style="grid-template-colu
   const m = g.masses[0];
   return `<p><b>${esc(g.dir)}</b><span class="role">${esc(g.role)}</span><span>${esc(sloc(m))}</span><span>${esc(annexLine(m))}</span></p>`;
 }).join('')}</div>`;
-const CLAIMS = [CLAIM_PKG, CLAIM_DRAWING, CLAIM_DISTRICTS, `${SHARE}% of the codebase's own authored source, ${fmt(REST.sl)} sloc across its ${WORD[DISTRICTS.length]} districts`, CLAIM_TESTS, CLAIM_ANNEX];
+const CLAIMS = [CLAIM_PKG, CLAIM_DRAWING, CLAIM_DISTRICTS, `${SHARE}% of the codebase's authored source, ${fmt(REST.sl)} sloc across its ${DISTRICTS.length} districts`, CLAIM_TESTS, CLAIM_ANNEX];
 const atlasLetters = `<div class="a3-notes">
 <p class="a3-name">${esc(ATLAS.dir)} — THE ATLAS</p>
 <p>${esc(`${WORD[AT.k]} members · ${AT.f} files · ${fmt(AT.sl)} sloc · ${AT.pf ? annexLine(AT) : 'no annex'}`)}</p>
@@ -230,7 +230,7 @@ const SCHEDULES = [
     `TOTAL — the codebase ${REST.f} files · ${fmt(REST.sl)} sloc (+ ${REST.pf} spec · ${fmt(REST.pl)}) at ${CITY_BASIS} · the atlas ${AT.f} files · ${fmt(AT.sl)} sloc (+ ${AT.pf} spec) at ${SELF_BASIS} · sloc = scc Code`,
   ),
   schedule(
-    'EXCLUDED — what the atlas draws, generates or writes as prose',
+    'EXCLUDED — what the atlas draws, generates, or writes as prose',
     ['#', 'rule or path', 'why it stands outside', 'files', 'lines scc counts'],
     [
       ...SELF.excluded.map((e) => [e.rule, 'excluded', e.files, e.sloc]),
@@ -241,9 +241,9 @@ const SCHEDULES = [
 ];
 
 const ARIAS = {
-  a: `An isometric drawing on sheet 7's ruler, footprint side ${KS} times the square root of source lines and height ${KH} pixels per authored file, on main's ground at ${CITY_BASIS}. Two of sheet 7's ${WORD[DISTRICTS.length]} districts each stand as one summed block with its spec annex beside it: ${PANELS[0].groups.map((g) => `${g.dir}, ${sloc(g.masses[0])}, ${annexLine(g.masses[0])}`).join('; ')}.`,
-  b: `The same ruler and ground, the other two districts: ${PANELS[1].groups.map((g) => `${g.dir}, ${sloc(g.masses[0])}, ${annexLine(g.masses[0])}`).join('; ')}.`,
-  c: `The same ruler, on the atlas's own branch at ${SELF_BASIS}: the atlas stands as a fifth district of ${WORD[AT.k]} accent-edged members inside a dashed frame: ${ATLAS.masses.map((b) => `${b.name}, ${sloc(b)}`).join('; ')}. ${CLAIM_PKG}; ${CLAIM_DRAWING}; ${CLAIM_TESTS}; ${CLAIM_ANNEX}.`,
+  a: `Isometric drawing on sheet 7's ruler (footprint side ${KS} times √sloc, height ${KH} px per authored file) on main's ground at ${CITY_BASIS}. Two of sheet 7's ${DISTRICTS.length} districts stand as one summed block each with its spec annex beside it: ${PANELS[0].groups.map((g) => `${g.dir}, ${sloc(g.masses[0])}, ${annexLine(g.masses[0])}`).join('; ')}.`,
+  b: `The same ruler and ground, showing the other 2 districts: ${PANELS[1].groups.map((g) => `${g.dir}, ${sloc(g.masses[0])}, ${annexLine(g.masses[0])}`).join('; ')}.`,
+  c: `The same ruler on the atlas's own branch at ${SELF_BASIS}: the atlas stands as a fifth district of ${AT.k} accent-edged members inside a dashed frame: ${ATLAS.masses.map((b) => `${b.name}, ${sloc(b)}`).join('; ')}. ${CLAIM_PKG}; ${CLAIM_DRAWING}; ${CLAIM_TESTS}; ${CLAIM_ANNEX}.`,
 };
 const drawing = (p) => `<div class="a3-draw a3-d${p.id}" style="--w:${p.w.toFixed(1)}"><svg viewBox="${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.w.toFixed(1)} ${p.h.toFixed(1)}" role="img" aria-label="${ARIAS[p.id]}">
 ${p.id === 'a' ? defs(P) : ''}
@@ -253,7 +253,7 @@ ${massesOf(p)}
 const [PA, PB, PC] = PANELS;
 const cols = (ps) => ps.map((p) => `minmax(0,${p.w.toFixed(0)}fr)`).join(' ');
 const plate = `<div class="a3" style="--wa:${PA.w.toFixed(1)};--wb:${PB.w.toFixed(1)};--wc:${PC.w.toFixed(1)};--wmax:${Math.max(...PANELS.map((p) => p.w)).toFixed(1)};--cols2:${cols([PA, PB])};--cols3:${cols(PANELS)}">
-<p class="a3-scale"><b>SCALE — footprint side = ${KS} · √sloc (plan area ∝ sloc) · height = ${KH} px per authored file — sheet 7's functions, not a copy</b><br>${WORD[PANELS.length]} drawings on one scale, their widths in proportion at every width of the page · footprint floored at ${FLOOR} plan units<br>the atlas counts what it writes by hand and serves to a browser — never what it draws: plates, generated pages, pictures and prose stand outside<br>every number on this sheet is read from data/census-city.json and data/survey-self.json at build time</p>
+<p class="a3-scale"><b>SCALE — footprint side = ${KS} · √sloc (plan area ∝ sloc) · height = ${KH} px per authored file — sheet 7's functions, not a copy</b><br>${PANELS.length} drawings on one scale, widths in proportion at every page width · footprint floored at ${FLOOR} plan units<br>the atlas counts what it writes by hand and serves to a browser, excluding what it draws: plates, generated pages, pictures, and prose stand outside<br>every number on this sheet is read from data/census-city.json and data/survey-self.json at build time</p>
 <div class="a3-grid">
 <p class="a3-ground a3-ga"><b>THE CODEBASE</b> — data/census-city.json · ${esc(CITY_BASIS)} · sheet 7's districts, each summed into one block</p>
 ${drawing(PA)}
@@ -277,17 +277,17 @@ export const sheetA3 = {
   head: 'APPENDIX A3 · META',
   appendix: true,
   title: 'THE ATLAS, MEASURED',
-  sub: `APPENDIX · META — the atlas as a census city on sheet 7's ruler, standing beside the codebase it draws · ${WORD[AT.k]} members, ${fmt(AT.sl)} sloc · ${SELF_LINE}`,
+  sub: `APPENDIX · META — the atlas as a census city on sheet 7's ruler, standing beside the codebase it draws · ${AT.k} members, ${fmt(AT.sl)} sloc · ${SELF_LINE}`,
   scale: 'THE ATLAS ITSELF',
   form: 'ISOMETRIC CITY',
   plate,
   schedules: SCHEDULES,
-  caption: `The atlas turned on itself with the census city's own instrument: footprint ∝ √sloc, height ∝ files, from sheet 7's functions. Sheet 7's ${WORD[DISTRICTS.length]} districts stand in ${WORD[PANELS.length - 1]} drawings as one block each; the atlas stands in its own as a fifth district of ${WORD[AT.k]} members — ${CLAIM_PKG}.`,
+  caption: `Measured on sheet 7's own ruler (footprint ∝ √sloc, height ∝ files), the atlas is ${CLAIM_PKG}. Sheet 7's ${DISTRICTS.length} codebase districts stand summed in ${PANELS.length - 1} panels beside a third panel holding the atlas's ${AT.k} members on their own branch.`,
   notes: `
-<p><strong>Method — one ruler, two grounds.</strong> Every block on this plate is massed by <code>S()</code> and <code>H()</code> imported from <code>sheet7.mjs</code> — footprint side ${KS} · √sloc, height ${KH} px per authored file, floor ${FLOOR} — and every file is admitted by the same predicate the city census uses, <code>onCityRuler</code> in <code>census-query.mjs</code>: authored <code>.ts/.tsx/.js/.jsx/.mjs</code>, no <code>*.d.ts</code>, spec files split into an annex. The two halves stand on different grounds and say so. The codebase is <code>data/census-city.json</code>, ${CITY_BASIS}, the cabinet every numbered sheet reads. The atlas is not on main, so it cannot be in that cabinet: it is <code>data/survey-self.json</code>, written by <code>generator/survey-self.mjs</code> from a <a href="${HOME.archive}"><code>git archive</code></a> of its own branch — ${SELF_BASIS}, committed ${SELF.commitDate.slice(0, 10)} — through the same <a href="${HOME.scc}">scc 4.0.0</a> the cabinet uses. The probe is named <code>survey-</code>, not <code>census-</code>, so appendix A2's one-ref check stays a claim about main alone. The plate is ${WORD[PANELS.length]} drawings on one scale: their widths stay in proportion at every width of the page, so the codebase and the atlas shrink together and still read against each other, and the lettering stands outside the drawings at its own size.</p>
-<p><strong>The fixed-point rule.</strong> The atlas counts only what it writes by hand and what it serves to a browser, never what it draws — a drawing of the atlas that counted its own drawings would grow every time it was drawn. Admitted: the <em>drawing office</em> (every <code>generator/</code> module that is not a census instrument — the sheets, the chrome, the 3D scenes, the emitter, the build), the <em>survey office</em> (<code>census*.mjs</code>, <code>basis.mjs</code> and <code>survey-*.mjs</code>), the <em>routed site</em> (<code>app/src/</code>) and the <em>site build</em> (<code>app/*</code>: prerender, vite, artifact and lint config). Excluded, and tallied on the schedule: the filed plates in <code>data/</code> (${fmt(SELF.excluded[0].sloc)} lines scc counts), <code>app/src/generated/</code>, everything under <code>app/public/</code>, every Markdown file, and the skills under <code>.agents/</code>, <code>.claude/</code> and <code>.claude-plugin/</code>. On a member's ground the ruler itself excludes more: <code>app/index.html</code> is ${fmt(SELF.offRuler.find((o) => o.path === 'app/index.html')?.code ?? 0)} lines of HTML by scc's count, mostly the site's stylesheet, and stays off for the reason sheet 7's docs member keeps its <code>.vue</code> and <code>.css</code> off — a ruler that admits markup on one side and not the other compares nothing. Build output is untracked, so the archive never holds it.</p>
-<p><strong>What the drawing says.</strong> ${CLAIM_PKG}. ${CLAIM_DRAWING.charAt(0).toUpperCase() + CLAIM_DRAWING.slice(1)}. It is ${CLAIM_DISTRICTS}, and ${SHARE}% of the ${fmt(REST.sl)} authored lines the codebase holds across all ${WORD[DISTRICTS.length]}. Where the comparison turns is the annex: ${CLAIM_TESTS}, ${CLAIM_ANNEX}. Every claim in this paragraph is computed from the two plates and changes its wording when the plates change it.</p>
-<p><strong>Why aggregates, and why the atlas is not.</strong> The codebase stands as ${WORD[DISTRICTS.length]} summed blocks, one per sheet 7 district, because the question is how much atlas there is, and sheet 7 already draws the codebase member by member. Summing is honest on this ruler for plan area — area ∝ sloc, so one block of a district's sum covers the same ground its members do — and approximate for height, which reads a district's total files as one tower. The atlas keeps its ${WORD[AT.k]} members because it has no other drawing that shows its parts. The aggregates do not dwarf the atlas — ${CLAIM_DRAWING} — so the district scale carries the comparison on its own, and the product member by member is sheet 7's drawing to make. Sheet 7's district membership is read from its exported geometry, and a census row sheet 7 does not place is a build error here, so the two plates cannot disagree.</p>`,
+<p><strong>Method.</strong> Every block is massed by <code>S()</code> and <code>H()</code> imported from <code>sheet7.mjs</code>—footprint side ${KS} · √sloc, height ${KH} px per authored file, floor ${FLOOR}—and every file passes <code>onCityRuler</code> in <code>census-query.mjs</code> (authored <code>.ts/.tsx/.js/.jsx/.mjs</code>, no <code>*.d.ts</code>, spec files split into an annex). The two halves stand on separate grounds. The codebase comes from <code>data/census-city.json</code> (${CITY_BASIS}), the cabinet every numbered sheet reads. Because the atlas lives off main, it reads <code>data/survey-self.json</code>, written by <code>generator/survey-self.mjs</code> from a <a href="${HOME.archive}"><code>git archive</code></a> of its own branch (${SELF_BASIS}, committed ${SELF.commitDate.slice(0, 10)}) through the same <a href="${HOME.scc}">scc 4.0.0</a>. Naming the probe <code>survey-</code> rather than <code>census-</code> keeps appendix A2's single-ref check scoped to main. The ${PANELS.length} drawings share one scale: their widths stay proportional at every viewport width while the lettering remains outside at fixed type size.</p>
+<p><strong>The fixed-point rule.</strong> The atlas counts only hand-authored source and code served to a browser, excluding its own generated output so drawing the atlas cannot inflate its own mass. Admitted: the <em>drawing office</em> (<code>generator/</code> modules other than census probes—sheets, chrome, 3D scenes, emitter, and build), the <em>survey office</em> (<code>census*.mjs</code>, <code>basis.mjs</code>, and <code>survey-*.mjs</code>), the <em>routed site</em> (<code>app/src/</code>), and the <em>site build</em> (<code>app/*</code>: prerender, vite, artifact, and lint config). Excluded and tallied on the schedule: filed plates in <code>data/</code> (${fmt(SELF.excluded[0].sloc)} scc lines), <code>app/src/generated/</code>, <code>app/public/</code>, Markdown files, and skills under <code>.agents/</code>, <code>.claude/</code>, and <code>.claude-plugin/</code>. On member ground, the ruler also excludes non-JS/TS files: <code>app/index.html</code> (${fmt(SELF.offRuler.find((o) => o.path === 'app/index.html')?.code ?? 0)} HTML lines, mostly stylesheet) stays off for the same reason sheet 7 excludes the docs member's <code>.vue</code> and <code>.css</code> files. Build output is untracked and absent from the archive.</p>
+<p><strong>What the drawing says.</strong> ${CLAIM_PKG}. ${CLAIM_DRAWING.charAt(0).toUpperCase() + CLAIM_DRAWING.slice(1)}. It holds ${CLAIM_DISTRICTS} and equals ${SHARE}% of the codebase's ${fmt(REST.sl)} authored lines across all ${DISTRICTS.length}. The comparison turns on the annex: ${CLAIM_TESTS}, ${CLAIM_ANNEX}. Every figure here is computed from the two plates at build time.</p>
+<p><strong>Why aggregate the codebase.</strong> The codebase stands as ${DISTRICTS.length} summed blocks—1 per sheet 7 district—because sheet 7 already draws the codebase member by member. On this ruler, summing is exact for plan area (area ∝ sloc, so a summed block covers the same ground as its members) and approximate for height (total files stacked into one tower). The atlas keeps its ${AT.k} individual members because no other sheet breaks them out. Even summed, the districts do not dwarf the atlas (${CLAIM_DRAWING}), so the district scale carries the comparison directly. District membership is imported from sheet 7's geometry, and any unplaced census row throws at build time.</p>`,
   key: [
     keyRow('<rect x="6" y="3" width="36" height="12" class="sk fp"/>', 'a district of the codebase, summed — footprint ∝ √sloc, height ∝ files'),
     keyRow('<rect x="8" y="3" width="18" height="12" class="sks fp2"/><rect x="8" y="3" width="18" height="12" fill="url(#sA3-hd)"/>', 'its spec annex — the test mass, same rule'),

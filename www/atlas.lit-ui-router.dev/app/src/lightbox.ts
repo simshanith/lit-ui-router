@@ -446,7 +446,7 @@ export class AtlasLightbox extends LitElement {
         class="view"
         tabindex="0"
         role="img"
-        aria-label="${this.label}: drag or use the arrow keys to pan, the wheel, a pinch or + and − to zoom"
+        aria-label="${this.label}: drag or use arrow keys to pan; use the wheel, pinch, or + and − to zoom"
         @wheel=${this.#onWheel}
         @pointerdown=${this.#onPointerDown}
         @pointermove=${this.#onPointerMove}

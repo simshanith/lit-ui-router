@@ -1617,17 +1617,14 @@ export class AtlasSpecimen extends LitElement {
           </tbody>
         </table>
         <p class="sp-foot">
-          Cap and x-height are INK heights
-          (<code>measureText().actualBoundingBoxAscent</code>); the advance is a hidden
-          span's measured width over ${SAMPLE.length} characters, divided by the count.
-          Equivalent glyph size means the CAP Δ sits near zero — a negative advance Δ is
-          the condensed face buying line length back, which is the whole point of it.
-          Nudge DATA SIZE until the CAP Δ reads about 0%. The <code>--code</code> pair is
-          measured at the BASELINE size on purpose: it prices the one risk a code-face
-          swap carries, which is that the SVG plates place every
-          <code>&lt;text&gt;</code> against the system mono's advance
-          (Menlo ≈ 0.602em, Source Code Pro ≈ 0.600em — the Δ ADV row is the whole
-          answer).
+          Cap and x-height are ink heights
+          (<code>measureText().actualBoundingBoxAscent</code>); advance is a hidden
+          span's measured width over ${SAMPLE.length} characters divided by the count.
+          Equivalent glyph size puts CAP Δ near zero—a negative advance Δ is the condensed
+          face reclaiming line length. Nudge DATA SIZE so CAP Δ reads near 0%. The
+          <code>--code</code> pair measures at baseline size on purpose: SVG plates place
+          every <code>&lt;text&gt;</code> against system monospace advance
+          (Menlo ≈ 0.602em, Source Code Pro ≈ 0.600em—Δ ADV shows the exact shift).
         </p>
       </section>
     `;
@@ -1655,18 +1652,17 @@ export class AtlasSpecimen extends LitElement {
           </tbody>
         </table>
         <p class="sp-foot">
-          ADOBE means the site's Typekit kit answered; STAND-IN means the Google Fonts
-          face did; SYSTEM means neither loaded, or the role is a system face on
-          purpose. Each host serves ONE of the two: the staged site carries the kit and
-          no Google link at all, so the shipped set reads ADOBE on every role —
+          ADOBE means the site's Typekit kit answered; STAND-IN means Google Fonts
+          answered; SYSTEM means neither loaded or the role intentionally uses a system
+          face. Each host serves 1 source: the staged site carries the kit with no Google
+          links, so the shipped set reads ADOBE across all 6 distinct families—
           <code>p22-fllw-eaglefeather</code>, <code>p22-flw-exhibition</code>
-          (twice, sheet and rail), <code>p22-fllw-eaglefeather-inf</code>,
-          <code>din-2014</code>, <code>source-serif-pro</code> and
-          <code>source-code-pro</code>, six distinct families; the artifact carries the
-          Google link and can never read ADOBE, so the same roles read STAND-IN — except
-          the hand, which has no stand-in by decision and falls to the data face. This
-          bench is the one page that fetches from the other host: the candidate stand-ins
-          arrive on the first knob touch, never on load.
+          (sheet and rail), <code>p22-fllw-eaglefeather-inf</code>,
+          <code>din-2014</code>, <code>source-serif-pro</code>, and
+          <code>source-code-pro</code>; the artifact carries Google links only, so those
+          roles read STAND-IN—except the hand, which has no stand-in and falls back to the
+          data face. This bench loads candidate stand-ins on the first knob interaction,
+          never on initial page load.
         </p>
       </section>
     `;
@@ -1701,18 +1697,16 @@ export class AtlasSpecimen extends LitElement {
           </tbody>
         </table>
         <p class="sp-foot">
-          Put the kit id in <code>VITE_ADOBE_FONTS_KIT</code> before
-          <code>node generator/stage-site.mjs</code> and every staged page, the bare
-          plates included, gets
+          Set the kit id in <code>VITE_ADOBE_FONTS_KIT</code> before
+          <code>node generator/stage-site.mjs</code> and every staged page (bare plates
+          included) receives
           <code>&lt;link rel="stylesheet" href="https://use.typekit.net/&lt;kit&gt;.css"&gt;</code>
-          and LOSES the Google Fonts links, so the site talks to one font host. Unset,
-          the stage logs <code>Adobe Fonts kit: none</code>, the Google links stay and the
-          stand-ins draw everywhere. A
-          family that is not in the kit costs nothing: its stack falls to the Google
-          stand-in and the readout above says STAND-IN until it is added to the web
-          project. WOFF2 KB is the measured latin subset the kit serves,
-          Regular&nbsp;/&nbsp;Bold — the SITE's cost only, since the artifact loads the
-          Google stand-ins and never a kit file.
+          and drops Google Fonts links so the site uses 1 font host. When unset, staging
+          logs <code>Adobe Fonts kit: none</code>, Google links stay, and stand-ins render
+          everywhere. A family omitted from the kit costs nothing: its stack falls back to
+          the Google stand-in and reports STAND-IN unless added to the web project. WOFF2
+          KB is the measured Latin subset the kit serves, Regular&nbsp;/&nbsp;Bold—the
+          site's cost only, as the artifact loads Google stand-ins exclusively.
         </p>
       </section>
     `;
@@ -1757,23 +1751,21 @@ export class AtlasSpecimen extends LitElement {
     const pairing = this.#current;
     return html`
       <p class="sp-note">
-        <b>${pairing.label}</b> — ${pairing.note}<br />
+        <b>${pairing.label}</b> — ${pairing.note}<br>
         <b>SHEET TITLE · ${SHEET_TITLES[this.sheetTitle]?.label ?? ''}</b> —
         ${SHEET_TITLES[this.sheetTitle]?.note ?? ''}; the rail head keeps the pairing's
         display face either way. Rail titles:
-        ${this.railMatch ? 'MATCHED to the sheet title' : 'the data face'}.<br />
+        ${this.railMatch ? 'MATCHED to the sheet title' : 'the data face'}.<br>
         <b>PROSE · ${PROSE_FACES[this.prose]?.label ?? ''}</b> —
-        ${PROSE_FACES[this.prose]?.note ?? ''}. The three webfont options load their
-        family only when picked, so the default page pulls none of them.<br />
+        ${PROSE_FACES[this.prose]?.note ?? ''}. The 3 webfont options load on demand when
+        picked, so the default page fetches none of them.<br>
         <b>CODE · ${CODE_FACES[this.code]?.label ?? ''}</b> —
-        ${CODE_FACES[this.code]?.note ?? ''}. Neither option fetches anything: both
-        faces are on whichever host the page already carries, and the GLYPH SIZE table
-        below prices the swap the plates were protected from at a fraction of a
-        percent.<br />
+        ${CODE_FACES[this.code]?.note ?? ''}. Neither option fetches extra assets: both
+        faces already ship on the active host, and the GLYPH SIZE table below measures the
+        advance delta to a fraction of a percent.<br>
         <b>HAND · ${HANDS[this.hand]?.label ?? 'NONE'}</b> — ${HANDS[this.hand]?.note ?? ''}.
-        The hand is limited to the DRAWN BY value and one callout second line, never
-        the REV descriptions, the figcaption or the rest of the callouts — and it is
-        set MIXED CASE, never tracked caps.<br />
+        The hand applies only to the DRAWN BY value and 1 callout second line—never REV
+        descriptions, figcaptions, or other callouts—and sets in mixed case.<br>
         ${this.#articleNote()}
       </p>
     `;
@@ -1781,15 +1773,15 @@ export class AtlasSpecimen extends LitElement {
 
   #articleNote(): TemplateResult {
     return html`
-      <b>TITLE ARTICLE · ${this.#article.label}</b> — ${this.#article.note}. Applied to
-      the rail entries, the sheet head, the title block and the cover card at once;
+      <b>TITLE ARTICLE · ${this.#article.label}</b> — ${this.#article.note}. Applied
+      simultaneously to rail entries, sheet head, title block, and cover card;
       head ${this.articleStack && this.#article.key ? 'STACKED' : 'INLINE'}, rail
       ${this.articleRail ? 'SAME' : 'OFF (the article dropped there)'}${this.#article.key
         ? `, catchword at ×${this.articleMul.toFixed(2)} of the cap-matched scale (${(this.#article.scale * this.articleMul).toFixed(2)}em)`
         : ''}.
       ${this.kitCatchwords
         ? 'hwt-catchwords is declared on this page.'
-        : 'The CATCHWORD rows are SITE ONLY: hwt-catchwords is kit-only, with no Google stand-in, and this page does not carry the kit.'}
+        : 'The CATCHWORD rows are SITE ONLY: hwt-catchwords is kit-only with no Google stand-in, and this page does not carry the kit.'}
     `;
   }
 

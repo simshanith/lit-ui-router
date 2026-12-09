@@ -213,31 +213,29 @@ export class AtlasColour extends LitElement {
     return html`
       <div class="cs-prose">
         <p>
-          <strong>What the bench is.</strong> Every colour the plates are inked in is a
-          <code>light-dark()</code> token in the <code>:root</code> block of
-          <a href=${SOURCES.chrome}><code>chrome.mjs</code></a>, with a third value in the print
-          set under it: white paper, a neutral ink ramp, and the hues that carry a reading. The
-          table below is parsed out of both at build time, so it cannot disagree with the sheets. Each token carries one
-          role from <a href=${SOURCES.roles}><code>colour-roles.mjs</code></a>, the grounds it may
-          stand on, and a kind that sets its floor: TEXT 4.5:1, MARK 3:1, RULE and SURFACE none. A
-          RULE is a stroke that carries no reading alone, a hairline or a frame, which WCAG's
-          non-text contrast leaves out.
+          <strong>What the bench is.</strong> Every color the plates use is a
+          <code>light-dark()</code> token in <code>:root</code> of
+          <a href=${SOURCES.chrome}><code>chrome.mjs</code></a>, paired with a third print
+          value below it (white paper, neutral ink ramp, and semantic hues). This table parses both
+          at build time so it cannot drift from the sheets. Each token takes 1 role from
+          <a href=${SOURCES.roles}><code>colour-roles.mjs</code></a>, its allowed grounds, and a
+          kind setting its contrast floor: TEXT 4.5:1, MARK 3:1, RULE and SURFACE none (a RULE is a
+          hairline or frame carrying no standalone reading, which WCAG non-text contrast excludes).
         </p>
         <p>
           <strong>Where the numbers come from.</strong>
-          <a href=${SOURCES.guard}><code>check-colour.mjs</code></a> resolves each value, oklch to
-          linear sRGB to relative luminance, and reads the contrast of every TEXT and MARK token
-          against each ground it is allowed on, in light, dark and print: ${gated} pairs. The build stops on a
-          pair under its floor, on a token with no role and on a role with no token. The ratios on
-          this page are the guard's own, carried in the generated module. ${reported} of the pairs
-          sit under their floor and are reported, not gated, each held at the ratio it reads; the
-          token or the floor is the maintainer's call.
+          <a href=${SOURCES.guard}><code>check-colour.mjs</code></a> converts each oklch value to
+          linear sRGB and relative luminance, checking every TEXT and MARK token against every
+          allowed ground in light, dark, and print (${gated} pairs). The build stops on any pair
+          below its floor, any token without a role, or any role without a token. All ratios here
+          come from the generated guard module; ${reported} pairs sit below floor as reported
+          exceptions held at their measured ratios.
         </p>
         <p>
-          <strong>Reading a row.</strong> The first swatch is drawn in this page's theme; the three
-          beside it force light, dark and print on that theme's paper from the values as written,
-          so every side reads at once. <code>--halo</code> is the accent at a tenth of its strength over
-          whatever lies under it: a SURFACE overlay with no floor, its swatch read over paper.
+          <strong>Reading a row.</strong> The first swatch uses the active page theme; the 3 beside
+          it force light, dark, and print on each theme's paper from literal values so all themes
+          read side by side. <code>--halo</code> is a SURFACE overlay (accent at 10% strength) with
+          no floor, previewed over paper.
         </p>
       </div>
 
@@ -263,8 +261,8 @@ export class AtlasColour extends LitElement {
       <h3>THE MATRIX</h3>
       <div class="cs-prose">
         <p>
-          Every TEXT, MARK and RULE token lettered on each ground, in each theme, with its ratio. A
-          token off its list is drawn there anyway, so the grid shows why it is kept off.
+          Every TEXT, MARK, and RULE token lettered on each ground in each theme with its ratio.
+          Disallowed grounds are rendered anyway to show why they are excluded.
         </p>
       </div>
       <div class="cs-matrices">${THEMES.map(matrix)}</div>
@@ -278,35 +276,34 @@ export class AtlasColour extends LitElement {
       </div>
       ${THEMES.map((theme) => html`<h3>${theme.toUpperCase()}</h3>${scale(theme)}`)}
 
-      <h3>INCORRECT USES OF COLOUR</h3>
+      <h3>INCORRECT USES OF COLOR</h3>
       <ol class="cs-rules">
         <li>
-          <strong>Accent on more than two elements of a plate, or with a second meaning.</strong>
-          <a href=${SOURCES.isometric}><code>ISOMETRIC.md</code></a> gives accent one meaning per
-          sheet, named in the key. No guard: the frame audit counts escapes, hits and text on text,
-          and does not read colour.
+          <strong>Accent on more than 2 elements of a plate, or with a second meaning.</strong>
+          <a href=${SOURCES.isometric}><code>ISOMETRIC.md</code></a> assigns accent 1 meaning per
+          sheet, named in the key. No guard: the frame audit counts escapes, hits, and text-on-text
+          without checking color.
         </li>
         <li>
-          <strong>A literal colour outside the tokens.</strong> A token declared in
+          <strong>A literal color outside the tokens.</strong> A token declared in
           <code>chrome.mjs</code> without a role row stops the build
-          (<code>check-colour.mjs</code>). A hex or <code>oklch()</code> written straight into a
-          sheet module or a style has no guard.
+          (<code>check-colour.mjs</code>), while a literal hex or <code>oklch()</code> written into
+          a sheet module or stylesheet has no guard.
         </li>
         <li>
-          <strong>Red for anything but gate severity.</strong> Red marks the roof that halts a
-          publish, its badge lettering and the crossed-out tie. No guard.
+          <strong>Red for anything but gate severity.</strong> Red marks publish-halting roofs,
+          their badge lettering, and crossed-out ties. No guard.
         </li>
       </ol>
 
       <div class="cs-prose">
         <p>
-          <strong>Method.</strong> The bench follows the colour pages of the
+          <strong>Method.</strong> The bench follows the color pages of the
           <a href=${NASA_MANUAL.page}>NASA Graphics Standards Manual</a> (NHB 1430.2, January 1976,
-          Danne &amp; Blackburn), in NASA's later reprint (<a href=${NASA_MANUAL.pdf}>PDF</a>): page
-          1.4 sets the mark by the value of its background, which the matrix echoes ground by
-          ground; pages 1.5 and 2.14 give each colour as a swatch with one sentence of its use,
-          which the rows follow; page 7.1's ten-step gray scale turns its type from black to white
-          past a 40% value, which the value scale does with the set's own ink and paper.
+          Danne &amp; Blackburn, <a href=${NASA_MANUAL.pdf}>PDF</a>): page 1.4 sets the mark by
+          background value (echoed in the matrix), pages 1.5 and 2.14 pair each color swatch with
+          1 sentence of usage (echoed in the token rows), and page 7.1's 10-step gray scale flips
+          type from black to white past 40% value (echoed in the value scale using ink and paper).
         </p>
       </div>
     `;

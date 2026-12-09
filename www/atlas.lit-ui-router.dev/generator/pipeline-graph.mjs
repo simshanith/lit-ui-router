@@ -298,11 +298,11 @@ ${LANE_TOK_JS}
   showTools(false);
 
   var info = document.getElementById('pg-info');
-  var IDLE = '<h3>' + L.glyphs.rest + 'THE SURVEY OFFICE</h3><p class="hint">Hover or tap any building to light its neighbourhood: '
-    + 'what wrote it, what reads it, what it imports. The wide accent fan leaving the master plate is the '
-    + 'one-measurement-many-views claim, drawn. A tap pins a building and the link in the address bar carries '
-    + 'the pin; tap it again or the ground to clear it. RINGS rungs the same office out around the master '
-    + 'plate, the cover card\\'s view; press it again for the tiers.</p>';
+  var IDLE = '<h3>' + L.glyphs.rest + 'THE SURVEY OFFICE</h3><p class="hint">Hover or tap any building to highlight its neighborhood: '
+    + 'what wrote it, what reads it, and what it imports. The wide accent fan from the master plate shows the '
+    + 'one-measurement-many-views architecture directly. Tap to pin a building into the URL; tap it again or tap '
+    + 'the ground to clear. RINGS arranges the graph concentrically around the master plate (the cover card\\'s '
+    + 'view); press again to return to tiers.</p>';
   function field(k, v) { return '<span class="f">' + k + '</span>' + v; }
   function list(k, arr) {
     if (!arr.length) return '';
@@ -416,7 +416,7 @@ ${LANE_TOK_JS}
 
 const SUB = `the census pipeline as a live graph · ${A.stats.nodes} nodes · ${A.stats.edges} edges · ${A.stats.writes} writes / ${A.stats.reads} reads / ${A.stats.imports} imports`;
 // The gallery index's own FIT VERDICT line for this lane — one wording, two places.
-export const PIPELINE_VERDICT = "appendix A2's cytoscape sibling — the same introspected nodes and edges, hoverable; the master plate's fan-out is the hero";
+export const PIPELINE_VERDICT = "appendix A2's interactive Cytoscape twin — the same introspected nodes and edges, hoverable and pinnable, highlighting the master plate's fan-out";
 const VERDICT = PIPELINE_VERDICT;
 
 // The sheet meta, in the shape build.mjs's sheet objects have: this lane is
@@ -461,10 +461,10 @@ export function pipelineSection() {
     </div>
   </div>
   <div class="pg-stage fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
-    <div class="pg-cy" id="pg-cy" role="application" tabindex="0" aria-label="Interactive flow graph of the census pipeline: archive basis, ${A.stats.probes} probe stations, ${A.stats.plates} filed plates and ${A.stats.drawings} drawings. With the graph focused, the arrow keys step the pin through the buildings and Escape clears it."></div>
+    <div class="pg-cy" id="pg-cy" role="application" tabindex="0" aria-label="Interactive flow graph of the census pipeline: archive basis, ${A.stats.probes} probe stations, ${A.stats.plates} filed plates, and ${A.stats.drawings} drawings. With the graph focused, arrow keys step the pin through the buildings and Escape clears it."></div>
     <aside class="pg-info" id="pg-info"></aside>
   </div>
-  ${basisStrip('pg', `all ${A.stats.plates} plates pinned to ${A.ref} @ ${A.sha} · commit <span class="nw">${A.commitDate}</span> · ${A.stats.nodes} nodes and ${A.stats.edges} edges introspected from <code>www/atlas.lit-ui-router.dev/generator/</code> and <code>www/atlas.lit-ui-router.dev/data/</code> by <code>generator/census-atlas.mjs</code> and embedded here verbatim; layout ranked from those edges, drawn with cytoscape <code>preset</code> — no physics; RINGS re-lays the same nodes in cytoscape's <code>concentric</code> rings by degree, the cover card's own view. The archive basis is the one node the census does not contain: it is drawn from the plates' own shared pin.`)}
+  ${basisStrip('pg', `all ${A.stats.plates} plates pinned to ${A.ref} @ ${A.sha} · commit <span class="nw">${A.commitDate}</span> · ${A.stats.nodes} nodes and ${A.stats.edges} edges introspected from <code>www/atlas.lit-ui-router.dev/generator/</code> and <code>www/atlas.lit-ui-router.dev/data/</code> by <code>generator/census-atlas.mjs</code> and embedded verbatim; layout ranked from those edges and drawn with Cytoscape <code>preset</code>—no physics; RINGS arranges the same nodes in Cytoscape's <code>concentric</code> layout by degree, matching the cover card. The archive basis is the one node outside the census, drawn from the plates' shared pin.`)}
 </section>
 <script type="application/json" id="pg-atlas">${json({ nodes: A.nodes, edges: A.edges })}</script>
 <script type="application/json" id="pg-layout">${json(LAYOUT)}</script>

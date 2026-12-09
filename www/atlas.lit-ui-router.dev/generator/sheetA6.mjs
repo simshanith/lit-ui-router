@@ -151,7 +151,7 @@ const VB_H = ROW0 + 2 * PITCH + PH + 70;
 const header = `${txt(1515, 34, 'SCALE — every pair at one scale: the incorrect use at left, crossed; its correct form at right', 'lbls', 'end')}
 ${txt(1515, 48, `${N} pairs · ${STOPPED} stopped by the build or the audit · ${CANDIDATES} with no guard, candidates for one`, 'lblf', 'end')}
 ${txt(1515, 62, 'lettering inside a panel is drawn as two rules, so a fault on show is no fault on this plate', 'lblf', 'end')}`;
-const ARIA = `The atlas's own incorrect uses, ${N} numbered pairs on a three by three grid. In each pair the incorrect use stands at left, crossed in red, and its correct form at right at the same scale; under each pair its number, the rule, and the guard that catches it or the words no guard. `
+const ARIA = `The atlas's incorrect uses, ${N} numbered pairs on a 3×3 grid. In each pair the broken form stands at left, crossed in red, beside its valid form at right on the same scale; below each pair sit its number, rule, and guard (or 'no guard'). `
   + RULES.map((r, i) => `${i + 1}: ${r.wrong}, against ${r.right}; ${r.guard ? r.guard : 'no guard'}.`).join(' ');
 const svg = `<svg viewBox="0 0 ${VB_W} ${VB_H}" role="img" aria-label="${esc(ARIA)}">
 ${defs(P)}
@@ -159,34 +159,34 @@ ${header}
 ${RULES.map(cell).join('\n')}
 </svg>`;
 
-export const SHEETA6_VERDICT = `meta — the atlas's own incorrect uses, each drawn beside its correct form: ${N} pairs, ${STOPPED} stopped by the build or the audit, ${CANDIDATES} with no guard and so candidates for one`;
+export const SHEETA6_VERDICT = `meta — the atlas's drawing rules, each broken beside its valid form: ${N} pairs, ${STOPPED} enforced by build or audit, ${CANDIDATES} unguarded candidates`;
 
 export const sheetA6 = {
   num: 'A6', id: 'incorrect-uses', rev: 'A',
   head: 'APPENDIX A6 · META',
   appendix: true,
   title: 'THE INCORRECT USES',
-  sub: `APPENDIX · META — the drawing rules the atlas keeps, each broken beside its correct form at one scale, numbered, and tied to the guard that catches it · ${N} pairs, ${CANDIDATES} with no guard`,
+  sub: `APPENDIX · META — the atlas's drawing rules, each broken beside its valid form at 1:1 scale, numbered, and tied to its guard · ${N} pairs, ${CANDIDATES} with no guard`,
   scale: 'THE ATLAS ITSELF',
   form: 'PAIRED SCHEMATIC',
   svg,
   schedules: [schedule(
-    'THE INCORRECT USES — each pair, its rule and its guard',
+    'THE INCORRECT USES — each pair, its rule, and its guard',
     ['no.', 'incorrect use', 'correct form', 'rule', 'guard', 'status'],
     RULES.map((r, i) => [i + 1, r.wrong, r.right, `${r.src[0]}: ${r.src[1].replace(/\*\*/g, '')}`, r.guard ?? 'no guard', r.status]),
     `Candidates ${CANDIDATES} of ${N}: the rules no guard holds`,
   )],
-  caption: `The atlas's own drawing rules as nine numbered pairs, each incorrect use crossed in red beside its correct form at one scale. Under each pair, and in the schedule, stands the guard that catches it, or no guard, which makes the rule a candidate for one.`,
+  caption: `Of the atlas's ${N} core drawing rules, ${STOPPED} are enforced by build throws or frame audits, ${N - STOPPED - CANDIDATES} is repaired silently, and ${CANDIDATES} remain unguarded candidates. Each pair crosses the broken form in red beside its valid counterpart at 1:1 scale, with its source rule and guard tabulated below.`,
   notes: `
-<p><strong>Method.</strong> The page follows page 1.6 of the <a href="${NASA_MANUAL.page}">NASA Graphics Standards Manual</a> (NHB 1430.2, January 1976, Danne &amp; Blackburn, in NASA's later reprint, <a href="${NASA_MANUAL.pdf}">PDF</a>), whose incorrect uses draw nine wrong logotypes, number them and name each in a sentence. Here the subject is the atlas's own drawing rules: each rule is read at build time from the file that states it, <code>docs/ISOMETRIC.md</code> or <code>docs/COPY.md</code>, and each guard from the file that holds it, so a rule whose wording moves, or a guard that loses its check, stops the build. The counts of sheets calling <code>assertPlots</code> and <code>solidFaces</code> are read off the sheet modules the same way.</p>
-<p><strong>The pairs.</strong> 1, lettering on a mass face, and 2, a mass past the viewBox, are two of the three counts of <code>generator/audit-frames.mjs</code>, which exits 1 on any. 3, overlapping footprints, throws in <code>assertPlots</code> on the ${PLOT_SHEETS} sheets that call it. 4, a face written as stroke and fill in one polygon, draws no fill, because each stroke class declares <code>fill: none</code> and the class outranks the attribute; the rear block's edges read through the front one. <code>solidFaces</code> rewrites such a face on the ${plural(FACE_SHEETS, 'sheet')} that call it, and stops nothing; <code>face()</code> is the correct form. 9, a count written by hand, is held sheet by sheet with a throw against the plate, sheet 3B's <code>TALLEST</code> among them. 5, a solid hairline leader, 6, a dash drawn as a hidden edge, 7, accent on five elements, and 8, a title box inside the drawing, have no guard: the rules stand in <code>docs/ISOMETRIC.md</code> and in review alone, and these ${CANDIDATES} are the candidates.</p>
-<p><strong>The plate keeps its own rules.</strong> The frame audit reads this plate as it reads the others, so lettering inside a panel is drawn as two rules standing for a line of text: pair 1's incorrect panel sets its rules on the block's face, a fault the audit cannot see because no text is there. Pair 2's block is cut by a drawn frame standing for the viewBox, inside the real one. Pair 4's incorrect panel is written the incorrect way, a stroke class and a fill attribute on one polygon. Pair 7 is the one place the plate spends accent: five caps in the incorrect panel, one cap and its callout in the correct one, and the key names that meaning. The third count of the audit, text-on-text, and the history words the atlas-copy skill greps for by hand stand outside the nine.</p>`,
+<p><strong>Method.</strong> The layout follows page 1.6 of the <a href="${NASA_MANUAL.page}">NASA Graphics Standards Manual</a> (NHB 1430.2, January 1976, Danne &amp; Blackburn, <a href="${NASA_MANUAL.pdf}">PDF</a>), which draws 9 wrong logotypes, numbers them, and names each fault in a sentence. Here each rule is checked at build time against <code>docs/ISOMETRIC.md</code> or <code>docs/COPY.md</code>, and each guard against its source module, so moving a rule's wording or dropping a check fails the build. Caller counts for <code>assertPlots</code> and <code>solidFaces</code> are read from the sheet modules the same way.</p>
+<p><strong>The pairs.</strong> Pairs 1 (lettering on a mass face) and 2 (a mass past the viewBox) are 2 of the 3 counts in <code>generator/audit-frames.mjs</code>, which exits 1 on any hit. Pair 3 (overlapping footprints) throws in <code>assertPlots</code> across the ${PLOT_SHEETS} sheets that call it. Pair 4 (stroke class and fill attribute on 1 polygon) renders hollow because stroke classes declare <code>fill: none</code>, outranking presentation attributes; <code>solidFaces</code> patches that on ${plural(FACE_SHEETS, 'sheet')} without failing the build, while <code>face()</code> avoids it. Pair 9 (a hand-written count) is guarded per sheet by throws against the plate, such as sheet 3B's <code>TALLEST</code>. Pairs 5 (solid hairline leader), 6 (dash as hidden edge), 7 (accent on 5 elements), and 8 (in-drawing title box) have no automated guard—these ${CANDIDATES} are the enforcement candidates.</p>
+<p><strong>Self-compliance.</strong> Because the frame audit checks this plate too, lettering inside panels is drawn as 2 schematic rules rather than text elements, letting pair 1's broken panel show the fault without tripping the audit. Pair 2's escape clips against a drawn inner frame inside the real viewBox. Pair 4's broken panel uses the actual broken polygon markup. Pair 7 is the plate's only use of accent—5 caps in the broken panel against 1 cap and its callout in the valid one. The audit's third metric (text-on-text) and the forbidden-word scan from the atlas-copy skill sit outside these ${N} pairs.</p>`,
   key: [
     keyRow('<rect x="4" y="2" width="40" height="14" class="skf fnone"/><line x1="8" y1="4" x2="40" y2="14" class="skr"/><line x1="40" y1="4" x2="8" y2="14" class="skr"/>', 'an incorrect use, crossed'),
     keyRow('<rect x="4" y="2" width="40" height="14" class="skf fnone"/>', 'its correct form, at the same scale'),
-    keyRow('<line x1="8" y1="7" x2="40" y2="7" class="sk"/><line x1="8" y1="12" x2="27" y2="12" class="sk"/>', 'a line of lettering, drawn as two rules'),
-    keyRow('<rect x="18" y="3" width="12" height="12" class="sk fp"/>', 'a pair number, the schedule\'s'),
-    keyRow('<rect x="14" y="3" width="20" height="12" class="sk fa"/>', 'accent, in pair 7 only: the specimen of its own rule'),
-    keyRow('<text x="4" y="13" class="lblr">no guard</text>', 'a rule no guard holds: a candidate'),
+    keyRow('<line x1="8" y1="7" x2="40" y2="7" class="sk"/><line x1="8" y1="12" x2="27" y2="12" class="sk"/>', 'a line of lettering, drawn as 2 rules'),
+    keyRow('<rect x="18" y="3" width="12" height="12" class="sk fp"/>', 'a pair number, matching the schedule'),
+    keyRow('<rect x="14" y="3" width="20" height="12" class="sk fa"/>', 'accent, in pair 7 only: specimen of its own rule'),
+    keyRow('<text x="4" y="13" class="lblr">no guard</text>', 'a rule with no guard: enforcement candidate'),
   ].join('\n'),
 };

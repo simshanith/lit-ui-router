@@ -419,7 +419,7 @@ export class AtlasThemer extends LightDomHydrating(LitElement) {
       </button>
     `;
     return html`
-      <div class="themer" role="group" aria-label="colour scheme">
+      <div class="themer" role="group" aria-label="color scheme">
         ${button('auto', 'AUTO')}${button('light', 'VELLUM')}${button('dark', 'CYANO')}
       </div>
     `;
@@ -591,9 +591,9 @@ export class AtlasPrefs extends LightDomHydrating(LitElement) {
                 : this.#row(
                     'devtools',
                     'DEVTOOLS',
-                    'the state map, the views and a timeline of each transition, in a panel over the page',
+                    'the state map, views, and transition timeline in a floating panel',
                   )}
-              ${this.#row('trace', 'TRACE', 'transition, resolve, view config and ui-view logging in the console')}
+              ${this.#row('trace', 'TRACE', 'transition, resolve, view config, and ui-view logging in the console')}
             </div>
           `
         : nothing}
@@ -1627,10 +1627,9 @@ export const SpecimenView: RoutedLitTemplate<SpecimenResolves> = (props) => {
       </div>
       <h1 class="sheet-title">${THE}TYPE SPECIMEN</h1>
       <p class="sheet-sub">
-        six pairings on one mock sheet — it opens on the one the set ships · site faces
-        come from Adobe Fonts when the kit is staged, Google stand-ins otherwise · the
-        readouts below say which one actually rendered and how its glyphs measure
-        against today's mono
+        6 pairings on 1 mock sheet, opening on the shipped set · Adobe Fonts when the kit
+        is staged, Google stand-ins otherwise · readouts below show which faces rendered
+        and how their glyphs measure against monospace
       </p>
       <atlas-specimen></atlas-specimen>
     </section>
@@ -1655,7 +1654,7 @@ export const ColourView: RoutedLitTemplate<ColourResolves> = (props) => {
       <h1 class="sheet-title">${THE}COLOUR STANDARDS</h1>
       <p class="sheet-sub">
         every token the sheets are inked in, read out of the chrome · its role, the grounds it
-        may stand on and its contrast in light, dark and print · the numbers are the build guard's own
+        may stand on, and its contrast in light, dark, and print · the numbers are the build guard's own
       </p>
       <atlas-colour></atlas-colour>
     </section>
@@ -1665,7 +1664,7 @@ export const ColourView: RoutedLitTemplate<ColourResolves> = (props) => {
 // --- about -----------------------------------------------------------------
 
 const CARD_ALT =
-  'The equation card: the lit-ui-router logo, an equals sign, the Lit flame, a plus sign and the UI-Router mark over the measured city of sheet 7, with THE ALTITUDE ATLAS lettered beneath.';
+  'The equation card: the lit-ui-router logo, an equals sign, the Lit flame, a plus sign, and the UI-Router mark over the measured city of sheet 7, with THE ALTITUDE ATLAS lettered beneath.';
 
 export const AboutView: RoutedLitTemplate<ManifestResolves> = (props) => {
   const manifest = props?.resolves?.manifest;
@@ -1696,96 +1695,89 @@ export const AboutView: RoutedLitTemplate<ManifestResolves> = (props) => {
             height="630"
             decoding="async"
           />
-          <figcaption>lit-ui-router.dev equals lit plus ui-router — the equation card: the lockup on a framed pane over sheet 7's census city.</figcaption>
+          <figcaption>lit-ui-router.dev equals lit plus ui-router—the equation card: the lockup on a framed pane over sheet 7's census city.</figcaption>
         </figure>
         <h1>THE SET, ROUTED</h1>
         ${manifest ? html`<p>${unsafeHTML(manifest.cover.thesis)}</p>` : nothing}
         ${ARTIFACT
           ? html`<p>
-              This file is the atlas condensed to its index and this colophon. The full atlas,
-              with its interactive plates and the plates in the round, lives at
+              This file condenses the atlas to its index and this colophon. The full atlas,
+              including interactive and 3D plates, lives at
               ${ext(`${SITE}/`, 'atlas.lit-ui-router.dev')}; every sheet card links there.
             </p>`
           : nothing}
         <p>
-          The atlas is ${manifest?.total ?? 14} sheets of static HTML. This is the same
-          set as one ${ext(npmUrl('lit-ui-router'), html`<code>lit-ui-router</code>`)} application: an abstract
+          The atlas is ${manifest?.total ?? 14} sheets of static HTML routed as one
+          ${ext(npmUrl('lit-ui-router'), html`<code>lit-ui-router</code>`)} application: an abstract
           <code>atlas</code> state renders the rail and a nested
-          <code>&lt;ui-view&gt;</code>, and <code>atlas.sheet</code> resolves one
-          generated fragment per plate. Every plate is cut out of its page chrome by
+          <code>&lt;ui-view&gt;</code>, and <code>atlas.sheet</code> resolves 1
+          generated fragment per plate. Every plate is stripped of page chrome by
           ${ext(`${BRANCH}${generatedBy}`, html`<code>${generatedBy}</code>`)} and
-          mounted through one state — nothing here is transcribed by hand.
+          mounted through 1 state—nothing here is transcribed by hand.
         </p>
         <h3>WHAT IS DOGFOODED</h3>
         <p>
-          <code>srefHref</code>, <code>srefActiveClass</code> and
-          <code>srefAriaCurrent</code> — the attribute-part forms, so the
-          <code>href</code> in the source is the <code>href</code> in the DOM — on every
-          rail link, cover card and key chip;
-          <code>resolve</code> for the manifest, the plate, and — on
-          the three plates in the round — Google's ${ext(HOME.modelViewer, html`<code>&lt;model-viewer&gt;</code>`)} itself, so a
-          library and the ${ext(HOME.three, 'three.js')} it carries are fetched by the states that need them and by no other;
-          <code>redirectTo</code> for <code>/office</code> → appendix A2; a url-less
-          <code>atlas.notFound</code> as the <code>otherwise</code> target, so an unknown
-          sheet keeps its own url in the address bar; nested
-          <code>&lt;ui-view&gt;</code>; and the ${ext(HOME.navigation, 'Navigation API')} location plugin with a
+          <code>srefHref</code>, <code>srefActiveClass</code>, and
+          <code>srefAriaCurrent</code>—the attribute-part forms, keeping source and DOM
+          <code>href</code> identical—on every rail link, cover card, and key chip;
+          <code>resolve</code> for the manifest, the plate, and—on the 3D plates in the
+          round—Google's ${ext(HOME.modelViewer, html`<code>&lt;model-viewer&gt;</code>`)}, so the
+          viewer and ${ext(HOME.three, 'three.js')} load only on states that need them;
+          <code>redirectTo</code> for <code>/office</code> → appendix A2; a URL-less
+          <code>atlas.notFound</code> as the <code>otherwise</code> target, keeping an unknown
+          URL in the address bar; nested <code>&lt;ui-view&gt;</code>; and the
+          ${ext(HOME.navigation, 'Navigation API')} location plugin with a
           <code>pushState</code> fallback.
         </p>
         <h3>THE ISSUE LOG</h3>
         <p>
-          Every REV across every plate — the set's own revision record, latest first —
-          is at
+          Every REV across every plate—the set's revision record, latest first—lives at
           <a href=${goHref('atlas.log')} target=${outTarget}><code>${href.log}</code></a>.
-          It is parsed at build time out of ${ext(`${BRANCH}www/atlas.lit-ui-router.dev/HISTORY.md`, html`<code>www/atlas.lit-ui-router.dev/HISTORY.md</code>`)}, the frozen
-          record, and rides the manifest as JSON, so the app fetches no markdown. The
-          sheets themselves carry no revision table: each describes its present state,
-          and the log is where the set's history is read.
+          Parsed at build time from ${ext(`${BRANCH}www/atlas.lit-ui-router.dev/HISTORY.md`, html`<code>www/atlas.lit-ui-router.dev/HISTORY.md</code>`)},
+          it ships in the manifest as JSON so the app fetches no Markdown. The sheets carry no
+          revision table: each describes present state only, and the log holds the history.
         </p>
         <h3>THE BARE PLATE</h3>
         <p>
-          Every sheet is also served at <code>${href.plate('<num>')}</code>: one plate in a
-          bare document, with no rail and no client script, which the prerender writes from
-          the same route table — a top-level <code>plate</code> state the client knows only
-          as a link target. Each sheet's crumb links its own.
+          Every sheet is also served at <code>${href.plate('<num>')}</code> as 1 plate in a
+          bare document with no rail and no client script, prerendered from the same route
+          table—a top-level <code>plate</code> state known to the client only as a link target.
+          Each sheet's crumb links its own.
         </p>
         <h3>WHAT THE SERVER DOES</h3>
         <p>
           ${ext(npmUrl('ui-router-server'), html`<code>ui-router-server</code>`)} compiles
-          ${ext(`${BRANCH}www/atlas.lit-ui-router.dev/app/src/routes.ts`, html`<code>src/routes.ts</code>`)} — the same
-          route table, projected as data — into a mount at the site root. It runs in
-          the ${ext(HOME.vite, 'Vite')} dev and preview servers, so a bad deep link answers 404 rather than 200,
-          and it drives the build-time prerender: every route a
-          <code>shell</code> verdict claims gets its own HTML file, redirect verdicts
-          become ${ext(HOME.redirects, html`<code>_redirects</code>`)} lines. The servers
-          take its dependency-free <code>matcher</code> tier; the prerender replays its
-          paths on the <code>simulate</code> tier, one pooled headless
-          <code>@uirouter/core</code> router prewarmed before the first path. See
-          ${ext(`${BRANCH}www/atlas.lit-ui-router.dev/app/SSR-VERDICT.md`, html`<code>SSR-VERDICT.md</code>`)} for what rendered and what did not.
+          ${ext(`${BRANCH}www/atlas.lit-ui-router.dev/app/src/routes.ts`, html`<code>src/routes.ts</code>`)}—the
+          route table projected as data—into a mount at the site root. It runs in
+          ${ext(HOME.vite, 'Vite')} dev and preview servers so invalid deep links return 404 rather than 200,
+          and drives the build-time prerender: every <code>shell</code> verdict gets its own HTML file,
+          and redirect verdicts become ${ext(HOME.redirects, html`<code>_redirects</code>`)} lines. The servers
+          use its dependency-free <code>matcher</code> tier; the prerender replays paths on the
+          <code>simulate</code> tier using 1 pooled headless <code>@uirouter/core</code> router. See
+          ${ext(`${BRANCH}www/atlas.lit-ui-router.dev/app/SSR-VERDICT.md`, html`<code>SSR-VERDICT.md</code>`)} for the render breakdown.
         </p>
         <h3>PACKAGES</h3>
         <p>
           ${pkg('lit-ui-router')}, ${pkg('@uirouter/core')},
           ${pkg('ui-router-server')},
           ${pkg('ui-router-navigation-location-plugin')}, ${pkg('lit')},
-          ${pkg('ui-router-effect')} (the route ref: the boot's settled route,
-          the index filter and the arrow-key walk read it),
-          ${pkg('lit-ui-router-effect')} (the Lit controller that binds the city pin
-          to it), ${pkg('effect')},
-          ${pkg('cytoscape')} (the four interactive plates) and
-          ${pkg('@google/model-viewer')} (the plates in the round, imported only by
-          <code>atlas.city</code>, <code>atlas.plant</code>, <code>atlas.bricks</code> and <code>atlas.builds</code>); at build
-          time, ${pkg('lit-ui-router-ssr')}, ${pkg('@lit-labs/ssr')} and
-          ${pkg('ui-router-registry')} (types only: the route table is registered, so a
-          <code>go()</code> to a misspelled state or without a sheet number fails to compile, and the
-          route ref's snapshot narrows to a state's params). All from
+          ${pkg('ui-router-effect')} (the route ref driving the settled route,
+          index filter, and arrow-key walk),
+          ${pkg('lit-ui-router-effect')} (the Lit controller binding the city pin),
+          ${pkg('effect')},
+          ${pkg('cytoscape')} (the 4 interactive plates), and
+          ${pkg('@google/model-viewer')} (the 3D plates, imported only by
+          <code>atlas.city</code>, <code>atlas.plant</code>, <code>atlas.bricks</code>, and <code>atlas.builds</code>); at build
+          time, ${pkg('lit-ui-router-ssr')}, ${pkg('@lit-labs/ssr')}, and
+          ${pkg('ui-router-registry')} (types only, registering the route table so misspelled
+          state names or missing sheet numbers fail to compile and route snapshots narrow to each state's params). All from
           ${ext(HOME.npm, 'npm')}; no workspace links.
         </p>
         <h3>HOW THE SET IS DRAWN</h3>
         ${manifest ? html`<p>${unsafeHTML(manifest.cover.notes)}</p>` : nothing}
         <p>
-          Icons: ${ext(HOME.lucide, 'Lucide')} (ISC), restroked — the card keys, and the glyphs that mark the
-          interactive plates' controls and panel heads; projection glyphs and the
-          register and spine drawn here.
+          Icons: ${ext(HOME.lucide, 'Lucide')} (ISC), restroked—card keys and the glyphs marking
+          interactive controls and panel heads; projection, register, and spine glyphs are drawn in-house.
         </p>
         <!-- SOURCES is a footnote to the reading column, so it sits in it -->
         ${manifest ? unsafeHTML(manifest.cover.provenance) : nothing}
