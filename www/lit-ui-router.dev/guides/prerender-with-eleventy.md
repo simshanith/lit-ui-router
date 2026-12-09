@@ -9,7 +9,7 @@ topic: server
 
 [Eleventy](https://www.11ty.dev), a static site generator (SSG), can write a
 lit-ui-router app as a static site. Eleventy owns the files, the layout around
-each page and the host rules.
+each page, and the host rules.
 [`prerender()`](/packages/lit-ui-router-ssr#quick-start) from `lit-ui-router-ssr` owns
 everything routing decides: which paths are pages, which redirect, what the
 404 page holds, and the server render of each page. The client then adopts the
@@ -20,10 +20,10 @@ served page instead of rendering it again.
 The example is the Hello Solar System tutorial app, built this way. Its files:
 
 - [`src/app.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem-eleventy/src/app.ts)
-  holds the components, the states, `configure(router)` and `page(router)`,
+  holds the components, the states, `configure(router)`, and `page(router)`,
   the template both halves render.
 - [`src/routes.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem-eleventy/src/routes.ts)
-  holds the states as data: names, urls, the redirect, `otherwise` and
+  holds the states as data: names, URLs, the redirect, `otherwise`, and
   `strict`. `src/app.ts` spreads it into the states it registers, and the
   server's mount compiles it with
   [`routesFromStates()`](/packages/ui-router-server#sharing-states-with-the-client),
@@ -139,7 +139,7 @@ build waits on every page's resolves in turn. See
 [One render at a time](/packages/lit-ui-router-ssr#one-render-at-a-time).
 
 **Trailing slashes.** Each page lands at `<path>/index.html`, which hosts serve
-at the slashed url. The browser router and the route table both relax strict
+at the slashed URL. The browser router and the route table both relax strict
 mode, as [Static hosts add a trailing slash](/packages/lit-ui-router-ssr#static-hosts-add-a-trailing-slash)
 describes.
 

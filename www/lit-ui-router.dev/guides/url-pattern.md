@@ -69,7 +69,7 @@ A child `urlPattern()` joins its parent's pathname (abstract parents included), 
 A future state (`name.**`) keeps a string `url`, which core widens with a wildcard; the lazy-loaded states it replaces can use `urlPattern()`.
 
 At runtime, `urlPattern()` returns a frozen `{ pathname, query }` object branded as `string` so it fits `StateDeclaration.url` without a cast.
-Coerced to a string (for example in an error message), it formats as `urlPattern(/messages/:messageId)`—text that is deliberately not a URL, so a string URL built from it never matches the paths it describes.
+Coerced to a string (for example in an error message), it formats as `urlPattern(/messages/:messageId)` — text that is deliberately not a URL, so a string URL built from it never matches the paths it describes.
 Declare child states with their own `urlPattern()` rather than concatenating strings.
 
 ## In the browser
