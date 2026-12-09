@@ -1619,7 +1619,7 @@ describe('routeTrie mounts', () => {
       () => build({ ...appMount('simulate'), config: { types: {} } }),
       {
         message:
-          "Mount '/app': config.types needs the 'matcher' strategy; a 'simulate' mount's core router registers no custom param types",
+          "Mount '/app': config.types needs the 'matcher' strategy; it isn't forwarded to a 'simulate' mount's core router yet",
       },
     );
   });

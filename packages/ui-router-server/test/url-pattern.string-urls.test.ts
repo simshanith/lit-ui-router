@@ -68,13 +68,11 @@ const angularjsTypes = () => ({
   ) as ParamType,
 });
 
-const routesFor = ({
-  angularjs = false,
-  types,
-}: Options & { types?: Record<string, ParamType> } = {}) =>
+// The server keeps decodeParams on: adapters hand it the raw, percent-encoded pathname.
+const routesFor = (types?: Record<string, ParamType>) =>
   compileRoutes(
     table(),
-    { strict: true, decodeParams: !angularjs, types },
+    { strict: true, types },
     { urlPattern: urlPatternCompiler },
   );
 
@@ -142,7 +140,7 @@ describe('urlPattern urls beside string urls', () => {
   });
 
   it("under @uirouter/angularjs without its path type, formatRoute writes '/' as %2F in both syntaxes", () => {
-    const routes = routesFor({ angularjs: true });
+    const routes = routesFor();
 
     for (const name of names) {
       const route = routes.find((each) => each.name === name)!;
@@ -156,7 +154,7 @@ describe('urlPattern urls beside string urls', () => {
 
   it('under @uirouter/angularjs with its path type, formatRoute builds the href the client builds', () => {
     const router = routerFor({ angularjs: true });
-    const routes = routesFor({ angularjs: true, types: angularjsTypes() });
+    const routes = routesFor(angularjsTypes());
 
     for (const name of names)
       for (const v of values) {
@@ -170,15 +168,20 @@ describe('urlPattern urls beside string urls', () => {
       }
   });
 
-  it("under @uirouter/angularjs with its path type, matchRoute reads '~2F' and '~~' back", () => {
-    const routes = routesFor({ angularjs: true, types: angularjsTypes() });
+  it("under @uirouter/angularjs with its path type, matchRoute reads the client's href back, '~2F', '~~' and percent-escapes alike", () => {
+    const router = routerFor({ angularjs: true });
+    const routes = routesFor(angularjsTypes());
 
     for (const name of names)
-      assert.deepEqual(
-        matchRoute(routes, `${prefixes[name]}a~2Fb~~c`),
-        { state: name, params: { v: 'a/b~c' } },
-        name,
-      );
+      for (const v of values) {
+        const href = router.stateService.href(name, { v });
+        const where = `${name} ${JSON.stringify(v)} ${href}`;
+        assert.deepEqual(
+          matchRoute(routes, href),
+          { state: name, params: { v } },
+          where,
+        );
+      }
   });
 
   it('honor a declared raw as core does, in path and query, in both syntaxes', () => {

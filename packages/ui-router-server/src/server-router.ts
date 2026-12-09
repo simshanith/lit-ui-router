@@ -56,7 +56,7 @@ export interface MountConfig<
   /**
    * Url options (defaults: strict, case-sensitive, no squash, slashes as
    * requested); 'simulate' mounts apply all but decodeParams, and reject
-   * `types`, which their core router can't take. Hand the same
+   * `types`, which isn't forwarded to their core router yet. Hand the same
    * object to {@link url-config!applyUrlConfig | `applyUrlConfig`} on the
    * client router so both sides compile and format urls alike. Under a
    * `trailingSlash` policy, a url matching a state in the other spelling
@@ -499,7 +499,7 @@ const mountIndex = (
 const validateTypes = (base: string, config: MountConfig): void => {
   if (config.strategy === 'simulate' && config.config?.types !== undefined)
     throw new Error(
-      `Mount '${base}': config.types needs the 'matcher' strategy; a 'simulate' mount's core router registers no custom param types`,
+      `Mount '${base}': config.types needs the 'matcher' strategy; it isn't forwarded to a 'simulate' mount's core router yet`,
     );
 };
 

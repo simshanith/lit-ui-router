@@ -184,7 +184,7 @@ export interface ParamDeclaration extends Pick<
   CoreParamDeclaration,
   'value' | 'squash' | 'dynamic' | 'inherit'
 > {
-  /** Type for params not already typed inline (`{id:int}`) — a built-in name or a {@link ParamType}. */
+  /** Type for params not already typed inline (`{id:int}`) — a built-in name, a name registered in {@link UrlMatcherCompilerConfig.types | `config.types`}, or a {@link ParamType}. */
   type?: string | ParamType;
 }
 
@@ -570,7 +570,6 @@ export interface UrlMatcherCompilerConfig
    *
    * // @uirouter/angularjs's path type: '/' as ~2F, '~' as ~~
    * export const config = {
-   *   decodeParams: false,
    *   types: {
    *     path: {
    *       name: 'path',
