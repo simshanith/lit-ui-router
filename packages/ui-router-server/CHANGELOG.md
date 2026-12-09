@@ -18,7 +18,6 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 ### Features
 
-* **ui-router-server:** add internal mutable StateRegistry for modular runtime ([#2648](https://github.com/simshanith/lit-ui-router/issues/2648)) ([e4b4e38](https://github.com/simshanith/lit-ui-router/commit/e4b4e38da818abb080e1cf8927f72d6ea8130c10)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
 * **ui-router-server:** allow custom and overridden param types in route compilation ([#2649](https://github.com/simshanith/lit-ui-router/issues/2649)) ([8d67285](https://github.com/simshanith/lit-ui-router/commit/8d672857ed55ba210ea87fc95c6d55522dddeb8b))
 * **ui-router-server:** export matcher-only urlPatternMatcherCompiler without client plugin ([#2647](https://github.com/simshanith/lit-ui-router/issues/2647)) ([bb8d30d](https://github.com/simshanith/lit-ui-router/commit/bb8d30d933172060f00d863ccb037d1474153e85))
 * **ui-router-server:** inject simulate strategy and remove ./router/matcher ([#2642](https://github.com/simshanith/lit-ui-router/issues/2642)), closes [#2629](https://github.com/simshanith/lit-ui-router/issues/2629)
@@ -36,8 +35,9 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 * pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
 
 <details>
-<summary>Also touched this package (2)</summary>
+<summary>Also touched this package (3)</summary>
 
+* **ui-router-server:** add internal mutable StateRegistry for modular runtime ([#2648](https://github.com/simshanith/lit-ui-router/pull/2648))
 * **examples:** add a shared urlPattern() route table example ([#2617](https://github.com/simshanith/lit-ui-router/pull/2617))
 * **www:** add a urlPattern() guide ([#2612](https://github.com/simshanith/lit-ui-router/pull/2612))
 
