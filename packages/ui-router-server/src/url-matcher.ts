@@ -1,4 +1,4 @@
-/** @module matcher */
+/** @module url-matcher */
 /* oxlint-disable anti-slop/no-unknown-parameters -- param values are core's untyped (`any`) values; this port keeps them unknown */
 // Derived from @uirouter/core (MIT, Copyright (c) 2013-2015 The AngularUI Team, Karsten Sperling) — UrlMatcher/Param/ParamTypes, https://github.com/ui-router/core
 

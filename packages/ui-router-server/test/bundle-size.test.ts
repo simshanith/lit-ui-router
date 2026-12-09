@@ -11,18 +11,18 @@ import { readPackageProbe } from '@tools/bundle-probe/entries';
 
 // Entries derive from the exports map — new exports join the report without
 // touching this file. Peers are the consumer's own installs; externalizing
-// them prices only this package's code in the reported entries. The matcher
+// them prices only this package's code in the reported entries. The URL matcher
 // is bundled with NO externals: its dependency-free claim must hold with
 // nothing supplied from outside. Size is governed by the codecov
 // bundle_analysis check, so entry sizes are reported as diagnostics, not
-// gated. (History: the matcher once targeted the 10,240 B CloudFront
+// gated. (History: the URL matcher once targeted the 10,240 B CloudFront
 // Functions ceiling; that adapter line is abandoned and the number survives
 // only as context in the diagnostics.)
 const { declared, entries } = readPackageProbe(
   fileURLToPath(new URL('..', import.meta.url)),
 );
 
-const matcher = entries.find((entry) => entry.label === 'matcher');
+const matcher = entries.find((entry) => entry.label === 'url-matcher');
 
 const reported = entries.filter((entry) => entry !== matcher);
 
@@ -77,18 +77,18 @@ const gzipBytes = (code: string): number => gzipSync(code).byteLength;
 
 for (const bundler of bundlers) {
   describe(`bundle size (${bundler})`, () => {
-    it('bundles the matcher tier from zero node_modules inputs', async (t) => {
-      assert.ok(matcher, 'expected a matcher export');
+    it('bundles the URL matcher from zero node_modules inputs', async (t) => {
+      assert.ok(matcher, 'expected a url-matcher export');
 
       const { entry, inputs } = await bundleEntry(matcher.file, bundler, {
         minify: true,
       });
 
       t.diagnostic(
-        `matcher: ${entry.bytes} B minified, ${gzipBytes(entry.code)} B gzip`,
+        `url-matcher: ${entry.bytes} B minified, ${gzipBytes(entry.code)} B gzip`,
       );
       const deps = inputs.filter((input) => input.includes('node_modules'));
-      assert.deepEqual(deps, [], 'matcher tier pulled in dependencies');
+      assert.deepEqual(deps, [], 'url-matcher pulled in dependencies');
     });
 
     it('bundles the ssr client without the server half', async () => {
@@ -129,11 +129,11 @@ for (const bundler of bundlers) {
       for (const label of [
         'index',
         'redirects',
-        'simulate',
+        'headless',
         'fetch',
         'connect',
         'hono',
-        'matcher',
+        'url-matcher',
         'router/matcher',
       ]) {
         const entry = entries.find((candidate) => candidate.label === label);

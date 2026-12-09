@@ -210,11 +210,12 @@ min+gzip by its own esbuild probe:
 
 | import                            | needs `@uirouter/core` at runtime?    | cost                                    | what it answers                                                                        |
 | --------------------------------- | ------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ui-router-server/matcher`        | no                                    | ~7.2 KiB min / ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/url-matcher`    | no                                    | ~7.2 KiB min / ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
 | `ui-router-server/redirects`      | no                                    | ~12.0 KiB min / ~4.8 KiB gzip           | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)         | only when a `simulate` mount resolves | ~24.4 KiB min / ~9.2 KiB gzip           | mounts in, verdict out                                                                 |
 | `ui-router-server/router/matcher` | no; a `simulate` mount throws         | ~2.0 KiB min / ~0.8 KiB gzip under root | mounts in, verdict out, in one file with no `@uirouter/core`                           |
-| `ui-router-server/simulate`       | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy     | what would the real router do                                                          |
+| `strategy: 'simulate'` on a mount | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy     | what would the real router do                                                          |
+| `ui-router-server/headless`       | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`       | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/url-config`     | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
 
@@ -246,7 +247,7 @@ route data, not shipping this bundle.
 
 Picking a tier:
 
-- **`/matcher`** — you have server code already and one question: does this
+- **`/url-matcher`** — you have server code already and one question: does this
   path match, with which params. No route table, no verdicts.
 - **`/redirects`** — pattern matching plus declarative redirect evaluation
   over a route table, without mount bookkeeping.
@@ -256,8 +257,8 @@ Picking a tier:
   bundle that must be one file without `@uirouter/core`, such as a Lambda
   zip. A `simulate` mount throws at construction.
   [Matcher-only routers](/packages/ui-router-server#matcher-only-routers).
-- **`/simulate`** (or `strategy: 'simulate'` on a mount) — replay the URL
-  through a real headless router: redirect rules and the `otherwise`
+- **`strategy: 'simulate'`** on a mount — replay the URL through a real
+  headless router: redirect rules and the `otherwise`
   projection register as real `when()`/`otherwise()` rules and a transition
   actually runs. Both strategies consume the same declaration subset and
   produce identical verdicts (the package tests assert parity), so
@@ -267,6 +268,10 @@ Picking a tier:
   ([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)).
   A simulate mount's `prewarm` count builds idle routers once core loads, so
   its first requests skip the cold build.
+- **`/headless`** — the building block the simulate strategy runs on:
+  `createHeadlessRouter(states, config)` builds core's headless router, and
+  `onceSettled(router)` waits for its transition, for a server that drives one
+  itself.
 - **`/location`** — you drive a real `@uirouter/core` router yourself, on the
   server, and want its `href()`s to be paths rather than `#` fragments, so a
   server render's links match what a

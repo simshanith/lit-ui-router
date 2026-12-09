@@ -19,7 +19,7 @@ install.
 npm install ui-router-server
 ```
 
-`@uirouter/core` (only for `simulate` mounts and the `/location`, `/ssr` and
+`@uirouter/core` (only for `simulate` mounts and the `/headless`, `/location`, `/ssr` and
 `/ssr/client` entries) and `hono` are optional peer
 dependencies. That is the runtime requirement: the other entries' type
 declarations still reference `@uirouter/core` types, so a TypeScript project

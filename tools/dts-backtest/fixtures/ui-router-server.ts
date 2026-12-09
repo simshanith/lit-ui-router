@@ -55,7 +55,7 @@ import {
   urlMatcherFactory,
   type CompiledMatcher,
   type UrlMatcherCompilerConfig,
-} from 'ui-router-server/matcher';
+} from 'ui-router-server/url-matcher';
 import {
   prerender,
   redirectPage,
@@ -94,7 +94,7 @@ import {
   type UrlPatternCompiler,
   type Verdict as MatcherVerdict,
 } from 'ui-router-server/router/matcher';
-import { createHeadlessRouter, onceSettled } from 'ui-router-server/simulate';
+import { createHeadlessRouter, onceSettled } from 'ui-router-server/headless';
 import {
   dehydrate,
   settle,

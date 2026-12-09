@@ -38,7 +38,19 @@ describe('catalog/redirects.ts', () => {
           /^\/api\/navigation-location-plugin(?=[/.])/,
           '/reference/ui-router-navigation-location-plugin',
         )
-        .replace(/^\/api\//, '/reference/');
+        .replace(/^\/api\//, '/reference/')
+        .replace(
+          /^(\/reference\/ui-router-server)\/matcher(?=[/.])/,
+          '$1/url-matcher',
+        )
+        .replace(
+          /^(\/reference\/ui-router-server)\/simulate(?=[/.])/,
+          '$1/headless',
+        )
+        .replace(
+          /^(\/reference\/ui-router-server)\/ssr-client(?=[/.])/,
+          '$1/ssr/client',
+        );
 
     const urls = movedUrls();
 
@@ -50,6 +62,30 @@ describe('catalog/redirects.ts', () => {
       assert.ok(redirect, url);
       assert.deepEqual(redirect, { location: renamed(url), status: 301 }, url);
       assert.equal(matchRedirect(lines, redirect.location), null, url);
+    }
+  });
+
+  it('sends a renamed reference module to its new name, in one hop', () => {
+    for (const [from, to] of [
+      [
+        '/reference/ui-router-server/matcher/functions/exec',
+        '/reference/ui-router-server/url-matcher/functions/exec',
+      ],
+      [
+        '/reference/ui-router-server/matcher/',
+        '/reference/ui-router-server/url-matcher/',
+      ],
+      [
+        '/reference/ui-router-server/simulate.md',
+        '/reference/ui-router-server/headless.md',
+      ],
+    ]) {
+      assert.deepEqual(
+        matchRedirect(lines, from),
+        { location: to, status: 301 },
+        from,
+      );
+      assert.equal(matchRedirect(lines, to), null, to);
     }
   });
 

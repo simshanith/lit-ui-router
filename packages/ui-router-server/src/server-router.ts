@@ -404,7 +404,7 @@ export const toTarget = (to: string | RedirectTarget): RedirectTarget =>
  * appended (all values of multi-value keys). Accepts the incoming search
  * with or without the leading '?'. Operates on `pathname?search#fragment`
  * strings as produced in redirect verdicts: a fragment (which
- * {@link matcher!format | format} emits for a `'#'` param value) is detached
+ * {@link url-matcher!format | format} emits for a `'#'` param value) is detached
  * before the merge and re-appended after it, so the query keeps its place
  * ahead of the fragment.
  */

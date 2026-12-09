@@ -8,7 +8,7 @@ import type { MountConfig, RouteDeclaration } from '../src/index.ts';
 import { registeredDelegates } from '../src/delegate-registry.ts';
 import { installServerLocation } from '../src/location.ts';
 import { compileRedirects } from '../src/redirects.ts';
-import { onceSettled } from '../src/simulate.ts';
+import { onceSettled } from '../src/headless.ts';
 import { respell } from '../src/trailing-slash.ts';
 import { applyUrlConfig } from '../src/url-config.ts';
 import type { RouterUrlConfig } from '../src/url-config.ts';
