@@ -1672,6 +1672,24 @@ describe('simulate prewarm', () => {
   });
 });
 
+describe('simulate mounts whose core router throws', () => {
+  it('degrades a throw other than a URIError to the plain shell', async (t) => {
+    const register = mock.method(StateRegistry.prototype, 'register', () => {
+      throw new Error('boom');
+    });
+    t.after(() => register.mock.restore());
+
+    const router = createServerRouter({
+      mounts: { '/app': appMount('simulate') },
+    });
+
+    assert.deepEqual(await router.resolve('/app/contacts/100%'), {
+      kind: 'shell',
+      mount: '/app',
+    });
+  });
+});
+
 describe('routeTrie mounts', () => {
   const build = (mount: MountConfig) =>
     createServerRouter({ mounts: { '/app': mount } });
