@@ -4,7 +4,6 @@ import { describe, it, mock } from 'node:test';
 import { TransitionService } from '@uirouter/core';
 
 import { registeredDelegates } from '../src/delegate-registry.ts';
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { createFetchHandler, delegateContext } from '../src/fetch.ts';
 import type {
@@ -12,6 +11,7 @@ import type {
   DelegateHandler,
   FetchAdapterOptions,
 } from '../src/fetch.ts';
+import { createServerRouter } from './server-router.ts';
 
 // A router that answers every request with one fixed verdict — isolates the
 // adapter's verdict -> response mechanics from the resolver under test.

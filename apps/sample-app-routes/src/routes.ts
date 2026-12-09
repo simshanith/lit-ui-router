@@ -37,7 +37,7 @@ export const redirects: (RedirectRule & { to: StateName })[] = [
 // suffices. Routing the client decides conditionally (mymessages' DSR
 // default, requiresAuth) is deliberately absent — the server must not pick a
 // winner. If a rule ever needs hooks or resolves, flipping a mount to
-// 'simulate' is config, not code.
+// 'simulate' is config, plus the simulate loader where the router is built.
 const app: MountConfig = {
   routes,
   redirects,

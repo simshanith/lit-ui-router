@@ -5,6 +5,8 @@ import {
   createServerRouter,
   diagnoseMounts,
   mergeSearch,
+  routesFromStates,
+  routeTrie,
   type ExclusiveMarkers,
   type MountConfig,
   type MountDiagnostic,
@@ -14,6 +16,10 @@ import {
   type RouteDeclaration,
   type ServerRouter,
   type ServerRouterDeclarations,
+  type SimulateLoader,
+  type SimulateStrategy,
+  type StateRoutes,
+  type UrlPatternCompiler,
   type Verdict,
 } from 'ui-router-server';
 import {
@@ -82,19 +88,11 @@ import {
   type RedirectTable,
   type RouteMatch,
 } from 'ui-router-server/redirects';
-import {
-  createServerRouter as createMatcherRouter,
-  diagnoseMounts as diagnoseMatcherMounts,
-  mergeSearch as matcherMergeSearch,
-  routesFromStates,
-  routeTrie,
-  type MountConfig as MatcherMountConfig,
-  type ServerRouter as MatcherServerRouter,
-  type StateRoutes,
-  type UrlPatternCompiler,
-  type Verdict as MatcherVerdict,
-} from 'ui-router-server/router/matcher';
 import { createHeadlessRouter, onceSettled } from 'ui-router-server/headless';
+import {
+  simulateStrategy,
+  type SimulateStrategy as StrategySimulateStrategy,
+} from 'ui-router-server/strategies/simulate';
 import {
   dehydrate,
   settle,
@@ -184,6 +182,7 @@ const router: ServerRouter = createServerRouter({
       ignoreDiagnostics: quietKinds,
     },
   },
+  simulate: () => import('ui-router-server/strategies/simulate'),
 });
 
 // The verdict union must stay exhaustively narrowable by `kind` — the whole
@@ -634,6 +633,7 @@ const claimsRouter = createServerRouter({
 
 const receiptsRouter = createServerRouter({
   mounts: { '/': { routes: claimRoutes, strategy: 'simulate' } },
+  simulate: () => import('ui-router-server/strategies/simulate'),
 });
 
 export const typedKey: DelegateKey<
@@ -926,7 +926,18 @@ export const badgeSite = (): Promise<PrerenderResult> =>
     respond: (verdict, { file }) => new Response(`${verdict.state} ${file}`),
   });
 
-// router/matcher: the root entry's router and types, without the simulate tier.
+// strategies/simulate: the loader takes the module, and the strategy stays opaque.
+export const simulateLoader: SimulateLoader = () =>
+  Promise.resolve({ simulateStrategy });
+
+export const sameStrategyType: [
+  AssignableTo<StrategySimulateStrategy, SimulateStrategy>,
+] = [true];
+
+// @ts-expect-error the strategy is the module's export, not something to build
+export const builtStrategy: SimulateStrategy = {};
+
+// A config without the loader still builds matcher-only routers, typed as before.
 const matcherStates = [
   { name: 'home', url: '/' },
   { name: 'claims', url: '/claims/{id}', delegate: 'ledger' },
@@ -937,7 +948,7 @@ const matcherRoutes: StateRoutes<typeof matcherStates> =
 
 const docsRoutes = [{ name: 'page', url: '/{slug:path}' }] as const;
 
-const matcherOnlyRouter = createMatcherRouter({
+const matcherOnlyRouter = createServerRouter({
   base: '/site/',
   mounts: {
     '/site/': { routes: matcherRoutes },
@@ -945,34 +956,22 @@ const matcherOnlyRouter = createMatcherRouter({
   },
 });
 
-// A mount table typed for one entry fits the other's.
-export const sharedMount: MatcherMountConfig = mount;
-
-export const sameRouterType: [
-  AssignableTo<MatcherServerRouter, ServerRouter>,
-  AssignableTo<ServerRouter, MatcherServerRouter>,
-  AssignableTo<MatcherVerdict, Verdict>,
-  AssignableTo<MountConfig, MatcherMountConfig>,
-] = [true, true, true, true];
-
-// The router/matcher compiler slot takes the url-pattern/server compiler.
+// The compiler slot takes the url-pattern/server compiler.
 export const matcherPatternCompiler: UrlPatternCompiler = urlPatternCompiler;
 
-export const matcherPatternMount: MatcherMountConfig = {
+export const matcherPatternMount: MountConfig = {
   routes: [{ name: 'org', url: '/orgs/:org' }],
   urlPattern: urlPatternCompiler,
 };
 
-export const matcherDiagnostics: MountDiagnostic[] = [
-  ...diagnoseMatcherMounts(matcherOnlyRouter),
-  ...diagnoseMounts(matcherOnlyRouter),
-];
+export const matcherDiagnostics: MountDiagnostic[] =
+  diagnoseMounts(matcherOnlyRouter);
 
 export const matcherHandler: FetchHandler = createFetchHandler(
   matcherOnlyRouter,
   {
     serveShell: (_mountBase, request) =>
-      new Response(matcherMergeSearch(request.url, '?from=matcher')),
+      new Response(mergeSearch(request.url, '?from=matcher')),
     delegates: { ledger },
   },
 );
@@ -981,7 +980,7 @@ export const matcherMissingKey: FetchHandler = createFetchHandler(
   matcherOnlyRouter,
   {
     serveShell: (_mountBase, request) => new Response(request.url),
-    // @ts-expect-error a typed router/matcher router requires every key it names
+    // @ts-expect-error a typed router requires every key it names
     delegates: { feed: ledger },
   },
 );

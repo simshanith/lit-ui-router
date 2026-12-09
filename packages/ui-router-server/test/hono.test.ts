@@ -4,9 +4,9 @@ import { describe, it } from 'node:test';
 import { Hono } from 'hono';
 import type { ExecutionContext } from 'hono';
 
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { delegateContext, serverRouterHono } from '../src/hono.ts';
+import { createServerRouter } from './server-router.ts';
 
 const routerOf = (verdict: Verdict): ServerRouter => ({
   resolve: () => Promise.resolve(verdict),

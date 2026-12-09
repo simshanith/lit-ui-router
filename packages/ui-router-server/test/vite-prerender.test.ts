@@ -13,11 +13,11 @@ import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
 import { build, createBuilder, preview } from 'vite';
 import type { PreviewServer } from 'vite';
 
-import { createServerRouter } from '../src/index.ts';
 import { serverRouterPlugin } from '../src/vite.ts';
 import { LOG_LINES } from './fixtures/vite-prerender/src/prerender-logs.ts';
 import { keyedMounts } from './fixtures/vite-prerender/src/routes-keyed.ts';
 import { mounts } from './fixtures/vite-prerender/src/routes.ts';
+import { createServerRouter } from './server-router.ts';
 
 const execNode = promisify(execFile);
 

@@ -4,12 +4,13 @@ import { describe, it } from 'node:test';
 import { UIRouter } from '@uirouter/core';
 import type { StateDeclaration, StateRule } from '@uirouter/core';
 
-import { createServerRouter, routesFromStates } from '../src/index.ts';
+import { routesFromStates } from '../src/index.ts';
 import type {
   ResponseState,
   RouteDeclaration,
   ServerRouterDeclarations,
 } from '../src/index.ts';
+import { createServerRouter } from './server-router.ts';
 
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 

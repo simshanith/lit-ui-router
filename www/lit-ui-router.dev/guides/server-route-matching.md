@@ -208,16 +208,15 @@ deliberately out of scope here, not at risk.
 The package prices its capabilities as separate entry points, measured
 min+gzip by its own esbuild probe:
 
-| import                            | needs `@uirouter/core` at runtime?    | cost                                    | what it answers                                                                        |
-| --------------------------------- | ------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ui-router-server/url-matcher`    | no                                    | ~7.2 KiB min / ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
-| `ui-router-server/redirects`      | no                                    | ~12.0 KiB min / ~4.8 KiB gzip           | given routes and a redirect table, where does this pathname go                         |
-| `ui-router-server` (root)         | only when a `simulate` mount resolves | ~24.4 KiB min / ~9.2 KiB gzip           | mounts in, verdict out                                                                 |
-| `ui-router-server/router/matcher` | no; a `simulate` mount throws         | ~2.0 KiB min / ~0.8 KiB gzip under root | mounts in, verdict out, in one file with no `@uirouter/core`                           |
-| `strategy: 'simulate'` on a mount | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy     | what would the real router do                                                          |
-| `ui-router-server/headless`       | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core  | a headless `@uirouter/core` router to drive yourself                                   |
-| `ui-router-server/location`       | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/url-config`     | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
+| import                                 | needs `@uirouter/core` at runtime?    | cost                                   | what it answers                                                                        |
+| -------------------------------------- | ------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ui-router-server/url-matcher`         | no                                    | ~7.2 KiB min / ~3.1 KiB gzip           | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/redirects`           | no                                    | ~12.0 KiB min / ~4.8 KiB gzip          | given routes and a redirect table, where does this pathname go                         |
+| `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~22.6 KiB min / ~8.5 KiB gzip          | mounts in, verdict out, in one file with no `@uirouter/core`                           |
+| `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy    | what would the real router do, for a `simulate` mount                                  |
+| `ui-router-server/headless`            | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core | a headless `@uirouter/core` router to drive yourself                                   |
+| `ui-router-server/location`            | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip           | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/url-config`          | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip           | one url config for the client router, the mounts, and a server render                  |
 
 <DiagramEmbed src="/diagrams/server-route-matching-package-tiers.svg">
 
@@ -233,9 +232,9 @@ core's module graph — but it **cannot carve a headless router below the
 and dropping the barrel imports sheds only empty re-export shims (~0.3 KiB).
 So the dependency-free tiers are a standalone _port_ of the matching subset
 (type-pinned to core's signatures, differential-tested against core's own
-output), while the simulate tier carries core whole — behind a dynamic import
-that bundles as a lazy chunk, so a matcher-only configuration never loads it,
-and `router/matcher` leaves that import out for a bundler that emits one file.
+output), while the simulate tier carries core whole — behind the dynamic
+import you hand `createServerRouter` as its `simulate` loader, so a config
+without the loader never bundles it, even into one file.
 That shape gives the matcher tier its contract: dependency-free, and held
 to a borrowed size discipline — AWS CloudFront Functions' 10,240-byte
 ceiling, the tightest edge-runtime budget around, which the package's
@@ -251,14 +250,13 @@ Picking a tier:
   path match, with which params. No route table, no verdicts.
 - **`/redirects`** — pattern matching plus declarative redirect evaluation
   over a route table, without mount bookkeeping.
-- **root** — the default. Mounts in, verdicts out; loads no `@uirouter/core`
-  until a mount opts into simulation.
-- **`/router/matcher`** — the root entry without the simulate tier, for a
-  bundle that must be one file without `@uirouter/core`, such as a Lambda
-  zip. A `simulate` mount throws at construction.
+- **root** — the default. Mounts in, verdicts out, in one file without
+  `@uirouter/core`, such as a Lambda zip.
   [Matcher-only routers](/packages/ui-router-server#matcher-only-routers).
-- **`strategy: 'simulate'`** on a mount — replay the URL through a real
-  headless router: redirect rules and the `otherwise`
+- **`/strategies/simulate`**, for `strategy: 'simulate'` on a mount — replay
+  the URL through a real headless router, loaded through `createServerRouter`'s
+  `simulate` option
+  ([simulate mounts](/packages/ui-router-server#simulate-mounts)): redirect rules and the `otherwise`
   projection register as real `when()`/`otherwise()` rules and a transition
   actually runs. Both strategies consume the same declaration subset and
   produce identical verdicts (the package tests assert parity), so
@@ -347,8 +345,8 @@ export const redirects: RedirectRule[] = [{ pattern: /^\/?$/, to: 'welcome' }];
 // 'matcher': the tables above are pure data, so the dependency-free tier
 // suffices. Routing the client decides conditionally (mymessages' DSR
 // default, requiresAuth) is deliberately absent — the server must not pick a
-// winner. If a rule ever needs hooks or resolves, flipping a mount to
-// 'simulate' is config, not code.
+// winner. If a rule ever needs hooks or resolves, flip the mount to
+// 'simulate' and pass createServerRouter its `simulate` loader.
 const app: MountConfig = { routes, redirects, strategy: 'matcher' };
 ```
 
@@ -665,8 +663,9 @@ earns its keep the day a redirect must be decided before render by hooks,
 resolves, or a `redirectTo` function; a page rendered on the server already
 reaches them after `settle`
 ([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)).
-Until then the flagships stay on the matcher tier and the switch remains one
-word of config.
+Until then the flagships stay on the matcher tier. The switch is the mount's
+`strategy` plus the `simulate` loader on `createServerRouter`, which the docs
+worker already passes for its simulate mount.
 
 ## Real 404s, per mount
 

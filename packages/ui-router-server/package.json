@@ -113,14 +113,6 @@
       "node": "./dist/development/redirects.js",
       "default": "./dist/redirects.js"
     },
-    "./router/matcher": {
-      "types": "./dist/router-matcher.d.ts",
-      "development": "./dist/development/router-matcher.js",
-      "production": "./dist/router-matcher.js",
-      "deno": "./dist/router-matcher.js",
-      "node": "./dist/development/router-matcher.js",
-      "default": "./dist/router-matcher.js"
-    },
     "./ssr": {
       "types": "./dist/ssr.d.ts",
       "development": "./dist/development/ssr.js",
@@ -136,6 +128,14 @@
       "deno": "./dist/ssr-client.js",
       "node": "./dist/development/ssr-client.js",
       "default": "./dist/ssr-client.js"
+    },
+    "./strategies/simulate": {
+      "types": "./dist/strategies-simulate.d.ts",
+      "development": "./dist/development/strategies-simulate.js",
+      "production": "./dist/strategies-simulate.js",
+      "deno": "./dist/strategies-simulate.js",
+      "node": "./dist/development/strategies-simulate.js",
+      "default": "./dist/strategies-simulate.js"
     },
     "./url-config": {
       "types": "./dist/url-config.d.ts",
@@ -303,11 +303,6 @@
       ]
     },
     "./redirects": {
-      "free": [
-        "@uirouter/core"
-      ]
-    },
-    "./router/matcher": {
       "free": [
         "@uirouter/core"
       ]

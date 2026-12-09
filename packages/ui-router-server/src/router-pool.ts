@@ -2,9 +2,6 @@
  * A per-mount pool of headless routers for the simulate tier. Each router is
  * checked out by at most one request at a time, so concurrent requests never
  * share one; release restores a fresh router's globals before reuse.
- *
- * Type-only core imports: the root entry reaches this statically through
- * simulate-tier.ts, and matcher-only configs must never load @uirouter/core.
  */
 
 import type { UIRouter } from '@uirouter/core';

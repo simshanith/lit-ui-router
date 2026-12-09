@@ -4,16 +4,12 @@ import type { TestContext } from 'node:test';
 
 import { StateRegistry, UrlService } from '@uirouter/core';
 
-import {
-  createServerRouter,
-  diagnoseMounts,
-  mergeSearch,
-  routeTrie,
-} from '../src/index.ts';
+import { diagnoseMounts, mergeSearch, routeTrie } from '../src/index.ts';
 import type { MountConfig } from '../src/index.ts';
 import { registeredDelegates } from '../src/delegate-registry.ts';
 import { warnMountDiagnostics } from '../src/dev-warn.ts';
 import { stubDev } from './import-meta-env.ts';
+import { createServerRouter } from './server-router.ts';
 
 // 'trie' is the matcher strategy over routeTrie: every tier must reach the same verdicts.
 type Tier = MountConfig['strategy'] | 'trie';

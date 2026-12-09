@@ -26,22 +26,19 @@ const matcher = entries.find((entry) => entry.label === 'url-matcher');
 
 const reported = entries.filter((entry) => entry !== matcher);
 
-const router = entries.find((entry) => entry.label === 'router/matcher');
+const root = entries.find((entry) => entry.label === 'index');
 
-assert.ok(router, 'expected a router/matcher export');
+assert.ok(root, 'expected a root export');
 
-const matcherOnly = [
-  { build: 'production', file: router.file },
+const rootBuilds = [
+  { build: 'production', file: root.file },
   {
     build: 'development',
-    file: router.file.replace(
-      /router-matcher\.js$/,
-      'development/router-matcher.js',
-    ),
+    file: root.file.replace(/index\.js$/, 'development/index.js'),
   },
 ];
 
-// Each module a handler bundles beside router/matcher, as its entry label and dist file stem.
+// Each module a handler bundles beside the root entry, as its entry label and dist file stem.
 const COMPANIONS = [
   { label: 'fetch', stem: 'fetch' },
   { label: 'connect', stem: 'connect' },
@@ -49,7 +46,7 @@ const COMPANIONS = [
   { label: 'url-pattern/server', stem: 'url-pattern-server' },
 ] as const;
 
-const probeDir = mkdtempSync(path.join(tmpdir(), 'router-matcher-'));
+const probeDir = mkdtempSync(path.join(tmpdir(), 'server-router-'));
 
 after(() => rmSync(probeDir, { recursive: true, force: true }));
 
@@ -134,7 +131,7 @@ for (const bundler of bundlers) {
         'connect',
         'hono',
         'url-matcher',
-        'router/matcher',
+        'strategies/simulate',
       ]) {
         const entry = entries.find((candidate) => candidate.label === label);
         assert.ok(entry, `expected a ${label} export`);
@@ -212,12 +209,10 @@ for (const bundler of bundlers) {
       );
     });
 
-    // A single-file bundler inlines every import(), so nothing router/matcher, an adapter or the url-pattern compiler reaches may import core.
-    for (const { build, file } of matcherOnly) {
+    // A single-file bundler inlines every import(), so nothing the root entry, an adapter or the url-pattern compiler reaches may import core.
+    for (const { build, file } of rootBuilds) {
       for (const companion of [undefined, ...COMPANIONS]) {
-        const probe = companion
-          ? `router/matcher + ${companion.label}`
-          : 'router/matcher';
+        const probe = companion ? `root + ${companion.label}` : 'root';
 
         it(`bundles ${probe} (${build}) into one chunk without @uirouter/core`, async () => {
           const entry = companion ? combined(file, companion.stem) : file;

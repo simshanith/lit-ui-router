@@ -129,7 +129,19 @@ const RENAMED_PAGES: Redirect[] = RENAMED_MODULES.flatMap(
   },
 );
 
-const RENAMED_SPLATS: Redirect[] = RENAMED_MODULES.map(
+// Reference modules whose entry was removed, sent to the module that now exports their API.
+const FOLDED_MODULES = [
+  { name: 'ui-router-server', from: 'router/matcher', to: 'index' },
+] as const;
+
+// Static, as a renamed module's own .md rule is: the splat below never matches the module's .md.
+const FOLDED_PAGES: Redirect[] = FOLDED_MODULES.map(({ name, from, to }) => ({
+  from: `/reference/${name}/${from}.md`,
+  to: `/reference/${name}/${to}.md`,
+  status: 301,
+}));
+
+const RENAMED_SPLATS: Redirect[] = [...RENAMED_MODULES, ...FOLDED_MODULES].map(
   ({ name, from, to }) => ({
     from: `/reference/${name}/${from}/*`,
     to: `/reference/${name}/${to}/:splat`,
@@ -200,6 +212,7 @@ export const REDIRECTS: readonly Redirect[] = [
   },
   { from: '/api.md', to: '/reference.md', status: 301 },
   ...RENAMED_PAGES,
+  ...FOLDED_PAGES,
   ...API_ROOTS,
   ...API_PAGES,
   ...RENAMED_SPLATS,
