@@ -580,9 +580,7 @@ export function mergeSearch(location: string, incoming: string): string {
   const query = incoming.startsWith('?') ? incoming.substring(1) : incoming;
 
   if (!query) return location;
-  // Split the fragment off FIRST. It terminates the url, so a '?' after it is
-  // fragment text rather than a query — and merging into `pathname#frag` would
-  // otherwise append `?a=1` past the '#', where no agent will ever read it.
+  // The fragment ends the url, so the merged query goes before it.
   const { path: pathname, search, hash: fragment } = splitUrl(location);
   const target = new URLSearchParams(search.substring(1));
   const request = new URLSearchParams(query);

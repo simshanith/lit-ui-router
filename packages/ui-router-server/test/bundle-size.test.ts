@@ -73,10 +73,6 @@ const combined = (file: string, stem: string): string => {
 const gzipBytes = (code: string): number => gzipSync(code).byteLength;
 
 for (const bundler of bundlers) {
-  // esbuild lists a reached module even when tree-shaking leaves none of it; rolldown lists only what it renders.
-  const shaken = (...files: string[]): string[] =>
-    bundler === 'esbuild' ? files : [];
-
   describe(`bundle size (${bundler})`, () => {
     it('bundles the URL matcher from zero node_modules inputs', async (t) => {
       assert.ok(matcher, 'expected a url-matcher export');
@@ -165,7 +161,6 @@ for (const bundler of bundlers) {
             'url-pattern.js',
             'slash-policies.js',
             'trailing-slash.js',
-            ...shaken('url-parts.js'),
           ],
         ],
       ] as const) {
@@ -208,7 +203,6 @@ for (const bundler of bundlers) {
           'url-pattern.js',
           'slash-policies.js',
           'trailing-slash.js',
-          ...shaken('url-parts.js'),
           'url-matcher.js',
           'regexp-slash.js',
         ]),
