@@ -11,7 +11,7 @@ import {
 } from '@uirouter/core';
 
 import { installServerLocation } from '../src/location.ts';
-import { redirectedTo, settle } from '../src/ssr.ts';
+import { redirectedTo, resetRouter, settle } from '../src/ssr.ts';
 
 const later = <T>(value: T, ms = 5): Promise<T> =>
   new Promise((resolve) => {
@@ -414,6 +414,37 @@ describe('settle', () => {
     );
 
     assert.equal(hookCount(router), hooks);
+  });
+
+  it('stays quiet when a timed-out transition is superseded after resetRouter clears the history', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(40));
+    const rejections: unknown[] = [];
+
+    // node:test fails a test on any unhandled rejection; take its listeners
+    // off to collect them instead.
+    const runnerListeners = process.listeners('unhandledRejection');
+    process.removeAllListeners('unhandledRejection');
+    process.on('unhandledRejection', (reason) => rejections.push(reason));
+
+    try {
+      await assert.rejects(settle(router, '/slow', { timeout: 10 }), {
+        message: 'settle: /slow did not land within 10ms',
+      });
+      const slow = router.globals.transition;
+      await settle(router, '/b');
+      resetRouter(router);
+
+      await assert.rejects(slow?.promise, { type: RejectType.SUPERSEDED });
+      await new Promise((resolve) => setImmediate(resolve));
+    } finally {
+      process.removeAllListeners('unhandledRejection');
+
+      for (const listener of runnerListeners)
+        process.on('unhandledRejection', listener);
+    }
+
+    assert.deepEqual(rejections, []);
   });
 
   it('rejects a path whose transition a rule leading back aborted while it still runs', async () => {

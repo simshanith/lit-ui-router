@@ -177,10 +177,12 @@ const landIgnoredRedirect = (
  * transition runs, so a hook that moves the router returns the target state
  * instead. On a redirecting path, a later call answers an earlier one whose
  * redirect it supersedes only if the later call's own redirect to the same
- * target has started by then; otherwise the earlier call rejects. An abort of the transition that answers rejects it, such as
- * another call's return to the state the router stands on. Concurrent calls
- * share the router's url, so one that moves the url while another's lazy
- * load runs may make that load's retry count as a redirect.
+ * target has started when the superseded redirect's running hook settles;
+ * otherwise the earlier call rejects. An abort of the transition that
+ * answers rejects it, such as another call's return to the state the router
+ * stands on. Concurrent calls share the router's url, so one that moves the
+ * url while another's lazy load runs may make that load's retry count as a
+ * redirect.
  *
  * A failed transition still reaches `stateService.defaultErrorHandler`,
  * which logs it unless replaced.
@@ -268,11 +270,13 @@ export const settle = (
           )
             return;
 
-          // A transition that superseded it on the way to the same state and params answers it; core's history holds the last one started.
-          const latest = globals.transitionHistory.peekTail();
+          // A transition that superseded it on the way to the same state and params answers it; core's history holds the last one started, empty once `resetRouter` clears it.
+          const latest: Transition | undefined =
+            globals.transitionHistory.peekTail();
 
           if (
             rejection.type === RejectType.SUPERSEDED &&
+            latest &&
             headsTo(transition, latest)
           )
             return adopt(latest);
