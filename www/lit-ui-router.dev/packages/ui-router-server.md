@@ -506,8 +506,9 @@ const router = createServerRouter({
 `{ kind: 'redirect', location, status }` sends the request to `location`,
 `status` 302 unless set. `location` is a site path without the `base`, like
 every verdict location, which the adapters add; a full url is answered as
-written. `prerender` rejects a listed path its route cannot decode whatever
-`malformedUrl` says, so a build never writes a page for one.
+written. `prerender` rejects a listed path its route cannot decode with a
+`MalformedUrlError` whatever `malformedUrl` says, so a build never writes a
+page for one.
 
 ## Adapters
 
