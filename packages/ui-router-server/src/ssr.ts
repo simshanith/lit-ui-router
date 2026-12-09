@@ -10,7 +10,7 @@
  */
 
 // Drives a server router's url sync to a landed transition, since `start()` and `urlService.sync()` drop the promise.
-import { Rejection, RejectType } from '@uirouter/core';
+import { Param, Rejection, RejectType } from '@uirouter/core';
 import type {
   RawParams,
   StateRule,
@@ -119,6 +119,15 @@ const redirectSource = (transition: Transition): Transition | undefined => {
   return source;
 };
 
+/** Whether `next` heads to the state and params `transition` heads to. */
+const headsTo = (transition: Transition, next: Transition): boolean =>
+  transition.$to() === next.$to() &&
+  Param.equals(
+    transition.$to().parameters({ inherit: true }),
+    transition.params(),
+    next.params(),
+  );
+
 /** Lands a url-moving redirect core ignored because it ends on the state and params the router already stands on. */
 const landIgnoredRedirect = (
   router: UIRouter,
@@ -156,20 +165,20 @@ const landIgnoredRedirect = (
  * transition's redirects, a lazy load retry included; a transition an app
  * hook starts during the sync is not its own, nor is one started after the
  * sync returns, such as by an async url rule handler or an `onInvalid`
- * redirect. When core ignores that transition because the one in flight as
- * its `onBefore` hooks end heads to the same state and params, such as an
- * earlier call's for the same path, that one answers instead, landing,
- * failing or aborting. No other transition settles
+ * redirect. When core ignores that transition, or another supersedes it,
+ * because a transition started in the meantime heads to the same state and
+ * params, such as an earlier or later call's for the same path, that one
+ * answers instead, landing, failing or aborting. No other transition settles
  * it: not one an earlier call left running past its timeout toward another
- * path, nor one another caller starts. A transition that supersedes its own
- * rather than redirecting it rejects it, once the superseded transition's
- * running hook settles. That includes a `stateService.go()` an app hook
- * calls without returning once the transition runs, so a hook that moves the
- * router returns the target state instead. An abort of the transition that
- * answers rejects it, such as another call's return to the state the router
- * stands on. Concurrent calls share the router's url, so one that moves the
- * url while another's lazy load runs may make that load's retry count as a
- * redirect.
+ * path, nor one another caller starts toward another state or params. A
+ * transition that supersedes its own on the way elsewhere rejects it, once
+ * the superseded transition's running hook settles. That includes a
+ * `stateService.go()` an app hook calls without returning once the
+ * transition runs, so a hook that moves the router returns the target state
+ * instead. An abort of the transition that answers rejects it, such as
+ * another call's return to the state the router stands on. Concurrent calls
+ * share the router's url, so one that moves the url while another's lazy
+ * load runs may make that load's retry count as a redirect.
  *
  * A failed transition still reaches `stateService.defaultErrorHandler`,
  * which logs it unless replaced.
@@ -180,7 +189,7 @@ const landIgnoredRedirect = (
  * @returns the transition that landed
  * @throws an `Error` when no url rule matches `path` and the router declares no `otherwise`
  * @throws an `Error` whose `cause` is the transition's `Rejection` when it fails, a failed resolve's error in that rejection's `detail`
- * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition other than its redirect supersedes its own
+ * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition heading elsewhere, other than its redirect, supersedes its own
  * @throws an `Error` whose `cause` is the `ABORTED` `Rejection` when the transition that answers it is aborted
  * @throws an `Error` when nothing lands within {@link SettleOptions.timeout | `timeout`}
  * @throws an `Error` when url rules rewrite the url more than {@link SettleOptions.maxRewrites | `maxRewrites`} times
@@ -216,7 +225,7 @@ export const settle = (
   return new Promise<Transition>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    // The transitions that answer this call: the one its url sync started, the one core ignored it for, and their redirects.
+    // The transitions that answer this call: the one its url sync started, any heading to the same state and params that core ignored or superseded it for, and their redirects.
     const owned = new WeakSet<Transition>();
     let starting = false;
 
@@ -256,6 +265,15 @@ export const settle = (
             (rejection.type === RejectType.SUPERSEDED && rejection.redirected)
           )
             return;
+
+          // A transition that superseded it on the way to the same state and params answers it; core's history holds the last one started.
+          const latest = globals.transitionHistory.peekTail();
+
+          if (
+            rejection.type === RejectType.SUPERSEDED &&
+            headsTo(transition, latest)
+          )
+            return adopt(latest);
 
           fail(new Error(rejection.message, { cause: rejection }));
         },
@@ -350,11 +368,13 @@ export const settle = (
         exiting.length > 0 ||
         Object.keys(transition.paramsChanged()).length > 0
       ) {
-        const pending = inFlight.get(transition);
+        // A transition started between the capture and core's ignore hook is the last one started.
+        const pending =
+          inFlight.get(transition) ?? globals.transitionHistory.peekTail();
 
-        if (pending) return adopt(pending);
+        if (headsTo(transition, pending)) return adopt(pending);
 
-        // An app hook between the capture and core's ignore hook moved the transition in flight.
+        // An app hook moved the transition in flight to one heading elsewhere.
         return fail(new Error(rejection.message, { cause: rejection }));
       }
 

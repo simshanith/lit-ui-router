@@ -7,6 +7,7 @@ import {
   servicesPlugin,
   UIRouter,
   type StateDeclaration,
+  type Transition,
 } from '@uirouter/core';
 
 import { installServerLocation } from '../src/location.ts';
@@ -489,7 +490,7 @@ describe('settle', () => {
       assert.equal(hookCount(router), hooks);
     });
 
-  it('rejects the first call when a second settles a redirecting path once the first’s redirect runs, and lands the second', async () => {
+  it('lands both calls on the second’s redirect when it settles a redirecting path once the first’s redirect runs', async () => {
     const router = makeRouter();
     router.stateRegistry.register(slowState(10));
     router.stateRegistry.register({
@@ -502,16 +503,12 @@ describe('settle', () => {
     const first = settle(router, '/to-slow');
     await later(null, 1);
     assert.equal(router.globals.transition?.to().name, 'slow');
+    const pending = router.globals.transition;
     const second = settle(router, '/to-slow');
 
-    await assert.rejects(
-      first,
-      (error: Error) =>
-        error.cause instanceof Rejection &&
-        error.cause.type === RejectType.SUPERSEDED &&
-        !error.cause.redirected,
-    );
     const landed = await second;
+    assert.equal(await first, landed);
+    assert.notEqual(landed, pending);
     assert.equal(landed.to().name, 'slow');
     assert.equal(router.globals.current.name, 'slow');
     assert.equal(hookCount(router), hooks);
@@ -600,29 +597,92 @@ describe('settle', () => {
       assert.equal(hookCount(router), hooks);
     });
 
-  it('rejects an ignored call when an app hook moves the transition in flight past its capture', async () => {
+  // A hook on every transition that returns a resolved promise, as an async hook does, holds each in onBefore for a microtask, ahead of core's ignore hook.
+  const asyncBefore = (router: UIRouter): void => {
+    router.transitionService.onBefore({}, () => Promise.resolve(true));
+  };
+
+  const sameTarget = [
+    {
+      name: 'a path',
+      path: '/slow',
+      setup: (): Promise<UIRouter> => {
+        const router = makeRouter();
+        router.stateRegistry.register(slowState(10));
+        asyncBefore(router);
+
+        return Promise.resolve(router);
+      },
+      check: (router: UIRouter, landed: Transition): void => {
+        assert.equal(landed.to().name, 'slow');
+        assert.equal(router.globals.current.name, 'slow');
+      },
+    },
+    {
+      name: 'a dynamic param change',
+      path: '/dyn?x=2',
+      setup: async (): Promise<UIRouter> => {
+        const router = makeRouter();
+        router.stateRegistry.register({
+          name: 'dyn',
+          url: '/dyn?x',
+          params: { x: { dynamic: true } },
+        });
+        await settle(router, '/dyn?x=1');
+        asyncBefore(router);
+
+        return router;
+      },
+      check: (router: UIRouter, landed: Transition): void => {
+        assert.equal(landed.params().x, '2');
+        assert.equal(router.globals.params.x, '2');
+      },
+    },
+  ];
+
+  for (const { name, path, setup, check } of sameTarget) {
+    it(`lands both calls when two settle ${name} behind an async onBefore hook at once`, async () => {
+      const router = await setup();
+      const hooks = hookCount(router);
+
+      const [first, second] = await Promise.all([
+        settle(router, path),
+        settle(router, path, { timeout: 200 }),
+      ]);
+
+      check(router, first);
+      check(router, second);
+      assert.equal(hookCount(router), hooks);
+    });
+
+    for (let hops = 0; hops <= 6; hops++)
+      it(`lands both calls when the second settles ${name} behind an async onBefore hook ${hops} microtasks after the first`, async () => {
+        const router = await setup();
+        const hooks = hookCount(router);
+
+        const first = settle(router, path);
+        await microtasks(hops);
+        const second = settle(router, path, { timeout: 200 });
+
+        const [landed, again] = await Promise.all([first, second]);
+        check(router, landed);
+        check(router, again);
+        assert.equal(hookCount(router), hooks);
+      });
+  }
+
+  it('rejects an ignored call when the transition core compared it with heads elsewhere by its error hooks', async () => {
     const router = makeRouter();
     router.stateRegistry.register(slowState(20));
+    await settle(router, '/');
     const hooks = hookCount(router);
-    const first = settle(router, '/slow');
-    await later(null, 1);
-    const pending = router.globals.transition;
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
-    const offHide = router.transitionService.onBefore(
+    const offPose = router.transitionService.onBefore(
       {},
-      () => {
-        // Core types the transition in flight as always set, yet clears it to null between transitions.
-        Object.assign(router.globals, { transition: null });
-      },
-      { priority: -9997 },
-    ) as () => void;
-
-    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
-    const offRestore = router.transitionService.onBefore(
-      {},
-      () => {
-        router.globals.transition = pending;
+      (transition) => {
+        // Core's ignore hook compares the transition with itself, which it never started.
+        router.globals.transition = transition;
       },
       { priority: -9998.5 },
     ) as () => void;
@@ -631,10 +691,11 @@ describe('settle', () => {
       settle(router, '/slow'),
       isRejection(RejectType.IGNORED),
     );
-    offHide();
-    offRestore();
+    offPose();
+    // Core types the transition in flight as always set, yet clears it to null between transitions.
+    Object.assign(router.globals, { transition: null });
 
-    assert.equal((await first).to().name, 'slow');
+    assert.equal(router.globals.current.name, 'home');
     assert.equal(hookCount(router), hooks);
   });
 
