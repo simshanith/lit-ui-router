@@ -512,4 +512,23 @@ describe('runtime router', () => {
         process.off('unhandledRejection', listener);
       }
     });
+
+  it("logs an async onCreate rejection through the default error handler, as core's LOG_REJECTED_RESULT", async () => {
+    const router = new UIRouter();
+    router.stateRegistry.register({ name: 'a' });
+    const thrown = new Error('async onCreate');
+    const logged: unknown[] = [];
+    router.stateService.defaultErrorHandler((error) =>
+      logged.push(
+        error instanceof Rejection ? [error.type, error.detail] : error,
+      ),
+    );
+    router.transitionService.onCreate({}, () => Promise.reject(thrown));
+
+    await router.stateService.transitionTo('a');
+    await drain();
+
+    assert.equal(router.globals.current.name, 'a');
+    assert.deepEqual(logged, [[RejectType.ERROR, thrown]]);
+  });
 });
