@@ -106,6 +106,29 @@ const hookCount = (router: UIRouter): number =>
   router.transitionService.getHooks('onSuccess').length +
   router.transitionService.getHooks('onError').length;
 
+describe('settle on a url its route cannot decode', () => {
+  for (const otherwise of [false, true])
+    it(`rejects with an error naming the url, otherwise ${otherwise}`, async () => {
+      const router = makeRouter(otherwise);
+
+      for (const path of ['/sheet/100%', '/sheet/%E0%A4%A', '/find?q=100%'])
+        await assert.rejects(settle(router, path), (error: Error) => {
+          assert.equal(
+            error.message,
+            `settle: '${path}' holds a malformed percent-escape, which its route cannot decode`,
+          );
+          assert.ok(error.cause instanceof URIError);
+
+          return true;
+        });
+    });
+
+  it('decodes no undeclared search param', async () => {
+    const transition = await settle(makeRouter(), '/sheet/7B?utm=100%');
+    assert.equal(transition.params().num, '7B');
+  });
+});
+
 describe('settle', () => {
   it('lands after an async resolve, its value readable at once', async () => {
     const router = makeRouter();

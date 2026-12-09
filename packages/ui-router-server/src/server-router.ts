@@ -5,6 +5,7 @@ import type { RawParams } from '@uirouter/core';
 import { mountsUnder, normalizeBase as siteBase, pathOf } from './base-path.ts';
 import { registerDelegates } from './delegate-registry.ts';
 import { warnMountDiagnostics } from './dev-warn.ts';
+import { decodeUrl, malformedUrlVerdict } from './malformed-url.ts';
 import { compileResolver } from './redirects.ts';
 import type {
   CompiledResolver,
@@ -122,6 +123,28 @@ export interface MountConfig<
     state: OtherwiseState<R[number]> | (string & {});
   };
   /**
+   * The verdict for a url a route matches but cannot decode, such as
+   * `/contacts/100%`, where a param holds a malformed percent-escape. Default
+   * `{ kind: 'shell', status: 400 }`: the client boots at the retained url
+   * and renders its own error view. `{ kind: 'notFound' }` answers it as a
+   * path that names nothing, through the host's not-found handling, and
+   * `{ kind: 'redirect', location, status }` sends it elsewhere, `location`
+   * answered as written. The router adds `mount`. A path no route matches is
+   * never decoded, so it gets `otherwise` or `notFound` as usual. Both
+   * strategies honour it; an unknown `kind` throws at construction.
+   *
+   * @example
+   * ```ts
+   * import type { MountConfig } from 'ui-router-server';
+   *
+   * const app: MountConfig = {
+   *   routes: [{ name: 'contact', url: '/contacts/:id' }],
+   *   malformedUrl: { kind: 'notFound' },
+   * };
+   * ```
+   */
+  malformedUrl?: MalformedUrlVerdict;
+  /**
    * Idle headless routers a 'simulate' mount builds once @uirouter/core
    * loads, so its first requests skip the cold build. Default 0: the pool
    * builds on demand. An integer from 0 to 16 (the pool's idle cap); any
@@ -169,8 +192,9 @@ export type Verdict =
   /**
    * Serve the app shell. Status precedence: when `status` is absent, serve
    * the shell however you normally would — including 304 conditional
-   * responses. When it is set (404 via the otherwise projection today;
-   * 401/403-with-shell for a future auth tier), the verdict's status wins
+   * responses. When it is set (404 via the otherwise projection, 400 for a
+   * url its route cannot decode; 401/403-with-shell for a future auth tier),
+   * the verdict's status wins
    * outright — and you must suppress the conditional path BY STRIPPING the
    * request's validators (If-None-Match, If-Modified-Since) before the
    * assets fetch, so it returns 200 + full body to relabel. Never relabel a
@@ -257,6 +281,24 @@ export type Verdict =
       /** Base of the mount that owned the pathname, when one did. */
       mount?: string;
     };
+
+/**
+ * What {@link MountConfig.malformedUrl} answers with: a {@link Verdict} of
+ * kind `shell`, `notFound` or `redirect`, without its `mount`, which the
+ * router adds.
+ */
+export type MalformedUrlVerdict =
+  Extract<
+    Verdict,
+    {
+      /** The kinds a url its route cannot decode may answer with. */
+      kind: 'shell' | 'notFound' | 'redirect';
+    }
+  > extends infer V
+    ? V extends Verdict
+      ? Omit<V, 'mount'>
+      : never
+    : never;
 
 /** What a {@link MountDiagnostic} reports; new kinds may join the union in a minor release. */
 export type MountDiagnosticKind = 'bareBaseNotFound';
@@ -587,6 +629,29 @@ const validateOtherwise = (base: string, config: MountConfig): void => {
     );
 };
 
+const MALFORMED_URL_KINDS: ReadonlySet<string> = new Set([
+  'shell',
+  'notFound',
+  'redirect',
+]);
+
+// Data a JS caller may get wrong; the adapters would throw on it per request instead.
+const validateMalformedUrl = (base: string, config: MountConfig): void => {
+  const outcome = config.malformedUrl;
+
+  if (outcome === undefined) return;
+
+  if (!MALFORMED_URL_KINDS.has(outcome.kind))
+    throw new Error(
+      `Mount '${base}': malformedUrl kind must be 'shell', 'notFound' or 'redirect'`,
+    );
+
+  if (outcome.kind === 'redirect' && !outcome.location)
+    throw new Error(
+      `Mount '${base}': a malformedUrl redirect needs a location`,
+    );
+};
+
 // The index's own message names the route and reason; the mount is added here.
 const mountIndex = (
   base: string,
@@ -757,6 +822,7 @@ const compileResponses = (base: string, config: MountConfig): Set<string> => {
 
 const compileMount = ([base, config]: [string, MountConfig]): Mount => {
   validateOtherwise(base, config);
+  validateMalformedUrl(base, config);
   validateIgnoreDiagnostics(base, config);
   validateTypes(base, config);
   validateUrlPattern(base, config);
@@ -1020,19 +1086,17 @@ const matchedRouteVerdict = (
     : notFoundVerdict(mount);
 };
 
-// Any URIError degrades to the shell, a caller's own included, as a core throw does on a simulate mount.
+// Any URIError is a url the route cannot decode, a caller's own included, as on a simulate mount.
 const matcherVerdict = (
   mount: Mount,
   subpath: string,
   respelled = true,
 ): Verdict => {
-  try {
-    return matchedRouteVerdict(mount, subpath, respelled);
-  } catch (error) {
-    if (error instanceof URIError) return shellVerdict(mount);
+  const decoded = decodeUrl(() =>
+    matchedRouteVerdict(mount, subpath, respelled),
+  );
 
-    throw error;
-  }
+  return 'malformed' in decoded ? malformedUrlVerdict(mount) : decoded.value;
 };
 
 // The matcher projection stands in for both strategies: they consume the same declaration subset.
@@ -1218,15 +1282,11 @@ export function createRouter(config: {
 
         if (subpath === null) continue;
 
-        try {
-          matchedRouteVerdict(mount, onOrigin(subpath), false);
-        } catch (error) {
-          if (error instanceof URIError) return error;
+        const decoded = decodeUrl(() =>
+          matchedRouteVerdict(mount, onOrigin(subpath), false),
+        );
 
-          throw error;
-        }
-
-        return null;
+        return 'malformed' in decoded ? decoded.malformed : null;
       }
 
       return null;

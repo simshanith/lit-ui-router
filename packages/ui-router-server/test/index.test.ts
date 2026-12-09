@@ -105,7 +105,7 @@ for (const strategy of TIERS) {
       });
     });
 
-    it('serves the shell for a malformed percent-escape in a path param', async () => {
+    it('serves the shell at 400 for a malformed percent-escape in a path param', async () => {
       for (const url of [
         '/app/contacts/100%',
         '/app/contacts/%E0%A4%A',
@@ -113,9 +113,23 @@ for (const strategy of TIERS) {
       ])
         assert.deepEqual(
           await router.resolve(url),
-          { kind: 'shell', mount: '/app' },
+          { kind: 'shell', mount: '/app', status: 400 },
           url,
         );
+    });
+
+    it('decodes no path that matches no route', async () => {
+      assert.deepEqual(await router.resolve('/app/contacts/3/100%'), {
+        kind: 'notFound',
+        mount: '/app',
+      });
+    });
+
+    it('resolves the pathname alone: a malformed declared search param keeps the plain shell', async () => {
+      assert.deepEqual(await router.resolve('/app/inbox?page=100%'), {
+        kind: 'shell',
+        mount: '/app',
+      });
     });
 
     it('may carry the target query string inside location', async () => {
@@ -276,10 +290,16 @@ for (const strategy of TIERS) {
       });
     });
 
-    it('serves the plain shell, not the 404, for a malformed percent-escape', async () => {
+    it('serves the shell at 400, not the 404, for a malformed percent-escape', async () => {
       assert.deepEqual(await router.resolve('/app/contacts/100%'), {
         kind: 'shell',
         mount: '/app',
+        status: 400,
+      });
+      assert.deepEqual(await router.resolve('/app/contacts/3/100%'), {
+        kind: 'shell',
+        mount: '/app',
+        status: 404,
       });
     });
 
@@ -304,6 +324,92 @@ for (const strategy of TIERS) {
     });
   });
 }
+
+// A mount's malformedUrl verdict, answered alike by every tier.
+for (const strategy of TIERS) {
+  describe(`malformedUrl (${strategy} strategy)`, () => {
+    const resolveWith = (malformedUrl: MountConfig['malformedUrl']) =>
+      createServerRouter({
+        mounts: { '/app': { ...appMountWith404(strategy), malformedUrl } },
+      }).resolve('/app/contacts/100%');
+
+    it('answers with the verdict it names, the mount added', async () => {
+      assert.deepEqual(await resolveWith({ kind: 'notFound' }), {
+        kind: 'notFound',
+        mount: '/app',
+      });
+      assert.deepEqual(await resolveWith({ kind: 'shell', status: 404 }), {
+        kind: 'shell',
+        mount: '/app',
+        status: 404,
+      });
+      assert.deepEqual(await resolveWith({ kind: 'shell' }), {
+        kind: 'shell',
+        mount: '/app',
+      });
+      assert.deepEqual(
+        await resolveWith({
+          kind: 'redirect',
+          location: '/app/contacts',
+          status: 302,
+        }),
+        {
+          kind: 'redirect',
+          mount: '/app',
+          location: '/app/contacts',
+          status: 302,
+        },
+      );
+    });
+
+    it('leaves a path no route matches to otherwise', async () => {
+      const router = createServerRouter({
+        mounts: {
+          '/app': {
+            ...appMountWith404(strategy),
+            malformedUrl: { kind: 'notFound' },
+          },
+        },
+      });
+
+      assert.deepEqual(await router.resolve('/app/contacts/3/100%'), {
+        kind: 'shell',
+        mount: '/app',
+        status: 404,
+      });
+    });
+  });
+}
+
+describe('malformedUrl construction checks', () => {
+  it('throws for a kind it cannot answer with', () => {
+    assert.throws(
+      () =>
+        createServerRouter({
+          mounts: {
+            // @ts-expect-error -- a delegate verdict needs a matched state
+            '/app': { routes: [], malformedUrl: { kind: 'delegate' } },
+          },
+        }),
+      /Mount '\/app': malformedUrl kind must be 'shell', 'notFound' or 'redirect'/,
+    );
+  });
+
+  it('throws for a redirect without a location', () => {
+    assert.throws(
+      () =>
+        createServerRouter({
+          mounts: {
+            '/app': {
+              routes: [],
+              malformedUrl: { kind: 'redirect', location: '', status: 302 },
+            },
+          },
+        }),
+      /Mount '\/app': a malformedUrl redirect needs a location/,
+    );
+  });
+});
 
 // The mount's config reaches both tiers: core compiles state urls at
 // registration, so simulate must apply it before the routes register.
@@ -493,6 +599,7 @@ for (const strategy of TIERS) {
       assert.deepEqual(await router.resolve('/app/claims/100%'), {
         kind: 'shell',
         mount: '/app',
+        status: 400,
       });
       assert.equal(
         await registeredDelegates(router)?.markedFor('/app/claims/100%'),

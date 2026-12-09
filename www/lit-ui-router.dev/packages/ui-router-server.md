@@ -82,6 +82,8 @@ Paths outside every mount already pass through: the fetch adapter returns
 its own fallthrough and 404 handling. A path a mount owns but no state matches
 is that mount's 404, which `serveNotFound` can answer with the app's own
 404 page ([real 404s, per mount](/guides/server-route-matching#real-404s-per-mount)).
+A path a route matches but cannot decode gets the shell at 400
+([malformed urls](#malformed-urls)).
 [One request at a time](/guides/server-route-matching#one-request-at-a-time)
 traces each case, and the client's side of the same miss is the
 [404 state](/guides/unmatched-urls).
@@ -440,7 +442,7 @@ type Verdict =
 
 - **`shell`** — serve the app shell. An absent `status` means default shell
   handling, conditional 304s included; a set `status` (404 from the
-  `otherwise` projection today) wins outright, and the consumer must strip
+  `otherwise` projection, 400 for a [malformed url](#malformed-urls)) wins outright, and the consumer must strip
   the request's validators so the asset fetch returns a body to relabel.
 - **`redirect`** — `location` is the mount-joined target path and may already
   carry a query string, so preserve the request's search with the exported
@@ -467,6 +469,41 @@ with an empty leading param: a `302` to that spelling, the redirect that
 spelling itself answers, or `notFound` when it matches no route. A
 non-navigation request to a response state or a delegate is matched as
 written.
+
+### Malformed urls
+
+A path a route matches but cannot decode, because a param holds a malformed
+percent-escape (`/contacts/100%`, `/contacts/%E0%A4%A`), names no page the
+client can enter. Its verdict is the shell at 400,
+`{ kind: 'shell', mount, status: 400 }`, on matcher and simulate mounts
+alike: the adapters serve it as they serve the `otherwise` projection's 404,
+validators stripped and no canonical `Link`, and the client boots at the
+retained url to render its own error view. A path no route matches is never
+decoded, so it gets `otherwise` or `notFound` as usual. `resolve` reads the
+pathname alone, so a malformed declared search param leaves the plain shell;
+[`settle`](#settling-a-server-router) rejects it.
+
+A mount's `malformedUrl`, beside `otherwise`, answers with another verdict,
+written as data without its `mount`:
+
+```ts
+const router = createServerRouter({
+  mounts: {
+    '/app': {
+      routes,
+      otherwise: { state: 'notFound' },
+      // Default: { kind: 'shell', status: 400 }
+      malformedUrl: { kind: 'notFound' },
+    },
+  },
+});
+```
+
+`{ kind: 'shell', status }` serves the shell at another status,
+`{ kind: 'notFound' }` reaches `serveNotFound`, and
+`{ kind: 'redirect', location, status }` sends the request to `location` as
+written. `prerender` rejects a listed path its route cannot decode whatever
+`malformedUrl` says, so a build never writes a page for one.
 
 ## Adapters
 
@@ -1170,8 +1207,10 @@ for (const path of ['/', '/sheet/7B']) {
 }
 ```
 
-It rejects rather than hangs: on a url no rule matches, on a failed
-transition, and past its
+It rejects rather than hangs: on a url no rule matches, on a url its route
+cannot decode (an error naming the url, the `URIError` its `cause`; a
+[malformed url](#malformed-urls) verdict tells a host before it renders), on
+a failed transition, and past its
 [`timeout`](/reference/ui-router-server/ssr/interfaces/SettleOptions). The entry
 imports `@uirouter/core` and no renderer, so it runs under any renderer.
 [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr) builds its

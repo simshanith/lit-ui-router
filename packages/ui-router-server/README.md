@@ -82,7 +82,10 @@ route, an earlier middleware, or in Hono a route registered before the router's 
 outside every mount already pass through (the fetch adapter returns `null`, and the Hono and Connect
 middleware call `next()`), so the host keeps its own fallthrough and 404 handling. A path a mount
 owns but no state matches is that mount's 404, which `serveNotFound` can answer with the app's own
-404 page. A path that begins with `//` below its mount (`//about`, `/docs//about` in a `/docs`
+404 page. A path a route matches but cannot decode, a param with a malformed percent-escape such as
+`/contacts/100%`, gets the shell at 400, `{ kind: 'shell', mount, status: 400 }`, on either
+strategy; a mount's `malformedUrl` answers with another verdict instead, such as
+`{ kind: 'notFound' }`, and `settle` rejects such a url with an error naming it. A path that begins with `//` below its mount (`//about`, `/docs//about` in a `/docs`
 mount) is answered from its collapsed spelling, so no state matches it with an empty leading param:
 a `302` to that spelling, the redirect that spelling itself answers, or `notFound` when it matches
 no route. A non-navigation request to a response state or a delegate is matched as written. See

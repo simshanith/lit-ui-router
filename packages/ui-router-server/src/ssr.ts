@@ -24,6 +24,7 @@ import type {
   RouteDeclaration,
 } from './index.ts';
 
+import { decodeUrl, malformedUrlError } from './malformed-url.ts';
 import { onOrigin } from './trailing-slash.ts';
 
 export { dehydrate } from './dehydrate.ts';
@@ -192,6 +193,7 @@ const landIgnoredRedirect = (
  * @param options - how long to wait, and how many url rewrites to follow
  * @returns the transition that landed
  * @throws an `Error` when no url rule matches `path` and the router declares no `otherwise`
+ * @throws an `Error` naming `path` when its route cannot decode it, a malformed percent-escape in a path or declared search param, the `URIError` its `cause`
  * @throws an `Error` whose `cause` is the transition's `Rejection` when it fails, a failed resolve's error in that rejection's `detail`
  * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition heading elsewhere, other than its redirect, supersedes its own
  * @throws an `Error` whose `cause` is the `ABORTED` `Rejection` when the transition that answers it is aborted
@@ -450,7 +452,10 @@ export const settle = (
 
     try {
       starting = true;
-      start();
+      const started = decodeUrl(start);
+
+      if ('malformed' in started)
+        fail(malformedUrlError('settle', path, started.malformed));
     } catch (error) {
       // Core throws a failing onCreate hook's error as the transition's `Rejection`; a url rule may throw anything.
       fail(

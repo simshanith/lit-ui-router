@@ -274,6 +274,30 @@ describe('createConnectMiddleware', () => {
     );
   });
 
+  it('serves the shell at 400 for a url its route cannot decode', async () => {
+    const mw = createConnectMiddleware(
+      createServerRouter({
+        mounts: { '/app': { routes: [{ name: 'contact', url: '/c/:id' }] } },
+      }),
+    );
+
+    const h = harness({
+      url: '/app/c/100%',
+      headers: { accept: 'text/html', 'if-none-match': '"abc"' },
+    });
+
+    mw(h.req, h.res, h.next);
+    await h.done;
+    assert.equal(h.headers.Link, undefined);
+    assert.equal(h.req.headers['if-none-match'], undefined);
+    assert.equal(h.req.url, '/app');
+    h.res.writeHead(200);
+    assert.deepEqual(
+      h.writeHead.map((call) => call.status),
+      [400],
+    );
+  });
+
   it('answers a mount-owned miss with an honest 404', async () => {
     const mw = createConnectMiddleware(
       routerOf({ kind: 'notFound', mount: '/app' }),

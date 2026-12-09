@@ -634,6 +634,11 @@ relabel — never relabel a bare 304, which has no body (a 404 with a null
 body is malformed) and would let a probe read cache freshness for a path
 that doesn't exist — and emit no canonical `Link`.
 
+A url a route matches but cannot decode, such as `/app/contacts/100%`, gets
+the same treatment at 400: its verdict is `{ kind: 'shell', status: 400 }`
+unless the mount's `malformedUrl` names another
+([malformed urls](/packages/ui-router-server#malformed-urls)).
+
 ## A real router per request
 
 The far end of the spectrum swaps the evaluation engine while keeping the

@@ -232,6 +232,27 @@ options of the same name, and `payload` takes a payload drawn by hand rather tha
 `payload` reports the bytes the resolve payload adds to the signature and, under `dehydrate`, the
 resolves left to re-run on the client.
 
+Ask for the verdict before the render. A url its route cannot decode, such as
+`/releases/diff/100%/2`, verdicts as the shell at 400, and `settle` rejects it, so the host serves
+the unrendered shell at that status instead:
+
+```typescript
+import { renderToString, settle } from 'lit-ui-router-ssr';
+
+const verdict = await serverRouter.resolve(url);
+
+if (verdict.kind === 'shell' && verdict.status === 400)
+  return new Response(shell(''), {
+    status: 400,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
+
+await settle(router, subpath);
+const { html } = renderToString(page(router), { router });
+```
+
+See [malformed urls](https://lit-ui-router.dev/packages/ui-router-server#malformed-urls).
+
 The markup is collected into one string, synchronously. A streamed render would be a separate export.
 
 ## Response states

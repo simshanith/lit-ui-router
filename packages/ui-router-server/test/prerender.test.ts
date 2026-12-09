@@ -1240,6 +1240,24 @@ describe('prerender path encoding', () => {
       );
     });
 
+  for (const strategy of ['matcher', 'simulate'] as const)
+    it(`names the listed path whatever malformedUrl a ${strategy} mount sets`, async () => {
+      const [mount] = Object.values(tagMounts);
+
+      for (const malformedUrl of [
+        { kind: 'notFound' },
+        { kind: 'shell' },
+        { kind: 'redirect', location: '/tags', status: 302 },
+      ] as const)
+        await assert.rejects(
+          tags(['/tags/100%'], {
+            mounts: { '/': { ...mount, strategy, malformedUrl } },
+            simulate,
+          }),
+          /'\/tags\/100%' holds a malformed percent-escape/,
+        );
+    });
+
   it('names the listed path when a resolver of its own throws the URIError', async () => {
     const resolver: ServerRouter = {
       resolve: () => Promise.reject(new URIError('URI malformed')),
