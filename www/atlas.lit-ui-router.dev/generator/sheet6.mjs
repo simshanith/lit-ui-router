@@ -54,7 +54,7 @@ ${lines(700, mid - 8, s.trans.length > 34 ? [s.trans.slice(0, s.trans.lastIndexO
 ${i < strata.length - 1 ? `<line x1="260" y1="${y + CH}" x2="960" y2="${y + CH}" class="skf"/>` : ''}`;
 }).join('\n');
 
-const svg = `<svg viewBox="-120 0 1120 660" role="img" aria-label="Routing in general drawn as a geological column of five strata, from IP routing at the bedrock up through HTTP servers, edge networks, and client-side routers to application state routing at the surface. Three columns annotate each stratum with its address space, matching function, and transition semantics — the invariant triple every routing plane shares.">
+const svg = `<svg viewBox="-120 0 1120 660" role="img" aria-label="Routing in general drawn as a geological column of 5 strata, from IP routing at bedrock up through HTTP servers, edge networks, and client-side routers to application state routing at the surface. Three columns annotate each stratum with its address space, matching function, and transition semantics—the invariant triple every routing plane shares.">
 ${defs(P)}
 
 <!-- column headers -->
@@ -78,15 +78,15 @@ ${txt(962, CY + 5 * CH + 26, 'ascending, transitions gain memory, cancellation, 
 export const sheet6 = {
   num: 6, id: 'planet',
   title: 'THE ROUTING STRATA',
-  sub: 'ALTITUDE 6 — routing in general · the altitude where prose outranks pictures',
+  sub: 'ALTITUDE 6 — routing in general · 5 strata, 1 invariant triple · where prose outranks pictures',
   scale: 'EVERYTHING',
   form: 'CORE SAMPLE',
   svg,
-  caption: 'At the widest altitude the only shared structure is a definition, so the drawing shrinks to a core sample and the writing does the work: five strata, one invariant triple.',
+  caption: 'Every routing plane from IP/BGP to application state management shares one invariant triple: an address space, a matching function, and transition semantics. Ascending the five strata, transitions accumulate memory, cancellation, and resolved data; because no wire connects the strata, the plate condenses to a core sample and leaves the argument to prose.',
   notes: `
-<p><strong>The definition that survives every stratum:</strong> a router is an address space, a matching function, and transition semantics. <a href="${HOME.bgp}">BGP</a> matches prefixes and forwards with no memory; an HTTP framework matches path patterns into a stateless response; an edge ruleset rewrites and proxies; a SPA router matches a URL into a view tree through a cancellable lifecycle; a <a href="${HOME.uirouter}">state router</a> matches into a named hierarchy through guarded, resolving transitions.</p>
-<p><strong>What changes with ascent is the transition.</strong> At the bedrock a transition is a forwarding decision that forgets itself immediately. Each stratum upward, transitions acquire more: statefulness, interceptability, cancellation, resolved data, meaning. By the surface a transition is a first-class object with a lifecycle — which is precisely the layer sheet 1 drew.</p>
-<p><strong>Why this sheet is mostly writing:</strong> no mechanism spans these strata — an IP hop and a <a href="${HOME.uiView}"><code>ui-view</code></a> activation share a definition, not a wire. Drawing more than a core sample here would be decoration, and the reference's own rule applies: the drawing earns exactly as much ink as the mechanism deserves.</p>`,
+<p><strong>One invariant triple.</strong> Across every stratum, a router consists of an address space, a matching function, and transition semantics. <a href="${HOME.bgp}">BGP</a> matches address prefixes and forwards without memory; an HTTP framework matches path patterns into a stateless response; an edge ruleset rewrites and proxies; a SPA router matches a URL into a view tree through a cancellable lifecycle; and a <a href="${HOME.uirouter}">state router</a> matches into a named hierarchy through guarded, resolving transitions.</p>
+<p><strong>Transitions gain semantics upward.</strong> At bedrock, a transition is a single forwarding decision that forgets itself immediately. Each stratum upward adds statefulness, interceptability, cancellation, resolved data, and application meaning. By the surface, a transition is a first-class object with a lifecycle—the exact layer sheet 1 draws.</p>
+<p><strong>Why prose carries this sheet.</strong> No runtime wire spans these strata: an IP hop and a <a href="${HOME.uiView}"><code>ui-view</code></a> activation share only a definition. Drawing more than a core sample here would be decoration, so the drawing takes only as much ink as the shared structure warrants.</p>`,
   key: [
     keyRow(`<rect x="2" y="2" width="40" height="14" fill="url(#s6-ha)"/>`, 'the stratum this repo inhabits'),
     keyRow(`<rect x="2" y="2" width="40" height="14" fill="url(#s6-hx)"/>`, 'strata below (shared definition only)'),
