@@ -132,8 +132,8 @@ export interface MountConfig<
    * answered as written. The router adds `mount`. A path no route matches is
    * never decoded, so it gets `otherwise` or `notFound` as usual. Both
    * strategies honour it. An unknown `kind`, a redirect without a
-   * `location` or a 3xx `status`, or a shell `status` outside 200–599
-   * throws at construction.
+   * `location` or a 3xx `status`, or a shell `status` outside 200–599 or
+   * one that carries no body (204, 205, 304) throws at construction.
    *
    * @example
    * ```ts
@@ -637,6 +637,8 @@ const MALFORMED_URL_KINDS: ReadonlySet<string> = new Set([
   'redirect',
 ]);
 
+const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
+
 const isStatusIn = (
   status: number | undefined,
   low: number,
@@ -673,6 +675,12 @@ const validateMalformedUrl = (base: string, config: MountConfig): void => {
   )
     throw new Error(
       `Mount '${base}': a malformedUrl ${outcome.kind} status must be an integer from ${low} to ${high}`,
+    );
+
+  // A status'd shell relabels the shell's body, which a null-body status cannot carry.
+  if (outcome.kind === 'shell' && NULL_BODY_STATUSES.has(outcome.status ?? 0))
+    throw new Error(
+      `Mount '${base}': a malformedUrl shell status cannot be ${outcome.status}, which carries no body`,
     );
 };
 

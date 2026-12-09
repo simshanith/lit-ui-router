@@ -423,6 +423,14 @@ describe('malformedUrl construction checks', () => {
       { kind: 'shell', status: 400.5 },
       /a malformedUrl shell status must be an integer from 200 to 599/,
     ],
+    [
+      { kind: 'shell', status: 304 },
+      /a malformedUrl shell status cannot be 304, which carries no body/,
+    ],
+    [
+      { kind: 'shell', status: 204 },
+      /a malformedUrl shell status cannot be 204, which carries no body/,
+    ],
   ] as const)
     it(`throws for status ${malformedUrl.status} on a ${malformedUrl.kind}`, () => {
       assert.throws(
