@@ -240,7 +240,10 @@ export const EXAMPLES = {
     summary:
       '[`@uirouter/react`] with no Lit: [`ui-router-navigation-location-plugin`], [`ui-router-signals`], and [`ui-router-registry`] on a React router',
     links: [
-      { label: '`@uirouter/react`', href: 'https://ui-router.github.io/react/' },
+      {
+        label: '`@uirouter/react`',
+        href: 'https://ui-router.github.io/react/',
+      },
       {
         label: '`ui-router-navigation-location-plugin`',
         package: 'ui-router-navigation-location-plugin',
