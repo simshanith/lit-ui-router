@@ -6,7 +6,12 @@ import {
   UIRouter,
   UrlMatcher as CoreUrlMatcher,
 } from '@uirouter/core';
-import type { RawParams, UrlMatcherCompileConfig } from '@uirouter/core';
+import type {
+  ParamDeclaration,
+  ParamType,
+  RawParams,
+  UrlMatcherCompileConfig,
+} from '@uirouter/core';
 
 import {
   compare,
@@ -662,6 +667,55 @@ describe(`differential: format() vs @uirouter/core (${formatCases.length} patter
         const actual: unknown = format(actualMatcher, value);
         assert.deepStrictEqual(
           actual,
+          expected,
+          `'${pattern}'.format(${JSON.stringify(value)})`,
+        );
+      }
+    });
+  }
+});
+
+// A declared `raw` outranks the type's: core's Param.raw, read by format.
+const rawConfig = new UIRouter().urlService.config;
+
+// SAFETY: core types its type registry's getter as any; 'string' is a built-in ParamType.
+const string = rawConfig.type('string') as ParamType;
+
+rawConfig.type('raw', {
+  encode: (value: string) => value,
+  decode: (value: string) => value,
+  is: (value: string) => string.is(value),
+  equals: (a: string, b: string) => a === b,
+  pattern: string.pattern,
+  raw: true,
+});
+
+// SAFETY: as above; 'raw' is registered just now.
+const rawType = rawConfig.type('raw') as ParamType;
+
+const rawCases: {
+  pattern: string;
+  params: Record<string, ParamDeclaration>;
+}[] = [
+  { pattern: '/s/{one}', params: { one: { raw: true, value: 'd' } } },
+  { pattern: '/s/{one}', params: { one: { type: 'path', raw: true } } },
+  { pattern: '/s/{one}', params: { one: { type: rawType, raw: false } } },
+  { pattern: '/s/{one}', params: { one: { type: rawType } } },
+  { pattern: '/s?one', params: { one: { raw: true, value: 'd' } } },
+  { pattern: '/s?one', params: { one: { type: rawType, raw: false } } },
+  { pattern: '/s?one', params: { one: { type: rawType } } },
+];
+
+describe(`differential: a declared raw in format() vs @uirouter/core (${rawCases.length} patterns)`, () => {
+  for (const { pattern, params } of rawCases) {
+    it(`${pattern} ${JSON.stringify(params)}`, () => {
+      const expectedMatcher = coreCompile(pattern, { params });
+      const actualMatcher = compile(pattern, { params });
+
+      for (const value of [{ one: 'a b/c' }, { one: 'x%y?z' }]) {
+        const expected: unknown = expectedMatcher.format(value);
+        assert.deepStrictEqual(
+          format(actualMatcher, value),
           expected,
           `'${pattern}'.format(${JSON.stringify(value)})`,
         );

@@ -164,6 +164,66 @@ describe('urlPattern urls beside string urls', () => {
     },
   );
 
+  it('honor a declared raw as core does, in path and query, in both syntaxes', () => {
+    const rawConfig = new UIRouter().urlService.config;
+
+    // SAFETY: core types its type registry's getter as any; 'string' is a built-in ParamType.
+    const string = rawConfig.type('string') as ParamType;
+
+    rawConfig.type('raw', {
+      encode: (value: string) => value,
+      decode: (value: string) => value,
+      is: (value: string) => string.is(value),
+      equals: (a: string, b: string) => a === b,
+      pattern: string.pattern,
+      raw: true,
+    });
+
+    // SAFETY: as above; 'raw' is registered just now.
+    const rawType = rawConfig.type('raw') as ParamType;
+
+    const declarations = {
+      rawOnString: { v: { type: 'string', raw: true } },
+      encodedOnRaw: { v: { type: rawType, raw: false } },
+    };
+
+    const raws = (): RouteDeclaration[] =>
+      Object.entries(declarations).flatMap(([name, params]) => [
+        { name: `${name}StringPath`, url: `/${name}/sp/:v`, params },
+        { name: `${name}StringQuery`, url: `/${name}/sq?v`, params },
+        {
+          name: `${name}PatternPath`,
+          url: urlPattern(`/${name}/pp/:v`),
+          params,
+        },
+        {
+          name: `${name}PatternQuery`,
+          url: urlPattern(`/${name}/pq`, { query: ['v'] }),
+          params,
+        },
+      ]);
+
+    const router = new UIRouter();
+    router.plugin(servicesPlugin);
+    router.plugin(serverLocationPlugin);
+    router.plugin(urlPatternPlugin);
+    raws().forEach((state) => router.stateRegistry.register(state));
+
+    const routes = compileRoutes(
+      raws(),
+      { strict: true },
+      { urlPattern: urlPatternCompiler },
+    );
+
+    for (const route of routes)
+      for (const v of ['a b', 'é', 'x+y']) {
+        const where = `${route.name} ${JSON.stringify(v)}`;
+        const href = router.stateService.href(route.name, { v });
+        assert.notEqual(href, null, where);
+        assert.equal(formatRoute(route, { v }), href, where);
+      }
+  });
+
   it('match an empty segment only in a string url, and format an empty value only there', () => {
     const empty = (): RouteDeclaration[] => [
       { name: 'string', url: '/s/{pkg}/latest' },

@@ -187,7 +187,9 @@ export interface ParamDeclaration extends Pick<
 const declarationKeys = ['value', 'type', 'squash', 'array', 'dynamic'];
 
 interface FullDeclaration
-  extends ParamDeclaration, Pick<CoreParamDeclaration, 'array' | 'replace'> {}
+  extends
+    ParamDeclaration,
+    Pick<CoreParamDeclaration, 'array' | 'replace' | 'raw'> {}
 
 const isLonghandDeclaration = (config: unknown): config is FullDeclaration =>
   config !== null &&
@@ -299,6 +301,8 @@ export interface CompiledParam {
   readonly id: string;
   /** The {@link ParamType} that decodes, encodes and validates its values. */
   readonly type: ParamType;
+  /** Whether format writes the value unencoded: the declaration's `raw`, else the type's (core's Param.raw). */
+  readonly raw: boolean;
   /** Whether the placeholder came from the pattern's search part (`?flag`). */
   readonly isSearch: boolean;
   /** Whether the param may be absent — it has a static default, or it is a search param. */
@@ -357,9 +361,12 @@ export const compileParam = (
     config.defaultSquashPolicy,
   );
 
+  const type = resolveType(declared.type, urlType, isSearch, id);
+
   const param = freeze<CompiledParam>({
     id,
-    type: resolveType(declared.type, urlType, isSearch, id),
+    type,
+    raw: declared.raw === undefined ? !!type.raw : declared.raw,
     isSearch,
     isOptional,
     squash,
@@ -827,7 +834,7 @@ export function formatParts(
 
     if (encoded === null || encoded === undefined) return;
     // SAFETY: as core, encodeURIComponent stringifies whatever the type encoded.
-    result += param.type.raw
+    result += param.raw
       ? String(encoded)
       : encodeURIComponent(encoded as string);
   });
@@ -846,8 +853,7 @@ export function formatParts(
 
       return vals
         .map(
-          (val) =>
-            `${param.id}=${param.type.raw ? val : encodeURIComponent(val)}`,
+          (val) => `${param.id}=${param.raw ? val : encodeURIComponent(val)}`,
         )
         .join('&');
     })
