@@ -45,6 +45,16 @@ updates:
         update-types: ['version-update:semver-major']
       - dependency-name: '@babel/types'
         update-types: ['version-update:semver-major']
+      # postcss-lit 1.4.2 moves to babel 8, so it lands with the manual babel 8 bump
+      - dependency-name: 'postcss-lit'
+        versions: ['>=1.4.2']
+      # oxlint 1.97.0's getNodeByRangeIndex throws inside declare module; the next release carries the fix
+      - dependency-name: 'oxlint'
+        versions: ['1.97.0']
+      - dependency-name: '@oxlint/plugins'
+        versions: ['1.97.0']
+      - dependency-name: 'eslint-plugin-oxlint'
+        versions: ['1.97.0']
       # typedoc and vitepress-plugin-llms pin markdown-it 14; md-content-mapper moves with them
       - dependency-name: 'markdown-it'
         update-types: ['version-update:semver-major']
