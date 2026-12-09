@@ -299,6 +299,91 @@ describe('settle', () => {
         first.reason.cause.type === RejectType.SUPERSEDED,
     );
   });
+  it('lands both calls when two settle the same path at once', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'slow',
+      url: '/slow',
+      resolve: { title: () => later('slow', 20) },
+    });
+    const hooks = hookCount(router);
+
+    const [first, second] = await Promise.all([
+      settle(router, '/slow'),
+      settle(router, '/slow'),
+    ]);
+
+    assert.equal(first.to().name, 'slow');
+    assert.equal(second, first);
+    assert.equal(hookCount(router), hooks);
+  });
+
+  for (const timeout of [10_000, 0])
+    it(`lands a retry of a path that timed out, waiting ${timeout || 'without a limit'}`, async () => {
+      const router = makeRouter();
+      router.stateRegistry.register({
+        name: 'slow',
+        url: '/slow',
+        resolve: { title: () => later('slow', 40) },
+      });
+      const hooks = hookCount(router);
+      await assert.rejects(settle(router, '/slow', { timeout: 10 }), {
+        message: 'settle: /slow did not land within 10ms',
+      });
+
+      const transition = await settle(router, '/slow', { timeout });
+
+      assert.equal(transition.to().name, 'slow');
+      assert.equal(router.globals.current.name, 'slow');
+      assert.equal(hookCount(router), hooks);
+    });
+
+  it('lands where the router stands when a rule leads back there while another transition runs', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'stuckAway',
+      url: '/stuck-away',
+      resolve: { title: () => later('away', 40) },
+    });
+    router.urlService.rules.when('/home-alias', () =>
+      router.stateService.target('home'),
+    );
+    const home = await settle(router, '/');
+    const hooks = hookCount(router);
+    const away = router.stateService.go('stuckAway');
+    await later(null, 1);
+    assert.equal(router.globals.transition?.to().name, 'stuckAway');
+
+    const transition = await settle(router, '/home-alias');
+
+    assert.equal(transition, home);
+    await assert.rejects(away, { type: RejectType.ABORTED });
+    assert.equal(router.globals.current.name, 'home');
+    assert.equal(hookCount(router), hooks);
+  });
+
+  it('rejects when a transition it did not start supersedes its own, and removes its hooks', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'slow',
+      url: '/slow',
+      resolve: { title: () => later('slow', 20) },
+    });
+    const hooks = hookCount(router);
+    const settled = settle(router, '/slow');
+    const other = router.stateService.go('b');
+
+    await assert.rejects(
+      settled,
+      (error: Error) =>
+        error.cause instanceof Rejection &&
+        error.cause.type === RejectType.SUPERSEDED &&
+        !error.cause.redirected,
+    );
+    await other;
+    assert.equal(router.globals.current.name, 'b');
+    assert.equal(hookCount(router), hooks);
+  });
 });
 
 describe('redirectedTo', () => {

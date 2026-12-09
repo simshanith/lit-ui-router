@@ -152,10 +152,18 @@ const landIgnoredRedirect = (
  * must re-run them calls `resetRouter` before each path, as
  * `lit-ui-router-ssr`'s `prerender` does.
  *
- * It answers only for the transition its url sync starts and that
- * transition's redirects, so a transition another caller starts on the same
- * router, or one an earlier call left running past its timeout, never
- * settles it.
+ * It answers for the transition its url sync starts and that transition's
+ * redirects, a lazy load retry included. When core ignores that transition
+ * because one already in flight heads to the same state and params, such as
+ * an earlier call's for the same path, that one answers instead. No other
+ * transition settles it: not one an earlier call left running past its
+ * timeout toward another path, nor one another caller starts. A transition
+ * that supersedes its own rather than redirecting it rejects it, once the
+ * superseded transition's running hook settles. That includes a
+ * `stateService.go()` an app hook calls without returning, so a hook that
+ * moves the router returns the target state instead. Concurrent calls share
+ * the router's url, so one that moves the url while another's lazy load
+ * runs may make that load's retry count as a redirect.
  *
  * A failed transition still reaches `stateService.defaultErrorHandler`,
  * which logs it unless replaced.
@@ -166,7 +174,7 @@ const landIgnoredRedirect = (
  * @returns the transition that landed
  * @throws an `Error` when no url rule matches `path` and the router declares no `otherwise`
  * @throws an `Error` whose `cause` is the transition's `Rejection` when it fails, a failed resolve's error in that rejection's `detail`
- * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition this call did not start supersedes its own
+ * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition other than its redirect supersedes its own
  * @throws an `Error` when nothing lands within {@link SettleOptions.timeout | `timeout`}
  * @throws an `Error` when url rules rewrite the url more than {@link SettleOptions.maxRewrites | `maxRewrites`} times
  * @throws an `Error` whose `cause` is what a url rule threw while syncing `path`
@@ -274,34 +282,32 @@ export const settle = (
 
       const rejection = transition.error();
 
-      if (rejection.type === RejectType.SUPERSEDED) {
-        if (rejection.redirected) {
-          if (isLazyLoadRetry(transition)) lazyLoadRetries.add(transition);
+      if (rejection.type === RejectType.SUPERSEDED && rejection.redirected) {
+        if (isLazyLoadRetry(transition)) lazyLoadRetries.add(transition);
+
+        return;
+      }
+
+      if (rejection.type === RejectType.IGNORED) {
+        const pending = globals.transition;
+
+        // Ignored as the same as a transition still in flight, such as an earlier call's, that transition answers; core aborts the one in flight when it ignores a return to the current state.
+        if (pending && !pending._aborted) {
+          owned.add(pending);
 
           return;
         }
 
-        // Superseded by a transition this call did not start: nothing of its own will land.
-        const current = globals.transition;
+        // The router already stands where the url points.
+        const moved =
+          redirectSource(transition) !== undefined &&
+          transition.options().location !== false;
 
-        if (current && owned.has(current)) return;
-      }
-
-      if (rejection.type === RejectType.IGNORED) {
-        // Ignored with nothing in flight: the router already stands where the url points.
-        if (!globals.transition && globals.successfulTransitions.size() > 0) {
-          const moved =
-            redirectSource(transition) !== undefined &&
-            transition.options().location !== false;
-
-          land(
-            moved
-              ? landIgnoredRedirect(router, transition)
-              : globals.successfulTransitions.peekTail(),
-          );
-        }
-
-        return;
+        return land(
+          moved
+            ? landIgnoredRedirect(router, transition)
+            : globals.successfulTransitions.peekTail(),
+        );
       }
 
       fail(new Error(rejection.message, { cause: rejection }));
