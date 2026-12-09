@@ -36,10 +36,10 @@ state instead — or use the string shorthand, `otherwise('/welcome')`.
 
 ## Caveat: the app root
 
-`otherwise()` catches the app root too, and the root is rarely a state url of
+`otherwise()` catches the app root too, and the root is rarely a state URL of
 its own. It is tempting to reach for
 [`rules.initial`](https://ui-router.github.io/core/docs/latest/classes/_url_urlrules_.urlrules.html#initial),
-but that rule matches **only while no transition has run yet**:
+but that rule matches only while no transition has run yet:
 
 ```ts
 // only fires on the first sync — a later sync of '' or '/' falls through
@@ -48,7 +48,7 @@ urlService.rules.initial({ state: 'welcome' });
 
 So the root works on load, then 404s the moment it is synced again. The common
 way to hit that: the root pushes a _new_ history entry when it redirects, so
-`/app` → `/app/welcome` leaves `/app` sitting in history. Pressing **Back**
+`/app` → `/app/welcome` leaves `/app` sitting in history. Pressing Back
 returns to `/app`, `initial` no longer matches, and `otherwise()` renders the
 404 — with an empty attempted path, since the root is the empty path.
 
@@ -71,7 +71,7 @@ Back from `/welcome` leave the app, rather than bouncing off the root.
 The object form `initial({ state: 'welcome' })` targets the state with no
 params, so a first load of `/?subject=city` lands on `welcome` with the query
 dropped. A landing state that takes any query param needs the function form,
-which receives the url:
+which receives the URL:
 
 ```ts
 urlService.rules.initial((_match, url) => ({
@@ -97,7 +97,7 @@ HashLocationService.prototype._set = function (state, title, url, replace) {
 
 That is by design, not an oversight. `hashLocationPlugin` predates the
 widespread History API — assigning `location.hash` was the only way to change
-the url without a page load, and it always pushes an entry. The hash strategy
+the URL without a page load, and it always pushes an entry. The hash strategy
 exists _for_ browsers that lack `replaceState`, so it cannot lean on it.
 
 The consequence is that the root keeps its history entry: Back re-enters it,
@@ -156,7 +156,7 @@ export const notFoundState = {
 };
 ```
 
-The state intentionally declares **no `url`**: the unmatched URL stays in the
+The state intentionally declares no `url`: the unmatched URL stays in the
 address bar (like a server-rendered 404 page), and the state can only be
 activated by the rule. Anything that reads `transition.$to().url` — an
 analytics hook, say — has to tolerate that `null`. The view is an ordinary

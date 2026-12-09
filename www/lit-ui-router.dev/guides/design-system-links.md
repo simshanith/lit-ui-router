@@ -33,7 +33,7 @@ html`<sp-link ${uiSref('components', {}, { assignHref: true })}
 [`assignHref`](/reference/lit-ui-router/types/UiSrefOptions) decides where the
 generated `href` is written:
 
-| value    | behaviour                                                              |
+| value    | behavior                                                               |
 | -------- | ---------------------------------------------------------------------- |
 | `true`   | write it to whatever element carries the directive — the 1.x default   |
 | `'auto'` | write it only where HTML defines an `href`: `<a>`, `<area>`, SVG `<a>` |
@@ -62,10 +62,10 @@ click handler is never affected by it.
 The `href` is not decoration on a link-shaped custom element. It is what makes
 the component behave like the link it renders:
 
-- the browser shows the target URL in the status bar on hover
-- middle-click and <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>-click open a new tab
+- The browser shows the target URL in the status bar on hover
+- Middle-click and <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>-click open a new tab
 - "Copy link address" produces a working URL
-- assistive technology announces a link, and
+- Assistive technology announces a link, and
   [`uiSrefActive`](/reference/lit-ui-router/directives/uiSrefActive) can mark it with
   `aria-current`
 
@@ -123,7 +123,7 @@ say so.
 | you are already on `uiSref` and it works                       | leave it — the two are equivalent |
 
 Both navigate on click, both announce their target to an enclosing
-`uiSrefActive`, and both accept the same state, params and transition
+`uiSrefActive`, and both accept the same state, params, and transition
 options. Use one or the other on an element, never both. The server-side
 reasons are in
 [Server-Side Routing](./server-route-matching#links-a-server-renderer-can-read).
