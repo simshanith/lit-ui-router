@@ -12,6 +12,8 @@
 import type { StateDeclaration, StateObject } from './runtime-state-tree.ts';
 import type { RawParams } from './runtime-target-state.ts';
 import {
+  getReplace,
+  getSquashPolicy,
   paramValidates,
   paramValue,
   resolveCompilerConfig,
@@ -45,6 +47,7 @@ interface Declaration {
   dynamic?: boolean | null;
   inherit?: boolean | null;
   replace?: unknown;
+  squash?: unknown;
 }
 
 const LONGHAND_KEYS = ['value', 'type', 'squash', 'array', 'dynamic'];
@@ -316,18 +319,16 @@ const configParam = (id: string, config: Declaration): CompiledParam => {
   const type = paramType(id, declared);
 
   const isOptional = config.value !== undefined;
-  const replaced = isOptional ? undefined : '';
+  // TODO(R3): default to the router's urlService defaultSquashPolicy.
+  const squash = getSquashPolicy(config.squash, isOptional, false);
 
   return {
     id,
     type,
     isSearch: false,
     isOptional,
-    squash: false,
-    replace: [
-      { from: '', to: replaced },
-      { from: null, to: replaced },
-    ],
+    squash,
+    replace: getReplace(isOptional, squash),
     defaultValue: config.value,
   };
 };

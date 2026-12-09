@@ -40,6 +40,10 @@ const STATES: StateDeclaration[] = [
       hash: { type: 'hash', value: null },
       noInherit: { value: 'n', inherit: false },
       required: { type: 'string' },
+      squashed: { value: 'd', squash: 'x' },
+      squashTrue: { value: 'd', squash: true },
+      squashFalse: { value: 'd', squash: false },
+      squashRequired: { type: 'string', squash: 'x' },
     },
     reloadOnSearch: false,
   } as StateDeclaration,
@@ -289,6 +293,11 @@ describe('runtime params', () => {
       'Function (injected) defaults',
     ],
     ['an unknown type', { u: { type: 'nope' } }, "Unknown type 'nope' for 'u'"],
+    [
+      'an invalid squash policy',
+      { s: { value: 1, squash: 5 } },
+      "Invalid squash policy: '5'",
+    ],
   ] as const)
     it(`reject ${label} at register, leaving the state unregistered`, () => {
       const router = new UIRouter();

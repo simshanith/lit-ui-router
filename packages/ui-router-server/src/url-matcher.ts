@@ -270,8 +270,12 @@ const resolveInlineType = (
   );
 };
 
-/** false, true, or the placeholder string: the param's url squash policy. */
-const getSquashPolicy = (
+/**
+ * false, true, or the placeholder string: the param's url squash policy.
+ *
+ * @internal
+ */
+export const getSquashPolicy = (
   declared: unknown,
   isOptional: boolean,
   defaultPolicy: boolean | string,
@@ -294,9 +298,13 @@ export interface Replace {
   to: unknown;
 }
 
-// Empty/absent matches map to undefined for optional params (triggering the
-// default), '' otherwise; a string squash placeholder also means "absent".
-const getReplace = (
+/**
+ * Empty/absent matches map to undefined for optional params (triggering the
+ * default), '' otherwise; a string squash placeholder also means "absent".
+ *
+ * @internal
+ */
+export const getReplace = (
   isOptional: boolean,
   squash: boolean | string,
 ): Replace[] => {
