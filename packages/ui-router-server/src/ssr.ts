@@ -175,7 +175,9 @@ const landIgnoredRedirect = (
  * the superseded transition's running hook settles. That includes a
  * `stateService.go()` an app hook calls without returning once the
  * transition runs, so a hook that moves the router returns the target state
- * instead. An abort of the transition that answers rejects it, such as
+ * instead. On a redirecting path, a later call answers an earlier one whose
+ * redirect it supersedes only if the later call's own redirect to the same
+ * target has started by then; otherwise the earlier call rejects. An abort of the transition that answers rejects it, such as
  * another call's return to the state the router stands on. Concurrent calls
  * share the router's url, so one that moves the url while another's lazy
  * load runs may make that load's retry count as a redirect.
@@ -369,10 +371,12 @@ export const settle = (
         Object.keys(transition.paramsChanged()).length > 0
       ) {
         // A transition started between the capture and core's ignore hook is the last one started.
-        const pending =
-          inFlight.get(transition) ?? globals.transitionHistory.peekTail();
+        const pending = [
+          inFlight.get(transition),
+          globals.transitionHistory.peekTail(),
+        ].find((candidate) => candidate && headsTo(transition, candidate));
 
-        if (headsTo(transition, pending)) return adopt(pending);
+        if (pending) return adopt(pending);
 
         // An app hook moved the transition in flight to one heading elsewhere.
         return fail(new Error(rejection.message, { cause: rejection }));

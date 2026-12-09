@@ -490,7 +490,7 @@ describe('settle', () => {
       assert.equal(hookCount(router), hooks);
     });
 
-  it('lands both calls on the second’s redirect when it settles a redirecting path once the first’s redirect runs', async () => {
+  it('lands both calls on the second’s redirect when it settles a redirecting path once the first’s redirect runs and its own redirect starts first', async () => {
     const router = makeRouter();
     router.stateRegistry.register(slowState(10));
     router.stateRegistry.register({
@@ -509,6 +509,37 @@ describe('settle', () => {
     const landed = await second;
     assert.equal(await first, landed);
     assert.notEqual(landed, pending);
+    assert.equal(landed.to().name, 'slow');
+    assert.equal(router.globals.current.name, 'slow');
+    assert.equal(hookCount(router), hooks);
+  });
+
+  it('rejects the first call when the second settles a redirecting path once the first’s redirect runs and its own hop is still held', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(10));
+    router.stateRegistry.register({
+      name: 'toSlow',
+      url: '/to-slow',
+      redirectTo: 'slow',
+    });
+    // An async guard holds each intermediate hop after it starts, ahead of core's redirect hook.
+    router.transitionService.onStart({ to: 'toSlow' }, () => later(true, 30), {
+      priority: 1,
+    });
+
+    const redirected = new Promise<void>((resolve) => {
+      router.transitionService.onStart({ to: 'slow' }, () => resolve());
+    });
+
+    const hooks = hookCount(router);
+
+    const first = settle(router, '/to-slow');
+    await redirected;
+    const second = settle(router, '/to-slow');
+
+    await assert.rejects(first, isRejection(RejectType.SUPERSEDED));
+    assert.equal(router.globals.transition?.to().name, 'toSlow');
+    const landed = await second;
     assert.equal(landed.to().name, 'slow');
     assert.equal(router.globals.current.name, 'slow');
     assert.equal(hookCount(router), hooks);
@@ -670,6 +701,32 @@ describe('settle', () => {
         assert.equal(hookCount(router), hooks);
       });
   }
+
+  it('lands both calls when the second settles a path behind an async onBefore hook a microtask after the first while another path runs', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(10));
+    router.stateRegistry.register({
+      name: 'other',
+      url: '/other',
+      resolve: { title: () => later('other', 40) },
+    });
+    asyncBefore(router);
+    const hooks = hookCount(router);
+
+    const other = settle(router, '/other');
+    await later(null, 1);
+    assert.equal(router.globals.transition?.to().name, 'other');
+    const first = settle(router, '/slow');
+    await Promise.resolve();
+    const second = settle(router, '/slow', { timeout: 200 });
+
+    const [landed, again] = await Promise.all([first, second]);
+    assert.equal(landed.to().name, 'slow');
+    assert.equal(again, landed);
+    assert.equal(router.globals.current.name, 'slow');
+    await assert.rejects(other, isRejection(RejectType.SUPERSEDED));
+    assert.equal(hookCount(router), hooks);
+  });
 
   it('rejects an ignored call when the transition core compared it with heads elsewhere by its error hooks', async () => {
     const router = makeRouter();
