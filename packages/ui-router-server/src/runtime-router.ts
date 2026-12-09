@@ -9,8 +9,6 @@
  */
 /* oxlint-disable anti-slop/no-unknown-parameters -- an error handler takes core's untyped (`any`) failure */
 
-import { devGate } from '#dev-gate';
-
 import { UIRouterGlobals } from './runtime-globals.ts';
 import { buildParams } from './runtime-params.ts';
 import { PathNode } from './runtime-path.ts';
@@ -34,22 +32,30 @@ export type TransitionPromise = Promise<StateDeclaration> & {
   transition?: Transition;
 };
 
-/** Core's default error handler: logs the failure, and its stack when it has one. */
+// What core's default handler logs: the failure, and its stack or its detail's stack when it has one.
+const loggedArgs = (error: unknown): unknown[] => {
+  if (error instanceof Error && error.stack) return [error, error.stack];
+
+  if (!(error instanceof Rejection)) return [error];
+
+  const { detail } = error;
+
+  return detail instanceof Error && detail.stack
+    ? [error.toString(), detail.stack]
+    : [error.toString()];
+};
+
+/**
+ * The default error handler: the host's `reportError` where it has one
+ * (browsers, workerd, Deno), else one `console.error` call with what core's
+ * handler logs.
+ */
 const logError: ErrorHandler = (error) => {
-  // Diverges from core, which always logs: the production emit ships no console call (#dev-gate also closes it under node when NODE_ENV is production).
-  if (!import.meta.env?.DEV || !devGate()) return;
+  // SAFETY: reportError is a host global the ES2022 lib doesn't declare; node has none.
+  const host = globalThis as { reportError?: (error: unknown) => void };
 
-  if (error instanceof Error && error.stack) {
-    console.error(error);
-    console.error(error.stack);
-  } else if (error instanceof Rejection) {
-    console.error(error.toString());
-    const { detail } = error;
-
-    if (detail instanceof Error && detail.stack) console.error(detail.stack);
-  } else {
-    console.error(error);
-  }
+  if (host.reportError) host.reportError(error);
+  else console.error(...loggedArgs(error));
 };
 
 // Core's `defaults`: only the default keys, the caller's value where it set one.

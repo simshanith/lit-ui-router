@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
+import type { TestContext } from 'node:test';
 
 import {
   equals as coreEquals,
@@ -324,6 +325,24 @@ describe('runtime globals queue', () => {
   });
 });
 
+// The host global the default error handler prefers; node has none.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- reportError takes any failure
+type ReportError = (error: unknown) => void;
+
+const withReportError = (t: TestContext, report: ReportError | undefined) => {
+  // SAFETY: reportError is a host global the ES2022 lib doesn't declare.
+  const host = globalThis as { reportError?: ReportError };
+  const previous = host.reportError;
+
+  t.after(() => {
+    if (previous) host.reportError = previous;
+    else delete host.reportError;
+  });
+
+  if (report) host.reportError = report;
+  else delete host.reportError;
+};
+
 describe('runtime router', () => {
   it("reads the globals through the state service's getters", async () => {
     const router = new UIRouter();
@@ -344,7 +363,8 @@ describe('runtime router', () => {
     assert.equal(stateService.defaultErrorHandler()('ignored'), undefined);
   });
 
-  it("logs failures to console.error as core's default handler does", () => {
+  it("without reportError, logs each failure in one console.error call with core's content", (t) => {
+    withReportError(t, undefined);
     const error = mock.method(console, 'error', () => undefined);
     const handler = new UIRouter().stateService.defaultErrorHandler();
     const thrown = new Error('boom');
@@ -358,10 +378,8 @@ describe('runtime router', () => {
       assert.deepEqual(
         error.mock.calls.map(({ arguments: args }) => args),
         [
-          [thrown],
-          [thrown.stack],
-          [errored.toString()],
-          [thrown.stack],
+          [thrown, thrown.stack],
+          [errored.toString(), thrown.stack],
           [aborted.toString()],
           ['plain'],
         ],
@@ -371,17 +389,38 @@ describe('runtime router', () => {
     }
   });
 
-  it('logs nothing in production', (t) => {
-    t.after(stubDev(false));
-    const error = mock.method(console, 'error', () => undefined);
+  for (const dev of [true, false]) {
+    const build = dev ? 'development' : 'production';
 
-    try {
-      new UIRouter().stateService.defaultErrorHandler()(new Error('boom'));
-      assert.equal(error.mock.callCount(), 0);
-    } finally {
-      error.mock.restore();
-    }
-  });
+    it(`in ${build}, reports through the host's reportError and leaves the console alone`, (t) => {
+      t.after(stubDev(dev));
+      const reported: unknown[] = [];
+      withReportError(t, (failure) => reported.push(failure));
+      const error = mock.method(console, 'error', () => undefined);
+      const failure = Rejection.errored(new Error('boom'));
+
+      try {
+        new UIRouter().stateService.defaultErrorHandler()(failure);
+        assert.deepEqual(reported, [failure]);
+        assert.equal(error.mock.callCount(), 0);
+      } finally {
+        error.mock.restore();
+      }
+    });
+
+    it(`in ${build}, falls back to one console.error call without reportError`, (t) => {
+      t.after(stubDev(dev));
+      withReportError(t, undefined);
+      const error = mock.method(console, 'error', () => undefined);
+
+      try {
+        new UIRouter().stateService.defaultErrorHandler()(new Error('boom'));
+        assert.equal(error.mock.callCount(), 1);
+      } finally {
+        error.mock.restore();
+      }
+    });
+  }
 
   it("binds each registration method, and types a transition's router as the runtime's", async () => {
     const router = new UIRouter();

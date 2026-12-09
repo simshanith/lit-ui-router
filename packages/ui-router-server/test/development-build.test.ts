@@ -45,6 +45,31 @@ const mounts = {
   },
 } satisfies Record<string, MountConfig>;
 
+type RuntimeRouter = typeof import('../src/runtime-router.ts');
+
+// The runtime's default error handler falls back to console where the host has no reportError (node).
+const CONSOLE_EXEMPT = {
+  file: 'runtime-router.js',
+  call: 'console.error(...loggedArgs(error))',
+} as const;
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- reportError takes any failure
+type ReportError = (error: unknown) => void;
+
+const withReportError = (t: TestContext, report: ReportError | undefined) => {
+  // SAFETY: reportError is a host global the ES2022 lib doesn't declare.
+  const host = globalThis as { reportError?: ReportError };
+  const previous = host.reportError;
+
+  t.after(() => {
+    if (previous) host.reportError = previous;
+    else delete host.reportError;
+  });
+
+  if (report) host.reportError = report;
+  else delete host.reportError;
+};
+
 const withNodeEnv = (t: TestContext, value: string | undefined): void => {
   const previous = process.env.NODE_ENV;
 
@@ -169,15 +194,51 @@ describe('development and production builds', () => {
     assert.equal(gate.devGate(), true);
   });
 
-  it('ships no console call in the production emit', () => {
+  it('ships no console call in the production emit but the one exempt call', () => {
     const out = fileURLToPath(new URL(dir('production'), import.meta.url));
 
     for (const file of globSync('*.js', { cwd: out })) {
+      const source = readFileSync(`${out}${file}`, 'utf8');
+      const exempt = file === CONSOLE_EXEMPT.file;
+
+      if (exempt)
+        assert.equal(source.split(CONSOLE_EXEMPT.call).length, 2, file);
+
       assert.doesNotMatch(
-        readFileSync(`${out}${file}`, 'utf8'),
+        exempt ? source.replace(CONSOLE_EXEMPT.call, '') : source,
         /console/,
         file,
       );
     }
+  });
+
+  describe("the runtime's default error handler in the production emit", () => {
+    const failure = new Error('boom');
+
+    const handle = async () => {
+      const { UIRouter } = await load<RuntimeRouter>(
+        `${dir('production')}runtime-router.js`,
+      );
+
+      new UIRouter().stateService.defaultErrorHandler()(failure);
+    };
+
+    it('reports through the host reportError, leaving the console alone', async (t) => {
+      const reported: unknown[] = [];
+      withReportError(t, (error) => reported.push(error));
+      const error = t.mock.method(console, 'error', () => undefined);
+
+      await handle();
+      assert.deepEqual(reported, [failure]);
+      assert.equal(error.mock.callCount(), 0);
+    });
+
+    it('falls back to one console.error call without reportError', async (t) => {
+      withReportError(t, undefined);
+      const error = t.mock.method(console, 'error', () => undefined);
+
+      await handle();
+      assert.equal(error.mock.callCount(), 1);
+    });
   });
 });
