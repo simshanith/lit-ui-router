@@ -2,6 +2,49 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.13.0 (2026-12-09)
+
+<!-- notes-through: 00d9e6f0c69ea60b9a70a262f1004b926a4a1328 -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-server:** createServerRouter (and prerender) need a `simulate` loader,
+  `() => import('ui-router-server/strategies/simulate')`, for any 'simulate'
+  mount, and the ui-router-server/router/matcher subpath is removed; import
+  createServerRouter from ui-router-server instead.
+* **ui-router-server:** the ui-router-server/matcher subpath is now
+  ui-router-server/url-matcher and ui-router-server/simulate is now
+  ui-router-server/headless; the old subpaths are removed.
+
+### Features
+
+* **ui-router-server:** allow custom and overridden param types in route compilation ([#2649](https://github.com/simshanith/lit-ui-router/issues/2649)) ([8d67285](https://github.com/simshanith/lit-ui-router/commit/8d672857ed55ba210ea87fc95c6d55522dddeb8b))
+* **ui-router-server:** export matcher-only urlPatternMatcherCompiler without client plugin ([#2647](https://github.com/simshanith/lit-ui-router/issues/2647)) ([bb8d30d](https://github.com/simshanith/lit-ui-router/commit/bb8d30d933172060f00d863ccb037d1474153e85))
+* **ui-router-server:** inject simulate strategy and remove ./router/matcher ([#2642](https://github.com/simshanith/lit-ui-router/issues/2642)), closes [#2629](https://github.com/simshanith/lit-ui-router/issues/2629)
+* **ui-router-server:** rename ./matcher to ./url-matcher and ./simulate to ./headless ([#2640](https://github.com/simshanith/lit-ui-router/issues/2640)), closes [#2485](https://github.com/simshanith/lit-ui-router/issues/2485)
+* **ui-router-server:** type redirect and otherwise targets from as const routes ([#2645](https://github.com/simshanith/lit-ui-router/issues/2645)) ([130ed64](https://github.com/simshanith/lit-ui-router/commit/130ed6422bca92a7c25c15bcefa2b6e6e58dd603))
+
+### Bug Fixes
+
+* **ui-router-server:** honor a param declaration's raw setting when formatting ([#2638](https://github.com/simshanith/lit-ui-router/issues/2638)) ([f220f79](https://github.com/simshanith/lit-ui-router/commit/f220f798c12c7b05c626ea1dc3d80a4a3ede3717))
+* **ui-router-server:** match core query array formatting and array defaults ([#2646](https://github.com/simshanith/lit-ui-router/issues/2646)) ([62ea337](https://github.com/simshanith/lit-ui-router/commit/62ea337251a1a30751f33585c307bfe28e0ce8c4))
+* **ui-router-server:** scope settle() to the transition it started ([#2639](https://github.com/simshanith/lit-ui-router/issues/2639)) ([c959b65](https://github.com/simshanith/lit-ui-router/commit/c959b65584aaaf1cee1ca5047730e8bb68432b4a)), closes [#2518](https://github.com/simshanith/lit-ui-router/issues/2518)
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+<details>
+<summary>Also touched this package (3)</summary>
+
+* **ui-router-server:** add internal mutable StateRegistry for modular runtime ([#2648](https://github.com/simshanith/lit-ui-router/pull/2648))
+* **examples:** add a shared urlPattern() route table example ([#2617](https://github.com/simshanith/lit-ui-router/pull/2617))
+* **www:** add a urlPattern() guide ([#2612](https://github.com/simshanith/lit-ui-router/pull/2612))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.13.0/) · [Diff from 0.12.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.12.0...0.13.0/)
+
 ## 0.12.0 (2026-12-06)
 
 <!-- notes-through: 05e64b6bdfe4a4fe79e4350ea3c202abe3ffc53f -->
