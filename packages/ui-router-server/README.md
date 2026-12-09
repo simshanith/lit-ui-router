@@ -123,7 +123,8 @@ const router = createServerRouter({
 ```
 
 Each route keeps only the fields a mount reads, and a function or `TargetState` `redirectTo` throws
-at the call. An abstract state with a url prefixes its children and is never matched itself. See
+at the call. Literal names type the mount's targets too: a `redirectTo`, a `redirects` rule's `to`
+or an `otherwise` state that names no state of the mount fails to compile. An abstract state with a url prefixes its children and is never matched itself. See
 [sharing states with the client](https://lit-ui-router.dev/packages/ui-router-server#sharing-states-with-the-client).
 
 ## Simulate mounts

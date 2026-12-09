@@ -114,10 +114,14 @@ export interface RouteDeclaration {
   response?: true;
 }
 
-/** A redirect target in state terms; the matcher tier formats it back into a path. */
-export interface RedirectTarget {
+/**
+ * A redirect target in state terms; the matcher tier formats it back into a
+ * path. `S` is the state names it may target: a mount's names when its
+ * routes are `as const`, `string` otherwise.
+ */
+export interface RedirectTarget<S extends string = string> {
   /** Name of the url-addressable state to redirect to. */
-  state: string;
+  state: S;
   /** Params for the target's pattern; when present they replace the matched ones. */
   params?: RawParams;
 }
@@ -127,17 +131,18 @@ export interface RedirectTarget {
  * evaluate before state redirects, in declaration order. A string pattern
  * compiles as a matcher pattern and its extracted params carry into the
  * target (explicit target params win); a RegExp contributes no params.
+ * `S` is the state names `to` may name (see {@link RedirectTarget}).
  *
  * Server redirects assume path-location clients. Hash-location apps keep
  * route state in the fragment the server never sees, so a mount-root rule
  * would rewrite the visible path on every entry — serve the shell at the
  * mount root instead.
  */
-export interface RedirectRule {
+export interface RedirectRule<S extends string = string> {
   /** Pathnames to redirect: a matcher pattern (whose params carry into the target) or a RegExp. */
   pattern: RegExp | string;
   /** Where matching pathnames go — a state name, or a {@link RedirectTarget} with params. */
-  to: string | RedirectTarget;
+  to: S | RedirectTarget<S>;
 }
 
 /** The input to {@link compileRedirects}: the route set plus the rules evaluated over it. */

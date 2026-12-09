@@ -41,8 +41,8 @@ export interface MountConfig<
 > {
   /** The mount's state tree; dotted names nest, urls append (see {@link RouteDeclaration}). */
   routes: R;
-  /** when()-style pattern rules, evaluated before per-state redirectTo entries. */
-  redirects?: RedirectRule[];
+  /** when()-style pattern rules, evaluated before per-state redirectTo entries; `to` names a state of `routes`. */
+  redirects?: RedirectRule<R[number]['name']>[];
   /**
    * 'matcher' (default): dependency-free pattern matching plus data
    * redirects. 'simulate': replay through a headless @uirouter/core router —
@@ -114,7 +114,7 @@ export interface MountConfig<
    */
   otherwise?: {
     /** Name of the declared, url-less, non-abstract state unknown paths verdict as. */
-    state: string;
+    state: OtherwiseState<R[number]>;
   };
   /**
    * Idle headless routers a 'simulate' mount builds once @uirouter/core
@@ -346,6 +346,57 @@ export type ExclusiveMarkers<
         }
       >['name'];
     };
+
+/**
+ * The states an `otherwise` rule may name: the url-less, non-abstract states
+ * of `as const` routes, or `string` for untyped routes.
+ */
+export type OtherwiseState<Decls extends RouteDeclaration = RouteDeclaration> =
+  string extends Decls['name']
+    ? string
+    : Exclude<
+        Decls,
+        | {
+            /** A url-full declaration. */
+            readonly url: string;
+          }
+        | {
+            /** An abstract declaration. */
+            readonly abstract: true;
+          }
+      >['name'];
+
+// The state names a row's redirectTo targets, as a name or a RedirectTarget.
+type RedirectToName<Decl> = Decl extends {
+  readonly redirectTo: infer To;
+}
+  ? To extends string
+    ? To
+    : To extends {
+          readonly state: infer S extends string;
+        }
+      ? S
+      : never
+  : never;
+
+/**
+ * Rejects, at compile time, an `as const` row whose `redirectTo` names a state
+ * missing from its own routes: it requires a property naming the targets.
+ * Untyped routes pass.
+ */
+export type DeclaredRedirects<
+  Decls extends RouteDeclaration = RouteDeclaration,
+> = string extends Decls['name']
+  ? unknown
+  : [Exclude<RedirectToName<Decls>, Decls['name']>] extends [never]
+    ? unknown
+    : {
+        /** The `redirectTo` targets no row of the mount declares. */
+        undeclaredRedirectTargets: Exclude<
+          RedirectToName<Decls>,
+          Decls['name']
+        >;
+      };
 
 /** The delegate member of {@link Verdict}. */
 export type DelegateVerdict = Extract<Verdict, { kind: 'delegate' }>;

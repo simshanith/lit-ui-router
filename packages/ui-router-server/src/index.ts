@@ -16,6 +16,7 @@
 import type { RouteDeclaration } from './redirects.ts';
 import { createRouter } from './server-router.ts';
 import type {
+  DeclaredRedirects,
   ExclusiveMarkers,
   MountConfig,
   ServerRouter,
@@ -37,10 +38,12 @@ export { routeTrie } from './route-trie.ts';
 export { diagnoseMounts, mergeSearch } from './server-router.ts';
 
 export type {
+  DeclaredRedirects,
   ExclusiveMarkers,
   MountConfig,
   MountDiagnostic,
   MountDiagnosticKind,
+  OtherwiseState,
   ResponseState,
   ServerRouter,
   ServerRouterDeclarations,
@@ -76,7 +79,9 @@ export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
  *
  * The router's `Decls` is the union of every mount's route declarations:
  * typed when each `routes` array is `as const`, {@link RouteDeclaration}
- * otherwise.
+ * otherwise. Typed routes also type each mount's redirect and `otherwise`
+ * targets: a target its routes don't declare fails to compile, and the
+ * construction checks still catch it for untyped routes.
  *
  * A 'simulate' mount needs the `simulate` loader:
  *
@@ -110,7 +115,9 @@ export function createServerRouter<
      * the base and the router reports it as `router.base`.
      */
     base?: string;
-    mounts: { [B in keyof M]: MountConfig<M[B]> };
+    mounts: {
+      [B in keyof M]: MountConfig<M[B]> & DeclaredRedirects<M[B][number]>;
+    };
     /**
      * Imports the 'simulate' strategy for 'simulate' mounts:
      * `() => import('ui-router-server/strategies/simulate')`, called once at
@@ -120,5 +127,6 @@ export function createServerRouter<
     simulate?: SimulateLoader;
   } & ExclusiveMarkers<M[keyof M][number]>,
 ): ServerRouter<M[keyof M][number]> {
-  return createRouter(config);
+  // SAFETY: each mount is a MountConfig of its routes; TS can't widen one whose targets are conditional on M.
+  return createRouter(config as Parameters<typeof createRouter>[0]);
 }
