@@ -1,0 +1,179 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { StateRegistry } from '../src/runtime-state-tree.ts';
+import type { StateDeclaration } from '../src/runtime-state-tree.ts';
+import { urlPattern } from '../src/url-pattern.ts';
+
+// The edges the differential suite can't read off core's surface: built
+// fields, url composition and teardown.
+
+const registry = (...states: StateDeclaration[]) => {
+  const tree = new StateRegistry();
+
+  for (const state of states) tree.register(state);
+
+  return tree;
+};
+
+const stateOf = (tree: StateRegistry, name: string) => {
+  const state = tree.get(name)?.$$state?.();
+  assert.ok(state, `no state '${name}'`);
+
+  return state;
+};
+
+describe('runtime StateRegistry', () => {
+  it('builds the root', () => {
+    const root = new StateRegistry().root();
+
+    assert.equal(root.name, '');
+    assert.equal(root.parent, null);
+    assert.equal(root.url, '');
+    assert.equal(root.navigable, null);
+    assert.equal(root.abstract, true);
+    assert.deepEqual(root.path, [root]);
+  });
+
+  it('composes urls from the nearest ancestor with one', () => {
+    const tree = registry(
+      { name: 'a', url: '/a?x' },
+      { name: 'a.mid' },
+      { name: 'a.mid.leaf', url: '/leaf?y' },
+      { name: 'a.abs', url: '^/top' },
+      { name: 'a.empty', url: '' },
+      { name: 'a.empty.kid', url: '/kid' },
+    );
+
+    const url = (name: string) => stateOf(tree, name).url;
+
+    assert.equal(url('a'), '/a?x');
+    assert.equal(url('a.mid'), null);
+    assert.equal(url('a.mid.leaf'), '/a/leaf?x&y');
+    assert.equal(url('a.abs'), '/top');
+    assert.equal(url('a.empty'), '/a?x');
+    assert.equal(url('a.empty.kid'), '/a/kid?x');
+    assert.equal(stateOf(tree, 'a.mid').navigable?.name, 'a');
+    assert.equal(stateOf(tree, 'a.empty').navigable?.name, 'a.empty');
+  });
+
+  it('builds path, includes and abstract', () => {
+    const tree = registry({ name: 'a', abstract: true }, { name: 'a.b' });
+    const leaf = stateOf(tree, 'a.b');
+
+    assert.deepEqual(
+      leaf.path.map(({ name }) => name),
+      ['', 'a', 'a.b'],
+    );
+    assert.deepEqual(leaf.includes, { '': true, a: true, 'a.b': true });
+    assert.equal(stateOf(tree, 'a').abstract, true);
+    assert.equal(leaf.abstract, false);
+  });
+
+  it('returns a queued state and flushes a chain in one notification', () => {
+    const tree = new StateRegistry();
+    const changes: string[][] = [];
+    tree.onStatesChanged((_, states) =>
+      changes.push(states.map(({ name = '?' }) => name)),
+    );
+    const queued = tree.register({ name: 'a.b.c' });
+    tree.register({ name: 'a.b' });
+
+    assert.deepEqual(queued.path, []);
+    assert.deepEqual(changes, []);
+
+    tree.register({ name: 'a' });
+
+    assert.deepEqual(changes, [['a', 'a.b', 'a.b.c']]);
+    assert.equal(queued.parent?.name, 'a.b');
+  });
+
+  it('rejects a url that is not a string', () => {
+    assert.throws(() => registry({ name: 'a', url: urlPattern('/a') }), {
+      message: "Invalid url in state 'a'",
+    });
+    // SAFETY: a null-prototype object is the case `instanceof Object` misses.
+    const bare = Object.create(null) as string;
+    assert.throws(() => registry({ name: 'a', url: bare }), {
+      message: "Invalid url in state 'a'",
+    });
+  });
+
+  it('rejects a relative path from an unknown base', () => {
+    assert.throws(() => registry().get('^', 'nope'), {
+      message: "Path '^' not valid for unknown state 'nope'",
+    });
+    assert.throws(() => registry().get('.a', { name: 'nope' }), {
+      message: "Path '.a' not valid for unknown state 'nope'",
+    });
+  });
+
+  it('names the state it cannot deregister as core does', () => {
+    assert.throws(() => registry().deregister('gone'), {
+      message: "Can't deregister state; not found: gone",
+    });
+    assert.throws(() => registry().deregister({}), {
+      message: "Can't deregister state; not found: [object Object]",
+    });
+  });
+
+  it('rejects future states until they are implemented', () => {
+    for (const name of ['a.**', '**'])
+      assert.throws(() => registry({ name: 'a' }, { name }), {
+        message: `Future state '${name}' is not supported yet`,
+      });
+  });
+
+  it('reads a null url as none', () => {
+    const tree = registry({ name: 'a', url: '/a' }, { name: 'a.b', url: null });
+
+    assert.equal(stateOf(tree, 'a.b').url, null);
+    assert.equal(stateOf(tree, 'a.b').navigable?.name, 'a');
+  });
+
+  it('lists a state named __proto__', () => {
+    // Core's plain states object drops it from get(); a null prototype keeps it.
+    assert.deepEqual(
+      registry({ name: '__proto__' })
+        .get()
+        .map(({ name }) => name),
+      ['', '__proto__'],
+    );
+  });
+
+  it('deregisters by state object', () => {
+    const tree = registry({ name: 'a' });
+
+    assert.deepEqual(
+      tree.deregister(stateOf(tree, 'a')).map(({ name }) => name),
+      ['a'],
+    );
+  });
+
+  it('inherits no falsy parent data', () => {
+    const tree = registry({ name: 'a', data: 0 }, { name: 'a.b', data: 1 });
+
+    assert.equal(tree.get('a.b')?.data, 1);
+  });
+
+  it('dispose drops the orphan queue', () => {
+    const tree = registry({ name: 'q.o' });
+    tree.dispose();
+
+    assert.doesNotThrow(() => tree.register({ name: 'q.o' }));
+  });
+
+  it('dispose drops listeners and every state', () => {
+    const tree = registry({ name: 'a' }, { name: 'a.b' }, { name: 'c' });
+    const changes: string[] = [];
+    tree.onStatesChanged((event) => changes.push(event));
+    tree.dispose();
+
+    assert.deepEqual(tree.get(), []);
+    assert.deepEqual(changes, []);
+  });
+
+  it('resolves names off its own states only', () => {
+    assert.equal(registry().get('constructor'), null);
+  });
+});

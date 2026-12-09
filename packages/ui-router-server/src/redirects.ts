@@ -12,6 +12,7 @@ import type { RawParams, UIRouter, UIRouterPlugin } from '@uirouter/core';
 
 import type { InexpressibleRoute } from './route-trie.ts';
 
+import { appendUrl, dottedParent, isPatternUrl } from './state-url.ts';
 import {
   assertRespellable,
   onOrigin,
@@ -251,30 +252,16 @@ export interface CompiledRoute {
 
 // Core's StateBuilder.parentName: the `parent`, else the dotted prefix.
 const parentName = (route: RouteDeclaration): string => {
-  const dot = route.name.lastIndexOf('.');
+  const dotted = dottedParent(route.name);
 
-  if (dot === -1) return route.parent ?? '';
+  if (dotted === undefined) return route.parent ?? '';
 
   if (route.parent)
     throw new Error(
       `Route '${route.name}': a route with 'parent' cannot have a '.' in its name`,
     );
 
-  return route.name.slice(0, dot);
-};
-
-// A url's path part and its search part, without the '?'.
-const splitSearch = (url: string): [path: string, search: string] => {
-  const index = url.indexOf('?');
-
-  return index < 0 ? [url, ''] : [url.slice(0, index), url.slice(index + 1)];
-};
-
-// A urlPattern() url is a frozen declaration object behind its string type.
-const isPatternUrl = (url: string | undefined): boolean => {
-  const value: unknown = url;
-
-  return value instanceof Object;
+  return dotted;
 };
 
 /**
@@ -318,23 +305,17 @@ const ownedParams = (
   return params;
 };
 
-// A leaf-first chain's full string pattern. As core's UrlMatcher.append:
-// paths join in order, search parts all apply.
+// A leaf-first chain's full string pattern, each url appended to its ancestors'.
 const composePattern = (chain: RouteDeclaration[]): string => {
-  let path = '';
-  const searches: string[] = [];
+  let pattern = '';
 
   for (let depth = chain.length - 1; depth >= 0; depth--) {
     const { url } = chain[depth];
 
-    if (!url || isPatternUrl(url)) continue;
-    const [own, search] = splitSearch(url);
-    path += own;
-
-    if (search) searches.push(search);
+    if (url && !isPatternUrl(url)) pattern = appendUrl(pattern, url);
   }
 
-  return searches.length ? `${path}?${searches.join('&')}` : path;
+  return pattern;
 };
 
 /**

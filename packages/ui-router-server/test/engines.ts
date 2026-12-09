@@ -7,6 +7,7 @@ import {
 } from '@uirouter/core';
 
 import { serverLocationPlugin } from '../src/location.ts';
+import { StateRegistry } from '../src/runtime-state-tree.ts';
 
 // The engine-parametrized differential harness (#2636): every engine runs the
 // same scenario, and its trace must equal the one recorded from @uirouter/core.
@@ -28,7 +29,7 @@ export interface EngineStateRef {
 export interface EngineState {
   name?: string;
   url?: string;
-  parent?: string;
+  parent?: string | EngineState;
   abstract?: boolean;
   params?: Record<string, { value?: string }>;
   data?: unknown;
@@ -120,13 +121,17 @@ export interface EngineRouter {
     readonly transition?: EngineTransition | null;
   };
   readonly stateRegistry: {
+    root(): { readonly name: string };
     register(state: EngineState): { readonly name: string };
     get(): EngineStateRef[];
-    get(name: string, base?: string): EngineStateRef | null;
-    deregister(name: string): readonly { readonly name: string }[];
+    get(state: string | EngineState, base?: string): EngineStateRef | null;
+    deregister(
+      state: string | EngineState,
+    ): readonly { readonly name: string }[];
     onStatesChanged(
       listener: (event: string, states: readonly EngineStateRef[]) => void,
-    ): void;
+    ): () => void;
+    dispose(): void;
   };
   readonly stateService: {
     go(
@@ -219,22 +224,16 @@ export interface EngineRouter {
  * `TransitionService`, `href` url building, `urlRules` url sync and matching.
  * `urlListen` and `urlRuleFunctions` are Milestone 2.
  */
-export type Capability =
-  | 'stateTree'
-  | 'transitions'
-  | 'href'
-  | 'urlRules'
-  | 'urlListen'
-  | 'urlRuleFunctions';
-
-export const CAPABILITIES: readonly Capability[] = [
+export const CAPABILITIES = [
   'stateTree',
   'transitions',
   'href',
   'urlRules',
   'urlListen',
   'urlRuleFunctions',
-];
+] as const;
+
+export type Capability = (typeof CAPABILITIES)[number];
 
 export interface RouterEngine {
   readonly name: string;
@@ -245,12 +244,13 @@ export interface RouterEngine {
    * render's. A partial engine implements only what its capabilities reach.
    */
   create(): EngineRouter;
-  readonly Rejection: abstract new (...args: never[]) => EngineRejection;
-  readonly RejectType: {
+  /** The failure classes {@link recordTrace} reads; an engine without `transitions` has none. */
+  readonly Rejection?: abstract new (...args: never[]) => EngineRejection;
+  readonly RejectType?: {
     readonly SUPERSEDED: number;
     readonly [type: number]: string;
   };
-  readonly TargetState: abstract new (...args: never[]) => EngineTargetState;
+  readonly TargetState?: abstract new (...args: never[]) => EngineTargetState;
 }
 
 export const oracle = {
@@ -268,8 +268,25 @@ export const oracle = {
   TargetState,
 } satisfies RouterEngine;
 
+const stateTree = (): Partial<EngineRouter> => {
+  const stateRegistry = new StateRegistry();
+
+  return {
+    stateRegistry: stateRegistry satisfies EngineRouter['stateRegistry'],
+    dispose: () => stateRegistry.dispose(),
+  };
+};
+
+/** The modular runtime's state tree (#2636 R1): `stateTree` cases only. */
+export const runtimeStateTree = {
+  name: 'runtime-state-tree',
+  capabilities: new Set<Capability>(['stateTree']),
+  // SAFETY: gate() skips every case that reaches past the state registry.
+  create: () => stateTree() as EngineRouter,
+} satisfies RouterEngine;
+
 /** Every engine under test; the oracle is the first. */
-export const ENGINES: readonly RouterEngine[] = [oracle];
+export const ENGINES: readonly RouterEngine[] = [oracle, runtimeStateTree];
 
 /** `it()` options that skip a case an engine lacks a capability for. */
 export const gate = (engine: RouterEngine, needs: readonly Capability[]) => {
@@ -332,6 +349,11 @@ export const recordTrace = (
     hooks = [...TRANSITION_HOOKS, ...STATE_HOOKS, 'onError'],
   }: RecorderOptions = {},
 ): TraceRecorder => {
+  const { Rejection, RejectType, TargetState } = engine;
+
+  if (!Rejection || !RejectType || !TargetState)
+    throw new Error(`${engine.name} can't record transitions`);
+
   const events: string[] = [];
   const ids = new Map<EngineTransition, number>();
   const pending = new Set<EngineTransition>();
@@ -353,19 +375,18 @@ export const recordTrace = (
     if (!failure) return 'none';
 
     const type =
-      failure.type === engine.RejectType.SUPERSEDED && failure.redirected
+      failure.type === RejectType.SUPERSEDED && failure.redirected
         ? 'REDIRECTED'
-        : engine.RejectType[failure.type];
+        : RejectType[failure.type];
 
     const { detail } = failure;
 
-    if (detail instanceof engine.TargetState)
+    if (detail instanceof TargetState)
       return `${type} ${detail.name()} ${JSON.stringify(detail.params())}`;
 
     if (detail instanceof Error) return `${type} ${detail.message}`;
 
-    if (detail instanceof engine.Rejection)
-      return `${type} (${describe(detail)})`;
+    if (detail instanceof Rejection) return `${type} (${describe(detail)})`;
 
     const superseding = [...ids.keys()].find((trans) => trans === detail);
 
@@ -428,7 +449,7 @@ export const recordTrace = (
       try {
         log(`${name} resolved ${stateName(await promise)}`);
       } catch (error) {
-        if (!(error instanceof engine.Rejection || error instanceof Error))
+        if (!(error instanceof Rejection || error instanceof Error))
           throw error;
 
         log(`${name} rejected ${describe(error)}`);
