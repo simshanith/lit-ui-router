@@ -10,7 +10,7 @@
  */
 
 // Drives a server router's url sync to a landed transition, since `start()` and `urlService.sync()` drop the promise.
-import { Rejection, RejectType } from '@uirouter/core';
+import { Param, Rejection, RejectType } from '@uirouter/core';
 import type {
   RawParams,
   StateRule,
@@ -119,6 +119,15 @@ const redirectSource = (transition: Transition): Transition | undefined => {
   return source;
 };
 
+/** Whether `next` heads to the state and params `transition` heads to. */
+const headsTo = (transition: Transition, next: Transition): boolean =>
+  transition.$to() === next.$to() &&
+  Param.equals(
+    transition.$to().parameters({ inherit: true }),
+    transition.params(),
+    next.params(),
+  );
+
 /** Lands a url-moving redirect core ignored because it ends on the state and params the router already stands on. */
 const landIgnoredRedirect = (
   router: UIRouter,
@@ -152,6 +161,29 @@ const landIgnoredRedirect = (
  * must re-run them calls `resetRouter` before each path, as
  * `lit-ui-router-ssr`'s `prerender` does.
  *
+ * It answers for the first transition its url sync starts and that
+ * transition's redirects, a lazy load retry included; a transition an app
+ * hook starts during the sync is not its own, nor is one started after the
+ * sync returns, such as by an async url rule handler or an `onInvalid`
+ * redirect. When core ignores that transition, or another supersedes it,
+ * because a transition started in the meantime heads to the same state and
+ * params, such as an earlier or later call's for the same path, that one
+ * answers instead, landing, failing or aborting. No other transition settles
+ * it: not one an earlier call left running past its timeout toward another
+ * path, nor one another caller starts toward another state or params. A
+ * transition that supersedes its own on the way elsewhere rejects it, once
+ * the superseded transition's running hook settles. That includes a
+ * `stateService.go()` an app hook calls without returning once the
+ * transition runs, so a hook that moves the router returns the target state
+ * instead. On a redirecting path, a later call answers an earlier one whose
+ * redirect it supersedes only if the later call's own redirect to the same
+ * target has started when the superseded redirect's running hook settles;
+ * otherwise the earlier call rejects. An abort of the transition that
+ * answers rejects it, such as another call's return to the state the router
+ * stands on. Concurrent calls share the router's url, so one that moves the
+ * url while another's lazy load runs may make that load's retry count as a
+ * redirect.
+ *
  * A failed transition still reaches `stateService.defaultErrorHandler`,
  * which logs it unless replaced.
  *
@@ -161,6 +193,8 @@ const landIgnoredRedirect = (
  * @returns the transition that landed
  * @throws an `Error` when no url rule matches `path` and the router declares no `otherwise`
  * @throws an `Error` whose `cause` is the transition's `Rejection` when it fails, a failed resolve's error in that rejection's `detail`
+ * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition heading elsewhere, other than its redirect, supersedes its own
+ * @throws an `Error` whose `cause` is the `ABORTED` `Rejection` when the transition that answers it is aborted
  * @throws an `Error` when nothing lands within {@link SettleOptions.timeout | `timeout`}
  * @throws an `Error` when url rules rewrite the url more than {@link SettleOptions.maxRewrites | `maxRewrites`} times
  * @throws an `Error` whose `cause` is what a url rule threw while syncing `path`
@@ -195,9 +229,19 @@ export const settle = (
   return new Promise<Transition>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
+    // The transitions that answer this call: the one its url sync started, any heading to the same state and params that core ignored or superseded it for, and their redirects.
+    const owned = new WeakSet<Transition>();
+    let starting = false;
+
+    // The transition in flight as each transition's onBefore hooks end, which core compares it against before ignoring it.
+    const inFlight = new WeakMap<Transition, Transition | null>();
+    // Each transition's redirect, by the transition it moved on from.
+    const redirects = new WeakMap<Transition, Transition>();
+
     const done = (): void => {
+      offCreate();
+      offInFlight();
       offLazyLoad();
-      offSuccess();
       offError();
       clearTimeout(timer);
     };
@@ -212,14 +256,78 @@ export const settle = (
       reject(reason);
     };
 
+    // Its promise settles every outcome, an abort included, which skips the onError hooks; a redirect or an ignore answers through another transition.
+    const own = (transition: Transition): void => {
+      owned.add(transition);
+      transition.promise.then(
+        () => land(transition),
+        () => {
+          const rejection = transition.error();
+
+          if (
+            rejection.type === RejectType.IGNORED ||
+            (rejection.type === RejectType.SUPERSEDED && rejection.redirected)
+          )
+            return;
+
+          // A transition that superseded it on the way to the same state and params answers it; core's history holds the last one started, empty once `resetRouter` clears it.
+          const latest: Transition | undefined =
+            globals.transitionHistory.peekTail();
+
+          if (
+            rejection.type === RejectType.SUPERSEDED &&
+            latest &&
+            headsTo(transition, latest)
+          )
+            return adopt(latest);
+
+          fail(new Error(rejection.message, { cause: rejection }));
+        },
+      );
+    };
+
+    // Owns a transition already in flight and every redirect it has made since.
+    const adopt = (transition: Transition): void => {
+      for (
+        let next: Transition | undefined = transition;
+        next;
+        next = redirects.get(next)
+      )
+        own(next);
+    };
+
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const offInFlight = transitionService.onBefore(
+      {},
+      (transition) => {
+        inFlight.set(transition, globals.transition);
+      },
+      // Just ahead of core's ignore hook at -9999, after any app onBefore hook that waits.
+      { priority: -9998 },
+    ) as () => void;
+
     // The url before core's lazyLoad hook runs, for each transition that hook may run on: this hook shares its criteria and runs just before its priority 0.
     const lazyLoading = new WeakMap<Transition, string>();
+
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const offCreate = transitionService.onCreate({}, (transition) => {
+      const from = transition.redirectedFrom();
+
+      if (from) redirects.set(from, transition);
+
+      // An app hook may start another transition during the sync; only the first is this call's.
+      if (starting) {
+        starting = false;
+        own(transition);
+      } else if (from && owned.has(from)) own(transition);
+    }) as () => void;
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offLazyLoad = transitionService.onBefore(
       { entering: (state) => !!state?.lazyLoad },
       (transition) => {
-        lazyLoading.set(transition, urlService.url());
+        if (owned.has(transition))
+          lazyLoading.set(transition, urlService.url());
       },
       { priority: Number.MIN_VALUE },
     ) as () => void;
@@ -245,37 +353,49 @@ export const settle = (
     };
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
-    const offSuccess = transitionService.onSuccess({}, land) as () => void;
-
-    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offError = transitionService.onError({}, (transition) => {
+      if (!owned.has(transition)) return;
+
       const rejection = transition.error();
 
-      if (rejection.type === RejectType.SUPERSEDED) {
-        if (rejection.redirected && isLazyLoadRetry(transition))
-          lazyLoadRetries.add(transition);
+      if (rejection.type === RejectType.SUPERSEDED && rejection.redirected) {
+        if (isLazyLoadRetry(transition)) lazyLoadRetries.add(transition);
 
         return;
       }
 
-      if (rejection.type === RejectType.IGNORED) {
-        // Ignored with nothing in flight: the router already stands where the url points.
-        if (!globals.transition && globals.successfulTransitions.size() > 0) {
-          const moved =
-            redirectSource(transition) !== undefined &&
-            transition.options().location !== false;
+      if (rejection.type !== RejectType.IGNORED) return;
 
-          land(
-            moved
-              ? landIgnoredRedirect(router, transition)
-              : globals.successfulTransitions.peekTail(),
-          );
-        }
+      const { entering, exiting } = transition.treeChanges();
 
-        return;
+      // Ignored as the same as the transition in flight, such as an earlier call's, that transition answers, its failure or abort included; a changed dynamic param enters and exits nothing.
+      if (
+        entering.length > 0 ||
+        exiting.length > 0 ||
+        Object.keys(transition.paramsChanged()).length > 0
+      ) {
+        // A transition started between the capture and core's ignore hook is the last one started.
+        const pending = [
+          inFlight.get(transition),
+          globals.transitionHistory.peekTail(),
+        ].find((candidate) => candidate && headsTo(transition, candidate));
+
+        if (pending) return adopt(pending);
+
+        // An app hook moved the transition in flight to one heading elsewhere.
+        return fail(new Error(rejection.message, { cause: rejection }));
       }
 
-      fail(new Error(rejection.message, { cause: rejection }));
+      // The router already stands where the url points; core aborts any transition in flight.
+      const moved =
+        redirectSource(transition) !== undefined &&
+        transition.options().location !== false;
+
+      land(
+        moved
+          ? landIgnoredRedirect(router, transition)
+          : globals.successfulTransitions.peekTail(),
+      );
     }) as () => void;
 
     if (timeout > 0 && timeout !== Infinity)
@@ -329,6 +449,7 @@ export const settle = (
     };
 
     try {
+      starting = true;
       start();
     } catch (error) {
       // Core throws a failing onCreate hook's error as the transition's `Rejection`; a url rule may throw anything.
@@ -340,6 +461,8 @@ export const settle = (
           { cause: error },
         ),
       );
+    } finally {
+      starting = false;
     }
   });
 };
