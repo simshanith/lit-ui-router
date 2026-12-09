@@ -257,9 +257,9 @@ export async function initCity(root, viewer, focus) {
   });
   var order = D.rows.filter(function (b) { return b.tier !== 'off'; })
     .map(function (b) { return b.n; }).sort(function (a, b) { return a - b; });
-  var IDLE = '<p class="hint">Hover or tap any mass to read its member: district, gate tier, '
-    + "authored source and the spec annex beside it. Each pin carries the member's number on sheet 7. "
-    + 'A tap pins the member and the link in the address bar carries the pin; tap it again or the ground to clear it.</p>';
+  var IDLE = '<p class="hint">Hover or tap any mass to inspect its member: district, gate tier, '
+    + "authored source, and spec annex. Each pin carries the member's sheet 7 number. "
+    + 'Tap to pin a member into the URL; tap it again or tap the ground to clear.</p>';
 
   // ---- the dress: every material recomputed from the page's tokens, in linear light ----
   var TOK = { paper: '--paper', paper2: '--paper-2', ink: '--ink', soft: '--ink-soft', faint: '--ink-faint',
