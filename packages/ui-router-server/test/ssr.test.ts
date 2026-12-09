@@ -84,6 +84,21 @@ const makeRouter = (otherwise = false): UIRouter => {
   return router;
 };
 
+const microtasks = async (hops: number): Promise<void> => {
+  for (let hop = 0; hop < hops; hop++) await Promise.resolve();
+};
+
+const slowState = (ms: number): StateDeclaration => ({
+  name: 'slow',
+  url: '/slow',
+  resolve: { title: () => later('slow', ms) },
+});
+
+const isRejection =
+  (type: RejectType) =>
+  (error: { cause?: unknown }): boolean =>
+    error.cause instanceof Rejection && error.cause.type === type;
+
 const hookCount = (router: UIRouter): number =>
   router.transitionService.getHooks('onCreate').length +
   router.transitionService.getHooks('onBefore').length +
@@ -383,6 +398,145 @@ describe('settle', () => {
     await other;
     assert.equal(router.globals.current.name, 'b');
     assert.equal(hookCount(router), hooks);
+  });
+
+  it('rejects a retry of a path whose timed-out transition was then aborted', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(40));
+    const hooks = hookCount(router);
+    await assert.rejects(settle(router, '/slow', { timeout: 10 }));
+    router.globals.transition?.abort();
+
+    await assert.rejects(
+      settle(router, '/slow'),
+      isRejection(RejectType.ABORTED),
+    );
+
+    assert.equal(hookCount(router), hooks);
+  });
+
+  it('rejects a path whose transition a rule leading back aborted while it still runs', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(40));
+    router.urlService.rules.when('/home-alias', () =>
+      router.stateService.target('home'),
+    );
+    await settle(router, '/');
+    const slow = router.stateService.go('slow');
+    await later(null, 1);
+    await settle(router, '/home-alias');
+    const hooks = hookCount(router);
+
+    await assert.rejects(
+      settle(router, '/slow'),
+      isRejection(RejectType.ABORTED),
+    );
+
+    await assert.rejects(slow, { type: RejectType.ABORTED });
+    assert.equal(router.globals.current.name, 'home');
+    assert.equal(hookCount(router), hooks);
+  });
+
+  for (let hops = 0; hops < 25; hops++)
+    for (const fails of [true, false])
+      it(`answers a second call for a path with the first’s transition, started ${hops} microtasks after that one ${fails ? 'fails' : 'lands'} its resolve`, async () => {
+        const router = makeRouter();
+        let finish!: () => void;
+
+        const title = new Promise<string>((resolve, reject) => {
+          finish = () =>
+            fails ? reject(new Error('late')) : resolve('pending');
+        });
+
+        router.stateRegistry.register({
+          name: 'pending',
+          url: '/pending',
+          resolve: { title: () => title },
+        });
+        const hooks = hookCount(router);
+        const first = settle(router, '/pending');
+        await later(null, 1);
+
+        finish();
+        await microtasks(hops);
+        const second = settle(router, '/pending', { timeout: 200 });
+
+        if (fails) {
+          await assert.rejects(first, isRejection(RejectType.ERROR));
+          await assert.rejects(second, isRejection(RejectType.ERROR));
+        } else assert.equal(await second, await first);
+        assert.equal(hookCount(router), hooks);
+      });
+
+  for (const hops of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
+    it(`lands both calls on one transition when two settle a redirecting path ${hops} microtasks apart`, async () => {
+      const router = makeRouter();
+      router.stateRegistry.register(slowState(10));
+      router.stateRegistry.register({
+        name: 'toSlow',
+        url: '/to-slow',
+        redirectTo: 'slow',
+      });
+      const hooks = hookCount(router);
+
+      const first = settle(router, '/to-slow');
+      await microtasks(hops);
+      const second = settle(router, '/to-slow', { timeout: 200 });
+
+      const landed = await first;
+      assert.equal(landed.to().name, 'slow');
+      assert.equal(await second, landed);
+      assert.equal(hookCount(router), hooks);
+    });
+
+  for (const timeout of [10_000, 0])
+    it(`rejects and removes its hooks when its own transition is aborted, waiting ${timeout || 'without a limit'}`, async () => {
+      const router = makeRouter();
+      router.stateRegistry.register(slowState(20));
+      const hooks = hookCount(router);
+
+      const settled = settle(router, '/slow', { timeout });
+      await later(null, 1);
+      router.globals.transition?.abort();
+
+      await assert.rejects(settled, isRejection(RejectType.ABORTED));
+      assert.equal(hookCount(router), hooks);
+    });
+
+  it('rejects when another call returns the router to where it stands, and lands that call', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(20));
+    router.urlService.rules.when('/home-alias', () =>
+      router.stateService.target('home'),
+    );
+    const home = await settle(router, '/');
+    const hooks = hookCount(router);
+
+    const slow = settle(router, '/slow', { timeout: 0 });
+    await later(null, 1);
+
+    assert.equal(await settle(router, '/home-alias'), home);
+    await assert.rejects(slow, isRejection(RejectType.ABORTED));
+    assert.equal(hookCount(router), hooks);
+  });
+
+  it('lands its own transition when an app hook starts another during the sync without returning it', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(10));
+    const asides: Promise<unknown>[] = [];
+
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const off = router.transitionService.onBefore({ to: 'slow' }, () => {
+      asides.push(router.stateService.go('b'));
+    }) as () => void;
+
+    const transition = await settle(router, '/slow');
+    off();
+
+    assert.equal(transition.to().name, 'slow');
+    assert.equal(router.globals.current.name, 'slow');
+    assert.equal(asides.length, 1);
+    await assert.rejects(Promise.all(asides), { type: RejectType.SUPERSEDED });
   });
 });
 

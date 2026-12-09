@@ -152,18 +152,22 @@ const landIgnoredRedirect = (
  * must re-run them calls `resetRouter` before each path, as
  * `lit-ui-router-ssr`'s `prerender` does.
  *
- * It answers for the transition its url sync starts and that transition's
- * redirects, a lazy load retry included. When core ignores that transition
- * because one already in flight heads to the same state and params, such as
- * an earlier call's for the same path, that one answers instead. No other
- * transition settles it: not one an earlier call left running past its
- * timeout toward another path, nor one another caller starts. A transition
- * that supersedes its own rather than redirecting it rejects it, once the
- * superseded transition's running hook settles. That includes a
- * `stateService.go()` an app hook calls without returning, so a hook that
- * moves the router returns the target state instead. Concurrent calls share
- * the router's url, so one that moves the url while another's lazy load
- * runs may make that load's retry count as a redirect.
+ * It answers for the first transition its url sync starts and that
+ * transition's redirects, a lazy load retry included; a transition an app
+ * hook starts during the sync is not its own. When core ignores that
+ * transition because the one in flight when it started heads to the same
+ * state and params, such as an earlier call's for the same path, that one
+ * answers instead, landing, failing or aborting. No other transition settles
+ * it: not one an earlier call left running past its timeout toward another
+ * path, nor one another caller starts. A transition that supersedes its own
+ * rather than redirecting it rejects it, once the superseded transition's
+ * running hook settles. That includes a `stateService.go()` an app hook
+ * calls without returning once the transition runs, so a hook that moves the
+ * router returns the target state instead. An abort of the transition that
+ * answers rejects it, such as another call's return to the state the router
+ * stands on. Concurrent calls share the router's url, so one that moves the
+ * url while another's lazy load runs may make that load's retry count as a
+ * redirect.
  *
  * A failed transition still reaches `stateService.defaultErrorHandler`,
  * which logs it unless replaced.
@@ -175,6 +179,7 @@ const landIgnoredRedirect = (
  * @throws an `Error` when no url rule matches `path` and the router declares no `otherwise`
  * @throws an `Error` whose `cause` is the transition's `Rejection` when it fails, a failed resolve's error in that rejection's `detail`
  * @throws an `Error` whose `cause` is the `SUPERSEDED` `Rejection` when a transition other than its redirect supersedes its own
+ * @throws an `Error` whose `cause` is the `ABORTED` `Rejection` when the transition that answers it is aborted
  * @throws an `Error` when nothing lands within {@link SettleOptions.timeout | `timeout`}
  * @throws an `Error` when url rules rewrite the url more than {@link SettleOptions.maxRewrites | `maxRewrites`} times
  * @throws an `Error` whose `cause` is what a url rule threw while syncing `path`
@@ -209,14 +214,18 @@ export const settle = (
   return new Promise<Transition>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
 
-    // The transitions this call started: its url sync's and their redirects.
+    // The transitions that answer this call: the one its url sync started, the one core ignored it for, and their redirects.
     const owned = new WeakSet<Transition>();
     let starting = false;
+
+    // The transition in flight when each transition was created, which core compares a new one against before ignoring it.
+    const inFlight = new WeakMap<Transition, Transition | null>();
+    // Each transition's redirect, by the transition it moved on from.
+    const redirects = new WeakMap<Transition, Transition>();
 
     const done = (): void => {
       offCreate();
       offLazyLoad();
-      offSuccess();
       offError();
       clearTimeout(timer);
     };
@@ -231,6 +240,35 @@ export const settle = (
       reject(reason);
     };
 
+    // Its promise settles every outcome, an abort included, which skips the onError hooks; a redirect or an ignore answers through another transition.
+    const own = (transition: Transition): void => {
+      owned.add(transition);
+      transition.promise.then(
+        () => land(transition),
+        () => {
+          const rejection = transition.error();
+
+          if (
+            rejection.type === RejectType.IGNORED ||
+            (rejection.type === RejectType.SUPERSEDED && rejection.redirected)
+          )
+            return;
+
+          fail(new Error(rejection.message, { cause: rejection }));
+        },
+      );
+    };
+
+    // Owns a transition already in flight and every redirect it has made since.
+    const adopt = (transition: Transition): void => {
+      for (
+        let next: Transition | undefined = transition;
+        next;
+        next = redirects.get(next)
+      )
+        own(next);
+    };
+
     // The url before core's lazyLoad hook runs, for each transition that hook may run on: this hook shares its criteria and runs just before its priority 0.
     const lazyLoading = new WeakMap<Transition, string>();
 
@@ -238,7 +276,15 @@ export const settle = (
     const offCreate = transitionService.onCreate({}, (transition) => {
       const from = transition.redirectedFrom();
 
-      if (starting || (from && owned.has(from))) owned.add(transition);
+      inFlight.set(transition, globals.transition);
+
+      if (from) redirects.set(from, transition);
+
+      // An app hook may start another transition during the sync; only the first is this call's.
+      if (starting) {
+        starting = false;
+        own(transition);
+      } else if (from && owned.has(from)) own(transition);
     }) as () => void;
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
@@ -272,11 +318,6 @@ export const settle = (
     };
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
-    const offSuccess = transitionService.onSuccess({}, (transition) => {
-      if (owned.has(transition)) land(transition);
-    }) as () => void;
-
-    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offError = transitionService.onError({}, (transition) => {
       if (!owned.has(transition)) return;
 
@@ -288,29 +329,25 @@ export const settle = (
         return;
       }
 
-      if (rejection.type === RejectType.IGNORED) {
-        const pending = globals.transition;
+      if (rejection.type !== RejectType.IGNORED) return;
 
-        // Ignored as the same as a transition still in flight, such as an earlier call's, that transition answers; core aborts the one in flight when it ignores a return to the current state.
-        if (pending && !pending._aborted) {
-          owned.add(pending);
+      const { entering, exiting } = transition.treeChanges();
 
-          return;
-        }
+      // Ignored as the same as the transition in flight when it was created, such as an earlier call's, that transition answers, its failure or abort included.
+      if (entering.length > 0 || exiting.length > 0)
+        // SAFETY: core ignores a transition that enters or exits a state only as the same as the one in flight.
+        return adopt(inFlight.get(transition)!);
 
-        // The router already stands where the url points.
-        const moved =
-          redirectSource(transition) !== undefined &&
-          transition.options().location !== false;
+      // The router already stands where the url points; core aborts any transition in flight.
+      const moved =
+        redirectSource(transition) !== undefined &&
+        transition.options().location !== false;
 
-        return land(
-          moved
-            ? landIgnoredRedirect(router, transition)
-            : globals.successfulTransitions.peekTail(),
-        );
-      }
-
-      fail(new Error(rejection.message, { cause: rejection }));
+      land(
+        moved
+          ? landIgnoredRedirect(router, transition)
+          : globals.successfulTransitions.peekTail(),
+      );
     }) as () => void;
 
     if (timeout > 0 && timeout !== Infinity)
