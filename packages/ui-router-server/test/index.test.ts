@@ -1677,6 +1677,7 @@ describe('simulate mounts whose core router throws', () => {
     const register = mock.method(StateRegistry.prototype, 'register', () => {
       throw new Error('boom');
     });
+
     t.after(() => register.mock.restore());
 
     const router = createServerRouter({
