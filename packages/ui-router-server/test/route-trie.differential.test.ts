@@ -95,12 +95,18 @@ const appProbes = [
   '/contacts/3/edit/extra',
   '/contacts/new',
   '/contacts/b%20ob',
+  '/contacts/100%',
+  '/contacts/%E0%A4%A/edit',
+  '/contacts/new%',
   '/mymessages',
   '/mymessages/compose',
   '/mymessages/inbox',
   '/mymessages/inbox/5',
   '/mymessages/inbox/5/extra',
+  '/mymessages/%/5',
+  '/mymessages/inbox/%G1',
   '/definitely-not-a-route',
+  '/definitely-not-a-route/%',
 ];
 
 const featureCases: DifferentialCase[] = [
@@ -385,6 +391,27 @@ const featureCases: DifferentialCase[] = [
     ],
     urls: ['/files/%zz', '/files/ok', '/n', '/n/7', '/n/8'],
   },
+  {
+    label: 'malformed percent-escapes',
+    routes: [
+      { name: 'code', url: '/promo/:code' },
+      { name: 'promo', url: '/promo/100%' },
+      { name: 'num', url: '/promo/{n:int}' },
+      { name: 'pct', url: '/v/:b%.json' },
+      { name: 'json', url: '/v/:a.json' },
+      { name: 'plain', url: '/v/:id' },
+    ],
+    urls: [
+      '/promo/100%',
+      '/promo/50%',
+      '/promo/%E0%A4%A',
+      '/promo/7%',
+      '/v/100%.json',
+      '/v/%G1.json',
+      '/v/100%',
+      '/v/ok.json',
+    ],
+  },
 ];
 
 // Every pattern of up to three pieces, probed with every url of up to four.
@@ -450,7 +477,10 @@ describe(`differential: route trie vs matchRoute (${allCases.length} route sets,
     const trie = compileRouteTrie(compiled);
 
     for (const url of appProbes) {
-      assert.deepStrictEqual(trie.match(url), matchRoute(compiled, url));
+      assert.deepStrictEqual(
+        settle(() => trie.match(url)),
+        settle(() => matchRoute(compiled, url)),
+      );
     }
   });
 });
