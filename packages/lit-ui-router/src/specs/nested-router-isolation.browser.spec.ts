@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { html, LitElement, render } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { consume, ContextProvider } from '@lit/context';
@@ -101,6 +101,12 @@ describe('nested router isolation in a browser', () => {
     return [outer, inner];
   };
 
+  // a link announces its target a task after it writes its href; the container may answer a task later
+  const settle = async (): Promise<void> => {
+    await tick();
+    await tick();
+  };
+
   afterEach(() => {
     document.body.innerHTML = '';
 
@@ -152,12 +158,16 @@ describe('nested router isolation in a browser', () => {
     outerRouterEl.append(outerView);
     document.body.append(outerRouterEl);
 
-    await tick(50);
+    const nestedConsumer = await vi.waitFor(() => {
+      const consumer =
+        outerView.querySelector<ParentViewConsumer>('#nested-consumer');
+
+      expect(consumer).not.toBeNull();
+
+      return consumer!;
+    });
 
     const aboveInner = outerView.querySelector('#above-inner-view')!;
-
-    const nestedConsumer =
-      outerView.querySelector<ParentViewConsumer>('#nested-consumer')!;
 
     await waitForUpdate(nestedConsumer);
 
@@ -165,10 +175,17 @@ describe('nested router isolation in a browser', () => {
     expect(nestedConsumer.parentView).toBeUndefined();
 
     const innerView = outerView.querySelector<UiView>('#inner-view')!;
-    const insideInner = innerView.querySelector('#inside-inner-view')!;
 
-    const innerConsumer =
-      innerView.querySelector<ParentViewConsumer>('#inner-consumer')!;
+    const innerConsumer = await vi.waitFor(() => {
+      const consumer =
+        innerView.querySelector<ParentViewConsumer>('#inner-consumer');
+
+      expect(consumer).not.toBeNull();
+
+      return consumer!;
+    });
+
+    const insideInner = innerView.querySelector('#inside-inner-view')!;
 
     await waitForUpdate(innerConsumer);
 
@@ -192,15 +209,17 @@ describe('nested router isolation in a browser', () => {
       </ui-router>`,
       root,
     );
-    await tick(30);
-
     const shadowLink = root.querySelector('test-isolation-shadow-link')!;
+    await waitForUpdate(shadowLink);
 
-    expect(
-      shadowLink
-        .shadowRoot!.querySelector('#shadow-sref')
-        ?.getAttribute('href'),
-    ).toBe('#/shared');
+    await expect
+      .poll(() =>
+        shadowLink
+          .shadowRoot!.querySelector('#shadow-sref')
+          ?.getAttribute('href'),
+      )
+      .toBe('#/shared');
+    await settle();
     expect(root.querySelector('#active')!.classList.contains('active')).toBe(
       false,
     );
@@ -222,14 +241,14 @@ describe('nested router isolation in a browser', () => {
       </ui-router>`,
       root,
     );
-    await tick(30);
-
     const slotHost = root.querySelector('test-isolation-slot-host')!;
+    await waitForUpdate(slotHost);
     const active = slotHost.shadowRoot!.querySelector('#active')!;
 
-    expect(root.querySelector('#slotted-sref')?.getAttribute('href')).toBe(
-      '#/shared',
-    );
+    await expect
+      .poll(() => root.querySelector('#slotted-sref')?.getAttribute('href'))
+      .toBe('#/shared');
+    await settle();
     expect(active.classList.contains('active')).toBe(false);
   });
 
@@ -247,13 +266,13 @@ describe('nested router isolation in a browser', () => {
       </ui-router>`,
       root,
     );
-    await tick(30);
-
     const slotHost = root.querySelector('test-isolation-slot-host')!;
+    await waitForUpdate(slotHost);
     const active = slotHost.shadowRoot!.querySelector('#active')!;
     const fallback = slotHost.shadowRoot!.querySelector('#fallback-sref')!;
 
-    expect(fallback.getAttribute('href')).toBe('#/shared');
+    await expect.poll(() => fallback.getAttribute('href')).toBe('#/shared');
+    await settle();
     expect(active.classList.contains('active')).toBe(false);
   });
 });
