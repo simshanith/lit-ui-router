@@ -131,6 +131,7 @@ export interface EngineRouter {
     onStatesChanged(
       listener: (event: string, states: readonly EngineStateRef[]) => void,
     ): () => void;
+    dispose(): void;
   };
   readonly stateService: {
     go(

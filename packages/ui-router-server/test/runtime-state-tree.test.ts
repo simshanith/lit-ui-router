@@ -92,6 +92,11 @@ describe('runtime StateRegistry', () => {
     assert.throws(() => registry({ name: 'a', url: urlPattern('/a') }), {
       message: "Invalid url in state 'a'",
     });
+    // SAFETY: a null-prototype object is the case `instanceof Object` misses.
+    const bare = Object.create(null) as string;
+    assert.throws(() => registry({ name: 'a', url: bare }), {
+      message: "Invalid url in state 'a'",
+    });
   });
 
   it('rejects a relative path from an unknown base', () => {
@@ -103,13 +108,37 @@ describe('runtime StateRegistry', () => {
     });
   });
 
-  it('names the state it cannot deregister', () => {
-    assert.throws(() => registry().deregister({ name: 'gone' }), {
+  it('names the state it cannot deregister as core does', () => {
+    assert.throws(() => registry().deregister('gone'), {
       message: "Can't deregister state; not found: gone",
     });
     assert.throws(() => registry().deregister({}), {
-      message: "Can't deregister state; not found: undefined",
+      message: "Can't deregister state; not found: [object Object]",
     });
+  });
+
+  it('rejects future states until they are implemented', () => {
+    for (const name of ['a.**', '**'])
+      assert.throws(() => registry({ name: 'a' }, { name }), {
+        message: `Future state '${name}' is not supported yet`,
+      });
+  });
+
+  it('reads a null url as none', () => {
+    const tree = registry({ name: 'a', url: '/a' }, { name: 'a.b', url: null });
+
+    assert.equal(stateOf(tree, 'a.b').url, null);
+    assert.equal(stateOf(tree, 'a.b').navigable?.name, 'a');
+  });
+
+  it('lists a state named __proto__', () => {
+    // Core's plain states object drops it from get(); a null prototype keeps it.
+    assert.deepEqual(
+      registry({ name: '__proto__' })
+        .get()
+        .map(({ name }) => name),
+      ['', '__proto__'],
+    );
   });
 
   it('deregisters by state object', () => {
@@ -125,6 +154,13 @@ describe('runtime StateRegistry', () => {
     const tree = registry({ name: 'a', data: 0 }, { name: 'a.b', data: 1 });
 
     assert.equal(tree.get('a.b')?.data, 1);
+  });
+
+  it('dispose drops the orphan queue', () => {
+    const tree = registry({ name: 'q.o' });
+    tree.dispose();
+
+    assert.doesNotThrow(() => tree.register({ name: 'q.o' }));
   });
 
   it('dispose drops listeners and every state', () => {

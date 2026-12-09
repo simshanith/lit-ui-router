@@ -3,7 +3,7 @@
  * runtime dependencies: the first piece of the modular runtime (#2636).
  * Registration queues a state until its parent is registered, as core's
  * `StateQueueManager`. Future states (`name.**`), decorators and url rules
- * are not implemented yet.
+ * are not implemented yet: registering a future state throws.
  *
  * @internal
  * @module
@@ -17,7 +17,7 @@ export interface StateDeclaration {
   /** The parent's name or declaration; a dotted name can't also have one. */
   parent?: string | StateDeclaration;
   /** Appended to the nearest ancestor url; a leading `^` makes it absolute. */
-  url?: string;
+  url?: string | null;
   abstract?: boolean;
   /** Inherited by descendants through the prototype chain. */
   data?: unknown;
@@ -65,7 +65,8 @@ const parentNameOf = (state: StateDeclaration, name: string): string => {
   const { parent } = state;
 
   if (dotted === undefined)
-    return (parent instanceof Object ? parent.name : parent) ?? '';
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a parent name or declaration
+    return (typeof parent === 'string' ? parent : parent?.name) ?? '';
 
   if (parent)
     throw new Error(
@@ -76,17 +77,25 @@ const parentNameOf = (state: StateDeclaration, name: string): string => {
 };
 
 const nameOf = (stateOrName: StateOrName): string | undefined =>
-  stateOrName instanceof Object ? stateOrName.name : stateOrName;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a name, or a declaration or state
+  typeof stateOrName === 'string' ? stateOrName : stateOrName.name;
 
 const isRelative = (name: string) =>
   name.startsWith('.') || name.startsWith('^');
 
+const isFutureState = (name: string) => name === '**' || name.endsWith('.**');
+
 /** A mutable state tree: core's `router.stateRegistry`. */
 export class StateRegistry {
-  readonly #states: Record<string, StateObject> = {};
+  // Null-prototype, as names like `__proto__` are keys; key order is core's.
+  // SAFETY: an empty object; only register and the constructor add states.
+  readonly #states = Object.create(null) as Record<
+    string,
+    StateObject | undefined
+  >;
   readonly #queue: StateObject[] = [];
   readonly #parents = new Map<StateObject, string>();
-  #listeners: StatesChangedListener[] = [];
+  readonly #listeners: StatesChangedListener[] = [];
   readonly #root: StateObject;
 
   constructor() {
@@ -107,7 +116,9 @@ export class StateRegistry {
   register(declaration: StateDeclaration): StateObject {
     const { name } = declaration;
 
-    if (name === undefined) throw new Error('State must have a valid name');
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core rejects a non-string name at runtime
+    if (typeof name !== 'string')
+      throw new Error('State must have a valid name');
 
     if (
       this.#lookup(name) ||
@@ -115,10 +126,18 @@ export class StateRegistry {
     )
       throw new Error(`State '${name}' is already defined`);
 
+    if (isFutureState(name))
+      throw new Error(`Future state '${name}' is not supported yet`);
+
     if (isPatternUrl(declaration.url))
       throw new Error(`Invalid url in state '${name}'`);
 
     const parent = parentNameOf(declaration, name);
+
+    // Core resolves a relative parent name without a base, which throws.
+    if (isRelative(parent))
+      throw new Error(`No reference point given for path '${parent}'`);
+
     const state = this.#create(declaration, name);
     this.#parents.set(state, parent);
     this.#queue.push(state);
@@ -136,10 +155,11 @@ export class StateRegistry {
 
     if (!state)
       throw new Error(
-        `Can't deregister state; not found: ${String(nameOf(stateOrName))}`,
+        // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the argument as given
+        `Can't deregister state; not found: ${String(stateOrName)}`,
       );
 
-    const all = Object.values(this.#states);
+    const all = this.#all();
     const removed = [state];
 
     for (let level = [state]; level.length > 0;) {
@@ -162,35 +182,49 @@ export class StateRegistry {
    * The registered declaration a name, declaration or state names, or null. A
    * name starting `.` or `^` resolves against `base`.
    */
-  get(stateOrName: StateOrName, base?: StateOrName): StateDeclaration | null;
   get(
-    ...args: [stateOrName?: StateOrName, base?: StateOrName]
+    stateOrName: StateOrName | null | undefined,
+    base?: StateOrName,
+  ): StateDeclaration | null;
+  get(
+    ...args: [stateOrName?: StateOrName | null, base?: StateOrName]
   ): StateDeclaration[] | StateDeclaration | null {
-    if (args.length === 0)
-      return Object.values(this.#states).map((state) => state.self);
+    if (args.length === 0) return this.#all().map((state) => state.self);
 
     return this.#find(...args)?.self ?? null;
   }
 
-  /** Listens for registrations and deregistrations; returns the unsubscribe. */
+  /**
+   * Listens for registrations and deregistrations; returns the unsubscribe,
+   * which removes this one subscription.
+   */
   onStatesChanged(listener: StatesChangedListener): () => void {
     this.#listeners.push(listener);
 
     return () => {
-      this.#listeners = this.#listeners.filter((each) => each !== listener);
+      const index = this.#listeners.indexOf(listener);
+
+      if (index >= 0) this.#listeners.splice(index, 1);
     };
   }
 
-  /** Drops the listeners, then every state, the root included. */
+  /** Drops the queue and the listeners, then every state, the root included. */
   dispose(): void {
-    this.#listeners = [];
+    this.#queue.length = 0;
+    this.#parents.clear();
+    this.#listeners.length = 0;
 
     for (const declaration of this.get())
       if (this.get(declaration)) this.deregister(declaration);
   }
 
   #lookup(name: string): StateObject | undefined {
-    return Object.hasOwn(this.#states, name) ? this.#states[name] : undefined;
+    return this.#states[name];
+  }
+
+  #all(): StateObject[] {
+    // SAFETY: deregister deletes keys, so every value is a state.
+    return Object.values(this.#states) as StateObject[];
   }
 
   #create(declaration: StateDeclaration, name: string): StateObject {
@@ -229,7 +263,8 @@ export class StateRegistry {
     state.path = parent ? [...parent.path, state] : [state];
     state.includes = { ...parent?.includes, [state.name]: true };
 
-    if (self.url !== undefined) {
+    // register rejects a url that is neither a string nor absent.
+    if (self.url != null) {
       state.url = self.url.startsWith('^')
         ? self.url.slice(1)
         : appendUrl((parent?.navigable ?? this.#root).url!, self.url);
@@ -254,15 +289,18 @@ export class StateRegistry {
   #notify(event: StatesChangedEvent, states: StateObject[]) {
     const declarations = states.map((state) => state.self);
 
-    for (const listener of this.#listeners) listener(event, declarations);
+    // Core's live-array forEach: a listener unsubscribed mid-dispatch is skipped.
+    this.#listeners.forEach((listener) => listener(event, declarations));
   }
 
   #find(
-    stateOrName: StateOrName | undefined,
+    stateOrName: StateOrName | null | undefined,
     base?: StateOrName,
   ): StateObject | undefined {
-    const byName = !(stateOrName instanceof Object);
-    let name = stateOrName instanceof Object ? stateOrName.name : stateOrName;
+    if (stateOrName == null) return undefined;
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a name, or a declaration or state
+    const byName = typeof stateOrName === 'string';
+    let name = nameOf(stateOrName);
 
     if (name === undefined) return undefined;
 

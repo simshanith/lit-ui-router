@@ -15,11 +15,9 @@ export const splitSearch = (url: string): [path: string, search: string] => {
 };
 
 /** Whether a url is a urlPattern() declaration: a frozen object behind its string type. */
-export const isPatternUrl = (url: string | undefined): boolean => {
-  const value: unknown = url;
-
-  return value instanceof Object;
-};
+export const isPatternUrl = (url: string | null | undefined): boolean =>
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a declared url is a string or a urlPattern() object
+  url != null && typeof url !== 'string';
 
 /** A parent's full pattern with a child's url appended: paths join, search parts all apply. */
 export const appendUrl = (base: string, url: string): string => {
