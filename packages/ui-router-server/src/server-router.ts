@@ -41,8 +41,8 @@ export interface MountConfig<
 > {
   /** The mount's state tree; dotted names nest, urls append (see {@link RouteDeclaration}). */
   routes: R;
-  /** when()-style pattern rules, evaluated before per-state redirectTo entries; `to` names a url-full, non-abstract state of `routes`. */
-  redirects?: RedirectRule<RedirectState<R[number]>>[];
+  /** when()-style pattern rules, evaluated before per-state redirectTo entries; `to` suggests the url-full, non-abstract states of `routes`. */
+  redirects?: RedirectRule<RedirectState<R[number]> | (string & {})>[];
   /**
    * 'matcher' (default): dependency-free pattern matching plus data
    * redirects. 'simulate': replay through a headless @uirouter/core router —
@@ -114,7 +114,7 @@ export interface MountConfig<
    */
   otherwise?: {
     /** Name of the declared, url-less, non-abstract state unknown paths verdict as. */
-    state: OtherwiseState<R[number]>;
+    state: OtherwiseState<R[number]> | (string & {});
   };
   /**
    * Idle headless routers a 'simulate' mount builds once @uirouter/core
@@ -393,7 +393,9 @@ export type RedirectState<Decls extends RouteDeclaration = RouteDeclaration> =
  * mount's `redirects` targets, names or {@link RedirectTarget}s, and
  * `Otherwise` its `otherwise` state; a
  * `redirectTo`, `to` or `state` widened to `string` passes, as do untyped
- * routes, and the construction checks catch those.
+ * routes, and the construction checks catch those. A rule whose `to` is
+ * widened to `string` widens the whole `redirects` array's `To`, so its
+ * sibling literal rules go unchecked too; `redirectTo` rows check one by one.
  */
 export type DeclaredTargets<
   Decls extends RouteDeclaration = RouteDeclaration,
@@ -449,7 +451,10 @@ export type DeclaredTargets<
             ? unknown
             : {
                 /** The `otherwise` state, when it names no url-less, non-abstract state of the mount. */
-                undeclaredOtherwiseState: Otherwise;
+                undeclaredOtherwiseState: Exclude<
+                  Otherwise,
+                  OtherwiseState<Decls>
+                >;
               }
         : unknown);
 

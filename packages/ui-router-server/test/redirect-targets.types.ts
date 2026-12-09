@@ -49,6 +49,12 @@ export const declaredOtherwise: Equal<
   { undeclaredOtherwiseState: 'home' }
 > = true;
 
+// Only the offending otherwise names are reported.
+export const declaredOtherwiseUnion: Equal<
+  DeclaredTargets<Route, never, 'home' | 'notFound'>,
+  { undeclaredOtherwiseState: 'home' }
+> = true;
+
 // A target widened to `string` passes; the construction checks own it.
 export const wideRule: Equal<DeclaredTargets<Route, string>, unknown> = true;
 
@@ -283,6 +289,54 @@ export const typedWithWideTargets = createServerRouter({
     },
   },
 });
+
+// A widened rule widens the array's targets, so its literal siblings go unchecked.
+export const typedWithWideSibling = createServerRouter({
+  mounts: {
+    '/': {
+      routes,
+      redirects: [
+        { pattern: '/a', to: anyState },
+        { pattern: '/b', to: 'hme' },
+      ],
+    },
+  },
+});
+
+// Rows check one by one: a widened row doesn't hide a misspelled one.
+const wideAndMisspelled = [
+  { name: 'home', url: '' },
+  { name: 'old', url: '/old', redirectTo: anyState },
+  { name: 'older', url: '/older', redirectTo: 'hme' },
+] as const;
+
+export const wideAndMisspelledRows: Equal<
+  DeclaredTargets<(typeof wideAndMisspelled)[number]>,
+  { undeclaredRedirectTargets: 'hme' }
+> = true;
+
+export const wrongBesideWideRow = createServerRouter({
+  mounts: {
+    // @ts-expect-error the misspelled row still fails beside a widened one
+    '/': { routes: wideAndMisspelled },
+  },
+});
+
+// MountConfig of typed routes takes bare rules and widened targets.
+export const typedMountWithBareRules: MountConfig<typeof routes> = {
+  routes,
+  redirects: bareRules,
+};
+
+export const typedMountWithWideOtherwise: MountConfig<typeof routes> = {
+  routes,
+  otherwise: { state: anyState },
+};
+
+export const typedMountRuleSuggestions: Equal<
+  NonNullable<MountConfig<typeof routes>['otherwise']>['state'],
+  'notFound' | (string & {})
+> = true;
 
 // routesFromStates keeps the states' literal names.
 const states = [

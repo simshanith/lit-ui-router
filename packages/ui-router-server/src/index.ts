@@ -19,8 +19,6 @@ import type {
   DeclaredTargets,
   ExclusiveMarkers,
   MountConfig,
-  OtherwiseState,
-  RedirectState,
   ServerRouter,
   SimulateLoader,
 } from './server-router.ts';
@@ -122,15 +120,8 @@ export function createServerRouter<
      */
     base?: string;
     mounts: {
-      [B in keyof M]: Omit<MountConfig<M[B]>, 'redirects' | 'otherwise'> & {
-        /** when()-style pattern rules; a literal `to` names a url-full, non-abstract state of `routes`. */
-        redirects?: RedirectRule<RedirectState<M[B][number]> | (string & {})>[];
-        /** The otherwise() projection; a literal `state` names a url-less, non-abstract state of `routes`. */
-        otherwise?: {
-          /** Name of the declared, url-less, non-abstract state unknown paths verdict as. */
-          state: OtherwiseState<M[B][number]> | (string & {});
-        };
-      } & DeclaredTargets<
+      [B in keyof M]: MountConfig<M[B]> &
+        DeclaredTargets<
           M[B][number],
           To[B & keyof To],
           Otherwise[B & keyof Otherwise]
