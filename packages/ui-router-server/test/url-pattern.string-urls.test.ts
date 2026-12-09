@@ -14,9 +14,6 @@ import { urlPattern } from '../src/url-pattern.ts';
 // How urlPattern() urls compare with UI-Router's string urls, as the README's
 // "Differences from string urls" states.
 
-const ANGULARJS_PATH_TYPE_ISSUE =
-  'https://github.com/simshanith/lit-ui-router/issues/2584';
-
 // A plain group and a regexp group in each syntax.
 const table = (): RouteDeclaration[] => [
   { name: 'stringPlain', url: '/sp/:v' },
@@ -63,10 +60,21 @@ const routerFor = ({ angularjs = false }: Options = {}): UIRouter => {
   return router;
 };
 
-const routesFor = ({ angularjs = false }: Options = {}) =>
+// The client router's own patched path type, handed to the server compiler.
+const angularjsTypes = () => ({
+  // SAFETY: core types its type registry's getter as any; 'path' is a built-in ParamType.
+  path: routerFor({ angularjs: true }).urlService.config.type(
+    'path',
+  ) as ParamType,
+});
+
+const routesFor = ({
+  angularjs = false,
+  types,
+}: Options & { types?: Record<string, ParamType> } = {}) =>
   compileRoutes(
     table(),
-    { strict: true, decodeParams: !angularjs },
+    { strict: true, decodeParams: !angularjs, types },
     { urlPattern: urlPatternCompiler },
   );
 
@@ -133,7 +141,7 @@ describe('urlPattern urls beside string urls', () => {
       }
   });
 
-  it("under @uirouter/angularjs, formatRoute writes '/' as %2F in both syntaxes", () => {
+  it("under @uirouter/angularjs without its path type, formatRoute writes '/' as %2F in both syntaxes", () => {
     const routes = routesFor({ angularjs: true });
 
     for (const name of names) {
@@ -146,23 +154,32 @@ describe('urlPattern urls beside string urls', () => {
     }
   });
 
-  it(
-    'under @uirouter/angularjs, formatRoute builds the href the client builds',
-    { todo: ANGULARJS_PATH_TYPE_ISSUE },
-    () => {
-      const router = routerFor({ angularjs: true });
-      const routes = routesFor({ angularjs: true });
+  it('under @uirouter/angularjs with its path type, formatRoute builds the href the client builds', () => {
+    const router = routerFor({ angularjs: true });
+    const routes = routesFor({ angularjs: true, types: angularjsTypes() });
 
-      for (const name of names) {
+    for (const name of names)
+      for (const v of values) {
         const route = routes.find((each) => each.name === name)!;
+        const where = `${name} ${JSON.stringify(v)}`;
         assert.equal(
-          formatRoute(route, { v: 'a/b~c' }),
-          router.stateService.href(name, { v: 'a/b~c' }),
-          name,
+          formatRoute(route, { v }),
+          router.stateService.href(name, { v }),
+          where,
         );
       }
-    },
-  );
+  });
+
+  it("under @uirouter/angularjs with its path type, matchRoute reads '~2F' and '~~' back", () => {
+    const routes = routesFor({ angularjs: true, types: angularjsTypes() });
+
+    for (const name of names)
+      assert.deepEqual(
+        matchRoute(routes, `${prefixes[name]}a~2Fb~~c`),
+        { state: name, params: { v: 'a/b~c' } },
+        name,
+      );
+  });
 
   it('honor a declared raw as core does, in path and query, in both syntaxes', () => {
     const rawConfig = new UIRouter().urlService.config;

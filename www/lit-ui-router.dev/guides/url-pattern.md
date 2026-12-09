@@ -144,7 +144,7 @@ The differences to account for when choosing or migrating to `urlPattern()` are:
 - **Canonical paths and dot segments:** `URLPattern` normalizes paths before matching, so `urlPattern()` rejects non-canonical paths (dot segments, unencoded characters) at match time, and formatting a param value of `.` or `..` returns `null`.
 - **Backslashes:** `urlPattern()` throws for a literal `\` in a pattern and never matches a path containing a raw `\`. A param value containing `\` formats as `%5C`, which matches on both native engines and the polyfill.
 - **Plugin order:** `urlPatternPlugin` must be applied before any `urlPattern()` state registers, on the server as well as in the browser.
-- **`@uirouter/angularjs` path encoding:** `@uirouter/angularjs` replaces the path type so `/` writes as `~2F` and `~` as `~~` on the client, while the server's `formatRoute()` still writes `%2F` and `~`.
+- **`@uirouter/angularjs` path encoding:** `@uirouter/angularjs` replaces the path type so `/` writes as `~2F` and `~` as `~~` on the client, while the server's `formatRoute()` writes `%2F` and `~` until its url config's `types` takes the same `path` type (see [differences from string URLs](/packages/ui-router-server#differences-from-string-urls)).
 
 ## Runtime floor and polyfill
 

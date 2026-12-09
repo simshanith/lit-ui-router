@@ -1614,6 +1614,16 @@ describe('routeTrie mounts', () => {
     );
   });
 
+  it('rejects config.types on a simulate mount', () => {
+    assert.throws(
+      () => build({ ...appMount('simulate'), config: { types: {} } }),
+      {
+        message:
+          "Mount '/app': config.types needs the 'matcher' strategy; a 'simulate' mount's core router registers no custom param types",
+      },
+    );
+  });
+
   it('prefixes the mount to whatever a custom index throws', () => {
     const cause = 'not an Error';
 
