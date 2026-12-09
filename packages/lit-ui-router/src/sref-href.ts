@@ -141,7 +141,7 @@ export class SrefHrefDirective extends AsyncDirective {
     // the href is not the target: a url-less state has none, and non-url
     // params change the target without changing it
     if (targetChanged && this.element) {
-      this.element.dispatchEvent(uiSrefTargetEvent(targetState));
+      this.element.dispatchEvent(uiSrefTargetEvent(targetState, this.uiRouter));
     }
 
     return this.href ?? nothing;
@@ -211,7 +211,7 @@ export class SrefHrefDirective extends AsyncDirective {
     this.uiRouter = router;
     this._unsubscribeRouter = unsubscribe;
     this._seekedRouter = true;
-    this.parentView = UiView.seekParentView(element);
+    this.parentView = UiView.seekParentView(element, router);
     this.base.view = this.parentView;
     // SAFETY: a 'click' event is a MouseEvent
     element.addEventListener('click', this.onClick as EventListener);

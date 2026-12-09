@@ -188,7 +188,7 @@ export abstract class SrefStatusDirective<
       this._deregister.push(unsubscribe);
     }
 
-    this.parentView = UiView.seekParentView(element);
+    this.parentView = UiView.seekParentView(element, router);
     this.targets.connect(this.parentView, element, this.onViewKnown);
     this.targets.attach(this.uiRouter);
     this.targets.setExplicit();
@@ -269,8 +269,9 @@ export abstract class SrefStatusDirective<
 
   /** @internal */
   onUiSrefTargetEvent = (event: UiSrefTargetEvent): void => {
-    this.targets.onLink(event);
-    this.refresh();
+    if (this.targets.onLink(event)) {
+      this.refresh();
+    }
   };
 
   /** @internal */

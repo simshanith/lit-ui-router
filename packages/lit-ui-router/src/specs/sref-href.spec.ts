@@ -235,14 +235,16 @@ describe('srefHref directive', () => {
         html`<a href=${srefHref('users.detail', { userId })}>User</a>`;
 
       const targets: unknown[] = [];
+      const wrapper = await mount(html``);
       // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
-      container.addEventListener(UI_SREF_TARGET_EVENT, ((
+      wrapper.addEventListener(UI_SREF_TARGET_EVENT, ((
         event: UiSrefTargetEvent,
       ) => {
         targets.push(event.detail.targetState.params().userId);
       }) as EventListener);
 
-      const wrapper = await mount(link(1));
+      render(link(1), wrapper);
+      await tick(20);
       expect(targets).toEqual([1]);
 
       render(link(1), wrapper);
