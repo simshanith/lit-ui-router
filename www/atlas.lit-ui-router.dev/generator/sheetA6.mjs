@@ -35,7 +35,7 @@ const RULES = [
   { wrong: 'dash drawn as a hidden edge', right: 'dash as a kind of line: a phantom field', src: ['docs/ISOMETRIC.md', 'It never marks a hidden edge.'], guard: null, status: 'no guard' },
   { wrong: 'accent on five elements', right: 'accent on two, its meaning in the key', src: ['docs/ISOMETRIC.md', 'two elements a plate at most'], guard: null, status: 'no guard' },
   { wrong: 'a title box inside the drawing', right: 'the title in the chrome, the drawing bare', src: ['docs/ISOMETRIC.md', 'the drawing does not say it again in a title box.'], guard: null, status: 'no guard' },
-  { wrong: 'a count written by hand', right: 'a count read from the plate, held by a throw', src: ['docs/COPY.md', 'A hand-written count is a claim the build does not check.'],
+  { wrong: 'a count written by hand', right: 'a count read from the plate, held by a throw', src: ['docs/COPY.md', "derived from the plate's census expressions or guarded by a throw"],
     guard: `per-sheet throws, as TALLEST in ${holds('sheet3b.mjs', 'if (TALLEST.id !==')}`, status: 'the build throws' },
 ];
 for (const [i, r] of RULES.entries()) {

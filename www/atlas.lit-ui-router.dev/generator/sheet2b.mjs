@@ -66,7 +66,7 @@ if (OXC_ALSO.some((r) => r.range !== OXC.range)) throw new Error('sheet2b: anoth
 const NO_ROUTER = T.deps === 2 ? 'neither of the two shipped dependencies is a router' : `none of the ${T.deps} shipped dependencies is a router`;
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const Cap = (w) => w[0].toUpperCase() + w.slice(1);
-const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
+const listOf = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`);
 // the two-tie paragraph names ssr, lit-ui-router-effect, lit-ui-router-signals, lit-ui-router-mobx and the registry, in that order of telling
 if (TWO_TIES.map(([k]) => k).sort().join() !== 'lit-ui-router-effect,lit-ui-router-mobx,lit-ui-router-signals,lit-ui-router-ssr,ui-router-registry')
   throw new Error(`sheet2b: the notes name ssr, lit-ui-router-effect, lit-ui-router-signals, lit-ui-router-mobx and ui-router-registry as the nodes that tie two siblings or more, but the bench has [${TWO_TIES.map(([k]) => k)}]`);

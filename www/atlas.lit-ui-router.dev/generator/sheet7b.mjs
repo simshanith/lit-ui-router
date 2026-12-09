@@ -178,7 +178,7 @@ const DATED = RSTEP.filter((v) => v !== null).length;
 const atStep = (st) => M.filter((r) => r[10] === st).map((r) => r[1]);
 const codes = (ns) => ns.map((nm) => `<code>${nm}</code>`).join(ns.length === 2 ? ' and ' : ', ');
 // the same list as plain text, for the aria-label an attribute cannot mark up
-const names = (ns) => ns.join(ns.length === 2 ? ' and ' : ', ');
+const names = (ns) => (ns.length < 3 ? ns.join(' and ') : `${ns.slice(0, -1).join(', ')}, and ${ns.at(-1)}`);
 const TOOLN = M.filter((r) => r[2] === 'tool').length;
 const TOOLRUST = M.filter((r) => r[2] === 'tool' && r[10]).length;
 // the deepest-rusted plants that are still worked: rust and steam disagreeing
