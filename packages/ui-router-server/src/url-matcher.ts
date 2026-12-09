@@ -463,8 +463,12 @@ export const compileParam = (
   return param;
 };
 
-/** The typed value for a decoded input, or the static default when absent (core's Param.value). */
-const paramValue = (param: CompiledParam, input: unknown): unknown => {
+/**
+ * The typed value for a decoded input, or the static default when absent (core's Param.value).
+ *
+ * @internal
+ */
+export const paramValue = (param: CompiledParam, input: unknown): unknown => {
   for (const { from, to } of param.replace) {
     if (from === input) {
       input = to;
