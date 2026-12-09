@@ -13,9 +13,10 @@
  * boundary can hold.
  */
 
-import type { RouteDeclaration } from './redirects.ts';
+import type { RedirectRule, RouteDeclaration } from './redirects.ts';
 import { createRouter } from './server-router.ts';
 import type {
+  DeclaredTargets,
   ExclusiveMarkers,
   MountConfig,
   ServerRouter,
@@ -37,10 +38,13 @@ export { routeTrie } from './route-trie.ts';
 export { diagnoseMounts, mergeSearch } from './server-router.ts';
 
 export type {
+  DeclaredTargets,
   ExclusiveMarkers,
   MountConfig,
   MountDiagnostic,
   MountDiagnosticKind,
+  OtherwiseState,
+  RedirectState,
   ResponseState,
   ServerRouter,
   ServerRouterDeclarations,
@@ -76,7 +80,10 @@ export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
  *
  * The router's `Decls` is the union of every mount's route declarations:
  * typed when each `routes` array is `as const`, {@link RouteDeclaration}
- * otherwise.
+ * otherwise. Typed routes also check each mount's literal redirect and
+ * `otherwise` targets (see {@link DeclaredTargets}); a target widened to
+ * `string`, or any target of untyped routes, is left to the construction
+ * checks.
  *
  * A 'simulate' mount needs the `simulate` loader:
  *
@@ -101,6 +108,8 @@ export function createServerRouter<
     string,
     readonly RouteDeclaration[]
   >,
+  To extends Record<string, unknown> = Record<never, never>,
+  Otherwise extends Record<string, unknown> = Record<never, never>,
 >(
   config: {
     /**
@@ -110,7 +119,30 @@ export function createServerRouter<
      * the base and the router reports it as `router.base`.
      */
     base?: string;
-    mounts: { [B in keyof M]: MountConfig<M[B]> };
+    mounts: {
+      [B in keyof M]: MountConfig<M[B]> &
+        DeclaredTargets<
+          M[B][number],
+          To[B & keyof To],
+          Otherwise[B & keyof Otherwise]
+        >;
+    } & {
+      [B in keyof To]: {
+        /** Infers the mount's literal rule targets. */
+        redirects?: readonly (RedirectRule & {
+          /** Infers the rule's literal target. */
+          to: To[B];
+        })[];
+      };
+    } & {
+      [B in keyof Otherwise]: {
+        /** Infers the mount's literal otherwise state. */
+        otherwise?: {
+          /** Infers the mount's literal otherwise state. */
+          state: Otherwise[B] & string;
+        };
+      };
+    };
     /**
      * Imports the 'simulate' strategy for 'simulate' mounts:
      * `() => import('ui-router-server/strategies/simulate')`, called once at

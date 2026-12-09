@@ -397,7 +397,12 @@ router.urlService.rules.otherwise({ state: 'notFound' });
 
 Each route keeps only the fields a mount reads (`name`, `parent`, `url`,
 `abstract`, `params`, `redirectTo`, `redirectStatusCode`, `delegate`,
-`response`), and literal names still type the router. `otherwise` and the url
+`response`), and literal names still type the router and check the mount's
+targets: a literal `redirectTo` or `redirects` rule `to` must name a url-full,
+non-abstract state of the mount, and a literal `otherwise` state a url-less,
+non-abstract one, or the mount fails to compile. A target widened to `string`,
+as in a hoisted mount, and every target of untyped routes are left to the
+construction checks. `otherwise` and the url
 config stay on the mount, since they belong to the router, not a state. A
 state a mount would get wrong throws at the call: a function or `TargetState`
 `redirectTo`, which only the client can run.

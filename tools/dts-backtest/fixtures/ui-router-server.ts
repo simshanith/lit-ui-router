@@ -7,10 +7,13 @@ import {
   mergeSearch,
   routesFromStates,
   routeTrie,
+  type DeclaredTargets,
   type ExclusiveMarkers,
   type MountConfig,
   type MountDiagnostic,
   type MountDiagnosticKind,
+  type OtherwiseState,
+  type RedirectState,
   type RedirectRule,
   type ResponseState,
   type RouteDeclaration,
@@ -885,6 +888,70 @@ export const bothMarkers = createServerRouter({
 });
 
 export const exclusive: ExclusiveMarkers<BadgeRoute> = {};
+
+// Typed targets: redirects and otherwise name states of their own mount.
+const targetRoutes = [
+  { name: 'home', url: '' },
+  { name: 'old', url: '/old', redirectTo: { state: 'home' } },
+  { name: 'notFound' },
+] as const;
+
+export const typedTargets = createServerRouter({
+  mounts: {
+    '/': {
+      routes: targetRoutes,
+      redirects: [{ pattern: '/start', to: 'home' }],
+      otherwise: { state: 'notFound' },
+    },
+  },
+});
+
+export const otherwiseName: OtherwiseState<(typeof targetRoutes)[number]> =
+  'notFound';
+
+export const redirectName: RedirectState<(typeof targetRoutes)[number]> = 'old';
+
+export const declaredTargets: DeclaredTargets<
+  (typeof targetRoutes)[number],
+  'home',
+  'notFound'
+> = {};
+
+const hoistedTargets = {
+  '/': {
+    routes: [...targetRoutes],
+    redirects: [{ pattern: '/start', to: 'home' }],
+    otherwise: { state: 'notFound' },
+  },
+} satisfies Record<string, MountConfig>;
+
+export const hoistedRouter = createServerRouter({ mounts: hoistedTargets });
+
+export const wrongRule = createServerRouter({
+  mounts: {
+    // @ts-expect-error a rule targets a state of its own mount
+    '/': { routes: targetRoutes, redirects: [{ pattern: '/s', to: 'hme' }] },
+  },
+});
+
+export const wrongOtherwise = createServerRouter({
+  mounts: {
+    // @ts-expect-error otherwise names a url-less state
+    '/': { routes: targetRoutes, otherwise: { state: 'home' } },
+  },
+});
+
+const misspelledRoutes = [
+  { name: 'home', url: '' },
+  { name: 'old', url: '/old', redirectTo: 'hme' },
+] as const;
+
+export const wrongRedirectTo = createServerRouter({
+  mounts: {
+    // @ts-expect-error redirectTo names a state the mount declares
+    '/': { routes: misspelledRoutes },
+  },
+});
 
 const serveBadge: ServeResponse<[{ QUEUE: string }]> = (
   verdict,
