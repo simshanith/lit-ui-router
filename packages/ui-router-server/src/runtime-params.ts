@@ -94,7 +94,8 @@ const equalObjects = (left: object, right: object): boolean => {
       Array.isArray(left) &&
       Array.isArray(right) &&
       left.length === right.length &&
-      left.every((each, index) => deepEquals(each, right[index]))
+      // Indexed, not every(): core compares holes as undefined.
+      Array.from(left).every((each, index) => deepEquals(each, right[index]))
     );
 
   if (left instanceof Date || right instanceof Date)
@@ -105,8 +106,11 @@ const equalObjects = (left: object, right: object): boolean => {
     );
 
   if (left instanceof RegExp || right instanceof RegExp)
-    // oxlint-disable-next-line typescript/no-base-to-string -- core compares a regexp with the other object's toString
-    return String(left) === String(right);
+    return (
+      left instanceof RegExp &&
+      right instanceof RegExp &&
+      String(left) === String(right)
+    );
 
   return equalKeys(left, right);
 };
