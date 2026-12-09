@@ -2,6 +2,31 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.13.0 (2026-12-09)
+
+<!-- notes-through: 51d71ff95162606f7fc99e9065ced2d181e3317a -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.12.0 to ^0.13.0.
+
+### Features
+
+* **lit-ui-router-ssr:** narrow the ui-router-server peer to ^0.13.0 ([#2658](https://github.com/simshanith/lit-ui-router/issues/2658)) ([51d71ff](https://github.com/simshanith/lit-ui-router/commit/51d71ff95162606f7fc99e9065ced2d181e3317a))
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **lit-ui-router:** clear a served aria-current that srefAriaCurrent no longer applies on boot ([#2604](https://github.com/simshanith/lit-ui-router/pull/2604))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.13.0/) · [Diff from 0.12.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.12.0...0.13.0/)
+
 ## 0.12.0 (2026-12-06)
 
 <!-- notes-through: f0f92648223eaa6fa697b6e54026d34e7621912d -->
