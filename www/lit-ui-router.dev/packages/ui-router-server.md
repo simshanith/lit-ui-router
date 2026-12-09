@@ -483,7 +483,8 @@ a path a more specific route matches cleanly is never decoded by a less
 specific one, and a path no route matches gets `otherwise` or `notFound` as
 usual. `resolve` reads the pathname alone, so a malformed declared search
 param leaves the plain shell; [`settle`](#settling-a-server-router) rejects
-it with an error named `MalformedUrlError`, the `URIError` its `cause`.
+it with an error named `MalformedUrlError`, the `URIError` its `cause`, which
+`isMalformedUrlError` tells apart from other rejections.
 
 A mount's `malformedUrl`, beside `otherwise`, answers with another verdict,
 written as data without its `mount`:
@@ -505,10 +506,14 @@ const router = createServerRouter({
 `{ kind: 'notFound' }` reaches `serveNotFound`, and
 `{ kind: 'redirect', location, status }` sends the request to `location`,
 `status` 302 unless set. `location` is a site path without the `base`, like
-every verdict location, which the adapters add; a full url is answered as
-written. `prerender` rejects a listed path its route cannot decode with a
-`MalformedUrlError` whatever `malformedUrl` says, so a build never writes a
-page for one.
+every verdict location, which the adapters add. Unlike a mount key, it leaves
+the base out: under base `/docs`, `/app/help` sends the request to
+`/docs/app/help`, and `/docs/app/help` would send it to `/docs/docs/app/help`.
+A full url keeps its origin and path as written. The adapters merge the
+request's search into the location either way, so an off-site location
+receives the request's query too. `prerender` rejects a listed path its route
+cannot decode with an error named `MalformedUrlError` whatever `malformedUrl`
+says, so a build never writes a page for one.
 
 ## Adapters
 
@@ -1213,7 +1218,8 @@ for (const path of ['/', '/sheet/7B']) {
 ```
 
 It rejects rather than hangs: on a url no rule matches, on a url its route
-cannot decode (a `MalformedUrlError` naming the url, the `URIError` its `cause`; a
+cannot decode (an error named `MalformedUrlError` whose message gives the url,
+the `URIError` its `cause`, which `isMalformedUrlError` detects; a
 [malformed url](#malformed-urls) verdict warns a host of a malformed path
 before it renders, but only this rejection reports a malformed declared search
 param), on a failed transition, and past its

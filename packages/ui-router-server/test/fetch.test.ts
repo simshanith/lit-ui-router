@@ -284,6 +284,7 @@ describe('createFetchHandler', () => {
         mounts: {
           '/docs/app': {
             routes: [{ name: 'contact', url: '/c/:id' }],
+            // Base-free, unlike the mount key: '/docs/app/help' would give '/docs/docs/app/help'.
             malformedUrl: { kind: 'redirect', location: '/app/help' },
           },
         },

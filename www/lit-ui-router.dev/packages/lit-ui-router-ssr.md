@@ -238,7 +238,7 @@ router, decides the response and writes the document around the markup:
 ```ts
 import { redirectedTo, renderToString, settle } from 'lit-ui-router-ssr';
 
-// `router` serves the mount at /releases; `subpath` is the request's path within it.
+// `router` serves the mount at /releases; `subpath` is the request's url within it, query included.
 const redirect = redirectedTo(router, await settle(router, subpath));
 
 if (redirect)
@@ -264,12 +264,12 @@ and, under `dehydrate`, the resolves left to re-run on the client.
 
 Ask for the verdict before the render, and catch `settle`'s rejection too. A
 path its route cannot decode, such as `/contacts/100%`, verdicts as the shell at 400. The verdict reads the pathname alone, so a malformed escape in a declared
-search param, such as `/inbox?page=100%`, shows only when `settle` rejects with
-an error named `MalformedUrlError`. The host serves the unrendered shell at 400 for
-either:
+search param, such as `/inbox?page=100%`, shows only when `settle` rejects, and
+`isMalformedUrlError` tells that rejection apart. The host serves the unrendered
+shell at 400 for either:
 
 ```ts
-import { renderToString, settle } from 'lit-ui-router-ssr';
+import { isMalformedUrlError, renderToString, settle } from 'lit-ui-router-ssr';
 
 const badRequest = () =>
   new Response(shell(''), {
@@ -285,8 +285,7 @@ if (verdict.kind === 'shell' && verdict.status === 400) return badRequest();
 try {
   await settle(router, subpath);
 } catch (error) {
-  if (error instanceof Error && error.name === 'MalformedUrlError')
-    return badRequest();
+  if (isMalformedUrlError(error)) return badRequest();
 
   throw error;
 }
