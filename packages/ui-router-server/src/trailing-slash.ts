@@ -6,6 +6,7 @@
  */
 
 import type { ServerRouter } from './server-router.ts';
+import { splitUrl } from './url-parts.ts';
 
 /**
  * How one kind of state spells the trailing slash of its url: `'always'`
@@ -60,9 +61,8 @@ export const isRespelling = (
  */
 export const respell = (url: string, slash: TrailingSlash): string => {
   if (slash === 'as-requested') return url;
-  const end = url.search(/[?#]/);
-  const path = end === -1 ? url : url.slice(0, end);
-  const rest = end === -1 ? '' : url.slice(end);
+  const { path, search, hash } = splitUrl(url);
+  const rest = search + hash;
 
   if (slash === 'always') return path.endsWith('/') ? url : `${path}/${rest}`;
 

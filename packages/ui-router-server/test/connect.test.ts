@@ -97,6 +97,22 @@ describe('createConnectMiddleware', () => {
     assert.equal(h.nextArgs.length, 0);
   });
 
+  it('keeps a request fragment out of the merged search', async () => {
+    const mw = createConnectMiddleware(
+      routerOf({
+        kind: 'redirect',
+        mount: '/app',
+        location: '/app/home',
+        status: 302,
+      }),
+    );
+
+    const h = harness({ url: '/app/old?a=1#frag' });
+    mw(h.req, h.res, h.next);
+    await h.done;
+    assert.deepEqual(h.writeHead[0].rest, [{ Location: '/app/home?a=1' }]);
+  });
+
   it('does not double-append search when the redirect target carries its own query', async () => {
     const mw = createConnectMiddleware(
       routerOf({

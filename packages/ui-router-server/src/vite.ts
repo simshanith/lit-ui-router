@@ -25,6 +25,7 @@ import { drainOutput } from '#node-output';
 import {
   checkUndeclaredBase,
   normalizeBase,
+  pathOf,
   stripBase,
   withBase,
 } from './base-path.ts';
@@ -39,7 +40,7 @@ import type {
 import type { ServerRouter, Verdict } from './server-router.ts';
 import type { FileWriter, PrerenderResult } from './prerender.ts';
 import type { PrerenderJob } from './prerender-thread.ts';
-import { fileFor, subpathIn } from './site-paths.ts';
+import { fileFor, pageSubpath } from './site-paths.ts';
 
 /** The sliver of Vite's dev/preview server the plugin uses: the Connect stack. */
 export interface ViteMiddlewareServer {
@@ -283,12 +284,12 @@ const previewShell =
     verdict: ShellVerdict,
   ): void => {
     const url = stripBase(base, req.url ?? '/') ?? '/';
-    const pathname = url.replace(/[?#].*$/, '');
+    const pathname = pathOf(url);
 
     // A status'd shell other than a 404, such as a malformed url's 400, has no page of its own.
     const file =
       verdict.status === undefined
-        ? fileFor(subpathIn(mount, pathname))
+        ? fileFor(pageSubpath(mount, pathname))
         : verdict.status === 404
           ? NOT_FOUND_FILE
           : undefined;

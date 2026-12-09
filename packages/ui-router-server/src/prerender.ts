@@ -29,7 +29,7 @@ import type {
   Verdict,
 } from './index.ts';
 import { redirectsFileBody } from './redirect-pages.ts';
-import { fileFor, fileName, rulePath, subpathIn } from './site-paths.ts';
+import { fileFor, fileName, pageSubpath, rulePath } from './site-paths.ts';
 import { mountPolicyOf, slashOf } from './trailing-slash.ts';
 import type { TrailingSlash } from './trailing-slash.ts';
 
@@ -616,7 +616,7 @@ export async function prerender(
     path: string,
     listed: string,
   ): Promise<Outcome> => {
-    const subpath = subpathIn(verdict.mount, path);
+    const subpath = pageSubpath(verdict.mount, path);
     const file = responseFileFor(subpath);
 
     if (respond === undefined)
@@ -678,7 +678,7 @@ export async function prerender(
     const kind: string = verdict.kind;
 
     if (verdict.kind === 'shell') {
-      const subpath = subpathIn(verdict.mount, path);
+      const subpath = pageSubpath(verdict.mount, path);
       const slash = slashFor(resolver, verdict);
 
       if (
@@ -780,7 +780,7 @@ export async function prerender(
     const { verdict, probe, file } = page;
 
     if (
-      (await emit(verdict, probe, subpathIn(verdict.mount, probe), file))
+      (await emit(verdict, probe, pageSubpath(verdict.mount, probe), file))
         .redirect
     )
       throw new Error(

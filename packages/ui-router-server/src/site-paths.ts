@@ -1,12 +1,24 @@
-// Where a prerendered page lands under outDir, shared by the loop and the preview server.
+// Where a path lies under its mount, and where a prerendered page lands under outDir.
 
-/** The mount-relative path: `''` at the mount root, `/sheet/7B` below it. */
-export const subpathIn = (mount: string, path: string): string => {
-  const base = mount === '/' ? '' : mount.replace(/\/+$/, '');
+/** The path within the mount, or `null` when the mount does not own it; `mount` carries no trailing slash. */
+export const subpathIn = (mount: string, path: string): string | null => {
+  if (mount === '/') return path;
 
-  return path.startsWith(base)
-    ? path.slice(base.length).replace(/\/+$/, '')
-    : path;
+  if (path === mount) return '';
+
+  if (path.startsWith(`${mount}/`)) return path.substring(mount.length);
+
+  return null;
+};
+
+/** A page's mount-relative path, trailing slashes dropped: `''` at the mount root, `/sheet/7B` below it. */
+export const pageSubpath = (mount: string, path: string): string => {
+  const subpath = subpathIn(
+    mount === '/' ? mount : mount.replace(/\/+$/, ''),
+    path,
+  );
+
+  return subpath === null ? path : subpath.replace(/\/+$/, '');
 };
 
 // One segment as a static host looks it up: decoded, except an escape that would add a separator or a dot segment.
