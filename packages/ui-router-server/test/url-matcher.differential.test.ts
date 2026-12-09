@@ -6,7 +6,11 @@ import {
   UIRouter,
   UrlMatcher as CoreUrlMatcher,
 } from '@uirouter/core';
-import type { RawParams, UrlMatcherCompileConfig } from '@uirouter/core';
+import type {
+  ParamType,
+  RawParams,
+  UrlMatcherCompileConfig,
+} from '@uirouter/core';
 
 import {
   compare,
@@ -668,6 +672,125 @@ describe(`differential: format() vs @uirouter/core (${formatCases.length} patter
       }
     });
   }
+});
+
+// A declared `raw` outranks the type's: core's Param.raw, read by format.
+const rawConfig = new UIRouter().urlService.config;
+
+// SAFETY: core types its type registry's getter as any; 'string' is a built-in ParamType.
+const string = rawConfig.type('string') as ParamType;
+
+rawConfig.type('raw', {
+  encode: (value: string) => value,
+  decode: (value: string) => value,
+  is: (value: string) => string.is(value),
+  equals: (a: string, b: string) => a === b,
+  pattern: string.pattern,
+  raw: true,
+});
+
+// SAFETY: as above; 'raw' is registered just now.
+const rawType = rawConfig.type('raw') as ParamType;
+
+const formatValues: RawParams[] = [{ one: 'a b/c' }, { one: 'x%y?z' }];
+
+const rawCases: {
+  pattern: string;
+  params: UrlMatcherCompileOptions['params'];
+  values?: RawParams[];
+  urls?: string[];
+}[] = [
+  { pattern: '/s/{one}', params: { one: { raw: true, value: 'd' } } },
+  { pattern: '/s/{one}', params: { one: { type: 'path', raw: true } } },
+  { pattern: '/s/{one}', params: { one: { type: rawType, raw: false } } },
+  { pattern: '/s/{one}', params: { one: { type: rawType } } },
+  { pattern: '/s?one', params: { one: { raw: true, value: 'd' } } },
+  { pattern: '/s?one', params: { one: { type: rawType, raw: false } } },
+  { pattern: '/s?one', params: { one: { type: rawType } } },
+  // Core coerces a declared raw with !!, and an undefined one reads the type's.
+  ...[1, 0, null, '', 'yes', undefined].flatMap((raw) => [
+    { pattern: '/s/{one}', params: { one: { type: 'string', raw } } },
+    { pattern: '/s/{one}', params: { one: { type: rawType, raw } } },
+    { pattern: '/s?one', params: { one: { type: 'string', raw } } },
+  ]),
+  // Squash: a squashed default writes the policy, never the raw value.
+  ...[true, false, '~', 'a b'].flatMap((squash) => [
+    {
+      pattern: '/s/{one}/t',
+      params: { one: { raw: true, value: 'd e', squash } },
+      values: [...formatValues, {}, { one: 'd e' }],
+    },
+    {
+      pattern: '/s/{one}/t',
+      params: { one: { type: rawType, raw: false, value: 'd e', squash } },
+      values: [...formatValues, {}, { one: 'd e' }],
+    },
+  ]),
+  // Splats and typed placeholders take their type from the pattern; `raw` alone
+  // is no longhand key, so `dynamic` keeps each declaration longhand.
+  { pattern: '/s/*one', params: { one: { dynamic: false, raw: true } } },
+  { pattern: '/s/*one', params: { one: { dynamic: false, raw: false } } },
+  { pattern: '/s/{one:path}', params: { one: { dynamic: false, raw: true } } },
+  {
+    pattern: '/s/{one:[a-z %/]+}',
+    params: { one: { dynamic: false, raw: true } },
+  },
+  {
+    pattern: '/s/{one:int}',
+    params: { one: { dynamic: false, raw: true } },
+    values: [{ one: 12 }, { one: 'a b' }],
+  },
+];
+
+// Decoding in exec reads the type's raw, never the declaration's, as core.
+const rawUrls = [
+  '/s/a%20b',
+  '/s/a%2Fb',
+  '/s/x%25y',
+  '/s/a b',
+  '/s/12',
+  '/s/a/b',
+  '/s',
+  '/s/t',
+  '/s/~/t',
+  '/s/d%20e/t',
+  '/s/a%20b/t',
+  '/s?one=a%20b',
+];
+
+describe(`differential: a declared raw in format() and exec() vs @uirouter/core (${rawCases.length} patterns)`, () => {
+  rawCases.forEach(({ pattern, params, values = formatValues }, index) => {
+    it(`#${index} ${pattern} ${JSON.stringify(params)}`, () => {
+      const expectedMatcher = coreCompile(pattern, { params });
+      const actualMatcher = compile(pattern, { params });
+
+      assert.deepStrictEqual(
+        [...actualMatcher.pathParams, ...actualMatcher.searchParams].map(
+          ({ id, raw }) => [id, raw],
+        ),
+        expectedMatcher.parameters().map(({ id, raw }) => [id, raw]),
+        `'${pattern}' param raw`,
+      );
+
+      for (const value of values) {
+        const expected: unknown = expectedMatcher.format(value);
+        assert.deepStrictEqual(
+          format(actualMatcher, value),
+          expected,
+          `'${pattern}'.format(${JSON.stringify(value)})`,
+        );
+      }
+
+      for (const url of rawUrls) {
+        const expected: unknown = expectedMatcher.exec(url);
+        assert.deepStrictEqual(
+          exec(actualMatcher, url),
+          expected,
+          `'${pattern}'.exec(${JSON.stringify(url)})`,
+        );
+      }
+    });
+  });
 });
 
 // Router-wide defaultSquashPolicy: a defaulted param that declares no squash
