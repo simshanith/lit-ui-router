@@ -239,7 +239,8 @@ the unrendered shell at that status instead:
 ```typescript
 import { renderToString, settle } from 'lit-ui-router-ssr';
 
-const verdict = await serverRouter.resolve(url);
+// `resolver` is the createServerRouter router the host answers verdicts with.
+const verdict = await resolver.resolve(new URL(request.url));
 
 if (verdict.kind === 'shell' && verdict.status === 400)
   return new Response(shell(''), {

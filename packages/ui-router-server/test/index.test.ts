@@ -409,6 +409,46 @@ describe('malformedUrl construction checks', () => {
       /Mount '\/app': a malformedUrl redirect needs a location/,
     );
   });
+
+  for (const [malformedUrl, message] of [
+    [
+      { kind: 'redirect', location: '/app', status: 200 },
+      /a malformedUrl redirect status must be an integer from 300 to 399/,
+    ],
+    [
+      { kind: 'shell', status: 99 },
+      /a malformedUrl shell status must be an integer from 200 to 599/,
+    ],
+    [
+      { kind: 'shell', status: 400.5 },
+      /a malformedUrl shell status must be an integer from 200 to 599/,
+    ],
+  ] as const)
+    it(`throws for status ${malformedUrl.status} on a ${malformedUrl.kind}`, () => {
+      assert.throws(
+        () =>
+          createServerRouter({
+            mounts: { '/app': { routes: [], malformedUrl } },
+          }),
+        message,
+      );
+    });
+
+  it('throws for a redirect without a status, as a JS caller may write it', () => {
+    assert.throws(
+      () =>
+        createServerRouter({
+          mounts: {
+            '/app': {
+              routes: [],
+              // @ts-expect-error -- a redirect verdict carries its status
+              malformedUrl: { kind: 'redirect', location: '/app' },
+            },
+          },
+        }),
+      /a malformedUrl redirect status must be an integer from 300 to 399/,
+    );
+  });
 });
 
 // The mount's config reaches both tiers: core compiles state urls at

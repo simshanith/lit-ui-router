@@ -131,7 +131,9 @@ export interface MountConfig<
    * `{ kind: 'redirect', location, status }` sends it elsewhere, `location`
    * answered as written. The router adds `mount`. A path no route matches is
    * never decoded, so it gets `otherwise` or `notFound` as usual. Both
-   * strategies honour it; an unknown `kind` throws at construction.
+   * strategies honour it. An unknown `kind`, a redirect without a
+   * `location` or a 3xx `status`, or a shell `status` outside 200–599
+   * throws at construction.
    *
    * @example
    * ```ts
@@ -635,6 +637,16 @@ const MALFORMED_URL_KINDS: ReadonlySet<string> = new Set([
   'redirect',
 ]);
 
+const isStatusIn = (
+  status: number | undefined,
+  low: number,
+  high: number,
+): boolean =>
+  status !== undefined &&
+  Number.isInteger(status) &&
+  status >= low &&
+  status <= high;
+
 // Data a JS caller may get wrong; the adapters would throw on it per request instead.
 const validateMalformedUrl = (base: string, config: MountConfig): void => {
   const outcome = config.malformedUrl;
@@ -649,6 +661,18 @@ const validateMalformedUrl = (base: string, config: MountConfig): void => {
   if (outcome.kind === 'redirect' && !outcome.location)
     throw new Error(
       `Mount '${base}': a malformedUrl redirect needs a location`,
+    );
+
+  const [low, high] = outcome.kind === 'redirect' ? [300, 399] : [200, 599];
+
+  // A Response throws for a status outside 200-599; a redirect must name its 3xx.
+  if (
+    outcome.kind !== 'notFound' &&
+    (outcome.status !== undefined || outcome.kind === 'redirect') &&
+    !isStatusIn(outcome.status, low, high)
+  )
+    throw new Error(
+      `Mount '${base}': a malformedUrl ${outcome.kind} status must be an integer from ${low} to ${high}`,
     );
 };
 

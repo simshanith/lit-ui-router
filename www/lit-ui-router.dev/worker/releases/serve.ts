@@ -160,6 +160,8 @@ const render = async (
   let html = '';
   // serveReleases already holds the verdict, so the loop resolves nothing again.
   const decided: ServerRouter = { resolve: () => Promise.resolve(verdict) };
+  // A url its route cannot decode, which settle would reject: the not-found view, at the verdict's 400.
+  const malformed = verdict.status === 400;
 
   await prerender({
     resolver: decided,
@@ -175,19 +177,25 @@ const render = async (
       try {
         if (failure) throw failure;
 
-        const landed = await settle(
-          router,
-          `${subpath}${new URL(request.url).search}`,
-        );
+        if (malformed) {
+          // The url stays as requested, as settle leaves it for any other miss.
+          router.urlService.url(subpath);
+          await router.stateService.go('notFound', {}, { location: false });
+        } else {
+          const landed = await settle(
+            router,
+            `${subpath}${new URL(request.url).search}`,
+          );
 
-        if (landed.redirectedFrom()) {
-          page = {
-            status: 308,
-            head: headOf(router),
-            redirected: router.urlService.path(),
-          };
+          if (landed.redirectedFrom()) {
+            page = {
+              status: 308,
+              head: headOf(router),
+              redirected: router.urlService.path(),
+            };
 
-          return '';
+            return '';
+          }
         }
       } catch (error) {
         if (!(error instanceof Error && isNotInLedger(error))) {
@@ -201,7 +209,7 @@ const render = async (
 
       page = {
         status:
-          router.globals.current.name === 'notFound'
+          router.globals.current.name === 'notFound' && !malformed
             ? 404
             : (verdict.status ?? 200),
         head: headOf(router),
