@@ -277,8 +277,9 @@ const badRequest = () =>
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
 
-// `resolver` is the createServerRouter router the host answers verdicts with.
-const verdict = await resolver.resolve(new URL(request.url));
+// `resolver` is the createServerRouter router the host answers verdicts with; `sitePath` is the
+// request's path with the site base taken off, as resolve expects.
+const verdict = await resolver.resolve(sitePath);
 
 if (verdict.kind === 'shell' && verdict.status === 400) return badRequest();
 
