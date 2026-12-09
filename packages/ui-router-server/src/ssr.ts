@@ -154,10 +154,12 @@ const landIgnoredRedirect = (
  *
  * It answers for the first transition its url sync starts and that
  * transition's redirects, a lazy load retry included; a transition an app
- * hook starts during the sync is not its own. When core ignores that
- * transition because the one in flight when it started heads to the same
- * state and params, such as an earlier call's for the same path, that one
- * answers instead, landing, failing or aborting. No other transition settles
+ * hook starts during the sync is not its own, nor is one started after the
+ * sync returns, such as by an async url rule handler or an `onInvalid`
+ * redirect. When core ignores that transition because the one in flight as
+ * its `onBefore` hooks end heads to the same state and params, such as an
+ * earlier call's for the same path, that one answers instead, landing,
+ * failing or aborting. No other transition settles
  * it: not one an earlier call left running past its timeout toward another
  * path, nor one another caller starts. A transition that supersedes its own
  * rather than redirecting it rejects it, once the superseded transition's
@@ -218,13 +220,14 @@ export const settle = (
     const owned = new WeakSet<Transition>();
     let starting = false;
 
-    // The transition in flight when each transition was created, which core compares a new one against before ignoring it.
+    // The transition in flight as each transition's onBefore hooks end, which core compares it against before ignoring it.
     const inFlight = new WeakMap<Transition, Transition | null>();
     // Each transition's redirect, by the transition it moved on from.
     const redirects = new WeakMap<Transition, Transition>();
 
     const done = (): void => {
       offCreate();
+      offInFlight();
       offLazyLoad();
       offError();
       clearTimeout(timer);
@@ -269,14 +272,22 @@ export const settle = (
         own(next);
     };
 
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const offInFlight = transitionService.onBefore(
+      {},
+      (transition) => {
+        inFlight.set(transition, globals.transition);
+      },
+      // Just ahead of core's ignore hook at -9999, after any app onBefore hook that waits.
+      { priority: -9998 },
+    ) as () => void;
+
     // The url before core's lazyLoad hook runs, for each transition that hook may run on: this hook shares its criteria and runs just before its priority 0.
     const lazyLoading = new WeakMap<Transition, string>();
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offCreate = transitionService.onCreate({}, (transition) => {
       const from = transition.redirectedFrom();
-
-      inFlight.set(transition, globals.transition);
 
       if (from) redirects.set(from, transition);
 
@@ -333,10 +344,19 @@ export const settle = (
 
       const { entering, exiting } = transition.treeChanges();
 
-      // Ignored as the same as the transition in flight when it was created, such as an earlier call's, that transition answers, its failure or abort included.
-      if (entering.length > 0 || exiting.length > 0)
-        // SAFETY: core ignores a transition that enters or exits a state only as the same as the one in flight.
-        return adopt(inFlight.get(transition)!);
+      // Ignored as the same as the transition in flight, such as an earlier call's, that transition answers, its failure or abort included; a changed dynamic param enters and exits nothing.
+      if (
+        entering.length > 0 ||
+        exiting.length > 0 ||
+        Object.keys(transition.paramsChanged()).length > 0
+      ) {
+        const pending = inFlight.get(transition);
+
+        if (pending) return adopt(pending);
+
+        // An app hook between the capture and core's ignore hook moved the transition in flight.
+        return fail(new Error(rejection.message, { cause: rejection }));
+      }
 
       // The router already stands where the url points; core aborts any transition in flight.
       const moved =

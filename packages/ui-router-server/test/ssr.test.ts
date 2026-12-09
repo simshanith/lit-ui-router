@@ -469,7 +469,7 @@ describe('settle', () => {
       });
 
   for (const hops of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])
-    it(`lands both calls on one transition when two settle a redirecting path ${hops} microtasks apart`, async () => {
+    it(`lands both calls on one transition when the second settles a redirecting path ${hops} microtasks after the first, before its redirect runs`, async () => {
       const router = makeRouter();
       router.stateRegistry.register(slowState(10));
       router.stateRegistry.register({
@@ -488,6 +488,155 @@ describe('settle', () => {
       assert.equal(await second, landed);
       assert.equal(hookCount(router), hooks);
     });
+
+  it('rejects the first call when a second settles a redirecting path once the first’s redirect runs, and lands the second', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(10));
+    router.stateRegistry.register({
+      name: 'toSlow',
+      url: '/to-slow',
+      redirectTo: 'slow',
+    });
+    const hooks = hookCount(router);
+
+    const first = settle(router, '/to-slow');
+    await later(null, 1);
+    assert.equal(router.globals.transition?.to().name, 'slow');
+    const second = settle(router, '/to-slow');
+
+    await assert.rejects(
+      first,
+      (error: Error) =>
+        error.cause instanceof Rejection &&
+        error.cause.type === RejectType.SUPERSEDED &&
+        !error.cause.redirected,
+    );
+    const landed = await second;
+    assert.equal(landed.to().name, 'slow');
+    assert.equal(router.globals.current.name, 'slow');
+    assert.equal(hookCount(router), hooks);
+  });
+
+  const guardSlow = (router: UIRouter): void => {
+    router.stateRegistry.register(slowState(20));
+    // An async guard holds each transition in onBefore, past the point its onCreate hooks ran.
+    router.transitionService.onBefore({ to: 'slow' }, () => later(true, 20));
+  };
+
+  it('lands both calls on one transition when two settle a path behind an async onBefore hook', async () => {
+    const router = makeRouter();
+    guardSlow(router);
+    const hooks = hookCount(router);
+
+    const first = settle(router, '/slow');
+    await later(null, 5);
+    assert.ok(!router.globals.transition);
+    const second = settle(router, '/slow', { timeout: 200 });
+
+    const landed = await first;
+    assert.equal(landed.to().name, 'slow');
+    assert.equal(await second, landed);
+    assert.equal(hookCount(router), hooks);
+  });
+
+  for (const timeout of [10_000, 0])
+    it(`lands a retry of a path behind an async onBefore hook that timed out, waiting ${timeout || 'without a limit'}`, async () => {
+      const router = makeRouter();
+      guardSlow(router);
+      const hooks = hookCount(router);
+      await assert.rejects(settle(router, '/slow', { timeout: 5 }), {
+        message: 'settle: /slow did not land within 5ms',
+      });
+      assert.ok(!router.globals.transition);
+
+      const transition = await settle(router, '/slow', { timeout });
+
+      assert.equal(transition.to().name, 'slow');
+      assert.equal(router.globals.current.name, 'slow');
+      assert.equal(hookCount(router), hooks);
+    });
+
+  const dynRouter = async (): Promise<UIRouter> => {
+    const router = makeRouter();
+    router.stateRegistry.register({
+      name: 'dyn',
+      url: '/dyn?x',
+      params: { x: { dynamic: true } },
+    });
+    await settle(router, '/dyn?x=1');
+    // Holds a dynamic param change in flight; it re-runs no resolve.
+    router.transitionService.onStart({ to: 'dyn' }, () => later(true, 20));
+
+    return router;
+  };
+
+  it('lands both calls with the new param when two settle a dynamic param change at once', async () => {
+    const router = await dynRouter();
+    const hooks = hookCount(router);
+
+    const [first, second] = await Promise.all([
+      settle(router, '/dyn?x=2'),
+      settle(router, '/dyn?x=2', { timeout: 200 }),
+    ]);
+
+    assert.equal(first.params().x, '2');
+    assert.equal(second, first);
+    assert.equal(router.globals.params.x, '2');
+    assert.equal(hookCount(router), hooks);
+  });
+
+  for (const timeout of [10_000, 0])
+    it(`lands a retry of a dynamic param change that timed out with the new param, waiting ${timeout || 'without a limit'}`, async () => {
+      const router = await dynRouter();
+      const hooks = hookCount(router);
+      await assert.rejects(settle(router, '/dyn?x=2', { timeout: 5 }), {
+        message: 'settle: /dyn?x=2 did not land within 5ms',
+      });
+
+      const transition = await settle(router, '/dyn?x=2', { timeout });
+
+      assert.equal(transition.params().x, '2');
+      assert.equal(router.globals.params.x, '2');
+      assert.equal(hookCount(router), hooks);
+    });
+
+  it('rejects an ignored call when an app hook moves the transition in flight past its capture', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register(slowState(20));
+    const hooks = hookCount(router);
+    const first = settle(router, '/slow');
+    await later(null, 1);
+    const pending = router.globals.transition;
+
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const offHide = router.transitionService.onBefore(
+      {},
+      () => {
+        // Core types the transition in flight as always set, yet clears it to null between transitions.
+        Object.assign(router.globals, { transition: null });
+      },
+      { priority: -9997 },
+    ) as () => void;
+
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const offRestore = router.transitionService.onBefore(
+      {},
+      () => {
+        router.globals.transition = pending;
+      },
+      { priority: -9998.5 },
+    ) as () => void;
+
+    await assert.rejects(
+      settle(router, '/slow'),
+      isRejection(RejectType.IGNORED),
+    );
+    offHide();
+    offRestore();
+
+    assert.equal((await first).to().name, 'slow');
+    assert.equal(hookCount(router), hooks);
+  });
 
   for (const timeout of [10_000, 0])
     it(`rejects and removes its hooks when its own transition is aborted, waiting ${timeout || 'without a limit'}`, async () => {
