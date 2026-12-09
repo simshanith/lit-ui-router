@@ -19,6 +19,8 @@ const browserOnlySpecs = [
   'src/specs/parser-connect.browser.spec.ts',
   // a nested view reaching its enclosing view first, which real engines show only for a late-defined tag
   'src/specs/ui-view-late-parent.browser.spec.ts',
+  // a <ui-router> connecting before its children, and composed sref events across shadow roots and slots
+  'src/specs/nested-router-isolation.browser.spec.ts',
   // native scoped custom element registries, which happy-dom lacks
   'src/specs/scoped-registry.browser.spec.ts',
   // real engines' click listener bookkeeping when a template component is dropped

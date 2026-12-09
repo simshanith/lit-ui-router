@@ -254,20 +254,6 @@ export abstract class SrefStatusDirective<
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unwatch();
     this.uiRouter = router;
-
-    const parentView = this.element
-      ? UiView.seekParentView(this.element, router)
-      : null;
-
-    if (parentView !== this.parentView) {
-      this.parentView = parentView;
-      this.targets.connect(
-        parentView,
-        this.element ?? undefined,
-        this.onViewKnown,
-      );
-    }
-
     this.targets.attach(router);
     this.targets.rebuild(true);
     this.watch(router);
@@ -283,8 +269,9 @@ export abstract class SrefStatusDirective<
 
   /** @internal */
   onUiSrefTargetEvent = (event: UiSrefTargetEvent): void => {
-    this.targets.onLink(event);
-    this.refresh();
+    if (this.targets.onLink(event)) {
+      this.refresh();
+    }
   };
 
   /** @internal */

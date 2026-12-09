@@ -12,6 +12,7 @@ import { servedViewContext } from './scoped-view-context.js';
 import type { SrefTargetParams } from './sref-active.js';
 import {
   mergeSrefStatus,
+  sameRouterLink,
   srefEventLink,
   srefStatus,
   toAriaCurrentValues,
@@ -141,9 +142,13 @@ export class SrefTargets {
     return targets.status();
   }
 
-  /** Records the target an enclosed link just announced. */
-  onLink(event: UiSrefTargetEvent): void {
+  /** Records the target an enclosed link just announced; false when its link is on another router. */
+  onLink(event: UiSrefTargetEvent): boolean {
+    if (!sameRouterLink(event, this._router)) return false;
+
     this.links.set(srefEventLink(event), event.detail.targetState);
+
+    return true;
   }
 
   /** Forgets a link whose part left the DOM; false when it was not ours. */

@@ -420,12 +420,6 @@ export class SrefStatusController implements ReactiveController {
   private readonly onRouterReplaced = (router: UIRouter): void => {
     this.unwatch();
     this.targets.attach(router);
-    const parentView = UiView.seekParentView(this.host, router);
-
-    if (parentView !== this.targets.view) {
-      this.targets.connect(parentView, this.host, this.onViewKnown);
-    }
-
     this.targets.rebuild(true);
     this.watch(router);
     this.refresh();
@@ -496,8 +490,9 @@ export class SrefStatusController implements ReactiveController {
   }
 
   private readonly onUiSrefTargetEvent = (event: UiSrefTargetEvent): void => {
-    this.targets.onLink(event);
-    this.refresh();
+    if (this.targets.onLink(event)) {
+      this.refresh();
+    }
   };
 
   private readonly onUiSrefTargetRemovedEvent = (event: Event): void => {

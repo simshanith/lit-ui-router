@@ -182,22 +182,6 @@ export class UIRouterLitElement extends LitElement {
   };
 
   /** @internal */
-  constructor() {
-    super();
-    this.addEventListener(contextRequestEventName, this.onContextRequest);
-    this.addEventListener(
-      this.constructor.uiViewContextEventName,
-      // SAFETY: only `UiViewContextEvent`s are dispatched under this name
-      this.onUiViewContextEvent as EventListener,
-    );
-    this.addEventListener(UI_SREF_TARGET_EVENT, this.stopSrefTargetPropagation);
-    this.addEventListener(
-      UI_SREF_TARGET_REMOVED_EVENT,
-      this.stopSrefTargetPropagation,
-    );
-  }
-
-  /** @internal */
   connectedCallback(): void {
     super.connectedCallback();
 
@@ -210,6 +194,17 @@ export class UIRouterLitElement extends LitElement {
       this.constructor.uiRouterContextEventName,
       // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
       this.onUiRouterContextEvent as EventListener,
+    );
+    this.addEventListener(contextRequestEventName, this.onContextRequest);
+    this.addEventListener(
+      this.constructor.uiViewContextEventName,
+      // SAFETY: only `UiViewContextEvent`s are dispatched under this name
+      this.onUiViewContextEvent as EventListener,
+    );
+    this.addEventListener(UI_SREF_TARGET_EVENT, this.stopSrefTargetPropagation);
+    this.addEventListener(
+      UI_SREF_TARGET_REMOVED_EVENT,
+      this.stopSrefTargetPropagation,
     );
 
     this.dispatchEvent(this.constructor.uiRouterContextEvent(this.uiRouter));

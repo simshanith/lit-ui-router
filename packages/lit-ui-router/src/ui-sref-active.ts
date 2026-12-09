@@ -15,6 +15,7 @@ import { subscribeRouter } from './router-subscription.js';
 import {
   isNativeLink,
   mergeSrefStatus,
+  sameRouterLink,
   srefEventLink,
   srefStatus,
   toAriaCurrentValues,
@@ -657,15 +658,6 @@ export class UiSrefActiveDirective extends AsyncDirective {
     this.unwatch();
     this.uiRouter = router;
 
-    const parentView = this.element
-      ? UiView.seekParentView(this.element, router)
-      : null;
-
-    if (parentView !== this.parentView) {
-      this.parentView = parentView;
-      this.base.view = parentView;
-    }
-
     if (!this._lastTargetStates && this.state) {
       this.setExplicit(router);
     }
@@ -765,6 +757,8 @@ export class UiSrefActiveDirective extends AsyncDirective {
 
   /** @internal */
   onUiSrefTargetEvent = (event: UiSrefTargetEvent): void => {
+    if (!sameRouterLink(event, this.uiRouter)) return;
+
     const { targetState } = event.detail;
     // SAFETY: only a link dispatches UI_SREF_TARGET_EVENT; key by it, not a shadow host it retargets to
     const link = srefEventLink(event) as UiSrefElement;

@@ -92,6 +92,8 @@ export interface UiSrefElement extends Element {
  */
 export interface UiSrefTargetEvent extends CustomEvent<{
   targetState: TargetState;
+  /** The router the link built `targetState` on; a container on another router ignores it. */
+  router?: UIRouter;
 }> {
   target: UiSrefElement;
 }
@@ -99,17 +101,35 @@ export interface UiSrefTargetEvent extends CustomEvent<{
 /**
  * Create a uiSrefTarget event with the given target state.
  * @param targetState - The target state for the event
+ * @param router - The router the link built `targetState` on
  * @returns A custom event with the target state in the detail
  * @internal
  */
-export function uiSrefTargetEvent(targetState: TargetState): UiSrefTargetEvent {
+export function uiSrefTargetEvent(
+  targetState: TargetState,
+  router?: UIRouter,
+): UiSrefTargetEvent {
   // SAFETY: callers dispatch it on the link element, which becomes `target`
   return new CustomEvent(UI_SREF_TARGET_EVENT, {
     bubbles: true,
     composed: true,
-    detail: { targetState },
+    detail: { targetState, router },
   }) as UiSrefTargetEvent;
 }
+
+/**
+ * Whether a container on `router` adopts a link's target; either side
+ * without a router yet adopts it, as it always has.
+ * @internal
+ */
+export const sameRouterLink = (
+  event: UiSrefTargetEvent,
+  router: UIRouter | undefined,
+): boolean => {
+  const linkRouter = event.detail.router;
+
+  return !router || !linkRouter || linkRouter === router;
+};
 
 /**
  * @internal

@@ -265,7 +265,7 @@ export class UiSrefDirective extends AsyncDirective {
     // the href is not the target: a url-less state has none, and non-url
     // params change the target without changing it
     if (targetChanged) {
-      this.element.dispatchEvent(uiSrefTargetEvent(this.targetState));
+      this.element.dispatchEvent(uiSrefTargetEvent(this.targetState, router));
     }
 
     return noChange;
@@ -324,16 +324,6 @@ export class UiSrefDirective extends AsyncDirective {
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unsubscribe?.();
     this.uiRouter = router;
-
-    const parentView = this.element
-      ? UiView.seekParentView(this.element, router)
-      : null;
-
-    if (parentView !== this.parentView) {
-      this.parentView = parentView;
-      this.base.view = parentView;
-    }
-
     this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
     this.doRender();
     this.awaitView();

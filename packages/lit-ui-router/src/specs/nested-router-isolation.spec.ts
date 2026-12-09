@@ -1,14 +1,13 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { html, LitElement, render } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { consume, ContextProvider } from '@lit/context';
+import { ContextProvider } from '@lit/context';
 
 import {
   parentUiViewContext,
   provideRouter,
   requestContext,
   routerContext,
-  type ParentUiView,
 } from '../context.js';
 import type { UIRouterLit } from '../core.js';
 import { UI_SREF_TARGET_REMOVED_EVENT } from '../events.js';
@@ -26,16 +25,6 @@ import {
   tick,
   waitForUpdate,
 } from './test-utils.js';
-
-@customElement('test-parent-view-consumer')
-class ParentViewConsumer extends LitElement {
-  @consume({ context: parentUiViewContext })
-  parentView?: ParentUiView;
-
-  override createRenderRoot(): this {
-    return this;
-  }
-}
 
 @customElement('test-sref-container-host')
 class SrefContainerHost extends LitElement {
@@ -79,12 +68,33 @@ class ContextProviderHost extends LitElement {
 
 declare global {
   interface HTMLElementTagNameMap {
-    'test-parent-view-consumer': ParentViewConsumer;
     'test-sref-container-host': SrefContainerHost;
     'test-sref-named-host': SrefNamedHost;
     'test-context-provider-host': ContextProviderHost;
   }
 }
+
+/** What a connect throws: synchronously in happy-dom, as a reported window error in a browser. */
+const connectErrors = (connect: () => void): unknown[] => {
+  const errors: unknown[] = [];
+
+  const onError = (event: ErrorEvent): void => {
+    event.preventDefault();
+    errors.push(event.error);
+  };
+
+  window.addEventListener('error', onError);
+
+  try {
+    connect();
+  } catch (error) {
+    errors.push(error);
+  } finally {
+    window.removeEventListener('error', onError);
+  }
+
+  return errors;
+};
 
 describe('nested router isolation', () => {
   const disposers: Array<() => void> = [];
@@ -214,83 +224,13 @@ describe('nested router isolation', () => {
     });
   });
 
-  describe('#2634: nested <ui-router> blocks parentUiViewContext requests', () => {
-    it('blocks requestContext and @consume for parentUiViewContext above any inner <ui-view>', async () => {
-      const innerRouter = track(
-        createTestRouter([
-          {
-            name: 'inner',
-            url: '/inner',
-            component: () =>
-              html`<div id="inside-inner-view">
-                <test-parent-view-consumer
-                  id="inner-consumer"
-                ></test-parent-view-consumer>
-              </div>`,
-          },
-        ]),
-      );
-
-      const outerRouter = track(
-        createTestRouter([
-          {
-            name: 'outer',
-            url: '/outer',
-            component: () =>
-              html`<ui-router .uiRouter=${innerRouter}>
-                <div id="above-inner-view">
-                  <test-parent-view-consumer
-                    id="nested-consumer"
-                  ></test-parent-view-consumer>
-                </div>
-                <ui-view id="inner-view"></ui-view>
-              </ui-router>`,
-          },
-        ]),
-      );
-
-      await routerGo(outerRouter, 'outer');
-      await routerGo(innerRouter, 'inner');
-
-      const outerRouterEl = document.createElement('ui-router');
-      outerRouterEl.uiRouter = outerRouter;
-      const outerView = document.createElement('ui-view');
-      outerRouterEl.append(outerView);
-      document.body.append(outerRouterEl);
-
-      await tick(50);
-
-      const aboveInner = outerView.querySelector('#above-inner-view')!;
-
-      const nestedConsumer =
-        outerView.querySelector<ParentViewConsumer>('#nested-consumer')!;
-
-      await waitForUpdate(nestedConsumer);
-
-      // Identical to a root <ui-router>: no parent view
-      expect(requestContext(aboveInner, parentUiViewContext)).toBeUndefined();
-      expect(nestedConsumer.parentView).toBeUndefined();
-
-      // Inside an inner <ui-view>, parentUiViewContext resolves to that inner view
-      const innerView = outerView.querySelector<UiView>('#inner-view')!;
-      const insideInner = innerView.querySelector('#inside-inner-view')!;
-
-      const innerConsumer =
-        innerView.querySelector<ParentViewConsumer>('#inner-consumer')!;
-
-      await waitForUpdate(innerConsumer);
-
-      expect(requestContext(insideInner, parentUiViewContext)).toBe(innerView);
-      expect(innerConsumer.parentView).toBe(innerView);
-    });
-  });
-
   describe('#2635: sub-router without <ui-router> inside an outer <ui-view>', () => {
-    it('isolates via provideRouter() and restores bubbling when uninstalled', async () => {
+    it('roots a view under provideRouter() with another router, and keeps its links from an outer container', async () => {
       const outerRouter = track(
         createTestRouter([
           { name: 'outer', url: '/outer' },
           { name: 'outer.child', url: '/child' },
+          { name: 'sub', url: '/sub' },
         ]),
       );
 
@@ -304,7 +244,7 @@ describe('nested router isolation', () => {
         ]),
       );
 
-      await routerGo(outerRouter, 'outer');
+      await routerGo(outerRouter, 'sub');
       await routerGo(subRouter, 'sub');
 
       const outerRouterEl = document.createElement('ui-router');
@@ -314,13 +254,11 @@ describe('nested router isolation', () => {
       document.body.append(outerRouterEl);
       await waitForUpdate(outerView);
 
-      const subRoot = document.createElement('div');
-      const uninstall = provideRouter(subRoot, subRouter);
-      disposers.push(uninstall);
-      outerView.append(subRoot);
-
       const outerCtrl = document.createElement('test-sref-container-host');
       outerView.append(outerCtrl);
+
+      const subRoot = document.createElement('div');
+      disposers.push(provideRouter(subRoot, subRouter));
       outerCtrl.append(subRoot);
 
       render(
@@ -338,32 +276,139 @@ describe('nested router isolation', () => {
       const subView = subRoot.querySelector<UiView>('#sub-view')!;
       const subCtrl = subRoot.querySelector<SrefNamedHost>('#sub-ctrl')!;
 
-      // Isolation boundary: parentUiViewContext and ui-view-context stopped
-      expect(requestContext(subRoot, parentUiViewContext)).toBeUndefined();
-      expect(UiView.seekParentView(subRoot)).toBeNull();
+      // the outer view is still the nearest, but not on this router
+      expect(UiView.seekParentView(subRoot)).toBe(outerView);
+      expect(UiView.seekParentView(subRoot, subRouter)).toBeNull();
 
-      // Inner <ui-view> roots on subRouter, not outerView
       expect(subView.uiRouter).toBe(subRouter);
       expect(subView.uiViewData?.fqn).toBe('$default');
       expect(subView.querySelector('.sub-content')?.textContent).toBe('Sub');
 
-      // Inner links resolve against subRouter and do not bubble to outerCtrl
       expect(subRoot.querySelector('#sub-sref')?.getAttribute('href')).toBe(
         '#/sub',
       );
       expect(subRoot.querySelector('#sub-href')?.getAttribute('href')).toBe(
         '#/sub',
       );
-      expect(outerCtrl.status.targetStates).toEqual([]);
 
-      // Inner SrefStatusController uses subRouter and ignores outerView
+      // both routers are at 'sub', so only the router check keeps these apart
+      expect(outerCtrl.status.targetStates).toEqual([]);
+      expect(outerCtrl.status.active).toBe(false);
+
       expect(subCtrl.status.router).toBe(subRouter);
       expect(subCtrl.status.exact).toBe(true);
+    });
 
-      // Disposer cleans up isolation listeners
-      uninstall();
-      expect(requestContext(subRoot, parentUiViewContext)).toBe(outerView);
-      expect(UiView.seekParentView(subRoot)).toBe(outerView);
+    it('keeps one view tree under provideRouter() with the same router', async () => {
+      const router = track(
+        createTestRouter([
+          {
+            name: 'outer',
+            url: '/outer',
+            component: () => html`<span>Outer</span>`,
+          },
+          {
+            name: 'outer.child',
+            url: '/child',
+            component: () => html`<span class="child-content">Child</span>`,
+          },
+        ]),
+      );
+
+      await routerGo(router, 'outer.child');
+
+      const routerEl = document.createElement('ui-router');
+      routerEl.uiRouter = router;
+      const outerView = document.createElement('ui-view');
+      routerEl.append(outerView);
+      document.body.append(routerEl);
+      await waitForUpdate(outerView);
+
+      const host = document.createElement('div');
+      disposers.push(provideRouter(host, router));
+      outerView.append(host);
+
+      render(
+        html`<ui-view id="nested-view"></ui-view>
+          <a id="rel-sref" ${uiSref('.child')}>Child</a>`,
+        host,
+      );
+      await tick(30);
+
+      const nestedView = host.querySelector<UiView>('#nested-view')!;
+
+      expect(requestContext(host, parentUiViewContext)).toBe(outerView);
+      expect(nestedView.uiViewData?.fqn).toBe('$default.$default');
+      expect(nestedView.querySelector('.child-content')?.textContent).toBe(
+        'Child',
+      );
+      expect(host.querySelector('#rel-sref')?.getAttribute('href')).toBe(
+        '#/outer/child',
+      );
+    });
+
+    it('keeps links under a bare @lit/context ContextProvider from every outer container', async () => {
+      const outerRouter = track(
+        createTestRouter([{ name: 'shared', url: '/shared' }]),
+      );
+
+      const subRouter = track(
+        createTestRouter([{ name: 'shared', url: '/shared' }]),
+      );
+
+      await routerGo(outerRouter, 'shared');
+      await routerGo(subRouter, 'shared');
+
+      // connected first: happy-dom connects children before their parent
+      const root = document.createElement('ui-router');
+      root.uiRouter = outerRouter;
+      document.body.append(root);
+
+      const renderTree = (showLinks: boolean): void => {
+        render(
+          html`<test-sref-container-host id="outer-ctrl">
+            <div
+              id="outer-active"
+              ${uiSrefActive({ activeClasses: ['active'] })}
+              class=${srefActiveClass({ activeClasses: ['attr-active'] })}
+              aria-current=${srefAriaCurrent({})}
+            >
+              <test-context-provider-host .router=${subRouter}>
+                ${
+                  showLinks
+                    ? html`<a id="sub-sref" ${uiSref('shared')}>Sub sref</a>
+                        <a id="sub-href" href=${srefHref('shared')}
+                          >Sub href</a
+                        >`
+                    : html``
+                }
+              </test-context-provider-host>
+            </div>
+          </test-sref-container-host>`,
+          root,
+        );
+      };
+
+      renderTree(true);
+      await tick(30);
+
+      const outerActive = root.querySelector('#outer-active')!;
+      const outerCtrl = root.querySelector<SrefContainerHost>('#outer-ctrl')!;
+
+      expect(root.querySelector('#sub-sref')?.getAttribute('href')).toBe(
+        '#/shared',
+      );
+      expect(outerActive.classList.contains('active')).toBe(false);
+      expect(outerActive.classList.contains('attr-active')).toBe(false);
+      expect(outerActive.hasAttribute('aria-current')).toBe(false);
+      expect(outerCtrl.status.targetStates).toEqual([]);
+
+      // the removals reach the containers too, which hold nothing to drop
+      renderTree(false);
+      await tick(30);
+
+      expect(outerActive.classList.contains('active')).toBe(false);
+      expect(outerCtrl.status.targetStates).toEqual([]);
     });
 
     it('ignores outer parentView under a bare @lit/context ContextProvider', async () => {
@@ -433,12 +478,17 @@ describe('nested router isolation', () => {
       expect(subCtrl.status.exact).toBe(true);
       expect(UiView.seekParentView(subCtrl, subRouter)).toBeNull();
 
-      // A relative SrefStatusController under ContextProvider treats itself as root (throws in core rather than inheriting outerView)
+      // with no view on its own router, a relative target has no reference point
       const relativeHost = document.createElement('test-sref-named-host');
       relativeHost.state = '.child';
-      expect(() => providerHost.append(relativeHost)).toThrow(
-        "No reference point given for path '.child'",
-      );
+
+      expect(connectErrors(() => providerHost.append(relativeHost))).toEqual([
+        expect.objectContaining({
+          message: expect.stringContaining(
+            "No reference point given for path '.child'",
+          ),
+        }),
+      ]);
     });
 
     it('ignores outer parentView when <ui-view> receives an explicit .uiRouter', async () => {
