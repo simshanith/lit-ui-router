@@ -6,7 +6,7 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/ui-router-server)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=ui-router-server)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=ui-router-server)
 
-Server-side routing for ui-router state trees. Given per-mount routing config and a request URL, it resolves the path against the registered states and returns a plain routing verdict (render, redirect, or miss) — runtime-agnostic, with no fetch/Response or workers types in the core. Adapters turn verdicts into HTTP for Connect/Vite middleware and fetch/Hono handlers. Matcher-only mounts are dependency-free at runtime; `simulate` mounts lazily replay the path through a headless `@uirouter/core` router (an optional peer dependency). The routers `simulate` builds register copies of the mount's declarations, so inside a declaration's own functions (`redirectTo`, resolves, hooks) `transition.to()` and `state.self` are the copy, not the app's object; compare states by `name`, as UI-Router code does.
+Server-side routing for ui-router state trees. Given per-mount routing config and a request URL, it resolves the path against the registered states and returns a plain routing verdict (render, redirect, or miss) — runtime-agnostic, with no fetch/Response or workers types in the core. Adapters turn verdicts into HTTP for Connect/Vite middleware and fetch/Hono handlers. Matcher-only mounts are dependency-free at runtime; `simulate` mounts replay the path through a headless `@uirouter/core` router (an optional peer dependency), loaded through a `simulate` loader you pass to `createServerRouter`. The routers `simulate` builds register copies of the mount's declarations, so inside a declaration's own functions (`redirectTo`, resolves, hooks) `transition.to()` and `state.self` are the copy, not the app's object; compare states by `name`, as UI-Router code does.
 
 The matcher composes each state's url along its parent as `@uirouter/core` does: a state's parent is its `parent:`, otherwise its name minus the last dotted segment.
 
@@ -30,25 +30,20 @@ Full docs:
 ## Single-file bundles
 
 A bundler that emits one file, the usual shape of a Lambda or other function zip, inlines every
-dynamic `import()`. The root entry reaches the simulate tier through one, so a single file built
-from it hoists the simulate tier's static `@uirouter/core` import to the top of the bundle, even
-when every mount is `'matcher'`. With `@uirouter/core` external and not installed, the bundle throws
-`ERR_MODULE_NOT_FOUND` when it loads; without it external, the build fails to resolve it.
-
-When no mount is `'simulate'`, take `createServerRouter` from `ui-router-server/router/matcher`
-instead. Nothing it or the adapters import reaches `@uirouter/core`, so one file bundles without the
-peer. See
+dynamic `import()`. The root entry has none of its own, so a router without a `simulate` loader
+bundles into one file without `@uirouter/core`. Its declaration files still name core's types, so
+type-checking without the peer installed needs `skipLibCheck`. See
 [matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
 
-A router with a `'simulate'` mount keeps the root entry and needs `@uirouter/core` installed, since
-that mount loads it. Either bundle it or keep it out of the entry chunk:
+A router with a `'simulate'` mount needs `@uirouter/core` installed, since its loader imports it.
+Either bundle it or keep it out of the entry chunk:
 
 - Leave `@uirouter/core` out of `external`. A single file then builds and loads, with core inside
   it.
 
 - Keep code splitting, mark `@uirouter/core` external and install it where the bundle runs. The
-  simulate tier stays in its own chunk until a simulate mount first answers, so ship the output
-  directory rather than one file:
+  loader's `import()` keeps the simulate tier in its own chunk, so ship the output directory rather
+  than one file:
 
   ```bash
   esbuild handler.ts --bundle --splitting --format=esm --platform=node \
@@ -131,33 +126,32 @@ Each route keeps only the fields a mount reads, and a function or `TargetState` 
 at the call. An abstract state with a url prefixes its children and is never matched itself. See
 [sharing states with the client](https://lit-ui-router.dev/packages/ui-router-server#sharing-states-with-the-client).
 
-## Matcher-only routers
+## Simulate mounts
 
-`ui-router-server/router/matcher` exports the root entry's `createServerRouter`, types and helpers
-without the simulate tier. Nothing it imports reaches `@uirouter/core`, not even through a dynamic
-`import()`, so a bundler that emits one file, the usual shape of a Lambda or other function zip,
-bundles it without the optional peer. Its declaration files still name core's types, so
-type-checking without the peer installed needs `skipLibCheck`. A mount with `strategy: 'simulate'`
-throws at construction; take `createServerRouter` from the root entry for one. Its routers work with
-every adapter and with `diagnoseMounts`.
+A mount with `strategy: 'simulate'` replays each path through pooled headless `@uirouter/core`
+routers. `createServerRouter` takes the strategy through its `simulate` option, an async loader of
+`ui-router-server/strategies/simulate`. The `import()` is in your code, so only a config that
+simulates bundles core. A `'simulate'` mount without the loader throws at construction.
 
 ```ts
-import {
-  createServerRouter,
-  routesFromStates,
-} from 'ui-router-server/router/matcher';
+import { createServerRouter, routesFromStates } from 'ui-router-server';
 
 import { states } from './src/states.ts';
 
 const router = createServerRouter({
   mounts: {
-    '/': { routes: routesFromStates(states), otherwise: { state: 'notFound' } },
+    '/': {
+      routes: routesFromStates(states),
+      strategy: 'simulate',
+      otherwise: { state: 'notFound' },
+    },
   },
+  simulate: () => import('ui-router-server/strategies/simulate'),
 });
 ```
 
-See
-[matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
+`prerender({ mounts })` takes the same `simulate` option. See
+[simulate mounts](https://lit-ui-router.dev/packages/ui-router-server#simulate-mounts).
 
 ## After `vite build`
 

@@ -5,7 +5,6 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
 
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import type {
   ConnectAdapterOptions,
@@ -18,6 +17,7 @@ import type {
   ViteBuildContext,
   ViteResolvedConfig,
 } from '../src/vite.ts';
+import { createServerRouter } from './server-router.ts';
 
 const routerOf = (verdict: Verdict): ServerRouter => ({
   resolve: () => Promise.resolve(verdict),

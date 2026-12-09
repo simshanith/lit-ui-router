@@ -7,7 +7,6 @@ import { runInNewContext } from 'node:vm';
 import type { TestContext } from 'node:test';
 
 import { createFetchHandler } from '../src/fetch.ts';
-import { createServerRouter } from '../src/index.ts';
 import type {
   MountConfig,
   ServerRouter,
@@ -29,6 +28,7 @@ import type {
 } from '../src/prerender.ts';
 import { fileFor } from '../src/site-paths.ts';
 import { stubDev } from './import-meta-env.ts';
+import { createServerRouter, simulate } from './server-router.ts';
 
 // The root mount projects an otherwise rule; the /app mount has none, so its unmatched paths verdict notFound.
 const rootMount: MountConfig = {
@@ -1234,6 +1234,7 @@ describe('prerender path encoding', () => {
               config: { strict: false, decodeParams },
             },
           },
+          simulate,
         }),
         /'\/tags\/100%' holds a malformed percent-escape/,
       );

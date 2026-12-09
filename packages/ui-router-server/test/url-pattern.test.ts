@@ -9,7 +9,6 @@ import type {
   StateRule,
 } from '@uirouter/core';
 
-import { createServerRouter } from '../src/index.ts';
 import { serverLocationPlugin } from '../src/location.ts';
 import {
   compileRedirects,
@@ -27,6 +26,7 @@ import { urlPatternPlugin } from '../src/url-pattern-client.ts';
 import { urlPatternCompiler } from '../src/url-pattern-server.ts';
 import { urlPattern as url, urlPatternOf } from '../src/url-pattern.ts';
 import type { UrlPatternUrl } from '../src/url-pattern.ts';
+import { createServerRouter } from './server-router.ts';
 
 // compileRoutes with the server compiler handed over, as a mount does.
 const compileRoutes = (

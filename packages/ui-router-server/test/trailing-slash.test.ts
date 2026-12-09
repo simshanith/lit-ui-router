@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { servicesPlugin, UIRouter } from '@uirouter/core';
 
-import { createServerRouter, mergeSearch, routeTrie } from '../src/index.ts';
+import { mergeSearch, routeTrie } from '../src/index.ts';
 import type { MountConfig, RouteDeclaration } from '../src/index.ts';
 import { registeredDelegates } from '../src/delegate-registry.ts';
 import { installServerLocation } from '../src/location.ts';
@@ -12,6 +12,7 @@ import { onceSettled } from '../src/headless.ts';
 import { respell } from '../src/trailing-slash.ts';
 import { applyUrlConfig } from '../src/url-config.ts';
 import type { RouterUrlConfig } from '../src/url-config.ts';
+import { createServerRouter } from './server-router.ts';
 
 const TIERS = ['matcher', 'trie', 'simulate'] as const;
 

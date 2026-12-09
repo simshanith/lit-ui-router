@@ -21,7 +21,12 @@ import {
 } from './base-path.ts';
 import { warnStrictSlash, warnUnclaimed } from './dev-warn.ts';
 import { createServerRouter } from './index.ts';
-import type { MountConfig, ServerRouter, Verdict } from './index.ts';
+import type {
+  MountConfig,
+  ServerRouter,
+  SimulateLoader,
+  Verdict,
+} from './index.ts';
 import { redirectsFileBody } from './redirect-pages.ts';
 import { fileFor, fileName, rulePath, subpathIn } from './site-paths.ts';
 import { mountPolicyOf, slashOf } from './trailing-slash.ts';
@@ -131,6 +136,12 @@ export interface PrerenderOptions {
    * policies come with it. Any other resolver is read as `'as-requested'`.
    */
   resolver?: ServerRouter;
+  /**
+   * The `createServerRouter` `simulate` loader that
+   * {@link PrerenderOptions.mounts | mounts} compiles with, for a 'simulate'
+   * mount: `() => import('ui-router-server/strategies/simulate')`.
+   */
+  simulate?: SimulateLoader;
   /**
    * Every path to ask for a verdict. Redirect and notFound paths belong here
    * too. They spell the {@link PrerenderOptions.base | base} when
@@ -440,7 +451,11 @@ const resolverOf = (
     );
   }
 
-  return createServerRouter({ base, mounts: options.mounts });
+  return createServerRouter({
+    base,
+    mounts: options.mounts,
+    simulate: options.simulate,
+  });
 };
 
 /**

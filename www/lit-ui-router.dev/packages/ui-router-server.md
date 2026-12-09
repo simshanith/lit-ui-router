@@ -113,27 +113,27 @@ package tour.
 Capabilities are priced as separate entry points, measured min+gzip by the
 package's own esbuild probe:
 
-| Entry point                           | Needs `@uirouter/core` at runtime?    | Cost                     | What it answers                                                                        |
-| ------------------------------------- | ------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
-| `ui-router-server/url-matcher`        | no                                    | ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
-| `ui-router-server/redirects`          | no                                    | ~4.8 KiB gzip            | given routes and a redirect table, where does this pathname go                         |
-| `ui-router-server` (root)             | only for a `simulate` mount           | ~9.2 KiB gzip            | mounts in, verdicts out                                                                |
-| `ui-router-server/router/matcher`     | no; a `simulate` mount throws         | ~0.8 KiB gzip under root | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
-| `strategy: 'simulate'` on a mount     | yes (optional peer)                   | +~27.8 KiB, lazy         | what would the real router do                                                          |
-| `ui-router-server/headless`           | yes (optional peer)                   | ~27.8 KiB gzip with core | a headless `@uirouter/core` router to drive yourself                                   |
-| `ui-router-server/location`           | yes (optional peer)                   | ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/url-config`         | no; it configures the router you pass | ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
-| `ui-router-server/url-pattern`        | no                                    | ~1.3 KiB gzip            | a state url declared in URLPattern syntax, as plain data (experimental)                |
-| `ui-router-server/url-pattern/client` | no; it plugs into the router you pass | ~2.4 KiB gzip            | match those urls in a client router with the platform `URLPattern`                     |
-| `ui-router-server/url-pattern/server` | no                                    | ~5.1 KiB gzip            | match those urls in a mount, on either strategy                                        |
-| `ui-router-server/prerender`          | only for a `simulate` mount           | ~10.3 KiB gzip           | which files and host rules does this mount table make, around your render              |
-| `ui-router-server/ssr`                | yes (optional peer)                   | ~2.1 KiB gzip            | land a server router, reset it between paths, hand its resolves to the client          |
-| `ui-router-server/ssr/client`         | yes (optional peer)                   | ~1.1 KiB gzip            | let the client's boot transition adopt the resolves a server render drew               |
+| Entry point                            | Needs `@uirouter/core` at runtime?    | Cost                     | What it answers                                                                        |
+| -------------------------------------- | ------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
+| `ui-router-server/url-matcher`         | no                                    | ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/redirects`           | no                                    | ~4.8 KiB gzip            | given routes and a redirect table, where does this pathname go                         |
+| `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~8.5 KiB gzip            | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
+| `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~27.8 KiB, lazy         | what would the real router do, for a `simulate` mount                                  |
+| `ui-router-server/headless`            | yes (optional peer)                   | ~27.8 KiB gzip with core | a headless `@uirouter/core` router to drive yourself                                   |
+| `ui-router-server/location`            | yes (optional peer)                   | ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/url-config`          | no; it configures the router you pass | ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
+| `ui-router-server/url-pattern`         | no                                    | ~1.3 KiB gzip            | a state url declared in URLPattern syntax, as plain data (experimental)                |
+| `ui-router-server/url-pattern/client`  | no; it plugs into the router you pass | ~2.4 KiB gzip            | match those urls in a client router with the platform `URLPattern`                     |
+| `ui-router-server/url-pattern/server`  | no                                    | ~5.1 KiB gzip            | match those urls in a mount, on either strategy                                        |
+| `ui-router-server/prerender`           | only for a `simulate` mount           | ~10.3 KiB gzip           | which files and host rules does this mount table make, around your render              |
+| `ui-router-server/ssr`                 | yes (optional peer)                   | ~2.1 KiB gzip            | land a server router, reset it between paths, hand its resolves to the client          |
+| `ui-router-server/ssr/client`          | yes (optional peer)                   | ~1.1 KiB gzip            | let the client's boot transition adopt the resolves a server render drew               |
 
 The dependency-free tiers are a standalone port of core's matching subset,
 type-pinned to core's signatures and differential-tested against its output.
-The simulate tier carries `@uirouter/core` whole, behind a dynamic import
-that bundles as a lazy chunk — a matcher-only configuration never loads it.
+The simulate strategy carries `@uirouter/core` whole, behind the dynamic
+import you hand `createServerRouter` as its `simulate` loader, so a config
+without the loader never bundles it.
 
 Picking one:
 
@@ -144,12 +144,11 @@ Picking one:
 - **`/redirects`** — pattern matching plus declarative redirect evaluation
   over a route table (`compileRoutes`, `matchRoute`, `compileRedirects`,
   `evaluateRedirects`), without mount bookkeeping. Synchronous, dependency-free.
-- **root** — the default: `createServerRouter({ mounts })`, verdicts out.
-- **`/router/matcher`** — the root entry without the simulate tier, for a
-  bundle that must be one file without `@uirouter/core`.
+- **root** — the default: `createServerRouter({ mounts })`, verdicts out, in
+  one file without `@uirouter/core`.
   [Matcher-only routers](#matcher-only-routers).
-- **`strategy: 'simulate'`** on a mount — replay the URL through a real
-  headless router, so redirect rules and `otherwise()` run as
+- **`/strategies/simulate`**, for `strategy: 'simulate'` on a mount — replay
+  the URL through a real headless router, so redirect rules and `otherwise()` run as
   actual rules. Both strategies consume the same declaration data and produce
   identical verdicts today (the package tests assert parity), so `strategy`
   is a pure cost knob. A simulate mount's `prewarm` count builds idle routers
@@ -158,6 +157,7 @@ Picking one:
   declaration's own functions (`redirectTo`, resolves, hooks)
   `transition.to()` and `state.self` are the copy, not the app's object;
   compare states by `name`, as UI-Router code does.
+  [Simulate mounts](#simulate-mounts).
 - **`/headless`** — the building block the simulate strategy runs on:
   `createHeadlessRouter(states, config)` builds core's headless router, and
   `onceSettled(router)` waits for its transition, for a server that drives one
@@ -184,21 +184,15 @@ Picking one:
 
 ### Matcher-only routers
 
-`ui-router-server/router/matcher` exports the root entry's
-`createServerRouter`, types and helpers without the simulate tier. Nothing it
-imports reaches `@uirouter/core`, not even through a dynamic `import()`, so a
-bundler that emits one file, the usual shape of a Lambda or other function
-zip, bundles it without the optional peer. Its declaration files still name
-core's types, so type-checking without the peer installed needs
-`skipLibCheck`. A mount with `strategy: 'simulate'` throws at construction;
-take `createServerRouter` from the root entry for one. Its routers work with
-every adapter and with `diagnoseMounts`.
+`createServerRouter` reaches `@uirouter/core` only through its `simulate`
+loader. Without one, nothing the root entry imports reaches core, not even
+through a dynamic `import()`, so a bundler that emits one file, the usual
+shape of a Lambda or other function zip, bundles it without the optional
+peer. Its declaration files still name core's types, so type-checking without
+the peer installed needs `skipLibCheck`.
 
 ```ts
-import {
-  createServerRouter,
-  routesFromStates,
-} from 'ui-router-server/router/matcher';
+import { createServerRouter, routesFromStates } from 'ui-router-server';
 
 import { states } from './src/states.ts';
 
@@ -209,10 +203,40 @@ const router = createServerRouter({
 });
 ```
 
-The package's bundle test bundles this entry, alone and with each of the
+The package's bundle test bundles the root entry, alone and with each of the
 fetch, Connect and Hono adapters, with esbuild and rolldown, and asserts one
 chunk with no `@uirouter/core` in it. Lint keeps the simulate tier out of
 every module they import.
+
+### Simulate mounts
+
+A mount with `strategy: 'simulate'` replays each path through pooled
+headless `@uirouter/core` routers. `createServerRouter` takes the strategy
+through its `simulate` option, an async loader of
+`ui-router-server/strategies/simulate`. The `import()` is in your code, so
+only a config that simulates bundles core. A `'simulate'` mount without the
+loader throws at construction, naming the fix.
+
+```ts
+import { createServerRouter, routesFromStates } from 'ui-router-server';
+
+import { states } from './src/states.ts';
+
+const router = createServerRouter({
+  mounts: {
+    '/': {
+      routes: routesFromStates(states),
+      strategy: 'simulate',
+      otherwise: { state: 'notFound' },
+    },
+  },
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
+```
+
+The loader runs once, when the router is built, so a mount's `prewarm`
+routers are ready before its first request. `prerender({ mounts })` takes the
+same `simulate` option for a table it compiles.
 
 ## Installation
 
@@ -221,7 +245,7 @@ npm install ui-router-server
 ```
 
 Nothing else is required: `@uirouter/core` (only for
-[`simulate` mounts and the `/location`, `/ssr` and `/ssr/client` entries](#the-tiers)) and
+[`simulate` mounts and the `/headless`, `/location`, `/ssr` and `/ssr/client` entries](#the-tiers)) and
 `hono` are **optional** peer
 dependencies, and every other adapter targets a host you already have.
 
@@ -232,28 +256,19 @@ installs it as a dev dependency or keeps `skipLibCheck` on.
 ### Single-file bundles
 
 A bundler that emits one file, the usual shape of a Lambda or other function
-zip, inlines every dynamic `import()`. The root entry reaches the simulate
-tier through one, so a single file built from it hoists the simulate tier's
-static `@uirouter/core` import to the top of the bundle, even when every mount
-is `'matcher'`. With `@uirouter/core` external and not installed, the bundle
-throws `ERR_MODULE_NOT_FOUND` when it loads; without it external, the build
-fails to resolve it.
+zip, inlines every dynamic `import()`. The root entry has none of its own, so
+a router without a `simulate` loader bundles into one file without
+`@uirouter/core`. See [matcher-only routers](#matcher-only-routers).
 
-When no mount is `'simulate'`, take `createServerRouter` from
-`ui-router-server/router/matcher` instead. Nothing it or the adapters import
-reaches `@uirouter/core`, so one file bundles without the peer. See
-[matcher-only routers](#matcher-only-routers).
-
-A router with a `'simulate'` mount keeps the root entry and needs
-`@uirouter/core` installed, since that mount loads it. Either bundle it or
-keep it out of the entry chunk:
+A router with a `'simulate'` mount needs `@uirouter/core` installed, since
+its loader imports it. Either bundle it or keep it out of the entry chunk:
 
 - Leave `@uirouter/core` out of `external`. A single file then builds and
   loads, with core inside it.
 
 - Keep code splitting, mark `@uirouter/core` external and install it where the
-  bundle runs. The simulate tier stays in its own chunk until a simulate mount
-  first answers, so ship the output directory rather than one file:
+  bundle runs. The loader's `import()` keeps the simulate tier in its own
+  chunk, so ship the output directory rather than one file:
 
   ```bash
   esbuild handler.ts --bundle --splitting --format=esm --platform=node \

@@ -4,11 +4,12 @@ import { describe, it } from 'node:test';
 import { memoryLocationPlugin, servicesPlugin, UIRouter } from '@uirouter/core';
 import type { RawParams, StateRule } from '@uirouter/core';
 
-import { createServerRouter, routeTrie } from '../src/index.ts';
+import { routeTrie } from '../src/index.ts';
 import type { MountConfig } from '../src/index.ts';
 import { compileRoutes, formatRoute, matchRoute } from '../src/redirects.ts';
 import type { RouteDeclaration, RouteMatch } from '../src/redirects.ts';
 import { compileRouteTrie } from '../src/route-trie.ts';
+import { createServerRouter } from './server-router.ts';
 
 // The divergence guard for param ownership: a real core router registers the
 // same table, and matching, formatting and every strategy's verdict must agree.

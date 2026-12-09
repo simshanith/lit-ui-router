@@ -1,4 +1,4 @@
-// The verdict core both router entries share; the simulate tier arrives as a parameter, so this module never reaches @uirouter/core at runtime.
+// The verdict core; the simulate strategy arrives through the caller's loader, so this module never reaches @uirouter/core at runtime.
 
 import type { RawParams } from '@uirouter/core';
 
@@ -672,8 +672,10 @@ const byLongestBase = (mounts: Mount[]): Mount[] =>
 // --- The simulate tier, injected -------------------------------------------
 
 /**
- * The simulate strategy, handed in by the entry that bundles it. Without one,
- * a 'simulate' mount throws at construction.
+ * One router's simulate tier, built by the strategy the caller's loader
+ * imports.
+ *
+ * @internal
  */
 export interface SimulateTier {
   /** Called once at construction when a simulate mount exists: starts loading core and prewarms. */
@@ -686,6 +688,79 @@ export interface SimulateTier {
     subpath: string,
   ): Promise<DelegateVerdict | ResponseVerdict | null>;
 }
+
+/**
+ * Brands the strategy `ui-router-server/strategies/simulate` exports;
+ * registered, so a second copy of the package still recognises it.
+ *
+ * @internal
+ */
+export const simulateStrategyBrand: unique symbol = Symbol.for(
+  'ui-router-server/strategies/simulate',
+);
+
+/**
+ * The 'simulate' strategy, as `ui-router-server/strategies/simulate` exports
+ * it. Opaque: hand its module to `createServerRouter`'s `simulate` loader.
+ */
+export interface SimulateStrategy {
+  /** @internal */
+  readonly [simulateStrategyBrand]: true;
+  /** @internal */
+  readonly createSimulateTier: () => SimulateTier;
+}
+
+/**
+ * Imports the 'simulate' strategy:
+ * `() => import('ui-router-server/strategies/simulate')`. `createServerRouter`
+ * calls it once, at construction, when a mount is 'simulate'. The import is
+ * yours, so a config without one never bundles `@uirouter/core`.
+ */
+export type SimulateLoader = () => Promise<{
+  /** The strategy `ui-router-server/strategies/simulate` exports. */
+  readonly simulateStrategy: SimulateStrategy;
+}>;
+
+const LOADER_FIX =
+  "simulate: () => import('ui-router-server/strategies/simulate')";
+
+// A JS caller's loader can resolve to any module; only the branded export builds a tier.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- whatever a JS caller's loader resolved to; the brand check decides
+const branded = (module: unknown): SimulateStrategy => {
+  // SAFETY: read-only probe of an untyped module; the brand check below decides.
+  const strategy = (
+    module as { simulateStrategy?: Partial<SimulateStrategy> } | null
+  )?.simulateStrategy;
+
+  if (strategy?.[simulateStrategyBrand] !== true)
+    throw new TypeError(
+      `createServerRouter: the simulate loader resolved to a module without ui-router-server/strategies/simulate's simulateStrategy: ${LOADER_FIX}`,
+    );
+
+  // SAFETY: only strategies/simulate's export carries the brand.
+  return strategy as SimulateStrategy;
+};
+
+// Starts the loader at construction's start(); requests await the same promise.
+const lazySimulateTier = (load: SimulateLoader): SimulateTier => {
+  let tier: Promise<SimulateTier> | null = null;
+
+  const loaded = (): Promise<SimulateTier> =>
+    (tier ??= load().then((module) => branded(module).createSimulateTier()));
+
+  return {
+    // Prewarm chains first, so it fills the pools before any request's
+    // check-out. The stray rejection is silenced here; a request awaits the
+    // same cached promise and rethrows.
+    start(mounts) {
+      void loaded()
+        .then((simulate) => simulate.start(mounts))
+        .catch(() => {});
+    },
+    verdict: async (mount, subpath) => (await loaded()).verdict(mount, subpath),
+    marked: async (mount, subpath) => (await loaded()).marked(mount, subpath),
+  };
+};
 
 // --- Verdict construction --------------------------------------------------
 
@@ -869,29 +944,27 @@ const compiledMounts = new WeakMap<ServerRouter, Mount[]>();
 
 // --- Construction ------------------------------------------------------------
 
-// A message that names the entry with the simulate tier, for the entry without it.
 const rejectSimulateMounts = (mounts: Record<string, MountConfig>): void => {
   for (const [base, config] of Object.entries(mounts)) {
     if (config.strategy === 'simulate')
       throw new Error(
-        `Mount '${base}': the 'simulate' strategy needs createServerRouter from 'ui-router-server'; 'ui-router-server/router/matcher' builds 'matcher' mounts only`,
+        `Mount '${base}': the 'simulate' strategy needs a loader: createServerRouter({ mounts, ${LOADER_FIX} })`,
       );
   }
 };
 
 /**
- * The body of both entries' `createServerRouter`. `simulate` is the tier that
- * resolves 'simulate' mounts; without it, a 'simulate' mount throws here.
+ * The body of `createServerRouter`. Without `config.simulate`, a 'simulate'
+ * mount throws here.
  */
-export function createRouter(
-  config: {
-    /** As `createServerRouter`'s `base`. */
-    base?: string;
-    /** As `createServerRouter`'s `mounts`. */
-    mounts: Record<string, MountConfig>;
-  },
-  simulate: SimulateTier | undefined,
-): ServerRouter {
+export function createRouter(config: {
+  /** As `createServerRouter`'s `base`. */
+  base?: string;
+  /** As `createServerRouter`'s `mounts`. */
+  mounts: Record<string, MountConfig>;
+  /** As `createServerRouter`'s `simulate`. */
+  simulate?: SimulateLoader;
+}): ServerRouter {
   const base =
     config.base === undefined
       ? undefined
@@ -902,6 +975,20 @@ export function createRouter(
     base === undefined
       ? config.mounts
       : mountsUnder<MountConfig>(base, config.mounts, 'createServerRouter');
+
+  if (
+    config.simulate !== undefined &&
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a JS caller can pass the strategy module instead of its loader
+    typeof config.simulate !== 'function'
+  )
+    throw new TypeError(
+      `createServerRouter: simulate must be a loader function: ${LOADER_FIX}`,
+    );
+
+  const simulate =
+    config.simulate === undefined
+      ? undefined
+      : lazySimulateTier(config.simulate);
 
   if (simulate === undefined) rejectSimulateMounts(record);
 

@@ -7,10 +7,10 @@ import { createConnectMiddleware } from '../src/connect.ts';
 import type { ConnectNext } from '../src/connect.ts';
 import { createFetchHandler } from '../src/fetch.ts';
 import { serverRouterHono } from '../src/hono.ts';
-import { createServerRouter } from '../src/index.ts';
 import type { MountConfig, Verdict } from '../src/index.ts';
 import { prerender } from '../src/prerender.ts';
 import type { FileWriter, PrerenderOptions } from '../src/prerender.ts';
+import { createServerRouter } from './server-router.ts';
 
 const site = {
   routes: [

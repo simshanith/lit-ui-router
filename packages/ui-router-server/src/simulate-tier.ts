@@ -1,7 +1,8 @@
-// The simulate strategy, behind its lazy boundary: @uirouter/core enters the module graph only through the import() below.
+// The simulate strategy: only ui-router-server/strategies/simulate reaches this module, so @uirouter/core enters a bundle only through the caller's loader.
 
 import type { RawParams, StateRule } from '@uirouter/core';
 
+import { createHeadlessRouter } from './headless.ts';
 import type { RedirectStatusCode } from './redirects.ts';
 import { createRouterPool } from './router-pool.ts';
 import type { PooledRouter, RouterPool } from './router-pool.ts';
@@ -26,10 +27,8 @@ import { onOrigin } from './trailing-slash.ts';
 // Transitions settle in microtasks; the timer is only a degrade-to-shell net.
 const SETTLE_TIMEOUT_MS = 100;
 
-type SimulateModule = typeof import('./headless.ts');
-
-const buildHeadlessRouter = (simulate: SimulateModule, mount: Mount) => {
-  const router = simulate.createHeadlessRouter(
+const buildHeadlessRouter = (mount: Mount) => {
+  const router = createHeadlessRouter(
     mount.config.routes,
     mount.config.config,
     { urlPattern: mount.config.urlPattern },
@@ -62,16 +61,12 @@ const buildHeadlessRouter = (simulate: SimulateModule, mount: Mount) => {
 };
 
 const prewarmPools = (
-  simulate: SimulateModule,
   mounts: Mount[],
   poolOf: (mount: Mount) => RouterPool,
 ): void => {
   for (const mount of mounts) {
     try {
-      poolOf(mount).warm(
-        () => buildHeadlessRouter(simulate, mount),
-        mount.prewarm,
-      );
+      poolOf(mount).warm(() => buildHeadlessRouter(mount), mount.prewarm);
     } catch {
       // That mount's requests build on demand, as an unwarmed pool's do.
     }
@@ -168,13 +163,12 @@ const replayVerdict = async (
 };
 
 const simulateVerdict = async (
-  simulate: SimulateModule,
   pool: RouterPool,
   mount: Mount,
   subpath: string,
 ): Promise<Verdict> => {
   try {
-    const pooled = pool.checkOut(() => buildHeadlessRouter(simulate, mount));
+    const pooled = pool.checkOut(() => buildHeadlessRouter(mount));
 
     const verdict = await replayVerdict(pooled, mount, subpath);
 
@@ -195,13 +189,12 @@ const simulateVerdict = async (
 
 // Url matching only: the router is checked out, matched against and released without a transition.
 const simulateMarked = (
-  simulate: SimulateModule,
   pool: RouterPool,
   mount: Mount,
   subpath: string,
 ): DelegateVerdict | ResponseVerdict | null => {
   try {
-    const pooled = pool.checkOut(() => buildHeadlessRouter(simulate, mount));
+    const pooled = pool.checkOut(() => buildHeadlessRouter(mount));
 
     const verdict = matchedVerdict(pooled.router, mount, subpath);
     pooled.release();
@@ -215,17 +208,8 @@ const simulateMarked = (
   }
 };
 
-/**
- * The simulate tier for one router. Its first use starts the dynamic import of
- * `./headless.ts`, so a matcher-only config never loads @uirouter/core.
- */
+/** The simulate tier for one router, with one pool per mount, made on its first use. */
 export const createSimulateTier = (): SimulateTier => {
-  let loaded: Promise<SimulateModule> | null = null;
-
-  const load = (): Promise<SimulateModule> =>
-    (loaded ??= import('./headless.ts'));
-
-  // One pool per mount, made on its first use.
   const pools = new WeakMap<Mount, RouterPool>();
 
   const poolOf = (mount: Mount): RouterPool => {
@@ -237,18 +221,9 @@ export const createSimulateTier = (): SimulateTier => {
   };
 
   return {
-    // Paid at construction, not on the first request. Prewarm chains first,
-    // so it fills the pools before any request's check-out. The stray
-    // rejection is silenced here; a request awaits the same cached promise and
-    // rethrows.
-    start(mounts) {
-      void load()
-        .then((simulate) => prewarmPools(simulate, mounts, poolOf))
-        .catch(() => {});
-    },
-    verdict: async (mount, subpath) =>
-      simulateVerdict(await load(), poolOf(mount), mount, subpath),
-    marked: async (mount, subpath) =>
-      simulateMarked(await load(), poolOf(mount), mount, subpath),
+    start: (mounts) => prewarmPools(mounts, poolOf),
+    verdict: (mount, subpath) => simulateVerdict(poolOf(mount), mount, subpath),
+    marked: (mount, subpath) =>
+      Promise.resolve(simulateMarked(poolOf(mount), mount, subpath)),
   };
 };

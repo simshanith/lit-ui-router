@@ -3,10 +3,10 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { createConnectMiddleware } from '../src/connect.ts';
 import type { ConnectRequest, ConnectResponse } from '../src/connect.ts';
+import { createServerRouter } from './server-router.ts';
 
 // A router that answers every request with one fixed verdict — isolates the
 // adapter's verdict → response mechanics from the resolver under test.

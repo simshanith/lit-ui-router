@@ -79,6 +79,14 @@ describe('catalog/redirects.ts', () => {
         '/reference/ui-router-server/simulate.md',
         '/reference/ui-router-server/headless.md',
       ],
+      [
+        '/reference/ui-router-server/router/matcher.md',
+        '/reference/ui-router-server/index.md',
+      ],
+      [
+        '/reference/ui-router-server/router/matcher/functions/createServerRouter',
+        '/reference/ui-router-server/index/functions/createServerRouter',
+      ],
     ]) {
       assert.deepEqual(
         matchRedirect(lines, from),

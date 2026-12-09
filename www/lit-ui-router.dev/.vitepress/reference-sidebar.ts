@@ -15,7 +15,7 @@ export function flattenGroups(
   return items.flatMap((item) => (item.items ? item.items : [item]));
 }
 
-// Module nodes carry a link and kind groups don't; a linkless node outside a module is a folder (`router/` in `router/matcher`).
+// Module nodes carry a link and kind groups don't; a linkless node outside a module is a folder (`strategies/` in `strategies/simulate`).
 const liftModules = (
   nodes: DefaultTheme.SidebarItem[],
   prefix = '',
