@@ -1191,6 +1191,7 @@ describe('UiView', () => {
       expect(registeredIds(router)).toContain(nested['viewId']);
 
       // Connected, the upgraded router is adopted: same parent, same fqn, registered on the new router.
+      uiView.uiRouter = upgraded;
       adoptUpgraded(nested, upgraded);
 
       expect(nested['_uiViewData'].fqn).toBe('$default.$default');

@@ -324,6 +324,16 @@ export class UiSrefDirective extends AsyncDirective {
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unsubscribe?.();
     this.uiRouter = router;
+
+    const parentView = this.element
+      ? UiView.seekParentView(this.element, router)
+      : null;
+
+    if (parentView !== this.parentView) {
+      this.parentView = parentView;
+      this.base.view = parentView;
+    }
+
     this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
     this.doRender();
     this.awaitView();
@@ -361,7 +371,7 @@ export class UiSrefDirective extends AsyncDirective {
 
   /** @internal */
   seekParentView(): void {
-    this.parentView = UiView.seekParentView(this.element!);
+    this.parentView = UiView.seekParentView(this.element!, this.uiRouter);
     this.base.view = this.parentView;
   }
 

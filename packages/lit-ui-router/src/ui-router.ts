@@ -3,10 +3,20 @@ import { html, LitElement } from 'lit';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { property } from 'lit/decorators.js';
 
-import { contextRequestEventName, requestRouter } from './context.js';
+import {
+  contextRequestEventName,
+  isContextRequest,
+  parentUiViewContext,
+  requestRouter,
+} from './context.js';
 import { UIRouterLit } from './core.js';
 import { warnRouterSwapped } from './dev-warn.js';
-import { uiRouterContextEventName, uiViewContextEventName } from './events.js';
+import {
+  UI_SREF_TARGET_EVENT,
+  UI_SREF_TARGET_REMOVED_EVENT,
+  uiRouterContextEventName,
+  uiViewContextEventName,
+} from './events.js';
 import type { UiRouterContextEvent, UiViewContextEvent } from './events.js';
 import { RouterSubscribers } from './router-subscription.js';
 
@@ -125,7 +135,9 @@ export class UIRouterLitElement extends LitElement {
   private readonly routerSubscribers = new RouterSubscribers();
 
   /**
-   * Answers a `context-request` for the router context.
+   * Answers a `context-request` for the router context, and blocks
+   * {@link parentUiViewContext} so a nested `<ui-router>` does not expose an
+   * outer `<ui-view>` above any inner view.
    *
    * While the placeholder minted on connect stands, a `subscribe` request is
    * kept and called once more with the router that replaces it, and gets an
@@ -133,11 +145,26 @@ export class UIRouterLitElement extends LitElement {
    * unsubscribe, since a later swap is unsupported and only warns.
    */
   private readonly onContextRequest = (event: Event) => {
+    if (isContextRequest(event, parentUiViewContext)) {
+      event.stopImmediatePropagation();
+
+      return;
+    }
+
     this.routerSubscribers.answer(
       event,
       this.uiRouter,
       !!this.ownRouter && this.uiRouter === this.ownRouter,
     );
+  };
+
+  /**
+   * Keeps inner `uiSref` / `srefHref` target registrations scoped to this
+   * router so they do not bubble into an outer `uiSrefActive`,
+   * `srefActiveClass`, `srefAriaCurrent`, or `SrefStatusController`.
+   */
+  private readonly stopSrefTargetPropagation = (event: Event) => {
+    event.stopPropagation();
   };
 
   /**
@@ -155,6 +182,22 @@ export class UIRouterLitElement extends LitElement {
   };
 
   /** @internal */
+  constructor() {
+    super();
+    this.addEventListener(contextRequestEventName, this.onContextRequest);
+    this.addEventListener(
+      this.constructor.uiViewContextEventName,
+      // SAFETY: only `UiViewContextEvent`s are dispatched under this name
+      this.onUiViewContextEvent as EventListener,
+    );
+    this.addEventListener(UI_SREF_TARGET_EVENT, this.stopSrefTargetPropagation);
+    this.addEventListener(
+      UI_SREF_TARGET_REMOVED_EVENT,
+      this.stopSrefTargetPropagation,
+    );
+  }
+
+  /** @internal */
   connectedCallback(): void {
     super.connectedCallback();
 
@@ -167,12 +210,6 @@ export class UIRouterLitElement extends LitElement {
       this.constructor.uiRouterContextEventName,
       // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
       this.onUiRouterContextEvent as EventListener,
-    );
-    this.addEventListener(contextRequestEventName, this.onContextRequest);
-    this.addEventListener(
-      this.constructor.uiViewContextEventName,
-      // SAFETY: only `UiViewContextEvent`s are dispatched under this name
-      this.onUiViewContextEvent as EventListener,
     );
 
     this.dispatchEvent(this.constructor.uiRouterContextEvent(this.uiRouter));

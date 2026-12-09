@@ -211,7 +211,7 @@ export class SrefHrefDirective extends AsyncDirective {
     this.uiRouter = router;
     this._unsubscribeRouter = unsubscribe;
     this._seekedRouter = true;
-    this.parentView = UiView.seekParentView(element);
+    this.parentView = UiView.seekParentView(element, router);
     this.base.view = this.parentView;
     // SAFETY: a 'click' event is a MouseEvent
     element.addEventListener('click', this.onClick as EventListener);
@@ -233,6 +233,16 @@ export class SrefHrefDirective extends AsyncDirective {
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unsubscribe?.();
     this.uiRouter = router;
+
+    const parentView = this.element
+      ? UiView.seekParentView(this.element, router)
+      : null;
+
+    if (parentView !== this.parentView) {
+      this.parentView = parentView;
+      this.base.view = parentView;
+    }
+
     this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
     this.doRender();
     this.awaitView();

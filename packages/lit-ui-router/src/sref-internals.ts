@@ -22,7 +22,13 @@ import type {
   SrefStatus,
   UiSrefActiveParams,
 } from './ui-sref-active.js';
+import {
+  UI_SREF_TARGET_EVENT,
+  UI_SREF_TARGET_REMOVED_EVENT,
+} from './events.js';
 import type { ParentView } from './events.js';
+
+export { UI_SREF_TARGET_EVENT, UI_SREF_TARGET_REMOVED_EVENT };
 
 /** @internal */
 export interface TransEvt {
@@ -69,12 +75,6 @@ export const toAriaCurrentValues = (
     : { exact: ariaCurrentValue };
 
 /**
- * Event name dispatched when a uiSref target state changes.
- * @internal
- */
-export const UI_SREF_TARGET_EVENT = 'uiSrefTarget';
-
-/**
  * Interface for elements that have been enhanced with uiSref.
  * @internal
  */
@@ -110,13 +110,6 @@ export function uiSrefTargetEvent(targetState: TargetState): UiSrefTargetEvent {
     detail: { targetState },
   }) as UiSrefTargetEvent;
 }
-
-/**
- * Event name dispatched when a link's part leaves the DOM, so an enclosing
- * container drops its target at once instead of on the next transition.
- * @internal
- */
-export const UI_SREF_TARGET_REMOVED_EVENT = 'uiSrefTargetRemoved';
 
 /**
  * @internal

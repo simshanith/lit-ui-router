@@ -6,6 +6,12 @@
 import type { UIRouter } from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
+import {
+  UI_SREF_TARGET_EVENT,
+  UI_SREF_TARGET_REMOVED_EVENT,
+  uiViewContextEventName,
+} from './events.js';
+import type { UiViewContextEvent } from './events.js';
 import { noUnsubscribe } from './no-unsubscribe.js';
 
 /**
@@ -433,8 +439,44 @@ export const provideContext: <T extends UnknownContext>(
 export const provideRouter: (
   root: EventTarget,
   router: UIRouterLit,
-) => () => void = (root: EventTarget, router: UIRouterLit): (() => void) =>
-  provideContext(root, routerContext, router);
+) => () => void = (root: EventTarget, router: UIRouterLit): (() => void) => {
+  const removeRouter = provideContext(root, routerContext, router);
+
+  const blockParentViewContext = (event: Event): void => {
+    if (!isContextRequest(event, parentUiViewContext)) return;
+    event.stopImmediatePropagation();
+  };
+
+  const blockParentView = (event: UiViewContextEvent): void => {
+    event.stopPropagation();
+    event.detail.parentView = null;
+  };
+
+  const stopSrefTarget = (event: Event): void => {
+    event.stopPropagation();
+  };
+
+  root.addEventListener(contextRequestEventName, blockParentViewContext);
+  root.addEventListener(
+    uiViewContextEventName,
+    // SAFETY: only `UiViewContextEvent`s are dispatched under this name
+    blockParentView as EventListener,
+  );
+  root.addEventListener(UI_SREF_TARGET_EVENT, stopSrefTarget);
+  root.addEventListener(UI_SREF_TARGET_REMOVED_EVENT, stopSrefTarget);
+
+  return () => {
+    removeRouter();
+    root.removeEventListener(contextRequestEventName, blockParentViewContext);
+    root.removeEventListener(
+      uiViewContextEventName,
+      // SAFETY: only `UiViewContextEvent`s are dispatched under this name
+      blockParentView as EventListener,
+    );
+    root.removeEventListener(UI_SREF_TARGET_EVENT, stopSrefTarget);
+    root.removeEventListener(UI_SREF_TARGET_REMOVED_EVENT, stopSrefTarget);
+  };
+};
 
 /**
  * The identity of {@link parentUiViewContext}: a plain object, so the key is
