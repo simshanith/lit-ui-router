@@ -160,8 +160,7 @@ const render = async (
   let html = '';
   // serveReleases already holds the verdict, so the loop resolves nothing again.
   const decided: ServerRouter = { resolve: () => Promise.resolve(verdict) };
-  // A url its route cannot decode, which settle would reject: the not-found view, at the verdict's 400.
-  const malformed = verdict.status === 400;
+  let malformed = false;
 
   await prerender({
     resolver: decided,
@@ -177,28 +176,25 @@ const render = async (
       try {
         if (failure) throw failure;
 
-        if (malformed) {
-          // The url stays as requested, as settle leaves it for any other miss.
-          router.urlService.url(subpath);
-          await router.stateService.go('notFound', {}, { location: false });
-        } else {
-          const landed = await settle(
-            router,
-            `${subpath}${new URL(request.url).search}`,
-          );
+        const landed = await settle(
+          router,
+          `${subpath}${new URL(request.url).search}`,
+        );
 
-          if (landed.redirectedFrom()) {
-            page = {
-              status: 308,
-              head: headOf(router),
-              redirected: router.urlService.path(),
-            };
+        if (landed.redirectedFrom()) {
+          page = {
+            status: 308,
+            head: headOf(router),
+            redirected: router.urlService.path(),
+          };
 
-            return '';
-          }
+          return '';
         }
       } catch (error) {
-        if (!(error instanceof Error && isNotInLedger(error))) {
+        // A path or declared search param its route cannot decode: the not-found view, at 400.
+        malformed = error instanceof Error && error.cause instanceof URIError;
+
+        if (!malformed && !(error instanceof Error && isNotInLedger(error))) {
           page = { status: 503, head: UNAVAILABLE };
 
           return unavailableView();
@@ -208,8 +204,9 @@ const render = async (
       }
 
       page = {
-        status:
-          router.globals.current.name === 'notFound' && !malformed
+        status: malformed
+          ? 400
+          : router.globals.current.name === 'notFound'
             ? 404
             : (verdict.status ?? 200),
         head: headOf(router),

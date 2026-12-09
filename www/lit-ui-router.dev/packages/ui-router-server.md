@@ -472,16 +472,18 @@ written.
 
 ### Malformed urls
 
-A path a route matches but cannot decode, because a param holds a malformed
-percent-escape (`/contacts/100%`, `/contacts/%E0%A4%A`), names no page the
-client can enter. Its verdict is the shell at 400,
+A path whose route matches but cannot decode it, because a param holds a
+malformed percent-escape (`/contacts/100%`, `/contacts/%E0%A4%A`), names no
+page the client can enter. Its verdict is the shell at 400,
 `{ kind: 'shell', mount, status: 400 }`, on matcher and simulate mounts
 alike: the adapters serve it as they serve the `otherwise` projection's 404,
 validators stripped and no canonical `Link`, and the client boots at the
-retained url to render its own error view. A path no route matches is never
-decoded, so it gets `otherwise` or `notFound` as usual. `resolve` reads the
-pathname alone, so a malformed declared search param leaves the plain shell;
-[`settle`](#settling-a-server-router) rejects it.
+retained url to render its own error view. Routes rank as core ranks them, so
+a path a more specific route matches cleanly is never decoded by a less
+specific one, and a path no route matches gets `otherwise` or `notFound` as
+usual. `resolve` reads the pathname alone, so a malformed declared search
+param leaves the plain shell; [`settle`](#settling-a-server-router) rejects
+it, the `URIError` its `cause`.
 
 A mount's `malformedUrl`, beside `otherwise`, answers with another verdict,
 written as data without its `mount`:
@@ -501,7 +503,9 @@ const router = createServerRouter({
 
 `{ kind: 'shell', status }` serves the shell at another status,
 `{ kind: 'notFound' }` reaches `serveNotFound`, and
-`{ kind: 'redirect', location, status }` sends the request to `location` as
+`{ kind: 'redirect', location, status }` sends the request to `location`,
+`status` 302 unless set. `location` is a site path without the `base`, like
+every verdict location, which the adapters add; a full url is answered as
 written. `prerender` rejects a listed path its route cannot decode whatever
 `malformedUrl` says, so a build never writes a page for one.
 
@@ -1209,8 +1213,9 @@ for (const path of ['/', '/sheet/7B']) {
 
 It rejects rather than hangs: on a url no rule matches, on a url its route
 cannot decode (an error naming the url, the `URIError` its `cause`; a
-[malformed url](#malformed-urls) verdict tells a host before it renders), on
-a failed transition, and past its
+[malformed url](#malformed-urls) verdict warns a host of a malformed path
+before it renders, but only this rejection reports a malformed declared search
+param), on a failed transition, and past its
 [`timeout`](/reference/ui-router-server/ssr/interfaces/SettleOptions). The entry
 imports `@uirouter/core` and no renderer, so it runs under any renderer.
 [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr) builds its

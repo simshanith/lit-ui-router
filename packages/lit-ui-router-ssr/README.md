@@ -232,23 +232,35 @@ options of the same name, and `payload` takes a payload drawn by hand rather tha
 `payload` reports the bytes the resolve payload adds to the signature and, under `dehydrate`, the
 resolves left to re-run on the client.
 
-Ask for the verdict before the render. A url its route cannot decode, such as
-`/releases/diff/100%/2`, verdicts as the shell at 400, and `settle` rejects it, so the host serves
-the unrendered shell at that status instead:
+Ask for the verdict before the render, and catch `settle`'s rejection too. A path its route cannot
+decode, such as `/contacts/100%`, verdicts as the shell at 400. The verdict reads the pathname
+alone, so a malformed escape in a declared search param, such as `/inbox?page=100%`, shows only when
+`settle` rejects with the `URIError` as its `cause`. The host serves the unrendered shell at 400 for
+either:
 
 ```typescript
 import { renderToString, settle } from 'lit-ui-router-ssr';
 
-// `resolver` is the createServerRouter router the host answers verdicts with.
-const verdict = await resolver.resolve(new URL(request.url));
-
-if (verdict.kind === 'shell' && verdict.status === 400)
-  return new Response(shell(''), {
+const badRequest = () =>
+  new Response(shell(''), {
     status: 400,
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
   });
 
-await settle(router, subpath);
+// `resolver` is the createServerRouter router the host answers verdicts with.
+const verdict = await resolver.resolve(new URL(request.url));
+
+if (verdict.kind === 'shell' && verdict.status === 400) return badRequest();
+
+try {
+  await settle(router, subpath);
+} catch (error) {
+  if (error instanceof Error && error.cause instanceof URIError)
+    return badRequest();
+
+  throw error;
+}
+
 const { html } = renderToString(page(router), { router });
 ```
 

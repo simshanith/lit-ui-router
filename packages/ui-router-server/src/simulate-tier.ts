@@ -3,11 +3,12 @@
 import type { RawParams, StateRule } from '@uirouter/core';
 
 import { createHeadlessRouter } from './headless.ts';
-import { decodeUrl, malformedUrlVerdict } from './malformed-url.ts';
+import { decodeUrl } from './malformed-url.ts';
 import type { RedirectStatusCode, UrlPatternCompiler } from './redirects.ts';
 import { createRouterPool } from './router-pool.ts';
 import type { PooledRouter, RouterPool } from './router-pool.ts';
 import {
+  malformedUrlVerdict,
   markedVerdict,
   notFoundVerdict,
   otherwiseVerdict,
@@ -209,7 +210,7 @@ const simulateMarked = (
       ? verdict
       : null;
   } catch {
-    // The navigation path degrades the same throw to the shell.
+    // The navigation path answers the same throw: a URIError with the malformedUrl verdict, any other with the shell.
     return null;
   }
 };

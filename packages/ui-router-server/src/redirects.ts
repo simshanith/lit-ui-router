@@ -536,20 +536,35 @@ export interface RouteMatch {
   params: RawParams;
 }
 
+const execOrMalformed = (
+  route: CompiledRoute,
+  pathname: string,
+): RawParams | URIError | null => {
+  try {
+    return execRoute(route, pathname);
+  } catch (error) {
+    if (error instanceof URIError) return error;
+
+    throw error;
+  }
+};
+
 /**
  * Returns which route's pattern the pathname matched, with the extracted
  * params. The most specific match wins ({@link url-matcher!compare | compare}); ties go to
- * declaration order.
+ * declaration order. A route whose pattern matches but whose params can't be
+ * percent-decoded ranks the same way, and throws its `URIError` only when it
+ * would have won, as core's url rules do.
  */
 export function matchRoute(
   routes: CompiledRoute[],
   pathname: string,
 ): RouteMatch | null {
-  let best: RouteMatch | null = null;
+  let best: RouteMatch | URIError | null = null;
   let bestRoute: CompiledRoute | null = null;
 
   for (const route of routes) {
-    const params = execRoute(route, pathname);
+    const params = execOrMalformed(route, pathname);
 
     if (params === null) continue;
 
@@ -558,10 +573,13 @@ export function matchRoute(
       bestRoute === null ||
       compareParts(route.matcher, bestRoute.matcher) < 0
     ) {
-      best = { state: route.name, params };
+      best =
+        params instanceof URIError ? params : { state: route.name, params };
       bestRoute = route;
     }
   }
+
+  if (best instanceof URIError) throw best;
 
   return best;
 }

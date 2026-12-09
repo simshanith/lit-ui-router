@@ -277,6 +277,26 @@ describe('createFetchHandler', () => {
     assert.equal(await bodyText(res), '<html>app</html>');
   });
 
+  it('adds the site base to a malformedUrl redirect location', async () => {
+    const handler = createFetchHandler(
+      createServerRouter({
+        base: '/docs',
+        mounts: {
+          '/docs/app': {
+            routes: [{ name: 'contact', url: '/c/:id' }],
+            malformedUrl: { kind: 'redirect', location: '/app/help' },
+          },
+        },
+      }),
+      { serveShell: noShell },
+    );
+
+    const res = await handler(navigation('/docs/app/c/100%'));
+    assert.ok(res);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('Location'), '/docs/app/help');
+  });
+
   it('answers a mount-owned miss with an honest 404', async () => {
     const handler = createFetchHandler(
       routerOf({ kind: 'notFound', mount: '/app' }),

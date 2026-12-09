@@ -5,7 +5,7 @@ import type { TestContext } from 'node:test';
 import { StateRegistry, UrlService } from '@uirouter/core';
 
 import { diagnoseMounts, mergeSearch, routeTrie } from '../src/index.ts';
-import type { MountConfig } from '../src/index.ts';
+import type { MountConfig, RedirectStatusCode } from '../src/index.ts';
 import { registeredDelegates } from '../src/delegate-registry.ts';
 import { warnMountDiagnostics } from '../src/dev-warn.ts';
 import { stubDev } from './import-meta-env.ts';
@@ -360,6 +360,47 @@ for (const strategy of TIERS) {
           status: 302,
         },
       );
+      assert.deepEqual(
+        await resolveWith({ kind: 'redirect', location: '/app/contacts' }),
+        {
+          kind: 'redirect',
+          mount: '/app',
+          location: '/app/contacts',
+          status: 302,
+        },
+        'a redirect status defaults to 302',
+      );
+    });
+
+    it('ranks a route that cannot decode the path as core ranks it', async () => {
+      const router = createServerRouter({
+        mounts: {
+          '/app': {
+            ...(strategy === 'trie'
+              ? { strategy: 'matcher', routeIndex: routeTrie }
+              : { strategy }),
+            routes: [
+              { name: 'promo', url: '/promo/100%' },
+              { name: 'code', url: '/promo/:code' },
+            ],
+          },
+        },
+      });
+
+      assert.deepEqual(
+        await router.resolve('/app/promo/100%'),
+        { kind: 'shell', mount: '/app' },
+        'the static route matches first, so the param route never decodes',
+      );
+      assert.deepEqual(await router.resolve('/app/promo/50%'), {
+        kind: 'shell',
+        mount: '/app',
+        status: 400,
+      });
+      assert.equal(
+        registeredDelegates(router)?.undecodable('/app/promo/100%'),
+        null,
+      );
     });
 
     it('leaves a path no route matches to otherwise', async () => {
@@ -410,57 +451,39 @@ describe('malformedUrl construction checks', () => {
     );
   });
 
-  for (const [malformedUrl, message] of [
-    [
-      { kind: 'redirect', location: '/app', status: 304 },
-      /a malformedUrl redirect status must be one of 301, 302, 303, 307, 308/,
-    ],
-    [
-      { kind: 'redirect', location: '/app', status: 200 },
-      /a malformedUrl redirect status must be one of 301, 302, 303, 307, 308/,
-    ],
-    [
-      { kind: 'shell', status: 99 },
-      /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
-    ],
-    [
-      { kind: 'shell', status: 400.5 },
-      /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
-    ],
-    [
-      { kind: 'shell', status: 304 },
-      /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
-    ],
-    [
-      { kind: 'shell', status: 204 },
-      /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
-    ],
-  ] as const)
-    it(`throws for status ${malformedUrl.status} on a ${malformedUrl.kind}`, () => {
+  for (const status of [304, 200])
+    it(`throws for status ${status} on a redirect, as a JS caller may write it`, () => {
       assert.throws(
         () =>
           createServerRouter({
-            mounts: { '/app': { routes: [], malformedUrl } },
+            mounts: {
+              '/app': {
+                routes: [],
+                malformedUrl: {
+                  kind: 'redirect',
+                  location: '/app',
+                  // SAFETY: a JS caller may pass any number; the construction check is under test.
+                  status: status as RedirectStatusCode,
+                },
+              },
+            },
           }),
-        message,
+        /a malformedUrl redirect status must be one of 301, 302, 303, 307, 308/,
       );
     });
 
-  it('throws for a redirect without a status, as a JS caller may write it', () => {
-    assert.throws(
-      () =>
-        createServerRouter({
-          mounts: {
-            '/app': {
-              routes: [],
-              // @ts-expect-error -- a redirect verdict carries its status
-              malformedUrl: { kind: 'redirect', location: '/app' },
+  for (const status of [99, 400.5, 304, 204])
+    it(`throws for status ${status} on a shell`, () => {
+      assert.throws(
+        () =>
+          createServerRouter({
+            mounts: {
+              '/app': { routes: [], malformedUrl: { kind: 'shell', status } },
             },
-          },
-        }),
-      /a malformedUrl redirect status must be one of 301, 302, 303, 307, 308/,
-    );
-  });
+          }),
+        /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
+      );
+    });
 });
 
 // The mount's config reaches both tiers: core compiles state urls at

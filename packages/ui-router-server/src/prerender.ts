@@ -21,6 +21,7 @@ import {
 } from './base-path.ts';
 import { warnStrictSlash, warnUnclaimed } from './dev-warn.ts';
 import { createServerRouter } from './index.ts';
+import { malformedUrlError } from './malformed-url.ts';
 import type {
   MountConfig,
   ServerRouter,
@@ -739,24 +740,18 @@ export async function prerender(
     return {};
   };
 
-  const undecodable = (listed: string, cause: URIError): Error =>
-    new Error(
-      `prerender: '${listed}' holds a malformed percent-escape, which its route cannot decode`,
-      { cause },
-    );
-
-  // A request for such a path gets the shell; a build that lists one names it instead.
+  // A request for such a path gets the mount's malformedUrl verdict; a build that lists one names it instead.
   const resolve = async (path: string, listed: string): Promise<Verdict> => {
     const cause = registeredDelegates(resolver)?.undecodable(path);
 
-    if (cause) throw undecodable(listed, cause);
+    if (cause) throw malformedUrlError('prerender', listed, cause);
 
     try {
       return await resolver.resolve(path);
     } catch (error) {
       if (!(error instanceof URIError)) throw error;
 
-      throw undecodable(listed, error);
+      throw malformedUrlError('prerender', listed, error);
     }
   };
 

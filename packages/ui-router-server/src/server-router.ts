@@ -5,7 +5,7 @@ import type { RawParams } from '@uirouter/core';
 import { mountsUnder, normalizeBase as siteBase, pathOf } from './base-path.ts';
 import { registerDelegates } from './delegate-registry.ts';
 import { warnMountDiagnostics } from './dev-warn.ts';
-import { decodeUrl, malformedUrlVerdict } from './malformed-url.ts';
+import { decodeUrl } from './malformed-url.ts';
 import { compileResolver, REDIRECT_STATUS_CODES } from './redirects.ts';
 import type {
   CompiledResolver,
@@ -123,18 +123,24 @@ export interface MountConfig<
     state: OtherwiseState<R[number]> | (string & {});
   };
   /**
-   * The verdict for a url a route matches but cannot decode, such as
-   * `/contacts/100%`, where a param holds a malformed percent-escape. Default
-   * `{ kind: 'shell', status: 400 }`: the client boots at the retained url
-   * and renders its own error view. `{ kind: 'notFound' }` answers it as a
-   * path that names nothing, through the host's not-found handling, and
-   * `{ kind: 'redirect', location, status }` sends it elsewhere, `location`
-   * answered as written. The router adds `mount`. A path no route matches is
-   * never decoded, so it gets `otherwise` or `notFound` as usual. Both
-   * strategies honour it. An unknown `kind`, a redirect without a
-   * `location` or a {@link RedirectStatusCode} `status`, or a shell `status`
-   * outside 200–599 or one that carries no body (204, 205, 304) throws at
-   * construction.
+   * The verdict for a path whose route matches but cannot decode it: a path
+   * param holds a malformed percent-escape, as `100%` does in
+   * `/contacts/100%`. Default `{ kind: 'shell', status: 400 }`: the client
+   * boots at the retained url and renders its own error view.
+   * `{ kind: 'notFound' }` answers it as a path that names nothing, through
+   * the host's not-found handling, and `{ kind: 'redirect', location, status }`
+   * sends it elsewhere: `location` is a site path without the `base`, like
+   * every verdict location, or a full url, and `status` defaults to 302. The
+   * router adds `mount`.
+   *
+   * Routes rank as core ranks them, so a path that a more specific route
+   * matches cleanly is never decoded by a less specific one, and a path no
+   * route matches gets `otherwise` or `notFound` as usual. Both strategies
+   * honour it. `resolve` reads the pathname only, so a malformed escape in a
+   * declared search param gets the plain shell; `settle` rejects that url.
+   * An unknown `kind`, a redirect without a `location` or with a status other
+   * than a {@link RedirectStatusCode}, or a shell `status` outside 200–599 or
+   * one that carries no body (204, 205, 304) throws at construction.
    *
    * @example
    * ```ts
@@ -287,21 +293,31 @@ export type Verdict =
 
 /**
  * What {@link MountConfig.malformedUrl} answers with: a {@link Verdict} of
- * kind `shell`, `notFound` or `redirect`, without its `mount`, which the
+ * kind `shell`, `notFound` or `redirect`, without the `mount`, which the
  * router adds.
  */
 export type MalformedUrlVerdict =
-  Extract<
-    Verdict,
-    {
-      /** The kinds a url its route cannot decode may answer with. */
-      kind: 'shell' | 'notFound' | 'redirect';
+  | {
+      /** Serve the mount's shell. */
+      kind: 'shell';
+      /** Status to serve the shell as; absent serves the plain shell. */
+      status?: number;
     }
-  > extends infer V
-    ? V extends Verdict
-      ? Omit<V, 'mount'>
-      : never
-    : never;
+  | {
+      /** Answer through the host's not-found handling. */
+      kind: 'notFound';
+    }
+  | {
+      /** Redirect elsewhere. */
+      kind: 'redirect';
+      /**
+       * A path on the site, spelled without its `base` like every verdict
+       * location (the adapters add it), or a full or `//host` url.
+       */
+      location: string;
+      /** Redirect status; default 302. */
+      status?: RedirectStatusCode;
+    };
 
 /** What a {@link MountDiagnostic} reports; new kinds may join the union in a minor release. */
 export type MountDiagnosticKind = 'bareBaseNotFound';
@@ -664,6 +680,7 @@ const validateMalformedUrl = (base: string, config: MountConfig): void => {
 
   if (
     outcome.kind === 'redirect' &&
+    outcome.status !== undefined &&
     !REDIRECT_STATUS_CODES.includes(outcome.status)
   )
     throw new Error(
@@ -999,6 +1016,20 @@ export const shellVerdict = (mount: Mount): Verdict => ({
   kind: 'shell',
   mount: mount.base,
 });
+
+/** The verdict a mount answers a url its route cannot decode with when its `malformedUrl` is unset. */
+const DEFAULT_MALFORMED_URL: MalformedUrlVerdict = {
+  kind: 'shell',
+  status: 400,
+};
+
+export const malformedUrlVerdict = (mount: Mount): Verdict => {
+  const outcome = mount.config.malformedUrl ?? DEFAULT_MALFORMED_URL;
+
+  return outcome.kind === 'redirect'
+    ? { ...outcome, status: outcome.status ?? 302, mount: mount.base }
+    : { ...outcome, mount: mount.base };
+};
 
 export const redirectVerdict = (
   mount: Mount,

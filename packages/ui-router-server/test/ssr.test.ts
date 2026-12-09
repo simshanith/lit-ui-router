@@ -127,6 +127,18 @@ describe('settle on a url its route cannot decode', () => {
     const transition = await settle(makeRouter(), '/sheet/7B?utm=100%');
     assert.equal(transition.params().num, '7B');
   });
+
+  it('reports a url rule’s own URIError as the rule’s throw', async () => {
+    const router = makeRouter();
+    const thrown = new URIError('rule');
+    router.urlService.rules.when('/throws', () => {
+      throw thrown;
+    });
+    await assert.rejects(settle(router, '/throws'), {
+      message: 'settle: syncing /throws threw',
+      cause: thrown,
+    });
+  });
 });
 
 describe('settle', () => {
