@@ -1,5 +1,5 @@
 // Type-only checks that the registry types this React app's state names and
-// params; `npm run typecheck` fails if any expected error goes away. Nothing imports it.
+// params; `typecheck:example:uirouter-react` in examples/ fails if any expected error goes away. Nothing imports it.
 import type {
   ParamsOf,
   StateName,
