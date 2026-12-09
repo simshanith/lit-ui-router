@@ -367,13 +367,14 @@ describe('settle', () => {
     const home = await settle(router, '/');
     const hooks = hookCount(router);
     const away = router.stateService.go('stuckAway');
+    const awayAborted = assert.rejects(away, { type: RejectType.ABORTED });
     await later(null, 1);
     assert.equal(router.globals.transition?.to().name, 'stuckAway');
 
     const transition = await settle(router, '/home-alias');
 
     assert.equal(transition, home);
-    await assert.rejects(away, { type: RejectType.ABORTED });
+    await awayAborted;
     assert.equal(router.globals.current.name, 'home');
     assert.equal(hookCount(router), hooks);
   });
@@ -455,6 +456,7 @@ describe('settle', () => {
     );
     await settle(router, '/');
     const slow = router.stateService.go('slow');
+    const slowAborted = assert.rejects(slow, { type: RejectType.ABORTED });
     await later(null, 1);
     await settle(router, '/home-alias');
     const hooks = hookCount(router);
@@ -464,7 +466,7 @@ describe('settle', () => {
       isRejection(RejectType.ABORTED),
     );
 
-    await assert.rejects(slow, { type: RejectType.ABORTED });
+    await slowAborted;
     assert.equal(router.globals.current.name, 'home');
     assert.equal(hookCount(router), hooks);
   });
@@ -487,16 +489,22 @@ describe('settle', () => {
         });
         const hooks = hookCount(router);
         const first = settle(router, '/pending');
+
+        const firstFailed =
+          fails && assert.rejects(first, isRejection(RejectType.ERROR));
+
         await later(null, 1);
 
         finish();
         await microtasks(hops);
         const second = settle(router, '/pending', { timeout: 200 });
 
-        if (fails) {
-          await assert.rejects(first, isRejection(RejectType.ERROR));
-          await assert.rejects(second, isRejection(RejectType.ERROR));
-        } else assert.equal(await second, await first);
+        if (firstFailed)
+          await Promise.all([
+            firstFailed,
+            assert.rejects(second, isRejection(RejectType.ERROR)),
+          ]);
+        else assert.equal(await second, await first);
         assert.equal(hookCount(router), hooks);
       });
 
@@ -565,10 +573,16 @@ describe('settle', () => {
     const hooks = hookCount(router);
 
     const first = settle(router, '/to-slow');
+
+    const firstSuperseded = assert.rejects(
+      first,
+      isRejection(RejectType.SUPERSEDED),
+    );
+
     await redirected;
     const second = settle(router, '/to-slow');
 
-    await assert.rejects(first, isRejection(RejectType.SUPERSEDED));
+    await firstSuperseded;
     assert.equal(router.globals.transition?.to().name, 'toSlow');
     const landed = await second;
     assert.equal(landed.to().name, 'slow');
@@ -736,16 +750,33 @@ describe('settle', () => {
   it('lands both calls when the second settles a path behind an async onBefore hook a microtask after the first while another path runs', async () => {
     const router = makeRouter();
     router.stateRegistry.register(slowState(10));
+    let release!: (title: string) => void;
+
+    const held = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+
     router.stateRegistry.register({
       name: 'other',
       url: '/other',
-      resolve: { title: () => later('other', 40) },
+      resolve: { title: () => held },
     });
     asyncBefore(router);
+
+    const started = new Promise<void>((resolve) => {
+      router.transitionService.onStart({ to: 'other' }, () => resolve());
+    });
+
     const hooks = hookCount(router);
 
     const other = settle(router, '/other');
-    await later(null, 1);
+
+    const otherRejected = assert.rejects(
+      other,
+      isRejection(RejectType.SUPERSEDED),
+    );
+
+    await started;
     assert.equal(router.globals.transition?.to().name, 'other');
     const first = settle(router, '/slow');
     await Promise.resolve();
@@ -755,7 +786,8 @@ describe('settle', () => {
     assert.equal(landed.to().name, 'slow');
     assert.equal(again, landed);
     assert.equal(router.globals.current.name, 'slow');
-    await assert.rejects(other, isRejection(RejectType.SUPERSEDED));
+    release('other');
+    await otherRejected;
     assert.equal(hookCount(router), hooks);
   });
 
@@ -794,10 +826,11 @@ describe('settle', () => {
       const hooks = hookCount(router);
 
       const settled = settle(router, '/slow', { timeout });
+      const aborted = assert.rejects(settled, isRejection(RejectType.ABORTED));
       await later(null, 1);
       router.globals.transition?.abort();
 
-      await assert.rejects(settled, isRejection(RejectType.ABORTED));
+      await aborted;
       assert.equal(hookCount(router), hooks);
     });
 
@@ -811,10 +844,11 @@ describe('settle', () => {
     const hooks = hookCount(router);
 
     const slow = settle(router, '/slow', { timeout: 0 });
+    const slowAborted = assert.rejects(slow, isRejection(RejectType.ABORTED));
     await later(null, 1);
 
     assert.equal(await settle(router, '/home-alias'), home);
-    await assert.rejects(slow, isRejection(RejectType.ABORTED));
+    await slowAborted;
     assert.equal(hookCount(router), hooks);
   });
 
@@ -825,7 +859,11 @@ describe('settle', () => {
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const off = router.transitionService.onBefore({ to: 'slow' }, () => {
-      asides.push(router.stateService.go('b'));
+      asides.push(
+        assert.rejects(router.stateService.go('b'), {
+          type: RejectType.SUPERSEDED,
+        }),
+      );
     }) as () => void;
 
     const transition = await settle(router, '/slow');
@@ -834,7 +872,7 @@ describe('settle', () => {
     assert.equal(transition.to().name, 'slow');
     assert.equal(router.globals.current.name, 'slow');
     assert.equal(asides.length, 1);
-    await assert.rejects(Promise.all(asides), { type: RejectType.SUPERSEDED });
+    await Promise.all(asides);
   });
 });
 
