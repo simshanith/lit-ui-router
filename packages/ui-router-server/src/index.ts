@@ -31,6 +31,7 @@ export type {
   RouteIndex,
   RouteTableConfig,
   UrlPatternCompiler,
+  UrlPatternMatcherCompiler,
 } from './redirects.ts';
 
 export { routeTrie } from './route-trie.ts';

@@ -143,6 +143,7 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  * @param options - the request's url, the mount's shape, the url shape, the url config, and the urlPattern compiler
  * @returns `router`, for chaining
  * @throws if `urlConfig` is given and a state with a url, or a `when()` url rule, is already registered; the router is left unchanged
+ * @throws if `urlPattern` carries no plugin, as {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`} doesn't; the router is left unchanged
  *
  * @example
  * ```ts
@@ -198,6 +199,12 @@ export const installServerLocation: <T extends UIRouter>(
   router: T,
   options: ServerLocationOptions = {},
 ): T => {
+  // A JS caller can hand over urlPatternMatcherCompiler, whose type has no plugin.
+  if (options.urlPattern && !('plugin' in options.urlPattern))
+    throw new Error(
+      'installServerLocation: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin',
+    );
+
   // With no config, applyUrlConfig only runs its ordering guard: first, so a throw leaves the router unchanged.
   if (options.urlConfig) applyUrlConfig(router);
 

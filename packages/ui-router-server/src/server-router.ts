@@ -15,7 +15,7 @@ import type {
   RouteIndex,
   RouteMatch,
   RouteTableConfig,
-  UrlPatternCompiler,
+  UrlPatternMatcherCompiler,
 } from './redirects.ts';
 import { onOrigin, registerMountPolicies, respell } from './trailing-slash.ts';
 
@@ -86,8 +86,12 @@ export interface MountConfig<
    * The compiler for the mount's
    * {@link url-pattern!urlPattern | urlPattern} urls, for either strategy:
    * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}. A
-   * mount declaring a urlPattern() url without it throws at construction.
-   * Only a mount that names it bundles URLPattern code. Experimental.
+   * 'matcher' mount may take
+   * {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`}
+   * instead, which leaves the client plugin out of the bundle; a 'simulate'
+   * mount given it throws at construction. A mount declaring a urlPattern()
+   * url without a compiler throws at construction. Only a mount that names
+   * one bundles URLPattern code. Experimental.
    *
    * @example
    * ```ts
@@ -101,7 +105,7 @@ export interface MountConfig<
    * };
    * ```
    */
-  urlPattern?: UrlPatternCompiler;
+  urlPattern?: UrlPatternMatcherCompiler;
   /**
    * Projection of the client's otherwise() rule. `state` references a
    * declared, url-less state that is not abstract (url-less so the unmatched
@@ -628,6 +632,17 @@ const validatePrewarm = (base: string, config: MountConfig): number => {
   return prewarm;
 };
 
+const validateUrlPattern = (base: string, config: MountConfig): void => {
+  if (
+    config.strategy === 'simulate' &&
+    config.urlPattern &&
+    !('plugin' in config.urlPattern)
+  )
+    throw new Error(
+      `Mount '${base}': a 'simulate' mount needs urlPattern: urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin`,
+    );
+};
+
 // A record, so adding a kind to the union fails to compile until it is listed here.
 const DIAGNOSTIC_KINDS: Record<MountDiagnosticKind, true> = {
   bareBaseNotFound: true,
@@ -744,6 +759,7 @@ const compileMount = ([base, config]: [string, MountConfig]): Mount => {
   validateOtherwise(base, config);
   validateIgnoreDiagnostics(base, config);
   validateTypes(base, config);
+  validateUrlPattern(base, config);
   const prewarm = validatePrewarm(base, config);
   const responses = compileResponses(base, config);
   const delegates = compileDelegates(base, config);

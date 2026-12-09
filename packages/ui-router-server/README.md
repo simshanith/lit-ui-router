@@ -285,12 +285,14 @@ platform's `URLPattern`, so one engine decides on both sides. For a walkthrough 
 and wiring both sides, see [URLPattern URLs](https://lit-ui-router.dev/guides/url-pattern). The
 work is split over three entries, and a bundle carries only the ones it imports:
 
-- `ui-router-server/url-pattern`: `urlPattern(input, { query })` declares a url as plain data and
-  `urlPatternOf(url)` reads it back. No matching code.
+- `ui-router-server/url-pattern`: `urlPattern(input, { query })` declares a url, validated when
+  declared, and `urlPatternOf(url)` reads it back. No matching code.
 - `ui-router-server/url-pattern/client`: `urlPatternPlugin`, for a `@uirouter/core` router.
 - `ui-router-server/url-pattern/server`: `urlPatternCompiler`, for a mount's `urlPattern` option,
   `compileRoutes(routes, config, { urlPattern })`, a `RedirectTable` and
-  `installServerLocation(router, { urlPattern })`.
+  `installServerLocation(router, { urlPattern })`. A server with only `'matcher'` mounts and route
+  tables can take `urlPatternMatcherCompiler` instead, which leaves the client plugin out of its
+  bundle; a `'simulate'` mount, `createHeadlessRouter` or `installServerLocation` given it throws.
 
 ```ts check
 // states.ts: data only, shared by the client and the server

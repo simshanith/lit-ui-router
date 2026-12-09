@@ -3,7 +3,7 @@
 import type { RawParams, StateRule } from '@uirouter/core';
 
 import { createHeadlessRouter } from './headless.ts';
-import type { RedirectStatusCode } from './redirects.ts';
+import type { RedirectStatusCode, UrlPatternCompiler } from './redirects.ts';
 import { createRouterPool } from './router-pool.ts';
 import type { PooledRouter, RouterPool } from './router-pool.ts';
 import {
@@ -31,7 +31,8 @@ const buildHeadlessRouter = (mount: Mount) => {
   const router = createHeadlessRouter(
     mount.config.routes,
     mount.config.config,
-    { urlPattern: mount.config.urlPattern },
+    // SAFETY: compileMount rejects a 'simulate' mount whose compiler has no plugin.
+    { urlPattern: mount.config.urlPattern as UrlPatternCompiler | undefined },
   );
 
   // The real rule, replayed: otherwise() only fires when no other rule

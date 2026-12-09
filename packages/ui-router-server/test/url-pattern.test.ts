@@ -9,7 +9,10 @@ import type {
   StateRule,
 } from '@uirouter/core';
 
-import { serverLocationPlugin } from '../src/location.ts';
+import {
+  installServerLocation,
+  serverLocationPlugin,
+} from '../src/location.ts';
 import {
   compileRedirects,
   compileRoutes as compileStringRoutes,
@@ -23,7 +26,10 @@ import { redirectedTo, settle } from '../src/ssr.ts';
 import { createHeadlessRouter, onceSettled } from '../src/headless.ts';
 import type { UrlMatcherCompilerConfig } from '../src/url-matcher.ts';
 import { urlPatternPlugin } from '../src/url-pattern-client.ts';
-import { urlPatternCompiler } from '../src/url-pattern-server.ts';
+import {
+  urlPatternCompiler,
+  urlPatternMatcherCompiler,
+} from '../src/url-pattern-server.ts';
 import { urlPattern as url, urlPatternOf } from '../src/url-pattern.ts';
 import type { UrlPatternUrl } from '../src/url-pattern.ts';
 import { createServerRouter } from './server-router.ts';
@@ -1261,6 +1267,93 @@ describe('server tiers over urlPattern routes', () => {
       ] as const)
         assert.equal((await server.resolve(path)).kind, kind, path);
     });
+
+  describe('urlPatternMatcherCompiler', () => {
+    const noPlugin =
+      /urlPattern: urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin|urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin/;
+
+    it('carries the compiler without the client plugin', () => {
+      assert.deepEqual(Object.keys(urlPatternMatcherCompiler), ['compile']);
+      assert.equal(
+        urlPatternMatcherCompiler.compile,
+        urlPatternCompiler.compile,
+      );
+    });
+
+    it('compiles route tables as urlPatternCompiler does', () => {
+      const routes = compileStringRoutes(mixedTable(), undefined, {
+        urlPattern: urlPatternMatcherCompiler,
+      });
+
+      for (const path of ['/users/42/edit', '/legacy/3/edit', '/users/abc'])
+        assert.deepEqual(
+          matchRoute(routes, path),
+          matchRoute(compileRoutes(mixedTable()), path),
+          path,
+        );
+    });
+
+    it("resolves verdicts on a 'matcher' mount", async () => {
+      const server = createServerRouter({
+        mounts: {
+          '/app': {
+            routes: mixedTable(),
+            urlPattern: urlPatternMatcherCompiler,
+          },
+        },
+      });
+
+      for (const [path, kind] of [
+        ['/app/users/42/edit', 'shell'],
+        ['/app/legacy/3/edit', 'shell'],
+        ['/app/about', 'shell'],
+        ['/app/users/abc', 'notFound'],
+        ['/app/codes/abcd', 'notFound'],
+      ] as const)
+        assert.equal((await server.resolve(path)).kind, kind, path);
+    });
+
+    it("throws at construction on a 'simulate' mount, naming urlPatternCompiler", () => {
+      assert.throws(
+        () =>
+          createServerRouter({
+            mounts: {
+              '/app': {
+                routes: mixedTable(),
+                strategy: 'simulate',
+                urlPattern: urlPatternMatcherCompiler,
+              },
+            },
+          }),
+        {
+          message:
+            "Mount '/app': a 'simulate' mount needs urlPattern: urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin",
+        },
+      );
+    });
+
+    it('throws from createHeadlessRouter and installServerLocation, naming urlPatternCompiler', () => {
+      assert.throws(
+        () =>
+          createHeadlessRouter(table(), undefined, {
+            // @ts-expect-error -- the matcher-only compiler has no plugin
+            urlPattern: urlPatternMatcherCompiler,
+          }),
+        noPlugin,
+      );
+
+      const router = new UIRouter();
+      assert.throws(
+        () =>
+          installServerLocation(router, {
+            url: '/users/42',
+            // @ts-expect-error -- the matcher-only compiler has no plugin
+            urlPattern: urlPatternMatcherCompiler,
+          }),
+        noPlugin,
+      );
+    });
+  });
 });
 
 describe('settle and redirectedTo over urlPattern states', () => {
