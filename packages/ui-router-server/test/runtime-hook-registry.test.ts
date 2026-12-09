@@ -62,6 +62,36 @@ describe('runtime HookRegistry', () => {
     assert.equal(matchState(states.root(), undefined), false);
   });
 
+  it('snapshots each registry before running criteria', () => {
+    const { changes } = tree();
+    const registry = new HookRegistry();
+    const oneShot = () => undefined;
+    const second = () => undefined;
+    const third = () => undefined;
+
+    const off = registry.onStart(
+      {
+        to: () => {
+          off();
+          registry.onStart({}, () => undefined);
+
+          return true;
+        },
+      },
+      oneShot,
+    );
+
+    registry.onStart({}, second);
+    registry.onStart({}, third);
+
+    const built = matchingHooks([registry], onStart, changes).map(
+      ({ hook }) => hook.callback,
+    );
+
+    // Core's HookBuilder: the removed hook still runs, the added one waits.
+    assert.deepEqual(built, [oneShot, second, third]);
+  });
+
   it('orders hooks across registries by priority, then source order', () => {
     const { changes } = tree();
     const own = new HookRegistry();

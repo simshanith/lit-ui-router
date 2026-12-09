@@ -35,6 +35,18 @@ describe('runtime StateRegistry', () => {
     assert.deepEqual(root.path, [root]);
   });
 
+  it("stringifies a state as core's fqn", () => {
+    const tree = new StateRegistry();
+
+    tree.register({ name: 'a' });
+    tree.register({ name: 'a.b' });
+
+    const fqn = (name: string) => String(tree.matcher.find(name));
+
+    // Core 6.1.2 prefixes the parent's fqn to an already dotted name.
+    assert.deepEqual([fqn(''), fqn('a'), fqn('a.b')], ['', 'a', 'a.a.b']);
+  });
+
   it('composes urls from the nearest ancestor with one', () => {
     const tree = registry(
       { name: 'a', url: '/a?x' },

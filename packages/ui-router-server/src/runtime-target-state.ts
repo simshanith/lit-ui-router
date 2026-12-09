@@ -7,9 +7,9 @@
  */
 
 import { stringify } from './runtime-rejection.ts';
+import { StateObject } from './runtime-state-tree.ts';
 import type {
   StateDeclaration,
-  StateObject,
   StateOrName,
   StateRegistry,
 } from './runtime-state-tree.ts';
@@ -135,8 +135,9 @@ export class TargetState {
         // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a state name, or a declaration or state
         typeof base === 'string'
           ? base
-          : // Core interpolates a nameless declaration as is.
-            base.name || '[object Object]';
+          : // Core interpolates a nameless base: the root's fqn, or a declaration as is.
+            base.name ||
+            (base instanceof StateObject ? base.toString() : '[object Object]');
 
       return `Could not resolve '${this.name()}' from state '${baseName}'`;
     }

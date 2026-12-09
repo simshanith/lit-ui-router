@@ -58,6 +58,13 @@ export class StateObject {
     this.data = self.data;
     this.abstract = self.abstract === true;
   }
+
+  /** Core's `fqn()`: the parent's fqn, then this name. */
+  toString(): string {
+    const parent = this.parent?.toString();
+
+    return parent ? `${parent}.${this.name}` : this.name;
+  }
 }
 
 /** Core's `StateMatcher`: `find` returns the registered state, not its declaration. */

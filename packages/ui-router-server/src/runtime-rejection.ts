@@ -115,7 +115,7 @@ export class Rejection {
   message: string | undefined;
   detail: unknown;
   /** Set on a SUPERSEDED rejection a redirect caused. */
-  redirected?: boolean;
+  declare redirected?: boolean;
 
   constructor(type: number, message?: string, detail?: unknown) {
     // SAFETY: core takes any number and types the field as its enum.

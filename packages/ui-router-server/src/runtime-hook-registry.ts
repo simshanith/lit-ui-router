@@ -304,8 +304,8 @@ export interface HookTuple<N extends HookNode = HookNode> {
  * source's matching hooks in order (a transition's own, then the service's),
  * once per matched node, sorted by node depth (deepest first for a
  * `reverseSort` event) and then by priority. The sort is stable, so ties keep
- * source and registration order. Each hook is matched once, where core's
- * builder matches it twice.
+ * source and registration order. Each hook's criteria run once, where core
+ * runs them again for the hooks that matched.
  */
 export const matchingHooks = <N extends HookNode>(
   sources: readonly HookSource[],
@@ -316,7 +316,8 @@ export const matchingHooks = <N extends HookNode>(
   const tuples: HookTuple<N>[] = [];
 
   for (const source of sources) {
-    for (const hook of source.getHooks(eventType.name)) {
+    // Snapshot first, as core does: a criterion may register or deregister hooks.
+    for (const hook of [...source.getHooks(eventType.name)]) {
       const matches = hook.matches(treeChanges, transition);
 
       if (!matches) continue;

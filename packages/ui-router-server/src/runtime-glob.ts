@@ -8,8 +8,7 @@
 
 const GLOB_LIKE = /[!,*]+/;
 
-// Each segment is regex source, as core's: '*' and '**' are wildcards, and a
-// literal segment's regex characters keep their regex meaning.
+// As in core, a literal segment is regex source: its regex characters keep their meaning.
 const segmentSource = (segment: string) => {
   if (segment === '**') return String.raw`(?:|(?:\.[^.]*)*)`;
 

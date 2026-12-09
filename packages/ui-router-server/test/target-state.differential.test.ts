@@ -113,6 +113,9 @@ const cases: TargetCase[] = [
         unresolved: relative('nope', 'a'),
         unresolvedFromDeclaration: relative('nope', { name: 'a' }),
         unresolvedFromNameless: relative('nope', {}),
+        unresolvedFromRoot: summary(
+          target('nope', {}, { relative: parts.stateObject('') }),
+        ),
       };
     },
     expected: {
@@ -182,6 +185,16 @@ const cases: TargetCase[] = [
         exists: false,
         valid: false,
         error: "Could not resolve 'nope' from state '[object Object]'",
+        state: undefined,
+        $state: undefined,
+        string: `'nope'{}`,
+      },
+      unresolvedFromRoot: {
+        name: 'nope',
+        params: {},
+        exists: false,
+        valid: false,
+        error: "Could not resolve 'nope' from state ''",
         state: undefined,
         $state: undefined,
         string: `'nope'{}`,
