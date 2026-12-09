@@ -61,7 +61,8 @@ const unwrapShorthand = (config: unknown): Declaration =>
     ? config
     : { value: config };
 
-const isString = (value: unknown): value is string => typeof value === 'string';
+export const isString = (value: unknown): value is string =>
+  typeof value === 'string';
 
 const valToString = (value: unknown): unknown =>
   // oxlint-disable-next-line typescript/no-base-to-string -- core's valToString calls any value's toString
@@ -334,7 +335,7 @@ const configParam = (id: string, config: Declaration): CompiledParam => {
 };
 
 // TODO(R3): compile through the router's urlService config, so its config.type() registrations apply.
-const compiler = urlMatcherFactory();
+const compiler = urlMatcherFactory({ types: extraTypes });
 
 const owned = new WeakMap<StateObject, readonly Param[]>();
 

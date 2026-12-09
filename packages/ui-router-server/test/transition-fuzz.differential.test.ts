@@ -31,6 +31,14 @@ const RUNS = Number(process.env.RUNTIME_FUZZ_RUNS ?? 1000);
 // oxlint-disable-next-line turbo/no-undeclared-env-vars -- a local knob; cached test runs take the default
 const FIRST_SEED = Number(process.env.RUNTIME_FUZZ_SEED ?? 1);
 
+// Seeds that once diverged (a second dispose()), run on every pass.
+const PINNED_SEEDS = [31395702, 77799528];
+
+const SEEDS = [
+  ...PINNED_SEEDS,
+  ...Array.from({ length: RUNS }, (_, index) => FIRST_SEED + index),
+];
+
 /** Transitions a scenario's hooks may start, so nested starts end. */
 const NESTED_BUDGET = 6;
 
@@ -594,10 +602,10 @@ describe('transition pipeline: seeded fuzz against core (#2636 R2b)', () => {
     if (engine === oracle) continue;
 
     it(
-      `${engine.name}: ${RUNS} scenarios from seed ${FIRST_SEED}`,
+      `${engine.name}: ${RUNS} scenarios from seed ${FIRST_SEED}, plus ${PINNED_SEEDS.length} pinned`,
       gate(engine, ['pipeline']),
       async () => {
-        for (let seed = FIRST_SEED; seed < FIRST_SEED + RUNS; seed++) {
+        for (const seed of SEEDS) {
           const scenario = plan(seed);
           const expected = await execute(oracle, scenario);
           const actual = await execute(engine, scenario);

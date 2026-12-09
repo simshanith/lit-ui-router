@@ -47,7 +47,7 @@ const mounts = {
 
 type RuntimeRouter = typeof import('../src/runtime-router.ts');
 
-// The runtime's default error handler falls back to console where the host has no reportError (node).
+// The runtime's default error handler logs, as core's does, in every build.
 const CONSOLE_EXEMPT = {
   file: 'runtime-router.js',
   call: 'console.error(...loggedArgs(error))',
@@ -223,21 +223,22 @@ describe('development and production builds', () => {
       new UIRouter().stateService.defaultErrorHandler()(failure);
     };
 
-    it('reports through the host reportError, leaving the console alone', async (t) => {
+    it('logs in one console.error call', async (t) => {
+      withReportError(t, undefined);
+      const error = t.mock.method(console, 'error', () => undefined);
+
+      await handle();
+      assert.equal(error.mock.callCount(), 1);
+    });
+
+    // reportError reports an uncaught error: Deno and Bun exit on it, browsers fire `error`.
+    it("logs where the host has reportError, and doesn't call it", async (t) => {
       const reported: unknown[] = [];
       withReportError(t, (error) => reported.push(error));
       const error = t.mock.method(console, 'error', () => undefined);
 
       await handle();
-      assert.deepEqual(reported, [failure]);
-      assert.equal(error.mock.callCount(), 0);
-    });
-
-    it('falls back to one console.error call without reportError', async (t) => {
-      withReportError(t, undefined);
-      const error = t.mock.method(console, 'error', () => undefined);
-
-      await handle();
+      assert.deepEqual(reported, []);
       assert.equal(error.mock.callCount(), 1);
     });
   });

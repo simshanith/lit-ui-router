@@ -10,7 +10,7 @@
 /* oxlint-disable anti-slop/no-unknown-parameters -- an error handler takes core's untyped (`any`) failure */
 
 import { UIRouterGlobals } from './runtime-globals.ts';
-import { buildParams } from './runtime-params.ts';
+import { buildParams, isString } from './runtime-params.ts';
 import { PathNode } from './runtime-path.ts';
 import type { Path } from './runtime-path.ts';
 import { rejectWith, silenceUncaught, when } from './runtime-promise.ts';
@@ -40,22 +40,19 @@ const loggedArgs = (error: unknown): unknown[] => {
 
   const { detail } = error;
 
-  return detail instanceof Error && detail.stack
-    ? [error.toString(), detail.stack]
-    : [error.toString()];
+  // Core logs any detail's truthy `stack`, Error or not.
+  const stack: unknown =
+    detail instanceof Object && 'stack' in detail ? detail.stack : undefined;
+
+  return stack ? [error.toString(), stack] : [error.toString()];
 };
 
 /**
- * The default error handler: the host's `reportError` where it has one
- * (browsers, workerd, Deno), else one `console.error` call with what core's
- * handler logs.
+ * The default error handler: what core's logs, in one `console.error` call.
+ * Not `reportError`, which reports an uncaught error; core only logs.
  */
 const logError: ErrorHandler = (error) => {
-  // SAFETY: reportError is a host global the ES2022 lib doesn't declare; node has none.
-  const host = globalThis as { reportError?: (error: unknown) => void };
-
-  if (host.reportError) host.reportError(error);
-  else console.error(...loggedArgs(error));
+  console.error(...loggedArgs(error));
 };
 
 // Core's `defaults`: only the default keys, the caller's value where it set one.
@@ -131,10 +128,15 @@ export class StateService {
             options.relative ?? undefined,
           );
 
-    if (reload && !options.reloadState)
+    if (reload && !options.reloadState) {
+      // As core: a string names itself, anything else its `name`, so a number reads 'undefined'.
+      // SAFETY: an untyped caller may pass any truthy value; Object() boxes a primitive.
+      const { name } = Object(reload) as { name?: unknown };
+
       throw new Error(
-        `No such reload state '${reload instanceof Object ? String(reload.name) : String(reload)}'`,
+        `No such reload state '${String(isString(reload) ? reload : name)}'`,
       );
+    }
 
     // SAFETY: the options carry transitions; TargetState keeps them opaque.
     return new TargetState(registry, identifier, params, options);
@@ -235,6 +237,9 @@ export class UIRouter {
 
   /** Stops the router: queued hooks reject, and every service lets go of its state. */
   dispose(): void {
+    // Core empties its disposables on the first call, so a second one does nothing.
+    if (this._disposed) return;
+
     this._disposed = true;
     this.globals.dispose();
     this.stateService.dispose();

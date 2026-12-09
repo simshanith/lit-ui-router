@@ -1615,7 +1615,8 @@ const cases: PipelineCase[] = [
       await trace.outcome('to rt1', stateService.transitionTo('rt1'));
       await trace.outcome('to rt2', stateService.transitionTo('rt2'));
 
-      for (const reload of ['nope', { name: 'nope' }, {}])
+      // SAFETY: 1 stands in for an untyped caller's non-string reload.
+      for (const reload of ['nope', { name: 'nope' }, {}, 1 as never])
         try {
           await stateService.transitionTo('a', {}, { reload });
         } catch (error) {
@@ -1635,6 +1636,7 @@ const cases: PipelineCase[] = [
         'reload "nope" threw Error No such reload state \'nope\'',
         'reload {"name":"nope"} threw Error No such reload state \'nope\'',
         'reload {} threw Error Invalid reload state object',
+        "reload 1 threw Error No such reload state 'undefined'",
       ],
       globals: {
         current: 'a.b',
@@ -1882,6 +1884,53 @@ const cases: PipelineCase[] = [
         lastStartedTransitionId: 0,
         successful: 'undefined',
         history: 'undefined',
+      },
+    },
+  },
+  {
+    // Fuzz seeds 31395702 and 77799528: dispose lands after the last BEFORE hook, then runs again.
+    label:
+      'a second dispose() keeps the globals and the error handler, as core does',
+    events: [],
+    async run({ router }, trace) {
+      router.transitionService.onBefore(
+        {},
+        () => {
+          void ticks(2).then(() => router.dispose());
+
+          return Promise.resolve();
+        },
+        { priority: -20000 },
+      );
+
+      await trace.outcome('to a.b', router.stateService.transitionTo('a.b'));
+      await drain();
+
+      router.stateService.defaultErrorHandler((failure) =>
+        trace.log(`handled ${String(failure)}`),
+      );
+      router.dispose();
+
+      // SAFETY: both engines' getter returns the handler just set.
+      const handler = router.stateService.defaultErrorHandler() as (
+        failure: string,
+      ) => void;
+
+      handler('after the second dispose');
+    },
+    expected: {
+      events: [
+        'to a.b rejected ABORTED "UIRouter instance #N has been stopped (disposed)"',
+        'handled after the second dispose',
+      ],
+      globals: {
+        current: '(root)',
+        $current: '',
+        params: '{}',
+        transition: 'null',
+        lastStartedTransitionId: 0,
+        successful: 'undefined',
+        history: '#0',
       },
     },
   },
