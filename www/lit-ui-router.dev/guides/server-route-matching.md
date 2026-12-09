@@ -1,6 +1,6 @@
 ---
 title: Server-Side Routing
-description: Serve routing verdicts at the edge with ui-router-server - the spectrum from zero server requirements to a shared router, every level live on this site
+description: Serve routing verdicts at the edge with ui-router-server — the spectrum from zero server requirements to a shared router, every level live on this site
 type: guide
 topic: server
 ---
@@ -276,7 +276,7 @@ Picking a tier:
   [pushState](./location-plugins#html5-pushstate) client writes.
   `installServerLocation(router, { url, baseHref, urlConfig, html5Mode, urlPattern })`.
 - **`/url-config`** — you want the client router and the mounts to compile
-  urls alike. `applyUrlConfig(router, config)` applies a mount's `config` to
+  URLs alike. `applyUrlConfig(router, config)` applies a mount's `config` to
   any `@uirouter/core` router before its states register; it imports no
   server code, so the client bundle can take it.
 
@@ -433,7 +433,7 @@ routed mount with a single call: `createFetchHandler` turns the router into a
 `(Request) => Promise<Response | null>`, and the worker supplies only what the
 generic adapter can't know. The adapter owns the
 verdict → HTTP mechanics — status mapping, `mergeSearch` on redirect
-`Location`s, stripping validators and relabelling status'd shells, and the
+`Location`s, stripping validators and relabeling status'd shells, and the
 canonical `Link` header, which names the request's own path (status-less
 shells only — a 404 is not a page to index). The worker supplies the host IO (`serveShell` /
 `serveNotFound` over `env.ASSETS`) and the site policy the adapter has no seam
@@ -688,7 +688,7 @@ route like `{ name: 'sheet', url: '/sheet/:num' }` accepts any segment, so
 exists. The client boots, finds nothing, and renders its in-router
 [404 state](./unmatched-urls) under a URL the server vouched for: the
 [level-2 soft 404](#the-server-support-spectrum), reintroduced by the shape
-of the app's own url. Every `:id` route ships it by default.
+of the app's own URL. Every `:id` route ships it by default.
 
 When the ids are known at build time, narrow the param to them. An inline
 `{name:regexp}` placeholder replaces the default segment pattern:
@@ -709,7 +709,7 @@ each param's pattern in its own capture group. If ids can contain regex
 metacharacters, escape each one before joining.
 
 Matching is case-sensitive by default, so with cased ids `/sheet/2a` is now
-a 404 too. When the lowercase form should reach the canonical url, add a
+a 404 too. When the lowercase form should reach the canonical URL, add a
 case-insensitive redirect rule per id:
 
 ```ts
@@ -720,7 +720,7 @@ const redirects: RedirectRule[] = ids.map((num) => ({
 ```
 
 Rules run before route matching, so `/sheet/2a` 302s to `/sheet/2A`; the
-canonical url matches its own rule too, but a redirect that lands where it
+canonical URL matches its own rule too, but a redirect that lands where it
 started is a no-op, and it stays a shell.
 
 This only works for an id set the build can enumerate, and the narrowed
@@ -736,11 +736,11 @@ other half, and the two directive forms differ there.
 [`uiSrefActive`](/reference/lit-ui-router/directives/uiSrefActive) are element parts:
 they sit on the element and write to it from the outside, which only a live
 browser does. A server renderer runs `render()` and never `update()`, so what
-it emits is an `<a>` with no `href` — and a static analyser reading the
+it emits is an `<a>` with no `href` — and a static analyzer reading the
 template sees the same thing.
 
 [`srefHref`](/reference/lit-ui-router/directives/srefHref),
-[`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent) and
+[`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent), and
 [`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass) bind from
 inside the attribute they affect, so the `href` is a real attribute in the
 template. A whole nav:
@@ -873,7 +873,7 @@ above by hand. [The Altitude Atlas](https://atlas.lit-ui-router.dev) prerenders
 every page this way, and on each render reads a `lit-ui-router-effect`
 `RouterRefController` under `withRouterSync` to check it sees the settled route.
 
-**The attribute directives read the slot.** `srefHref`, `srefActiveClass` and
+**The attribute directives read the slot.** `srefHref`, `srefActiveClass`, and
 `srefAriaCurrent` have no element to seek from, so they take the router
 `withRouterSync` scoped and nothing else: a `provideRouter` on the render root
 serves elements, not attribute parts. A nav rendered inside `withRouterSync`
@@ -903,7 +903,7 @@ hand it to both the mount and
 [`applyUrlConfig`](/reference/ui-router-server/url-config/functions/applyUrlConfig)
 on the client router, which throws if a state's url already compiled. A
 static host that serves `<subpath>/index.html` by redirecting onto the
-slashed url makes that relaxation mandatory — see
+slashed URL makes that relaxation mandatory — see
 [static hosts add a trailing slash](/packages/lit-ui-router-ssr#static-hosts-add-a-trailing-slash).
 
 **The 404 UX is asymmetric — by design.** With the flagship pattern,
