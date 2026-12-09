@@ -59,9 +59,11 @@ where one exists.
 
 - **Classic style: terse, declarative, analytical.** State the claim or finding
   directly, then back it with the measured evidence. Priority order:
-  **Correctness > Distinctiveness > Concision > Elegance**. Keep the concrete,
-  named, load-bearing particular over smooth generic summaries; if a sentence
-  could be transplanted onto another sheet without loss, cut or rewrite it.
+  **Correctness > Distinctiveness > Concision > Elegance**. Aim for plain,
+  natural prose—an ordinary sentence is better than a compressed or showy one.
+  Keep the concrete, named, load-bearing particular over smooth generic
+  summaries; if a sentence could be transplanted onto another sheet without
+  loss, cut or rewrite it.
 - **No hedging, filler, or LLM tics.** Delete cautious or meta-textual padding
   ("it seems that", "it could be argued", "it is worth noting", "interestingly",
   "delve into", "pivotal", "crucial", "showcases", "serves as a testament to",
@@ -74,15 +76,17 @@ where one exists.
 - **Summary-first, layered by role.**
   - `sub` is the sheet's one-line metadata ledger (`ALTITUDE N — …`): terse,
     scannable, naming scope and census basis.
-  - `caption` is the figure's standalone abstract (1–3 sentences): lead with the
-    main finding or argument, complete enough to be read aloud or out of context
-    as `<meta name="description">` and the cover card summary, rather than
-    restating the drawing's legend.
-  - `notes` open with substance. Each `<p>` begins with a short, declarative
-    bold run-in head (`<p><strong>Head.</strong> …</p>`, ideally ≤5 words;
-    [chrome.mjs](../generator/chrome.mjs) sets `.notes p > strong:first-child`
-    as a block lead-in). Order paragraphs along a clear arc—method and basis,
-    primary findings, breakdown, and caveats (what the plate does not measure).
+  - `caption` says in 1–2 plain sentences what the plate shows and what to take
+    from it, complete enough to stand alone as `<meta name="description">` and
+    the cover card summary. It need not open with a statistic or finding, and it
+    never opens with generic scene-setting that could sit on any sheet.
+  - `notes` open with substance. Each `<p>` begins with a bold run-in head
+    (`<p><strong>Head.</strong> …</p>`; [chrome.mjs](../generator/chrome.mjs)
+    sets `.notes p > strong:first-child` as a block lead-in): a short phrase or
+    short full sentence telling the reader what the paragraph says, with no word
+    cap. A head that makes the paragraph's claim beats a topic label. Order
+    paragraphs along a clear arc—method and basis, primary findings, breakdown,
+    and caveats (what the plate does not measure).
 - **Prose over lists.** Write substantial, focused paragraphs rather than
   one-sentence blog paragraphs or bulleted lists. Use an inline ordered list
   with fully parenthesized integers and Oxford commas—`(1) …, (2) …, and
@@ -183,15 +187,17 @@ Run this against a sheet module after rewriting its prose:
       from a census expression or is guarded by a throw; no sheet number, title,
       probe, or fixed vocabulary term was renamed; isometric structures are
       cited through the sheet's name lookup.
-- [ ] **Plain caption, abstract-first:** `caption` has no `<a>` or HTML markup,
-      leads with the sheet's finding, and stands alone as a meta description.
+- [ ] **Plain caption:** `caption` has no `<a>` or HTML markup, states in 1–2
+      plain sentences what the plate shows and what to take from it without
+      generic scene-setting, and stands alone as a meta description.
 - [ ] **Links and cross-references:** packages use `npmUrl()` / `npmLink()`,
       repo files target `main`, atlas files target `www/atlas`, formatting sits
       inside `<a>`, only first mention per paragraph links, and other sheets are
       plain text (`sheet 3`, `sheets 7–10`) with no hand-written `<a>`.
-- [ ] **Voice and concision:** declarative and unhedged; no LLM filler,
-      definition-by-negation tics, or transplantable generic sentences; run-in
-      `<strong>` heads are short and declarative.
+- [ ] **Voice and clarity:** plain, natural, declarative, and unhedged; no LLM
+      filler, definition-by-negation tics, or transplantable generic sentences;
+      run-in `<strong>` heads are natural phrases or short sentences that tell
+      the reader what the paragraph says.
 - [ ] **Typography and notation:** American spelling (outside literal paths and
       identifiers), Oxford commas, logical quotation, unspaced em-dashes in
       running prose, interval-only en-dashes, digits with commas at ≥1,000,
