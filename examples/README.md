@@ -283,7 +283,7 @@ An entry with `devtools: true` in `examples/embeds.ts` is an example that mounts
 
 ## Project Structure
 
-Every example follows the same structure (the lint example adds `eslint.config.js`; **helloworld-buildless** has `public/index.html` and `public/main.js` in place of `index.html`, `src/main.ts` and `vite.config.ts`; **hellosolarsystem-eleventy** has `build.js`, `eleventy.config.js`, `render.js` and Eleventy's input in `site/` in place of `index.html`, with `src/prerender.ts` and `src/client.ts` as its two entries; **hellosolarsystem-ssr** has the same two entries, with `src/client.ts` loaded from `index.html`):
+Every example follows the same structure (the lint example adds `eslint.config.js`; **helloworld-buildless** has `public/index.html` and `public/main.js` in place of `index.html`, `src/main.ts` and `vite.config.ts`; **hellosolarsystem-eleventy** has `build.js`, `eleventy.config.js`, `render.js` and Eleventy's input in `site/` in place of `index.html`, with `src/prerender.ts` and `src/client.ts` as its two entries; **hellosolarsystem-ssr** has the same two entries, with `src/client.ts` loaded from `index.html`; **uirouter-react** has `src/main.tsx` in place of `src/main.ts`):
 
 ```text
 <example-name>/

@@ -177,7 +177,7 @@ Neither package is exercised against `@uirouter/react` yet, so no React integrat
 
 [`ui-router-navigation-location-plugin`](/packages/ui-router-navigation-location-plugin) replaces `hashLocationPlugin` or `pushStateLocationPlugin` with the browser Navigation API while keeping clean URLs and `<base href>` handling. For browsers without `window.navigation`, see the [fallback pattern](/packages/ui-router-navigation-location-plugin#feature-detect-with-a-fallback).
 
-When creating a `UIRouterReact` instance yourself and passing it to `<UIRouter router={router}>`, register `servicesPlugin` before the location plugin. Only `<UIRouter plugins={...}>` registers `servicesPlugin` automatically; without it, the location plugin has no router services to attach to.
+When creating a `UIRouterReact` instance yourself and passing it to `<UIRouter router={router}>`, register `servicesPlugin` before the location plugin. Only `<UIRouter plugins={...}>` registers `servicesPlugin` automatically; without it, core has no `$q` or `$injector`, and no transition can run.
 
 ```tsx
 import { servicesPlugin } from '@uirouter/core';
