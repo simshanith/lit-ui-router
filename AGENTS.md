@@ -110,7 +110,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 
 ## Maintainer-owned actions
 
-Agents never:
+Agents require explicit user approval to:
 
 - merge PRs, or enable auto-merge;
 - mark PRs ready for review;
