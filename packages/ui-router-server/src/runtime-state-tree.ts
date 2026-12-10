@@ -58,6 +58,21 @@ export class StateObject {
     this.data = self.data;
     this.abstract = self.abstract === true;
   }
+
+  /** Core's `fqn()`: the parent's fqn, then this name. */
+  toString(): string {
+    const parent = this.parent?.toString();
+
+    return parent ? `${parent}.${this.name}` : this.name;
+  }
+}
+
+/** Core's `StateMatcher`: `find` returns the registered state, not its declaration. */
+export interface StateMatcher {
+  find(
+    stateOrName: StateOrName | null | undefined,
+    base?: StateOrName,
+  ): StateObject | undefined;
 }
 
 const parentNameOf = (state: StateDeclaration, name: string): string => {
@@ -97,6 +112,11 @@ export class StateRegistry {
   readonly #parents = new Map<StateObject, string>();
   readonly #listeners: StatesChangedListener[] = [];
   readonly #root: StateObject;
+
+  /** Core's `stateRegistry.matcher`. */
+  readonly matcher: StateMatcher = {
+    find: (stateOrName, base) => this.#find(stateOrName, base),
+  };
 
   constructor() {
     this.#root = this.#create({ name: '', url: '^', abstract: true }, '');
