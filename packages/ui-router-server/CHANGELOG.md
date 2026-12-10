@@ -2,6 +2,27 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.14.0 (2026-12-10)
+
+<!-- notes-through: 8ee558d07da6fcc03af6088e81617969f396c726 -->
+
+### Features
+
+* **ui-router-server:** add internal Rejection, TargetState and hook registry for modular runtime ([#2657](https://github.com/simshanith/lit-ui-router/issues/2657)) ([a746145](https://github.com/simshanith/lit-ui-router/commit/a746145c8b58d29343f910f1c45a72374ae8cd2c))
+* **ui-router-server:** add the internal async Transition pipeline for the modular runtime ([#2664](https://github.com/simshanith/lit-ui-router/issues/2664)) ([972837f](https://github.com/simshanith/lit-ui-router/commit/972837f6ce52daa6fb87bb519812536d7cd017e2)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+* **ui-router-server:** add the internal StateService, plugins, memory location and url rules for the modular runtime ([#2672](https://github.com/simshanith/lit-ui-router/issues/2672)) ([5ac7891](https://github.com/simshanith/lit-ui-router/commit/5ac7891c0abd7d753f98a59bccc45078e67dba81)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+* **ui-router-server:** read search params and the hash in url-matcher's exec ([#2671](https://github.com/simshanith/lit-ui-router/issues/2671)) ([81c60b0](https://github.com/simshanith/lit-ui-router/commit/81c60b009500c74579bd18533bcbdb0201cf4843)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+* **ui-router-server:** run setup hooks on simulate mounts, with request locals and a denied shell ([#2666](https://github.com/simshanith/lit-ui-router/issues/2666)) ([c381f3d](https://github.com/simshanith/lit-ui-router/commit/c381f3d66de5ea40a75e1eb657e87d0a5918ae52))
+* **ui-router-server:** serve the shell at 400 for a url its route cannot decode ([#2662](https://github.com/simshanith/lit-ui-router/issues/2662)) ([7a35504](https://github.com/simshanith/lit-ui-router/commit/7a3550409ff3914afec00a738f2e38b3c675e876))
+
+### Bug Fixes
+
+* **ui-router-server:** join an array path param value with dashes, as core's format does ([#2681](https://github.com/simshanith/lit-ui-router/issues/2681)) ([9282884](https://github.com/simshanith/lit-ui-router/commit/9282884977c0928451edf929cd9b025b35a669e1))
+* **ui-router-server:** keep a request fragment out of the Connect redirect search ([#2661](https://github.com/simshanith/lit-ui-router/issues/2661)) ([f8503e6](https://github.com/simshanith/lit-ui-router/commit/f8503e66d1691c2275ab2f9a3ae9884e9591c782)), references [#2091](https://github.com/simshanith/lit-ui-router/issues/2091)
+* **ui-router-server:** keep inherit and dynamic on array-wrapped param types ([#2669](https://github.com/simshanith/lit-ui-router/issues/2669)) ([90c88e3](https://github.com/simshanith/lit-ui-router/commit/90c88e3ec236a650d9045c0692a6be51cc1037fc))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.14.0/) · [Diff from 0.13.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.13.0...0.14.0/)
+
 ## 0.13.0 (2026-12-09)
 
 <!-- notes-through: 00d9e6f0c69ea60b9a70a262f1004b926a4a1328 -->
