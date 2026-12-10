@@ -549,12 +549,8 @@ export class NavigationLocationService implements LocationServices {
    * @param _router - The UIRouter instance, unread
    */
   public dispose(_router: UIRouter): void {
-    for (const listener of [...this._listeners]) {
-      listener(undefined);
-      const index = this._listeners.indexOf(listener);
-
-      if (index >= 0) this._listeners.splice(index, 1);
-    }
+    // Each listener present at dispose is called once with no event; one added meanwhile stays, as core's deregAll leaves it.
+    for (const listener of this._listeners.splice(0)) listener(undefined);
 
     this._navigation().removeEventListener(
       CURRENT_ENTRY_CHANGE_EVENT,

@@ -59,6 +59,28 @@ class TestableService extends NavigationLocationService {
   }
 }
 
+const quietListeners: Pick<
+  Navigation,
+  'addEventListener' | 'removeEventListener'
+> = { addEventListener: () => {}, removeEventListener: () => {} };
+
+// SAFETY: a service touches only addEventListener and removeEventListener while it is constructed.
+const quietNavigation = quietListeners as Navigation;
+
+class QuietService extends NavigationLocationService {
+  protected override _navigation(): Navigation {
+    return quietNavigation;
+  }
+}
+
+/** A router another service serves, so its navigations pass isUIRouterNavigateEvent but are not this service's. */
+function otherServedRouter(): UIRouter {
+  const other = new UIRouter();
+  new QuietService(other);
+
+  return other;
+}
+
 function createTestRouter(baseHref = '/'): UIRouter {
   const router = new UIRouter();
   router.urlService.config.baseHref = () => baseHref;
@@ -356,7 +378,7 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
     });
 
     it("leaves another router's navigation alone", () => {
-      const event = fakeNavigateEvent({ uiRouter: new UIRouter() });
+      const event = fakeNavigateEvent({ uiRouter: otherServedRouter() });
 
       registeredInterceptor()(event);
 
@@ -465,7 +487,7 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       ['it did not start', () => fakeNavigateEvent()],
       [
         "another router's",
-        () => fakeNavigateEvent({ uiRouter: new UIRouter() }),
+        () => fakeNavigateEvent({ uiRouter: otherServedRouter() }),
       ],
     ])('is not called for a navigation %s', (_, makeEvent) => {
       const event = makeEvent();
