@@ -423,9 +423,7 @@ export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
   urlService.rules = rules;
 
   // As core's StateQueueManager.attachRoute: abstract states and states without a url get none.
-  const attach = (declaration: StateDeclaration) => {
-    const state = declaration.$$state!();
-
+  const registered = (state: StateObject) => {
     if (state.abstract || !state.url) return;
 
     const rule = rules.urlRuleFactory.create(state);
@@ -433,21 +431,18 @@ export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
     rules.rule(rule);
   };
 
-  for (const declaration of router.stateRegistry.get()) attach(declaration);
+  for (const declaration of router.stateRegistry.get())
+    registered(declaration.$$state!());
 
-  const unsubscribe = router.stateRegistry.onStatesChanged((event, states) => {
-    for (const declaration of states) {
-      if (event === 'registered') {
-        attach(declaration);
-        continue;
-      }
-
-      const state = declaration.$$state!();
+  // Per state, inline, as core attaches and removes them: a throw later in the batch can't skip one.
+  const unsubscribe = router.stateRegistry._onState({
+    registered,
+    deregistered(state) {
       const rule = stateRules.get(state);
       stateRules.delete(state);
 
       if (rule) rules.removeRule(rule);
-    }
+    },
   });
 
   return {

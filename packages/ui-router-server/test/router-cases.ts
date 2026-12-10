@@ -1154,6 +1154,94 @@ export const routerCases: RouterCase[] = [
     ],
   },
   {
+    label: 'a state registered before a queued child throws keeps its url rule',
+    states: [],
+    run({ stateRegistry, urlService }, trace) {
+      trace.attempt(
+        'register p.bad',
+        () => stateRegistry.register({ name: 'p.bad', url: '/:id/:id' }).name,
+      );
+      trace.attempt(
+        'register p',
+        () => stateRegistry.register({ name: 'p', url: '/p' }).name,
+      );
+      trace.log(
+        'states',
+        stateRegistry.get().map(({ name }) => name),
+        urlService.rules.rules().map((rule) => rule.state?.name),
+      );
+      trace.log('match /p', urlService.match({ path: '/p' })?.rule.state?.name);
+    },
+    expected: [
+      'register p.bad "p.bad"',
+      "register p threw Error Duplicate parameter name 'id' in pattern '/:id/:id'",
+      'states ["","p"] ["p"]',
+      'match /p "p"',
+    ],
+  },
+  {
+    label: 'a listener that throws skips no url rule',
+    states: [],
+    run({ stateRegistry, urlService }, trace) {
+      stateRegistry.onStatesChanged(() => {
+        throw new Error('listener');
+      });
+      trace.attempt(
+        'register a',
+        () => stateRegistry.register({ name: 'a', url: '/a' }).name,
+      );
+      trace.log(
+        'rules',
+        urlService.rules.rules().map((rule) => rule.state?.name),
+      );
+      trace.attempt('deregister a', () =>
+        stateRegistry.deregister('a').map(({ name }) => name),
+      );
+      trace.log(
+        'rules',
+        urlService.rules.rules().map((rule) => rule.state?.name),
+      );
+    },
+    expected: [
+      'register a threw Error listener',
+      'rules ["a"]',
+      'deregister a threw Error listener',
+      'rules []',
+    ],
+  },
+  {
+    label: "queued siblings register in core's queue order",
+    states: [],
+    run({ stateRegistry, urlService }, trace) {
+      for (const [name, url] of [
+        ['p.a', '/:x'],
+        ['p.b', '/:y'],
+        ['p.c.d', '/d'],
+        ['p.c', '/c'],
+        ['p', '/p'],
+      ])
+        stateRegistry.register({ name, url });
+
+      trace.log(
+        'states',
+        stateRegistry.get().map(({ name }) => name),
+      );
+      trace.log(
+        'match /p/v',
+        urlService.match({ path: '/p/v' })?.rule.state?.name,
+      );
+      trace.log(
+        'deregister p',
+        stateRegistry.deregister('p').map(({ name }) => name),
+      );
+    },
+    expected: [
+      'states ["","p","p.b","p.c","p.a","p.c.d"]',
+      'match /p/v "p.b"',
+      'deregister p ["p.c.d","p.a","p.c","p.b","p"]',
+    ],
+  },
+  {
     label: 'deferIntercept() sets the flag listen() reads',
     states: [],
     run({ urlService }, trace) {
