@@ -11,6 +11,7 @@ import {
 import { commands, page } from 'vitest/browser';
 import {
   configure,
+  findByRole,
   getAllByRole,
   getByRole,
   getByText,
@@ -618,6 +619,9 @@ describe('copying from the inspector', () => {
 });
 
 describe('session files', () => {
+  // The session reader is a lazy chunk; loaded once here, a cold transform never counts against a wait in a spec.
+  beforeAll(() => import('../session-schema.ts'));
+
   const open = async () => {
     await page.viewport(1280, 800);
 
@@ -715,11 +719,11 @@ describe('session files', () => {
       }),
     );
 
-    await waitFor(() => expect(panel._imported).not.toBeNull());
-
-    getByRole(shadow(element), 'button', {
-      name: 'Live: return to the live router',
-    }).click();
+    (
+      await findByRole(shadow(element), 'button', {
+        name: 'Live: return to the live router',
+      })
+    ).click();
     await element.updateComplete;
 
     expect(panel._imported).toBeNull();
@@ -754,7 +758,8 @@ describe('session files', () => {
     panel._importReader = load;
     importFile(element, session);
 
-    await waitFor(() => expect(panel._imported).not.toBeNull());
+    await findByRole(shadow(element), 'button', { name: /^Live/ });
+    expect(panel._imported).not.toBeNull();
     expect(shadow(element).querySelector('.notice.fault')).toBeNull();
   });
 
@@ -2586,6 +2591,9 @@ describe('the nested Map', () => {
 });
 
 describe('the Timeline', () => {
+  // The Timeline is a lazy chunk; loaded once here, a cold transform never counts against a wait in a spec.
+  beforeAll(() => import('../element/timeline.ts'));
+
   const sleep = (ms: number) =>
     new Promise((resolve) => setTimeout(resolve, ms));
 
