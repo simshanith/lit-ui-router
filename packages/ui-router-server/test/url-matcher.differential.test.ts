@@ -298,6 +298,135 @@ describe(`differential: standalone matcher vs @uirouter/core (${allCases.length}
   }
 });
 
+interface SearchCase {
+  pattern: string;
+  options?: UrlMatcherCompileOptions;
+  path: string;
+  searches: RawParams[];
+  hashes?: (string | undefined)[];
+}
+
+// Search values as core's location services hand them over: undecoded, a repeated key as an array.
+const searchCases: SearchCase[] = [
+  {
+    pattern: '/s?q&r',
+    path: '/s',
+    searches: [
+      {},
+      { q: 'a' },
+      { q: 'a b', r: 'c%20d' },
+      { q: '' },
+      { q: ['1', '2'] },
+      { q: [] },
+      { other: 'x' },
+      { q: '%E6%97%A5' },
+      { q: 'x', constructor: 'y' },
+    ],
+    hashes: [undefined, '', 'frag', 'a#b'],
+  },
+  {
+    pattern: '/s?{n:int}&{b:bool}',
+    path: '/s',
+    searches: [{ n: '7' }, { n: ['1', '2'] }, { n: 'x' }, { b: '1' }, {}],
+  },
+  {
+    pattern: '/s?q',
+    options: { params: { q: { value: 'dflt' } } },
+    path: '/s',
+    searches: [{}, { q: '' }, { q: 'v' }, { q: ['dflt'] }],
+  },
+  {
+    pattern: '/s?q',
+    options: { params: { q: { value: 'dflt', squash: '~' } } },
+    path: '/s',
+    searches: [{ q: '~' }, { q: 'v' }, {}],
+  },
+  {
+    pattern: '/s?q',
+    options: { params: { q: { value: ['a', 'b'] } } },
+    path: '/s',
+    searches: [{}, { q: 'c' }, { q: ['c', 'd'] }],
+  },
+  {
+    pattern: '/s/:id?q',
+    path: '/s/5',
+    searches: [{ q: 'a', id: 'ignored' }],
+    hashes: ['h'],
+  },
+  {
+    pattern: '/s?{list:path}',
+    path: '/s',
+    searches: [{ list: 'a%2Fb' }, { list: ['a%2Fb', 'c'] }],
+  },
+  {
+    pattern: '/s?{q:[a-z]+}',
+    path: '/s',
+    searches: [{ q: 'abc' }, { q: '123' }],
+  },
+];
+
+describe(`differential: exec() with search and hash vs @uirouter/core (${searchCases.length} patterns)`, () => {
+  for (const {
+    pattern,
+    options,
+    path,
+    searches,
+    hashes = [undefined],
+  } of searchCases) {
+    const label = options ? `${pattern} ${JSON.stringify(options)}` : pattern;
+    it(label, () => {
+      const expectedMatcher = coreCompile(pattern, options);
+      const actualMatcher = compile(pattern, options);
+
+      for (const search of searches) {
+        for (const hash of hashes) {
+          const expected: unknown = expectedMatcher.exec(path, search, hash);
+          const actual: unknown = exec(actualMatcher, path, search, hash);
+          assert.deepStrictEqual(
+            actual,
+            expected,
+            `'${pattern}' × ${JSON.stringify(search)} #${String(hash)}`,
+          );
+        }
+      }
+    });
+  }
+
+  it('reads custom, replaced and raw types from the search', () => {
+    const pattern = '/s?{u:slug}&{v:verbatim}&q&r';
+    const params = { r: { value: undefined, raw: true } };
+    // eslint-disable-next-line typescript/no-deprecated -- the control group needs core's factory itself
+    const factory = typedRouter().urlMatcherFactory;
+    const expectedMatcher = coreCompile(pattern, { params }, factory);
+
+    const actualMatcher = urlMatcherFactory({
+      types: typeSources['plain objects'](),
+    }).compile(pattern, { params });
+
+    for (const search of [
+      { u: 'a-b', v: 'x%20y', q: 'one_two', r: 'p%20q' },
+      { u: ['a', 'b'], q: ['a_b', 'c'] },
+      { u: 'A B' },
+    ]) {
+      assert.deepStrictEqual(
+        exec(actualMatcher, '/s', search),
+        expectedMatcher.exec('/s', search),
+      );
+    }
+  });
+
+  it('reads only own search keys, where core also reads inherited ones', () => {
+    const pattern = '/s?constructor';
+    const options = { params: { constructor: { value: 'd' } } };
+    const expected: unknown = coreCompile(pattern, options).exec('/s', {});
+
+    assert.deepEqual(exec(compile(pattern, options), '/s', {}), {
+      constructor: 'd',
+    });
+    assert.notDeepEqual(expected, { constructor: 'd' });
+  });
+});
+
 // Cases where both implementations must refuse — at compile or at exec.
 const throwCases: {
   label: string;

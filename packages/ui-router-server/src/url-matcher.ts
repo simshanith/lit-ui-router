@@ -21,7 +21,7 @@
  * `json`/`hash`/`any` types unless `types` registers them — erroring beats compiling `{x:json}` into the
  * literal regexp /json/, which is what an unregistered name means to the
  * parser. Search params parse but never affect path matching; `exec`
- * resolves them to their static defaults.
+ * reads them from the search values it is given, as core's does.
  *
  * The public surface is type-pinned to core's signatures via type-only
  * imports (zero runtime bytes): accidental drift fails typecheck, and each
@@ -632,7 +632,7 @@ export interface CompiledMatcher<M = undefined> {
   readonly segments: readonly string[];
   /** The path placeholders, in pattern order — what {@link exec} reads out of the regexp captures. */
   readonly pathParams: readonly CompiledParam[];
-  /** The search placeholders; they never affect path matching, and {@link exec} resolves them to their defaults. */
+  /** The search placeholders; they never affect path matching, and {@link exec} reads them from its search values. */
   readonly searchParams: readonly CompiledParam[];
   /** Whether {@link exec} percent-decodes captured values (the factory's decodeParams). */
   readonly decodeParams: boolean;
@@ -805,15 +805,26 @@ export function compareParts(a: MatcherParts, b: MatcherParts): number {
 }
 
 /**
- * Tests a url path against a compiled matcher.
+ * Tests a url against a compiled matcher, as core's `UrlMatcher.exec`.
  *
- * Returns the captured parameter values when the path matches the pattern,
- * or null when it does not. Search params always appear in the result,
- * resolved to their static defaults (undefined when none is declared).
+ * Returns the parameter values when the path matches the pattern, or null
+ * when it does not. Each search param reads its value from `search`, keyed
+ * by its id (a repeated query key as an array), and falls back to its
+ * static default (undefined when none is declared). A non-empty `hash`
+ * appears as `values['#']`.
+ *
+ * @param matcher - the compiled pattern
+ * @param path - the url's path, without its query or fragment
+ * @param search - the query's values by key, not yet percent-decoded, read by
+ *   own key: an inherited key (a prototype getter included) or one only a
+ *   Proxy's `get` trap answers reads as absent, unlike core
+ * @param hash - the fragment, without its `#`
  */
 export function exec(
   matcher: CompiledMatcher<unknown>,
   path: string,
+  search: RawParams = {},
+  hash?: string,
 ): RawParams | null {
   const match = matcher.regexp.exec(path);
 
@@ -823,43 +834,67 @@ export function exec(
   if (match.length - 1 !== matcher.pathParams.length)
     throw new Error(`Unbalanced capture group in route '${matcher.pattern}'`);
 
-  return decodeCaptures(matcher, match.slice(1));
+  return decodeCaptures(matcher, match.slice(1), search, hash);
 }
 
+// Core's _getDecodedParamValue: replaced, percent-decoded per element, typed, then defaulted.
+const decodeValue = (
+  decodeParams: boolean,
+  param: CompiledParam,
+  input: unknown,
+): unknown => {
+  let value = input;
+
+  for (const { from, to } of param.replace) {
+    if (from === value) value = to;
+  }
+
+  if (value !== undefined) {
+    // SAFETY: as core, a defined value is the url's string, or an array of them for a repeated key.
+    const decode = (each: unknown) => decodeURIComponent(each as string);
+
+    if (decodeParams && !param.type.raw)
+      value = Array.isArray(value) ? value.map(decode) : decode(value);
+
+    // SAFETY: as above.
+    value = param.type.decode(value as string);
+  }
+
+  return paramValue(param, value);
+};
+
 /**
- * {@link exec}'s values from the captured path strings, in path-param order:
- * replaced, percent-decoded, typed and defaulted; search params defaulted.
+ * {@link exec}'s values from the captured path strings, in path-param order,
+ * then the search params' from `search`: each replaced, percent-decoded,
+ * typed and defaulted.
  *
  * @internal
  */
 export function decodeCaptures(
   matcher: MatcherParts & Pick<CompiledMatcher<unknown>, 'decodeParams'>,
   captures: readonly (string | undefined)[],
+  search: RawParams = {},
+  hash?: string,
 ): RawParams {
   const values: RawParams = {};
   matcher.pathParams.forEach((param, index) => {
-    let value: unknown = captures[index];
-
-    for (const { from, to } of param.replace) {
-      if (from === value) value = to;
-    }
-
-    if (value !== undefined) {
-      // SAFETY: every replace entry maps to undefined, so a defined value is the captured string.
-      const raw =
-        matcher.decodeParams && !param.type.raw
-          ? decodeURIComponent(value as string)
-          : (value as string);
-
-      value = param.type.decode(raw);
-    }
-
-    values[param.id] = paramValue(param, value);
+    values[param.id] = decodeValue(
+      matcher.decodeParams,
+      param,
+      captures[index],
+    );
   });
 
   for (const param of matcher.searchParams) {
-    values[param.id] = paramValue(param, undefined);
+    // Own keys only: an absent key must not read Object.prototype.
+    const value: unknown = Object.hasOwn(search, param.id)
+      ? search[param.id]
+      : undefined;
+
+    values[param.id] = decodeValue(matcher.decodeParams, param, value);
   }
+
+  if (hash) values['#'] = hash;
 
   return values;
 }
