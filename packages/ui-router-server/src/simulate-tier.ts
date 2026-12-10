@@ -217,7 +217,11 @@ const guardVerdict = (
   if (landed !== subpath) return guardedVerdict(mount, landed);
   const { $current, params } = router.globals;
 
-  if ($current.name === mount.config.denied?.state) return deniedVerdict(mount);
+  const denied = mount.config.denied?.state;
+
+  // A request for the denied state's own url is that page, so a hook re-targeting it answers as on a mount without denied.
+  if ($current.name === denied && urlState(router, subpath)?.name !== denied)
+    return deniedVerdict(mount);
   // A url-less landing has no url to send the browser to; the client shows it at this url.
   const target = $current.url?.format(params);
 

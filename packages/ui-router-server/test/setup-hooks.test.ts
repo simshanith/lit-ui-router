@@ -391,6 +391,38 @@ describe('setup hooks, denied mode (the 403 shell)', () => {
     assert.deepEqual(await hidden.resolve('/app/contacts', signedIn), shell);
   });
 
+  it('answers a hook re-targeting the denied state at its own url as a mount without denied does', async () => {
+    const own = (denied?: { state: string; status?: 403 | 404 }) =>
+      build({
+        routes: routes.map((route) =>
+          route.name === 'login' ? { ...route, url: '/login?returnTo' } : route,
+        ),
+        ...(denied && { denied }),
+        setup(built) {
+          built.transitionService.onBefore({ to: 'login' }, (transition) =>
+            transition.params().returnTo === 'home'
+              ? undefined
+              : transition.router.stateService.target(
+                  'login',
+                  { returnTo: 'home' },
+                  { location: false },
+                ),
+          );
+        },
+      }).router.resolve('/app/login', signedOut);
+
+    const plain = await own();
+
+    assert.deepEqual(plain, {
+      kind: 'redirect',
+      mount: '/app',
+      location: '/app/login?returnTo=home',
+      status: 302,
+    });
+    assert.deepEqual(await own({ state: 'login' }), plain);
+    assert.deepEqual(await own({ state: 'login', status: 404 }), plain);
+  });
+
   it('still redirects a guard that lands somewhere else', async () => {
     const { router: elsewhere } = build({
       denied: { state: 'login' },
