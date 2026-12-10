@@ -123,7 +123,7 @@ const PACKAGE_FACET_DEFINITIONS: readonly FacetDefinition[] = [
     key: 'layer',
     hint: 'core-only vs Lit peers',
     description:
-      '`agnostic` when the package peers on `@uirouter/core` and its runtime only; `lit` when it also peers on `lit` or `lit-ui-router` (`eslint-plugin-lit-ui-router` peers only on `eslint` and is `lit` by what it lints).',
+      '`agnostic` when the package peers on `@uirouter/core` and its runtime only, or on nothing (`ui-router-runtime`); `lit` when it also peers on `lit` or `lit-ui-router` (`eslint-plugin-lit-ui-router` peers only on `eslint` and is `lit` by what it lints).',
     values: LAYERS,
     defaultValue: 'lit',
   },

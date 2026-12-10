@@ -48,6 +48,7 @@ export interface PackageEntry {
 /** Each published package, in display order within its role. */
 export const PACKAGES = [
   {
+    // No peers, so none decides its layer; it's agnostic by having no Lit.
     name: 'ui-router-runtime',
     role: 'runtime',
     subject: 'router',

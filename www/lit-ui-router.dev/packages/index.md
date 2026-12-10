@@ -8,9 +8,10 @@ aside: false
 # Packages
 
 [`lit-ui-router`](/packages/lit-ui-router) renders the router's views as Lit
-components. The other packages layer optional integrations on it or on
-`@uirouter/core`; each is published and versioned independently and takes the
-router as a peer, so you add only the ones you need. Each entry lists its entry
+components, and [`ui-router-runtime`](/packages/ui-router-runtime) is a headless
+router with no dependencies. The other packages layer optional integrations on
+`lit-ui-router` or on `@uirouter/core`; each is published and versioned
+independently and takes the router as a peer, so you add only the ones you need. Each entry lists its entry
 points — the import specifiers its `package.json` `exports` map offers —
 alongside its facets.
 
