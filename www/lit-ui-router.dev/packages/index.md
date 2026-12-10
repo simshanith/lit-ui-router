@@ -11,9 +11,10 @@ aside: false
 components, and [`ui-router-runtime`](/packages/ui-router-runtime) is a headless
 router with no dependencies. The other packages layer optional integrations on
 `lit-ui-router` or on `@uirouter/core`; each is published and versioned
-independently and takes the router as a peer, so you add only the ones you need. Each entry lists its entry
-points — the import specifiers its `package.json` `exports` map offers —
-alongside its facets.
+independently, so you add only the ones you need. The integrations take the
+router as a peer; the ESLint plugin peers on `eslint` alone. Each entry lists
+its entry points — the import specifiers its `package.json` `exports` map
+offers — alongside its facets.
 
 The Effect, MobX and Signals bindings each come as two packages: a
 framework-agnostic one for `@uirouter/core`, and a Lit one for `lit-ui-router`.
