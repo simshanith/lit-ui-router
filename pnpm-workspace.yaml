@@ -288,6 +288,7 @@ catalogs:
     ui-router-mobx: workspace:*
     ui-router-otel: workspace:*
     ui-router-registry: workspace:*
+    ui-router-runtime: workspace:*
     ui-router-server: workspace:*
     ui-router-signals: workspace:*
 

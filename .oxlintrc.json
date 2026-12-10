@@ -473,6 +473,7 @@
         "tools/turbo-summary/**/*.test.ts",
         "tools/workers-builds/**/*.test.ts",
         "packages/ui-router-registry/test/**/*.test.ts",
+        "packages/ui-router-runtime/test/**/*.test.ts",
         "packages/ui-router-server/test/**/*.test.ts",
         "apps/sample-app-lit-e2e/scripts/**/*.test.ts",
         "apps/sample-app-routes/test/**/*.test.ts",
@@ -617,8 +618,11 @@
       }
     },
     {
-      // Declarations that inline this source never name @uirouter/core, type imports and import() type queries included.
-      "files": ["packages/shared/router-url/src/*.ts"],
+      // Declarations that ship or inline this source never name @uirouter/core, type imports and import() type queries included.
+      "files": [
+        "packages/ui-router-runtime/src/**/*.ts",
+        "packages/shared/router-url/src/*.ts"
+      ],
       "rules": {
         // no-restricted-imports can't see import() type queries; this bans them outright.
         "typescript/consistent-type-imports": [

@@ -1,0 +1,76 @@
+{
+  "name": "ui-router-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A modular, dependency-free UI-Router runtime with @uirouter/core's object model: a headless router, with location and url rules as opt-in plugins",
+  "homepage": "https://lit-ui-router.dev",
+  "bugs": {
+    "url": "https://github.com/simshanith/lit-ui-router/issues"
+  },
+  "license": "MIT",
+  "author": "Shane Daniel",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/simshanith/lit-ui-router.git",
+    "directory": "packages/ui-router-runtime"
+  },
+  "files": [
+    "dist/**",
+    "!dist/.*/**",
+    "src/*.ts"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./compat": {
+      "types": "./dist/compat.d.ts",
+      "default": "./dist/compat.js"
+    },
+    "./location/memory": {
+      "types": "./dist/location-memory.d.ts",
+      "default": "./dist/location-memory.js"
+    },
+    "./package.json": "./package.json",
+    "./url-matcher": {
+      "types": "./dist/url-matcher.d.ts",
+      "default": "./dist/url-matcher.js"
+    },
+    "./url-rules": {
+      "types": "./dist/url-rules.d.ts",
+      "default": "./dist/url-rules.js"
+    }
+  },
+  "scripts": {
+    "build:js": "oxc-emit-js",
+    "build:types": "oxc-emit-dts",
+    "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
+    "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
+    "lint:oxlint": "oxlint .",
+    "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
+    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=@tools/shared/test-reporter.ts --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && rebase-lcov coverage/lcov.info",
+    "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
+    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@repo/router-url": "catalog:workspace",
+    "@tools/bundle-probe": "catalog:workspace",
+    "@tools/lcov-rebase": "catalog:workspace",
+    "@tools/oxc-emit": "catalog:workspace",
+    "@tools/router-oracle": "catalog:workspace",
+    "@tools/shared": "catalog:workspace",
+    "@types/node": "catalog:",
+    "@uirouter/core": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:typescript6-compat",
+    "typescript-7": "catalog:"
+  }
+}

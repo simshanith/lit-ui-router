@@ -1,0 +1,12 @@
+{
+  // The node graph: the tests, the type tests and the bundle probes.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "lib": ["ES2022"],
+    "types": ["node"]
+  },
+  "include": ["*.ts", "../src/**/*"]
+}

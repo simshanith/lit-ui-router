@@ -72,82 +72,6 @@ const combined = (file: string, stem: string): string => {
 
 const gzipBytes = (code: string): number => gzipSync(code).byteLength;
 
-const distDir = fileURLToPath(new URL('../dist/', import.meta.url));
-
-// The modules the headless runtime router bundles (#2636): no location, url service or url rules.
-const HEADLESS = [
-  'runtime-glob.js',
-  'runtime-globals.js',
-  'runtime-hook-registry.js',
-  'runtime-params.js',
-  'runtime-path.js',
-  'runtime-promise.js',
-  'runtime-rejection.js',
-  'runtime-router.js',
-  'runtime-state-tree.js',
-  'runtime-target-state.js',
-  'runtime-transition-hook.js',
-  'runtime-transition-service.js',
-  'runtime-transition.js',
-  'runtime-url-matcher.js',
-  'state-url.js',
-  'url-matcher.js',
-];
-
-// Each plugin combination's imports, and the module set it must bundle to exactly.
-const RUNTIME_COMBINATIONS = [
-  { label: 'headless', imports: [['UIRouter', 'runtime-router']], adds: [] },
-  {
-    label: 'headless + memory location',
-    imports: [
-      ['UIRouter', 'runtime-router'],
-      ['memoryLocationPlugin', 'runtime-location'],
-    ],
-    adds: ['runtime-location.js', 'runtime-url-service.js', 'url-parts.js'],
-  },
-  {
-    label: 'headless + url rules',
-    imports: [
-      ['UIRouter', 'runtime-router'],
-      ['urlRulesPlugin', 'runtime-url-rules'],
-    ],
-    adds: ['runtime-url-rules.js', 'runtime-url-service.js'],
-  },
-  {
-    label: 'headless + memory location + url rules',
-    imports: [
-      ['UIRouter', 'runtime-router'],
-      ['memoryLocationPlugin', 'runtime-location'],
-      ['urlRulesPlugin', 'runtime-url-rules'],
-    ],
-    adds: [
-      'runtime-location.js',
-      'runtime-url-rules.js',
-      'runtime-url-service.js',
-      'url-parts.js',
-    ],
-  },
-] as const;
-
-const runtimeProbe = (
-  label: string,
-  imports: readonly (readonly [string, string])[],
-): string => {
-  const probe = path.join(probeDir, `runtime-${label.replace(/\W+/g, '-')}.ts`);
-
-  writeFileSync(
-    probe,
-    imports
-      .map(
-        ([name, module]) =>
-          `export { ${name} } from ${JSON.stringify(path.join(distDir, `${module}.js`))};`,
-      )
-      .join('\n'),
-  );
-
-  return probe;
-};
-
 for (const bundler of bundlers) {
   describe(`bundle size (${bundler})`, () => {
     it('bundles the URL matcher from zero node_modules inputs', async (t) => {
@@ -343,33 +267,6 @@ for (const bundler of bundlers) {
           assert.doesNotMatch(chunks[0]?.code ?? '', /@uirouter\/core/);
         });
       }
-    }
-
-    // Client tree-shaking is the runtime's goal: a plugin's module enters a bundle only when it is imported.
-    for (const { label, imports, adds } of RUNTIME_COMBINATIONS) {
-      it(`bundles the runtime router's ${label} combination from its own modules only`, async (t) => {
-        const probe = runtimeProbe(label, imports);
-
-        const { inputs } = await bundleEntry(probe, bundler, {
-          annotations: false,
-          define: DEVELOPMENT_DEFINE,
-        });
-
-        assert.deepEqual(
-          new Set(
-            inputs
-              .map((input) => basename(input))
-              .filter((name) => name !== basename(probe)),
-          ),
-          new Set([...HEADLESS, ...adds]),
-        );
-
-        const { entry } = await bundleEntry(probe, bundler, { minify: true });
-
-        t.diagnostic(
-          `runtime ${label}: ${entry.bytes} B minified, ${gzipBytes(entry.code)} B gzip`,
-        );
-      });
     }
 
     it('reports the remaining entry sizes (visibility, not a gate)', async (t) => {
