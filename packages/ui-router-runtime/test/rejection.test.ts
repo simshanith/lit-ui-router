@@ -54,6 +54,16 @@ describe('runtime compact stringify and toString', () => {
       stringify({ a: 1, b: undefined, c: null, d: [1, 'x'] }),
       '{"a":1,"c":null,"d":[1,"x"]}',
     );
+    // Nested Errors stringify via String(err) rather than collapsing to "{}".
+    assert.equal(
+      stringify({ cause: new Error('boom') }),
+      '{"cause":"Error: boom"}',
+    );
+    // Top-level functions fall through JSON.stringify (undefined) to String(fn).
+    assert.equal(
+      stringify(() => 1),
+      '() => 1',
+    );
     assert.equal(stringify(circular), '[object Object]');
     assert.equal(stringify(bareCircular), '[object Object]');
     assert.equal(stringify(throwingJson), '[object Object]');
@@ -75,6 +85,10 @@ describe('runtime compact stringify and toString', () => {
       ['', '""'],
       ['oops', 'oops'],
       [new Error('boom'), 'Error: boom'],
+      // Nested Errors keep their message via the Error replacer.
+      [{ cause: new Error('boom') }, '{"cause":"Error: boom"}'],
+      // Top-level functions invoke Function.prototype.toString directly (printing source, not core's signature trimmer).
+      [() => 1, '() => 1'],
       [{ a: 1, b: undefined, c: null }, '{"a":1,"c":null}'],
       [circular, '[object Object]'],
       [bare, '{"x":1}'],

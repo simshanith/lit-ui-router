@@ -51,7 +51,11 @@ const isPromise = (value: unknown): value is PromiseLike<unknown> =>
 /** Compact value formatter for debug strings; core's `stringify` belongs in compat (#2636). */
 export const stringify = (value: unknown): string => {
   try {
-    return JSON.stringify(value) ?? String(value);
+    return (
+      JSON.stringify(value, (_key, each: unknown) =>
+        each instanceof Error ? String(each) : each,
+      ) ?? String(value)
+    );
   } catch {
     return Object.prototype.toString.call(value);
   }
