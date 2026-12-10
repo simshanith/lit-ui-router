@@ -517,7 +517,16 @@ let nextId = 0;
 export interface UIRouterPlugin {
   name: string;
   dispose?(router: UIRouter): void;
+  /** @internal A built-in's dispose slot; see {@link DisposeRank}. */
+  _disposeRank?: DisposeRank;
 }
+
+/**
+ * @internal Core's dispose order, whatever the install order: 0 the
+ * router's services, 1 the url service and its rules, 2 the location, and
+ * 3 (the default) other plugins, as installed.
+ */
+export type DisposeRank = 0 | 1 | 2 | 3;
 
 /** A plugin's constructor or factory; `plugin()` calls it with `new`, as core does. */
 export type PluginFactory<T extends UIRouterPlugin, O> =
@@ -526,6 +535,7 @@ export type PluginFactory<T extends UIRouterPlugin, O> =
 
 interface Disposable {
   dispose?(router: UIRouter): void;
+  _disposeRank?: DisposeRank;
 }
 
 /**
@@ -554,6 +564,12 @@ export class UIRouter {
   /** Set by a location plugin. */
   locationConfig?: LocationConfig;
   readonly #disposables: Disposable[] = [];
+  readonly #services: ReadonlySet<Disposable> = new Set<Disposable>([
+    this.globals,
+    this.stateService,
+    this.stateRegistry,
+    this.transitionService,
+  ]);
   // Null-prototype, as a plugin name like `constructor` is a key.
   // SAFETY: an empty object; only plugin() adds to it.
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- plugins by name, as core's _plugins
@@ -565,12 +581,7 @@ export class UIRouter {
     this.globals.$current = this.stateRegistry.root();
     this.globals.current = this.globals.$current.self;
 
-    this.#disposables.push(
-      this.globals,
-      this.stateService,
-      this.stateRegistry,
-      this.transitionService,
-    );
+    this.#disposables.push(...this.#services);
   }
 
   /** Registers an object whose `dispose(router)` runs when the router is disposed. */
@@ -629,7 +640,13 @@ export class UIRouter {
 
     this._disposed = true;
 
-    for (const each of [...this.#disposables]) {
+    const rank = (each: Disposable) =>
+      this.#services.has(each) ? 0 : (each._disposeRank ?? 3);
+
+    // A stable sort: each rank keeps its install order.
+    const ordered = [...this.#disposables].sort((a, b) => rank(a) - rank(b));
+
+    for (const each of ordered) {
       try {
         each.dispose?.(this);
         const index = this.#disposables.indexOf(each);

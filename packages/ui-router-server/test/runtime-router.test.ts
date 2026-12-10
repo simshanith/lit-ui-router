@@ -15,6 +15,7 @@ import {
   memoryLocationPlugin,
 } from '../src/runtime-location.ts';
 import { UIRouter } from '../src/runtime-router.ts';
+import type { UIRouterPlugin } from '../src/runtime-router.ts';
 import { installLocation } from '../src/runtime-url-service.ts';
 import { urlRulesPlugin } from '../src/runtime-url-rules.ts';
 
@@ -161,6 +162,119 @@ describe('runtime router', () => {
     router.locationService = new MemoryLocationService();
     await router.stateService.go('b');
     assert.equal(router.urlService?.url(), '');
+  });
+});
+
+describe('built-in plugins in any install order', () => {
+  type Install = (router: UIRouter, log: (line: string) => void) => void;
+
+  const view = (router: UIRouter) =>
+    `rules ${router.urlService?.rules?.rules().length ?? 'none'}, writes url ${String(router.urlService?._updateUrl !== undefined)}`;
+
+  // Logs what each plugin's dispose sees before it runs.
+  const watched = (
+    router: UIRouter,
+    log: (line: string) => void,
+    plugin: UIRouterPlugin,
+  ) => {
+    const { dispose } = plugin;
+
+    plugin.dispose = (owner: UIRouter) => {
+      log(`dispose ${plugin.name}: ${view(router)}`);
+      dispose?.call(plugin, owner);
+    };
+  };
+
+  const INSTALLS = {
+    location: (router, log) =>
+      watched(
+        router,
+        log,
+        router.plugin(memoryLocationPlugin, { html5Mode: true }),
+      ),
+    rules: (router, log) => watched(router, log, router.plugin(urlRulesPlugin)),
+    spy: (router, log) =>
+      watched(
+        router,
+        log,
+        router.plugin(function spy() {
+          return { name: 'spy' };
+        }),
+      ),
+  } satisfies Record<string, Install>;
+
+  type Name = keyof typeof INSTALLS;
+
+  const permutations = (items: Name[]): Name[][] =>
+    items.length <= 1
+      ? [items]
+      : items.flatMap((item) =>
+          permutations(items.filter((each) => each !== item)).map((rest) => [
+            item,
+            ...rest,
+          ]),
+        );
+
+  const run = async (order: Name[]) => {
+    const router = new UIRouter();
+    const lines: string[] = [];
+    const log = (line: string) => lines.push(line);
+
+    router.transitionService.onSuccess(
+      {},
+      () => {
+        log(`user hook sees ${router.urlService?.path() ?? 'none'}`);
+      },
+      { priority: 9999 },
+    );
+
+    for (const name of order) INSTALLS[name](router, log);
+    router.stateRegistry.register({ name: 'a', url: '/a' });
+    await router.stateService.go('a');
+    log(
+      `url ${router.urlService?.url()}, match ${String(router.urlService?.match({ path: '/a' })?.rule.type)}`,
+    );
+    router.dispose();
+
+    return lines;
+  };
+
+  it('hooks, url writes and dispose see the same thing whatever the order', async () => {
+    const orders = permutations(['location', 'rules', 'spy']);
+    const expected = await run(orders[0]);
+
+    // The user's own plugin goes last, after the url service and location, as core's does.
+    assert.deepEqual(expected, [
+      'user hook sees /a',
+      'url /a, match STATE',
+      'dispose runtime.urlRules: rules 0, writes url true',
+      'dispose vanilla.memoryLocation: rules 0, writes url true',
+      'dispose spy: rules 0, writes url false',
+    ]);
+
+    for (const order of orders.slice(1))
+      assert.deepEqual(await run(order), expected, order.join(', '));
+  });
+
+  it("disposes core's url rules before a plugin installed first, as the runtime does", () => {
+    const core = new CoreRouter();
+    let seen: number | undefined;
+
+    core.plugin(function spy() {
+      return {
+        name: 'spy',
+        dispose: () => {
+          seen = core.urlService.rules.rules().length;
+        },
+      };
+    });
+    core.plugin(servicesPlugin);
+    core.plugin(coreMemoryLocationPlugin);
+    core.stateRegistry.register({ name: 'a', url: '/a' });
+    assert.equal(core.urlService.rules.rules().length, 1);
+    core.dispose();
+
+    assert.equal(seen, 0);
   });
 });
 

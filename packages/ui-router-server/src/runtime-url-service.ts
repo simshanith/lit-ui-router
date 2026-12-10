@@ -267,6 +267,9 @@ export class UrlService {
     return `${config.protocol()}://${config.host()}${port}${slash}${url}`;
   }
 
+  /** @internal Disposed with the url rules, before any other plugin. */
+  readonly _disposeRank = 1;
+
   dispose(): void {
     this.rules?.dispose();
   }
@@ -327,6 +330,7 @@ export const installLocation = (
     name,
     service,
     configuration,
+    _disposeRank: 2,
     dispose(owner: UIRouter) {
       deregister();
       owner.dispose(service);

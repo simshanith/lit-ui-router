@@ -453,6 +453,7 @@ export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
   return {
     name: 'runtime.urlRules',
     rules,
+    _disposeRank: 1,
     dispose() {
       unsubscribe();
       stateRules.clear();
