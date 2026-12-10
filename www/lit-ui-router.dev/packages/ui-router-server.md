@@ -151,9 +151,11 @@ Picking one:
   [Matcher-only routers](#matcher-only-routers).
 - **`/strategies/simulate`**, for `strategy: 'simulate'` on a mount — replay
   the URL through a real headless router, so redirect rules and `otherwise()` run as
-  actual rules. Both strategies consume the same declaration data and produce
-  identical verdicts today (the package tests assert parity), so `strategy`
-  is a pure cost knob. A simulate mount's `prewarm` count builds idle routers
+  actual rules. Without [guards](#guards-on-simulate-mounts), both strategies
+  consume the same declaration data and produce identical verdicts (the
+  package tests assert parity), so `strategy` is a cost knob; a simulate
+  mount also runs `setup`'s hooks and the `denied` projection. A simulate
+  mount's `prewarm` count builds idle routers
   once core loads, so its first requests skip the cold build. The routers
   `simulate` builds register copies of the mount's declarations, so inside a
   declaration's own functions (`redirectTo`, resolves, hooks)
@@ -239,6 +241,111 @@ const router = createServerRouter({
 The loader runs once, when the router is built, so a mount's `prewarm`
 routers are ready before its first request. `prerender({ mounts })` takes the
 same `simulate` option for a table it compiles.
+
+### Guards on simulate mounts
+
+A simulate mount can run the client's own transition hooks. `setup(router)`
+registers them on each router the mount builds, and row `data` carries what
+their criteria read. That lets the client's `requiresAuth` predicate run
+unchanged on the server. The host passes what it knows about the request as
+`locals`, as SvelteKit and Astro do, and a hook reads them with
+`locals(transition)`:
+
+```ts
+import { createServerRouter, locals } from 'ui-router-server';
+import type { MountConfig } from 'ui-router-server';
+import { createFetchHandler } from 'ui-router-server/fetch';
+
+declare module 'ui-router-server' {
+  interface Locals {
+    authenticated: boolean;
+  }
+}
+
+const app: MountConfig = {
+  routes: [
+    { name: 'login', url: '/login' },
+    { name: 'contacts', url: '/contacts', data: { requiresAuth: true } },
+  ],
+  strategy: 'simulate',
+  setup(router) {
+    router.transitionService.onBefore(
+      {
+        to: (state) =>
+          Boolean(
+            (state?.data as { requiresAuth?: boolean } | undefined)
+              ?.requiresAuth,
+          ),
+      },
+      (transition) =>
+        locals(transition)?.authenticated
+          ? undefined
+          : transition.router.stateService.target('login', undefined, {
+              location: false,
+            }),
+      { priority: 10 },
+    );
+  },
+};
+
+const router = createServerRouter({
+  mounts: { '/': app },
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
+
+export const handle = createFetchHandler(router, {
+  serveShell: (_mount, request) => fetch(request),
+  locals: (request) => ({
+    authenticated: request.headers.get('cookie')?.includes('session=') ?? false,
+  }),
+  vary: ['Cookie'],
+});
+```
+
+`setup` runs once per pooled router, prewarm included, so it registers hooks
+and does no I/O. The `locals` option on the fetch, Hono and Connect adapters
+runs only for a mount with `setup`, and only for a navigation that needs a
+transition: a delegate or response url answers without calling it. No router
+is checked out while it runs. It may be async, so a session lookup belongs
+there rather than in a hook: a hook that waits on I/O risks the tier's settle
+timeout, which degrades the request to the shell. `router.resolve(url, { locals })` takes the
+same thunk.
+
+A guard that redirects answers in one of two ways:
+
+- **A redirect, by default.** The verdict is a redirect to the state the hook
+  lands on, even with `{ location: false }`: a signed-out `/contacts` gets a
+  `302` to `/login`, as SvelteKit's `redirect()` does. It's always a `302`: a
+  state's `redirectStatusCode` belongs to its data `redirectTo`, and a cached
+  permanent redirect would outlive a sign-in. A step that follows the source
+  state's data `redirectTo` stays a data redirect with its own status, and a
+  hook landing back on the requested url answers the shell. Pick this when the
+  login page should own its url.
+- **A 403 shell, with `denied: { state: 'login' }`.** A hook that lands on
+  that state with the url unmoved answers the shell at `403`, at the
+  requested url, and the client's own hook shows the login view there. Pick
+  this for a static SPA that wants an honest status at the edge while its url
+  stays put. `denied: { state: 'login', status: 404 }` answers `404` instead,
+  to hide that the area exists at all.
+
+`otherwise`, pattern `redirects` and a [trailing-slash](#trailing-slashes)
+`308` all answer before a guard does, so an unknown path is a `404` whether
+the user is signed in or not. A direct request for the login url is a page.
+Delegating and response states never reach a guard; they keep their auth in
+their handlers. A hook should redirect rather than return `false`, since an
+aborted transition degrades to the plain shell. A hook may be `async` and
+return its target state directly.
+
+The answer now varies by request, so name the request headers your `locals`
+read in the adapter's `vary` option; the adapter can't tell which ones they
+are. It merges them into `Vary` on every answer from a mount with `setup`
+(shell, redirect, denied and not-found alike) and leaves other mounts'
+answers alone. For a per-user answer, set `Cache-Control: private` in
+`serveShell` as well. It's HTTP semantics, not a security boundary: the
+shell is public, and your data APIs still check auth. `prerender` has no
+request, so it throws for a path a hook redirects or denies. Leave those paths
+out of its list.
+Resolves don't run on the server yet; a later field adds them.
 
 ## Installation
 
@@ -1473,8 +1580,9 @@ so the Worker sees those paths before static assets do.
 ## What the server can't see
 
 Client state — auth flags, remembered navigation targets, feature flags —
-does not exist at the edge, so routing that depends on it stays out of the
-projection and the shell verdict is the degrade path: the client router
+does not exist at the edge unless the host passes it as
+[`locals`](#guards-on-simulate-mounts), so routing that depends on it stays
+out of the projection and the shell verdict is the degrade path: the client router
 re-runs the URL with its full configuration. The simulate tier applies the
 same rule to itself, degrading failed or timed-out simulations to the shell
 rather than a wrong redirect or a spurious 404. Trailing slashes are strict

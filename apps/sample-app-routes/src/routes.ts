@@ -36,8 +36,8 @@ export const redirects: (RedirectRule & { to: StateName })[] = [
 // 'matcher': the tables above are pure data, so the dependency-free tier
 // suffices. Routing the client decides conditionally (mymessages' DSR
 // default, requiresAuth) is deliberately absent — the server must not pick a
-// winner. If a rule ever needs hooks or resolves, flipping a mount to
-// 'simulate' is config, plus the simulate loader where the router is built.
+// winner. A rule that needs hooks moves to a 'simulate' mount's setup, with
+// the simulate loader where the router is built; resolves don't run there yet.
 const app: MountConfig = {
   routes,
   redirects,
@@ -61,8 +61,8 @@ const notFoundSpaDemo: MountConfig = {
 
 // The simulated-routing exhibit: full router semantics server-side — the
 // same tables, but every verdict computed by replaying the url through a
-// headless @uirouter/core router (redirect rules, otherwise, and one day
-// hooks/resolves all ride). The shell derives its base from location.pathname
+// headless @uirouter/core router (redirect rules and otherwise ride; setup
+// hooks would too, and resolves don't yet). The shell derives its base from location.pathname
 // at boot (see shellMounts), so the same vanilla build renders the very route
 // the server computed; noindex (worker) still quarantines it from crawlers.
 const simulatedRoutingDemo: MountConfig = {

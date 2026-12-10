@@ -120,6 +120,16 @@ export interface RouteDeclaration {
    * also delegate. Child states don't inherit it.
    */
   response?: true;
+  /**
+   * The state's data, as core's `StateDeclaration.data`: inert to routing,
+   * so the matcher ignores it, and a 'simulate' mount registers it, children
+   * inheriting their ancestors' keys as core merges them. A
+   * {@link index!MountConfig.setup | setup} hook's criteria read it, so a
+   * client predicate such as `state.data.requiresAuth` runs unchanged on the
+   * server.
+   */
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- published; any value, as core's state.data
+  data?: Record<string, unknown>;
 }
 
 /**
