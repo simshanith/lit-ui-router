@@ -1,29 +1,46 @@
 /**
- * The modular runtime's router so far (#2636): the state tree, globals and
- * transition service, plus the `StateService` slice that runs a transition
- * and follows its redirects. `go`, `href`, `is`, `includes`, `onInvalid`
- * and url sync are R3's.
+ * The modular runtime's headless router (#2636): the state tree, globals,
+ * transition service, url matcher factory and `StateService`. Location,
+ * url sync and url rules arrive through `router.plugin()` from their own
+ * modules, so a headless router's bundle holds none of them.
  *
  * @internal
  * @module
  */
-/* oxlint-disable anti-slop/no-unknown-parameters -- an error handler takes core's untyped (`any`) failure */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- an error handler takes, and an onInvalid callback returns, core's untyped (`any`) values */
 
-import { UIRouterGlobals } from './runtime-globals.ts';
-import { buildParams, isString } from './runtime-params.ts';
-import { PathNode } from './runtime-path.ts';
+import { Glob } from './runtime-glob.ts';
+import { Queue, UIRouterGlobals } from './runtime-globals.ts';
+import {
+  buildParams,
+  isString,
+  Param,
+  parametersOf,
+  stateUrlMatcher,
+} from './runtime-params.ts';
+import { PathNode, paramValues } from './runtime-path.ts';
 import type { Path } from './runtime-path.ts';
 import { rejectWith, silenceUncaught, when } from './runtime-promise.ts';
 import { Rejection, RejectType } from './runtime-rejection.ts';
 import { StateRegistry } from './runtime-state-tree.ts';
-import type { StateDeclaration, StateOrName } from './runtime-state-tree.ts';
+import type {
+  StateDeclaration,
+  StateObject,
+  StateOrName,
+} from './runtime-state-tree.ts';
 import { TargetState } from './runtime-target-state.ts';
-import type { RawParams } from './runtime-target-state.ts';
+import type { RawParams, TransitionOptions } from './runtime-target-state.ts';
 import type { Transition, TransitionRunOptions } from './runtime-transition.ts';
 import {
   defaultTransOpts,
   TransitionService,
 } from './runtime-transition-service.ts';
+import { UrlMatcherFactory } from './runtime-url-matcher.ts';
+import type {
+  LocationConfig,
+  LocationServices,
+  UrlService,
+} from './runtime-url-service.ts';
 
 export type ErrorHandler = (error: unknown) => void;
 
@@ -56,28 +73,101 @@ const logError: ErrorHandler = (error) => {
 };
 
 // Core's `defaults`: only the default keys, the caller's value where it set one.
-const withDefaults = (
-  options: TransitionRunOptions,
-  defaults: TransitionRunOptions,
-): TransitionRunOptions => {
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type, anti-slop/no-known-value-widening -- core's defaults copies any option value
-  const result: Record<string, unknown> = { ...defaults };
+const withDefaults = <T extends object>(
+  options: T | undefined,
+  defaults: T,
+): T => {
+  const result = { ...defaults };
 
-  for (const key of Object.keys(result))
-    if (key in options)
-      // SAFETY: `key in options` held just above.
-      result[key] = options[key as keyof TransitionRunOptions];
+  if (options)
+    for (const key of Object.keys(result))
+      if (key in options)
+        // SAFETY: `key in options` held just above; T's keys are the defaults'.
+        result[key as keyof T] = options[key as keyof T];
 
   return result;
 };
 
-/** The transition-running slice of core's `StateService`. */
+/** `href` options: core's `HrefOptions`. */
+export interface HrefOptions {
+  relative?: StateOrName;
+  lossy?: boolean;
+  inherit?: boolean;
+  absolute?: boolean;
+}
+
+/** An `onInvalid` callback: core's `OnInvalidCallback`, without the injector. */
+export type OnInvalidCallback = (
+  toState: TargetState,
+  fromState: TargetState,
+) => unknown;
+
+// Core's PathUtils.makeTargetState: the path's last state, with every node's param values.
+const pathTarget = (registry: StateRegistry, path: Path): TargetState =>
+  new TargetState(registry, path.at(-1)!.state, paramValues(path), {});
+
+// The states both paths start with: core's `ancestors`.
+const commonAncestors = (first: StateObject, second: StateObject) => {
+  const common: StateObject[] = [];
+
+  for (const [index, state] of first.path.entries()) {
+    if (state !== second.path[index]) break;
+    common.push(state);
+  }
+
+  return common;
+};
+
+// Core's StateParams.$inherit: the shared ancestors' inheriting params' current values, then the new ones.
+const inheritedParams = (
+  current: RawParams,
+  newParams: RawParams,
+  $current: StateObject,
+  $to: StateObject,
+): RawParams => {
+  const inherited: RawParams = {};
+
+  for (const ancestor of commonAncestors($current, $to))
+    for (const { id, inherit } of parametersOf(ancestor, { inherit: false }))
+      if (inherit && !Object.hasOwn(inherited, id)) inherited[id] = current[id];
+
+  return { ...inherited, ...newParams };
+};
+
+// Core's is()/includes() check: the given values against the current ones.
+const paramsMatch = (
+  state: StateObject,
+  params: RawParams,
+  current: RawParams,
+): boolean => {
+  const schema = parametersOf(state).filter(({ id }) =>
+    Object.hasOwn(params, id),
+  );
+
+  return Param.equals(schema, Param.values(schema, params), current);
+};
+
+/** Core's `StateService`, without `lazyLoad`. Its methods are bound, as core's. */
 export class StateService {
   readonly #router: UIRouter;
   #defaultErrorHandler: ErrorHandler = logError;
+  #invalidCallbacks: OnInvalidCallback[] = [];
 
   constructor(router: UIRouter) {
     this.#router = router;
+
+    // Core binds every method, so `const { go } = router.stateService` works.
+    this.go = this.go.bind(this);
+    this.transitionTo = this.transitionTo.bind(this);
+    this.target = this.target.bind(this);
+    this.href = this.href.bind(this);
+    this.is = this.is.bind(this);
+    this.includes = this.includes.bind(this);
+    this.get = this.get.bind(this);
+    this.reload = this.reload.bind(this);
+    this.onInvalid = this.onInvalid.bind(this);
+    this.defaultErrorHandler = this.defaultErrorHandler.bind(this);
+    this.getCurrentPath = this.getCurrentPath.bind(this);
   }
 
   get transition(): Transition | null | undefined {
@@ -111,7 +201,7 @@ export class StateService {
   target(
     identifier: StateOrName,
     params?: RawParams,
-    options: TransitionRunOptions = {},
+    options: TransitionOptions = {},
   ): TargetState {
     const { reload } = options;
     const registry = this.#router.stateRegistry;
@@ -142,6 +232,148 @@ export class StateService {
     return new TargetState(registry, identifier, params, options);
   }
 
+  /**
+   * Adds a callback for a target that names no registered state. A callback
+   * may return a target (or a promise of one) to go to instead; the first
+   * that does wins. Returns the deregister function.
+   */
+  onInvalid(callback: OnInvalidCallback): () => void {
+    this.#invalidCallbacks.push(callback);
+
+    return () => {
+      const index = this.#invalidCallbacks.indexOf(callback);
+
+      if (index >= 0) this.#invalidCallbacks.splice(index, 1);
+    };
+  }
+
+  /** Goes to the state, relative to the current one, inheriting its params. */
+  go(
+    to: StateOrName,
+    params?: RawParams,
+    options?: TransitionOptions,
+  ): TransitionPromise {
+    const goDefaults: TransitionOptions = {
+      ...defaultTransOpts,
+      relative: this.$current,
+      inherit: true,
+    };
+
+    return this.transitionTo(to, params, withDefaults(options, goDefaults));
+  }
+
+  /** Reloads the current state, or from the given state down. */
+  reload(reloadState?: StateOrName): TransitionPromise {
+    return this.transitionTo(this.current, this.params, {
+      reload: reloadState === undefined ? true : reloadState,
+      inherit: false,
+      notify: false,
+    });
+  }
+
+  /**
+   * Whether the state is the current one, with these param values if given;
+   * undefined for an unknown state.
+   */
+  is(
+    stateOrName: StateOrName,
+    params?: RawParams,
+    options?: { relative?: StateOrName },
+  ): boolean | undefined {
+    const { relative } = withDefaults(options, { relative: this.$current });
+
+    const state = this.#router.stateRegistry.matcher.find(
+      stateOrName,
+      relative,
+    );
+
+    if (!state) return undefined;
+
+    if (this.$current !== state) return false;
+
+    return !params || paramsMatch(state, params, this.params);
+  }
+
+  /**
+   * Whether the current state is the state or a descendant (a glob name
+   * matches the current name), with these param values if given; undefined
+   * for an unknown state.
+   */
+  includes(
+    stateOrName: StateOrName,
+    params?: RawParams,
+    options?: { relative?: StateOrName },
+  ): boolean | undefined {
+    const { relative } = withDefaults(options, { relative: this.$current });
+    const glob = isString(stateOrName) && Glob.fromString(stateOrName);
+    let identifier = stateOrName;
+
+    if (glob) {
+      if (!glob.matches(this.$current.name)) return false;
+      identifier = this.$current.name;
+    }
+
+    const state = this.#router.stateRegistry.matcher.find(identifier, relative);
+
+    if (!state) return undefined;
+
+    if (!this.$current.includes[state.name]) return false;
+
+    return !params || paramsMatch(state, params, this.params);
+  }
+
+  /**
+   * The url for the state and params, or null when it has none. Without a
+   * url service it's the formatted path; a location plugin adds its base
+   * and hash prefix.
+   */
+  href(
+    stateOrName: StateOrName,
+    params?: RawParams | null,
+    options?: HrefOptions,
+  ): string | null {
+    const { relative, lossy, inherit, absolute } = withDefaults<HrefOptions>(
+      options,
+      { lossy: true, inherit: true, absolute: false, relative: this.$current },
+    );
+
+    const state = this.#router.stateRegistry.matcher.find(
+      stateOrName,
+      relative,
+    );
+
+    if (!state) return null;
+
+    const values = inherit
+      ? inheritedParams(this.params, params || {}, this.$current, state)
+      : params || {};
+
+    const nav = lossy ? state.navigable : state;
+
+    if (!nav?.url) return null;
+
+    const { urlService, locationConfig } = this.#router;
+
+    // Without a location there is no url shape: the bare path.
+    return urlService && locationConfig
+      ? urlService._href(nav.url, values, { absolute: Boolean(absolute) })
+      : nav.url.format(values);
+  }
+
+  /** Every registered declaration. */
+  get(): StateDeclaration[];
+  /** The registered declaration, resolved relative to `base` or the current state; null when unknown. */
+  get(stateOrName: StateOrName, base?: StateOrName): StateDeclaration | null;
+  get(
+    ...args: [stateOrName?: StateOrName, base?: StateOrName]
+  ): StateDeclaration[] | StateDeclaration | null {
+    const registry = this.#router.stateRegistry;
+
+    if (args.length === 0) return registry.get();
+
+    return registry.get(args[0], args[1] || this.$current);
+  }
+
   /** The last successful transition's `to` path, else the root's. */
   getCurrentPath(): Path {
     const latest = this.#router.globals.successfulTransitions.peekTail();
@@ -158,33 +390,41 @@ export class StateService {
   transitionTo(
     to: StateOrName,
     toParams: RawParams = {},
-    options: TransitionRunOptions = {},
+    options: TransitionOptions = {},
   ): TransitionPromise {
     const router = this.#router;
     const { globals } = router;
     const getCurrent = () => globals.transition;
 
-    const runOptions = Object.assign(withDefaults(options, defaultTransOpts), {
-      current: getCurrent,
-    });
+    // SAFETY: `current` is replaced just below, and `redirectedFrom` is only ever a Transition.
+    const runOptions = Object.assign(
+      withDefaults(options as TransitionRunOptions, defaultTransOpts),
+      { current: getCurrent },
+    );
 
     const ref = this.target(to, toParams, runOptions);
     const currentPath = this.getCurrentPath();
 
-    // No onInvalid callbacks until R3, so an unknown target rejects INVALID at once.
-    if (!ref.exists()) return Rejection.invalid(ref.error()).toPromise();
+    // Core then rejects a target that exists but isn't valid; here one that exists is always valid.
+    if (!ref.exists()) return this.#handleInvalidTarget(currentPath, ref);
 
     if (runOptions.supercede === false && getCurrent())
       return Rejection.ignored(
         'Another transition is in progress and supercede has been set to false in TransitionOptions for the transition. So the transition was ignored in favour of the existing one in progress.',
       ).toPromise();
 
-    // url sync (core's urlRouter.update on IGNORED and ABORTED) is R3's.
     const rejected =
       (trans: Transition) =>
       (error: unknown): Promise<StateDeclaration> => {
         if (error instanceof Rejection) {
-          if (error.type === RejectType.IGNORED) return when(globals.current);
+          const isLatest = globals.lastStartedTransitionId <= trans.$id;
+
+          if (error.type === RejectType.IGNORED) {
+            // Puts back a url the ignored transition's sync changed.
+            if (isLatest) router.urlService?._update();
+
+            return when(globals.current);
+          }
 
           const { detail } = error;
 
@@ -198,7 +438,11 @@ export class StateService {
             return redirect.run().catch(rejected(redirect));
           }
 
-          if (error.type === RejectType.ABORTED) return rejectWith(error);
+          if (error.type === RejectType.ABORTED) {
+            if (isLatest) router.urlService?._update();
+
+            return rejectWith(error);
+          }
         }
 
         this.defaultErrorHandler()(error);
@@ -215,35 +459,202 @@ export class StateService {
 
   dispose(): void {
     this.defaultErrorHandler(() => undefined);
+    this.#invalidCallbacks = [];
+  }
+
+  // Core's _handleInvalidTargetState: each onInvalid callback in turn, until one redirects.
+  #handleInvalidTarget(
+    fromPath: Path,
+    toState: TargetState,
+  ): Promise<StateDeclaration> {
+    const { globals, stateRegistry } = this.#router;
+    const fromState = pathTarget(stateRegistry, fromPath);
+    const latestThing = () => globals.transitionHistory.peekTail();
+    const latest = latestThing();
+    const callbacks = new Queue([...this.#invalidCallbacks]);
+
+    const checkForRedirect = (
+      result: unknown,
+    ): Promise<StateDeclaration> | undefined => {
+      if (!(result instanceof TargetState)) return undefined;
+
+      // Recreated, in case the state is defined by now.
+      const target = this.target(
+        result.identifier(),
+        result.params(),
+        result.options(),
+      );
+
+      if (!target.valid()) return Rejection.invalid(target.error()).toPromise();
+
+      if (latestThing() !== latest) return Rejection.superseded().toPromise();
+
+      return this.transitionTo(
+        target.identifier(),
+        target.params(),
+        target.options(),
+      );
+    };
+
+    const invokeNext = (): Promise<StateDeclaration> => {
+      const callback = callbacks.dequeue();
+
+      if (callback === undefined)
+        return Rejection.invalid(toState.error()).toPromise();
+
+      return when(callback(toState, fromState))
+        .then(checkForRedirect)
+        .then((result) => result || invokeNext());
+    };
+
+    return invokeNext();
   }
 }
 
 let nextId = 0;
 
-/** A router with core's state tree, globals, transition service and transition-running state service. */
+/** What `router.plugin()` installs: core's `UIRouterPlugin`. */
+export interface UIRouterPlugin {
+  name: string;
+  dispose?(router: UIRouter): void;
+  /** @internal A built-in's dispose slot; see {@link DisposeRank}. */
+  _disposeRank?: DisposeRank;
+}
+
+/**
+ * @internal Core's dispose order, whatever the install order: 0 the
+ * router's services, 1 the url service and its rules, and 2 (the default)
+ * plugins, the location among them, as installed.
+ */
+export type DisposeRank = 0 | 1 | 2;
+
+/** A plugin's constructor or factory; `plugin()` calls it with `new`, as core does. */
+export type PluginFactory<T extends UIRouterPlugin, O> =
+  | (new (router: UIRouter, options: O) => T)
+  | ((router: UIRouter, options: O) => T);
+
+interface Disposable {
+  dispose?(router: UIRouter): void;
+  _disposeRank?: DisposeRank;
+}
+
+/**
+ * The headless router: core's state tree, globals, transition service, url
+ * matcher factory and state service. A location plugin sets
+ * `locationService`, `locationConfig` and `urlService`; the url rules
+ * plugin adds `urlService.rules`.
+ */
 export class UIRouter {
   readonly $id: number = nextId++;
   /** @internal Set by `dispose()`; hooks still queued reject ABORTED. */
   _disposed = false;
   readonly globals: UIRouterGlobals = new UIRouterGlobals();
-  readonly stateRegistry: StateRegistry = new StateRegistry(buildParams);
+  readonly urlMatcherFactory: UrlMatcherFactory = new UrlMatcherFactory();
+  readonly stateRegistry: StateRegistry = new StateRegistry((state) => {
+    buildParams(state, this.urlMatcherFactory);
+    state.url = stateUrlMatcher(state, this.urlMatcherFactory);
+  });
+
   readonly transitionService: TransitionService = new TransitionService(this);
   readonly stateService: StateService = new StateService(this);
+  /** Set by a location or url rules plugin. */
+  urlService?: UrlService;
+  /** Set by a location plugin. */
+  locationService?: LocationServices;
+  /** Set by a location plugin. */
+  locationConfig?: LocationConfig;
+  readonly #disposables: Disposable[] = [];
+  readonly #services: ReadonlySet<Disposable> = new Set<Disposable>([
+    this.globals,
+    this.stateService,
+    this.stateRegistry,
+    this.transitionService,
+  ]);
+  // Null-prototype, as a plugin name like `constructor` is a key.
+  // SAFETY: an empty object; only plugin() adds to it.
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- plugins by name, as core's _plugins
+  readonly #plugins: Record<string, UIRouterPlugin> = Object.create(
+    null,
+  ) as Record<string, UIRouterPlugin>;
 
   constructor() {
     this.globals.$current = this.stateRegistry.root();
     this.globals.current = this.globals.$current.self;
+
+    this.#disposables.push(...this.#services);
   }
 
-  /** Stops the router: queued hooks reject, and every service lets go of its state. */
-  dispose(): void {
-    // Core empties its disposables on the first call, so a second one does nothing.
-    if (this._disposed) return;
+  /** Registers an object whose `dispose(router)` runs when the router is disposed. */
+  disposable(disposable: Disposable): void {
+    this.#disposables.push(disposable);
+  }
+
+  /**
+   * Installs a plugin: calls it with the router and options, then keeps it
+   * by name and disposes it with the router. Returns the plugin.
+   */
+  plugin<T extends UIRouterPlugin, O = Record<string, never>>(
+    plugin: PluginFactory<T, O>,
+    // SAFETY: core passes {} when no options are given.
+    options: O = {} as O,
+  ): T {
+    // SAFETY: as core, a plugin function is called with `new`; a function declaration or class allows it.
+    const Plugin = plugin as new (router: UIRouter, options: O) => T;
+    const instance = new Plugin(this, options);
+
+    if (!instance.name)
+      throw new Error(
+        // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the instance
+        `Required property \`name\` missing on plugin: ${String(instance)}`,
+      );
+
+    this.#disposables.push(instance);
+    this.#plugins[instance.name] = instance;
+
+    return instance;
+  }
+
+  /** The installed plugin by name. */
+  getPlugin(pluginName: string): UIRouterPlugin | undefined;
+  /** Every installed plugin. */
+  getPlugin(): UIRouterPlugin[];
+  getPlugin(
+    pluginName?: string,
+  ): UIRouterPlugin | UIRouterPlugin[] | undefined {
+    return pluginName
+      ? this.#plugins[pluginName]
+      : Object.values(this.#plugins);
+  }
+
+  /**
+   * Disposes one disposable, or else the router: queued hooks reject, and
+   * every service and plugin lets go of its state, in the order they were
+   * added. A disposable that throws stays for the next call, as in core.
+   */
+  dispose(disposable?: Disposable): void {
+    if (disposable?.dispose) {
+      disposable.dispose(this);
+
+      return;
+    }
 
     this._disposed = true;
-    this.globals.dispose();
-    this.stateService.dispose();
-    this.stateRegistry.dispose();
-    this.transitionService.dispose();
+
+    const rank = (each: Disposable) =>
+      this.#services.has(each) ? 0 : (each._disposeRank ?? 2);
+
+    // A stable sort: each rank keeps its install order.
+    const ordered = [...this.#disposables].sort((a, b) => rank(a) - rank(b));
+
+    for (const each of ordered) {
+      try {
+        each.dispose?.(this);
+        const index = this.#disposables.indexOf(each);
+
+        if (index >= 0) this.#disposables.splice(index, 1);
+      } catch {
+        // As core: one failing disposable doesn't stop the rest.
+      }
+    }
   }
 }

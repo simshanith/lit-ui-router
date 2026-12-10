@@ -28,10 +28,6 @@ interface TreeData {
 const names = (states: readonly { name?: string | undefined }[]) =>
   states.map(({ name = '?' }) => name);
 
-// Registration and flush order are core internals; the suites compare sets.
-const sorted = (values: string[]) =>
-  values.sort((left, right) => left.localeCompare(right));
-
 const parentOf = (router: EngineRouter, state: string) =>
   router.stateRegistry.get('^', state)?.name;
 
@@ -229,7 +225,7 @@ const cases: TreeCase[] = [
       const a = { name: 'a' };
 
       const stop = router.stateRegistry.onStatesChanged((event, states) =>
-        changes.push(`${event} ${sorted(names(states)).join(',')}`),
+        changes.push(`${event} ${names(states).join(',')}`),
       );
 
       register(router, [a, { name: 'a.b' }, { name: 'x.y' }]);
@@ -241,7 +237,7 @@ const cases: TreeCase[] = [
     },
     expected: {
       removed: ['a.b', 'a'],
-      changes: ['registered a', 'registered a.b', 'deregistered a,a.b'],
+      changes: ['registered a', 'registered a.b', 'deregistered a.b,a'],
       all: ['', 'x', 'x.y'],
     },
   },
@@ -270,7 +266,7 @@ const cases: TreeCase[] = [
       const router = engine.create();
       const changes: string[] = [];
       router.stateRegistry.onStatesChanged((event, states) =>
-        changes.push(`${event} ${sorted(names(states)).join(',')}`),
+        changes.push(`${event} ${names(states).join(',')}`),
       );
       register(router, [
         { name: 'a.b.c', url: '/c' },
@@ -284,7 +280,7 @@ const cases: TreeCase[] = [
       return {
         orphaned,
         halfway,
-        all: sorted(names(router.stateRegistry.get())),
+        all: names(router.stateRegistry.get()),
         changes,
         parents: ['a.b.c', 'x'].map((name) => parentOf(router, name)),
       };
@@ -292,8 +288,8 @@ const cases: TreeCase[] = [
     expected: {
       orphaned: [''],
       halfway: [''],
-      all: ['', 'a', 'a.b', 'a.b.c', 'x'],
-      changes: ['registered a,a.b,a.b.c,x'],
+      all: ['', 'a', 'a.b', 'x', 'a.b.c'],
+      changes: ['registered a,a.b,x,a.b.c'],
       parents: ['a.b', 'a.b'],
     },
   },
@@ -311,10 +307,10 @@ const cases: TreeCase[] = [
         { name: 'e', url: '/e' },
       ]);
       router.stateRegistry.onStatesChanged((event, states) =>
-        changes.push(`${event} ${sorted(names(states)).join(',')}`),
+        changes.push(`${event} ${names(states).join(',')}`),
       );
 
-      const removed = sorted(names(router.stateRegistry.deregister('a')));
+      const removed = names(router.stateRegistry.deregister('a'));
 
       assert.throws(() => router.stateRegistry.deregister('nope'));
 
@@ -325,9 +321,9 @@ const cases: TreeCase[] = [
       };
     },
     expected: {
-      removed: ['a', 'a.b', 'a.b.c', 'd'],
+      removed: ['a.b.c', 'd', 'a.b', 'a'],
       all: ['', 'e'],
-      changes: ['deregistered a,a.b,a.b.c,d'],
+      changes: ['deregistered a.b.c,d,a.b,a'],
     },
   },
   {

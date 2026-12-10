@@ -1,8 +1,8 @@
 /**
  * Core's state `Param`s for the modular runtime (#2636): the params a state
  * owns, their values, defaults and equality, which transitions compare to
- * build tree changes. Url params compile through `url-matcher` with its
- * default config; custom param types arrive with R3's `urlService.config`.
+ * build tree changes. Url params compile through the router's
+ * `UrlMatcherFactory`, so its settings and registered types apply.
  *
  * @internal
  * @module
@@ -11,13 +11,16 @@
 
 import type { StateDeclaration, StateObject } from './runtime-state-tree.ts';
 import type { RawParams } from './runtime-target-state.ts';
+import type {
+  UrlLevel,
+  UrlMatcher,
+  UrlMatcherFactory,
+} from './runtime-url-matcher.ts';
 import {
   getReplace,
   getSquashPolicy,
   paramValidates,
   paramValue,
-  resolveCompilerConfig,
-  urlMatcherFactory,
 } from './url-matcher.ts';
 import type { CompiledParam, ParamType } from './url-matcher.ts';
 
@@ -63,10 +66,6 @@ const unwrapShorthand = (config: unknown): Declaration =>
 
 export const isString = (value: unknown): value is string =>
   typeof value === 'string';
-
-const valToString = (value: unknown): unknown =>
-  // oxlint-disable-next-line typescript/no-base-to-string -- core's valToString calls any value's toString
-  value == null ? value : String(value);
 
 // Core's for-in comparison, inherited enumerable keys included.
 // oxlint-disable-next-line anti-slop/no-object-parameters -- core's equals compares any two objects
@@ -134,53 +133,14 @@ export const deepEquals = (left: unknown, right: unknown): boolean => {
   return equalObjects(left, right);
 };
 
-const identity = (value: unknown) => value;
-
-// Core's types url-matcher leaves out: config params default to `any`.
-const extraTypes = {
-  any: {
-    name: 'any',
-    pattern: /.*/,
-    is: () => true,
-    decode: identity,
-    // SAFETY: core's `any` encodes values as they are.
-    encode: identity as StateParamType['encode'],
-    equals: deepEquals,
-  },
-  hash: {
-    name: 'hash',
-    pattern: /.*/,
-    is: isString,
-    // SAFETY: valToString stringifies as url-matcher's built-in decode does.
-    decode: valToString as StateParamType['decode'],
-    // SAFETY: as above.
-    encode: valToString as StateParamType['encode'],
-    inherit: false,
-  },
-  json: {
-    name: 'json',
-    pattern: /[^/]*/,
-    is: (value: unknown) => value instanceof Object,
-    // SAFETY: core decodes json from the url's string.
-    decode: (value: unknown) => JSON.parse(value as string) as unknown,
-    encode: (value: unknown) => JSON.stringify(value),
-    equals: deepEquals,
-  },
-} satisfies Readonly<Record<string, StateParamType>>;
-
-// oxlint-disable-next-line anti-slop/no-known-value-widening -- looked up by any declared type name
-const TYPES: Readonly<Record<string, StateParamType>> = {
-  ...resolveCompilerConfig().types,
-  ...extraTypes,
-};
-
 const paramType = (
+  factory: UrlMatcherFactory,
   id: string,
   declared: string | StateParamType,
 ): StateParamType => {
   if (declared instanceof Object) return declared;
 
-  const type = TYPES[declared];
+  const type = factory.type(declared);
 
   if (!type) throw new Error(`Unknown type '${declared}' for '${id}'`);
 
@@ -305,7 +265,11 @@ const unsupported = (id: string, what: string) =>
   new Error(`${what} are not supported by the runtime (param '${id}')`);
 
 // A config param, typed `any` unless declared: core's DefType.CONFIG.
-const configParam = (id: string, config: Declaration): CompiledParam => {
+const configParam = (
+  factory: UrlMatcherFactory,
+  id: string,
+  config: Declaration,
+): CompiledParam => {
   const array = config.array ?? id.endsWith('[]');
 
   if (array) throw unsupported(id, 'Array parameters');
@@ -317,11 +281,15 @@ const configParam = (id: string, config: Declaration): CompiledParam => {
     throw unsupported(id, 'Function (injected) defaults');
 
   const { type: declared = 'any' } = config;
-  const type = paramType(id, declared);
+  const type = paramType(factory, id, declared);
 
   const isOptional = config.value !== undefined;
-  // TODO(R3): default to the router's urlService defaultSquashPolicy.
-  const squash = getSquashPolicy(config.squash, isOptional, false);
+
+  const squash = getSquashPolicy(
+    config.squash,
+    isOptional,
+    factory.defaultSquashPolicy(),
+  );
 
   return {
     id,
@@ -334,12 +302,14 @@ const configParam = (id: string, config: Declaration): CompiledParam => {
   };
 };
 
-// TODO(R3): compile through the router's urlService config, so its config.type() registrations apply.
-const compiler = urlMatcherFactory({ types: extraTypes });
-
 const owned = new WeakMap<StateObject, readonly Param[]>();
 
-const ownParams = (state: StateObject): readonly Param[] => {
+const ownLevels = new WeakMap<StateObject, UrlLevel>();
+
+const ownParams = (
+  state: StateObject,
+  factory: UrlMatcherFactory,
+): readonly Param[] => {
   // SAFETY: a declaration carries core's param fields beside the tree's.
   const self = state.self as StateDeclaration & ParamsDeclaration;
 
@@ -350,7 +320,10 @@ const ownParams = (state: StateObject): readonly Param[] => {
   const ownUrl =
     state.parent === null ? '' : (self.url ?? '').replace(/^\^/, '');
 
-  const matcher = compiler.compile(ownUrl, { params: declared });
+  const level = factory._level(ownUrl, { params: declared });
+  const matcher = level.compiled;
+
+  ownLevels.set(state, level);
   const urlIds = new Set<string>();
 
   const fromUrl = (compiled: CompiledParam, location: ParamLocation) => {
@@ -372,15 +345,20 @@ const ownParams = (state: StateObject): readonly Param[] => {
   for (const [id, raw] of Object.entries(declared)) {
     if (urlIds.has(id)) continue;
     const config = unwrapShorthand(raw);
-    params.push(new Param(configParam(id, config), 'config', config, self));
+    params.push(
+      new Param(configParam(factory, id, config), 'config', config, self),
+    );
   }
 
   return params;
 };
 
 /** Compiles the state's own params as it registers, so a bad config throws there, as core's state builder does. */
-export const buildParams = (state: StateObject): void => {
-  owned.set(state, ownParams(state));
+export const buildParams = (
+  state: StateObject,
+  factory: UrlMatcherFactory,
+): void => {
+  owned.set(state, ownParams(state, factory));
 };
 
 /**
@@ -398,4 +376,29 @@ export const parametersOf = (
   if (!inherit || !state.parent) return own;
 
   return [...parametersOf(state.parent), ...own];
+};
+
+/**
+ * As core's url builder: the state's own url matcher, appended to its
+ * navigable parent's (the root's when none) unless the url starts with
+ * `^`; null without a url. The state's params must be built first.
+ */
+export const stateUrlMatcher = (
+  state: StateObject,
+  factory: UrlMatcherFactory,
+): UrlMatcher | null => {
+  const { parent } = state;
+
+  if (parent !== null && state.self.url == null) return null;
+
+  // SAFETY: buildParams ran on the state first.
+  const own = ownLevels.get(state)!;
+
+  if (parent === null || state.self.url?.startsWith('^'))
+    return factory._chain([own]);
+
+  // SAFETY: the root has a url, and so does every navigable state.
+  const base = (parent.navigable ?? state.path[0]).url!;
+
+  return factory._chain([...base._levels, own]);
 };

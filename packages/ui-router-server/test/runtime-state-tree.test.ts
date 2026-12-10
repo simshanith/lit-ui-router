@@ -29,7 +29,7 @@ describe('runtime StateRegistry', () => {
 
     assert.equal(root.name, '');
     assert.equal(root.parent, null);
-    assert.equal(root.url, '');
+    assert.equal(root.urlPattern, '');
     assert.equal(root.navigable, null);
     assert.equal(root.abstract, true);
     assert.deepEqual(root.path, [root]);
@@ -57,7 +57,7 @@ describe('runtime StateRegistry', () => {
       { name: 'a.empty.kid', url: '/kid' },
     );
 
-    const url = (name: string) => stateOf(tree, name).url;
+    const url = (name: string) => stateOf(tree, name).urlPattern;
 
     assert.equal(url('a'), '/a?x');
     assert.equal(url('a.mid'), null);

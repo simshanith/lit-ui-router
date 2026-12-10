@@ -175,7 +175,7 @@ export class TransitionService extends HookRegistry<Transition> {
     super();
     this.#router = router;
 
-    // Core's _registerCoreTransitionHooks order, minus the view, url and lazyLoad hooks.
+    // Core's _registerCoreTransitionHooks order, minus the view and lazyLoad hooks.
     this._deregisterHookFns = {
       ignored: this.onBefore({}, ignoredHook, { priority: -9999 }),
       invalid: this.onBefore({}, invalidHook, { priority: -10000 }),
@@ -201,6 +201,16 @@ export class TransitionService extends HookRegistry<Transition> {
       }),
       resolveAll: this.onFinish({}, noop, { priority: RESOLVE_PRIORITY }),
       updateGlobals: this.onCreate({}, updateGlobals),
+      // Holds core's updateUrl slot, after updateGlobals; a location plugin fills it.
+      updateUrl: this.onSuccess(
+        {},
+        (trans) => {
+          trans.router.urlService?._updateUrl?.(trans);
+
+          return undefined;
+        },
+        { priority: 9999 },
+      ),
     };
     // The globals hook goes with the rest: live, it would reject a later CREATE phase with no handler.
     const creating = new Set(this.getHooks('onCreate'));

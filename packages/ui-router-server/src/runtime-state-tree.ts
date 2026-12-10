@@ -9,6 +9,7 @@
  * @module
  */
 
+import type { UrlMatcher } from './runtime-url-matcher.ts';
 import { appendUrl, dottedParent, isPatternUrl } from './state-url.ts';
 
 /** The slice of core's `StateDeclaration` the tree reads. */
@@ -30,6 +31,12 @@ export type StateOrName = string | StateDeclaration | StateObject;
 
 export type StatesChangedEvent = 'registered' | 'deregistered';
 
+/** @internal What `_onState` runs per state. */
+export interface StateHooks {
+  registered(state: StateObject): void;
+  deregistered(state: StateObject): void;
+}
+
 export type StatesChangedListener = (
   event: StatesChangedEvent,
   states: StateDeclaration[],
@@ -48,7 +55,9 @@ export class StateObject {
   /** This state if it has a url, else its nearest ancestor that does. */
   navigable: StateObject | null = null;
   /** The full url pattern, ancestors' urls first, or null without a url. */
-  url: string | null = null;
+  urlPattern: string | null = null;
+  /** The full url pattern compiled, which a router sets as the state registers; null without one. */
+  url: UrlMatcher | null = null;
   data: unknown;
   abstract: boolean;
 
@@ -111,6 +120,7 @@ export class StateRegistry {
   readonly #queue: StateObject[] = [];
   readonly #parents = new Map<StateObject, string>();
   readonly #listeners: StatesChangedListener[] = [];
+  readonly #stateHooks: StateHooks[] = [];
   readonly #root: StateObject;
   readonly #decorate: (state: StateObject) => void;
 
@@ -197,7 +207,11 @@ export class StateRegistry {
 
     removed.reverse();
 
-    for (const each of removed) delete this.#states[each.name];
+    for (const each of removed) {
+      for (const hooks of [...this.#stateHooks]) hooks.deregistered(each);
+      delete this.#states[each.name];
+    }
+
     this.#notify('deregistered', removed);
 
     return removed;
@@ -235,6 +249,20 @@ export class StateRegistry {
     };
   }
 
+  /**
+   * @internal Hooks run inline as each state registers or deregisters, as
+   * core's url rules attach, so a later throw in the batch can't skip them.
+   */
+  _onState(hooks: StateHooks): () => void {
+    this.#stateHooks.push(hooks);
+
+    return () => {
+      const index = this.#stateHooks.indexOf(hooks);
+
+      if (index >= 0) this.#stateHooks.splice(index, 1);
+    };
+  }
+
   /** Drops the queue and the listeners, then every state, the root included. */
   dispose(): void {
     this.#queue.length = 0;
@@ -261,25 +289,36 @@ export class StateRegistry {
     return state;
   }
 
-  // Registers every queued state whose parent is registered, until none is.
+  // Core's StateQueueManager.flush: an orphan rotates to the back, until a full pass registers nothing.
   #flush() {
+    const queue = this.#queue;
     const registered: StateObject[] = [];
+    const orphans = new Set<StateObject>();
+    const lengthAtLastTry = new Map<StateObject, number>();
 
-    for (let progress = true; progress;) {
-      progress = false;
+    while (queue.length > 0) {
+      // SAFETY: the queue isn't empty.
+      const state = queue.shift()!;
+      const parent = this.#lookup(this.#parents.get(state)!);
 
-      for (const state of [...this.#queue]) {
-        const parent = this.#lookup(this.#parents.get(state)!);
-
-        if (!parent) continue;
-        this.#queue.splice(this.#queue.indexOf(state), 1);
+      if (parent) {
         this.#parents.delete(state);
         this.#build(state, parent);
         this.#decorate(state);
         this.#states[state.name] = state;
+
+        for (const hooks of [...this.#stateHooks]) hooks.registered(state);
+        orphans.delete(state);
         registered.push(state);
-        progress = true;
+        continue;
       }
+
+      const previous = lengthAtLastTry.get(state);
+      lengthAtLastTry.set(state, queue.length);
+      queue.push(state);
+
+      if (orphans.has(state) && previous === queue.length - 1) break;
+      orphans.add(state);
     }
 
     if (registered.length > 0) this.#notify('registered', registered);
@@ -293,13 +332,13 @@ export class StateRegistry {
 
     // register rejects a url that is neither a string nor absent.
     if (self.url != null) {
-      state.url = self.url.startsWith('^')
+      state.urlPattern = self.url.startsWith('^')
         ? self.url.slice(1)
-        : appendUrl((parent?.navigable ?? this.#root).url!, self.url);
+        : appendUrl((parent?.navigable ?? this.#root).urlPattern!, self.url);
     }
 
     state.navigable =
-      parent && state.url !== null ? state : (parent?.navigable ?? null);
+      parent && state.urlPattern !== null ? state : (parent?.navigable ?? null);
 
     // As core's dataBuilder: the declaration's data gains its parent's as prototype.
     const inherited = parent?.data;
