@@ -13,6 +13,7 @@ import { composeNavigateUrl } from './compose-navigate-url.js';
 import {
   getParams,
   parseUrl,
+  type QueryValues,
   splitHash,
   splitQuery,
   stripLastPathElement,
@@ -26,6 +27,9 @@ const globalRoot = globalThis;
 
 // Routers a NavigationLocationService serves, so the plugin knows its own navigations without a core class (#2667).
 const served = new WeakSet();
+
+// Services mid-dispose, so a listener that disposes again returns; module-private so subclasses keep the names.
+const disposing = new WeakSet<NavigationLocationService>();
 
 /** What a url change listener receives: the entry change, the url {@link NavigationLocationService.url} set, or nothing on dispose. */
 export type UrlChangeEvent =
@@ -235,8 +239,6 @@ export class NavigationLocationService implements LocationServices {
   private readonly _options: NavigationLocationPluginOptions;
 
   private _inEntryChangeListener = false;
-
-  private _disposing = false;
 
   /**
    * Creates a new NavigationLocationService instance.
@@ -519,16 +521,21 @@ export class NavigationLocationService implements LocationServices {
       }
     }
 
-    // Core's buildUrl: the url rebuilt from its parts.
-    const query = Object.entries(getParams(parseUrl(this._get()).search))
+    // Core's buildUrl: the url rebuilt from the members, so an override reads as urlService.parts() does.
+    // SAFETY: the members return these types, and an override must keep them; core types them any. Core reads them in this order.
+    const [search, hash, path] = [this.search(), this.hash(), this.path()] as [
+      QueryValues,
+      string,
+      string,
+    ];
+
+    const query = Object.entries(search)
       .flatMap(([key, value]) =>
         (Array.isArray(value) ? value : [value]).map(
           (each) => `${key}=${each}`,
         ),
       )
       .join('&');
-
-    const { path, hash } = parseUrl(this._get());
 
     return path + (query ? `?${query}` : '') + (hash ? `#${hash}` : '');
   }
@@ -543,15 +550,7 @@ export class NavigationLocationService implements LocationServices {
     const listener = callback as UrlChangeListener;
     this._listeners.push(listener);
 
-    return () => this._remove(listener);
-  }
-
-  private _remove(listener: UrlChangeListener): UrlChangeListener[] {
-    const index = this._listeners.indexOf(listener);
-
-    if (index >= 0) this._listeners.splice(index, 1);
-
-    return this._listeners;
+    return () => removeFrom(this._listeners, listener);
   }
 
   /**
@@ -561,19 +560,19 @@ export class NavigationLocationService implements LocationServices {
    */
   public dispose(_router: UIRouter): void {
     // A listener that disposes again would recurse in core's deregAll.
-    if (this._disposing) return;
+    if (disposing.has(this)) return;
 
-    this._disposing = true;
+    disposing.add(this);
 
     try {
       // Core's deregAll: a throw leaves the thrower and later listeners registered; one added meanwhile stays.
       for (const listener of [...this._listeners]) {
         // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped callers can register a non-function, which core skips
         if (typeof listener === 'function') listener();
-        this._remove(listener);
+        removeFrom(this._listeners, listener);
       }
     } finally {
-      this._disposing = false;
+      disposing.delete(this);
     }
 
     this._navigation().removeEventListener(
@@ -582,6 +581,18 @@ export class NavigationLocationService implements LocationServices {
     );
     this._navigation().removeEventListener(NAVIGATE_EVENT, this._intercept);
   }
+}
+
+// Core's removeFrom: drops the listener and returns what remains.
+function removeFrom(
+  listeners: UrlChangeListener[],
+  listener: UrlChangeListener,
+): UrlChangeListener[] {
+  const index = listeners.indexOf(listener);
+
+  if (index >= 0) listeners.splice(index, 1);
+
+  return listeners;
 }
 
 /** A [UIRouterPlugin](https://ui-router.github.io/core/docs/latest/interfaces/_interface_.uirouterplugin.html) that gets/sets the current location using the browser's `location` and `navigation` apis */

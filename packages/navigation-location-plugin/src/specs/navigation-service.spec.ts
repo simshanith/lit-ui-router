@@ -1059,6 +1059,28 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       expect(service.search()).toEqual({ tag: ['a', 'b'], q: '' });
     });
 
+    it('rebuilds the url through overridden path, search and hash, as core does', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      service.path = () => '/override';
+      service.search = () => ({ z: '9' });
+      service.hash = () => 'oh';
+
+      expect(service.url()).toBe('/override?z=9#oh');
+    });
+
+    it('returns the remaining listeners from a deregistration', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      const kept = vi.fn();
+      const dropped = vi.fn();
+
+      service.onChange(kept);
+      const deregister = service.onChange(dropped);
+
+      expect(deregister()).toEqual([kept]);
+    });
+
     it('stops notifying a listener once its deregistration runs', () => {
       router = createTestRouter();
       service = new TestableService(router);
