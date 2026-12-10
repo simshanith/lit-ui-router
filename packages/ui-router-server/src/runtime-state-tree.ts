@@ -10,7 +10,11 @@
  */
 
 import type { UrlMatcher } from './runtime-url-matcher.ts';
-import { appendUrl, dottedParent, isPatternUrl } from './state-url.ts';
+import {
+  appendUrl,
+  dottedParent,
+  isPatternUrl,
+} from '@repo/router-url/state-url';
 
 /** The slice of core's `StateDeclaration` the tree reads. */
 export interface StateDeclaration {

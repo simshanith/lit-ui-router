@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it } from 'vitest';
 
 import {
   compare,
@@ -7,11 +7,11 @@ import {
   format,
   formatParts,
   urlMatcherFactory,
-} from '../src/url-matcher.ts';
+} from '../url-matcher.ts';
 
 // Behavior specs for the standalone matcher on its own. Fidelity against
 // @uirouter/core is asserted separately, case by case, by the differential
-// suite (url-matcher.differential.test.ts).
+// suite (ui-router-server's url-matcher.differential.test.ts).
 const { compile } = urlMatcherFactory();
 
 describe('factory defaults', () => {

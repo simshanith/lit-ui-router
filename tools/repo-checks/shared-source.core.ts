@@ -22,11 +22,25 @@ const isLiteral = (node: ts.Expression): boolean =>
   node.kind === ts.SyntaxKind.NullKeyword ||
   (ts.isPrefixUnaryExpression(node) && ts.isNumericLiteral(node.operand));
 
+// A regexp holds state in lastIndex only under the g or y flag.
+const isStatelessRegExp = (node: ts.Expression): boolean =>
+  ts.isRegularExpressionLiteral(node) &&
+  !/[gy]/.test(node.text.slice(node.text.lastIndexOf('/') + 1));
+
 const isStatelessInitializer = (node: ts.Expression | undefined): boolean =>
   node !== undefined &&
   (ts.isArrowFunction(node) ||
     ts.isFunctionExpression(node) ||
-    isLiteral(node));
+    isLiteral(node) ||
+    isStatelessRegExp(node));
+
+/** A waiver for one statement, as a leading line comment that gives its reason. */
+export const WAIVER = /^\/\/ shared-source-allow -- \S/;
+
+const isWaived = (statement: ts.Statement, source: string): boolean =>
+  (ts.getLeadingCommentRanges(source, statement.getFullStart()) ?? []).some(
+    ({ pos, end }) => WAIVER.test(source.slice(pos, end)),
+  );
 
 function isStatelessStatement(statement: ts.Statement): boolean {
   if (
@@ -63,7 +77,9 @@ function isStatelessStatement(statement: ts.Statement): boolean {
 /**
  * Top-level statements that could hold module state or run a side effect:
  * anything but imports, re-exports, types, functions, ambient `declare`
- * bindings, and `const` bindings of functions or primitive literals.
+ * bindings, and `const` bindings of functions, primitive literals or regexps
+ * without the g or y flag. A statement a waiver comment precedes passes, and
+ * a waiver on a statement that needs none is reported.
  */
 export function statefulStatements(file: string, source: string): string[] {
   const sourceFile = ts.createSourceFile(
@@ -74,7 +90,10 @@ export function statefulStatements(file: string, source: string): string[] {
   );
 
   return sourceFile.statements
-    .filter((statement) => !isStatelessStatement(statement))
+    .filter(
+      (statement) =>
+        isStatelessStatement(statement) === isWaived(statement, source),
+    )
     .map((statement) => {
       const { line } = sourceFile.getLineAndCharacterOfPosition(
         statement.getStart(),
@@ -82,7 +101,11 @@ export function statefulStatements(file: string, source: string): string[] {
 
       const text = statement.getText().split('\n', 1)[0] ?? '';
 
-      return `${file}:${line + 1}: ${text}`;
+      const unneeded = isStatelessStatement(statement)
+        ? ' (unneeded waiver)'
+        : '';
+
+      return `${file}:${line + 1}: ${text}${unneeded}`;
     });
 }
 

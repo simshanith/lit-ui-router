@@ -16,7 +16,7 @@ import { TargetState } from './runtime-target-state.ts';
 import type { RawParams } from './runtime-target-state.ts';
 import { UrlMatcher } from './runtime-url-matcher.ts';
 import { installUrlService } from './runtime-url-service.ts';
-import { compare } from './url-matcher.ts';
+import { compare } from '@repo/router-url/url-matcher';
 
 /** A url's path, search values and hash, as rules match them: core's `UrlParts`. */
 export interface UrlParts {

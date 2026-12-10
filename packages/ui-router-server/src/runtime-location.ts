@@ -16,7 +16,7 @@ import type {
   LocationServices,
   UrlChangeEvent,
 } from './runtime-url-service.ts';
-import { splitUrl } from './url-parts.ts';
+import { splitUrl } from '@repo/router-url/url-parts';
 
 // Core's getParams: `a=1&a=2&b` to { a: ['1', '2'], b: '' }, values left encoded.
 const searchValues = (query: string): RawParams => {

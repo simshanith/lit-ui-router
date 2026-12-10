@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { pathOf, searchOf } from '../src/base-path.ts';
 import { pageSubpath, subpathIn } from '../src/site-paths.ts';
-import { splitUrl } from '../src/url-parts.ts';
+import { splitUrl } from '@repo/router-url/url-parts';
 
 describe('splitUrl', () => {
   const cases: [url: string, path: string, search: string, hash: string][] = [
