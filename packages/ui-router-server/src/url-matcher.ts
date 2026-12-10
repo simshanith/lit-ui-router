@@ -29,6 +29,7 @@ export type {
   ParamDeclaration,
   ParamType,
   ParamTypes,
+  RawParams,
   Replace,
   ResolvedConfig,
   UrlCompileConfig,

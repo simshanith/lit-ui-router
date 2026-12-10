@@ -26,11 +26,11 @@
  * The public surface names no `@uirouter/core` type, so a package that
  * inlines it ships declarations free of core. Its types restate core's
  * member signatures, each deliberate relaxation noted where it is declared;
- * type tests in each consumer pin them to core's, so drift fails typecheck.
+ * a type test beside this source pins them to core's, so drift fails typecheck.
  */
 
 /** Param values by name, as core's `RawParams` holds them: untyped. */
-interface RawParams {
+export interface RawParams {
   // oxlint-disable-next-line typescript/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- core's RawParams values are `any`; unknown would narrow exec()'s public result
   [key: string]: any;
 }
@@ -377,12 +377,17 @@ const scalarNormalize = (type: ParamType, val: unknown): unknown =>
   // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
   type.is(val) ? val : type.decode(val as string);
 
-// Array wrappers' own $normalize, per element as core's; kept off the public ParamType shape.
-// shared-source-allow -- a cache keyed by type identity: a split copy only recomputes
-const arrayNormalizers = new WeakMap<ParamType, (val: unknown) => unknown>();
+// Array wrappers carry their own $normalize under a registry symbol, so every inlined copy reads it.
+const ARRAY_NORMALIZE = Symbol.for('@repo/router-url/array-normalize');
+
+/** An 'auto' array wrapper: a ParamType plus its per-element normalize, off the public shape. */
+interface ArrayParamType extends ParamType {
+  readonly [ARRAY_NORMALIZE]: (val: unknown) => unknown;
+}
 
 const normalize = (type: ParamType, val: unknown): unknown => {
-  const arrayNormalize = arrayNormalizers.get(type);
+  // SAFETY: only autoArrayType's wrappers set the key; any other type reads undefined.
+  const arrayNormalize = (type as Partial<ArrayParamType>)[ARRAY_NORMALIZE];
 
   return arrayNormalize ? arrayNormalize(val) : scalarNormalize(type, val);
 };
@@ -407,7 +412,7 @@ const autoArrayType = (type: ParamType): ParamType => {
   // SAFETY: a router's types may carry core's transition flags; the matcher never reads them.
   const { inherit, dynamic } = type as { inherit?: boolean; dynamic?: boolean };
 
-  const wrapped = Object.freeze<ParamType>({
+  return Object.freeze<ArrayParamType>({
     // Core's ArrayType keeps the flags for the router's params.
     ...{ inherit, dynamic },
     name: type.name,
@@ -427,14 +432,8 @@ const autoArrayType = (type: ParamType): ParamType => {
         left.every((item, index) => typeEquals(type, item, right[index]))
       );
     },
+    [ARRAY_NORMALIZE]: eachValue((val) => scalarNormalize(type, val)),
   });
-
-  arrayNormalizers.set(
-    wrapped,
-    eachValue((val) => scalarNormalize(type, val)),
-  );
-
-  return wrapped;
 };
 
 /**
@@ -614,9 +613,8 @@ export interface UrlMatcherCompilerConfig extends UrlCompileConfig {
    *
    * @example
    * ```ts
-   * import type { UrlMatcherCompilerConfig } from 'ui-router-server/url-matcher';
-   *
-   * // @uirouter/angularjs's path type: '/' as ~2F, '~' as ~~
+   * // @uirouter/angularjs's path type: '/' as ~2F, '~' as ~~. Pass the config
+   * // to urlMatcherFactory from the url-matcher entry you import.
    * export const config = {
    *   types: {
    *     path: {
@@ -629,7 +627,7 @@ export interface UrlMatcherCompilerConfig extends UrlCompileConfig {
    *         value.replace(/~~|~2F/g, (m) => (m === '~~' ? '~' : '/')),
    *     },
    *   },
-   * } satisfies UrlMatcherCompilerConfig;
+   * };
    * ```
    */
   types?: ParamTypes;
