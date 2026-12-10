@@ -9,13 +9,13 @@ It is a 0.x package, so a minor release can break. A differential suite checks e
 
 ## Entries
 
-| Entry                                     | Exports                                                                                    |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others   |
-| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                     |
-| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                           |
-| `ui-router-runtime/url-matcher`           | the standalone url matcher `ui-router-server/url-matcher` exports                          |
-| `ui-router-runtime/compat` (experimental) | every entry above under core's names; a headless router only, until the views plugin lands |
+| Entry                                     | Exports                                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                 |
+| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                   |
+| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                         |
+| `ui-router-runtime/url-matcher`           | the standalone url matcher `ui-router-server/url-matcher` exports                                                        |
+| `ui-router-runtime/compat` (experimental) | the root, memory location and url rules entries under core's names; a headless router only, until the views plugin lands |
 
 ## Usage
 
