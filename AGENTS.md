@@ -110,7 +110,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 
 ## Maintainer-owned actions
 
-Agents take these only when the user asks in the current conversation. The request must pick out which PRs, by number or by a reference the conversation makes unambiguous ("these", "the stack", "the PRs above"):
+Agents take these only when the user asks in the current conversation. The request should be explicit and unambiguous; confirm when unclear before agents:
 
 - merge PRs, or enable auto-merge;
 - mark PRs ready for review.
