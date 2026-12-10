@@ -212,6 +212,21 @@ export const EXAMPLES = {
     height: '650px',
     file: 'src/main.ts',
   },
+  'urlpattern-shared-routes': {
+    title: 'Shared URLPattern Routes',
+    summary:
+      "One table of `urlPattern()` states shared by a [`ui-router-server`] server and the client router: the platform's [`URLPattern`] decides the 200, the 302 and the 404 on both sides, an `int` param included",
+    links: [
+      { label: '`ui-router-server`', package: 'ui-router-server' },
+      {
+        label: '`URLPattern`',
+        href: 'https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API',
+      },
+    ],
+    // check:embeds walks hash links only, so it measures the planet list; every other state is shorter.
+    height: '650px',
+    file: 'src/routes.ts',
+  },
   'loading-and-error-views': {
     title: 'Loading and Error Views',
     summary:

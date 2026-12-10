@@ -6,7 +6,6 @@ import { Hono } from 'hono';
 import { createConnectMiddleware } from '../src/connect.ts';
 import { createFetchHandler } from '../src/fetch.ts';
 import { serverRouterHono } from '../src/hono.ts';
-import { createServerRouter } from '../src/index.ts';
 import type { MountConfig } from '../src/index.ts';
 import { prerender, redirectPages } from '../src/prerender.ts';
 import {
@@ -19,6 +18,7 @@ import {
   STRATEGIES,
 } from './redirect-fixtures.ts';
 import type { Strategy } from './redirect-fixtures.ts';
+import { createServerRouter } from './server-router.ts';
 
 // ':lang' matches an empty segment, so '//about' matches 'new' as written.
 const site = (strategy: Strategy) =>

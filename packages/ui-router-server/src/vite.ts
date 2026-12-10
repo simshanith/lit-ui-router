@@ -25,6 +25,7 @@ import { drainOutput } from '#node-output';
 import {
   checkUndeclaredBase,
   normalizeBase,
+  pathOf,
   stripBase,
   withBase,
 } from './base-path.ts';
@@ -39,7 +40,7 @@ import type {
 import type { ServerRouter, Verdict } from './server-router.ts';
 import type { FileWriter, PrerenderResult } from './prerender.ts';
 import type { PrerenderJob } from './prerender-thread.ts';
-import { fileFor, subpathIn } from './site-paths.ts';
+import { fileFor, pageSubpath } from './site-paths.ts';
 
 /** The sliver of Vite's dev/preview server the plugin uses: the Connect stack. */
 export interface ViteMiddlewareServer {
@@ -145,9 +146,10 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
    * the root and mode, without the app's plugins, and its dependencies load
    * from node.
    *
-   * `vite preview` then serves each page the build wrote, and `404.html` for
-   * a path the `otherwise` rule sends to a 404 state, while redirects and
-   * plain 404s still answer through the middleware. A
+   * `vite preview` then serves each page the build wrote, `404.html` for
+   * a path the `otherwise` rule sends to a 404 state, and the shell for any
+   * other status'd shell, while redirects and plain 404s still answer
+   * through the middleware. A
    * {@link ConnectAdapterOptions.serveShell | serveShell} passed here
    * replaces that.
    *
@@ -282,12 +284,21 @@ const previewShell =
     verdict: ShellVerdict,
   ): void => {
     const url = stripBase(base, req.url ?? '/') ?? '/';
-    const pathname = url.replace(/[?#].*$/, '');
+    const pathname = pathOf(url);
 
+    // A status'd shell other than a 404, such as a malformed url's 400, has no page of its own.
     const file =
       verdict.status === undefined
-        ? fileFor(subpathIn(mount, pathname))
-        : NOT_FOUND_FILE;
+        ? fileFor(pageSubpath(mount, pathname))
+        : verdict.status === 404
+          ? NOT_FOUND_FILE
+          : undefined;
+
+    if (file === undefined) {
+      req.url = withBase(base, shellPath(mount));
+
+      return next();
+    }
 
     const resolved = config();
 

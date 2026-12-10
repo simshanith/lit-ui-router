@@ -5,6 +5,8 @@
  *
  * It imports `@uirouter/core` eagerly and nothing else, so a browser bundle
  * can take it.
+ *
+ * @module ssr/client
  */
 
 import { isFunction, isString, Resolvable } from '@uirouter/core';

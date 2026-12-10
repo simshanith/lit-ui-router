@@ -1,6 +1,6 @@
 ---
 title: What is Lit UI Router?
-description: What is Lit UI Router? State-based routing for Lit web components
+description: State-based routing for Lit web components, built on @uirouter/core
 type: concept
 ---
 
@@ -144,7 +144,7 @@ you need to start; the companions are optional layers.
 | [`ui-router-mobx`](https://npmx.dev/package/ui-router-mobx)                                             | [MobX](https://mobx.js.org) for UI-Router: a framework-agnostic observable store of the router's state. [Package →](./packages/ui-router-mobx)                                                                |
 | [`ui-router-registry`](https://npmx.dev/package/ui-router-registry)                                     | Typed state names and params for UI-Router: a types-only registry for `@uirouter/core`. [Package →](./packages/ui-router-registry)                                                                            |
 | [`ui-router-devtools`](https://npmx.dev/package/ui-router-devtools)                                     | Development tooling for UI-Router: a transition recorder, a Lit panel of the state tree and transition log, and Performance and console reporters. [Package →](./packages/ui-router-devtools)                 |
-| [`eslint-plugin-lit-ui-router`](https://npmx.dev/package/eslint-plugin-lit-ui-router)                   | ESLint rules that understand the router's directives — hrefless anchors, inert `href`s, `aria-current` conflicts and misplaced directives. [Package →](./packages/eslint-plugin-lit-ui-router)                |
+| [`eslint-plugin-lit-ui-router`](https://npmx.dev/package/eslint-plugin-lit-ui-router)                   | ESLint rules that understand the router's directives — hrefless anchors, inert `href`s, `aria-current` conflicts, and misplaced directives. [Package →](./packages/eslint-plugin-lit-ui-router)               |
 | [`ui-router-otel`](https://npmx.dev/package/ui-router-otel)                                             | OpenTelemetry for UI-Router: reports each transition, with its phases and resolves, as spans on the tracer your app already has. [Package →](./packages/ui-router-otel)                                       |
 
 Because `lit-ui-router` is a `@uirouter/core` implementation, the wider
@@ -155,7 +155,7 @@ its own devtools panel, which shows the state tree and each transition (see the
 [Sample App overview](./sample-app) for the
 [`@uirouter/visualizer`](https://github.com/ui-router/visualizer) query flag).
 The Hello Solar System and Hello Galaxy examples load the
-[`ui-router-devtools`](./packages/ui-router-devtools) panel when the page url
+[`ui-router-devtools`](./packages/ui-router-devtools) panel when the page URL
 has `?devtools`, as in
 <a href="/examples/hellogalaxy/?devtools" target="_self">Hello Galaxy</a>.
 
@@ -168,7 +168,7 @@ has `?devtools`, as in
 - **[Guides](./guides/)** — focused, task-oriented pages on URLs and location,
   transitions and guards, views and links, reactivity, server-side routing, and
   builds.
-- **[Packages](./packages/)** — installation, entry points and usage for
+- **[Packages](./packages/)** — installation, entry points, and usage for
   `lit-ui-router` and every companion package.
 - **[Examples](./examples/)** — live runnable examples from the tutorials and
   guides.
@@ -180,7 +180,7 @@ has `?devtools`, as in
 - **[Sample app](./sample-app)** — one non-trivial application written in four
   reactivity idioms, <a href="/app" target="_self">vanilla Lit</a>,
   <a href="/app-mobx" target="_self">MobX</a>,
-  <a href="/app-effect" target="_self">Effect</a> and
+  <a href="/app-effect" target="_self">Effect</a>, and
   <a href="/app-signals" target="_self">Signals</a>, with authentication, lazy
   loading, sticky states, and 404 handling. More mounts, such as
   <a href="/app-hash" target="_self">hash location</a>, serve it behind other

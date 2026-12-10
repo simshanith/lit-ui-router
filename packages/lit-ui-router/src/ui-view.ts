@@ -7,7 +7,6 @@ import type {
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { DirectiveResult } from 'lit/directive.js';
-import { keyed } from 'lit/directives/keyed.js';
 import {
   ActiveUIView,
   ResolveContext,
@@ -23,6 +22,7 @@ import {
   filter,
   ViewContext,
   StateObject,
+  type UIRouter,
 } from '@uirouter/core';
 
 import {
@@ -31,6 +31,7 @@ import {
   UiOnParamsChanged,
   NormalizedLitViewDeclaration,
 } from './interface.js';
+import { keyedView } from './keyed-view.js';
 import { LitViewConfig, UIRouterLit, isRoutedLitElement } from './core.js';
 import {
   isRoutedClassRenderer,
@@ -512,22 +513,27 @@ export class UiView extends LitElement {
   }
 
   /** @internal */
-  static seekParentView(candidate: Element): ParentView | null {
+  static seekParentView(
+    candidate: Element,
+    router?: UIRouter,
+  ): ParentView | null {
     const uiViewContextEvent = this.uiViewContextEvent();
     candidate.dispatchEvent(uiViewContextEvent);
 
-    return uiViewContextEvent.detail.parentView;
+    const parentView = uiViewContextEvent.detail.parentView;
+
+    return router && parentView?.uiRouter !== router ? null : parentView;
   }
 
   /** The view seeking its own parent to register; the seek dispatches synchronously. */
   private static registering?: UiView;
 
   /** The view enclosing this one now, which may differ from the one it registered under. */
-  private findParentView(): ParentView | null {
+  private findParentView(router?: UIRouter): ParentView | null {
     UiView.registering = this;
 
     try {
-      return this.constructor.seekParentView(this);
+      return this.constructor.seekParentView(this, router);
     } finally {
       UiView.registering = undefined;
     }
@@ -629,7 +635,12 @@ export class UiView extends LitElement {
     }
 
     const setup = this.setupCount;
-    const parentView = this.findParentView();
+    const found = this.findParentView();
+
+    const parentView =
+      found && (found.uiRouter === this.uiRouter || found.uiRouter === router)
+        ? found
+        : null;
 
     // The seek ran app code that registered this view again, detached it, pushed another router, or assigned one.
     if (
@@ -931,7 +942,8 @@ export class UiView extends LitElement {
   private setupUiView(): boolean {
     const setup = ++this.setupCount;
     this.seekRouter();
-    const parentView = this.findParentView();
+    const { viewId, uiRouter: router } = this;
+    const parentView = this.findParentView(router);
 
     // The seeks ran app code that registered this view again or detached it; a newer registration owns `_uiViewData` and `parentView`.
     if (setup !== this.setupCount) {
@@ -939,7 +951,6 @@ export class UiView extends LitElement {
     }
 
     this.parentView = parentView;
-    const { viewId, uiRouter: router } = this;
     const name = this.name || '$default';
 
     const parentFqn = parentView?.fqn;
@@ -1304,7 +1315,7 @@ export class UiView extends LitElement {
       this.dropElements();
 
       // Two states sharing a template would otherwise reuse its nodes, which read the old state's context at connect.
-      return keyed(this._uiViewData.config, result);
+      return keyedView(this._uiViewData.config, result);
     }
 
     return this.placeElement(element);

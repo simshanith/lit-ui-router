@@ -4,7 +4,6 @@ import { describe, it, mock } from 'node:test';
 import { TransitionService } from '@uirouter/core';
 
 import { registeredDelegates } from '../src/delegate-registry.ts';
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { createFetchHandler, delegateContext } from '../src/fetch.ts';
 import type {
@@ -12,6 +11,7 @@ import type {
   DelegateHandler,
   FetchAdapterOptions,
 } from '../src/fetch.ts';
+import { createServerRouter } from './server-router.ts';
 
 // A router that answers every request with one fixed verdict — isolates the
 // adapter's verdict -> response mechanics from the resolver under test.
@@ -98,6 +98,22 @@ describe('createFetchHandler', () => {
     const res = await handler(navigation('/app/old?ref=email#section'));
     assert.ok(res);
     assert.equal(res.headers.get('Location'), '/app/home?ref=email');
+  });
+
+  it('reads a ? after the fragment as fragment text, not a search', async () => {
+    const handler = createFetchHandler(
+      routerOf({
+        kind: 'redirect',
+        mount: '/app',
+        location: '/app/home',
+        status: 302,
+      }),
+      { serveShell: noShell },
+    );
+
+    const res = await handler(navigation('/app/old#section?ref=email'));
+    assert.ok(res);
+    assert.equal(res.headers.get('Location'), '/app/home');
   });
 
   // The other direction: the fragment belongs to the TARGET, not the request.
@@ -252,6 +268,50 @@ describe('createFetchHandler', () => {
     // can answer 304 — which the adapter passes unrelabeled.
     assert.equal(shell.calls[0].request.headers.get('If-None-Match'), '"v1"');
     assert.equal(res.status, 304);
+  });
+
+  it('serves the shell at 400 for a url its route cannot decode', async () => {
+    const shell = shellSpy(new Response('<html>app</html>', { status: 200 }));
+
+    const handler = createFetchHandler(
+      createServerRouter({
+        mounts: { '/app': { routes: [{ name: 'contact', url: '/c/:id' }] } },
+      }),
+      { serveShell: shell.serveShell },
+    );
+
+    const res = await handler(
+      navigation('/app/c/100%', {
+        headers: { accept: 'text/html', 'If-None-Match': '"abc"' },
+      }),
+    );
+
+    assert.ok(res);
+    assert.equal(res.status, 400);
+    assert.equal(res.headers.get('Link'), null);
+    assert.equal(shell.calls[0].request.headers.get('If-None-Match'), null);
+    assert.equal(await bodyText(res), '<html>app</html>');
+  });
+
+  it('adds the site base to a malformedUrl redirect location', async () => {
+    const handler = createFetchHandler(
+      createServerRouter({
+        base: '/docs',
+        mounts: {
+          '/docs/app': {
+            routes: [{ name: 'contact', url: '/c/:id' }],
+            // Base-free, unlike the mount key: '/docs/app/help' would give '/docs/docs/app/help'.
+            malformedUrl: { kind: 'redirect', location: '/app/help' },
+          },
+        },
+      }),
+      { serveShell: noShell },
+    );
+
+    const res = await handler(navigation('/docs/app/c/100%'));
+    assert.ok(res);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('Location'), '/docs/app/help');
   });
 
   it('answers a mount-owned miss with an honest 404', async () => {

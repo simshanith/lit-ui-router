@@ -1,7 +1,11 @@
 import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import { playwright } from '@vitest/browser-playwright';
 import { configDefaults, defineConfig } from 'vitest/config';
 import { GithubActionsReporter } from 'vitest/node';
+import type { BrowserCommand } from 'vitest/node';
 import packageJson from './package.json' with { type: 'json' };
+import type { RenderSsrData } from './vitest.render-ssr.ts';
 
 // Two lanes: the server half runs in plain node under the @lit-labs/ssr DOM
 // shim, where a prerender actually runs and happy-dom would mask the shim's
@@ -18,6 +22,7 @@ const clientSpecs = [
   'src/specs/relative-sref.spec.ts',
   'src/specs/resolve-payload.spec.ts',
   'src/specs/served-view.spec.ts',
+  'src/specs/sref-boot-elsewhere.spec.ts',
   'src/specs/testing.spec.ts',
   'src/specs/trace.spec.ts',
 ];
@@ -35,6 +40,9 @@ const viteSpecs = [
   'src/specs/define-prerender.spec.ts',
   'src/specs/vite-build.spec.ts',
 ];
+
+// The server render in node, the hydrate in a real engine: the parser's declarative shadow roots and connect order, which happy-dom gets wrong.
+const browserOnlySpecs = ['src/specs/hydrate.browser.spec.ts'];
 
 // Specs that must also hold against the published build of `@lit-labs/ssr-client`.
 const prodSpecs = ['src/specs/render-light-flag.spec.ts'];
@@ -99,6 +107,30 @@ const renderLightProd = {
 
 const cacheKey = process.env.VITEST_BROWSER_API_PORT ?? 'default';
 
+// `@lit-labs/ssr` renders only in node, so the browser lane asks the vitest process for its documents.
+const renderSsr: BrowserCommand<
+  [paths: readonly string[]],
+  Record<string, string>
+> = (_context, paths) =>
+  new Promise<Record<string, string>>((resolve, reject) => {
+    const workerData: RenderSsrData = {
+      entry: source('./src/specs/hydrate-server.ts'),
+      alias: [devGate, ...peerAliases],
+      version: packageJson.version,
+      paths,
+    };
+
+    const worker = new Worker(source('./vitest.render-ssr.ts'), {
+      workerData,
+    });
+
+    worker.once('message', (rendered: Record<string, string>) => {
+      resolve(rendered);
+      void worker.terminate();
+    });
+    worker.once('error', reject);
+  });
+
 export default defineConfig({
   cacheDir: `node_modules/.vite-${cacheKey}`,
   resolve: { alias: [devGate, ...peerAliases] },
@@ -132,6 +164,7 @@ export default defineConfig({
             ...clientSpecs,
             ...coexistSpecs,
             ...viteSpecs,
+            ...browserOnlySpecs,
           ],
           isolate: true,
         },
@@ -191,6 +224,29 @@ export default defineConfig({
           setupFiles: ['./vitest.setup.coexist.ts'],
           include: coexistSpecs,
           isolate: true,
+        },
+      },
+      {
+        cacheDir: `node_modules/.vite-${cacheKey}-browser`,
+        test: {
+          name: 'browser',
+          globals: true,
+          setupFiles: ['./vitest.setup.browser.ts'],
+          include: browserOnlySpecs,
+          api: process.env.VITEST_BROWSER_API_PORT
+            ? { port: Number(process.env.VITEST_BROWSER_API_PORT) }
+            : undefined,
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright({}),
+            commands: { renderSsr },
+            instances: [
+              { name: 'chrome', browser: 'chromium', headless: true },
+              { name: 'firefox', browser: 'firefox', headless: true },
+              { name: 'safari', browser: 'webkit', headless: true },
+            ],
+          },
         },
       },
     ],

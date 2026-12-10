@@ -48,7 +48,7 @@ their own `development` condition.
 
 ## The second gate: lit's own build
 
-Every warning in `lit-ui-router`, `lit-ui-router-effect`, `lit-ui-router-mobx`
+Every warning in `lit-ui-router`, `lit-ui-router-effect`, `lit-ui-router-mobx`,
 and `lit-ui-router-signals` is gated twice. Past `import.meta.env.DEV`, it also checks
 that lit itself resolved to its development build, by probing for
 `ReactiveElement.enableWarning` — a method lit declares optional precisely
@@ -191,7 +191,7 @@ bundle never contains it.
   `WRANGLER_BUILD_CONDITIONS=development,workerd,worker,browser` (wrangler's
   own list plus `development`) on the command that starts `wrangler dev`.
   Never set it in `.env`, which `wrangler deploy` also loads.
-- **Vite, vitest, jest and webpack:** nothing to set.
+- **Vite, vitest, jest, and webpack:** nothing to set.
 
 ## What still warns in production
 

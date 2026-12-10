@@ -21,6 +21,9 @@ client deployed across every point on the server-support spectrum.
   the `initial` rule
 - [State Parameters](./state-parameters) — path, query, typed, optional,
   `squash`, dynamic, and non-URL parameters, plus custom parameter types
+- [URLPattern URLs](./url-pattern) — declare state URLs with the standard
+  `URLPattern` API and share one route table and matching engine between the
+  browser and the server
 - [Unmatched URLs (404)](./unmatched-urls) — route URLs that match no state
   to a deliberate 404 state with `urlService.rules.otherwise`
 

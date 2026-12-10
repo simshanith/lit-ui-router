@@ -46,7 +46,14 @@ const depsOf = ({ dependencies, devDependencies }: PackageManifest) => ({
 
 const BINDINGS = ['mobx', 'signals', 'effect'] as const;
 
-/** Facets an app's dependencies decide: its Lit bindings, prerendering, the registry and its own lint plugin. */
+/** Who answers a url: a build's static pages, a server's own verdict, or the browser alone. */
+function renderOf(deps: DependencyMap): NonNullable<ExampleFacets['render']> {
+  if ('lit-ui-router-ssr' in deps) return 'prerender';
+
+  return 'ui-router-server' in deps ? 'server' : 'client';
+}
+
+/** Facets an app's dependencies decide: its Lit bindings, who renders, the registry and its own lint plugin. */
 export function dependencyFacets(deps: DependencyMap): ExampleFacets {
   const bindings = BINDINGS.filter((name) => `lit-ui-router-${name}` in deps);
 
@@ -55,7 +62,7 @@ export function dependencyFacets(deps: DependencyMap): ExampleFacets {
 
   return {
     bindings: bindings[0] ?? 'none',
-    render: 'lit-ui-router-ssr' in deps ? 'prerender' : 'client',
+    render: renderOf(deps),
     registry: 'ui-router-registry' in deps ? 'on' : 'off',
     lint: 'eslint-plugin-lit-ui-router' in deps ? 'on' : 'off',
   };
@@ -328,9 +335,9 @@ const EXAMPLE_FACET_DEFINITIONS: readonly FacetDefinition[] = [
   },
   {
     key: 'render',
-    hint: 'client / prerender',
+    hint: 'client / prerender / server',
     description:
-      '`client` when the browser renders every page; `prerender` when a build emits static HTML with `lit-ui-router-ssr`.',
+      '`client` when the browser renders every page; `prerender` when a build emits static HTML with `lit-ui-router-ssr`; `server` when a server answers each url with a status from `ui-router-server` and the browser renders the page.',
     values: EXAMPLE_FACETS.render,
     defaultValue: 'client',
   },

@@ -686,7 +686,9 @@ const edgesToDraw = (
     leaving,
     pass,
     timer: leaving.length
-      ? setTimeout(() => host.requestUpdate(), WITHDRAW)
+      ? setTimeout(() => {
+          if (host.isConnected) host.requestUpdate();
+        }, WITHDRAW)
       : undefined,
   });
 

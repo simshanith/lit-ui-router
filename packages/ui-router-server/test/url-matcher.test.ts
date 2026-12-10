@@ -5,6 +5,7 @@ import {
   compare,
   exec,
   format,
+  formatParts,
   urlMatcherFactory,
 } from '../src/url-matcher.ts';
 
@@ -201,6 +202,89 @@ describe('custom ParamType objects', () => {
     assert.deepEqual(exec(matcher, '/tag/ABC'), { tag: 'ABC' });
     assert.equal(exec(matcher, '/tag/abc'), null);
   });
+
+  const upper = {
+    name: 'upper',
+    pattern: /[A-Z]+/,
+    is: (val: unknown): val is string =>
+      typeof val === 'string' && val === val.toUpperCase(),
+    decode: (val: string) => val.toUpperCase(),
+  };
+
+  it('resolves a type registered in the compiler config by name', () => {
+    const typed = urlMatcherFactory({ types: { upper } });
+
+    assert.deepEqual(exec(typed.compile('/tag/{tag:upper}'), '/tag/ABC'), {
+      tag: 'ABC',
+    });
+    assert.deepEqual(
+      exec(
+        typed.compile('/tag/:tag', { params: { tag: { type: 'upper' } } }),
+        '/tag/ABC',
+      ),
+      { tag: 'ABC' },
+    );
+    // Another factory's registry stays unchanged.
+    assert.throws(
+      () => compile('/tag/:tag', { params: { tag: { type: 'upper' } } }),
+      /Unknown type 'upper'/,
+    );
+  });
+
+  it('lists the registered types in an unknown-type error', () => {
+    assert.throws(
+      () =>
+        urlMatcherFactory({ types: { upper } }).compile('/t/:t', {
+          params: { t: { type: 'lower' } },
+        }),
+      {
+        message:
+          "Unknown type 'lower' for param 't'; known types: string, path, query, int, bool, date, upper",
+      },
+    );
+  });
+
+  it('takes a registered json, hash or any where the built-in is unsupported', () => {
+    const json = { ...upper, name: 'json' };
+
+    assert.throws(() => compile('/a/{x:json}'), /not supported/);
+    assert.deepEqual(
+      exec(
+        urlMatcherFactory({ types: { json } }).compile('/a/{x:json}'),
+        '/a/X',
+      ),
+      { x: 'X' },
+    );
+  });
+
+  it("keeps a search type's inherit and dynamic through the array wrapper, as core's ArrayType", () => {
+    const flagged = {
+      ...upper,
+      name: 'flagged',
+      inherit: false,
+      dynamic: true,
+    };
+
+    const [search] = urlMatcherFactory({ types: { flagged } }).compile(
+      '/a?{h:flagged}',
+    ).searchParams;
+
+    // SAFETY: the wrapper carries the flags beside ParamType's members.
+    const { inherit, dynamic } = search.type as {
+      inherit?: boolean;
+      dynamic?: boolean;
+    };
+
+    assert.notEqual(search.type, flagged);
+    assert.deepEqual({ inherit, dynamic }, { inherit: false, dynamic: true });
+  });
+
+  it("rejects a type whose name isn't its key", () => {
+    assert.throws(() => urlMatcherFactory({ types: { shout: upper } }), {
+      message:
+        "Param type 'shout' is registered with name 'upper'; a type's name must be its key",
+    });
+  });
 });
 
 describe('format', () => {
@@ -245,6 +329,31 @@ describe('format', () => {
     assert.equal(format(matcher, {}), '/search');
     assert.equal(format(matcher, { q: 'a' }), '/search?q=a');
     assert.equal(format(matcher, { q: 'a', '#': 'frag' }), '/search?q=a#frag');
+  });
+
+  it("reads a param's raw from its type when the param has none", () => {
+    const matcher = urlMatcherFactory({
+      types: {
+        verbatim: {
+          name: 'verbatim',
+          pattern: /[^/]*/,
+          raw: true,
+          is: () => true,
+          encode: (value) => String(value),
+          decode: (value) => value,
+          equals: (a, b) => a === b,
+        },
+      },
+    }).compile('/x/{v:verbatim}');
+
+    const pathParams = matcher.pathParams.map(
+      ({ raw: _raw, ...param }) => param,
+    );
+
+    assert.equal(
+      formatParts({ ...matcher, pathParams }, { v: 'a b' })?.path,
+      '/x/a b',
+    );
   });
 
   it('round-trips exec', () => {

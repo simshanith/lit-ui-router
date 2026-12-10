@@ -71,6 +71,7 @@ describe('the example facets', () => {
       registry: 'off',
       lint: 'off',
     });
+    assert.equal(exampleFacets('urlpattern-shared-routes').render, 'server');
     assert.equal(exampleFacets('hellogalaxy-effect').bindings, 'effect');
     assert.equal(exampleFacets('lint-eslint').lint, 'on');
   });
@@ -91,6 +92,14 @@ describe('the example facets', () => {
         'router.plugin(hashLocationPlugin);',
         'router.plugin(pushStateLocationPlugin);',
       ]),
+    );
+  });
+
+  it('read a prerendering example that also depends on the server as prerender', () => {
+    assert.equal(
+      dependencyFacets({ 'lit-ui-router-ssr': '1', 'ui-router-server': '1' })
+        .render,
+      'prerender',
     );
   });
 

@@ -117,7 +117,19 @@ export class ViewBase {
 
     this.frozen ||= viewBase(router, this._view) || undefined;
 
-    return this.frozen;
+    // a deregistered base builds nothing, as an absolute name to it does, until it is registered again
+    return this.frozen && router?.stateRegistry.get(this.frozen)
+      ? this.frozen
+      : undefined;
+  }
+
+  /** Whether the base last read for `router` has since been deregistered: links to it lose their href until it returns. */
+  deregistered(router: UIRouter | undefined): boolean {
+    return (
+      !!this.frozen &&
+      router === this.router &&
+      !router?.stateRegistry.get(this.frozen)
+    );
   }
 
   /**

@@ -3,10 +3,10 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, it } from 'node:test';
 
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { createConnectMiddleware } from '../src/connect.ts';
 import type { ConnectRequest, ConnectResponse } from '../src/connect.ts';
+import { createServerRouter } from './server-router.ts';
 
 // A router that answers every request with one fixed verdict — isolates the
 // adapter's verdict → response mechanics from the resolver under test.
@@ -95,6 +95,22 @@ describe('createConnectMiddleware', () => {
     ]);
     assert.equal(h.ended, true);
     assert.equal(h.nextArgs.length, 0);
+  });
+
+  it('keeps a request fragment out of the merged search', async () => {
+    const mw = createConnectMiddleware(
+      routerOf({
+        kind: 'redirect',
+        mount: '/app',
+        location: '/app/home',
+        status: 302,
+      }),
+    );
+
+    const h = harness({ url: '/app/old?a=1#frag' });
+    mw(h.req, h.res, h.next);
+    await h.done;
+    assert.deepEqual(h.writeHead[0].rest, [{ Location: '/app/home?a=1' }]);
   });
 
   it('does not double-append search when the redirect target carries its own query', async () => {
@@ -271,6 +287,30 @@ describe('createConnectMiddleware', () => {
     assert.deepEqual(
       h.writeHead.map((call) => call.status),
       [404, 304],
+    );
+  });
+
+  it('serves the shell at 400 for a url its route cannot decode', async () => {
+    const mw = createConnectMiddleware(
+      createServerRouter({
+        mounts: { '/app': { routes: [{ name: 'contact', url: '/c/:id' }] } },
+      }),
+    );
+
+    const h = harness({
+      url: '/app/c/100%',
+      headers: { accept: 'text/html', 'if-none-match': '"abc"' },
+    });
+
+    mw(h.req, h.res, h.next);
+    await h.done;
+    assert.equal(h.headers.Link, undefined);
+    assert.equal(h.req.headers['if-none-match'], undefined);
+    assert.equal(h.req.url, '/app');
+    h.res.writeHead(200);
+    assert.deepEqual(
+      h.writeHead.map((call) => call.status),
+      [400],
     );
   });
 

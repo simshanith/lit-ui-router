@@ -329,7 +329,14 @@ export class SrefStatusController implements ReactiveController {
     }
 
     // sought once per connection; its base is kept from its first read
-    this.targets.connect(UiView.seekParentView(host), host, this.onViewKnown);
+    this.targets.connect(
+      UiView.seekParentView(
+        host,
+        this.options.router ? undefined : this.targets.router,
+      ),
+      host,
+      this.onViewKnown,
+    );
     this.setExplicit();
 
     // links announce themselves from inside the render root, if there is one;
@@ -483,8 +490,9 @@ export class SrefStatusController implements ReactiveController {
   }
 
   private readonly onUiSrefTargetEvent = (event: UiSrefTargetEvent): void => {
-    this.targets.onLink(event);
-    this.refresh();
+    if (this.targets.onLink(event)) {
+      this.refresh();
+    }
   };
 
   private readonly onUiSrefTargetRemovedEvent = (event: Event): void => {

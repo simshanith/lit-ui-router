@@ -21,13 +21,22 @@ import {
 } from './base-path.ts';
 import { warnStrictSlash, warnUnclaimed } from './dev-warn.ts';
 import { createServerRouter } from './index.ts';
-import type { MountConfig, ServerRouter, Verdict } from './index.ts';
+import { malformedUrlError } from './malformed-url.ts';
+import type {
+  MountConfig,
+  ServerRouter,
+  SimulateLoader,
+  Verdict,
+} from './index.ts';
 import { redirectsFileBody } from './redirect-pages.ts';
-import { fileFor, fileName, rulePath, subpathIn } from './site-paths.ts';
+import { isGuardedVerdict } from './guard-marks.ts';
+import { fileFor, fileName, pageSubpath, rulePath } from './site-paths.ts';
 import { mountPolicyOf, slashOf } from './trailing-slash.ts';
 import type { TrailingSlash } from './trailing-slash.ts';
 
 export { withBase } from './base-path.ts';
+
+export { isMalformedUrlError } from './malformed-url.ts';
 
 export { redirectPage, redirectPages } from './redirect-pages.ts';
 
@@ -131,6 +140,12 @@ export interface PrerenderOptions {
    * policies come with it. Any other resolver is read as `'as-requested'`.
    */
   resolver?: ServerRouter;
+  /**
+   * The `createServerRouter` `simulate` loader that
+   * {@link PrerenderOptions.mounts | mounts} compiles with, for a 'simulate'
+   * mount: `() => import('ui-router-server/strategies/simulate')`.
+   */
+  simulate?: SimulateLoader;
   /**
    * Every path to ask for a verdict. Redirect and notFound paths belong here
    * too. They spell the {@link PrerenderOptions.base | base} when
@@ -334,6 +349,24 @@ const redirectLines = (
     : [line, { ...line, from: paired }];
 };
 
+// A build has no request, so a setup hook sees no locals; what it decides varies by request.
+const rejectGuarded = (
+  verdict: Verdict,
+  path: string,
+  remedy = 'leave it out of paths',
+): void => {
+  if (!isGuardedVerdict(verdict)) return;
+
+  const answer =
+    verdict.kind === 'shell'
+      ? `the ${String(verdict.status ?? 200)} shell`
+      : 'a redirect its data alone does not give';
+
+  throw new Error(
+    `prerender: a setup hook guards '${path}' (${answer}); its answer varies by request, so ${remedy}`,
+  );
+};
+
 // The spelling the verdict's mount policy gives its kind of state.
 const slashFor = (
   resolver: ServerRouter,
@@ -398,6 +431,12 @@ const notFoundPage = async (
   const probe = notFound?.probe ?? defaultProbe(mounts);
   const verdict = await resolver.resolve(probe);
 
+  rejectGuarded(
+    verdict,
+    probe,
+    "pass a notFound.probe its guard's criteria do not match, or notFound: false",
+  );
+
   if (verdict.kind !== 'shell' || verdict.status !== 404) return undefined;
 
   return { verdict, probe, file: notFound?.file ?? DEFAULT_NOT_FOUND_FILE };
@@ -440,7 +479,11 @@ const resolverOf = (
     );
   }
 
-  return createServerRouter({ base, mounts: options.mounts });
+  return createServerRouter({
+    base,
+    mounts: options.mounts,
+    simulate: options.simulate,
+  });
 };
 
 /**
@@ -480,7 +523,8 @@ const resolverOf = (
  * @throws an `Error` when a mount of a resolver that declares no `base` already carries `base`
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when a path resolves to a verdict kind this package doesn't know
- * @throws an `Error` when a path holds a malformed percent-escape its route cannot decode
+ * @throws an `Error` when a 'simulate' mount's setup hook decides a path: a redirect its data alone does not give, or the `denied` shell
+ * @throws an `Error` named `MalformedUrlError`, its message naming the listed path, when a path holds a malformed percent-escape its route cannot decode; its `cause` is the `URIError`
  * @throws an `Error` when the 404 document's render answers a redirect
  * @throws an `Error` when a path matches a response state and no `respond` is supplied, or its answer is neither a 2xx nor a 3xx with a `Location`
  *
@@ -598,7 +642,7 @@ export async function prerender(
     path: string,
     listed: string,
   ): Promise<Outcome> => {
-    const subpath = subpathIn(verdict.mount, path);
+    const subpath = pageSubpath(verdict.mount, path);
     const file = responseFileFor(subpath);
 
     if (respond === undefined)
@@ -659,8 +703,10 @@ export async function prerender(
     // Read before narrowing: a structural resolver may return a kind the Verdict union lacks.
     const kind: string = verdict.kind;
 
+    rejectGuarded(verdict, path);
+
     if (verdict.kind === 'shell') {
-      const subpath = subpathIn(verdict.mount, path);
+      const subpath = pageSubpath(verdict.mount, path);
       const slash = slashFor(resolver, verdict);
 
       if (
@@ -724,24 +770,18 @@ export async function prerender(
     return {};
   };
 
-  const undecodable = (listed: string, cause: URIError): Error =>
-    new Error(
-      `prerender: '${listed}' holds a malformed percent-escape, which its route cannot decode`,
-      { cause },
-    );
-
-  // A request for such a path gets the shell; a build that lists one names it instead.
+  // A request for such a path gets the mount's malformedUrl verdict; a build that lists one names it instead.
   const resolve = async (path: string, listed: string): Promise<Verdict> => {
     const cause = registeredDelegates(resolver)?.undecodable(path);
 
-    if (cause) throw undecodable(listed, cause);
+    if (cause) throw malformedUrlError('prerender', listed, cause);
 
     try {
       return await resolver.resolve(path);
     } catch (error) {
       if (!(error instanceof URIError)) throw error;
 
-      throw undecodable(listed, error);
+      throw malformedUrlError('prerender', listed, error);
     }
   };
 
@@ -768,7 +808,7 @@ export async function prerender(
     const { verdict, probe, file } = page;
 
     if (
-      (await emit(verdict, probe, subpathIn(verdict.mount, probe), file))
+      (await emit(verdict, probe, pageSubpath(verdict.mount, probe), file))
         .redirect
     )
       throw new Error(

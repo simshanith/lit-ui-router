@@ -3,7 +3,6 @@ import { describe, it, mock } from 'node:test';
 
 import { StateRegistry } from '@uirouter/core';
 
-import { createServerRouter } from '../src/index.ts';
 import type { MountConfig, ServerRouter } from '../src/index.ts';
 import {
   config,
@@ -14,6 +13,7 @@ import {
   REDIRECTS,
   SIZES,
 } from './route-tables.ts';
+import { createServerRouter } from './server-router.ts';
 
 // The generated tables leave the bare mount base unserved.
 mock.method(console, 'warn', () => {});

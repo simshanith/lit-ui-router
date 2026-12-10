@@ -6,7 +6,8 @@ import { prerender, responder, settle } from 'lit-ui-router-ssr';
 import { createServerRouter, mergeSearch } from 'ui-router-server';
 import type { ServerRouter, Verdict } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
-import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
+import { isMalformedUrlError } from 'ui-router-server/ssr';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 
 import type { ReleaseDiffs } from './diff-data.ts';
 import { DIFF_SCRIPT, type PageHead, releaseDocument } from './document.ts';
@@ -127,9 +128,11 @@ const routerFor = (
   notes: NotesReader,
 ) => {
   const router = new UIRouterLit();
-  // Before the url config, so its trailing-slash policy formats urlPattern() urls too.
-  router.plugin(urlPatternPlugin);
-  installServerLocation(router, { baseHref: `${mount}/`, urlConfig });
+  installServerLocation(router, {
+    baseHref: `${mount}/`,
+    urlConfig,
+    urlPattern: urlPatternCompiler,
+  });
 
   const states = new Map<string, ReleaseState>();
 
@@ -158,6 +161,7 @@ const render = async (
   let html = '';
   // serveReleases already holds the verdict, so the loop resolves nothing again.
   const decided: ServerRouter = { resolve: () => Promise.resolve(verdict) };
+  let malformed = false;
 
   await prerender({
     resolver: decided,
@@ -188,7 +192,10 @@ const render = async (
           return '';
         }
       } catch (error) {
-        if (!(error instanceof Error && isNotInLedger(error))) {
+        // A path or declared search param its route cannot decode: the not-found view, at 400.
+        malformed = isMalformedUrlError(error);
+
+        if (!malformed && !(error instanceof Error && isNotInLedger(error))) {
           page = { status: 503, head: UNAVAILABLE };
 
           return unavailableView();
@@ -198,8 +205,9 @@ const render = async (
       }
 
       page = {
-        status:
-          router.globals.current.name === 'notFound'
+        status: malformed
+          ? 400
+          : router.globals.current.name === 'notFound'
             ? 404
             : (verdict.status ?? 200),
         head: headOf(router),

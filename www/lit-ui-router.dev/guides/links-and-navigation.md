@@ -55,7 +55,7 @@ The third argument accepts `assignHref` alongside `@uirouter/core`'s
   the link keeps its `href` when the default changes in 2.0.
 - `assignHref: 'auto'` writes `href` only where HTML defines one (`<a>`,
   `<area>`, SVG `<a>`) and becomes the default in 2.0. Pass it on a
-  `<button>`, `<tr>` or `<div>` today: under the 1.x default those elements
+  `<button>`, `<tr>`, or `<div>` today: under the 1.x default those elements
   get an inert `href`, and the development build warns once per element.
 - `assignHref: false` never writes `href`; the click still navigates.
 
@@ -86,12 +86,12 @@ const nav = html`
 `;
 ```
 
-- **`activeClasses`** apply when the target state **or any child state** is
+- **`activeClasses`** apply when the target state or any child state is
   active (`users` and `users.detail`).
 - **`exactClasses`** apply only when the target state itself is active
   (`users`, not `users.detail`).
 - **`aria-current="page"`** is set automatically on link elements (`<a>`,
-  `<area>`, `[role="link"]`) on **exact** match only, so parent section links
+  `<area>`, `[role="link"]`) on exact match only, so parent section links
   do not falsely claim to be the current page.
 
 ### Wrapper elements and `ariaCurrentValue`
@@ -265,7 +265,7 @@ passed as the third argument to `stateService.go`:
 ## Further reading
 
 - [Navigation Links](/packages/lit-ui-router#navigation-links) — the directive
-  summary, attribute-part forms and every `aria-current` option on the
+  summary, attribute-part forms, and every `aria-current` option on the
   `lit-ui-router` package page
 - [Design System Links](./design-system-links) — `assignHref: true` vs
   `srefHref` with custom link elements

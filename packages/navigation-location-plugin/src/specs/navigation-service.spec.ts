@@ -166,6 +166,25 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       );
     });
 
+    it('throws when the Navigation API is missing', () => {
+      vi.stubGlobal('navigation', undefined);
+
+      expect(() => new NavigationLocationService(createTestRouter())).toThrow(
+        'NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable',
+      );
+    });
+
+    it('constructs without the global when a subclass supplies the Navigation API', () => {
+      vi.stubGlobal('navigation', undefined);
+      router = createTestRouter();
+      service = new TestableService(router);
+
+      expect(stub.addEventListener).toHaveBeenCalledWith(
+        'navigate',
+        expect.any(Function),
+      );
+    });
+
     it('creates service with router instance', () => {
       router = createTestRouter();
       service = new TestableService(router);

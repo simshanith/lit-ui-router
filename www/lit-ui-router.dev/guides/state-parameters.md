@@ -95,7 +95,8 @@ The parameter declaration model comes from `@uirouter/core`:
   [`router.urlService.config.type()`](https://ui-router.github.io/core/docs/latest/classes/_url_urlconfig_.urlconfig.html#type)
   before registering any state that names it (URLs compile synchronously at
   registration, so an unregistered type name in `{slug:slug}` is treated as a
-  regex).
+  regex). A [`ui-router-server`](/packages/ui-router-server) route table takes
+  the same types in its config's `types`.
 
 ## Dynamic parameters
 
@@ -139,6 +140,8 @@ How a Lit component reads parameters depends on where it sits:
 
 ## Further reading
 
+- [URLPattern URLs](./url-pattern) — declaring state URLs with `urlPattern()`
+  to share one route table and matching engine between browser and server
 - [Routed Components](./routed-components#reading-params) — reading and typing
   params through resolves
 - [Component Lifecycle Hooks](./component-lifecycle#uionparamschanged-react-to-dynamic-parameters) —

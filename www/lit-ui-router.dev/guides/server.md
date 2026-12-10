@@ -1,6 +1,6 @@
 ---
 title: Server-Side Overview
-description: Where to start with server-side routing - what the router decides for a request, whether the server renders the page, and which host serves it
+description: Where to start with server-side routing — what the router decides for a request, whether the server renders the page, and which host serves it
 type: index
 ---
 
@@ -21,18 +21,18 @@ or a delegated handler), how much of the page the server **renders**, and the
 
 ## Verdict
 
-What the router decides for a request from its url alone, before any of the
+What the router decides for a request from its URL alone, before any of the
 app's code runs. [The verdict](/packages/ui-router-server#the-verdict) lists
 the shapes; [which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)
 covers the answers a transition changes later.
 
 | Answer         | Declared as                                                                                                                                   | Read                                                                                                    |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Page           | a state with a url                                                                                                                            | [Server-Side Routing](./server-route-matching#the-verdict)                                              |
+| Page           | a state with a URL                                                                                                                            | [Server-Side Routing](./server-route-matching#the-verdict)                                              |
 | Redirect       | a pattern rule in `redirects`, or a `redirectTo`                                                                                              | [Redirects: data until they need code](./server-route-matching#redirects-data-until-they-need-code)     |
 | 404            | no matching state, or the mount's `otherwise` (a mount is the URL prefix one app is served under)                                             | [Real 404s, per mount](./server-route-matching#real-404s-per-mount), [Unmatched URLs](./unmatched-urls) |
 | Response state | `response: true` and a host handler — answers with a `Response` built from its resolves (a redirect, JSON, an image) instead of a routed page | [Response states](/packages/ui-router-server#response-states)                                           |
-| Delegate       | `delegate` and a host handler — hands its url to a host handler: a command endpoint, a form POST, a JSON feed                                 | [Delegating states](/packages/ui-router-server#delegating-states)                                       |
+| Delegate       | `delegate` and a host handler — hands its URL to a host handler: a command endpoint, a form POST, a JSON feed                                 | [Delegating states](/packages/ui-router-server#delegating-states)                                       |
 
 ## Render
 
@@ -41,7 +41,7 @@ What the server sends for a page verdict.
 - **None.** The server answers with the app's shell and the client renders the
   page. The verdict still sets the status, so a typo gets a real 404:
   [Server-Side Routing](./server-route-matching).
-- **Static prerender.** The build writes one HTML page per route, a 404 page
+- **Static prerender.** The build writes one HTML page per route, a 404 page,
   and the host's redirect rules, and the client adopts the served page:
   [Prerender with Vite](./prerender-with-vite),
   [Prerender with Eleventy](./prerender-with-eleventy).
@@ -75,7 +75,9 @@ of `ui-router-server`.
 | Server render    | Workers                    | [Rendering one page per request](/packages/lit-ui-router-ssr#rendering-one-page-per-request) | This site's [release pages](https://github.com/simshanith/lit-ui-router/blob/main/www/lit-ui-router.dev/worker/releases/serve.ts), rendered per request without hydration                          |
 
 This site is the working code for the Workers rows; [How this site runs](/site/)
-describes its worker, the release ledger and the release pages.
+describes its worker, the release ledger, and the release pages. To declare
+routes with the standard `URLPattern` API instead of UI-Router's string URL
+syntax, see [URLPattern URLs](./url-pattern).
 
 The API references for both packages are at
 [`/reference/ui-router-server/`](/reference/ui-router-server/) and

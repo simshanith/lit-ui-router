@@ -2,6 +2,31 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.20.6 (2026-12-09)
+
+<!-- notes-through: da88f587db1a8cd885ef79270d7dda61d448e7ef -->
+
+### Bug Fixes
+
+* **lit-ui-router:** isolate nested routers from outer views and sref targets ([#2637](https://github.com/simshanith/lit-ui-router/issues/2637)) ([bbbcd02](https://github.com/simshanith/lit-ui-router/commit/bbbcd02afac3979034ecd0261c4c174dfc1e0b47))
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.20.6/) · [Diff from 1.20.5](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.20.5...1.20.6/)
+
+## 1.20.5 (2026-12-06)
+
+<!-- notes-through: eff800cfb153c32e7d2efd8c7258e096ee3adc77 -->
+
+### Bug Fixes
+
+* **lit-ui-router:** clear a served aria-current that srefAriaCurrent no longer applies on boot ([#2604](https://github.com/simshanith/lit-ui-router/issues/2604)) ([4072f02](https://github.com/simshanith/lit-ui-router/commit/4072f02dbb86e0969f6bead633be4f73d026474a))
+* **lit-ui-router:** disconnect a template component's directives when its view changes state ([#2613](https://github.com/simshanith/lit-ui-router/issues/2613)) ([eff800c](https://github.com/simshanith/lit-ui-router/commit/eff800cfb153c32e7d2efd8c7258e096ee3adc77)), closes [#2606](https://github.com/simshanith/lit-ui-router/issues/2606)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.20.5/) · [Diff from 1.20.4](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.20.4...1.20.5/)
+
 ## 1.20.4 (2026-12-06)
 
 <!-- notes-through: f3b84cd9c66a1051035851c19c74f04ba8f0d1bf -->

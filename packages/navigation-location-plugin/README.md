@@ -1,7 +1,7 @@
 # ui-router-navigation-location-plugin
 
 [![npm version](https://img.shields.io/npm/v/ui-router-navigation-location-plugin.svg)](https://npmx.dev/package/ui-router-navigation-location-plugin)
-[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-navigation-location-plugin@*)](https://lit-ui-router.dev/gh/releases/ui-router-navigation-location-plugin/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-navigation-location-plugin@*&color=blue)](https://lit-ui-router.dev/gh/releases/ui-router-navigation-location-plugin/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=navigation-location-plugin)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=navigation-location-plugin)
@@ -283,7 +283,7 @@ Check [caniuse.com](https://caniuse.com/mdn-api_navigation) for current support 
 
 Tested in Chromium, Firefox, and WebKit.
 
-For older browsers, consider using:
+Without the Navigation API, the `NavigationLocationService` constructor throws an `Error` naming the missing API. For older browsers, consider using:
 
 - `pushStateLocationPlugin` - History API based (wide support)
 - `hashLocationPlugin` - Hash-based URLs (universal support)

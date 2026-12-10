@@ -205,7 +205,7 @@ listening to it see the failure too.
 
 [`onError`](https://ui-router.github.io/core/docs/latest/classes/_transition_transitionservice_.transitionservice.html#onerror)
 runs for every transition that does not succeed, including one superseded by a
-newer transition, one redirected by a hook, and one a guard cancelled. A real
+newer transition, one redirected by a hook, and one a guard canceled. A real
 failure, a resolve that rejected or a hook that threw, is the transition's
 [`error()`](https://ui-router.github.io/core/docs/latest/classes/_transition_transition_.transition.html#error)
 with the

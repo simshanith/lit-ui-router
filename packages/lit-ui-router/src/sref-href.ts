@@ -128,7 +128,7 @@ export class SrefHrefDirective extends AsyncDirective {
     if (this._waiting) {
       this.withdraw();
 
-      return noChange;
+      return this.dropHref() ? nothing : noChange;
     }
 
     const targetState = $state.target(state, params, opts);
@@ -141,7 +141,7 @@ export class SrefHrefDirective extends AsyncDirective {
     // the href is not the target: a url-less state has none, and non-url
     // params change the target without changing it
     if (targetChanged && this.element) {
-      this.element.dispatchEvent(uiSrefTargetEvent(targetState));
+      this.element.dispatchEvent(uiSrefTargetEvent(targetState, this.uiRouter));
     }
 
     return this.href ?? nothing;
@@ -177,6 +177,15 @@ export class SrefHrefDirective extends AsyncDirective {
     return value;
   }
 
+  /** A base deregistered since it was read stops the wait and drops the href, as a missing absolute target does; a sleeping view keeps it. */
+  private dropHref(): boolean {
+    if (!this.base.deregistered(this.uiRouter)) return false;
+    this._waiting = false;
+    this.href = null;
+
+    return true;
+  }
+
   /** A waiting link has no target: a container drops the one it announced, and hears the next. */
   private withdraw(): void {
     if (!this.targetState) return;
@@ -202,7 +211,7 @@ export class SrefHrefDirective extends AsyncDirective {
     this.uiRouter = router;
     this._unsubscribeRouter = unsubscribe;
     this._seekedRouter = true;
-    this.parentView = UiView.seekParentView(element);
+    this.parentView = UiView.seekParentView(element, router);
     this.base.view = this.parentView;
     // SAFETY: a 'click' event is a MouseEvent
     element.addEventListener('click', this.onClick as EventListener);

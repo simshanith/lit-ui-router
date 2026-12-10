@@ -801,7 +801,7 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #drawnGeometry(nested: NestedLayout | null): readonly unknown[] {
-    if (this._view !== 'map') return [];
+    if (this._view !== 'map' || !this._map || !this._mapSize.width) return [];
 
     const view = nested && this._viewOf(nested);
 

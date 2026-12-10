@@ -3,18 +3,31 @@ import { describe, it } from 'node:test';
 
 import {
   services,
+  servicesPlugin,
   UIRouter,
   UrlMatcher as CoreUrlMatcher,
 } from '@uirouter/core';
-import type { RawParams, UrlMatcherCompileConfig } from '@uirouter/core';
+import type {
+  ParamType,
+  ParamTypeDefinition,
+  RawParams,
+  UrlMatcherCompileConfig,
+} from '@uirouter/core';
 
+import { serverLocationPlugin } from '../src/location.ts';
+import { compileRedirects } from '../src/redirects.ts';
+import type { RouteDeclaration } from '../src/redirects.ts';
 import {
   compare,
   exec,
   format,
   urlMatcherFactory,
 } from '../src/url-matcher.ts';
-import type { UrlMatcherCompileOptions } from '../src/url-matcher.ts';
+import type {
+  ParamDeclaration,
+  ParamTypes,
+  UrlMatcherCompileOptions,
+} from '../src/url-matcher.ts';
 
 // The divergence guard for the standalone extraction: every pattern/url pair
 // runs through BOTH matchers and must produce identical verdicts and
@@ -285,6 +298,135 @@ describe(`differential: standalone matcher vs @uirouter/core (${allCases.length}
   }
 });
 
+interface SearchCase {
+  pattern: string;
+  options?: UrlMatcherCompileOptions;
+  path: string;
+  searches: RawParams[];
+  hashes?: (string | undefined)[];
+}
+
+// Search values as core's location services hand them over: undecoded, a repeated key as an array.
+const searchCases: SearchCase[] = [
+  {
+    pattern: '/s?q&r',
+    path: '/s',
+    searches: [
+      {},
+      { q: 'a' },
+      { q: 'a b', r: 'c%20d' },
+      { q: '' },
+      { q: ['1', '2'] },
+      { q: [] },
+      { other: 'x' },
+      { q: '%E6%97%A5' },
+      { q: 'x', constructor: 'y' },
+    ],
+    hashes: [undefined, '', 'frag', 'a#b'],
+  },
+  {
+    pattern: '/s?{n:int}&{b:bool}',
+    path: '/s',
+    searches: [{ n: '7' }, { n: ['1', '2'] }, { n: 'x' }, { b: '1' }, {}],
+  },
+  {
+    pattern: '/s?q',
+    options: { params: { q: { value: 'dflt' } } },
+    path: '/s',
+    searches: [{}, { q: '' }, { q: 'v' }, { q: ['dflt'] }],
+  },
+  {
+    pattern: '/s?q',
+    options: { params: { q: { value: 'dflt', squash: '~' } } },
+    path: '/s',
+    searches: [{ q: '~' }, { q: 'v' }, {}],
+  },
+  {
+    pattern: '/s?q',
+    options: { params: { q: { value: ['a', 'b'] } } },
+    path: '/s',
+    searches: [{}, { q: 'c' }, { q: ['c', 'd'] }],
+  },
+  {
+    pattern: '/s/:id?q',
+    path: '/s/5',
+    searches: [{ q: 'a', id: 'ignored' }],
+    hashes: ['h'],
+  },
+  {
+    pattern: '/s?{list:path}',
+    path: '/s',
+    searches: [{ list: 'a%2Fb' }, { list: ['a%2Fb', 'c'] }],
+  },
+  {
+    pattern: '/s?{q:[a-z]+}',
+    path: '/s',
+    searches: [{ q: 'abc' }, { q: '123' }],
+  },
+];
+
+describe(`differential: exec() with search and hash vs @uirouter/core (${searchCases.length} patterns)`, () => {
+  for (const {
+    pattern,
+    options,
+    path,
+    searches,
+    hashes = [undefined],
+  } of searchCases) {
+    const label = options ? `${pattern} ${JSON.stringify(options)}` : pattern;
+    it(label, () => {
+      const expectedMatcher = coreCompile(pattern, options);
+      const actualMatcher = compile(pattern, options);
+
+      for (const search of searches) {
+        for (const hash of hashes) {
+          const expected: unknown = expectedMatcher.exec(path, search, hash);
+          const actual: unknown = exec(actualMatcher, path, search, hash);
+          assert.deepStrictEqual(
+            actual,
+            expected,
+            `'${pattern}' × ${JSON.stringify(search)} #${String(hash)}`,
+          );
+        }
+      }
+    });
+  }
+
+  it('reads custom, replaced and raw types from the search', () => {
+    const pattern = '/s?{u:slug}&{v:verbatim}&q&r';
+    const params = { r: { value: undefined, raw: true } };
+    // eslint-disable-next-line typescript/no-deprecated -- the control group needs core's factory itself
+    const factory = typedRouter().urlMatcherFactory;
+    const expectedMatcher = coreCompile(pattern, { params }, factory);
+
+    const actualMatcher = urlMatcherFactory({
+      types: typeSources['plain objects'](),
+    }).compile(pattern, { params });
+
+    for (const search of [
+      { u: 'a-b', v: 'x%20y', q: 'one_two', r: 'p%20q' },
+      { u: ['a', 'b'], q: ['a_b', 'c'] },
+      { u: 'A B' },
+    ]) {
+      assert.deepStrictEqual(
+        exec(actualMatcher, '/s', search),
+        expectedMatcher.exec('/s', search),
+      );
+    }
+  });
+
+  it('reads only own search keys, where core also reads inherited ones', () => {
+    const pattern = '/s?constructor';
+    const options = { params: { constructor: { value: 'd' } } };
+    const expected: unknown = coreCompile(pattern, options).exec('/s', {});
+
+    assert.deepEqual(exec(compile(pattern, options), '/s', {}), {
+      constructor: 'd',
+    });
+    assert.notDeepEqual(expected, { constructor: 'd' });
+  });
+});
+
 // Cases where both implementations must refuse — at compile or at exec.
 const throwCases: {
   label: string;
@@ -349,10 +491,20 @@ const arraySettings: { array?: boolean | 'auto' }[] = [
   { array: undefined },
 ];
 
-const arrayBases: { value?: string; type?: string }[] = [
+const arrayBases: { value?: string; type?: string; raw?: boolean }[] = [
   { value: 'd' },
   { type: 'bool' },
+  // Encodes an array as itself, so a path param formats it dash-joined.
+  { type: 'any' },
+  // Dash-joining comes before the raw branch, so a raw param still joins.
+  { type: 'any', raw: true },
 ];
+
+// The standalone matcher has no `any` until `types` registers one; this is core's.
+const { compile: compileWithAny } = urlMatcherFactory({
+  // SAFETY: core types its type registry's getter as any; `any` is a built-in.
+  types: { any: new UIRouter().urlService.config.type('any') as ParamType },
+});
 
 describe('differential: array modes vs @uirouter/core', () => {
   for (const name of ['one', 'one[]'])
@@ -370,7 +522,7 @@ describe('differential: array modes vs @uirouter/core', () => {
             try {
               expectedMatcher = coreCompile(pattern, options);
             } catch {
-              assert.throws(() => compile(pattern, options));
+              assert.throws(() => compileWithAny(pattern, options));
 
               return;
             }
@@ -383,14 +535,14 @@ describe('differential: array modes vs @uirouter/core', () => {
 
             if (mode === true) {
               assert.throws(
-                () => compile(pattern, options),
+                () => compileWithAny(pattern, options),
                 /Array parameters are not supported/,
               );
 
               return;
             }
 
-            const actualMatcher = compile(pattern, options);
+            const actualMatcher = compileWithAny(pattern, options);
             const urls = isSearch ? ['/s'] : ['/s/a', '/s/a-b', '/s/1', '/s/'];
 
             for (const url of urls) {
@@ -407,8 +559,12 @@ describe('differential: array modes vs @uirouter/core', () => {
               { [name]: 'd' },
               { [name]: true },
               { [name]: false },
-              // Repeated values: a scalar mode stringifies them, as core.
-              ...(mode ? [] : [{ [name]: ['a', 'b'] }]),
+              // A scalar mode stringifies an array; 'auto' repeats the key.
+              { [name]: ['a', 'b'] },
+              { [name]: ['a'] },
+              { [name]: [] },
+              // Core escapes a dash inside one value of a dash-joined array.
+              { [name]: ['a-b', 'c d'] },
             ];
 
             for (const value of values) {
@@ -420,6 +576,139 @@ describe('differential: array modes vs @uirouter/core', () => {
             }
           });
         }
+});
+
+// An outcome both implementations must share: a value, or a throw.
+const outcome = <T>(fn: () => T): { value: T } | { threw: true } => {
+  try {
+    return { value: fn() };
+  } catch {
+    return { threw: true };
+  }
+};
+
+// 'auto'-mode search params: array defaults, empty arrays and repeated
+// values, through exec and format, against core's ArrayType.
+const autoArrayPatterns = ['/s?one', '/s?{one:int}', '/s?{one:bool}'];
+
+const autoArrayDefaults: unknown[] = [
+  undefined,
+  [],
+  ['a'],
+  ['a', 'b'],
+  'a',
+  [1, 2],
+  [true],
+  [''],
+];
+
+const autoArraySquash = [undefined, false, true, '~'] as const;
+
+const autoArrayValues: { one?: unknown }[] = [
+  {},
+  { one: [] },
+  { one: ['a'] },
+  { one: ['a', 'b'] },
+  { one: ['b', 'a'] },
+  { one: ['a', 'a', 'a'] },
+  { one: 'a' },
+  { one: '' },
+  { one: null },
+  { one: [''] },
+  { one: [null] },
+  { one: ['a b', 'c&d=e', 'ü'] },
+  { one: [1, 2] },
+  { one: ['1', 2] },
+  { one: [true, false] },
+  { one: [0, 1] },
+  { one: ['x', 3] },
+  { one: '~' },
+];
+
+describe('differential: auto array mode query params vs @uirouter/core', () => {
+  for (const pattern of autoArrayPatterns)
+    for (const value of autoArrayDefaults)
+      for (const squash of autoArraySquash) {
+        const declaration: ParamDeclaration = {};
+
+        if (value !== undefined) declaration.value = value;
+
+        if (squash !== undefined) declaration.squash = squash;
+
+        const options = { params: { one: declaration } };
+
+        it(`${pattern} ${JSON.stringify(declaration)}`, () => {
+          const expectedMatcher = coreCompile(pattern, options);
+          const actualMatcher = compile(pattern, options);
+
+          assert.deepStrictEqual(
+            outcome(() => exec(actualMatcher, '/s')),
+            outcome(() => expectedMatcher.exec('/s')),
+            `'${pattern}' × '/s'`,
+          );
+
+          for (const values of autoArrayValues) {
+            assert.deepStrictEqual(
+              outcome(() => format(actualMatcher, values)),
+              outcome(() => expectedMatcher.format(values)),
+              `'${pattern}'.format(${JSON.stringify(values)})`,
+            );
+          }
+        });
+      }
+
+  // Shorthand array defaults, an explicit 'auto', and a [] suffix opted out of true mode.
+  const declarationForms: {
+    pattern: string;
+    params: UrlMatcherCompileOptions['params'];
+  }[] = [
+    { pattern: '/s?one', params: { one: ['a', 'b'] } },
+    { pattern: '/s?one', params: { one: [] } },
+    { pattern: '/s?one', params: { one: { value: ['a'], array: 'auto' } } },
+    { pattern: '/s?one[]', params: { 'one[]': { value: [], array: 'auto' } } },
+    {
+      pattern: '/s?one&two',
+      params: { one: ['a'], two: { value: ['x', 'y'] } },
+    },
+    {
+      pattern: '/s/:id?one',
+      params: { one: { value: ['a', 'b'], squash: true } },
+    },
+  ];
+
+  for (const { pattern, params } of declarationForms)
+    it(`${pattern} ${JSON.stringify(params)}`, () => {
+      const expectedMatcher = coreCompile(pattern, { params });
+      const actualMatcher = compile(pattern, { params });
+
+      assert.deepStrictEqual(
+        outcome(() => exec(actualMatcher, '/s')),
+        outcome(() => expectedMatcher.exec('/s')),
+      );
+
+      for (const values of autoArrayValues) {
+        const withPath = { id: 'p', ...values, two: values.one };
+
+        assert.deepStrictEqual(
+          outcome(() => format(actualMatcher, withPath)),
+          outcome(() => expectedMatcher.format(withPath)),
+          `'${pattern}'.format(${JSON.stringify(withPath)})`,
+        );
+      }
+    });
+
+  // Scalar params reject an array default in both: at exec/format, never compile.
+  for (const [pattern, params] of [
+    ['/s/:one', { one: { value: ['a'] } }],
+    ['/s?one', { one: { value: ['a'], array: false } }],
+  ] as const)
+    it(`${pattern} ${JSON.stringify(params)} rejects its default`, () => {
+      const expectedMatcher = coreCompile(pattern, { params });
+      const actualMatcher = compile(pattern, { params });
+
+      assert.throws(() => expectedMatcher.format({}));
+      assert.throws(() => format(actualMatcher, {}));
+    });
 });
 
 // Divergences by design: the standalone matcher fails at compile where core
@@ -670,6 +959,125 @@ describe(`differential: format() vs @uirouter/core (${formatCases.length} patter
   }
 });
 
+// A declared `raw` outranks the type's: core's Param.raw, read by format.
+const rawConfig = new UIRouter().urlService.config;
+
+// SAFETY: core types its type registry's getter as any; 'string' is a built-in ParamType.
+const string = rawConfig.type('string') as ParamType;
+
+rawConfig.type('raw', {
+  encode: (value: string) => value,
+  decode: (value: string) => value,
+  is: (value: string) => string.is(value),
+  equals: (a: string, b: string) => a === b,
+  pattern: string.pattern,
+  raw: true,
+});
+
+// SAFETY: as above; 'raw' is registered just now.
+const rawType = rawConfig.type('raw') as ParamType;
+
+const formatValues: RawParams[] = [{ one: 'a b/c' }, { one: 'x%y?z' }];
+
+const rawCases: {
+  pattern: string;
+  params: UrlMatcherCompileOptions['params'];
+  values?: RawParams[];
+  urls?: string[];
+}[] = [
+  { pattern: '/s/{one}', params: { one: { raw: true, value: 'd' } } },
+  { pattern: '/s/{one}', params: { one: { type: 'path', raw: true } } },
+  { pattern: '/s/{one}', params: { one: { type: rawType, raw: false } } },
+  { pattern: '/s/{one}', params: { one: { type: rawType } } },
+  { pattern: '/s?one', params: { one: { raw: true, value: 'd' } } },
+  { pattern: '/s?one', params: { one: { type: rawType, raw: false } } },
+  { pattern: '/s?one', params: { one: { type: rawType } } },
+  // Core coerces a declared raw with !!, and an undefined one reads the type's.
+  ...[1, 0, null, '', 'yes', undefined].flatMap((raw) => [
+    { pattern: '/s/{one}', params: { one: { type: 'string', raw } } },
+    { pattern: '/s/{one}', params: { one: { type: rawType, raw } } },
+    { pattern: '/s?one', params: { one: { type: 'string', raw } } },
+  ]),
+  // Squash: a squashed default writes the policy, never the raw value.
+  ...[true, false, '~', 'a b'].flatMap((squash) => [
+    {
+      pattern: '/s/{one}/t',
+      params: { one: { raw: true, value: 'd e', squash } },
+      values: [...formatValues, {}, { one: 'd e' }],
+    },
+    {
+      pattern: '/s/{one}/t',
+      params: { one: { type: rawType, raw: false, value: 'd e', squash } },
+      values: [...formatValues, {}, { one: 'd e' }],
+    },
+  ]),
+  // Splats and typed placeholders take their type from the pattern; `raw` alone
+  // is no longhand key, so `dynamic` keeps each declaration longhand.
+  { pattern: '/s/*one', params: { one: { dynamic: false, raw: true } } },
+  { pattern: '/s/*one', params: { one: { dynamic: false, raw: false } } },
+  { pattern: '/s/{one:path}', params: { one: { dynamic: false, raw: true } } },
+  {
+    pattern: '/s/{one:[a-z %/]+}',
+    params: { one: { dynamic: false, raw: true } },
+  },
+  {
+    pattern: '/s/{one:int}',
+    params: { one: { dynamic: false, raw: true } },
+    values: [{ one: 12 }, { one: 'a b' }],
+  },
+];
+
+// Decoding in exec reads the type's raw, never the declaration's, as core.
+const rawUrls = [
+  '/s/a%20b',
+  '/s/a%2Fb',
+  '/s/x%25y',
+  '/s/a b',
+  '/s/12',
+  '/s/a/b',
+  '/s',
+  '/s/t',
+  '/s/~/t',
+  '/s/d%20e/t',
+  '/s/a%20b/t',
+  '/s?one=a%20b',
+];
+
+describe(`differential: a declared raw in format() and exec() vs @uirouter/core (${rawCases.length} patterns)`, () => {
+  rawCases.forEach(({ pattern, params, values = formatValues }, index) => {
+    it(`#${index} ${pattern} ${JSON.stringify(params)}`, () => {
+      const expectedMatcher = coreCompile(pattern, { params });
+      const actualMatcher = compile(pattern, { params });
+
+      assert.deepStrictEqual(
+        [...actualMatcher.pathParams, ...actualMatcher.searchParams].map(
+          ({ id, raw }) => [id, raw],
+        ),
+        expectedMatcher.parameters().map(({ id, raw }) => [id, raw]),
+        `'${pattern}' param raw`,
+      );
+
+      for (const value of values) {
+        const expected: unknown = expectedMatcher.format(value);
+        assert.deepStrictEqual(
+          format(actualMatcher, value),
+          expected,
+          `'${pattern}'.format(${JSON.stringify(value)})`,
+        );
+      }
+
+      for (const url of rawUrls) {
+        const expected: unknown = expectedMatcher.exec(url);
+        assert.deepStrictEqual(
+          exec(actualMatcher, url),
+          expected,
+          `'${pattern}'.exec(${JSON.stringify(url)})`,
+        );
+      }
+    });
+  });
+});
+
 // Router-wide defaultSquashPolicy: a defaulted param that declares no squash
 // takes the factory's policy, in exec and format alike.
 const squashPolicies = [undefined, false, true, '~'] as const;
@@ -793,3 +1201,288 @@ describe('differential: invalid defaultSquashPolicy rejected by both implementat
     });
   }
 });
+
+// Custom and replaced param types: one definition set registered with core
+// (type() for a new name, patched in place for a built-in, as
+// @uirouter/angularjs patches path) and handed to the compiler as `types`.
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof -- ParamType members take core's untyped values */
+const isText = (value: unknown): value is string => typeof value === 'string';
+
+const typeDefinitions = {
+  hex: {
+    pattern: /[0-9a-f]+/,
+    is: (value: unknown) =>
+      typeof value === 'number' && Number.isInteger(value) && value >= 0,
+    encode: (value: unknown) => Number(value).toString(16),
+    decode: (value: string) => parseInt(value, 16),
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  slug: {
+    pattern: /[a-z0-9-]+/,
+    is: (value: unknown) => isText(value) && /^[a-z0-9-]*$/.test(value),
+    encode: (value: unknown) => String(value),
+    decode: (value: string) => value,
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  verbatim: {
+    pattern: /[^/]*/,
+    raw: true,
+    is: isText,
+    encode: (value: unknown) => String(value),
+    decode: (value: string) => value,
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  // Ng1LocationServices.monkeyPatchPathParameterType.
+  path: {
+    pattern: /[^/]*/,
+    is: isText,
+    encode: (value: unknown) =>
+      String(value).replace(/~|\//g, (m) => (m === '~' ? '~~' : '~2F')),
+    decode: (value: string) =>
+      value.replace(/~~|~2F/g, (m) => (m === '~~' ? '~' : '/')),
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  query: {
+    pattern: /.*/,
+    is: isText,
+    encode: (value: unknown) => String(value).replace(/ /g, '_'),
+    decode: (value: string) => value.replace(/_/g, ' '),
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+  bool: {
+    pattern: /yes|no/,
+    is: (value: unknown) => typeof value === 'boolean',
+    encode: (value: unknown) => (value ? 'yes' : 'no'),
+    decode: (value: string) => value === 'yes',
+    equals: (a: unknown, b: unknown) => a === b,
+  },
+} satisfies Record<string, ParamTypeDefinition>;
+/* oxlint-enable anti-slop/no-unknown-parameters, anti-slop/no-runtime-typeof */
+
+type TypeName = keyof typeof typeDefinitions;
+
+// SAFETY: Object.keys of a literal object lists exactly its keys.
+const typeNames = Object.keys(typeDefinitions) as TypeName[];
+
+// A router whose registry holds every definition: new names registered, built-ins patched.
+const typedRouter = (): UIRouter => {
+  const router = new UIRouter();
+  router.plugin(servicesPlugin);
+  router.plugin(serverLocationPlugin);
+  const { config } = router.urlService;
+
+  for (const name of typeNames) {
+    // SAFETY: core types its type registry's getter as any.
+    const builtin = config.type(name) as ParamType | undefined;
+
+    if (builtin) Object.assign(builtin, typeDefinitions[name]);
+    else config.type(name, typeDefinitions[name]);
+  }
+
+  return router;
+};
+
+// The compiler's `types`: plain objects, or the core router's own ParamType instances.
+const typeSources = {
+  'plain objects': (): ParamTypes =>
+    Object.fromEntries(
+      typeNames.map((name) => [name, { name, ...typeDefinitions[name] }]),
+    ),
+  'core ParamType instances': (): ParamTypes => {
+    const { config } = typedRouter().urlService;
+
+    return Object.fromEntries(
+      // SAFETY: core types its type registry's getter as any; each name is registered.
+      typeNames.map((name) => [name, config.type(name) as ParamType]),
+    );
+  },
+};
+
+interface TypedCase {
+  pattern: string;
+  params?: UrlMatcherCompileOptions['params'];
+  urls: string[];
+  values: RawParams[];
+}
+
+const typedCases: TypedCase[] = [
+  {
+    pattern: '/h/{n:hex}',
+    urls: ['/h/ff', '/h/FF', '/h/0', '/h/', '/h/xyz'],
+    values: [{ n: 255 }, { n: 0 }, { n: 'ff' }, { n: -1 }, { n: 'zz' }, {}],
+  },
+  {
+    pattern: '/h/:n',
+    params: { n: { type: 'hex', value: 16, squash: true } },
+    urls: ['/h', '/h/', '/h/10', '/h/1f'],
+    values: [{}, { n: 16 }, { n: 31 }],
+  },
+  {
+    pattern: '/s/{v:string}',
+    params: { v: { type: 'hex' } },
+    urls: ['/s/ff', '/s/zz'],
+    values: [{ v: 255 }, { v: 'x' }],
+  },
+  {
+    pattern: '/h?{n:hex}',
+    urls: ['/h'],
+    values: [{ n: 255 }, { n: [1, 255] }, { n: [] }, { n: 'zz' }, {}],
+  },
+  {
+    pattern: '/h?n',
+    params: { n: { type: 'hex', value: [1, 2] } },
+    urls: ['/h'],
+    values: [{}, { n: [1, 2] }, { n: [2, 1] }, { n: [] }, { n: 3 }],
+  },
+  {
+    pattern: '/s/{v:slug}',
+    urls: ['/s/a-b', '/s/A', '/s/'],
+    values: [{ v: 'a-b' }, { v: 'A B' }, { v: '' }],
+  },
+  {
+    pattern: '/r/{v:verbatim}?{w:verbatim}',
+    urls: ['/r/a%20b', '/r/é'],
+    values: [{ v: 'a b', w: 'c d' }, { v: 'é' }],
+  },
+  {
+    pattern: '/p/:v',
+    urls: ['/p/a~2Fb~~c', '/p/a', '/p/a%2Fb', '/p/'],
+    values: [{ v: 'a/b~c' }, { v: '~' }, { v: '' }, { v: ' ' }, {}],
+  },
+  {
+    pattern: '/p/{v:[a-z~0-9]+}',
+    urls: ['/p/a~2Fb', '/p/A', '/p/a~~'],
+    values: [{ v: 'a/b' }, { v: 'A' }, { v: 'a~' }],
+  },
+  {
+    pattern: '/p/*rest',
+    urls: ['/p/a~2Fb/c', '/p/'],
+    values: [{ rest: 'a/b' }, { rest: 'a~b/c' }],
+  },
+  {
+    pattern: '/p/{v:path}',
+    urls: ['/p/a~2Fb'],
+    values: [{ v: 'a/b' }],
+  },
+  {
+    pattern: '/q?v&{w:query}',
+    urls: ['/q'],
+    values: [{ v: 'a b', w: 'c d' }, { v: ['a b', 'c'] }, { v: '' }, {}],
+  },
+  {
+    pattern: '/q?v',
+    params: { v: { value: 'a b', squash: true } },
+    urls: ['/q'],
+    values: [{}, { v: 'a b' }, { v: 'a_b' }],
+  },
+  {
+    pattern: '/b/{on:bool}',
+    urls: ['/b/yes', '/b/no', '/b/1'],
+    values: [{ on: true }, { on: false }, { on: 'yes' }, { on: 1 }, {}],
+  },
+  {
+    pattern: '/b/:on',
+    params: { on: { type: 'bool', value: false, squash: true } },
+    urls: ['/b', '/b/yes', '/b/no'],
+    values: [{}, { on: true }, { on: false }],
+  },
+];
+
+for (const [source, types] of Object.entries(typeSources))
+  describe(`differential: custom and replaced param types (${source}) vs @uirouter/core`, () => {
+    // eslint-disable-next-line typescript/no-deprecated -- the control group needs core's factory itself, not the urlService facade
+    const { urlMatcherFactory: typedFactory } = typedRouter();
+    const typed = urlMatcherFactory({ types: types() });
+
+    for (const { pattern, params, urls, values } of typedCases)
+      it(params ? `${pattern} ${JSON.stringify(params)}` : pattern, () => {
+        const expectedMatcher = coreCompile(pattern, { params }, typedFactory);
+        const actualMatcher = typed.compile(pattern, { params });
+
+        for (const url of urls)
+          assert.deepStrictEqual(
+            outcome(() => exec(actualMatcher, url)),
+            outcome(() => expectedMatcher.exec(url)),
+            `'${pattern}' × '${url}'`,
+          );
+
+        for (const value of values)
+          assert.deepStrictEqual(
+            outcome(() => format(actualMatcher, value)),
+            outcome(() => expectedMatcher.format(value)),
+            `'${pattern}'.format(${JSON.stringify(value)})`,
+          );
+      });
+
+    it('compare', () => {
+      const specificity = [
+        '/h/{n:hex}',
+        '/h/new',
+        '/h/:n',
+        '/p/{v:[a-z]+}',
+        '/p/x',
+        '/b/{on:bool}?{n:hex}',
+      ];
+
+      for (const left of specificity)
+        for (const right of specificity)
+          assert.equal(
+            sign(compare(typed.compile(left), typed.compile(right))),
+            sign(
+              CoreUrlMatcher.compare(
+                coreCompile(left, {}, typedFactory),
+                coreCompile(right, {}, typedFactory),
+              ),
+            ),
+            `compare('${left}', '${right}')`,
+          );
+    });
+
+    it('redirects', () => {
+      const routes = (): RouteDeclaration[] => [
+        { name: 'item', url: '/items/{n:hex}' },
+        { name: 'search', url: '/search?q&{on:bool}' },
+      ];
+
+      const rules = [
+        { pattern: '/old/{n:hex}', to: 'item' },
+        { pattern: '/find/:q', to: 'search' },
+        { pattern: '/flag/{on:bool}', to: 'search' },
+      ];
+
+      const router = typedRouter();
+      router.stateService.defaultErrorHandler(() => {});
+      routes().forEach((state) => router.stateRegistry.register(state));
+      // eslint-disable-next-line typescript/no-deprecated -- the control group needs core's factory itself, not the urlService facade
+      const { urlMatcherFactory: routerFactory } = router;
+
+      const redirect = compileRedirects({
+        routes: routes(),
+        rules,
+        config: { types: types() },
+      });
+
+      // Core's side: the rule's matcher reads the params, the target state's href spells them.
+      const coreRedirect = (pathname: string): string | null => {
+        for (const { pattern, to } of rules) {
+          const params = coreCompile(pattern, {}, routerFactory).exec(pathname);
+
+          if (params) return router.stateService.href(to, params);
+        }
+
+        return null;
+      };
+
+      for (const pathname of [
+        '/old/ff',
+        '/old/zz',
+        '/find/a~2Fb~~c',
+        '/find/a%20b',
+        '/flag/yes',
+        '/flag/no',
+        '/flag/1',
+        '/elsewhere',
+      ])
+        assert.equal(redirect(pathname), coreRedirect(pathname), pathname);
+    });
+  });

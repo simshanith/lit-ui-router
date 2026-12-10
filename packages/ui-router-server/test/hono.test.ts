@@ -4,9 +4,9 @@ import { describe, it } from 'node:test';
 import { Hono } from 'hono';
 import type { ExecutionContext } from 'hono';
 
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { delegateContext, serverRouterHono } from '../src/hono.ts';
+import { createServerRouter } from './server-router.ts';
 
 const routerOf = (verdict: Verdict): ServerRouter => ({
   resolve: () => Promise.resolve(verdict),
@@ -63,6 +63,26 @@ describe('serverRouterHono', () => {
     assert.equal(res.status, 200);
     assert.equal(res.headers.get('Link'), '</app/about>; rel="canonical"');
     // serveShell got a request rewritten to the mount base.
+    assert.equal(await bodyText(res), 'shell:/app');
+  });
+
+  it('serves the shell at 400 for a url its route cannot decode', async () => {
+    const app = new Hono();
+    app.use(
+      '*',
+      serverRouterHono(
+        createServerRouter({
+          mounts: { '/app': { routes: [{ name: 'contact', url: '/c/:id' }] } },
+        }),
+        {
+          serveShell: (_mount, request) =>
+            new Response(`shell:${new URL(request.url).pathname}`),
+        },
+      ),
+    );
+
+    const res = await navigate(app, '/app/c/100%');
+    assert.equal(res.status, 400);
     assert.equal(await bodyText(res), 'shell:/app');
   });
 

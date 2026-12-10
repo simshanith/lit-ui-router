@@ -7,7 +7,6 @@ import { runInNewContext } from 'node:vm';
 import type { TestContext } from 'node:test';
 
 import { createFetchHandler } from '../src/fetch.ts';
-import { createServerRouter } from '../src/index.ts';
 import type {
   MountConfig,
   ServerRouter,
@@ -15,6 +14,7 @@ import type {
   Verdict,
 } from '../src/index.ts';
 import {
+  isMalformedUrlError,
   prerender,
   redirectPage,
   redirectPages,
@@ -29,6 +29,7 @@ import type {
 } from '../src/prerender.ts';
 import { fileFor } from '../src/site-paths.ts';
 import { stubDev } from './import-meta-env.ts';
+import { createServerRouter, simulate } from './server-router.ts';
 
 // The root mount projects an otherwise rule; the /app mount has none, so its unmatched paths verdict notFound.
 const rootMount: MountConfig = {
@@ -1215,7 +1216,9 @@ describe('prerender path encoding', () => {
           error.message,
           `prerender: '${path}' holds a malformed percent-escape, which its route cannot decode`,
         );
+        assert.equal(error.name, 'MalformedUrlError');
         assert.ok(error.cause instanceof URIError);
+        assert.ok(isMalformedUrlError(error));
 
         return true;
       });
@@ -1234,9 +1237,28 @@ describe('prerender path encoding', () => {
               config: { strict: false, decodeParams },
             },
           },
+          simulate,
         }),
         /'\/tags\/100%' holds a malformed percent-escape/,
       );
+    });
+
+  for (const strategy of ['matcher', 'simulate'] as const)
+    it(`names the listed path whatever malformedUrl a ${strategy} mount sets`, async () => {
+      const [mount] = Object.values(tagMounts);
+
+      for (const malformedUrl of [
+        { kind: 'notFound' },
+        { kind: 'shell' },
+        { kind: 'redirect', location: '/tags', status: 302 },
+      ] as const)
+        await assert.rejects(
+          tags(['/tags/100%'], {
+            mounts: { '/': { ...mount, strategy, malformedUrl } },
+            simulate,
+          }),
+          /'\/tags\/100%' holds a malformed percent-escape/,
+        );
     });
 
   it('names the listed path when a resolver of its own throws the URIError', async () => {

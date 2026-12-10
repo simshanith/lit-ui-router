@@ -1,11 +1,13 @@
-// The verdict core both router entries share; the simulate tier arrives as a parameter, so this module never reaches @uirouter/core at runtime.
+// The verdict core; the simulate strategy arrives through the caller's loader, so this module never reaches @uirouter/core at runtime.
 
 import type { RawParams } from '@uirouter/core';
 
 import { mountsUnder, normalizeBase as siteBase, pathOf } from './base-path.ts';
 import { registerDelegates } from './delegate-registry.ts';
+import { isGuardedVerdict, markGuarded } from './guard-marks.ts';
 import { warnMountDiagnostics } from './dev-warn.ts';
-import { compileResolver } from './redirects.ts';
+import { decodeUrl } from './malformed-url.ts';
+import { compileResolver, REDIRECT_STATUS_CODES } from './redirects.ts';
 import type {
   CompiledResolver,
   RedirectRule,
@@ -15,9 +17,13 @@ import type {
   RouteIndex,
   RouteMatch,
   RouteTableConfig,
-  UrlPatternCompiler,
+  UrlPatternMatcherCompiler,
 } from './redirects.ts';
+import type { ResolveOptions } from './locals.ts';
+import type { SimulateRouter } from './mount-hooks.ts';
+import { subpathIn } from './site-paths.ts';
 import { onOrigin, registerMountPolicies, respell } from './trailing-slash.ts';
+import { splitUrl } from './url-parts.ts';
 
 declare module '@uirouter/core' {
   interface StateDeclaration {
@@ -41,21 +47,21 @@ export interface MountConfig<
 > {
   /** The mount's state tree; dotted names nest, urls append (see {@link RouteDeclaration}). */
   routes: R;
-  /** when()-style pattern rules, evaluated before per-state redirectTo entries. */
-  redirects?: RedirectRule[];
+  /** when()-style pattern rules, evaluated before per-state redirectTo entries; `to` suggests the url-full, non-abstract states of `routes`. */
+  redirects?: RedirectRule<RedirectState<R[number]> | (string & {})>[];
   /**
    * 'matcher' (default): dependency-free pattern matching plus data
-   * redirects. 'simulate': replay through a headless @uirouter/core router —
-   * the tier where routing that data cannot express (hooks, resolves,
-   * redirectTo functions) will live. Those are NOT yet reachable through
-   * MountConfig: both strategies consume the same {@link RouteDeclaration} data
-   * subset today, deliberately, so strategy stays a pure cost knob; the
-   * config widens later (e.g. an auth tier).
+   * redirects. 'simulate': replay through a headless @uirouter/core router,
+   * which also runs {@link MountConfig.setup | setup}'s hooks and the
+   * {@link MountConfig.denied | denied} projection; without them, both
+   * strategies give identical verdicts. Resolves aren't reachable yet; they
+   * would arrive as a later, additive field.
    */
   strategy?: 'matcher' | 'simulate';
   /**
    * Url options (defaults: strict, case-sensitive, no squash, slashes as
-   * requested); 'simulate' mounts apply all but decodeParams. Hand the same
+   * requested); 'simulate' mounts apply all but decodeParams, and reject
+   * `types`, which isn't forwarded to their core router yet. Hand the same
    * object to {@link url-config!applyUrlConfig | `applyUrlConfig`} on the
    * client router so both sides compile and format urls alike. Under a
    * `trailingSlash` policy, a url matching a state in the other spelling
@@ -85,8 +91,12 @@ export interface MountConfig<
    * The compiler for the mount's
    * {@link url-pattern!urlPattern | urlPattern} urls, for either strategy:
    * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}. A
-   * mount declaring a urlPattern() url without it throws at construction.
-   * Only a mount that names it bundles URLPattern code. Experimental.
+   * 'matcher' mount may take
+   * {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`}
+   * instead, which leaves the client plugin out of the bundle; a 'simulate'
+   * mount given it throws at construction. A mount declaring a urlPattern()
+   * url without a compiler throws at construction. Only a mount that names
+   * one bundles URLPattern code. Experimental.
    *
    * @example
    * ```ts
@@ -100,7 +110,7 @@ export interface MountConfig<
    * };
    * ```
    */
-  urlPattern?: UrlPatternCompiler;
+  urlPattern?: UrlPatternMatcherCompiler;
   /**
    * Projection of the client's otherwise() rule. `state` references a
    * declared, url-less state that is not abstract (url-less so the unmatched
@@ -114,7 +124,116 @@ export interface MountConfig<
    */
   otherwise?: {
     /** Name of the declared, url-less, non-abstract state unknown paths verdict as. */
-    state: string;
+    state: OtherwiseState<R[number]> | (string & {});
+  };
+  /**
+   * The verdict for a path whose route matches but cannot decode it: a path
+   * param holds a malformed percent-escape, as `100%` does in
+   * `/contacts/100%`. Default `{ kind: 'shell', status: 400 }`: the client
+   * boots at the retained url and renders its own error view. A mount whose
+   * {@link MountConfig.denied | denied} status is `404` defaults to the
+   * `404` shell instead, and takes no other answer.
+   * `{ kind: 'notFound' }` answers it as a path that names nothing, through
+   * the host's not-found handling, and `{ kind: 'redirect', location, status }`
+   * sends it elsewhere: `location` is a site path without the `base`, like
+   * every verdict location, or a full url, and `status` defaults to 302. The
+   * router adds `mount`.
+   *
+   * Routes rank as core ranks them, so a path that a more specific route
+   * matches cleanly is never decoded by a less specific one, and a path no
+   * route matches gets `otherwise` or `notFound` as usual. Both strategies
+   * honour it. `resolve` reads the pathname only, so a malformed escape in a
+   * declared search param gets the plain shell; `settle` rejects that url.
+   * An unknown `kind`, a redirect without a `location` or with a status other
+   * than a {@link RedirectStatusCode}, or a shell `status` outside 200–599 or
+   * one that carries no body (204, 205, 304) throws at construction.
+   *
+   * @example
+   * ```ts
+   * import type { MountConfig } from 'ui-router-server';
+   *
+   * const app: MountConfig = {
+   *   routes: [{ name: 'contact', url: '/contacts/:id' }],
+   *   malformedUrl: { kind: 'notFound' },
+   * };
+   * ```
+   */
+  malformedUrl?: MalformedUrlVerdict;
+  /**
+   * Registers hooks on each headless router a 'simulate' mount builds, after
+   * its states and rules: the routing that data can't express, such as an
+   * auth guard or a function-form `redirectTo` (an `onStart` hook). It runs
+   * once per pooled router, prewarm included, so it must be synchronous, do
+   * no I/O, and capture nothing per request: hooks read the request through
+   * {@link index!locals | locals}. On a 'matcher' mount it throws at
+   * construction.
+   *
+   * A hook that redirects answers as a redirect to the state it lands on,
+   * even with `{ location: false }`, which on the client keeps the url: a
+   * guard sending a signed-out request to `login` gives a `302` to login's
+   * url, as SvelteKit's `redirect()` does. A redirect a hook decides is
+   * always a `302`, since a state's
+   * {@link RouteDeclaration.redirectStatusCode | redirectStatusCode} belongs
+   * to its data `redirectTo` and a cached permanent redirect would outlive a
+   * sign-in. A step that follows the source state's data `redirectTo` stays a
+   * data redirect with its own status, and a hook landing back on the
+   * requested url answers the shell. A url-less landing state has no url to
+   * send, so it answers the shell, and {@link MountConfig.denied | denied}
+   * turns one landing state into a 403 or 404 shell instead. A hook should
+   * redirect rather than return `false`: an aborted or failed transition, like
+   * a throwing `setup`, degrades to the plain shell.
+   *
+   * @example
+   * ```ts
+   * import type { MountConfig } from 'ui-router-server';
+   *
+   * const app: MountConfig = {
+   *   routes: [
+   *     { name: 'home', url: '/' },
+   *     { name: 'legacy', url: '/old' },
+   *   ],
+   *   strategy: 'simulate',
+   *   setup(router) {
+   *     router.transitionService.onStart({ to: 'legacy' }, (transition) =>
+   *       transition.router.stateService.target('home'),
+   *     );
+   *   },
+   * };
+   * ```
+   */
+  setup?: (router: SimulateRouter) => void;
+  /**
+   * Opts a refusal into a status'd shell: when a
+   * {@link MountConfig.setup | setup} hook redirects to this state with the
+   * url unmoved (`{ location: false }`), the verdict is the shell at
+   * `status` (default `403`) at the requested url, as `otherwise` gives
+   * `404`, and the client's own hook then shows the state. Without it, that
+   * hook answers as a redirect to the state's url, the common case. Pick the
+   * 403 for a static SPA that wants an honest status at the edge while its
+   * url stays put; pick `404` to hide that the area exists at all; pick the
+   * redirect when the login page should own its url.
+   *
+   * The url's own state answers as usual, so a direct request for the
+   * `denied` state's url is a page. A hook whose redirect moves the url
+   * answers as a redirect either way. `otherwise` wins over it, and a
+   * delegate or response state never reaches it. A trailing-slash `308`
+   * wins over a `403` unless the policy sets
+   * {@link index!TrailingSlashPolicy.afterGuard | afterGuard}; a `404`
+   * answers first either way, so a guarded url's other spelling answers as
+   * an unknown url's does.
+   *
+   * The status is HTTP semantics, not a security boundary: the shell is public,
+   * and data APIs enforce their own auth. The status varies with the
+   * request's {@link index!Locals | locals}, so the host sets `Vary` (or
+   * `private`) to match, or passes the adapter's `vary` option. `state`
+   * names a declared, non-abstract state that neither delegates nor answers
+   * a response; on a 'matcher' mount it throws at construction.
+   */
+  denied?: {
+    /** Name of the declared, non-abstract state a refusing hook redirects to. */
+    state: DeniedState<R[number]> | (string & {});
+    /** The shell's status: `403` (the default) says the area exists, `404` hides it and answers ahead of the trailing-slash `308`; `404` needs {@link MountConfig.otherwise | otherwise}, so an unknown url answers the same 404 shell, and answers a malformed escape with that shell too, so {@link MountConfig.malformedUrl | malformedUrl} stays unset or names it. */
+    status?: 403 | 404;
   };
   /**
    * Idle headless routers a 'simulate' mount builds once @uirouter/core
@@ -164,8 +283,9 @@ export type Verdict =
   /**
    * Serve the app shell. Status precedence: when `status` is absent, serve
    * the shell however you normally would — including 304 conditional
-   * responses. When it is set (404 via the otherwise projection today;
-   * 401/403-with-shell for a future auth tier), the verdict's status wins
+   * responses. When it is set (404 via the otherwise projection, 400 for a
+   * url its route cannot decode, 403 or 404 via
+   * {@link MountConfig.denied | denied}), the verdict's status wins
    * outright — and you must suppress the conditional path BY STRIPPING the
    * request's validators (If-None-Match, If-Modified-Since) before the
    * assets fetch, so it returns 200 + full body to relabel. Never relabel a
@@ -253,6 +373,34 @@ export type Verdict =
       mount?: string;
     };
 
+/**
+ * What {@link MountConfig.malformedUrl} answers with: a {@link Verdict} of
+ * kind `shell`, `notFound` or `redirect`, without the `mount`, which the
+ * router adds.
+ */
+export type MalformedUrlVerdict =
+  | {
+      /** Serve the mount's shell. */
+      kind: 'shell';
+      /** Status to serve the shell as; absent serves the plain shell. */
+      status?: number;
+    }
+  | {
+      /** Answer through the host's not-found handling. */
+      kind: 'notFound';
+    }
+  | {
+      /** Redirect elsewhere. */
+      kind: 'redirect';
+      /**
+       * A path on the site, spelled without its `base` like every verdict
+       * location (the adapters add it), or a full or `//host` url.
+       */
+      location: string;
+      /** Redirect status; default 302. */
+      status?: RedirectStatusCode;
+    };
+
 /** What a {@link MountDiagnostic} reports; new kinds may join the union in a minor release. */
 export type MountDiagnosticKind = 'bareBaseNotFound';
 
@@ -289,7 +437,10 @@ export interface ServerRouter<
    * a `302` to that spelling, the redirect that spelling itself answers, or
    * `notFound` when it matches no route.
    */
-  resolve(pathnameOrUrl: string | { pathname: string }): Promise<Verdict>;
+  resolve(
+    pathnameOrUrl: string | { pathname: string },
+    options?: ResolveOptions,
+  ): Promise<Verdict>;
   /**
    * The url path the site is served at, from `createServerRouter({ base })`,
    * with one trailing slash. The adapters, `serverRouterPlugin` and
@@ -347,6 +498,143 @@ export type ExclusiveMarkers<
       >['name'];
     };
 
+/**
+ * The states an `otherwise` rule may name: the url-less, non-abstract states
+ * of `as const` routes, or `string` for untyped routes.
+ */
+export type OtherwiseState<Decls extends RouteDeclaration = RouteDeclaration> =
+  string extends Decls['name']
+    ? string
+    : Exclude<
+        Decls,
+        | {
+            /** A url-full declaration. */
+            readonly url: string;
+          }
+        | {
+            /** An abstract declaration. */
+            readonly abstract: true;
+          }
+      >['name'];
+
+/**
+ * The states a {@link MountConfig.denied | denied} projection may name: the
+ * non-abstract states of `as const` routes, or `string` for untyped routes.
+ */
+export type DeniedState<Decls extends RouteDeclaration = RouteDeclaration> =
+  string extends Decls['name']
+    ? string
+    : Exclude<
+        Decls,
+        {
+          /** An abstract declaration. */
+          readonly abstract: true;
+        }
+      >['name'];
+
+/**
+ * The states a redirect may target: the url-full, non-abstract states of
+ * `as const` routes, or `string` for untyped routes.
+ */
+export type RedirectState<Decls extends RouteDeclaration = RouteDeclaration> =
+  string extends Decls['name']
+    ? string
+    : Exclude<
+        Extract<
+          Decls,
+          {
+            /** A url-full declaration. */
+            readonly url: string;
+          }
+        >,
+        {
+          /** An abstract declaration. */
+          readonly abstract: true;
+        }
+      >['name'];
+
+/**
+ * Rejects, at compile time, a mount whose literal targets its `as const`
+ * routes don't declare: it requires a property naming them. `To` is the
+ * mount's `redirects` targets, names or {@link RedirectTarget}s,
+ * `Otherwise` its `otherwise` state and `Denied` its `denied` state; a
+ * `redirectTo`, `to` or `state` widened to `string` passes, as do untyped
+ * routes, and the construction checks catch those. A rule whose `to` is
+ * widened to `string` widens the whole `redirects` array's `To`, so its
+ * sibling literal rules go unchecked too; `redirectTo` rows check one by one.
+ */
+export type DeclaredTargets<
+  Decls extends RouteDeclaration = RouteDeclaration,
+  To = never,
+  Otherwise = never,
+  Denied = never,
+> = string extends Decls['name']
+  ? unknown
+  : ([
+      Exclude<
+        | (Decls extends {
+            /** A row's redirect target. */
+            readonly redirectTo: infer Target;
+          }
+            ? Target extends string
+              ? string extends Target
+                ? never
+                : Target
+              : Target extends {
+                    /** A target object's state. */
+                    readonly state: infer State extends string;
+                  }
+                ? string extends State
+                  ? never
+                  : State
+                : never
+            : never)
+        | (To extends string
+            ? string extends To
+              ? never
+              : To
+            : To extends {
+                  /** A target object's state. */
+                  readonly state: infer State extends string;
+                }
+              ? string extends State
+                ? never
+                : State
+              : never),
+        RedirectState<Decls>
+      >,
+    ] extends [infer Missing]
+      ? [Missing] extends [never]
+        ? unknown
+        : {
+            /** The literal redirect targets that name no url-full, non-abstract state of the mount. */
+            undeclaredRedirectTargets: Missing;
+          }
+      : never) &
+      ([Otherwise] extends [string]
+        ? string extends Otherwise
+          ? unknown
+          : [Exclude<Otherwise, OtherwiseState<Decls>>] extends [never]
+            ? unknown
+            : {
+                /** The `otherwise` state, when it names no url-less, non-abstract state of the mount. */
+                undeclaredOtherwiseState: Exclude<
+                  Otherwise,
+                  OtherwiseState<Decls>
+                >;
+              }
+        : unknown) &
+      ([Denied] extends [string]
+        ? string extends Denied
+          ? unknown
+          : [Exclude<Denied, DeniedState<Decls>>] extends [never]
+            ? unknown
+            : {
+                /** The `denied` state, when it names no non-abstract state of the mount. */
+                undeclaredDeniedState: Exclude<Denied, DeniedState<Decls>>;
+              }
+        : unknown);
+
 /** The delegate member of {@link Verdict}. */
 export type DelegateVerdict = Extract<Verdict, { kind: 'delegate' }>;
 
@@ -377,17 +665,6 @@ const isUrlText = (input: string | { pathname: string }): input is string =>
 const pathnameOf = (input: string | { pathname: string }): string =>
   isUrlText(input) ? pathOf(input) : input.pathname;
 
-// The pathname within the mount, or null when the mount doesn't own it.
-const subpathIn = (base: string, pathname: string): string | null => {
-  if (base === '/') return pathname;
-
-  if (pathname === base) return '';
-
-  if (pathname.startsWith(`${base}/`)) return pathname.substring(base.length);
-
-  return null;
-};
-
 const join = (base: string, path: string): string =>
   base === '/' ? path || '/' : base + path;
 
@@ -404,7 +681,7 @@ export const toTarget = (to: string | RedirectTarget): RedirectTarget =>
  * appended (all values of multi-value keys). Accepts the incoming search
  * with or without the leading '?'. Operates on `pathname?search#fragment`
  * strings as produced in redirect verdicts: a fragment (which
- * {@link matcher!format | format} emits for a `'#'` param value) is detached
+ * {@link url-matcher!format | format} emits for a `'#'` param value) is detached
  * before the merge and re-appended after it, so the query keeps its place
  * ahead of the fragment.
  */
@@ -412,15 +689,9 @@ export function mergeSearch(location: string, incoming: string): string {
   const query = incoming.startsWith('?') ? incoming.substring(1) : incoming;
 
   if (!query) return location;
-  // Split the fragment off FIRST. It terminates the url, so a '?' after it is
-  // fragment text rather than a query — and merging into `pathname#frag` would
-  // otherwise append `?a=1` past the '#', where no agent will ever read it.
-  const hash = location.indexOf('#');
-  const fragment = hash === -1 ? '' : location.substring(hash);
-  const base = hash === -1 ? location : location.substring(0, hash);
-  const cut = base.indexOf('?');
-  const pathname = cut === -1 ? base : base.substring(0, cut);
-  const target = new URLSearchParams(cut === -1 ? '' : base.substring(cut + 1));
+  // The fragment ends the url, so the merged query goes before it.
+  const { path: pathname, search, hash: fragment } = splitUrl(location);
+  const target = new URLSearchParams(search.substring(1));
   const request = new URLSearchParams(query);
   const keys = new Set<string>();
   request.forEach((_value, key) => keys.add(key));
@@ -471,6 +742,158 @@ const validateOtherwise = (base: string, config: MountConfig): void => {
     );
 };
 
+const MALFORMED_URL_KINDS: ReadonlySet<string> = new Set([
+  'shell',
+  'notFound',
+  'redirect',
+]);
+
+const NULL_BODY_STATUSES: ReadonlySet<number> = new Set([204, 205, 304]);
+
+const isShellStatus = (status: number): boolean =>
+  Number.isInteger(status) &&
+  status >= 200 &&
+  status <= 599 &&
+  !NULL_BODY_STATUSES.has(status);
+
+// Data a JS caller may get wrong; the adapters would throw on it per request instead.
+const validateMalformedUrl = (base: string, config: MountConfig): void => {
+  const outcome = config.malformedUrl;
+
+  if (outcome === undefined) return;
+
+  if (!MALFORMED_URL_KINDS.has(outcome.kind))
+    throw new Error(
+      `Mount '${base}': malformedUrl kind must be 'shell', 'notFound' or 'redirect'`,
+    );
+
+  if (outcome.kind === 'redirect' && !outcome.location)
+    throw new Error(
+      `Mount '${base}': a malformedUrl redirect needs a location`,
+    );
+
+  if (
+    outcome.kind === 'redirect' &&
+    outcome.status !== undefined &&
+    !REDIRECT_STATUS_CODES.includes(outcome.status)
+  )
+    throw new Error(
+      `Mount '${base}': a malformedUrl redirect status must be one of ${REDIRECT_STATUS_CODES.join(', ')}`,
+    );
+
+  // A Response throws outside 200-599, and a status'd shell relabels the shell's body, which a null-body status cannot carry.
+  if (
+    outcome.kind === 'shell' &&
+    outcome.status !== undefined &&
+    !isShellStatus(outcome.status)
+  )
+    throw new Error(
+      `Mount '${base}': a malformedUrl shell status must be an integer from 200 to 599 that carries a body`,
+    );
+};
+
+// A denied state is landed on with the url unmoved, so it must be a page a transition can enter.
+const validateDenied = (base: string, config: MountConfig): void => {
+  if (!config.denied) return;
+  const name = config.denied.state;
+
+  if (config.strategy !== 'simulate')
+    throw new Error(`Mount '${base}': denied needs the 'simulate' strategy`);
+
+  const state = config.routes.find((route) => route.name === name);
+
+  if (!state)
+    throw new Error(`Mount '${base}': denied state '${name}' is not declared`);
+
+  if (state.abstract)
+    throw new Error(
+      `Mount '${base}': denied state '${name}' must not be abstract`,
+    );
+
+  if (state.delegate !== undefined || state.response)
+    throw new Error(
+      `Mount '${base}': denied state '${name}' must be a page, not a delegate or response state`,
+    );
+
+  if (name === config.otherwise?.state)
+    throw new Error(
+      `Mount '${base}': denied state '${name}' is also the otherwise state`,
+    );
+
+  const { status } = config.denied;
+
+  if (status !== undefined && status !== 403 && status !== 404)
+    throw new Error(
+      `Mount '${base}': denied status ${String(status)} must be 403 or 404`,
+    );
+
+  if (status === 404) validateHidden(base, config);
+};
+
+// A denied 404 hides an area only while every answer that could name it matches an unknown url's.
+const validateHidden = (base: string, config: MountConfig): void => {
+  if (!config.otherwise)
+    throw new Error(
+      `Mount '${base}': denied status 404 needs otherwise; without it an unknown url gets the host's not-found while a hidden url gets the 404 shell, so the area isn't hidden`,
+    );
+
+  const malformed = config.malformedUrl;
+
+  if (
+    malformed !== undefined &&
+    (malformed.kind !== 'shell' || malformed.status !== 404)
+  )
+    throw new Error(
+      `Mount '${base}': denied status 404 answers a url its route cannot decode with the 404 shell, as an unknown url's malformed escape gets; leave malformedUrl unset or set it to { kind: 'shell', status: 404 }, since any other answer shows the hidden url exists`,
+    );
+};
+
+// Core registers a row's own state hooks at construction, ahead of the tracking that marks setup's redirects.
+const ROW_HOOKS: ReadonlySet<string> = new Set([
+  'onEnter',
+  'onExit',
+  'onRetain',
+]);
+
+const validateRowHooks = (base: string, config: MountConfig): void => {
+  if (config.setup === undefined) return;
+
+  for (const route of config.routes) {
+    const hooked = Object.entries(route).find(
+      ([key, value]) => ROW_HOOKS.has(key) && value !== undefined,
+    );
+
+    if (hooked)
+      throw new Error(
+        `Mount '${base}': state '${route.name}' declares ${hooked[0]}; on a mount with setup, register state hooks in setup, where a redirect they return is tracked`,
+      );
+  }
+};
+
+const validateSetup = (base: string, config: MountConfig): void => {
+  if (config.setup !== undefined && config.strategy !== 'simulate')
+    throw new Error(`Mount '${base}': setup needs the 'simulate' strategy`);
+};
+
+// A JS caller can pass any value; only a boolean picks an order.
+const AFTER_GUARD_VALUES: readonly unknown[] = [true, false];
+
+const validateAfterGuard = (base: string, config: MountConfig): void => {
+  const afterGuard = config.config?.trailingSlash?.afterGuard;
+
+  if (afterGuard === undefined) return;
+
+  if (!AFTER_GUARD_VALUES.includes(afterGuard))
+    throw new Error(
+      `Mount '${base}': trailingSlash.afterGuard must be true or false`,
+    );
+
+  if (config.strategy !== 'simulate' || config.setup === undefined)
+    throw new Error(
+      `Mount '${base}': trailingSlash.afterGuard needs a 'simulate' mount with setup`,
+    );
+};
+
 // The index's own message names the route and reason; the mount is added here.
 const mountIndex = (
   base: string,
@@ -495,6 +918,13 @@ const mountIndex = (
   };
 };
 
+const validateTypes = (base: string, config: MountConfig): void => {
+  if (config.strategy === 'simulate' && config.config?.types !== undefined)
+    throw new Error(
+      `Mount '${base}': config.types needs the 'matcher' strategy; it isn't forwarded to a 'simulate' mount's core router yet`,
+    );
+};
+
 const validatePrewarm = (base: string, config: MountConfig): number => {
   const prewarm = config.prewarm ?? 0;
 
@@ -507,6 +937,17 @@ const validatePrewarm = (base: string, config: MountConfig): number => {
     throw new Error(`Mount '${base}': prewarm needs the 'simulate' strategy`);
 
   return prewarm;
+};
+
+const validateUrlPattern = (base: string, config: MountConfig): void => {
+  if (
+    config.strategy === 'simulate' &&
+    config.urlPattern &&
+    !('plugin' in config.urlPattern)
+  )
+    throw new Error(
+      `Mount '${base}': a 'simulate' mount needs urlPattern: urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin`,
+    );
 };
 
 // A record, so adding a kind to the union fails to compile until it is listed here.
@@ -623,7 +1064,14 @@ const compileResponses = (base: string, config: MountConfig): Set<string> => {
 
 const compileMount = ([base, config]: [string, MountConfig]): Mount => {
   validateOtherwise(base, config);
+  validateMalformedUrl(base, config);
+  validateSetup(base, config);
+  validateDenied(base, config);
+  validateAfterGuard(base, config);
+  validateRowHooks(base, config);
   validateIgnoreDiagnostics(base, config);
+  validateTypes(base, config);
+  validateUrlPattern(base, config);
   const prewarm = validatePrewarm(base, config);
   const responses = compileResponses(base, config);
   const delegates = compileDelegates(base, config);
@@ -672,14 +1120,20 @@ const byLongestBase = (mounts: Mount[]): Mount[] =>
 // --- The simulate tier, injected -------------------------------------------
 
 /**
- * The simulate strategy, handed in by the entry that bundles it. Without one,
- * a 'simulate' mount throws at construction.
+ * One router's simulate tier, built by the strategy the caller's loader
+ * imports.
+ *
+ * @internal
  */
 export interface SimulateTier {
   /** Called once at construction when a simulate mount exists: starts loading core and prewarms. */
   start(mounts: Mount[]): void;
-  /** The verdict for a navigation to `subpath` on a simulate mount. */
-  verdict(mount: Mount, subpath: string): Promise<Verdict>;
+  /** The verdict for a navigation to `subpath` on a simulate mount, its hooks reading `locals`. */
+  verdict(
+    mount: Mount,
+    subpath: string,
+    locals?: ResolveOptions['locals'],
+  ): Promise<Verdict>;
   /** The delegate or response verdict url matching alone gives `subpath`, else null. */
   marked(
     mount: Mount,
@@ -687,12 +1141,110 @@ export interface SimulateTier {
   ): Promise<DelegateVerdict | ResponseVerdict | null>;
 }
 
+/**
+ * Brands the strategy `ui-router-server/strategies/simulate` exports;
+ * registered, so a second copy of the package still recognises it.
+ *
+ * @internal
+ */
+export const simulateStrategyBrand: unique symbol = Symbol.for(
+  'ui-router-server/strategies/simulate',
+);
+
+/**
+ * The 'simulate' strategy, as `ui-router-server/strategies/simulate` exports
+ * it. Opaque: hand its module to `createServerRouter`'s `simulate` loader.
+ */
+export interface SimulateStrategy {
+  /** @internal */
+  readonly [simulateStrategyBrand]: true;
+  /** @internal */
+  readonly createSimulateTier: () => SimulateTier;
+}
+
+/**
+ * Imports the 'simulate' strategy:
+ * `() => import('ui-router-server/strategies/simulate')`. `createServerRouter`
+ * calls it once, at construction, when a mount is 'simulate'. The import is
+ * yours, so a config without one never bundles `@uirouter/core`.
+ */
+export type SimulateLoader = () => Promise<{
+  /** The strategy `ui-router-server/strategies/simulate` exports. */
+  readonly simulateStrategy: SimulateStrategy;
+}>;
+
+const LOADER_FIX =
+  "simulate: () => import('ui-router-server/strategies/simulate')";
+
+// A JS caller's loader can resolve to any module; only the branded export builds a tier.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- whatever a JS caller's loader resolved to; the brand check decides
+const branded = (module: unknown): SimulateStrategy => {
+  // SAFETY: read-only probe of an untyped module; the brand check below decides.
+  const strategy = (
+    module as { simulateStrategy?: Partial<SimulateStrategy> } | null
+  )?.simulateStrategy;
+
+  if (strategy?.[simulateStrategyBrand] !== true)
+    throw new TypeError(
+      `createServerRouter: the simulate loader resolved to a module without ui-router-server/strategies/simulate's simulateStrategy: ${LOADER_FIX}`,
+    );
+
+  // SAFETY: only strategies/simulate's export carries the brand.
+  return strategy as SimulateStrategy;
+};
+
+// Starts the loader at construction's start(); requests await the same promise.
+const lazySimulateTier = (load: SimulateLoader): SimulateTier => {
+  let tier: Promise<SimulateTier> | null = null;
+
+  const loaded = (): Promise<SimulateTier> =>
+    (tier ??= load().then((module) => branded(module).createSimulateTier()));
+
+  return {
+    // Prewarm chains first, so it fills the pools before any request's
+    // check-out. The stray rejection is silenced here; a request awaits the
+    // same cached promise and rethrows.
+    start(mounts) {
+      void loaded()
+        .then((simulate) => simulate.start(mounts))
+        .catch(() => {});
+    },
+    verdict: async (mount, subpath, locals) =>
+      (await loaded()).verdict(mount, subpath, locals),
+    marked: async (mount, subpath) => (await loaded()).marked(mount, subpath),
+  };
+};
+
 // --- Verdict construction --------------------------------------------------
 
 export const shellVerdict = (mount: Mount): Verdict => ({
   kind: 'shell',
   mount: mount.base,
 });
+
+/** The verdict a mount answers a url its route cannot decode with when its `malformedUrl` is unset. */
+const DEFAULT_MALFORMED_URL: MalformedUrlVerdict = {
+  kind: 'shell',
+  status: 400,
+};
+
+// A denied 404 mount answers a malformed escape as an unknown url's: otherwise's 404 shell.
+const HIDDEN_MALFORMED_URL: MalformedUrlVerdict = {
+  kind: 'shell',
+  status: 404,
+};
+
+export const malformedUrlVerdict = (mount: Mount): Verdict => {
+  const outcome =
+    mount.config.malformedUrl ??
+    (mount.config.denied?.status === 404
+      ? HIDDEN_MALFORMED_URL
+      : DEFAULT_MALFORMED_URL);
+
+  return outcome.kind === 'redirect'
+    ? { ...outcome, status: outcome.status ?? 302, mount: mount.base }
+    : { ...outcome, mount: mount.base };
+};
 
 export const redirectVerdict = (
   mount: Mount,
@@ -809,19 +1361,17 @@ const matchedRouteVerdict = (
     : notFoundVerdict(mount);
 };
 
-// Any URIError degrades to the shell, a caller's own included, as a core throw does on a simulate mount.
+// Any URIError is a url the route cannot decode, a caller's own included, as on a simulate mount.
 const matcherVerdict = (
   mount: Mount,
   subpath: string,
   respelled = true,
 ): Verdict => {
-  try {
-    return matchedRouteVerdict(mount, subpath, respelled);
-  } catch (error) {
-    if (error instanceof URIError) return shellVerdict(mount);
+  const decoded = decodeUrl(() =>
+    matchedRouteVerdict(mount, subpath, respelled),
+  );
 
-    throw error;
-  }
+  return 'malformed' in decoded ? malformedUrlVerdict(mount) : decoded.value;
 };
 
 // The matcher projection stands in for both strategies: they consume the same declaration subset.
@@ -869,29 +1419,27 @@ const compiledMounts = new WeakMap<ServerRouter, Mount[]>();
 
 // --- Construction ------------------------------------------------------------
 
-// A message that names the entry with the simulate tier, for the entry without it.
 const rejectSimulateMounts = (mounts: Record<string, MountConfig>): void => {
   for (const [base, config] of Object.entries(mounts)) {
     if (config.strategy === 'simulate')
       throw new Error(
-        `Mount '${base}': the 'simulate' strategy needs createServerRouter from 'ui-router-server'; 'ui-router-server/router/matcher' builds 'matcher' mounts only`,
+        `Mount '${base}': the 'simulate' strategy needs a loader: createServerRouter({ mounts, ${LOADER_FIX} })`,
       );
   }
 };
 
 /**
- * The body of both entries' `createServerRouter`. `simulate` is the tier that
- * resolves 'simulate' mounts; without it, a 'simulate' mount throws here.
+ * The body of `createServerRouter`. Without `config.simulate`, a 'simulate'
+ * mount throws here.
  */
-export function createRouter(
-  config: {
-    /** As `createServerRouter`'s `base`. */
-    base?: string;
-    /** As `createServerRouter`'s `mounts`. */
-    mounts: Record<string, MountConfig>;
-  },
-  simulate: SimulateTier | undefined,
-): ServerRouter {
+export function createRouter(config: {
+  /** As `createServerRouter`'s `base`. */
+  base?: string;
+  /** As `createServerRouter`'s `mounts`. */
+  mounts: Record<string, MountConfig>;
+  /** As `createServerRouter`'s `simulate`. */
+  simulate?: SimulateLoader;
+}): ServerRouter {
   const base =
     config.base === undefined
       ? undefined
@@ -902,6 +1450,20 @@ export function createRouter(
     base === undefined
       ? config.mounts
       : mountsUnder<MountConfig>(base, config.mounts, 'createServerRouter');
+
+  if (
+    config.simulate !== undefined &&
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a JS caller can pass the strategy module instead of its loader
+    typeof config.simulate !== 'function'
+  )
+    throw new TypeError(
+      `createServerRouter: simulate must be a loader function: ${LOADER_FIX}`,
+    );
+
+  const simulate =
+    config.simulate === undefined
+      ? undefined
+      : lazySimulateTier(config.simulate);
 
   if (simulate === undefined) rejectSimulateMounts(record);
 
@@ -915,7 +1477,10 @@ export function createRouter(
   )
     simulate.start(mounts);
 
-  const verdictFor = async (pathname: string): Promise<Verdict> => {
+  const verdictFor = async (
+    pathname: string,
+    options?: ResolveOptions,
+  ): Promise<Verdict> => {
     for (const mount of mounts) {
       const subpath = subpathIn(mount.base, pathname);
 
@@ -923,10 +1488,11 @@ export function createRouter(
 
       const collapsed = onOrigin(subpath);
 
-      if (collapsed !== subpath) return collapsedVerdict(mount, collapsed);
+      if (collapsed !== subpath)
+        return collapsedVerdict(mount, collapsed, options);
 
       if (mount.strategy === 'simulate' && simulate !== undefined)
-        return simulate.verdict(mount, subpath);
+        return simulate.verdict(mount, subpath, options?.locals);
 
       return matcherVerdict(mount, subpath);
     }
@@ -938,18 +1504,22 @@ export function createRouter(
   const collapsedVerdict = async (
     mount: Mount,
     collapsed: string,
+    options?: ResolveOptions,
   ): Promise<Verdict> => {
-    const verdict = await verdictFor(join(mount.base, collapsed));
+    const verdict = await verdictFor(join(mount.base, collapsed), options);
 
     if (verdict.kind === 'notFound') return notFoundVerdict(mount);
 
-    return verdict.kind === 'redirect'
-      ? { ...verdict, mount: mount.base }
-      : redirectVerdict(mount, collapsed, 302);
+    if (verdict.kind !== 'redirect')
+      return redirectVerdict(mount, collapsed, 302);
+    const owned = { ...verdict, mount: mount.base };
+
+    return isGuardedVerdict(verdict) ? markGuarded(owned) : owned;
   };
 
   const routing: ServerRouter = {
-    resolve: (pathnameOrUrl) => verdictFor(pathnameOf(pathnameOrUrl)),
+    resolve: (pathnameOrUrl, options) =>
+      verdictFor(pathnameOf(pathnameOrUrl), options),
   };
 
   const router: ServerRouter =
@@ -965,6 +1535,11 @@ export function createRouter(
   registerDelegates(router, {
     keys: new Set(declared.flatMap((mount) => [...mount.delegates.values()])),
     responses: new Set(declared.flatMap((mount) => [...mount.responses])),
+    guarded: new Set(
+      declared
+        .filter((mount) => mount.config.setup !== undefined)
+        .map((mount) => mount.base),
+    ),
     async markedFor(pathnameOrUrl) {
       const pathname = pathnameOf(pathnameOrUrl);
 
@@ -995,15 +1570,11 @@ export function createRouter(
 
         if (subpath === null) continue;
 
-        try {
-          matchedRouteVerdict(mount, onOrigin(subpath), false);
-        } catch (error) {
-          if (error instanceof URIError) return error;
+        const decoded = decodeUrl(() =>
+          matchedRouteVerdict(mount, onOrigin(subpath), false),
+        );
 
-          throw error;
-        }
-
-        return null;
+        return 'malformed' in decoded ? decoded.malformed : null;
       }
 
       return null;

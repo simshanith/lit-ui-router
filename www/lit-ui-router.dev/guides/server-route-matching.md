@@ -1,6 +1,6 @@
 ---
 title: Server-Side Routing
-description: Serve routing verdicts at the edge with ui-router-server - the spectrum from zero server requirements to a shared router, every level live on this site
+description: Serve routing verdicts at the edge with ui-router-server — the spectrum from zero server requirements to a shared router, every level live on this site
 type: guide
 topic: server
 ---
@@ -208,15 +208,15 @@ deliberately out of scope here, not at risk.
 The package prices its capabilities as separate entry points, measured
 min+gzip by its own esbuild probe:
 
-| import                            | needs `@uirouter/core` at runtime?    | cost                                    | what it answers                                                                        |
-| --------------------------------- | ------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ui-router-server/matcher`        | no                                    | ~6.6 KiB min / ~2.9 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
-| `ui-router-server/redirects`      | no                                    | ~8.7 KiB min / ~3.6 KiB gzip            | given routes and a redirect table, where does this pathname go                         |
-| `ui-router-server` (root)         | only when a `simulate` mount resolves | ~11.5 KiB min / ~4.7 KiB gzip           | mounts in, verdict out                                                                 |
-| `ui-router-server/router/matcher` | no; a `simulate` mount throws         | ~2.0 KiB min / ~0.8 KiB gzip under root | mounts in, verdict out, in one file with no `@uirouter/core`                           |
-| `ui-router-server/simulate`       | yes (optional peer)                   | +~92 KiB min / ~27.4 KiB gzip, lazy     | what would the real router do                                                          |
-| `ui-router-server/location`       | yes (optional peer)                   | ~0.5 KiB min / ~0.3 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/url-config`     | no; it configures the router you pass | ~0.6 KiB min / ~0.4 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
+| import                                 | needs `@uirouter/core` at runtime?    | cost                                   | what it answers                                                                        |
+| -------------------------------------- | ------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ui-router-server/url-matcher`         | no                                    | ~7.2 KiB min / ~3.1 KiB gzip           | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/redirects`           | no                                    | ~12.0 KiB min / ~4.8 KiB gzip          | given routes and a redirect table, where does this pathname go                         |
+| `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~22.6 KiB min / ~8.5 KiB gzip          | mounts in, verdict out, in one file with no `@uirouter/core`                           |
+| `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy    | what would the real router do, for a `simulate` mount                                  |
+| `ui-router-server/headless`            | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core | a headless `@uirouter/core` router to drive yourself                                   |
+| `ui-router-server/location`            | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip           | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/url-config`          | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip           | one url config for the client router, the mounts, and a server render                  |
 
 <DiagramEmbed src="/diagrams/server-route-matching-package-tiers.svg">
 
@@ -232,13 +232,13 @@ core's module graph — but it **cannot carve a headless router below the
 and dropping the barrel imports sheds only empty re-export shims (~0.3 KiB).
 So the dependency-free tiers are a standalone _port_ of the matching subset
 (type-pinned to core's signatures, differential-tested against core's own
-output), while the simulate tier carries core whole — behind a dynamic import
-that bundles as a lazy chunk, so a matcher-only configuration never loads it,
-and `router/matcher` leaves that import out for a bundler that emits one file.
+output), while the simulate tier carries core whole — behind the dynamic
+import you hand `createServerRouter` as its `simulate` loader, so a config
+without the loader never bundles it, even into one file.
 That shape gives the matcher tier its contract: dependency-free, and held
 to a borrowed size discipline — AWS CloudFront Functions' 10,240-byte
 ceiling, the tightest edge-runtime budget around, which the package's
-bundle checks log the matcher against and its ~6.6 KiB minified bundle
+bundle checks log the matcher against and its ~7.2 KiB minified bundle
 still clears. A discipline, not a deployment target: a working CloudFront
 function already crowds that ceiling and grows with core fidelity, so the
 plausible path there is generating a route-specific function from the same
@@ -246,18 +246,17 @@ route data, not shipping this bundle.
 
 Picking a tier:
 
-- **`/matcher`** — you have server code already and one question: does this
+- **`/url-matcher`** — you have server code already and one question: does this
   path match, with which params. No route table, no verdicts.
 - **`/redirects`** — pattern matching plus declarative redirect evaluation
   over a route table, without mount bookkeeping.
-- **root** — the default. Mounts in, verdicts out; costs matcher-tier bytes
-  until a mount opts into simulation.
-- **`/router/matcher`** — the root entry without the simulate tier, for a
-  bundle that must be one file without `@uirouter/core`, such as a Lambda
-  zip. A `simulate` mount throws at construction.
+- **root** — the default. Mounts in, verdicts out, in one file without
+  `@uirouter/core`, such as a Lambda zip.
   [Matcher-only routers](/packages/ui-router-server#matcher-only-routers).
-- **`/simulate`** (or `strategy: 'simulate'` on a mount) — replay the URL
-  through a real headless router: redirect rules and the `otherwise`
+- **`/strategies/simulate`**, for `strategy: 'simulate'` on a mount — replay
+  the URL through a real headless router, loaded through `createServerRouter`'s
+  `simulate` option
+  ([simulate mounts](/packages/ui-router-server#simulate-mounts)): redirect rules and the `otherwise`
   projection register as real `when()`/`otherwise()` rules and a transition
   actually runs. Both strategies consume the same declaration subset and
   produce identical verdicts (the package tests assert parity), so
@@ -267,13 +266,17 @@ Picking a tier:
   ([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)).
   A simulate mount's `prewarm` count builds idle routers once core loads, so
   its first requests skip the cold build.
+- **`/headless`** — the building block the simulate strategy runs on:
+  `createHeadlessRouter(states, config)` builds core's headless router, and
+  `onceSettled(router)` waits for its transition, for a server that drives one
+  itself.
 - **`/location`** — you drive a real `@uirouter/core` router yourself, on the
   server, and want its `href()`s to be paths rather than `#` fragments, so a
   server render's links match what a
   [pushState](./location-plugins#html5-pushstate) client writes.
   `installServerLocation(router, { url, baseHref, urlConfig, html5Mode, urlPattern })`.
 - **`/url-config`** — you want the client router and the mounts to compile
-  urls alike. `applyUrlConfig(router, config)` applies a mount's `config` to
+  URLs alike. `applyUrlConfig(router, config)` applies a mount's `config` to
   any `@uirouter/core` router before its states register; it imports no
   server code, so the client bundle can take it.
 
@@ -342,8 +345,8 @@ export const redirects: RedirectRule[] = [{ pattern: /^\/?$/, to: 'welcome' }];
 // 'matcher': the tables above are pure data, so the dependency-free tier
 // suffices. Routing the client decides conditionally (mymessages' DSR
 // default, requiresAuth) is deliberately absent — the server must not pick a
-// winner. If a rule ever needs hooks or resolves, flipping a mount to
-// 'simulate' is config, not code.
+// winner. If a rule ever needs hooks or resolves, flip the mount to
+// 'simulate' and pass createServerRouter its `simulate` loader.
 const app: MountConfig = { routes, redirects, strategy: 'matcher' };
 ```
 
@@ -367,7 +370,9 @@ its `parent:`, otherwise its name minus the last dotted segment, and its
 url appends to that parent's. `contacts.contact` appends `/:contactId` to
 `contacts`'s `/contacts`, and `contacts` appends `/contacts` to the
 url-less `app` it names as its `parent:`. An unknown parent or a `parent:`
-cycle throws when the mount compiles.
+cycle throws when the mount compiles. States can also declare URLs with
+`urlPattern()` so both sides match with the platform `URLPattern` engine; see
+[URLPattern URLs](./url-pattern).
 
 The app pins every verdict the worker serves with
 [contract tests](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/test/routes.test.ts)
@@ -402,7 +407,8 @@ type Verdict =
 
 `shell.status` follows a documented precedence: absent means default shell
 handling, conditional 304s included; set — 404 from the `otherwise`
-projection today, 401/403-with-shell for a future auth tier — it wins
+projection, 400 for a url its route cannot decode, 401/403-with-shell for a
+future auth tier — it wins
 outright, with consumer obligations covered
 [below](#shell-at-404-the-otherwise-projection). `redirect.location` is the
 mount-joined target path, and `notFound.mount` distinguishes "a mount owned
@@ -428,9 +434,9 @@ routed mount with a single call: `createFetchHandler` turns the router into a
 `(Request) => Promise<Response | null>`, and the worker supplies only what the
 generic adapter can't know. The adapter owns the
 verdict → HTTP mechanics — status mapping, `mergeSearch` on redirect
-`Location`s, stripping validators and relabelling status'd shells, and the
+`Location`s, stripping validators and relabeling status'd shells, and the
 canonical `Link` header, which names the request's own path (status-less
-shells only — a 404 is not a page to index). The worker supplies the host IO (`serveShell` /
+shells only — a status'd shell is an error page, not a page to index). The worker supplies the host IO (`serveShell` /
 `serveNotFound` over `env.ASSETS`) and the site policy the adapter has no seam
 for: the level-2 exhibit bypasses the adapter entirely (it demonstrates the
 _absence_ of server routing), `shellPath` points the vanilla pushState mounts
@@ -629,6 +635,11 @@ relabel — never relabel a bare 304, which has no body (a 404 with a null
 body is malformed) and would let a probe read cache freshness for a path
 that doesn't exist — and emit no canonical `Link`.
 
+A url a route matches but cannot decode, such as `/app/contacts/100%`, gets
+the same treatment at 400: its verdict is `{ kind: 'shell', status: 400 }`
+unless the mount's `malformedUrl` names another
+([malformed urls](/packages/ui-router-server#malformed-urls)).
+
 ## A real router per request
 
 The far end of the spectrum swaps the evaluation engine while keeping the
@@ -658,8 +669,9 @@ earns its keep the day a redirect must be decided before render by hooks,
 resolves, or a `redirectTo` function; a page rendered on the server already
 reaches them after `settle`
 ([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)).
-Until then the flagships stay on the matcher tier and the switch remains one
-word of config.
+Until then the flagships stay on the matcher tier. The switch is the mount's
+`strategy` plus the `simulate` loader on `createServerRouter`, which the docs
+worker already passes for its simulate mount.
 
 ## Real 404s, per mount
 
@@ -682,7 +694,7 @@ route like `{ name: 'sheet', url: '/sheet/:num' }` accepts any segment, so
 exists. The client boots, finds nothing, and renders its in-router
 [404 state](./unmatched-urls) under a URL the server vouched for: the
 [level-2 soft 404](#the-server-support-spectrum), reintroduced by the shape
-of the app's own url. Every `:id` route ships it by default.
+of the app's own URL. Every `:id` route ships it by default.
 
 When the ids are known at build time, narrow the param to them. An inline
 `{name:regexp}` placeholder replaces the default segment pattern:
@@ -703,7 +715,7 @@ each param's pattern in its own capture group. If ids can contain regex
 metacharacters, escape each one before joining.
 
 Matching is case-sensitive by default, so with cased ids `/sheet/2a` is now
-a 404 too. When the lowercase form should reach the canonical url, add a
+a 404 too. When the lowercase form should reach the canonical URL, add a
 case-insensitive redirect rule per id:
 
 ```ts
@@ -714,7 +726,7 @@ const redirects: RedirectRule[] = ids.map((num) => ({
 ```
 
 Rules run before route matching, so `/sheet/2a` 302s to `/sheet/2A`; the
-canonical url matches its own rule too, but a redirect that lands where it
+canonical URL matches its own rule too, but a redirect that lands where it
 started is a no-op, and it stays a shell.
 
 This only works for an id set the build can enumerate, and the narrowed
@@ -730,11 +742,11 @@ other half, and the two directive forms differ there.
 [`uiSrefActive`](/reference/lit-ui-router/directives/uiSrefActive) are element parts:
 they sit on the element and write to it from the outside, which only a live
 browser does. A server renderer runs `render()` and never `update()`, so what
-it emits is an `<a>` with no `href` — and a static analyser reading the
+it emits is an `<a>` with no `href` — and a static analyzer reading the
 template sees the same thing.
 
 [`srefHref`](/reference/lit-ui-router/directives/srefHref),
-[`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent) and
+[`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent), and
 [`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass) bind from
 inside the attribute they affect, so the `href` is a real attribute in the
 template. A whole nav:
@@ -867,7 +879,7 @@ above by hand. [The Altitude Atlas](https://atlas.lit-ui-router.dev) prerenders
 every page this way, and on each render reads a `lit-ui-router-effect`
 `RouterRefController` under `withRouterSync` to check it sees the settled route.
 
-**The attribute directives read the slot.** `srefHref`, `srefActiveClass` and
+**The attribute directives read the slot.** `srefHref`, `srefActiveClass`, and
 `srefAriaCurrent` have no element to seek from, so they take the router
 `withRouterSync` scoped and nothing else: a `provideRouter` on the render root
 serves elements, not attribute parts. A nav rendered inside `withRouterSync`
@@ -897,7 +909,7 @@ hand it to both the mount and
 [`applyUrlConfig`](/reference/ui-router-server/url-config/functions/applyUrlConfig)
 on the client router, which throws if a state's url already compiled. A
 static host that serves `<subpath>/index.html` by redirecting onto the
-slashed url makes that relaxation mandatory — see
+slashed URL makes that relaxation mandatory — see
 [static hosts add a trailing slash](/packages/lit-ui-router-ssr#static-hosts-add-a-trailing-slash).
 
 **The 404 UX is asymmetric — by design.** With the flagship pattern,

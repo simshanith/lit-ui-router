@@ -16,6 +16,7 @@ const ROUTE_KEYS = [
   'redirectStatusCode',
   'delegate',
   'response',
+  'data',
 ] as const satisfies readonly (keyof RouteDeclaration)[];
 
 /** The routes {@link routesFromStates} returns: each state narrowed to its {@link RouteDeclaration} fields. */
@@ -44,7 +45,7 @@ const toRoute = (state: RouteDeclaration): RouteDeclaration => {
 
   if (state.redirectTo !== undefined && !isDataRedirect(state.redirectTo))
     throw new Error(
-      `State '${state.name}': only a state name or { state, params } redirectTo can be served; a function or TargetState needs the client`,
+      `State '${state.name}': only a state name or { state, params } redirectTo can be served; a function or TargetState needs the client, or a setup hook on a 'simulate' mount`,
     );
 
   const route: RouteDeclaration = { name: state.name };
@@ -58,12 +59,15 @@ const toRoute = (state: RouteDeclaration): RouteDeclaration => {
 /**
  * A mount's routes from the app's data-only state declarations: each state's
  * {@link RouteDeclaration} fields (`name`, `parent`, `url`, `abstract`, `params`,
- * `redirectTo`, `redirectStatusCode`, `delegate`, `response`), with every
- * other field (`data`, `component`, `resolve`, ...) dropped. Literal names
+ * `redirectTo`, `redirectStatusCode`, `delegate`, `response`, `data`), with
+ * every other field (`component`, `resolve`, ...) dropped. Literal names
  * and markers carry through, so an `as const` module still types the router.
+ * `data` rides along for a 'simulate' mount's
+ * {@link index!MountConfig.setup | setup} hooks, whose criteria read it.
  *
  * Throws for a state whose routing a mount would get wrong: a nameless
- * state, or a function or `TargetState` `redirectTo`. `otherwise` and url
+ * state, or a function or `TargetState` `redirectTo`, which needs the client
+ * or a `setup` hook on a 'simulate' mount. `otherwise` and url
  * config stay on the mount; hand the same
  * {@link url-config!RouterUrlConfig | url config} to `applyUrlConfig` on the
  * client.

@@ -18,7 +18,14 @@ const INDEXES = [
 ] as const;
 
 const routers = INDEXES.map(
-  ([label, table]) => [label, createServerRouter({ mounts: table })] as const,
+  ([label, table]) =>
+    [
+      label,
+      createServerRouter({
+        mounts: table,
+        simulate: () => import('ui-router-server/strategies/simulate'),
+      }),
+    ] as const,
 );
 
 const [[, linear], [, trie]] = routers;

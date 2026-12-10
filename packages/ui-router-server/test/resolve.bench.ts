@@ -4,10 +4,10 @@ import { join } from 'node:path';
 import { benchBudget, benchReport } from '@tools/shared/bench-report.ts';
 import { Bench } from 'tinybench';
 
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { stubDev } from './import-meta-env.ts';
 import { config, hitPaths, MISS, REDIRECTS, SIZES } from './route-tables.ts';
+import { createServerRouter } from './server-router.ts';
 
 // Times what dist/*.js runs: construction diagnostics fire in development only.
 stubDev(false);

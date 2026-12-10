@@ -41,7 +41,16 @@ describe('faceted-index pure logic', () => {
     const render = activeEx.find((f) => f.key === 'render');
 
     assert.ok(render);
-    assert.deepEqual(render.values, ['client', 'prerender']);
+    assert.deepEqual(render.values, ['client', 'prerender', 'server']);
+
+    // Without its one example, `server` has no entry and drops.
+    const withoutServer = activeFacetsOf(
+      examples.facets,
+      examples.entries.filter(({ id }) => id !== 'urlpattern-shared-routes'),
+    ).find((f) => f.key === 'render');
+
+    assert.ok(withoutServer);
+    assert.deepEqual(withoutServer.values, ['client', 'prerender']);
 
     assert.equal(
       activePkg.find((f) => f.key === 'subject'),
@@ -75,7 +84,7 @@ describe('faceted-index pure logic', () => {
 
     assert.equal(counts.all, EXAMPLE_NAMES.length);
     assert.deepEqual(counts.values, [
-      { value: 'none', count: 12 },
+      { value: 'none', count: 13 },
       { value: 'mobx', count: 1 },
       { value: 'signals', count: 2 },
       { value: 'effect', count: 1 },

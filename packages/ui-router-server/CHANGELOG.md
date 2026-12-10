@@ -2,6 +2,76 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.14.0 (2026-12-10)
+
+<!-- notes-through: 8ee558d07da6fcc03af6088e81617969f396c726 -->
+
+### Features
+
+* **ui-router-server:** read search params and the hash in url-matcher's exec ([#2671](https://github.com/simshanith/lit-ui-router/issues/2671)) ([81c60b0](https://github.com/simshanith/lit-ui-router/commit/81c60b009500c74579bd18533bcbdb0201cf4843)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+* **ui-router-server:** run setup hooks on simulate mounts, with request locals and a denied shell ([#2666](https://github.com/simshanith/lit-ui-router/issues/2666)) ([c381f3d](https://github.com/simshanith/lit-ui-router/commit/c381f3d66de5ea40a75e1eb657e87d0a5918ae52))
+* **ui-router-server:** serve the shell at 400 for a url its route cannot decode ([#2662](https://github.com/simshanith/lit-ui-router/issues/2662)) ([7a35504](https://github.com/simshanith/lit-ui-router/commit/7a3550409ff3914afec00a738f2e38b3c675e876))
+
+### Bug Fixes
+
+* **ui-router-server:** join an array path param value with dashes, as core's format does ([#2681](https://github.com/simshanith/lit-ui-router/issues/2681)) ([9282884](https://github.com/simshanith/lit-ui-router/commit/9282884977c0928451edf929cd9b025b35a669e1))
+* **ui-router-server:** keep a request fragment out of the Connect redirect search ([#2661](https://github.com/simshanith/lit-ui-router/issues/2661)) ([f8503e6](https://github.com/simshanith/lit-ui-router/commit/f8503e66d1691c2275ab2f9a3ae9884e9591c782)), references [#2091](https://github.com/simshanith/lit-ui-router/issues/2091)
+* **ui-router-server:** keep inherit and dynamic on array-wrapped param types ([#2669](https://github.com/simshanith/lit-ui-router/issues/2669)) ([90c88e3](https://github.com/simshanith/lit-ui-router/commit/90c88e3ec236a650d9045c0692a6be51cc1037fc))
+
+<details>
+<summary>Also touched this package (3)</summary>
+
+* **ui-router-server:** add internal Rejection, TargetState and hook registry for modular runtime ([#2657](https://github.com/simshanith/lit-ui-router/pull/2657))
+* **ui-router-server:** add the internal async Transition pipeline for the modular runtime ([#2664](https://github.com/simshanith/lit-ui-router/pull/2664))
+* **ui-router-server:** add the internal StateService, plugins, memory location and url rules for the modular runtime ([#2672](https://github.com/simshanith/lit-ui-router/pull/2672))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.14.0/) · [Diff from 0.13.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.13.0...0.14.0/)
+
+## 0.13.0 (2026-12-09)
+
+<!-- notes-through: 00d9e6f0c69ea60b9a70a262f1004b926a4a1328 -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-server:** createServerRouter (and prerender) need a `simulate` loader,
+  `() => import('ui-router-server/strategies/simulate')`, for any 'simulate'
+  mount, and the ui-router-server/router/matcher subpath is removed; import
+  createServerRouter from ui-router-server instead.
+* **ui-router-server:** the ui-router-server/matcher subpath is now
+  ui-router-server/url-matcher and ui-router-server/simulate is now
+  ui-router-server/headless; the old subpaths are removed.
+
+### Features
+
+* **ui-router-server:** allow custom and overridden param types in route compilation ([#2649](https://github.com/simshanith/lit-ui-router/issues/2649)) ([8d67285](https://github.com/simshanith/lit-ui-router/commit/8d672857ed55ba210ea87fc95c6d55522dddeb8b))
+* **ui-router-server:** export matcher-only urlPatternMatcherCompiler without client plugin ([#2647](https://github.com/simshanith/lit-ui-router/issues/2647)) ([bb8d30d](https://github.com/simshanith/lit-ui-router/commit/bb8d30d933172060f00d863ccb037d1474153e85))
+* **ui-router-server:** inject simulate strategy and remove ./router/matcher ([#2642](https://github.com/simshanith/lit-ui-router/issues/2642)), closes [#2629](https://github.com/simshanith/lit-ui-router/issues/2629)
+* **ui-router-server:** rename ./matcher to ./url-matcher and ./simulate to ./headless ([#2640](https://github.com/simshanith/lit-ui-router/issues/2640)), closes [#2485](https://github.com/simshanith/lit-ui-router/issues/2485)
+* **ui-router-server:** type redirect and otherwise targets from as const routes ([#2645](https://github.com/simshanith/lit-ui-router/issues/2645)) ([130ed64](https://github.com/simshanith/lit-ui-router/commit/130ed6422bca92a7c25c15bcefa2b6e6e58dd603))
+
+### Bug Fixes
+
+* **ui-router-server:** honor a param declaration's raw setting when formatting ([#2638](https://github.com/simshanith/lit-ui-router/issues/2638)) ([f220f79](https://github.com/simshanith/lit-ui-router/commit/f220f798c12c7b05c626ea1dc3d80a4a3ede3717))
+* **ui-router-server:** match core query array formatting and array defaults ([#2646](https://github.com/simshanith/lit-ui-router/issues/2646)) ([62ea337](https://github.com/simshanith/lit-ui-router/commit/62ea337251a1a30751f33585c307bfe28e0ce8c4))
+* **ui-router-server:** scope settle() to the transition it started ([#2639](https://github.com/simshanith/lit-ui-router/issues/2639)) ([c959b65](https://github.com/simshanith/lit-ui-router/commit/c959b65584aaaf1cee1ca5047730e8bb68432b4a)), closes [#2518](https://github.com/simshanith/lit-ui-router/issues/2518)
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+<details>
+<summary>Also touched this package (3)</summary>
+
+* **ui-router-server:** add internal mutable StateRegistry for modular runtime ([#2648](https://github.com/simshanith/lit-ui-router/pull/2648))
+* **examples:** add a shared urlPattern() route table example ([#2617](https://github.com/simshanith/lit-ui-router/pull/2617))
+* **www:** add a urlPattern() guide ([#2612](https://github.com/simshanith/lit-ui-router/pull/2612))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.13.0/) · [Diff from 0.12.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.12.0...0.13.0/)
+
 ## 0.12.0 (2026-12-06)
 
 <!-- notes-through: 05e64b6bdfe4a4fe79e4350ea3c202abe3ffc53f -->

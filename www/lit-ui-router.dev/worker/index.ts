@@ -15,7 +15,10 @@ import { isSnapshotPath, serveSnapshot } from './snapshot.ts';
 // All routing intelligence lives in ui-router-server; the ./fetch adapter
 // turns a verdict into an HTTP Response. Module scope: the mount tables
 // compile once per isolate.
-const router = createServerRouter({ mounts });
+const router = createServerRouter({
+  mounts,
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
 
 // Mount-agnostic shell: ONE vanilla build serves every vanilla pushState mount.
 // The shell derives its <base href> from location.pathname at boot (see

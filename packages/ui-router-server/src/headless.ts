@@ -26,12 +26,21 @@ export interface HeadlessRouterOptions {
  *
  * States with {@link url-pattern!urlPattern | urlPattern} urls need
  * `options.urlPattern`, whose plugin is applied before they register.
+ *
+ * @throws if `options.urlPattern` carries no plugin, as
+ * {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`} doesn't
  */
 export function createHeadlessRouter(
   states: readonly StateDeclaration[],
   config?: RouterUrlConfig,
   options: HeadlessRouterOptions = {},
 ): UIRouter {
+  // A JS caller can hand over urlPatternMatcherCompiler, whose type has no plugin.
+  if (options.urlPattern && !('plugin' in options.urlPattern))
+    throw new Error(
+      'createHeadlessRouter: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin',
+    );
+
   const router = new UIRouter();
   router.plugin(servicesPlugin);
   router.plugin(serverLocationPlugin);

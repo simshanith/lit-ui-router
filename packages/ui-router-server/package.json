@@ -1,6 +1,6 @@
 {
   "name": "ui-router-server",
-  "version": "0.12.0",
+  "version": "0.14.0",
   "description": "Server-side UI-Router state matching for Connect, Vite, Hono, and fetch handlers",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-server",
   "bugs": {
@@ -72,6 +72,14 @@
       "node": "./dist/development/fetch.js",
       "default": "./dist/fetch.js"
     },
+    "./headless": {
+      "types": "./dist/headless.d.ts",
+      "development": "./dist/development/headless.js",
+      "production": "./dist/headless.js",
+      "deno": "./dist/headless.js",
+      "node": "./dist/development/headless.js",
+      "default": "./dist/headless.js"
+    },
     "./hono": {
       "types": "./dist/hono.d.ts",
       "development": "./dist/development/hono.js",
@@ -87,14 +95,6 @@
       "deno": "./dist/location.js",
       "node": "./dist/development/location.js",
       "default": "./dist/location.js"
-    },
-    "./matcher": {
-      "types": "./dist/url-matcher.d.ts",
-      "development": "./dist/development/url-matcher.js",
-      "production": "./dist/url-matcher.js",
-      "deno": "./dist/url-matcher.js",
-      "node": "./dist/development/url-matcher.js",
-      "default": "./dist/url-matcher.js"
     },
     "./package.json": "./package.json",
     "./prerender": {
@@ -113,22 +113,6 @@
       "node": "./dist/development/redirects.js",
       "default": "./dist/redirects.js"
     },
-    "./router/matcher": {
-      "types": "./dist/router-matcher.d.ts",
-      "development": "./dist/development/router-matcher.js",
-      "production": "./dist/router-matcher.js",
-      "deno": "./dist/router-matcher.js",
-      "node": "./dist/development/router-matcher.js",
-      "default": "./dist/router-matcher.js"
-    },
-    "./simulate": {
-      "types": "./dist/simulate.d.ts",
-      "development": "./dist/development/simulate.js",
-      "production": "./dist/simulate.js",
-      "deno": "./dist/simulate.js",
-      "node": "./dist/development/simulate.js",
-      "default": "./dist/simulate.js"
-    },
     "./ssr": {
       "types": "./dist/ssr.d.ts",
       "development": "./dist/development/ssr.js",
@@ -145,6 +129,14 @@
       "node": "./dist/development/ssr-client.js",
       "default": "./dist/ssr-client.js"
     },
+    "./strategies/simulate": {
+      "types": "./dist/strategies-simulate.d.ts",
+      "development": "./dist/development/strategies-simulate.js",
+      "production": "./dist/strategies-simulate.js",
+      "deno": "./dist/strategies-simulate.js",
+      "node": "./dist/development/strategies-simulate.js",
+      "default": "./dist/strategies-simulate.js"
+    },
     "./url-config": {
       "types": "./dist/url-config.d.ts",
       "development": "./dist/development/url-config.js",
@@ -152,6 +144,14 @@
       "deno": "./dist/url-config.js",
       "node": "./dist/development/url-config.js",
       "default": "./dist/url-config.js"
+    },
+    "./url-matcher": {
+      "types": "./dist/url-matcher.d.ts",
+      "development": "./dist/development/url-matcher.js",
+      "production": "./dist/url-matcher.js",
+      "deno": "./dist/url-matcher.js",
+      "node": "./dist/development/url-matcher.js",
+      "default": "./dist/url-matcher.js"
     },
     "./url-pattern": {
       "types": "./dist/url-pattern.d.ts",
@@ -290,11 +290,6 @@
         "hono"
       ]
     },
-    "./matcher": {
-      "free": [
-        "@uirouter/core"
-      ]
-    },
     "./prerender": {
       "free": [
         "@uirouter/core",
@@ -308,11 +303,6 @@
       ]
     },
     "./redirects": {
-      "free": [
-        "@uirouter/core"
-      ]
-    },
-    "./router/matcher": {
       "free": [
         "@uirouter/core"
       ]
@@ -338,6 +328,11 @@
       ]
     },
     "./url-config": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-matcher": {
       "free": [
         "@uirouter/core"
       ]

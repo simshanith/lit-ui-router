@@ -8,7 +8,7 @@ type: package
 
 <p class="badges">
 <a href="https://npmx.dev/package/lit-ui-router-signals" target="_blank" class="badge"><img alt="NPM Version" src="https://img.shields.io/npm/v/lit-ui-router-signals" /></a>
-<a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-signals/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-signals@*" /></a>
+<a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-signals/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-signals@*&color=blue" /></a>
 </p>
 
 [`lit-ui-router-signals`](https://npmx.dev/package/lit-ui-router-signals)

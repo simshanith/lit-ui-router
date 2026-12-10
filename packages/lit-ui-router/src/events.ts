@@ -12,6 +12,19 @@ export const uiRouterContextEventName = 'ui-router-context';
 /** @internal */
 export const uiViewContextEventName = 'ui-view-context';
 
+/**
+ * Event name dispatched when a uiSref target state changes.
+ * @internal
+ */
+export const UI_SREF_TARGET_EVENT = 'uiSrefTarget';
+
+/**
+ * Event name dispatched when a link's part leaves the DOM, so an enclosing
+ * container drops its target at once instead of on the next transition.
+ * @internal
+ */
+export const UI_SREF_TARGET_REMOVED_EVENT = 'uiSrefTargetRemoved';
+
 interface UiRouterContextEventDetail {
   uiRouter?: UIRouterLit;
 }

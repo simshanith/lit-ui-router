@@ -4,12 +4,13 @@ import { describe, it } from 'node:test';
 import { UIRouter } from '@uirouter/core';
 import type { StateDeclaration, StateRule } from '@uirouter/core';
 
-import { createServerRouter, routesFromStates } from '../src/index.ts';
+import { routesFromStates } from '../src/index.ts';
 import type {
   ResponseState,
   RouteDeclaration,
   ServerRouterDeclarations,
 } from '../src/index.ts';
+import { createServerRouter } from './server-router.ts';
 
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
@@ -46,9 +47,9 @@ const mounted = (strategy: 'matcher' | 'simulate') =>
   });
 
 describe('routesFromStates', () => {
-  it('keeps the routing fields in order and drops the rest', () => {
+  it('keeps the routing fields and data in order and drops the rest', () => {
     assert.deepEqual(routesFromStates(states), [
-      { name: 'home', url: '/' },
+      { name: 'home', url: '/', data: { title: 'Home' } },
       { name: 'item', url: '/items/:id', params: { id: { type: 'int' } } },
       { name: 'legacy', url: '/old', redirectTo: 'home' },
       { name: 'badge', url: '/badge.svg', response: true },
@@ -71,6 +72,7 @@ describe('routesFromStates', () => {
       redirectStatusCode: 308,
       delegate: 'api',
       response: true,
+      data: { requiresAuth: true },
     } as const satisfies Required<RouteDeclaration>;
 
     assert.deepEqual(routesFromStates([route]), [route]);
@@ -148,7 +150,7 @@ describe('routesFromStates', () => {
   });
 });
 
-// Type-level: literals carry into the router; client-only fields stay out.
+// Type-level: literals and data carry into the router; client-only fields stay out.
 type Decls = ServerRouterDeclarations<ReturnType<typeof mounted>>;
 
 export const responseStates: Equal<ResponseState<Decls>, 'badge'> = true;
@@ -166,8 +168,15 @@ export const names: Equal<
   | 'notFound'
 > = true;
 
-export const dropsData: Equal<
+export const keepsData: Equal<
   'data' extends keyof ReturnType<typeof routesFromStates<typeof states>>[0]
+    ? true
+    : false,
+  true
+> = true;
+
+export const dropsClientFields: Equal<
+  'dynamic' extends keyof ReturnType<typeof routesFromStates<typeof states>>[1]
     ? true
     : false,
   false

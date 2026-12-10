@@ -1,5 +1,5 @@
-/** @module matcher */
-/* oxlint-disable anti-slop/no-unknown-parameters -- param values are core's untyped (`any`) values; this port keeps them unknown */
+/** @module url-matcher */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are core's untyped (`any`) values; this port keeps them unknown */
 // Derived from @uirouter/core (MIT, Copyright (c) 2013-2015 The AngularUI Team, Karsten Sperling) — UrlMatcher/Param/ParamTypes, https://github.com/ui-router/core
 
 /**
@@ -10,16 +10,18 @@
  * where upstream routes them through a service locator).
  *
  * In scope: pattern parsing, path/search placeholders, inline regexps, the
- * built-in `string`/`path`/`query`/`int`/`bool`/`date` types, strict and
- * case-insensitive modes, static defaults and squash policies, `exec`, and
+ * built-in `string`/`path`/`query`/`int`/`bool`/`date` types and a
+ * compiler's own `types` (custom or replacing a built-in), strict and
+ * case-insensitive modes, static defaults and squash policies, search params'
+ * `'auto'` array mode (array defaults, repeated query keys), `exec`, and
  * `format` (the inverse: params in, url out, with core's squash/encode
  * semantics). Out of scope (compile errors, never silent divergence):
  * array params (core's `array: true` mode, which a `name[]` id gets unless
  * its config sets `array`), `replace` configs, function (injected) defaults, and the
- * `json`/`hash`/`any` types — erroring beats compiling `{x:json}` into the
+ * `json`/`hash`/`any` types unless `types` registers them — erroring beats compiling `{x:json}` into the
  * literal regexp /json/, which is what an unregistered name means to the
  * parser. Search params parse but never affect path matching; `exec`
- * resolves them to their static defaults.
+ * reads them from the search values it is given, as core's does.
  *
  * The public surface is type-pinned to core's signatures via type-only
  * imports (zero runtime bytes): accidental drift fails typecheck, and each
@@ -49,7 +51,10 @@ export interface ParamType
     Readonly<Required<Pick<ParamTypeDefinition, 'pattern'>>> {
   /** The type's name — a built-in (`int`, `bool`, …) or a custom one. */
   readonly name: string;
-  /** Relaxation vs core: may return null/undefined, which format() renders as an absent value (core's built-ins do the same at runtime). */
+  /**
+   * Relaxation vs core: may return null/undefined, which format() renders as an absent value (core's built-ins do the same at runtime).
+   * A `string[]` for a path param formats dash-joined, with each element's dashes escaped and `raw` ignored, as core does.
+   */
   readonly encode?: (val: unknown) => string | string[] | null | undefined;
   /** Relaxation vs core: optional here (core's class always carries one). */
   readonly equals?: ParamTypeDefinition['equals'];
@@ -152,12 +157,16 @@ const builtinTypes = {
   }),
 } satisfies Record<string, ParamType>;
 
-const isBuiltinName = (name: string): name is keyof typeof builtinTypes =>
-  Object.hasOwn(builtinTypes, name);
+/** A name-keyed set of param types: the built-ins, plus a compiler's {@link UrlMatcherCompilerConfig.types}. */
+export type ParamTypes = Readonly<Record<string, ParamType>>;
 
-/** The built-in type a name spells, from own keys only: never an Object.prototype member. */
-const builtinType = (name: string): ParamType | undefined =>
-  isBuiltinName(name) ? builtinTypes[name] : undefined;
+/** The type a name spells, from own keys only: never an Object.prototype member. */
+const typeNamed = (types: ParamTypes, name: string): ParamType | undefined =>
+  Object.hasOwn(types, name) ? types[name] : undefined;
+
+// The positional default: 'query' for a search param, 'path' for a path param.
+const defaultType = (types: ParamTypes, isSearch: boolean): ParamType =>
+  types[isSearch ? 'query' : 'path'];
 
 // Upstream registers these, but they only mean something with url building
 // or search-value handling; rejected at compile (see the module docblock).
@@ -178,7 +187,7 @@ export interface ParamDeclaration extends Pick<
   CoreParamDeclaration,
   'value' | 'squash' | 'dynamic' | 'inherit'
 > {
-  /** Type for params not already typed inline (`{id:int}`) — a built-in name or a {@link ParamType}. */
+  /** Type for params not already typed inline (`{id:int}`) — a built-in name, a name registered in {@link UrlMatcherCompilerConfig.types | `config.types`}, or a {@link ParamType}. */
   type?: string | ParamType;
 }
 
@@ -187,7 +196,10 @@ export interface ParamDeclaration extends Pick<
 const declarationKeys = ['value', 'type', 'squash', 'array', 'dynamic'];
 
 interface FullDeclaration
-  extends ParamDeclaration, Pick<CoreParamDeclaration, 'array' | 'replace'> {}
+  extends ParamDeclaration, Pick<CoreParamDeclaration, 'array' | 'replace'> {
+  // Unvalidated input: core coerces a defined raw with !!.
+  raw?: unknown;
+}
 
 const isLonghandDeclaration = (config: unknown): config is FullDeclaration =>
   config !== null &&
@@ -197,7 +209,15 @@ const isLonghandDeclaration = (config: unknown): config is FullDeclaration =>
 const unwrapShorthand = (config: unknown): FullDeclaration =>
   isLonghandDeclaration(config) ? config : { value: config };
 
+const assertSupported = (types: ParamTypes, name: string): void => {
+  if (unsupportedTypes.has(name) && !Object.hasOwn(types, name))
+    throw new Error(
+      `Param type '${name}' is not supported by the standalone matcher`,
+    );
+};
+
 const resolveType = (
+  types: ParamTypes,
   declared: string | ParamType | undefined,
   urlType: ParamType | null,
   isSearch: boolean,
@@ -206,53 +226,59 @@ const resolveType = (
   if (declared && urlType && urlType.name !== 'string')
     throw new Error(`Param '${id}' has two type configurations.`);
 
-  if (isString(declared) && unsupportedTypes.has(declared))
-    throw new Error(
-      `Param type '${declared}' is not supported by the standalone matcher`,
-    );
+  if (isString(declared)) assertSupported(types, declared);
 
-  const declaredBuiltin = isString(declared)
-    ? builtinType(declared)
+  const declaredNamed = isString(declared)
+    ? typeNamed(types, declared)
     : undefined;
 
-  if (urlType && declaredBuiltin) return declaredBuiltin;
+  if (urlType && declaredNamed) return declaredNamed;
 
   if (urlType) return urlType;
 
-  if (!declared) return builtinTypes[isSearch ? 'query' : 'path'];
+  if (!declared) return defaultType(types, isSearch);
 
   if (isParamTypeObject(declared)) return declared;
 
-  if (!declaredBuiltin)
+  if (!declaredNamed)
     throw new Error(
-      `Unknown type '${declared}' for param '${id}'; built-in types: ${Object.keys(builtinTypes).join(', ')}`,
+      `Unknown type '${declared}' for param '${id}'; known types: ${Object.keys(types).join(', ')}`,
     );
 
-  return declaredBuiltin;
+  return declaredNamed;
 };
 
-// An inline '{name:...}' body: a built-in type name, or a raw regexp that
-// adopts the positional default type's semantics.
+const withPattern = (base: ParamType, pattern: RegExp): ParamType =>
+  // SAFETY: Object.create returns any; the prototype supplies every ParamType member but pattern.
+  Object.create(base, {
+    pattern: { value: pattern, enumerable: true },
+  }) as ParamType;
+
+// An inline '{name:...}' body: a known type name, or a raw regexp that
+// inherits the positional default type (core's inherit, so a class instance keeps its methods).
 const resolveInlineType = (
+  types: ParamTypes,
   inline: string,
   isSearch: boolean,
   caseInsensitive: boolean,
 ): ParamType => {
-  if (unsupportedTypes.has(inline))
-    throw new Error(
-      `Param type '${inline}' is not supported by the standalone matcher`,
-    );
+  assertSupported(types, inline);
 
   return (
-    builtinType(inline) ?? {
-      ...builtinTypes[isSearch ? 'query' : 'path'],
-      pattern: new RegExp(inline, caseInsensitive ? 'i' : undefined),
-    }
+    typeNamed(types, inline) ??
+    withPattern(
+      defaultType(types, isSearch),
+      new RegExp(inline, caseInsensitive ? 'i' : undefined),
+    )
   );
 };
 
-/** false, true, or the placeholder string: the param's url squash policy. */
-const getSquashPolicy = (
+/**
+ * false, true, or the placeholder string: the param's url squash policy.
+ *
+ * @internal
+ */
+export const getSquashPolicy = (
   declared: unknown,
   isOptional: boolean,
   defaultPolicy: boolean | string,
@@ -275,9 +301,13 @@ export interface Replace {
   to: unknown;
 }
 
-// Empty/absent matches map to undefined for optional params (triggering the
-// default), '' otherwise; a string squash placeholder also means "absent".
-const getReplace = (
+/**
+ * Empty/absent matches map to undefined for optional params (triggering the
+ * default), '' otherwise; a string squash placeholder also means "absent".
+ *
+ * @internal
+ */
+export const getReplace = (
   isOptional: boolean,
   squash: boolean | string,
 ): Replace[] => {
@@ -299,6 +329,8 @@ export interface CompiledParam {
   readonly id: string;
   /** The {@link ParamType} that decodes, encodes and validates its values. */
   readonly type: ParamType;
+  /** Whether format writes the value unencoded: the declaration's `raw`, else the type's (core's Param.raw); absent reads the type's. */
+  readonly raw?: boolean;
   /** Whether the placeholder came from the pattern's search part (`?flag`). */
   readonly isSearch: boolean;
   /** Whether the param may be absent — it has a static default, or it is a search param. */
@@ -311,8 +343,69 @@ export interface CompiledParam {
   readonly defaultValue: unknown;
 }
 
-// Search params in core's 'auto' array mode; kept off the public CompiledParam shape.
-const autoArrayParams = new WeakSet<CompiledParam>();
+// Core's ParamType.$normalize: a value the type accepts as-is, else its decoding.
+const scalarNormalize = (type: ParamType, val: unknown): unknown =>
+  // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
+  type.is(val) ? val : type.decode(val as string);
+
+// Array wrappers' own $normalize, per element as core's; kept off the public ParamType shape.
+const arrayNormalizers = new WeakMap<ParamType, (val: unknown) => unknown>();
+
+const normalize = (type: ParamType, val: unknown): unknown => {
+  const arrayNormalize = arrayNormalizers.get(type);
+
+  return arrayNormalize ? arrayNormalize(val) : scalarNormalize(type, val);
+};
+
+const arrayWrap = (val: unknown): unknown[] =>
+  Array.isArray(val) ? val : val === undefined ? [] : [val];
+
+// 'auto' mode: no values read as absent, one as a scalar, several as an array.
+const autoUnwrap = (vals: unknown[]): unknown =>
+  vals.length > 1 ? vals : vals[0];
+
+// Core's arrayHandler: an empty array passes through, anything else maps per element.
+const eachValue =
+  (fn: (val: unknown) => unknown) =>
+  (val: unknown): unknown =>
+    Array.isArray(val) && val.length === 0
+      ? val
+      : autoUnwrap(arrayWrap(val).map(fn));
+
+/** A search param's type in core's 'auto' array mode (core's ArrayType). */
+const autoArrayType = (type: ParamType): ParamType => {
+  // SAFETY: a router's types may carry core's transition flags; the matcher never reads them.
+  const { inherit, dynamic } = type as { inherit?: boolean; dynamic?: boolean };
+
+  const wrapped = freeze<ParamType>({
+    // Core's ArrayType keeps the flags for the router's params.
+    ...{ inherit, dynamic },
+    name: type.name,
+    pattern: type.pattern,
+    raw: type.raw,
+    is: (val: unknown) => arrayWrap(val).every((item) => type.is(item)),
+    // SAFETY: core's wrapper hands each element to the scalar decode as-is.
+    decode: eachValue((val) => type.decode(val as string)),
+    // SAFETY: core's encode returns the scalar encodings, unwrapped.
+    encode: eachValue((val) => typeEncode(type, val)) as ParamType['encode'],
+    equals: (a: unknown, b: unknown) => {
+      const left = arrayWrap(a);
+      const right = arrayWrap(b);
+
+      return (
+        left.length === right.length &&
+        left.every((item, index) => typeEquals(type, item, right[index]))
+      );
+    },
+  });
+
+  arrayNormalizers.set(
+    wrapped,
+    eachValue((val) => scalarNormalize(type, val)),
+  );
+
+  return wrapped;
+};
 
 /**
  * Compiles one param of `pattern` from its declaration in `config.params`.
@@ -357,9 +450,20 @@ export const compileParam = (
     config.defaultSquashPolicy,
   );
 
+  const scalarType = resolveType(
+    config.types,
+    declared.type,
+    urlType,
+    isSearch,
+    id,
+  );
+
+  const type = arrayMode === 'auto' ? autoArrayType(scalarType) : scalarType;
+
   const param = freeze<CompiledParam>({
     id,
-    type: resolveType(declared.type, urlType, isSearch, id),
+    type,
+    raw: declared.raw === undefined ? !!scalarType.raw : !!declared.raw,
     isSearch,
     isOptional,
     squash,
@@ -367,14 +471,15 @@ export const compileParam = (
     defaultValue: declared.value,
   });
 
-  if (arrayMode === 'auto') autoArrayParams.add(param);
-
   return param;
 };
 
-/** The typed value for a decoded input, or the static default when absent (core's Param.value). */
-// oxlint-disable-next-line anti-slop/no-unknown-returns -- a param value, which core types any
-const paramValue = (param: CompiledParam, input: unknown): unknown => {
+/**
+ * The typed value for a decoded input, or the static default when absent (core's Param.value).
+ *
+ * @internal
+ */
+export const paramValue = (param: CompiledParam, input: unknown): unknown => {
   for (const { from, to } of param.replace) {
     if (from === input) {
       input = to;
@@ -395,24 +500,14 @@ const paramValue = (param: CompiledParam, input: unknown): unknown => {
     return value;
   }
 
-  // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
-  return param.type.is(input) ? input : param.type.decode(input as string);
+  return normalize(param.type, input);
 };
 
 /** True when the typed value equals the param's default (core's Param.isDefaultValue). */
 const paramIsDefault = (param: CompiledParam, input: unknown): boolean => {
   if (!param.isOptional) return false;
-  const defaultValue = paramValue(param, undefined);
 
-  // Auto-array params compare an absent value as the empty array upstream:
-  // equal only to another absent value.
-  if (
-    autoArrayParams.has(param) &&
-    (defaultValue === undefined || input === undefined)
-  )
-    return defaultValue === undefined && input === undefined;
-
-  return typeEquals(param.type, defaultValue, input);
+  return typeEquals(param.type, paramValue(param, undefined), input);
 };
 
 /**
@@ -427,10 +522,7 @@ export const paramValidates = (
   // No value, but the param is optional.
   if ((input === undefined || input === null) && param.isOptional) return true;
 
-  // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
-  const normalized: unknown = param.type.is(input)
-    ? input
-    : param.type.decode(input as string);
+  const normalized = normalize(param.type, input);
 
   if (!param.type.is(normalized)) return false;
   // Of the right type, but its encoded form escapes the type's pattern.
@@ -483,7 +575,37 @@ export interface UrlMatcherCompileOptions<M = undefined> extends Pick<
 export interface UrlMatcherCompilerConfig
   extends
     Omit<RouterUrlConfig, 'trailingSlash'>,
-    Pick<UrlMatcherCompileConfig, 'decodeParams'> {}
+    Pick<UrlMatcherCompileConfig, 'decodeParams'> {
+  /**
+   * Param types by name, beside the built-ins: a custom type for `{id:name}`
+   * and `type: 'name'`, or a built-in name to replace that type, as core's
+   * `urlService.config.type()` registers one and a client router may patch
+   * one. Replacing `path` or `query` changes every untyped param in that
+   * position and every inline regexp's base type. Each type's `name` must be
+   * its key. Register the same types on the client router.
+   *
+   * @example
+   * ```ts
+   * import type { UrlMatcherCompilerConfig } from 'ui-router-server/url-matcher';
+   *
+   * // @uirouter/angularjs's path type: '/' as ~2F, '~' as ~~
+   * export const config = {
+   *   types: {
+   *     path: {
+   *       name: 'path',
+   *       pattern: new RegExp('[^/]*'),
+   *       is: (value: unknown) => typeof value === 'string',
+   *       encode: (value: unknown) =>
+   *         String(value).replace(/~|\//g, (m) => (m === '~' ? '~~' : '~2F')),
+   *       decode: (value: string) =>
+   *         value.replace(/~~|~2F/g, (m) => (m === '~~' ? '~' : '/')),
+   *     },
+   *   },
+   * } satisfies UrlMatcherCompilerConfig;
+   * ```
+   */
+  types?: ParamTypes;
+}
 
 /**
  * A compiler config with its defaults applied, plus one pattern's params.
@@ -513,7 +635,7 @@ export interface CompiledMatcher<M = undefined> {
   readonly segments: readonly string[];
   /** The path placeholders, in pattern order — what {@link exec} reads out of the regexp captures. */
   readonly pathParams: readonly CompiledParam[];
-  /** The search placeholders; they never affect path matching, and {@link exec} resolves them to their defaults. */
+  /** The search placeholders; they never affect path matching, and {@link exec} reads them from its search values. */
   readonly searchParams: readonly CompiledParam[];
   /** Whether {@link exec} percent-decodes captured values (the factory's decodeParams). */
   readonly decodeParams: boolean;
@@ -562,7 +684,12 @@ const compileMatcher = <M>(
       );
 
     const urlType = inline
-      ? resolveInlineType(inline, isSearch, config.caseInsensitive)
+      ? resolveInlineType(
+          config.types,
+          inline,
+          isSearch,
+          config.caseInsensitive,
+        )
       : null;
 
     return compileParam(id, urlType, isSearch, config, pattern);
@@ -681,15 +808,26 @@ export function compareParts(a: MatcherParts, b: MatcherParts): number {
 }
 
 /**
- * Tests a url path against a compiled matcher.
+ * Tests a url against a compiled matcher, as core's `UrlMatcher.exec`.
  *
- * Returns the captured parameter values when the path matches the pattern,
- * or null when it does not. Search params always appear in the result,
- * resolved to their static defaults (undefined when none is declared).
+ * Returns the parameter values when the path matches the pattern, or null
+ * when it does not. Each search param reads its value from `search`, keyed
+ * by its id (a repeated query key as an array), and falls back to its
+ * static default (undefined when none is declared). A non-empty `hash`
+ * appears as `values['#']`.
+ *
+ * @param matcher - the compiled pattern
+ * @param path - the url's path, without its query or fragment
+ * @param search - the query's values by key, not yet percent-decoded, read by
+ *   own key: an inherited key (a prototype getter included) or one only a
+ *   Proxy's `get` trap answers reads as absent, unlike core
+ * @param hash - the fragment, without its `#`
  */
 export function exec(
   matcher: CompiledMatcher<unknown>,
   path: string,
+  search: RawParams = {},
+  hash?: string,
 ): RawParams | null {
   const match = matcher.regexp.exec(path);
 
@@ -699,43 +837,67 @@ export function exec(
   if (match.length - 1 !== matcher.pathParams.length)
     throw new Error(`Unbalanced capture group in route '${matcher.pattern}'`);
 
-  return decodeCaptures(matcher, match.slice(1));
+  return decodeCaptures(matcher, match.slice(1), search, hash);
 }
 
+// Core's _getDecodedParamValue: replaced, percent-decoded per element, typed, then defaulted.
+const decodeValue = (
+  decodeParams: boolean,
+  param: CompiledParam,
+  input: unknown,
+): unknown => {
+  let value = input;
+
+  for (const { from, to } of param.replace) {
+    if (from === value) value = to;
+  }
+
+  if (value !== undefined) {
+    // SAFETY: as core, a defined value is the url's string, or an array of them for a repeated key.
+    const decode = (each: unknown) => decodeURIComponent(each as string);
+
+    if (decodeParams && !param.type.raw)
+      value = Array.isArray(value) ? value.map(decode) : decode(value);
+
+    // SAFETY: as above.
+    value = param.type.decode(value as string);
+  }
+
+  return paramValue(param, value);
+};
+
 /**
- * {@link exec}'s values from the captured path strings, in path-param order:
- * replaced, percent-decoded, typed and defaulted; search params defaulted.
+ * {@link exec}'s values from the captured path strings, in path-param order,
+ * then the search params' from `search`: each replaced, percent-decoded,
+ * typed and defaulted.
  *
  * @internal
  */
 export function decodeCaptures(
   matcher: MatcherParts & Pick<CompiledMatcher<unknown>, 'decodeParams'>,
   captures: readonly (string | undefined)[],
+  search: RawParams = {},
+  hash?: string,
 ): RawParams {
   const values: RawParams = {};
   matcher.pathParams.forEach((param, index) => {
-    let value: unknown = captures[index];
-
-    for (const { from, to } of param.replace) {
-      if (from === value) value = to;
-    }
-
-    if (value !== undefined) {
-      // SAFETY: every replace entry maps to undefined, so a defined value is the captured string.
-      const raw =
-        matcher.decodeParams && !param.type.raw
-          ? decodeURIComponent(value as string)
-          : (value as string);
-
-      value = param.type.decode(raw);
-    }
-
-    values[param.id] = paramValue(param, value);
+    values[param.id] = decodeValue(
+      matcher.decodeParams,
+      param,
+      captures[index],
+    );
   });
 
   for (const param of matcher.searchParams) {
-    values[param.id] = paramValue(param, undefined);
+    // Own keys only: an absent key must not read Object.prototype.
+    const value: unknown = Object.hasOwn(search, param.id)
+      ? search[param.id]
+      : undefined;
+
+    values[param.id] = decodeValue(matcher.decodeParams, param, value);
   }
+
+  if (hash) values['#'] = hash;
 
   return values;
 }
@@ -789,13 +951,7 @@ export function formatParts(
     const isDefaultValue = paramIsDefault(param, value);
     // Squashing only ever applies to a param sitting at its default.
     const squash = isDefaultValue ? param.squash : false;
-
-    // Auto-array wrapping again: an absent value encodes to undefined (the
-    // empty array unwraps), skipping the scalar encoder.
-    const encoded =
-      autoArrayParams.has(param) && value === undefined
-        ? undefined
-        : typeEncode(param.type, value);
+    const encoded = typeEncode(param.type, value);
 
     return { param, isValid, isDefaultValue, squash, encoded };
   };
@@ -826,10 +982,18 @@ export function formatParts(
     }
 
     if (encoded === null || encoded === undefined) return;
-    // SAFETY: as core, encodeURIComponent stringifies whatever the type encoded.
-    result += param.type.raw
-      ? String(encoded)
-      : encodeURIComponent(encoded as string);
+
+    // As core's encodeDashes: each value encoded, its dashes escaped, joined by dashes.
+    if (Array.isArray(encoded)) {
+      result += encoded
+        .map((each) => encodeURIComponent(each).replace(/-/g, '%5C%2D'))
+        .join('-');
+
+      return;
+    }
+
+    result +=
+      (param.raw ?? param.type.raw) ? encoded : encodeURIComponent(encoded);
   });
 
   const query = search
@@ -847,7 +1011,7 @@ export function formatParts(
       return vals
         .map(
           (val) =>
-            `${param.id}=${param.type.raw ? val : encodeURIComponent(val)}`,
+            `${param.id}=${(param.raw ?? param.type.raw) ? val : encodeURIComponent(val)}`,
         )
         .join('&');
     })
@@ -877,6 +1041,15 @@ export function resolveCompilerConfig(
     defaultSquashPolicy = false,
   } = config;
 
+  for (const [name, type] of Object.entries(config.types ?? {})) {
+    if (type.name !== name)
+      throw new Error(
+        `Param type '${name}' is registered with name '${type.name}'; a type's name must be its key`,
+      );
+  }
+
+  const types = { ...builtinTypes, ...config.types };
+
   // Same validation and message as ui-router's UrlConfig.defaultSquashPolicy().
   if (
     defaultSquashPolicy !== true &&
@@ -887,7 +1060,7 @@ export function resolveCompilerConfig(
       `Invalid squash policy: ${String(defaultSquashPolicy)}. Valid policies: false, true, arbitrary-string`,
     );
 
-  return { strict, caseInsensitive, decodeParams, defaultSquashPolicy };
+  return { strict, caseInsensitive, decodeParams, defaultSquashPolicy, types };
 }
 
 /**
@@ -902,7 +1075,7 @@ export function urlMatcherFactory(config: UrlMatcherCompilerConfig = {}): {
     options?: UrlMatcherCompileOptions<M>,
   ) => CompiledMatcher<M>;
 } {
-  const { strict, caseInsensitive, decodeParams, defaultSquashPolicy } =
+  const { strict, caseInsensitive, decodeParams, defaultSquashPolicy, types } =
     resolveCompilerConfig(config);
 
   // oxlint-disable-next-line anti-slop/no-known-value-widening -- published return shape; naming it would add a matcher export
@@ -918,6 +1091,7 @@ export function urlMatcherFactory(config: UrlMatcherCompilerConfig = {}): {
           caseInsensitive: options.caseInsensitive ?? caseInsensitive,
           decodeParams,
           defaultSquashPolicy,
+          types,
           params: options.params ?? {},
         },
         // SAFETY: omitted meta is the declared default: `compile(p)` → M = undefined.

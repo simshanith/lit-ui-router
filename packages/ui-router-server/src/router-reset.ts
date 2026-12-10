@@ -1,4 +1,3 @@
-// Type-only core import: the root entry reaches this through router-pool.ts, and matcher-only configs must never load @uirouter/core.
 import type { UIRouter } from '@uirouter/core';
 
 /**

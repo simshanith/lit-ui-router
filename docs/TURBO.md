@@ -123,7 +123,7 @@ Exceptions: `www/lit-ui-router.dev/reference/*/**` (generated VitePress content,
 **Graph notes:**
 
 - `ci:pull_request` is what every PR and branch push runs; `ci` is its back-compat alias. `ci:main` runs on main pushes only, adding the main-only guards.
-- `test:engines` is the Firefox + WebKit full-suite vitest pass (lit-ui-router, navigation-location-plugin); PR chromium correctness rides `test:coverage`.
+- `test:engines` is the Firefox + WebKit full-suite vitest pass (every package with a vitest browser project); PR chromium correctness rides `test:coverage`.
 - `@tools/dts-backtest#test:matrix` runs the full TS version matrix; PRs run only the current-TS `test` leg.
 - `build` composes the two own-package passes: `build:js` (JS) and `build:types` (d.ts, self-chaining via `^build:types`).
 - `check:bundle` holds the bundle invariants (size budgets, deps-none probes); `codecov:bundle` uploads bundle analysis, uncached. `@www/lit-ui-router.dev` has none: its build logs the search index's size and warns on any other client chunk over 500 kB, without failing.
@@ -312,7 +312,7 @@ TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }
 | `test:vite7-compat`, `typecheck:vite7`               | `ci:pull_request` — the node suites and the vite seam types against the vite-7 alias (ui-router-server only), redirected by a resolve hook; `typecheck:vite7` is likewise a leaf of `typecheck` |
 | `format:check`                                       | `ci:pull_request`                                                                                                                                                                               |
 | `check:bundle`, `codecov:bundle`                     | `ci:pull_request`                                                                                                                                                                               |
-| `test:engines`                                       | `ci:main` only — Firefox + WebKit vitest pass (lit-ui-router, navigation-location-plugin)                                                                                                       |
+| `test:engines`                                       | `ci:main` only — Firefox + WebKit vitest pass (every package with a vitest browser project)                                                                                                     |
 | `@tools/release#check:pack`                          | `ci:main` only                                                                                                                                                                                  |
 | `@tools/dts-backtest#test:matrix`                    | `ci:main` only; PRs run the current-TS `#test` leg                                                                                                                                              |
 | `@www/lit-ui-router.dev#check:embeds`                | Neither ci graph — manual and uncached: measures the examples' embed heights (host-dependent font metrics)                                                                                      |

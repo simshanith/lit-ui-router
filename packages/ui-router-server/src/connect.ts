@@ -26,12 +26,15 @@ import {
   baseFor,
   canonicalLink,
   checkUndeclaredBase,
+  searchOf,
   stripBase,
   withBase,
 } from './base-path.ts';
 import { registeredDelegates } from './delegate-registry.ts';
+import type { Locals } from './locals.ts';
 import { mergeSearch } from './server-router.ts';
 import type { ServerRouter, Verdict } from './server-router.ts';
+import { mergeVary, variesWith } from './vary-header.ts';
 
 type ShellVerdict = Extract<Verdict, { kind: 'shell' }>;
 
@@ -55,6 +58,8 @@ export interface ConnectResponse {
   writeHead(statusCode: number, ...rest: unknown[]): void;
   /** Sets one response header (the canonical `Link` on a shell verdict). */
   setHeader(name: string, value: string): void;
+  /** Reads a header an earlier layer set, so the `vary` option merges into its `Vary`. */
+  getHeader?(name: string): string | number | readonly string[] | undefined;
   /** Ends the response, optionally with a body. */
   end(body?: string): void;
 }
@@ -147,6 +152,25 @@ export interface ConnectAdapterOptions {
    * router's response verdict fails the request through `next(error)`.
    */
   responses?: 'next';
+  /**
+   * The request's `Locals` for a 'simulate' mount's `setup` hooks, read with
+   * `locals(transition)` from `ui-router-server`. It runs for handled
+   * requests only, and only for a mount with `setup`; a throw or rejection
+   * fails the request through `next(error)`. The verdict now varies with
+   * what it reads, so name the headers it reads in `vary`, or set
+   * `Cache-Control: private` on those answers.
+   */
+  locals?: (req: ConnectRequest) => Locals | Promise<Locals>;
+  /**
+   * Request headers `locals` reads, such as `['Cookie']`, merged into `Vary`
+   * on every redirect, shell, denied shell and not-found answer of a mount
+   * with `setup`, a `Vary` the downstream layer sets included, without
+   * repeating a name. Mounts without `setup` answer the same for every
+   * request and are left alone; delegates and response states pass
+   * downstream untouched. A router `createServerRouter` didn't build can't
+   * show its mounts' `setup`, so every answer of its mounts gets it.
+   */
+  vary?: readonly string[];
 }
 
 const isHeaderString = (
@@ -196,6 +220,56 @@ const setCanonical = (res: ConnectResponse, canonical: string): void => {
   setHeader('Link', canonical);
 };
 
+// Node's setHeader and writeHead replace: a Vary an earlier or downstream layer sets merges with the adapter's names.
+const addVary = (res: ConnectResponse, vary: readonly string[]): void => {
+  const setHeader = res.setHeader.bind(res);
+  const writeHead = res.writeHead.bind(res);
+
+  // A later write keeps what res already holds: the earlier layer's names, the adapter's, and its own.
+  const kept = (value: string | readonly string[]): string =>
+    mergeVary([res.getHeader?.('Vary') ?? [], value].flat().map(String), vary);
+
+  res.setHeader = (name, value) =>
+    setHeader(name, name.toLowerCase() === 'vary' ? kept(value) : value);
+  res.writeHead = (status: number, ...rest: unknown[]) =>
+    writeHead(
+      status,
+      ...rest.map((arg) => {
+        // Node's raw form: each name at an even offset, its value after it; the names merge into the first Vary pair only.
+        if (Array.isArray(arg)) {
+          const raw: unknown[] = arg;
+
+          const first = raw.findIndex(
+            (name, index) =>
+              index % 2 === 0 && String(name).toLowerCase() === 'vary',
+          );
+
+          return raw.map((value, index) =>
+            index === first + 1 && first !== -1
+              ? // SAFETY: Node's raw form gives each name's value as a string.
+                kept(value as string)
+              : value,
+          );
+        }
+
+        // SAFETY: Object(arg) === arg holds for any non-primitive, from any realm.
+        return Object(arg) === arg
+          ? Object.fromEntries(
+              Object.entries(arg as object).map(([name, value]) => [
+                name,
+                // SAFETY: a header value Node takes is a string or a list of strings.
+                name.toLowerCase() === 'vary'
+                  ? kept(value as string | string[])
+                  : value,
+              ]),
+            )
+          : arg;
+      }),
+    );
+
+  setHeader('Vary', kept([]));
+};
+
 const defaultServeNotFound = (
   mount: string,
   req: ConnectRequest,
@@ -232,9 +306,10 @@ const unservedResponse = (state: string): Error =>
  * - `shell` → `Link: <path>; rel="canonical"`, the request's own path with
  *   the base on and the query dropped (each route path is its own page,
  *   prerendered or not), then {@link ConnectAdapterOptions.serveShell | serveShell}.
- * - `shell` with status (the otherwise projection) → validators stripped,
- *   downstream status relabeled, no canonical Link (a 404 is not a page to
- *   index), then {@link ConnectAdapterOptions.serveShell | serveShell}.
+ * - `shell` with status (the otherwise projection's 404, a malformed url's
+ *   400) → validators stripped, downstream status relabeled, no canonical
+ *   Link (an error page is not a page to index), then
+ *   {@link ConnectAdapterOptions.serveShell | serveShell}.
  * - `notFound` with a mount → {@link ConnectAdapterOptions.serveNotFound | serveNotFound} (honest 404).
  * - `notFound` without a mount, or a non-navigation request → `next()`.
  * - `delegate` → `next()` with {@link ConnectAdapterOptions.delegates | `delegates: 'next'`}; mount the
@@ -262,7 +337,11 @@ export function createConnectMiddleware(
     },
     serveNotFound = defaultServeNotFound,
     shouldHandle = isNavigation,
+    locals,
+    vary = [],
   } = options;
+
+  const varies = variesWith(router, vary);
 
   const passDelegates = options.delegates === 'next';
   const passResponses = options.responses === 'next';
@@ -289,8 +368,7 @@ export function createConnectMiddleware(
       return;
     }
 
-    const cut = url.indexOf('?');
-    const search = cut === -1 ? '' : url.substring(cut);
+    const search = searchOf(url);
     let passed = false;
 
     const pass: ConnectNext = (...args) => {
@@ -306,8 +384,15 @@ export function createConnectMiddleware(
     };
 
     ready
-      .then(() => router.resolve(url))
+      .then(() => router.resolve(url, locals && { locals: () => locals(req) }))
       .then((verdict) => {
+        if (
+          verdict.kind !== 'delegate' &&
+          verdict.kind !== 'response' &&
+          varies(verdict.mount)
+        )
+          addVary(res, vary);
+
         if (verdict.kind === 'redirect') {
           res.writeHead(verdict.status, {
             Location: mergeSearch(withBase(base, verdict.location), search),

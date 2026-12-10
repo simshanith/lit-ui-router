@@ -41,12 +41,14 @@ import {
   canonicalLink,
   checkUndeclaredBase,
   ORIGIN,
+  searchOf,
   stripBase,
   withBase,
 } from './base-path.ts';
 import { registeredDelegates, sharedWeakMap } from './delegate-registry.ts';
 import type { DelegateRegistration } from './delegate-registry.ts';
 import type { RouteDeclaration } from './redirects.ts';
+import type { Locals } from './locals.ts';
 import { mergeSearch } from './server-router.ts';
 import type {
   ResponseState,
@@ -54,6 +56,7 @@ import type {
   ServerRouterDeclarations,
   Verdict,
 } from './server-router.ts';
+import { mergeVary, variesWith } from './vary-header.ts';
 
 /**
  * The WinterCG handler: a verdict answered, or `null` to pass to the host.
@@ -279,7 +282,43 @@ export interface FetchAdapterOptions<
    * structural router's response verdict throws per request instead.
    */
   serveResponse?: ServeResponse<Args>;
+  /**
+   * The request's {@link index!Locals | locals} for a 'simulate' mount's
+   * {@link index!MountConfig.setup | setup} hooks, read with
+   * {@link index!locals | locals(transition)}: a cookie check, or an
+   * async session lookup (the hooks' settle timer doesn't count it). It runs
+   * on the navigation path only, and only for a mount with `setup`; called
+   * with the original request and the adapter's arguments (a Worker's `env`
+   * holds a session secret), so it is an `Args` inference site like
+   * `serveResponse`. A throw reaches the host.
+   *
+   * The verdict now varies with what it reads, so a cache in front must too:
+   * name the headers it reads in {@link FetchAdapterOptions.vary | vary}, or
+   * set `Cache-Control: private`. The adapter can't know which header it read.
+   */
+  locals?: (request: Request, ...args: Args) => Locals | Promise<Locals>;
+  /**
+   * Request headers {@link FetchAdapterOptions.locals | locals} reads, such as
+   * `['Cookie']`, merged into `Vary` on every redirect, shell, denied shell
+   * and not-found answer of a mount with `setup`, without repeating a name
+   * the response already varies on. Mounts without `setup` answer the same
+   * for every request and are left alone; delegates and response states set
+   * their own headers. A router `createServerRouter` didn't build can't show
+   * its mounts' `setup`, so every answer of its mounts gets it.
+   */
+  vary?: readonly string[];
 }
+
+// A fresh Response, so the headers of an asset or a host's not-found Response stay untouched even when immutable.
+const withVary = (response: Response, vary: readonly string[]): Response => {
+  const headers = new Headers(response.headers);
+  headers.set('Vary', mergeVary(headers.get('Vary'), vary));
+
+  return new Response(response.body, {
+    status: response.status,
+    headers,
+  });
+};
 
 const acceptsHtml = (request: Request): boolean => {
   const accept = request.headers.get('accept');
@@ -290,18 +329,6 @@ const acceptsHtml = (request: Request): boolean => {
 const isNavigation = (request: Request): boolean =>
   (request.method === 'GET' || request.method === 'HEAD') &&
   acceptsHtml(request);
-
-// The request's search, fragment excluded — mergeSearch operates on
-// `pathname?search` and feeds the raw query to URLSearchParams, which would
-// fold a trailing `#hash` into the last value. String ops, no URL global.
-const searchOf = (url: string): string => {
-  const q = url.indexOf('?');
-
-  if (q === -1) return '';
-  const hash = url.indexOf('#', q);
-
-  return hash === -1 ? url.substring(q) : url.substring(q, hash);
-};
 
 // The request's origin (`scheme://host`), the same runtime-neutral parse
 // index.ts's pathnameOf uses to strip it. A WinterCG Request.url is always
@@ -452,9 +479,9 @@ export function delegateContext<
  *   asset Response wrapped with a `Link: <path>; rel="canonical"` header: the
  *   request's own path with the base on and the query dropped (each route
  *   path is its own page, prerendered or not).
- * - `shell` with status (the otherwise projection) -> validators stripped, the
- *   asset Response's status relabeled to the verdict's, no canonical Link (a
- *   404 is not a page to index).
+ * - `shell` with status (the otherwise projection's 404, a malformed url's
+ *   400) -> validators stripped, the asset Response's status relabeled to the
+ *   verdict's, no canonical Link (an error page is not a page to index).
  * - `notFound` with a mount -> {@link FetchAdapterOptions.serveNotFound | serveNotFound} (honest 404).
  * - `delegate`, for any request -> the handler {@link FetchAdapterOptions.delegates | delegates} maps its key to,
  *   called with the original request and the handler's own extra arguments
@@ -495,7 +522,11 @@ export function createFetchHandler<
     shellPath = (mount) => mount,
     shouldHandle = isNavigation,
     serveResponse,
+    locals,
+    vary = [],
   } = options;
+
+  const varies = variesWith(router, vary);
 
   // SAFETY: a DelegateHandlers record keyed by string; the key check below covers the typed keys at runtime.
   const delegates = (options.delegates ?? {}) as Readonly<
@@ -578,7 +609,7 @@ export function createFetchHandler<
       const asset = await serveShell(verdict.mount, shellRequest);
       const headers = new Headers(asset.headers);
 
-      // No canonical Link on a status'd shell: a 404 is not a page to index.
+      // No canonical Link on a status'd shell: an error page is not a page to index.
       if (verdict.status === undefined)
         headers.append('Link', canonicalLink(base, url));
 
@@ -612,11 +643,17 @@ export function createFetchHandler<
       return verdict === null ? null : answerMarked(verdict, request, args);
     }
 
-    const verdict = await router.resolve(url);
+    const verdict = await router.resolve(
+      url,
+      locals && { locals: () => locals(request, ...args) },
+    );
 
     if (verdict.kind === 'delegate' || verdict.kind === 'response')
       return answerMarked(verdict, request, args);
+    const response = await answer(verdict, request, url);
 
-    return answer(verdict, request, url);
+    return response !== null && varies(verdict.mount)
+      ? withVary(response, vary)
+      : response;
   };
 }

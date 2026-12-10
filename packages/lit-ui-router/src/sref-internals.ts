@@ -22,7 +22,13 @@ import type {
   SrefStatus,
   UiSrefActiveParams,
 } from './ui-sref-active.js';
+import {
+  UI_SREF_TARGET_EVENT,
+  UI_SREF_TARGET_REMOVED_EVENT,
+} from './events.js';
 import type { ParentView } from './events.js';
+
+export { UI_SREF_TARGET_EVENT, UI_SREF_TARGET_REMOVED_EVENT };
 
 /** @internal */
 export interface TransEvt {
@@ -69,12 +75,6 @@ export const toAriaCurrentValues = (
     : { exact: ariaCurrentValue };
 
 /**
- * Event name dispatched when a uiSref target state changes.
- * @internal
- */
-export const UI_SREF_TARGET_EVENT = 'uiSrefTarget';
-
-/**
  * Interface for elements that have been enhanced with uiSref.
  * @internal
  */
@@ -92,6 +92,8 @@ export interface UiSrefElement extends Element {
  */
 export interface UiSrefTargetEvent extends CustomEvent<{
   targetState: TargetState;
+  /** The router the link built `targetState` on; a container on another router ignores it. */
+  router?: UIRouter;
 }> {
   target: UiSrefElement;
 }
@@ -99,24 +101,35 @@ export interface UiSrefTargetEvent extends CustomEvent<{
 /**
  * Create a uiSrefTarget event with the given target state.
  * @param targetState - The target state for the event
+ * @param router - The router the link built `targetState` on
  * @returns A custom event with the target state in the detail
  * @internal
  */
-export function uiSrefTargetEvent(targetState: TargetState): UiSrefTargetEvent {
+export function uiSrefTargetEvent(
+  targetState: TargetState,
+  router?: UIRouter,
+): UiSrefTargetEvent {
   // SAFETY: callers dispatch it on the link element, which becomes `target`
   return new CustomEvent(UI_SREF_TARGET_EVENT, {
     bubbles: true,
     composed: true,
-    detail: { targetState },
+    detail: { targetState, router },
   }) as UiSrefTargetEvent;
 }
 
 /**
- * Event name dispatched when a link's part leaves the DOM, so an enclosing
- * container drops its target at once instead of on the next transition.
+ * Whether a container on `router` adopts a link's target; either side
+ * without a router yet adopts it, as it always has.
  * @internal
  */
-export const UI_SREF_TARGET_REMOVED_EVENT = 'uiSrefTargetRemoved';
+export const sameRouterLink = (
+  event: UiSrefTargetEvent,
+  router: UIRouter | undefined,
+): boolean => {
+  const linkRouter = event.detail.router;
+
+  return !router || !linkRouter || linkRouter === router;
+};
 
 /**
  * @internal
@@ -370,12 +383,19 @@ export function srefStatus(
     ? tc?.to
     : undefined;
 
+  // an unregistered relative target keeps its raw name, which core would resolve against the current state; globs stay core's
+  const resolvable = srefTarget.exists() || !/^[.^]/.test(srefTarget.name());
+
   // core types these boolean, yet returns undefined for a state that is not registered
   const included = (): boolean | undefined =>
-    router.stateService.includes(srefTarget.name(), srefTarget.params());
+    resolvable
+      ? router.stateService.includes(srefTarget.name(), srefTarget.params())
+      : undefined;
 
   const current = (): boolean | undefined =>
-    router.stateService.is(srefTarget.name(), srefTarget.params());
+    resolvable
+      ? router.stateService.is(srefTarget.name(), srefTarget.params())
+      : undefined;
 
   const isActive = () =>
     activePath

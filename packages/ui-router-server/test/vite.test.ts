@@ -5,7 +5,6 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
 
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import type {
   ConnectAdapterOptions,
@@ -18,6 +17,7 @@ import type {
   ViteBuildContext,
   ViteResolvedConfig,
 } from '../src/vite.ts';
+import { createServerRouter } from './server-router.ts';
 
 const routerOf = (verdict: Verdict): ServerRouter => ({
   resolve: () => Promise.resolve(verdict),
@@ -484,6 +484,43 @@ describe('serverRouterPlugin prerender build step', () => {
     });
     assert.equal(req.url, '/app');
   });
+
+  for (const [status, url] of [
+    [404, '/app/404.html'],
+    [400, '/app'],
+  ] as const)
+    it(`previews ${url} for a shell at ${status}`, async (t) => {
+      const root = await mkdtemp(path.join(tmpdir(), 'preview-status-'));
+      t.after(() => rm(root, { recursive: true, force: true }));
+      await mkdir(path.join(root, 'dist'), { recursive: true });
+      await writeFile(path.join(root, 'dist', '404.html'), '');
+
+      const plugin = serverRouterPlugin(
+        routerOf({ kind: 'shell', mount: '/app', status }),
+        { prerender: { entry: './entry.mjs' } },
+      );
+
+      plugin.configResolved(configOf(root));
+      const server = fakeServer();
+      plugin.configurePreviewServer(server);
+
+      const req = {
+        url: '/app/c/100%',
+        method: 'GET',
+        headers: { accept: 'text/html' },
+      };
+
+      const res = {
+        writeHead: () => res,
+        setHeader: () => res,
+        end: () => res,
+      };
+
+      await new Promise<void>((resolve) => {
+        server.installed[0]?.(req, res, () => resolve());
+      });
+      assert.equal(req.url, url);
+    });
 
   it('previews a page written under a decoded file name', async (t) => {
     const root = await mkdtemp(path.join(tmpdir(), 'preview-decoded-'));

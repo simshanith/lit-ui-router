@@ -44,7 +44,10 @@ const SHELL_PATHS = new Map([
 // this file used to hand-roll. The plugin installs its middleware in the pre
 // position (before Vite's own HTML fallback); asset/module fetches pass
 // through its navigation gate untouched.
-const router = createServerRouter({ mounts });
+const router = createServerRouter({
+  mounts,
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
 
 /**
  * Directory requests for the embedded tutorial examples resolve to their
@@ -431,6 +434,12 @@ export default defineConfig({
         find: /^\.\/VPDocFooter\.vue$/,
         replacement: fileURLToPath(
           new URL('./theme/components/VPDocFooterPager.vue', import.meta.url),
+        ),
+      },
+      {
+        find: /^\.\/VPSidebarItem\.vue$/,
+        replacement: fileURLToPath(
+          new URL('./theme/components/VPSidebarItem.vue', import.meta.url),
         ),
       },
     ],

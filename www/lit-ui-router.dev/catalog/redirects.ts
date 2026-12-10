@@ -64,6 +64,91 @@ const API_PAGES: Redirect[] = apiDirs.map(([name, dir]) => ({
   ...linked(PAGE_LINKS[name]),
 }));
 
+/** Reference modules renamed after the move to /reference/<npm-name>/, with the pages catalog/api-urls.txt lists under each. */
+const RENAMED_MODULES = [
+  {
+    name: 'ui-router-server',
+    from: 'matcher',
+    to: 'url-matcher',
+    pages: [
+      'functions/compare',
+      'functions/exec',
+      'functions/format',
+      'functions/urlMatcherFactory',
+      'interfaces/CompiledMatcher',
+      'interfaces/CompiledParam',
+      'interfaces/ParamDeclaration',
+      'interfaces/ParamType',
+      'interfaces/Replace',
+      'interfaces/UrlMatcherCompileOptions',
+      'interfaces/UrlMatcherCompilerConfig',
+    ],
+  },
+  {
+    name: 'ui-router-server',
+    from: 'simulate',
+    to: 'headless',
+    pages: ['functions/createHeadlessRouter', 'functions/onceSettled'],
+  },
+  {
+    name: 'ui-router-server',
+    from: 'ssr-client',
+    to: 'ssr/client',
+    pages: ['functions/seed', 'interfaces/SeedOptions'],
+  },
+] as const satisfies readonly {
+  name: keyof typeof API_DIRS;
+  from: string;
+  to: string;
+  pages: readonly string[];
+}[];
+
+// Static, so an old /api/ page skips the reference splat and lands in one hop.
+const RENAMED_PAGES: Redirect[] = RENAMED_MODULES.flatMap(
+  ({ name, from, to, pages }) => {
+    const api = `/api/${API_DIRS[name]}/${from}`;
+    const reference = `/reference/${name}/${to}`;
+
+    return [
+      { from: `${api}/`, to: `${reference}/`, status: 301 },
+      { from: `${api}.md`, to: `${reference}.md`, status: 301 },
+      {
+        from: `/reference/${name}/${from}.md`,
+        to: `${reference}.md`,
+        status: 301,
+      },
+      ...pages.flatMap((page) => [
+        { from: `${api}/${page}`, to: `${reference}/${page}`, status: 301 },
+        {
+          from: `${api}/${page}.md`,
+          to: `${reference}/${page}.md`,
+          status: 301,
+        },
+      ]),
+    ];
+  },
+);
+
+// Reference modules whose entry was removed, sent to the module that now exports their API.
+const FOLDED_MODULES = [
+  { name: 'ui-router-server', from: 'router/matcher', to: 'index' },
+] as const;
+
+// Static, as a renamed module's own .md rule is: the splat below never matches the module's .md.
+const FOLDED_PAGES: Redirect[] = FOLDED_MODULES.map(({ name, from, to }) => ({
+  from: `/reference/${name}/${from}.md`,
+  to: `/reference/${name}/${to}.md`,
+  status: 301,
+}));
+
+const RENAMED_SPLATS: Redirect[] = [...RENAMED_MODULES, ...FOLDED_MODULES].map(
+  ({ name, from, to }) => ({
+    from: `/reference/${name}/${from}/*`,
+    to: `/reference/${name}/${to}/:splat`,
+    status: 301,
+  }),
+);
+
 /** Moved docs URLs, in `_redirects` order: an exact static rule beats any dynamic one, and no two dynamic sources overlap. */
 export const REDIRECTS: readonly Redirect[] = [
   { from: '/about-this-site', to: '/site/', status: 301 },
@@ -126,6 +211,9 @@ export const REDIRECTS: readonly Redirect[] = [
     linkedFrom: ['lit-ui-router'],
   },
   { from: '/api.md', to: '/reference.md', status: 301 },
+  ...RENAMED_PAGES,
+  ...FOLDED_PAGES,
   ...API_ROOTS,
   ...API_PAGES,
+  ...RENAMED_SPLATS,
 ];

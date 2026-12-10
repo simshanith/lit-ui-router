@@ -96,24 +96,27 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - Published `.d.ts` must stay valid under TypeScript 5.0 ([CONTRIBUTING: TypeScript authoring](docs/CONTRIBUTING.md#typescript-authoring)).
 - `@tools/oxc-emit` owns the JS and declaration passes. Declaration emit is syntactic: derive exported types from `as const` data, never from objects of imported values.
 - TypeScript 7 has no classic compiler API (`typescript/sync` is a different surface). Members that import the compiler (typedoc, vite-plugin-checker) use the `typescript6-compat` catalog.
-- A package's `tsc` bin is its highest-versioned TypeScript dependency or alias, so a `typescript-7.1` user type-checks on the beta.
+- A package's `tsc` bin is its highest-versioned TypeScript dependency or alias, so a `typescript-7.1` user type-checks on the release candidate.
 - TypeScript 6+ defaults `types` to `[]`; list ambient types explicitly in new tsconfigs.
 - Settle an entry's public exports before its first publish; prefer named re-exports over `export *`.
 
 ## PRs, commits, releases
 
 - Squash-only: the PR title is the commit subject, so one PR is one changelog entry. Split changes of different types ([CONTRIBUTING: Commit conventions](docs/CONTRIBUTING.md#commit-conventions)).
-- Once the local gate passes, take your PR through Pullfrog review: request it on a draft, wait for the `pullfrog` check, then address or answer each finding ([CONTRIBUTING: Automated review](docs/CONTRIBUTING.md#automated-review)).
+- Once the local gate passes, take your PR through Pullfrog review: request it on a draft, wait for the `pullfrog` check, then address or answer each finding. An "out of credit" failure reruns itself; keep waiting instead of requesting again ([CONTRIBUTING: Automated review](docs/CONTRIBUTING.md#automated-review)).
 - After a stack's base squash-merges, check siblings for silent reverts before merging.
 - The `release` label belongs to bump-version PRs only.
 - Releases: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## Maintainer-owned actions
 
-Agents never:
+Agents take these only when the user asks in the current conversation. The request should be explicit and unambiguous; confirm when unclear before agents:
 
 - merge PRs, or enable auto-merge;
-- mark PRs ready for review;
+- mark PRs ready for review.
+
+Agents never:
+
 - dispatch release workflows;
 - push to `dependabot/*` branches; redo the bump on their own branch instead;
 - edit or delete GitHub releases, or unpublish npm versions. Release assets and tags are immutable and canary releases stay as evidence; notes are corrected through `CHANGELOG.md` and the maintainer-run re-sync ([RELEASE](docs/RELEASE.md#correcting-published-notes));

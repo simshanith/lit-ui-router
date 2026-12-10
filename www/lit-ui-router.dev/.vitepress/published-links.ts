@@ -206,6 +206,7 @@ async function anchors(source: string): Promise<Set<string>> {
 
 const router = createServerRouter({
   mounts: { ...appMounts, ...releaseMounts },
+  simulate: () => import('ui-router-server/strategies/simulate'),
 });
 
 /** Why a worker path is no page: the router has no route for it, or answers its shell with a 404. */

@@ -1,5 +1,7 @@
 import type { DefaultTheme } from 'vitepress';
 
+import { isPackageName, packagePagePath } from '../catalog/packages.ts';
+
 /**
  * The companion references are small, and their kind categories (Classes,
  * Interfaces, …) are generic — unlike the flagship's semantic categories
@@ -13,7 +15,7 @@ export function flattenGroups(
   return items.flatMap((item) => (item.items ? item.items : [item]));
 }
 
-// Module nodes carry a link and kind groups don't; a linkless node outside a module is a folder (`router/` in `router/matcher`).
+// Module nodes carry a link and kind groups don't; a linkless node outside a module is a folder (`strategies/` in `strategies/simulate`).
 const liftModules = (
   nodes: DefaultTheme.SidebarItem[],
   prefix = '',
@@ -54,4 +56,72 @@ export function entrySidebar(
       // root module first; stable sort keeps the subpaths in typedoc order
       .sort((a, b) => Number(b.text === pkg) - Number(a.text === pkg))
   );
+}
+
+/** The sidebar key of a reference link: VitePress matches a page's path against it, so it ends at the folder. */
+const referencePath = (link: string): string =>
+  link.endsWith('/') ? link : `${link}/`;
+
+/** A package reference's own sidebar: the way back to its package page and the reference index, then its pages and generated members. */
+function referenceSidebar(
+  entry: DefaultTheme.SidebarItem,
+  members: DefaultTheme.SidebarItem[],
+): DefaultTheme.SidebarItem[] {
+  const name = entry.text ?? '';
+
+  if (!isPackageName(name))
+    throw new Error(`No catalog package is named ${name}`);
+
+  return [
+    { text: 'Package', items: [{ text: name, link: packagePagePath(name) }] },
+    {
+      text: 'API',
+      items: [
+        { text: 'Overview', link: '/reference/', docFooterText: 'API' },
+        {
+          ...entry,
+          collapsed: false,
+          items: [...(entry.items ?? []), ...members],
+        },
+      ],
+    },
+  ];
+}
+
+/** VitePress's sidebar by path, each value an item list. */
+export type SidebarByPath = Record<string, DefaultTheme.SidebarItem[]>;
+
+/**
+ * VitePress renders the whole sidebar into every page, so the generated
+ * members stay out of the catalog sidebar: each reference the catalog links
+ * gets a sidebar of its own, keyed by its path, and the catalog sidebar under
+ * `/` keeps the reference as a single link.
+ */
+export function sidebarByPath(
+  catalog: DefaultTheme.SidebarItem[],
+  references: Readonly<Record<string, DefaultTheme.SidebarItem[]>>,
+): SidebarByPath {
+  const sidebars = new Map<string, DefaultTheme.SidebarItem[]>();
+
+  const withoutMembers = (
+    entries: DefaultTheme.SidebarItem[],
+  ): DefaultTheme.SidebarItem[] =>
+    entries.map((entry) => {
+      const members = entry.link ? references[entry.link] : undefined;
+
+      if (entry.link && members) {
+        sidebars.set(
+          referencePath(entry.link),
+          referenceSidebar(entry, members),
+        );
+
+        return { text: entry.text, link: entry.link };
+      }
+
+      return entry.items
+        ? { ...entry, items: withoutMembers(entry.items) }
+        : entry;
+    });
+
+  return Object.fromEntries([['/', withoutMembers(catalog)], ...sidebars]);
 }

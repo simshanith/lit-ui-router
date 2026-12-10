@@ -1,7 +1,7 @@
 # lit-ui-router-ssr
 
 [![npm version](https://img.shields.io/npm/v/lit-ui-router-ssr.svg)](https://npmx.dev/package/lit-ui-router-ssr)
-[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-ssr@*)](https://lit-ui-router.dev/gh/releases/lit-ui-router-ssr/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-ssr@*&color=blue)](https://lit-ui-router.dev/gh/releases/lit-ui-router-ssr/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/lit-ui-router-ssr)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=lit-ui-router-ssr)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=lit-ui-router-ssr)
@@ -66,10 +66,9 @@ install it when you import `lit-ui-router-ssr/client`. `lit-ui-router-ssr/vite` 
 The `lit-ui-router` peer is `^1.20.0`: the server renders a view through the helper `<ui-view>`
 renders through, and the client hands a served class element to the view it wakes.
 
-The `ui-router-server` peer is `^0.12.0`: `prerender` asks its `redirectedTo` whether a page's
-`redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`. From
-0.12, `redirectedTo` skips core's lazy load retry, so a future state's page renders instead of
-redirecting to itself.
+The `ui-router-server` peer is `^0.14.0`: `prerender` asks its `redirectedTo` whether a page's
+`redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`. This
+package re-exports `isMalformedUrlError`, which 0.14 adds.
 
 ## Quick Start
 
@@ -209,7 +208,7 @@ writes the document around the markup:
 ```typescript
 import { redirectedTo, renderToString, settle } from 'lit-ui-router-ssr';
 
-// `router` serves the mount at /releases; `subpath` is the request's path within it.
+// `router` serves the mount at /releases; `subpath` is the request's url within it, query included.
 const redirect = redirectedTo(router, await settle(router, subpath));
 
 if (redirect)
@@ -231,6 +230,40 @@ unless one is passed, for the render alone. `elementRenderers` and `dehydrate` a
 options of the same name, and `payload` takes a payload drawn by hand rather than a hook. The result's
 `payload` reports the bytes the resolve payload adds to the signature and, under `dehydrate`, the
 resolves left to re-run on the client.
+
+Ask for the verdict before the render, and catch `settle`'s rejection too. A path its route cannot
+decode, such as `/contacts/100%`, verdicts as the shell at 400. The verdict reads the pathname
+alone, so a malformed escape in a declared search param, such as `/inbox?page=100%`, shows only
+when `settle` rejects, and `isMalformedUrlError` tells that rejection apart. The host serves the
+unrendered shell at 400 for either:
+
+```typescript
+import { isMalformedUrlError, renderToString, settle } from 'lit-ui-router-ssr';
+
+const badRequest = () =>
+  new Response(shell(''), {
+    status: 400,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
+
+// `resolver` is the createServerRouter router the host answers verdicts with; `sitePath` is the
+// request's path with the site base taken off, as resolve expects.
+const verdict = await resolver.resolve(sitePath);
+
+if (verdict.kind === 'shell' && verdict.status === 400) return badRequest();
+
+try {
+  await settle(router, subpath);
+} catch (error) {
+  if (isMalformedUrlError(error)) return badRequest();
+
+  throw error;
+}
+
+const { html } = renderToString(page(router), { router });
+```
+
+See [malformed urls](https://lit-ui-router.dev/packages/ui-router-server#malformed-urls).
 
 The markup is collected into one string, synchronously. A streamed render would be a separate export.
 

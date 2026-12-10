@@ -219,8 +219,8 @@ short enough to read or copy if you need the same coverage:
   [`tools/lit-template-lint`](https://github.com/simshanith/lit-ui-router/tree/main/tools/lit-template-lint)
   parses `html` templates with `parse5`, lowers them to TypeScript using element
   and attribute data from `@webref/elements`, `@webref/idl`, and
-  `@vscode/web-custom-data`, and checks them through the TypeScript 7.1 beta
-  `typescript/sync` API (`typescript@7.1.0-beta`). Native ports of that same
+  `@vscode/web-custom-data`, and checks them through the TypeScript 7.1 release
+  candidate `typescript/sync` API (`typescript@7.1.1-rc`). Native ports of that same
   API, such as [`tsrs`](https://github.com/oxc-project/tsrs) (a Rust port of
   TypeScript 7 exposing `./sync`, untested here), show where fast template
   checking is heading.

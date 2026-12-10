@@ -1,6 +1,6 @@
 ---
 title: Route Guards
-description: Protect states with transition hooks - the requiresAuth pattern
+description: Protect states with transition hooks using the requiresAuth pattern
 type: guide
 topic: transitions
 ---
@@ -131,8 +131,8 @@ router.stateService.go(returnTo.state(), returnTo.params(), {
 
 ## Async guards
 
-Hook callbacks may return a Promise; the transition waits for it. That makes
-guards a natural place for "check the session with the server" logic:
+Hook callbacks may return a Promise, and the transition waits for it to settle.
+Use an async guard to check a session with the server:
 
 ```ts
 router.transitionService.onBefore(criteria, async (transition) => {

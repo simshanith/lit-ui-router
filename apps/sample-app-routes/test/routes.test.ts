@@ -12,7 +12,10 @@ import { stateTable } from '../src/stateTable/index.ts';
 // The app's contract tests: its own tables, resolved through the package
 // API, produce the verdicts the worker will serve. Matching mechanics are
 // the package's tests' job; these pin the tables.
-const router = createServerRouter({ mounts });
+const router = createServerRouter({
+  mounts,
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
 
 for (const mount of ['/app', '/app-mobx', '/app-effect', '/app-signals']) {
   describe(`${mount} verdicts`, () => {
