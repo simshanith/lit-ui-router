@@ -1,6 +1,5 @@
 import {
   Glob,
-  isString,
   Param,
   RawParams,
   StateDeclaration,
@@ -53,7 +52,8 @@ export function snapshotRoute(
     includes(stateOrName, values) {
       let target = stateOrName;
 
-      if (isString(stateOrName) && Glob.is(stateOrName)) {
+      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- StateOrName's own union: a name or a declaration
+      if (typeof stateOrName === 'string' && Glob.is(stateOrName)) {
         if (!Glob.fromString(stateOrName).matches($current.name)) return false;
         target = $current.name;
       }
