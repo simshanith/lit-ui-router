@@ -226,7 +226,7 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       router = createTestRouter('/');
       service = new TestableService(router);
 
-      // BaseLocationServices.url() setter defaults to replace mode
+      // url() sets in replace mode by default, as core's location services do
       service.url('/new-path');
 
       expect(stub.navigate).toHaveBeenCalledWith(
@@ -923,6 +923,56 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         'navigate',
         interceptor,
       );
+    });
+
+    it("calls each url listener once with no event, then drops it, as core's deregAll does", () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      const listener = vi.fn();
+      service.onChange(listener);
+
+      service.dispose(router);
+      service.dispose(router);
+      service = null;
+
+      expect(listener.mock.calls).toEqual([[undefined]]);
+    });
+  });
+
+  describe('url listeners', () => {
+    it('notifies listeners of the url it sets when fireAfterUpdate is on', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      service.fireAfterUpdate = true;
+      const listener = vi.fn();
+      service.onChange(listener);
+
+      service.url('/fired');
+
+      expect(listener).toHaveBeenCalledExactlyOnceWith({ url: '/fired' });
+    });
+
+    it('rebuilds a repeated query name in order, as core does', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      history.replaceState(null, '', '/list?tag=a&tag=b&q#top');
+
+      expect(service.url()).toBe('/list?tag=a&tag=b&q=#top');
+      expect(service.search()).toEqual({ tag: ['a', 'b'], q: '' });
+    });
+
+    it('stops notifying a listener once its deregistration runs', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      service.fireAfterUpdate = true;
+      const listener = vi.fn();
+      const deregister = service.onChange(listener);
+
+      deregister();
+      deregister();
+      service.url('/quiet');
+
+      expect(listener).not.toHaveBeenCalled();
     });
   });
 });

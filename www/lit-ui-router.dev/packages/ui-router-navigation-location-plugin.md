@@ -367,8 +367,9 @@ faster than the prefetch finishes to see the superseded one abort. Its log is a
   `interceptTraverse`, which opts back/forward traversals into interception
   that waits for the router transition they start and hands it to the
   returned `handler`
-- **`NavigationLocationService`** — the location service class (extends
-  `BaseLocationServices` from `@uirouter/core`); handles URL reads/writes via
+- **`NavigationLocationService`** — the location service class (implements
+  `LocationServices` from `@uirouter/core` itself, with no runtime import of
+  core); handles URL reads/writes via
   the Navigation API, including `<base href>` handling for non-root
   deployments and navigation state/title metadata
 - **`isUIRouterNavigateEvent(event)`** — type guard: was this `NavigateEvent`
@@ -376,6 +377,8 @@ faster than the prefetch finishes to see the superseded one abort. Its log is a
   observes navigations uses the guard to read the router off `event.info`
 - **`UIRouterNavigateEvent` / `UIRouterNavigateInfo`** — the extended event
   and `info` types carrying the `uiRouter` instance
+- **`UrlChangeEvent` / `QueryValues`** — what an `onChange` listener receives,
+  and the query parameters `search()` returns
 
 See the full [API reference](/reference/ui-router-navigation-location-plugin/).
 
