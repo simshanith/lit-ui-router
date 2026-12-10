@@ -60,6 +60,7 @@ export const isRespelling = (
  */
 export const respell = (url: string, slash: TrailingSlash): string => {
   if (slash === 'as-requested') return url;
+  // Inline, not splitUrl: url-config is a client entry and stays free of url-parts.
   const end = url.search(/[?#]/);
   const path = end === -1 ? url : url.slice(0, end);
   const rest = end === -1 ? '' : url.slice(end);

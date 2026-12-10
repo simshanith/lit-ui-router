@@ -18,7 +18,9 @@ import type {
   RouteTableConfig,
   UrlPatternMatcherCompiler,
 } from './redirects.ts';
+import { subpathIn } from './site-paths.ts';
 import { onOrigin, registerMountPolicies, respell } from './trailing-slash.ts';
+import { splitUrl } from './url-parts.ts';
 
 declare module '@uirouter/core' {
   interface StateDeclaration {
@@ -554,17 +556,6 @@ const isUrlText = (input: string | { pathname: string }): input is string =>
 const pathnameOf = (input: string | { pathname: string }): string =>
   isUrlText(input) ? pathOf(input) : input.pathname;
 
-// The pathname within the mount, or null when the mount doesn't own it.
-const subpathIn = (base: string, pathname: string): string | null => {
-  if (base === '/') return pathname;
-
-  if (pathname === base) return '';
-
-  if (pathname.startsWith(`${base}/`)) return pathname.substring(base.length);
-
-  return null;
-};
-
 const join = (base: string, path: string): string =>
   base === '/' ? path || '/' : base + path;
 
@@ -589,15 +580,9 @@ export function mergeSearch(location: string, incoming: string): string {
   const query = incoming.startsWith('?') ? incoming.substring(1) : incoming;
 
   if (!query) return location;
-  // Split the fragment off FIRST. It terminates the url, so a '?' after it is
-  // fragment text rather than a query — and merging into `pathname#frag` would
-  // otherwise append `?a=1` past the '#', where no agent will ever read it.
-  const hash = location.indexOf('#');
-  const fragment = hash === -1 ? '' : location.substring(hash);
-  const base = hash === -1 ? location : location.substring(0, hash);
-  const cut = base.indexOf('?');
-  const pathname = cut === -1 ? base : base.substring(0, cut);
-  const target = new URLSearchParams(cut === -1 ? '' : base.substring(cut + 1));
+  // The fragment ends the url, so the merged query goes before it.
+  const { path: pathname, search, hash: fragment } = splitUrl(location);
+  const target = new URLSearchParams(search.substring(1));
   const request = new URLSearchParams(query);
   const keys = new Set<string>();
   request.forEach((_value, key) => keys.add(key));

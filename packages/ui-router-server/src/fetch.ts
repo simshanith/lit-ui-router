@@ -41,6 +41,7 @@ import {
   canonicalLink,
   checkUndeclaredBase,
   ORIGIN,
+  searchOf,
   stripBase,
   withBase,
 } from './base-path.ts';
@@ -290,18 +291,6 @@ const acceptsHtml = (request: Request): boolean => {
 const isNavigation = (request: Request): boolean =>
   (request.method === 'GET' || request.method === 'HEAD') &&
   acceptsHtml(request);
-
-// The request's search, fragment excluded — mergeSearch operates on
-// `pathname?search` and feeds the raw query to URLSearchParams, which would
-// fold a trailing `#hash` into the last value. String ops, no URL global.
-const searchOf = (url: string): string => {
-  const q = url.indexOf('?');
-
-  if (q === -1) return '';
-  const hash = url.indexOf('#', q);
-
-  return hash === -1 ? url.substring(q) : url.substring(q, hash);
-};
 
 // The request's origin (`scheme://host`), the same runtime-neutral parse
 // index.ts's pathnameOf uses to strip it. A WinterCG Request.url is always

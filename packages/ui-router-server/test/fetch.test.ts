@@ -100,6 +100,22 @@ describe('createFetchHandler', () => {
     assert.equal(res.headers.get('Location'), '/app/home?ref=email');
   });
 
+  it('reads a ? after the fragment as fragment text, not a search', async () => {
+    const handler = createFetchHandler(
+      routerOf({
+        kind: 'redirect',
+        mount: '/app',
+        location: '/app/home',
+        status: 302,
+      }),
+      { serveShell: noShell },
+    );
+
+    const res = await handler(navigation('/app/old#section?ref=email'));
+    assert.ok(res);
+    assert.equal(res.headers.get('Location'), '/app/home');
+  });
+
   // The other direction: the fragment belongs to the TARGET, not the request.
   // Merging past it emitted `/app/home#section?ref=email`, where the agent
   // reads `section?ref=email` as the fragment and the params never come back.

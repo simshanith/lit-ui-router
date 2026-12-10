@@ -26,6 +26,7 @@ import {
   baseFor,
   canonicalLink,
   checkUndeclaredBase,
+  searchOf,
   stripBase,
   withBase,
 } from './base-path.ts';
@@ -290,8 +291,7 @@ export function createConnectMiddleware(
       return;
     }
 
-    const cut = url.indexOf('?');
-    const search = cut === -1 ? '' : url.substring(cut);
+    const search = searchOf(url);
     let passed = false;
 
     const pass: ConnectNext = (...args) => {

@@ -1,5 +1,7 @@
 // Vite's `base`: a prefix the host adds in front of the site, which the route table never sees.
 
+import { splitUrl } from './url-parts.ts';
+
 /**
  * The base with one trailing slash, `/` when `undefined`.
  *
@@ -43,8 +45,7 @@ export const withBase = (base: string, path: string): string =>
 export const stripBase = (base: string, url: string): string | undefined => {
   if (base === '/') return url;
   const root = base.slice(0, -1);
-  const cut = url.search(/[?#]/);
-  const pathname = cut === -1 ? url : url.slice(0, cut);
+  const pathname = splitUrl(url).path;
 
   if (pathname === root) return `/${url.slice(root.length)}`;
 
@@ -128,12 +129,11 @@ export const checkUndeclaredBase = async (
 export const ORIGIN: RegExp = /^[a-z][a-z\d+.-]*:\/\/[^/?#]*/i;
 
 /** The url's path as written: its origin, query and fragment drop. */
-export const pathOf = (url: string): string => {
-  const path = url.replace(ORIGIN, '');
-  const end = path.search(/[?#]/);
+export const pathOf = (url: string): string =>
+  splitUrl(url.replace(ORIGIN, '')).path;
 
-  return end === -1 ? path : path.substring(0, end);
-};
+/** The url's search with its `?`, fragment excluded; `''` without one. */
+export const searchOf = (url: string): string => splitUrl(url).search;
 
 /** `Link` naming the routed url's own path under the base as canonical; its origin, query and fragment drop. */
 export const canonicalLink = (base: string, url: string): string => {
