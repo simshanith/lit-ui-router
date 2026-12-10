@@ -86,7 +86,7 @@ describe('faceted-index pure logic', () => {
     assert.deepEqual(counts.values, [
       { value: 'none', count: 13 },
       { value: 'mobx', count: 1 },
-      { value: 'signals', count: 2 },
+      { value: 'signals', count: 3 },
       { value: 'effect', count: 1 },
     ]);
   });
@@ -102,7 +102,7 @@ describe('faceted-index pure logic', () => {
     assert.equal(matched.length, 0);
     assert.deepEqual(relaxations(examples.entries, filter, activeEx), [
       { key: 'bindings', value: 'signals', count: 2 },
-      { key: 'render', value: 'prerender', count: 2 },
+      { key: 'render', value: 'prerender', count: 3 },
     ]);
 
     // A third constraint whose drop still leaves 0 matches is omitted.
@@ -114,7 +114,7 @@ describe('faceted-index pure logic', () => {
 
     assert.deepEqual(relaxations(examples.entries, threeWay, activeEx), [
       { key: 'bindings', value: 'signals', count: 2 },
-      { key: 'render', value: 'prerender', count: 2 },
+      { key: 'render', value: 'prerender', count: 3 },
     ]);
   });
 
