@@ -298,7 +298,6 @@ describe(`differential: standalone matcher vs @uirouter/core (${allCases.length}
   }
 });
 
-// Cases where both implementations must refuse — at compile or at exec.
 interface SearchCase {
   pattern: string;
   options?: UrlMatcherCompileOptions;
@@ -415,8 +414,20 @@ describe(`differential: exec() with search and hash vs @uirouter/core (${searchC
       );
     }
   });
+
+  it('reads only own search keys, where core also reads inherited ones', () => {
+    const pattern = '/s?constructor';
+    const options = { params: { constructor: { value: 'd' } } };
+    const expected: unknown = coreCompile(pattern, options).exec('/s', {});
+
+    assert.deepEqual(exec(compile(pattern, options), '/s', {}), {
+      constructor: 'd',
+    });
+    assert.notDeepEqual(expected, { constructor: 'd' });
+  });
 });
 
+// Cases where both implementations must refuse — at compile or at exec.
 const throwCases: {
   label: string;
   pattern: string;
