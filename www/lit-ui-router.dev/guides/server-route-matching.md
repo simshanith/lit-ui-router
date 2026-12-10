@@ -177,13 +177,14 @@ Two honesty notes about the exhibits. Every **exhibit** response
 (`/not-found-naive`, `/not-found-spa`, `/simulated-routing`, `/full-stack-app`) carries
 `X-Robots-Tag: noindex`: the level-2 exhibit deliberately manufactures
 soft-404s, and the site must not be penalized by its own teaching material.
-And every exhibit mount but `/full-stack-app` serves the vanilla sample app's **one** shell, which
-derives its base from `location.pathname` at boot against the prefix list in
+And every exhibit shell, like the flagship's, derives its base from
+`location.pathname` at boot against the prefix list in
 [`shellMounts.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/src/shellMounts.ts)
 — so the client router strips that prefix and renders real routes under the
-mount, exactly like the flagship. What makes them exhibits is
+mount. All but `/full-stack-app` serve the vanilla sample app's **one**
+build. What makes them exhibits is
 the **server** verdict each demonstrates (the soft-404 lie, shell-at-404, the
-headless replay), not any client limitation; `noindex` simply keeps the
+headless replay, the auth guard), not any client limitation; `noindex` simply keeps the
 teaching material out of the search index. `/app-hash` keeps a build of its
 own for hash mode: its `--mode hash` build bakes `<base href="/app-hash/">`
 and the hash location plugin, so it is a fully working, indexable hash client
@@ -656,8 +657,8 @@ tables plus the `otherwise` projection, with `strategy: 'simulate'`.
 The `mounts` table in
 [`routes.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/src/routes.ts)
 puts every level side by side: the flagship config mounted once per sample
-app, plus the demo mounts — `/not-found-spa`, `/simulated-routing`, and
-`/app-hash`. The hash demo is a single url-less root route (`url: ''`) with
+app, plus the demo mounts — `/not-found-spa`, `/simulated-routing`,
+`/full-stack-app`, and `/app-hash`. The hash demo is a single url-less root route (`url: ''`) with
 `strict: false`: a hash client keeps its whole route in the fragment, so the
 server only ever sees the bare mount (with or without a trailing slash) and
 must serve the shell there at 200 with no redirect. Deep paths never occur
@@ -715,12 +716,12 @@ url. The client boots there, its own copy of the hook redirects to the login
 view in place, and after sign-in it returns to contacts. The client needs no
 status detection; the 403 is HTTP semantics.
 
-| Request                                 | Signed out        | Signed in         |
-| --------------------------------------- | ----------------- | ----------------- |
-| `/full-stack-app/contacts`, `/prefs`, … | shell **403**     | shell 200         |
-| `/full-stack-app/welcome`, `/login`     | shell 200         | shell 200         |
-| `/full-stack-app/no-such-page`          | shell **404**     | shell **404**     |
-| `/full-stack-app`                       | 302 to `/welcome` | 302 to `/welcome` |
+| Request                                 | Signed out                       | Signed in                        |
+| --------------------------------------- | -------------------------------- | -------------------------------- |
+| `/full-stack-app/contacts`, `/prefs`, … | shell **403**                    | shell 200                        |
+| `/full-stack-app/welcome`, `/login`     | shell 200                        | shell 200                        |
+| `/full-stack-app/no-such-page`          | shell **404**                    | shell **404**                    |
+| `/full-stack-app`                       | 302 to `/full-stack-app/welcome` | 302 to `/full-stack-app/welcome` |
 
 The apps keep sign-in in `sessionStorage`, which a GET never carries. The
 `/full-stack-app` build (`vite build --mode full-stack-app`) turns on the
