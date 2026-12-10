@@ -9,6 +9,12 @@
  * @module
  */
 
+import type { TransitionStateHookFn } from './hook-registry.ts';
+import { parameterOf, parametersOf } from './params.ts';
+import type { Param } from './params.ts';
+import type { RawParams } from './target-state.ts';
+import type { RedirectToResult } from './transition-service.ts';
+import type { Transition } from './transition.ts';
 import type { UrlMatcher } from './url-matcher-factory.ts';
 import {
   appendUrl,
@@ -16,7 +22,7 @@ import {
   isPatternUrl,
 } from '@repo/router-url/state-url';
 
-/** The slice of core's `StateDeclaration` the tree reads. */
+/** The slice of core's `StateDeclaration` the runtime implements, with core's field types. */
 export interface StateDeclaration {
   name?: string;
   /** The parent's name or declaration; a dotted name can't also have one. */
@@ -28,6 +34,23 @@ export interface StateDeclaration {
   data?: unknown;
   /** Set at registration, as core does: the registered state. */
   $$state?: () => StateObject;
+  /** Per param: a declaration object, or a shorthand default value. */
+  params?: RawParams;
+  /** The default `dynamic` for the state's params. */
+  dynamic?: boolean;
+  /** `false` makes the state's search params dynamic. */
+  reloadOnSearch?: boolean;
+  /** Redirects a transition to this state: a target, or a function of the transition that gives one. */
+  redirectTo?:
+    | RedirectToResult
+    | ((transition: Transition) => RedirectToResult)
+    | ((transition: Transition) => Promise<RedirectToResult>);
+  /** Runs as a transition enters this state. */
+  onEnter?: TransitionStateHookFn<Transition>;
+  /** Runs as a transition exits this state. */
+  onExit?: TransitionStateHookFn<Transition>;
+  /** Runs when a transition keeps this state active. */
+  onRetain?: TransitionStateHookFn<Transition>;
 }
 
 /** A state name, its declaration, or its registered state. */
@@ -62,6 +85,8 @@ export class StateObject {
   urlPattern: string | null = null;
   /** The full url pattern compiled, which a router sets as the state registers; null without one. */
   url: UrlMatcher | null = null;
+  /** The state's own params by id, which a router sets as the state registers. */
+  params: Record<string, Param> = {};
   data: unknown;
   abstract: boolean;
 
@@ -70,6 +95,23 @@ export class StateObject {
     this.name = name;
     this.data = self.data;
     this.abstract = self.abstract === true;
+  }
+
+  /**
+   * Core's `parameters()`: the state's own params, after its ancestors'
+   * unless `inherit` is false; with `matchingKeys`, only the ids it owns.
+   */
+  parameters(opts: { inherit?: boolean; matchingKeys?: object } = {}): Param[] {
+    const { matchingKeys } = opts;
+
+    return parametersOf(this, opts).filter(
+      ({ id }) => !matchingKeys || Object.hasOwn(matchingKeys, id),
+    );
+  }
+
+  /** Core's `parameter()`: param `id` from the state's url, its own params, then, with `inherit`, its parent's. */
+  parameter(id: string, opts?: { inherit?: boolean }): Param | undefined {
+    return parameterOf(this, id, opts);
   }
 
   /** Core's `fqn()`: the parent's fqn, then this name. */

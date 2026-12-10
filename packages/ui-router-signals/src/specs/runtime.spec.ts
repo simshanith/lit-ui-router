@@ -37,7 +37,7 @@ describe('RouterSignals on ui-router-runtime', () => {
     expect(signals.route.get().includes('b.**')).toBe(true);
   });
 
-  // A known gap: includes() with params reads StateObject.parameters(), which the runtime lacks.
+  // A known gap (#2697): core's Param.equals calls type.equals, which the runtime's param types may omit.
   it.fails('matches params in includes()', async () => {
     const router = runtimeRouter();
     const signals = RouterSignals.for(router);

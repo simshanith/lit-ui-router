@@ -25,7 +25,6 @@ import { drain } from '@tools/router-oracle/pipeline';
 
 const STATES: StateDeclaration[] = [
   { name: 'p', url: '/p/:id/{n:int}?q&{flag:bool}' },
-  // SAFETY: reloadOnSearch is a core declaration field the runtime's params read.
   {
     name: 'p.c',
     url: '/c?s',
@@ -44,11 +43,9 @@ const STATES: StateDeclaration[] = [
       squashRequired: { type: 'string', squash: 'x' },
     },
     reloadOnSearch: false,
-  } as StateDeclaration,
-  // SAFETY: as above, for the state-wide dynamic default.
-  { name: 'dyn', url: '/dyn/:d', dynamic: true } as StateDeclaration,
+  },
+  { name: 'dyn', url: '/dyn/:d', dynamic: true },
   // Core's isDefined: null is set, and an own undefined key clears the state's default.
-  // SAFETY: as above.
   {
     name: 'defined',
     url: '/defined/:d?q',
@@ -59,20 +56,21 @@ const STATES: StateDeclaration[] = [
       unset: { value: 1, inherit: null },
       off: { value: 1, inherit: undefined, dynamic: false },
     },
-  } as StateDeclaration,
-  // SAFETY: as above, with a null state-wide default.
+  },
+  // SAFETY: a null state-wide default, outside core's type, which core's isDefined counts as set.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- null is deliberately outside the declared boolean
   {
     name: 'nulled',
     url: '/nulled?q',
     dynamic: null,
     reloadOnSearch: false,
-  } as StateDeclaration, // SAFETY: as above, with a false one.
+  } as unknown as StateDeclaration,
   {
     name: 'falsed',
     url: '/falsed?q',
     dynamic: false,
     reloadOnSearch: false,
-  } as StateDeclaration,
+  },
   // The types core adds beside url-matcher's, in the url; a search hash keeps its inherit: false.
   { name: 'extra', url: '/extra/{j:json}/{n:any}?{h:hash}' },
 ];
@@ -303,12 +301,7 @@ describe('runtime params', () => {
       const router = new UIRouter();
 
       assert.throws(
-        // SAFETY: deliberately unsupported declarations the runtime must reject.
-        () =>
-          router.stateRegistry.register({
-            name: 'x',
-            params,
-          } as StateDeclaration),
+        () => router.stateRegistry.register({ name: 'x', params }),
         { message: new RegExp(message.replaceAll(/[()[\]]/g, '\\$&')) },
       );
       assert.equal(router.stateRegistry.get('x'), null);

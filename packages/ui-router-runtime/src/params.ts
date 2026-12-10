@@ -33,16 +33,6 @@ export interface StateParamType extends ParamType {
   readonly dynamic?: boolean;
 }
 
-/** The state declaration fields params read. */
-export interface ParamsDeclaration {
-  /** Per param: a declaration object, or a shorthand default value. */
-  params?: RawParams;
-  /** The default `dynamic` for the state's params. */
-  dynamic?: boolean | null;
-  /** `false` makes the state's search params dynamic. */
-  reloadOnSearch?: boolean;
-}
-
 interface Declaration {
   value?: unknown;
   type?: string | StateParamType;
@@ -165,7 +155,7 @@ export class Param {
     compiled: CompiledParam,
     location: ParamLocation,
     declaration: Declaration,
-    owner: ParamsDeclaration,
+    owner: StateDeclaration,
   ) {
     this.#compiled = compiled;
     this.id = compiled.id;
@@ -310,8 +300,7 @@ const ownParams = (
   state: StateObject,
   factory: UrlMatcherFactory,
 ): readonly Param[] => {
-  // SAFETY: a declaration carries core's param fields beside the tree's.
-  const self = state.self as StateDeclaration & ParamsDeclaration;
+  const { self } = state;
 
   // The tree's root declaration omits core's `#` param.
   const declared =
@@ -358,25 +347,60 @@ export const buildParams = (
   state: StateObject,
   factory: UrlMatcherFactory,
 ): void => {
-  owned.set(state, ownParams(state, factory));
+  const params = ownParams(state, factory);
+
+  owned.set(state, params);
+  state.params = Object.fromEntries(params.map((param) => [param.id, param]));
 };
 
 /**
  * Core's `StateObject.parameters()`: the state's own params, after its
- * ancestors' when `inherit` (the default) is set. The state must have
- * registered through a router's registry, which builds them.
+ * ancestors' when `inherit` (the default) is set. A router's registry
+ * builds them as each state registers; a bare state tree has none.
  */
 export const parametersOf = (
   state: StateObject,
   { inherit = true }: { inherit?: boolean } = {},
 ): readonly Param[] => {
-  // SAFETY: the router's registry runs buildParams on every state, the root included, before it is found.
-  const own = owned.get(state)!;
+  // A bare state tree, with no router to build params, has none.
+  const own = owned.get(state) ?? [];
 
   if (!inherit || !state.parent) return own;
 
   return [...parametersOf(state.parent), ...own];
 };
+
+// Core's UrlMatcher.parameter: the url's own level, then, unless `inherit` is false, the levels it appends to.
+const urlParameter = (
+  state: StateObject,
+  id: string,
+  inherit: boolean,
+): Param | undefined => {
+  if (!state.url) return undefined;
+
+  const own = parametersOf(state, { inherit: false }).find(
+    (param) => param.id === id && param.location !== 'config',
+  );
+
+  if (own || !inherit || !state.parent || state.self.url?.startsWith('^'))
+    return own;
+
+  return urlParameter(state.parent.navigable ?? state.path[0], id, inherit);
+};
+
+/**
+ * Core's `StateObject.parameter()`: param `id` from the state's url (its
+ * ancestors' url params included), then its own params, then, with
+ * `inherit`, its parent's `parameter(id)`.
+ */
+export const parameterOf = (
+  state: StateObject,
+  id: string,
+  opts: { inherit?: boolean } = {},
+): Param | undefined =>
+  urlParameter(state, id, opts.inherit !== false) ??
+  parametersOf(state, { inherit: false }).find((param) => param.id === id) ??
+  (opts.inherit ? state.parent?.parameter(id) : undefined);
 
 /**
  * As core's url builder: the state's own url matcher, appended to its

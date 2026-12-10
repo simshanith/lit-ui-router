@@ -452,3 +452,59 @@ describe('differential: href base and port vs @uirouter/core', () => {
     }
   }
 });
+
+describe("differential: StateObject's params vs @uirouter/core", () => {
+  const STATES = [
+    { name: 'a', url: '/a/:id?q', params: { cfg: 1 } },
+    { name: 'a.b', url: '/b/:sub', params: { extra: { value: 'x' } } },
+    { name: 'a.b.c', params: { own: null } },
+    { name: 'a.abs', url: '^/abs/:x' },
+  ];
+
+  const ids = (params: readonly { id: string }[]) => params.map(({ id }) => id);
+
+  const runtime = new UIRouter();
+  const core = new CoreRouter();
+  core.plugin(servicesPlugin);
+
+  for (const state of STATES) {
+    runtime.stateRegistry.register({ ...state });
+    core.stateRegistry.register({ ...state });
+  }
+
+  for (const name of ['', 'a', 'a.b', 'a.b.c', 'a.abs'])
+    it(`agrees for '${name || 'root'}'`, () => {
+      const ours = runtime.stateRegistry.get(name)!.$$state!();
+      const theirs = core.stateRegistry.get(name).$$state!();
+
+      assert.deepEqual(ids(ours.parameters()), ids(theirs.parameters()));
+      assert.deepEqual(
+        ids(ours.parameters({ inherit: false })),
+        ids(theirs.parameters({ inherit: false })),
+      );
+      assert.deepEqual(Object.keys(ours.params), Object.keys(theirs.params));
+      assert.deepEqual(
+        ids(ours.parameters({ matchingKeys: { id: 1, own: 1, none: 1 } })),
+        ids(theirs.parameters({ matchingKeys: { id: 1, own: 1, none: 1 } })),
+      );
+
+      for (const id of [
+        '#',
+        'id',
+        'q',
+        'cfg',
+        'sub',
+        'extra',
+        'own',
+        'x',
+        'none',
+      ]) {
+        assert.equal(ours.parameter(id)?.id, theirs.parameter(id)?.id, id);
+        assert.equal(
+          ours.parameter(id, { inherit: true })?.id,
+          theirs.parameter(id, { inherit: true })?.id,
+          `${id}, inherited`,
+        );
+      }
+    });
+});

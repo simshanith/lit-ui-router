@@ -28,12 +28,27 @@ import { urlRulesPlugin } from '../src/rules.ts';
 
 // The modular runtime's engines (#2636) for @tools/router-oracle's harness.
 
+// The suites' declarations type a function redirectTo's transition as
+// EngineTransition, whose params() is narrower than the runtime's unknown
+// values, so the runtime's registry and targets take them through a cast.
+
+// SAFETY: the registry reads EngineState declarations as StateDeclarations; see above.
+const asEngineRegistry = (registry: StateRegistry) =>
+  registry as EngineRouter['stateRegistry'];
+
+// SAFETY: as asEngineRegistry's, for TargetState's identifiers.
+// oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's class and the slice share no declared type
+const EngineTargetState = TargetState as unknown as new (
+  registry: StateRegistry,
+  ...target: Parameters<EngineParts['target']>
+) => ReturnType<EngineParts['target']>;
+
 export const runtimeParts = (): EngineParts => {
   const stateRegistry = new StateRegistry();
   const hooks = new HookRegistry();
 
   return {
-    stateRegistry,
+    stateRegistry: asEngineRegistry(stateRegistry),
     register: (event, criteria, callback, options) =>
       hooks[event](criteria, callback, options),
     getHooks: (event) => hooks.getHooks(event),
@@ -45,7 +60,7 @@ export const runtimeParts = (): EngineParts => {
     TransitionHookPhase,
     TransitionHookScope,
     target: (identifier, params, options) =>
-      new TargetState(stateRegistry, identifier, params, options),
+      new EngineTargetState(stateRegistry, identifier, params, options),
     isTargetDef: (value) => TargetState.isDef(value),
     stateObject: (name) => stateRegistry.matcher.find(name)!,
     buildHooks(name, tree) {
@@ -82,7 +97,7 @@ const stateTree = (): Partial<EngineRouter> => {
   const stateRegistry = new StateRegistry();
 
   return {
-    stateRegistry: stateRegistry satisfies EngineRouter['stateRegistry'],
+    stateRegistry: asEngineRegistry(stateRegistry),
     dispose: () => stateRegistry.dispose(),
   };
 };

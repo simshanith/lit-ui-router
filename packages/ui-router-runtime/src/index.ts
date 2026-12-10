@@ -14,6 +14,7 @@ export type {
   HookMatchCriteria,
   HookResult,
   TransitionHookFn,
+  TransitionStateHookFn,
 } from './hook-registry.ts';
 
 export { Param } from './params.ts';
@@ -33,6 +34,8 @@ export { TargetState } from './target-state.ts';
 export type { RawParams, TransitionOptions } from './target-state.ts';
 
 export { TransitionService } from './transition-service.ts';
+
+export type { RedirectToResult } from './transition-service.ts';
 
 export { Transition } from './transition.ts';
 

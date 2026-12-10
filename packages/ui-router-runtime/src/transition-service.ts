@@ -30,24 +30,6 @@ export type RedirectToResult =
   | undefined
   | void;
 
-/** A state's own transition hook, called with the transition and its declaration. */
-export type StateHookFn = (
-  transition: Transition,
-  state: StateDeclaration,
-) => HookResult;
-
-/** The state declaration fields the built-in hooks read. */
-export interface TransitionStateDeclaration extends StateDeclaration {
-  redirectTo?:
-    | RedirectToResult
-    | ((
-        transition: Transition,
-      ) => RedirectToResult | Promise<RedirectToResult>);
-  onEnter?: StateHookFn;
-  onExit?: StateHookFn;
-  onRetain?: StateHookFn;
-}
-
 /** Core's `defaultTransOpts`: what `transitionTo` fills in. */
 export const defaultTransOpts = {
   location: true,
@@ -60,10 +42,6 @@ export const defaultTransOpts = {
   current: () => null,
   source: 'unknown',
 } as const;
-
-// SAFETY: a declaration carries core's hook fields beside the tree's.
-const declared = (state: StateDeclaration) =>
-  state as TransitionStateDeclaration;
 
 const ignoredHook = (trans: Transition): HookResult => {
   const reason = trans._ignoredReason();
@@ -86,7 +64,7 @@ const invalidHook = (trans: Transition): HookResult => {
 };
 
 const redirectToHook = (trans: Transition, router: UIRouter): HookResult => {
-  const redirect = declared(trans.to()).redirectTo;
+  const redirect = trans.to().redirectTo;
   const { stateService } = router;
 
   const handleResult = (result: RedirectToResult) => {
@@ -120,7 +98,7 @@ type StateHookName = 'onEnter' | 'onExit' | 'onRetain';
 const stateHook =
   (name: StateHookName) =>
   (trans: Transition, state: StateDeclaration): HookResult => {
-    const hookFn = declared(state)[name]!;
+    const hookFn = state[name]!;
 
     return hookFn.call(undefined, trans, state);
   };
@@ -128,7 +106,7 @@ const stateHook =
 const hasStateHook =
   (name: StateHookName) =>
   ({ self }: { self: StateDeclaration }) =>
-    Boolean(declared(self)[name]);
+    Boolean(self[name]);
 
 const updateGlobals = (trans: Transition): HookResult => {
   const { globals } = trans.router;
@@ -180,7 +158,7 @@ export class TransitionService extends HookRegistry<Transition> {
       ignored: this.onBefore({}, ignoredHook, { priority: -9999 }),
       invalid: this.onBefore({}, invalidHook, { priority: -10000 }),
       redirectTo: this.onStart(
-        { to: (state) => Boolean(declared(state.self).redirectTo) },
+        { to: (state) => Boolean(state.self.redirectTo) },
         (trans) => redirectToHook(trans, router),
       ),
       onExit: this.onExit(
