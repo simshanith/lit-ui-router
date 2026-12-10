@@ -2,6 +2,21 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.14.0 (2026-12-10)
+
+<!-- notes-through: 8153aca391692b3aa296fd8d3ad7299e6a36f381 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.13.0 to ^0.14.0.
+
+### Features
+
+* **lit-ui-router-ssr:** narrow the ui-router-server peer to ^0.14.0 ([#2687](https://github.com/simshanith/lit-ui-router/issues/2687)) ([8153aca](https://github.com/simshanith/lit-ui-router/commit/8153aca391692b3aa296fd8d3ad7299e6a36f381))
+* **lit-ui-router-ssr:** re-export `isMalformedUrlError` from ui-router-server, to tell a url the route cannot decode apart when `settle` rejects ([#2662](https://github.com/simshanith/lit-ui-router/issues/2662)) ([7a35504](https://github.com/simshanith/lit-ui-router/commit/7a3550409ff3914afec00a738f2e38b3c675e876))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.14.0/) · [Diff from 0.13.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.13.0...0.14.0/)
+
 ## 0.13.0 (2026-12-09)
 
 <!-- notes-through: 51d71ff95162606f7fc99e9065ced2d181e3317a -->
