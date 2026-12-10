@@ -1,5 +1,5 @@
 import type { Rejection, Transition, UIRouter } from '@uirouter/core';
-import * as RejectType from './reject-type.ts';
+import * as RejectType from './transition-reject-type.ts';
 
 /** The router's newest transition: in flight, or how it last failed. */
 export interface TransitionStatus {
