@@ -494,7 +494,15 @@ const arraySettings: { array?: boolean | 'auto' }[] = [
 const arrayBases: { value?: string; type?: string }[] = [
   { value: 'd' },
   { type: 'bool' },
+  // Encodes an array as itself, so a path param formats it dash-joined.
+  { type: 'any' },
 ];
+
+// The standalone matcher has no `any` until `types` registers one; this is core's.
+const { compile: compileWithAny } = urlMatcherFactory({
+  // SAFETY: core types its type registry's getter as any; `any` is a built-in.
+  types: { any: new UIRouter().urlService.config.type('any') as ParamType },
+});
 
 describe('differential: array modes vs @uirouter/core', () => {
   for (const name of ['one', 'one[]'])
@@ -512,7 +520,7 @@ describe('differential: array modes vs @uirouter/core', () => {
             try {
               expectedMatcher = coreCompile(pattern, options);
             } catch {
-              assert.throws(() => compile(pattern, options));
+              assert.throws(() => compileWithAny(pattern, options));
 
               return;
             }
@@ -525,14 +533,14 @@ describe('differential: array modes vs @uirouter/core', () => {
 
             if (mode === true) {
               assert.throws(
-                () => compile(pattern, options),
+                () => compileWithAny(pattern, options),
                 /Array parameters are not supported/,
               );
 
               return;
             }
 
-            const actualMatcher = compile(pattern, options);
+            const actualMatcher = compileWithAny(pattern, options);
             const urls = isSearch ? ['/s'] : ['/s/a', '/s/a-b', '/s/1', '/s/'];
 
             for (const url of urls) {
@@ -553,6 +561,8 @@ describe('differential: array modes vs @uirouter/core', () => {
               { [name]: ['a', 'b'] },
               { [name]: ['a'] },
               { [name]: [] },
+              // Core escapes a dash inside one value of a dash-joined array.
+              { [name]: ['a-b', 'c d'] },
             ];
 
             for (const value of values) {

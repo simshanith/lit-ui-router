@@ -979,11 +979,18 @@ export function formatParts(
     }
 
     if (encoded === null || encoded === undefined) return;
-    // SAFETY: as core, encodeURIComponent stringifies whatever the type encoded.
+
+    // As core's encodeDashes: each value encoded, its dashes escaped, joined by dashes.
+    if (Array.isArray(encoded)) {
+      result += encoded
+        .map((each) => encodeURIComponent(each).replace(/-/g, '%5C%2D'))
+        .join('-');
+
+      return;
+    }
+
     result +=
-      (param.raw ?? param.type.raw)
-        ? String(encoded)
-        : encodeURIComponent(encoded as string);
+      (param.raw ?? param.type.raw) ? encoded : encodeURIComponent(encoded);
   });
 
   const query = search
