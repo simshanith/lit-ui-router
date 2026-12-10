@@ -5,6 +5,7 @@ import {
   compare,
   exec,
   format,
+  formatParts,
   urlMatcherFactory,
 } from '../src/url-matcher.ts';
 
@@ -328,6 +329,31 @@ describe('format', () => {
     assert.equal(format(matcher, {}), '/search');
     assert.equal(format(matcher, { q: 'a' }), '/search?q=a');
     assert.equal(format(matcher, { q: 'a', '#': 'frag' }), '/search?q=a#frag');
+  });
+
+  it("reads a param's raw from its type when the param has none", () => {
+    const matcher = urlMatcherFactory({
+      types: {
+        verbatim: {
+          name: 'verbatim',
+          pattern: /[^/]*/,
+          raw: true,
+          is: () => true,
+          encode: (value) => String(value),
+          decode: (value) => value,
+          equals: (a, b) => a === b,
+        },
+      },
+    }).compile('/x/{v:verbatim}');
+
+    const pathParams = matcher.pathParams.map(
+      ({ raw: _raw, ...param }) => param,
+    );
+
+    assert.equal(
+      formatParts({ ...matcher, pathParams }, { v: 'a b' })?.path,
+      '/x/a b',
+    );
   });
 
   it('round-trips exec', () => {
