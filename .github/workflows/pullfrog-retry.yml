@@ -6,10 +6,12 @@
 name: Pullfrog retry
 
 on:
+  # Every completion, not just failures: a finished run frees a slot, and every run in the
+  # group must drain, because a newer pending run replaces an older one
   workflow_run:
     workflows: [Pullfrog]
     types: [completed]
-  # Backstop for refusals the limit kept refusing; off the hour, GitHub's busiest cron slot
+  # Backstop for quiet spells with no completion to pump the queue; off the hour, GitHub's busiest slot
   schedule:
     - cron: '7,22,37,52 * * * *'
   workflow_dispatch:
@@ -22,7 +24,6 @@ concurrency:
 
 jobs:
   drain:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
@@ -33,13 +34,13 @@ jobs:
       GH_REPO: ${{ github.repository }}
       MAX_IN_FLIGHT: 3
       MAX_ATTEMPTS: 3
-      WINDOW_HOURS: 6
+      WINDOW_HOURS: 2
     steps:
       - name: Rerun refused Pullfrog runs
         run: |
           set -euo pipefail
           since=$(date -u -d "-${WINDOW_HOURS} hours" +%Y-%m-%dT%H:%M:%SZ)
-          in_flight=$(gh run list --workflow pullfrog.yml --limit 100 --created ">=${since}" \
+          in_flight=$(gh run list --workflow pullfrog.yml --limit 100 \
             --json status --jq '[.[] | select(.status != "completed")] | length')
           echo "Pullfrog runs in flight: ${in_flight}"
           # Oldest first, so a backlog drains in arrival order
@@ -51,12 +52,18 @@ jobs:
               echo "At ${MAX_IN_FLIGHT} in flight; leaving the rest for the next drain"
               break
             fi
-            # To a file: `grep -q` exiting early would fail the pipe under pipefail
-            gh run view "${id}" --log-failed > failed.log
+            # Skip, never exit: one unreadable run would block every newer run behind it
+            if ! gh run view "${id}" --log-failed > failed.log < /dev/null; then
+              echo "::warning::Could not read the log of ${id}; skipping"
+              continue
+            fi
             if ! grep -q FreeUsageLimitError failed.log; then
               continue
             fi
             echo "Rerunning ${id} (attempt ${attempt}): ${title}"
-            gh run rerun "${id}" --failed
+            if ! gh run rerun "${id}" --failed < /dev/null; then
+              echo "::warning::Could not rerun ${id}; skipping"
+              continue
+            fi
             in_flight=$((in_flight + 1))
           done
