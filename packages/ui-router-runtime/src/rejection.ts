@@ -39,82 +39,26 @@ export type RejectionPromise = Promise<never> & {
   _transitionRejection: Rejection;
 };
 
-type AnyFunction = (...args: never[]) => unknown;
-
-const isObject = (value: unknown): value is object =>
-  value !== null && typeof value === 'object';
-
-const isFunction = (value: unknown): value is AnyFunction =>
+const isFunction = (value: unknown): value is (...args: never[]) => unknown =>
   typeof value === 'function';
 
-const isString = (value: unknown): value is string => typeof value === 'string';
-
 const isPromise = (value: unknown): value is PromiseLike<unknown> =>
-  isObject(value) && 'then' in value && isFunction(value.then);
+  value !== null &&
+  typeof value === 'object' &&
+  'then' in value &&
+  isFunction(value.then);
 
-// Core's isInjectable: a function, or string dependency names then a function. Returns the function.
-const injectable = (value: unknown): AnyFunction | undefined => {
-  if (!Array.isArray(value)) return isFunction(value) ? value : undefined;
-
-  const last: unknown = value.at(-1);
-
-  return value.slice(0, -1).every(isString) && isFunction(last)
-    ? last
-    : undefined;
-};
-
-const NAMED_FUNCTION = /^(function [^ ]+\([^)]*\))/;
-
-// Core's functionToString: a named function's signature, else its source.
-const functionToString = (fn: AnyFunction): string => {
-  const source = fn.toString();
-  const signature = NAMED_FUNCTION.exec(source)?.[1] ?? source;
-
-  if (fn.name && signature.includes('function ('))
-    return `function ${fn.name}${signature.slice(9)}`;
-
-  return signature;
-};
-
-const hasToString = (value: unknown): value is { toString(): string } =>
-  isObject(value) &&
-  !Array.isArray(value) &&
-  value.constructor !== Object &&
-  isFunction(value.toString);
-
-/**
- * Core's `stringify`: JSON, with `undefined`, `null`, promises, objects with
- * their own `toString`, functions and circular references spelled out.
- */
+/** Compact value formatter for debug strings; core's `stringify` belongs in compat (#2636). */
 export const stringify = (value: unknown): string => {
-  const seen: object[] = [];
-
-  const format = (each: unknown) => {
-    if (isObject(each)) {
-      if (seen.includes(each)) return '[circular ref]';
-      seen.push(each);
-    }
-
-    if (each === undefined) return 'undefined';
-
-    if (each === null) return 'null';
-
-    if (isPromise(each)) return '[Promise]';
-
-    // oxlint-disable-next-line typescript/no-base-to-string -- core calls a class instance's toString, whichever it is
-    if (hasToString(each)) return each.toString();
-
-    const fn = injectable(each);
-
-    return fn ? functionToString(fn) : each;
-  };
-
-  if (value === undefined) return 'undefined';
-
-  return JSON.stringify(value, (_key, each) => format(each)).replaceAll(
-    '\\"',
-    '"',
-  );
+  try {
+    return (
+      JSON.stringify(value, (_key, each: unknown) =>
+        each instanceof Error ? String(each) : each,
+      ) ?? String(value)
+    );
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
 };
 
 let nextId = 0;
@@ -206,14 +150,16 @@ export class Rejection {
     return detail instanceof Rejection ? detail : Rejection.errored(detail);
   }
 
-  /** Core's debug string for the rejection. */
+  /** Compact debug string for the rejection. */
   toString(): string {
     const { $id, type, message, detail } = this;
-    // SAFETY: a truthy primitive or object; core calls its toString as found.
-    const own = detail as { toString(): string } | undefined;
+    // SAFETY: a truthy primitive or object; call its own toString when it defines one.
+    const own = detail as { toString?: () => string } | undefined;
 
     const described =
-      own && own.toString !== Object.prototype.toString
+      own &&
+      isFunction(own.toString) &&
+      own.toString !== Object.prototype.toString
         ? own.toString()
         : stringify(detail);
 

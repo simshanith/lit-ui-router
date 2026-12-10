@@ -163,7 +163,7 @@ export class TargetState {
     return `No such state '${this.name()}'`;
   }
 
-  /** Core's debug string for the target. */
+  /** Compact debug string for the target. */
   toString(): string {
     return `'${this.name()}'${stringify(this.#params)}`;
   }

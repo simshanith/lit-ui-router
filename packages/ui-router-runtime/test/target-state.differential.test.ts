@@ -330,18 +330,17 @@ const cases: TargetCase[] = [
       relativeCarried: 'a.c',
     },
   },
+  // Core's stringify quotes null/undefined; runtime uses compact JSON.stringify (#2636).
   {
     label: 'toString spells out params',
     run: ({ target }) => ({
       string: target('nope', {
-        a: undefined,
-        b: null,
         c: ['x', 1],
         d: { e: true },
       }).toString(),
     }),
     expected: {
-      string: `'nope'{"a":"undefined","b":"null","c":["x",1],"d":{"e":true}}`,
+      string: `'nope'{"c":["x",1],"d":{"e":true}}`,
     },
   },
   {
