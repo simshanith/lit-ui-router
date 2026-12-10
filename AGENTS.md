@@ -110,10 +110,13 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 
 ## Maintainer-owned actions
 
-Agents require explicit user approval to:
+Agents take these only when the user asks in the current conversation, naming the PR:
 
 - merge PRs, or enable auto-merge;
-- mark PRs ready for review;
+- mark PRs ready for review.
+
+Agents never:
+
 - dispatch release workflows;
 - push to `dependabot/*` branches; redo the bump on their own branch instead;
 - edit or delete GitHub releases, or unpublish npm versions. Release assets and tags are immutable and canary releases stay as evidence; notes are corrected through `CHANGELOG.md` and the maintainer-run re-sync ([RELEASE](docs/RELEASE.md#correcting-published-notes));
