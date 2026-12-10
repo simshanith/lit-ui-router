@@ -67,6 +67,7 @@
 /packages/ui-router-registry ui-router-registry,ui-router-server
 /packages/ui-router-server lit-ui-router-ssr,ui-router-server
 /packages/ui-router-server#delegating-states ui-router-server
+/packages/ui-router-server#guards-on-simulate-mounts ui-router-server
 /packages/ui-router-server#handing-resolves-to-the-client lit-ui-router-ssr
 /packages/ui-router-server#hosts-without-redirect-rules ui-router-server
 /packages/ui-router-server#malformed-urls lit-ui-router-ssr

@@ -1,6 +1,7 @@
 import { createServerRouter, routesFromStates } from '../src/index.ts';
 import type {
   DeclaredTargets,
+  DeniedState,
   MountConfig,
   OtherwiseState,
   RedirectRule,
@@ -53,6 +54,23 @@ export const declaredOtherwise: Equal<
 export const declaredOtherwiseUnion: Equal<
   DeclaredTargets<Route, never, 'home' | 'notFound'>,
   { undeclaredOtherwiseState: 'home' }
+> = true;
+
+export const deniedState: Equal<
+  DeniedState<Route>,
+  'home' | 'old' | 'older' | 'notFound'
+> = true;
+
+export const looseDeniedState: Equal<DeniedState, string> = true;
+
+export const declaredDenied: Equal<
+  DeclaredTargets<Route, never, never, 'admin' | 'home'>,
+  { undeclaredDeniedState: 'admin' }
+> = true;
+
+export const wideDenied: Equal<
+  DeclaredTargets<Route, never, never, string>,
+  unknown
 > = true;
 
 // A target widened to `string` passes; the construction checks own it.
@@ -159,6 +177,26 @@ export const abstractOtherwise = createServerRouter({
   mounts: {
     // @ts-expect-error otherwise can't name an abstract state
     '/': { routes, otherwise: { state: 'admin' } },
+  },
+});
+
+export const declaredDeniedMount = createServerRouter({
+  mounts: {
+    '/': { routes, strategy: 'simulate', denied: { state: 'home' } },
+  },
+});
+
+export const abstractDenied = createServerRouter({
+  mounts: {
+    // @ts-expect-error denied can't name an abstract state
+    '/': { routes, strategy: 'simulate', denied: { state: 'admin' } },
+  },
+});
+
+export const misspelledDenied = createServerRouter({
+  mounts: {
+    // @ts-expect-error denied names an undeclared state
+    '/': { routes, strategy: 'simulate', denied: { state: 'logn' } },
   },
 });
 

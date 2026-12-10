@@ -34,12 +34,17 @@ export type {
   UrlPatternMatcherCompiler,
 } from './redirects.ts';
 
+export { locals } from './locals.ts';
+
+export type { Locals, ResolveOptions } from './locals.ts';
+
 export { routeTrie } from './route-trie.ts';
 
 export { diagnoseMounts, mergeSearch } from './server-router.ts';
 
 export type {
   DeclaredTargets,
+  DeniedState,
   ExclusiveMarkers,
   MalformedUrlVerdict,
   MountConfig,
@@ -54,6 +59,25 @@ export type {
   SimulateStrategy,
   Verdict,
 } from './server-router.ts';
+
+export type {
+  SimulateCreateHookFn,
+  SimulateHookCriteria,
+  SimulateHookCriterion,
+  SimulateHookFn,
+  SimulateHookOptions,
+  SimulateHookResult,
+  SimulateHookSignatures,
+  SimulateRouter,
+  SimulateState,
+  SimulateStateDeclaration,
+  SimulateStateHookFn,
+  SimulateStateService,
+  SimulateTargetState,
+  SimulateTransition,
+  SimulateTransitionOptions,
+  SimulateTransitionService,
+} from './mount-hooks.ts';
 
 export { routesFromStates } from './state-routes.ts';
 
@@ -82,8 +106,8 @@ export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
  *
  * The router's `Decls` is the union of every mount's route declarations:
  * typed when each `routes` array is `as const`, {@link RouteDeclaration}
- * otherwise. Typed routes also check each mount's literal redirect and
- * `otherwise` targets (see {@link DeclaredTargets}); a target widened to
+ * otherwise. Typed routes also check each mount's literal redirect,
+ * `otherwise` and `denied` targets (see {@link DeclaredTargets}); a target widened to
  * `string`, or any target of untyped routes, is left to the construction
  * checks.
  *
@@ -112,6 +136,7 @@ export function createServerRouter<
   >,
   To extends Record<string, unknown> = Record<never, never>,
   Otherwise extends Record<string, unknown> = Record<never, never>,
+  Denied extends Record<string, unknown> = Record<never, never>,
 >(
   config: {
     /**
@@ -126,7 +151,8 @@ export function createServerRouter<
         DeclaredTargets<
           M[B][number],
           To[B & keyof To],
-          Otherwise[B & keyof Otherwise]
+          Otherwise[B & keyof Otherwise],
+          Denied[B & keyof Denied]
         >;
     } & {
       [B in keyof To]: {
@@ -142,6 +168,14 @@ export function createServerRouter<
         otherwise?: {
           /** Infers the mount's literal otherwise state. */
           state: Otherwise[B] & string;
+        };
+      };
+    } & {
+      [B in keyof Denied]: {
+        /** Infers the mount's literal denied state. */
+        denied?: {
+          /** Infers the mount's literal denied state. */
+          state: Denied[B] & string;
         };
       };
     };

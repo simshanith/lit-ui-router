@@ -31,6 +31,8 @@ export interface DelegateRegistration {
   readonly keys: ReadonlySet<string>;
   /** Every response state's name. */
   readonly responses: ReadonlySet<string>;
+  /** The base of every mount with setup hooks, whose answers vary with the adapters' `vary` list. */
+  readonly guarded: ReadonlySet<string>;
   /** The delegate or response verdict for a pathname or url, or null; url matching only, never a transition. */
   markedFor(
     pathnameOrUrl: string,

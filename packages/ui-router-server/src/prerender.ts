@@ -29,6 +29,7 @@ import type {
   Verdict,
 } from './index.ts';
 import { redirectsFileBody } from './redirect-pages.ts';
+import { isGuardedVerdict } from './guard-marks.ts';
 import { fileFor, fileName, pageSubpath, rulePath } from './site-paths.ts';
 import { mountPolicyOf, slashOf } from './trailing-slash.ts';
 import type { TrailingSlash } from './trailing-slash.ts';
@@ -348,6 +349,24 @@ const redirectLines = (
     : [line, { ...line, from: paired }];
 };
 
+// A build has no request, so a setup hook sees no locals; what it decides varies by request.
+const rejectGuarded = (
+  verdict: Verdict,
+  path: string,
+  remedy = 'leave it out of paths',
+): void => {
+  if (!isGuardedVerdict(verdict)) return;
+
+  const answer =
+    verdict.kind === 'shell'
+      ? `the ${String(verdict.status ?? 200)} shell`
+      : 'a redirect its data alone does not give';
+
+  throw new Error(
+    `prerender: a setup hook guards '${path}' (${answer}); its answer varies by request, so ${remedy}`,
+  );
+};
+
 // The spelling the verdict's mount policy gives its kind of state.
 const slashFor = (
   resolver: ServerRouter,
@@ -411,6 +430,12 @@ const notFoundPage = async (
   if (notFound === false) return undefined;
   const probe = notFound?.probe ?? defaultProbe(mounts);
   const verdict = await resolver.resolve(probe);
+
+  rejectGuarded(
+    verdict,
+    probe,
+    "pass a notFound.probe its guard's criteria do not match, or notFound: false",
+  );
 
   if (verdict.kind !== 'shell' || verdict.status !== 404) return undefined;
 
@@ -498,6 +523,7 @@ const resolverOf = (
  * @throws an `Error` when a mount of a resolver that declares no `base` already carries `base`
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when a path resolves to a verdict kind this package doesn't know
+ * @throws an `Error` when a 'simulate' mount's setup hook decides a path: a redirect its data alone does not give, or the `denied` shell
  * @throws an `Error` named `MalformedUrlError`, its message naming the listed path, when a path holds a malformed percent-escape its route cannot decode; its `cause` is the `URIError`
  * @throws an `Error` when the 404 document's render answers a redirect
  * @throws an `Error` when a path matches a response state and no `respond` is supplied, or its answer is neither a 2xx nor a 3xx with a `Location`
@@ -676,6 +702,8 @@ export async function prerender(
   ): Promise<Outcome> => {
     // Read before narrowing: a structural resolver may return a kind the Verdict union lacks.
     const kind: string = verdict.kind;
+
+    rejectGuarded(verdict, path);
 
     if (verdict.kind === 'shell') {
       const subpath = pageSubpath(verdict.mount, path);
