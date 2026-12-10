@@ -1,0 +1,62 @@
+# Reruns Pullfrog runs that OpenCode refused with its free-model limit
+# (`FreeUsageLimitError`). The failed runs themselves are the queue: each drain
+# lists recent failures, reruns those whose log shows the refusal, and stops at
+# MAX_IN_FLIGHT Pullfrog runs or MAX_ATTEMPTS attempts per run. It keeps no state,
+# so a drain that is skipped or replaced loses nothing; the next one sees the same runs.
+name: Pullfrog retry
+
+on:
+  workflow_run:
+    workflows: [Pullfrog]
+    types: [completed]
+  # Backstop for refusals the limit kept refusing; off the hour, GitHub's busiest cron slot
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pullfrog-retry
+  cancel-in-progress: false
+
+jobs:
+  drain:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      # Read run logs and rerun failed jobs
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      MAX_IN_FLIGHT: 3
+      MAX_ATTEMPTS: 3
+      WINDOW_HOURS: 6
+    steps:
+      - name: Rerun refused Pullfrog runs
+        run: |
+          set -euo pipefail
+          since=$(date -u -d "-${WINDOW_HOURS} hours" +%Y-%m-%dT%H:%M:%SZ)
+          in_flight=$(gh run list --workflow pullfrog.yml --limit 100 --created ">=${since}" \
+            --json status --jq '[.[] | select(.status != "completed")] | length')
+          echo "Pullfrog runs in flight: ${in_flight}"
+          # Oldest first, so a backlog drains in arrival order
+          gh run list --workflow pullfrog.yml --status failure --limit 100 --created ">=${since}" \
+            --json databaseId,attempt,displayTitle \
+            --jq "sort_by(.databaseId) | .[] | select(.attempt < ${MAX_ATTEMPTS}) | [.databaseId, .attempt, .displayTitle] | @tsv" |
+          while IFS=$'\t' read -r id attempt title; do
+            if [ "${in_flight}" -ge "${MAX_IN_FLIGHT}" ]; then
+              echo "At ${MAX_IN_FLIGHT} in flight; leaving the rest for the next drain"
+              break
+            fi
+            # To a file: `grep -q` exiting early would fail the pipe under pipefail
+            gh run view "${id}" --log-failed > failed.log
+            if ! grep -q FreeUsageLimitError failed.log; then
+              continue
+            fi
+            echo "Rerunning ${id} (attempt ${attempt}): ${title}"
+            gh run rerun "${id}" --failed
+            in_flight=$((in_flight + 1))
+          done

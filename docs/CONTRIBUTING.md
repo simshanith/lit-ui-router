@@ -456,7 +456,11 @@ the Pullfrog console, and what it looks for in
 [`.github/pullfrog/review.md`](../.github/pullfrog/review.md). Comment
 `@pullfrog` on a PR to ask for a run; only collaborators can. It cannot push. It
 approves a PR when it finds no issues, but no approval is required to merge, so
-like CodeRabbit it is advisory.
+like CodeRabbit it is advisory. When OpenCode refuses a run with its free-model
+limit (`FreeUsageLimitError`),
+[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns it, up to
+three attempts and with at most three Pullfrog runs in flight. A run still red after
+that needs a manual `gh run rerun <id> --failed`.
 
 Drafts get no automatic review, so on a draft ask for one with an
 `@pullfrog review this PR` comment once the local gate passes, and again after
