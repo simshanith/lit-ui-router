@@ -26,15 +26,8 @@ const describeRejection = (
   redirected: rejection.redirected,
 });
 
-// $id counts every Rejection the module made, so the suites compare the rest;
-// type stripping leaves blanks where a function source's annotations were.
-const normalize = (text: string) =>
-  text.replaceAll(/\$id: \d+/g, '$id: N').replaceAll(/ {2,}/g, '');
-
-interface Circular {
-  n: number;
-  self?: Circular;
-}
+// $id counts every Rejection the module made, so the suites compare the rest.
+const normalize = (text: string) => text.replaceAll(/\$id: \d+/g, '$id: N');
 
 class Named {
   toString() {
@@ -248,27 +241,18 @@ const cases: RejectionCase[] = [
       nothing: [false, false, false],
     },
   },
+  // Core's stringify quirks (quoting null/undefined, [Promise], [circular ref],
+  // injectable/functionToString, nested hasToString) belong in compat; runtime
+  // keeps compact JSON formatting for tree-shaking (#2636).
   {
     label: 'toString',
     run({ Rejection, target, stateRegistry }) {
       stateRegistry.register({ name: 'a', url: '/a' });
-      const circular: Circular = { n: 1 };
-      circular.self = circular;
       // SAFETY: Object.create(null) returns an object with no prototype, so no toString.
       const bare = Object.assign(Object.create(null) as object, { x: 1 });
 
-      function named(first: number, second: number) {
-        return first + second;
-      }
-
-      // An anonymous function expression whose name the binding infers.
-      const inferred = function (value: number) {
-        return value;
-      };
-
       const details: unknown[] = [
         undefined,
-        null,
         0,
         '',
         'oops',
@@ -277,27 +261,12 @@ const cases: RejectionCase[] = [
         new Error('boom'),
         new Named(),
         target('a', { id: '1' }),
-        { a: 1, b: undefined, c: null, d: [1, 'x'] },
-        circular,
-        { pending: Promise.resolve(1).then(() => 1) },
-        { fn: named },
-        { arrow: (value: number) => value },
-        // oxlint-disable-next-line prefer-arrow-callback -- an anonymous function expression is the case
-        {
-          anonymous: [
-            function (value: number) {
-              return value;
-            },
-          ][0],
-        },
-        { injectable: ['dep', (dep: string) => dep] },
+        { a: 1, d: [1, 'x'] },
         { strings: ['a', 'b'] },
         Rejection.aborted('inner'),
         [],
-        { inferred },
-        { nested: new Named(), date: new Date(0) },
+        { date: new Date(0) },
         { bare },
-        { notInjectable: [1, (value: number) => value], tail: ['a', 1] },
       ];
 
       return {
@@ -309,7 +278,6 @@ const cases: RejectionCase[] = [
     expected: {
       strings: [
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: undefined)',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: "null")',
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: 0)',
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: "")',
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: oops)',
@@ -318,20 +286,12 @@ const cases: RejectionCase[] = [
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: Error: boom)',
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: Named!)',
         `Transition Rejection($id: N type: 6, message: The transition errored, detail: 'a'{"id":"1"})`,
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"a":1,"b":"undefined","c":"null","d":[1,"x"]})',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"n":1,"self":"[circular ref]"})',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"pending":"[Promise]"})',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"fn":"function named(first, second)"})',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"arrow":"(value) => value"})',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"anonymous":"function (value) {\\nreturn value;\\n}"})',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"injectable":"(dep) => dep"})',
+        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"a":1,"d":[1,"x"]})',
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"strings":["a","b"]})',
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: Transition Rejection($id: N type: 3, message: The transition has been aborted, detail: inner))',
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: )',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"inferred":"function inferred(value) {\\nreturn value;\\n}"})',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"nested":"Named!","date":"1970-01-01T00:00:00.000Z"})',
+        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"date":"1970-01-01T00:00:00.000Z"})',
         'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"bare":{"x":1}})',
-        'Transition Rejection($id: N type: 6, message: The transition errored, detail: {"notInjectable":[1,"(value) => value"],"tail":["a",1]})',
       ],
     },
   },

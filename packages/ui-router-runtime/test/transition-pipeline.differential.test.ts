@@ -59,6 +59,13 @@ const custom = (trans: PipelineTransition): Record<string, unknown> =>
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- as above
   (trans.options().custom ?? {}) as Record<string, unknown>;
 
+// Core's stringify spells out undefined params as "undefined"; runtime's compact JSON.stringify omits them (#2636).
+const stripUndefinedParams = (text: string) =>
+  text
+    .replaceAll(/,"[^"]+":"undefined"/g, '')
+    .replaceAll(/\{"[^"]+":"undefined",/g, '{')
+    .replaceAll(/\{"[^"]+":"undefined"\}/g, '{}');
+
 /** What every accessor reads, by name and `$id`. */
 const snapshot = (trans: PipelineTransition, trace: PipelineTrace) => {
   const tree = trans.treeChanges();
@@ -66,7 +73,7 @@ const snapshot = (trans: PipelineTransition, trace: PipelineTrace) => {
   const target = trans.targetState();
 
   return {
-    string: trans.toString(),
+    string: stripUndefinedParams(trans.toString()),
     to: trans.to().name,
     from: trans.from().name,
     params: { ...trans.params() },
@@ -1530,11 +1537,11 @@ const cases: PipelineCase[] = [
         '#3 router true',
         'defaultErrorHandler ERROR (Error no d)',
         'to d rejected ERROR (Error no d)',
-        '#4 onBefore {"string":"Transition#4( \'a.c\'{} -> \'p.q\'{\\"pid\\":\\"1\\",\\"qid\\":\\"2\\",\\"flag\\":\\"undefined\\"} )","to":"p.q","from":"a.c","params":{"#":null,"pid":"1","qid":"2"},"fromParams":{"#":null},"paramsChanged":{"pid":"1","qid":"2"},"entering":["p","p.q"],"exiting":["a.c","a"],"retained":["(root)"],"options":{"custom":{},"source":"unknown","reload":"p","inherit":false,"location":true,"supercede":true},"redirectedFrom":null,"original":4,"error":"none","isActive":false,"valid":true,"ignored":false,"dynamic":false,"isA":false,"target":{"name":"p.q","params":{"pid":"1","qid":"2"}},"treeChanges":{"from":[["",{"#":null}],["a",{}],["a.c",{}]],"to":[["",{"#":null}],["p",{"pid":"1"}],["p.q",{"qid":"2"}]],"retained":[["",{"#":null}]],"exiting":[["a",{}],["a.c",{}]],"entering":[["p",{"pid":"1"}],["p.q",{"qid":"2"}]]}}',
+        '#4 onBefore {"string":"Transition#4( \'a.c\'{} -> \'p.q\'{\\"pid\\":\\"1\\",\\"qid\\":\\"2\\"} )","to":"p.q","from":"a.c","params":{"#":null,"pid":"1","qid":"2"},"fromParams":{"#":null},"paramsChanged":{"pid":"1","qid":"2"},"entering":["p","p.q"],"exiting":["a.c","a"],"retained":["(root)"],"options":{"custom":{},"source":"unknown","reload":"p","inherit":false,"location":true,"supercede":true},"redirectedFrom":null,"original":4,"error":"none","isActive":false,"valid":true,"ignored":false,"dynamic":false,"isA":false,"target":{"name":"p.q","params":{"pid":"1","qid":"2"}},"treeChanges":{"from":[["",{"#":null}],["a",{}],["a.c",{}]],"to":[["",{"#":null}],["p",{"pid":"1"}],["p.q",{"qid":"2"}]],"retained":[["",{"#":null}]],"exiting":[["a",{}],["a.c",{}]],"entering":[["p",{"pid":"1"}],["p.q",{"qid":"2"}]]}}',
         '#4 router true',
-        '#4 onStart {"string":"Transition#4( \'a.c\'{} -> \'p.q\'{\\"pid\\":\\"1\\",\\"qid\\":\\"2\\",\\"flag\\":\\"undefined\\"} )","to":"p.q","from":"a.c","params":{"#":null,"pid":"1","qid":"2"},"fromParams":{"#":null},"paramsChanged":{"pid":"1","qid":"2"},"entering":["p","p.q"],"exiting":["a.c","a"],"retained":["(root)"],"options":{"custom":{},"source":"unknown","reload":"p","inherit":false,"location":true,"supercede":true},"redirectedFrom":null,"original":4,"error":"none","isActive":true,"valid":true,"ignored":false,"dynamic":false,"isA":false,"target":{"name":"p.q","params":{"pid":"1","qid":"2"}},"treeChanges":{"from":[["",{"#":null}],["a",{}],["a.c",{}]],"to":[["",{"#":null}],["p",{"pid":"1"}],["p.q",{"qid":"2"}]],"retained":[["",{"#":null}]],"exiting":[["a",{}],["a.c",{}]],"entering":[["p",{"pid":"1"}],["p.q",{"qid":"2"}]]}}',
+        '#4 onStart {"string":"Transition#4( \'a.c\'{} -> \'p.q\'{\\"pid\\":\\"1\\",\\"qid\\":\\"2\\"} )","to":"p.q","from":"a.c","params":{"#":null,"pid":"1","qid":"2"},"fromParams":{"#":null},"paramsChanged":{"pid":"1","qid":"2"},"entering":["p","p.q"],"exiting":["a.c","a"],"retained":["(root)"],"options":{"custom":{},"source":"unknown","reload":"p","inherit":false,"location":true,"supercede":true},"redirectedFrom":null,"original":4,"error":"none","isActive":true,"valid":true,"ignored":false,"dynamic":false,"isA":false,"target":{"name":"p.q","params":{"pid":"1","qid":"2"}},"treeChanges":{"from":[["",{"#":null}],["a",{}],["a.c",{}]],"to":[["",{"#":null}],["p",{"pid":"1"}],["p.q",{"qid":"2"}]],"retained":[["",{"#":null}]],"exiting":[["a",{}],["a.c",{}]],"entering":[["p",{"pid":"1"}],["p.q",{"qid":"2"}]]}}',
         '#4 router true',
-        '#4 onSuccess {"string":"Transition#4( \'a.c\'{} -> \'p.q\'{\\"pid\\":\\"1\\",\\"qid\\":\\"2\\",\\"flag\\":\\"undefined\\"} )","to":"p.q","from":"a.c","params":{"#":null,"pid":"1","qid":"2"},"fromParams":{"#":null},"paramsChanged":{"pid":"1","qid":"2"},"entering":["p","p.q"],"exiting":["a.c","a"],"retained":["(root)"],"options":{"custom":{},"source":"unknown","reload":"p","inherit":false,"location":true,"supercede":true},"redirectedFrom":null,"original":4,"error":"none","isActive":true,"valid":true,"ignored":false,"dynamic":false,"isA":false,"target":{"name":"p.q","params":{"pid":"1","qid":"2"}},"treeChanges":{"from":[["",{"#":null}],["a",{}],["a.c",{}]],"to":[["",{"#":null}],["p",{"pid":"1"}],["p.q",{"qid":"2"}]],"retained":[["",{"#":null}]],"exiting":[["a",{}],["a.c",{}]],"entering":[["p",{"pid":"1"}],["p.q",{"qid":"2"}]]}}',
+        '#4 onSuccess {"string":"Transition#4( \'a.c\'{} -> \'p.q\'{\\"pid\\":\\"1\\",\\"qid\\":\\"2\\"} )","to":"p.q","from":"a.c","params":{"#":null,"pid":"1","qid":"2"},"fromParams":{"#":null},"paramsChanged":{"pid":"1","qid":"2"},"entering":["p","p.q"],"exiting":["a.c","a"],"retained":["(root)"],"options":{"custom":{},"source":"unknown","reload":"p","inherit":false,"location":true,"supercede":true},"redirectedFrom":null,"original":4,"error":"none","isActive":true,"valid":true,"ignored":false,"dynamic":false,"isA":false,"target":{"name":"p.q","params":{"pid":"1","qid":"2"}},"treeChanges":{"from":[["",{"#":null}],["a",{}],["a.c",{}]],"to":[["",{"#":null}],["p",{"pid":"1"}],["p.q",{"qid":"2"}]],"retained":[["",{"#":null}]],"exiting":[["a",{}],["a.c",{}]],"entering":[["p",{"pid":"1"}],["p.q",{"qid":"2"}]]}}',
         '#4 router true',
         'reload p.q resolved p.q',
       ],
