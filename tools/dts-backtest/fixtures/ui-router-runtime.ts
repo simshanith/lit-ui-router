@@ -28,6 +28,27 @@ const home: StateDeclaration = { name: 'home', url: '/home' };
 
 router.stateRegistry.register(home);
 
+const stateHook = (transition: Transition, state: StateDeclaration): void => {
+  void transition.to().name;
+  void state.name;
+};
+
+router.stateRegistry.register({
+  name: 'every',
+  url: '/every/:id?q',
+  params: { id: { type: 'int', value: 1 }, q: 'x' },
+  dynamic: true,
+  reloadOnSearch: false,
+  redirectTo: (transition: Transition) =>
+    Promise.resolve({ state: 'home', params: transition.params() }),
+  onEnter: stateHook,
+  onExit: stateHook,
+  onRetain: stateHook,
+});
+
+export const hasParams: boolean =
+  router.stateRegistry.get('every')?.$$state?.().parameters().length !== 0;
+
 rules.otherwise('/home');
 
 export const onSuccess: () => void = router.transitionService.onSuccess(
