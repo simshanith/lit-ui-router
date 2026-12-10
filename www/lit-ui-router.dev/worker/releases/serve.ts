@@ -2,15 +2,11 @@
 import { Rejection } from '@uirouter/core';
 import { UIRouterLit } from 'lit-ui-router/pure';
 import 'lit-ui-router-ssr/register';
-import {
-  isMalformedUrlError,
-  prerender,
-  responder,
-  settle,
-} from 'lit-ui-router-ssr';
+import { prerender, responder, settle } from 'lit-ui-router-ssr';
 import { createServerRouter, mergeSearch } from 'ui-router-server';
 import type { ServerRouter, Verdict } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
+import { isMalformedUrlError } from 'ui-router-server/ssr';
 import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 
 import type { ReleaseDiffs } from './diff-data.ts';
