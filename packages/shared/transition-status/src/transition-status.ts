@@ -1,4 +1,5 @@
-import { Rejection, RejectType, Transition, UIRouter } from '@uirouter/core';
+import type { Rejection, Transition, UIRouter } from '@uirouter/core';
+import * as RejectType from './reject-type.ts';
 
 /** The router's newest transition: in flight, or how it last failed. */
 export interface TransitionStatus {
@@ -46,9 +47,12 @@ export function trackTransitionStatus(
       newest = undefined;
       // SAFETY: `error()` is undefined after a success; core types it as `Rejection`.
       const error = transition.error() as Rejection | undefined;
+      // Core's enum widened to its number, to compare with the mirrored constant.
+      const type: number | undefined = error?.type;
+
       set({
         pending: undefined,
-        error: error?.type === RejectType.ERROR ? error : undefined,
+        error: type === RejectType.ERROR ? error : undefined,
       });
     };
 

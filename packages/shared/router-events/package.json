@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./src/router-events.ts",
+    "./core-classes": "./src/core-classes.ts",
     "./redaction": "./src/redaction.ts",
+    "./reject-type": "./src/reject-type.ts",
     "./resolve-timing": "./src/resolve-timing.ts",
     "./schema": "./src/event-schema.ts",
     "./source": "./src/transition-source.ts",

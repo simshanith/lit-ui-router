@@ -5,7 +5,8 @@
   "description": "Canonical source of trackTransitionStatus, inlined into each consuming package's dist/ by oxc-emit",
   "type": "module",
   "exports": {
-    ".": "./src/transition-status.ts"
+    ".": "./src/transition-status.ts",
+    "./reject-type": "./src/reject-type.ts"
   },
   "scripts": {
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,jsonc,md}\"",
