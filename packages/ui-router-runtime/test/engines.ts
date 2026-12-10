@@ -69,14 +69,19 @@ export const runtimeParts = (): EngineParts => {
   };
 };
 
-export const runtimePipeline = (): PipelineKit => ({
-  // SAFETY: the runtime's surface is this slice; its hook results are typed narrower.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's class and the slice share no declared type
-  router: new UIRouter() as unknown as PipelineRouter,
-  Rejection,
-  RejectType,
-  TargetState,
-});
+export const runtimePipeline = (): PipelineKit => {
+  const router = new UIRouter();
+  router.plugin(urlRulesPlugin);
+
+  return {
+    // SAFETY: the runtime's surface is this slice; its hook results are typed narrower.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's class and the slice share no declared type
+    router: router as unknown as PipelineRouter,
+    Rejection,
+    RejectType,
+    TargetState,
+  };
+};
 
 const stateTree = (): Partial<EngineRouter> => {
   const stateRegistry = new StateRegistry();

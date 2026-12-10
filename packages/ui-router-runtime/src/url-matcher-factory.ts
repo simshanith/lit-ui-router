@@ -1,69 +1,39 @@
 /**
  * Core's `UrlMatcherFactory` and `UrlMatcher` for the modular runtime
  * (#2636): the router's param types and url settings, which every state's
- * url compiles through, as a thin layer over `url-matcher`. It belongs to
- * the headless core because state params need it; the url rules and the
- * location services are plugins.
+ * url compiles through, as a thin layer over `url-matcher`. A location or
+ * url rules plugin installs it; the headless core doesn't import it.
  *
  * @internal
  * @module
  */
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are core's untyped (`any`) values */
 
-import { deepEquals, isString } from './params.ts';
-import type { StateParamType } from './params.ts';
+import {
+  configParam,
+  declaredParamsOf,
+  extraTypes,
+  isString,
+  Param,
+  unwrapShorthand,
+} from './params.ts';
+import type { ParamLocation, StateParamType } from './params.ts';
+import type { StateObject } from './state-tree.ts';
 import type { RawParams } from './target-state.ts';
+import { paramValidates } from '@repo/router-url/compiled-param';
+import type { CompiledParam } from '@repo/router-url/compiled-param';
+import { appendUrl } from '@repo/router-url/state-url';
 import {
   exec,
   format,
-  paramValidates,
   resolveCompilerConfig,
   urlMatcherFactory,
 } from '@repo/router-url/url-matcher';
-import type {
-  CompiledMatcher,
-  CompiledParam,
-} from '@repo/router-url/url-matcher';
+import type { CompiledMatcher } from '@repo/router-url/url-matcher';
 
 const identity = (value: unknown) => value;
 
 const OPTIONAL_SLASH = new RegExp('/?').source;
-
-const valToString = (value: unknown): unknown =>
-  // oxlint-disable-next-line typescript/no-base-to-string -- core's valToString calls any value's toString
-  value == null ? value : String(value);
-
-// Core's types url-matcher leaves out: config params default to `any`.
-const extraTypes = {
-  any: {
-    name: 'any',
-    pattern: /.*/,
-    is: () => true,
-    decode: identity,
-    // SAFETY: core's `any` encodes values as they are.
-    encode: identity as StateParamType['encode'],
-    equals: deepEquals,
-  },
-  hash: {
-    name: 'hash',
-    pattern: /.*/,
-    is: isString,
-    // SAFETY: valToString stringifies as url-matcher's built-in decode does.
-    decode: valToString as StateParamType['decode'],
-    // SAFETY: as above.
-    encode: valToString as StateParamType['encode'],
-    inherit: false,
-  },
-  json: {
-    name: 'json',
-    pattern: /[^/]*/,
-    is: (value: unknown) => value instanceof Object,
-    // SAFETY: core decodes json from the url's string.
-    decode: (value: unknown) => JSON.parse(value as string) as unknown,
-    encode: (value: unknown) => JSON.stringify(value),
-    equals: deepEquals,
-  },
-} satisfies Readonly<Record<string, StateParamType>>;
 
 /** What `type(name, definition)` takes: core's `ParamTypeDefinition`, every member optional. */
 export type ParamTypeDefinition = Partial<Omit<StateParamType, 'name'>>;
@@ -293,3 +263,83 @@ export class UrlMatcherFactory {
     return { compiled, body, strict, caseInsensitive };
   }
 }
+
+const buildUrlParams = (
+  state: StateObject,
+  factory: UrlMatcherFactory,
+  level: UrlLevel,
+  declared: RawParams,
+): Record<string, Param> => {
+  const { self } = state;
+  const matcher = level.compiled;
+  const urlIds = new Set<string>();
+
+  const fromUrl = (compiled: CompiledParam, location: ParamLocation) => {
+    urlIds.add(compiled.id);
+
+    return new Param(
+      compiled,
+      location,
+      unwrapShorthand(declared[compiled.id]),
+      self,
+    );
+  };
+
+  const params = [
+    ...matcher.pathParams.map((param) => fromUrl(param, 'path')),
+    ...matcher.searchParams.map((param) => fromUrl(param, 'search')),
+  ];
+
+  const lookupType = (name: string) => factory.type(name);
+  const defaultSquash = factory.defaultSquashPolicy();
+
+  for (const [id, raw] of Object.entries(declared)) {
+    if (urlIds.has(id)) continue;
+    const config = unwrapShorthand(raw);
+    params.push(
+      new Param(
+        configParam(lookupType, defaultSquash, id, config),
+        'config',
+        config,
+        self,
+      ),
+    );
+  }
+
+  return Object.fromEntries(params.map((param) => [param.id, param]));
+};
+
+/**
+ * @internal Compiles a state's url params, full url pattern and chained
+ * `UrlMatcher`, appending to its navigable parent (or root) unless the url
+ * starts with `^`.
+ */
+export const compileStateUrl = (
+  state: StateObject,
+  factory: UrlMatcherFactory,
+): void => {
+  const { self, parent } = state;
+  const declared = declaredParamsOf(state);
+  const ownUrl = parent === null ? '' : (self.url ?? '').replace(/^\^/, '');
+  const level = factory._level(ownUrl, { params: declared });
+
+  state.params = buildUrlParams(state, factory, level, declared);
+
+  if (parent !== null && self.url == null) {
+    state.urlPattern = null;
+    state.url = null;
+
+    return;
+  }
+
+  const base = parent?.navigable ?? state.path[0];
+  const absolute = parent === null || self.url!.startsWith('^');
+
+  state.urlPattern = absolute
+    ? self.url!.slice(1)
+    : appendUrl(base.urlPattern!, self.url!);
+
+  state.url = absolute
+    ? factory._chain([level])
+    : factory._chain([...base.url!._levels, level]);
+};

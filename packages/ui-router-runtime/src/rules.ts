@@ -224,7 +224,7 @@ export class UrlRuleFactory {
   }
 
   #compile(pattern: string): UrlMatcher {
-    return this.#router.urlMatcherFactory.compile(pattern);
+    return this.#router.urlMatcherFactory!.compile(pattern);
   }
 }
 

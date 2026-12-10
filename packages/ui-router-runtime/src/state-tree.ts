@@ -16,11 +16,6 @@ import type { RawParams } from './target-state.ts';
 import type { RedirectToResult } from './transition-service.ts';
 import type { Transition } from './transition.ts';
 import type { UrlMatcher } from './url-matcher-factory.ts';
-import {
-  appendUrl,
-  dottedParent,
-  isPatternUrl,
-} from '@repo/router-url/state-url';
 
 /** The slice of core's `StateDeclaration` the runtime implements, with core's field types. */
 export interface StateDeclaration {
@@ -85,9 +80,9 @@ export class StateObject {
   includes: Partial<Record<string, true>> = {};
   /** This state if it has a url, else its nearest ancestor that does. */
   navigable: StateObject | null = null;
-  /** The full url pattern, ancestors' urls first, or null without a url. */
+  /** The full url pattern, ancestors' urls first, set by a url plugin; null without one. */
   urlPattern: string | null = null;
-  /** The full url pattern compiled, which a router sets as the state registers; null without one. */
+  /** The full url pattern compiled, set by a url plugin; null without one. */
   url: UrlMatcher | null = null;
   /** The state's own params by id, which a router sets as the state registers. */
   params: Record<string, Param> = {};
@@ -139,6 +134,12 @@ export interface StateMatcher {
     base?: StateOrName,
   ): StateObject | undefined;
 }
+
+const dottedParent = (name: string): string | undefined => {
+  const dot = name.lastIndexOf('.');
+
+  return dot === -1 ? undefined : name.slice(0, dot);
+};
 
 const parentNameOf = (state: StateDeclaration, name: string): string => {
   const dotted = dottedParent(name);
@@ -222,7 +223,8 @@ export class StateRegistry {
     if (isFutureState(name))
       throw new Error(`Future state '${name}' is not supported yet`);
 
-    if (isPatternUrl(declaration.url))
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a declared url is a string or a urlPattern() object
+    if (declaration.url != null && typeof declaration.url !== 'string')
       throw new Error(`Invalid url in state '${name}'`);
 
     const parent = parentNameOf(declaration, name);
@@ -387,14 +389,8 @@ export class StateRegistry {
     state.includes = { ...parent?.includes, [state.name]: true };
 
     // register rejects a url that is neither a string nor absent.
-    if (self.url != null) {
-      state.urlPattern = self.url.startsWith('^')
-        ? self.url.slice(1)
-        : appendUrl((parent?.navigable ?? this.#root).urlPattern!, self.url);
-    }
-
     state.navigable =
-      parent && state.urlPattern !== null ? state : (parent?.navigable ?? null);
+      parent && self.url != null ? state : (parent?.navigable ?? null);
 
     // As core's dataBuilder: the declaration's data gains its parent's as prototype.
     const inherited = parent?.data;

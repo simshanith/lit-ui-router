@@ -11,9 +11,11 @@
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import type { StateParamType } from './params.ts';
 import { isString } from './params.ts';
+import type { StateObject } from './state-tree.ts';
 import { TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import type { Transition } from './transition.ts';
+import { compileStateUrl, UrlMatcherFactory } from './url-matcher-factory.ts';
 import type { ParamTypeDefinition, UrlMatcher } from './url-matcher-factory.ts';
 import type { MatchResult, UrlParts, UrlRules } from './rules.ts';
 
@@ -102,15 +104,15 @@ export class UrlConfig {
   }
 
   caseInsensitive(value?: boolean): boolean {
-    return this.#router.urlMatcherFactory.caseInsensitive(value);
+    return this.#router.urlMatcherFactory!.caseInsensitive(value);
   }
 
   strictMode(value?: boolean): boolean {
-    return this.#router.urlMatcherFactory.strictMode(value);
+    return this.#router.urlMatcherFactory!.strictMode(value);
   }
 
   defaultSquashPolicy(value?: boolean | string): boolean | string {
-    return this.#router.urlMatcherFactory.defaultSquashPolicy(value);
+    return this.#router.urlMatcherFactory!.defaultSquashPolicy(value);
   }
 
   /** The registered param type by name. */
@@ -121,7 +123,7 @@ export class UrlConfig {
     name: string,
     definition?: ParamTypeDefinition,
   ): StateParamType | undefined | this {
-    const factory = this.#router.urlMatcherFactory;
+    const factory = this.#router.urlMatcherFactory!;
 
     if (definition === undefined) return factory.type(name);
 
@@ -281,9 +283,29 @@ export class UrlService {
   }
 }
 
-/** The router's url service, created on first use. */
+/**
+ * Installs url compilation and the router's url service on first use,
+ * compiling any states already registered in root-to-leaf order.
+ */
 export const installUrlService = (router: UIRouter): UrlService => {
   if (router.urlService) return router.urlService;
+
+  const factory = new UrlMatcherFactory();
+  router.urlMatcherFactory = factory;
+
+  const compile = (state: StateObject) => {
+    compileStateUrl(state, factory);
+  };
+
+  router._compileState = compile;
+
+  // Depth order guarantees each parent's urlPattern and url exist before its children, even for integer-like names.
+  const states = router.stateRegistry
+    .get()
+    .map((declaration) => declaration.$$state!())
+    .sort((a, b) => a.path.length - b.path.length);
+
+  for (const state of states) compile(state);
 
   const urlService = new UrlService(router);
   router.urlService = urlService;

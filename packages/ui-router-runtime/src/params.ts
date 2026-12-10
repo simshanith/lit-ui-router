@@ -1,8 +1,8 @@
 /**
  * Core's state `Param`s for the modular runtime (#2636): the params a state
  * owns, their values, defaults and equality, which transitions compare to
- * build tree changes. Url params compile through the router's
- * `UrlMatcherFactory`, so its settings and registered types apply.
+ * build tree changes. Headless states build config params only; a url plugin
+ * installs url compilation to add path and search params.
  *
  * @internal
  * @module
@@ -11,18 +11,13 @@
 
 import type { StateDeclaration, StateObject } from './state-tree.ts';
 import type { RawParams } from './target-state.ts';
-import type {
-  UrlLevel,
-  UrlMatcher,
-  UrlMatcherFactory,
-} from './url-matcher-factory.ts';
 import {
   getReplace,
   getSquashPolicy,
   paramValidates,
   paramValue,
-} from '@repo/router-url/url-matcher';
-import type { CompiledParam, ParamType } from '@repo/router-url/url-matcher';
+} from '@repo/router-url/compiled-param';
+import type { CompiledParam, ParamType } from '@repo/router-url/compiled-param';
 
 /** Where a param is declared: core's `DefType`. */
 export type ParamLocation = 'path' | 'search' | 'config';
@@ -33,7 +28,8 @@ export interface StateParamType extends ParamType {
   readonly dynamic?: boolean;
 }
 
-interface Declaration {
+/** @internal Normalized per-param declaration fields. */
+export interface ParamDeclaration {
   value?: unknown;
   type?: string | StateParamType;
   array?: unknown;
@@ -45,8 +41,8 @@ interface Declaration {
 
 const LONGHAND_KEYS = ['value', 'type', 'squash', 'array', 'dynamic'];
 
-// Core's unwrapShorthand: an object without a longhand key is a default value.
-const unwrapShorthand = (config: unknown): Declaration =>
+/** @internal Core's unwrapShorthand: an object without a longhand key is a default value. */
+export const unwrapShorthand = (config: unknown): ParamDeclaration =>
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's shorthand is any value
   typeof config === 'object' &&
   config !== null &&
@@ -54,8 +50,14 @@ const unwrapShorthand = (config: unknown): Declaration =>
     ? config
     : { value: config };
 
-export const isString = (value: unknown): value is string =>
+export const isString = <T>(value: T): value is T & string =>
   typeof value === 'string';
+
+const identity = (value: unknown): unknown => value;
+
+const valToString = (value: unknown): unknown =>
+  // oxlint-disable-next-line typescript/no-base-to-string -- core's valToString calls any value's toString
+  value == null ? value : String(value);
 
 // Core's for-in comparison, inherited enumerable keys included.
 // oxlint-disable-next-line anti-slop/no-object-parameters -- core's equals compares any two objects
@@ -123,14 +125,54 @@ export const deepEquals = (left: unknown, right: unknown): boolean => {
   return equalObjects(left, right);
 };
 
+/** @internal Core's types url-matcher leaves out: config params default to `any`, root uses `hash`. */
+export const extraTypes: Readonly<
+  Record<'any' | 'hash' | 'json', StateParamType>
+> = {
+  any: {
+    name: 'any',
+    pattern: /.*/,
+    is: () => true,
+    decode: identity,
+    // SAFETY: core's `any` encodes values as they are.
+    encode: identity as StateParamType['encode'],
+    equals: deepEquals,
+  },
+  hash: {
+    name: 'hash',
+    pattern: /.*/,
+    is: isString,
+    // SAFETY: valToString stringifies as url-matcher's built-in decode does.
+    decode: valToString as StateParamType['decode'],
+    // SAFETY: as above.
+    encode: valToString as StateParamType['encode'],
+    inherit: false,
+  },
+  json: {
+    name: 'json',
+    pattern: /[^/]*/,
+    is: (value: unknown) => value instanceof Object,
+    // SAFETY: core decodes json from the url's string.
+    decode: (value: unknown) => JSON.parse(value as string) as unknown,
+    encode: (value: unknown) => JSON.stringify(value),
+    equals: deepEquals,
+  },
+};
+
+const lookupHeadlessType = (name: string): StateParamType | undefined =>
+  Object.hasOwn(extraTypes, name)
+    ? // SAFETY: Object.hasOwn narrowed name to an own key of extraTypes.
+      extraTypes[name as keyof typeof extraTypes]
+    : undefined;
+
 const paramType = (
-  factory: UrlMatcherFactory,
+  lookupType: (name: string) => StateParamType | undefined,
   id: string,
   declared: string | StateParamType,
 ): StateParamType => {
   if (declared instanceof Object) return declared;
 
-  const type = factory.type(declared);
+  const type = lookupType(declared);
 
   if (!type) throw new Error(`Unknown type '${declared}' for '${id}'`);
 
@@ -140,6 +182,10 @@ const paramType = (
 const ROOT_PARAMS: RawParams = {
   '#': { value: null, type: 'hash', dynamic: true },
 };
+
+/** @internal The raw params declared on a state, with root's `#` param fallback. */
+export const declaredParamsOf = (state: StateObject): RawParams =>
+  state.self.params ?? (state.parent === null ? ROOT_PARAMS : undefined) ?? {};
 
 /** A state's param: core's `Param`. */
 export class Param {
@@ -160,7 +206,7 @@ export class Param {
   constructor(
     compiled: CompiledParam,
     location: ParamLocation,
-    declaration: Declaration,
+    declaration: ParamDeclaration,
     owner: StateDeclaration,
   ) {
     this.#compiled = compiled;
@@ -264,11 +310,12 @@ export class Param {
 const unsupported = (id: string, what: string) =>
   new Error(`${what} are not supported by the runtime (param '${id}')`);
 
-// A config param, typed `any` unless declared: core's DefType.CONFIG.
-const configParam = (
-  factory: UrlMatcherFactory,
+/** @internal A config param, typed `any` unless declared: core's DefType.CONFIG. */
+export const configParam = (
+  lookupType: (name: string) => StateParamType | undefined,
+  defaultSquashPolicy: boolean | string,
   id: string,
-  config: Declaration,
+  config: ParamDeclaration,
 ): CompiledParam => {
   const array = config.array ?? id.endsWith('[]');
 
@@ -281,14 +328,14 @@ const configParam = (
     throw unsupported(id, 'Function (injected) defaults');
 
   const { type: declared = 'any' } = config;
-  const type = paramType(factory, id, declared);
+  const type = paramType(lookupType, id, declared);
 
   const isOptional = config.value !== undefined;
 
   const squash = getSquashPolicy(
     config.squash,
     isOptional,
-    factory.defaultSquashPolicy(),
+    defaultSquashPolicy,
   );
 
   return {
@@ -302,62 +349,26 @@ const configParam = (
   };
 };
 
-const ownLevels = new WeakMap<StateObject, UrlLevel>();
-
-const ownParams = (
-  state: StateObject,
-  factory: UrlMatcherFactory,
-): readonly Param[] => {
+/** @internal Builds config-only params for a headless state without compiling its url. */
+export const buildConfigParams = (state: StateObject): void => {
   const { self } = state;
-
-  // The tree's root declaration omits core's `#` param.
-  const declared =
-    self.params ?? (state.parent === null ? ROOT_PARAMS : undefined) ?? {};
-
-  const ownUrl =
-    state.parent === null ? '' : (self.url ?? '').replace(/^\^/, '');
-
-  const level = factory._level(ownUrl, { params: declared });
-  const matcher = level.compiled;
-
-  ownLevels.set(state, level);
-  const urlIds = new Set<string>();
-
-  const fromUrl = (compiled: CompiledParam, location: ParamLocation) => {
-    urlIds.add(compiled.id);
-
-    return new Param(
-      compiled,
-      location,
-      unwrapShorthand(declared[compiled.id]),
-      self,
-    );
-  };
-
-  const params = [
-    ...matcher.pathParams.map((param) => fromUrl(param, 'path')),
-    ...matcher.searchParams.map((param) => fromUrl(param, 'search')),
-  ];
+  const declared = declaredParamsOf(state);
+  const params: [string, Param][] = [];
 
   for (const [id, raw] of Object.entries(declared)) {
-    if (urlIds.has(id)) continue;
     const config = unwrapShorthand(raw);
-    params.push(
-      new Param(configParam(factory, id, config), 'config', config, self),
-    );
+    params.push([
+      id,
+      new Param(
+        configParam(lookupHeadlessType, false, id, config),
+        'config',
+        config,
+        self,
+      ),
+    ]);
   }
 
-  return params;
-};
-
-/** Compiles the state's own params as it registers, so a bad config throws there, as core's state builder does. */
-export const buildParams = (
-  state: StateObject,
-  factory: UrlMatcherFactory,
-): void => {
-  const params = ownParams(state, factory);
-
-  state.params = Object.fromEntries(params.map((param) => [param.id, param]));
+  state.params = Object.fromEntries(params);
 };
 
 /**
@@ -408,28 +419,3 @@ export const parameterOf = (
   urlParameter(state, id, opts.inherit !== false) ??
   parametersOf(state, { inherit: false }).find((param) => param.id === id) ??
   (opts.inherit ? state.parent?.parameter(id) : undefined);
-
-/**
- * As core's url builder: the state's own url matcher, appended to its
- * navigable parent's (the root's when none) unless the url starts with
- * `^`; null without a url. The state's params must be built first.
- */
-export const stateUrlMatcher = (
-  state: StateObject,
-  factory: UrlMatcherFactory,
-): UrlMatcher | null => {
-  const { parent } = state;
-
-  if (parent !== null && state.self.url == null) return null;
-
-  // SAFETY: buildParams ran on the state first.
-  const own = ownLevels.get(state)!;
-
-  if (parent === null || state.self.url?.startsWith('^'))
-    return factory._chain([own]);
-
-  // SAFETY: the root has a url, and so does every navigable state.
-  const base = (parent.navigable ?? state.path[0]).url!;
-
-  return factory._chain([...base._levels, own]);
-};

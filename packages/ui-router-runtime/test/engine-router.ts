@@ -11,6 +11,7 @@ import { Rejection, RejectType } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 import { TargetState } from '../src/target-state.ts';
+import type { UrlMatcherFactory } from '../src/url-matcher-factory.ts';
 import type { UrlService } from '../src/url-service.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
 import type { UrlRules } from '../src/rules.ts';
@@ -24,6 +25,7 @@ import type { UrlRules } from '../src/rules.ts';
 
 /** The runtime router with both url plugins installed. */
 export type RouterUnderTest = UIRouter & {
+  readonly urlMatcherFactory: UrlMatcherFactory;
   readonly urlService: UrlService & { readonly rules: UrlRules };
 };
 

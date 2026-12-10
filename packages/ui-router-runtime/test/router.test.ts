@@ -24,11 +24,92 @@ import { urlRulesPlugin } from '../src/rules.ts';
 // location only reaches through its private fields.
 
 describe('runtime router', () => {
-  it('formats a bare path for href() without a location', () => {
+  it('leaves url compilation off on a headless router', async () => {
     const router = new UIRouter();
-    router.stateRegistry.register({ name: 'a', url: '/a/:id' });
+    router.stateRegistry.register({
+      name: 'a',
+      url: '/a/:id',
+      params: { tab: 'info' },
+    });
+
+    const state = router.stateRegistry.get('a')!.$$state!();
 
     assert.equal(router.urlService, undefined);
+    assert.equal(router.urlMatcherFactory, undefined);
+    assert.equal(router.stateRegistry.root().url, null);
+    assert.equal(state.url, null);
+    assert.equal(state.urlPattern, null);
+    assert.equal(router.stateService.href('a', { id: 'x y' }), null);
+    assert.equal(
+      router.stateService.href('a', { id: 'x' }, { absolute: true }),
+      null,
+    );
+
+    await router.stateService.go('a', { tab: 'details' });
+    assert.equal(router.globals.$current.url, null);
+    assert.deepEqual(router.globals.params, { '#': null, tab: 'details' });
+  });
+
+  it('compiles already-registered states when a url plugin installs later', async () => {
+    for (const install of [
+      (r: UIRouter) => r.plugin(memoryLocationPlugin, { html5Mode: true }),
+      (r: UIRouter) => r.plugin(urlRulesPlugin),
+    ]) {
+      const router = new UIRouter();
+
+      // Includes an integer-like child state name and a queued orphan flushed after plugin install.
+      router.stateRegistry.register({ name: 'a', url: '/a?x' });
+      router.stateRegistry.register({ name: 'a.mid' });
+      router.stateRegistry.register({ name: 'a.mid.leaf', url: '/leaf?y' });
+      router.stateRegistry.register({ name: 'a.abs', url: '^/top' });
+      router.stateRegistry.register({ name: 'a.empty', url: '' });
+      router.stateRegistry.register({ name: 'a.empty.kid', url: '/kid' });
+      router.stateRegistry.register({
+        name: '1',
+        parent: 'a',
+        url: '/item/:id',
+      });
+      router.stateRegistry.register({ name: 'late.child', url: '/child' });
+
+      install(router);
+      router.stateRegistry.register({ name: 'late', url: '/late' });
+
+      const state = (name: string) =>
+        router.stateRegistry.get(name)!.$$state!();
+
+      assert.equal(router.stateRegistry.root().urlPattern, '');
+      assert.equal(state('a').urlPattern, '/a?x');
+      assert.equal(state('a.mid').urlPattern, null);
+      assert.equal(state('a.mid.leaf').urlPattern, '/a/leaf?x&y');
+      assert.equal(state('a.abs').urlPattern, '/top');
+      assert.equal(state('a.empty').urlPattern, '/a?x');
+      assert.equal(state('a.empty.kid').urlPattern, '/a/kid?x');
+      assert.equal(state('1').urlPattern, '/a/item/:id?x');
+      assert.equal(state('late.child').urlPattern, '/late/child');
+      assert.equal(
+        router.stateService.href('1', { id: 'x y', x: '2' }),
+        '/a/item/x%20y?x=2',
+      );
+      assert.equal(router.stateService.href('late.child'), '/late/child');
+
+      await router.stateService.go('1', { id: '42', x: 'ok' });
+      assert.equal(
+        router.globals.$current.url?.format({ id: '42', x: 'ok' }),
+        '/a/item/42?x=ok',
+      );
+      assert.deepEqual(router.globals.params, {
+        '#': null,
+        id: '42',
+        x: 'ok',
+      });
+    }
+  });
+
+  it('formats a bare path for href() with url rules and no location', () => {
+    const router = new UIRouter();
+    router.plugin(urlRulesPlugin);
+    router.stateRegistry.register({ name: 'a', url: '/a/:id' });
+
     assert.equal(router.stateService.href('a', { id: 'x y' }), '/a/x%20y');
     assert.equal(
       router.stateService.href('a', { id: 'x' }, { absolute: true }),
@@ -60,7 +141,9 @@ describe('runtime router', () => {
   });
 
   it('compiles a pattern with core config forms', () => {
-    const { urlMatcherFactory } = new UIRouter();
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin);
+    const urlMatcherFactory = router.urlMatcherFactory!;
 
     const matcher = urlMatcherFactory.compile('/x/:id', {
       state: { params: { id: { value: 'd' } } },
@@ -114,7 +197,7 @@ describe('runtime router', () => {
   it('leaves the url alone for params that fail to format', () => {
     const router = new UIRouter();
     router.plugin(memoryLocationPlugin);
-    const matcher = router.urlMatcherFactory.compile('/n/{id:int}');
+    const matcher = router.urlMatcherFactory!.compile('/n/{id:int}');
     const urlService = router.urlService!;
 
     urlService.url('/start');
@@ -466,6 +549,7 @@ describe("differential: StateObject's params vs @uirouter/core", () => {
   const ids = (params: readonly { id: string }[]) => params.map(({ id }) => id);
 
   const runtime = new UIRouter();
+  runtime.plugin(memoryLocationPlugin);
   const core = new CoreRouter();
   core.plugin(servicesPlugin);
 

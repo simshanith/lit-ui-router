@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Rejection, stringify } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
 import { StateRegistry } from '../src/state-tree.ts';
@@ -127,6 +128,7 @@ describe('runtime compact stringify and toString', () => {
     );
 
     const router = new UIRouter();
+    router.plugin(memoryLocationPlugin);
     router.stateRegistry.register({
       name: 'item',
       url: '/item/{id:int}?{flag:bool}',
