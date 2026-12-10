@@ -617,9 +617,14 @@
       }
     },
     {
-      // Declarations that inline this source never name @uirouter/core, type imports included.
+      // Declarations that inline this source never name @uirouter/core, type imports and import() type queries included.
       "files": ["packages/shared/router-url/src/*.ts"],
       "rules": {
+        // no-restricted-imports can't see import() type queries; this bans them outright.
+        "typescript/consistent-type-imports": [
+          "error",
+          { "disallowTypeAnnotations": true }
+        ],
         "no-restricted-imports": [
           "error",
           {
