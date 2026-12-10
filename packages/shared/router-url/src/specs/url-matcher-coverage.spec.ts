@@ -40,6 +40,13 @@ describe('built-in types', () => {
     assert.equal(format(matcher, { day }), '/x/2026-02-03');
   });
 
+  it('encodes a non-date as nothing', () => {
+    const [param] = compile('/x/{day:date}').pathParams;
+
+    assert.ok(param);
+    assert.equal(param.type.encode?.('2026-02-03'), undefined);
+  });
+
   it('checks string values with the string type', () => {
     const [param] = compile('/x/:id').pathParams;
 
@@ -121,6 +128,10 @@ describe('squash and search values', () => {
     const matcher = compile('/x/:id', { params: { id: { type: blank } } });
 
     assert.equal(format(matcher, { id: 'a' }), '/x/');
+  });
+
+  it('reads search values from own keys', () => {
+    assert.deepEqual(exec(compile('/x?q'), '/x', { q: 'a' }), { q: 'a' });
   });
 
   it('keeps the hash it is given', () => {
