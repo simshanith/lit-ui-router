@@ -363,7 +363,12 @@ const eachValue =
 
 /** A search param's type in core's 'auto' array mode (core's ArrayType). */
 const autoArrayType = (type: ParamType): ParamType => {
+  // SAFETY: a router's types may carry core's transition flags; the matcher never reads them.
+  const { inherit, dynamic } = type as { inherit?: boolean; dynamic?: boolean };
+
   const wrapped = freeze<ParamType>({
+    // Core's ArrayType keeps the flags for the router's params.
+    ...{ inherit, dynamic },
     name: type.name,
     pattern: type.pattern,
     raw: type.raw,
