@@ -523,9 +523,9 @@ export class NavigationLocationService implements LocationServices {
 
     // Core's buildUrl: the url rebuilt from the members, so an override reads as urlService.parts() does.
     // SAFETY: the members return these types, and an override must keep them; core types them any. Core reads them in this order.
-    const [search, hash, path] = [this.search(), this.hash(), this.path()] as [
-      QueryValues,
+    const [path, search, hash] = [this.path(), this.search(), this.hash()] as [
       string,
+      QueryValues,
       string,
     ];
 
