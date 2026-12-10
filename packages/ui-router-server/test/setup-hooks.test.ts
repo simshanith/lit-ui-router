@@ -1138,7 +1138,8 @@ describe('vary through the connect adapter', () => {
     assert.equal(await answer('session=1'), 'Origin, Cookie, Accept-Encoding');
   });
 
-  it('merges a Vary the static layer writes through writeHead, past a status message', async () => {
+  // What the static layer's writeHead(200, ...downstream) reaches Node with.
+  const writtenThrough = async (...downstream: unknown[]) => {
     const middleware = createConnectMiddleware(build().router, {
       vary,
       locals: (req: ConnectRequest) => ({
@@ -1171,18 +1172,29 @@ describe('vary through the connect adapter', () => {
             return;
           }
 
-          res.writeHead(200, 'OK', {
-            Vary: 'Accept-Encoding',
-            'Content-Type': 'text/html',
-          });
+          res.writeHead(200, ...downstream);
           res.end();
         },
       );
     });
 
-    assert.deepEqual(written, [
-      'OK',
-      { Vary: 'Accept-Encoding, Cookie', 'Content-Type': 'text/html' },
-    ]);
+    return written;
+  };
+
+  it('merges a Vary the static layer writes through writeHead, past a status message', async () => {
+    assert.deepEqual(
+      await writtenThrough('OK', {
+        Vary: 'Accept-Encoding',
+        'Content-Type': 'text/html',
+      }),
+      ['OK', { Vary: 'Accept-Encoding, Cookie', 'Content-Type': 'text/html' }],
+    );
+  });
+
+  it("merges a Vary in writeHead's raw header list", async () => {
+    assert.deepEqual(
+      await writtenThrough(['Content-Type', 'text/html', 'vary', 'Origin']),
+      [['Content-Type', 'text/html', 'vary', 'Origin, Cookie']],
+    );
   });
 });

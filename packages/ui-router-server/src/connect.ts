@@ -234,10 +234,23 @@ const addVary = (res: ConnectResponse, vary: readonly string[]): void => {
   res.writeHead = (status: number, ...rest: unknown[]) =>
     writeHead(
       status,
-      ...rest.map((arg) =>
-        arg instanceof Object && !Array.isArray(arg)
+      ...rest.map((arg) => {
+        // Node's raw form: each name at an even offset, its value after it.
+        if (Array.isArray(arg)) {
+          // SAFETY: Node's raw form lists each name and value as a string.
+          const raw = arg as string[];
+
+          return raw.map((value, index) =>
+            index % 2 === 1 && raw[index - 1]?.toLowerCase() === 'vary'
+              ? kept(value)
+              : value,
+          );
+        }
+
+        // SAFETY: Object(arg) === arg holds for any non-primitive, from any realm.
+        return Object(arg) === arg
           ? Object.fromEntries(
-              Object.entries(arg).map(([name, value]) => [
+              Object.entries(arg as object).map(([name, value]) => [
                 name,
                 // SAFETY: a header value Node takes is a string or a list of strings.
                 name.toLowerCase() === 'vary'
@@ -245,8 +258,8 @@ const addVary = (res: ConnectResponse, vary: readonly string[]): void => {
                   : value,
               ]),
             )
-          : arg,
-      ),
+          : arg;
+      }),
     );
 
   setHeader('Vary', kept([]));

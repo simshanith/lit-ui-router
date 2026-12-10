@@ -214,7 +214,7 @@ const router = createServerRouter({
 });
 
 export const handle = createFetchHandler(router, {
-  serveShell: (_mount, request) => fetch(request),
+  serveShell: (_mount, request) => env.ASSETS.fetch(request),
   locals: (request) => ({
     authenticated: request.headers.get('cookie')?.includes('session=') ?? false,
   }),
