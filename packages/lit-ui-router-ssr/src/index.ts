@@ -27,7 +27,6 @@ export {
 } from './render.js';
 
 export {
-  isMalformedUrlError,
   redirectedTo,
   type ResolvePayload,
   settle,

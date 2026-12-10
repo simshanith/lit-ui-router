@@ -232,40 +232,6 @@ options of the same name, and `payload` takes a payload drawn by hand rather tha
 `payload` reports the bytes the resolve payload adds to the signature and, under `dehydrate`, the
 resolves left to re-run on the client.
 
-Ask for the verdict before the render, and catch `settle`'s rejection too. A path its route cannot
-decode, such as `/contacts/100%`, verdicts as the shell at 400. The verdict reads the pathname
-alone, so a malformed escape in a declared search param, such as `/inbox?page=100%`, shows only
-when `settle` rejects, and `isMalformedUrlError` tells that rejection apart. The host serves the
-unrendered shell at 400 for either:
-
-```typescript
-import { isMalformedUrlError, renderToString, settle } from 'lit-ui-router-ssr';
-
-const badRequest = () =>
-  new Response(shell(''), {
-    status: 400,
-    headers: { 'Content-Type': 'text/html; charset=utf-8' },
-  });
-
-// `resolver` is the createServerRouter router the host answers verdicts with; `sitePath` is the
-// request's path with the site base taken off, as resolve expects.
-const verdict = await resolver.resolve(sitePath);
-
-if (verdict.kind === 'shell' && verdict.status === 400) return badRequest();
-
-try {
-  await settle(router, subpath);
-} catch (error) {
-  if (isMalformedUrlError(error)) return badRequest();
-
-  throw error;
-}
-
-const { html } = renderToString(page(router), { router });
-```
-
-See [malformed urls](https://lit-ui-router.dev/packages/ui-router-server#malformed-urls).
-
 The markup is collected into one string, synchronously. A streamed render would be a separate export.
 
 ## Response states
