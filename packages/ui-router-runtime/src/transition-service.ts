@@ -15,19 +15,22 @@ import type { HookResult, RegisteredHook } from './hook-registry.ts';
 import type { Path } from './path.ts';
 import { when } from './promise.ts';
 import { Rejection } from './rejection.ts';
-import type { StateDeclaration, StateOrName } from './state-tree.ts';
+import type { StateDeclaration } from './state-tree.ts';
 import { TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import type { UIRouter } from './router.ts';
 import { Transition } from './transition.ts';
 
-/** What a state's `redirectTo` gives: a target, a state name, or a state and params. */
+/** What a state's `redirectTo` gives, as core's: a target, a state name, or a state and params. */
 export type RedirectToResult =
-  | TargetState
   | string
-  | { state?: StateOrName; params?: RawParams }
-  | null
-  | undefined
+  | TargetState
+  | {
+      /** The state to redirect to; the transition's target when omitted. */
+      state?: string;
+      /** The params to redirect with; the transition's params when omitted. */
+      params?: RawParams;
+    }
   | void;
 
 /** Core's `defaultTransOpts`: what `transitionTo` fills in. */
