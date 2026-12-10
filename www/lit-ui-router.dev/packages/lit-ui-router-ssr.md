@@ -44,11 +44,10 @@ The `lit-ui-router` peer is `^1.20.0`: the server renders a view through the
 helper `<ui-view>` renders through, and the client hands a served class element
 to the view it wakes.
 
-The `ui-router-server` peer is `^0.13.0`: `prerender` asks its `redirectedTo`
+The `ui-router-server` peer is `^0.14.0`: `prerender` asks its `redirectedTo`
 whether a page's `redirectTo` fired, and reads the status from the redirecting
-state's `redirectStatusCode`. 0.13 renames `ui-router-server/matcher` and
-`ui-router-server/simulate` and has `createServerRouter` take a `simulate`
-loader, so the router you hand this package is built against that line.
+state's `redirectStatusCode`. This package re-exports `isMalformedUrlError`,
+which 0.14 adds.
 
 ## What this package owns
 
@@ -261,6 +260,41 @@ fresh `EventTarget` unless one is passed, for the render alone.
 name, and `payload` takes a payload drawn by hand rather than a hook. The
 result's `payload` reports the bytes the resolve payload adds to the signature
 and, under `dehydrate`, the resolves left to re-run on the client.
+
+Ask for the verdict before the render, and catch `settle`'s rejection too. A
+path its route cannot decode, such as `/contacts/100%`, verdicts as the shell
+at 400. The verdict reads the pathname alone, so a malformed escape in a declared
+search param, such as `/inbox?page=100%`, shows only when `settle` rejects, and
+`isMalformedUrlError` tells that rejection apart. The host serves the unrendered
+shell at 400 for either:
+
+```ts
+import { isMalformedUrlError, renderToString, settle } from 'lit-ui-router-ssr';
+
+const badRequest = () =>
+  new Response(shell(''), {
+    status: 400,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
+
+// `resolver` is the createServerRouter router the host answers verdicts with; `sitePath` is the
+// request's path with the site base taken off, as resolve expects.
+const verdict = await resolver.resolve(sitePath);
+
+if (verdict.kind === 'shell' && verdict.status === 400) return badRequest();
+
+try {
+  await settle(router, subpath);
+} catch (error) {
+  if (isMalformedUrlError(error)) return badRequest();
+
+  throw error;
+}
+
+const { html } = renderToString(page(router), { router });
+```
+
+See [malformed urls](/packages/ui-router-server#malformed-urls).
 
 The markup is collected into one string, synchronously. A streamed render
 would be a separate export.
