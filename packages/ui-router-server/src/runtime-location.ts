@@ -98,6 +98,7 @@ export class MemoryLocationService implements LocationServices {
     };
   }
 
+  // Core also calls each listener once, with no event; the runtime doesn't port that.
   dispose(): void {
     this.#listeners = [];
   }

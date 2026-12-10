@@ -326,7 +326,6 @@ export const installLocation = (
     name,
     service,
     configuration,
-    _disposeRank: 2,
     dispose(owner: UIRouter) {
       owner.dispose(service);
       owner.dispose(configuration);

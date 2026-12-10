@@ -175,7 +175,7 @@ export class TransitionService extends HookRegistry<Transition> {
     super();
     this.#router = router;
 
-    // Core's _registerCoreTransitionHooks order, minus the view, url and lazyLoad hooks.
+    // Core's _registerCoreTransitionHooks order, minus the view and lazyLoad hooks.
     this._deregisterHookFns = {
       ignored: this.onBefore({}, ignoredHook, { priority: -9999 }),
       invalid: this.onBefore({}, invalidHook, { priority: -10000 }),

@@ -523,10 +523,10 @@ export interface UIRouterPlugin {
 
 /**
  * @internal Core's dispose order, whatever the install order: 0 the
- * router's services, 1 the url service and its rules, 2 the location, and
- * 3 (the default) other plugins, as installed.
+ * router's services, 1 the url service and its rules, and 2 (the default)
+ * plugins, the location among them, as installed.
  */
-export type DisposeRank = 0 | 1 | 2 | 3;
+export type DisposeRank = 0 | 1 | 2;
 
 /** A plugin's constructor or factory; `plugin()` calls it with `new`, as core does. */
 export type PluginFactory<T extends UIRouterPlugin, O> =
@@ -641,7 +641,7 @@ export class UIRouter {
     this._disposed = true;
 
     const rank = (each: Disposable) =>
-      this.#services.has(each) ? 0 : (each._disposeRank ?? 3);
+      this.#services.has(each) ? 0 : (each._disposeRank ?? 2);
 
     // A stable sort: each rank keeps its install order.
     const ordered = [...this.#disposables].sort((a, b) => rank(a) - rank(b));

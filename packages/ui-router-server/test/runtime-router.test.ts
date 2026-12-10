@@ -68,7 +68,7 @@ describe('runtime router', () => {
     });
 
     assert.equal(String(matcher), '/x/:id');
-    // No values to check: the runtime reads none, where core throws.
+    // No values to check: both engines return true.
     assert.equal(matcher.validates(), true);
     assert.deepEqual(matcher.exec('/x/'), { id: 'd' });
     assert.throws(
@@ -226,20 +226,25 @@ describe('built-in plugins in any install order', () => {
   };
 
   it('hooks, url writes and dispose see the same thing whatever the order', async () => {
-    const orders = permutations(['location', 'rules', 'spy']);
-    const expected = await run(orders[0]);
+    const DISPOSED = {
+      location: 'dispose vanilla.memoryLocation: rules 0, writes url true',
+      spy: 'dispose spy: rules 0, writes url true',
+    };
 
-    // The user's own plugin goes last, after the url service and location, as core's does.
-    assert.deepEqual(expected, [
-      'user hook sees /a',
-      'url /a, match STATE',
-      'dispose runtime.urlRules: rules 0, writes url true',
-      'dispose vanilla.memoryLocation: rules 0, writes url true',
-      'dispose spy: rules 0, writes url true',
-    ]);
-
-    for (const order of orders.slice(1))
-      assert.deepEqual(await run(order), expected, order.join(', '));
+    // The url rules go first, as core's url service; other plugins follow in install order, as core's do.
+    for (const order of permutations(['location', 'rules', 'spy']))
+      assert.deepEqual(
+        await run(order),
+        [
+          'user hook sees /a',
+          'url /a, match STATE',
+          'dispose runtime.urlRules: rules 0, writes url true',
+          ...order
+            .filter((name) => name !== 'rules')
+            .map((name) => DISPOSED[name]),
+        ],
+        order.join(', '),
+      );
   });
 
   it("disposes core's url rules before a plugin installed first, as the runtime does", () => {
