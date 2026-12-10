@@ -204,6 +204,7 @@ export const getPathTypes = (): Readonly<Record<PathTypeName, PathType>> =>
 /** A transition hook: called with the transition, it may cancel, redirect or delay it. */
 export type TransitionHookFn<T = Transition> = (transition: T) => HookResult;
 
+/** A state-scoped hook, called with the transition and the state's declaration. */
 export type TransitionStateHookFn<T = Transition> = (
   transition: T,
   state: StateDeclaration,
