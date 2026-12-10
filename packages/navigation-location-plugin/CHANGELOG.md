@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/).
 
+## 1.2.5 (2026-12-10)
+
+<!-- notes-through: 81c60b009500c74579bd18533bcbdb0201cf4843 -->
+
+### Bug Fixes
+
+* **navigation-location-plugin:** throw a clear error when the Navigation API is missing ([#2587](https://github.com/simshanith/lit-ui-router/issues/2587)) ([839f934](https://github.com/simshanith/lit-ui-router/commit/839f934fed97caf9e41dc055b65b544a852abae9))
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.2.5/) · [Diff from 1.2.4](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.2.4...1.2.5/)
+
 ## 1.2.4 (2026-12-05)
 
 <!-- notes-through: 9effc7d7439fa15c552c93443e6909f3742892cb -->
