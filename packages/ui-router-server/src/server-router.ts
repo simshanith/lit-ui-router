@@ -130,7 +130,9 @@ export interface MountConfig<
    * The verdict for a path whose route matches but cannot decode it: a path
    * param holds a malformed percent-escape, as `100%` does in
    * `/contacts/100%`. Default `{ kind: 'shell', status: 400 }`: the client
-   * boots at the retained url and renders its own error view.
+   * boots at the retained url and renders its own error view. A mount whose
+   * {@link MountConfig.denied | denied} status is `404` defaults to the
+   * `404` shell instead, and takes no other answer.
    * `{ kind: 'notFound' }` answers it as a path that names nothing, through
    * the host's not-found handling, and `{ kind: 'redirect', location, status }`
    * sends it elsewhere: `location` is a site path without the `base`, like
@@ -230,7 +232,7 @@ export interface MountConfig<
   denied?: {
     /** Name of the declared, non-abstract state a refusing hook redirects to. */
     state: DeniedState<R[number]> | (string & {});
-    /** The shell's status: `403` (the default) says the area exists, `404` hides it and answers ahead of the trailing-slash `308`; `404` needs {@link MountConfig.otherwise | otherwise}, so an unknown url answers the same 404 shell. */
+    /** The shell's status: `403` (the default) says the area exists, `404` hides it and answers ahead of the trailing-slash `308`; `404` needs {@link MountConfig.otherwise | otherwise}, so an unknown url answers the same 404 shell, and answers a malformed escape with that shell too, so {@link MountConfig.malformedUrl | malformedUrl} stays unset or names it. */
     status?: 403 | 404;
   };
   /**
@@ -825,10 +827,47 @@ const validateDenied = (base: string, config: MountConfig): void => {
       `Mount '${base}': denied status ${String(status)} must be 403 or 404`,
     );
 
-  if (status === 404 && !config.otherwise)
+  if (status === 404) validateHidden(base, config);
+};
+
+// A denied 404 hides an area only while every answer that could name it matches an unknown url's.
+const validateHidden = (base: string, config: MountConfig): void => {
+  if (!config.otherwise)
     throw new Error(
       `Mount '${base}': denied status 404 needs otherwise; without it an unknown url gets the host's not-found while a hidden url gets the 404 shell, so the area isn't hidden`,
     );
+
+  const malformed = config.malformedUrl;
+
+  if (
+    malformed !== undefined &&
+    (malformed.kind !== 'shell' || malformed.status !== 404)
+  )
+    throw new Error(
+      `Mount '${base}': denied status 404 answers a url its route cannot decode with the 404 shell, as an unknown url's malformed escape gets; leave malformedUrl unset or set it to { kind: 'shell', status: 404 }, since any other answer shows the hidden url exists`,
+    );
+};
+
+// Core registers a row's own state hooks at construction, ahead of the tracking that marks setup's redirects.
+const ROW_HOOKS: ReadonlySet<string> = new Set([
+  'onEnter',
+  'onExit',
+  'onRetain',
+]);
+
+const validateRowHooks = (base: string, config: MountConfig): void => {
+  if (config.setup === undefined) return;
+
+  for (const route of config.routes) {
+    const hooked = Object.entries(route).find(
+      ([key, value]) => ROW_HOOKS.has(key) && value !== undefined,
+    );
+
+    if (hooked)
+      throw new Error(
+        `Mount '${base}': state '${route.name}' declares ${hooked[0]}; on a mount with setup, register state hooks in setup, where a redirect they return is tracked`,
+      );
+  }
 };
 
 const validateSetup = (base: string, config: MountConfig): void => {
@@ -836,11 +875,20 @@ const validateSetup = (base: string, config: MountConfig): void => {
     throw new Error(`Mount '${base}': setup needs the 'simulate' strategy`);
 };
 
+// A JS caller can pass any value; only a boolean picks an order.
+const AFTER_GUARD_VALUES: readonly unknown[] = [true, false];
+
 const validateAfterGuard = (base: string, config: MountConfig): void => {
-  if (
-    config.config?.trailingSlash?.afterGuard !== undefined &&
-    (config.strategy !== 'simulate' || config.setup === undefined)
-  )
+  const afterGuard = config.config?.trailingSlash?.afterGuard;
+
+  if (afterGuard === undefined) return;
+
+  if (!AFTER_GUARD_VALUES.includes(afterGuard))
+    throw new Error(
+      `Mount '${base}': trailingSlash.afterGuard must be true or false`,
+    );
+
+  if (config.strategy !== 'simulate' || config.setup === undefined)
     throw new Error(
       `Mount '${base}': trailingSlash.afterGuard needs a 'simulate' mount with setup`,
     );
@@ -1020,6 +1068,7 @@ const compileMount = ([base, config]: [string, MountConfig]): Mount => {
   validateSetup(base, config);
   validateDenied(base, config);
   validateAfterGuard(base, config);
+  validateRowHooks(base, config);
   validateIgnoreDiagnostics(base, config);
   validateTypes(base, config);
   validateUrlPattern(base, config);
@@ -1179,8 +1228,18 @@ const DEFAULT_MALFORMED_URL: MalformedUrlVerdict = {
   status: 400,
 };
 
+// A denied 404 mount answers a malformed escape as an unknown url's: otherwise's 404 shell.
+const HIDDEN_MALFORMED_URL: MalformedUrlVerdict = {
+  kind: 'shell',
+  status: 404,
+};
+
 export const malformedUrlVerdict = (mount: Mount): Verdict => {
-  const outcome = mount.config.malformedUrl ?? DEFAULT_MALFORMED_URL;
+  const outcome =
+    mount.config.malformedUrl ??
+    (mount.config.denied?.status === 404
+      ? HIDDEN_MALFORMED_URL
+      : DEFAULT_MALFORMED_URL);
 
   return outcome.kind === 'redirect'
     ? { ...outcome, status: outcome.status ?? 302, mount: mount.base }

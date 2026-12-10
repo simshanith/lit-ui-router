@@ -247,7 +247,9 @@ A guard that redirects answers in one of two ways:
   this for a static SPA that wants an honest status at the edge while its url
   stays put. `denied: { state: 'login', status: 404 }` answers `404` instead,
   to hide that the area exists at all. It needs `otherwise`, so an unknown url
-  answers the same `404` shell; without it the mount throws at construction.
+  answers the same `404` shell, and a url its route cannot decode answers that
+  shell too rather than `malformedUrl`'s `400`. Without `otherwise`, or with a
+  `malformedUrl` that answers anything else, the mount throws at construction.
 
 `otherwise` answers before a guard does, so an unknown path is a `404`
 whether the user is signed in or not, as long as the guard's criteria don't
@@ -267,7 +269,11 @@ A direct request for the login url is a page.
 Delegating and response states never reach a guard; they keep their auth in
 their handlers. A hook should redirect rather than return `false`, since an
 aborted transition degrades to the plain shell. A hook may be `async` and
-return its target state directly.
+return its target state directly. Only a target a hook returns is tracked as a
+guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
+itself isn't, so return the target. On a mount with `setup`, a row's own
+`onEnter`, `onExit` or `onRetain` throws at construction: register state hooks
+in `setup` instead.
 
 The answer now varies by request, so name the request headers your `locals`
 read in the adapter's `vary` option; the adapter can't tell which ones they

@@ -2,12 +2,14 @@
 
 import { isPromise, TargetState } from '@uirouter/core';
 import type {
+  HookRegOptions,
   HookResult,
   IHookRegistry,
   RawParams,
   StateObject,
   StateRule,
   Transition,
+  TransitionService,
 } from '@uirouter/core';
 
 import { createHeadlessRouter } from './headless.ts';
@@ -56,12 +58,14 @@ const noted = (transition: Transition, result: HookResult): HookResult => {
   return result;
 };
 
+// Core calls a hook with its options' `bind` as `this`, so the wrapper does too.
 const tracked =
   <Rest extends readonly unknown[]>(
     callback: (transition: Transition, ...rest: Rest) => HookResult,
+    options: HookRegOptions | undefined,
   ) =>
   (transition: Transition, ...rest: Rest): HookResult => {
-    const result = callback(transition, ...rest);
+    const result = callback.call(options?.bind, transition, ...rest);
 
     // Core takes any thenable as async, so this does too.
     return isPromise(result)
@@ -79,17 +83,39 @@ const trackHooks = (service: IHookRegistry): void => {
   const onEnter = service.onEnter.bind(service);
 
   service.onBefore = (criteria, callback, options) =>
-    onBefore(criteria, tracked(callback), options);
+    onBefore(criteria, tracked(callback, options), options);
   service.onStart = (criteria, callback, options) =>
-    onStart(criteria, tracked(callback), options);
+    onStart(criteria, tracked(callback, options), options);
   service.onFinish = (criteria, callback, options) =>
-    onFinish(criteria, tracked(callback), options);
+    onFinish(criteria, tracked(callback, options), options);
   service.onExit = (criteria, callback, options) =>
-    onExit(criteria, tracked(callback), options);
+    onExit(criteria, tracked(callback, options), options);
   service.onRetain = (criteria, callback, options) =>
-    onRetain(criteria, tracked(callback), options);
+    onRetain(criteria, tracked(callback, options), options);
   service.onEnter = (criteria, callback, options) =>
-    onEnter(criteria, tracked(callback), options);
+    onEnter(criteria, tracked(callback, options), options);
+};
+
+// Each transition is bound and tracked once, by whichever onCreate hook runs first.
+const prepared = new WeakSet<Transition>();
+
+// A setup onCreate hook prepares its transition first, so it reads locals and its own hooks are tracked whatever its priority.
+const prepareFirst = (
+  service: TransitionService,
+  prepare: (transition: Transition) => void,
+): void => {
+  const onCreate = service.onCreate.bind(service);
+
+  service.onCreate = (criteria, callback, options) =>
+    onCreate(
+      criteria,
+      (transition) => {
+        prepare(transition);
+
+        return callback.call(options?.bind, transition);
+      },
+      options,
+    );
 };
 
 const buildHeadlessRouter = (mount: Mount) => {
@@ -124,17 +150,21 @@ const buildHeadlessRouter = (mount: Mount) => {
   }
 
   if (mount.config.setup) {
-    // Once per build, as the pool's own hooks, and ahead of any onCreate hook setup registers; a redirect reads its original's binding.
-    router.transitionService.onCreate(
-      {},
-      (transition) => {
-        if (pendingLocals) bindLocals(transition, pendingLocals.locals);
-        lastCreated.set(router, transition);
-        trackHooks(transition);
-      },
-      { priority: Number.MAX_SAFE_INTEGER },
-    );
+    const prepare = (transition: Transition): void => {
+      if (prepared.has(transition)) return;
+      prepared.add(transition);
+
+      if (pendingLocals) bindLocals(transition, pendingLocals.locals);
+      lastCreated.set(router, transition);
+      trackHooks(transition);
+    };
+
+    // Once per build, as the pool's own hooks; a redirect reads its original's binding.
+    router.transitionService.onCreate({}, prepare, {
+      priority: Number.MAX_SAFE_INTEGER,
+    });
     trackHooks(router.transitionService);
+    prepareFirst(router.transitionService, prepare);
     mount.config.setup(router);
   }
 

@@ -571,6 +571,22 @@ describe('guard answers and the trailing-slash 308', () => {
       );
   });
 
+  for (const pages of [undefined, 'never', 'always'] as const)
+    it(`answers a malformed escape on a hidden url as on an unknown one, with pages: ${String(pages)}`, async () => {
+      const serve = viaFetch(
+        build({
+          denied: { state: 'login', status: 404 },
+          ...(pages && { config: { strict: false, trailingSlash: { pages } } }),
+        }).router,
+      );
+
+      const unknown = await serve('/app/nope/100%');
+
+      assert.equal(unknown.status, 404);
+      assert.deepEqual(await serve('/app/contacts/100%'), unknown);
+      assert.deepEqual(await serve('/app/contacts/100%', 'session=1'), unknown);
+    });
+
   it('answers a denied 404 before the 308 through an adapter', async () => {
     const serve = viaFetch(
       build({
@@ -677,6 +693,58 @@ describe('locals', () => {
         }),
         authenticated ? shell : toLogin,
       );
+  });
+
+  it('binds and tracks a transition for an onCreate hook of any priority', async () => {
+    const seen: unknown[] = [];
+
+    const { router } = build({
+      setup(built) {
+        built.transitionService.onCreate(
+          { to: 'contacts' },
+          // Typed against core, whose transitions take their own hooks.
+          (transition: Transition) => {
+            seen.push(locals(transition)?.authenticated);
+            transition.onStart({}, () =>
+              locals(transition)?.authenticated
+                ? undefined
+                : transition.router.stateService.target('login'),
+            );
+          },
+          { priority: Infinity },
+        );
+      },
+    });
+
+    const verdict = await router.resolve('/app/contacts', signedOut);
+
+    assert.deepEqual(verdict, toLogin);
+    assert.equal(isGuardedVerdict(verdict), true);
+    assert.deepEqual(await router.resolve('/app/contacts', signedIn), shell);
+    assert.deepEqual(seen, [false, true]);
+  });
+
+  it("calls a tracked hook with its options' bind", async () => {
+    const receivers: unknown[] = [];
+    const guard = { target: 'login' };
+
+    const { router } = build({
+      setup(built) {
+        // SAFETY: setup gets the pooled core router, whose hook options take bind.
+        (built as UIRouter).transitionService.onBefore(
+          requiresAuth.criteria,
+          function (this: typeof guard, transition) {
+            receivers.push(this);
+
+            return transition.router.stateService.target(this.target);
+          },
+          { bind: guard },
+        );
+      },
+    });
+
+    assert.deepEqual(await router.resolve('/app/contacts', signedOut), toLogin);
+    assert.deepEqual(receivers, [guard]);
   });
 
   it('binds locals ahead of an onCreate hook setup registers', async () => {
@@ -991,6 +1059,45 @@ describe('setup and denied validation', () => {
     );
   });
 
+  it('rejects a denied status 404 with a malformedUrl other than the 404 shell', () => {
+    const hidden = {
+      strategy: 'simulate' as const,
+      otherwise: { state: 'notFound' },
+      denied: { state: 'login', status: 404 as const },
+    };
+
+    for (const malformedUrl of [
+      { kind: 'shell' as const, status: 400 },
+      { kind: 'notFound' as const },
+      { kind: 'redirect' as const, location: '/' },
+    ])
+      assert.throws(
+        mounted({ ...hidden, malformedUrl }),
+        /Mount '\/app': denied status 404 answers a url its route cannot decode with the 404 shell/,
+      );
+
+    assert.doesNotThrow(
+      mounted({ ...hidden, malformedUrl: { kind: 'shell', status: 404 } }),
+    );
+  });
+
+  it('rejects a row state hook on a mount with setup', () => {
+    // Spread from a variable, as a client state list carries the hook past the row type.
+    const hooked = { name: 'audit', url: '/audit', onEnter: () => {} };
+
+    assert.throws(
+      mounted({
+        strategy: 'simulate',
+        routes: [...routes, hooked],
+        setup: () => {},
+      }),
+      /Mount '\/app': state 'audit' declares onEnter; on a mount with setup, register state hooks in setup/,
+    );
+    assert.doesNotThrow(
+      mounted({ strategy: 'simulate', routes: [...routes, hooked] }),
+    );
+  });
+
   it('rejects a denied status 404 without otherwise', () => {
     assert.throws(
       mounted({
@@ -1068,6 +1175,21 @@ describe('setup and denied validation', () => {
         denied: { state: 'notFound' },
       }),
       /denied state 'notFound' is also the otherwise state/,
+    );
+  });
+
+  it('rejects an afterGuard that is not a boolean', () => {
+    assert.throws(
+      mounted({
+        strategy: 'simulate',
+        setup: () => {},
+        config: {
+          strict: false,
+          // @ts-expect-error -- afterGuard is true or false
+          trailingSlash: { pages: 'never', afterGuard: 'yes' },
+        },
+      }),
+      /Mount '\/app': trailingSlash.afterGuard must be true or false/,
     );
   });
 
