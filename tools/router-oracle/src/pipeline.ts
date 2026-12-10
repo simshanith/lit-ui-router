@@ -1,15 +1,11 @@
 import {
   Rejection as CoreRejection,
   RejectType as CoreRejectType,
-  servicesPlugin,
   TargetState as CoreTargetState,
-  UIRouter as CoreRouter,
 } from '@uirouter/core';
+import type { UIRouter as CoreRouter } from '@uirouter/core';
 
-import { serverLocationPlugin } from '../src/location.ts';
-import { Rejection, RejectType } from '../src/runtime-rejection.ts';
-import { UIRouter } from '../src/runtime-router.ts';
-import { TargetState } from '../src/runtime-target-state.ts';
+import { coreRouter } from './core-router.ts';
 
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, anti-slop/no-unsafe-dictionary-type -- a structural slice of core's untyped (`any`) params, details and hook results */
 
@@ -239,14 +235,6 @@ interface CoreRegisteredHook {
   _deregistered: boolean;
 }
 
-const coreRouter = () => {
-  const router = new CoreRouter();
-  router.plugin(servicesPlugin);
-  router.plugin(serverLocationPlugin);
-
-  return router;
-};
-
 const coreKit = (router: CoreRouter): PipelineKit => ({
   // SAFETY: core's surface is this slice; its any-typed params and results widen it.
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's class and the slice share no declared type
@@ -297,15 +285,6 @@ export const oraclePipeline = (): PipelineKit => {
 
 /** Core with every built-in and its own dispose: the stock-core cases check outcomes against it. */
 export const stockPipeline = (): PipelineKit => coreKit(coreRouter());
-
-export const runtimePipeline = (): PipelineKit => ({
-  // SAFETY: the runtime's surface is this slice; its hook results are typed narrower.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- as above
-  router: new UIRouter() as unknown as PipelineRouter,
-  Rejection,
-  RejectType,
-  TargetState,
-});
 
 export interface PipelineTrace {
   /** Lines in the order they happened, each transition labelled `#<$id>`. */

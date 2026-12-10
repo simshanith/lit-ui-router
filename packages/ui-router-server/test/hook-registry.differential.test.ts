@@ -9,9 +9,10 @@ import type {
   EngineMatchingNodes,
   EngineParts,
   EngineTreeChanges,
-} from './engine-parts.ts';
-import { ENGINES, gate, partsOf } from './engines.ts';
-import type { Capability } from './engines.ts';
+} from '@tools/router-oracle/parts';
+import { gate, partsOf } from '@tools/router-oracle/engines';
+import { ENGINES } from './runtime-engines.ts';
+import type { Capability } from '@tools/router-oracle/engines';
 
 // The hook registry's half of the #2636 R2a oracle: event types, criteria
 // matching, globs, registration and run order, recorded from @uirouter/core.

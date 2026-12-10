@@ -1,25 +1,10 @@
-import {
-  Rejection,
-  RejectType,
-  servicesPlugin,
-  TargetState,
-  UIRouter,
-} from '@uirouter/core';
+import { Rejection, RejectType, TargetState } from '@uirouter/core';
 
-import { serverLocationPlugin } from '../src/location.ts';
-import { memoryLocationPlugin } from '../src/runtime-location.ts';
-import {
-  Rejection as RuntimeRejection,
-  RejectType as RuntimeRejectType,
-} from '../src/runtime-rejection.ts';
-import { UIRouter as RuntimeRouter } from '../src/runtime-router.ts';
-import { StateRegistry } from '../src/runtime-state-tree.ts';
-import { TargetState as RuntimeTargetState } from '../src/runtime-target-state.ts';
-import { urlRulesPlugin } from '../src/runtime-url-rules.ts';
-import { oracleParts, runtimeParts } from './engine-parts.ts';
-import type { EngineParts } from './engine-parts.ts';
-import { oraclePipeline, runtimePipeline } from './engine-pipeline.ts';
-import type { PipelineKit } from './engine-pipeline.ts';
+import { coreRouter } from './core-router.ts';
+import { oracleParts } from './parts.ts';
+import type { EngineParts } from './parts.ts';
+import { oraclePipeline } from './pipeline.ts';
+import type { PipelineKit } from './pipeline.ts';
 
 // The engine-parametrized differential harness (#2636): every engine runs the
 // same scenario, and its trace must equal the one recorded from @uirouter/core.
@@ -280,75 +265,13 @@ export interface RouterEngine {
 export const oracle = {
   name: '@uirouter/core',
   capabilities: new Set(CAPABILITIES),
-  create() {
-    const router = new UIRouter();
-    router.plugin(servicesPlugin);
-    router.plugin(serverLocationPlugin);
-
-    return router;
-  },
+  create: () => coreRouter(),
   Rejection,
   RejectType,
   TargetState,
   parts: oracleParts,
   pipeline: oraclePipeline,
 } satisfies RouterEngine;
-
-const stateTree = (): Partial<EngineRouter> => {
-  const stateRegistry = new StateRegistry();
-
-  return {
-    stateRegistry: stateRegistry satisfies EngineRouter['stateRegistry'],
-    dispose: () => stateRegistry.dispose(),
-  };
-};
-
-/** The modular runtime (#2636) as R1 left it: the bare state tree. */
-export const runtimeStateTree = {
-  name: 'runtime state tree',
-  capabilities: new Set<Capability>(['stateTree']),
-  // SAFETY: gate() skips every case that reaches past the state registry.
-  create: () => stateTree() as EngineRouter,
-} satisfies RouterEngine;
-
-/** The modular runtime (#2636): its router, with the memory location and url rules plugins. */
-export const runtime = {
-  name: 'runtime',
-  capabilities: new Set<Capability>([
-    'stateTree',
-    'rejection',
-    'targetState',
-    'hookRegistry',
-    'pipeline',
-    'transitions',
-    'href',
-    'urlRules',
-    'urlRuleFunctions',
-  ]),
-  create() {
-    const router = new RuntimeRouter();
-    router.plugin(memoryLocationPlugin, { html5Mode: true });
-    router.plugin(urlRulesPlugin);
-
-    // SAFETY: the plugins set urlService and its rules; listen() is Milestone 2, which gate() skips.
-    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's optional urlService and the slice share no declared type
-    return router as unknown as EngineRouter;
-  },
-  Rejection: RuntimeRejection,
-  RejectType: RuntimeRejectType,
-  // SAFETY: the runtime types params `unknown`; the suites only pass strings.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- as above
-  TargetState: RuntimeTargetState as unknown as RouterEngine['TargetState'],
-  parts: runtimeParts,
-  pipeline: runtimePipeline,
-} satisfies RouterEngine;
-
-/** Every engine under test; the oracle is the first. */
-export const ENGINES: readonly RouterEngine[] = [
-  oracle,
-  runtimeStateTree,
-  runtime,
-];
 
 /** The engine's building blocks; throws for an engine without them, which gate() skips. */
 export const partsOf = (engine: RouterEngine): EngineParts => {

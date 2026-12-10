@@ -6,7 +6,7 @@ import {
   recordPipeline,
   stockPipeline,
   ticks,
-} from './engine-pipeline.ts';
+} from '@tools/router-oracle/pipeline';
 import type {
   PipelineEvent,
   PipelineKit,
@@ -14,8 +14,9 @@ import type {
   PipelineState,
   PipelineTrace,
   PipelineTransition,
-} from './engine-pipeline.ts';
-import { ENGINES, gate, pipelineOf } from './engines.ts';
+} from '@tools/router-oracle/pipeline';
+import { gate, pipelineOf } from '@tools/router-oracle/engines';
+import { ENGINES } from './runtime-engines.ts';
 
 // The async transition pipeline's half of the #2636 oracle (R2b): hook order
 // by phase and priority, how abort, redirect, supersede and error settle,

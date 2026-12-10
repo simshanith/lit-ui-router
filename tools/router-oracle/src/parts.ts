@@ -14,18 +14,6 @@ import type {
   Transition as CoreTransition,
 } from '@uirouter/core';
 
-import { Glob } from '../src/runtime-glob.ts';
-import {
-  HookRegistry,
-  matchingHooks,
-  TransitionHookPhase,
-  TransitionHookScope,
-} from '../src/runtime-hook-registry.ts';
-import type { TreeChanges } from '../src/runtime-hook-registry.ts';
-import { Rejection, RejectType } from '../src/runtime-rejection.ts';
-import { StateRegistry } from '../src/runtime-state-tree.ts';
-import type { StateObject } from '../src/runtime-state-tree.ts';
-import { TargetState } from '../src/runtime-target-state.ts';
 import type { EngineRouter, EngineState } from './engines.ts';
 
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, anti-slop/no-unsafe-dictionary-type -- a structural slice of core's untyped (`any`) details, params and hooks */
@@ -290,47 +278,6 @@ export const oracleParts = (): EngineParts => {
 
         return { hook: registeredHook, state: stateContext?.name ?? null };
       });
-    },
-  };
-};
-
-export const runtimeParts = (): EngineParts => {
-  const stateRegistry = new StateRegistry();
-  const hooks = new HookRegistry();
-
-  return {
-    stateRegistry,
-    register: (event, criteria, callback, options) =>
-      hooks[event](criteria, callback, options),
-    getHooks: (event) => hooks.getHooks(event),
-    events: (phase) => hooks._pluginapi._getEvents(phase),
-    pathTypes: () => hooks._pluginapi._getPathTypes(),
-    Rejection,
-    RejectType,
-    Glob,
-    TransitionHookPhase,
-    TransitionHookScope,
-    target: (identifier, params, options) =>
-      new TargetState(stateRegistry, identifier, params, options),
-    isTargetDef: (value) => TargetState.isDef(value),
-    stateObject: (name) => stateRegistry.matcher.find(name)!,
-    buildHooks(name, tree) {
-      const eventType = hooks._pluginapi
-        ._getEvents()
-        .find((type) => type.name === name)!;
-
-      // SAFETY: the suites build tree changes from this registry's states.
-      const changes = tree as TreeChanges<{ state: StateObject }>;
-
-      return matchingHooks([hooks], eventType, changes).map(
-        ({ hook, node }) => ({
-          hook,
-          state:
-            eventType.criteriaMatchPath.scope === TransitionHookScope.STATE
-              ? node.state.name
-              : null,
-        }),
-      );
     },
   };
 };

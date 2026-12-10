@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 
-import { ALL_EVENTS, recordPipeline, ticks } from './engine-pipeline.ts';
+import {
+  ALL_EVENTS,
+  recordPipeline,
+  ticks,
+} from '@tools/router-oracle/pipeline';
 import type {
   PipelineEvent,
   PipelineKit,
@@ -10,9 +14,10 @@ import type {
   PipelineTrace,
   PipelineTransition,
   PipelineTransitionOptions,
-} from './engine-pipeline.ts';
-import { ENGINES, gate, oracle, pipelineOf } from './engines.ts';
-import type { RouterEngine } from './engines.ts';
+} from '@tools/router-oracle/pipeline';
+import { gate, oracle, pipelineOf } from '@tools/router-oracle/engines';
+import { ENGINES } from './runtime-engines.ts';
+import type { RouterEngine } from '@tools/router-oracle/engines';
 
 // Seeded fuzzing of the async transition pipeline (#2636 R2b) against core:
 // random state trees with typed, search and invalid param values and every
