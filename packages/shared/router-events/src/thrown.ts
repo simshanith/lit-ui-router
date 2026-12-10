@@ -1,22 +1,86 @@
-import { isRejection } from './core-classes.ts';
+import type { Rejection } from '@uirouter/core';
+import * as RejectType from './reject-type.ts';
 
-/** The message a rejected transition or failed resolve carries. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason, which core and the app type any
-export const messageOf = (error: unknown): string => {
-  const detail: unknown = isRejection(error) ? error.detail : error;
+// The Symbol.for key of the brand ui-router-runtime sets on its Rejection.prototype (#2667).
+const REJECTION_BRAND = '@uirouter/rejection';
 
+const isRejectionField = (key: string): boolean =>
+  key === '$id' ||
+  key === 'type' ||
+  key === 'message' ||
+  key === 'detail' ||
+  key === 'redirected';
+
+// A value app code threw or rejected with, from a resolve, a hook or a lazyLoad: no contract says what it is.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
+const isThrownRejection = (value: unknown): boolean => {
+  /* oxlint-disable anti-slop/no-runtime-typeof -- a thrown value may be anything; core's $id and type are numbers */
+  if (typeof value !== 'object' || value === null) return false;
+
+  if (Symbol.for(REJECTION_BRAND) in value) return true;
+
+  // @uirouter/core sets no brand: match its Rejection's own fields exactly, and only for values app code threw.
+  const keys = Object.keys(value);
+
+  return (
+    keys.every(isRejectionField) &&
+    keys.includes('message') &&
+    keys.includes('detail') &&
+    '$id' in value &&
+    typeof value.$id === 'number' &&
+    'type' in value &&
+    typeof value.type === 'number' &&
+    value.type >= RejectType.SUPERSEDED &&
+    value.type <= RejectType.ERROR
+  );
+  /* oxlint-enable anti-slop/no-runtime-typeof */
+};
+
+/** The value as a `Rejection`, when it carries the brand or exactly core's own `Rejection` fields. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
+export const rejectionOf = (value: unknown): Rejection | undefined =>
+  // SAFETY: a branded value, or one with exactly a core Rejection's own fields, is that core's Rejection.
+  isThrownRejection(value) ? (value as Rejection) : undefined;
+
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection's detail, which core types any
+const describe = (detail: unknown, otherwise: () => string): string => {
   if (detail instanceof Error) return detail.message;
 
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- hooks may reject with a bare string
   if (typeof detail === 'string') return detail;
 
-  return isRejection(error) ? error.message : String(error);
+  return otherwise();
+};
+
+/** The message a transition's `Rejection` carries: its detail's, else its own. */
+export const rejectionMessageOf = (rejection: Rejection): string =>
+  describe(rejection.detail, () => rejection.message);
+
+/** The `name` of the Error a transition's `Rejection` wraps, if it wraps one. */
+export const rejectionErrorNameOf = (
+  rejection: Rejection,
+): string | undefined => {
+  const detail: unknown = rejection.detail;
+
+  return detail instanceof Error ? detail.name : undefined;
+};
+
+/** The message a value app code threw or rejected with carries, unwrapping a `Rejection`. */
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
+export const messageOf = (error: unknown): string => {
+  const rejection = rejectionOf(error);
+
+  return rejection
+    ? rejectionMessageOf(rejection)
+    : describe(error, () => String(error));
 };
 
 /** The thrown Error's `name`, when a hook or resolve threw or rejected with an Error. */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason, which core and the app type any
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
 export const errorNameOf = (error: unknown): string | undefined => {
-  const thrown: unknown = isRejection(error) ? error.detail : error;
+  const rejection = rejectionOf(error);
 
-  return thrown instanceof Error ? thrown.name : undefined;
+  if (rejection) return rejectionErrorNameOf(rejection);
+
+  return error instanceof Error ? error.name : undefined;
 };

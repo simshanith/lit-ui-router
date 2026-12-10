@@ -1,5 +1,5 @@
 import type { RejectType as CoreRejectType } from '@uirouter/core';
-import type * as RejectType from '../reject-type.ts';
+import type * as RejectType from '../transition-reject-type.ts';
 
 // Each name with its number as text, so core's enum members compare by value.
 type Entries<T> = {
