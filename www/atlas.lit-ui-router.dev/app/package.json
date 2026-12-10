@@ -25,14 +25,14 @@
     "cytoscape": "^3.35.0",
     "effect": "^4.1.5",
     "lit": "^3.3.3",
-    "lit-ui-router": "^1.20.4",
+    "lit-ui-router": "^1.20.6",
     "lit-ui-router-effect": "^0.7.2",
     "three": "^0.186.1",
-    "ui-router-devtools": "^0.2.0",
+    "ui-router-devtools": "^0.2.1",
     "ui-router-effect": "^0.3.0",
-    "ui-router-navigation-location-plugin": "^1.2.4",
+    "ui-router-navigation-location-plugin": "^1.2.5",
     "ui-router-otel": "^0.2.0",
-    "ui-router-server": "^0.12.0"
+    "ui-router-server": "^0.14.0"
   },
   "devDependencies": {
     "@lit-labs/ssr": "^4.1.0",
@@ -41,7 +41,7 @@
     "eslint-plugin-lit-a11y": "^5.1.3",
     "eslint-plugin-lit-ui-router": "^1.3.3",
     "eslint-plugin-oxlint": "1.94.0",
-    "lit-ui-router-ssr": "^0.12.0",
+    "lit-ui-router-ssr": "^0.14.0",
     "oxlint": "1.94.0",
     "tinybench": "^6.2.4",
     "tsrs": "7.1.0-beta.tsrs5",

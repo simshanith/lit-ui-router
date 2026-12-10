@@ -336,6 +336,7 @@ const site = definePrerender(({ shellHtml, base }) => {
       PLATES.map((sheet) => sheet.num),
       { strategy: 'simulate', prewarm: 1 },
     ),
+    simulate: () => import('ui-router-server/strategies/simulate'),
     router,
     paths: [...titles.keys(), ...verdictOnly],
     extraRules: megacanvas,
