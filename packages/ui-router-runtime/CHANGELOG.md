@@ -4,7 +4,7 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 ## 0.1.0 (2026-12-09)
 
-<!-- notes-through: 92908be79679604a76869f713d1dd2ed1e91e3a3 -->
+<!-- notes-through: 01265b92670141c83ae0638ba15334fbabce46d2 -->
 
 ### Features
 
