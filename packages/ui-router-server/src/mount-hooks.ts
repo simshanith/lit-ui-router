@@ -30,7 +30,10 @@ export interface SimulateTransitionOptions {
   custom?: unknown;
 }
 
-/** A redirect target a hook returns: what `stateService.target` builds. */
+/**
+ * A redirect target a hook returns: what `stateService.target` builds. Build
+ * it there; core ignores a look-alike object with the same methods.
+ */
 export interface SimulateTargetState {
   /** The target state's name. */
   name(): string;
@@ -98,8 +101,6 @@ export interface SimulateHookOptions {
 /**
  * A transition hook's function, returning a {@link SimulateHookResult}, so an
  * async guard registers without a `void` wrapper.
- *
- * Shipped as {@link SimulateHookResult}, not `unknown`: the callback is a method parameter, so core's `UIRouter` still satisfies {@link SimulateRouter}.
  */
 export type SimulateHookFn = SimulateHookSignatures['hook'];
 

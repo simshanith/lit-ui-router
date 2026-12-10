@@ -3,11 +3,11 @@
 import { isPromise, TargetState } from '@uirouter/core';
 import type {
   HookResult,
+  IHookRegistry,
   RawParams,
   StateObject,
   StateRule,
   Transition,
-  TransitionService,
 } from '@uirouter/core';
 
 import { createHeadlessRouter } from './headless.ts';
@@ -17,6 +17,7 @@ import { bindLocals } from './locals.ts';
 import type { Locals, ResolveOptions } from './locals.ts';
 import { createRouterPool } from './router-pool.ts';
 import type { PooledRouter, RouterPool } from './router-pool.ts';
+import { markGuarded } from './guard-marks.ts';
 import { deniedVerdict, guardedVerdict } from './guarded-verdicts.ts';
 import {
   malformedUrlVerdict,
@@ -68,8 +69,8 @@ const tracked =
       : noted(transition, result);
   };
 
-// Core registered its own redirectTo hook at construction, so from here on only setup's hooks pass through tracked().
-const trackHooks = (service: TransitionService): void => {
+// Core registered its own redirectTo hook at construction, so from here on only setup's hooks pass through tracked(), on the service or a transition.
+const trackHooks = (service: IHookRegistry): void => {
   const onBefore = service.onBefore.bind(service);
   const onStart = service.onStart.bind(service);
   const onFinish = service.onFinish.bind(service);
@@ -129,6 +130,7 @@ const buildHeadlessRouter = (mount: Mount) => {
       (transition) => {
         if (pendingLocals) bindLocals(transition, pendingLocals.locals);
         lastCreated.set(router, transition);
+        trackHooks(transition);
       },
       { priority: Number.MAX_SAFE_INTEGER },
     );
@@ -223,7 +225,7 @@ const guardVerdict = (
     target === null || target === undefined ? subpath : onOrigin(target);
 
   return located === subpath
-    ? shellVerdict(mount)
+    ? markGuarded(shellVerdict(mount))
     : guardedVerdict(mount, located);
 };
 
@@ -265,27 +267,50 @@ const matchedVerdict = (
   return markedVerdict(mount, subpath, { state, params });
 };
 
+// A denied 404 answers before the respelling, so the 308 never shows that a hidden area exists.
+const guardsFirst = (mount: Mount): boolean =>
+  mount.config.denied?.status === 404 ||
+  mount.config.config?.trailingSlash?.afterGuard === true;
+
+// The state whose slash policy respells the url: its own, so a refused url's 308 comes before its guard's answer, unless the mount answers its guard first; a guard's landing never respells a pattern rule's url.
+const respellingState = (
+  router: PooledRouter['router'],
+  mount: Mount,
+  subpath: string,
+  guarded: boolean,
+): string | undefined => {
+  if (!guarded)
+    return urlState(router, subpath)?.name ?? router.globals.$current.name;
+
+  return guardsFirst(mount) ? undefined : urlState(router, subpath)?.name;
+};
+
 // The verdict for where a settled transition landed.
 const settledVerdict = (
   router: PooledRouter['router'],
   mount: Mount,
   subpath: string,
 ): Verdict => {
+  const guarded = hookRedirected(router);
+
   // A transition that settled on the otherwise state IS the 404 page.
   if (router.globals.current.name === mount.config.otherwise?.state)
-    return otherwiseVerdict(mount);
+    return guarded
+      ? markGuarded(otherwiseVerdict(mount))
+      : otherwiseVerdict(mount);
   // The memory location only moves when the client's address bar would:
   // core skips the url push for url-sourced transitions.
   const landed = onOrigin(router.urlService.url());
-  const guarded = hookRedirected(router);
 
   if (landed !== subpath && !guarded)
     return redirectVerdict(mount, landed, matchedStatus(router, subpath));
-  // Respelled from the url's own state, so a refused url's 308 comes before its guard's answer.
-  const own = urlState(router, subpath)?.name ?? router.globals.$current.name;
+  const own = respellingState(router, mount, subpath, guarded);
+
+  const respelled =
+    own === undefined ? null : respelledVerdict(mount, subpath, own);
 
   return (
-    respelledVerdict(mount, subpath, own) ??
+    respelled ??
     (guarded
       ? guardVerdict(router, mount, subpath, landed)
       : shellVerdict(mount))
@@ -317,7 +342,10 @@ const replayVerdict = async (
   bound: { locals: Locals } | undefined,
 ): Promise<Verdict | null> => {
   const { router } = pooled;
-  const decided = untransitionedVerdict(router, mount, subpath);
+
+  // A bound request ran these on its first check-out, before awaiting its locals.
+  const decided =
+    bound === undefined ? untransitionedVerdict(router, mount, subpath) : null;
 
   if (decided !== null) return decided;
   const settled = pooled.nextSettled();

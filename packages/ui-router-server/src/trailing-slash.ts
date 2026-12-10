@@ -24,6 +24,18 @@ export interface TrailingSlashPolicy {
   pages?: TrailingSlash;
   /** Response states (see {@link index!RouteDeclaration.response | `response`}). */
   responses?: TrailingSlash;
+  /**
+   * Respells only after the guard: on a 'simulate' mount with
+   * {@link index!MountConfig.setup | setup}, a hook's redirect or `denied`
+   * shell answers at whichever spelling the request used, ahead of the
+   * `308`. A request no hook redirects still gets the `308`. Default
+   * `false`, where the `308` comes first and the guard answers at the
+   * canonical spelling; a `denied` status of `404` behaves as `true`
+   * whatever this says, so the respelling never shows that a hidden area
+   * exists. Any other mount throws at construction, and a client router
+   * ignores it.
+   */
+  afterGuard?: boolean;
 }
 
 /** The markers that decide a state's kind, from a route or a state declaration. */

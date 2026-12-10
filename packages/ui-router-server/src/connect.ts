@@ -235,14 +235,19 @@ const addVary = (res: ConnectResponse, vary: readonly string[]): void => {
     writeHead(
       status,
       ...rest.map((arg) => {
-        // Node's raw form: each name at an even offset, its value after it.
+        // Node's raw form: each name at an even offset, its value after it; the names merge into the first Vary pair only.
         if (Array.isArray(arg)) {
-          // SAFETY: Node's raw form lists each name and value as a string.
-          const raw = arg as string[];
+          const raw: unknown[] = arg;
+
+          const first = raw.findIndex(
+            (name, index) =>
+              index % 2 === 0 && String(name).toLowerCase() === 'vary',
+          );
 
           return raw.map((value, index) =>
-            index % 2 === 1 && raw[index - 1]?.toLowerCase() === 'vary'
-              ? kept(value)
+            index === first + 1 && first !== -1
+              ? // SAFETY: Node's raw form gives each name's value as a string.
+                kept(value as string)
               : value,
           );
         }

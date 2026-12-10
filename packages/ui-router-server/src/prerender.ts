@@ -350,16 +350,20 @@ const redirectLines = (
 };
 
 // A build has no request, so a setup hook sees no locals; what it decides varies by request.
-const rejectGuarded = (verdict: Verdict, path: string): void => {
+const rejectGuarded = (
+  verdict: Verdict,
+  path: string,
+  remedy = 'leave it out of paths',
+): void => {
   if (!isGuardedVerdict(verdict)) return;
 
   const answer =
     verdict.kind === 'shell'
-      ? `the denied ${String(verdict.status)} shell`
+      ? `the ${String(verdict.status ?? 200)} shell`
       : 'a redirect its data alone does not give';
 
   throw new Error(
-    `prerender: a setup hook guards '${path}' (${answer}); its answer varies by request, so leave it out of paths`,
+    `prerender: a setup hook guards '${path}' (${answer}); its answer varies by request, so ${remedy}`,
   );
 };
 
@@ -426,6 +430,12 @@ const notFoundPage = async (
   if (notFound === false) return undefined;
   const probe = notFound?.probe ?? defaultProbe(mounts);
   const verdict = await resolver.resolve(probe);
+
+  rejectGuarded(
+    verdict,
+    probe,
+    "pass a notFound.probe its guard's criteria do not match, or notFound: false",
+  );
 
   if (verdict.kind !== 'shell' || verdict.status !== 404) return undefined;
 

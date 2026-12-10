@@ -328,9 +328,21 @@ A guard that redirects answers in one of two ways:
   stays put. `denied: { state: 'login', status: 404 }` answers `404` instead,
   to hide that the area exists at all.
 
-`otherwise`, pattern `redirects` and a [trailing-slash](#trailing-slashes)
-`308` all answer before a guard does, so an unknown path is a `404` whether
-the user is signed in or not. A direct request for the login url is a page.
+`otherwise` answers before a guard does, so an unknown path is a `404`
+whether the user is signed in or not, as long as the guard's criteria don't
+match the `otherwise` state. A blanket guard such as
+`{ to: (state) => state.name !== 'login' }` does match it, and redirects a
+signed-out unknown path like any other. A pattern redirect into a guarded
+state answers as the guard does.
+
+A [trailing-slash](#trailing-slashes) `308` answers before a guard's redirect or
+`403`, which then answer at the canonical spelling;
+`trailingSlash: { pages: 'never', afterGuard: true }` in the mount's `config`
+answers them first instead. A `denied` `404` always answers first, so a
+signed-out request for a guarded url's other spelling gets the same `404` as
+an unknown url. A signed-in request gets the `308` either way.
+
+A direct request for the login url is a page.
 Delegating and response states never reach a guard; they keep their auth in
 their handlers. A hook should redirect rather than return `false`, since an
 aborted transition degrades to the plain shell. A hook may be `async` and
@@ -1081,7 +1093,9 @@ export const urlConfig = {
 | A [response state](#response-states) | `responses` | `'as-requested'` |
 | A [delegate](#delegating-states)     | —           | `'as-requested'` |
 
-Each key takes `'always'`, `'never'` or `'as-requested'`.
+Each key takes `'always'`, `'never'` or `'as-requested'`. On a mount with
+[guards](#guards-on-simulate-mounts), `afterGuard: true` answers a guard
+before the `308`.
 
 - **Matching:** a navigation that matches a state in the other spelling verdicts as a `308`
   redirect to the canonical one, on both strategies, so a shell's canonical `Link` names that

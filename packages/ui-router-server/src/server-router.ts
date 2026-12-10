@@ -213,8 +213,12 @@ export interface MountConfig<
    *
    * The url's own state answers as usual, so a direct request for the
    * `denied` state's url is a page. A hook whose redirect moves the url
-   * answers as a redirect either way. `otherwise` and a trailing-slash `308`
-   * win over it, and a delegate or response state never reaches it.
+   * answers as a redirect either way. `otherwise` wins over it, and a
+   * delegate or response state never reaches it. A trailing-slash `308`
+   * wins over a `403` unless the policy sets
+   * {@link index!TrailingSlashPolicy.afterGuard | afterGuard}; a `404`
+   * answers first either way, so a guarded url's other spelling answers as
+   * an unknown url's does.
    *
    * The status is HTTP semantics, not a security boundary: the shell is public,
    * and data APIs enforce their own auth. The status varies with the
@@ -226,7 +230,7 @@ export interface MountConfig<
   denied?: {
     /** Name of the declared, non-abstract state a refusing hook redirects to. */
     state: DeniedState<R[number]> | (string & {});
-    /** The shell's status: `403` (the default) says the area exists, `404` hides it. */
+    /** The shell's status: `403` (the default) says the area exists, `404` hides it and answers ahead of the trailing-slash `308`. */
     status?: 403 | 404;
   };
   /**
@@ -827,6 +831,16 @@ const validateSetup = (base: string, config: MountConfig): void => {
     throw new Error(`Mount '${base}': setup needs the 'simulate' strategy`);
 };
 
+const validateAfterGuard = (base: string, config: MountConfig): void => {
+  if (
+    config.config?.trailingSlash?.afterGuard !== undefined &&
+    (config.strategy !== 'simulate' || config.setup === undefined)
+  )
+    throw new Error(
+      `Mount '${base}': trailingSlash.afterGuard needs a 'simulate' mount with setup`,
+    );
+};
+
 // The index's own message names the route and reason; the mount is added here.
 const mountIndex = (
   base: string,
@@ -1000,6 +1014,7 @@ const compileMount = ([base, config]: [string, MountConfig]): Mount => {
   validateMalformedUrl(base, config);
   validateSetup(base, config);
   validateDenied(base, config);
+  validateAfterGuard(base, config);
   validateIgnoreDiagnostics(base, config);
   validateTypes(base, config);
   validateUrlPattern(base, config);

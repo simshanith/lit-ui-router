@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
-import type { StateObject, Transition, UIRouter } from '@uirouter/core';
+import type {
+  HookResult,
+  StateObject,
+  Transition,
+  UIRouter,
+} from '@uirouter/core';
 import { Hono } from 'hono';
 
 import { locals } from '../src/index.ts';
@@ -186,7 +191,93 @@ describe('setup hooks, redirect mode (the default)', () => {
       },
     });
 
-    assert.deepEqual(await modal.resolve('/app/contacts', signedOut), shell);
+    const verdict = await modal.resolve('/app/contacts', signedOut);
+
+    assert.deepEqual(verdict, shell);
+    assert.equal(isGuardedVerdict(verdict), true);
+  });
+
+  it('marks a redirect from a hook a guard registers on its transition', async () => {
+    const { router: local } = build({
+      setup(built) {
+        built.transitionService.onBefore(
+          requiresAuth.criteria,
+          // Typed against core, whose transitions take their own hooks.
+          (transition: Transition) => {
+            transition.onStart({}, () =>
+              transition.router.stateService.target('login'),
+            );
+          },
+        );
+      },
+    });
+
+    const verdict = await local.resolve('/app/contacts', signedOut);
+
+    assert.deepEqual(verdict, toLogin);
+    assert.equal(isGuardedVerdict(verdict), true);
+  });
+
+  it('marks the 404 of a guard that lands on the otherwise state', async () => {
+    const { router: hidden } = build({
+      setup(built) {
+        built.transitionService.onBefore(requiresAuth.criteria, (transition) =>
+          locals(transition)?.authenticated
+            ? undefined
+            : transition.router.stateService.target('notFound', undefined, {
+                location: false,
+              }),
+        );
+      },
+    });
+
+    const verdict = await hidden.resolve('/app/contacts', signedOut);
+
+    assert.deepEqual(verdict, notFound);
+    assert.equal(isGuardedVerdict(verdict), true);
+    assert.equal(
+      isGuardedVerdict(await hidden.resolve('/app/nope', signedOut)),
+      false,
+    );
+    assert.deepEqual(await hidden.resolve('/app/contacts', signedIn), shell);
+  });
+
+  it("answers a pattern rule into a guarded state with the guard, not the landing's slash", async () => {
+    const { router: legacy } = build({
+      redirects: [
+        { pattern: /^\/?$/, to: 'welcome' },
+        { pattern: '/old', to: 'contacts' },
+      ],
+      config: { strict: false, trailingSlash: { pages: 'always' } },
+    });
+
+    const verdict = await legacy.resolve('/app/old', signedOut);
+
+    assert.equal(verdict.kind, 'redirect');
+    assert.equal(isGuardedVerdict(verdict), true);
+    assert.deepEqual(await legacy.resolve('/app/old', signedIn), {
+      kind: 'redirect',
+      mount: '/app',
+      location: '/app/contacts/',
+      status: 302,
+    });
+  });
+
+  it('redirects a signed-out unknown path under a guard that matches the otherwise state', async () => {
+    const { router: blanket } = build({
+      setup(built) {
+        built.transitionService.onBefore(
+          { to: (state) => state?.name !== 'login' },
+          requiresAuth.callback,
+        );
+      },
+    });
+
+    const verdict = await blanket.resolve('/app/nope', signedOut);
+
+    assert.deepEqual(verdict, toLogin);
+    assert.equal(isGuardedVerdict(verdict), true);
+    assert.deepEqual(await blanket.resolve('/app/nope', signedIn), notFound);
   });
 
   it('serves the shell when a setup url rule lands on a url-less state', async () => {
@@ -317,6 +408,137 @@ describe('setup hooks, denied mode (the 403 shell)', () => {
       mount: '/app',
       location: '/app/welcome',
       status: 302,
+    });
+  });
+});
+
+describe('guard answers and the trailing-slash 308', () => {
+  const respelled = (location: string): Verdict => ({
+    kind: 'redirect',
+    mount: '/app',
+    location,
+    status: 308,
+  });
+
+  for (const pages of ['never', 'always'] as const) {
+    it(`answers a denied 404 before the 308, with pages: '${pages}'`, async () => {
+      const { router } = build({
+        denied: { state: 'login', status: 404 },
+        config: { strict: false, trailingSlash: { pages } },
+      });
+
+      const [other, canonical] =
+        pages === 'never'
+          ? ['/app/contacts/', '/app/contacts']
+          : ['/app/contacts', '/app/contacts/'];
+
+      const verdict = await router.resolve(other, signedOut);
+
+      assert.deepEqual(verdict, notFound);
+      assert.equal(isGuardedVerdict(verdict), true);
+      assert.deepEqual(
+        await router.resolve(
+          pages === 'never' ? '/app/nope/' : '/app/nope',
+          signedOut,
+        ),
+        notFound,
+      );
+      assert.deepEqual(
+        await router.resolve(other, signedIn),
+        respelled(canonical),
+      );
+    });
+  }
+
+  it('answers a 403 before the 308 under afterGuard', async () => {
+    const { router } = build({
+      denied: { state: 'login' },
+      config: {
+        strict: false,
+        trailingSlash: { pages: 'never', afterGuard: true },
+      },
+    });
+
+    assert.deepEqual(
+      await router.resolve('/app/contacts/', signedOut),
+      forbidden,
+    );
+    assert.deepEqual(
+      await router.resolve('/app/contacts/', signedIn),
+      respelled('/app/contacts'),
+    );
+  });
+
+  it("answers a guard's redirect before the 308 under afterGuard", async () => {
+    const { router } = build({
+      config: {
+        strict: false,
+        trailingSlash: { pages: 'never', afterGuard: true },
+      },
+    });
+
+    const verdict = await router.resolve('/app/contacts/', signedOut);
+
+    assert.deepEqual(verdict, toLogin);
+    assert.equal(isGuardedVerdict(verdict), true);
+    assert.deepEqual(
+      await router.resolve('/app/contacts/', signedIn),
+      respelled('/app/contacts'),
+    );
+  });
+
+  it('keeps the 308 ahead of a guard and a 403 without afterGuard', async () => {
+    for (const denied of [undefined, { state: 'login' }]) {
+      const { router } = build({
+        ...(denied && { denied }),
+        config: {
+          strict: false,
+          trailingSlash: { pages: 'never', afterGuard: false },
+        },
+      });
+
+      assert.deepEqual(
+        await router.resolve('/app/contacts/', signedOut),
+        respelled('/app/contacts'),
+      );
+    }
+  });
+
+  it('answers a denied 404 before the 308 whatever afterGuard says', async () => {
+    const { router } = build({
+      denied: { state: 'login', status: 404 },
+      config: {
+        strict: false,
+        trailingSlash: { pages: 'never', afterGuard: false },
+      },
+    });
+
+    assert.deepEqual(
+      await router.resolve('/app/contacts/', signedOut),
+      notFound,
+    );
+  });
+
+  it('answers a denied 404 before the 308 through an adapter', async () => {
+    const serve = viaFetch(
+      build({
+        denied: { state: 'login', status: 404 },
+        config: { strict: false, trailingSlash: { pages: 'never' } },
+      }).router,
+    );
+
+    assert.deepEqual(await serve('/app/contacts/'), await serve('/app/nope/'));
+    assert.deepEqual(await serve('/app/contacts/'), {
+      status: 404,
+      location: null,
+      link: null,
+      vary: 'Accept-Encoding, Cookie',
+    });
+    assert.deepEqual(await serve('/app/contacts/', 'session=1'), {
+      status: 308,
+      location: '/app/contacts',
+      link: null,
+      vary: 'Cookie',
     });
   });
 });
@@ -779,6 +1001,21 @@ describe('setup and denied validation', () => {
       /denied state 'notFound' is also the otherwise state/,
     );
   });
+
+  it('rejects afterGuard without a simulate mount that has setup', () => {
+    for (const afterGuard of [true, false])
+      for (const extra of [{}, { strategy: 'simulate' as const }])
+        assert.throws(
+          mounted({
+            ...extra,
+            config: {
+              strict: false,
+              trailingSlash: { pages: 'never', afterGuard },
+            },
+          }),
+          /Mount '\/app': trailingSlash.afterGuard needs a 'simulate' mount with setup/,
+        );
+  });
 });
 
 describe('prerender of guarded paths', () => {
@@ -851,14 +1088,104 @@ describe('prerender of guarded paths', () => {
   it('rejects a path a guard denies at 404', async () => {
     await assert.rejects(
       run(['/app/contacts'], { state: 'login', status: 404 }),
-      /a setup hook guards '\/app\/contacts' \(the denied 404 shell\)/,
+      /a setup hook guards '\/app\/contacts' \(the 404 shell\)/,
     );
   });
 
   it('rejects a path a guard denies', async () => {
     await assert.rejects(
       run(['/app/contacts'], { state: 'login' }),
-      /a setup hook guards '\/app\/contacts' \(the denied 403 shell\)/,
+      /a setup hook guards '\/app\/contacts' \(the 403 shell\)/,
+    );
+  });
+
+  // A mount whose guard returns `target(transition)`, prerendered at paths.
+  const runWith = (
+    target: (transition: Transition) => HookResult,
+    paths: string[],
+    extra: Partial<MountConfig> = {},
+    notFound: false | { probe?: string } = false,
+  ) =>
+    prerender({
+      mounts: {
+        '/app': {
+          routes,
+          strategy: 'simulate',
+          otherwise: { state: 'notFound' },
+          setup(router) {
+            router.transitionService.onBefore(requiresAuth.criteria, target);
+          },
+          ...extra,
+        },
+      },
+      simulate,
+      outDir: 'dist',
+      paths,
+      notFound,
+      render: () => '<p>page</p>',
+      write: () => Promise.resolve(),
+    });
+
+  const landOn = (state: string) => (transition: Transition) =>
+    transition.router.stateService.target(state, undefined, {
+      location: false,
+    });
+
+  it("rejects a path a hook on the guard's transition redirects", async () => {
+    await assert.rejects(
+      runWith(
+        (transition) => {
+          transition.onStart({}, () =>
+            transition.router.stateService.target('login'),
+          );
+        },
+        ['/app/contacts'],
+      ),
+      /a setup hook guards '\/app\/contacts' \(a redirect its data alone does not give\)/,
+    );
+  });
+
+  it('rejects a path a guard sends to the otherwise state', async () => {
+    await assert.rejects(
+      runWith(landOn('notFound'), ['/app/contacts']),
+      /a setup hook guards '\/app\/contacts' \(the 404 shell\)/,
+    );
+  });
+
+  it('rejects a path a guard sends to a url-less state', async () => {
+    await assert.rejects(
+      runWith(landOn('modal'), ['/app/contacts']),
+      /a setup hook guards '\/app\/contacts' \(the 200 shell\)/,
+    );
+  });
+
+  it('rejects a pattern rule into a guarded state', async () => {
+    await assert.rejects(
+      runWith(landOn('login'), ['/app/old'], {
+        redirects: [{ pattern: '/old', to: 'contacts' }],
+        config: { strict: false, trailingSlash: { pages: 'always' } },
+      }),
+      /a setup hook guards '\/app\/old' \(a redirect its data alone does not give\)/,
+    );
+  });
+
+  it('rejects a 404 document a guard decides', async () => {
+    await assert.rejects(
+      runWith(
+        landOn('login'),
+        ['/app/login'],
+        {
+          setup(router) {
+            router.transitionService.onBefore(
+              { to: (state) => state?.name !== 'login' },
+              landOn('login'),
+            );
+          },
+          denied: { state: 'login', status: 404 },
+        },
+        {},
+      ),
+      /a setup hook guards '\/app\/__ui-router-server-probe__' \(the 404 shell\); its answer varies by request, so pass a notFound.probe/,
     );
   });
 });
@@ -1196,5 +1523,21 @@ describe('vary through the connect adapter', () => {
       await writtenThrough(['Content-Type', 'text/html', 'vary', 'Origin']),
       [['Content-Type', 'text/html', 'vary', 'Origin, Cookie']],
     );
+  });
+
+  it('merges into the first of repeated raw Vary pairs only', async () => {
+    assert.deepEqual(
+      await writtenThrough(['Vary', 'Origin', 'Vary', 'Accept-Encoding']),
+      [['Vary', 'Origin, Cookie', 'Vary', 'Accept-Encoding']],
+    );
+  });
+
+  it('passes a list of header tuples through', async () => {
+    const tuples = [
+      ['Content-Type', 'text/html'],
+      ['Vary', 'Origin'],
+    ];
+
+    assert.deepEqual(await writtenThrough(tuples), [tuples]);
   });
 });
