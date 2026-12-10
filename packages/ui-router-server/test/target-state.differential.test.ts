@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { EngineParts, EngineTarget } from './engine-parts.ts';
-import { ENGINES, gate, partsOf } from './engines.ts';
-import type { EngineState } from './engines.ts';
+import type { EngineParts, EngineTarget } from '@tools/router-oracle/parts';
+import { gate, partsOf } from '@tools/router-oracle/engines';
+import { ENGINES } from './runtime-engines.ts';
+import type { EngineState } from '@tools/router-oracle/engines';
 
 // TargetState's half of the #2636 R2a oracle: a target resolved against the
 // state tree, its validity and its copies, recorded from @uirouter/core.

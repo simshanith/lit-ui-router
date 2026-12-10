@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ENGINES, gate, recordTrace } from './engines.ts';
+import { gate, recordTrace } from '@tools/router-oracle/engines';
+import { ENGINES } from './runtime-engines.ts';
 import type {
   Capability,
   EngineRouter,
   EngineState,
   RouterEngine,
-} from './engines.ts';
+} from '@tools/router-oracle/engines';
 
 // The state tree half of the #2636 oracle: registration, nesting and the
 // stateService queries, recorded from @uirouter/core and replayed per engine.

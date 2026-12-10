@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { EngineParts, EngineRejectionInstance } from './engine-parts.ts';
-import { ENGINES, gate, partsOf } from './engines.ts';
+import type {
+  EngineParts,
+  EngineRejectionInstance,
+} from '@tools/router-oracle/parts';
+import { gate, partsOf } from '@tools/router-oracle/engines';
+import { ENGINES } from './runtime-engines.ts';
 
 // Rejection's half of the #2636 R2a oracle: the reject types, factories,
 // normalize, the promise form and toString, recorded from @uirouter/core.

@@ -1,13 +1,11 @@
 import {
-  memoryLocationPlugin as coreMemoryLocationPlugin,
   Rejection as CoreRejection,
   RejectType as CoreRejectType,
-  servicesPlugin,
   TargetState as CoreTargetState,
-  UIRouter as CoreRouter,
 } from '@uirouter/core';
 
-import { serverLocationPlugin } from '../src/location.ts';
+import { coreRouter } from '@tools/router-oracle/core-router';
+
 import { memoryLocationPlugin } from '../src/runtime-location.ts';
 import { Rejection, RejectType } from '../src/runtime-rejection.ts';
 import { UIRouter } from '../src/runtime-router.ts';
@@ -54,9 +52,7 @@ export interface RouterEngine {
 export const oracle: RouterEngine = {
   name: '@uirouter/core',
   create(html5Mode) {
-    const router = new CoreRouter();
-    router.plugin(servicesPlugin);
-    router.plugin(html5Mode ? serverLocationPlugin : coreMemoryLocationPlugin);
+    const router = coreRouter(html5Mode);
 
     // SAFETY: core's router has every member the runtime's surface names.
     // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router type and the runtime's surface share no declared type

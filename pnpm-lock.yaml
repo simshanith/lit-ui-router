@@ -633,6 +633,9 @@ catalogs:
     '@tools/release-ledger':
       specifier: workspace:*
       version: workspace:*
+    '@tools/router-oracle':
+      specifier: workspace:*
+      version: workspace:*
     '@tools/shared':
       specifier: workspace:*
       version: workspace:*
@@ -2508,6 +2511,9 @@ importers:
       '@tools/release-config':
         specifier: catalog:workspace
         version: link:../../tools/release-config
+      '@tools/router-oracle':
+        specifier: catalog:workspace
+        version: link:../../tools/router-oracle
       '@tools/shared':
         specifier: catalog:workspace
         version: link:../../tools/shared
@@ -3554,6 +3560,25 @@ importers:
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
+
+  tools/router-oracle:
+    dependencies:
+      '@uirouter/core':
+        specifier: 'catalog:'
+        version: 6.1.2
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.4
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.81.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.96.0(oxlint-tsgolint@7.0.2009)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
 
   tools/shared:
     devDependencies:

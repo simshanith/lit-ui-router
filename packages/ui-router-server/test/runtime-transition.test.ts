@@ -17,7 +17,7 @@ import type { StateDeclaration } from '../src/runtime-state-tree.ts';
 import { TransitionHook } from '../src/runtime-transition-hook.ts';
 import type { Transition } from '../src/runtime-transition.ts';
 import { defaultTransOpts } from '../src/runtime-transition-service.ts';
-import { drain } from './engine-pipeline.ts';
+import { drain } from '@tools/router-oracle/pipeline';
 
 // What the pipeline's differential suites can't reach (#2636 R2b): params
 // against core's own Param objects, the globals queue, the router's getters,

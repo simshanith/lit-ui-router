@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { delay, ENGINES, gate, recordTrace } from './engines.ts';
+import { delay, gate, recordTrace } from '@tools/router-oracle/engines';
+import { ENGINES } from './runtime-engines.ts';
 import type {
   Capability,
   EngineRouter,
@@ -9,7 +10,7 @@ import type {
   RouterEngine,
   RouterSnapshot,
   TraceRecorder,
-} from './engines.ts';
+} from '@tools/router-oracle/engines';
 
 // The transition half of the #2636 oracle: hook order, rejections and url
 // sync, recorded from @uirouter/core and replayed per engine.

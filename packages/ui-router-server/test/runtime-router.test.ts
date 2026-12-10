@@ -8,7 +8,7 @@ import {
 } from '@uirouter/core';
 import type { MemoryLocationConfig as CoreMemoryLocationConfig } from '@uirouter/core';
 
-import { serverLocationPlugin } from '../src/location.ts';
+import { html5MemoryLocationPlugin } from '@tools/router-oracle/core-router';
 import {
   MemoryLocationConfig,
   MemoryLocationService,
@@ -424,7 +424,7 @@ describe('differential: href base and port vs @uirouter/core', () => {
           const core = new CoreRouter();
           core.plugin(servicesPlugin);
           core.plugin(
-            html5Mode ? serverLocationPlugin : coreMemoryLocationPlugin,
+            html5Mode ? html5MemoryLocationPlugin : coreMemoryLocationPlugin,
           );
           // SAFETY: core's memory config holds these fields; the server one extends it.
           const fields = core.locationConfig as CoreConfigFields;
