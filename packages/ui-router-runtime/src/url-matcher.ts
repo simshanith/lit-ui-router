@@ -1,7 +1,8 @@
 /**
  * Standalone URL path matching: compiles ui-router URL patterns and matches
- * pathnames with ui-router's exact semantics, with no router instance. The
- * same matcher `ui-router-server/url-matcher` exports.
+ * pathnames with ui-router's exact semantics, with no router instance: the
+ * public subset of what `ui-router-server/url-matcher` exports, the same
+ * matcher without the server's `@internal` helpers.
  *
  * @module url-matcher
  */
