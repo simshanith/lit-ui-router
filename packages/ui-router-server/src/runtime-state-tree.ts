@@ -9,6 +9,7 @@
  * @module
  */
 
+import type { UrlMatcher } from './runtime-url-matcher.ts';
 import { appendUrl, dottedParent, isPatternUrl } from './state-url.ts';
 
 /** The slice of core's `StateDeclaration` the tree reads. */
@@ -48,7 +49,9 @@ export class StateObject {
   /** This state if it has a url, else its nearest ancestor that does. */
   navigable: StateObject | null = null;
   /** The full url pattern, ancestors' urls first, or null without a url. */
-  url: string | null = null;
+  urlPattern: string | null = null;
+  /** The full url pattern compiled, which a router sets as the state registers; null without one. */
+  url: UrlMatcher | null = null;
   data: unknown;
   abstract: boolean;
 
@@ -293,13 +296,13 @@ export class StateRegistry {
 
     // register rejects a url that is neither a string nor absent.
     if (self.url != null) {
-      state.url = self.url.startsWith('^')
+      state.urlPattern = self.url.startsWith('^')
         ? self.url.slice(1)
-        : appendUrl((parent?.navigable ?? this.#root).url!, self.url);
+        : appendUrl((parent?.navigable ?? this.#root).urlPattern!, self.url);
     }
 
     state.navigable =
-      parent && state.url !== null ? state : (parent?.navigable ?? null);
+      parent && state.urlPattern !== null ? state : (parent?.navigable ?? null);
 
     // As core's dataBuilder: the declaration's data gains its parent's as prototype.
     const inherited = parent?.data;

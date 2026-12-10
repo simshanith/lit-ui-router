@@ -7,7 +7,15 @@ import {
 } from '@uirouter/core';
 
 import { serverLocationPlugin } from '../src/location.ts';
+import { memoryLocationPlugin } from '../src/runtime-location.ts';
+import {
+  Rejection as RuntimeRejection,
+  RejectType as RuntimeRejectType,
+} from '../src/runtime-rejection.ts';
+import { UIRouter as RuntimeRouter } from '../src/runtime-router.ts';
 import { StateRegistry } from '../src/runtime-state-tree.ts';
+import { TargetState as RuntimeTargetState } from '../src/runtime-target-state.ts';
+import { urlRulesPlugin } from '../src/runtime-url-rules.ts';
 import { oracleParts, runtimeParts } from './engine-parts.ts';
 import type { EngineParts } from './engine-parts.ts';
 import { oraclePipeline, runtimePipeline } from './engine-pipeline.ts';
@@ -295,7 +303,15 @@ const stateTree = (): Partial<EngineRouter> => {
   };
 };
 
-/** The modular runtime (#2636): its state tree, transition building blocks and pipeline so far. */
+/** The modular runtime (#2636) as R1 left it: the bare state tree. */
+export const runtimeStateTree = {
+  name: 'runtime state tree',
+  capabilities: new Set<Capability>(['stateTree']),
+  // SAFETY: gate() skips every case that reaches past the state registry.
+  create: () => stateTree() as EngineRouter,
+} satisfies RouterEngine;
+
+/** The modular runtime (#2636): its router, with the memory location and url rules plugins. */
 export const runtime = {
   name: 'runtime',
   capabilities: new Set<Capability>([
@@ -304,15 +320,35 @@ export const runtime = {
     'targetState',
     'hookRegistry',
     'pipeline',
+    'transitions',
+    'href',
+    'urlRules',
+    'urlRuleFunctions',
   ]),
-  // SAFETY: gate() skips every case that reaches past the state registry.
-  create: () => stateTree() as EngineRouter,
+  create() {
+    const router = new RuntimeRouter();
+    router.plugin(memoryLocationPlugin, { html5Mode: true });
+    router.plugin(urlRulesPlugin);
+
+    // SAFETY: the plugins set urlService and its rules; listen() is Milestone 2, which gate() skips.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's optional urlService and the slice share no declared type
+    return router as unknown as EngineRouter;
+  },
+  Rejection: RuntimeRejection,
+  RejectType: RuntimeRejectType,
+  // SAFETY: the runtime types params `unknown`; the suites only pass strings.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- as above
+  TargetState: RuntimeTargetState as unknown as RouterEngine['TargetState'],
   parts: runtimeParts,
   pipeline: runtimePipeline,
 } satisfies RouterEngine;
 
 /** Every engine under test; the oracle is the first. */
-export const ENGINES: readonly RouterEngine[] = [oracle, runtime];
+export const ENGINES: readonly RouterEngine[] = [
+  oracle,
+  runtimeStateTree,
+  runtime,
+];
 
 /** The engine's building blocks; throws for an engine without them, which gate() skips. */
 export const partsOf = (engine: RouterEngine): EngineParts => {
