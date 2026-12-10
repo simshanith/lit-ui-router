@@ -149,20 +149,6 @@ describe('runtime router', () => {
     router.dispose();
     assert.equal(attempts, 3);
   });
-
-  it('stops writing urls once its location plugin is disposed', async () => {
-    const router = new UIRouter();
-    const location = router.plugin(memoryLocationPlugin, { html5Mode: true });
-    router.stateRegistry.register({ name: 'a', url: '/a' });
-    router.stateRegistry.register({ name: 'b', url: '/b' });
-
-    await router.stateService.go('a');
-    assert.equal(router.urlService?.url(), '/a');
-    router.dispose(location);
-    router.locationService = new MemoryLocationService();
-    await router.stateService.go('b');
-    assert.equal(router.urlService?.url(), '');
-  });
 });
 
 describe('built-in plugins in any install order', () => {
@@ -249,7 +235,7 @@ describe('built-in plugins in any install order', () => {
       'url /a, match STATE',
       'dispose runtime.urlRules: rules 0, writes url true',
       'dispose vanilla.memoryLocation: rules 0, writes url true',
-      'dispose spy: rules 0, writes url false',
+      'dispose spy: rules 0, writes url true',
     ]);
 
     for (const order of orders.slice(1))
@@ -312,6 +298,51 @@ describe('differential: url writes and location listeners vs @uirouter/core', ()
     assert.deepEqual(expected, ['/a']);
     assert.deepEqual(
       await seen(runtime, () => runtime.plugin(memoryLocationPlugin)),
+      expected,
+    );
+  });
+
+  it('keeps writing urls after a location plugin is disposed, or installed again', async () => {
+    const steps = async (
+      router: CoreRouter | UIRouter,
+      install: () => { dispose?(router: never): void },
+    ): Promise<string[]> => {
+      const urls: string[] = [];
+      const first = install();
+
+      for (const name of ['a', 'b', 'c'])
+        router.stateRegistry.register({ name, url: `/${name}` });
+
+      const go = async (name: string) => {
+        await router.stateService.go(name);
+        urls.push(`${name} ${router.urlService?.url() ?? 'none'}`);
+      };
+
+      await go('a');
+      router.dispose(first);
+      await go('b');
+      install();
+      await go('c');
+      router.dispose(first);
+      await go('a');
+
+      return urls;
+    };
+
+    const core = new CoreRouter();
+    core.plugin(servicesPlugin);
+
+    const runtime = new UIRouter();
+
+    const expected = await steps(core, () =>
+      core.plugin(coreMemoryLocationPlugin),
+    );
+
+    assert.deepEqual(expected, ['a /a', 'b /b', 'c /c', 'a /a']);
+    assert.deepEqual(
+      await steps(runtime, () =>
+        runtime.plugin(memoryLocationPlugin, { html5Mode: true }),
+      ),
       expected,
     );
   });

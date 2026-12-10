@@ -319,12 +319,8 @@ export const installLocation = (
 ): LocationPlugin => {
   router.locationService = service;
   router.locationConfig = configuration;
-  const urlService = installUrlService(router);
-  urlService._updateUrl = updateUrl;
-
-  const deregister = () => {
-    if (urlService._updateUrl === updateUrl) urlService._updateUrl = undefined;
-  };
+  // As core's built-in hook, the slot stays filled once a location installs, past its dispose.
+  installUrlService(router)._updateUrl = updateUrl;
 
   return {
     name,
@@ -332,7 +328,6 @@ export const installLocation = (
     configuration,
     _disposeRank: 2,
     dispose(owner: UIRouter) {
-      deregister();
       owner.dispose(service);
       owner.dispose(configuration);
     },
