@@ -378,7 +378,8 @@ faster than the prefetch finishes to see the superseded one abort. Its log is a
 - **`UIRouterNavigateEvent` / `UIRouterNavigateInfo`** — the extended event
   and `info` types carrying the `uiRouter` instance
 - **`UrlChangeEvent` / `QueryValues`** — what an `onChange` listener receives,
-  and the query parameters `search()` returns
+  and the shape of the query parameters `search()` returns, which core types
+  `any`
 
 See the full [API reference](/reference/ui-router-navigation-location-plugin/).
 

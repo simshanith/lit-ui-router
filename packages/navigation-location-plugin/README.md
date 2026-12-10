@@ -274,7 +274,7 @@ What a url change listener registered with `onChange` receives: the Navigation A
 
 ### `QueryValues`
 
-The query parameters `search()` returns, by name; a repeated name collects its values in order.
+The shape of the query parameters `search()` returns, by name; a repeated name collects its values in order. `search()` itself is typed `any`, as core types it.
 
 ## Browser Compatibility
 
