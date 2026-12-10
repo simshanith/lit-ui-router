@@ -5,6 +5,8 @@ import { createServerRouter, diagnoseMounts } from 'ui-router-server';
 import { urlPatternOf } from 'ui-router-server/url-pattern';
 import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 
+import { authCookie, hasAuthCookie } from '../src/authCookie.ts';
+import { requiresAuth } from '../src/requiresAuth.ts';
 import { mounts, routes } from '../src/routes.ts';
 import { shellMounts } from '../src/shellMounts.ts';
 import { stateTable } from '../src/stateTable/index.ts';
@@ -208,6 +210,121 @@ describe('/simulated-routing verdicts (the simulate-strategy exhibit)', () => {
   });
 });
 
+describe('/full-stack-app verdicts (the auth-tier exhibit)', () => {
+  const as = (authenticated: boolean) => ({
+    locals: () => ({ authenticated }),
+  });
+
+  const verdicts = async (authenticated: boolean, paths: string[]) =>
+    Promise.all(
+      paths.map(
+        async (path) =>
+          [
+            path,
+            await router.resolve(`/full-stack-app${path}`, as(authenticated)),
+          ] as const,
+      ),
+    );
+
+  const PROTECTED = [
+    '/prefs',
+    '/contacts',
+    '/contacts/3',
+    '/contacts/3/edit',
+    '/contacts/new',
+    '/mymessages',
+    '/mymessages/compose',
+    '/mymessages/inbox/5',
+    '/messages/5648b50bb5f3a0c45252f64a',
+  ];
+
+  it('is the simulated-routing mount plus a guard and a denied state', () => {
+    const { setup, denied, ...rest } = mounts['/full-stack-app'];
+
+    assert.deepEqual(rest, mounts['/simulated-routing']);
+    assert.deepEqual(denied, { state: 'login' });
+    assert.ok(setup);
+  });
+
+  it('answers a protected url signed out with the shell at 403, in place', async () => {
+    for (const [path, verdict] of await verdicts(false, PROTECTED)) {
+      assert.deepEqual(
+        verdict,
+        { kind: 'shell', mount: '/full-stack-app', status: 403 },
+        path,
+      );
+    }
+  });
+
+  it('answers a protected url signed in with the shell at 200', async () => {
+    for (const [path, verdict] of await verdicts(true, PROTECTED)) {
+      assert.deepEqual(
+        verdict,
+        { kind: 'shell', mount: '/full-stack-app' },
+        path,
+      );
+    }
+  });
+
+  it('answers public and unknown urls alike, signed in or out', async () => {
+    for (const authenticated of [false, true]) {
+      assert.deepEqual(
+        Object.fromEntries(
+          await verdicts(authenticated, ['', '/welcome', '/login', '/garbage']),
+        ),
+        {
+          '': {
+            kind: 'redirect',
+            mount: '/full-stack-app',
+            location: '/full-stack-app/welcome',
+            status: 302,
+          },
+          '/welcome': { kind: 'shell', mount: '/full-stack-app' },
+          '/login': { kind: 'shell', mount: '/full-stack-app' },
+          '/garbage': { kind: 'shell', mount: '/full-stack-app', status: 404 },
+        },
+        `authenticated: ${authenticated}`,
+      );
+    }
+  });
+
+  it('flags the module roots the client guards; their children inherit it', () => {
+    const guarded = routes
+      .filter((row) => requiresAuth.to('data' in row ? row : undefined))
+      .map((row) => row.name);
+
+    assert.deepEqual(guarded, [
+      'messagePermalink',
+      'contacts',
+      'mymessages',
+      'prefs',
+    ]);
+  });
+});
+
+describe('the auth cookie', () => {
+  it('is read only as its exact name and value', () => {
+    const flag = `${authCookie.name}=${authCookie.value}`;
+
+    assert.equal(hasAuthCookie(flag), true);
+    assert.equal(hasAuthCookie(`a=b; ${flag}`), true);
+    assert.equal(hasAuthCookie(`a=b;${flag};c=d`), true);
+
+    for (const header of [
+      null,
+      '',
+      `${authCookie.name}=0`,
+      `x${flag}`,
+      `${flag}x`,
+    ])
+      assert.equal(hasAuthCookie(header), false, String(header));
+  });
+
+  it('is scoped to the mount that reads it', () => {
+    assert.ok(mounts[authCookie.path].setup);
+  });
+});
+
 describe('the shared state table', () => {
   it('is the flagship route table, less the future states', () => {
     assert.deepEqual(
@@ -265,6 +382,7 @@ describe('mounts', () => {
       '/app-hash',
       '/not-found-spa',
       '/simulated-routing',
+      '/full-stack-app',
     ]);
 
     for (const mount of [

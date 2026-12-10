@@ -18,5 +18,6 @@ export const shellMounts: readonly string[] = [
   '/app-hash',
   '/not-found-spa',
   '/simulated-routing',
+  '/full-stack-app',
   '/not-found-naive',
 ];

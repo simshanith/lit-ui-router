@@ -119,7 +119,16 @@ export function bindStates<const T extends readonly TableRow[]>(
       ([token, resolver]) => ({ token, ...resolver }),
     );
 
-    const declaration = { ...row, ...rest, name, resolve: resolvables };
+    // The table's data (requiresAuth, read on the server too) merges under the binding's.
+    const data = { ...('data' in row ? row.data : undefined), ...rest.data };
+
+    const declaration = {
+      ...row,
+      ...rest,
+      data,
+      name,
+      resolve: resolvables,
+    };
 
     // SAFETY: each component was checked against its state's resolves above, which LitStateDeclaration's default can't express
     return declaration as BoundState<SampleAppStateName>;

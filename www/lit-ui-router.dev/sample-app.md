@@ -56,16 +56,17 @@ same route-aware edge worker) plus a hash-location build:
 
 ### Server-semantics exhibits
 
-Three additional `noindex` mounts deploy the same app behind different server
+Four additional `noindex` mounts deploy the same app behind different server
 configurations so you can compare each point on the
 [server-support spectrum](./guides/server-route-matching#the-server-support-spectrum)
 side by side:
 
-| Mount                                                                | Spectrum level | What it shows                                                                                                                                                                     |
-| -------------------------------------------------------------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <a href="/not-found-naive" target="_self">`/not-found-naive`</a>     | 2              | The **anti-pattern baseline**: every path answers **200** with the shell, no matching at all — the soft-404 fallback most SPAs ship. `noindex`.                                   |
-| <a href="/not-found-spa" target="_self">`/not-found-spa`</a>         | 4              | **Shell-at-404**: real routes serve the shell at **200**; only a genuine miss serves the app shell at an honest **404**, where the client renders its in-app 404 view. `noindex`. |
-| <a href="/simulated-routing" target="_self">`/simulated-routing`</a> | 5              | Every verdict computed by a **real headless `@uirouter/core` router** replaying the URL per request — redirects and `otherwise()` run as real rules. `noindex`.                   |
+| Mount                                                                | Spectrum level | What it shows                                                                                                                                                                                                |
+| -------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| <a href="/not-found-naive" target="_self">`/not-found-naive`</a>     | 2              | The **anti-pattern baseline**: every path answers **200** with the shell, no matching at all — the soft-404 fallback most SPAs ship. `noindex`.                                                              |
+| <a href="/not-found-spa" target="_self">`/not-found-spa`</a>         | 4              | **Shell-at-404**: real routes serve the shell at **200**; only a genuine miss serves the app shell at an honest **404**, where the client renders its in-app 404 view. `noindex`.                            |
+| <a href="/simulated-routing" target="_self">`/simulated-routing`</a> | 5              | Every verdict computed by a **real headless `@uirouter/core` router** replaying the URL per request — redirects and `otherwise()` run as real rules. `noindex`.                                              |
+| <a href="/full-stack-app" target="_self">`/full-stack-app`</a>       | 5              | The same replay running the client's **`requiresAuth` hook**: a protected url answers the shell at **403** signed out and **200** signed in, read from a cookie the app mirrors its sign-in into. `noindex`. |
 
 ## Two axes, one app
 

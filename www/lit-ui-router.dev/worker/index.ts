@@ -1,6 +1,7 @@
 import './dom-shim.ts';
 
 import { mounts } from 'sample-app-routes';
+import { hasAuthCookie } from 'sample-app-routes/auth-cookie';
 import { createServerRouter } from 'ui-router-server';
 import { createFetchHandler } from 'ui-router-server/fetch';
 
@@ -25,9 +26,9 @@ const router = createServerRouter({
 // sample-app-shared's configureRouter + sample-app-routes' shellMounts), so
 // /app.html renders real routes under /not-found-spa and /simulated-routing
 // too — no per-prefix builds, no HTML templating. shellPath points those
-// mounts at the single shell; /app-mobx, /app-effect, /app-signals and
-// /app-hash keep their own builds (different bindings / location mode) and
-// serve their own shells at the default mount -> mount path.
+// mounts at the single shell; /app-mobx, /app-effect, /app-signals, /app-hash
+// and /full-stack-app keep their own builds (different bindings / location
+// mode / auth cookie) and serve their own shells at the default mount -> mount path.
 const VANILLA_SHELL = '/app';
 
 const VANILLA_SHELL_MOUNTS = new Set([
@@ -41,7 +42,22 @@ const VANILLA_SHELL_MOUNTS = new Set([
 // The generic adapter owns verdict -> HTTP; SEO policy stays the site's,
 // layered on the adapter's OUTPUT — a redirect Response the adapter builds has
 // no host hook, so noindex rides the request path, not a per-verdict callback.
-const EXHIBITS = ['/not-found-naive', '/not-found-spa', '/simulated-routing'];
+const EXHIBITS = [
+  '/not-found-naive',
+  '/not-found-spa',
+  '/simulated-routing',
+  '/full-stack-app',
+];
+
+// The one mount with setup hooks: its answers vary by the auth cookie, per user.
+const AUTH_MOUNT = '/full-stack-app';
+
+const withPrivateCache = (response: Response): Response => {
+  const headers = new Headers(response.headers);
+  headers.set('Cache-Control', 'private, max-age=0, must-revalidate');
+
+  return new Response(response.body, { status: response.status, headers });
+};
 
 const isExhibit = (pathname: string): boolean =>
   EXHIBITS.some((m) => pathname === m || pathname.startsWith(`${m}/`));
@@ -119,7 +135,17 @@ const site = {
       // the raw asset fetch; the adapter owns the relabel and Link on the way
       // out. Deep-link revalidations still 304: a non-status'd shell request
       // carries the conditional headers along from the original.
-      serveShell: (_mount, shellRequest) => env.ASSETS.fetch(shellRequest),
+      serveShell: async (mount, shellRequest) => {
+        const shell = await env.ASSETS.fetch(shellRequest);
+
+        return mount === AUTH_MOUNT ? withPrivateCache(shell) : shell;
+      },
+      // Read only for the mount with setup (/full-stack-app): the cookie its
+      // build mirrors sign-in into, since sessionStorage never reaches a GET.
+      locals: (req) => ({
+        authenticated: hasAuthCookie(req.headers.get('Cookie')),
+      }),
+      vary: ['Cookie'],
       // Mount-owned miss: serve that app's 404 page re-wrapped at an honest
       // 404; anything but the page itself (or an asset with no 404.html) falls
       // through to the assets binding's own 404.html handling.

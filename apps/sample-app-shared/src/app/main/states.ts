@@ -108,7 +108,7 @@ export default function appStates() {
        * so a signed-out visitor logs in first and then lands on the message.
        */
       messagePermalink: {
-        data: { requiresAuth: true, title: 'Message' },
+        data: { title: 'Message' },
         redirectTo: messageByPermalink,
       },
       /**

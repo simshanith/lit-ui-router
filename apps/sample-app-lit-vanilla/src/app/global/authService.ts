@@ -1,4 +1,5 @@
 import AppConfig from './appConfig.js';
+import { mirrorAuthCookie } from './authCookie.js';
 
 /**
  * This service emulates an Authentication Service.
@@ -12,6 +13,8 @@ class AuthService {
       'devgal@angular.dev',
       'devguy@angular.dev',
     ];
+    // A new tab shares the cookie but not sessionStorage; reconcile at boot.
+    mirrorAuthCookie(this.isAuthenticated());
   }
 
   isAuthenticated() {
@@ -41,6 +44,7 @@ class AuthService {
     return checkCredentials().then((authenticatedUser) => {
       AppConfig.emailAddress = authenticatedUser;
       AppConfig.save();
+      mirrorAuthCookie(true);
     });
   }
 
@@ -48,6 +52,7 @@ class AuthService {
   logout() {
     AppConfig.emailAddress = undefined;
     AppConfig.save();
+    mirrorAuthCookie(false);
   }
 }
 

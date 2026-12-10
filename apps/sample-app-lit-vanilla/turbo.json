@@ -2,9 +2,15 @@
   "$schema": "https://turborepo.com/schema.json",
   "extends": ["//"],
   "tasks": {
-    // umbrella over the two site builds, so `^build` consumers wait for both
+    // umbrella over the three site builds, so `^build` consumers wait for all
     "build": {
-      "dependsOn": ["^build", "^transit", "build:vanilla", "build:hash"]
+      "dependsOn": [
+        "^build",
+        "^transit",
+        "build:vanilla",
+        "build:hash",
+        "build:full-stack-app"
+      ]
     },
     "build:vanilla": {
       "env": [
@@ -29,6 +35,18 @@
       ],
       "dependsOn": ["^build", "^transit"],
       "outputs": ["dist/hash/**"]
+    },
+    "build:full-stack-app": {
+      "env": [
+        "VITE_GOOGLE_ANALYTICS_TRACKING_ID",
+        "VITE_OTLP_SERVICE_NAME",
+        "VITE_OTLP_TRACES_ENDPOINT",
+        "VITE_OTLP_TRACES_HEADERS",
+        "VITE_SAMPLE_APP_BASE_URL",
+        "VITE_SAMPLE_APP_PUSH_STATE"
+      ],
+      "dependsOn": ["^build", "^transit"],
+      "outputs": ["dist/full-stack-app/**"]
     },
     "typecheck:tsc": {
       // tsc follows imports and the tsconfig extends chain into the buildless

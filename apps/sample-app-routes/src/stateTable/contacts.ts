@@ -2,7 +2,13 @@
 
 /** The contacts module's states, which `app`'s `contacts.**` future state loads. */
 export const contactsTable = [
-  { name: 'contacts', parent: 'app', url: '/contacts', resolves: ['contacts'] },
+  {
+    name: 'contacts',
+    parent: 'app',
+    url: '/contacts',
+    resolves: ['contacts'],
+    data: { requiresAuth: true },
+  },
   { name: 'contacts.contact', url: '/:contactId', resolves: ['contact'] },
   { name: 'contacts.contact.edit', url: '/edit' },
   { name: 'contacts.new', url: '/new' },
