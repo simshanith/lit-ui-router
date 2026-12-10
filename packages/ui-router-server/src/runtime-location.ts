@@ -57,7 +57,9 @@ export class MemoryLocationService implements LocationServices {
     if (newUrl !== undefined && newUrl !== this.#url) {
       this.#url = newUrl;
 
-      for (const listener of [...this.#listeners]) listener({ url: newUrl });
+      // Live, as core: a listener removed mid-notify isn't called, and one added is.
+      // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
+      this.#listeners.forEach((listener) => listener({ url: newUrl }));
     }
 
     // Core's buildUrl: the url rebuilt from its parts.

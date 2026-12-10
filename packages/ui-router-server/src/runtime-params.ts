@@ -11,7 +11,11 @@
 
 import type { StateDeclaration, StateObject } from './runtime-state-tree.ts';
 import type { RawParams } from './runtime-target-state.ts';
-import type { UrlMatcher, UrlMatcherFactory } from './runtime-url-matcher.ts';
+import type {
+  UrlLevel,
+  UrlMatcher,
+  UrlMatcherFactory,
+} from './runtime-url-matcher.ts';
 import {
   getReplace,
   getSquashPolicy,
@@ -300,6 +304,8 @@ const configParam = (
 
 const owned = new WeakMap<StateObject, readonly Param[]>();
 
+const ownLevels = new WeakMap<StateObject, UrlLevel>();
+
 const ownParams = (
   state: StateObject,
   factory: UrlMatcherFactory,
@@ -314,7 +320,10 @@ const ownParams = (
   const ownUrl =
     state.parent === null ? '' : (self.url ?? '').replace(/^\^/, '');
 
-  const matcher = factory._compile(ownUrl, { params: declared });
+  const level = factory._level(ownUrl, { params: declared });
+  const matcher = level.compiled;
+
+  ownLevels.set(state, level);
   const urlIds = new Set<string>();
 
   const fromUrl = (compiled: CompiledParam, location: ParamLocation) => {
@@ -370,24 +379,26 @@ export const parametersOf = (
 };
 
 /**
- * The state's full url compiled through the router's factory, each param
- * declared by the state whose own url holds it; null without a url.
+ * As core's url builder: the state's own url matcher, appended to its
+ * navigable parent's (the root's when none) unless the url starts with
+ * `^`; null without a url. The state's params must be built first.
  */
 export const stateUrlMatcher = (
   state: StateObject,
   factory: UrlMatcherFactory,
 ): UrlMatcher | null => {
-  if (state.urlPattern === null) return null;
+  const { parent } = state;
 
-  const params: RawParams = {};
+  if (parent !== null && state.self.url == null) return null;
 
-  for (const each of state.path) {
-    // SAFETY: as in ownParams.
-    const declared = (each.self as ParamsDeclaration).params ?? {};
+  // SAFETY: buildParams ran on the state first.
+  const own = ownLevels.get(state)!;
 
-    for (const param of parametersOf(each, { inherit: false }))
-      if (param.location !== 'config') params[param.id] = declared[param.id];
-  }
+  if (parent === null || state.self.url?.startsWith('^'))
+    return factory._chain([own]);
 
-  return factory.compile(state.urlPattern, { params });
+  // SAFETY: the root has a url, and so does every navigable state.
+  const base = (parent.navigable ?? state.path[0]).url!;
+
+  return factory._chain([...base._levels, own]);
 };

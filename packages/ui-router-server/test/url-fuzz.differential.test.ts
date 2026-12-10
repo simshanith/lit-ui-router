@@ -63,7 +63,11 @@ interface Scenario {
     strict?: boolean;
     caseInsensitive?: boolean;
     squash?: boolean | string;
+    /** Replaces the built-in `int`. */
+    int?: boolean;
   };
+  /** The settings apply before registering the state at this index. */
+  settingsAt: number;
   states: CaseState[];
   rules: { when?: [string, string]; otherwise?: string };
   urls: string[];
@@ -75,14 +79,23 @@ const planUrl = (rng: Rng, names: string[], id: number) => {
   const segments: string[] = [];
 
   for (let i = 0; i < 1 + Math.floor(rng() * 2); i++) {
+    // A child's url may join its parent's without a slash.
+    const slash = i === 0 && chance(rng, 0.2) ? pick(rng, ['', '-']) : '/';
+
     if (chance(rng, 0.5)) {
-      segments.push(`/${pick(rng, STATICS)}`);
+      segments.push(`${slash}${pick(rng, STATICS)}`);
       continue;
     }
 
-    const name = `p${id}${i}`;
+    // An ancestor's id may repeat at another level.
+    const reused = names.filter((each) => each.startsWith('p'));
+
+    const name =
+      reused.length > 0 && chance(rng, 0.2) ? pick(rng, reused) : `p${id}${i}`;
+
+    if (segments.some((segment) => segment.includes(`{${name}`))) continue;
     names.push(name);
-    segments.push(`/{${name}${pick(rng, TYPES)}}`);
+    segments.push(`${slash}{${name}${pick(rng, TYPES)}}`);
 
     if (chance(rng, 0.4))
       params[name] = {
@@ -159,6 +172,13 @@ const plan = (seed: number): Scenario => {
 
   if (chance(rng, 0.2)) settings.squash = pick(rng, [true, '~']);
 
+  if (chance(rng, 0.15)) settings.int = true;
+
+  // Half the scenarios change settings between registrations.
+  const settingsAt = chance(rng, 0.5)
+    ? 0
+    : Math.floor(rng() * (states.length + 1));
+
   const rules: Scenario['rules'] = {};
 
   if (chance(rng, 0.3)) rules.when = ['/old/:id', `/${pick(rng, STATICS)}/:id`];
@@ -181,7 +201,15 @@ const plan = (seed: number): Scenario => {
     ],
   );
 
-  return { html5: chance(rng, 0.7), settings, states, rules, urls, hrefs };
+  return {
+    html5: chance(rng, 0.7),
+    settings,
+    settingsAt,
+    states,
+    rules,
+    urls,
+    hrefs,
+  };
 };
 
 // Draws every inclusion before any value, which keeps recorded seeds reproducible.
@@ -212,6 +240,14 @@ const attempt = (fn: () => unknown): string => {
   }
 };
 
+// A replacement `int` whose values differ from the built-in's.
+const TENS = {
+  pattern: /[0-9]+/,
+  decode: (value: string) => Number(value) * 10,
+  encode: (value: unknown) => String(Number(value) / 10),
+  is: Number.isInteger,
+};
+
 // A sync's transition has no async hooks, so it settles within these microtasks on both engines.
 const drain = async () => {
   for (let i = 0; i < 100; i++) await Promise.resolve();
@@ -226,19 +262,29 @@ const execute = async (engine: RouterEngine, scenario: Scenario) => {
 
   stateService.defaultErrorHandler(() => failures.push('error'));
 
-  if (scenario.settings.strict !== undefined)
-    config.strictMode(scenario.settings.strict);
+  const { settings, settingsAt } = scenario;
 
-  if (scenario.settings.caseInsensitive !== undefined)
-    config.caseInsensitive(scenario.settings.caseInsensitive);
+  const applySettings = () => {
+    if (settings.strict !== undefined) config.strictMode(settings.strict);
 
-  if (scenario.settings.squash !== undefined)
-    config.defaultSquashPolicy(scenario.settings.squash);
+    if (settings.caseInsensitive !== undefined)
+      config.caseInsensitive(settings.caseInsensitive);
 
-  for (const state of scenario.states)
+    if (settings.squash !== undefined)
+      config.defaultSquashPolicy(settings.squash);
+
+    if (settings.int) config.type('int', TENS);
+  };
+
+  for (const [index, state] of scenario.states.entries()) {
+    if (index === settingsAt) applySettings();
+
     lines.push(
       `register ${state.name!} ${attempt(() => stateRegistry.register({ ...state }).name)}`,
     );
+  }
+
+  if (settingsAt === scenario.states.length) applySettings();
 
   if (scenario.rules.when) urlService.rules.when(...scenario.rules.when);
 

@@ -992,6 +992,168 @@ export const routerCases: RouterCase[] = [
     ],
   },
   {
+    label:
+      "a state's url appends its own matcher to its parent's, as compiled when each registered",
+    states: [
+      { name: 'a', url: '/a/:x' },
+      { name: 'a.b', url: '/b/:x' },
+      { name: 'p', url: '/p/:o', params: { o: { value: 'd' } } },
+      {
+        name: 'sq',
+        url: '/sq/:s',
+        params: { s: { value: 'z', squash: true } },
+      },
+      { name: 'sq.k', url: '/k' },
+      { name: 'sl', url: '/sl' },
+      { name: 'sl.n', url: '?q' },
+      { name: 'sl.m', url: '-:y' },
+      { name: 'ci', url: '/CI' },
+    ],
+    run(router, trace) {
+      const { stateRegistry, urlService } = router;
+      const { config } = urlService;
+
+      config.defaultSquashPolicy('~');
+      config.caseInsensitive(true);
+      config.strictMode(false);
+      config.type('int', {
+        pattern: /[0-9]+/,
+        is: (value: unknown) => value instanceof Object,
+        encode: (value: unknown) => JSON.stringify(value),
+        decode: (value: string) => ({ n: value }),
+        equals: (a: unknown, b: unknown) =>
+          JSON.stringify(a) === JSON.stringify(b),
+      });
+      stateRegistry.register({ name: 'p.c', url: '/c/{m:int}?{k:int}' });
+
+      const pce: CaseState = {
+        name: 'p.c.e',
+        url: '/e/:w',
+        params: { w: { value: 'v' } },
+      };
+
+      stateRegistry.register(pce);
+      stateRegistry.register({ name: 'ci.k', url: '/K' });
+
+      for (const name of [
+        'a.b',
+        'p.c',
+        'p.c.e',
+        'sq.k',
+        'sl.n',
+        'sl.m',
+        'ci.k',
+      ]) {
+        const url = stateRegistry.matcher.find(name)?.url;
+
+        trace.log(
+          `url ${name}`,
+          url?.pattern,
+          String(url),
+          url?.parameters().map(({ id }) => id),
+        );
+      }
+
+      for (const path of [
+        '/a/1/b/2',
+        '/p/1/c/2',
+        '/p/d/c/2/e/v',
+        '/p/d/c/2/e/~',
+        '/P/d/C/2/',
+        '/sq/k',
+        '/sq/z/k',
+        '/sq//k',
+        '/sl',
+        '/sl-7',
+        '/ci/k',
+        '/CI/K/',
+      ]) {
+        const match = urlService.match({ path, search: { k: '3', q: 'r' } });
+
+        trace.log(`match ${path}`, match?.rule.state?.name, match?.match);
+      }
+
+      hrefs(router, trace, [
+        ['a.b', { x: 1 }],
+        ['p.c', { m: { n: '2' } }],
+        ['p.c.e', { o: 'd', m: { n: '2' }, w: 'v' }],
+        ['sq.k'],
+        ['sq.k', { s: 'q' }],
+        ['sl.n', { q: 'r' }],
+        ['sl.m', { y: 7 }],
+        ['ci.k'],
+      ]);
+    },
+    expected: [
+      'url a.b "/b/:x" "/b/:x" ["x","x"]',
+      'url p.c "/c/{m:int}?{k:int}" "/c/{m:int}?{k:int}" ["o","m","k"]',
+      'url p.c.e "/e/:w" "/e/:w" ["o","m","k","w"]',
+      'url sq.k "/k" "/k" ["s"]',
+      'url sl.n "?q" "?q" ["q"]',
+      'url sl.m "-:y" "-:y" ["y"]',
+      'url ci.k "/K" "/K" []',
+      'match /a/1/b/2 "a.b" {"x":"2"}',
+      'match /p/1/c/2 "p.c" {"o":"1","m":{"n":"2"},"k":{"n":"3"}}',
+      'match /p/d/c/2/e/v "p.c.e" {"o":"d","m":{"n":"2"},"w":"v","k":{"n":"3"}}',
+      'match /p/d/c/2/e/~ "p.c.e" {"o":"d","m":{"n":"2"},"w":"v","k":{"n":"3"}}',
+      'match /P/d/C/2/ "p.c" {"o":"d","m":{"n":"2"},"k":{"n":"3"}}',
+      'match /sq/k "sq" {"s":"k"}',
+      'match /sq/z/k "sq.k" {"s":"z"}',
+      'match /sq//k "sq.k" {"s":"z"}',
+      'match /sl "sl.n" {"q":"r"}',
+      'match /sl-7 "sl.m" {"y":"7"}',
+      'match /ci/k "ci.k" {}',
+      'match /CI/K/ "ci.k" {}',
+      'href a.b {"x":1} undefined "/a/1/b/1"',
+      'href p.c {"m":{"n":"2"}} undefined "/p/d/c/%7B%22n%22%3A%222%22%7D"',
+      'href p.c.e {"o":"d","m":{"n":"2"},"w":"v"} undefined "/p/d/c/%7B%22n%22%3A%222%22%7D/e/~"',
+      'href sq.k undefined undefined "/sq/k"',
+      'href sq.k {"s":"q"} undefined "/sq/q/k"',
+      'href sl.n {"q":"r"} undefined "/sl?q=r"',
+      'href sl.m {"y":7} undefined "/sl-7"',
+      'href ci.k undefined undefined "/CI/K"',
+    ],
+  },
+  {
+    label: 'a rule of a custom type weighs nothing in the sort',
+    states: [{ name: 'home', url: '/home' }],
+    run({ urlService }, trace) {
+      const { rules } = urlService;
+
+      const make = (path: string, type: string) => {
+        const rule = rules.urlRuleFactory.create(
+          (url: { path: string }) => url.path === path && { path },
+          () => '/home',
+        );
+
+        // SAFETY: an untyped caller may set any type.
+        Object.assign(rule, { type });
+        rules.rule(rule);
+      };
+
+      make('/one', 'CUSTOM');
+      make('/two', 'RAW');
+      make('/three', 'MINE');
+      rules.when(/^\/four$/, '/home');
+      rules.sort();
+      trace.log(
+        'order',
+        rules.rules().map(({ type }) => type),
+      );
+
+      for (const path of ['/one', '/two', '/three', '/four', '/home'])
+        trace.log(`match ${path}`, urlService.match({ path })?.rule.type);
+    },
+    expected: [
+      'order ["CUSTOM","MINE","RAW","REGEXP","STATE"]',
+      'match /one "CUSTOM"',
+      'match /two "RAW"',
+      'match /three "MINE"',
+      'match /four "REGEXP"',
+      'match /home "STATE"',
+    ],
+  },
+  {
     label: 'deferIntercept() sets the flag listen() reads',
     states: [],
     run({ urlService }, trace) {

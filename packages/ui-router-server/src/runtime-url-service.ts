@@ -136,6 +136,8 @@ export class UrlService {
   readonly config: UrlConfig;
   /** Set by the url rules plugin. */
   rules?: UrlRules;
+  /** @internal Set by a location plugin: core's updateUrl hook body. */
+  _updateUrl?: (transition: Transition) => void;
   /** Set by `deferIntercept()`; an adapter reads it before it listens. */
   interceptDeferred = false;
   readonly #router: UIRouter;
@@ -314,11 +316,12 @@ export const installLocation = (
 ): LocationPlugin => {
   router.locationService = service;
   router.locationConfig = configuration;
-  installUrlService(router);
+  const urlService = installUrlService(router);
+  urlService._updateUrl = updateUrl;
 
-  const deregister = router.transitionService.onSuccess({}, updateUrl, {
-    priority: 9999,
-  });
+  const deregister = () => {
+    if (urlService._updateUrl === updateUrl) urlService._updateUrl = undefined;
+  };
 
   return {
     name,

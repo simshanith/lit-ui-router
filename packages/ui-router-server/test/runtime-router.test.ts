@@ -67,6 +67,8 @@ describe('runtime router', () => {
     });
 
     assert.equal(String(matcher), '/x/:id');
+    // No values to check: the runtime reads none, where core throws.
+    assert.equal(matcher.validates(), true);
     assert.deepEqual(matcher.exec('/x/'), { id: 'd' });
     assert.throws(
       () =>
@@ -96,10 +98,8 @@ describe('runtime router', () => {
     assert.throws(() => router.urlService?.config.html5Mode(), {
       message: 'No location plugin is installed',
     });
-    // As core: an href needs the location's url shape.
-    assert.throws(() => router.stateService.href('a'), {
-      message: 'No location plugin is installed',
-    });
+    // Without a location there is no url shape, so href is the bare path.
+    assert.equal(router.stateService.href('a', {}, { absolute: true }), '/a');
 
     await router.stateService.go('a');
     // The same target again is ignored, which would put back a url if there were one.
@@ -123,6 +123,32 @@ describe('runtime router', () => {
     assert.equal(urlService.url(), '/n/4');
   });
 
+  it('retries a disposable that failed, after another disposes the router from inside its own dispose', () => {
+    const router = new UIRouter();
+    let nested = false;
+    let attempts = 0;
+
+    router.disposable({
+      dispose(owner: UIRouter) {
+        if (nested) return;
+        nested = true;
+        owner.dispose();
+      },
+    });
+    router.disposable({
+      dispose() {
+        attempts++;
+        throw new Error('not yet');
+      },
+    });
+
+    // Once inside the nested dispose, once more in the outer one.
+    router.dispose();
+    assert.equal(attempts, 2);
+    router.dispose();
+    assert.equal(attempts, 3);
+  });
+
   it('stops writing urls once its location plugin is disposed', async () => {
     const router = new UIRouter();
     const location = router.plugin(memoryLocationPlugin, { html5Mode: true });
@@ -135,6 +161,83 @@ describe('runtime router', () => {
     router.locationService = new MemoryLocationService();
     await router.stateService.go('b');
     assert.equal(router.urlService?.url(), '');
+  });
+});
+
+describe('differential: url writes and location listeners vs @uirouter/core', () => {
+  it('writes the url before an earlier onSuccess hook at the same priority', async () => {
+    const seen = async (
+      router: CoreRouter | UIRouter,
+      install: () => void,
+    ): Promise<string[]> => {
+      const urls: string[] = [];
+
+      router.transitionService.onSuccess(
+        {},
+        () => {
+          urls.push(router.urlService?.path() ?? 'none');
+        },
+        { priority: 9999 },
+      );
+      install();
+      router.stateRegistry.register({ name: 'a', url: '/a' });
+      await router.stateService.go('a');
+
+      return urls;
+    };
+
+    const core = new CoreRouter();
+    core.plugin(servicesPlugin);
+
+    const runtime = new UIRouter();
+
+    const expected = await seen(core, () =>
+      core.plugin(coreMemoryLocationPlugin),
+    );
+
+    assert.deepEqual(expected, ['/a']);
+    assert.deepEqual(
+      await seen(runtime, () => runtime.plugin(memoryLocationPlugin)),
+      expected,
+    );
+  });
+
+  it('notifies the live listeners: one removed mid-notify is skipped', () => {
+    type Location = {
+      url(url?: string): string;
+      onChange(callback: () => void): () => void;
+    };
+
+    const notify = (location: Location): string[] => {
+      const calls: string[] = [];
+      let removeB = () => {};
+
+      location.onChange(() => {
+        calls.push('a');
+        removeB();
+        location.onChange(() => calls.push('late'));
+      });
+      removeB = location.onChange(() => calls.push('b'));
+      location.onChange(() => calls.push('c'));
+      location.url('/x');
+
+      return calls;
+    };
+
+    const core = new CoreRouter();
+    core.plugin(servicesPlugin);
+    core.plugin(coreMemoryLocationPlugin);
+
+    const { locationService } = core;
+
+    const expected = notify({
+      url: (url) => locationService.url(url),
+      // SAFETY: core's onChange returns its deregistration, typed as a plain Function.
+      onChange: (callback) => locationService.onChange(callback) as () => void,
+    });
+
+    assert.deepEqual(expected, ['a', 'c', 'late']);
+    assert.deepEqual(notify(new MemoryLocationService()), expected);
   });
 });
 

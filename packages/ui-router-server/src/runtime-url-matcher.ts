@@ -24,6 +24,8 @@ import type { CompiledMatcher, CompiledParam } from './url-matcher.ts';
 
 const identity = (value: unknown) => value;
 
+const OPTIONAL_SLASH = new RegExp('/?').source;
+
 const valToString = (value: unknown): unknown =>
   // oxlint-disable-next-line typescript/no-base-to-string -- core's valToString calls any value's toString
   value == null ? value : String(value);
@@ -73,15 +75,54 @@ export interface UrlMatcherCompileConfig {
   state?: { params?: RawParams };
 }
 
+/** @internal One pattern of a matcher's chain, with the settings it compiled under. */
+export interface UrlLevel {
+  readonly compiled: CompiledMatcher;
+  /** The regexp between `^` and the optional slash: core's `_compiled` pieces, joined. */
+  readonly body: string;
+  readonly strict: boolean;
+  readonly caseInsensitive: boolean;
+}
+
+// As core's appended matcher: the chain's pieces under the last pattern's settings.
+const chainMatcher = (levels: readonly UrlLevel[]): CompiledMatcher => {
+  // SAFETY: a matcher always has its own level.
+  const leaf = levels.at(-1)!;
+  const segments: string[] = [];
+
+  for (const { compiled } of levels) {
+    const [first = '', ...rest] = compiled.segments;
+
+    segments.push(`${segments.pop() ?? ''}${first}`, ...rest);
+  }
+
+  return {
+    pattern: leaf.compiled.pattern,
+    regexp: new RegExp(
+      `^${levels.map(({ body }) => body).join('')}${leaf.strict ? '' : '/?'}$`,
+      leaf.caseInsensitive ? 'i' : undefined,
+    ),
+    segments,
+    pathParams: levels.flatMap(({ compiled }) => compiled.pathParams),
+    searchParams: levels.flatMap(({ compiled }) => compiled.searchParams),
+    decodeParams: leaf.compiled.decodeParams,
+    meta: undefined,
+  };
+};
+
 /** A compiled url pattern: core's `UrlMatcher`, over a `url-matcher` matcher. */
 export class UrlMatcher {
+  /** This matcher's own pattern, without its parents'. */
   readonly pattern: string;
-  /** @internal The `url-matcher` matcher. */
+  /** @internal The parents' levels, then this matcher's own. */
+  readonly _levels: readonly UrlLevel[];
+  /** @internal The whole chain as one `url-matcher` matcher. */
   readonly _compiled: CompiledMatcher;
 
-  constructor(compiled: CompiledMatcher) {
-    this._compiled = compiled;
-    this.pattern = compiled.pattern;
+  constructor(levels: readonly UrlLevel[]) {
+    this._levels = levels;
+    this._compiled = chainMatcher(levels);
+    this.pattern = this._compiled.pattern;
   }
 
   /** The param values for a url that matches, else null. */
@@ -94,13 +135,16 @@ export class UrlMatcher {
     return format(this._compiled, values);
   }
 
-  /** The path params, then the search params. */
+  /** Each pattern's params in the chain, parents first, as each pattern lists them. */
   parameters(): readonly CompiledParam[] {
-    return [...this._compiled.pathParams, ...this._compiled.searchParams];
+    return this._levels.flatMap(({ compiled }) => [
+      ...compiled.pathParams,
+      ...compiled.searchParams,
+    ]);
   }
 
   /** Whether every given value passes its param's validation. */
-  validates(params: RawParams): boolean {
+  validates(params: RawParams = {}): boolean {
     return this.parameters()
       .filter(({ id }) => Object.hasOwn(params, id))
       .every((param) => paramValidates(param, params[param.id]));
@@ -206,14 +250,24 @@ export class UrlMatcherFactory {
 
   /** Compiles a pattern with the router's settings and types. */
   compile(pattern: string, config: UrlMatcherCompileConfig = {}): UrlMatcher {
-    return new UrlMatcher(this._compile(pattern, config));
+    return new UrlMatcher([this._level(pattern, config)]);
   }
 
-  /** @internal Compiles to a `url-matcher` matcher. */
-  _compile(
+  /** @internal A matcher over the levels, as core's `append` builds. */
+  _chain(levels: readonly UrlLevel[]): UrlMatcher {
+    return new UrlMatcher(levels);
+  }
+
+  /** @internal Compiles one pattern of a chain under the current settings. */
+  _level(
     pattern: string,
-    { strict, caseInsensitive, params, state }: UrlMatcherCompileConfig = {},
-  ): CompiledMatcher {
+    {
+      strict = this.#strict,
+      caseInsensitive = this.#caseInsensitive,
+      params,
+      state,
+    }: UrlMatcherCompileConfig = {},
+  ): UrlLevel {
     this.#compiler ??= urlMatcherFactory({
       strict: this.#strict,
       caseInsensitive: this.#caseInsensitive,
@@ -221,10 +275,17 @@ export class UrlMatcherFactory {
       types: this.#types,
     });
 
-    return this.#compiler.compile(pattern, {
+    const compiled = this.#compiler.compile(pattern, {
       strict,
       caseInsensitive,
       params: (state ? state.params : params) ?? {},
     });
+
+    // The regexp is `^body$`, with `/?` before the `$` when not strict; a source escapes its slashes.
+    const { source } = compiled.regexp;
+    const tail = strict ? '$' : `${OPTIONAL_SLASH}$`;
+    const body = source.slice(1, source.length - tail.length);
+
+    return { compiled, body, strict, caseInsensitive };
   }
 }

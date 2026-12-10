@@ -201,6 +201,16 @@ export class TransitionService extends HookRegistry<Transition> {
       }),
       resolveAll: this.onFinish({}, noop, { priority: RESOLVE_PRIORITY }),
       updateGlobals: this.onCreate({}, updateGlobals),
+      // Holds core's updateUrl slot, after updateGlobals; a location plugin fills it.
+      updateUrl: this.onSuccess(
+        {},
+        (trans) => {
+          trans.router.urlService?._updateUrl?.(trans);
+
+          return undefined;
+        },
+        { priority: 9999 },
+      ),
     };
     // The globals hook goes with the rest: live, it would reject a later CREATE phase with no handler.
     const creating = new Set(this.getHooks('onCreate'));

@@ -227,7 +227,8 @@ export class UrlRuleFactory {
   }
 }
 
-const TYPE_WEIGHTS: Readonly<Record<UrlRuleType, number>> = {
+// A custom rule type weighs nothing, as in core.
+const TYPE_WEIGHTS: Readonly<Partial<Record<UrlRuleType, number>>> = {
   STATE: 4,
   URLMATCHER: 4,
   REGEXP: 3,
@@ -241,7 +242,7 @@ const byMatchPriority = (type: UrlRuleType) =>
 /** Core's default rule order: priority, type, url specificity, then registration. */
 export const defaultRuleSortFn = (a: UrlRule, b: UrlRule): number =>
   b.priority - a.priority ||
-  TYPE_WEIGHTS[a.type] - TYPE_WEIGHTS[b.type] ||
+  (TYPE_WEIGHTS[a.type] ?? 0) - (TYPE_WEIGHTS[b.type] ?? 0) ||
   (a.urlMatcher && b.urlMatcher
     ? compare(a.urlMatcher._compiled, b.urlMatcher._compiled)
     : 0) ||

@@ -352,9 +352,10 @@ export class StateService {
 
     if (!nav?.url) return null;
 
-    const { urlService } = this.#router;
+    const { urlService, locationConfig } = this.#router;
 
-    return urlService
+    // Without a location there is no url shape: the bare path.
+    return urlService && locationConfig
       ? urlService._href(nav.url, values, { absolute: Boolean(absolute) })
       : nav.url.format(values);
   }
@@ -631,7 +632,9 @@ export class UIRouter {
     for (const each of [...this.#disposables]) {
       try {
         each.dispose?.(this);
-        this.#disposables.splice(this.#disposables.indexOf(each), 1);
+        const index = this.#disposables.indexOf(each);
+
+        if (index >= 0) this.#disposables.splice(index, 1);
       } catch {
         // As core: one failing disposable doesn't stop the rest.
       }
