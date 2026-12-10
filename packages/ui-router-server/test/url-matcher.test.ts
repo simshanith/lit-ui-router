@@ -256,6 +256,28 @@ describe('custom ParamType objects', () => {
     );
   });
 
+  it("keeps a search type's inherit and dynamic through the array wrapper, as core's ArrayType", () => {
+    const flagged = {
+      ...upper,
+      name: 'flagged',
+      inherit: false,
+      dynamic: true,
+    };
+
+    const [search] = urlMatcherFactory({ types: { flagged } }).compile(
+      '/a?{h:flagged}',
+    ).searchParams;
+
+    // SAFETY: the wrapper carries the flags beside ParamType's members.
+    const { inherit, dynamic } = search.type as {
+      inherit?: boolean;
+      dynamic?: boolean;
+    };
+
+    assert.notEqual(search.type, flagged);
+    assert.deepEqual({ inherit, dynamic }, { inherit: false, dynamic: true });
+  });
+
   it("rejects a type whose name isn't its key", () => {
     assert.throws(() => urlMatcherFactory({ types: { shout: upper } }), {
       message:
