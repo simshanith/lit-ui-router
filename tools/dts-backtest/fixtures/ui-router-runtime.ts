@@ -33,8 +33,13 @@ const stateHook = (transition: Transition, state: StateDeclaration): void => {
   void state.name;
 };
 
+router.stateRegistry.register({ name: 'parent', abstract: true, data: {} });
+
 router.stateRegistry.register({
   name: 'every',
+  parent: 'parent',
+  abstract: false,
+  data: { title: 'Every' },
   url: '/every/:id?q',
   params: { id: { type: 'int', value: 1 }, q: 'x' },
   dynamic: true,
