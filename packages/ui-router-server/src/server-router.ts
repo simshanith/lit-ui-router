@@ -230,7 +230,7 @@ export interface MountConfig<
   denied?: {
     /** Name of the declared, non-abstract state a refusing hook redirects to. */
     state: DeniedState<R[number]> | (string & {});
-    /** The shell's status: `403` (the default) says the area exists, `404` hides it and answers ahead of the trailing-slash `308`. */
+    /** The shell's status: `403` (the default) says the area exists, `404` hides it and answers ahead of the trailing-slash `308`; `404` needs {@link MountConfig.otherwise | otherwise}, so an unknown url answers the same 404 shell. */
     status?: 403 | 404;
   };
   /**
@@ -823,6 +823,11 @@ const validateDenied = (base: string, config: MountConfig): void => {
   if (status !== undefined && status !== 403 && status !== 404)
     throw new Error(
       `Mount '${base}': denied status ${String(status)} must be 403 or 404`,
+    );
+
+  if (status === 404 && !config.otherwise)
+    throw new Error(
+      `Mount '${base}': denied status 404 needs otherwise; without it an unknown url gets the host's not-found while a hidden url gets the 404 shell, so the area isn't hidden`,
     );
 };
 

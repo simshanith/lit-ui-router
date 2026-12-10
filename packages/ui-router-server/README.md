@@ -246,7 +246,8 @@ A guard that redirects answers in one of two ways:
   requested url, and the client's own hook shows the login view there. Pick
   this for a static SPA that wants an honest status at the edge while its url
   stays put. `denied: { state: 'login', status: 404 }` answers `404` instead,
-  to hide that the area exists at all.
+  to hide that the area exists at all. It needs `otherwise`, so an unknown url
+  answers the same `404` shell; without it the mount throws at construction.
 
 `otherwise` answers before a guard does, so an unknown path is a `404`
 whether the user is signed in or not, as long as the guard's criteria don't

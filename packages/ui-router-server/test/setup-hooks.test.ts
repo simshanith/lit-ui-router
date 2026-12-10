@@ -551,6 +551,26 @@ describe('guard answers and the trailing-slash 308', () => {
     );
   });
 
+  it('answers a signed-out hidden url as an unknown one, through the // collapse too', async () => {
+    const { router } = build({ denied: { state: 'login', status: 404 } });
+
+    for (const [hidden, unknown] of [
+      ['/app/contacts', '/app/nope'],
+      ['/app/contacts/7', '/app/nope/7'],
+    ])
+      assert.deepEqual(
+        await router.resolve(hidden, signedOut),
+        await router.resolve(unknown, signedOut),
+      );
+
+    // The collapse answers each path with the same redirect to its single-slash spelling.
+    for (const path of ['/app/contacts', '/app/nope'])
+      assert.deepEqual(
+        await router.resolve(path.replace('/app/', '/app//'), signedOut),
+        { kind: 'redirect', mount: '/app', location: path, status: 302 },
+      );
+  });
+
   it('answers a denied 404 before the 308 through an adapter', async () => {
     const serve = viaFetch(
       build({
@@ -971,6 +991,23 @@ describe('setup and denied validation', () => {
     );
   });
 
+  it('rejects a denied status 404 without otherwise', () => {
+    assert.throws(
+      mounted({
+        strategy: 'simulate',
+        denied: { state: 'login', status: 404 },
+      }),
+      /Mount '\/app': denied status 404 needs otherwise; without it an unknown url gets the host's not-found while a hidden url gets the 404 shell/,
+    );
+    assert.doesNotThrow(
+      mounted({
+        strategy: 'simulate',
+        otherwise: { state: 'notFound' },
+        denied: { state: 'login', status: 404 },
+      }),
+    );
+  });
+
   it('rejects setup on a matcher mount', () => {
     assert.throws(
       mounted({ setup: () => {} }),
@@ -1064,6 +1101,7 @@ describe('prerender of guarded paths', () => {
             { name: 'legacy', url: '/legacy', redirectTo: 'welcome' },
           ],
           strategy: 'simulate',
+          otherwise: { state: 'notFound' },
           ...(denied && { denied }),
           setup(router) {
             router.transitionService.onBefore(
