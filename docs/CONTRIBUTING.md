@@ -456,10 +456,7 @@ the Pullfrog console, and what it looks for in
 [`.github/pullfrog/review.md`](../.github/pullfrog/review.md). Comment
 `@pullfrog` on a PR to ask for a run; only collaborators can. It cannot push. It
 approves a PR when it finds no issues, but no approval is required to merge, so
-like CodeRabbit it is advisory. When OpenCode refuses a run with its free-model
-limit (`FreeUsageLimitError`),
-[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns it, up to
-three attempts, for two hours after the run started. A run still red after that needs a manual `gh run rerun <id> --failed`.
+like CodeRabbit it is advisory.
 
 Drafts get no automatic review, so on a draft ask for one with an
 `@pullfrog review this PR` comment once the local gate passes, and again after
@@ -471,6 +468,14 @@ call the `pr_wait` tool of Pullfrog's MCP server (`npx pullfrog mcp`) or
 `npx pullfrog watch --pr <n> --once` in a loop: each returns on new activity or
 after under a minute with nothing, so call again until the review arrives.
 `gh pr checks <n> --watch` waits for every check, not just this one.
+
+A `pullfrog` check that fails with Pullfrog's "out of credit" comment means OpenCode
+refused the run with its free-model limit (`FreeUsageLimitError`).
+[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns it, up to three
+attempts within two hours of the run's start, so keep waiting rather than asking again:
+a new request starts a second review alongside the rerun. Only a run still red after
+that needs `gh run rerun <id> --failed`; `gh run view <id> --json attempt` shows the
+attempts used.
 
 Judge each finding on its merits. Fix the sound ones in new commits; for one
 you reject, reply in its thread with the reason and leave the thread open for
