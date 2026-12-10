@@ -89,5 +89,12 @@
   },
   "peerDependencies": {
     "@uirouter/core": "catalog:publishedPeer"
+  },
+  "bundleProbe": {
+    ".": {
+      "free": [
+        "@uirouter/core"
+      ]
+    }
   }
 }

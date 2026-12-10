@@ -1,4 +1,4 @@
-import { stripLastPathElement } from '@uirouter/core';
+import { stripLastPathElement } from './url-parts.js';
 
 /**
  * Composes the absolute URL handed to `navigation.navigate()` from a

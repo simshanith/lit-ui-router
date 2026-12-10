@@ -59,6 +59,28 @@ class TestableService extends NavigationLocationService {
   }
 }
 
+const quietListeners: Pick<
+  Navigation,
+  'addEventListener' | 'removeEventListener'
+> = { addEventListener: () => {}, removeEventListener: () => {} };
+
+// SAFETY: a service touches only addEventListener and removeEventListener while it is constructed.
+const quietNavigation = quietListeners as Navigation;
+
+class QuietService extends NavigationLocationService {
+  protected override _navigation(): Navigation {
+    return quietNavigation;
+  }
+}
+
+/** A router another service serves, so its navigations pass isUIRouterNavigateEvent but are not this service's. */
+function otherServedRouter(): UIRouter {
+  const other = new UIRouter();
+  new QuietService(other);
+
+  return other;
+}
+
 function createTestRouter(baseHref = '/'): UIRouter {
   const router = new UIRouter();
   router.urlService.config.baseHref = () => baseHref;
@@ -226,7 +248,7 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       router = createTestRouter('/');
       service = new TestableService(router);
 
-      // BaseLocationServices.url() setter defaults to replace mode
+      // url() sets in replace mode by default, as core's location services do
       service.url('/new-path');
 
       expect(stub.navigate).toHaveBeenCalledWith(
@@ -356,11 +378,27 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
     });
 
     it("leaves another router's navigation alone", () => {
-      const event = fakeNavigateEvent({ uiRouter: new UIRouter() });
+      const event = fakeNavigateEvent({ uiRouter: otherServedRouter() });
 
       registeredInterceptor()(event);
 
       expect(event.intercept).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('on a router that is not core’s UIRouter', () => {
+    it('intercepts the navigations it starts for a duck-typed router', () => {
+      // SAFETY: the service reads only urlService.config.baseHref off the router it serves, until a traversal is intercepted.
+      router = { urlService: { config: { baseHref: () => '/' } } } as UIRouter;
+      service = new TestableService(router);
+
+      service.url('/duck');
+      const [, options] = stub.navigate.mock.calls[0];
+      const event = fakeNavigateEvent(options.info);
+      registeredInterceptor()(event);
+
+      expect(options.info.uiRouter).toBe(router);
+      expect(event.intercept).toHaveBeenCalledOnce();
     });
   });
 
@@ -465,7 +503,7 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       ['it did not start', () => fakeNavigateEvent()],
       [
         "another router's",
-        () => fakeNavigateEvent({ uiRouter: new UIRouter() }),
+        () => fakeNavigateEvent({ uiRouter: otherServedRouter() }),
       ],
     ])('is not called for a navigation %s', (_, makeEvent) => {
       const event = makeEvent();
@@ -923,6 +961,138 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
         'navigate',
         interceptor,
       );
+    });
+
+    it("calls each url listener once with no event, then drops it, as core's deregAll does", () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      const listener = vi.fn();
+      service.onChange(listener);
+
+      service.dispose(router);
+      service.dispose(router);
+      service = null;
+
+      expect(listener.mock.calls).toEqual([[]]);
+    });
+
+    it("leaves the throwing listener and later ones registered, as core's deregAll does", () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      const before = vi.fn();
+
+      const throwing = vi.fn().mockImplementationOnce(() => {
+        throw new Error('listener failed');
+      });
+
+      const after = vi.fn();
+
+      service.onChange(before);
+      service.onChange(throwing);
+      service.onChange(after);
+
+      expect(() => service?.dispose(router)).toThrow('listener failed');
+      service._listener({ url: '/later' });
+
+      expect(before.mock.calls).toEqual([[]]);
+      expect(throwing.mock.calls).toEqual([[], [{ url: '/later' }]]);
+      expect(after.mock.calls).toEqual([[{ url: '/later' }]]);
+    });
+
+    it("keeps a listener added during dispose without calling it, as core's deregAll does", () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      const added = vi.fn();
+      service.onChange(() => service?.onChange(added));
+
+      service.dispose(router);
+      service._listener({ url: '/later' });
+
+      expect(added.mock.calls).toEqual([[{ url: '/later' }]]);
+    });
+
+    it("skips a listener that is not a function, as core's deregAll does", () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      const listener = vi.fn();
+      // SAFETY: an untyped caller can register a non-function, which dispose must skip.
+      // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- null converts to a listener type only through unknown
+      service.onChange(null as unknown as EventListener);
+      service.onChange(listener);
+
+      service.dispose(router);
+
+      expect(listener.mock.calls).toEqual([[]]);
+    });
+
+    it('calls each listener once when a listener disposes the service again', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      const listener = vi.fn(() => service?.dispose(router));
+      service.onChange(listener);
+
+      service.dispose(router);
+
+      expect(listener).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('url listeners', () => {
+    it('notifies listeners of the url it sets when fireAfterUpdate is on', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      service.fireAfterUpdate = true;
+      const listener = vi.fn();
+      service.onChange(listener);
+
+      service.url('/fired');
+
+      expect(listener).toHaveBeenCalledExactlyOnceWith({ url: '/fired' });
+    });
+
+    it('rebuilds a repeated query name in order, as core does', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      history.replaceState(null, '', '/list?tag=a&tag=b&q#top');
+
+      expect(service.url()).toBe('/list?tag=a&tag=b&q=#top');
+      expect(service.search()).toEqual({ tag: ['a', 'b'], q: '' });
+    });
+
+    it('rebuilds the url through overridden path, search and hash, as core does', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      service.path = () => '/override';
+      service.search = () => ({ z: '9' });
+      service.hash = () => 'oh';
+
+      expect(service.url()).toBe('/override?z=9#oh');
+    });
+
+    it('returns the remaining listeners from a deregistration', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      const kept = vi.fn();
+      const dropped = vi.fn();
+
+      service.onChange(kept);
+      const deregister = service.onChange(dropped);
+
+      expect(deregister()).toEqual([kept]);
+    });
+
+    it('stops notifying a listener once its deregistration runs', () => {
+      router = createTestRouter();
+      service = new TestableService(router);
+      service.fireAfterUpdate = true;
+      const listener = vi.fn();
+      const deregister = service.onChange(listener);
+
+      expect(deregister()).toEqual([]);
+      deregister();
+      service.url('/quiet');
+
+      expect(listener).not.toHaveBeenCalled();
     });
   });
 });
