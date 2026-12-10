@@ -2,7 +2,22 @@
 /// <reference types="@types/dom-navigation" />
 
 import { UIRouter } from '@uirouter/core';
-import { isUIRouterNavigateEvent } from '../index.js';
+import {
+  isUIRouterNavigateEvent,
+  NavigationLocationService,
+} from '../index.js';
+
+const listeners: Pick<Navigation, 'addEventListener' | 'removeEventListener'> =
+  { addEventListener: () => {}, removeEventListener: () => {} };
+
+// SAFETY: the service touches only addEventListener and removeEventListener while it is constructed and disposed.
+const navigation = listeners as Navigation;
+
+class StubbedService extends NavigationLocationService {
+  protected override _navigation(): Navigation {
+    return navigation;
+  }
+}
 
 function navigateEvent(fields: { info?: unknown }): NavigateEvent {
   // SAFETY: isUIRouterNavigateEvent reads only `info` off the event.
@@ -12,12 +27,19 @@ function navigateEvent(fields: { info?: unknown }): NavigateEvent {
 // Pure predicate over plain objects: no window.navigation, so this runs in
 // happy-dom while the rest of the suite pays for a real browser.
 describe('isUIRouterNavigateEvent', () => {
-  it('returns true for events with valid UIRouter instance in info', () => {
+  it('returns true for events whose info names a router the service serves', () => {
     const router = new UIRouter();
+    new StubbedService(router);
 
     const event = navigateEvent({ info: { uiRouter: router } });
 
     expect(isUIRouterNavigateEvent(event)).toBe(true);
+  });
+
+  it('returns false for a router the service does not serve', () => {
+    const event = navigateEvent({ info: { uiRouter: new UIRouter() } });
+
+    expect(isUIRouterNavigateEvent(event)).toBe(false);
   });
 
   it('returns false for events without info', () => {
