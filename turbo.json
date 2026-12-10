@@ -281,6 +281,7 @@
       "inputs": [
         "$TURBO_DEFAULT$",
         "packages/*/src/**",
+        "packages/shared/*/src/**",
         // export maps decide what each example's import resolves to
         "packages/*/package.json",
         "tools/doc-example-check/src/**",
