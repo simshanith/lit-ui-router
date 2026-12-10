@@ -51,7 +51,10 @@ export interface ParamType
     Readonly<Required<Pick<ParamTypeDefinition, 'pattern'>>> {
   /** The type's name — a built-in (`int`, `bool`, …) or a custom one. */
   readonly name: string;
-  /** Relaxation vs core: may return null/undefined, which format() renders as an absent value (core's built-ins do the same at runtime). */
+  /**
+   * Relaxation vs core: may return null/undefined, which format() renders as an absent value (core's built-ins do the same at runtime).
+   * A `string[]` for a path param formats dash-joined, with each element's dashes escaped and `raw` ignored, as core does.
+   */
   readonly encode?: (val: unknown) => string | string[] | null | undefined;
   /** Relaxation vs core: optional here (core's class always carries one). */
   readonly equals?: ParamTypeDefinition['equals'];
@@ -979,11 +982,18 @@ export function formatParts(
     }
 
     if (encoded === null || encoded === undefined) return;
-    // SAFETY: as core, encodeURIComponent stringifies whatever the type encoded.
+
+    // As core's encodeDashes: each value encoded, its dashes escaped, joined by dashes.
+    if (Array.isArray(encoded)) {
+      result += encoded
+        .map((each) => encodeURIComponent(each).replace(/-/g, '%5C%2D'))
+        .join('-');
+
+      return;
+    }
+
     result +=
-      (param.raw ?? param.type.raw)
-        ? String(encoded)
-        : encodeURIComponent(encoded as string);
+      (param.raw ?? param.type.raw) ? encoded : encodeURIComponent(encoded);
   });
 
   const query = search
