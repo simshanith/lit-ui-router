@@ -31,7 +31,11 @@ export type { StateDeclaration } from './state-tree.ts';
 
 export { TargetState } from './target-state.ts';
 
-export type { RawParams, TransitionOptions } from './target-state.ts';
+export type {
+  RawParams,
+  TargetStateDef,
+  TransitionOptions,
+} from './target-state.ts';
 
 export { TransitionService } from './transition-service.ts';
 

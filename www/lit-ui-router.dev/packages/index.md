@@ -1,6 +1,6 @@
 ---
 title: Packages
-description: Every package in the lit-ui-router family, grouped by role — the renderer, Effect, MobX and Signals bindings, the Navigation API location plugin, server-side routing verdicts and static prerendering, typed state names and params, development tooling with a transition recorder and panel, directive-aware ESLint rules, and OpenTelemetry spans for transitions — with each package's facets, entry points, API reference and releases
+description: Every package in the lit-ui-router family, grouped by role — a dependency-free UI-Router runtime, the renderer, Effect, MobX and Signals bindings, the Navigation API location plugin, server-side routing verdicts and static prerendering, typed state names and params, development tooling with a transition recorder and panel, directive-aware ESLint rules, and OpenTelemetry spans for transitions — with each package's facets, entry points, API reference and releases
 type: index
 aside: false
 ---
@@ -8,11 +8,13 @@ aside: false
 # Packages
 
 [`lit-ui-router`](/packages/lit-ui-router) renders the router's views as Lit
-components. The other packages layer optional integrations on it or on
-`@uirouter/core`; each is published and versioned independently and takes the
-router as a peer, so you add only the ones you need. Each entry lists its entry
-points — the import specifiers its `package.json` `exports` map offers —
-alongside its facets.
+components, and [`ui-router-runtime`](/packages/ui-router-runtime) is a headless
+router with no dependencies. The other packages layer optional integrations on
+`lit-ui-router` or on `@uirouter/core`; each is published and versioned
+independently, so you add only the ones you need. The integrations take the
+router as a peer; the ESLint plugin peers on `eslint` alone. Each entry lists
+its entry points — the import specifiers its `package.json` `exports` map
+offers — alongside its facets.
 
 The Effect, MobX and Signals bindings each come as two packages: a
 framework-agnostic one for `@uirouter/core`, and a Lit one for `lit-ui-router`.

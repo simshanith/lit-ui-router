@@ -2,6 +2,9 @@
   "$schema": "https://turborepo.com/schema.json",
   "extends": ["//"],
   "tasks": {
+    "docs:api": {
+      "outputs": ["../../www/lit-ui-router.dev/reference/ui-router-runtime/**"]
+    },
     // the bundle-size spec reads this package's own dist
     "test": {
       "dependsOn": ["transit", "build:js"],

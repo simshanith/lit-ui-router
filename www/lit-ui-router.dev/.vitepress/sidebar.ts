@@ -24,6 +24,7 @@ import uiRouterEffectSidebarItemsJson from '../reference/ui-router-effect/typedo
 import uiRouterMobxSidebarItemsJson from '../reference/ui-router-mobx/typedoc-sidebar.json' with { type: 'json' };
 import uiRouterOtelSidebarItemsJson from '../reference/ui-router-otel/typedoc-sidebar.json' with { type: 'json' };
 import uiRouterRegistrySidebarItemsJson from '../reference/ui-router-registry/typedoc-sidebar.json' with { type: 'json' };
+import uiRouterRuntimeSidebarItemsJson from '../reference/ui-router-runtime/typedoc-sidebar.json' with { type: 'json' };
 import uiRouterSignalsSidebarItemsJson from '../reference/ui-router-signals/typedoc-sidebar.json' with { type: 'json' };
 
 // SAFETY: typedoc-vitepress-theme emits typedoc-sidebar.json as SidebarItem[]
@@ -72,6 +73,10 @@ const uiRouterRegistrySidebarItemsRaw =
   uiRouterRegistrySidebarItemsJson as DefaultTheme.SidebarItem[];
 
 // SAFETY: as for typedocSidebarItems
+const uiRouterRuntimeSidebarItemsRaw =
+  uiRouterRuntimeSidebarItemsJson as DefaultTheme.SidebarItem[];
+
+// SAFETY: as for typedocSidebarItems
 const uiRouterSignalsSidebarItemsRaw =
   uiRouterSignalsSidebarItemsJson as DefaultTheme.SidebarItem[];
 
@@ -88,6 +93,10 @@ const uiRouterEffectSidebarItems = flattenGroups(uiRouterEffectSidebarItemsRaw);
 const uiRouterMobxSidebarItems = flattenGroups(uiRouterMobxSidebarItemsRaw);
 
 const uiRouterOtelSidebarItems = flattenGroups(uiRouterOtelSidebarItemsRaw);
+
+const uiRouterRuntimeSidebarItems = flattenGroups(
+  uiRouterRuntimeSidebarItemsRaw,
+);
 
 const uiRouterSignalsSidebarItems = flattenGroups(
   uiRouterSignalsSidebarItemsRaw,
@@ -131,6 +140,7 @@ const REFERENCE_ITEMS: Record<ReferenceLink, DefaultTheme.SidebarItem[]> = {
   '/reference/ui-router-registry/': uiRouterRegistrySidebarItems,
   '/reference/ui-router-devtools/': uiRouterDevtoolsSidebarItems,
   '/reference/ui-router-otel/': uiRouterOtelSidebarItems,
+  '/reference/ui-router-runtime/': uiRouterRuntimeSidebarItems,
 };
 
 /** The sidebar VitePress renders, by path: a package's generated members only under its own reference. */

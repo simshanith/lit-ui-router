@@ -29,6 +29,7 @@ on:
           - ui-router-registry
           - ui-router-devtools
           - ui-router-otel
+          - ui-router-runtime
         default: 'lit-ui-router'
       increment:
         description: 'Increment'

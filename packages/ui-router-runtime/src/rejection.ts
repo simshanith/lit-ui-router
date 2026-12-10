@@ -9,18 +9,29 @@
 
 /** Core's `RejectType` enum: names to numbers and numbers back to names. */
 export const RejectType = {
+  /** Another transition started. */
   SUPERSEDED: 2,
+  /** A hook returned false. */
   ABORTED: 3,
+  /** The target state or params are invalid. */
   INVALID: 4,
+  /** The transition goes nowhere new. */
   IGNORED: 5,
+  /** A hook threw or rejected. */
   ERROR: 6,
+  /** The name of {@link RejectType.SUPERSEDED}. */
   2: 'SUPERSEDED',
+  /** The name of {@link RejectType.ABORTED}. */
   3: 'ABORTED',
+  /** The name of {@link RejectType.INVALID}. */
   4: 'INVALID',
+  /** The name of {@link RejectType.IGNORED}. */
   5: 'IGNORED',
+  /** The name of {@link RejectType.ERROR}. */
   6: 'ERROR',
 } as const;
 
+/** A rejection type number: one of the {@link RejectType} values. */
 export type RejectType = 2 | 3 | 4 | 5 | 6;
 
 /** A rejected promise from {@link Rejection.toPromise}, carrying its rejection. */
@@ -110,9 +121,13 @@ let nextId = 0;
 
 /** Why a transition failed: core's `Rejection`. */
 export class Rejection {
+  /** A unique id for the rejection. */
   readonly $id: number = nextId++;
+  /** Why the transition failed. */
   type: RejectType;
+  /** A description of the failure. */
   message: string | undefined;
+  /** The value behind the failure: an error, a redirect target, or a hook result. */
   detail: unknown;
   /** Set on a SUPERSEDED rejection a redirect caused. */
   declare redirected?: boolean;
@@ -133,6 +148,7 @@ export class Rejection {
     );
   }
 
+  /** A SUPERSEDED rejection: another transition started. */
   static superseded(
     detail?: unknown,
     options?: { redirected?: boolean },
@@ -148,10 +164,12 @@ export class Rejection {
     return rejection;
   }
 
+  /** A SUPERSEDED rejection a redirect caused. */
   static redirected(detail?: unknown): Rejection {
     return Rejection.superseded(detail, { redirected: true });
   }
 
+  /** An INVALID rejection: the target state or params are invalid. */
   static invalid(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.INVALID,
@@ -160,6 +178,7 @@ export class Rejection {
     );
   }
 
+  /** An IGNORED rejection: the transition goes nowhere new. */
   static ignored(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.IGNORED,
@@ -168,6 +187,7 @@ export class Rejection {
     );
   }
 
+  /** An ABORTED rejection: a hook returned false. */
   static aborted(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.ABORTED,
@@ -176,6 +196,7 @@ export class Rejection {
     );
   }
 
+  /** An ERROR rejection: a hook threw or rejected. */
   static errored(detail?: unknown): Rejection {
     return new Rejection(RejectType.ERROR, 'The transition errored', detail);
   }
@@ -185,6 +206,7 @@ export class Rejection {
     return detail instanceof Rejection ? detail : Rejection.errored(detail);
   }
 
+  /** Core's debug string for the rejection. */
   toString(): string {
     const { $id, type, message, detail } = this;
     // SAFETY: a truthy primitive or object; core calls its toString as found.

@@ -153,6 +153,7 @@ export class UrlMatcher {
       .every((param) => paramValidates(param, params[param.id]));
   }
 
+  /** The url pattern. */
   toString(): string {
     return this.pattern;
   }

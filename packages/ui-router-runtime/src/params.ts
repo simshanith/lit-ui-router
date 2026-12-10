@@ -143,11 +143,17 @@ const ROOT_PARAMS: RawParams = {
 
 /** A state's param: core's `Param`. */
 export class Param {
+  /** The param name. */
   readonly id: string;
+  /** The param type that encodes, decodes and compares values. */
   readonly type: StateParamType;
+  /** Where the value lives: the url path, the search, or neither. */
   readonly location: ParamLocation;
+  /** Whether the param has a default value. */
   readonly isOptional: boolean;
+  /** Whether a change to the value retains the state instead of reloading it. */
   readonly dynamic: boolean;
+  /** Whether a relative transition inherits the current value. */
   readonly inherit: boolean;
   readonly #compiled: CompiledParam;
 
@@ -223,6 +229,7 @@ export class Param {
     return paramValue(this.#compiled, input);
   }
 
+  /** Whether a value is valid for the param type, defaults applied. */
   validates(value: unknown): boolean {
     return paramValidates(this.#compiled, value);
   }
@@ -233,14 +240,17 @@ export class Param {
     return this.type.equals ? this.type.equals(left, right) : left == right;
   }
 
+  /** Whether a value equals the default of an optional param. */
   isDefaultValue(value: unknown): boolean {
     return this.isOptional && this.equals(this.value(), value);
   }
 
+  /** Whether the param lives in the url search. */
   isSearch(): boolean {
     return this.location === 'search';
   }
 
+  /** Core's debug string for the param. */
   toString(): string {
     // Core wraps a search param's type in an array type, which has no toString of its own.
     const type = this.isSearch()

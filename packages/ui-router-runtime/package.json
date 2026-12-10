@@ -1,9 +1,8 @@
 {
   "name": "ui-router-runtime",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
   "description": "A modular, dependency-free UI-Router runtime with @uirouter/core's object model: a headless router, with location and url rules as opt-in plugins",
-  "homepage": "https://lit-ui-router.dev",
+  "homepage": "https://lit-ui-router.dev/packages/ui-router-runtime",
   "bugs": {
     "url": "https://github.com/simshanith/lit-ui-router/issues"
   },
@@ -50,6 +49,10 @@
   "scripts": {
     "build:js": "oxc-emit-js",
     "build:types": "oxc-emit-dts",
+    "changelog": "release-it --changelog --git.tagMatch=\"ui-router-runtime@[0-9]*.[0-9]*.[0-9]*\"",
+    "check:bundle": "check-bundle-inputs",
+    "codecov:bundle": "upload-entry-bundles",
+    "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-runtime && typedoc",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",
@@ -60,17 +63,52 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@release-it/conventional-changelog": "catalog:",
     "@repo/router-url": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/lcov-rebase": "catalog:workspace",
     "@tools/oxc-emit": "catalog:workspace",
+    "@tools/release-config": "catalog:workspace",
     "@tools/router-oracle": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
+    "@tools/typedoc-plugin-lit-ui-router": "catalog:workspace",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "release-it": "catalog:",
+    "rimraf": "catalog:",
+    "typedoc": "catalog:",
+    "typedoc-plugin-markdown": "catalog:",
+    "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:"
+  },
+  "bundleProbe": {
+    ".": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./compat": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/memory": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-matcher": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-rules": {
+      "free": [
+        "@uirouter/core"
+      ]
+    }
   }
 }

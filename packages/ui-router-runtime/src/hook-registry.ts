@@ -201,8 +201,10 @@ export const getEvents = (phase?: number): TransitionEventType[] =>
 export const getPathTypes = (): Readonly<Record<PathTypeName, PathType>> =>
   PATH_TYPES;
 
+/** A transition hook: called with the transition, it may cancel, redirect or delay it. */
 export type TransitionHookFn<T = Transition> = (transition: T) => HookResult;
 
+/** A state-scoped hook, called with the transition and the state's declaration. */
 export type TransitionStateHookFn<T = Transition> = (
   transition: T,
   state: StateDeclaration,
@@ -224,6 +226,7 @@ export type HookMatchCriterion<T = Transition> =
   | boolean
   | HookCriterionFn<T>;
 
+/** Which transitions a hook runs for: a criterion per tree-change path, all of which must match. */
 export type HookMatchCriteria<T = Transition> = Partial<
   Record<PathTypeName, HookMatchCriterion<T>>
 >;
@@ -434,48 +437,56 @@ export class TransitionHookRegistry<T = unknown> implements HookSource<T> {
   );
 
   // Bound per instance, as core's makeEvent: `const { onStart } = trans` works.
+  /** Registers a hook that runs before the transition starts. */
   readonly onBefore: HookRegistration<T, TransitionHookFn<T>> = (
     criteria,
     callback,
     options,
   ) => this._register('onBefore', criteria, callback, options);
 
+  /** Registers a hook that runs as the transition starts. */
   readonly onStart: HookRegistration<T, TransitionHookFn<T>> = (
     criteria,
     callback,
     options,
   ) => this._register('onStart', criteria, callback, options);
 
+  /** Registers a hook that runs for each state being exited. */
   readonly onExit: HookRegistration<T, TransitionStateHookFn<T>> = (
     criteria,
     callback,
     options,
   ) => this._register('onExit', criteria, callback, options);
 
+  /** Registers a hook that runs for each state being retained. */
   readonly onRetain: HookRegistration<T, TransitionStateHookFn<T>> = (
     criteria,
     callback,
     options,
   ) => this._register('onRetain', criteria, callback, options);
 
+  /** Registers a hook that runs for each state being entered. */
   readonly onEnter: HookRegistration<T, TransitionStateHookFn<T>> = (
     criteria,
     callback,
     options,
   ) => this._register('onEnter', criteria, callback, options);
 
+  /** Registers a hook that runs once every state hook has run. */
   readonly onFinish: HookRegistration<T, TransitionHookFn<T>> = (
     criteria,
     callback,
     options,
   ) => this._register('onFinish', criteria, callback, options);
 
+  /** Registers a hook that runs after the transition succeeds. */
   readonly onSuccess: HookRegistration<T, TransitionHookFn<T>> = (
     criteria,
     callback,
     options,
   ) => this._register('onSuccess', criteria, callback, options);
 
+  /** Registers a hook that runs after the transition fails. */
   readonly onError: HookRegistration<T, TransitionHookFn<T>> = (
     criteria,
     callback,

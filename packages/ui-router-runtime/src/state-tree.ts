@@ -24,11 +24,13 @@ import {
 
 /** The slice of core's `StateDeclaration` the runtime implements, with core's field types. */
 export interface StateDeclaration {
+  /** The state name, dotted for a nested state. */
   name?: string;
   /** The parent's name or declaration; a dotted name can't also have one. */
   parent?: string | StateDeclaration;
   /** Appended to the nearest ancestor url; a leading `^` makes it absolute. */
   url?: string | null;
+  /** Whether the state is only a parent and cannot be the target of a transition. */
   abstract?: boolean;
   /** Inherited by descendants through the prototype chain. */
   data?: unknown;
@@ -71,7 +73,9 @@ export type StatesChangedListener = (
 
 /** A registered (or queued) state: core's `StateObject` fields the tree builds. */
 export class StateObject {
+  /** The state name. */
   readonly name: string;
+  /** The declaration the state was registered from. */
   readonly self: StateDeclaration;
   /** Null for the root, and for a state still queued. */
   parent: StateObject | null = null;
@@ -87,7 +91,9 @@ export class StateObject {
   url: UrlMatcher | null = null;
   /** The state's own params by id, which a router sets as the state registers. */
   params: Record<string, Param> = {};
+  /** The declaration's data, inherited from the parent's. */
   data: unknown;
+  /** Whether the state is abstract. */
   abstract: boolean;
 
   constructor(self: StateDeclaration, name: string) {

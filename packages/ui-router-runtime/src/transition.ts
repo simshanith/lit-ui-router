@@ -58,7 +58,9 @@ const selves = (path: Path) => path.map(({ state }) => state.self);
 
 /** One transition from a path to a target state: core's `Transition`. */
 export class Transition extends TransitionHookRegistry<Transition> {
+  /** A unique id for the transition. */
   readonly $id: number;
+  /** The router that created the transition. */
   readonly router: UIRouter;
   /** Settles with the target's declaration, or rejects with why the transition failed. */
   readonly promise: Promise<StateDeclaration>;
@@ -107,22 +109,27 @@ export class Transition extends TransitionHookRegistry<Transition> {
   /** Whether this is the transition in flight. */
   isActive = (): boolean => this.router.globals.transition === this;
 
+  /** The state the transition leaves. */
   $from(): StateObject {
     return this.#treeChanges.from.at(-1)!.state;
   }
 
+  /** The state the transition enters. */
   $to(): StateObject {
     return this.#treeChanges.to.at(-1)!.state;
   }
 
+  /** The declaration of the state the transition leaves. */
   from(): StateDeclaration {
     return this.$from().self;
   }
 
+  /** The declaration of the state the transition enters. */
   to(): StateDeclaration {
     return this.$to().self;
   }
 
+  /** The target the transition was created for. */
   targetState(): TargetState {
     return this.#targetState;
   }
@@ -179,6 +186,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
     return this.#options;
   }
 
+  /** The declarations of the states being entered. */
   entering(): StateDeclaration[] {
     return selves(this.#treeChanges.entering);
   }
@@ -188,11 +196,14 @@ export class Transition extends TransitionHookRegistry<Transition> {
     return selves(this.#treeChanges.exiting).reverse();
   }
 
+  /** The declarations of the states being retained. */
   retained(): StateDeclaration[] {
     return selves(this.#treeChanges.retained);
   }
 
+  /** Every tree-change path. */
   treeChanges(): TreeChanges;
+  /** One tree-change path. */
   treeChanges(pathname: keyof TreeChanges): Path;
   treeChanges(pathname?: keyof TreeChanges): TreeChanges | Path {
     return pathname ? this.#treeChanges[pathname] : this.#treeChanges;
