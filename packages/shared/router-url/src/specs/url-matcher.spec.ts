@@ -427,7 +427,7 @@ describe('compiled matcher surface', () => {
     const matcher = compile('/page/{num:int}');
     const { type } = matcher.pathParams[0];
     assert.throws(() => {
-      // @ts-expect-error -- readonly; the throw is the point
+      // A method member isn't readonly in the type; the frozen singleton throws.
       type.decode = () => 'poisoned';
     }, TypeError);
   });
@@ -436,7 +436,7 @@ describe('compiled matcher surface', () => {
     const first = compile('/a/{num:int}');
 
     try {
-      // @ts-expect-error -- readonly; sloppy-mode callers no-op instead
+      // Sloppy-mode callers no-op instead of throwing.
       first.pathParams[0].type.decode = () => 'poisoned';
     } catch {
       // strict mode: the assignment throws; either way the singleton is intact

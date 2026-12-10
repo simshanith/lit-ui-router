@@ -62,22 +62,24 @@ export interface ParamType {
   readonly name: string;
   /** The regexp a url value must match; required here, optional in core. */
   readonly pattern: RegExp;
+  // Methods, as core's ParamTypeDefinition: bivariant, so a narrower callback is assignable.
   /** Whether a decoded value belongs to this type. */
-  // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.is takes `any`, so a narrower callback is assignable
-  readonly is: (val: any, key?: string) => boolean;
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.is takes `any`
+  is(val: any, key?: string): boolean;
   /** Turns url text into the param's value. */
   // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.decode returns `any`
-  readonly decode: (val: string, key?: string) => any;
+  decode(val: string, key?: string): any;
   /** Whether the encoded value skips url encoding, as core's `raw`. */
   readonly raw?: boolean;
   /**
    * Relaxation vs core: may return null/undefined, which format() renders as an absent value (core's built-ins do the same at runtime).
    * A `string[]` for a path param formats dash-joined, with each element's dashes escaped and `raw` ignored, as core does.
    */
-  readonly encode?: (val: unknown) => string | string[] | null | undefined;
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.encode takes `any`
+  encode?(val: any, key?: string): string | string[] | null | undefined;
   /** Relaxation vs core: optional here (core's class always carries one). */
   // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.equals takes `any`
-  readonly equals?: (a: any, b: any) => boolean;
+  equals?(a: any, b: any): boolean;
 }
 
 // SAFETY: as core's makeDefaultType encode, which calls toString() on any non-nullish value.

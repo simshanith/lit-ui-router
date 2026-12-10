@@ -70,3 +70,19 @@ export const execFromCore: Assignable<
   RawParams,
   NonNullable<ReturnType<typeof exec>>
 > = true;
+
+// ParamType's members are methods, as core's ParamTypeDefinition: a narrower
+// decode input or a required key still declares a type, as 0.14.0 accepted.
+export const narrowDecode: ParamType = {
+  name: 'ab',
+  pattern: /a|b/,
+  is: (val: string) => val === 'a' || val === 'b',
+  decode: (val: 'a' | 'b') => val.toUpperCase(),
+};
+
+export const requiredKey: ParamType = {
+  name: 'keyed',
+  pattern: /.*/,
+  is: (val: string, key: string) => val !== '' && key !== '',
+  decode: (val: string) => val,
+};
