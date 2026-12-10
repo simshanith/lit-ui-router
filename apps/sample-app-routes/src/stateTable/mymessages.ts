@@ -7,6 +7,7 @@ export const mymessagesTable = [
     parent: 'app',
     url: '/mymessages',
     resolves: ['folders'],
+    data: { requiresAuth: true },
   },
   { name: 'mymessages.compose', url: '/compose', params: { message: {} } },
   {

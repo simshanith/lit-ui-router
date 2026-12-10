@@ -21,6 +21,7 @@ export const appTable = [
     name: 'messagePermalink',
     parent: 'app',
     url: urlPattern('/messages/:messageId'),
+    data: { requiresAuth: true },
   },
   { name: 'contacts.**', parent: 'app', url: '/contacts' },
   { name: 'prefs.**', parent: 'app', url: '/prefs' },

@@ -15,7 +15,7 @@ import { FIXTURE_NOTES } from './notes-stub.ts';
 // bodies themselves stay covered by the docs suite's page-load smokes.
 const ORIGIN = 'http://docs.test';
 
-// Stand-ins for dist/: the five shell builds, the flagship 404 pages,
+// Stand-ins for dist/: the six shell builds, the flagship 404 pages,
 // and a default that plays the binding's own 404.html handling.
 interface Asset {
   body: string;
@@ -34,6 +34,13 @@ const ASSET_TABLE = {
     headers: { 'Content-Type': 'text/html' },
   },
   '/app-hash': { body: 'hash-shell', headers: { 'Content-Type': 'text/html' } },
+  '/full-stack-app': {
+    body: 'full-stack-shell',
+    headers: {
+      'Content-Type': 'text/html',
+      'Cache-Control': 'public, max-age=0, must-revalidate',
+    },
+  },
   '/app/404.html': {
     body: 'vanilla-404-page',
     headers: { 'Content-Type': 'text/html; charset=utf-8' },
@@ -334,6 +341,108 @@ describe('/simulated-routing (the simulate-strategy exhibit)', () => {
     assert.deepEqual(assetCalls, ['/app']);
     assert.equal(await res.text(), ASSET_TABLE['/app'].body);
     assert.equal(res.headers.get('X-Robots-Tag'), 'noindex');
+  });
+});
+
+describe('/full-stack-app (the auth-tier exhibit)', () => {
+  const SIGNED_IN = { headers: { Cookie: 'theme=dark; sample-app-auth=1' } };
+
+  const PROTECTED = [
+    '/prefs',
+    '/contacts',
+    '/contacts/3/edit',
+    '/mymessages',
+    '/mymessages/inbox/5',
+    '/messages/5648b50bb5f3a0c45252f64a',
+  ];
+
+  // Every answer from the guarded mount varies by the cookie and stays out of the index.
+  const assertExhibit = (res: Response, path: string) => {
+    assert.equal(res.headers.get('Vary'), 'Cookie', path);
+    assert.equal(res.headers.get('X-Robots-Tag'), 'noindex', path);
+  };
+
+  it('302s the mount root to its welcome for everyone', async () => {
+    for (const init of [undefined, SIGNED_IN]) {
+      const res = await dispatch('/full-stack-app', init);
+      assert.equal(res.status, 302);
+      assert.equal(res.headers.get('Location'), '/full-stack-app/welcome');
+      assertExhibit(res, '/full-stack-app');
+    }
+  });
+
+  it('serves its own shell at 403 for a protected url, signed out', async () => {
+    for (const path of PROTECTED) {
+      assetCalls = [];
+      const res = await dispatch(`/full-stack-app${path}`);
+      assert.equal(res.status, 403, path);
+      // The cookie-mirroring build, at the requested url: no redirect, no canonical.
+      assert.deepEqual(assetCalls, ['/full-stack-app'], path);
+      assert.equal(await res.text(), ASSET_TABLE['/full-stack-app'].body);
+      assert.equal(res.headers.get('Location'), null, path);
+      assert.equal(res.headers.get('Link'), null, path);
+      assert.equal(
+        res.headers.get('Cache-Control'),
+        'private, max-age=0, must-revalidate',
+        path,
+      );
+      assertExhibit(res, path);
+    }
+  });
+
+  it('serves the shell at 200 for a protected url with the auth cookie', async () => {
+    for (const path of PROTECTED) {
+      assetCalls = [];
+      const res = await dispatch(`/full-stack-app${path}`, SIGNED_IN);
+      assert.equal(res.status, 200, path);
+      assert.deepEqual(assetCalls, ['/full-stack-app'], path);
+      assert.equal(await res.text(), ASSET_TABLE['/full-stack-app'].body);
+      assert.equal(
+        res.headers.get('Link'),
+        `</full-stack-app${path}>; rel="canonical"`,
+      );
+      assertExhibit(res, path);
+    }
+  });
+
+  it('reads only its own cookie flag', async () => {
+    for (const Cookie of [
+      'sample-app-auth=0',
+      'xsample-app-auth=1',
+      'sample-app-auth=1x',
+    ]) {
+      const res = await dispatch('/full-stack-app/contacts', {
+        headers: { Cookie },
+      });
+
+      assert.equal(res.status, 403, Cookie);
+    }
+  });
+
+  it('serves public urls at 200 and unknown urls at 404, signed in or out', async () => {
+    for (const init of [undefined, SIGNED_IN]) {
+      for (const [path, status] of [
+        ['/welcome', 200],
+        ['/home', 200],
+        ['/login', 200],
+        ['/garbage', 404],
+        ['/contacts/3/edit/extra', 404],
+      ] as const) {
+        assetCalls = [];
+        const res = await dispatch(`/full-stack-app${path}`, init);
+        assert.equal(res.status, status, path);
+        assert.deepEqual(assetCalls, ['/full-stack-app'], path);
+        assertExhibit(res, path);
+      }
+    }
+  });
+
+  it('leaves the cookie out of the other mounts', async () => {
+    for (const path of ['/simulated-routing/contacts', '/app/contacts']) {
+      const res = await dispatch(path);
+      assert.equal(res.status, 200, path);
+      assert.equal(res.headers.get('Vary'), null, path);
+    }
   });
 });
 

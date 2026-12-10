@@ -1063,6 +1063,9 @@ importers:
       lodash-es:
         specifier: 'catalog:'
         version: 4.18.1
+      sample-app-routes:
+        specifier: catalog:workspace
+        version: link:../sample-app-routes
       sample-app-shared:
         specifier: catalog:workspace
         version: link:../sample-app-shared

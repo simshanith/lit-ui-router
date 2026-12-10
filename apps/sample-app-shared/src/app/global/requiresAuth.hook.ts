@@ -1,4 +1,5 @@
-import { StateObject, Transition } from '@uirouter/core';
+import { Transition } from '@uirouter/core';
+import { requiresAuth } from 'sample-app-routes/requires-auth';
 import { AuthService } from './appModules.js';
 /**
  * This file contains a Transition Hook which protects a
@@ -10,14 +11,9 @@ import { AuthService } from './appModules.js';
  */
 
 const hook = {
-  // Matches if the destination state's data property has a truthy 'requiresAuth' property
-  criteria: {
-    to: (state: StateObject | undefined) =>
-      // SAFETY: StateObject.data is `any`; state declarations set requiresAuth as a boolean
-      Boolean(
-        (state?.data as { requiresAuth?: boolean } | undefined)?.requiresAuth,
-      ),
-  },
+  // Matches if the destination state's data property has a truthy 'requiresAuth' property;
+  // the /full-stack-app mount's server-side guard shares it.
+  criteria: requiresAuth,
   // Function that returns a redirect for the current transition to the login state
   // if the user is not currently authenticated (according to the AuthService)
   callback: (transition: Transition) => {

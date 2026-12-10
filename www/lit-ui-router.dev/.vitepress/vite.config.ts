@@ -1,6 +1,7 @@
 import { createServerRouter } from 'ui-router-server';
 import { serverRouterPlugin } from 'ui-router-server/vite';
 import { mounts } from 'sample-app-routes';
+import { hasAuthCookie } from 'sample-app-routes/auth-cookie';
 // Examples embedded same-origin at /examples/<name>/; built by
 // `examples#build:embeds` (hash routing, so no SPA fallback needed).
 import { EXAMPLE_NAMES } from 'examples/embeds';
@@ -25,8 +26,8 @@ import { referenceLandingPlugin } from './reference-landing.ts';
 // derives its base from location.pathname at boot (see sample-app-shared's
 // configureRouter), so it renders real routes under /not-found-spa and
 // /simulated-routing too, mirroring the worker's shellPath aliasing.
-// /app-mobx, /app-effect, /app-signals and /app-hash keep their own builds
-// (different bindings / location mode).
+// /app-mobx, /app-effect, /app-signals, /app-hash and /full-stack-app keep
+// their own builds (different bindings / location mode / auth cookie).
 const SHELL_PATHS = new Map([
   ['/app', '/app.html'],
   ['/app-mobx', '/app-mobx.html'],
@@ -35,6 +36,7 @@ const SHELL_PATHS = new Map([
   ['/app-hash', '/app-hash.html'],
   ['/not-found-spa', '/app.html'],
   ['/simulated-routing', '/app.html'],
+  ['/full-stack-app', '/full-stack-app.html'],
 ]);
 
 // The dev-server twin of the docs worker: the SAME mounts table, resolved by
@@ -295,6 +297,13 @@ export default defineConfig({
           writeHead(status === 304 ? 304 : 404, ...rest);
         next();
       },
+      // Dev parity with the worker's /full-stack-app guard.
+      locals: (req) => ({
+        authenticated: hasAuthCookie(
+          [req.headers.cookie ?? []].flat().join('; '),
+        ),
+      }),
+      vary: ['Cookie'],
     }),
     redirectsPlugin(),
     examplesIndexPlugin(),
@@ -355,6 +364,19 @@ export default defineConfig({
           src: 'node_modules/sample-app-lit-vanilla/dist/hash/index.html',
           dest: '',
           rename: { name: 'app-hash.html', stripBase: true },
+        },
+        // The full-stack-app exhibit's shell: the vanilla app's third build
+        // (`vite build --mode full-stack-app`), whose AuthService mirrors
+        // sign-in into the cookie the worker's guard reads.
+        {
+          src: 'node_modules/sample-app-lit-vanilla/dist/full-stack-app/assets/*',
+          dest: 'assets',
+          rename: { stripBase: true },
+        },
+        {
+          src: 'node_modules/sample-app-lit-vanilla/dist/full-stack-app/index.html',
+          dest: '',
+          rename: { name: 'full-stack-app.html', stripBase: true },
         },
         // Per-mount 404 pages: the worker (worker/index.ts) serves
         // <mount>/404.html with status 404 for unmatched paths in a mount.
