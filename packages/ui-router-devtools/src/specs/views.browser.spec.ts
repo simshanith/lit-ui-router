@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import {
   getAllByRole,
@@ -132,6 +132,9 @@ const mailApp = async ({
 
   return { router, element, tree };
 };
+
+// The Views are a lazy chunk; loaded once here, a cold transform never counts against a wait in a spec.
+beforeAll(() => import('../element/viewmap.ts'));
 
 const press = (element: UIRouterDevtools, key: string) =>
   element.shadowRoot?.activeElement?.dispatchEvent(
