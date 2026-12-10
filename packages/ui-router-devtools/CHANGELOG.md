@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-devtools/).
 
+## 0.2.1 (2026-12-10)
+
+<!-- notes-through: 81c60b009500c74579bd18533bcbdb0201cf4843 -->
+
+### Bug Fixes
+
+* **ui-router-devtools:** skip unmeasured Map FLIP and deflake nested Map ([#2628](https://github.com/simshanith/lit-ui-router/issues/2628)) ([7e9013f](https://github.com/simshanith/lit-ui-router/commit/7e9013f6de1cccc9ca878506eafa603883883ff9))
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.2.1/) · [Diff from 0.2.0](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.2.0...0.2.1/)
+
 ## 0.2.0 (2026-11-26)
 
 <!-- notes-through: 035e74f540e28f6d24afbbd9f7393c8a3a9266e7 -->
