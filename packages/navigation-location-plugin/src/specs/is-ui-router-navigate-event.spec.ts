@@ -36,6 +36,16 @@ describe('isUIRouterNavigateEvent', () => {
     expect(isUIRouterNavigateEvent(event)).toBe(true);
   });
 
+  it('returns true for a duck-typed router the service serves', () => {
+    // SAFETY: the service reads only urlService.config off its router while it is constructed.
+    const router = { urlService: { config: {} } } as UIRouter;
+    new StubbedService(router);
+
+    const event = navigateEvent({ info: { uiRouter: router } });
+
+    expect(isUIRouterNavigateEvent(event)).toBe(true);
+  });
+
   it('returns false for a router the service does not serve', () => {
     const event = navigateEvent({ info: { uiRouter: new UIRouter() } });
 

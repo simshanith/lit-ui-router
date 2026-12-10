@@ -12,7 +12,6 @@ import { BrowserLocationConfig } from './browser-location-config.js';
 import { composeNavigateUrl } from './compose-navigate-url.js';
 import {
   getParams,
-  type QueryValues,
   parseUrl,
   splitHash,
   splitQuery,
@@ -39,7 +38,7 @@ export type UrlChangeEvent =
 
 export type { QueryValues } from './url-parts.js';
 
-type UrlChangeListener = (event: UrlChangeEvent) => void;
+type UrlChangeListener = (event?: UrlChangeEvent) => void;
 
 /**
  * Shape of the `info` payload this plugin passes to `navigation.navigate()`,
@@ -220,10 +219,12 @@ export class NavigationLocationService implements LocationServices {
   /** The browser's `history`, as core's location services carry it. */
   _history: HistoryLike = globalRoot.history;
 
-  /** Calls every url change listener with the event. */
-  _listener = (event: UrlChangeEvent): void => {
+  /** Calls every url change listener with the event, a {@link UrlChangeEvent}. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types the event any
+  _listener = (event: any): void => {
     // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
-    this._listeners.forEach((listener) => listener(event));
+    // SAFETY: the service calls _listener only with a UrlChangeEvent; core types it any.
+    this._listeners.forEach((listener) => listener(event as UrlChangeEvent));
   };
 
   /** @internal */
@@ -234,6 +235,8 @@ export class NavigationLocationService implements LocationServices {
   private readonly _options: NavigationLocationPluginOptions;
 
   private _inEntryChangeListener = false;
+
+  private _disposing = false;
 
   /**
    * Creates a new NavigationLocationService instance.
@@ -489,14 +492,17 @@ export class NavigationLocationService implements LocationServices {
     });
   }
 
-  /** The url's hash, without the `#`. */
-  hash = (): string => parseUrl(this._get()).hash;
+  /** The url's hash, without the `#`: a string. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types it any
+  hash = (): any => parseUrl(this._get()).hash;
 
-  /** The url's path. */
-  path = (): string => parseUrl(this._get()).path;
+  /** The url's path: a string. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types it any
+  path = (): any => parseUrl(this._get()).path;
 
-  /** The url's query parameters, values left encoded. */
-  search = (): QueryValues => getParams(parseUrl(this._get()).search);
+  /** The url's query parameters, values left encoded: {@link QueryValues}. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types it any
+  search = (): any => getParams(parseUrl(this._get()).search);
 
   /**
    * Gets the current url, or sets it first and then gets it.
@@ -514,7 +520,7 @@ export class NavigationLocationService implements LocationServices {
     }
 
     // Core's buildUrl: the url rebuilt from its parts.
-    const query = Object.entries(this.search())
+    const query = Object.entries(getParams(parseUrl(this._get()).search))
       .flatMap(([key, value]) =>
         (Array.isArray(value) ? value : [value]).map(
           (each) => `${key}=${each}`,
@@ -522,25 +528,30 @@ export class NavigationLocationService implements LocationServices {
       )
       .join('&');
 
-    const hash = this.hash();
+    const { path, hash } = parseUrl(this._get());
 
-    return this.path() + (query ? `?${query}` : '') + (hash ? `#${hash}` : '');
+    return path + (query ? `?${query}` : '') + (hash ? `#${hash}` : '');
   }
 
   /**
    * Registers a listener for url changes.
-   * @returns a function that removes the listener
+   * @returns a function that removes the listener and returns the remaining ones, as core's does
    */
-  onChange(callback: EventListener): () => void {
+  // oxlint-disable-next-line typescript/no-unsafe-function-type -- core's BaseLocationServices returns Function[]
+  onChange(callback: EventListener): () => Function[] {
     // SAFETY: core types the listener as a DOM EventListener but calls it with a UrlChangeEvent.
     const listener = callback as UrlChangeListener;
     this._listeners.push(listener);
 
-    return () => {
-      const index = this._listeners.indexOf(listener);
+    return () => this._remove(listener);
+  }
 
-      if (index >= 0) this._listeners.splice(index, 1);
-    };
+  private _remove(listener: UrlChangeListener): UrlChangeListener[] {
+    const index = this._listeners.indexOf(listener);
+
+    if (index >= 0) this._listeners.splice(index, 1);
+
+    return this._listeners;
   }
 
   /**
@@ -549,8 +560,21 @@ export class NavigationLocationService implements LocationServices {
    * @param _router - The UIRouter instance, unread
    */
   public dispose(_router: UIRouter): void {
-    // Each listener present at dispose is called once with no event; one added meanwhile stays, as core's deregAll leaves it.
-    for (const listener of this._listeners.splice(0)) listener(undefined);
+    // A listener that disposes again would recurse in core's deregAll.
+    if (this._disposing) return;
+
+    this._disposing = true;
+
+    try {
+      // Core's deregAll: a throw leaves the thrower and later listeners registered; one added meanwhile stays.
+      for (const listener of [...this._listeners]) {
+        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped callers can register a non-function, which core skips
+        if (typeof listener === 'function') listener();
+        this._remove(listener);
+      }
+    } finally {
+      this._disposing = false;
+    }
 
     this._navigation().removeEventListener(
       CURRENT_ENTRY_CHANGE_EVENT,

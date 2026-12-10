@@ -32,7 +32,7 @@ export interface UrlParts {
   hash: string;
 }
 
-/** Query parameters by name; a repeated name collects its values in order. @internal */
+/** Query parameters by name; a repeated name collects its values in order. */
 export type QueryValues = Record<string, string | string[]>;
 
 /** Core's `parseUrl`: a router url's path, search and hash, without their delimiters. @internal */

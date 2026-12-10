@@ -43,4 +43,11 @@ describe('url-parts', () => {
   it.each(queries)('reads the query %j as core does', (query) => {
     expect(getParams(query)).toEqual(core.getParams(query));
   });
+
+  // Core's getParams calls the result's own hasOwnProperty, which this name shadows.
+  it('reads a query name that shadows an Object.prototype method', () => {
+    expect(getParams('hasOwnProperty=1&hasOwnProperty=2')).toEqual({
+      hasOwnProperty: ['1', '2'],
+    });
+  });
 });
