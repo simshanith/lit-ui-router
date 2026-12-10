@@ -35,21 +35,21 @@ const HEADLESS = [
   'transition.js',
 ];
 
-const URL_COMPILE = [
+const URL_FORMAT = [
   'url-service.js',
   'url-matcher-factory.js',
   'state-url.js',
-  'url-matcher.js',
+  'url-format.js',
 ];
 
 const MEMORY_LOCATION = [
   'location-memory.js',
   'memory-location.js',
   'url-parts.js',
-  ...URL_COMPILE,
+  ...URL_FORMAT,
 ];
 
-const URL_RULES = ['url-rules.js', 'rules.js', ...URL_COMPILE];
+const URL_RULES = ['url-rules.js', 'rules.js', 'url-matcher.js', ...URL_FORMAT];
 
 interface Combination {
   readonly label: string;
@@ -75,7 +75,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    ceiling: { min: 43.5, gzip: 15.25 },
+    ceiling: { min: 41.5, gzip: 14.75 },
   },
   {
     label: 'headless + url rules',
@@ -84,7 +84,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    ceiling: { min: 45.5, gzip: 16.25 },
+    ceiling: { min: 45, gzip: 16 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -94,7 +94,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 47.5, gzip: 16.75 },
+    ceiling: { min: 46.5, gzip: 16.5 },
   },
   {
     label: 'url-matcher',
@@ -104,7 +104,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['format', 'url-matcher'],
       ['compare', 'url-matcher'],
     ],
-    modules: ['url-matcher.js', 'compiled-param.js'],
+    modules: ['url-matcher.js', 'url-format.js', 'compiled-param.js'],
     ceiling: { min: 9, gzip: 4 },
   },
 ];

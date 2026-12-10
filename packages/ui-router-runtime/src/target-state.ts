@@ -14,7 +14,7 @@ import type {
   StateRegistry,
 } from './state-tree.ts';
 
-import type { RawParams } from '@repo/router-url/url-matcher';
+import type { RawParams } from '@repo/router-url/url-format';
 
 // The url matcher's RawParams: core's shape, `any` values, so every entry names one type.
 export type { RawParams };

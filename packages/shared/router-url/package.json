@@ -7,6 +7,7 @@
   "exports": {
     "./compiled-param": "./src/compiled-param.ts",
     "./state-url": "./src/state-url.ts",
+    "./url-format": "./src/url-format.ts",
     "./url-matcher": "./src/url-matcher.ts",
     "./url-parts": "./src/url-parts.ts"
   },

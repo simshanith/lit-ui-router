@@ -211,7 +211,15 @@ describe('runtime router', () => {
     assert.equal(String(matcher), '/x/:id');
     // No values to check: both engines return true.
     assert.equal(matcher.validates(), true);
+    assert.equal(matcher.format(), '/x/d');
+    assert.throws(() => matcher.exec('/x/'), {
+      message: 'No url rules plugin is installed',
+    });
+
+    // Installing urlRulesPlugin later upgrades already-compiled matchers.
+    router.plugin(urlRulesPlugin);
     assert.deepEqual(matcher.exec('/x/'), { id: 'd' });
+
     assert.throws(
       () =>
         // SAFETY: an untyped caller may pass core's injected definition function.
@@ -224,6 +232,57 @@ describe('runtime router', () => {
         message:
           "Injected type definitions are not supported by the runtime (type 'injected')",
       },
+    );
+  });
+
+  it('upgrades state and compiled matchers for exec() regardless of plugin install order', () => {
+    // Location first, states + manual matcher compiled before urlRulesPlugin installs.
+    const locationFirst = new UIRouter();
+    locationFirst.plugin(memoryLocationPlugin, { html5Mode: true });
+    locationFirst.stateRegistry.register({ name: 'a', url: '/a/:id' });
+    locationFirst.stateRegistry.register({ name: 'a.b', url: '/b?q' });
+    const manual = locationFirst.urlMatcherFactory!.compile('/m/{n:int}');
+
+    const stateMatcher =
+      locationFirst.stateRegistry.get('a.b')!.$$state!().url!;
+
+    assert.equal(stateMatcher.format({ id: '7', q: 'ok' }), '/a/7/b?q=ok');
+    assert.throws(() => stateMatcher.exec('/a/7/b', { q: 'ok' }), {
+      message: 'No url rules plugin is installed',
+    });
+    assert.throws(() => manual.exec('/m/3'), {
+      message: 'No url rules plugin is installed',
+    });
+
+    locationFirst.plugin(urlRulesPlugin);
+    assert.deepEqual(stateMatcher.exec('/a/7/b', { q: 'ok' }), {
+      id: '7',
+      q: 'ok',
+    });
+    assert.deepEqual(manual.exec('/m/3'), { n: 3 });
+    assert.equal(
+      locationFirst.urlService?.match({ path: '/a/7/b', search: { q: 'ok' } })
+        ?.rule.state?.name,
+      'a.b',
+    );
+
+    // Rules first, then location installed afterwards.
+    const rulesFirst = new UIRouter();
+    rulesFirst.plugin(urlRulesPlugin);
+    rulesFirst.stateRegistry.register({ name: 'a', url: '/a/:id' });
+    rulesFirst.stateRegistry.register({ name: 'a.b', url: '/b?q' });
+    rulesFirst.plugin(memoryLocationPlugin, { html5Mode: true });
+
+    const rulesStateMatcher =
+      rulesFirst.stateRegistry.get('a.b')!.$$state!().url!;
+
+    assert.deepEqual(rulesStateMatcher.exec('/a/7/b', { q: 'ok' }), {
+      id: '7',
+      q: 'ok',
+    });
+    assert.equal(
+      rulesFirst.stateService.href('a.b', { id: '7', q: 'ok' }),
+      '/a/7/b?q=ok',
     );
   });
 

@@ -16,7 +16,37 @@ import { TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import { UrlMatcher } from './url-matcher-factory.ts';
 import { installUrlService } from './url-service.ts';
-import { compare } from '@repo/router-url/url-matcher';
+import {
+  compareParts,
+  compileRegExp,
+  exec,
+} from '@repo/router-url/url-matcher';
+import type { CompiledMatcher } from '@repo/router-url/url-matcher';
+
+const compiledMatchers = new WeakMap<UrlMatcher, CompiledMatcher>();
+
+const toCompiledMatcher = (matcher: UrlMatcher): CompiledMatcher => {
+  let compiled = compiledMatchers.get(matcher);
+
+  if (!compiled) {
+    const { strict, caseInsensitive, ...rest } = matcher._compiled;
+
+    compiled = {
+      ...rest,
+      regexp: compileRegExp(matcher._levels, strict, caseInsensitive),
+    };
+    compiledMatchers.set(matcher, compiled);
+  }
+
+  return compiled;
+};
+
+const execMatcher = (
+  matcher: UrlMatcher,
+  path: string,
+  search?: RawParams,
+  hash?: string,
+): RawParams | null => exec(toCompiledMatcher(matcher), path, search, hash);
 
 /** A url's path, search values and hash, as rules match them: core's `UrlParts`. */
 export interface UrlParts {
@@ -245,7 +275,7 @@ export const defaultRuleSortFn = (a: UrlRule, b: UrlRule): number =>
   b.priority - a.priority ||
   (TYPE_WEIGHTS[a.type] ?? 0) - (TYPE_WEIGHTS[b.type] ?? 0) ||
   (a.urlMatcher && b.urlMatcher
-    ? compare(a.urlMatcher._compiled, b.urlMatcher._compiled)
+    ? compareParts(a.urlMatcher._compiled, b.urlMatcher._compiled)
     : 0) ||
   // Equal STATE and URLMATCHER rules are picked by match weight instead.
   (byMatchPriority(a.type) && byMatchPriority(b.type) ? 0 : a.$id - b.$id);
@@ -423,6 +453,8 @@ export interface UrlRulesPlugin extends UIRouterPlugin {
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
   const urlService = installUrlService(router);
+  // Upgrades matchers compiled before or after this plugin installs.
+  router.urlMatcherFactory!._exec = execMatcher;
   const rules = new UrlRules(router);
   const stateRules = new Map<StateObject, UrlRule>();
   urlService.rules = rules;
