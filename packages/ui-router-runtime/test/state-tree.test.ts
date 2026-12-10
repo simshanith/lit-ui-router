@@ -23,6 +23,14 @@ const stateOf = (tree: StateRegistry, name: string) => {
 };
 
 describe('runtime StateRegistry', () => {
+  it('has no params without a router to build them', () => {
+    const state = stateOf(registry({ name: 'a', url: '/a/:id' }), 'a');
+
+    assert.deepEqual(state.parameters(), []);
+    assert.equal(state.parameter('id'), undefined);
+    assert.deepEqual(state.params, {});
+  });
+
   it('builds the root', () => {
     const root = new StateRegistry().root();
 
