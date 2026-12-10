@@ -22,7 +22,7 @@ export type RawParams = Partial<Record<string, unknown>>;
 export interface TransitionOptions {
   location?: boolean | 'replace';
   /** The state a relative target name resolves against. */
-  relative?: StateOrName;
+  relative?: StateOrName | null;
   inherit?: boolean;
   notify?: boolean;
   reload?: boolean | StateOrName;
@@ -66,7 +66,7 @@ export class TargetState {
     this.#options = { ...options };
     this.#definition = registry.matcher.find(
       identifier,
-      this.#options.relative,
+      this.#options.relative ?? undefined,
     );
   }
 

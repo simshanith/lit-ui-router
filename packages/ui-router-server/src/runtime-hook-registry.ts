@@ -1,14 +1,17 @@
 /**
  * The hook registry half of core's `TransitionService`, with no runtime
- * dependencies: event types and phases, `HookMatchCriteria` matching,
- * registration and core's hook order (#2636). Running hooks is R2b's.
+ * dependencies: event types and phases, their result and error handlers,
+ * `HookMatchCriteria` matching, registration and core's hook order (#2636).
+ * The registry is generic over the transition its hooks receive.
  *
  * @internal
  * @module
  */
-/* oxlint-disable anti-slop/no-unknown-parameters -- a hook's transition is R2b's Transition; until then it stays unknown */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a hook's result and error are core's untyped (`any`) values */
 
 import { Glob } from './runtime-glob.ts';
+import { isPromise, silentRejection } from './runtime-promise.ts';
+import { Rejection } from './runtime-rejection.ts';
 import type { StateDeclaration, StateObject } from './runtime-state-tree.ts';
 import type { TargetState } from './runtime-target-state.ts';
 
@@ -67,7 +70,60 @@ export type HookEventName =
   | 'onSuccess'
   | 'onError';
 
-/** A kind of hook: core's `TransitionEventType`, without the result handlers R2b adds. */
+/** What a hook returns: `false` aborts, a target redirects; a promise of either waits. */
+export type HookResult =
+  | boolean
+  | TargetState
+  | void
+  | Promise<boolean | TargetState | void>;
+
+/** The slice of a running hook its event's handlers call: core's `TransitionHook`. */
+export interface HookInvocation {
+  handleHookResult(result: unknown): Promise<unknown> | undefined;
+  logError(error: unknown): void;
+}
+
+/** Turns a hook's return value into the hook chain's step. */
+export type ResultHandler = (result: unknown) => Promise<unknown> | undefined;
+
+/** Turns a hook's throw or rejection into the hook chain's step. */
+export type ErrorHandler = (error: unknown) => Promise<unknown> | undefined;
+
+export type GetResultHandler = (hook: HookInvocation) => ResultHandler;
+
+export type GetErrorHandler = (hook: HookInvocation) => ErrorHandler;
+
+/** Core's `TransitionHook.HANDLE_RESULT`: `false` aborts, a target redirects. */
+export const HANDLE_RESULT: GetResultHandler = (hook) => (result) =>
+  hook.handleHookResult(result);
+
+/** Core's `LOG_REJECTED_RESULT`: logs a rejected promise and ignores any other result. */
+export const LOG_REJECTED_RESULT: GetResultHandler = (hook) => (result) => {
+  if (isPromise(result))
+    result.then(undefined, (error: unknown) =>
+      hook.logError(Rejection.normalize(error)),
+    );
+
+  return undefined;
+};
+
+/** Core's `LOG_ERROR`: hands the error to the default error handler. */
+export const LOG_ERROR: GetErrorHandler = (hook) => (error) => {
+  hook.logError(error);
+
+  return undefined;
+};
+
+/** Core's `REJECT_ERROR`: the chain rejects with the error. */
+export const REJECT_ERROR: GetErrorHandler = () => (error) =>
+  silentRejection(error);
+
+/** Core's `THROW_ERROR`: the error propagates synchronously. */
+export const THROW_ERROR: GetErrorHandler = () => (error) => {
+  throw error;
+};
+
+/** A kind of hook: core's `TransitionEventType`. */
 export interface TransitionEventType {
   readonly name: HookEventName;
   readonly hookPhase: TransitionHookPhase;
@@ -77,7 +133,10 @@ export interface TransitionEventType {
   readonly criteriaMatchPath: PathType;
   /** Deepest state first: exit hooks. */
   readonly reverseSort: boolean;
+  /** Its result is not awaited: a promise is only checked for rejection. */
   readonly synchronous: boolean;
+  readonly getResultHandler: GetResultHandler;
+  readonly getErrorHandler: GetErrorHandler;
 }
 
 const { CREATE, BEFORE, RUN, SUCCESS, ERROR } = TransitionHookPhase;
@@ -87,7 +146,17 @@ const event = (
   hookPhase: TransitionHookPhase,
   hookOrder: number,
   path: PathTypeName,
-  { reverseSort = false, synchronous = false } = {},
+  {
+    reverseSort = false,
+    synchronous = false,
+    getResultHandler = HANDLE_RESULT,
+    getErrorHandler = REJECT_ERROR,
+  }: Partial<
+    Pick<
+      TransitionEventType,
+      'reverseSort' | 'synchronous' | 'getResultHandler' | 'getErrorHandler'
+    >
+  > = {},
 ): TransitionEventType => ({
   name,
   hookPhase,
@@ -95,19 +164,27 @@ const event = (
   criteriaMatchPath: PATH_TYPES[path],
   reverseSort,
   synchronous,
+  getResultHandler,
+  getErrorHandler,
+});
+
+const logged = (getErrorHandler: GetErrorHandler) => ({
+  synchronous: true,
+  getResultHandler: LOG_REJECTED_RESULT,
+  getErrorHandler,
 });
 
 // Core's _defineCoreEvents, in its definition order.
 const EVENT_TYPES: readonly TransitionEventType[] = [
-  event('onCreate', CREATE, 0, 'to', { synchronous: true }),
+  event('onCreate', CREATE, 0, 'to', logged(THROW_ERROR)),
   event('onBefore', BEFORE, 0, 'to'),
   event('onStart', RUN, 0, 'to'),
   event('onExit', RUN, 100, 'exiting', { reverseSort: true }),
   event('onRetain', RUN, 200, 'retained'),
   event('onEnter', RUN, 300, 'entering'),
   event('onFinish', RUN, 400, 'to'),
-  event('onSuccess', SUCCESS, 0, 'to', { synchronous: true }),
-  event('onError', ERROR, 0, 'to', { synchronous: true }),
+  event('onSuccess', SUCCESS, 0, 'to', logged(LOG_ERROR)),
+  event('onError', ERROR, 0, 'to', logged(LOG_ERROR)),
 ];
 
 /** The event types of one phase, or all of them, by phase and then order within it. */
@@ -123,38 +200,31 @@ export const getEvents = (phase?: number): TransitionEventType[] =>
 export const getPathTypes = (): Readonly<Record<PathTypeName, PathType>> =>
   PATH_TYPES;
 
-/** What a hook returns: `false` aborts, a target redirects; a promise of either waits. */
-export type HookResult =
-  | boolean
-  | TargetState
-  | void
-  | Promise<boolean | TargetState | void>;
+export type TransitionHookFn<T = unknown> = (transition: T) => HookResult;
 
-export type TransitionHookFn = (transition: unknown) => HookResult;
-
-export type TransitionStateHookFn = (
-  transition: unknown,
+export type TransitionStateHookFn<T = unknown> = (
+  transition: T,
   state: StateDeclaration,
 ) => HookResult;
 
 /** Called with the registered state, as core's, and the transition. */
-export type HookCriterionFn = (
+export type HookCriterionFn<T = unknown> = (
   state: StateObject,
-  transition: unknown,
+  transition: T,
 ) => boolean;
 
 /**
  * `true` matches any path, empty ones included; a glob or list of globs
  * matches by state name; a function by its truthy result.
  */
-export type HookMatchCriterion =
+export type HookMatchCriterion<T = unknown> =
   | string
   | readonly string[]
   | boolean
-  | HookCriterionFn;
+  | HookCriterionFn<T>;
 
-export type HookMatchCriteria = Partial<
-  Record<PathTypeName, HookMatchCriterion>
+export type HookMatchCriteria<T = unknown> = Partial<
+  Record<PathTypeName, HookMatchCriterion<T>>
 >;
 
 export interface HookRegOptions {
@@ -183,15 +253,16 @@ export type MatchingNodes<N extends HookNode = HookNode> = Record<
 >;
 
 /** Core's `matchState`: whether a state meets one criterion. */
-export const matchState = (
+export const matchState = <T>(
   state: StateObject,
-  criterion: HookMatchCriterion | undefined,
-  transition?: unknown,
+  criterion: HookMatchCriterion<T> | undefined,
+  transition?: T,
 ): boolean => {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a function, globs or a boolean
   if (typeof criterion === 'function')
+    // SAFETY: a criteria function runs only where a transition is at hand, as core's.
     // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- core coerces a criterion's truthy result
-    return Boolean(criterion(state, transition));
+    return Boolean(criterion(state, transition as T));
 
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- as above
   if (typeof criterion === 'string')
@@ -212,26 +283,28 @@ const ALL_PATHS: Readonly<Record<PathTypeName, true>> = {
   entering: true,
 };
 
-export type HookFn = TransitionHookFn | TransitionStateHookFn;
+export type HookFn<T = unknown> =
+  | TransitionHookFn<T>
+  | TransitionStateHookFn<T>;
 
 /** A registered hook: core's `RegisteredHook`. */
-export class RegisteredHook {
+export class RegisteredHook<T = unknown> {
   readonly eventType: TransitionEventType;
-  readonly callback: HookFn;
-  readonly matchCriteria: HookMatchCriteria;
+  readonly callback: HookFn<T>;
+  readonly matchCriteria: HookMatchCriteria<T>;
   readonly priority: number;
   readonly bind: unknown;
   readonly invokeLimit: number | undefined;
   invokeCount = 0;
   /** Set once the hook is deregistered; R2b skips it if it is still queued. */
   _deregistered = false;
-  readonly #remove: (hook: RegisteredHook) => void;
+  readonly #remove: (hook: RegisteredHook<T>) => void;
 
   constructor(
     eventType: TransitionEventType,
-    callback: HookFn,
-    matchCriteria: HookMatchCriteria,
-    remove: (hook: RegisteredHook) => void,
+    callback: HookFn<T>,
+    matchCriteria: HookMatchCriteria<T>,
+    remove: (hook: RegisteredHook<T>) => void,
     options: HookRegOptions = {},
   ) {
     this.eventType = eventType;
@@ -249,9 +322,9 @@ export class RegisteredHook {
    */
   matches<N extends HookNode>(
     treeChanges: TreeChanges<N>,
-    transition?: unknown,
+    transition?: T,
   ): MatchingNodes<N> | null {
-    const criteria: HookMatchCriteria = {
+    const criteria: HookMatchCriteria<T> = {
       ...ALL_PATHS,
       ...this.matchCriteria,
     };
@@ -288,14 +361,21 @@ export class RegisteredHook {
   }
 }
 
+/** A registration method: the hook's deregister function back. */
+export type HookRegistration<T, F> = (
+  criteria: HookMatchCriteria<T>,
+  callback: F,
+  options?: HookRegOptions,
+) => () => void;
+
 /** Anything with core's `getHooks`: a service's registry, or a transition's own. */
-export interface HookSource {
-  getHooks(name: HookEventName): readonly RegisteredHook[];
+export interface HookSource<T = unknown> {
+  getHooks(name: HookEventName): readonly RegisteredHook<T>[];
 }
 
 /** A hook and a node it runs for. */
-export interface HookTuple<N extends HookNode = HookNode> {
-  readonly hook: RegisteredHook;
+export interface HookTuple<N extends HookNode = HookNode, T = unknown> {
+  readonly hook: RegisteredHook<T>;
   readonly node: N;
 }
 
@@ -307,13 +387,13 @@ export interface HookTuple<N extends HookNode = HookNode> {
  * source and registration order. Each hook's criteria run once, where core
  * runs them again for the hooks that matched.
  */
-export const matchingHooks = <N extends HookNode>(
-  sources: readonly HookSource[],
+export const matchingHooks = <N extends HookNode, T = unknown>(
+  sources: readonly HookSource<T>[],
   eventType: TransitionEventType,
   treeChanges: TreeChanges<N>,
-  transition?: unknown,
-): HookTuple<N>[] => {
-  const tuples: HookTuple<N>[] = [];
+  transition?: T,
+): HookTuple<N, T>[] => {
+  const tuples: HookTuple<N, T>[] = [];
 
   for (const source of sources) {
     // Snapshot first, as core does: a criterion may register or deregister hooks.
@@ -337,122 +417,95 @@ export const matchingHooks = <N extends HookNode>(
 };
 
 /** The lookups core's `TransitionService._pluginapi` exposes, so far. */
-export interface HookPluginApi {
+export interface HookPluginApi<T = unknown> {
   _getPathTypes: typeof getPathTypes;
   _getEvents: typeof getEvents;
-  getHooks(name: HookEventName): RegisteredHook[];
+  getHooks(name: HookEventName): RegisteredHook<T>[];
 }
 
 /**
- * Core's `IHookRegistry` on the `TransitionService`: one registration method
- * per event, each returning the hook's deregister function.
+ * Registration for every event but `onCreate`, each method returning the
+ * hook's deregister function: core's `makeEvent` on a `Transition`.
  */
-export class HookRegistry implements HookSource {
-  readonly #hooks = new Map<HookEventName, RegisteredHook[]>(
+export class TransitionHookRegistry<T = unknown> implements HookSource<T> {
+  readonly #hooks = new Map<HookEventName, RegisteredHook<T>[]>(
     EVENT_TYPES.map(({ name }) => [name, []]),
   );
 
-  /** The plugin-facing lookups core's `_pluginapi` exposes. */
-  readonly _pluginapi: HookPluginApi = {
-    _getPathTypes: getPathTypes,
-    _getEvents: getEvents,
-    getHooks: (name) => this.getHooks(name),
-  };
+  // Bound per instance, as core's makeEvent: `const { onStart } = trans` works.
+  readonly onBefore: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onBefore', criteria, callback, options);
 
-  /** @internal Runs while a transition is constructed; plugins only. */
-  onCreate(
-    criteria: HookMatchCriteria,
-    callback: TransitionHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onCreate', criteria, callback, options);
-  }
+  readonly onStart: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onStart', criteria, callback, options);
 
-  onBefore(
-    criteria: HookMatchCriteria,
-    callback: TransitionHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onBefore', criteria, callback, options);
-  }
+  readonly onExit: HookRegistration<T, TransitionStateHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onExit', criteria, callback, options);
 
-  onStart(
-    criteria: HookMatchCriteria,
-    callback: TransitionHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onStart', criteria, callback, options);
-  }
+  readonly onRetain: HookRegistration<T, TransitionStateHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onRetain', criteria, callback, options);
 
-  onExit(
-    criteria: HookMatchCriteria,
-    callback: TransitionStateHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onExit', criteria, callback, options);
-  }
+  readonly onEnter: HookRegistration<T, TransitionStateHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onEnter', criteria, callback, options);
 
-  onRetain(
-    criteria: HookMatchCriteria,
-    callback: TransitionStateHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onRetain', criteria, callback, options);
-  }
+  readonly onFinish: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onFinish', criteria, callback, options);
 
-  onEnter(
-    criteria: HookMatchCriteria,
-    callback: TransitionStateHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onEnter', criteria, callback, options);
-  }
+  readonly onSuccess: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onSuccess', criteria, callback, options);
 
-  onFinish(
-    criteria: HookMatchCriteria,
-    callback: TransitionHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onFinish', criteria, callback, options);
-  }
-
-  onSuccess(
-    criteria: HookMatchCriteria,
-    callback: TransitionHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onSuccess', criteria, callback, options);
-  }
-
-  onError(
-    criteria: HookMatchCriteria,
-    callback: TransitionHookFn,
-    options?: HookRegOptions,
-  ): () => void {
-    return this.#register('onError', criteria, callback, options);
-  }
+  readonly onError: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onError', criteria, callback, options);
 
   /** The event's registered hooks in registration order: the live list, as core's. */
-  getHooks(name: HookEventName): RegisteredHook[] {
+  getHooks(name: HookEventName): RegisteredHook<T>[] {
     return this.#hooks.get(name)!;
   }
 
-  /** Deregisters every hook. */
-  dispose(): void {
-    // Core's forEach-and-splice skips every other hook; this deregisters them all.
-    for (const hooks of this.#hooks.values())
-      for (const hook of hooks.splice(0)) hook._deregistered = true;
+  /** @internal Every registered hook, event by event. */
+  protected _allHooks(): RegisteredHook<T>[] {
+    return [...this.#hooks.values()].flat();
   }
 
-  #register(
+  /** @internal Deregisters every hook but the kept ones. */
+  protected _deregisterAll(kept: ReadonlySet<RegisteredHook<T>>): void {
+    for (const hook of this._allHooks()) if (!kept.has(hook)) hook.deregister();
+  }
+
+  /** @internal */
+  protected _register(
     name: HookEventName,
-    criteria: HookMatchCriteria,
-    callback: HookFn,
+    criteria: HookMatchCriteria<T>,
+    callback: HookFn<T>,
     options: HookRegOptions | undefined,
-  ) {
+  ): () => void {
     const hooks = this.getHooks(name);
 
-    const hook = new RegisteredHook(
+    const hook = new RegisteredHook<T>(
       EVENT_TYPES.find((type) => type.name === name)!,
       callback,
       criteria,
@@ -467,5 +520,30 @@ export class HookRegistry implements HookSource {
     hooks.push(hook);
 
     return () => hook.deregister();
+  }
+}
+
+/**
+ * Core's `IHookRegistry` on the `TransitionService`: a transition's
+ * registration methods, plus `onCreate`, the plugin lookups and `dispose`.
+ */
+export class HookRegistry<T = unknown> extends TransitionHookRegistry<T> {
+  /** The plugin-facing lookups core's `_pluginapi` exposes. */
+  readonly _pluginapi: HookPluginApi<T> = {
+    _getPathTypes: getPathTypes,
+    _getEvents: getEvents,
+    getHooks: (name) => this.getHooks(name),
+  };
+
+  /** @internal Runs while a transition is constructed; plugins only. */
+  readonly onCreate: HookRegistration<T, TransitionHookFn<T>> = (
+    criteria,
+    callback,
+    options,
+  ) => this._register('onCreate', criteria, callback, options);
+
+  /** Deregisters every hook. */
+  dispose(): void {
+    this._deregisterAll(new Set());
   }
 }

@@ -10,6 +10,8 @@ import { serverLocationPlugin } from '../src/location.ts';
 import { StateRegistry } from '../src/runtime-state-tree.ts';
 import { oracleParts, runtimeParts } from './engine-parts.ts';
 import type { EngineParts } from './engine-parts.ts';
+import { oraclePipeline, runtimePipeline } from './engine-pipeline.ts';
+import type { PipelineKit } from './engine-pipeline.ts';
 
 // The engine-parametrized differential harness (#2636): every engine runs the
 // same scenario, and its trace must equal the one recorded from @uirouter/core.
@@ -224,6 +226,8 @@ export interface EngineRouter {
  * What a case exercises, so a partial engine joins the suites as it grows:
  * `stateTree` is the `StateRegistry`; `rejection`, `targetState` and
  * `hookRegistry` the transition building blocks `parts()` exposes;
+ * `pipeline` the async transition pipeline `pipeline()` exposes, without
+ * views, resolves or url sync;
  * `transitions` the `StateService` and `TransitionService`, `href` url
  * building, `urlRules` url sync and matching. `urlListen` and
  * `urlRuleFunctions` are Milestone 2.
@@ -233,6 +237,7 @@ export const CAPABILITIES = [
   'rejection',
   'targetState',
   'hookRegistry',
+  'pipeline',
   'transitions',
   'href',
   'urlRules',
@@ -260,6 +265,8 @@ export interface RouterEngine {
   readonly TargetState?: abstract new (...args: never[]) => EngineTargetState;
   /** The transition building blocks on a fresh tree, for `rejection`, `targetState` and `hookRegistry` cases. */
   readonly parts?: () => EngineParts;
+  /** A fresh router for `pipeline` cases. */
+  readonly pipeline?: () => PipelineKit;
 }
 
 export const oracle = {
@@ -276,6 +283,7 @@ export const oracle = {
   RejectType,
   TargetState,
   parts: oracleParts,
+  pipeline: oraclePipeline,
 } satisfies RouterEngine;
 
 const stateTree = (): Partial<EngineRouter> => {
@@ -287,7 +295,7 @@ const stateTree = (): Partial<EngineRouter> => {
   };
 };
 
-/** The modular runtime (#2636): its state tree and transition building blocks so far. */
+/** The modular runtime (#2636): its state tree, transition building blocks and pipeline so far. */
 export const runtime = {
   name: 'runtime',
   capabilities: new Set<Capability>([
@@ -295,10 +303,12 @@ export const runtime = {
     'rejection',
     'targetState',
     'hookRegistry',
+    'pipeline',
   ]),
   // SAFETY: gate() skips every case that reaches past the state registry.
   create: () => stateTree() as EngineRouter,
   parts: runtimeParts,
+  pipeline: runtimePipeline,
 } satisfies RouterEngine;
 
 /** Every engine under test; the oracle is the first. */
@@ -309,6 +319,13 @@ export const partsOf = (engine: RouterEngine): EngineParts => {
   if (!engine.parts) throw new Error(`${engine.name} has no parts`);
 
   return engine.parts();
+};
+
+/** The engine's pipeline; throws for an engine without one, which gate() skips. */
+export const pipelineOf = (engine: RouterEngine): PipelineKit => {
+  if (!engine.pipeline) throw new Error(`${engine.name} has no pipeline`);
+
+  return engine.pipeline();
 };
 
 /** `it()` options that skip a case an engine lacks a capability for. */
