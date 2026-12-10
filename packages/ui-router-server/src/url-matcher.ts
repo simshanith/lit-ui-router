@@ -798,7 +798,9 @@ export function compareParts(a: MatcherParts, b: MatcherParts): number {
  *
  * @param matcher - the compiled pattern
  * @param path - the url's path, without its query or fragment
- * @param search - the query's values by key, not yet percent-decoded
+ * @param search - the query's values by key, not yet percent-decoded, read by
+ *   own key: an inherited key (a prototype getter included) or one only a
+ *   Proxy's `get` trap answers reads as absent, unlike core
  * @param hash - the fragment, without its `#`
  */
 export function exec(
@@ -867,7 +869,7 @@ export function decodeCaptures(
   });
 
   for (const param of matcher.searchParams) {
-    // Own keys only: a query never names an Object.prototype member.
+    // Own keys only: an absent key must not read Object.prototype.
     const value: unknown = Object.hasOwn(search, param.id)
       ? search[param.id]
       : undefined;
