@@ -28,6 +28,7 @@ export type {
   RawParams,
   RedirectToResult,
   StateDeclaration,
+  TargetStateDef,
   TransitionHookFn,
   TransitionOptions,
   TransitionStateHookFn,

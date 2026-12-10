@@ -2,6 +2,7 @@
 
 /** Package roles, in the order every list shows them. */
 export const ROLES = [
+  { id: 'runtime', label: 'Runtime' },
   { id: 'renderer', label: 'Renderer' },
   { id: 'reactivity', label: 'Reactivity' },
   { id: 'location', label: 'Location' },
@@ -46,6 +47,13 @@ export interface PackageEntry {
 
 /** Each published package, in display order within its role. */
 export const PACKAGES = [
+  {
+    name: 'ui-router-runtime',
+    role: 'runtime',
+    subject: 'router',
+    layer: 'agnostic',
+    runtime: ['browser', 'server'],
+  },
   {
     name: 'lit-ui-router',
     role: 'renderer',

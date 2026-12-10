@@ -131,7 +131,7 @@ const PACKAGE_FACET_DEFINITIONS: readonly FacetDefinition[] = [
     key: 'role',
     hint: 'package category',
     description:
-      'What job the package does in the family: `renderer`, `reactivity`, `location`, `server`, `dx`, or `observability`.',
+      'What job the package does in the family: `runtime`, `renderer`, `reactivity`, `location`, `server`, `dx`, or `observability`.',
     values: ROLES.map(({ id }) => id),
     showOnRow: false,
   },

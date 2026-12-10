@@ -22,8 +22,11 @@ const segmentSource = (segment: string) => {
  * `a.**` matches `a` and every descendant.
  */
 export class Glob {
+  /** The pattern as given. */
   readonly text: string;
+  /** The pattern split into dot-separated segments. */
   readonly glob: string[];
+  /** The compiled pattern, matched against a dot-prefixed name. */
   readonly regexp: RegExp;
 
   constructor(text: string) {
@@ -42,6 +45,7 @@ export class Glob {
     return Glob.is(text) ? new Glob(text) : null;
   }
 
+  /** Whether a state name matches the pattern. */
   matches(name: string): boolean {
     return this.regexp.test(`.${name}`);
   }

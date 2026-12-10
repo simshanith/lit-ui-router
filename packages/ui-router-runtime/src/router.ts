@@ -173,18 +173,22 @@ export class StateService {
     this.getCurrentPath = this.getCurrentPath.bind(this);
   }
 
+  /** The transition in flight. */
   get transition(): Transition | null | undefined {
     return this.#router.globals.transition;
   }
 
+  /** The current state's param values. */
   get params(): RawParams {
     return this.#router.globals.params;
   }
 
+  /** The current state's declaration. */
   get current(): StateDeclaration {
     return this.#router.globals.current;
   }
 
+  /** The current state. */
   get $current(): UIRouterGlobals['$current'] {
     return this.#router.globals.$current;
   }
@@ -460,6 +464,7 @@ export class StateService {
     return Object.assign(promise, { transition });
   }
 
+  /** Restores the default error handler and drops the onInvalid callbacks. */
   dispose(): void {
     this.defaultErrorHandler(() => undefined);
     this.#invalidCallbacks = [];
@@ -518,7 +523,9 @@ let nextId = 0;
 
 /** What `router.plugin()` installs: core's `UIRouterPlugin`. */
 export interface UIRouterPlugin {
+  /** The plugin name. */
   name: string;
+  /** Called when the router is disposed. */
   dispose?(router: UIRouter): void;
   /** @internal A built-in's dispose slot; see {@link DisposeRank}. */
   _disposeRank?: DisposeRank;
@@ -548,17 +555,23 @@ interface Disposable {
  * plugin adds `urlService.rules`.
  */
 export class UIRouter {
+  /** A unique id for the router. */
   readonly $id: number = nextId++;
   /** @internal Set by `dispose()`; hooks still queued reject ABORTED. */
   _disposed = false;
+  /** Router-wide state: the current state, params and transition. */
   readonly globals: UIRouterGlobals = new UIRouterGlobals();
+  /** Compiles state urls. */
   readonly urlMatcherFactory: UrlMatcherFactory = new UrlMatcherFactory();
+  /** Registers and looks up states. */
   readonly stateRegistry: StateRegistry = new StateRegistry((state) => {
     buildParams(state, this.urlMatcherFactory);
     state.url = stateUrlMatcher(state, this.urlMatcherFactory);
   });
 
+  /** Registers global transition hooks. */
   readonly transitionService: TransitionService = new TransitionService(this);
+  /** Starts transitions and reads the current state. */
   readonly stateService: StateService = new StateService(this);
   /** Set by a location or url rules plugin. */
   urlService?: UrlService;

@@ -84,6 +84,7 @@ export class UIRouterGlobals {
   $current!: StateObject;
   /** The transition in flight, from the end of its BEFORE phase until it settles. */
   transition: Transition | null | undefined;
+  /** The id of the last transition to start, or -1 before any. */
   lastStartedTransitionId = -1;
   /** The last transition to start. */
   readonly transitionHistory: Queue<Transition> = new Queue<Transition>([], 1);
@@ -93,6 +94,7 @@ export class UIRouterGlobals {
     1,
   );
 
+  /** Clears the transition history and the transition in flight. */
   dispose(): void {
     this.transitionHistory.clear();
     this.successfulTransitions.clear();

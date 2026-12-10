@@ -116,6 +116,7 @@ const packagePage = (name: PackageName): SidebarEntry => ({
 
 // Keyed by role, so a new role fails typecheck until it has a group.
 const PACKAGE_PAGES: Record<Role, SidebarEntry[]> = {
+  runtime: [packagePage('ui-router-runtime')],
   renderer: [packagePage('lit-ui-router')],
   reactivity: [
     {

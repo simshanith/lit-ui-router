@@ -21,25 +21,38 @@ export type { RawParams };
 
 /** Core's `TransitionOptions`; the transition fields stay opaque until R2b. */
 export interface TransitionOptions {
+  /** Whether to update the url: `'replace'` replaces the history entry. */
   location?: boolean | 'replace';
   /** The state a relative target name resolves against. */
   relative?: StateOrName | null;
+  /** Whether to inherit param values from the current state. */
   inherit?: boolean;
+  /** Unused; kept for core compatibility. */
   notify?: boolean;
+  /** Reloads every state, or the named state and its descendants. */
   reload?: boolean | StateOrName;
+  /** Any value, for hooks to read. */
   custom?: unknown;
+  /** Whether the transition may supersede one in flight. */
   supercede?: boolean;
+  /** The state that `reload` resolved to. */
   reloadState?: StateObject;
+  /** The transition this one redirects. */
   redirectedFrom?: unknown;
+  /** Returns the transition in flight when this one was created. */
   // oxlint-disable-next-line anti-slop/no-unknown-returns -- core's current transition, which R2b types
   current?: () => unknown;
+  /** What started the transition. */
   source?: 'sref' | 'url' | 'redirect' | 'otherwise' | 'unknown';
 }
 
 /** A redirect or `go()` target as a plain object: core's `TargetStateDef`. */
 export interface TargetStateDef {
+  /** The target state, by name or object. */
   state: StateOrName;
+  /** The target param values. */
   params?: RawParams;
+  /** The transition options. */
   options?: TransitionOptions;
 }
 
@@ -99,10 +112,12 @@ export class TargetState {
     return this.#identifier;
   }
 
+  /** The target param values. */
   params(): RawParams {
     return this.#params;
   }
 
+  /** The transition options. */
   options(): TransitionOptions {
     return this.#options;
   }
@@ -117,10 +132,12 @@ export class TargetState {
     return this.#definition?.self;
   }
 
+  /** Whether the target state is registered. */
   exists(): boolean {
     return this.#definition !== undefined;
   }
 
+  /** Whether the target exists and its params are valid. */
   valid(): boolean {
     return !this.error();
   }
@@ -146,6 +163,7 @@ export class TargetState {
     return `No such state '${this.name()}'`;
   }
 
+  /** Core's debug string for the target. */
   toString(): string {
     return `'${this.name()}'${stringify(this.#params)}`;
   }

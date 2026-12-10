@@ -113,6 +113,7 @@ export class UrlRuleFactory {
     this.#router = router;
   }
 
+  /** A rule from a pattern, a url matcher, a state, or a match function. */
   create(what: UrlRuleWhat, handler?: UrlRuleHandler): UrlRule {
     if (isString(what))
       return this.fromUrlMatcher(this.#compile(what), handler);
@@ -272,6 +273,7 @@ const fallbackHandler = (handler: UrlRuleFallback): UrlRuleHandlerFn => {
 
 /** The router's url rules: core's `UrlRules`. */
 export class UrlRules {
+  /** Creates rules. */
   readonly urlRuleFactory: UrlRuleFactory;
   readonly #router: UIRouter;
   #rules: UrlRule[] = [];
@@ -305,6 +307,7 @@ export class UrlRules {
     this.#sorted = false;
   }
 
+  /** Removes a rule. */
   removeRule(rule: UrlRule): void {
     const index = this.#rules.indexOf(rule);
 
@@ -392,6 +395,7 @@ export class UrlRules {
     return best;
   }
 
+  /** Removes every rule. */
   dispose(): void {
     this.#rules = [];
     this.#otherwise = undefined;
@@ -400,6 +404,7 @@ export class UrlRules {
 
 /** What {@link urlRulesPlugin} returns. */
 export interface UrlRulesPlugin extends UIRouterPlugin {
+  /** The router's url rules. */
   rules: UrlRules;
 }
 

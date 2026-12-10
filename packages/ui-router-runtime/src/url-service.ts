@@ -133,6 +133,7 @@ export class UrlConfig {
 
 /** The router's url facade: core's `UrlService`, plus the `UrlRouter` parts sync needs. */
 export class UrlService {
+  /** The url config: types, strict mode and case sensitivity. */
   readonly config: UrlConfig;
   /** Set by the url rules plugin. */
   rules?: UrlRules;
@@ -167,18 +168,22 @@ export class UrlService {
     return this.#services().url(newUrl, replace, state);
   }
 
+  /** The location's path. */
   path(): string {
     return this.#services().path();
   }
 
+  /** The location's search values. */
   search(): RawParams {
     return this.#services().search();
   }
 
+  /** The location's hash. */
   hash(): string {
     return this.#services().hash();
   }
 
+  /** Listens for location changes; returns the deregister function. */
   onChange(callback: (event: UrlChangeEvent) => void): () => void {
     return this.#services().onChange(callback);
   }
@@ -270,6 +275,7 @@ export class UrlService {
   /** @internal Disposed with the url rules, before any other plugin. */
   readonly _disposeRank = 1;
 
+  /** Disposes the url rules. */
   dispose(): void {
     this.rules?.dispose();
   }
@@ -303,7 +309,9 @@ const updateUrl = (transition: Transition): void => {
 
 /** What a location plugin returns: core's `LocationPlugin`. */
 export interface LocationPlugin extends UIRouterPlugin {
+  /** Reads and writes the location. */
   service: LocationServices;
+  /** The location's base href and html5 mode. */
   configuration: LocationConfig;
 }
 

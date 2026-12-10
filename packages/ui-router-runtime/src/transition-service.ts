@@ -42,7 +42,7 @@ export const defaultTransOpts = {
   reload: false,
   supercede: true,
   custom: {},
-  current: () => null,
+  current: (): null => null,
   source: 'unknown',
 } as const;
 
