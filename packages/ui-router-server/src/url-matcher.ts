@@ -51,7 +51,10 @@ export interface ParamType
     Readonly<Required<Pick<ParamTypeDefinition, 'pattern'>>> {
   /** The type's name — a built-in (`int`, `bool`, …) or a custom one. */
   readonly name: string;
-  /** Relaxation vs core: may return null/undefined, which format() renders as an absent value (core's built-ins do the same at runtime). */
+  /**
+   * Relaxation vs core: may return null/undefined, which format() renders as an absent value (core's built-ins do the same at runtime).
+   * A `string[]` for a path param formats dash-joined, with each element's dashes escaped and `raw` ignored, as core does.
+   */
   readonly encode?: (val: unknown) => string | string[] | null | undefined;
   /** Relaxation vs core: optional here (core's class always carries one). */
   readonly equals?: ParamTypeDefinition['equals'];

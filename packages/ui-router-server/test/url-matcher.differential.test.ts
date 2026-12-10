@@ -491,11 +491,13 @@ const arraySettings: { array?: boolean | 'auto' }[] = [
   { array: undefined },
 ];
 
-const arrayBases: { value?: string; type?: string }[] = [
+const arrayBases: { value?: string; type?: string; raw?: boolean }[] = [
   { value: 'd' },
   { type: 'bool' },
   // Encodes an array as itself, so a path param formats it dash-joined.
   { type: 'any' },
+  // Dash-joining comes before the raw branch, so a raw param still joins.
+  { type: 'any', raw: true },
 ];
 
 // The standalone matcher has no `any` until `types` registers one; this is core's.
