@@ -1,19 +1,19 @@
 # Reruns Pullfrog runs that OpenCode refused with its free-model limit
 # (`FreeUsageLimitError`). The failed runs themselves are the queue: each drain
-# lists recent failures, reruns those whose log shows the refusal, and stops at
-# MAX_IN_FLIGHT Pullfrog runs or MAX_ATTEMPTS attempts per run. It keeps no state,
-# so a drain that is skipped or replaced loses nothing; the next one sees the same runs.
+# lists recent failures and reruns those whose log shows the refusal, up to
+# MAX_ATTEMPTS attempts per run. It keeps no state, so a drain that is replaced
+# loses nothing; the next one sees the same runs.
 name: Pullfrog retry
 
 on:
-  # Every completion, not just failures: a finished run frees a slot, and every run in the
-  # group must drain, because a newer pending run replaces an older one
+  # Every completion, not just failures: every run in the group must drain, because a
+  # newer pending run replaces an older one
   workflow_run:
     workflows: [Pullfrog]
     types: [completed]
   # Backstop for quiet spells with no completion to pump the queue; off the hour, GitHub's busiest slot
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '7 * * * *'
   workflow_dispatch:
 
 permissions: {}
@@ -32,7 +32,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      MAX_IN_FLIGHT: 3
       MAX_ATTEMPTS: 3
       WINDOW_HOURS: 2
     steps:
@@ -40,18 +39,10 @@ jobs:
         run: |
           set -euo pipefail
           since=$(date -u -d "-${WINDOW_HOURS} hours" +%Y-%m-%dT%H:%M:%SZ)
-          in_flight=$(gh run list --workflow pullfrog.yml --limit 100 \
-            --json status --jq '[.[] | select(.status != "completed")] | length')
-          echo "Pullfrog runs in flight: ${in_flight}"
-          # Oldest first, so a backlog drains in arrival order
           gh run list --workflow pullfrog.yml --status failure --limit 100 --created ">=${since}" \
             --json databaseId,attempt,displayTitle \
             --jq "sort_by(.databaseId) | .[] | select(.attempt < ${MAX_ATTEMPTS}) | [.databaseId, .attempt, .displayTitle] | @tsv" |
           while IFS=$'\t' read -r id attempt title; do
-            if [ "${in_flight}" -ge "${MAX_IN_FLIGHT}" ]; then
-              echo "At ${MAX_IN_FLIGHT} in flight; leaving the rest for the next drain"
-              break
-            fi
             # Skip, never exit: one unreadable run would block every newer run behind it
             if ! gh run view "${id}" --log-failed > failed.log < /dev/null; then
               echo "::warning::Could not read the log of ${id}; skipping"
@@ -63,7 +54,5 @@ jobs:
             echo "Rerunning ${id} (attempt ${attempt}): ${title}"
             if ! gh run rerun "${id}" --failed < /dev/null; then
               echo "::warning::Could not rerun ${id}; skipping"
-              continue
             fi
-            in_flight=$((in_flight + 1))
           done
