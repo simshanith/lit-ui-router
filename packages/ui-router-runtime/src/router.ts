@@ -129,7 +129,10 @@ const inheritedParams = (
 
   for (const ancestor of commonAncestors($current, $to))
     for (const { id, inherit } of parametersOf(ancestor, { inherit: false }))
-      if (inherit && !Object.hasOwn(inherited, id)) inherited[id] = current[id];
+      if (inherit && !Object.hasOwn(inherited, id)) {
+        const value: unknown = current[id];
+        inherited[id] = value;
+      }
 
   return { ...inherited, ...newParams };
 };

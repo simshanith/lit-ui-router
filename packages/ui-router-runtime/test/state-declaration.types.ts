@@ -1,11 +1,25 @@
-import type { StateDeclaration as CoreStateDeclaration } from '@uirouter/core';
+import type {
+  RawParams as CoreRawParams,
+  StateDeclaration as CoreStateDeclaration,
+} from '@uirouter/core';
 
 import { TargetState, UIRouter } from '../src/index.ts';
-import type { StateDeclaration, Transition } from '../src/index.ts';
+import type {
+  RawParams,
+  StateDeclaration,
+  Transition,
+  TransitionHookFn,
+  TransitionStateHookFn,
+} from '../src/index.ts';
 
 // Pure type-level: the `.types.ts` name keeps it out of the test glob; the compile is the assertion.
 
-type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+// Strict identity: tells `any` from `unknown` and optional from required.
+type Equal<A, B> =
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the deferred T is the identity check
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
 
 type Field<K extends keyof StateDeclaration & keyof CoreStateDeclaration> = [
   Equal<StateDeclaration[K], CoreStateDeclaration[K]>,
@@ -16,7 +30,14 @@ export const coreFields: [
   ...Field<'params'>,
   ...Field<'dynamic'>,
   ...Field<'reloadOnSearch'>,
-] = [true, true, true];
+  Equal<RawParams, CoreRawParams>,
+] = [true, true, true, true];
+
+// The hook types default their transition to the runtime's, so a bare annotation types `trans`.
+export const bareHooks: [TransitionHookFn, TransitionStateHookFn] = [
+  (trans) => trans.to().name !== 'blocked',
+  (trans, state) => trans.to().name === state.name,
+];
 
 const router = new UIRouter();
 

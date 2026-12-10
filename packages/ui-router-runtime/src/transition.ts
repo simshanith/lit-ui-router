@@ -46,8 +46,8 @@ export interface TransitionRunOptions extends Omit<
 
 /** A state hook's criteria object, as `Transition.is` takes it. */
 export interface TransitionCompare {
-  to?: HookMatchCriterion<Transition>;
-  from?: HookMatchCriterion<Transition>;
+  to?: HookMatchCriterion;
+  from?: HookMatchCriterion;
 }
 
 const MAX_REDIRECTS = 20;
@@ -70,7 +70,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
   readonly #targetState: TargetState;
   readonly #options: TransitionRunOptions;
   readonly #treeChanges: TreeChanges;
-  #error: unknown;
+  #error: Rejection | undefined;
 
   /** Throws for an invalid target, and rethrows an `onCreate` hook's throw. */
   constructor(fromPath: Path, targetState: TargetState, router: UIRouter) {
@@ -292,7 +292,8 @@ export class Transition extends TransitionHookRegistry<Transition> {
       TransitionHook.runAllHooks(buildHooksForPhase(this, SUCCESS));
     };
 
-    const transitionError = (reason: unknown) => {
+    // As core's: invokeHooks normalizes every hook failure to a Rejection.
+    const transitionError = (reason: Rejection) => {
       this.success = false;
       this.#deferred.reject(reason);
       this.#error = reason;
@@ -338,7 +339,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
   }
 
   /** Why the transition is invalid or failed, else undefined. */
-  error(): unknown {
+  error(): Rejection | undefined {
     const state = this.$to();
 
     if (state.self.abstract)

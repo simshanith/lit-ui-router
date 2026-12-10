@@ -46,11 +46,11 @@ export interface StateDeclaration {
     | ((transition: Transition) => RedirectToResult)
     | ((transition: Transition) => Promise<RedirectToResult>);
   /** Runs as a transition enters this state. */
-  onEnter?: TransitionStateHookFn<Transition>;
+  onEnter?: TransitionStateHookFn;
   /** Runs as a transition exits this state. */
-  onExit?: TransitionStateHookFn<Transition>;
+  onExit?: TransitionStateHookFn;
   /** Runs when a transition keeps this state active. */
-  onRetain?: TransitionStateHookFn<Transition>;
+  onRetain?: TransitionStateHookFn;
 }
 
 /** A state name, its declaration, or its registered state. */
@@ -101,10 +101,14 @@ export class StateObject {
    * Core's `parameters()`: the state's own params, after its ancestors'
    * unless `inherit` is false; with `matchingKeys`, only the ids it owns.
    */
-  parameters(opts: { inherit?: boolean; matchingKeys?: object } = {}): Param[] {
-    const { matchingKeys } = opts;
+  parameters(
+    opts: { inherit?: boolean; matchingKeys?: object | null } = {},
+  ): Param[] {
+    // As core's defaults(): an own `inherit: undefined` key overrides the default.
+    const { inherit, matchingKeys } = { inherit: true, ...opts };
+    const inherited = inherit && this.parent ? this.parent.parameters() : [];
 
-    return parametersOf(this, opts).filter(
+    return [...inherited, ...parametersOf(this, { inherit: false })].filter(
       ({ id }) => !matchingKeys || Object.hasOwn(matchingKeys, id),
     );
   }

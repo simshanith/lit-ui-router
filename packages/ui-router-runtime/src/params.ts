@@ -292,8 +292,6 @@ const configParam = (
   };
 };
 
-const owned = new WeakMap<StateObject, readonly Param[]>();
-
 const ownLevels = new WeakMap<StateObject, UrlLevel>();
 
 const ownParams = (
@@ -349,12 +347,11 @@ export const buildParams = (
 ): void => {
   const params = ownParams(state, factory);
 
-  owned.set(state, params);
   state.params = Object.fromEntries(params.map((param) => [param.id, param]));
 };
 
 /**
- * Core's `StateObject.parameters()`: the state's own params, after its
+ * The state's own params in core's `values(state.params)` order, after its
  * ancestors' when `inherit` (the default) is set. A router's registry
  * builds them as each state registers; a bare state tree has none.
  */
@@ -362,8 +359,8 @@ export const parametersOf = (
   state: StateObject,
   { inherit = true }: { inherit?: boolean } = {},
 ): readonly Param[] => {
-  // A bare state tree, with no router to build params, has none.
-  const own = owned.get(state) ?? [];
+  // Object.values orders integer-like ids first, as core's values() does.
+  const own = Object.values(state.params);
 
   if (!inherit || !state.parent) return own;
 

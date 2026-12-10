@@ -14,9 +14,10 @@ import type {
   StateRegistry,
 } from './state-tree.ts';
 
-/** Param values by name, as a caller passes them. */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- core's RawParams holds untyped (`any`) values
-export type RawParams = Partial<Record<string, unknown>>;
+import type { RawParams } from '@repo/router-url/url-matcher';
+
+// The url matcher's RawParams: core's shape, `any` values, so every entry names one type.
+export type { RawParams };
 
 /** Core's `TransitionOptions`; the transition fields stay opaque until R2b. */
 export interface TransitionOptions {

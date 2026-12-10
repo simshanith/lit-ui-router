@@ -27,7 +27,7 @@ const searchValues = (query: string): RawParams => {
     const cut = pair.indexOf('=');
     const key = cut === -1 ? pair : pair.slice(0, cut);
     const value = cut === -1 ? '' : pair.slice(cut + 1);
-    const prior = Object.hasOwn(values, key) ? values[key] : undefined;
+    const prior: unknown = Object.hasOwn(values, key) ? values[key] : undefined;
 
     // defineProperty, so a `__proto__` key stays a key.
     Object.defineProperty(values, key, {

@@ -14,6 +14,7 @@ import { isPromise, silentRejection } from './promise.ts';
 import { Rejection } from './rejection.ts';
 import type { StateDeclaration, StateObject } from './state-tree.ts';
 import type { TargetState } from './target-state.ts';
+import type { Transition } from './transition.ts';
 
 /** Core's `TransitionHookPhase` enum: names to numbers and numbers back to names. */
 export const TransitionHookPhase = {
@@ -200,15 +201,15 @@ export const getEvents = (phase?: number): TransitionEventType[] =>
 export const getPathTypes = (): Readonly<Record<PathTypeName, PathType>> =>
   PATH_TYPES;
 
-export type TransitionHookFn<T = unknown> = (transition: T) => HookResult;
+export type TransitionHookFn<T = Transition> = (transition: T) => HookResult;
 
-export type TransitionStateHookFn<T = unknown> = (
+export type TransitionStateHookFn<T = Transition> = (
   transition: T,
   state: StateDeclaration,
 ) => HookResult;
 
 /** Called with the registered state, as core's, and the transition. */
-export type HookCriterionFn<T = unknown> = (
+export type HookCriterionFn<T = Transition> = (
   state: StateObject,
   transition: T,
 ) => boolean;
@@ -217,13 +218,13 @@ export type HookCriterionFn<T = unknown> = (
  * `true` matches any path, empty ones included; a glob or list of globs
  * matches by state name; a function by its truthy result.
  */
-export type HookMatchCriterion<T = unknown> =
+export type HookMatchCriterion<T = Transition> =
   | string
   | readonly string[]
   | boolean
   | HookCriterionFn<T>;
 
-export type HookMatchCriteria<T = unknown> = Partial<
+export type HookMatchCriteria<T = Transition> = Partial<
   Record<PathTypeName, HookMatchCriterion<T>>
 >;
 

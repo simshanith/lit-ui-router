@@ -459,6 +459,8 @@ describe("differential: StateObject's params vs @uirouter/core", () => {
     { name: 'a.b', url: '/b/:sub', params: { extra: { value: 'x' } } },
     { name: 'a.b.c', params: { own: null } },
     { name: 'a.abs', url: '^/abs/:x' },
+    // Integer-like ids: core lists own params in values(params) order.
+    { name: 'a.num', url: '/n/:b/:1/:0?z&2', params: { 9: 'x', c: 'y' } },
   ];
 
   const ids = (params: readonly { id: string }[]) => params.map(({ id }) => id);
@@ -472,7 +474,7 @@ describe("differential: StateObject's params vs @uirouter/core", () => {
     core.stateRegistry.register({ ...state });
   }
 
-  for (const name of ['', 'a', 'a.b', 'a.b.c', 'a.abs'])
+  for (const name of ['', 'a', 'a.b', 'a.b.c', 'a.abs', 'a.num'])
     it(`agrees for '${name || 'root'}'`, () => {
       const ours = runtime.stateRegistry.get(name)!.$$state!();
       const theirs = core.stateRegistry.get(name).$$state!();
@@ -483,6 +485,14 @@ describe("differential: StateObject's params vs @uirouter/core", () => {
         ids(theirs.parameters({ inherit: false })),
       );
       assert.deepEqual(Object.keys(ours.params), Object.keys(theirs.params));
+      assert.deepEqual(
+        ids(ours.parameters({ inherit: undefined })),
+        ids(theirs.parameters({ inherit: undefined })),
+      );
+      assert.deepEqual(
+        ids(ours.parameters({ matchingKeys: null })),
+        ids(theirs.parameters({ matchingKeys: null })),
+      );
       assert.deepEqual(
         ids(ours.parameters({ matchingKeys: { id: 1, own: 1, none: 1 } })),
         ids(theirs.parameters({ matchingKeys: { id: 1, own: 1, none: 1 } })),
