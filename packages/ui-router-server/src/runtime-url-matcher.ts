@@ -19,8 +19,11 @@ import {
   paramValidates,
   resolveCompilerConfig,
   urlMatcherFactory,
-} from './url-matcher.ts';
-import type { CompiledMatcher, CompiledParam } from './url-matcher.ts';
+} from '@repo/router-url/url-matcher';
+import type {
+  CompiledMatcher,
+  CompiledParam,
+} from '@repo/router-url/url-matcher';
 
 const identity = (value: unknown) => value;
 

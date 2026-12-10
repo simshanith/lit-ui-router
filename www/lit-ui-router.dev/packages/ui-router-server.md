@@ -141,7 +141,7 @@ Picking one:
 
 - **`/url-matcher`** — you already have server code and one question: does this
   path match, with which params. `urlMatcherFactory().compile(pattern)`,
-  then [`exec`](https://github.com/simshanith/lit-ui-router/blob/main/packages/ui-router-server/src/url-matcher.ts),
+  then [`exec`](https://github.com/simshanith/lit-ui-router/blob/main/packages/shared/router-url/src/url-matcher.ts),
   `format`, and `compare`.
 - **`/redirects`** — pattern matching plus declarative redirect evaluation
   over a route table (`compileRoutes`, `matchRoute`, `compileRedirects`,

@@ -489,6 +489,7 @@
     {
       "files": [
         "packages/ui-router-server/src/**/*.ts",
+        "packages/shared/router-url/src/*.ts",
         "apps/sample-app-routes/src/**/*.ts"
       ],
       "rules": {
@@ -609,6 +610,34 @@
                   "@uirouter/core/**"
                 ],
                 "message": "ui-router-server and its adapters bundle into one file without @uirouter/core; import from src/server-router.ts. The simulate tier enters through the caller's loader of ui-router-server/strategies/simulate."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Declarations that inline this source never name @uirouter/core, type imports and import() type queries included.
+      "files": ["packages/shared/router-url/src/*.ts"],
+      "rules": {
+        // no-restricted-imports can't see import() type queries; this bans them outright.
+        "typescript/consistent-type-imports": [
+          "error",
+          { "disallowTypeAnnotations": true }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@uirouter/core",
+                "message": "core-free, types included: this source ships in declarations that never name @uirouter/core. Restate the member locally and pin it to core in a type test."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@uirouter/core/**"],
+                "message": "core-free, types included: this source ships in declarations that never name @uirouter/core. Restate the member locally and pin it to core in a type test."
               }
             ]
           }

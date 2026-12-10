@@ -21,8 +21,8 @@ import {
   getSquashPolicy,
   paramValidates,
   paramValue,
-} from './url-matcher.ts';
-import type { CompiledParam, ParamType } from './url-matcher.ts';
+} from '@repo/router-url/url-matcher';
+import type { CompiledParam, ParamType } from '@repo/router-url/url-matcher';
 
 /** Where a param is declared: core's `DefType`. */
 export type ParamLocation = 'path' | 'search' | 'config';

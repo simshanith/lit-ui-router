@@ -12,6 +12,9 @@ split between them. `check:shared-source`
 rejects any top-level statement that could hold state or run a side effect.
 Module-local ambient `declare` bindings pass, since they emit nothing; that
 is how a module types a global such as `process` without `@types/node`.
+A statement that holds no shared state, such as a read-only table or a cache
+keyed by identity, passes behind a `// shared-source-allow -- <reason>` line
+comment, and the check fails a waiver on a statement that needs none.
 
 ## How it ships
 

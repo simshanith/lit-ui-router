@@ -618,4 +618,4 @@ and [`dehydrate`](https://lit-ui-router.dev/reference/ui-router-server/ssr/funct
 
 ## Attribution
 
-URL-matching logic (`src/url-matcher.ts`) is derived from [@uirouter/core](https://github.com/ui-router/core) (MIT) — see [LICENSE](./LICENSE).
+URL-matching logic (`packages/shared/router-url/src/url-matcher.ts`, inlined as `dist/shared/url-matcher.js`) is derived from [@uirouter/core](https://github.com/ui-router/core) (MIT) — see [LICENSE](./LICENSE).
