@@ -238,6 +238,7 @@
         "ui-router-navigation-location-plugin#build:types",
         "ui-router-otel#build:types",
         "ui-router-registry#build:types",
+        "ui-router-runtime#build:types",
         "ui-router-server#build:types",
         "ui-router-signals#build:types"
       ],
@@ -275,6 +276,7 @@
         "ui-router-navigation-location-plugin#build:types",
         "ui-router-otel#build:types",
         "ui-router-registry#build:types",
+        "ui-router-runtime#build:types",
         "ui-router-server#build:types",
         "ui-router-signals#build:types"
       ],
@@ -309,6 +311,7 @@
         "ui-router-navigation-location-plugin#build:types",
         "ui-router-otel#build:types",
         "ui-router-registry#build:types",
+        "ui-router-runtime#build:types",
         "ui-router-server#build:types",
         "ui-router-signals#build:types"
       ],

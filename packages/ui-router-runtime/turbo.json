@@ -1,0 +1,34 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // the bundle-size spec reads this package's own dist
+    "test": {
+      "dependsOn": ["transit", "build:js"],
+      "inputs": ["$TURBO_DEFAULT$"]
+    },
+    // root task keys inputs on vitest configs; this suite is node --test
+    "test:coverage": {
+      "dependsOn": ["transit", "build:js"],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": ["coverage/**"]
+    },
+    // restates the root umbrella's list, plus this package's test graph
+    "typecheck": {
+      "dependsOn": [
+        "typecheck:tsc",
+        "//#typecheck:root",
+        "typecheck:src",
+        "typecheck:lit2",
+        "typecheck:mobx6",
+        "typecheck:effect3",
+        "typecheck:vite7",
+        "typecheck:tests"
+      ]
+    },
+    "typecheck:tests": {
+      "dependsOn": ["^build:types"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
+    }
+  }
+}

@@ -58,6 +58,10 @@ component_management:
       name: ui-router-mobx
       paths:
         - packages/ui-router-mobx/src/**
+    - component_id: ui-router-runtime
+      name: ui-router-runtime
+      paths:
+        - packages/ui-router-runtime/src/**
     - component_id: ui-router-server
       name: ui-router-server
       paths:

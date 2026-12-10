@@ -28,8 +28,9 @@ published; the open-wc MIT text is the one reproduced in
 `packages/shared/router-url/src/url-matcher.ts` derives its `UrlMatcher`,
 `Param`, and `ParamTypes` logic from
 [@uirouter/core](https://github.com/ui-router/core), MIT, Copyright (c)
-2013-2015 The AngularUI Team, Karsten Sperling. ui-router-server inlines it
-into its tarball; full text in
+2013-2015 The AngularUI Team, Karsten Sperling. ui-router-server and
+ui-router-runtime inline it into their tarballs; full text in each package's
+`LICENSE`, such as
 [`packages/ui-router-server/LICENSE`](./packages/ui-router-server/LICENSE).
 
 ### libnpmdiff (npm)
