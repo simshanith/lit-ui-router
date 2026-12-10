@@ -120,7 +120,11 @@ export function bindStates<const T extends readonly TableRow[]>(
     );
 
     // The table's data (requiresAuth, read on the server too) merges under the binding's.
-    const data = { ...('data' in row ? row.data : undefined), ...rest.data };
+    const data = {
+      ...('data' in row ? row.data : undefined),
+      // SAFETY: StateDeclaration.data is `any`; the bindings set it only as an object
+      ...(rest.data as object | undefined),
+    };
 
     const declaration = {
       ...row,
