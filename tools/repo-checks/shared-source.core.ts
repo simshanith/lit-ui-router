@@ -27,12 +27,20 @@ const isStatelessRegExp = (node: ts.Expression): boolean =>
   ts.isRegularExpressionLiteral(node) &&
   !/[gy]/.test(node.text.slice(node.text.lastIndexOf('/') + 1));
 
+// Symbol.for('literal') returns the registry's one symbol, the same in every copy.
+const isRegistrySymbol = (node: ts.Expression): boolean =>
+  ts.isCallExpression(node) &&
+  node.expression.getText() === 'Symbol.for' &&
+  node.arguments.length === 1 &&
+  ts.isStringLiteralLike(node.arguments[0]);
+
 const isStatelessInitializer = (node: ts.Expression | undefined): boolean =>
   node !== undefined &&
   (ts.isArrowFunction(node) ||
     ts.isFunctionExpression(node) ||
     isLiteral(node) ||
-    isStatelessRegExp(node));
+    isStatelessRegExp(node) ||
+    isRegistrySymbol(node));
 
 /** A waiver for one statement, as a leading line comment that gives its reason. */
 export const WAIVER = /^\/\/ shared-source-allow -- \S/;
@@ -77,8 +85,8 @@ function isStatelessStatement(statement: ts.Statement): boolean {
 /**
  * Top-level statements that could hold module state or run a side effect:
  * anything but imports, re-exports, types, functions, ambient `declare`
- * bindings, and `const` bindings of functions, primitive literals or regexps
- * without the g or y flag. A statement a waiver comment precedes passes, and
+ * bindings, and `const` bindings of functions, primitive literals, regexps
+ * without the g or y flag, or `Symbol.for` of a string literal. A statement a waiver comment precedes passes, and
  * a waiver on a statement that needs none is reported.
  */
 export function statefulStatements(file: string, source: string): string[] {

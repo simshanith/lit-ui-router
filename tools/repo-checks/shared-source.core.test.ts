@@ -15,6 +15,7 @@ describe('statefulStatements', () => {
       "export const NAME = 'x', LIMIT = -1, ON = true;",
       'declare const process: { env: Record<string, string> };',
       'const slug = /^[a-z-]+$/i;',
+      "const KEY = Symbol.for('pkg/key');",
       '// shared-source-allow -- a cache keyed by identity: a split copy only misses',
       'const memo = new WeakMap();',
     ].join('\n');
@@ -35,11 +36,13 @@ describe('statefulStatements', () => {
       'const g = /x/g;',
       '// shared-source-allow',
       'const h = new Map();',
+      'const i = Symbol();',
+      'const j = Symbol.for(name);',
     ].join('\n');
 
     assert.deepEqual(
       statefulStatements('bad.ts', source).map((line) => line.split(':')[1]),
-      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '11'],
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9', '11', '12', '13'],
     );
   });
 
