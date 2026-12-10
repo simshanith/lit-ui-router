@@ -145,9 +145,10 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
    * the root and mode, without the app's plugins, and its dependencies load
    * from node.
    *
-   * `vite preview` then serves each page the build wrote, and `404.html` for
-   * a path the `otherwise` rule sends to a 404 state, while redirects and
-   * plain 404s still answer through the middleware. A
+   * `vite preview` then serves each page the build wrote, `404.html` for
+   * a path the `otherwise` rule sends to a 404 state, and the shell for any
+   * other status'd shell, while redirects and plain 404s still answer
+   * through the middleware. A
    * {@link ConnectAdapterOptions.serveShell | serveShell} passed here
    * replaces that.
    *
@@ -284,10 +285,19 @@ const previewShell =
     const url = stripBase(base, req.url ?? '/') ?? '/';
     const pathname = url.replace(/[?#].*$/, '');
 
+    // A status'd shell other than a 404, such as a malformed url's 400, has no page of its own.
     const file =
       verdict.status === undefined
         ? fileFor(subpathIn(mount, pathname))
-        : NOT_FOUND_FILE;
+        : verdict.status === 404
+          ? NOT_FOUND_FILE
+          : undefined;
+
+    if (file === undefined) {
+      req.url = withBase(base, shellPath(mount));
+
+      return next();
+    }
 
     const resolved = config();
 

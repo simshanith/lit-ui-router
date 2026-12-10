@@ -452,9 +452,9 @@ export function delegateContext<
  *   asset Response wrapped with a `Link: <path>; rel="canonical"` header: the
  *   request's own path with the base on and the query dropped (each route
  *   path is its own page, prerendered or not).
- * - `shell` with status (the otherwise projection) -> validators stripped, the
- *   asset Response's status relabeled to the verdict's, no canonical Link (a
- *   404 is not a page to index).
+ * - `shell` with status (the otherwise projection's 404, a malformed url's
+ *   400) -> validators stripped, the asset Response's status relabeled to the
+ *   verdict's, no canonical Link (an error page is not a page to index).
  * - `notFound` with a mount -> {@link FetchAdapterOptions.serveNotFound | serveNotFound} (honest 404).
  * - `delegate`, for any request -> the handler {@link FetchAdapterOptions.delegates | delegates} maps its key to,
  *   called with the original request and the handler's own extra arguments
@@ -578,7 +578,7 @@ export function createFetchHandler<
       const asset = await serveShell(verdict.mount, shellRequest);
       const headers = new Headers(asset.headers);
 
-      // No canonical Link on a status'd shell: a 404 is not a page to index.
+      // No canonical Link on a status'd shell: an error page is not a page to index.
       if (verdict.status === undefined)
         headers.append('Link', canonicalLink(base, url));
 

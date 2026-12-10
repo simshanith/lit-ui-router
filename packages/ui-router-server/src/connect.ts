@@ -232,9 +232,10 @@ const unservedResponse = (state: string): Error =>
  * - `shell` → `Link: <path>; rel="canonical"`, the request's own path with
  *   the base on and the query dropped (each route path is its own page,
  *   prerendered or not), then {@link ConnectAdapterOptions.serveShell | serveShell}.
- * - `shell` with status (the otherwise projection) → validators stripped,
- *   downstream status relabeled, no canonical Link (a 404 is not a page to
- *   index), then {@link ConnectAdapterOptions.serveShell | serveShell}.
+ * - `shell` with status (the otherwise projection's 404, a malformed url's
+ *   400) → validators stripped, downstream status relabeled, no canonical
+ *   Link (an error page is not a page to index), then
+ *   {@link ConnectAdapterOptions.serveShell | serveShell}.
  * - `notFound` with a mount → {@link ConnectAdapterOptions.serveNotFound | serveNotFound} (honest 404).
  * - `notFound` without a mount, or a non-navigation request → `next()`.
  * - `delegate` → `next()` with {@link ConnectAdapterOptions.delegates | `delegates: 'next'`}; mount the

@@ -322,6 +322,21 @@ describe('the /releases verdicts', () => {
     assert.equal(response?.body, null);
   });
 
+  for (const url of [
+    '/releases/lit-ui-router%/',
+    '/releases/lit-ui-router/?prereleases=100%',
+    '/releases/lit-ui-router/diff?from=100%',
+  ])
+    it(`answers ${url}, which its route cannot decode, with the not-found page at 400`, async () => {
+      const response = await serve(url);
+
+      assert.equal(response?.status, 400);
+      getByRole(parseHtml((await response?.text()) ?? '').body, 'heading', {
+        level: 1,
+        name: 'Not found',
+      });
+    });
+
   it('answers 503 while the ledger cannot be read', async () => {
     const response = await serve('/releases/lit-ui-router/', {}, DOWN);
 

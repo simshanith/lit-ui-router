@@ -21,6 +21,7 @@ import {
 } from './base-path.ts';
 import { warnStrictSlash, warnUnclaimed } from './dev-warn.ts';
 import { createServerRouter } from './index.ts';
+import { malformedUrlError } from './malformed-url.ts';
 import type {
   MountConfig,
   ServerRouter,
@@ -33,6 +34,8 @@ import { mountPolicyOf, slashOf } from './trailing-slash.ts';
 import type { TrailingSlash } from './trailing-slash.ts';
 
 export { withBase } from './base-path.ts';
+
+export { isMalformedUrlError } from './malformed-url.ts';
 
 export { redirectPage, redirectPages } from './redirect-pages.ts';
 
@@ -495,7 +498,7 @@ const resolverOf = (
  * @throws an `Error` when a mount of a resolver that declares no `base` already carries `base`
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when a path resolves to a verdict kind this package doesn't know
- * @throws an `Error` when a path holds a malformed percent-escape its route cannot decode
+ * @throws an `Error` named `MalformedUrlError`, its message naming the listed path, when a path holds a malformed percent-escape its route cannot decode; its `cause` is the `URIError`
  * @throws an `Error` when the 404 document's render answers a redirect
  * @throws an `Error` when a path matches a response state and no `respond` is supplied, or its answer is neither a 2xx nor a 3xx with a `Location`
  *
@@ -739,24 +742,18 @@ export async function prerender(
     return {};
   };
 
-  const undecodable = (listed: string, cause: URIError): Error =>
-    new Error(
-      `prerender: '${listed}' holds a malformed percent-escape, which its route cannot decode`,
-      { cause },
-    );
-
-  // A request for such a path gets the shell; a build that lists one names it instead.
+  // A request for such a path gets the mount's malformedUrl verdict; a build that lists one names it instead.
   const resolve = async (path: string, listed: string): Promise<Verdict> => {
     const cause = registeredDelegates(resolver)?.undecodable(path);
 
-    if (cause) throw undecodable(listed, cause);
+    if (cause) throw malformedUrlError('prerender', listed, cause);
 
     try {
       return await resolver.resolve(path);
     } catch (error) {
       if (!(error instanceof URIError)) throw error;
 
-      throw undecodable(listed, error);
+      throw malformedUrlError('prerender', listed, error);
     }
   };
 

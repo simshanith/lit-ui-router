@@ -3,10 +3,12 @@
 import type { RawParams, StateRule } from '@uirouter/core';
 
 import { createHeadlessRouter } from './headless.ts';
+import { decodeUrl } from './malformed-url.ts';
 import type { RedirectStatusCode, UrlPatternCompiler } from './redirects.ts';
 import { createRouterPool } from './router-pool.ts';
 import type { PooledRouter, RouterPool } from './router-pool.ts';
 import {
+  malformedUrlVerdict,
   markedVerdict,
   notFoundVerdict,
   otherwiseVerdict,
@@ -138,7 +140,11 @@ const replayVerdict = async (
   subpath: string,
 ): Promise<Verdict | null> => {
   const { router } = pooled;
-  const decided = matchedVerdict(router, mount, subpath);
+  // Url matching never moves the router, so a url it cannot decode leaves it fit to pool.
+  const matched = decodeUrl(() => matchedVerdict(router, mount, subpath));
+
+  if ('malformed' in matched) return malformedUrlVerdict(mount);
+  const decided = matched.value;
 
   if (decided?.kind === 'response' || decided?.kind === 'delegate')
     return respelledVerdict(mount, subpath, decided.state) ?? decided;
@@ -204,7 +210,7 @@ const simulateMarked = (
       ? verdict
       : null;
   } catch {
-    // The navigation path degrades the same throw to the shell.
+    // The navigation path answers the same throw: a URIError with the malformedUrl verdict, any other with the shell.
     return null;
   }
 };

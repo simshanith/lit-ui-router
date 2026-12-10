@@ -48,7 +48,14 @@ export interface RouteTableConfig
  */
 export type RedirectStatusCode = 301 | 302 | 303 | 307 | 308;
 
-const REDIRECT_STATUS_CODES: readonly number[] = [301, 302, 303, 307, 308];
+/**
+ * The {@link RedirectStatusCode}s, for a construction check.
+ *
+ * @internal
+ */
+export const REDIRECT_STATUS_CODES: readonly number[] = [
+  301, 302, 303, 307, 308,
+];
 
 /** A state's contribution to the url-addressable route set. */
 export interface RouteDeclaration {
@@ -529,10 +536,26 @@ export interface RouteMatch {
   params: RawParams;
 }
 
+const execOrMalformed = (
+  route: CompiledRoute,
+  pathname: string,
+): RawParams | URIError | null => {
+  try {
+    return execRoute(route, pathname);
+  } catch (error) {
+    if (error instanceof URIError) return error;
+
+    throw error;
+  }
+};
+
 /**
  * Returns which route's pattern the pathname matched, with the extracted
  * params. The most specific match wins ({@link url-matcher!compare | compare}); ties go to
- * declaration order.
+ * declaration order. A route whose pattern matches but whose params can't be
+ * percent-decoded throws its `URIError` when it ranks with or above the
+ * winning match, as core throws for any rule it checks up to the winner's
+ * sort group.
  */
 export function matchRoute(
   routes: CompiledRoute[],
@@ -540,11 +563,22 @@ export function matchRoute(
 ): RouteMatch | null {
   let best: RouteMatch | null = null;
   let bestRoute: CompiledRoute | null = null;
+  let malformed: { route: CompiledRoute; error: URIError } | null = null;
 
   for (const route of routes) {
-    const params = execRoute(route, pathname);
+    const params = execOrMalformed(route, pathname);
 
     if (params === null) continue;
+
+    if (params instanceof URIError) {
+      if (
+        malformed === null ||
+        compareParts(route.matcher, malformed.route.matcher) < 0
+      )
+        malformed = { route, error: params };
+
+      continue;
+    }
 
     // Strict < keeps the earlier declaration on ties.
     if (
@@ -555,6 +589,13 @@ export function matchRoute(
       bestRoute = route;
     }
   }
+
+  if (
+    malformed !== null &&
+    (bestRoute === null ||
+      compareParts(malformed.route.matcher, bestRoute.matcher) <= 0)
+  )
+    throw malformed.error;
 
   return best;
 }

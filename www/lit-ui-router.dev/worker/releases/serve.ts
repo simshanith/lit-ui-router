@@ -2,7 +2,12 @@
 import { Rejection } from '@uirouter/core';
 import { UIRouterLit } from 'lit-ui-router/pure';
 import 'lit-ui-router-ssr/register';
-import { prerender, responder, settle } from 'lit-ui-router-ssr';
+import {
+  isMalformedUrlError,
+  prerender,
+  responder,
+  settle,
+} from 'lit-ui-router-ssr';
 import { createServerRouter, mergeSearch } from 'ui-router-server';
 import type { ServerRouter, Verdict } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
@@ -160,6 +165,7 @@ const render = async (
   let html = '';
   // serveReleases already holds the verdict, so the loop resolves nothing again.
   const decided: ServerRouter = { resolve: () => Promise.resolve(verdict) };
+  let malformed = false;
 
   await prerender({
     resolver: decided,
@@ -190,7 +196,10 @@ const render = async (
           return '';
         }
       } catch (error) {
-        if (!(error instanceof Error && isNotInLedger(error))) {
+        // A path or declared search param its route cannot decode: the not-found view, at 400.
+        malformed = isMalformedUrlError(error);
+
+        if (!malformed && !(error instanceof Error && isNotInLedger(error))) {
           page = { status: 503, head: UNAVAILABLE };
 
           return unavailableView();
@@ -200,8 +209,9 @@ const render = async (
       }
 
       page = {
-        status:
-          router.globals.current.name === 'notFound'
+        status: malformed
+          ? 400
+          : router.globals.current.name === 'notFound'
             ? 404
             : (verdict.status ?? 200),
         head: headOf(router),

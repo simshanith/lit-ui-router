@@ -66,6 +66,26 @@ describe('serverRouterHono', () => {
     assert.equal(await bodyText(res), 'shell:/app');
   });
 
+  it('serves the shell at 400 for a url its route cannot decode', async () => {
+    const app = new Hono();
+    app.use(
+      '*',
+      serverRouterHono(
+        createServerRouter({
+          mounts: { '/app': { routes: [{ name: 'contact', url: '/c/:id' }] } },
+        }),
+        {
+          serveShell: (_mount, request) =>
+            new Response(`shell:${new URL(request.url).pathname}`),
+        },
+      ),
+    );
+
+    const res = await navigate(app, '/app/c/100%');
+    assert.equal(res.status, 400);
+    assert.equal(await bodyText(res), 'shell:/app');
+  });
+
   it('answers a mount-owned miss with an honest 404', async () => {
     const app = appWith({ kind: 'notFound', mount: '/app' });
     const res = await navigate(app, '/app/nope');

@@ -11,7 +11,12 @@ import {
 } from '@uirouter/core';
 
 import { installServerLocation } from '../src/location.ts';
-import { redirectedTo, resetRouter, settle } from '../src/ssr.ts';
+import {
+  isMalformedUrlError,
+  redirectedTo,
+  resetRouter,
+  settle,
+} from '../src/ssr.ts';
 
 const later = <T>(value: T, ms = 5): Promise<T> =>
   new Promise((resolve) => {
@@ -147,6 +152,71 @@ const hookCount = (router: UIRouter): number =>
   router.transitionService.getHooks('onBefore').length +
   router.transitionService.getHooks('onSuccess').length +
   router.transitionService.getHooks('onError').length;
+
+describe('settle on a url its route cannot decode', () => {
+  for (const otherwise of [false, true])
+    it(`rejects with an error naming the url, otherwise ${otherwise}`, async () => {
+      const router = makeRouter(otherwise);
+
+      for (const path of ['/sheet/100%', '/sheet/%E0%A4%A', '/find?q=100%'])
+        await assert.rejects(settle(router, path), (error: Error) => {
+          assert.equal(
+            error.message,
+            `settle: '${path}' holds a malformed percent-escape, which its route cannot decode`,
+          );
+          assert.equal(error.name, 'MalformedUrlError');
+          assert.ok(error.cause instanceof URIError);
+          assert.ok(isMalformedUrlError(error));
+
+          return true;
+        });
+    });
+
+  it('decodes no undeclared search param', async () => {
+    const transition = await settle(makeRouter(), '/sheet/7B?utm=100%');
+    assert.equal(transition.params().num, '7B');
+  });
+
+  it('reports a url rule’s own URIError as the rule’s throw', async () => {
+    const router = makeRouter();
+    const thrown = new URIError('rule');
+    router.urlService.rules.when('/throws', () => {
+      throw thrown;
+    });
+    await assert.rejects(settle(router, '/throws'), (error: Error) => {
+      assert.equal(error.message, 'settle: syncing /throws threw');
+      assert.equal(error.cause, thrown);
+      assert.equal(isMalformedUrlError(error), false);
+
+      return true;
+    });
+  });
+});
+
+describe('isMalformedUrlError', () => {
+  it('holds for an Error named MalformedUrlError, wherever it was built', () => {
+    const elsewhere = Object.assign(new Error('x', { cause: new URIError() }), {
+      name: 'MalformedUrlError',
+    });
+
+    assert.ok(isMalformedUrlError(elsewhere));
+  });
+
+  for (const [label, value] of [
+    ['a bare URIError', new URIError('URI malformed')],
+    ['an Error of another name', new Error('settle: syncing / threw')],
+    ['a plain object with the name', { name: 'MalformedUrlError' }],
+    [
+      'an Error of the name without a URIError cause',
+      Object.assign(new Error('x'), { name: 'MalformedUrlError' }),
+    ],
+    ['a string', 'MalformedUrlError'],
+    ['undefined', undefined],
+  ] as const)
+    it(`fails for ${label}`, () => {
+      assert.equal(isMalformedUrlError(value), false);
+    });
+});
 
 describe('settle', () => {
   it('lands after an async resolve, its value readable at once', async () => {

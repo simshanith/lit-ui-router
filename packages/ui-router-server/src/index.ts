@@ -41,6 +41,7 @@ export { diagnoseMounts, mergeSearch } from './server-router.ts';
 export type {
   DeclaredTargets,
   ExclusiveMarkers,
+  MalformedUrlVerdict,
   MountConfig,
   MountDiagnostic,
   MountDiagnosticKind,

@@ -407,7 +407,8 @@ type Verdict =
 
 `shell.status` follows a documented precedence: absent means default shell
 handling, conditional 304s included; set — 404 from the `otherwise`
-projection today, 401/403-with-shell for a future auth tier — it wins
+projection, 400 for a url its route cannot decode, 401/403-with-shell for a
+future auth tier — it wins
 outright, with consumer obligations covered
 [below](#shell-at-404-the-otherwise-projection). `redirect.location` is the
 mount-joined target path, and `notFound.mount` distinguishes "a mount owned
@@ -435,7 +436,7 @@ generic adapter can't know. The adapter owns the
 verdict → HTTP mechanics — status mapping, `mergeSearch` on redirect
 `Location`s, stripping validators and relabeling status'd shells, and the
 canonical `Link` header, which names the request's own path (status-less
-shells only — a 404 is not a page to index). The worker supplies the host IO (`serveShell` /
+shells only — a status'd shell is an error page, not a page to index). The worker supplies the host IO (`serveShell` /
 `serveNotFound` over `env.ASSETS`) and the site policy the adapter has no seam
 for: the level-2 exhibit bypasses the adapter entirely (it demonstrates the
 _absence_ of server routing), `shellPath` points the vanilla pushState mounts
@@ -633,6 +634,11 @@ fetch adapter: strip the request's validators (`If-None-Match`,
 relabel — never relabel a bare 304, which has no body (a 404 with a null
 body is malformed) and would let a probe read cache freshness for a path
 that doesn't exist — and emit no canonical `Link`.
+
+A url a route matches but cannot decode, such as `/app/contacts/100%`, gets
+the same treatment at 400: its verdict is `{ kind: 'shell', status: 400 }`
+unless the mount's `malformedUrl` names another
+([malformed urls](/packages/ui-router-server#malformed-urls)).
 
 ## A real router per request
 
