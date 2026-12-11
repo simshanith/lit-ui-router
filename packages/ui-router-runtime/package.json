@@ -1,6 +1,6 @@
 {
   "name": "ui-router-runtime",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A modular, dependency-free UI-Router runtime with @uirouter/core's object model: a headless router, with location and url rules as opt-in plugins",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-runtime",
   "bugs": {
