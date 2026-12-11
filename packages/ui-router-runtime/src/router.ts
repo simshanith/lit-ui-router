@@ -1,7 +1,7 @@
 /**
  * The modular runtime's headless router (#2636): the state tree, globals,
- * transition service, url matcher factory and `StateService`. Location,
- * url sync and url rules arrive through `router.plugin()` from their own
+ * transition service and `StateService`. Location, url compilation, url
+ * sync and url rules arrive through `router.plugin()` from their own
  * modules, so a headless router's bundle holds none of them.
  *
  * @internal
@@ -11,13 +11,7 @@
 
 import { Glob } from './glob.ts';
 import { Queue, UIRouterGlobals } from './globals.ts';
-import {
-  buildParams,
-  isString,
-  Param,
-  parametersOf,
-  stateUrlMatcher,
-} from './params.ts';
+import { buildConfigParams, isString, Param, parametersOf } from './params.ts';
 import { PathNode, paramValues } from './path.ts';
 import type { Path } from './path.ts';
 import { rejectWith, silenceUncaught, when } from './promise.ts';
@@ -32,7 +26,7 @@ import { TargetState } from './target-state.ts';
 import type { RawParams, TransitionOptions } from './target-state.ts';
 import type { Transition, TransitionRunOptions } from './transition.ts';
 import { defaultTransOpts, TransitionService } from './transition-service.ts';
-import { UrlMatcherFactory } from './url-matcher-factory.ts';
+import type { UrlMatcherFactory } from './url-matcher-factory.ts';
 import type {
   LocationConfig,
   LocationServices,
@@ -330,9 +324,9 @@ export class StateService {
   }
 
   /**
-   * The url for the state and params, or null when it has none. Without a
-   * url service it's the formatted path; a location plugin adds its base
-   * and hash prefix.
+   * The url for the state and params, or null when it has none or no url
+   * plugin is installed. With url rules alone it's the formatted path; a
+   * location plugin adds its base and hash prefix.
    */
   href(
     stateOrName: StateOrName,
@@ -549,10 +543,11 @@ interface Disposable {
 }
 
 /**
- * The headless router: core's state tree, globals, transition service, url
- * matcher factory and state service. A location plugin sets
- * `locationService`, `locationConfig` and `urlService`; the url rules
- * plugin adds `urlService.rules`.
+ * The headless router: core's state tree, globals, transition service and
+ * state service. A location or url rules plugin installs
+ * `urlMatcherFactory` (compiling state urls) and `urlService`; a location
+ * plugin also sets `locationService` and `locationConfig`, and the url
+ * rules plugin adds `urlService.rules`.
  */
 export class UIRouter {
   /** A unique id for the router. */
@@ -561,12 +556,13 @@ export class UIRouter {
   _disposed = false;
   /** Router-wide state: the current state, params and transition. */
   readonly globals: UIRouterGlobals = new UIRouterGlobals();
-  /** Compiles state urls. */
-  readonly urlMatcherFactory: UrlMatcherFactory = new UrlMatcherFactory();
+  /** Set by a location or url rules plugin: compiles state urls. */
+  urlMatcherFactory?: UrlMatcherFactory;
+  /** @internal Compiles a state's params (and url once a url plugin installs). */
+  _compileState: (state: StateObject) => void = buildConfigParams;
   /** Registers and looks up states. */
   readonly stateRegistry: StateRegistry = new StateRegistry((state) => {
-    buildParams(state, this.urlMatcherFactory);
-    state.url = stateUrlMatcher(state, this.urlMatcherFactory);
+    this._compileState(state);
   });
 
   /** Registers global transition hooks. */

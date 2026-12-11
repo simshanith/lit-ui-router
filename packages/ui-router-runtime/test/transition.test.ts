@@ -9,6 +9,7 @@ import {
 import type { Param as CoreParam } from '@uirouter/core';
 
 import { Queue } from '../src/globals.ts';
+import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { deepEquals, Param, parametersOf } from '../src/params.ts';
 import { PathNode } from '../src/path.ts';
 import { Rejection, RejectType } from '../src/rejection.ts';
@@ -128,6 +129,7 @@ describe('runtime params', () => {
     const core = new CoreRouter();
     core.plugin(servicesPlugin);
     const runtime = new UIRouter();
+    runtime.plugin(memoryLocationPlugin);
 
     for (const state of STATES) {
       // SAFETY: the declarations are core's shapes; its params type is narrower.
@@ -203,6 +205,7 @@ describe('runtime params', () => {
 
   it('compare values through the static helpers', () => {
     const router = new UIRouter();
+    router.plugin(memoryLocationPlugin);
     router.stateRegistry.register({ ...STATES[0] });
     const params = parametersOf(router.stateRegistry.matcher.find('p')!);
 
@@ -253,6 +256,7 @@ describe('runtime params', () => {
 
   it("encode and decode the types core adds beside url-matcher's", () => {
     const router = new UIRouter();
+    router.plugin(memoryLocationPlugin);
     router.stateRegistry.register({ ...STATES[0] });
     router.stateRegistry.register({ ...STATES[1] });
 

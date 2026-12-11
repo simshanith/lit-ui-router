@@ -204,6 +204,7 @@ for (const bundler of bundlers) {
           'slash-policies.js',
           'trailing-slash.js',
           'url-matcher.js',
+          'compiled-param.js',
           'regexp-slash.js',
         ]),
       );

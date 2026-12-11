@@ -5,6 +5,7 @@
   "description": "Canonical source of the standalone url matcher and the url helpers ui-router-server and ui-router-runtime share, inlined into each consuming package's dist/ by oxc-emit",
   "type": "module",
   "exports": {
+    "./compiled-param": "./src/compiled-param.ts",
     "./state-url": "./src/state-url.ts",
     "./url-matcher": "./src/url-matcher.ts",
     "./url-parts": "./src/url-parts.ts"

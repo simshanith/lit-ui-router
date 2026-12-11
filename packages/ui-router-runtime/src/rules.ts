@@ -224,7 +224,7 @@ export class UrlRuleFactory {
   }
 
   #compile(pattern: string): UrlMatcher {
-    return this.#router.urlMatcherFactory.compile(pattern);
+    return this.#router.urlMatcherFactory!.compile(pattern);
   }
 }
 
@@ -436,8 +436,7 @@ export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
     rules.rule(rule);
   };
 
-  for (const declaration of router.stateRegistry.get())
-    registered(declaration.$$state!());
+  for (const state of router.stateRegistry._states()) registered(state);
 
   // Per state, inline, as core attaches and removes them: a throw later in the batch can't skip one.
   const unsubscribe = router.stateRegistry._onState({

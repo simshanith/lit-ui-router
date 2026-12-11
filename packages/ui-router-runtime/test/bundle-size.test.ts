@@ -16,9 +16,10 @@ const distDir = fileURLToPath(new URL('../dist/', import.meta.url));
 
 const KIB = 1024;
 
-// The modules the headless router bundles: no location, url service or url rules.
+// The modules the headless router bundles: no url compilation, location, url service or url rules.
 const HEADLESS = [
   'index.js',
+  'compiled-param.js',
   'glob.js',
   'globals.js',
   'hook-registry.js',
@@ -32,6 +33,10 @@ const HEADLESS = [
   'transition-hook.js',
   'transition-service.js',
   'transition.js',
+];
+
+const URL_COMPILE = [
+  'url-service.js',
   'url-matcher-factory.js',
   'state-url.js',
   'url-matcher.js',
@@ -40,11 +45,11 @@ const HEADLESS = [
 const MEMORY_LOCATION = [
   'location-memory.js',
   'memory-location.js',
-  'url-service.js',
   'url-parts.js',
+  ...URL_COMPILE,
 ];
 
-const URL_RULES = ['url-rules.js', 'rules.js', 'url-service.js'];
+const URL_RULES = ['url-rules.js', 'rules.js', ...URL_COMPILE];
 
 interface Combination {
   readonly label: string;
@@ -61,7 +66,7 @@ const COMBINATIONS: readonly Combination[] = [
     label: 'headless',
     imports: [['UIRouter', 'index']],
     modules: HEADLESS,
-    ceiling: { min: 39.5, gzip: 14.25 },
+    ceiling: { min: 30.5, gzip: 11.25 },
   },
   {
     label: 'headless + memory location',
@@ -99,7 +104,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['format', 'url-matcher'],
       ['compare', 'url-matcher'],
     ],
-    modules: ['url-matcher.js'],
+    modules: ['url-matcher.js', 'compiled-param.js'],
     ceiling: { min: 9, gzip: 4 },
   },
 ];

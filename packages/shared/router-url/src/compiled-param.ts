@@ -1,0 +1,207 @@
+/**
+ * Compiled parameter helpers shared by `url-matcher` and `ui-router-runtime`'s
+ * headless `Param` (#2636): squash policy, input rewrites, value normalization
+ * and validation, without pulling the pattern compiler, `exec`, `format` or
+ * `compare` into a headless bundle.
+ *
+ * @internal
+ * @module
+ */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are core's untyped (`any`) values; this port keeps them unknown */
+// Derived from @uirouter/core (MIT, Copyright (c) 2013-2015 The AngularUI Team, Karsten Sperling) — UrlMatcher/Param/ParamTypes, https://github.com/ui-router/core
+
+/**
+ * The pieces of a ui-router ParamType that path matching and url formatting
+ * exercise, with core's member signatures. Relaxation vs core: a plain
+ * object suffices (core wants its ParamType class), `pattern` is required,
+ * and `name` is carried here (the class holds it upstream). `encode` and
+ * `equals`, when omitted, fall back to core's ParamType class defaults
+ * (identity encode, loose equality).
+ */
+export interface ParamType {
+  /** The type's name — a built-in (`int`, `bool`, …) or a custom one. */
+  readonly name: string;
+  /** The regexp a url value must match; required here, optional in core. */
+  readonly pattern: RegExp;
+  // Methods, as core's ParamTypeDefinition: bivariant, so a narrower callback is assignable.
+  /** Whether a decoded value belongs to this type. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.is takes `any`
+  is(val: any, key?: string): boolean;
+  /** Turns url text into the param's value. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.decode returns `any`
+  decode(val: string, key?: string): any;
+  /** Whether the encoded value skips url encoding, as core's `raw`. */
+  readonly raw?: boolean;
+  /**
+   * Relaxation vs core: may return null/undefined, which format() renders as an absent value (core's built-ins do the same at runtime).
+   * A `string[]` for a path param formats dash-joined, with each element's dashes escaped and `raw` ignored, as core does.
+   */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.encode takes `any`
+  encode?(val: any, key?: string): string | string[] | null | undefined;
+  /** Relaxation vs core: optional here (core's class always carries one). */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's ParamTypeDefinition.equals takes `any`
+  equals?(a: any, b: any): boolean;
+}
+
+/** An input rewrite applied before typing (absent/empty/squash handling). */
+export interface Replace {
+  /** The raw input value to rewrite. */
+  from: unknown;
+  /** What it becomes (`undefined` triggers the param's default). */
+  to: unknown;
+}
+
+/** A compiled parameter: inert data for one placeholder of a pattern. */
+export interface CompiledParam {
+  /** The placeholder's name, as written in the pattern. */
+  readonly id: string;
+  /** The {@link ParamType} that decodes, encodes and validates its values. */
+  readonly type: ParamType;
+  /** Whether format writes the value unencoded: the declaration's `raw`, else the type's (core's Param.raw); absent reads the type's. */
+  readonly raw?: boolean;
+  /** Whether the placeholder came from the pattern's search part (`?flag`). */
+  readonly isSearch: boolean;
+  /** Whether the param may be absent — it has a static default, or it is a search param. */
+  readonly isOptional: boolean;
+  /** The url squash policy: false, true, or the placeholder string. */
+  readonly squash: boolean | string;
+  /** Input rewrites applied before typing (see {@link Replace}). */
+  readonly replace: readonly Replace[];
+  /** The static default value, applied directly (see the module docblock). */
+  readonly defaultValue: unknown;
+}
+
+/** @internal Registry symbol for an 'auto' array wrapper's per-element normalize. */
+// shared-source-allow -- global registry symbol; every inlined copy shares the same symbol
+// SAFETY: Symbol.for returns a stable registry symbol; typed unique symbol so ArrayParamType can key on it.
+export const ARRAY_NORMALIZE: unique symbol = Symbol.for(
+  '@repo/router-url/array-normalize',
+) as never;
+
+/** @internal An 'auto' array wrapper: a ParamType plus its per-element normalize, off the public shape. */
+export interface ArrayParamType extends ParamType {
+  readonly [ARRAY_NORMALIZE]: (val: unknown) => unknown;
+}
+
+const isString = <T>(val: T): val is T & string => typeof val === 'string';
+
+/** @internal Core's ParamType class default encode: identity when omitted. */
+export const typeEncode = (
+  type: ParamType,
+  val: unknown,
+): string | string[] | null | undefined =>
+  // SAFETY: core's default encode is identity; format() stringifies whatever it returns.
+  type.encode ? type.encode(val) : (val as string | null | undefined);
+
+/** @internal Core's ParamType class default equals: loose equality when omitted. */
+export const typeEquals = (type: ParamType, a: unknown, b: unknown): boolean =>
+  // core's default equals coerces (null/undefined/'' and string/number pairs compare loosely)
+  // oxlint-disable-next-line eqeqeq -- core's default equals coerces null, undefined and ''
+  type.equals ? type.equals(a, b) : a == b;
+
+/** @internal Core's ParamType.$normalize: a value the type accepts as-is, else its decoding. */
+export const scalarNormalize = (type: ParamType, val: unknown): unknown =>
+  // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
+  type.is(val) ? val : type.decode(val as string);
+
+/** @internal Normalizes a scalar or 'auto' array param value. */
+export const normalize = (type: ParamType, val: unknown): unknown => {
+  // SAFETY: only autoArrayType's wrappers set the key; any other type reads undefined.
+  const arrayNormalize = (type as Partial<ArrayParamType>)[ARRAY_NORMALIZE];
+
+  return arrayNormalize ? arrayNormalize(val) : scalarNormalize(type, val);
+};
+
+/**
+ * false, true, or the placeholder string: the param's url squash policy.
+ *
+ * @internal
+ */
+export const getSquashPolicy = (
+  declared: unknown,
+  isOptional: boolean,
+  defaultPolicy: boolean | string,
+): boolean | string => {
+  if (!isOptional || declared === false) return false;
+
+  if (declared === undefined || declared === null) return defaultPolicy;
+
+  if (declared === true || isString(declared)) return declared;
+
+  throw new Error(
+    `Invalid squash policy: '${JSON.stringify(declared)}'. Valid policies: false, true, or arbitrary string`,
+  );
+};
+
+/**
+ * Empty/absent matches map to undefined for optional params (triggering the
+ * default), '' otherwise; a string squash placeholder also means "absent".
+ *
+ * @internal
+ */
+export const getReplace = (
+  isOptional: boolean,
+  squash: boolean | string,
+): Replace[] => {
+  const fromSquash: Replace[] = isString(squash)
+    ? [{ from: squash, to: undefined }]
+    : [];
+
+  const defaults: Replace[] = [
+    { from: '', to: isOptional ? undefined : '' },
+    { from: null, to: isOptional ? undefined : '' },
+  ].filter((item) => !fromSquash.some((r) => r.from === item.from));
+
+  return [...defaults, ...fromSquash];
+};
+
+/**
+ * The typed value for a decoded input, or the static default when absent (core's Param.value).
+ *
+ * @internal
+ */
+export const paramValue = (param: CompiledParam, input: unknown): unknown => {
+  for (const { from, to } of param.replace) {
+    if (from === input) {
+      input = to;
+      break;
+    }
+  }
+
+  if (input === undefined) {
+    // Static value, applied directly: upstream invokes even non-function
+    // defaults through services.$injector and throws when none exists.
+    const value = param.defaultValue;
+
+    if (value !== null && value !== undefined && !param.type.is(value))
+      throw new Error(
+        `Default value (${JSON.stringify(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`,
+      );
+
+    return value;
+  }
+
+  return normalize(param.type, input);
+};
+
+/**
+ * Whether a typed value can appear in a built url (core's Param.validates).
+ *
+ * @internal
+ */
+export const paramValidates = (
+  param: CompiledParam,
+  input: unknown,
+): boolean => {
+  // No value, but the param is optional.
+  if ((input === undefined || input === null) && param.isOptional) return true;
+
+  const normalized = normalize(param.type, input);
+
+  if (!param.type.is(normalized)) return false;
+
+  // Of the right type, but its encoded form escapes the type's pattern.
+  const encoded = typeEncode(param.type, normalized);
+
+  return !(isString(encoded) && !param.type.pattern.exec(encoded));
+};

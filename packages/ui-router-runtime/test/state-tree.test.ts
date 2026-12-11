@@ -36,7 +36,8 @@ describe('runtime StateRegistry', () => {
 
     assert.equal(root.name, '');
     assert.equal(root.parent, null);
-    assert.equal(root.urlPattern, '');
+    assert.equal(root.urlPattern, null);
+    assert.equal(root.url, null);
     assert.equal(root.navigable, null);
     assert.equal(root.abstract, true);
     assert.deepEqual(root.path, [root]);
@@ -54,7 +55,7 @@ describe('runtime StateRegistry', () => {
     assert.deepEqual([fqn(''), fqn('a'), fqn('a.b')], ['', 'a', 'a.a.b']);
   });
 
-  it('composes urls from the nearest ancestor with one', () => {
+  it('tracks the nearest navigable ancestor with a url', () => {
     const tree = registry(
       { name: 'a', url: '/a?x' },
       { name: 'a.mid' },
@@ -64,16 +65,12 @@ describe('runtime StateRegistry', () => {
       { name: 'a.empty.kid', url: '/kid' },
     );
 
-    const url = (name: string) => stateOf(tree, name).urlPattern;
-
-    assert.equal(url('a'), '/a?x');
-    assert.equal(url('a.mid'), null);
-    assert.equal(url('a.mid.leaf'), '/a/leaf?x&y');
-    assert.equal(url('a.abs'), '/top');
-    assert.equal(url('a.empty'), '/a?x');
-    assert.equal(url('a.empty.kid'), '/a/kid?x');
+    assert.equal(stateOf(tree, 'a').navigable?.name, 'a');
     assert.equal(stateOf(tree, 'a.mid').navigable?.name, 'a');
+    assert.equal(stateOf(tree, 'a.mid.leaf').navigable?.name, 'a.mid.leaf');
+    assert.equal(stateOf(tree, 'a.abs').navigable?.name, 'a.abs');
     assert.equal(stateOf(tree, 'a.empty').navigable?.name, 'a.empty');
+    assert.equal(stateOf(tree, 'a.empty.kid').navigable?.name, 'a.empty.kid');
   });
 
   it('builds path, includes and abstract', () => {
