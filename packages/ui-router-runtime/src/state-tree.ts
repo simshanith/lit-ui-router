@@ -81,9 +81,9 @@ export class StateObject {
   includes: Partial<Record<string, true>> = {};
   /** This state if it has a url, else its nearest ancestor that does. */
   navigable: StateObject | null = null;
-  /** The full url pattern, ancestors' urls first, set by a url plugin; null without one. */
+  /** The full url pattern, ancestors' urls first, set by `urlRulesPlugin`; null without it. */
   urlPattern: string | null = null;
-  /** The full url pattern compiled, set by a url plugin; null without one. */
+  /** The full url pattern compiled, set by `urlRulesPlugin`; null without it. */
   url: UrlMatcher | null = null;
   /** The state's own params by id, which a router sets as the state registers. */
   params: Record<string, Param> = {};

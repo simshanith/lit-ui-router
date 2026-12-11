@@ -35,21 +35,22 @@ const HEADLESS = [
   'transition.js',
 ];
 
-const URL_FORMAT = [
-  'url-service.js',
-  'url-matcher-factory.js',
-  'state-url.js',
-  'url-format.js',
-];
-
 const MEMORY_LOCATION = [
   'location-memory.js',
   'memory-location.js',
   'url-parts.js',
-  ...URL_FORMAT,
+  'url-service.js',
 ];
 
-const URL_RULES = ['url-rules.js', 'rules.js', 'url-matcher.js', ...URL_FORMAT];
+const URL_RULES = [
+  'url-rules.js',
+  'rules.js',
+  'url-service.js',
+  'url-matcher-factory.js',
+  'state-url.js',
+  'url-format.js',
+  'url-matcher.js',
+];
 
 interface Combination {
   readonly label: string;
@@ -75,7 +76,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    ceiling: { min: 38, gzip: 14 },
+    ceiling: { min: 30.25, gzip: 11.25 },
   },
   {
     label: 'headless + url rules',
