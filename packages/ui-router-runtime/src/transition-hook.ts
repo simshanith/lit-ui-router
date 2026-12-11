@@ -104,26 +104,13 @@ export class TransitionHook implements HookInvocation {
 
     if (notCurrent) return notCurrent;
 
-    let step: HookStep;
-
     // Counted after the result is handled, as core's `finally`; only an onCreate throw escapes.
     try {
-      step = this.#invokeCallback();
-    } catch (error) {
-      this.#count();
-      throw error;
+      return this.#invokeCallback();
+    } finally {
+      if (hook.invokeLimit && ++hook.invokeCount >= hook.invokeLimit)
+        hook.deregister();
     }
-
-    this.#count();
-
-    return step;
-  }
-
-  #count() {
-    const hook = this.registeredHook;
-
-    if (hook.invokeLimit && ++hook.invokeCount >= hook.invokeLimit)
-      hook.deregister();
   }
 
   #invokeCallback(): HookStep {

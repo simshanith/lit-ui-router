@@ -7,6 +7,7 @@
  * @module
  */
 
+import { addListener } from './globals.ts';
 import type { UIRouter } from './router.ts';
 import type { RawParams } from './target-state.ts';
 import { installLocation } from './url-service.ts';
@@ -63,7 +64,9 @@ export class MemoryLocationService implements LocationServices {
     }
 
     // Core's buildUrl: the url rebuilt from its parts.
-    const query = Object.entries(this.search())
+    const { path, search, hash } = splitUrl(this.#url ?? '');
+
+    const query = Object.entries(searchValues(search.slice(1)))
       .flatMap(([key, value]) =>
         (Array.isArray(value) ? value : [value]).map(
           (each) => `${key}=${String(each)}`,
@@ -71,9 +74,7 @@ export class MemoryLocationService implements LocationServices {
       )
       .join('&');
 
-    const hash = this.hash();
-
-    return this.path() + (query ? `?${query}` : '') + (hash ? `#${hash}` : '');
+    return path + (query ? `?${query}` : '') + (hash.length > 1 ? hash : '');
   }
 
   path(): string {
@@ -89,13 +90,7 @@ export class MemoryLocationService implements LocationServices {
   }
 
   onChange(callback: (event: UrlChangeEvent) => void): () => void {
-    this.#listeners.push(callback);
-
-    return () => {
-      const index = this.#listeners.indexOf(callback);
-
-      if (index >= 0) this.#listeners.splice(index, 1);
-    };
+    return addListener(this.#listeners, callback);
   }
 
   // Core also calls each listener once, with no event; the runtime doesn't port that.

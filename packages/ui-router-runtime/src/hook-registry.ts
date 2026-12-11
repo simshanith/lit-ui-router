@@ -10,6 +10,7 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a hook's result and error are core's untyped (`any`) values */
 
 import { Glob } from './glob.ts';
+import { removeFrom } from './globals.ts';
 import { isPromise, silentRejection } from './promise.ts';
 import { Rejection } from './rejection.ts';
 import type { StateDeclaration, StateObject } from './state-tree.ts';
@@ -190,12 +191,7 @@ const EVENT_TYPES: readonly TransitionEventType[] = [
 
 /** The event types of one phase, or all of them, by phase and then order within it. */
 export const getEvents = (phase?: number): TransitionEventType[] =>
-  EVENT_TYPES.filter(
-    (type) => phase === undefined || type.hookPhase === phase,
-  ).sort(
-    (left, right) =>
-      left.hookPhase - right.hookPhase || left.hookOrder - right.hookOrder,
-  );
+  EVENT_TYPES.filter((type) => phase === undefined || type.hookPhase === phase);
 
 /** The tree-change paths by name: core's `_getPathTypes`. */
 export const getPathTypes = (): Readonly<Record<PathTypeName, PathType>> =>
@@ -279,14 +275,6 @@ export const matchState = <T>(
   return criterion.some((glob) => new Glob(glob).matches(state.name));
 };
 
-const ALL_PATHS: Readonly<Record<PathTypeName, true>> = {
-  to: true,
-  from: true,
-  exiting: true,
-  retained: true,
-  entering: true,
-};
-
 export type HookFn<T = unknown> =
   | TransitionHookFn<T>
   | TransitionStateHookFn<T>;
@@ -328,11 +316,6 @@ export class RegisteredHook<T = unknown> {
     treeChanges: TreeChanges<N>,
     transition?: T,
   ): MatchingNodes<N> | null {
-    const criteria: HookMatchCriteria<T> = {
-      ...ALL_PATHS,
-      ...this.matchCriteria,
-    };
-
     // SAFETY: the loop below sets every path.
     const matches = {} as MatchingNodes<N>;
     let all = true;
@@ -340,9 +323,12 @@ export class RegisteredHook<T = unknown> {
     for (const { name, scope } of Object.values(PATH_TYPES)) {
       const path = treeChanges[name];
       const nodes = scope === STATE ? path : path.slice(-1);
-      const criterion = criteria[name];
 
-      // Core's `true` matches the path as is: `entering: true` matches no entering states.
+      // Omitted criteria default to `true`, which matches even an empty path.
+      const criterion = Object.hasOwn(this.matchCriteria, name)
+        ? this.matchCriteria[name]
+        : true;
+
       const matching =
         criterion === true
           ? nodes
@@ -432,66 +418,40 @@ export interface HookPluginApi<T = unknown> {
  * hook's deregister function: core's `makeEvent` on a `Transition`.
  */
 export class TransitionHookRegistry<T = unknown> implements HookSource<T> {
-  readonly #hooks = new Map<HookEventName, RegisteredHook<T>[]>(
-    EVENT_TYPES.map(({ name }) => [name, []]),
-  );
+  readonly #hooks = new Map<HookEventName, RegisteredHook<T>[]>();
 
   // Bound per instance, as core's makeEvent: `const { onStart } = trans` works.
   /** Registers a hook that runs before the transition starts. */
-  readonly onBefore: HookRegistration<T, TransitionHookFn<T>> = (
-    criteria,
-    callback,
-    options,
-  ) => this._register('onBefore', criteria, callback, options);
-
+  declare readonly onBefore: HookRegistration<T, TransitionHookFn<T>>;
   /** Registers a hook that runs as the transition starts. */
-  readonly onStart: HookRegistration<T, TransitionHookFn<T>> = (
-    criteria,
-    callback,
-    options,
-  ) => this._register('onStart', criteria, callback, options);
-
+  declare readonly onStart: HookRegistration<T, TransitionHookFn<T>>;
   /** Registers a hook that runs for each state being exited. */
-  readonly onExit: HookRegistration<T, TransitionStateHookFn<T>> = (
-    criteria,
-    callback,
-    options,
-  ) => this._register('onExit', criteria, callback, options);
-
+  declare readonly onExit: HookRegistration<T, TransitionStateHookFn<T>>;
   /** Registers a hook that runs for each state being retained. */
-  readonly onRetain: HookRegistration<T, TransitionStateHookFn<T>> = (
-    criteria,
-    callback,
-    options,
-  ) => this._register('onRetain', criteria, callback, options);
-
+  declare readonly onRetain: HookRegistration<T, TransitionStateHookFn<T>>;
   /** Registers a hook that runs for each state being entered. */
-  readonly onEnter: HookRegistration<T, TransitionStateHookFn<T>> = (
-    criteria,
-    callback,
-    options,
-  ) => this._register('onEnter', criteria, callback, options);
-
+  declare readonly onEnter: HookRegistration<T, TransitionStateHookFn<T>>;
   /** Registers a hook that runs once every state hook has run. */
-  readonly onFinish: HookRegistration<T, TransitionHookFn<T>> = (
-    criteria,
-    callback,
-    options,
-  ) => this._register('onFinish', criteria, callback, options);
-
+  declare readonly onFinish: HookRegistration<T, TransitionHookFn<T>>;
   /** Registers a hook that runs after the transition succeeds. */
-  readonly onSuccess: HookRegistration<T, TransitionHookFn<T>> = (
-    criteria,
-    callback,
-    options,
-  ) => this._register('onSuccess', criteria, callback, options);
-
+  declare readonly onSuccess: HookRegistration<T, TransitionHookFn<T>>;
   /** Registers a hook that runs after the transition fails. */
-  readonly onError: HookRegistration<T, TransitionHookFn<T>> = (
-    criteria,
-    callback,
-    options,
-  ) => this._register('onError', criteria, callback, options);
+  declare readonly onError: HookRegistration<T, TransitionHookFn<T>>;
+
+  constructor() {
+    for (const type of EVENT_TYPES) {
+      this.#hooks.set(type.name, []);
+
+      if (type.name !== 'onCreate')
+        Object.assign(this, {
+          [type.name]: (
+            criteria: HookMatchCriteria<T>,
+            callback: HookFn<T>,
+            options?: HookRegOptions,
+          ) => this._register(type, criteria, callback, options),
+        });
+    }
+  }
 
   /** The event's registered hooks in registration order: the live list, as core's. */
   getHooks(name: HookEventName): RegisteredHook<T>[] {
@@ -510,22 +470,18 @@ export class TransitionHookRegistry<T = unknown> implements HookSource<T> {
 
   /** @internal */
   protected _register(
-    name: HookEventName,
+    eventType: TransitionEventType,
     criteria: HookMatchCriteria<T>,
     callback: HookFn<T>,
     options: HookRegOptions | undefined,
   ): () => void {
-    const hooks = this.getHooks(name);
+    const hooks = this.getHooks(eventType.name);
 
     const hook = new RegisteredHook<T>(
-      EVENT_TYPES.find((type) => type.name === name)!,
+      eventType,
       callback,
       criteria,
-      (registered) => {
-        const index = hooks.indexOf(registered);
-
-        if (index >= 0) hooks.splice(index, 1);
-      },
+      (registered) => removeFrom(hooks, registered),
       options,
     );
 
@@ -552,7 +508,7 @@ export class HookRegistry<T = unknown> extends TransitionHookRegistry<T> {
     criteria,
     callback,
     options,
-  ) => this._register('onCreate', criteria, callback, options);
+  ) => this._register(EVENT_TYPES[0], criteria, callback, options);
 
   /** Deregisters every hook. */
   dispose(): void {

@@ -14,10 +14,22 @@ import type { RawParams } from './target-state.ts';
 import {
   getReplace,
   getSquashPolicy,
+  isString,
   paramValidates,
   paramValue,
+  typeEquals,
+  unwrapShorthand,
+  valToString,
 } from '@repo/router-url/compiled-param';
-import type { CompiledParam, ParamType } from '@repo/router-url/compiled-param';
+import type {
+  CompiledParam,
+  ParamType,
+  RawParamDeclaration as ParamDeclaration,
+} from '@repo/router-url/compiled-param';
+
+export { isString, unwrapShorthand };
+
+export type { ParamDeclaration };
 
 /** Where a param is declared: core's `DefType`. */
 export type ParamLocation = 'path' | 'search' | 'config';
@@ -28,36 +40,7 @@ export interface StateParamType extends ParamType {
   readonly dynamic?: boolean;
 }
 
-/** @internal Normalized per-param declaration fields. */
-export interface ParamDeclaration {
-  value?: unknown;
-  type?: string | StateParamType;
-  array?: unknown;
-  dynamic?: boolean | null;
-  inherit?: boolean | null;
-  replace?: unknown;
-  squash?: unknown;
-}
-
-const LONGHAND_KEYS = ['value', 'type', 'squash', 'array', 'dynamic'];
-
-/** @internal Core's unwrapShorthand: an object without a longhand key is a default value. */
-export const unwrapShorthand = (config: unknown): ParamDeclaration =>
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's shorthand is any value
-  typeof config === 'object' &&
-  config !== null &&
-  LONGHAND_KEYS.some((key) => Object.hasOwn(config, key))
-    ? config
-    : { value: config };
-
-export const isString = <T>(value: T): value is T & string =>
-  typeof value === 'string';
-
 const identity = (value: unknown): unknown => value;
-
-const valToString = (value: unknown): unknown =>
-  // oxlint-disable-next-line typescript/no-base-to-string -- core's valToString calls any value's toString
-  value == null ? value : String(value);
 
 // Core's for-in comparison, inherited enumerable keys included.
 // oxlint-disable-next-line anti-slop/no-object-parameters -- core's equals compares any two objects
@@ -84,28 +67,25 @@ const equalKeys = (left: object, right: object): boolean => {
 
 // oxlint-disable-next-line anti-slop/no-object-parameters -- as above
 const equalObjects = (left: object, right: object): boolean => {
-  if (Array.isArray(left) || Array.isArray(right))
+  if (Array.isArray(left))
     return (
-      Array.isArray(left) &&
       Array.isArray(right) &&
       left.length === right.length &&
       // Indexed, not every(): core compares holes as undefined.
       Array.from(left).every((each, index) => deepEquals(each, right[index]))
     );
 
-  if (left instanceof Date || right instanceof Date)
-    return (
-      left instanceof Date &&
-      right instanceof Date &&
-      left.getTime() === right.getTime()
-    );
+  if (Array.isArray(right)) return false;
 
-  if (left instanceof RegExp || right instanceof RegExp)
-    return (
-      left instanceof RegExp &&
-      right instanceof RegExp &&
-      String(left) === String(right)
-    );
+  if (left instanceof Date)
+    return right instanceof Date && left.getTime() === right.getTime();
+
+  if (right instanceof Date) return false;
+
+  if (left instanceof RegExp)
+    return right instanceof RegExp && String(left) === String(right);
+
+  if (right instanceof RegExp) return false;
 
   return equalKeys(left, right);
 };
@@ -165,20 +145,6 @@ const lookupHeadlessType = (name: string): StateParamType | undefined =>
       extraTypes[name as keyof typeof extraTypes]
     : undefined;
 
-const paramType = (
-  lookupType: (name: string) => StateParamType | undefined,
-  id: string,
-  declared: string | StateParamType,
-): StateParamType => {
-  if (declared instanceof Object) return declared;
-
-  const type = lookupType(declared);
-
-  if (!type) throw new Error(`Unknown type '${declared}' for '${id}'`);
-
-  return type;
-};
-
 const ROOT_PARAMS: RawParams = {
   '#': { value: null, type: 'hash', dynamic: true },
 };
@@ -215,21 +181,12 @@ export class Param {
     this.location = location;
     this.isOptional = compiled.isOptional;
 
-    // Core's isDefined counts null as set; its find keeps looking past a falsy match.
-    let ownerDynamic: boolean | null | undefined;
-
-    for (const value of [
-      owner.dynamic,
-      owner.reloadOnSearch === false && location === 'search'
-        ? true
-        : undefined,
-    ])
-      if (!ownerDynamic && value !== undefined) ownerDynamic = value;
-
     // The declaration's own key, even undefined, replaces the owner's default.
     const dynamic = Object.hasOwn(declaration, 'dynamic')
       ? declaration.dynamic
-      : ownerDynamic;
+      : owner.dynamic ||
+        (owner.reloadOnSearch === false && location === 'search') ||
+        owner.dynamic;
 
     this.dynamic =
       dynamic === undefined ? Boolean(this.type.dynamic) : Boolean(dynamic);
@@ -282,8 +239,7 @@ export class Param {
 
   /** The type's equality; core's loose `==` when the type has none. */
   equals(left: unknown, right: unknown): boolean {
-    // oxlint-disable-next-line eqeqeq -- core's default equals coerces null, undefined and ''
-    return this.type.equals ? this.type.equals(left, right) : left == right;
+    return typeEquals(this.type, left, right);
   }
 
   /** Whether a value equals the default of an optional param. */
@@ -328,7 +284,15 @@ export const configParam = (
     throw unsupported(id, 'Function (injected) defaults');
 
   const { type: declared = 'any' } = config;
-  const type = paramType(lookupType, id, declared);
+  let type: StateParamType | undefined;
+
+  if (isString(declared)) {
+    type = lookupType(declared);
+
+    if (!type) throw new Error(`Unknown type '${declared}' for '${id}'`);
+  } else {
+    type = declared;
+  }
 
   const isOptional = config.value !== undefined;
 
@@ -352,23 +316,22 @@ export const configParam = (
 /** @internal Builds config-only params for a headless state without compiling its url. */
 export const buildConfigParams = (state: StateObject): void => {
   const { self } = state;
-  const declared = declaredParamsOf(state);
-  const params: [string, Param][] = [];
 
-  for (const [id, raw] of Object.entries(declared)) {
-    const config = unwrapShorthand(raw);
-    params.push([
-      id,
-      new Param(
-        configParam(lookupHeadlessType, false, id, config),
-        'config',
-        config,
-        self,
-      ),
-    ]);
-  }
+  state.params = Object.fromEntries(
+    Object.entries(declaredParamsOf(state)).map(([id, raw]) => {
+      const config = unwrapShorthand(raw);
 
-  state.params = Object.fromEntries(params);
+      return [
+        id,
+        new Param(
+          configParam(lookupHeadlessType, false, id, config),
+          'config',
+          config,
+          self,
+        ),
+      ];
+    }),
+  );
 };
 
 /**

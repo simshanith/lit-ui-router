@@ -10,6 +10,20 @@ import type { StateDeclaration, StateObject } from './state-tree.ts';
 import type { RawParams } from './target-state.ts';
 import type { Transition } from './transition.ts';
 
+/** @internal Removes the first occurrence of `item` from `list`, if present. */
+export const removeFrom = <T>(list: T[], item: T): void => {
+  const index = list.indexOf(item);
+
+  if (index >= 0) list.splice(index, 1);
+};
+
+/** @internal Appends `item` to `list` and returns a deregister function. */
+export const addListener = <T>(list: T[], item: T): (() => void) => {
+  list.push(item);
+
+  return () => removeFrom(list, item);
+};
+
 /** A queue that evicts its oldest item past a limit: core's `Queue`. */
 export class Queue<T> {
   #items: T[];

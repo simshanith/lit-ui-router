@@ -10,7 +10,7 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- an error handler takes, and an onInvalid callback returns, core's untyped (`any`) values */
 
 import { Glob } from './glob.ts';
-import { Queue, UIRouterGlobals } from './globals.ts';
+import { addListener, removeFrom, UIRouterGlobals } from './globals.ts';
 import { buildConfigParams, isString, Param, parametersOf } from './params.ts';
 import { PathNode, paramValues } from './path.ts';
 import type { Path } from './path.ts';
@@ -43,11 +43,22 @@ export type TransitionPromise = Promise<StateDeclaration> & {
   transition?: Transition;
 };
 
-// What core's default handler logs: the failure, and its stack or its detail's stack when it has one.
-const loggedArgs = (error: unknown): unknown[] => {
-  if (error instanceof Error && error.stack) return [error, error.stack];
+/**
+ * The default error handler: what core's logs, in one `console.error` call.
+ * Not `reportError`, which reports an uncaught error; core only logs.
+ */
+const logError: ErrorHandler = (error) => {
+  if (error instanceof Error && error.stack) {
+    console.error(error, error.stack);
 
-  if (!(error instanceof Rejection)) return [error];
+    return;
+  }
+
+  if (!(error instanceof Rejection)) {
+    console.error(error);
+
+    return;
+  }
 
   const { detail } = error;
 
@@ -55,15 +66,7 @@ const loggedArgs = (error: unknown): unknown[] => {
   const stack: unknown =
     detail instanceof Object && 'stack' in detail ? detail.stack : undefined;
 
-  return stack ? [error.toString(), stack] : [error.toString()];
-};
-
-/**
- * The default error handler: what core's logs, in one `console.error` call.
- * Not `reportError`, which reports an uncaught error; core only logs.
- */
-const logError: ErrorHandler = (error) => {
-  console.error(...loggedArgs(error));
+  console.error(...(stack ? [error.toString(), stack] : [error.toString()]));
 };
 
 // Core's `defaults`: only the default keys, the caller's value where it set one.
@@ -96,22 +99,6 @@ export type OnInvalidCallback = (
   fromState: TargetState,
 ) => unknown;
 
-// Core's PathUtils.makeTargetState: the path's last state, with every node's param values.
-const pathTarget = (registry: StateRegistry, path: Path): TargetState =>
-  new TargetState(registry, path.at(-1)!.state, paramValues(path), {});
-
-// The states both paths start with: core's `ancestors`.
-const commonAncestors = (first: StateObject, second: StateObject) => {
-  const common: StateObject[] = [];
-
-  for (const [index, state] of first.path.entries()) {
-    if (state !== second.path[index]) break;
-    common.push(state);
-  }
-
-  return common;
-};
-
 // Core's StateParams.$inherit: the shared ancestors' inheriting params' current values, then the new ones.
 const inheritedParams = (
   current: RawParams,
@@ -121,12 +108,15 @@ const inheritedParams = (
 ): RawParams => {
   const inherited: RawParams = {};
 
-  for (const ancestor of commonAncestors($current, $to))
-    for (const { id, inherit } of parametersOf(ancestor, { inherit: false }))
+  for (const [index, state] of $current.path.entries()) {
+    if (state !== $to.path[index]) break;
+
+    for (const { id, inherit } of parametersOf(state, { inherit: false }))
       if (inherit && !Object.hasOwn(inherited, id)) {
         const value: unknown = current[id];
         inherited[id] = value;
       }
+  }
 
   return { ...inherited, ...newParams };
 };
@@ -144,6 +134,16 @@ const paramsMatch = (
   return Param.equals(schema, Param.values(schema, params), current);
 };
 
+// Core binds every StateService method, so `const { go } = router.stateService` works.
+// oxlint-disable-next-line anti-slop/no-object-parameters -- generic method binder for StateService
+const bindMethods = (target: object, keys: readonly string[]) => {
+  // SAFETY: every key in `keys` is a prototype method on `target`.
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic self-binding of declared methods
+  const record = target as Record<string, (...args: unknown[]) => unknown>;
+
+  for (const key of keys) record[key] = record[key].bind(target);
+};
+
 /** Core's `StateService`, without `lazyLoad`. Its methods are bound, as core's. */
 export class StateService {
   readonly #router: UIRouter;
@@ -152,19 +152,19 @@ export class StateService {
 
   constructor(router: UIRouter) {
     this.#router = router;
-
-    // Core binds every method, so `const { go } = router.stateService` works.
-    this.go = this.go.bind(this);
-    this.transitionTo = this.transitionTo.bind(this);
-    this.target = this.target.bind(this);
-    this.href = this.href.bind(this);
-    this.is = this.is.bind(this);
-    this.includes = this.includes.bind(this);
-    this.get = this.get.bind(this);
-    this.reload = this.reload.bind(this);
-    this.onInvalid = this.onInvalid.bind(this);
-    this.defaultErrorHandler = this.defaultErrorHandler.bind(this);
-    this.getCurrentPath = this.getCurrentPath.bind(this);
+    bindMethods(this, [
+      'go',
+      'transitionTo',
+      'target',
+      'href',
+      'is',
+      'includes',
+      'get',
+      'reload',
+      'onInvalid',
+      'defaultErrorHandler',
+      'getCurrentPath',
+    ]);
   }
 
   /** The transition in flight. */
@@ -239,13 +239,7 @@ export class StateService {
    * that does wins. Returns the deregister function.
    */
   onInvalid(callback: OnInvalidCallback): () => void {
-    this.#invalidCallbacks.push(callback);
-
-    return () => {
-      const index = this.#invalidCallbacks.indexOf(callback);
-
-      if (index >= 0) this.#invalidCallbacks.splice(index, 1);
-    };
+    return addListener(this.#invalidCallbacks, callback);
   }
 
   /** Goes to the state, relative to the current one, inheriting its params. */
@@ -254,13 +248,15 @@ export class StateService {
     params?: RawParams,
     options?: TransitionOptions,
   ): TransitionPromise {
-    const goDefaults: TransitionOptions = {
-      ...defaultTransOpts,
-      relative: this.$current,
-      inherit: true,
-    };
-
-    return this.transitionTo(to, params, withDefaults(options, goDefaults));
+    return this.transitionTo(
+      to,
+      params,
+      withDefaults(options, {
+        ...defaultTransOpts,
+        relative: this.$current,
+        inherit: true,
+      }),
+    );
   }
 
   /** Reloads the current state, or from the given state down. */
@@ -272,6 +268,16 @@ export class StateService {
     });
   }
 
+  #findRelative(
+    stateOrName: StateOrName,
+    options?: { relative?: StateOrName },
+  ): StateObject | undefined {
+    const relative =
+      options && 'relative' in options ? options.relative : this.$current;
+
+    return this.#router.stateRegistry.matcher.find(stateOrName, relative);
+  }
+
   /**
    * Whether the state is the current one, with these param values if given;
    * undefined for an unknown state.
@@ -281,18 +287,14 @@ export class StateService {
     params?: RawParams,
     options?: { relative?: StateOrName },
   ): boolean | undefined {
-    const { relative } = withDefaults(options, { relative: this.$current });
-
-    const state = this.#router.stateRegistry.matcher.find(
-      stateOrName,
-      relative,
-    );
+    const state = this.#findRelative(stateOrName, options);
 
     if (!state) return undefined;
 
-    if (this.$current !== state) return false;
-
-    return !params || paramsMatch(state, params, this.params);
+    return (
+      this.$current === state &&
+      (!params || paramsMatch(state, params, this.params))
+    );
   }
 
   /**
@@ -305,22 +307,21 @@ export class StateService {
     params?: RawParams,
     options?: { relative?: StateOrName },
   ): boolean | undefined {
-    const { relative } = withDefaults(options, { relative: this.$current });
     const glob = isString(stateOrName) && Glob.fromString(stateOrName);
-    let identifier = stateOrName;
 
-    if (glob) {
-      if (!glob.matches(this.$current.name)) return false;
-      identifier = this.$current.name;
-    }
+    if (glob && !glob.matches(this.$current.name)) return false;
 
-    const state = this.#router.stateRegistry.matcher.find(identifier, relative);
+    const state = this.#findRelative(
+      glob ? this.$current.name : stateOrName,
+      options,
+    );
 
     if (!state) return undefined;
 
-    if (!this.$current.includes[state.name]) return false;
-
-    return !params || paramsMatch(state, params, this.params);
+    return (
+      Boolean(this.$current.includes[state.name]) &&
+      (!params || paramsMatch(state, params, this.params))
+    );
   }
 
   /**
@@ -470,10 +471,17 @@ export class StateService {
     toState: TargetState,
   ): Promise<StateDeclaration> {
     const { globals, stateRegistry } = this.#router;
-    const fromState = pathTarget(stateRegistry, fromPath);
+
+    const fromState = new TargetState(
+      stateRegistry,
+      fromPath.at(-1)!.state,
+      paramValues(fromPath),
+      {},
+    );
+
     const latestThing = () => globals.transitionHistory.peekTail();
     const latest = latestThing();
-    const callbacks = new Queue([...this.#invalidCallbacks]);
+    const callbacks = [...this.#invalidCallbacks];
 
     const checkForRedirect = (
       result: unknown,
@@ -499,7 +507,7 @@ export class StateService {
     };
 
     const invokeNext = (): Promise<StateDeclaration> => {
-      const callback = callbacks.dequeue();
+      const callback = callbacks.shift();
 
       if (callback === undefined)
         return Rejection.invalid(toState.error()).toPromise();
@@ -575,13 +583,14 @@ export class UIRouter {
   locationService?: LocationServices;
   /** Set by a location plugin. */
   locationConfig?: LocationConfig;
-  readonly #disposables: Disposable[] = [];
   readonly #services: ReadonlySet<Disposable> = new Set<Disposable>([
     this.globals,
     this.stateService,
     this.stateRegistry,
     this.transitionService,
   ]);
+
+  readonly #disposables: Disposable[] = [...this.#services];
   // Null-prototype, as a plugin name like `constructor` is a key.
   // SAFETY: an empty object; only plugin() adds to it.
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- plugins by name, as core's _plugins
@@ -592,8 +601,6 @@ export class UIRouter {
   constructor() {
     this.globals.$current = this.stateRegistry.root();
     this.globals.current = this.globals.$current.self;
-
-    this.#disposables.push(...this.#services);
   }
 
   /** Registers an object whose `dispose(router)` runs when the router is disposed. */
@@ -661,9 +668,7 @@ export class UIRouter {
     for (const each of ordered) {
       try {
         each.dispose?.(this);
-        const index = this.#disposables.indexOf(each);
-
-        if (index >= 0) this.#disposables.splice(index, 1);
+        removeFrom(this.#disposables, each);
       } catch {
         // As core: one failing disposable doesn't stop the rest.
       }

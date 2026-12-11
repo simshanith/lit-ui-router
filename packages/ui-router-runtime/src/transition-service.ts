@@ -12,6 +12,7 @@
 
 import { HookRegistry } from './hook-registry.ts';
 import type { HookResult, RegisteredHook } from './hook-registry.ts';
+import { isString } from './params.ts';
 import type { Path } from './path.ts';
 import { when } from './promise.ts';
 import { Rejection } from './rejection.ts';
@@ -68,21 +69,16 @@ const invalidHook = (trans: Transition): HookResult => {
 
 const redirectToHook = (trans: Transition, router: UIRouter): HookResult => {
   const redirect = trans.to().redirectTo;
-  const { stateService } = router;
 
   const handleResult = (result: RedirectToResult) => {
     if (!result) return undefined;
 
     if (result instanceof TargetState) return result;
 
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's redirectTo result: a target, a name or a {state, params} object
-    if (typeof result === 'string')
-      return stateService.target(result, trans.params(), trans.options());
-
-    if (result.state || result.params)
-      return stateService.target(
-        result.state || trans.to(),
-        result.params || trans.params(),
+    if (isString(result) || result.state || result.params)
+      return router.stateService.target(
+        isString(result) ? result : result.state || trans.to(),
+        (!isString(result) && result.params) || trans.params(),
         trans.options(),
       );
 
@@ -97,19 +93,6 @@ const redirectToHook = (trans: Transition, router: UIRouter): HookResult => {
 };
 
 type StateHookName = 'onEnter' | 'onExit' | 'onRetain';
-
-const stateHook =
-  (name: StateHookName) =>
-  (trans: Transition, state: StateDeclaration): HookResult => {
-    const hookFn = state[name]!;
-
-    return hookFn.call(undefined, trans, state);
-  };
-
-const hasStateHook =
-  (name: StateHookName) =>
-  ({ self }: { self: StateDeclaration }) =>
-    Boolean(self[name]);
 
 const updateGlobals = (trans: Transition): HookResult => {
   const { globals } = trans.router;
@@ -156,6 +139,17 @@ export class TransitionService extends HookRegistry<Transition> {
     super();
     this.#router = router;
 
+    const regState = (
+      name: StateHookName,
+      path: 'exiting' | 'retained' | 'entering',
+    ) =>
+      this[name](
+        {
+          [path]: ({ self }: { self: StateDeclaration }) => Boolean(self[name]),
+        },
+        (trans, state) => state[name]!.call(undefined, trans, state),
+      );
+
     // Core's _registerCoreTransitionHooks order, minus the view and lazyLoad hooks.
     this._deregisterHookFns = {
       ignored: this.onBefore({}, ignoredHook, { priority: -9999 }),
@@ -164,18 +158,9 @@ export class TransitionService extends HookRegistry<Transition> {
         { to: (state) => Boolean(state.self.redirectTo) },
         (trans) => redirectToHook(trans, router),
       ),
-      onExit: this.onExit(
-        { exiting: hasStateHook('onExit') },
-        stateHook('onExit'),
-      ),
-      onRetain: this.onRetain(
-        { retained: hasStateHook('onRetain') },
-        stateHook('onRetain'),
-      ),
-      onEnter: this.onEnter(
-        { entering: hasStateHook('onEnter') },
-        stateHook('onEnter'),
-      ),
+      onExit: regState('onExit', 'exiting'),
+      onRetain: regState('onRetain', 'retained'),
+      onEnter: regState('onEnter', 'entering'),
       eagerResolve: this.onStart({}, noop, { priority: RESOLVE_PRIORITY }),
       lazyResolve: this.onEnter({ entering: () => true }, noop, {
         priority: RESOLVE_PRIORITY,
@@ -194,9 +179,9 @@ export class TransitionService extends HookRegistry<Transition> {
       ),
     };
     // The globals hook goes with the rest: live, it would reject a later CREATE phase with no handler.
-    const creating = new Set(this.getHooks('onCreate'));
+    const creating = this.getHooks('onCreate');
     this.#builtIns = new Set(
-      this._allHooks().filter((hook) => !creating.has(hook)),
+      this._allHooks().filter((hook) => !creating.includes(hook)),
     );
   }
 
