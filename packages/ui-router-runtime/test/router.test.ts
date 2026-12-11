@@ -50,12 +50,82 @@ describe('runtime router', () => {
     assert.deepEqual(router.globals.params, { '#': null, tab: 'details' });
   });
 
-  it('compiles already-registered states when a url plugin installs later', async () => {
-    for (const install of [
-      (r: UIRouter) => r.plugin(memoryLocationPlugin, { html5Mode: true }),
-      (r: UIRouter) => r.plugin(urlRulesPlugin),
-    ]) {
+  it('keeps url compilation off with memoryLocationPlugin alone, while exposing location operations', async () => {
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin, { html5Mode: true });
+    router.stateRegistry.register({
+      name: 'a',
+      url: '/a/:id',
+      params: { tab: 'info' },
+    });
+
+    const state = router.stateRegistry.get('a')!.$$state!();
+    const urlService = router.urlService!;
+    const seen: (string | undefined)[] = [];
+    const off = urlService.onChange((event) => seen.push(event.url));
+
+    assert.equal(router.urlMatcherFactory, undefined);
+    assert.equal(router.stateRegistry.root().url, null);
+    assert.equal(state.url, null);
+    assert.equal(state.urlPattern, null);
+    assert.equal(router.stateService.href('a', { id: 'x y' }), null);
+    assert.equal(
+      router.stateService.href('a', { id: 'x' }, { absolute: true }),
+      null,
+    );
+
+    assert.equal(urlService.url('/notes/1?q=2#top'), '/notes/1?q=2#top');
+    assert.equal(urlService.path(), '/notes/1');
+    assert.deepEqual(urlService.search(), { q: '2' });
+    assert.equal(urlService.hash(), 'top');
+    assert.deepEqual(urlService.parts(), {
+      path: '/notes/1',
+      search: { q: '2' },
+      hash: 'top',
+    });
+    assert.deepEqual(seen, ['/notes/1?q=2#top']);
+    off();
+
+    assert.equal(urlService.config.host(), 'localhost');
+    assert.equal(urlService.config.port(), 80);
+    assert.equal(urlService.config.protocol(), 'http');
+    assert.equal(urlService.config.baseHref(), '');
+    assert.equal(urlService.config.html5Mode(), true);
+    assert.equal(urlService.config.hashPrefix('!'), '!');
+    assert.equal(urlService.match({ path: '/a/1' }), undefined);
+    urlService.sync();
+
+    for (const call of [
+      () => urlService.config.type('int'),
+      () => urlService.config.type('custom', {}),
+      () => urlService.config.caseInsensitive(),
+      () => urlService.config.strictMode(),
+      () => urlService.config.defaultSquashPolicy(),
+    ])
+      assert.throws(call, { message: 'No url rules plugin is installed' });
+
+    await router.stateService.go('a', { tab: 'details' });
+    assert.equal(router.globals.$current.url, null);
+    assert.deepEqual(router.globals.params, { '#': null, tab: 'details' });
+    // Without urlRulesPlugin, transitions leave the manually-set memory url untouched.
+    assert.equal(urlService.url(), '/notes/1?q=2#top');
+
+    // Ignored and aborted transitions stay safe with no rollback hook installed.
+    await router.stateService.go('a', { tab: 'details' });
+    const cancel = router.transitionService.onBefore({}, () => false);
+    await assert.rejects(() => router.stateService.go('a', { tab: 'other' }));
+    cancel();
+    assert.equal(urlService.url(), '/notes/1?q=2#top');
+
+    router.dispose();
+  });
+
+  it('compiles already-registered states when urlRulesPlugin installs later', async () => {
+    for (const withLocationFirst of [false, true]) {
       const router = new UIRouter();
+
+      if (withLocationFirst)
+        router.plugin(memoryLocationPlugin, { html5Mode: true });
 
       // Includes an integer-like child state name and a queued orphan flushed after plugin install.
       router.stateRegistry.register({ name: 'a', url: '/a?x' });
@@ -71,7 +141,7 @@ describe('runtime router', () => {
       });
       router.stateRegistry.register({ name: 'late.child', url: '/child' });
 
-      install(router);
+      router.plugin(urlRulesPlugin);
       router.stateRegistry.register({ name: 'late', url: '/late' });
 
       const state = (name: string) =>
@@ -102,6 +172,9 @@ describe('runtime router', () => {
         id: '42',
         x: 'ok',
       });
+
+      if (withLocationFirst)
+        assert.equal(router.urlService?.url(), '/a/item/42?x=ok');
     }
   });
 
@@ -143,15 +216,12 @@ describe('runtime router', () => {
     const ok = router.stateRegistry.matcher.find('ok')!;
     const priorOkParams = ok.params;
 
-    assert.throws(
-      () => router.plugin(memoryLocationPlugin, { html5Mode: true }),
-      { message: /Duplicate parameter name 'dup'/ },
-    );
+    assert.throws(() => router.plugin(urlRulesPlugin), {
+      message: /Duplicate parameter name 'dup'/,
+    });
 
     assert.equal(router.urlMatcherFactory, undefined);
     assert.equal(router.urlService, undefined);
-    assert.equal(router.locationService, undefined);
-    assert.equal(router.locationConfig, undefined);
     assert.equal(root.url, null);
     assert.equal(root.urlPattern, null);
     assert.equal(ok.url, null);
@@ -159,7 +229,7 @@ describe('runtime router', () => {
     assert.equal(ok.params, priorOkParams);
 
     router.stateRegistry.deregister('bad');
-    router.plugin(memoryLocationPlugin, { html5Mode: true });
+    router.plugin(urlRulesPlugin);
     assert.equal(router.stateService.href('ok', { id: '3' }), '/ok/3');
   });
 
@@ -200,7 +270,7 @@ describe('runtime router', () => {
 
   it('compiles a pattern with core config forms', () => {
     const router = new UIRouter();
-    router.plugin(memoryLocationPlugin);
+    router.plugin(urlRulesPlugin);
     const urlMatcherFactory = router.urlMatcherFactory!;
 
     const matcher = urlMatcherFactory.compile('/x/:id', {
@@ -212,12 +282,6 @@ describe('runtime router', () => {
     // No values to check: both engines return true.
     assert.equal(matcher.validates(), true);
     assert.equal(matcher.format(), '/x/d');
-    assert.throws(() => matcher.exec('/x/'), {
-      message: 'No url rules plugin is installed',
-    });
-
-    // Installing urlRulesPlugin later upgrades already-compiled matchers.
-    router.plugin(urlRulesPlugin);
     assert.deepEqual(matcher.exec('/x/'), { id: 'd' });
 
     assert.throws(
@@ -235,43 +299,54 @@ describe('runtime router', () => {
     );
   });
 
-  it('upgrades state and compiled matchers for exec() regardless of plugin install order', () => {
-    // Location first, states + manual matcher compiled before urlRulesPlugin installs.
+  it('wires url compilation, href and location updates in either plugin install order', async () => {
+    // Location first, states registered before urlRulesPlugin installs.
     const locationFirst = new UIRouter();
-    locationFirst.plugin(memoryLocationPlugin, { html5Mode: true });
+    locationFirst.plugin(memoryLocationPlugin, { html5Mode: false });
+    const locationFirstUrlService = locationFirst.urlService!;
     locationFirst.stateRegistry.register({ name: 'a', url: '/a/:id' });
     locationFirst.stateRegistry.register({ name: 'a.b', url: '/b?q' });
-    const manual = locationFirst.urlMatcherFactory!.compile('/m/{n:int}');
+
+    assert.equal(locationFirst.stateService.href('a.b', { id: '7' }), null);
+
+    locationFirst.plugin(urlRulesPlugin);
+    assert.equal(locationFirst.urlService, locationFirstUrlService);
 
     const stateMatcher =
       locationFirst.stateRegistry.get('a.b')!.$$state!().url!;
 
     assert.equal(stateMatcher.format({ id: '7', q: 'ok' }), '/a/7/b?q=ok');
-    assert.throws(() => stateMatcher.exec('/a/7/b', { q: 'ok' }), {
-      message: 'No url rules plugin is installed',
-    });
-    assert.throws(() => manual.exec('/m/3'), {
-      message: 'No url rules plugin is installed',
-    });
-
-    locationFirst.plugin(urlRulesPlugin);
     assert.deepEqual(stateMatcher.exec('/a/7/b', { q: 'ok' }), {
       id: '7',
       q: 'ok',
     });
-    assert.deepEqual(manual.exec('/m/3'), { n: 3 });
+    assert.equal(
+      locationFirst.stateService.href('a.b', { id: '7', q: 'ok' }),
+      '#/a/7/b?q=ok',
+    );
     assert.equal(
       locationFirst.urlService?.match({ path: '/a/7/b', search: { q: 'ok' } })
         ?.rule.state?.name,
       'a.b',
     );
+    assert.equal(locationFirstUrlService.config.type('int')?.name, 'int');
+
+    await locationFirst.stateService.go('a.b', { id: '7', q: 'ok' });
+    assert.equal(locationFirstUrlService.url(), '/a/7/b?q=ok');
 
     // Rules first, then location installed afterwards.
     const rulesFirst = new UIRouter();
     rulesFirst.plugin(urlRulesPlugin);
+    const rulesFirstUrlService = rulesFirst.urlService!;
     rulesFirst.stateRegistry.register({ name: 'a', url: '/a/:id' });
     rulesFirst.stateRegistry.register({ name: 'a.b', url: '/b?q' });
-    rulesFirst.plugin(memoryLocationPlugin, { html5Mode: true });
+    assert.equal(
+      rulesFirst.stateService.href('a.b', { id: '7', q: 'ok' }),
+      '/a/7/b?q=ok',
+    );
+
+    rulesFirst.plugin(memoryLocationPlugin, { html5Mode: false });
+    assert.equal(rulesFirst.urlService, rulesFirstUrlService);
 
     const rulesStateMatcher =
       rulesFirst.stateRegistry.get('a.b')!.$$state!().url!;
@@ -282,7 +357,18 @@ describe('runtime router', () => {
     });
     assert.equal(
       rulesFirst.stateService.href('a.b', { id: '7', q: 'ok' }),
-      '/a/7/b?q=ok',
+      '#/a/7/b?q=ok',
+    );
+
+    await rulesFirst.stateService.go('a.b', { id: '7', q: 'ok' });
+    assert.equal(rulesFirstUrlService.url(), '/a/7/b?q=ok');
+
+    // Re-installing urlRulesPlugin keeps existing compilation and url hooks intact.
+    rulesFirst.plugin(urlRulesPlugin);
+    assert.equal(rulesFirst.urlService, rulesFirstUrlService);
+    assert.equal(
+      rulesFirst.stateService.href('a.b', { id: '8', q: 'ok' }),
+      '#/a/8/b?q=ok',
     );
   });
 
@@ -314,13 +400,14 @@ describe('runtime router', () => {
   it('leaves the url alone for params that fail to format', () => {
     const router = new UIRouter();
     router.plugin(memoryLocationPlugin);
+    router.plugin(urlRulesPlugin);
     const matcher = router.urlMatcherFactory!.compile('/n/{id:int}');
     const urlService = router.urlService!;
 
     urlService.url('/start');
-    urlService._push(matcher, { id: 'x' }, { replace: false });
+    urlService._push!(matcher, { id: 'x' }, { replace: false });
     assert.equal(urlService.url(), '/start');
-    urlService._push(matcher, { id: 4 }, { replace: true });
+    urlService._push!(matcher, { id: 4 }, { replace: true });
     assert.equal(urlService.url(), '/n/4');
   });
 
@@ -502,7 +589,10 @@ describe('differential: url writes and location listeners vs @uirouter/core', ()
 
     assert.deepEqual(expected, ['/a']);
     assert.deepEqual(
-      await seen(runtime, () => runtime.plugin(memoryLocationPlugin)),
+      await seen(runtime, () => {
+        runtime.plugin(memoryLocationPlugin);
+        runtime.plugin(urlRulesPlugin);
+      }),
       expected,
     );
   });
@@ -538,6 +628,7 @@ describe('differential: url writes and location listeners vs @uirouter/core', ()
     core.plugin(servicesPlugin);
 
     const runtime = new UIRouter();
+    runtime.plugin(urlRulesPlugin);
 
     const expected = await steps(core, () =>
       core.plugin(coreMemoryLocationPlugin),
@@ -656,6 +747,7 @@ describe('differential: href base and port vs @uirouter/core', () => {
             new MemoryLocationService(),
             new FixedLocationConfig(html5Mode, baseHref, port),
           );
+          runtime.plugin(urlRulesPlugin);
 
           for (const router of [core, runtime])
             router.stateRegistry.register({ name: 'a', url: '/a/:id' });
@@ -684,7 +776,7 @@ describe("differential: StateObject's params vs @uirouter/core", () => {
   const ids = (params: readonly { id: string }[]) => params.map(({ id }) => id);
 
   const runtime = new UIRouter();
-  runtime.plugin(memoryLocationPlugin);
+  runtime.plugin(urlRulesPlugin);
   const core = new CoreRouter();
   core.plugin(servicesPlugin);
 

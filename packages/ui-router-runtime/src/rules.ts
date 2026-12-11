@@ -15,40 +15,15 @@ import { StateObject } from './state-tree.ts';
 import type { StateDeclaration } from './state-tree.ts';
 import { TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
-import { UrlMatcher } from './url-matcher-factory.ts';
-import { installUrlService } from './url-service.ts';
-import type { UrlChangeEvent } from './url-service.ts';
+import type { Transition } from './transition.ts';
 import {
-  compareParts,
-  compileRegExp,
-  exec,
-} from '@repo/router-url/url-matcher';
-import type { CompiledMatcher } from '@repo/router-url/url-matcher';
-
-const compiledMatchers = new WeakMap<UrlMatcher, CompiledMatcher>();
-
-const toCompiledMatcher = (matcher: UrlMatcher): CompiledMatcher => {
-  let compiled = compiledMatchers.get(matcher);
-
-  if (!compiled) {
-    const { strict, caseInsensitive, ...rest } = matcher._compiled;
-
-    compiled = {
-      ...rest,
-      regexp: compileRegExp(matcher._levels, strict, caseInsensitive),
-    };
-    compiledMatchers.set(matcher, compiled);
-  }
-
-  return compiled;
-};
-
-const execMatcher = (
-  matcher: UrlMatcher,
-  path: string,
-  search?: RawParams,
-  hash?: string,
-): RawParams | null => exec(toCompiledMatcher(matcher), path, search, hash);
+  compileStateUrl,
+  UrlMatcher,
+  UrlMatcherFactory,
+} from './url-matcher-factory.ts';
+import { installUrlService } from './url-service.ts';
+import type { UrlChangeEvent, UrlService } from './url-service.ts';
+import { compareParts } from '@repo/router-url/url-matcher';
 
 /** A url's path, search values and hash, as rules match them: core's `UrlParts`. */
 export interface UrlParts {
@@ -457,10 +432,133 @@ export interface UrlRulesPlugin extends UIRouterPlugin {
   rules: UrlRules;
 }
 
+// Core's UrlRouter.href: the matcher's url, shaped by the location config.
+const formatHref = (
+  urlService: UrlService,
+  matcher: UrlMatcher,
+  params: RawParams,
+  { absolute }: { absolute: boolean },
+): string | null => {
+  let url = matcher.format(params);
+
+  if (url === null) return null;
+
+  const { config } = urlService;
+  const isHtml5 = config.html5Mode();
+
+  if (!isHtml5) url = `#${config.hashPrefix()}${url}`;
+
+  const baseHref = config.baseHref();
+
+  // Core's appendBasePath: html5 goes under the base's directory, hash under the base only when absolute.
+  if (baseHref !== '/')
+    url = isHtml5
+      ? baseHref.replace(/\/[^/]*$/, '') + url
+      : absolute
+        ? baseHref.slice(1) + url
+        : url;
+
+  if (!absolute || !url) return url;
+
+  const cfgPort = config.port();
+  const port = cfgPort === 80 || cfgPort === 443 ? '' : `:${cfgPort}`;
+
+  return `${config.protocol()}://${config.host()}${port}${isHtml5 ? '' : '/'}${url}`;
+};
+
+// Installs url compilation on first use, backfilling registered states in root-to-leaf order.
+const installUrlCompilation = (router: UIRouter): void => {
+  if (router.urlMatcherFactory) return;
+
+  const factory = new UrlMatcherFactory();
+
+  const compile = (state: StateObject) => {
+    compileStateUrl(state, factory);
+  };
+
+  // Depth order guarantees each parent's urlPattern and url exist before its children, even for integer-like names.
+  const states = router.stateRegistry
+    ._states()
+    .sort((a, b) => a.path.length - b.path.length);
+
+  const prior = states.map(
+    (state) => [state, state.params, state.urlPattern, state.url] as const,
+  );
+
+  try {
+    for (const state of states) compile(state);
+  } catch (error) {
+    for (const [state, params, urlPattern, url] of prior) {
+      state.params = params;
+      state.urlPattern = urlPattern;
+      state.url = url;
+    }
+
+    throw error;
+  }
+
+  router.urlMatcherFactory = factory;
+  router._compileState = compile;
+};
+
+// Wires url formatting, push, sync rollback, and core's updateUrl hook onto urlService.
+const attachUrlHooks = (router: UIRouter, urlService: UrlService): void => {
+  if (urlService._updateUrl) return;
+
+  // The url as of the last successful transition: core's UrlRouter.location.
+  let lastLocation: string | undefined;
+
+  const update = (read?: boolean): void => {
+    const services = router.locationService;
+
+    if (!services) return;
+
+    if (read) {
+      lastLocation = services.url();
+
+      return;
+    }
+
+    if (services.url() !== lastLocation) services.url(lastLocation, true);
+  };
+
+  const push = (
+    matcher: UrlMatcher,
+    params: RawParams,
+    { replace }: { replace: boolean },
+  ): void => {
+    // A url that fails to format leaves the location as it is.
+    urlService.url(matcher.format(params) ?? undefined, replace);
+  };
+
+  urlService._update = update;
+  urlService._push = push;
+  urlService._href = (matcher, params, options) =>
+    formatHref(urlService, matcher, params, options);
+
+  // Core's updateUrl hook: a successful transition writes its state's url, then reads the url back.
+  urlService._updateUrl = (transition: Transition): void => {
+    if (!router.locationService) return;
+
+    const options = transition.options();
+    const { stateService } = router;
+    const navigable = stateService.$current.navigable;
+
+    // A navigable state registered through the router has a compiled url.
+    if (options.source !== 'url' && options.location && navigable?.url)
+      push(navigable.url, stateService.params, {
+        replace: options.location === 'replace',
+      });
+
+    update(true);
+  };
+};
+
 /**
- * Installs url rules on `router.urlService`: one for each state with a url,
- * kept in step with the registry, plus `when`, `otherwise` and `initial`.
- * `sync()` and `match()` use them.
+ * Installs url compilation, url push/href formatting and url rules on
+ * `router.urlService`: one rule per state with a url, kept in step with the
+ * registry, plus `when`, `otherwise` and `initial`. `sync()` and `match()`
+ * use them.
  *
  * @example
  * ```ts nocheck
@@ -471,9 +569,9 @@ export interface UrlRulesPlugin extends UIRouterPlugin {
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
+  installUrlCompilation(router);
   const urlService = installUrlService(router);
-  // Upgrades matchers compiled before or after this plugin installs.
-  router.urlMatcherFactory!._exec = execMatcher;
+  attachUrlHooks(router, urlService);
   const rules = new UrlRules(router);
   const stateRules = new Map<StateObject, UrlRule>();
   urlService.rules = rules;

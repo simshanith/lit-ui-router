@@ -167,7 +167,7 @@ export class TransitionService extends HookRegistry<Transition> {
       }),
       resolveAll: this.onFinish({}, noop, { priority: RESOLVE_PRIORITY }),
       updateGlobals: this.onCreate({}, updateGlobals),
-      // Holds core's updateUrl slot, after updateGlobals; a location plugin fills it.
+      // Holds core's updateUrl slot, after updateGlobals; urlRulesPlugin fills it.
       updateUrl: this.onSuccess(
         {},
         (trans) => {
