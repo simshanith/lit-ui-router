@@ -307,6 +307,11 @@ export class StateRegistry {
     };
   }
 
+  /** @internal Every registered state owned by this registry, the root's first. */
+  _states(): StateObject[] {
+    return this.#all();
+  }
+
   /**
    * @internal Hooks run inline as each state registers or deregisters, as
    * core's url rules attach, so a later throw in the batch can't skip them.

@@ -105,6 +105,64 @@ describe('runtime router', () => {
     }
   });
 
+  it('backfills only its own states when a declaration is registered in two routers', () => {
+    const shared = { name: 'shared', url: '/shared/:id' };
+    const routerA = new UIRouter();
+    const routerB = new UIRouter();
+
+    // Register into A first, then B so shared.$$state() points at B's StateObject.
+    routerA.stateRegistry.register(shared);
+    routerB.stateRegistry.register(shared);
+
+    routerA.plugin(memoryLocationPlugin, { html5Mode: true });
+    routerA.plugin(urlRulesPlugin);
+
+    const stateA = routerA.stateRegistry.matcher.find('shared')!;
+    const stateB = routerB.stateRegistry.matcher.find('shared')!;
+
+    assert.notEqual(stateA, stateB);
+    assert.equal(stateA.urlPattern, '/shared/:id');
+    assert.equal(routerA.stateService.href('shared', { id: '7' }), '/shared/7');
+    assert.equal(
+      routerA.urlService?.match({ path: '/shared/7' })?.rule.state,
+      stateA,
+    );
+
+    assert.equal(routerB.urlMatcherFactory, undefined);
+    assert.equal(routerB.urlService, undefined);
+    assert.equal(stateB.url, null);
+    assert.equal(stateB.urlPattern, null);
+  });
+
+  it('rolls back partial state compilation when backfill throws during plugin install', () => {
+    const router = new UIRouter();
+    router.stateRegistry.register({ name: 'ok', url: '/ok/:id' });
+    router.stateRegistry.register({ name: 'bad', url: '/bad/:dup/:dup' });
+
+    const root = router.stateRegistry.root();
+    const ok = router.stateRegistry.matcher.find('ok')!;
+    const priorOkParams = ok.params;
+
+    assert.throws(
+      () => router.plugin(memoryLocationPlugin, { html5Mode: true }),
+      { message: /Duplicate parameter name 'dup'/ },
+    );
+
+    assert.equal(router.urlMatcherFactory, undefined);
+    assert.equal(router.urlService, undefined);
+    assert.equal(router.locationService, undefined);
+    assert.equal(router.locationConfig, undefined);
+    assert.equal(root.url, null);
+    assert.equal(root.urlPattern, null);
+    assert.equal(ok.url, null);
+    assert.equal(ok.urlPattern, null);
+    assert.equal(ok.params, priorOkParams);
+
+    router.stateRegistry.deregister('bad');
+    router.plugin(memoryLocationPlugin, { html5Mode: true });
+    assert.equal(router.stateService.href('ok', { id: '3' }), '/ok/3');
+  });
+
   it('formats a bare path for href() with url rules and no location', () => {
     const router = new UIRouter();
     router.plugin(urlRulesPlugin);

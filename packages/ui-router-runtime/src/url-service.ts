@@ -291,21 +291,34 @@ export const installUrlService = (router: UIRouter): UrlService => {
   if (router.urlService) return router.urlService;
 
   const factory = new UrlMatcherFactory();
-  router.urlMatcherFactory = factory;
 
   const compile = (state: StateObject) => {
     compileStateUrl(state, factory);
   };
 
-  router._compileState = compile;
-
   // Depth order guarantees each parent's urlPattern and url exist before its children, even for integer-like names.
   const states = router.stateRegistry
-    .get()
-    .map((declaration) => declaration.$$state!())
+    ._states()
     .sort((a, b) => a.path.length - b.path.length);
 
-  for (const state of states) compile(state);
+  const prior = states.map(
+    (state) => [state, state.params, state.urlPattern, state.url] as const,
+  );
+
+  try {
+    for (const state of states) compile(state);
+  } catch (error) {
+    for (const [state, params, urlPattern, url] of prior) {
+      state.params = params;
+      state.urlPattern = urlPattern;
+      state.url = url;
+    }
+
+    throw error;
+  }
+
+  router.urlMatcherFactory = factory;
+  router._compileState = compile;
 
   const urlService = new UrlService(router);
   router.urlService = urlService;
@@ -347,10 +360,10 @@ export const installLocation = (
   service: LocationServices,
   configuration: LocationConfig,
 ): LocationPlugin => {
-  router.locationService = service;
-  router.locationConfig = configuration;
   // As core's built-in hook, the slot stays filled once a location installs, past its dispose.
   installUrlService(router)._updateUrl = updateUrl;
+  router.locationService = service;
+  router.locationConfig = configuration;
 
   return {
     name,
