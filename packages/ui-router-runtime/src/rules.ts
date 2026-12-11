@@ -8,6 +8,7 @@
  */
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a rule's match and handler result are core's untyped (`any`) values */
 
+import { removeFrom } from './globals.ts';
 import { isString } from './params.ts';
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import { StateObject } from './state-tree.ts';
@@ -16,6 +17,7 @@ import { TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import { UrlMatcher } from './url-matcher-factory.ts';
 import { installUrlService } from './url-service.ts';
+import type { UrlChangeEvent } from './url-service.ts';
 import {
   compareParts,
   compileRegExp,
@@ -145,10 +147,11 @@ export class UrlRuleFactory {
 
   /** A rule from a pattern, a url matcher, a state, or a match function. */
   create(what: UrlRuleWhat, handler?: UrlRuleHandler): UrlRule {
-    if (isString(what))
-      return this.fromUrlMatcher(this.#compile(what), handler);
-
-    if (what instanceof UrlMatcher) return this.fromUrlMatcher(what, handler);
+    if (isString(what) || what instanceof UrlMatcher)
+      return this.fromUrlMatcher(
+        isString(what) ? this.#compile(what) : what,
+        handler,
+      );
 
     if (what instanceof StateObject || isStateDeclaration(what))
       return this.fromState(what);
@@ -339,9 +342,7 @@ export class UrlRules {
 
   /** Removes a rule. */
   removeRule(rule: UrlRule): void {
-    const index = this.#rules.indexOf(rule);
-
-    if (index >= 0) this.#rules.splice(index, 1);
+    removeFrom(this.#rules, rule);
   }
 
   /** Adds a rule; returns the function that removes it. */
@@ -370,12 +371,8 @@ export class UrlRules {
     if (compareFn) this.#sortFn = compareFn;
 
     const sortFn = this.#sortFn;
-
-    const sorted = this.#rules
-      .map((rule, index) => ({ rule, index }))
-      .sort((a, b) => sortFn(a.rule, b.rule) || a.index - b.index)
-      .map(({ rule }) => rule);
-
+    // ES2019+ Array.prototype.sort is guaranteed stable.
+    const sorted = [...this.#rules].sort(sortFn);
     let group = 0;
 
     sorted.forEach((rule, index) => {
@@ -407,7 +404,8 @@ export class UrlRules {
    * @internal Core's `UrlService.match`: the first rule to match, unless a
    * rule sorted equal to it matches with more weight.
    */
-  _match(url: UrlParts): MatchResult | undefined {
+  _match(partial: Partial<UrlParts>): MatchResult | undefined {
+    const url: UrlParts = { path: '', search: {}, hash: '', ...partial };
     let best: MatchResult | undefined;
 
     for (const rule of this.rules()) {
@@ -423,6 +421,27 @@ export class UrlRules {
     }
 
     return best;
+  }
+
+  /** @internal Core's `UrlService.sync`: applies the winning rule for the current url. */
+  _sync(event?: UrlChangeEvent): void {
+    if (event?.defaultPrevented) return;
+
+    const router = this.#router;
+    const urlService = router.urlService!;
+    const url = urlService.parts();
+    const best = this._match(url);
+    const result = best?.rule.handler(best.match, url, router);
+
+    if (isString(result)) urlService.url(result, true);
+    else if (TargetState.isDef(result))
+      void router.stateService.go(result.state, result.params, result.options);
+    else if (result instanceof TargetState)
+      void router.stateService.go(
+        result.state()!,
+        result.params(),
+        result.options(),
+      );
   }
 
   /** Removes every rule. */

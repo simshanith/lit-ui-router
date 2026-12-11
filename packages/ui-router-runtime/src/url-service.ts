@@ -6,13 +6,11 @@
  * @internal
  * @module
  */
-/* oxlint-disable anti-slop/no-unknown-parameters -- a rule's handler result is core's untyped (`any`) value */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a rule's handler result and forwarded location methods use core's untyped (`any`) values */
 
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import type { StateParamType } from './params.ts';
-import { isString } from './params.ts';
 import type { StateObject } from './state-tree.ts';
-import { TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import type { Transition } from './transition.ts';
 import { compileStateUrl, UrlMatcherFactory } from './url-matcher-factory.ts';
@@ -47,72 +45,64 @@ export interface LocationConfig {
   dispose(router?: UIRouter): void;
 }
 
-const noLocation = () => new Error('No location plugin is installed');
+const requireLocation =
+  <K extends 'locationConfig' | 'locationService'>(router: UIRouter, key: K) =>
+  () => {
+    const value = router[key];
 
-// Core's appendBasePath: an html5 url goes under the base's directory, a hash one under the base only when absolute.
-const appendBasePath = (
-  url: string,
-  isHtml5: boolean,
-  absolute: boolean,
-  baseHref: string,
+    if (!value) throw new Error('No location plugin is installed');
+
+    return value;
+  };
+
+const delegate = (
+  // oxlint-disable-next-line anti-slop/no-object-parameters -- generic method forwarding helper
+  target: object,
+  get: () => object,
+  keys: readonly string[],
 ) => {
-  if (baseHref === '/') return url;
+  // SAFETY: every key in `keys` is a declared method on both `target` and the object `get()` returns.
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic property assignment for method forwarding
+  const dest = target as Record<string, unknown>;
 
-  if (isHtml5) return baseHref.replace(/\/[^/]*$/, '') + url;
+  for (const key of keys)
+    dest[key] = (...args: unknown[]) => {
+      // SAFETY: `get()` returns the target object whose methods `keys` lists.
+      // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic method dispatch on forwarded target
+      const receiver = get() as Record<string, (...a: unknown[]) => unknown>;
 
-  return absolute ? baseHref.slice(1) + url : url;
+      return receiver[key](...args);
+    };
 };
 
 /** The url settings: core's `UrlConfig`, over the location config and the matcher factory. */
 export class UrlConfig {
-  readonly #router: UIRouter;
+  readonly #factory: UrlMatcherFactory;
+  declare baseHref: () => string;
+  declare hashPrefix: (newPrefix?: string) => string;
+  declare host: () => string;
+  declare html5Mode: () => boolean;
+  declare port: () => number;
+  declare protocol: () => string;
+  declare caseInsensitive: (value?: boolean) => boolean;
+  declare strictMode: (value?: boolean) => boolean;
+  declare defaultSquashPolicy: (value?: boolean | string) => boolean | string;
 
-  constructor(router: UIRouter) {
-    this.#router = router;
-  }
-
-  #location(): LocationConfig {
-    const config = this.#router.locationConfig;
-
-    if (!config) throw noLocation();
-
-    return config;
-  }
-
-  baseHref(): string {
-    return this.#location().baseHref();
-  }
-
-  hashPrefix(newPrefix?: string): string {
-    return this.#location().hashPrefix(newPrefix);
-  }
-
-  host(): string {
-    return this.#location().host();
-  }
-
-  html5Mode(): boolean {
-    return this.#location().html5Mode();
-  }
-
-  port(): number {
-    return this.#location().port();
-  }
-
-  protocol(): string {
-    return this.#location().protocol();
-  }
-
-  caseInsensitive(value?: boolean): boolean {
-    return this.#router.urlMatcherFactory!.caseInsensitive(value);
-  }
-
-  strictMode(value?: boolean): boolean {
-    return this.#router.urlMatcherFactory!.strictMode(value);
-  }
-
-  defaultSquashPolicy(value?: boolean | string): boolean | string {
-    return this.#router.urlMatcherFactory!.defaultSquashPolicy(value);
+  constructor(router: UIRouter, factory: UrlMatcherFactory) {
+    this.#factory = factory;
+    delegate(this, requireLocation(router, 'locationConfig'), [
+      'baseHref',
+      'hashPrefix',
+      'host',
+      'html5Mode',
+      'port',
+      'protocol',
+    ]);
+    delegate(this, () => factory, [
+      'caseInsensitive',
+      'strictMode',
+      'defaultSquashPolicy',
+    ]);
   }
 
   /** The registered param type by name. */
@@ -123,11 +113,9 @@ export class UrlConfig {
     name: string,
     definition?: ParamTypeDefinition,
   ): StateParamType | undefined | this {
-    const factory = this.#router.urlMatcherFactory!;
+    if (definition === undefined) return this.#factory.type(name);
 
-    if (definition === undefined) return factory.type(name);
-
-    factory.type(name, definition);
+    this.#factory.type(name, definition);
 
     return this;
   }
@@ -143,51 +131,30 @@ export class UrlService {
   _updateUrl?: (transition: Transition) => void;
   /** Set by `deferIntercept()`; an adapter reads it before it listens. */
   interceptDeferred = false;
+  /** Gets, or sets and then gets, the url. */
+  declare url: (newUrl?: string, replace?: boolean, state?: unknown) => string;
+  /** The location's path. */
+  declare path: () => string;
+  /** The location's search values. */
+  declare search: () => RawParams;
+  /** The location's hash. */
+  declare hash: () => string;
+  /** Listens for location changes; returns the deregister function. */
+  declare onChange: (callback: (event: UrlChangeEvent) => void) => () => void;
   readonly #router: UIRouter;
   // The url as of the last successful transition: core's UrlRouter.location.
   #location: string | undefined;
 
-  constructor(router: UIRouter) {
+  constructor(router: UIRouter, factory: UrlMatcherFactory) {
     this.#router = router;
-    this.config = new UrlConfig(router);
-    this.url = this.url.bind(this);
-    this.path = this.path.bind(this);
-    this.search = this.search.bind(this);
-    this.hash = this.hash.bind(this);
-    this.onChange = this.onChange.bind(this);
-  }
-
-  #services(): LocationServices {
-    const services = this.#router.locationService;
-
-    if (!services) throw noLocation();
-
-    return services;
-  }
-
-  /** Gets, or sets and then gets, the url. */
-  url(newUrl?: string, replace?: boolean, state?: unknown): string {
-    return this.#services().url(newUrl, replace, state);
-  }
-
-  /** The location's path. */
-  path(): string {
-    return this.#services().path();
-  }
-
-  /** The location's search values. */
-  search(): RawParams {
-    return this.#services().search();
-  }
-
-  /** The location's hash. */
-  hash(): string {
-    return this.#services().hash();
-  }
-
-  /** Listens for location changes; returns the deregister function. */
-  onChange(callback: (event: UrlChangeEvent) => void): () => void {
-    return this.#services().onChange(callback);
+    this.config = new UrlConfig(router, factory);
+    delegate(this, requireLocation(router, 'locationService'), [
+      'url',
+      'path',
+      'search',
+      'hash',
+      'onChange',
+    ]);
   }
 
   /** The url's path, search values and hash. */
@@ -202,23 +169,12 @@ export class UrlService {
 
   /** The best rule for the url, as core picks it; undefined without the url rules plugin. */
   match(url: Partial<UrlParts>): MatchResult | undefined {
-    return this.rules?._match({ path: '', search: {}, hash: '', ...url });
+    return this.rules?._match(url);
   }
 
   /** Applies the best rule for the current url: a url to replace it with, or a state to go to. */
   sync(event?: UrlChangeEvent): void {
-    if (event?.defaultPrevented) return;
-
-    const { stateService } = this.#router;
-    const url = this.parts();
-    const best = this.match(url);
-    const result = best?.rule.handler(best.match, url, this.#router);
-
-    if (isString(result)) this.url(result, true);
-    else if (TargetState.isDef(result))
-      void stateService.go(result.state, result.params, result.options);
-    else if (result instanceof TargetState)
-      void stateService.go(result.state()!, result.params(), result.options());
+    this.rules?._sync(event);
   }
 
   /** @internal Core's `UrlRouter.update`: reads the url, or puts the last read one back. */
@@ -233,9 +189,7 @@ export class UrlService {
       return;
     }
 
-    if (services.url() === this.#location) return;
-
-    services.url(this.#location, true);
+    if (services.url() !== this.#location) services.url(this.#location, true);
   }
 
   /** @internal Core's `UrlRouter.push`: sets the url to the matcher's for the params. */
@@ -263,15 +217,22 @@ export class UrlService {
 
     if (!isHtml5) url = `#${config.hashPrefix()}${url}`;
 
-    url = appendBasePath(url, isHtml5, absolute, config.baseHref());
+    const baseHref = config.baseHref();
+
+    // Core's appendBasePath: html5 goes under the base's directory, hash under the base only when absolute.
+    if (baseHref !== '/')
+      url = isHtml5
+        ? baseHref.replace(/\/[^/]*$/, '') + url
+        : absolute
+          ? baseHref.slice(1) + url
+          : url;
 
     if (!absolute || !url) return url;
 
-    const slash = isHtml5 ? '' : '/';
     const cfgPort = config.port();
     const port = cfgPort === 80 || cfgPort === 443 ? '' : `:${cfgPort}`;
 
-    return `${config.protocol()}://${config.host()}${port}${slash}${url}`;
+    return `${config.protocol()}://${config.host()}${port}${isHtml5 ? '' : '/'}${url}`;
   }
 
   /** @internal Disposed with the url rules, before any other plugin. */
@@ -320,7 +281,7 @@ export const installUrlService = (router: UIRouter): UrlService => {
   router.urlMatcherFactory = factory;
   router._compileState = compile;
 
-  const urlService = new UrlService(router);
+  const urlService = new UrlService(router, factory);
   router.urlService = urlService;
   router.disposable(urlService);
 

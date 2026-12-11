@@ -55,6 +55,8 @@ export type UrlMatcherExec = (
 
 // As core's appended matcher: the chain's pieces under the last pattern's settings.
 const chainPattern = (levels: readonly CompiledPattern[]): CompiledPattern => {
+  if (levels.length === 1) return levels[0];
+
   // SAFETY: a matcher always has its own level.
   const leaf = levels.at(-1)!;
   const segments: string[] = [];
@@ -66,14 +68,10 @@ const chainPattern = (levels: readonly CompiledPattern[]): CompiledPattern => {
   }
 
   return {
-    pattern: leaf.pattern,
+    ...leaf,
     segments,
     pathParams: levels.flatMap((level) => level.pathParams),
     searchParams: levels.flatMap((level) => level.searchParams),
-    strict: leaf.strict,
-    caseInsensitive: leaf.caseInsensitive,
-    decodeParams: leaf.decodeParams,
-    meta: undefined,
   };
 };
 
@@ -118,9 +116,11 @@ export class UrlMatcher {
 
   /** Whether every given value passes its param's validation. */
   validates(params: RawParams = {}): boolean {
-    return this.parameters()
-      .filter(({ id }) => Object.hasOwn(params, id))
-      .every((param) => paramValidates(param, params[param.id]));
+    return this.parameters().every(
+      (param) =>
+        !Object.hasOwn(params, param.id) ||
+        paramValidates(param, params[param.id]),
+    );
   }
 
   /** The url pattern. */
@@ -218,30 +218,20 @@ export class UrlMatcherFactory {
     return new UrlMatcher([this._level(pattern, config)], this);
   }
 
-  /** @internal A matcher over the levels, as core's `append` builds. */
-  _chain(levels: readonly CompiledPattern[]): UrlMatcher {
-    return new UrlMatcher(levels, this);
-  }
-
   /** @internal Compiles one pattern of a chain under the current settings. */
   _level(
     pattern: string,
-    {
-      strict = this.#strict,
-      caseInsensitive = this.#caseInsensitive,
-      params,
-      state,
-    }: UrlMatcherCompileConfig = {},
+    config: UrlMatcherCompileConfig = {},
   ): CompiledPattern {
     return compilePattern(
       pattern,
       {
-        strict,
-        caseInsensitive,
+        strict: config.strict ?? this.#strict,
+        caseInsensitive: config.caseInsensitive ?? this.#caseInsensitive,
         decodeParams: true,
         defaultSquashPolicy: this.#squash,
         types: this.#types,
-        params: (state ? state.params : params) ?? {},
+        params: (config.state ?? config).params ?? {},
       },
       undefined,
     );
@@ -255,31 +245,32 @@ const buildUrlParams = (
   declared: RawParams,
 ): Record<string, Param> => {
   const { self } = state;
-  const urlIds = new Set<string>();
+  const params = new Map<string, Param>();
 
-  const fromUrl = (compiled: CompiledParam, location: ParamLocation) => {
-    urlIds.add(compiled.id);
-
-    return new Param(
-      compiled,
-      location,
-      unwrapShorthand(declared[compiled.id]),
-      self,
+  const add = (compiled: CompiledParam, location: ParamLocation) => {
+    params.set(
+      compiled.id,
+      new Param(
+        compiled,
+        location,
+        unwrapShorthand(declared[compiled.id]),
+        self,
+      ),
     );
   };
 
-  const params = [
-    ...level.pathParams.map((param) => fromUrl(param, 'path')),
-    ...level.searchParams.map((param) => fromUrl(param, 'search')),
-  ];
+  for (const param of level.pathParams) add(param, 'path');
+
+  for (const param of level.searchParams) add(param, 'search');
 
   const lookupType = (name: string) => factory.type(name);
   const defaultSquash = factory.defaultSquashPolicy();
 
   for (const [id, raw] of Object.entries(declared)) {
-    if (urlIds.has(id)) continue;
+    if (params.has(id)) continue;
     const config = unwrapShorthand(raw);
-    params.push(
+    params.set(
+      id,
       new Param(
         configParam(lookupType, defaultSquash, id, config),
         'config',
@@ -289,7 +280,7 @@ const buildUrlParams = (
     );
   }
 
-  return Object.fromEntries(params.map((param) => [param.id, param]));
+  return Object.fromEntries(params);
 };
 
 /**
@@ -303,26 +294,27 @@ export const compileStateUrl = (
 ): void => {
   const { self, parent } = state;
   const declared = declaredParamsOf(state);
-  const ownUrl = parent === null ? '' : (self.url ?? '').replace(/^\^/, '');
+  const rawUrl = self.url;
+  const ownUrl = parent === null ? '' : (rawUrl ?? '').replace(/^\^/, '');
   const level = factory._level(ownUrl, { params: declared });
 
   state.params = buildUrlParams(state, factory, level, declared);
 
-  if (parent !== null && self.url == null) {
-    state.urlPattern = null;
-    state.url = null;
+  if (parent !== null && rawUrl == null) {
+    state.urlPattern = state.url = null;
 
     return;
   }
 
   const base = parent?.navigable ?? state.path[0];
-  const absolute = parent === null || self.url!.startsWith('^');
+  const absolute = parent === null || rawUrl!.startsWith('^');
 
   state.urlPattern = absolute
-    ? self.url!.slice(1)
-    : appendUrl(base.urlPattern!, self.url!);
+    ? rawUrl!.slice(1)
+    : appendUrl(base.urlPattern!, rawUrl!);
 
-  state.url = absolute
-    ? factory._chain([level])
-    : factory._chain([...base.url!._levels, level]);
+  state.url = new UrlMatcher(
+    absolute ? [level] : [...base.url!._levels, level],
+    factory,
+  );
 };

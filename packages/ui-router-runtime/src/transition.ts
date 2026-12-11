@@ -231,13 +231,13 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
     // A url-synced original replaces its history entry, unless the target opts out.
     if (
-      this.options().source === 'url' &&
+      this.#options.source === 'url' &&
       targetState.options().location !== false
     )
       redirectOptions.location = 'replace';
 
     const options = {
-      ...this.options(),
+      ...this.#options,
       ...targetState.options(),
       ...redirectOptions,
     };
@@ -251,9 +251,20 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
   /** Whether only dynamic params change, so no state enters or exits. */
   dynamic(): boolean {
-    const changes = this.#changedParams();
+    const { exiting, entering, to, from } = this.#treeChanges;
 
-    return changes ? changes.some((param) => param.dynamic) : false;
+    return (
+      !this.#options.reload &&
+      exiting.length === 0 &&
+      entering.length === 0 &&
+      to.some((node: PathNode, index) =>
+        Param.changed(
+          node.paramSchema,
+          node.paramValues,
+          from[index].paramValues,
+        ).some((param) => param.dynamic),
+      )
+    );
   }
 
   /** Whether the transition goes where the pending or current one already does. */
@@ -266,11 +277,16 @@ export class Transition extends TransitionHookRegistry<Transition> {
     const pending = this.router.globals.transition;
     const { reloadState } = this.#options;
 
-    const same = (pathA: Path, pathB: Path) =>
-      pathA.length === pathB.length &&
-      matching(pathA, pathB).filter(
-        (node) => !reloadState || !node.state.includes[reloadState.name],
-      ).length === pathA.length;
+    const same = (pathA: Path, pathB: Path) => {
+      const matched = matching(pathA, pathB);
+
+      return (
+        pathA.length === pathB.length &&
+        matched.length === pathA.length &&
+        (!reloadState ||
+          matched.every((node) => !node.state.includes[reloadState.name]))
+      );
+    };
 
     const changes = this.#treeChanges;
     const pendingChanges = pending?.treeChanges();
@@ -379,7 +395,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
   toString(): string {
     const withoutEmptyHash = (params: RawParams) => {
-      if (params['#'] !== null && params['#'] !== undefined) return params;
+      if (params['#'] != null) return params;
       const { '#': _hash, ...rest } = params;
 
       return rest;
@@ -393,24 +409,5 @@ export class Transition extends TransitionHookRegistry<Transition> {
     const toValid = this.valid() ? '' : '(X) ';
 
     return `Transition#${this.$id}( '${this.$from().name}'${fromParams} -> ${toValid}'${this.$to().name}'${toParams} )`;
-  }
-
-  // Core's _changedParams: undefined unless only param values change.
-  #changedParams(): Param[] | undefined {
-    const changes = this.#treeChanges;
-
-    if (this.#options.reload) return undefined;
-
-    if (changes.exiting.length > 0 || changes.entering.length > 0)
-      return undefined;
-
-    // Nothing enters or exits, so both paths hold the same states: core's length and state checks never fail.
-    return changes.to.flatMap((node: PathNode, index) =>
-      Param.changed(
-        node.paramSchema,
-        node.paramValues,
-        changes.from[index].paramValues,
-      ),
-    );
   }
 }

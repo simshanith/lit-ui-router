@@ -80,10 +80,45 @@ export const ARRAY_NORMALIZE: unique symbol = Symbol.for(
 
 /** @internal An 'auto' array wrapper: a ParamType plus its per-element normalize, off the public shape. */
 export interface ArrayParamType extends ParamType {
+  readonly inherit?: boolean;
+  readonly dynamic?: boolean;
   readonly [ARRAY_NORMALIZE]: (val: unknown) => unknown;
 }
 
-const isString = <T>(val: T): val is T & string => typeof val === 'string';
+/** @internal Type guard for strings. */
+export const isString = <T>(val: T): val is T & string =>
+  typeof val === 'string';
+
+// SAFETY: as core's makeDefaultType encode, which calls toString() on any non-nullish value.
+/** @internal Stringifies non-nullish values, preserving null and undefined. */
+export const valToString = (val: unknown): string | null | undefined =>
+  val == null ? val : (val as number | string | boolean).toString();
+
+/** @internal Normalized per-param declaration fields shared by url compilation and headless config params. */
+export interface RawParamDeclaration {
+  value?: unknown;
+  type?: string | ParamType;
+  array?: unknown;
+  dynamic?: boolean | null;
+  inherit?: boolean | null;
+  replace?: unknown;
+  squash?: unknown;
+  raw?: unknown;
+}
+
+// Keys that mark a declaration as longhand (ui-router's isShorthand set);
+// anything else — including objects — is treated as a shorthand default value.
+// shared-source-allow -- a read-only list: nothing writes it
+const declarationKeys = ['value', 'type', 'squash', 'array', 'dynamic'];
+
+/** @internal Core's unwrapShorthand: an object without a longhand key is a default value. */
+export const unwrapShorthand = (config: unknown): RawParamDeclaration =>
+  config !== null &&
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's shorthand is any value
+  typeof config === 'object' &&
+  declarationKeys.some((key) => Object.hasOwn(config, key))
+    ? config
+    : { value: config };
 
 /** @internal Core's ParamType class default encode: identity when omitted. */
 export const typeEncode = (
@@ -124,7 +159,7 @@ export const getSquashPolicy = (
 ): boolean | string => {
   if (!isOptional || declared === false) return false;
 
-  if (declared === undefined || declared === null) return defaultPolicy;
+  if (declared == null) return defaultPolicy;
 
   if (declared === true || isString(declared)) return declared;
 
@@ -143,16 +178,14 @@ export const getReplace = (
   isOptional: boolean,
   squash: boolean | string,
 ): Replace[] => {
-  const fromSquash: Replace[] = isString(squash)
-    ? [{ from: squash, to: undefined }]
-    : [];
+  const empty = isOptional ? undefined : '';
+  const replace: Replace[] = [{ from: null, to: empty }];
 
-  const defaults: Replace[] = [
-    { from: '', to: isOptional ? undefined : '' },
-    { from: null, to: isOptional ? undefined : '' },
-  ].filter((item) => !fromSquash.some((r) => r.from === item.from));
+  if (squash !== '') replace.unshift({ from: '', to: empty });
 
-  return [...defaults, ...fromSquash];
+  if (isString(squash)) replace.push({ from: squash, to: undefined });
+
+  return replace;
 };
 
 /**
@@ -173,7 +206,7 @@ export const paramValue = (param: CompiledParam, input: unknown): unknown => {
     // defaults through services.$injector and throws when none exists.
     const value = param.defaultValue;
 
-    if (value !== null && value !== undefined && !param.type.is(value))
+    if (value != null && !param.type.is(value))
       throw new Error(
         `Default value (${JSON.stringify(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`,
       );
@@ -194,7 +227,7 @@ export const paramValidates = (
   input: unknown,
 ): boolean => {
   // No value, but the param is optional.
-  if ((input === undefined || input === null) && param.isOptional) return true;
+  if (input == null && param.isOptional) return true;
 
   const normalized = normalize(param.type, input);
 

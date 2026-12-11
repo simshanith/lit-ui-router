@@ -78,9 +78,7 @@ export interface TreeChanges {
 
 /** The params a node compares to decide it is retained: its own non-dynamic ones. */
 export const nonDynamicParams: ParamsFn = (node) =>
-  parametersOf(node.state, { inherit: false }).filter(
-    (param) => !param.dynamic,
-  );
+  node.paramSchema.filter((param) => !param.dynamic);
 
 /** A path to the target state, each node with the target's params. */
 export const buildPath = (targetState: TargetState): PathNode[] => {
@@ -107,25 +105,21 @@ export const inheritParams = (
       .map((param) => param.id),
   );
 
-  const pick = (values: RawParams, keep: (key: string) => boolean) =>
-    Object.fromEntries(Object.entries(values).filter(([key]) => keep(key)));
-
   return toPath.map((toNode) => {
-    const toValues = toNode.paramValues;
+    const merged: RawParams = { ...toNode.paramValues };
     const fromNode = fromPath.find((node) => node.state === toNode.state);
-    const incoming = pick(toValues, (key) => toKeys.includes(key));
-    const rest = pick(toValues, (key) => !toKeys.includes(key));
 
-    const fromValues = pick(
-      fromNode?.paramValues ?? {},
-      (key) => !noInherit.has(key),
-    );
+    if (fromNode)
+      for (const [key, raw] of Object.entries(fromNode.paramValues))
+        if (
+          !noInherit.has(key) &&
+          !(toKeys.includes(key) && Object.hasOwn(merged, key))
+        ) {
+          const value: unknown = raw;
+          merged[key] = value;
+        }
 
-    return new PathNode(toNode.state).applyRawParams({
-      ...rest,
-      ...fromValues,
-      ...incoming,
-    });
+    return new PathNode(toNode.state).applyRawParams(merged);
   });
 };
 

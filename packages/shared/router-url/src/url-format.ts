@@ -14,18 +14,28 @@ import {
   ARRAY_NORMALIZE,
   getReplace,
   getSquashPolicy,
+  isString,
   paramValidates,
   paramValue,
   scalarNormalize,
   typeEncode,
   typeEquals,
+  unwrapShorthand,
+  valToString,
 } from './compiled-param.ts';
 import type {
   ArrayParamType,
   CompiledParam,
   ParamType,
-  Replace,
 } from './compiled-param.ts';
+
+export { isString };
+
+// shared-source-allow -- pure built-in method aliases, no mutable state
+const { freeze, hasOwn } = Object;
+
+// shared-source-allow -- pure built-in method alias, no mutable state
+const { isArray } = Array;
 
 /** Param values by name, as core's `RawParams` holds them: untyped. */
 export interface RawParams {
@@ -47,39 +57,21 @@ export interface UrlCompileConfig {
   defaultSquashPolicy?: boolean | string;
 }
 
-// SAFETY: as core's makeDefaultType encode, which calls toString() on any non-nullish value.
-const valToString = (val: unknown): string | null | undefined =>
-  val === null || val === undefined
-    ? val
-    : (val as number | string | boolean).toString();
-
-/** @internal Type guard for strings. */
-export const isString = <T>(val: T): val is T & string =>
-  typeof val === 'string';
-
-const isParamTypeObject = (
-  declared: string | ParamType | undefined,
-): declared is ParamType => typeof declared === 'object';
-
-const isNumber = (val: unknown): val is number => typeof val === 'number';
-
-const isBoolean = (val: unknown): val is boolean => typeof val === 'boolean';
-
-const isFunction = (val: unknown): val is (...args: never[]) => void =>
-  typeof val === 'function';
-
 // shared-source-allow -- a read-only table: nothing writes it
 const stringBase = {
-  is: (val: unknown): boolean => isString(val),
+  is: isString,
   // Stringly, like core's makeDefaultType: format()/validates() normalize
   // non-string inputs (numbers, booleans) through decode, not just url text.
   decode: valToString,
   encode: valToString,
 };
 
+const stringType = (name: string, pattern: RegExp): ParamType =>
+  freeze({ ...stringBase, name, pattern });
+
 const decodeInt = (val: string) => parseInt(val, 10);
 
-const dateCapture = /([0-9]{4})-(0[1-9]|1[0-2])-(0[1-9]|[1-2][0-9]|3[0-1])/;
+const datePattern = /[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[1-2][0-9]|3[0-1])/;
 
 const isDate = (val: unknown): val is Date =>
   val instanceof Date && !Number.isNaN(val.valueOf());
@@ -97,33 +89,40 @@ export type ParamTypes = Readonly<Record<string, ParamType>>;
 export const builtinTypes: Readonly<
   Record<'string' | 'path' | 'query' | 'int' | 'bool' | 'date', ParamType>
 > = {
-  string: Object.freeze({ ...stringBase, name: 'string', pattern: /.*/ }),
-  path: Object.freeze({ ...stringBase, name: 'path', pattern: /[^/]*/ }),
-  query: Object.freeze({ ...stringBase, name: 'query', pattern: /.*/ }),
-  int: Object.freeze({
+  string: stringType('string', /.*/),
+  path: stringType('path', /[^/]*/),
+  query: stringType('query', /.*/),
+  int: freeze({
     name: 'int',
     pattern: /-?\d+/,
     // Only a number can strict-equal parseInt of its own string form.
-    is: (val: unknown) => isNumber(val) && decodeInt(val.toString()) === val,
+    is: (val: unknown) =>
+      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's int.is checks unknown param values
+      typeof val === 'number' && decodeInt(val.toString()) === val,
     decode: decodeInt,
     encode: valToString,
   }),
-  bool: Object.freeze({
+  bool: freeze({
     name: 'bool',
     pattern: /0|1/,
-    is: (val: unknown) => isBoolean(val),
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's bool.is checks unknown param values
+    is: (val: unknown) => typeof val === 'boolean',
     decode: (val: string) => decodeInt(val) !== 0,
     // Truthiness, as upstream ((val && 1) || 0) — undefined encodes to '0'.
     encode: (val: unknown) => (val ? '1' : '0'),
   }),
-  date: Object.freeze({
+  date: freeze({
     name: 'date',
-    pattern: /[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[1-2][0-9]|3[0-1])/,
+    pattern: datePattern,
     is: isDate,
     decode: (val: string) => {
-      const match = dateCapture.exec(val);
+      const match = datePattern.exec(val);
 
-      return match ? new Date(+match[1], +match[2] - 1, +match[3]) : undefined;
+      if (!match) return undefined;
+
+      const [year, month, day] = match[0].split('-');
+
+      return new Date(+year, +month - 1, +day);
     },
     encode: (val: unknown) =>
       isDate(val)
@@ -143,16 +142,11 @@ export const builtinTypes: Readonly<
 
 /** The type a name spells, from own keys only: never an Object.prototype member. */
 const typeNamed = (types: ParamTypes, name: string): ParamType | undefined =>
-  Object.hasOwn(types, name) ? types[name] : undefined;
+  hasOwn(types, name) ? types[name] : undefined;
 
 // The positional default: 'query' for a search param, 'path' for a path param.
 const defaultType = (types: ParamTypes, isSearch: boolean): ParamType =>
   types[isSearch ? 'query' : 'path'];
-
-// Upstream registers these, but they only mean something with url building
-// or search-value handling; rejected at compile (see the module docblock).
-const isUnsupportedType = (name: string): boolean =>
-  name === 'hash' || name === 'json' || name === 'any';
 
 /**
  * A per-param configuration: core's ParamDeclaration members that matching
@@ -179,28 +173,11 @@ export interface ParamDeclaration {
   type?: string | ParamType;
 }
 
-// Keys that mark a declaration as longhand (ui-router's isShorthand set);
-// anything else — including objects — is treated as a shorthand default value.
-// shared-source-allow -- a read-only list: nothing writes it
-const declarationKeys = ['value', 'type', 'squash', 'array', 'dynamic'];
-
-interface FullDeclaration extends ParamDeclaration {
-  array?: boolean;
-  replace?: Replace[];
-  // Unvalidated input: core coerces a defined raw with !!.
-  raw?: unknown;
-}
-
-const isLonghandDeclaration = (config: unknown): config is FullDeclaration =>
-  config !== null &&
-  typeof config === 'object' &&
-  declarationKeys.some((key) => Object.hasOwn(config, key));
-
-const unwrapShorthand = (config: unknown): FullDeclaration =>
-  isLonghandDeclaration(config) ? config : { value: config };
-
 const assertSupported = (types: ParamTypes, name: string): void => {
-  if (isUnsupportedType(name) && !Object.hasOwn(types, name))
+  if (
+    (name === 'hash' || name === 'json' || name === 'any') &&
+    !hasOwn(types, name)
+  )
     throw new Error(
       `Param type '${name}' is not supported by the standalone matcher`,
     );
@@ -222,13 +199,12 @@ const resolveType = (
     ? typeNamed(types, declared)
     : undefined;
 
-  if (urlType && declaredNamed) return declaredNamed;
-
-  if (urlType) return urlType;
+  if (urlType) return declaredNamed ?? urlType;
 
   if (!declared) return defaultType(types, isSearch);
 
-  if (isParamTypeObject(declared)) return declared;
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- declared is string | ParamType
+  if (typeof declared === 'object') return declared;
 
   if (!declaredNamed)
     throw new Error(
@@ -237,12 +213,6 @@ const resolveType = (
 
   return declaredNamed;
 };
-
-const withPattern = (base: ParamType, pattern: RegExp): ParamType =>
-  // SAFETY: Object.create returns any; the prototype supplies every ParamType member but pattern.
-  Object.create(base, {
-    pattern: { value: pattern, enumerable: true },
-  }) as ParamType;
 
 // An inline '{name:...}' body: a known type name, or a raw regexp that
 // inherits the positional default type (core's inherit, so a class instance keeps its methods).
@@ -254,41 +224,47 @@ const resolveInlineType = (
 ): ParamType => {
   assertSupported(types, inline);
 
+  // SAFETY: Object.create returns any; the prototype supplies every ParamType member but pattern.
   return (
     typeNamed(types, inline) ??
-    withPattern(
-      defaultType(types, isSearch),
-      new RegExp(inline, caseInsensitive ? 'i' : undefined),
-    )
+    (Object.create(defaultType(types, isSearch), {
+      pattern: {
+        value: new RegExp(inline, caseInsensitive ? 'i' : undefined),
+        enumerable: true,
+      },
+    }) as ParamType)
   );
 };
 
 const arrayWrap = (val: unknown): unknown[] =>
-  Array.isArray(val) ? val : val === undefined ? [] : [val];
+  isArray(val) ? val : val === undefined ? [] : [val];
 
-// 'auto' mode: no values read as absent, one as a scalar, several as an array.
-const autoUnwrap = (vals: unknown[]): unknown =>
-  vals.length > 1 ? vals : vals[0];
-
-// Core's arrayHandler: an empty array passes through, anything else maps per element.
+// Core's arrayHandler in 'auto' mode: an empty array passes through, one item unwraps to scalar.
 const eachValue =
   (fn: (val: unknown) => unknown) =>
-  (val: unknown): unknown =>
-    Array.isArray(val) && val.length === 0
-      ? val
-      : autoUnwrap(arrayWrap(val).map(fn));
+  (val: unknown): unknown => {
+    if (isArray(val) && val.length === 0) return val;
+
+    const vals = arrayWrap(val).map(fn);
+
+    return vals.length > 1 ? vals : vals[0];
+  };
 
 /** A search param's type in core's 'auto' array mode (core's ArrayType). */
 const autoArrayType = (type: ParamType): ParamType => {
   // SAFETY: a router's types may carry core's transition flags; the matcher never reads them.
-  const { inherit, dynamic } = type as { inherit?: boolean; dynamic?: boolean };
+  const { inherit, dynamic, name, pattern, raw } = type as ParamType & {
+    inherit?: boolean;
+    dynamic?: boolean;
+  };
 
-  return Object.freeze<ArrayParamType>({
+  return freeze<ArrayParamType>({
     // Core's ArrayType keeps the flags for the router's params.
-    ...{ inherit, dynamic },
-    name: type.name,
-    pattern: type.pattern,
-    raw: type.raw,
+    inherit,
+    dynamic,
+    name,
+    pattern,
+    raw,
     is: (val: unknown) => arrayWrap(val).every((item) => type.is(item)),
     // SAFETY: core's wrapper hands each element to the scalar decode as-is.
     decode: eachValue((val) => type.decode(val as string)),
@@ -380,26 +356,27 @@ export const compileParam = (
   pattern: string,
 ): CompiledParam => {
   const declared = unwrapShorthand(config.params[id]);
-  const where = `param '${id}' in pattern '${pattern}'`;
+
+  const unsupported = (what: string, tail = '') =>
+    new Error(
+      `${what} not supported by the standalone matcher (param '${id}' in pattern '${pattern}')${tail}`,
+    );
 
   // As core's getArrayMode: an own `array` key outranks the `[]` suffix.
-  const arrayMode = Object.hasOwn(declared, 'array')
+  const arrayMode = hasOwn(declared, 'array')
     ? declared.array
     : id.endsWith('[]') || (isSearch && 'auto');
 
   if (arrayMode === 'auto' ? !isSearch : arrayMode)
-    throw new Error(
-      `Array parameters are not supported by the standalone matcher (${where})`,
-    );
+    throw unsupported('Array parameters are');
 
-  if (Object.hasOwn(declared, 'replace'))
-    throw new Error(
-      `'replace' is not supported by the standalone matcher (${where})`,
-    );
+  if (hasOwn(declared, 'replace')) throw unsupported("'replace' is");
 
-  if (isFunction(declared.value))
-    throw new Error(
-      `Function (injected) defaults are not supported by the standalone matcher (${where}); use a static value`,
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- reject injected function defaults
+  if (typeof declared.value === 'function')
+    throw unsupported(
+      'Function (injected) defaults are',
+      '; use a static value',
     );
 
   const isOptional = declared.value !== undefined || isSearch;
@@ -420,14 +397,14 @@ export const compileParam = (
 
   const type = arrayMode === 'auto' ? autoArrayType(scalarType) : scalarType;
 
-  return Object.freeze<CompiledParam>({
+  return freeze<CompiledParam>({
     id,
     type,
     raw: declared.raw === undefined ? !!scalarType.raw : !!declared.raw,
     isSearch,
     isOptional,
     squash,
-    replace: Object.freeze(getReplace(isOptional, squash)),
+    replace: freeze(getReplace(isOptional, squash)),
     defaultValue: declared.value,
   });
 };
@@ -467,6 +444,18 @@ export interface CompiledPattern<M = undefined> extends MatcherParts {
 
 const nameValidator = /^\w+([-.]+\w+)*(?:\[\])?$/;
 
+// Placeholder syntax (regexps identical to @uirouter/core): ':name', '*name',
+// '{name}', '{name:regexp-or-type}' with balanced or escaped inner braces;
+// the (?=(\s*))\4 backreference makes the regexp-body atom atomic.
+const placeholderBody =
+  '(?::(?=(\\s*))\\4((?:[^{}\\\\]|\\\\.|\\{(?:[^{}\\\\]|\\\\.)*\\})+))?\\}';
+
+const makePlaceholder = (prefix: string, chars: string) =>
+  new RegExp(
+    `(${prefix})([${chars}]+)|\\{([${chars}]+)${placeholderBody}`,
+    'g',
+  );
+
 /**
  * Parses a pattern into segments and compiled params without building a
  * matching RegExp.
@@ -478,15 +467,8 @@ export const compilePattern = <M>(
   config: ResolvedConfig,
   meta: M,
 ): CompiledPattern<M> => {
-  // Placeholder syntax (regexps identical to @uirouter/core): ':name',
-  // '*name' (catch-all), '{name}', '{name:regexp-or-type}' with balanced or
-  // escaped inner braces; search params additionally allow '.' and '-' in
-  // names. The (?=(\s*))\4 backreference makes the regexp-body atom atomic.
-  const placeholder =
-    /([:*])([\w[\]]+)|\{([\w[\]]+)(?::(?=(\s*))\4((?:[^{}\\]|\\.|\{(?:[^{}\\]|\\.)*\})+))?\}/g;
-
-  const searchPlaceholder =
-    /([:]?)([\w[\].-]+)|\{([\w[\].-]+)(?::(?=(\s*))\4((?:[^{}\\]|\\.|\{(?:[^{}\\]|\\.)*\})+))?\}/g;
+  const placeholder = makePlaceholder('[:*]', String.raw`\w[\]`);
+  const searchPlaceholder = makePlaceholder(':?', String.raw`\w[\].-`);
 
   const params: CompiledParam[] = [];
   const segments: string[] = [];
@@ -502,13 +484,12 @@ export const compilePattern = <M>(
       ? m[5]
       : m[5] || (m[1] === '*' ? '[\\s\\S]*' : null);
 
-    if (!nameValidator.test(id))
-      throw new Error(`Invalid parameter name '${id}' in pattern '${pattern}'`);
+    const badParam = (kind: string) =>
+      new Error(`${kind} parameter name '${id}' in pattern '${pattern}'`);
 
-    if (params.some((p) => p.id === id))
-      throw new Error(
-        `Duplicate parameter name '${id}' in pattern '${pattern}'`,
-      );
+    if (!nameValidator.test(id)) throw badParam('Invalid');
+
+    if (params.some((p) => p.id === id)) throw badParam('Duplicate');
 
     const urlType = inline
       ? resolveInlineType(
@@ -545,18 +526,17 @@ export const compilePattern = <M>(
     const search = segment.substring(searchIndex + 1);
     segment = segment.substring(0, searchIndex);
 
-    while ((match = searchPlaceholder.exec(search)) !== null) {
+    while ((match = searchPlaceholder.exec(search)) !== null)
       params.push(paramFromMatch(match, true));
-    }
   }
 
   segments.push(segment);
 
-  return Object.freeze({
+  return freeze({
     pattern,
-    segments: Object.freeze(segments),
-    pathParams: Object.freeze(params.filter((param) => !param.isSearch)),
-    searchParams: Object.freeze(params.filter((param) => param.isSearch)),
+    segments: freeze(segments),
+    pathParams: freeze(params.filter((param) => !param.isSearch)),
+    searchParams: freeze(params.filter((param) => param.isSearch)),
     strict: config.strict,
     caseInsensitive: config.caseInsensitive,
     decodeParams: config.decodeParams,
@@ -564,12 +544,8 @@ export const compilePattern = <M>(
   });
 };
 
-/** True when the typed value equals the param's default (core's Param.isDefaultValue). */
-const paramIsDefault = (param: CompiledParam, input: unknown): boolean => {
-  if (!param.isOptional) return false;
-
-  return typeEquals(param.type, paramValue(param, undefined), input);
-};
+const encodeVal = (param: CompiledParam, val: string) =>
+  (param.raw ?? param.type.raw) ? val : encodeURIComponent(val);
 
 /**
  * A built url's pieces, as {@link formatParts} returns them.
@@ -597,28 +573,33 @@ export function formatParts(
   matcher: MatcherParts,
   values: RawParams = {},
 ): FormattedParts | null {
-  const details = (param: CompiledParam) => {
+  const resolve = (param: CompiledParam) => {
     const value = paramValue(param, values[param.id]);
     const isValid = paramValidates(param, value);
-    const isDefaultValue = paramIsDefault(param, value);
-    // Squashing only ever applies to a param sitting at its default.
-    const squash = isDefaultValue ? param.squash : false;
+
+    // Core evaluates default-equality and encoding for every param before failing validity.
+    const squash =
+      param.isOptional &&
+      typeEquals(param.type, paramValue(param, undefined), value)
+        ? param.squash
+        : false;
+
     const encoded = typeEncode(param.type, value);
 
-    return { param, isValid, isDefaultValue, squash, encoded };
+    return isValid ? { param, squash, encoded } : null;
   };
 
-  const path = matcher.pathParams.map(details);
-  const search = matcher.searchParams.map(details);
+  const path = matcher.pathParams.map(resolve);
+  const search = matcher.searchParams.map(resolve);
 
-  if ([...path, ...search].some((d) => !d.isValid)) return null;
+  if (path.includes(null) || search.includes(null)) return null;
 
   let result = '';
   matcher.segments.forEach((segment, index) => {
     result += segment;
     const detail = path[index];
 
-    if (!detail) return; // the final segment has no param after it
+    if (!detail) return;
     const { squash, encoded, param } = detail;
 
     if (squash === true) {
@@ -633,48 +614,33 @@ export function formatParts(
       return;
     }
 
-    if (encoded === null || encoded === undefined) return;
+    if (encoded == null) return;
 
     // As core's encodeDashes: each value encoded, its dashes escaped, joined by dashes.
-    if (Array.isArray(encoded)) {
-      result += encoded
-        .map((each) => encodeURIComponent(each).replace(/-/g, '%5C%2D'))
-        .join('-');
-
-      return;
-    }
-
-    result +=
-      (param.raw ?? param.type.raw) ? encoded : encodeURIComponent(encoded);
+    result += isArray(encoded)
+      ? encoded
+          .map((each) => encodeURIComponent(each).replace(/-/g, '%5C%2D'))
+          .join('-')
+      : encodeVal(param, encoded);
   });
 
   const query = search
-    .map(({ param, squash, encoded, isDefaultValue }) => {
-      if (
-        encoded === null ||
-        encoded === undefined ||
-        (isDefaultValue && squash !== false)
-      )
-        return null;
-      const vals = Array.isArray(encoded) ? encoded : [encoded];
+    .flatMap((detail) => {
+      const { param, squash, encoded } = detail!;
 
-      if (vals.length === 0) return null;
+      if (encoded == null || squash !== false) return [];
 
-      return vals
-        .map(
-          (val) =>
-            `${param.id}=${(param.raw ?? param.type.raw) ? val : encodeURIComponent(val)}`,
-        )
-        .join('&');
+      return (isArray(encoded) ? encoded : [encoded]).map(
+        (val) => `${param.id}=${encodeVal(param, val)}`,
+      );
     })
-    .filter((pair) => pair !== null)
     .join('&');
 
   return {
     path: result,
     query: query ? `?${query}` : '',
     fragment: values['#'] ? `#${String(values['#'])}` : '',
-    encodedPath: path.map(({ encoded }) => encoded),
+    encodedPath: path.map((detail) => detail!.encoded),
   };
 }
 

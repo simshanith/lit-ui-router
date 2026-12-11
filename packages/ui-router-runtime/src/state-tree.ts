@@ -9,8 +9,9 @@
  * @module
  */
 
+import { addListener } from './globals.ts';
 import type { TransitionStateHookFn } from './hook-registry.ts';
-import { parameterOf, parametersOf } from './params.ts';
+import { isString, parameterOf, parametersOf } from './params.ts';
 import type { Param } from './params.ts';
 import type { RawParams } from './target-state.ts';
 import type { RedirectToResult } from './transition-service.ts';
@@ -106,12 +107,13 @@ export class StateObject {
     opts: { inherit?: boolean; matchingKeys?: object | null } = {},
   ): Param[] {
     // As core's defaults(): an own `inherit: undefined` key overrides the default.
-    const { inherit, matchingKeys } = { inherit: true, ...opts };
-    const inherited = inherit && this.parent ? this.parent.parameters() : [];
+    const inherit = 'inherit' in opts ? opts.inherit : true;
+    const { matchingKeys } = opts;
+    const params = parametersOf(this, { inherit: Boolean(inherit) });
 
-    return [...inherited, ...parametersOf(this, { inherit: false })].filter(
-      ({ id }) => !matchingKeys || Object.hasOwn(matchingKeys, id),
-    );
+    return matchingKeys
+      ? params.filter(({ id }) => Object.hasOwn(matchingKeys, id))
+      : [...params];
   }
 
   /** Core's `parameter()`: param `id` from the state's url, its own params, then, with `inherit`, its parent's. */
@@ -135,36 +137,25 @@ export interface StateMatcher {
   ): StateObject | undefined;
 }
 
-const dottedParent = (name: string): string | undefined => {
-  const dot = name.lastIndexOf('.');
-
-  return dot === -1 ? undefined : name.slice(0, dot);
-};
-
 const parentNameOf = (state: StateDeclaration, name: string): string => {
-  const dotted = dottedParent(name);
+  const dot = name.lastIndexOf('.');
   const { parent } = state;
 
-  if (dotted === undefined)
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a parent name or declaration
-    return (typeof parent === 'string' ? parent : parent?.name) ?? '';
+  if (dot === -1) return (isString(parent) ? parent : parent?.name) ?? '';
 
   if (parent)
     throw new Error(
       `States that specify the 'parent:' property should not have a '.' in their name (${name})`,
     );
 
-  return dotted;
+  return name.slice(0, dot);
 };
 
 const nameOf = (stateOrName: StateOrName): string | undefined =>
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a name, or a declaration or state
-  typeof stateOrName === 'string' ? stateOrName : stateOrName.name;
+  isString(stateOrName) ? stateOrName : stateOrName.name;
 
 const isRelative = (name: string) =>
   name.startsWith('.') || name.startsWith('^');
-
-const isFutureState = (name: string) => name === '**' || name.endsWith('.**');
 
 /** A mutable state tree: core's `router.stateRegistry`. */
 export class StateRegistry {
@@ -210,21 +201,18 @@ export class StateRegistry {
   register(declaration: StateDeclaration): StateObject {
     const { name } = declaration;
 
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core rejects a non-string name at runtime
-    if (typeof name !== 'string')
-      throw new Error('State must have a valid name');
+    if (!isString(name)) throw new Error('State must have a valid name');
 
     if (
-      this.#lookup(name) ||
+      this.#states[name] ||
       this.#queue.some((queued) => queued.name === name)
     )
       throw new Error(`State '${name}' is already defined`);
 
-    if (isFutureState(name))
+    if (name === '**' || name.endsWith('.**'))
       throw new Error(`Future state '${name}' is not supported yet`);
 
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a declared url is a string or a urlPattern() object
-    if (declaration.url != null && typeof declaration.url !== 'string')
+    if (declaration.url != null && !isString(declaration.url))
       throw new Error(`Invalid url in state '${name}'`);
 
     const parent = parentNameOf(declaration, name);
@@ -254,7 +242,7 @@ export class StateRegistry {
         `Can't deregister state; not found: ${String(stateOrName)}`,
       );
 
-    const all = this.#all();
+    const all = this._states();
     const removed = [state];
 
     for (let level = [state]; level.length > 0;) {
@@ -288,7 +276,7 @@ export class StateRegistry {
   get(
     ...args: [stateOrName?: StateOrName | null, base?: StateOrName]
   ): StateDeclaration[] | StateDeclaration | null {
-    if (args.length === 0) return this.#all().map((state) => state.self);
+    if (args.length === 0) return this._states().map((state) => state.self);
 
     return this.#find(...args)?.self ?? null;
   }
@@ -298,18 +286,13 @@ export class StateRegistry {
    * which removes this one subscription.
    */
   onStatesChanged(listener: StatesChangedListener): () => void {
-    this.#listeners.push(listener);
-
-    return () => {
-      const index = this.#listeners.indexOf(listener);
-
-      if (index >= 0) this.#listeners.splice(index, 1);
-    };
+    return addListener(this.#listeners, listener);
   }
 
   /** @internal Every registered state owned by this registry, the root's first. */
   _states(): StateObject[] {
-    return this.#all();
+    // SAFETY: deregister deletes keys, so every value is a state.
+    return Object.values(this.#states) as StateObject[];
   }
 
   /**
@@ -317,13 +300,7 @@ export class StateRegistry {
    * core's url rules attach, so a later throw in the batch can't skip them.
    */
   _onState(hooks: StateHooks): () => void {
-    this.#stateHooks.push(hooks);
-
-    return () => {
-      const index = this.#stateHooks.indexOf(hooks);
-
-      if (index >= 0) this.#stateHooks.splice(index, 1);
-    };
+    return addListener(this.#stateHooks, hooks);
   }
 
   /** Drops the queue and the listeners, then every state, the root included. */
@@ -334,15 +311,6 @@ export class StateRegistry {
 
     for (const declaration of this.get())
       if (this.get(declaration)) this.deregister(declaration);
-  }
-
-  #lookup(name: string): StateObject | undefined {
-    return this.#states[name];
-  }
-
-  #all(): StateObject[] {
-    // SAFETY: deregister deletes keys, so every value is a state.
-    return Object.values(this.#states) as StateObject[];
   }
 
   #create(declaration: StateDeclaration, name: string): StateObject {
@@ -356,13 +324,12 @@ export class StateRegistry {
   #flush() {
     const queue = this.#queue;
     const registered: StateObject[] = [];
-    const orphans = new Set<StateObject>();
     const lengthAtLastTry = new Map<StateObject, number>();
 
     while (queue.length > 0) {
       // SAFETY: the queue isn't empty.
       const state = queue.shift()!;
-      const parent = this.#lookup(this.#parents.get(state)!);
+      const parent = this.#states[this.#parents.get(state)!];
 
       if (parent) {
         this.#parents.delete(state);
@@ -371,7 +338,6 @@ export class StateRegistry {
         this.#states[state.name] = state;
 
         for (const hooks of [...this.#stateHooks]) hooks.registered(state);
-        orphans.delete(state);
         registered.push(state);
         continue;
       }
@@ -380,8 +346,7 @@ export class StateRegistry {
       lengthAtLastTry.set(state, queue.length);
       queue.push(state);
 
-      if (orphans.has(state) && previous === queue.length - 1) break;
-      orphans.add(state);
+      if (previous === queue.length - 1) break;
     }
 
     if (registered.length > 0) this.#notify('registered', registered);
@@ -422,14 +387,13 @@ export class StateRegistry {
     base?: StateOrName,
   ): StateObject | undefined {
     if (stateOrName == null) return undefined;
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a name, or a declaration or state
-    const byName = typeof stateOrName === 'string';
+    const byName = isString(stateOrName);
     let name = nameOf(stateOrName);
 
     if (name === undefined) return undefined;
 
     if (isRelative(name)) name = this.#resolve(name, base);
-    const state = this.#lookup(name);
+    const state = this.#states[name];
 
     if (
       state &&
@@ -445,10 +409,10 @@ export class StateRegistry {
     if (!base) throw new Error(`No reference point given for path '${name}'`);
     const baseState = this.#find(base);
 
-    if (!baseState)
-      throw new Error(
-        `Path '${name}' not valid for unknown state '${String(nameOf(base))}'`,
-      );
+    const badPath = (what: string) =>
+      new Error(`Path '${name}' not valid for ${what}`);
+
+    if (!baseState) throw badPath(`unknown state '${String(nameOf(base))}'`);
 
     const segments = name.split('.');
     let current = baseState;
@@ -461,10 +425,7 @@ export class StateRegistry {
 
       if (segment !== '^') break;
 
-      if (!current.parent)
-        throw new Error(
-          `Path '${name}' not valid for state '${baseState.name}'`,
-        );
+      if (!current.parent) throw badPath(`state '${baseState.name}'`);
       current = current.parent;
     }
 

@@ -7,6 +7,8 @@
  */
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a rejection's detail is core's untyped (`any`) value; this port keeps it unknown */
 
+import { isPromise } from './promise.ts';
+
 /** Core's `RejectType` enum: names to numbers and numbers back to names. */
 export const RejectType = {
   /** Another transition started. */
@@ -41,12 +43,6 @@ export type RejectionPromise = Promise<never> & {
 
 const isFunction = (value: unknown): value is (...args: never[]) => unknown =>
   typeof value === 'function';
-
-const isPromise = (value: unknown): value is PromiseLike<unknown> =>
-  value !== null &&
-  typeof value === 'object' &&
-  'then' in value &&
-  isFunction(value.then);
 
 /** Compact value formatter for debug strings; core's `stringify` belongs in compat (#2636). */
 export const stringify = (value: unknown): string => {

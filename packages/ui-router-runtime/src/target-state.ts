@@ -6,6 +6,7 @@
  * @module
  */
 
+import { isString } from './params.ts';
 import { stringify } from './rejection.ts';
 import { StateObject } from './state-tree.ts';
 import type {
@@ -91,13 +92,13 @@ export class TargetState {
 
     const { state } = value;
 
-    if (typeof state === 'string') return state !== '';
+    if (isString(state)) return state !== '';
 
     return (
       typeof state === 'object' &&
       state !== null &&
       'name' in state &&
-      typeof state.name === 'string'
+      isString(state.name)
     );
   }
 
@@ -149,13 +150,11 @@ export class TargetState {
     const base = this.#options.relative;
 
     if (base) {
-      const baseName =
-        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a state name, or a declaration or state
-        typeof base === 'string'
-          ? base
-          : // Core interpolates a nameless base: the root's fqn, or a declaration as is.
-            base.name ||
-            (base instanceof StateObject ? base.toString() : '[object Object]');
+      const baseName = isString(base)
+        ? base
+        : // Core interpolates a nameless base: the root's fqn, or a declaration as is.
+          base.name ||
+          (base instanceof StateObject ? base.toString() : '[object Object]');
 
       return `Could not resolve '${this.name()}' from state '${baseName}'`;
     }
