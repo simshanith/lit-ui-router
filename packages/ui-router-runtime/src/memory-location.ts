@@ -74,7 +74,7 @@ export class MemoryLocationService implements LocationServices {
       )
       .join('&');
 
-    return path + (query ? `?${query}` : '') + hash;
+    return path + (query ? `?${query}` : '') + (hash.length > 1 ? hash : '');
   }
 
   path(): string {

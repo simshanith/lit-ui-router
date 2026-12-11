@@ -589,6 +589,24 @@ describe('differential: url writes and location listeners vs @uirouter/core', ()
     assert.deepEqual(expected, ['a', 'c', 'late']);
     assert.deepEqual(notify(new MemoryLocationService()), expected);
   });
+
+  it('drops a bare trailing # when round-tripping urls, as core buildUrl does', () => {
+    const core = new CoreRouter();
+    core.plugin(servicesPlugin);
+    core.plugin(coreMemoryLocationPlugin);
+
+    const runtime = new UIRouter();
+    runtime.plugin(memoryLocationPlugin);
+
+    for (const [input, expected] of [
+      ['/a#', '/a'],
+      ['/a?x=1#', '/a?x=1'],
+      ['/a#b', '/a#b'],
+    ]) {
+      assert.equal(core.urlService.url(input), expected);
+      assert.equal(runtime.urlService!.url(input), expected);
+    }
+  });
 });
 
 // Core's memory location config keeps its base and port in private fields.
