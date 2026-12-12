@@ -1,13 +1,20 @@
 import {
   PathNode,
+  ResolveContext,
   servicesPlugin,
   ServicesPlugin,
   UIRouter,
-  ViewConfig,
   _ViewDeclaration,
 } from '@uirouter/core';
 
+import { LitViewConfig } from './lit-view-config.js';
+import {
+  createResolveContext,
+  setDefaultRouterFactory,
+} from './router-hooks.js';
 import { litViewsBuilder } from './view-builder.js';
+
+export { LitViewConfig } from './lit-view-config.js';
 
 export { isRoutedLitElement } from './routed-element.js';
 
@@ -23,47 +30,6 @@ export {
    */
   litViewsBuilder,
 } from './view-builder.js';
-
-/**
- * Internal counter for generating unique view config IDs.
- * @internal
- */
-let viewConfigIdCounter = 0;
-
-/**
- * The view config {@link UIRouterLit} builds for each lit view declaration,
- * implementing `@uirouter/core`'s `ViewConfig`.
- *
- * `<ui-view>` renders a view only when its config is a `LitViewConfig`; a
- * renderer that draws lit views outside `<ui-view>` makes the same
- * `instanceof` check before it reads `viewDecl`.
- *
- * @category core
- */
-export class LitViewConfig implements ViewConfig {
-  /** Unique identifier for this view config */
-  $id: number = viewConfigIdCounter++;
-  /** Whether the view configuration has been loaded */
-  loaded = true;
-
-  /**
-   * Create a new LitViewConfig.
-   * @param path - The path nodes for this view
-   * @param viewDecl - The view declaration
-   */
-  constructor(
-    public path: PathNode[],
-    public viewDecl: _ViewDeclaration,
-  ) {}
-
-  /**
-   * Load the view configuration.
-   * @returns A promise that resolves to this view config
-   */
-  load(): Promise<this> {
-    return Promise.resolve(this);
-  }
-}
 
 /**
  * Factory function for creating LitViewConfig instances.
@@ -170,3 +136,9 @@ export class UIRouterLit extends UIRouter {
     this.started = true;
   }
 }
+
+Object.defineProperty(UIRouterLit.prototype, createResolveContext, {
+  value: (path: PathNode[]): ResolveContext => new ResolveContext(path),
+});
+
+setDefaultRouterFactory(() => new UIRouterLit());

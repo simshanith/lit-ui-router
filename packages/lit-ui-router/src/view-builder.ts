@@ -1,11 +1,5 @@
 // The `views` state builder `UIRouterLit` registers, and the guard it uses.
-import {
-  forEach,
-  isFunction,
-  pick,
-  StateObject,
-  ViewService,
-} from '@uirouter/core';
+import type { StateObject, ViewContext } from '@uirouter/core';
 
 import type {
   DefaultResolvesType,
@@ -14,22 +8,57 @@ import type {
   LitViewDeclarationTemplate,
   NormalizedLitViewDeclaration,
 } from './interface.js';
+import { isFunction, isString } from './predicates.js';
 import {
   isRoutedLitElement,
   routedLitElementRenderer,
 } from './routed-element.js';
 
+interface NormalizedUIViewTarget {
+  uiViewName: string;
+  uiViewContextAnchor: string;
+}
+
 /**
- * `@uirouter/core` types `forEach` as `any` because it resolves to
- * `angular.forEach || _forEach` at load time. Narrowed to the object-iteration
- * form used here, where the callback receives `(value, key)`.
- * @internal
+ * Normalizes a raw view key (`''`, `'header'`, `'header@app'`, `'!abs'`, `'^.foo'`)
+ * into its target `uiViewName` and `uiViewContextAnchor`, matching both
+ * `@uirouter/core` and `ui-router-runtime`'s `ViewService.normalizeUIViewTarget`.
  */
-// SAFETY: both `forEach` implementations call back with `(value, key)` for objects
-const forEachValue = forEach as <V>(
-  obj: Record<string, V>,
-  cb: (value: V, key: string) => void,
-) => void;
+function normalizeUIViewTarget(
+  context: ViewContext,
+  rawViewName = '',
+): NormalizedUIViewTarget {
+  const viewAtContext = rawViewName.split('@');
+  let uiViewName = viewAtContext[0] || '$default';
+
+  let uiViewContextAnchor = isString(viewAtContext[1]) ? viewAtContext[1] : '^';
+
+  const relativeViewNameSugar = /^(\^(?:\.\^)*)\.(.*$)/.exec(uiViewName);
+
+  if (relativeViewNameSugar) {
+    uiViewContextAnchor = relativeViewNameSugar[1];
+    uiViewName = relativeViewNameSugar[2];
+  }
+
+  if (uiViewName.startsWith('!')) {
+    uiViewName = uiViewName.slice(1);
+    uiViewContextAnchor = '';
+  }
+
+  if (/^(\^(?:\.\^)*)$/.test(uiViewContextAnchor)) {
+    let anchor: ViewContext = context;
+
+    for (const _ of uiViewContextAnchor.split('.')) {
+      anchor = anchor.parent;
+    }
+
+    uiViewContextAnchor = anchor.name;
+  } else if (uiViewContextAnchor === '.') {
+    uiViewContextAnchor = context.name;
+  }
+
+  return { uiViewName, uiViewContextAnchor };
+}
 
 /**
  * Type guard to check if a view declaration is a template function.
@@ -67,54 +96,48 @@ export function isLitViewDeclarationTemplate<
 export function litViewsBuilder<
   T extends DefaultResolvesType = DefaultResolvesType,
 >(state: StateObject): Record<string, NormalizedLitViewDeclaration<T>> {
-  const views = new Map<string, NormalizedLitViewDeclaration<T>>(),
-    viewsObject = state.views || {
-      $default: pick(state, ['component']),
-    };
+  const views = new Map<string, NormalizedLitViewDeclaration<T>>();
 
-  forEachValue(
-    // SAFETY: lit states declare `views` (or a `component`) as lit view declarations
-    viewsObject as Record<string, LitViewDeclaration<T>>,
-    function (config: LitViewDeclaration<T>, name: string) {
-      let normalizedConfig: NormalizedLitViewDeclaration<T>;
-      name = name || '$default'; // Account for views: { "": { template... } }
+  // SAFETY: lit states declare `views` (or a `component`) as lit view declarations
+  const viewsObject = (state.views || {
+    $default: 'component' in state ? { component: state.component } : {},
+  }) as Record<string, LitViewDeclaration<T>>;
 
-      if (isLitViewDeclarationTemplate<T>(config)) {
-        normalizedConfig = { component: config };
-      } else {
-        normalizedConfig = config;
-      }
+  for (const [rawName, config] of Object.entries(viewsObject)) {
+    const name = rawName || '$default'; // Account for views: { "": { template... } }
 
-      if (Object.keys(normalizedConfig || {}).length === 0) return;
+    const normalizedConfig: NormalizedLitViewDeclaration<T> =
+      isLitViewDeclarationTemplate<T>(config) ? { component: config } : config;
 
-      normalizedConfig.$type = 'lit';
-      normalizedConfig.$context = state;
-      normalizedConfig.$name = name;
+    if (Object.keys(normalizedConfig || {}).length === 0) continue;
 
-      const normalizedTarget = ViewService.normalizeUIViewTarget(
-        normalizedConfig.$context,
-        normalizedConfig.$name,
+    normalizedConfig.$type = 'lit';
+    normalizedConfig.$context = state;
+    normalizedConfig.$name = name;
+
+    const normalizedTarget = normalizeUIViewTarget(
+      normalizedConfig.$context,
+      normalizedConfig.$name,
+    );
+
+    normalizedConfig.$uiViewName = normalizedTarget.uiViewName;
+    normalizedConfig.$uiViewContextAnchor =
+      normalizedTarget.uiViewContextAnchor;
+
+    // The declaration outlives every `<ui-view>` that renders it, so a renderer
+    // held here makes a `sticky` class survive exits. Other classes are left for
+    // `<ui-view>` to bind, which resets them when the view config changes.
+    if (
+      isRoutedLitElement<T>(normalizedConfig.component) &&
+      normalizedConfig.component.sticky
+    ) {
+      normalizedConfig.component = routedLitElementRenderer<T>(
+        normalizedConfig.component,
       );
+    }
 
-      normalizedConfig.$uiViewName = normalizedTarget.uiViewName;
-      normalizedConfig.$uiViewContextAnchor =
-        normalizedTarget.uiViewContextAnchor;
-
-      // The declaration outlives every `<ui-view>` that renders it, so a renderer
-      // held here makes a `sticky` class survive exits. Other classes are left for
-      // `<ui-view>` to bind, which resets them when the view config changes.
-      if (
-        isRoutedLitElement<T>(normalizedConfig.component) &&
-        normalizedConfig.component.sticky
-      ) {
-        normalizedConfig.component = routedLitElementRenderer<T>(
-          normalizedConfig.component,
-        );
-      }
-
-      views.set(name, (viewsObject[name] = normalizedConfig));
-    },
-  );
+    views.set(name, (viewsObject[name] = normalizedConfig));
+  }
 
   return Object.fromEntries(views);
 }

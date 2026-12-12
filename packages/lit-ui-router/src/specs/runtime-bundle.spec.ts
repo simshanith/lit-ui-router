@@ -1,0 +1,122 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, it, expect } from 'vitest';
+import { bundleEntry, bundlers, PRODUCTION_DEFINE } from '@tools/bundle-probe';
+
+const packageDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../..',
+);
+
+const runtimeEntry = path.join(packageDir, 'src/runtime.ts');
+
+const scratchRoot = path.join(packageDir, 'node_modules/.runtime-probe');
+
+const bundleFixture = async (
+  source: string,
+  bundler: (typeof bundlers)[number],
+) => {
+  mkdirSync(scratchRoot, { recursive: true });
+  const dir = mkdtempSync(path.join(scratchRoot, 'runtime-probe-'));
+  const entry = path.join(dir, 'app.ts');
+
+  try {
+    writeFileSync(entry, source, 'utf8');
+
+    return await bundleEntry(entry, bundler, {
+      minify: true,
+      external: ['lit', '@oxc-project/runtime'],
+      define: PRODUCTION_DEFINE,
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+};
+
+/** Walks all relative `.d.ts` imports reachable from `entryDts` and returns every module specifier referenced. */
+const collectDtsImports = (entryDts: string): string[] => {
+  const seen = new Set<string>();
+  const specifiers = new Set<string>();
+  const queue = [entryDts];
+  const importRe = /(?:from|import)\s+['"]([^'"]+)['"]/g;
+
+  while (queue.length > 0) {
+    const file = queue.pop()!;
+
+    if (seen.has(file)) continue;
+    seen.add(file);
+
+    const content = readFileSync(file, 'utf8');
+
+    for (const [, specifier] of content.matchAll(importRe)) {
+      specifiers.add(specifier);
+
+      if (specifier.startsWith('.')) {
+        const next = path.resolve(
+          path.dirname(file),
+          specifier.replace(/\.js$/, '.d.ts'),
+        );
+
+        queue.push(next);
+      }
+    }
+  }
+
+  return [...specifiers];
+};
+
+describe('lit-ui-router/runtime bundle and declaration isolation', () => {
+  it.each(bundlers)(
+    'bundles lit-ui-router/runtime + memoryLocationPlugin with zero @uirouter/core modules (%s)',
+    async (bundler) => {
+      const result = await bundleFixture(
+        `
+          import { UIRouterLit, uiSref, uiSrefActive, viewRendered } from ${JSON.stringify(runtimeEntry)};
+          import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+          import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+
+          export const router = new UIRouterLit();
+          router.plugin(memoryLocationPlugin);
+          router.plugin(urlRulesPlugin);
+          export { uiSref, uiSrefActive, viewRendered };
+        `,
+        bundler,
+      );
+
+      const coreInputs = result.inputs.filter((id) =>
+        id.includes('@uirouter/core'),
+      );
+
+      const coreExternals = result.chunks.flatMap((chunk) =>
+        chunk.externalImports.filter((spec) =>
+          spec.startsWith('@uirouter/core'),
+        ),
+      );
+
+      expect(coreInputs).toEqual([]);
+      expect(coreExternals).toEqual([]);
+      expect(result.warnings).toEqual([]);
+      expect(result.entry.bytes).toBeGreaterThan(0);
+    },
+  );
+
+  it('emits dist/runtime*.d.ts transitively free of @uirouter/core imports', () => {
+    for (const entry of ['dist/runtime.d.ts', 'dist/runtime-pure.d.ts']) {
+      const specifiers = collectDtsImports(path.join(packageDir, entry));
+
+      const coreRefs = specifiers.filter((spec) =>
+        spec.startsWith('@uirouter/core'),
+      );
+
+      expect(coreRefs).toEqual([]);
+    }
+  });
+});

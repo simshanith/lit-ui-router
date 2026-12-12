@@ -20,10 +20,12 @@
   "sideEffects": [
     "./dist/index.js",
     "./dist/register.js",
+    "./dist/runtime.js",
     "./dist/ui-router.register.js",
     "./dist/ui-view.register.js",
     "./dist/development/index.js",
     "./dist/development/register.js",
+    "./dist/development/runtime.js",
     "./dist/development/ui-router.register.js",
     "./dist/development/ui-view.register.js"
   ],
@@ -53,6 +55,16 @@
       "types": "./dist/register.d.ts",
       "development": "./dist/development/register.js",
       "default": "./dist/register.js"
+    },
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "development": "./dist/development/runtime.js",
+      "default": "./dist/runtime.js"
+    },
+    "./runtime/pure": {
+      "types": "./dist/runtime-pure.d.ts",
+      "development": "./dist/development/runtime-pure.js",
+      "default": "./dist/runtime-pure.js"
     },
     "./ui-router.register": {
       "types": "./dist/ui-router.register.d.ts",
@@ -124,16 +136,27 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "ui-router-server": "catalog:workspace",
     "vitest": "catalog:"
   },
   "peerDependencies": {
     "@uirouter/core": "catalog:publishedPeer",
-    "lit": "catalog:publishedPeer"
+    "lit": "catalog:publishedPeer",
+    "ui-router-runtime": "catalog:publishedPeer"
+  },
+  "peerDependenciesMeta": {
+    "@uirouter/core": {
+      "optional": true
+    },
+    "ui-router-runtime": {
+      "optional": true
+    }
   },
   "bundleProbe": {
     ".": {
       "free": [
+        "ui-router-runtime",
         "ui-router-server",
         "@lit-labs/ssr"
       ]
@@ -142,6 +165,52 @@
       "free": [
         "lit",
         "@uirouter/core",
+        "ui-router-runtime",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./pure": {
+      "free": [
+        "ui-router-runtime",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./register": {
+      "free": [
+        "@uirouter/core",
+        "ui-router-runtime",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./runtime": {
+      "free": [
+        "@uirouter/core",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./runtime/pure": {
+      "free": [
+        "@uirouter/core",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./ui-router.register": {
+      "free": [
+        "@uirouter/core",
+        "ui-router-runtime",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./ui-view.register": {
+      "free": [
+        "@uirouter/core",
+        "ui-router-runtime",
         "ui-router-server",
         "@lit-labs/ssr"
       ]

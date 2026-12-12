@@ -1,22 +1,18 @@
 // Directive plumbing shared by the sref element parts, attribute parts and status controller.
-import {
-  anyTrueR,
-  equals,
-  isNumber,
+import type {
   Param,
   PathNode,
-  PathUtils,
   Predicate,
   RawParams,
   StateObject,
-  tail,
   TargetState,
   Transition,
   TransitionOptions,
   UIRouter,
-  unnestR,
 } from '@uirouter/core';
 
+import { isNumber } from './predicates.js';
+import { paramEquals } from './router-hooks.js';
 import type {
   AriaCurrentValues,
   SrefStatus,
@@ -153,23 +149,82 @@ export function srefEventLink(event: Event): Element {
   return origin instanceof Element ? origin : (event.target as Element);
 }
 
-/**
- * `@uirouter/core` types `equals` as `any` because it resolves to
- * `angular.equals || _equals` at load time. The implementation is a deep
- * structural compare (arrays, Date by `getTime`, RegExp by source, NaN).
- * @internal
- */
-// SAFETY: both `equals` implementations compare two values and return a boolean
-const paramsEqual = equals as (a: RawParams, b: RawParams) => boolean;
+// oxlint-disable-next-line anti-slop/no-object-parameters -- structural equality compares arbitrary param objects
+const equalKeys = (left: object, right: object): boolean => {
+  // SAFETY: two non-null objects compared key by key
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic param record comparison
+  const one = left as Record<string, unknown>;
+  // SAFETY: two non-null objects compared key by key
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic param record comparison
+  const two = right as Record<string, unknown>;
+  const keys = new Set<string>();
+
+  // oxlint-disable-next-line guard-for-in -- matches @uirouter/core's equals over enumerable keys
+  for (const key in one) {
+    if (!deepEquals(one[key], two[key])) return false;
+    keys.add(key);
+  }
+
+  // oxlint-disable-next-line guard-for-in -- matches @uirouter/core's equals over enumerable keys
+  for (const key in two) {
+    if (!keys.has(key)) return false;
+  }
+
+  return true;
+};
+
+// oxlint-disable-next-line anti-slop/no-object-parameters -- structural equality compares arbitrary param objects
+const equalObjects = (left: object, right: object): boolean => {
+  if (Array.isArray(left)) {
+    return (
+      Array.isArray(right) &&
+      left.length === right.length &&
+      Array.from(left).every((each, index) => deepEquals(each, right[index]))
+    );
+  }
+
+  if (Array.isArray(right)) return false;
+
+  if (left instanceof Date) {
+    return right instanceof Date && left.getTime() === right.getTime();
+  }
+
+  if (right instanceof Date) return false;
+
+  if (left instanceof RegExp) {
+    return right instanceof RegExp && String(left) === String(right);
+  }
+
+  if (right instanceof RegExp) return false;
+
+  return equalKeys(left, right);
+};
+
+/** Deep structural compare matching `@uirouter/core`'s `equals` (arrays, Date, RegExp, NaN, plain objects). */
+const deepEquals = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- params may hold arbitrary JS values
+  left: unknown,
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- params may hold arbitrary JS values
+  right: unknown,
+): boolean => {
+  if (left === right) return true;
+
+  if (left === null || right === null) return false;
+
+  if (Number.isNaN(left) && Number.isNaN(right)) return true;
+
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- params may hold arbitrary JS values
+  if (typeof left !== 'object' || typeof right !== 'object') return false;
+
+  return equalObjects(left, right);
+};
 
 /**
  * Whether two target states resolve to the same definition with the same params.
  * @internal
  */
 export function sameTarget(a: TargetState | null, b: TargetState): boolean {
-  return (
-    !!a && a.$state() === b.$state() && paramsEqual(a.params(), b.params())
-  );
+  return !!a && a.$state() === b.$state() && deepEquals(a.params(), b.params());
 }
 
 /**
@@ -305,23 +360,27 @@ const pathMatches = (target: TargetState): Predicate<PathNode[]> => {
   if (!target.exists()) return () => false;
   const state: StateObject = target.$state();
   const targetParamVals = target.params();
-  const targetPath: PathNode[] = PathUtils.buildPath(target);
 
-  const paramSchema: Param[] = targetPath
-    .map((node) => node.paramSchema)
-    .reduce<Param[]>(unnestR, [])
+  const paramSchema: Param[] = state
+    .parameters({ inherit: true })
     .filter((param: Param) =>
       Object.prototype.hasOwnProperty.call(targetParamVals, param.id),
     );
 
   return (path: PathNode[] = []) => {
-    const tailNode = tail(path);
+    const tailNode = path[path.length - 1];
 
     if (!tailNode || tailNode.state !== state) return false;
-    // SAFETY: `paramValues` merges each node's params record
-    const paramValues = PathUtils.paramValues(path) as RawParams;
 
-    return Param.equals(paramSchema, paramValues, targetParamVals);
+    const paramValues: RawParams = {};
+
+    for (const node of path) {
+      Object.assign(paramValues, node.paramValues);
+    }
+
+    return paramSchema.every((param) =>
+      paramEquals(param, paramValues[param.id], targetParamVals[param.id]),
+    );
   };
 };
 
@@ -336,10 +395,8 @@ function spreadToSubPaths(
   basePath: PathNode[],
   appendPath: PathNode[],
 ): PathNode[][] {
-  return appendPath.map((node) =>
-    basePath.concat(
-      PathUtils.subPath(appendPath, (n) => n!.state === node.state),
-    ),
+  return appendPath.map((_, index) =>
+    basePath.concat(appendPath.slice(0, index + 1)),
   );
 }
 
@@ -399,23 +456,17 @@ export function srefStatus(
 
   const isActive = () =>
     activePath
-      ? spreadToSubPaths([], activePath)
-          .map(pathMatchesTarget)
-          .reduce(anyTrueR, false)
+      ? spreadToSubPaths([], activePath).some(pathMatchesTarget)
       : (included() ?? false);
 
   const isExact = () =>
     activePath ? pathMatchesTarget(activePath) : (current() ?? false);
 
   const isEntering = () =>
-    spreadToSubPaths(tc!.retained, tc!.entering)
-      .map(pathMatchesTarget)
-      .reduce(anyTrueR, false);
+    spreadToSubPaths(tc!.retained, tc!.entering).some(pathMatchesTarget);
 
   const isExiting = () =>
-    spreadToSubPaths(tc!.retained, tc!.exiting)
-      .map(pathMatchesTarget)
-      .reduce(anyTrueR, false);
+    spreadToSubPaths(tc!.retained, tc!.exiting).some(pathMatchesTarget);
 
   return {
     active: isActive(),

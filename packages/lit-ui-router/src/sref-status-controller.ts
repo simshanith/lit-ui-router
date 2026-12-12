@@ -1,4 +1,4 @@
-import { TargetState, Transition, UIRouter } from '@uirouter/core';
+import type { TargetState, Transition, UIRouter } from '@uirouter/core';
 import { nothing, ReactiveController, ReactiveControllerHost } from 'lit';
 
 import { getScopedRouter } from './context.js';

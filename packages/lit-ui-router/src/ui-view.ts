@@ -7,39 +7,43 @@ import type {
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { DirectiveResult } from 'lit/directive.js';
-import {
+import type {
   ActiveUIView,
   ResolveContext,
   Transition,
   ViewConfig,
   StateDeclaration,
   PathNode,
-  trace,
-  isFunction,
-  unnestR,
   Param,
-  type RawParams,
-  filter,
+  RawParams,
   ViewContext,
   StateObject,
-  type UIRouter,
+  UIRouter,
 } from '@uirouter/core';
 
-import {
+import type {
   RoutedLitTemplate,
   UiOnExit,
   UiOnParamsChanged,
   NormalizedLitViewDeclaration,
 } from './interface.js';
 import { keyedView } from './keyed-view.js';
-import { LitViewConfig, UIRouterLit, isRoutedLitElement } from './core.js';
+import type { UIRouterLit } from './core.js';
+import { LitViewConfig } from './lit-view-config.js';
 import {
   isRoutedClassRenderer,
+  isRoutedLitElement,
   releaseElement,
   routedElementOf,
   routedLitElementRenderer,
 } from './routed-element.js';
-import { routedViewTemplate } from './routed-view.js';
+import {
+  routedViewTemplate,
+  runtimeCreationTransition,
+  runtimeRoutedViewTemplate,
+} from './routed-view.js';
+import { createResolveContext, paramEquals } from './router-hooks.js';
+import { isFunction } from './predicates.js';
 import { warnForeignClass, warnMissingRouter } from './dev-warn.js';
 import { UIRouterLitElement } from './ui-router.js';
 import type {
@@ -153,6 +157,16 @@ export const adoptServedElement = (view: UiView, element: Element): void => {
   // SAFETY: the slot is a symbol-keyed expando no `UiView` member declares
   (view as UiView & ServedSlot)[servedElement] = element;
 };
+
+/** Optional core hook attached to core's `UIRouterLit`; absent on `ui-router-runtime`. */
+interface ResolveContextProvider {
+  [createResolveContext]?: (path: PathNode[]) => ResolveContext;
+}
+
+const getResolveContext = (
+  router: (UIRouter & ResolveContextProvider) | undefined,
+  path: PathNode[],
+): ResolveContext | undefined => router?.[createResolveContext]?.(path);
 
 /** @internal */
 interface ViewAddress {
@@ -305,7 +319,7 @@ export class UiView extends LitElement {
     return this._uiViewData;
   }
 
-  private resolveContext!: ResolveContext;
+  private resolveContext: ResolveContext | undefined;
 
   // Outlives the per-connect registration, so a re-attached view keeps its routed element.
   private appliedConfig?: LitViewConfig;
@@ -334,7 +348,10 @@ export class UiView extends LitElement {
       return;
     }
 
-    trace.traceUIViewConfigUpdated(this._uiViewData, config.viewDecl.$context!);
+    this.uiRouter?.trace?.traceUIViewConfigUpdated(
+      this._uiViewData,
+      config.viewDecl.$context!,
+    );
     this._applyUpdatedConfig(config);
   }
 
@@ -351,7 +368,7 @@ export class UiView extends LitElement {
       };
     }
 
-    this.resolveContext = new ResolveContext(config.path);
+    this.resolveContext = getResolveContext(this.uiRouter, config.path);
     // Past the identity gate, so the config genuinely changed: a fresh renderer
     // here is what drops the old element.
     // SAFETY: `litViewsBuilder` normalizes every view declaration of a lit state
@@ -1120,63 +1137,61 @@ export class UiView extends LitElement {
     const instance: (Partial<UiOnParamsChanged> & Element) | null =
       this.routedElement;
 
-    if (isFunction(instance?.uiOnParamsChanged)) {
-      const viewState = this.state;
+    if (!isFunction(instance?.uiOnParamsChanged)) {
+      return;
+    }
 
-      const resolveContext: ResolveContext = new ResolveContext(
-        this._uiViewData.config.path,
+    const viewState = this.state;
+    const path = this._uiViewData.config.path;
+    const resolveContext = getResolveContext(this.uiRouter, path);
+
+    const viewCreationTrans: unknown = resolveContext
+      ? resolveContext.getResolvable('$transition$').data
+      : runtimeCreationTransition(path);
+
+    // Exit early if the $transition$ is the same as the view was created within.
+    // Exit early if the $transition$ will exit the state the view is for.
+    if (
+      $transition$ === viewCreationTrans ||
+      $transition$.exiting().includes(viewState)
+    )
+      return;
+
+    const toParams: RawParams = $transition$.params('to');
+    const getNodeSchema = (node: PathNode) => node.paramSchema;
+
+    const toSchema: Param[] = $transition$
+      .treeChanges('to')
+      .flatMap(getNodeSchema);
+
+    const fromParams: RawParams = since
+      ? since.params('to')
+      : $transition$.params('from');
+
+    const fromSchema: Param[] = (since ?? $transition$)
+      .treeChanges(since ? 'to' : 'from')
+      .flatMap(getNodeSchema);
+
+    // Find the to params that have different values than the from params
+    const changedToParams = toSchema.filter((param: Param) => {
+      const idx = fromSchema.indexOf(param);
+
+      return (
+        idx === -1 ||
+        !paramEquals(fromSchema[idx], toParams[param.id], fromParams[param.id])
+      );
+    });
+
+    // Only trigger callback if a to param has changed or is new
+    if (changedToParams.length) {
+      const changedKeys = new Set(changedToParams.map((x) => x.id));
+
+      // Filter the params to only changed/new to params.  `$transition$.params()` may be used to get all params.
+      const newValues: RawParams = Object.fromEntries(
+        Object.entries(toParams).filter(([key]) => changedKeys.has(key)),
       );
 
-      const viewCreationTrans: unknown =
-        resolveContext.getResolvable('$transition$').data;
-
-      // Exit early if the $transition$ is the same as the view was created within.
-      // Exit early if the $transition$ will exit the state the view is for.
-      if (
-        $transition$ === viewCreationTrans ||
-        $transition$.exiting().includes(viewState)
-      )
-        return;
-
-      const toParams: RawParams = $transition$.params('to');
-
-      const getNodeSchema = (node: PathNode) => node.paramSchema;
-
-      const toSchema: Param[] = $transition$
-        .treeChanges('to')
-        .map(getNodeSchema)
-        .reduce<Param[]>(unnestR, []);
-
-      const fromParams: RawParams = since
-        ? since.params('to')
-        : $transition$.params('from');
-
-      const fromSchema: Param[] = (since ?? $transition$)
-        .treeChanges(since ? 'to' : 'from')
-        .map(getNodeSchema)
-        .reduce<Param[]>(unnestR, []);
-
-      // Find the to params that have different values than the from params
-      const changedToParams = toSchema.filter((param: Param) => {
-        const idx = fromSchema.indexOf(param);
-
-        return (
-          idx === -1 ||
-          !fromSchema[idx].type.equals(toParams[param.id], fromParams[param.id])
-        );
-      });
-
-      // Only trigger callback if a to param has changed or is new
-      if (changedToParams.length) {
-        const changedKeys: string[] = changedToParams.map((x) => x.id);
-
-        // Filter the params to only changed/new to params.  `$transition$.params()` may be used to get all params.
-        const newValues = filter(toParams, (_, key) =>
-          changedKeys.includes(key!),
-        );
-
-        instance.uiOnParamsChanged(newValues, $transition$);
-      }
+      instance.uiOnParamsChanged(newValues, $transition$);
     }
   }
 
@@ -1302,12 +1317,19 @@ export class UiView extends LitElement {
     // An adopter that fell back dropped the served element with the rest of the render.
     const served = handed?.parentNode === this ? handed : undefined;
 
-    const result = routedViewTemplate(
-      this.component!,
-      this.uiRouter,
-      this.resolveContext,
-      served,
-    );
+    const result = this.resolveContext
+      ? routedViewTemplate(
+          this.component!,
+          this.uiRouter,
+          this.resolveContext,
+          served,
+        )
+      : runtimeRoutedViewTemplate(
+          this.component!,
+          this.uiRouter,
+          this._uiViewData.config.path,
+          served,
+        );
 
     const element = routedElementOf(result);
 
