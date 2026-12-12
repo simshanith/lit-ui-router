@@ -1,4 +1,4 @@
-import {
+import type {
   Transition,
   HookResult,
   _ViewDeclaration,
@@ -6,7 +6,7 @@ import {
   UIRouter,
   RawParams,
 } from '@uirouter/core';
-import { TemplateResult, LitElement } from 'lit';
+import type { TemplateResult, LitElement } from 'lit';
 
 /**
  * Interface for components that respond to parameter changes.

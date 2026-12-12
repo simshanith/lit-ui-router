@@ -1,11 +1,17 @@
 import type { TemplateResult } from 'lit';
-import { isString, ResolveContext, Transition, UIRouter } from '@uirouter/core';
+import type {
+  PathNode,
+  ResolveContext,
+  Transition,
+  UIRouter,
+} from '@uirouter/core';
 
 import type {
   RoutedLitComponent,
   UIViewInjectedProps,
   UIViewResolves,
 } from './interface.js';
+import { isString } from './predicates.js';
 import {
   isRoutedLitElement,
   renderRoutedView,
@@ -24,7 +30,7 @@ const routedViewProps = (
 
   // Core nulls the transition tokens on an evicted transition's path; a view holding one was retained through the latest success, which is its transition.
   const transition =
-    injector.get<Transition | null>(Transition) ??
+    injector.get<Transition | null>('$transition$') ??
     router.globals.successfulTransitions.peekTail();
 
   // The injector hands a NOWAIT token's promise, which renders before it settles.
@@ -50,6 +56,55 @@ const routedViewProps = (
 
   return { router, resolves, transition };
 };
+
+/** Path node shape exposed by `ui-router-runtime/views` without `ResolveContext`. */
+export interface RuntimePathNode extends PathNode {
+  transition?: Transition | null;
+}
+
+/**
+ * The transition that created the view config's path when running on
+ * `ui-router-runtime/views` (which attaches `transition` to each `PathNode`).
+ *
+ * @internal
+ */
+export const runtimeCreationTransition = (
+  path: readonly RuntimePathNode[],
+): Transition | null | undefined => path.at(-1)?.transition;
+
+const runtimeViewProps = (
+  router: UIRouter,
+  path: readonly RuntimePathNode[],
+): UIViewInjectedProps => {
+  const transition =
+    path.at(-1)?.transition ?? router.globals.successfulTransitions.peekTail();
+
+  return {
+    router,
+    resolves: { $transition$: transition },
+    transition,
+  };
+};
+
+/**
+ * The template a routed view renders when running on `ui-router-runtime`
+ * (no `ResolveContext` available).
+ *
+ * @internal
+ */
+export const runtimeRoutedViewTemplate = (
+  component: RoutedLitComponent,
+  router: UIRouter,
+  path: readonly RuntimePathNode[],
+  adopted?: Element,
+): TemplateResult =>
+  renderRoutedView(
+    isRoutedLitElement(component)
+      ? routedLitElementRenderer(component)
+      : component,
+    runtimeViewProps(router, path),
+    adopted,
+  );
 
 /**
  * The template a routed view renders for its single entry, from the props
