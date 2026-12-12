@@ -59,6 +59,16 @@ const PUSH_STATE_LOCATION = [
   ...URL_FORMAT,
 ];
 
+const NAVIGATION_LOCATION = [
+  'location-navigation.js',
+  'navigation-location.js',
+  'push-state-location.js',
+  'browser-location.js',
+  'location-utils.js',
+  'url-parts.js',
+  ...URL_FORMAT,
+];
+
 const URL_RULES = ['url-rules.js', 'rules.js', 'url-matcher.js', ...URL_FORMAT];
 
 interface Combination {
@@ -124,6 +134,25 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
     ceiling: { min: 45, gzip: 16.75 },
+  },
+  {
+    label: 'headless + navigation location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['navigationLocationPlugin', 'location-navigation'],
+    ],
+    modules: [...HEADLESS, ...NAVIGATION_LOCATION],
+    ceiling: { min: 44.25, gzip: 16 },
+  },
+  {
+    label: 'headless + navigation location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['navigationLocationPlugin', 'location-navigation'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
+    ceiling: { min: 49.5, gzip: 18 },
   },
   {
     label: 'url-matcher',
