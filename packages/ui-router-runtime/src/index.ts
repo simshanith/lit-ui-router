@@ -45,4 +45,9 @@ export { Transition } from './transition.ts';
 
 export type { UrlMatcher, UrlMatcherFactory } from './url-matcher-factory.ts';
 
-export type { UrlService } from './url-service.ts';
+export type {
+  LocationConfig,
+  LocationServices,
+  UrlChangeEvent,
+  UrlService,
+} from './url-service.ts';

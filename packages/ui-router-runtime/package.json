@@ -36,6 +36,10 @@
       "types": "./dist/location-memory.d.ts",
       "default": "./dist/location-memory.js"
     },
+    "./location/push-state": {
+      "types": "./dist/location-push-state.d.ts",
+      "default": "./dist/location-push-state.js"
+    },
     "./package.json": "./package.json",
     "./url-matcher": {
       "types": "./dist/url-matcher.d.ts",
@@ -96,6 +100,11 @@
       ]
     },
     "./location/memory": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/push-state": {
       "free": [
         "@uirouter/core"
       ]

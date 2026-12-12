@@ -45,6 +45,16 @@ const URL_FORMAT = [
 const MEMORY_LOCATION = [
   'location-memory.js',
   'memory-location.js',
+  'location-utils.js',
+  'url-parts.js',
+  ...URL_FORMAT,
+];
+
+const PUSH_STATE_LOCATION = [
+  'location-push-state.js',
+  'push-state-location.js',
+  'browser-location.js',
+  'location-utils.js',
   'url-parts.js',
   ...URL_FORMAT,
 ];
@@ -95,6 +105,25 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
     ceiling: { min: 43.25, gzip: 16 },
+  },
+  {
+    label: 'headless + push-state location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['pushStateLocationPlugin', 'location-push-state'],
+    ],
+    modules: [...HEADLESS, ...PUSH_STATE_LOCATION],
+    ceiling: { min: 39.75, gzip: 14.75 },
+  },
+  {
+    label: 'headless + push-state location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['pushStateLocationPlugin', 'location-push-state'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
+    ceiling: { min: 45, gzip: 16.75 },
   },
   {
     label: 'url-matcher',

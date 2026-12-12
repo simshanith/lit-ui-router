@@ -3,6 +3,7 @@
   "entryPoints": [
     "src/index.ts",
     "src/location-memory.ts",
+    "src/location-push-state.ts",
     "src/url-rules.ts",
     "src/url-matcher.ts",
     "src/compat.ts"

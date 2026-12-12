@@ -14,8 +14,10 @@ import {
   MemoryLocationService,
   memoryLocationPlugin,
 } from '../src/memory-location.ts';
+import { RejectType } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
 import type { UIRouterPlugin } from '../src/router.ts';
+import type { Transition } from '../src/transition.ts';
 import { installLocation } from '../src/url-service.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
 
@@ -736,4 +738,172 @@ describe("differential: StateObject's params vs @uirouter/core", () => {
         );
       }
     });
+});
+
+describe('LocationServices.rollback hook', () => {
+  class RecordingLocationService extends MemoryLocationService {
+    readonly urlWrites: { url: string; replace?: boolean }[] = [];
+    readonly rollbacks: { url: string; transition: Transition }[] = [];
+    readonly #handle: (url: string, transition: Transition) => boolean | void;
+
+    constructor(
+      handle: (url: string, transition: Transition) => boolean | void,
+    ) {
+      super();
+      this.#handle = handle;
+    }
+
+    override url(newUrl?: string, replace?: boolean): string {
+      if (newUrl !== undefined) this.urlWrites.push({ url: newUrl, replace });
+
+      return super.url(newUrl);
+    }
+
+    rollback(url: string, transition: Transition): boolean | void {
+      this.rollbacks.push({ url, transition });
+
+      return this.#handle(url, transition);
+    }
+  }
+
+  const setup = (
+    handle: (url: string, transition: Transition) => boolean | void,
+  ) => {
+    const router = new UIRouter();
+    const service = new RecordingLocationService(handle);
+    installLocation(
+      router,
+      'recording',
+      service,
+      new MemoryLocationConfig(true),
+    );
+    router.plugin(urlRulesPlugin);
+    router.stateRegistry.register({ name: 'a', url: '/a' });
+    router.stateRegistry.register({ name: 'b', url: '/b' });
+    router.stateRegistry.register({ name: 'c', url: '/c' });
+
+    return { router, service };
+  };
+
+  it('calls rollback(lastGoodUrl, rejectedTransition) on abort and skips replace when it returns true', async () => {
+    const { router, service } = setup(() => true);
+
+    await router.stateService.go('a');
+    assert.equal(service.rollbacks.length, 0);
+
+    router.transitionService.onBefore({ to: 'b' }, () => false);
+    service.url('/b');
+    service.urlWrites.length = 0;
+
+    const promise = router.stateService.transitionTo(
+      'b',
+      {},
+      { source: 'url' },
+    );
+
+    await assert.rejects(promise);
+
+    assert.equal(service.rollbacks.length, 1);
+    assert.equal(service.rollbacks[0].url, '/a');
+    assert.equal(service.rollbacks[0].transition, promise.transition);
+    assert.equal(
+      service.rollbacks[0].transition.error()?.type,
+      RejectType.ABORTED,
+    );
+    assert.deepEqual(service.urlWrites, []);
+    assert.equal(service.url(), '/b');
+  });
+
+  it('falls back to url(lastGoodUrl, true) when rollback returns false or undefined', async () => {
+    for (const outcome of [false, undefined] as const) {
+      const { router, service } = setup(() => outcome);
+
+      await router.stateService.go('a');
+      router.transitionService.onBefore({ to: 'b' }, () => false);
+
+      service.url('/b');
+      service.urlWrites.length = 0;
+
+      await assert.rejects(
+        router.stateService.transitionTo('b', {}, { source: 'url' }),
+      );
+
+      assert.equal(service.rollbacks.length, 1);
+      assert.equal(service.rollbacks[0].url, '/a');
+      assert.deepEqual(service.urlWrites, [{ url: '/a', replace: true }]);
+      assert.equal(service.url(), '/a');
+    }
+  });
+
+  it('passes an ignored transition to rollback so a plugin can distinguish IGNORED from ABORTED', async () => {
+    const { router, service } = setup(
+      (_url, transition) => transition.error()?.type === RejectType.ABORTED,
+    );
+
+    await router.stateService.go('a');
+    service.url('/a?extra=1');
+    service.urlWrites.length = 0;
+
+    const promise = router.stateService.transitionTo(
+      'a',
+      {},
+      { source: 'url' },
+    );
+
+    await promise;
+
+    assert.equal(service.rollbacks.length, 1);
+    assert.equal(service.rollbacks[0].url, '/a');
+    assert.equal(service.rollbacks[0].transition, promise.transition);
+    assert.equal(
+      service.rollbacks[0].transition.error()?.type,
+      RejectType.IGNORED,
+    );
+    assert.deepEqual(service.urlWrites, [{ url: '/a', replace: true }]);
+    assert.equal(service.url(), '/a');
+  });
+
+  it('passes the redirected transition whose originalTransition() keeps source url', async () => {
+    const { router, service } = setup(() => true);
+
+    await router.stateService.go('a');
+    router.transitionService.onBefore({ to: 'b' }, (trans) =>
+      trans.router.stateService.target('c'),
+    );
+    router.transitionService.onBefore({ to: 'c' }, () => false);
+
+    service.url('/b');
+    service.urlWrites.length = 0;
+
+    await assert.rejects(
+      router.stateService.transitionTo('b', {}, { source: 'url' }),
+    );
+
+    assert.equal(service.rollbacks.length, 1);
+    const { url, transition } = service.rollbacks[0];
+    assert.equal(url, '/a');
+    assert.equal(transition.to().name, 'c');
+    assert.equal(transition.originalTransition().options().source, 'url');
+    assert.deepEqual(service.urlWrites, []);
+  });
+
+  it('does not call rollback on _update(true), unchanged urls, or direct _update(false)', async () => {
+    const { router, service } = setup(() => true);
+
+    await router.stateService.go('a');
+    router.urlService!._update(true);
+    assert.equal(service.rollbacks.length, 0);
+
+    // Rejected transition where the url never diverged from '/a'.
+    router.transitionService.onBefore({ to: 'b' }, () => false);
+    await assert.rejects(router.stateService.go('b'));
+    assert.equal(service.rollbacks.length, 0);
+
+    // Direct _update(false) with no transition falls back to replace without calling rollback.
+    service.url('/b');
+    service.urlWrites.length = 0;
+    router.urlService!._update(false);
+    assert.equal(service.rollbacks.length, 0);
+    assert.deepEqual(service.urlWrites, [{ url: '/a', replace: true }]);
+  });
 });

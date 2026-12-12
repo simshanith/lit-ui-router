@@ -423,7 +423,7 @@ export class StateService {
 
           if (error.type === RejectType.IGNORED) {
             // Puts back a url the ignored transition's sync changed.
-            if (isLatest) router.urlService?._update();
+            if (isLatest) router.urlService?._update(false, trans);
 
             return when(globals.current);
           }
@@ -441,7 +441,7 @@ export class StateService {
           }
 
           if (error.type === RejectType.ABORTED) {
-            if (isLatest) router.urlService?._update();
+            if (isLatest) router.urlService?._update(false, trans);
 
             return rejectWith(error);
           }
