@@ -1,6 +1,8 @@
 import {
+  PathNode,
   Rejection,
   UIRouter,
+  type BuilderFunction,
   type RawParams,
   type StateDeclaration,
   type Transition,
@@ -15,6 +17,15 @@ import {
   type UrlCompileConfig,
 } from 'ui-router-runtime/url-matcher';
 import { urlRulesPlugin, type UrlRules } from 'ui-router-runtime/url-rules';
+import {
+  ViewService,
+  viewsPlugin,
+  type ActiveUIView,
+  type ViewConfig,
+  type ViewContext,
+  type ViewTuple,
+  type _ViewDeclaration,
+} from 'ui-router-runtime/views';
 
 const router = new UIRouter();
 
@@ -76,3 +87,62 @@ export const params: RawParams | null = exec(matcher, '/x/1');
 export const compatRouter: compat.UIRouter = new compat.UIRouter();
 
 export const pluginName: string = location.name;
+
+const viewService: ViewService = router.plugin(viewsPlugin).viewService;
+
+const viewsBuilder: BuilderFunction = (state, parent) => {
+  void parent(state);
+  const target = ViewService.normalizeUIViewTarget(state, '$default');
+
+  return {
+    $default: {
+      $type: 'dts',
+      $context: state,
+      $name: '$default',
+      $uiViewName: target.uiViewName,
+      $uiViewContextAnchor: target.uiViewContextAnchor,
+    },
+  };
+};
+
+export const unDecorate: () => void = router.stateRegistry.decorator(
+  'views',
+  viewsBuilder,
+);
+
+viewService._pluginapi._viewConfigFactory(
+  'dts',
+  (path: PathNode[], viewDecl: _ViewDeclaration): ViewConfig => ({
+    $id: 0,
+    path,
+    viewDecl,
+    loaded: true,
+    load() {
+      return Promise.resolve(this);
+    },
+  }),
+);
+
+const rootContext: ViewContext = router.stateRegistry.root();
+
+const uiView: ActiveUIView = {
+  $type: 'dts',
+  id: 0,
+  name: '$default',
+  fqn: '$default',
+  config: undefined,
+  creationContext: rootContext,
+  configUpdated: (config: ViewConfig | undefined) => {
+    void config?.path.at(-1)?.transition;
+  },
+};
+
+export const unRegisterView: () => void = viewService.registerUIView(uiView);
+
+export const unSync: () => void = viewService._pluginapi._onSync(
+  (tuples: ViewTuple[]) => {
+    void tuples.length;
+  },
+);
+
+export const compatViews: typeof viewsPlugin = compat.viewsPlugin;

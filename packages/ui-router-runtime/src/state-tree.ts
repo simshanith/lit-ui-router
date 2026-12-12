@@ -2,12 +2,13 @@
  * A mutable state tree with `@uirouter/core`'s `StateRegistry` surface and no
  * runtime dependencies: the first piece of the modular runtime (#2636).
  * Registration queues a state until its parent is registered, as core's
- * `StateQueueManager`. Future states (`name.**`), decorators and url rules
- * are not implemented yet: registering a future state throws.
+ * `StateQueueManager`. Future states (`name.**`) are not implemented yet:
+ * registering one throws.
  *
  * @internal
  * @module
  */
+/* oxlint-disable anti-slop/no-unknown-returns -- StateRegistry.decorator() builders return arbitrary per-property values */
 
 import { addListener } from './globals.ts';
 import type { TransitionStateHookFn } from './hook-registry.ts';
@@ -17,6 +18,13 @@ import type { RawParams } from './target-state.ts';
 import type { RedirectToResult } from './transition-service.ts';
 import type { Transition } from './transition.ts';
 import type { UrlMatcher } from './url-matcher-factory.ts';
+import type { _ViewDeclaration } from './view-service.ts';
+
+/** A state-property builder registered with `StateRegistry.decorator`: core's `BuilderFunction`. */
+export type BuilderFunction = (
+  state: StateObject,
+  parent: (state: StateObject) => unknown,
+) => unknown;
 
 /** The slice of core's `StateDeclaration` the runtime implements, with core's field types. */
 export interface StateDeclaration {
@@ -38,6 +46,10 @@ export interface StateDeclaration {
   dynamic?: boolean;
   /** `false` makes the state's search params dynamic. */
   reloadOnSearch?: boolean;
+  /** Named view declarations; normalized by a registered `'views'` decorator. */
+  views?: Record<string, _ViewDeclaration> | null;
+  /** Framework view component; read by a `'views'` decorator when `views` is omitted. */
+  component?: unknown;
   /** Redirects a transition to this state: a target, or a function of the transition that gives one. */
   redirectTo?:
     | RedirectToResult
@@ -91,12 +103,18 @@ export class StateObject {
   data: unknown;
   /** Whether the state is abstract. */
   abstract: boolean;
+  /** Built view declarations by view name, set by a `'views'` decorator. */
+  declare views?: Record<string, _ViewDeclaration>;
+  /** Framework view component copied from the declaration when set. */
+  declare component?: unknown;
 
   constructor(self: StateDeclaration, name: string) {
     this.self = self;
     this.name = name;
     this.data = self.data;
     this.abstract = self.abstract === true;
+
+    if ('component' in self) this.component = self.component;
   }
 
   /**
@@ -112,7 +130,7 @@ export class StateObject {
     const params = parametersOf(this, { inherit: Boolean(inherit) });
 
     return matchingKeys
-      ? params.filter(({ id }) => Object.hasOwn(matchingKeys, id))
+      ? params.filter(({ id }) => hasOwn(matchingKeys, id))
       : [...params];
   }
 
@@ -154,8 +172,39 @@ const parentNameOf = (state: StateDeclaration, name: string): string => {
 const nameOf = (stateOrName: StateOrName): string | undefined =>
   isString(stateOrName) ? stateOrName : stateOrName.name;
 
+const { hasOwn } = Object;
+
 const isRelative = (name: string) =>
   name.startsWith('.') || name.startsWith('^');
+
+// oxlint-disable-next-line anti-slop/no-object-parameters -- dynamic property access for StateRegistry.decorator()
+const propsOf = (obj: object) =>
+  // SAFETY: StateObject and StateDeclaration are objects decorated by property name.
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic property access for StateRegistry.decorator()
+  obj as Record<string, unknown>;
+
+const applyDecorators = (
+  state: StateObject,
+  decorators: Map<string, BuilderFunction[]>,
+) => {
+  const target = propsOf(state);
+  const self = propsOf(state.self);
+
+  for (const [key, builders] of decorators) {
+    if (!builders.length) continue;
+
+    // `views` is uninitialized on StateObject; `component` is copied from `self`, not a core builder.
+    const builtIn = key !== 'component' && hasOwn(state, key);
+    const base = () => (builtIn ? target[key] : undefined);
+
+    if (!builtIn && hasOwn(self, key)) target[key] = self[key];
+
+    target[key] = builders.reduce<(state: StateObject) => unknown>(
+      (parent, step) => (current) => step(current, parent),
+      base,
+    )(state);
+  }
+};
 
 /** A mutable state tree: core's `router.stateRegistry`. */
 export class StateRegistry {
@@ -169,6 +218,7 @@ export class StateRegistry {
   readonly #parents = new Map<StateObject, string>();
   readonly #listeners: StatesChangedListener[] = [];
   readonly #stateHooks: StateHooks[] = [];
+  readonly #decorators = new Map<string, BuilderFunction[]>();
   readonly #root: StateObject;
   readonly #decorate: (state: StateObject) => void;
 
@@ -282,6 +332,29 @@ export class StateRegistry {
   }
 
   /**
+   * Registers a builder function for a `StateObject` property (such as `'views'`),
+   * chained after any earlier builders for that property. Returns a deregister function.
+   */
+  decorator(name: string, func: BuilderFunction): () => void;
+  /**
+   * Returns the registered builder(s) for `name`: the function when one is
+   * registered, an array when more than one, or `undefined` when none.
+   */
+  decorator(name: string): BuilderFunction | BuilderFunction[] | undefined;
+  decorator(
+    name: string,
+    func?: BuilderFunction,
+  ): (() => void) | BuilderFunction | BuilderFunction[] | undefined {
+    let list = this.#decorators.get(name);
+
+    if (!func) return list?.[1] ? [...list] : list?.[0];
+
+    if (!list) this.#decorators.set(name, (list = []));
+
+    return addListener(list, func);
+  }
+
+  /**
    * Listens for registrations and deregistrations; returns the unsubscribe,
    * which removes this one subscription.
    */
@@ -335,6 +408,8 @@ export class StateRegistry {
         this.#parents.delete(state);
         this.#build(state, parent);
         this.#decorate(state);
+
+        if (this.#decorators.size) applyDecorators(state, this.#decorators);
         this.#states[state.name] = state;
 
         for (const hooks of [...this.#stateHooks]) hooks.registered(state);

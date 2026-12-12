@@ -5,6 +5,7 @@
     "src/location-memory.ts",
     "src/url-rules.ts",
     "src/url-matcher.ts",
+    "src/views.ts",
     "src/compat.ts"
   ],
   "tsconfig": "tsconfig.src.json",

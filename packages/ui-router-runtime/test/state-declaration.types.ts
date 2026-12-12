@@ -3,14 +3,23 @@ import type {
   StateDeclaration as CoreStateDeclaration,
 } from '@uirouter/core';
 
-import { TargetState, UIRouter } from '../src/index.ts';
+import { PathNode, TargetState, UIRouter } from '../src/index.ts';
 import type {
+  BuilderFunction,
   RawParams,
   StateDeclaration,
   Transition,
   TransitionHookFn,
   TransitionStateHookFn,
 } from '../src/index.ts';
+import { ViewService, viewsPlugin } from '../src/views.ts';
+import type {
+  ActiveUIView,
+  ViewConfig,
+  ViewContext,
+  ViewTuple,
+  _ViewDeclaration,
+} from '../src/views.ts';
 
 // Pure type-level: the `.types.ts` name keeps it out of the test glob; the compile is the assertion.
 
@@ -65,4 +74,72 @@ export const redirects: StateDeclaration['redirectTo'][] = [
   (transition) => transition.router.stateService.target('other'),
   async () => Promise.resolve(undefined),
   () => new TargetState(router.stateRegistry, 'other'),
+];
+
+// Extension-friendly: a framework subtype narrows `component` and `views` without Omit.
+interface FrameworkViewDecl extends _ViewDeclaration {
+  component: () => string;
+}
+
+interface FrameworkStateDeclaration extends StateDeclaration {
+  component?: () => string;
+  views?: Record<string, FrameworkViewDecl>;
+}
+
+const frameworkState: FrameworkStateDeclaration = {
+  name: 'fw',
+  component: () => 'ok',
+  views: { $default: { component: () => 'ok' } },
+};
+
+router.stateRegistry.register(frameworkState);
+
+const builder: BuilderFunction = (state, parent) => parent(state);
+
+export const deregisterBuilder: () => void = router.stateRegistry.decorator(
+  'views',
+  builder,
+);
+
+const views = router.plugin(viewsPlugin).viewService;
+
+export const viewApiCheck: [
+  ViewService,
+  ViewContext,
+  (path: PathNode[], decl: _ViewDeclaration) => ViewConfig,
+  (tuples: ViewTuple[]) => void,
+  ActiveUIView,
+] = [
+  views,
+  router.stateRegistry.root(),
+  (path, decl) => ({
+    $id: 0,
+    path,
+    viewDecl: decl,
+    loaded: true,
+    load() {
+      return Promise.resolve(this);
+    },
+  }),
+  (tuples) => {
+    for (const tuple of tuples) {
+      if (tuple.uiView) {
+        const _name: string = tuple.uiView.name;
+        const _maybeConfig: ViewConfig | undefined = tuple.viewConfig;
+        void [_name, _maybeConfig];
+      } else {
+        const _unmatched: ViewConfig = tuple.viewConfig;
+        void _unmatched;
+      }
+    }
+  },
+  {
+    $type: 'fw',
+    id: 0,
+    name: '$default',
+    fqn: '$default',
+    config: undefined,
+    creationContext: router.stateRegistry.root(),
+    configUpdated: () => undefined,
+  },
 ];
