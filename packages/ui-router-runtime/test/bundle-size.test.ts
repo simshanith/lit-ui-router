@@ -64,6 +64,8 @@ const COMPAT = [
   ]),
 ];
 
+const VIEWS = ['views.js', 'view-service.js'];
+
 interface Combination {
   readonly label: string;
   /** Each import as its name and the dist entry it comes from. */
@@ -109,6 +111,25 @@ const COMBINATIONS: readonly Combination[] = [
     modules: [...HEADLESS, ...URL_RULES],
     // Raised 0.25 KiB for core's updateUrl transition hook, which only the location plugin reached before.
     ceiling: { min: 36.25, gzip: 13.5 },
+  },
+  {
+    label: 'headless + views',
+    imports: [
+      ['UIRouter', 'index'],
+      ['viewsPlugin', 'views'],
+    ],
+    modules: [...HEADLESS, ...VIEWS],
+    ceiling: { min: 31.5, gzip: 11.5 },
+  },
+  {
+    label: 'headless + memory location + views',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['viewsPlugin', 'views'],
+    ],
+    modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
+    ceiling: { min: 41.75, gzip: 15.5 },
   },
   {
     label: 'headless + memory location + url rules',

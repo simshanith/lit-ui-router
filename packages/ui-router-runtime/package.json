@@ -75,6 +75,10 @@
       "deno": "./dist/url-rules.js",
       "node": "./dist/development/url-rules.js",
       "default": "./dist/url-rules.js"
+    },
+    "./views": {
+      "types": "./dist/views.d.ts",
+      "default": "./dist/views.js"
     }
   },
   "scripts": {
@@ -144,6 +148,11 @@
       ]
     },
     "./url-rules": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./views": {
       "free": [
         "@uirouter/core"
       ]
