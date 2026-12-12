@@ -1,5 +1,5 @@
 // The Views' page side for lit-ui-router; it reads the DOM and the public members of `<ui-view>`, and imports neither lit-ui-router nor lit.
-import type { UIRouter } from '@uirouter/core';
+import type { ObservableRouter } from '@repo/router-events/router-types';
 import type { ViewInfo } from './schema.ts';
 import type { ViewLocator } from './views.ts';
 
@@ -53,7 +53,7 @@ const fqnOf = (view: UiViewElement): string => {
 
 /** The router's `<ui-view>` elements for a view, by its fqn; two views can share one. */
 const elementsFor = (
-  router: UIRouter,
+  router: ObservableRouter,
   document: Document,
   view: ViewInfo,
 ): UiViewElement[] =>
@@ -138,7 +138,7 @@ const createOverlay = (document: Document, label: string): HTMLElement => {
  * ```
  */
 export const litViewLocator = (
-  router: UIRouter,
+  router: ObservableRouter,
   { document = globalThis.document }: LitViewLocatorOptions = {},
 ): ViewLocator => {
   let shown: { overlay: HTMLElement; stop: () => void } | undefined;

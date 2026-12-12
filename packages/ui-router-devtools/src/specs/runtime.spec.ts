@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { UIRouter as CoreUIRouter } from '@uirouter/core';
 import { UIRouter } from 'ui-router-runtime';
 
 import { record } from '../index.ts';
@@ -15,16 +14,14 @@ const headless = () => {
   routers.push(router);
   router.stateService.defaultErrorHandler(() => {});
 
-  // SAFETY: the runtime mirrors core's object model; the recorder reads only that surface.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's router and core's share no declared type
-  return { router, core: router as unknown as CoreUIRouter };
+  return router;
 };
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 describe('record on headless ui-router-runtime', () => {
   it('records transitions and rejections without { views: false } or memoryLocationPlugin', async () => {
-    const { router, core } = headless();
+    const router = headless();
 
     router.stateRegistry.register({ name: 'home' });
     router.stateRegistry.register({ name: 'item', params: { id: null } });
@@ -44,7 +41,7 @@ describe('record on headless ui-router-runtime', () => {
     });
 
     // Default options keep views: true; attaches cleanly without viewService or urlService.
-    const recorder = record(core, { timeResolves: true });
+    const recorder = record(router, { timeResolves: true });
 
     await router.stateService.go('home');
     await router.stateService.go('home');

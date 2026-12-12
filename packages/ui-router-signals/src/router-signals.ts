@@ -1,19 +1,38 @@
 import { Signal } from 'signal-polyfill';
 import {
-  RawParams,
-  Rejection,
-  StateDeclaration,
-  StateOrName,
-  Transition,
-  UIRouter,
-} from '@uirouter/core';
-import { snapshotRoute, type RouteSnapshot } from '@repo/route-snapshot';
+  snapshotRoute,
+  type RouteSnapshot,
+  type SnapshotParams,
+  type SnapshotRouter,
+  type SnapshotStateDeclaration,
+  type SnapshotStateOrName,
+  type SnapshotTransition,
+} from '@repo/route-snapshot';
 import {
   trackTransitionStatus,
+  type DeregisterFn,
+  type RejectionOf,
+  type StatusTransition,
+  type TransitionOf,
+  type TransitionRejection,
   type TransitionStatus,
+  type TransitionStatusRouter,
 } from '@repo/transition-status';
 
 import type { TypedRouteSnapshot } from './route-types.js';
+
+/** Minimal router surface accepted by {@link RouterSignals}. */
+export interface RouterSignalsRouter
+  extends SnapshotRouter, TransitionStatusRouter {
+  readonly globals: SnapshotRouter['globals'] &
+    TransitionStatusRouter['globals'];
+  readonly transitionService: TransitionStatusRouter['transitionService'] & {
+    onSuccess(
+      criteria: Record<string, never>,
+      callback: (transition: SnapshotTransition) => void,
+    ): DeregisterFn;
+  };
+}
 
 const detached: RouteSnapshot = {
   current: undefined,
@@ -39,7 +58,10 @@ const detached: RouteSnapshot = {
  * Use the {@link RouterSignals.for | for} factory to get the signals for a
  * router: it memoizes one instance (and its transition hooks) per router.
  */
-export class RouterSignals {
+export class RouterSignals<
+  TTransition extends StatusTransition = StatusTransition,
+  TRejection extends TransitionRejection = TransitionRejection,
+> {
   private readonly state = new Signal.State<RouteSnapshot>(detached);
 
   private readonly status = new Signal.State<TransitionStatus>({
@@ -56,17 +78,20 @@ export class RouterSignals {
   );
 
   /** The current state declaration (`globals.current`). */
-  readonly current: Signal.Computed<StateDeclaration | undefined> =
+  readonly current: Signal.Computed<SnapshotStateDeclaration | undefined> =
     new Signal.Computed(() => this.state.get().current);
 
   /** The current parameter values (`globals.params`), replaced per transition. */
-  readonly params: Signal.Computed<RawParams> = new Signal.Computed(
+  readonly params: Signal.Computed<SnapshotParams> = new Signal.Computed(
     () => this.state.get().params,
   );
 
   /** The most recent successful transition. */
-  readonly transition: Signal.Computed<Transition | undefined> =
-    new Signal.Computed(() => this.state.get().transition);
+  readonly transition: Signal.Computed<TTransition | undefined> =
+    new Signal.Computed(
+      // SAFETY: hooks attached to this mirror's router deliver its transition instances.
+      () => this.state.get().transition as TTransition | undefined,
+    );
 
   /**
    * The newest transition still in flight; `undefined` when none is. A
@@ -74,33 +99,42 @@ export class RouterSignals {
    * clears it like a success does. Not part of {@link RouterSignals.route | route}:
    * every snapshot is a settled route.
    */
-  readonly pending: Signal.Computed<Transition | undefined> =
-    new Signal.Computed(() => this.status.get().pending);
+  readonly pending: Signal.Computed<TTransition | undefined> =
+    new Signal.Computed(
+      // SAFETY: hooks attached to this mirror's router deliver its transition instances.
+      () => this.status.get().pending as TTransition | undefined,
+    );
 
   /**
-   * The newest transition's failure, as core's `Rejection`: set only for a
+   * The newest transition's failure, as a transition rejection: set only for a
    * `RejectType.ERROR` rejection, such as a throwing resolve, and cleared
    * when the next transition starts. Superseded, redirected, aborted and
    * ignored transitions leave it `undefined`, as does a success. A failure
    * changes `pending` and `error` together. Not part of
    * {@link RouterSignals.route | route}.
    */
-  readonly error: Signal.Computed<Rejection | undefined> = new Signal.Computed(
-    () => this.status.get().error,
+  readonly error: Signal.Computed<TRejection | undefined> = new Signal.Computed(
+    // SAFETY: hooks attached to this mirror's router deliver its rejection instances.
+    () => this.status.get().error as TRejection | undefined,
   );
 
-  private router?: UIRouter = undefined;
+  private router?: RouterSignalsRouter = undefined;
 
   private deregister?: () => void = undefined;
 
-  private static readonly instances = new WeakMap<UIRouter, RouterSignals>();
+  private static readonly instances = new WeakMap<
+    RouterSignalsRouter,
+    RouterSignals
+  >();
 
   /**
    * The signals for the given router — one instance per router. The first
    * call attaches the transition hooks; the hooks (and the instance) live as
    * long as the router itself.
    */
-  static for(router: UIRouter): RouterSignals {
+  static for<R extends RouterSignalsRouter>(
+    router: R,
+  ): RouterSignals<TransitionOf<R>, RejectionOf<TransitionOf<R>>> {
     let signals = this.instances.get(router);
 
     if (!signals) {
@@ -109,7 +143,11 @@ export class RouterSignals {
       this.instances.set(router, signals);
     }
 
-    return signals;
+    // SAFETY: one instance per router; hooks deliver that router's own transition and rejection objects.
+    return signals as RouterSignals<
+      TransitionOf<R>,
+      RejectionOf<TransitionOf<R>>
+    >;
   }
 
   /**
@@ -127,7 +165,7 @@ export class RouterSignals {
    * router's own signals.
    * @returns the hooks' deregistration function.
    */
-  attach(router: UIRouter): () => void {
+  attach(router: RouterSignalsRouter): () => void {
     if (this.deregister) {
       if (this.router === router) return this.deregister;
       throw new Error(
@@ -138,7 +176,7 @@ export class RouterSignals {
     this.router = router;
     this.state.set(snapshotRoute(router));
 
-    // SAFETY: `onSuccess` returns its deregistration function, typed only as `Function`.
+    // SAFETY: `onSuccess` returns its deregistration function, typed only as `Function` in core.
     const deregister = router.transitionService.onSuccess({}, (transition) =>
       this.state.set(snapshotRoute(router, transition)),
     ) as () => void;
@@ -163,7 +201,7 @@ export class RouterSignals {
    * `'admin.**'`) included in the settled active state? Reading it inside a
    * computed or watcher subscribes to every transition.
    */
-  includes(stateOrName: StateOrName, params?: RawParams): boolean {
+  includes(stateOrName: SnapshotStateOrName, params?: SnapshotParams): boolean {
     return this.state.get().includes(stateOrName, params);
   }
 }

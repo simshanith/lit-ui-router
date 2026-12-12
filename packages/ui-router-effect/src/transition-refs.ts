@@ -1,33 +1,41 @@
 import { Effect, SubscriptionRef } from 'effect';
-import { Rejection, Transition, UIRouter } from '@uirouter/core';
 
-import { trackTransitionStatus } from '@repo/transition-status';
+import {
+  trackTransitionStatus,
+  type StatusTransition,
+  type TransitionRejection,
+  type TransitionStatusRouter,
+} from '@repo/transition-status';
 
 interface TransitionRefs {
-  readonly pending: SubscriptionRef.SubscriptionRef<Transition | undefined>;
-  readonly error: SubscriptionRef.SubscriptionRef<Rejection | undefined>;
+  readonly pending: SubscriptionRef.SubscriptionRef<
+    StatusTransition | undefined
+  >;
+  readonly error: SubscriptionRef.SubscriptionRef<
+    TransitionRejection | undefined
+  >;
 }
 
-const transitionRefs = new WeakMap<UIRouter, TransitionRefs>();
+const transitionRefs = new WeakMap<TransitionStatusRouter, TransitionRefs>();
 
 /** Both refs for a router, fed by one `onStart` hook registered on first use. */
-function refsFor(router: UIRouter): TransitionRefs {
+function refsFor(router: TransitionStatusRouter): TransitionRefs {
   const existing = transitionRefs.get(router);
 
   if (existing) return existing;
 
   const refs: TransitionRefs = {
     pending: Effect.runSync(
-      SubscriptionRef.make<Transition | undefined>(undefined),
+      SubscriptionRef.make<StatusTransition | undefined>(undefined),
     ),
     error: Effect.runSync(
-      SubscriptionRef.make<Rejection | undefined>(undefined),
+      SubscriptionRef.make<TransitionRejection | undefined>(undefined),
     ),
   };
 
-  let error: Rejection | undefined;
+  let error: TransitionRejection | undefined;
 
-  const setError = (next: Rejection | undefined): void => {
+  const setError = (next: TransitionRejection | undefined): void => {
     if (next === error) return;
     error = next;
     Effect.runSync(SubscriptionRef.set(refs.error, next));
@@ -61,8 +69,8 @@ function refsFor(router: UIRouter): TransitionRefs {
  * every value is a settled route.
  */
 export function pendingRef(
-  router: UIRouter,
-): SubscriptionRef.SubscriptionRef<Transition | undefined> {
+  router: TransitionStatusRouter,
+): SubscriptionRef.SubscriptionRef<StatusTransition | undefined> {
   return refsFor(router).pending;
 }
 
@@ -70,7 +78,7 @@ export function pendingRef(
  * The failed-transition ref for a router — one per router instance,
  * attached lazily, sharing {@link pendingRef}'s `onStart` hook.
  *
- * It holds the newest transition's failure as core's `Rejection`, and
+ * It holds the newest transition's failure as a transition rejection, and
  * `undefined` otherwise. Only a `RejectType.ERROR` rejection, such as a
  * resolve that throws, sets it; superseded, redirected, aborted and ignored
  * transitions leave it `undefined`, as does a success. The next transition
@@ -78,7 +86,7 @@ export function pendingRef(
  * sets it. Kept out of `RouteSnapshot`.
  */
 export function errorRef(
-  router: UIRouter,
-): SubscriptionRef.SubscriptionRef<Rejection | undefined> {
+  router: TransitionStatusRouter,
+): SubscriptionRef.SubscriptionRef<TransitionRejection | undefined> {
   return refsFor(router).error;
 }

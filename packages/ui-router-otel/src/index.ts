@@ -1,5 +1,10 @@
 export { OtelPlugin, type OtelPluginOptions } from './plugin.ts';
 
+export type {
+  ObservableRouter,
+  ObservableRouterPlugin,
+} from '@repo/router-events/router-types';
+
 export type { ReportOptions } from './reporter.ts';
 
 export {

@@ -1,13 +1,13 @@
 import { context, trace, type Span } from '@opentelemetry/api';
 import type {
-  HookMatchCriteria,
-  HookResult,
-  RegisteredHook,
-  StateDeclaration,
-  Transition,
-  TransitionService,
-  UIRouter,
-} from '@uirouter/core';
+  ObservableRouter,
+  ObservableTransitionService,
+  RouterHookEventName,
+  RouterHookMatchCriteria,
+  RouterRegisteredHook,
+  RouterStateDeclaration,
+  RouterTransition,
+} from '@repo/router-events/router-types';
 import type { KnownPhase } from '@repo/router-events/schema';
 
 /** The span of a phase that is open now; the reporter's, so a hook runs with its own phase's span active. */
@@ -28,11 +28,9 @@ const PHASES = {
   onFinish: 'finish',
   onSuccess: 'success',
   onError: 'error',
-} as const satisfies Record<string, KnownPhase>;
+} as const satisfies Record<RouterHookEventName, KnownPhase>;
 
-type EventName = keyof typeof PHASES;
-
-const EVENTS: readonly EventName[] = [
+const EVENTS: readonly RouterHookEventName[] = [
   'onBefore',
   'onStart',
   'onExit',
@@ -47,19 +45,25 @@ const EVENTS: readonly EventName[] = [
 const FIRST = Number.MAX_SAFE_INTEGER;
 
 // Core binds a hook to its registration's `bind` option, which it types any.
-type Bind = RegisteredHook['bind'];
+type Bind = RouterRegisteredHook['bind'];
 
 type Hook = (
   this: Bind,
-  trans: Transition,
-  state?: StateDeclaration,
-) => HookResult;
+  trans: RouterTransition,
+  state?: RouterStateDeclaration,
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- hook callbacks return core's HookResult (boolean | TargetState | Promise | void)
+) => unknown;
 
-type Registry = Pick<TransitionService, 'getHooks'>;
+interface MutableRegisteredHook extends RouterRegisteredHook {
+  // oxlint-disable-next-line typescript/no-unsafe-function-type -- hook callbacks vary across transition and state hooks
+  callback: Function;
+}
 
-type Keep = (criteria: HookMatchCriteria, callback: Hook) => Hook;
+type Registry = Pick<ObservableTransitionService, 'getHooks'>;
 
-type Probe = Record<EventName | 'onCreate', Keep> & {
+type Keep = (criteria: RouterHookMatchCriteria, callback: Hook) => Hook;
+
+type Probe = Record<RouterHookEventName | 'onCreate', Keep> & {
   _deregisterHookFns: Record<string, Hook>;
 };
 
@@ -71,7 +75,9 @@ const STATE_HOOKS: ReadonlySet<string> = new Set([
 ]);
 
 /** Core's own hook functions, read by running core's private registration on a probe that keeps each callback. */
-const coreHooksOf = (service: TransitionService): ReadonlySet<Hook> | null => {
+const coreHooksOf = (
+  service: ObservableTransitionService,
+): ReadonlySet<Hook> | null => {
   // SAFETY: a private core method; it calls `this.on<Event>(criteria, callback)` and keeps each result by name
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core declares it private, so one assertion cannot reach it
   const { _registerCoreTransitionHooks: register } = service as unknown as {
@@ -109,18 +115,20 @@ const coreHooksOf = (service: TransitionService): ReadonlySet<Hook> | null => {
  * What follows an `await` keeps it only under a context manager that follows async work. Returns the disposer.
  */
 export const activateHookSpans = (
-  router: UIRouter,
+  router: ObservableRouter,
   spans: HookSpans,
 ): (() => void) => {
   const service = router.transitionService;
   const core = coreHooksOf(service);
 
-  if (!core) return () => {};
+  if (!core || !service.getHooks) return () => {};
 
   const originals = new WeakMap<Hook, Hook>();
 
   // Opt-in monkey-patch: core has no hook invocation notification, so each registered hook's callback is wrapped.
-  const wrap = (hook: RegisteredHook, phase: KnownPhase) => {
+  const wrap = (registered: RouterRegisteredHook, phase: KnownPhase) => {
+    // SAFETY: core's RegisteredHook exposes a writable `callback` field; only reached when coreHooksOf succeeded.
+    const hook = registered as MutableRegisteredHook;
     // SAFETY: core invokes every hook as `callback.call(bind, transition, state)`
     const original = hook.callback as Hook;
 
@@ -151,6 +159,8 @@ export const activateHookSpans = (
   };
 
   const scan = (registry: Registry) => {
+    if (!registry.getHooks) return;
+
     for (const name of EVENTS)
       for (const hook of registry.getHooks(name)) wrap(hook, PHASES[name]);
   };
@@ -158,7 +168,7 @@ export const activateHookSpans = (
   scan(service);
 
   // A hook registered later, on the service or on the transition, is wrapped before the phase that runs it.
-  const rescan = (trans: Transition) => {
+  const rescan = (trans: RouterTransition) => {
     scan(service);
     scan(trans);
   };
@@ -176,7 +186,9 @@ export const activateHookSpans = (
     for (const off of offs) off();
 
     for (const name of EVENTS)
-      for (const hook of service.getHooks(name)) {
+      for (const registered of service.getHooks?.(name) ?? []) {
+        // SAFETY: core's RegisteredHook exposes a writable `callback` field; only reached when coreHooksOf succeeded.
+        const hook = registered as MutableRegisteredHook;
         // SAFETY: core invokes every hook as `callback.call(bind, transition, state)`
         const original = originals.get(hook.callback as Hook);
 
