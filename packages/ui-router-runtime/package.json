@@ -36,6 +36,10 @@
       "types": "./dist/location-memory.d.ts",
       "default": "./dist/location-memory.js"
     },
+    "./location/navigation": {
+      "types": "./dist/location-navigation.d.ts",
+      "default": "./dist/location-navigation.js"
+    },
     "./location/push-state": {
       "types": "./dist/location-push-state.d.ts",
       "default": "./dist/location-push-state.js"
@@ -100,6 +104,11 @@
       ]
     },
     "./location/memory": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/navigation": {
       "free": [
         "@uirouter/core"
       ]

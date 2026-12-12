@@ -26,7 +26,7 @@ export interface BrowserLocation {
   readonly port: string;
 }
 
-/** The `window.history` members {@link pushStateLocationPlugin} writes through. */
+/** The `window.history` members HTML5 push-state location writes through. */
 export interface BrowserHistory {
   /** Pushes a new entry onto the session history stack. */
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- opaque History API state value
@@ -42,10 +42,15 @@ export interface BrowserBaseElement {
   readonly href: string;
 }
 
-/** The `document` member read for `<base href>`. */
+/** The `document` member read for `<base href>` and layout flushes. */
 export interface BrowserDocument {
   /** Returns `<base>` elements in document order. */
   getElementsByTagName(qualifiedName: 'base'): ArrayLike<BrowserBaseElement>;
+  /** The root element, read to flush layout before scroll restoration when present. */
+  readonly documentElement?: {
+    /** Current layout scroll height in pixels. */
+    readonly scrollHeight: number;
+  } | null;
 }
 
 /** The `window` members browser location plugins use. */

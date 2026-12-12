@@ -10,6 +10,17 @@ import {
 import * as compat from 'ui-router-runtime/compat';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import {
+  isUIRouterNavigateEvent,
+  NavigationLocationService,
+  navigationLocationPlugin,
+  type BrowserNavigateEvent,
+  type BrowserNavigationWindow,
+  type NavigationLocationPluginOptions,
+  type NavigationTraverseInterceptOptions,
+  type UIRouterNavigateEvent,
+  type UIRouterNavigateInfo,
+} from 'ui-router-runtime/location/navigation';
+import {
   BrowserLocationConfig,
   pushStateLocationPlugin,
   type BrowserWindow,
@@ -106,3 +117,44 @@ export const rollbackHook: NonNullable<LocationServices['rollback']> = (
   url: string,
   transition: Transition,
 ) => Boolean(url && transition.to().name);
+
+export const navWindow: BrowserNavigationWindow = window;
+
+const navOptions: NavigationLocationPluginOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+  navigation: window.navigation,
+  rollback: true,
+  intercept: (event: UIRouterNavigateEvent) => {
+    const info: UIRouterNavigateInfo = event.info;
+    void info.uiRouter;
+
+    return { scroll: 'manual' };
+  },
+  interceptTraverse: (): NavigationTraverseInterceptOptions => ({
+    scroll: 'manual',
+    handler(transition) {
+      void transition?.to().name;
+    },
+  }),
+};
+
+export const navigationPlugin: UIRouterPlugin = router.plugin(
+  navigationLocationPlugin,
+  navOptions,
+);
+
+export const navService: NavigationLocationService =
+  new NavigationLocationService(router, browserConfig, navOptions);
+
+window.navigation.addEventListener('navigate', (event) => {
+  const navEvent: BrowserNavigateEvent = event;
+
+  if (isUIRouterNavigateEvent(navEvent)) {
+    const owner: UIRouter = navEvent.info.uiRouter;
+    const destUrl: string | undefined = navEvent.destination?.url;
+    void owner;
+    void destUrl;
+  }
+});
