@@ -17,17 +17,12 @@ const routers: { dispose(): void }[] = [];
 
 afterEach(() => routers.splice(0).forEach((router) => router.dispose()));
 
-const asCore = (router: UIRouter): CoreUIRouter =>
-  // SAFETY: the runtime mirrors core's object model; the observer reads only that surface.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's router and core's share no declared type
-  router as unknown as CoreUIRouter;
-
 const headless = () => {
   const router = new UIRouter();
   routers.push(router);
   router.stateService.defaultErrorHandler(() => {});
 
-  return { router, core: asCore(router) };
+  return router;
 };
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -42,13 +37,13 @@ const byType = <T extends RouterEvent['type']>(
 
 describe('observe on headless ui-router-runtime', () => {
   it('observes transitions, state changes and config without viewService or urlService', async () => {
-    const { router, core } = headless();
+    const router = headless();
     router.stateRegistry.register({ name: 'home' });
     router.stateRegistry.register({ name: 'item', params: { id: null } });
 
     const events: RouterEvent[] = [];
 
-    const stop = observe(core, (event) => events.push(event), {
+    const stop = observe(router, (event) => events.push(event), {
       views: true,
       timeResolves: true,
     });
@@ -115,7 +110,7 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('classifies every rejection outcome on a headless runtime router', async () => {
-    const { router, core } = headless();
+    const router = headless();
 
     for (const name of ['a', 'b', 'held', 'abort', 'redirect', 'boom'])
       router.stateRegistry.register({ name });
@@ -135,7 +130,10 @@ describe('observe on headless ui-router-runtime', () => {
     });
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event), { views: true });
+
+    const stop = observe(router, (event) => events.push(event), {
+      views: true,
+    });
 
     await router.stateService.go('a');
     // IGNORED: same state and params.
@@ -182,13 +180,16 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('reads urlMatcherFactory config when urlRulesPlugin is installed without a location plugin', () => {
-    const { router, core } = headless();
+    const router = headless();
     router.plugin(urlRulesPlugin);
     router.urlService?.config.strictMode(false);
     router.urlService?.config.caseInsensitive(true);
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event), { views: true });
+
+    const stop = observe(router, (event) => events.push(event), {
+      views: true,
+    });
 
     expect(byType(events, 'config')[0]).toMatchObject({
       location: {

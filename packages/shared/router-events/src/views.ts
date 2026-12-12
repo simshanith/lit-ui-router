@@ -1,6 +1,10 @@
 // Reads core's view service through `viewService._pluginapi`, which core types `@internal`.
-import type { ActiveUIView, UIRouter, ViewConfig } from '@uirouter/core';
 import type { ViewFill, ViewInfo, ViewsEvent } from './event-schema.ts';
+import type {
+  ObservableRouter,
+  RouterActiveUIView,
+  RouterViewConfig,
+} from './router-types.ts';
 
 type Draft = Omit<ViewsEvent, 'v' | 'seq' | 't'>;
 
@@ -8,7 +12,7 @@ type Draft = Omit<ViewsEvent, 'v' | 'seq' | 't'>;
 declare function queueMicrotask(callback: () => void): void;
 
 // `component` is the renderers' own declaration property, which core's view declaration does not declare.
-const componentOf = ({ viewDecl }: ViewConfig): string | undefined => {
+const componentOf = ({ viewDecl }: RouterViewConfig): string | undefined => {
   const component: unknown =
     'component' in viewDecl ? viewDecl.component : undefined;
 
@@ -20,7 +24,7 @@ const componentOf = ({ viewDecl }: ViewConfig): string | undefined => {
     : undefined;
 };
 
-const fillOf = (config: ViewConfig): ViewFill => {
+const fillOf = (config: RouterViewConfig): ViewFill => {
   const decl = config.viewDecl;
   const component = componentOf(config);
 
@@ -36,8 +40,8 @@ const fillOf = (config: ViewConfig): ViewFill => {
 };
 
 const viewOf = (
-  view: ActiveUIView,
-  config: ViewConfig | undefined,
+  view: RouterActiveUIView,
+  config: RouterViewConfig | undefined,
 ): ViewInfo => ({
   id: view.id,
   name: view.name,
@@ -52,7 +56,7 @@ const viewOf = (
  * The read waits a microtask, so a view its parent's update removed without a sync is gone from it.
  */
 export const observeViews = (
-  router: UIRouter,
+  router: ObservableRouter,
   send: (draft: Draft) => void,
 ): (() => void) => {
   const api = router.viewService?._pluginapi;
@@ -60,8 +64,8 @@ export const observeViews = (
   if (!api) return () => {};
 
   // What the last sync paired; a view registered before the first one keeps the config it reports, while active.
-  let paired = new Map<ActiveUIView, ViewConfig | undefined>();
-  let left: ViewConfig[] | undefined;
+  let paired = new Map<RouterActiveUIView, RouterViewConfig | undefined>();
+  let left: readonly RouterViewConfig[] | undefined;
   let queued = false;
   let stopped = false;
   let last = '';
@@ -74,7 +78,7 @@ export const observeViews = (
     const active = api._activeViewConfigs();
     const registered = api._registeredUIViews();
 
-    const configOf = (view: ActiveUIView) => {
+    const configOf = (view: RouterActiveUIView) => {
       const config = paired.has(view) ? paired.get(view) : view.config;
 
       return config && active.includes(config) ? config : undefined;

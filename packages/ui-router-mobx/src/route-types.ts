@@ -1,4 +1,10 @@
-import type { RawParams, StateDeclaration, StateOrName } from '@uirouter/core';
+import type {
+  TransitionStatusParams as RawParams,
+  TransitionStatusState as StateDeclaration,
+} from '@repo/transition-status';
+
+/** A state name, declaration, or registered state object. */
+export type RouterStateOrName = string | StateDeclaration;
 
 /**
  * Typed store fields, filled in by module augmentation. Empty, the store's
@@ -67,7 +73,7 @@ export type TypedStoreTarget = RouteTypes extends {
   };
 }
   ? T
-  : StateOrName;
+  : RouterStateOrName;
 
 /**
  * The state names `RouterStore.includes` narrows the store by: the keys

@@ -9,6 +9,7 @@
     "./redaction": "./src/redaction.ts",
     "./reject-type": "./src/reject-type.ts",
     "./resolve-timing": "./src/resolve-timing.ts",
+    "./router-types": "./src/router-types.ts",
     "./schema": "./src/event-schema.ts",
     "./source": "./src/transition-source.ts",
     "./thrown": "./src/thrown.ts",

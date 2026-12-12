@@ -1,4 +1,9 @@
-export { observe, type ObserveOptions } from '@repo/router-events';
+export {
+  observe,
+  type ObservableRouter,
+  type ObservableRouterPlugin,
+  type ObserveOptions,
+} from '@repo/router-events';
 
 export { record, type Recorder, type RecordOptions } from './recorder.ts';
 

@@ -1,4 +1,5 @@
 import { UIRouter } from '@uirouter/core';
+import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 import {
   observedEdges,
   record,
@@ -26,6 +27,8 @@ import {
 
 const router = new UIRouter();
 
+const runtimeRouter = new RuntimeRouter();
+
 const options: DevtoolsPluginOptions = {
   timeResolves: true,
   redaction: { params: ['id'] },
@@ -37,7 +40,14 @@ const element: UIRouterDevtools = router.plugin(
   options,
 ).element;
 
+export const runtimeElement: UIRouterDevtools = runtimeRouter.plugin(
+  DevtoolsPlugin,
+  options,
+).element;
+
 const recorder: Recorder = record(router, { limit: 500 });
+
+export const runtimeRecorder: Recorder = record(runtimeRouter, { limit: 500 });
 
 const session: Session = recorder.session({ messages: false });
 

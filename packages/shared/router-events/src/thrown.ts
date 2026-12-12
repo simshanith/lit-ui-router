@@ -1,5 +1,5 @@
-import type { Rejection } from '@uirouter/core';
 import * as RejectType from './reject-type.ts';
+import type { RouterRejection } from './router-types.ts';
 
 // The Symbol.for key of the brand ui-router-runtime sets on its Rejection.prototype (#2667).
 const REJECTION_BRAND = '@uirouter/rejection';
@@ -38,9 +38,9 @@ const isThrownRejection = (value: unknown): boolean => {
 
 /** The value as a `Rejection`, when it carries the brand or exactly core's own `Rejection` fields. */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
-export const rejectionOf = (value: unknown): Rejection | undefined =>
+export const rejectionOf = (value: unknown): RouterRejection | undefined =>
   // SAFETY: a branded value, or one with exactly a core Rejection's own fields, is that core's Rejection.
-  isThrownRejection(value) ? (value as Rejection) : undefined;
+  isThrownRejection(value) ? (value as RouterRejection) : undefined;
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection's detail, which core types any
 const describe = (detail: unknown, otherwise: () => string): string => {
@@ -53,12 +53,12 @@ const describe = (detail: unknown, otherwise: () => string): string => {
 };
 
 /** The message a transition's `Rejection` carries: its detail's, else its own. */
-export const rejectionMessageOf = (rejection: Rejection): string =>
-  describe(rejection.detail, () => rejection.message);
+export const rejectionMessageOf = (rejection: RouterRejection): string =>
+  describe(rejection.detail, () => rejection.message ?? '');
 
 /** The `name` of the Error a transition's `Rejection` wraps, if it wraps one. */
 export const rejectionErrorNameOf = (
-  rejection: Rejection,
+  rejection: RouterRejection,
 ): string | undefined => {
   const detail: unknown = rejection.detail;
 

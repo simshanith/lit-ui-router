@@ -1,12 +1,26 @@
 import { Effect, SubscriptionRef } from 'effect';
-import { UIRouter } from '@uirouter/core';
 
-import { snapshotRoute } from '@repo/route-snapshot';
+import {
+  snapshotRoute,
+  type SnapshotRouter,
+  type SnapshotTransition,
+} from '@repo/route-snapshot';
+import type { DeregisterFn } from '@repo/transition-status';
 
 import type { TypedRouteSnapshot } from './route-types.js';
 
+/** Minimal router surface accepted by {@link routeRef}. */
+export interface RouteRefRouter extends SnapshotRouter {
+  readonly transitionService: {
+    onSuccess(
+      criteria: Record<string, never>,
+      callback: (transition: SnapshotTransition) => void,
+    ): DeregisterFn;
+  };
+}
+
 const routeRefs = new WeakMap<
-  UIRouter,
+  RouteRefRouter,
   SubscriptionRef.SubscriptionRef<TypedRouteSnapshot>
 >();
 
@@ -20,7 +34,7 @@ const routeRefs = new WeakMap<
  * Its snapshot is typed by `RouteTypes` when a registry fills it in.
  */
 export function routeRef(
-  router: UIRouter,
+  router: RouteRefRouter,
 ): SubscriptionRef.SubscriptionRef<TypedRouteSnapshot> {
   const existing = routeRefs.get(router);
 

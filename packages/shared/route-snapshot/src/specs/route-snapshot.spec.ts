@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { memoryLocationPlugin, servicesPlugin, UIRouter } from '@uirouter/core';
+import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin as runtimeMemoryLocation } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { routerGo, testStates } from '@tools/lit-test-env/router.ts';
-import { snapshotRoute } from '../route-snapshot.ts';
+import { snapshotRoute, type SnapshotRouter } from '../route-snapshot.ts';
 
 function createTestRouter(): UIRouter {
   const router = new UIRouter();
@@ -79,5 +82,57 @@ describe('RouteSnapshot.includes', () => {
     expect(route.includes('a')).toBe(true);
     expect(route.includes('b')).toBe(false);
     expect(router.stateService.includes('b')).toBe(true);
+  });
+
+  it('matches globs and params on ui-router-runtime (#2697)', async () => {
+    const router = new RuntimeRouter();
+    router.plugin(runtimeMemoryLocation);
+    router.plugin(urlRulesPlugin);
+    testStates.forEach((state) => router.stateRegistry.register({ ...state }));
+
+    await router.stateService.go('b.child', { id: '42' });
+    const route = snapshotRoute(router);
+
+    expect(route.current?.name).toBe('b.child');
+    expect(route.params.id).toBe('42');
+    expect(route.includes('b.child')).toBe(true);
+    expect(route.includes('b.*')).toBe(true);
+    expect(route.includes('b.**')).toBe(true);
+    expect(route.includes('a.**')).toBe(false);
+    expect(route.includes('b', { id: '42' })).toBe(true);
+    expect(route.includes('b', { id: '99' })).toBe(false);
+
+    router.dispose();
+  });
+
+  it('falls back to loose equality when a param omits both equals and type.equals', () => {
+    const router: SnapshotRouter = {
+      globals: {
+        $current: {
+          name: 'item',
+          includes: { item: true },
+          parameters: () => [
+            {
+              id: 'id',
+              type: {},
+              value: (raw) => raw,
+            },
+          ],
+        },
+        current: { name: 'item' },
+        params: { id: 42 },
+        successfulTransitions: { peekTail: () => undefined },
+      },
+      stateRegistry: {
+        matcher: {
+          find: (name) =>
+            name === 'item' ? router.globals.$current : undefined,
+        },
+      },
+    };
+
+    const route = snapshotRoute(router);
+    expect(route.includes('item', { id: '42' })).toBe(true);
+    expect(route.includes('item', { id: '7' })).toBe(false);
   });
 });

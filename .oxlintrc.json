@@ -791,11 +791,42 @@
       }
     },
     {
-      // Core-neutral sources (#2667): they run on @uirouter/core or ui-router-runtime, so they take only types from core.
+      // Core-neutral sources and packages (#2667): they run on @uirouter/core or ui-router-runtime and ship core-free declarations.
       "files": [
+        "packages/shared/route-snapshot/src/*.ts",
         "packages/shared/router-events/src/*.ts",
-        "packages/shared/transition-status/src/*.ts"
+        "packages/shared/transition-status/src/*.ts",
+        "packages/ui-router-otel/src/**/*.ts"
       ],
+      "excludeFiles": ["**/specs/**"],
+      "rules": {
+        "typescript/consistent-type-imports": [
+          "error",
+          { "disallowTypeAnnotations": true }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@uirouter/core",
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@uirouter/core/**"],
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Core-neutral devtools (#2667): panel.ts uses typeof import() for local lazy chunks, so only @uirouter/core imports are banned here.
+      "files": ["packages/ui-router-devtools/src/**/*.ts"],
+      "excludeFiles": ["**/specs/**"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -803,15 +834,61 @@
             "paths": [
               {
                 "name": "@uirouter/core",
-                "allowTypeImports": true,
-                "message": "this source runs on either core (#2667); use `import type`, and recognise a Rejection or TargetState by where it came from."
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
               }
             ],
             "patterns": [
               {
                 "group": ["@uirouter/core/**"],
-                "allowTypeImports": true,
-                "message": "this source runs on either core (#2667); use `import type`."
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Core-neutral mirrors (#2667): keep both the framework-agnostic lit ban and the core-free declaration ban on non-spec sources.
+      "files": [
+        "packages/ui-router-effect/src/*.ts",
+        "packages/ui-router-mobx/src/*.ts",
+        "packages/ui-router-signals/src/*.ts"
+      ],
+      "rules": {
+        "typescript/consistent-type-imports": [
+          "error",
+          { "disallowTypeAnnotations": true }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lit",
+                "message": "this mirror is framework-agnostic; Lit bindings live in its lit-ui-router-* companion."
+              },
+              {
+                "name": "lit-ui-router",
+                "message": "this mirror is framework-agnostic; Lit bindings live in its lit-ui-router-* companion."
+              },
+              {
+                "name": "@uirouter/core",
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lit/**",
+                  "lit-ui-router/**",
+                  "@lit/**",
+                  "@lit-labs/**"
+                ],
+                "message": "this mirror is framework-agnostic; Lit bindings live in its lit-ui-router-* companion."
+              },
+              {
+                "group": ["@uirouter/core/**"],
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
               }
             ]
           }
