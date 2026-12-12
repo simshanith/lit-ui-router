@@ -23,6 +23,12 @@
     },
     "docs:api": {
       "outputs": ["../../www/lit-ui-router.dev/reference/lit-ui-router/**"]
+    },
+    "test": {
+      "dependsOn": ["^build", "build:types"]
+    },
+    "test:coverage": {
+      "dependsOn": ["^build", "build:types"]
     }
   }
 }
