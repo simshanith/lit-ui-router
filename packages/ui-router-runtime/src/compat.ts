@@ -1,7 +1,7 @@
 /**
  * The runtime under `@uirouter/core`'s names, with every plugin the runtime
- * ships: the headless router, the memory location and the url rules. A
- * headless router only, until the views plugin lands.
+ * ships: the headless router, the memory location, the url rules and the
+ * views plugin.
  *
  * @experimental
  * @module compat
@@ -10,6 +10,7 @@
 export {
   Glob,
   Param,
+  PathNode,
   Rejection,
   RejectType,
   StateObject,
@@ -23,8 +24,11 @@ export {
 } from './index.ts';
 
 export type {
+  BuilderFunction,
   HookMatchCriteria,
   HookResult,
+  ParamsFn,
+  Path,
   RawParams,
   RedirectToResult,
   StateDeclaration,
@@ -32,6 +36,7 @@ export type {
   TransitionHookFn,
   TransitionOptions,
   TransitionStateHookFn,
+  TreeChanges,
   UIRouterPlugin,
   UrlMatcher,
   UrlMatcherFactory,
@@ -48,3 +53,18 @@ export type {
 export { urlRulesPlugin } from './url-rules.ts';
 
 export type { UrlRuleFactory, UrlRules, UrlRulesPlugin } from './url-rules.ts';
+
+export { ViewService, viewsPlugin } from './views.ts';
+
+export type {
+  ActiveUIView,
+  NormalizedUIViewTarget,
+  ViewConfig,
+  ViewConfigFactory,
+  ViewContext,
+  ViewServicePluginAPI,
+  ViewsPlugin,
+  ViewSyncListener,
+  ViewTuple,
+  _ViewDeclaration,
+} from './views.ts';

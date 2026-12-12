@@ -19,6 +19,10 @@ export type {
 
 export { Param } from './params.ts';
 
+export { PathNode } from './path.ts';
+
+export type { ParamsFn, Path, TreeChanges } from './path.ts';
+
 export { Rejection, RejectType } from './rejection.ts';
 
 export { StateService, UIRouter } from './router.ts';
@@ -27,7 +31,7 @@ export type { UIRouterPlugin } from './router.ts';
 
 export { StateObject, StateRegistry } from './state-tree.ts';
 
-export type { StateDeclaration } from './state-tree.ts';
+export type { BuilderFunction, StateDeclaration } from './state-tree.ts';
 
 export { TargetState } from './target-state.ts';
 

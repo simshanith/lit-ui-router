@@ -32,6 +32,7 @@ import type {
   LocationServices,
   UrlService,
 } from './url-service.ts';
+import type { ViewService } from './view-service.ts';
 
 // The one console method the default error handler calls; ES2022 has no console.
 declare const console: { error(...data: unknown[]): void };
@@ -583,6 +584,8 @@ export class UIRouter {
   locationService?: LocationServices;
   /** Set by a location plugin. */
   locationConfig?: LocationConfig;
+  /** Set by `viewsPlugin`: matches active view configs to registered `ui-view`s. */
+  declare viewService?: ViewService;
   readonly #services: ReadonlySet<Disposable> = new Set<Disposable>([
     this.globals,
     this.stateService,

@@ -35,9 +35,9 @@ export class Queue<T> {
     this.#limit = limit;
   }
 
-  /** Listens for evicted items. */
-  onEvict(listener: (item: T) => void): void {
-    this.#evictListeners.push(listener);
+  /** Listens for evicted items; returns a deregister function. */
+  onEvict(listener: (item: T) => void): () => void {
+    return addListener(this.#evictListeners, listener);
   }
 
   enqueue(item: T): T {
