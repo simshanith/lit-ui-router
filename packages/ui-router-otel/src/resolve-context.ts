@@ -54,7 +54,9 @@ export const activateResolveSpans = (
   const off = router.transitionService.onStart(
     {},
     (trans) => {
-      for (const node of trans.treeChanges('to'))
+      for (const node of trans.treeChanges('to')) {
+        if (!node.resolvables) continue;
+
         for (const resolvable of node.resolvables) {
           // SAFETY: core types `promise` as always set; it is undefined until the resolve starts
           const started = resolvable.promise as unknown;
@@ -70,6 +72,7 @@ export const activateResolveSpans = (
           wrapped.add(resolvable);
           wrap(trans.$id, node, resolvable, spans);
         }
+      }
     },
     { priority: FIRST },
   );
