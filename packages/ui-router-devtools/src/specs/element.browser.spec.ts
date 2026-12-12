@@ -1886,8 +1886,8 @@ describe('the nested Map', () => {
 
   // A future state stands in for a tree its lazy load registers, and the load takes the placeholder away.
   const withFuture = (element: UIRouterDevtools) => {
-    // SAFETY: the element `./define` registers is a DevtoolsPanel, and the plugin set its router
-    const router = panelOf(element).router!;
+    // SAFETY: the element `./define` registers is a DevtoolsPanel, and openMap attached a @uirouter/core UIRouter
+    const router = panelOf(element).router as UIRouter;
 
     router.stateRegistry.register({
       name: 'later.**',

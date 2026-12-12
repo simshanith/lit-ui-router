@@ -1,6 +1,9 @@
 import { trace, type Tracer } from '@opentelemetry/api';
-import type { UIRouter, UIRouterPlugin } from '@uirouter/core';
-import { observe } from '@repo/router-events';
+import {
+  observe,
+  type ObservableRouter,
+  type ObservableRouterPlugin,
+} from '@repo/router-events';
 
 import { reportToTracer, type ReportOptions } from './reporter.ts';
 import { activateHookSpans } from './hook-context.ts';
@@ -54,12 +57,12 @@ export interface OtelPluginOptions extends ReportOptions {
  * otel.dispose();
  * ```
  */
-export class OtelPlugin implements UIRouterPlugin {
+export class OtelPlugin implements ObservableRouterPlugin {
   /** The plugin's name in the router's plugin registry. */
   name = 'otel';
   readonly #dispose: () => void;
 
-  constructor(router: UIRouter, options: OtelPluginOptions = {}) {
+  constructor(router: ObservableRouter, options: OtelPluginOptions = {}) {
     const {
       tracer = trace.getTracer('ui-router-otel'),
       timeResolves = false,

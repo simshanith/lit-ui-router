@@ -1,15 +1,14 @@
-import type { PathNode, Transition } from '@uirouter/core';
-
 import { errorNameOf, messageOf } from './thrown.ts';
 import type { ResolveEvent } from './event-schema.ts';
+import type { RouterPathNode, RouterTransition } from './router-types.ts';
 
 /** A resolve event before the adapter stamps its schema version, sequence number and time. */
 export type ResolveDraft = Omit<ResolveEvent, 'v' | 'seq' | 't'>;
 
 // Opt-in monkey-patch: core has no resolve notification, so this wraps each per-transition Resolvable clone's resolveFn.
 export const timeResolvables = (
-  trans: Transition,
-  node: PathNode,
+  trans: RouterTransition,
+  node: RouterPathNode,
   now: () => number,
   emit: (draft: ResolveDraft) => void,
 ): void => {
@@ -34,8 +33,7 @@ export const timeResolvables = (
       continue;
     }
 
-    // SAFETY: core types `promise` as always set; it is undefined until the resolve starts
-    if ((resolvable.promise as unknown) || !resolvable.resolveFn) continue;
+    if (resolvable.promise || !resolvable.resolveFn) continue;
 
     // SAFETY: a resolveFn takes its deps in order and returns a value or a promise
     // oxlint-disable-next-line anti-slop/no-unknown-returns -- the app's resolved value, which core types any

@@ -1,5 +1,5 @@
 import type { LitElement } from 'lit';
-import type { UIRouter } from '@uirouter/core';
+import type { ObservableRouter } from '@repo/router-events/router-types';
 
 import { DevtoolsPanel } from './element/panel.ts';
 import type { Recorder } from './recorder.ts';
@@ -9,7 +9,7 @@ import type { ViewLocator } from './views.ts';
 /** <code>&lt;ui-router-devtools&gt;</code>: a pill that opens a panel of the router's states, transitions and config. */
 export interface UIRouterDevtools extends LitElement {
   /** The router to record. */
-  router: UIRouter | undefined;
+  router: ObservableRouter | undefined;
   /** How many transitions the log keeps; the attribute is `history`. */
   history: number;
   /** Time resolves by wrapping their `resolveFn`; read when the router attaches. The attribute is `time-resolves`. */

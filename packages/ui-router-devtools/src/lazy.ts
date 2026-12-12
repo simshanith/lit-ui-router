@@ -4,14 +4,22 @@
  *
  * @module
  */
-import type { UIRouter, UIRouterPlugin } from '@uirouter/core';
+import type {
+  ObservableRouter,
+  ObservableRouterPlugin,
+} from '@repo/router-events/router-types';
 import { redactionOf } from '@repo/router-events/redaction';
 
 import type { DevtoolsPluginOptions } from './plugin.ts';
 import { record, type Recorder } from './recorder.ts';
 import type { UIRouterDevtools } from './ui-router-devtools.ts';
 
-export type { DevtoolsPluginOptions, UIRouterDevtools };
+export type {
+  DevtoolsPluginOptions,
+  ObservableRouter,
+  ObservableRouterPlugin,
+  UIRouterDevtools,
+};
 
 /** Options for {@link LazyDevtoolsPlugin}: {@link DevtoolsPluginOptions}, plus the panel's history. */
 export interface LazyDevtoolsPluginOptions extends DevtoolsPluginOptions {
@@ -38,19 +46,22 @@ export interface LazyDevtoolsPluginOptions extends DevtoolsPluginOptions {
  * await devtools.mount(document.body);
  * ```
  */
-export class LazyDevtoolsPlugin implements UIRouterPlugin {
+export class LazyDevtoolsPlugin implements ObservableRouterPlugin {
   /** The plugin's name in the router's plugin registry, shared with `DevtoolsPlugin`. */
   name = 'devtools';
   /** The recorder the plugin started; the panel follows it, and reporters can share it. */
   readonly recorder: Recorder;
-  readonly #router: UIRouter;
+  readonly #router: ObservableRouter;
   readonly #options: LazyDevtoolsPluginOptions;
   #element: UIRouterDevtools | undefined;
   #state: 'unmounted' | 'mounting' | 'mounted' = 'unmounted';
   #mounting: AbortController | undefined;
   #disposed = false;
 
-  constructor(router: UIRouter, options: LazyDevtoolsPluginOptions = {}) {
+  constructor(
+    router: ObservableRouter,
+    options: LazyDevtoolsPluginOptions = {},
+  ) {
     const { history = 500, timeResolves = false } = options;
 
     this.#router = router;
