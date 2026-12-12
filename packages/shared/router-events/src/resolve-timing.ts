@@ -13,6 +13,8 @@ export const timeResolvables = (
   now: () => number,
   emit: (draft: ResolveDraft) => void,
 ): void => {
+  if (!node.resolvables) return;
+
   for (const resolvable of node.resolvables) {
     const token: unknown = resolvable.token;
 

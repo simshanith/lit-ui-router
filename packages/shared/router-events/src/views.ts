@@ -55,7 +55,10 @@ export const observeViews = (
   router: UIRouter,
   send: (draft: Draft) => void,
 ): (() => void) => {
-  const api = router.viewService._pluginapi;
+  const api = router.viewService?._pluginapi;
+
+  if (!api) return () => {};
+
   // What the last sync paired; a view registered before the first one keeps the config it reports, while active.
   let paired = new Map<ActiveUIView, ViewConfig | undefined>();
   let left: ViewConfig[] | undefined;
