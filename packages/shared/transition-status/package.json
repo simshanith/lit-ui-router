@@ -6,7 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/transition-status.ts",
-    "./reject-type": "./src/reject-type.ts"
+    "./transition-reject-type": "./src/transition-reject-type.ts"
   },
   "scripts": {
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,jsonc,md}\"",
