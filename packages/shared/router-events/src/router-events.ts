@@ -1,14 +1,14 @@
-import {
+import type {
+  HookMatchCriteria,
+  PathNode,
+  RawParams,
   Rejection,
-  RejectType,
-  type HookMatchCriteria,
-  type PathNode,
-  type RawParams,
-  type StateDeclaration,
-  TargetState,
-  type Transition,
-  type UIRouter,
+  StateDeclaration,
+  Transition,
+  UIRouter,
 } from '@uirouter/core';
+import { isRejection, isTargetState } from './core-classes.ts';
+import * as RejectType from './reject-type.ts';
 import { errorNameOf, messageOf } from './thrown.ts';
 import { timeResolvables } from './resolve-timing.ts';
 import { sourceOf } from './transition-source.ts';
@@ -138,7 +138,7 @@ type DeclaredTarget =
 
 // A target is named only when the declaration holds it as data; a function's result is unknown until it runs.
 const staticTarget = (target: DeclaredTarget): string | null => {
-  if (target instanceof TargetState) return target.name();
+  if (isTargetState(target)) return target.name();
 
   /* oxlint-disable anti-slop/no-runtime-typeof -- the declaration's own union: a name, a target literal or a function */
   if (typeof target === 'string') return target;
@@ -265,11 +265,14 @@ const optionsOf = (trans: Transition): TransitionOptionsInfo => {
   };
 };
 
+// Core's enum widened to its number, to compare with the mirrored constants.
+const typeOf = (rejection: Rejection): number => rejection.type;
+
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
 const outcomeOf = (error: unknown): Outcome => {
-  if (!(error instanceof Rejection)) return 'error';
+  if (!isRejection(error)) return 'error';
 
-  switch (error.type) {
+  switch (typeOf(error)) {
     case RejectType.SUPERSEDED:
       return error.redirected ? 'redirected' : 'superseded';
     case RejectType.ABORTED:
@@ -286,12 +289,11 @@ const outcomeOf = (error: unknown): Outcome => {
 // Core's invalid-transition hook throws `trans.error()` as a plain Error's message, so the rejection arrives as an error.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
 const invalidOf = (trans: Transition, error: unknown): Rejection | null => {
-  if (!(error instanceof Rejection) || error.type !== RejectType.ERROR)
-    return null;
+  if (!isRejection(error) || typeOf(error) !== RejectType.ERROR) return null;
 
   const invalid: unknown = trans.error();
 
-  if (!(invalid instanceof Rejection) || invalid.type !== RejectType.INVALID)
+  if (!isRejection(invalid) || typeOf(invalid) !== RejectType.INVALID)
     return null;
 
   const thrown: unknown = error.detail;
@@ -330,7 +332,7 @@ const settledOf = (trans: Transition, error: unknown): Settled => {
   }
 
   const outcome = outcomeOf(error);
-  const detail: unknown = error instanceof Rejection ? error.detail : null;
+  const detail: unknown = isRejection(error) ? error.detail : null;
 
   // Core says why it aborted: a hook returned false, or the router was disposed; abort() gives no reason.
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's abort reason is a string or nothing

@@ -791,6 +791,35 @@
       }
     },
     {
+      // Core-neutral sources (#2667): they run on @uirouter/core or ui-router-runtime, so they take only types from core.
+      "files": [
+        "packages/shared/router-events/src/*.ts",
+        "packages/shared/transition-status/src/*.ts"
+      ],
+      "excludeFiles": ["packages/shared/router-events/src/core-classes.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@uirouter/core",
+                "allowTypeImports": true,
+                "message": "this source runs on either core (#2667); use `import type`, and keep any class check in router-events' core-classes.ts."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@uirouter/core/**"],
+                "allowTypeImports": true,
+                "message": "this source runs on either core (#2667); use `import type`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Mirrors bundleProbe["./context"].free in packages/lit-ui-router/package.json.
       "files": ["packages/lit-ui-router/src/context.ts"],
       "rules": {
