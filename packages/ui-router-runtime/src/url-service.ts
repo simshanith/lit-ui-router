@@ -19,7 +19,9 @@ import type { MatchResult, UrlParts, UrlRules } from './rules.ts';
 
 /** A url change a location reports: core's `LocationServices` event. */
 export interface UrlChangeEvent {
+  /** The new url, when set by the location service. */
   url?: string;
+  /** Whether a listener cancelled the change; `sync()` skips a prevented event. */
   defaultPrevented?: boolean;
 }
 
@@ -27,21 +29,39 @@ export interface UrlChangeEvent {
 export interface LocationServices {
   /** Gets, or sets and then gets, the url. */
   url(newUrl?: string, replace?: boolean, state?: unknown): string;
+  /** The location's path, without base href, query or hash. */
   path(): string;
+  /** The location's decoded query parameters. */
   search(): RawParams;
+  /** The location's hash fragment, without `#`. */
   hash(): string;
+  /** Listens for location changes; returns the deregister function. */
   onChange(callback: (event: UrlChangeEvent) => void): () => void;
+  /**
+   * Optional hook invoked when a rejected or ignored transition rolls the
+   * location back to `url`. Return `true` when the location service handled
+   * the rollback itself to skip the default `url(url, true)` replace write.
+   */
+  rollback?(url: string, transition: Transition): boolean | void;
+  /** Releases listeners and resources held by the location service. */
   dispose(router?: UIRouter): void;
 }
 
 /** A location's url shape: core's `LocationConfig`. */
 export interface LocationConfig {
+  /** The port number (defaulting to 80 for http and 443 for https). */
   port(): number;
+  /** The protocol without trailing `:`. */
   protocol(): string;
+  /** The hostname without port. */
   host(): string;
+  /** The document base href path. */
   baseHref(): string;
+  /** Whether urls use html5 paths rather than hash fragments. */
   html5Mode(): boolean;
+  /** Gets or sets the hash prefix for hash-mode urls. */
   hashPrefix(newPrefix?: string): string;
+  /** Releases resources held by the location config. */
   dispose(router?: UIRouter): void;
 }
 
@@ -178,7 +198,7 @@ export class UrlService {
   }
 
   /** @internal Core's `UrlRouter.update`: reads the url, or puts the last read one back. */
-  _update(read?: boolean): void {
+  _update(read?: boolean, transition?: Transition): void {
     const services = this.#router.locationService;
 
     if (!services) return;
@@ -189,7 +209,13 @@ export class UrlService {
       return;
     }
 
-    if (services.url() !== this.#location) services.url(this.#location, true);
+    if (this.#location === undefined || services.url() === this.#location)
+      return;
+
+    if (transition && services.rollback?.(this.#location, transition) === true)
+      return;
+
+    services.url(this.#location, true);
   }
 
   /** @internal Core's `UrlRouter.push`: sets the url to the matcher's for the params. */

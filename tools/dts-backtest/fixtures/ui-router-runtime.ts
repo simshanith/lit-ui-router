@@ -1,6 +1,7 @@
 import {
   Rejection,
   UIRouter,
+  type LocationServices,
   type RawParams,
   type StateDeclaration,
   type Transition,
@@ -8,6 +9,12 @@ import {
 } from 'ui-router-runtime';
 import * as compat from 'ui-router-runtime/compat';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import {
+  BrowserLocationConfig,
+  pushStateLocationPlugin,
+  type BrowserWindow,
+  type PushStateLocationOptions,
+} from 'ui-router-runtime/location/push-state';
 import {
   exec,
   urlMatcherFactory,
@@ -76,3 +83,26 @@ export const params: RawParams | null = exec(matcher, '/x/1');
 export const compatRouter: compat.UIRouter = new compat.UIRouter();
 
 export const pluginName: string = location.name;
+
+const pushStateOptions: PushStateLocationOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+};
+
+export const domWindow: BrowserWindow = window;
+
+export const pushStatePlugin: UIRouterPlugin = compatRouter.plugin(
+  pushStateLocationPlugin,
+  pushStateOptions,
+);
+
+export const browserConfig: BrowserLocationConfig = new BrowserLocationConfig(
+  true,
+  { location: window.location, document },
+);
+
+export const rollbackHook: NonNullable<LocationServices['rollback']> = (
+  url: string,
+  transition: Transition,
+) => Boolean(url && transition.to().name);
