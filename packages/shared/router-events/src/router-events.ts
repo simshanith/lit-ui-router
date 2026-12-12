@@ -199,9 +199,9 @@ const describeState = (
       type: param.type.name,
       optional: param.isOptional,
       dynamic: param.dynamic,
-      array: param.array,
+      array: param.array ?? false,
       inherit: param.inherit,
-      squash: param.squash,
+      squash: param.squash ?? false,
     }));
 
   const redirectTo = staticTarget(decl.redirectTo);
@@ -234,15 +234,23 @@ const locationKind = (plugin: string | null): LocationInfo['kind'] => {
   return 'other';
 };
 
+// Headless routers omit urlService, and url-rules without a location plugin throw on location config getters.
+const readOr = <T>(read: () => T | undefined, fallback: T): T => {
+  try {
+    return read() ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 const readConfig = (router: UIRouter): Draft<ConfigEvent> => {
-  const config = router.urlService.config;
-  const plugins = router.getPlugin().map((plugin) => plugin.name);
+  const config = router.urlService?.config;
+  const installed = router.getPlugin();
+  const plugins = installed.map((plugin) => plugin.name);
 
   // Location plugins are the ones that carry a `service`; the plugin type does not declare it.
   const location =
-    router
-      .getPlugin()
-      .find((plugin) => 'service' in plugin && 'configuration' in plugin)
+    installed.find((plugin) => 'service' in plugin && 'configuration' in plugin)
       ?.name ?? null;
 
   return {
@@ -250,12 +258,12 @@ const readConfig = (router: UIRouter): Draft<ConfigEvent> => {
     location: {
       kind: locationKind(location),
       plugin: location,
-      baseHref: config.baseHref(),
-      hashPrefix: config.hashPrefix(),
-      html5Mode: config.html5Mode(),
+      baseHref: readOr(() => config?.baseHref(), ''),
+      hashPrefix: readOr(() => config?.hashPrefix(), ''),
+      html5Mode: readOr(() => config?.html5Mode(), false),
     },
-    strictMode: config.strictMode(),
-    caseInsensitive: config.caseInsensitive(),
+    strictMode: readOr(() => config?.strictMode(), true),
+    caseInsensitive: readOr(() => config?.caseInsensitive(), false),
     plugins,
   };
 };
