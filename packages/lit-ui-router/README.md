@@ -108,9 +108,9 @@ The development build carries five console warnings — `uiSref` writing an iner
 
 ## Controller-Style Outlet
 
-`<ui-view>` is the recommended way to render routed views. For interoperability
-with `@lit-labs/router`'s `Routes.outlet()` idiom, or for an elements-free
-bundle via `lit-ui-router/pure`, `UiViewController` renders a single routed
+`<ui-view>` is the recommended way to render routed views. For an app moving
+to or from `@lit-labs/router`, whose `Routes.outlet()` idiom it mirrors, or for
+an elements-free bundle via `lit-ui-router/pure`, `UiViewController` renders a single routed
 view directly in a `LitElement` host's template:
 
 ```ts check

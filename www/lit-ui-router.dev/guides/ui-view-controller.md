@@ -15,17 +15,18 @@ in its own template, without a `<ui-view>` wrapper element.
 
 The outlet exists for two narrow purposes:
 
-- **Interoperability with `@lit-labs/router`**: a host calling
+- **Migration to or from `@lit-labs/router`**: a host calling
   `this.view.outlet()` mirrors `@lit-labs/router`'s `Routes.outlet()` idiom,
-  giving apps a direct migration path to or from `@lit-labs/router`.
+  so a host's template keeps its shape when an app moves between the two.
+  The two routers don't run together through it.
 - **Elements-free bundles**: paired with `lit-ui-router/pure` and an explicit
   `router` option, an app that never uses `<ui-router>` or `<ui-view>` defines
   no `lit-ui-router` custom elements and bundles without them.
 
 `UiViewController` is not meant for extensive use, and mixing `<ui-view>` and
 `UiViewController` within one application is advised against. Choose `<ui-view>`
-by default; reach for the outlet only when you want `@lit-labs/router` parity
-or an elements-free bundle, and move views to `<ui-view>` if you later need
+by default; reach for the outlet only when you're moving to or from `@lit-labs/router`
+or want an elements-free bundle, and move views to `<ui-view>` if you later need
 multiple named viewports on one host, built-in fallback content, class-swap
 holds, or server rendering.
 

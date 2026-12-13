@@ -51,7 +51,7 @@ client deployed across every point on the server-support spectrum.
   renders when no routed component is active: the capture rules, the
   list/detail idiom, and what a prerendered shell emits
 - [UiViewController Outlet](./ui-view-controller) — render a routed view from a
-  host template via `outlet()` for `@lit-labs/router` interop or elements-free
+  host template via `outlet()` when moving to or from `@lit-labs/router`, or for elements-free
   `lit-ui-router/pure` bundles, and where it differs from `<ui-view>`
 - [Component Lifecycle Hooks](./component-lifecycle) — `uiCanExit` for
   unsaved-changes prompts and `uiOnParamsChanged` for dynamic parameters
