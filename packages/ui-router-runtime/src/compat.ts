@@ -9,7 +9,10 @@
  * @module compat
  */
 
+import { stateParameter, stateParameters } from './params.ts';
+import type { Param } from './params.ts';
 import { isRejectionPromise, Rejection } from './rejection.ts';
+import { StateObject } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 
 // Core's members, as class methods: writable, configurable and not enumerable.
@@ -41,9 +44,30 @@ declare module './rejection.js' {
 }
 /* oxlint-enable typescript/no-namespace, no-unused-vars */
 
+declare module './state-tree.js' {
+  interface StateObject {
+    /** Core's `StateObject.parameters()`: {@link stateParameters}. */
+    parameters(opts?: {
+      inherit?: boolean;
+      matchingKeys?: object | null;
+    }): Param[];
+    /** Core's `StateObject.parameter()`: {@link stateParameter}. */
+    parameter(id: string, opts?: { inherit?: boolean }): Param | undefined;
+  }
+}
+
 patch(TargetState, { isDef: isTargetStateDef });
 
 patch(Rejection, { isRejectionPromise });
+
+patch(StateObject.prototype, {
+  parameters(this: StateObject, opts?: Parameters<typeof stateParameters>[1]) {
+    return stateParameters(this, opts);
+  },
+  parameter(this: StateObject, id: string, opts?: { inherit?: boolean }) {
+    return stateParameter(this, id, opts);
+  },
+});
 
 export {
   Glob,

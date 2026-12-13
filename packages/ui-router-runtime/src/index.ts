@@ -17,7 +17,7 @@ export type {
   TransitionStateHookFn,
 } from './hook-registry.ts';
 
-export { Param } from './params.ts';
+export { Param, stateParameter, stateParameters } from './params.ts';
 
 export { isRejectionPromise, Rejection, RejectType } from './rejection.ts';
 

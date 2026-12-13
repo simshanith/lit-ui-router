@@ -14,6 +14,8 @@ import {
   MemoryLocationService,
   memoryLocationPlugin,
 } from '../src/memory-location.ts';
+// Puts core's StateObject.parameters()/parameter() back, for the params differential.
+import '../src/compat.ts';
 import { UIRouter } from '../src/router.ts';
 import type { UIRouterPlugin } from '../src/router.ts';
 import { installLocation } from '../src/url-service.ts';
@@ -671,7 +673,7 @@ describe('differential: href base and port vs @uirouter/core', () => {
   }
 });
 
-describe("differential: StateObject's params vs @uirouter/core", () => {
+describe("differential: compat's StateObject params vs @uirouter/core", () => {
   const STATES = [
     { name: 'a', url: '/a/:id?q', params: { cfg: 1 } },
     { name: 'a.b', url: '/b/:sub', params: { extra: { value: 'x' } } },
