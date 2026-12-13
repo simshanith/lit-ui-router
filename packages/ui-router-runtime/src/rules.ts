@@ -13,7 +13,7 @@ import { isString } from './params.ts';
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import { StateObject } from './state-tree.ts';
 import type { StateDeclaration } from './state-tree.ts';
-import { TargetState } from './target-state.ts';
+import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import { UrlMatcher } from './url-matcher-factory.ts';
 import { installUrlService } from './url-service.ts';
@@ -295,7 +295,7 @@ const fallbackHandler = (handler: UrlRuleFallback): UrlRuleHandlerFn => {
     !isFunction(handler) &&
     !isString(handler) &&
     !(handler instanceof TargetState) &&
-    !TargetState.isDef(handler)
+    !isTargetStateDef(handler)
   )
     throw new Error(
       "'handler' must be a string, function, TargetState, or have a state: 'newtarget' property",
@@ -434,7 +434,7 @@ export class UrlRules {
     const result = best?.rule.handler(best.match, url, router);
 
     if (isString(result)) urlService.url(result, true);
-    else if (TargetState.isDef(result))
+    else if (isTargetStateDef(result))
       void router.stateService.go(result.state, result.params, result.options);
     else if (result instanceof TargetState)
       void router.stateService.go(

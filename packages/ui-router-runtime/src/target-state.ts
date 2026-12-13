@@ -61,6 +61,26 @@ export interface TargetStateDef {
 }
 
 /**
+ * Whether a value is a {@link TargetStateDef}: a `state` name, or an object
+ * with a string name. Core's static `TargetState.isDef`, which `./compat` adds.
+ */
+export const isTargetStateDef = (value: unknown): value is TargetStateDef => {
+  if (typeof value !== 'object' || value === null || !('state' in value))
+    return false;
+
+  const { state } = value;
+
+  if (isString(state)) return state !== '';
+
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'name' in state &&
+    isString(state.name)
+  );
+};
+
+/**
  * A target state, params and options. It is valid when the state is
  * registered; an unknown state stays as an invalid target with an error.
  */
@@ -85,23 +105,6 @@ export class TargetState {
     this.#definition = registry.matcher.find(
       identifier,
       this.#options.relative ?? undefined,
-    );
-  }
-
-  /** Whether a value is a {@link TargetStateDef}: a `state` name, or an object with a string name. */
-  static isDef(value: unknown): value is TargetStateDef {
-    if (typeof value !== 'object' || value === null || !('state' in value))
-      return false;
-
-    const { state } = value;
-
-    if (isString(state)) return state !== '';
-
-    return (
-      typeof state === 'object' &&
-      state !== null &&
-      'name' in state &&
-      isString(state.name)
     );
   }
 

@@ -147,6 +147,10 @@ const REGISTERED_DIRS = [
   'ui-router-signals',
 ].map(distDir);
 
+// ui-router-runtime/compat augments the root entry's classes program-wide, so
+// the root fixture checks the root surface alone and compat gets its own program.
+const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -168,6 +172,8 @@ const CONFIGS = new Map([
   ['tsconfig.fixture.nodenext.json', PACKAGE_DIRS],
   ['registered/tsconfig.fixture.json', REGISTERED_DIRS],
   ['registered/tsconfig.fixture.nodenext.json', REGISTERED_DIRS],
+  ['compat/tsconfig.fixture.json', COMPAT_DIRS],
+  ['compat/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
 ]);
 

@@ -22,7 +22,9 @@ matrix of:
 A module augmentation reaches the whole program, so the [registered
 consumer](./registered), which registers states and loads the
 `ui-router-registry` adapter entry points, is a second program with its own
-`tsconfig.fixture*.json` pair. The [routed consumers](./routed), whose
+`tsconfig.fixture*.json` pair. So is the [compat consumer](./compat): importing
+`ui-router-runtime/compat` types its members on the root entry's classes, so
+the base program checks the root surface alone. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 
