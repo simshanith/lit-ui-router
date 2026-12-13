@@ -20,7 +20,7 @@ import type { PathNode } from './path.ts';
 import { when } from './promise.ts';
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import type { StateObject } from './state-tree.ts';
-import { Transition } from './transition.ts';
+import type { Transition } from './transition.ts';
 
 /** A state-property builder registered with `StateRegistry.decorator`: core's `BuilderFunction`. */
 export type BuilderFunction = (
@@ -499,12 +499,6 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
   viewService._pluginapi._rootViewContext(stateRegistry.root());
   router.viewService = viewService;
 
-  Object.defineProperty(Transition.prototype, 'views', {
-    value: transitionViews,
-    writable: true,
-    configurable: true,
-  });
-
   const decorators = new Map<string, BuilderFunction[]>();
 
   const buildersOf = (name: string) => {
@@ -594,6 +588,16 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
 
   transitionService.create = (fromPath, targetState) => {
     const trans = create.call(transitionService, fromPath, targetState);
+    const proto = Reflect.getPrototypeOf(trans)!;
+
+    // The class of the router's own transitions, whichever build of the runtime it came from.
+    if (!Object.hasOwn(proto, 'views'))
+      Object.defineProperty(proto, 'views', {
+        value: transitionViews,
+        writable: true,
+        configurable: true,
+      });
+
     applyViews(trans);
 
     return trans;
