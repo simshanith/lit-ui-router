@@ -119,7 +119,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...VIEWS],
-    ceiling: { min: 31.5, gzip: 11.5 },
+    ceiling: { min: 27, gzip: 10 },
   },
   {
     label: 'headless + memory location + views',
@@ -129,7 +129,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
-    ceiling: { min: 41.75, gzip: 15.5 },
+    ceiling: { min: 36.75, gzip: 13.75 },
   },
   {
     label: 'headless + memory location + url rules',

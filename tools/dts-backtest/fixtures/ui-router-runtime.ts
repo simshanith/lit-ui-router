@@ -2,7 +2,6 @@ import {
   isRejectionPromise,
   Rejection,
   UIRouter,
-  type BuilderFunction,
   type PathNode,
   type RawParams,
   type StateDeclaration,
@@ -25,6 +24,7 @@ import {
   ViewService,
   viewsPlugin,
   type ActiveUIView,
+  type BuilderFunction,
   type ViewConfig,
   type ViewContext,
   type ViewTuple,
@@ -141,7 +141,7 @@ const uiView: ActiveUIView = {
   config: undefined,
   creationContext: rootContext,
   configUpdated: (config: ViewConfig | undefined) => {
-    void config?.path.at(-1)?.transition;
+    void config?.path.at(-1)?.views;
   },
 };
 
@@ -152,5 +152,3 @@ export const unSync: () => void = viewService._pluginapi._onSync(
     void tuples.length;
   },
 );
-
-export const compatViews: typeof viewsPlugin = compat.viewsPlugin;

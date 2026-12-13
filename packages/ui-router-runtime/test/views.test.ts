@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { UIRouter as CoreRouter } from '@uirouter/core';
+
 import { memoryLocationPlugin } from '../src/location-memory.ts';
 import type { PathNode } from '../src/path.ts';
 import { UIRouter } from '../src/router.ts';
 import type { StateDeclaration, StateObject } from '../src/state-tree.ts';
-import type { Transition } from '../src/transition.ts';
+
 import { ViewService, viewsPlugin } from '../src/views.ts';
 import type {
   ActiveUIView,
@@ -14,9 +16,9 @@ import type {
 } from '../src/views.ts';
 
 // Runtime-specific view and decorator behavior beyond what @uirouter/core's
-// differential suite covers: headless absence, decorator deregistration,
-// StateObject.component, ViewService.active(), PathNode.transition eviction
-// seam (for lit-ui-router/runtime), memory location pairing, and dispose().
+// differential suite covers: what the plugin installs and removes, decorator
+// deregistration, ViewService.active(), the PathNode._transition seam
+// lit-ui-router/runtime reads, hook order, and dispose().
 
 type MiniComponent = string | (() => string);
 
@@ -55,14 +57,12 @@ const wireTestViews = (router: UIRouter) => {
   );
 
   router.stateRegistry.decorator('views', (state) => {
+    // SAFETY: test states pass MiniComponent values for `component`, which builders read off the state.
+    const { component } = state as StateObject & { component?: MiniComponent };
+
     const raw: Record<string, MiniDecl> =
       state.views ??
-      (state.component !== undefined
-        ? {
-            // SAFETY: test states pass MiniComponent values for `component`.
-            $default: { component: state.component as MiniComponent },
-          }
-        : {});
+      (component === undefined ? {} : { $default: { component } });
 
     const out: Record<string, MiniDecl> = {};
 
@@ -84,55 +84,121 @@ const wireTestViews = (router: UIRouter) => {
   });
 };
 
-describe('runtime views and StateRegistry.decorator()', () => {
-  it('keeps viewService absent on a headless router while decorator() still works', async () => {
+const rootView = (
+  router: UIRouter,
+  onUpdate?: (config?: ViewConfig) => void,
+): ActiveUIView => ({
+  $type: 'lit',
+  id: 1,
+  name: '$default',
+  fqn: '$default',
+  creationContext: router.stateRegistry.root(),
+  config: undefined,
+  configUpdated(config) {
+    this.config = config;
+    onUpdate?.(config);
+  },
+});
+
+const register = (router: UIRouter, state: MiniState) =>
+  router.stateRegistry.register(state);
+
+const creationOf = (config: ViewConfig | undefined) =>
+  config?.path.at(-1)?._transition;
+
+describe('viewsPlugin installation', () => {
+  it('leaves a headless router without viewService, decorator() or views()', async () => {
     const router = new UIRouter();
     assert.equal(router.viewService, undefined);
+    assert.equal('decorator' in router.stateRegistry, false);
 
-    const deregister = router.stateRegistry.decorator('tag', (state) =>
-      state.name.toUpperCase(),
-    );
+    register(router, { name: 'alpha' });
+    const going = router.stateService.go('alpha');
+    assert.equal(router.transitionService.getHooks('onSuccess').length, 1);
+    await going;
+  });
 
-    const tagOfState = (state: StateObject): string | undefined => {
-      if (!('tag' in state)) return undefined;
+  it('removes decorator() and its compile wrapper on dispose()', () => {
+    const router = new UIRouter();
+    const compile = router._compileState;
+    router.plugin(viewsPlugin);
+    assert.notEqual(router._compileState, compile);
 
-      // SAFETY: the 'tag' decorator above returns a string.
-      return (state as StateObject & { tag: string }).tag;
+    router.dispose();
+    assert.equal('decorator' in router.stateRegistry, false);
+    assert.equal(router._compileState, compile);
+  });
+
+  it('decorates states a url plugin installed after it compiles', () => {
+    const router = new UIRouter();
+    router.plugin(viewsPlugin);
+    router.stateRegistry.decorator('tag', (state) => state.name.toUpperCase());
+    router.plugin(memoryLocationPlugin);
+    router.stateRegistry.register({ name: 'alpha', url: '/alpha' });
+
+    const alpha = router.stateRegistry.matcher.find('alpha')!;
+    // SAFETY: the 'tag' decorator above returns a string.
+    assert.equal((alpha as StateObject & { tag?: string }).tag, 'ALPHA');
+    assert.equal(alpha.url?.format({}), '/alpha');
+  });
+});
+
+describe('StateRegistry.decorator()', () => {
+  it("removes only the builder it registered, where core's removes the last", () => {
+    const core = new CoreRouter();
+    const runtime = new UIRouter();
+    runtime.plugin(viewsPlugin);
+    const first = () => 'first';
+    const second = () => 'second';
+
+    // The slice of both registries this case drives; core types only the two-argument form.
+    interface Decorating {
+      decorator(name: string, fn: () => string): () => void;
+      decorator(name: string): object | undefined;
+    }
+
+    const remaining = (registry: Decorating) => {
+      const deregister = registry.decorator('x', first);
+      registry.decorator('x', second);
+      deregister();
+
+      return registry.decorator('x');
     };
 
-    router.stateRegistry.register({ name: 'alpha' });
-    const alpha = router.stateRegistry.matcher.find('alpha')!;
+    // Core's deregister splices from indexOf(fn, 1), which is -1 for the first builder.
+    // SAFETY: core's decorator() takes one argument at runtime to query.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's typing omits the query overload
+    assert.equal(remaining(core.stateRegistry as unknown as Decorating), first);
+    assert.equal(remaining(runtime.stateRegistry), second);
+  });
 
-    assert.equal(tagOfState(alpha), 'ALPHA');
-
-    // Deregistering removes even the sole builder (fixing core's indexOf(fn, 1) quirk).
+  it('removes a sole builder', () => {
+    const router = new UIRouter();
+    router.plugin(viewsPlugin);
+    const deregister = router.stateRegistry.decorator('tag', () => 'x');
     deregister();
     assert.equal(router.stateRegistry.decorator('tag'), undefined);
 
     router.stateRegistry.register({ name: 'beta' });
-    const beta = router.stateRegistry.matcher.find('beta')!;
-
-    assert.equal(tagOfState(beta), undefined);
-
-    const going = router.stateService.go('alpha');
-    assert.deepEqual(going.transition!.views(), []);
-    await going;
+    assert.equal('tag' in router.stateRegistry.matcher.find('beta')!, false);
   });
 
-  it('copies StateDeclaration.component onto StateObject and leaves it outside built-in builders', () => {
+  it('builds views from a component the declaration carries', () => {
     const router = new UIRouter();
     router.plugin(viewsPlugin);
     wireTestViews(router);
 
     const HomeComponent = () => 'home';
-    router.stateRegistry.register({ name: 'home', component: HomeComponent });
+    const home: MiniState = { name: 'home', component: HomeComponent };
+    router.stateRegistry.register(home);
 
-    const home = router.stateRegistry.matcher.find('home')!;
-    assert.equal(home.component, HomeComponent);
-    assert.equal(componentOf(home.views?.$default), HomeComponent);
+    const state = router.stateRegistry.matcher.find('home')!;
+    assert.equal(componentOf(state.views?.$default), HomeComponent);
   });
+});
 
-  it('tracks active() by config presence (fqn) and exposes _activateViewConfig/_deactivateViewConfig', async () => {
+describe('ViewService', () => {
+  it('tracks active() by config presence (fqn)', async () => {
     const router = new UIRouter();
     const { viewService } = router.plugin(viewsPlugin);
     wireTestViews(router);
@@ -150,31 +216,15 @@ describe('runtime views and StateRegistry.decorator()', () => {
     router.stateRegistry.register(appState);
     router.stateRegistry.register(detailState);
 
-    const vRoot: ActiveUIView = {
-      $type: 'lit',
-      id: 1,
-      name: '$default',
-      fqn: '$default',
-      creationContext: router.stateRegistry.root(),
-      config: undefined,
-      configUpdated(config) {
-        this.config = config;
-      },
-    };
-
     const vDetail: ActiveUIView = {
-      $type: 'lit',
+      ...rootView(router),
       id: 2,
       name: 'detail',
       fqn: '$default.detail',
       creationContext: router.stateRegistry.matcher.find('app')!,
-      config: undefined,
-      configUpdated(config) {
-        this.config = config;
-      },
     };
 
-    viewService.registerUIView(vRoot);
+    viewService.registerUIView(rootView(router));
     viewService.registerUIView(vDetail);
 
     assert.deepEqual(viewService.available(), ['$default', '$default.detail']);
@@ -183,30 +233,28 @@ describe('runtime views and StateRegistry.decorator()', () => {
     await router.stateService.go('app.detail');
     assert.deepEqual(viewService.active(), ['$default', '$default.detail']);
 
-    // Direct _pluginapi activate/deactivate delegation.
     const detailConfig = vDetail.config!;
-    viewService._pluginapi._deactivateViewConfig(detailConfig);
+    viewService.deactivateViewConfig(detailConfig);
     viewService.sync();
     assert.deepEqual(viewService.active(), ['$default']);
 
-    viewService._pluginapi._activateViewConfig(detailConfig);
+    viewService.activateViewConfig(detailConfig);
     viewService.sync();
     assert.deepEqual(viewService.active(), ['$default', '$default.detail']);
   });
 
-  it('returns false from ViewService.matches() for an orphan nested ui-view whose parent is unregistered', () => {
+  it('returns false from matches() for an orphan nested ui-view whose parent is unregistered', () => {
     const router = new UIRouter();
     router.plugin(viewsPlugin);
     router.stateRegistry.register({ name: 'a' });
+    const a = router.stateRegistry.matcher.find('a')!;
 
     const orphan: ActiveUIView = {
-      $type: 'lit',
+      ...rootView(router),
       id: 10,
       name: 'child',
       fqn: '$default.child',
-      creationContext: router.stateRegistry.matcher.find('a')!,
-      config: undefined,
-      configUpdated: () => undefined,
+      creationContext: a,
     };
 
     const config: ViewConfig = {
@@ -220,7 +268,7 @@ describe('runtime views and StateRegistry.decorator()', () => {
         $type: 'lit',
         $uiViewName: '$default.child',
         $uiViewContextAnchor: '',
-        $context: router.stateRegistry.matcher.find('a')!,
+        $context: a,
       },
     };
 
@@ -228,112 +276,224 @@ describe('runtime views and StateRegistry.decorator()', () => {
     assert.equal(matches(config), false);
   });
 
-  it('records creation transition on PathNode.transition and nulls it on history eviction (Lane 1b seam)', async () => {
+  it('throws from matches() for a declaration no builder normalized, as core does', () => {
     const router = new UIRouter();
+    const view = rootView(router);
+
+    const config: ViewConfig = {
+      $id: 0,
+      path: [],
+      loaded: true,
+      load() {
+        return Promise.resolve(this);
+      },
+      viewDecl: { $type: 'lit' },
+    };
+
+    assert.throws(() => ViewService.matches({}, view)(config), TypeError);
+  });
+});
+
+describe('Transition.views()', () => {
+  it("filters a path's view configs to one state", async () => {
+    const router = new UIRouter();
+    router.plugin(viewsPlugin);
+    wireTestViews(router);
+    router.stateRegistry.register({
+      name: 'p',
+      views: { $default: {} },
+    });
+    register(router, {
+      name: 'p.c',
+      views: { child: {} },
+    });
+
+    const { transition } = router.stateService.go('p.c');
+    const p = router.stateRegistry.matcher.find('p')!;
+
+    assert.deepEqual(
+      transition!.views('entering', p).map((config) => config.viewDecl.$name),
+      ['$default'],
+    );
+    assert.equal(transition!.views().length, 2);
+    await transition!.promise;
+  });
+});
+
+describe('PathNode._transition', () => {
+  const setup = () => {
+    const router = new UIRouter();
+    router.stateService.defaultErrorHandler(() => undefined);
     const { viewService } = router.plugin(viewsPlugin);
     wireTestViews(router);
 
-    router.stateRegistry.register({
+    const parent: MiniState = {
       name: 'parent',
       params: { q: { value: '1', dynamic: true } },
       component: 'Parent',
-    });
-    router.stateRegistry.register({
+    };
+
+    router.stateRegistry.register(parent);
+    register(router, {
       name: 'parent.a',
       component: 'ChildA',
     });
-    router.stateRegistry.register({
+    register(router, {
       name: 'parent.b',
       component: 'ChildB',
     });
-
-    let activeParentConfig: ViewConfig | undefined;
-
-    const vRoot: ActiveUIView = {
-      $type: 'lit',
-      id: 1,
-      name: '$default',
-      fqn: '$default',
-      creationContext: router.stateRegistry.root(),
-      config: undefined,
-      configUpdated(config) {
-        this.config = config;
-        activeParentConfig = config;
-      },
-    };
-
-    viewService.registerUIView(vRoot);
-
-    const seenOnSuccess: {
-      trans: Transition;
-      creationTrans: Transition | null | undefined;
-    }[] = [];
-
-    router.transitionService.onSuccess({}, (trans) => {
-      seenOnSuccess.push({
-        trans,
-        creationTrans: activeParentConfig?.path.at(-1)?.transition,
-      });
+    register(router, {
+      name: 'failing',
+      component: 'Failing',
+      onEnter: () => false,
     });
 
-    // Transition 1: entering parent + parent.a.
+    let parentConfig: ViewConfig | undefined;
+
+    viewService.registerUIView(
+      rootView(router, (config) => {
+        parentConfig = config;
+      }),
+    );
+
+    return { router, parentConfig: () => parentConfig };
+  };
+
+  it('records the transition that created the node', async () => {
+    const { router, parentConfig } = setup();
     const t1 = router.stateService.go('parent.a');
     await t1;
 
-    assert.equal(seenOnSuccess[0].creationTrans, t1.transition);
-    assert.equal(activeParentConfig?.path.at(-1)?.transition, t1.transition);
-
-    // Ignored transition does not evict t1.
-    await router.stateService.go('parent.a');
-    assert.equal(activeParentConfig?.path.at(-1)?.transition, t1.transition);
-
-    // Transition 2 (dynamic param change): evicts t1 -> retained config's node.transition becomes null.
-    const t2 = router.stateService.go('parent.a', { q: '2' });
-    await t2;
-
-    assert.equal(seenOnSuccess[1].trans, t2.transition);
-    assert.equal(seenOnSuccess[1].creationTrans, null);
-    assert.notEqual(seenOnSuccess[1].creationTrans, t2.transition);
-    assert.equal(
-      router.globals.successfulTransitions.peekTail(),
-      t2.transition,
-    );
-
-    // Transition 3 (sibling): parent stays retained (null), child B gets t3.
-    const t3 = router.stateService.go('parent.b');
-    await t3;
-
-    assert.equal(activeParentConfig?.path.at(-1)?.transition, null);
-    const childBConfig = t3.transition!.views('entering')[0];
-    assert.equal(childBConfig.path.at(-1)?.transition, t3.transition);
+    assert.equal(creationOf(parentConfig()), t1.transition);
   });
 
+  it('keeps the creating transition while the next one is pending', async () => {
+    const { router, parentConfig } = setup();
+    const t1 = router.stateService.go('parent.a');
+    await t1;
+    let release!: () => void;
+
+    router.transitionService.onStart(
+      { to: 'parent.b' },
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    const t2 = router.stateService.go('parent.b');
+    await Promise.resolve();
+    assert.equal(creationOf(parentConfig()), t1.transition);
+
+    release();
+    await t2;
+  });
+
+  it('keeps the creating transition when the next one fails', async () => {
+    const { router, parentConfig } = setup();
+    const t1 = router.stateService.go('parent.a');
+    await t1;
+    await router.stateService.go('failing').catch(() => undefined);
+
+    assert.equal(creationOf(parentConfig()), t1.transition);
+  });
+
+  it("keeps it for the creating transition's later onSuccess hooks", async () => {
+    const { router, parentConfig } = setup();
+    const seen: unknown[] = [];
+
+    router.transitionService.onSuccess({ to: 'parent.a' }, () => {
+      seen.push(creationOf(parentConfig()));
+      void router.stateService.go('parent.b');
+    });
+
+    const t1 = router.stateService.go('parent.a');
+    await t1;
+    assert.deepEqual(seen, [t1.transition]);
+  });
+
+  it('clears it once a later transition succeeds', async () => {
+    const { router, parentConfig } = setup();
+    const t1 = router.stateService.go('parent.a');
+    await t1;
+    await router.stateService.go('parent.a', { q: '2' });
+
+    assert.equal(creationOf(parentConfig()), null);
+
+    const t3 = router.stateService.go('parent.b');
+    await t3;
+    assert.equal(
+      creationOf(t3.transition!.views('entering')[0]),
+      t3.transition,
+    );
+  });
+});
+
+describe('view hook order', () => {
+  it('activates views before an onSuccess hook registered before the plugin', async () => {
+    const router = new UIRouter();
+    const seen: (ViewConfig | undefined)[] = [];
+    let current: ViewConfig | undefined;
+
+    router.transitionService.onSuccess({}, () => {
+      seen.push(current);
+    });
+
+    const { viewService } = router.plugin(viewsPlugin);
+    wireTestViews(router);
+    register(router, {
+      name: 'home',
+      component: 'Home',
+    });
+    viewService.registerUIView(
+      rootView(router, (config) => {
+        current = config;
+      }),
+    );
+
+    await router.stateService.go('home');
+    assert.equal(componentOf(seen[0]?.viewDecl), 'Home');
+  });
+
+  it("runs a decorated onExit and onRetain, and keeps the app's removal of a built-in", async () => {
+    const router = new UIRouter();
+    router.transitionService._deregisterHookFns.onRetain();
+    router.plugin(viewsPlugin);
+    const log: string[] = [];
+
+    router.stateRegistry.decorator('onExit', () => () => {
+      log.push('exit');
+    });
+    router.stateRegistry.decorator('onRetain', () => () => {
+      log.push('retain');
+    });
+    register(router, { name: 'a' });
+    router.stateRegistry.register({ name: 'a.b' });
+    router.stateRegistry.register({ name: 'c' });
+
+    await router.stateService.go('a.b');
+    await router.stateService.go('a');
+    await router.stateService.go('c');
+    assert.deepEqual(log, ['exit', 'exit']);
+  });
+});
+
+describe('viewsPlugin with a location', () => {
   it('works with memoryLocationPlugin without urlRulesPlugin and cleans up on dispose()', async () => {
     const router = new UIRouter();
     router.plugin(memoryLocationPlugin, { html5Mode: true });
     const { viewService } = router.plugin(viewsPlugin);
     wireTestViews(router);
 
-    router.stateRegistry.register({
-      name: 'home',
-      url: '/home',
-      component: 'Home',
-    });
+    register(router, { name: 'home', url: '/home', component: 'Home' });
 
     let lastComponent: MiniComponent | undefined;
 
-    viewService.registerUIView({
-      $type: 'lit',
-      id: 1,
-      name: '$default',
-      fqn: '$default',
-      creationContext: router.stateRegistry.root(),
-      config: undefined,
-      configUpdated(config) {
-        this.config = config;
+    viewService.registerUIView(
+      rootView(router, (config) => {
         lastComponent = componentOf(config?.viewDecl);
-      },
-    });
+      }),
+    );
 
     await router.stateService.go('home');
     assert.equal(router.urlService!.url(), '/home');

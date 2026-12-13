@@ -32,7 +32,6 @@ import type {
   LocationServices,
   UrlService,
 } from './url-service.ts';
-import type { ViewService } from './view-service.ts';
 
 // Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
 const DEV = import.meta.env?.DEV !== false;
@@ -537,8 +536,6 @@ export class UIRouter {
   locationService?: LocationServices;
   /** Set by a location plugin. */
   locationConfig?: LocationConfig;
-  /** Set by `viewsPlugin`: matches active view configs to registered `ui-view`s. */
-  declare viewService?: ViewService;
   readonly #services: ReadonlySet<Disposable> = new Set<Disposable>([
     this.globals,
     this.stateService,

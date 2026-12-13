@@ -40,7 +40,6 @@ import {
   runAllHooks,
 } from './transition-hook.ts';
 import type { UIRouter } from './router.ts';
-import type { ViewConfig } from './view-service.ts';
 
 // Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
 const DEV = import.meta.env?.DEV !== false;
@@ -108,8 +107,6 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
     // Core leaves this rejection unhandled when an onCreate hook aborts the transition or the router is disposed.
     if (created) void silenceUncaught(created);
-
-    router.viewService?._apply(this);
   }
 
   /** Whether this is the transition in flight. */
@@ -153,16 +150,6 @@ export class Transition extends TransitionHookRegistry<Transition> {
   /** The options as created, `custom` included; core's live object. */
   options(): TransitionRunOptions {
     return this.#options;
-  }
-
-  /** The view configs along `pathname` (default `'entering'`), optionally filtered to one state. */
-  views(
-    pathname: PathTypeName = 'entering',
-    state?: StateObject,
-  ): ViewConfig[] {
-    return this.#treeChanges[pathname].flatMap((node) =>
-      !state || node.state === state ? (node.views ?? []) : [],
-    );
   }
 
   /** Every tree-change path. */

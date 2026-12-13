@@ -37,6 +37,7 @@ interface TestViewDecl extends _ViewDeclaration {
 
 interface TestStateDeclaration extends StateDeclaration {
   views?: Record<string, TestViewDecl>;
+  component?: string;
 }
 
 interface TestViewConfig extends ViewConfig {
@@ -51,6 +52,7 @@ interface TestData {
 
 type DecoratedState = (StateObject | CoreStateObject) & {
   custom?: number;
+  label?: string;
   data?: TestData;
 };
 
@@ -61,6 +63,7 @@ type DecoratorResult =
   | TestData
   | number
   | string
+  | (() => void)
   | undefined;
 
 type DecoratorFn = (
@@ -80,6 +83,9 @@ interface Harness {
         name: string,
         fn?: DecoratorFn,
       ): (() => void) | DecoratorFn | DecoratorFn[] | undefined;
+    };
+    readonly transitionService: {
+      onSuccess(criteria: { to?: string }, callback: () => void): () => void;
     };
     readonly stateService: {
       go(
@@ -349,70 +355,128 @@ const makeUIView = (
   return view;
 };
 
-describe('differential: ViewService and StateRegistry.decorator()', () => {
-  it('normalizes UIView targets identically across all syntax forms', async () => {
-    const root: ViewContext = { name: '', parent: null };
-    const a: ViewContext = { name: 'a', parent: root };
-    const ab: ViewContext = { name: 'a.b', parent: a };
-    const abc: ViewContext = { name: 'a.b.c', parent: ab };
-
-    const inputs: (string | undefined)[] = [
-      undefined,
-      '',
-      '@',
-      '$default',
-      'foo',
-      'foo@',
-      'foo@a',
-      'foo@a.b',
-      'foo@^',
-      'foo@^.^',
-      'foo@^.^.^',
-      '^.foo',
-      '^.^.foo',
-      '^.^.foo.bar',
-      '!$default',
-      '!foo',
-      '!foo.bar',
-      '!foo@bar',
-      'foo@.',
-      '@.',
-      '@^',
-      '@a',
-      'foo.bar@a',
-      'a@b@c',
-      '^.^.foo@bar',
-      '!',
-      '^.',
-    ];
-
-    await runBoth(({ normalize }) => {
-      const results = inputs.map((raw) => [raw, normalize(abc, raw)]);
-
-      let pastRootThrew = false;
-
-      try {
-        normalize(a, 'foo@^.^');
-      } catch {
-        pastRootThrew = true;
-      }
-
-      return { results, pastRootThrew };
-    });
+// One scenario per case, so a failing case doesn't hide the others.
+const differential = <T>(
+  name: string,
+  scenario: (harness: Harness) => Promise<T> | T,
+) =>
+  it(name, async () => {
+    await runBoth(scenario);
   });
 
-  it('matches StateRegistry.decorator() chaining, built-ins, custom props, queries, and throw rollback', async () => {
-    await runBoth(({ router }) => {
+const goSafely = async (
+  h: Harness,
+  to: string,
+  params?: Record<string, string>,
+  options?: { reload?: boolean | string },
+): Promise<string> => {
+  try {
+    await h.router.stateService.go(to, params, options);
+
+    return 'ok';
+  } catch (error) {
+    return error instanceof Error ? error.message : 'rejected';
+  }
+};
+
+const ABC = () => {
+  const root: ViewContext = { name: '', parent: null };
+  const a: ViewContext = { name: 'a', parent: root };
+  const ab: ViewContext = { name: 'a.b', parent: a };
+  const abc: ViewContext = { name: 'a.b.c', parent: ab };
+
+  return { root, abc, a };
+};
+
+const TARGETS: (string | undefined)[] = [
+  undefined,
+  '',
+  '@',
+  '$default',
+  'foo',
+  'foo@',
+  'foo@a',
+  'foo@a.b',
+  'foo@^',
+  'foo@^.^',
+  'foo@^.^.^',
+  '^.foo',
+  '^.^.foo',
+  '^.^.foo.bar',
+  '!$default',
+  '!foo',
+  '!foo.bar',
+  '!foo@bar',
+  'foo@.',
+  '@.',
+  '@^',
+  '@a',
+  'foo.bar@a',
+  'a@b@c',
+  '^.^.foo@bar',
+  '!',
+  '^.',
+];
+
+describe('differential: ViewService.normalizeUIViewTarget()', () => {
+  for (const raw of TARGETS)
+    differential(`normalizes ${JSON.stringify(raw)}`, ({ normalize }) =>
+      normalize(ABC().abc, raw),
+    );
+
+  differential('throws for an anchor past the root', ({ normalize }) => {
+    try {
+      normalize(ABC().a, 'foo@^.^');
+
+      return 'no throw';
+    } catch {
+      return 'threw';
+    }
+  });
+});
+
+describe('differential: StateRegistry.decorator()', () => {
+  differential(
+    'leaves views undefined without a views decorator',
+    ({ router }) => {
       const reg = router.stateRegistry;
+      reg.decorator('custom', () => 1);
+      reg.register({ name: 'noDec', views: { $default: { $type: 'test' } } });
 
-      // Without a views decorator, state.views is undefined.
-      reg.register({
-        name: 'noDec',
-        views: { $default: { $type: 'test' } },
-      });
+      return reg.matcher.find('noDec')?.views;
+    },
+  );
 
-      const noDecViews = reg.matcher.find('noDec')?.views;
-      const beforeQuery = reg.decorator('views');
+  differential(
+    'returns undefined, the builder, then an array for views',
+    ({ router }) => {
+      const reg = router.stateRegistry;
+      const none = reg.decorator('views');
+      reg.decorator('views', () => ({}));
+      const one = reg.decorator('views') instanceof Function;
+      reg.decorator('views', () => ({}));
+      const two = reg.decorator('views');
+
+      return { none, one, two: Array.isArray(two) && two.length };
+    },
+  );
+
+  differential(
+    "returns the built-in builder for 'data', then an array with the app's",
+    ({ router }) => {
+      const reg = router.stateRegistry;
+      const builtIn = reg.decorator('data') instanceof Function;
+      reg.decorator('data', (state, parent) => parent(state));
+      const both = reg.decorator('data');
+
+      return { builtIn, both: Array.isArray(both) && both.length };
+    },
+  );
+
+  differential(
+    'chains views builders, the first reading the declared views',
+    ({ router }) => {
+      const reg = router.stateRegistry;
       const seen: { rawKeys: string[]; parentResult: DecoratorResult }[] = [];
 
       reg.decorator('views', (state, parent) => {
@@ -424,34 +488,89 @@ describe('differential: ViewService and StateRegistry.decorator()', () => {
         return { first: { $type: 't1' } };
       });
 
-      const oneIsFunction = reg.decorator('views') instanceof Function;
-
       reg.decorator('views', (state, parent) => ({
         // SAFETY: the previous 'views' decorator returns a view declaration map.
         ...(parent(state) as Record<string, _ViewDeclaration>),
         second: { $type: 't2' },
       }));
 
-      const twoQuery = Array.isArray(reg.decorator('views'));
+      reg.register({ name: 'p' });
+      reg.register({ name: 'p.c', views: { main: { $type: 'raw' } } });
 
-      reg.decorator('data', (state, parent) => ({
-        // SAFETY: the built-in 'data' builder returns the inherited TestData object.
-        ...(parent(state) as TestData),
-        decorated: true,
-      }));
+      return { seen, views: reg.matcher.find('p.c')!.views };
+    },
+  );
 
-      reg.decorator(
-        'custom',
-        (state, parent) => (Number(parent(state)) || 0) + 1,
-      );
-      reg.decorator('custom', (state, parent) => Number(parent(state)) + 10);
+  differential("passes the built-in 'data' to a data builder", ({ router }) => {
+    const reg = router.stateRegistry;
 
-      reg.register({ name: 'p', data: { base: 'p' } });
-      reg.register({
-        name: 'p.c',
-        data: { child: 'c' },
-        views: { main: { $type: 'raw' } },
+    reg.decorator('data', (state, parent) => ({
+      // SAFETY: the built-in 'data' builder returns the inherited TestData object.
+      ...(parent(state) as TestData),
+      decorated: true,
+    }));
+
+    reg.register({ name: 'p', data: { base: 'p' } });
+    reg.register({ name: 'p.c', data: { child: 'c' } });
+
+    // SAFETY: `p.c` inherits TestData from `p` and is augmented by the 'data' decorator.
+    const data = reg.matcher.find('p.c')!.data as TestData;
+
+    return { base: data.base, child: data.child, decorated: data.decorated };
+  });
+
+  differential('chains a custom property from undefined', ({ router }) => {
+    const reg = router.stateRegistry;
+    reg.decorator(
+      'custom',
+      (state, parent) => (Number(parent(state)) || 0) + 1,
+    );
+    reg.decorator('custom', (state, parent) => Number(parent(state)) + 10);
+    reg.register({ name: 'p' });
+
+    return reg.matcher.find('p')!.custom;
+  });
+
+  differential('lets a builder read any declared property', ({ router }) => {
+    const reg = router.stateRegistry;
+
+    reg.decorator('label', (state) =>
+      // SAFETY: the declaration below sets `component` to a string.
+      String((state as { component?: string }).component),
+    );
+
+    reg.register({ name: 'c', component: 'Comp' });
+
+    return reg.matcher.find('c')!.label;
+  });
+
+  differential(
+    "runs a decorated onEnter instead of the declaration's",
+    async (h) => {
+      const reg = h.router.stateRegistry;
+      const log: string[] = [];
+
+      reg.decorator('onEnter', () => () => {
+        log.push('decorated');
       });
+
+      reg.register({
+        name: 'entered',
+        onEnter: () => {
+          log.push('declared');
+        },
+      });
+
+      await h.router.stateService.go('entered');
+
+      return log;
+    },
+  );
+
+  differential(
+    'leaves a state whose builder throws unregistered',
+    ({ router }) => {
+      const reg = router.stateRegistry;
 
       reg.decorator('boom', (state) => {
         if (state.name === 'bad') throw new Error('boom');
@@ -467,316 +586,396 @@ describe('differential: ViewService and StateRegistry.decorator()', () => {
         threw = true;
       }
 
-      const pc = reg.matcher.find('p.c')!;
-      // SAFETY: `p.c` inherits TestData from `p` and is augmented by the 'data' decorator.
-      const data = pc.data as TestData | undefined;
+      return { threw, registered: Boolean(reg.matcher.find('bad')) };
+    },
+  );
+});
 
-      return {
-        noDecViews,
-        beforeQuery,
-        oneIsFunction,
-        twoQuery,
-        seen,
-        views: pc.views,
-        data: {
-          base: data?.base,
-          child: data?.child,
-          decorated: data?.decorated,
-        },
-        custom: pc.custom,
-        threw,
-        badRegistered: Boolean(reg.matcher.find('bad')),
-      };
-    });
+// Three levels of named, anchored and segmented views, and a view of another type.
+const nested = (h: Harness) => {
+  const { registerViewsBuilder } = h.setupTestViews();
+  registerViewsBuilder();
+
+  const { stateRegistry, stateService, viewService } = h.router;
+  const root = stateRegistry.root();
+
+  stateRegistry.register({
+    name: 'A',
+    views: {
+      $default: { tag: 'A-root' },
+      'header@': { tag: 'A-header' },
+    },
+  });
+  stateRegistry.register({
+    name: 'A.B',
+    views: {
+      foo: { tag: 'AB-foo' },
+      'header@': { tag: 'AB-header' },
+    },
+  });
+  stateRegistry.register({
+    name: 'A.B.C',
+    views: {
+      '$default.bar@A': { tag: 'ABC-seg-bar' },
+      '!$default.foo.$default.baz': { tag: 'ABC-abs-baz' },
+    },
   });
 
-  it('matches nested, named, anchored, and segmented views with deepest-child specificity', async () => {
-    await runBoth(async (h) => {
-      const { registerViewsBuilder } = h.setupTestViews();
-      registerViewsBuilder();
+  const aState = stateRegistry.matcher.find('A')!;
+  const abState = stateRegistry.matcher.find('A.B')!;
+  const abcState = stateRegistry.matcher.find('A.B.C')!;
 
-      const { stateRegistry, stateService, viewService } = h.router;
-      const root = stateRegistry.root();
+  const views = {
+    root: makeUIView('$default', '$default', root),
+    header: makeUIView('header', 'header', root),
+    foo: makeUIView('foo', '$default.foo', aState),
+    mid: makeUIView('$default', '$default.foo.$default', abState),
+    bar: makeUIView('bar', '$default.foo.$default.bar', abcState),
+    baz: makeUIView('baz', '$default.foo.$default.baz', abcState),
+    otherType: makeUIView('$default', '$default', root, { $type: 'other' }),
+  };
 
-      stateRegistry.register({
-        name: 'A',
-        views: {
-          $default: { tag: 'A-root' },
-          'header@': { tag: 'A-header' },
-        },
-      });
-      stateRegistry.register({
-        name: 'A.B',
-        views: {
-          foo: { tag: 'AB-foo' },
-          'header@': { tag: 'AB-header' },
-        },
-      });
-      stateRegistry.register({
-        name: 'A.B.C',
-        views: {
-          '$default.bar@A': { tag: 'ABC-seg-bar' },
-          '!$default.foo.$default.baz': { tag: 'ABC-abs-baz' },
-        },
-      });
+  for (const view of Object.values(views)) viewService.registerUIView(view);
 
-      const aState = stateRegistry.matcher.find('A')!;
-      const abState = stateRegistry.matcher.find('A.B')!;
-      const abcState = stateRegistry.matcher.find('A.B.C')!;
+  const snapshot = () =>
+    Object.fromEntries(
+      Object.entries(views).map(([key, view]) => [key, view.history.at(-1)]),
+    );
 
-      const vRoot = makeUIView('$default', '$default', root);
-      const vHeader = makeUIView('header', 'header', root);
-      const vFoo = makeUIView('foo', '$default.foo', aState);
-      const vMid = makeUIView('$default', '$default.foo.$default', abState);
-      const vBar = makeUIView('bar', '$default.foo.$default.bar', abcState);
-      const vBaz = makeUIView('baz', '$default.foo.$default.baz', abcState);
+  return { stateService, viewService, snapshot };
+};
 
-      const vOtherType = makeUIView('$default', '$default', root, {
-        $type: 'other',
-      });
+describe('differential: view matching', () => {
+  differential('registers every ui-view', (h) =>
+    nested(h).viewService.available(),
+  );
 
-      for (const v of [vRoot, vHeader, vFoo, vMid, vBar, vBaz, vOtherType])
-        viewService.registerUIView(v);
+  differential('fills the root and header views on entering A', async (h) => {
+    const { stateService, snapshot } = nested(h);
+    await stateService.go('A');
 
-      await stateService.go('A');
+    return snapshot();
+  });
 
-      const atA = {
-        root: vRoot.history.at(-1),
-        header: vHeader.history.at(-1),
-        otherType: vOtherType.history.at(-1),
-      };
-
+  differential(
+    'lets the deepest state win segmented and absolute targets',
+    async (h) => {
+      const { stateService, snapshot } = nested(h);
       await stateService.go('A.B.C');
 
-      const atABC = {
-        root: vRoot.history.at(-1),
-        header: vHeader.history.at(-1),
-        foo: vFoo.history.at(-1),
-        bar: vBar.history.at(-1),
-        baz: vBaz.history.at(-1),
-        otherType: vOtherType.history.at(-1),
-      };
+      return snapshot();
+    },
+  );
 
-      // Exiting A.B.C and A.B restores A's header and clears child views.
+  differential(
+    "restores A's views and clears the children on exiting",
+    async (h) => {
+      const { stateService, snapshot } = nested(h);
+      await stateService.go('A.B.C');
       await stateService.go('A');
 
-      const backAtA = {
-        root: vRoot.history.at(-1),
-        header: vHeader.history.at(-1),
-        foo: vFoo.history.at(-1),
-        bar: vBar.history.at(-1),
-        baz: vBaz.history.at(-1),
-      };
+      return snapshot();
+    },
+  );
+});
 
-      return {
-        available: viewService.available(),
-        atA,
-        atABC,
-        backAtA,
-      };
-    });
+// A parent with a dynamic param and two children, a state whose view fails to load, and another.
+const lifecycle = (h: Harness) => {
+  const { loadLog, registerViewsBuilder } = h.setupTestViews();
+  registerViewsBuilder();
+
+  const { stateRegistry, viewService, globals } = h.router;
+  const root = stateRegistry.root();
+  const events: string[] = [];
+
+  stateRegistry.register({
+    name: 'parent',
+    params: { q: { value: '1', dynamic: true } },
+    views: { $default: { tag: 'parent' } },
+  });
+  stateRegistry.register({
+    name: 'parent.a',
+    views: { child: { tag: 'child-a' } },
+  });
+  stateRegistry.register({
+    name: 'parent.b',
+    views: { child: { tag: 'child-b' } },
+  });
+  stateRegistry.register({
+    name: 'broken',
+    views: {
+      $default: { tag: 'broken', loadError: new Error('load failed') },
+    },
+  });
+  stateRegistry.register({
+    name: 'other',
+    views: { $default: { tag: 'other' } },
+  });
+  stateRegistry.register({ name: 'bare' });
+
+  const parentState = stateRegistry.matcher.find('parent')!;
+
+  const track = (label: string) => (config: ViewConfig | undefined) => {
+    events.push(`${label}:${tagOf(config) ?? 'none'}@${globals.$current.name}`);
+  };
+
+  const vRoot = makeUIView('$default', '$default', root, {
+    onUpdate: track('root'),
   });
 
-  it('handles enter/exit/retain, dynamic params, reload, async load() success/failure, and hook order', async () => {
-    await runBoth(async (h) => {
-      const { loadLog, registerViewsBuilder } = h.setupTestViews();
-      registerViewsBuilder();
+  const vChild = makeUIView('child', '$default.child', parentState, {
+    onUpdate: track('child'),
+  });
 
-      const { stateRegistry, stateService, viewService, globals } = h.router;
-      const root = stateRegistry.root();
-      const events: string[] = [];
+  viewService.registerUIView(vRoot);
+  viewService.registerUIView(vChild);
 
-      stateRegistry.register({
-        name: 'parent',
-        params: { q: { value: '1', dynamic: true } },
-        views: { $default: { tag: 'parent' } },
-      });
-      stateRegistry.register({
-        name: 'parent.a',
-        views: { child: { tag: 'child-a' } },
-      });
-      stateRegistry.register({
-        name: 'parent.b',
-        views: { child: { tag: 'child-b' } },
-      });
-      stateRegistry.register({
-        name: 'broken',
-        views: {
-          $default: {
-            tag: 'broken',
-            loadError: new Error('load failed'),
-          },
-        },
-      });
-      stateRegistry.register({
-        name: 'other',
-        views: { $default: { tag: 'other' } },
-      });
+  return { loadLog, events, vRoot, vChild };
+};
 
-      const parentState = stateRegistry.matcher.find('parent')!;
+describe('differential: view lifecycle', () => {
+  differential(
+    'loads entering views and syncs after the globals update',
+    async (h) => {
+      const { loadLog, events } = lifecycle(h);
+      await h.router.stateService.go('parent.a');
 
-      const vRoot = makeUIView('$default', '$default', root, {
-        onUpdate(config) {
-          events.push(
-            `root:${tagOf(config) ?? 'none'}@${globals.$current.name}`,
-          );
-        },
-      });
+      return { loadLog, events };
+    },
+  );
 
-      const vChild = makeUIView('child', '$default.child', parentState, {
-        onUpdate(config) {
-          events.push(
-            `child:${tagOf(config) ?? 'none'}@${globals.$current.name}`,
-          );
-        },
-      });
+  differential('keeps the config through a dynamic param change', async (h) => {
+    const { vRoot } = lifecycle(h);
+    await h.router.stateService.go('parent.a');
+    const before = vRoot.config;
+    await h.router.stateService.go('parent.a', { q: '2' });
 
-      viewService.registerUIView(vRoot);
-      viewService.registerUIView(vChild);
+    return vRoot.config === before;
+  });
 
-      await stateService.go('parent.a');
-      const parentConfigBefore = vRoot.config;
+  differential(
+    "keeps the parent's config through a sibling change",
+    async (h) => {
+      const { vRoot, vChild } = lifecycle(h);
+      await h.router.stateService.go('parent.a');
+      const before = vRoot.config;
+      await h.router.stateService.go('parent.b');
 
-      // Dynamic param change: neither state enters nor exits; same config stays active.
-      await stateService.go('parent.a', { q: '2' });
-      const sameAfterDynamic = vRoot.config === parentConfigBefore;
+      return { same: vRoot.config === before, child: tagOf(vChild.config) };
+    },
+  );
 
-      // Sibling navigation retains parent config, swaps child config.
-      await stateService.go('parent.b');
-      const sameAfterSibling = vRoot.config === parentConfigBefore;
+  differential('builds a new config on reload', async (h) => {
+    const { vRoot } = lifecycle(h);
+    await h.router.stateService.go('parent.b');
+    const before = vRoot.config;
+    await h.router.stateService.go('parent.b', {}, { reload: 'parent' });
 
-      // Reload creates a brand-new ViewConfig for parent.
-      await stateService.go('parent.b', {}, { reload: 'parent' });
-      const newAfterReload = vRoot.config !== parentConfigBefore;
+    return vRoot.config === before;
+  });
 
-      // Failed view.load() rejects transition and leaves existing views active.
-      let loadFailed = false;
+  differential(
+    'rejects on a failed load and keeps the active views',
+    async (h) => {
+      const { vRoot, vChild, loadLog } = lifecycle(h);
+      await h.router.stateService.go('parent.b');
+      const result = await goSafely(h, 'broken');
 
-      try {
-        await stateService.go('broken');
-      } catch {
-        loadFailed = true;
-      }
-
-      const afterBroken = {
-        current: globals.$current.name,
+      return {
+        result,
+        loadLog,
+        current: h.router.globals.$current.name,
         root: tagOf(vRoot.config),
         child: tagOf(vChild.config),
       };
+    },
+  );
 
-      // Exiting parent deactivates both parent and parent.b.
-      await stateService.go('other');
+  differential('deactivates exiting views', async (h) => {
+    const { events } = lifecycle(h);
+    await h.router.stateService.go('parent.b');
+    await h.router.stateService.go('other');
 
-      return {
-        loadLog,
-        events,
-        sameAfterDynamic,
-        sameAfterSibling,
-        newAfterReload,
-        loadFailed,
-        afterBroken,
-        activeCountAtOther: viewService._pluginapi._activeViewConfigs().length,
-      };
-    });
+    return {
+      events,
+      active: h.router.viewService._pluginapi._activeViewConfigs().length,
+    };
   });
 
-  it('handles late registration, deregistration mid-sync, _onSync tuples, multi-config factories, and missing factory errors', async () => {
-    await runBoth(async (h) => {
-      const { registerViewsBuilder } = h.setupTestViews();
-      registerViewsBuilder();
+  differential('enters a state without views', async (h) => {
+    const { events } = lifecycle(h);
+    await h.router.stateService.go('parent.a');
+    await h.router.stateService.go('bare');
 
-      const { stateRegistry, stateService, viewService } = h.router;
-      const root = stateRegistry.root();
+    return {
+      events,
+      active: h.router.viewService._pluginapi._activeViewConfigs().length,
+    };
+  });
 
-      stateRegistry.register({
-        name: 'home',
-        views: {
-          $default: { tag: 'home-main' },
-          aside: { tag: 'home-aside' },
-        },
-      });
-      stateRegistry.register({
-        name: 'multi',
-        views: {
-          $default: { tag: 'm', multi: 2 },
-        },
-      });
-      stateRegistry.register({
-        name: 'unknownType',
-        views: {
-          $default: { $type: 'missing', tag: 'x' },
-        },
+  differential(
+    'activates views before an onSuccess hook the app registers',
+    async (h) => {
+      const { vRoot } = lifecycle(h);
+      const seen: (string | undefined)[] = [];
+
+      h.router.transitionService.onSuccess({}, () => {
+        seen.push(tagOf(vRoot.config));
       });
 
-      const syncSnapshots: {
-        uiView: string | undefined;
-        tag: string | undefined;
-      }[][] = [];
+      await h.router.stateService.go('parent.a');
 
-      const unSync = viewService._pluginapi._onSync((tuples) => {
-        syncSnapshots.push(
-          tuples.map(({ uiView, viewConfig }) => ({
-            uiView: uiView?.fqn,
-            tag: tagOf(viewConfig),
-          })),
-        );
-      });
+      return seen;
+    },
+  );
+});
 
-      await stateService.go('home');
+// Two views on home, a multi-config factory, and a view type without a factory.
+const registration = (h: Harness) => {
+  const { registerViewsBuilder } = h.setupTestViews();
+  registerViewsBuilder();
 
-      // Late registration picks up the already-active ViewConfig immediately.
-      const vMain = makeUIView('$default', '$default', root);
-      const deregMain = viewService.registerUIView(vMain);
+  const { stateRegistry } = h.router;
 
-      const lookupById = viewService._pluginapi._registeredUIView(
-        `${h.router.$id}.${vMain.id}`,
-      )?.fqn;
+  stateRegistry.register({
+    name: 'home',
+    views: {
+      $default: { tag: 'home-main' },
+      aside: { tag: 'home-aside' },
+    },
+  });
+  stateRegistry.register({
+    name: 'multi',
+    views: { $default: { tag: 'm', multi: 2 } },
+  });
+  stateRegistry.register({
+    name: 'unknownType',
+    views: { $default: { $type: 'missing', tag: 'x' } },
+  });
+};
 
-      // Parent configUpdated deregistering a child mid-sync skips the removed child.
-      const homeState = stateRegistry.matcher.find('home')!;
-      let childCalledAfterRemoval = false;
+describe('differential: ui-view registration and sync', () => {
+  differential(
+    'fills a ui-view registered after its state entered',
+    async (h) => {
+      registration(h);
+      await h.router.stateService.go('home');
 
-      const vChild = makeUIView('child', '$default.child', homeState, {
+      const view = makeUIView(
+        '$default',
+        '$default',
+        h.router.stateRegistry.root(),
+      );
+
+      h.router.viewService.registerUIView(view);
+
+      return view.history;
+    },
+  );
+
+  differential('finds a registered ui-view by router and view id', (h) => {
+    registration(h);
+
+    const view = makeUIView(
+      '$default',
+      '$default',
+      h.router.stateRegistry.root(),
+    );
+
+    h.router.viewService.registerUIView(view);
+
+    return h.router.viewService._pluginapi._registeredUIView(
+      `${h.router.$id}.${view.id}`,
+    )?.fqn;
+  });
+
+  differential('reports paired and unmatched tuples to _onSync', async (h) => {
+    registration(h);
+    const { viewService } = h.router;
+    const snapshots: { uiView?: string; tag?: string }[][] = [];
+
+    const unSync = viewService._pluginapi._onSync((tuples) => {
+      snapshots.push(
+        tuples.map(({ uiView, viewConfig }) => ({
+          uiView: uiView?.fqn,
+          tag: tagOf(viewConfig),
+        })),
+      );
+    });
+
+    await h.router.stateService.go('home');
+    viewService.registerUIView(
+      makeUIView('$default', '$default', h.router.stateRegistry.root()),
+    );
+    unSync();
+    viewService.sync();
+
+    return snapshots;
+  });
+
+  differential('skips a ui-view a parent deregisters mid-sync', async (h) => {
+    registration(h);
+    const { stateRegistry, viewService } = h.router;
+    await h.router.stateService.go('home');
+    const main = makeUIView('$default', '$default', stateRegistry.root());
+    viewService.registerUIView(main);
+    let calledAfterRemoval = false;
+
+    const child = makeUIView(
+      'child',
+      '$default.child',
+      stateRegistry.matcher.find('home')!,
+      {
         onUpdate() {
           if (!viewService.available().includes('$default.child'))
-            childCalledAfterRemoval = true;
+            calledAfterRemoval = true;
         },
-      });
+      },
+    );
 
-      const deregChild = viewService.registerUIView(vChild);
-      const originalUpdate = vMain.configUpdated;
+    const deregChild = viewService.registerUIView(child);
+    const update = main.configUpdated;
 
-      vMain.configUpdated = (config) => {
-        originalUpdate(config);
-        deregChild();
-      };
+    main.configUpdated = (config) => {
+      update(config);
+      deregChild();
+    };
 
-      viewService.sync();
-      deregMain();
-      unSync();
+    viewService.sync();
 
-      // Multi-config factory produces multiple ViewConfigs.
-      await stateService.go('multi');
-      const multiCount = viewService._pluginapi._activeViewConfigs().length;
-
-      // Missing factory throws core's error message.
-      let missingFactoryError = '';
-
-      try {
-        await stateService.go('unknownType');
-      } catch (error) {
-        missingFactoryError = error instanceof Error ? error.message : '';
-      }
-
-      return {
-        syncSnapshots,
-        lookupById,
-        childCalledAfterRemoval,
-        availableAfterDereg: viewService.available(),
-        multiCount,
-        missingFactoryError,
-        rootContextName: viewService._pluginapi._rootViewContext()?.name,
-      };
-    });
+    return { calledAfterRemoval, available: viewService.available() };
   });
+
+  differential('activates every config a factory returns', async (h) => {
+    registration(h);
+    await h.router.stateService.go('multi');
+
+    return h.router.viewService._pluginapi._activeViewConfigs().length;
+  });
+
+  differential(
+    "throws core's error for a view type without a factory",
+    async (h) => {
+      registration(h);
+
+      return goSafely(h, 'unknownType');
+    },
+  );
+
+  differential('throws for a declaration without a $type factory', (h) => {
+    h.setupTestViews();
+
+    try {
+      h.router.viewService.createViewConfig([], {});
+
+      return 'no throw';
+    } catch (error) {
+      return error instanceof Error ? error.message : 'threw';
+    }
+  });
+
+  differential(
+    'roots view contexts at the root state',
+    (h) => h.router.viewService._pluginapi._rootViewContext()?.name,
+  );
 });

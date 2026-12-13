@@ -10,8 +10,6 @@
 import { Param, parametersOf } from './params.ts';
 import type { StateObject } from './state-tree.ts';
 import type { RawParams, TargetState } from './target-state.ts';
-import type { Transition } from './transition.ts';
-import type { ViewConfig } from './view-service.ts';
 
 /** A state in a path, with its own params' values: core's `PathNode`. */
 export class PathNode {
@@ -21,22 +19,12 @@ export class PathNode {
   readonly paramSchema: readonly Param[];
   /** Values for `state`'s own parameters. */
   paramValues: RawParams;
-  /** View configs created for this entering node; set by `viewsPlugin`. */
-  declare views?: ViewConfig[];
-  /**
-   * The transition that created this path node; set by `viewsPlugin` and
-   * cleared to `null` once that transition is evicted from
-   * `globals.transitionHistory`.
-   */
-  declare transition?: Transition | null;
 
   constructor(state: StateObject | PathNode) {
     if (state instanceof PathNode) {
       this.state = state.state;
       this.paramSchema = state.paramSchema;
       this.paramValues = { ...state.paramValues };
-
-      if (state.views) this.views = [...state.views];
     } else {
       this.state = state;
       this.paramSchema = parametersOf(state, { inherit: false });
@@ -44,7 +32,7 @@ export class PathNode {
     }
   }
 
-  /** Returns a shallow clone of this path node, preserving `paramValues` and `views`. */
+  /** Returns a shallow clone of this path node, preserving `paramValues`. */
   clone(): PathNode {
     return new PathNode(this);
   }

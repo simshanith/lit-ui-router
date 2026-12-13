@@ -298,7 +298,6 @@ export {
 } from './index.ts';
 
 export type {
-  BuilderFunction,
   HookMatchCriteria,
   HookResult,
   ParamsFn,
@@ -357,6 +356,7 @@ export { ViewService, viewsPlugin } from './views.ts';
 
 export type {
   ActiveUIView,
+  BuilderFunction,
   NormalizedUIViewTarget,
   ViewConfig,
   ViewConfigFactory,

@@ -1,19 +1,86 @@
 /**
- * Core's `ViewService` and transition view hooks for the modular runtime
- * (#2636): view targeting, matching, activation and `sync()`. Installing
- * `viewsPlugin` is the only way this module enters a bundle.
+ * Core's `ViewService`, transition view hooks and `StateRegistry.decorator()`
+ * for the modular runtime (#2636): view targeting, matching, activation and
+ * `sync()`. Installing `viewsPlugin` is the only way this module enters a
+ * bundle, so the headless router carries none of it.
  *
  * @internal
  * @module
  */
+/* oxlint-disable anti-slop/no-unknown-returns -- StateRegistry.decorator() builders return arbitrary per-property values */
 
 import { addListener, removeFrom } from './globals.ts';
-import type { HookResult } from './hook-registry.ts';
+import type {
+  HookResult,
+  PathTypeName,
+  TransitionStateHookFn,
+} from './hook-registry.ts';
 import { isString } from './params.ts';
 import type { PathNode } from './path.ts';
 import { when } from './promise.ts';
 import type { UIRouter, UIRouterPlugin } from './router.ts';
-import type { Transition } from './transition.ts';
+import type { StateObject } from './state-tree.ts';
+import { Transition } from './transition.ts';
+
+/** A state-property builder registered with `StateRegistry.decorator`: core's `BuilderFunction`. */
+export type BuilderFunction = (
+  state: StateObject,
+  parent: (state: StateObject) => unknown,
+) => unknown;
+
+declare module './state-tree.js' {
+  interface StateDeclaration {
+    /** Named view declarations, built by a `'views'` decorator. */
+    views?: Record<string, _ViewDeclaration> | null;
+  }
+
+  interface StateObject {
+    /** Built view declarations by view name, set by a `'views'` decorator. */
+    views?: Record<string, _ViewDeclaration>;
+  }
+
+  interface StateRegistry {
+    /**
+     * Core's `decorator()`, installed by {@link viewsPlugin}: registers a
+     * builder for a `StateObject` property (such as `'views'`), chained after
+     * that property's earlier builders, and returns its deregister function.
+     * The deregister removes this builder only, where core's removes the last
+     * one registered when this one is the first.
+     */
+    decorator(name: string, func: BuilderFunction): () => void;
+    /**
+     * The builders for `name`: the function when there is one (a built-in
+     * property's own builder included), an array when more, else `undefined`.
+     */
+    decorator(name: string): BuilderFunction | BuilderFunction[] | undefined;
+  }
+}
+
+declare module './path.js' {
+  interface PathNode {
+    /** View configs created for this entering node; set by `viewsPlugin`. */
+    views?: ViewConfig[];
+    /**
+     * @internal The transition that created this node, set by `viewsPlugin`;
+     * `null` once that transition leaves `globals.successfulTransitions`.
+     */
+    _transition?: Transition | null;
+  }
+}
+
+declare module './router.js' {
+  interface UIRouter {
+    /** Set by `viewsPlugin`: matches active view configs to registered `ui-view`s. */
+    viewService?: ViewService;
+  }
+}
+
+declare module './transition.js' {
+  interface Transition {
+    /** Core's `views()`, installed by {@link viewsPlugin}: the view configs along `pathname`, optionally only `state`'s. */
+    views(pathname?: PathTypeName, state?: StateObject): ViewConfig[];
+  }
+}
 
 /**
  * A state or context node in a view context hierarchy: core's `ViewContext`.
@@ -121,10 +188,6 @@ export interface ViewServicePluginAPI {
   _activeViewConfigs(): ViewConfig[];
   /** Subscribes to `sync()` results; returns a deregister function. */
   _onSync(listener: ViewSyncListener): () => void;
-  /** Activates a `ViewConfig` (delegates to `activateViewConfig`). */
-  _activateViewConfig(viewConfig: ViewConfig): void;
-  /** Deactivates a `ViewConfig` (delegates to `deactivateViewConfig`). */
-  _deactivateViewConfig(viewConfig: ViewConfig): void;
 }
 
 /** Normalized target returned by {@link ViewService.normalizeUIViewTarget}. */
@@ -181,9 +244,6 @@ export class ViewService {
       _registeredUIViews: () => this.#uiViews,
       _activeViewConfigs: () => this.#viewConfigs,
       _onSync: (listener) => addListener(this.#listeners, listener),
-      _activateViewConfig: (viewConfig) => this.activateViewConfig(viewConfig),
-      _deactivateViewConfig: (viewConfig) =>
-        this.deactivateViewConfig(viewConfig),
     };
   }
 
@@ -241,7 +301,8 @@ export class ViewService {
       if (uiView.$type !== viewConfig.viewDecl.$type) return false;
 
       const vc = viewConfig.viewDecl;
-      const vcSegments = (vc.$uiViewName ?? '').split('.');
+      // As core's: a declaration no 'views' builder normalized throws here.
+      const vcSegments = vc.$uiViewName!.split('.');
       const uivSegments = uiView.fqn.split('.');
 
       if (vcSegments.length > uivSegments.length) return false;
@@ -260,12 +321,11 @@ export class ViewService {
 
   /** Creates `ViewConfig`(s) for `decl` using the factory registered for `decl.$type`. */
   createViewConfig(path: PathNode[], decl: _ViewDeclaration): ViewConfig[] {
-    const type = decl.$type;
-    const factory = type !== undefined ? this.#factories.get(type) : undefined;
+    const factory = this.#factories.get(decl.$type!);
 
     if (!factory)
       throw new Error(
-        `ViewService: No view config factory registered for type ${String(type)}`,
+        `ViewService: No view config factory registered for type ${String(decl.$type)}`,
       );
 
     const configs = factory(path, decl);
@@ -360,35 +420,6 @@ export class ViewService {
       .map((view) => view.fqn);
   }
 
-  /**
-   * @internal Populates `node.transition` and entering `node.views` during
-   * `Transition` construction, right after `onCreate` hooks, as core's
-   * `Transition.applyViewConfigs` does.
-   */
-  _apply(transition: Transition): void {
-    if (this.#router._disposed) return;
-
-    const to = transition.treeChanges('to');
-
-    for (const node of to) node.transition = transition;
-
-    const entering = new Set(
-      transition.treeChanges('entering').map((node) => node.state),
-    );
-
-    for (let index = 0; index < to.length; index++) {
-      const node = to[index];
-
-      if (!entering.has(node.state)) continue;
-
-      const decls = Object.values(node.state.views ?? {});
-      const subPath = to.slice(0, index + 1);
-      node.views = decls.flatMap((decl) =>
-        this.createViewConfig(subPath, decl),
-      );
-    }
-  }
-
   /** Clears registered views, active view configs, factories and sync listeners. */
   dispose(): void {
     this.#uiViews.length = 0;
@@ -405,9 +436,54 @@ export interface ViewsPlugin extends UIRouterPlugin {
   viewService: ViewService;
 }
 
+const propsOf = (state: StateObject) =>
+  // SAFETY: StateObject is decorated by property name, as core's StateBuilder does.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions, anti-slop/no-unsafe-dictionary-type -- builders write any property of a state
+  state as unknown as Record<string, unknown>;
+
+// Core's built-in builders, in its build order; 'views' has none.
+const BUILT_INS = [
+  'name',
+  'self',
+  'parent',
+  'data',
+  'url',
+  'navigable',
+  'params',
+  'views',
+  'path',
+  'includes',
+];
+
+const STATE_HOOKS = [
+  ['onExit', 'exiting'],
+  ['onRetain', 'retained'],
+  ['onEnter', 'entering'],
+] as const;
+
+const rank = (key: string) => {
+  const index = BUILT_INS.indexOf(key);
+
+  return index < 0 ? BUILT_INS.length : index;
+};
+
+const noop = (): undefined => undefined;
+
+/** Core's `Transition.views()`. */
+function transitionViews(
+  this: Transition,
+  pathname: PathTypeName = 'entering',
+  state?: StateObject,
+): ViewConfig[] {
+  return this.treeChanges(pathname).flatMap((node) =>
+    !state || node.state === state ? (node.views ?? []) : [],
+  );
+}
+
 /**
- * Installs `router.viewService` and wires view creation, loading (`onFinish`)
- * and activation/deactivation (`onSuccess`) into `router.transitionService`.
+ * Installs `router.viewService`, `stateRegistry.decorator()` and
+ * `Transition.views()`, and wires view creation (`create()`), loading
+ * (`onFinish`) and activation (`onSuccess`) into `router.transitionService`.
  *
  * @example
  * ```ts nocheck
@@ -418,49 +494,193 @@ export interface ViewsPlugin extends UIRouterPlugin {
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function viewsPlugin(router: UIRouter): ViewsPlugin {
+  const { globals, stateRegistry, transitionService } = router;
   const viewService = new ViewService(router);
-  viewService._pluginapi._rootViewContext(router.stateRegistry.root());
+  viewService._pluginapi._rootViewContext(stateRegistry.root());
   router.viewService = viewService;
 
-  const loadViews = (trans: Transition): HookResult => {
-    const entering = trans.views('entering');
+  Object.defineProperty(Transition.prototype, 'views', {
+    value: transitionViews,
+    writable: true,
+    configurable: true,
+  });
 
-    if (entering.length === 0) return undefined;
+  const decorators = new Map<string, BuilderFunction[]>();
 
-    return Promise.all(entering.map((view) => when(view.load()))).then(
-      () => undefined,
-    );
+  const buildersOf = (name: string) => {
+    let list = decorators.get(name);
+
+    if (!list) {
+      // A built-in property's own builder: the value the registry built.
+      const builtIn = (state: StateObject) => propsOf(state)[name];
+
+      list = BUILT_INS.includes(name) && name !== 'views' ? [builtIn] : [];
+      decorators.set(name, list);
+    }
+
+    return list;
   };
 
-  const activateViews = (trans: Transition): void => {
+  // SAFETY: the arrow implements both of decorator()'s overloads.
+  stateRegistry.decorator = ((name: string, func?: BuilderFunction) => {
+    const list = buildersOf(name);
+
+    if (!func) return list[1] ? [...list] : list[0];
+
+    return addListener(list, func);
+  }) as typeof stateRegistry.decorator;
+
+  // Core's StateObject inherits its declaration, so builders read any declared property.
+  const decorate = (state: StateObject) => {
+    const props = propsOf(state);
+    const { self } = state;
+
+    for (const [key, value] of Object.entries(self))
+      if (!(key in state) && key !== 'views') props[key] = value;
+
+    for (const key of [...decorators.keys()].sort(
+      (a, b) => rank(a) - rank(b),
+    )) {
+      const builders = decorators.get(key)!;
+
+      if (!builders.length) continue;
+
+      // Core's 'views' builders read the declaration's views off the state.
+      if (key === 'views') props.views = self.views;
+
+      props[key] = builders.reduce<(state: StateObject) => unknown>(
+        (parent, step) => (current) => step(current, parent),
+        noop,
+      )(state);
+    }
+  };
+
+  // Builders run as each state compiles, so a throw leaves it unregistered, as core's; a later url plugin's compile is wrapped too.
+  let compile = router._compileState;
+
+  Object.defineProperty(router, '_compileState', {
+    configurable: true,
+    get: () => (state: StateObject) => {
+      compile(state);
+
+      if (decorators.size) decorate(state);
+    },
+    set: (next: (state: StateObject) => void) => {
+      compile = next;
+    },
+  });
+
+  // Core's applyViewConfigs, after every onCreate hook: a factory's throw escapes create(), as core's.
+  const applyViews = (trans: Transition): void => {
+    const { to, retained, retainedWithToParams, entering } =
+      trans.treeChanges();
+
+    for (const node of to) node._transition = trans;
+
+    retainedWithToParams.forEach((node, index) => {
+      node.views = retained[index].views;
+    });
+
+    for (const [index, node] of entering.entries()) {
+      const subPath = to.slice(0, retainedWithToParams.length + index + 1);
+
+      node.views = Object.values(node.state.views ?? {}).flatMap((decl) =>
+        viewService.createViewConfig(subPath, decl),
+      );
+    }
+  };
+
+  const { create } = transitionService;
+
+  transitionService.create = (fromPath, targetState) => {
+    const trans = create.call(transitionService, fromPath, targetState);
+    applyViews(trans);
+
+    return trans;
+  };
+
+  const loadViews = (trans: Transition): HookResult => {
+    const views = trans.views('entering');
+
+    if (views.length === 0) return undefined;
+
+    return Promise.all(views.map((view) => when(view.load()))).then(noop);
+  };
+
+  const activateViews = (trans: Transition): HookResult => {
     const entering = trans.views('entering');
     const exiting = trans.views('exiting');
 
-    if (entering.length === 0 && exiting.length === 0) return;
+    if (entering.length === 0 && exiting.length === 0) return undefined;
 
     for (const config of exiting) viewService.deactivateViewConfig(config);
 
     for (const config of entering) viewService.activateViewConfig(config);
 
     viewService.sync();
+
+    return undefined;
   };
 
-  const unLoad = router.transitionService.onFinish({}, loadViews);
-  const unActivate = router.transitionService.onSuccess({}, activateViews);
+  // Core reads a state's onEnter, onExit and onRetain off its StateObject, so a decorated one wins: swap the built-ins in place.
+  const deregisterFns = transitionService._deregisterHookFns;
 
-  // Release references to evicted transitions so retained ViewConfig paths don't leak them.
-  const unEvict = router.globals.transitionHistory.onEvict((evicted) => {
-    for (const node of evicted.treeChanges('to')) node.transition = null;
-  });
+  for (const [name, path] of STATE_HOOKS) {
+    const hooks = transitionService.getHooks(name);
+    const before = [...hooks];
+    deregisterFns[name]();
+    const index = before.findIndex((hook) => !hooks.includes(hook));
+
+    // The app removed the built-in already.
+    if (index < 0) continue;
+
+    const hookOf = (state: StateObject) =>
+      // SAFETY: a decorated state hook is a hook function, as the declaration's is.
+      (propsOf(state)[name] as TransitionStateHookFn | undefined) ??
+      state.self[name];
+
+    Object.assign(deregisterFns, {
+      [name]: transitionService[name](
+        { [path]: (state: StateObject) => Boolean(hookOf(state)) },
+        (trans, state) =>
+          hookOf(state.$$state!())!.call(undefined, trans, state),
+      ),
+    });
+    hooks.splice(index, 0, hooks.pop()!);
+  }
+
+  // Core registers these at construction: first among their priority, ahead of any hook the app registered earlier.
+  const first = (name: 'onFinish' | 'onSuccess', deregister: () => void) => {
+    const hooks = transitionService.getHooks(name);
+    hooks.unshift(hooks.pop()!);
+
+    return deregister;
+  };
+
+  const deregisters = [
+    first('onFinish', transitionService.onFinish({}, loadViews)),
+    first('onSuccess', transitionService.onSuccess({}, activateViews)),
+    // Core's treeChangesCleanup: release a transition once a later one succeeds.
+    globals.successfulTransitions.onEvict((evicted) => {
+      for (const node of evicted.treeChanges('to')) node._transition = null;
+    }),
+  ];
 
   return {
     name: 'runtime.views',
     viewService,
     _disposeRank: 1,
     dispose() {
-      unLoad();
-      unActivate();
-      unEvict();
+      for (const deregister of deregisters) deregister();
+
+      Object.defineProperty(router, '_compileState', {
+        value: compile,
+        writable: true,
+        configurable: true,
+        enumerable: true,
+      });
+      Reflect.deleteProperty(stateRegistry, 'decorator');
+      Reflect.deleteProperty(transitionService, 'create');
       viewService.dispose();
     },
   };

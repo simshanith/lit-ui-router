@@ -11,7 +11,7 @@ type: package
 <a href="https://lit-ui-router.dev/gh/releases/ui-router-runtime/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-runtime@*&color=blue" /></a>
 </p>
 
-[`ui-router-runtime`](https://npmx.dev/package/ui-router-runtime) is a modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation, url rules and views arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin` installs only the in-memory location and lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`) requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order, before the router's first transition. Installing it again returns the installed plugin until that one is disposed. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks.
+[`ui-router-runtime`](https://npmx.dev/package/ui-router-runtime) is a modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation, url rules and views arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin` installs only the in-memory location and lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`) requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order, before the router's first transition. Installing it again returns the installed plugin until that one is disposed. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks.
 
 It's a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [issue 2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks what's still missing: resolves, browser locations and `listen()`. These throw today: array params, `replace` configs, function (injected) param defaults and future states (`name.**`) when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs).
 
@@ -67,6 +67,27 @@ router.stateService.onInvalid(() => router.stateService.target('home'));
 ```
 
 `ui-router-runtime/compat` installs it on every router.
+
+## Views
+
+`viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and `Transition#views()`, and the hooks that create, load and activate views. A headless router has none of them, so its bundle holds no view code:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { viewsPlugin } from 'ui-router-runtime/views';
+
+const router = new UIRouter();
+const { viewService } = router.plugin(viewsPlugin);
+
+router.stateRegistry.decorator('views', (state) => state.views);
+viewService._pluginapi._onSync((tuples) => console.log(tuples.length));
+```
+
+Views activate before any `onSuccess` hook of the same priority, as core's built-in hook does, even one the app registered before installing the plugin. Where the plugin differs from core:
+
+- A builder reads the declaration's properties off the state, as core's state inherits its declaration, but the runtime copies them when the state registers, so a later change to the declaration doesn't reach the state.
+- The function `decorator()` returns removes the builder it registered. Core's removes the last one registered when it is called for the first.
+- `ViewService#active()` returns the `fqn` of each `ui-view` holding a config.
 
 ## Core members on compat
 

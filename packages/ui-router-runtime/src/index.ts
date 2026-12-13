@@ -29,7 +29,7 @@ export type { UIRouterPlugin } from './router.ts';
 
 export { StateObject, StateRegistry } from './state-tree.ts';
 
-export type { BuilderFunction, StateDeclaration } from './state-tree.ts';
+export type { StateDeclaration } from './state-tree.ts';
 
 export { isTargetStateDef, TargetState } from './target-state.ts';
 

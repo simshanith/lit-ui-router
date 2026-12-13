@@ -3,9 +3,9 @@ import type {
   StateDeclaration as CoreStateDeclaration,
 } from '@uirouter/core';
 
-import { PathNode, TargetState, UIRouter } from '../src/index.ts';
+import { TargetState, UIRouter } from '../src/index.ts';
 import type {
-  BuilderFunction,
+  PathNode,
   RawParams,
   StateDeclaration,
   Transition,
@@ -15,6 +15,7 @@ import type {
 import { ViewService, viewsPlugin } from '../src/views.ts';
 import type {
   ActiveUIView,
+  BuilderFunction,
   ViewConfig,
   ViewContext,
   ViewTuple,
