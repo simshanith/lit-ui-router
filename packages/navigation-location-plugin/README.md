@@ -196,6 +196,7 @@ router.plugin(locationRollbackPlugin);
 - Only an aborted transition rolls back, including a URL change redirected into a rejection. An ignored one keeps core's replace, which canonicalizes an equivalent URL.
 - A rejected push still leaves the rejected URL as a forward entry.
 - A replace that overtakes a rollback traversal can land on the restored entry once the traversal completes, so history ends `[C, C]` instead of `[A, C]`.
+- A rollback traversal the browser refuses for any reason other than a newer navigation goes to `router.stateService.defaultErrorHandler()`, and core's replace puts the last good URL back.
 - It wraps `router.urlRouter.update` (deprecated) and `router.urlService.sync`. An optional `rollback()` hook on core's `LocationServices` would replace both.
 
 ## API

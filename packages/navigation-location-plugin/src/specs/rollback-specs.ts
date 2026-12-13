@@ -206,6 +206,113 @@ export function describeRollback(variant: Variant): void {
       );
     });
 
+    it('a rollback traversal that lands after two pushes leaves the router on the newest entry', async () => {
+      const traverseTo = window.navigation.traverseTo;
+      const traversals: NavigationResult[] = [];
+
+      // Starts the first rollback traversal only once two pushes commit, so it lands late in every engine.
+      window.navigation.traverseTo = function (key, options) {
+        if (!traversals.length) {
+          router().urlService.url('/probe/c', false);
+          router().urlService.url('/probe/b', false);
+        }
+
+        const result = traverseTo.call(this, key, options);
+        traversals.push(result);
+
+        return result;
+      };
+
+      try {
+        router().urlService.url('/probe/locked', false);
+        await vi.waitFor(() => expect(traversals).not.toHaveLength(0));
+        await traversals[0].committed;
+        await traversals.at(-1)?.committed;
+        await settle(router());
+      } finally {
+        window.navigation.traverseTo = traverseTo;
+      }
+
+      expect(probe!.started).toEqual(['locked', 'c', 'b']);
+      expect(router().globals.current.name).toBe('b');
+      expect(trail(probe!)).toEqual([
+        '/',
+        '/probe/a',
+        '/probe/locked',
+        '/probe/c',
+        '*/probe/b',
+      ]);
+    });
+
+    describe('when the rollback traversal fails', () => {
+      const failure = new DOMException('refused', 'InvalidStateError');
+      let reported: unknown[];
+      let unhandled: unknown[];
+
+      const onRejection = (event: PromiseRejectionEvent): void => {
+        unhandled.push(event.reason);
+        event.preventDefault();
+      };
+
+      beforeEach(() => {
+        reported = [];
+        unhandled = [];
+        router().stateService.defaultErrorHandler((error) =>
+          reported.push(error),
+        );
+        window.addEventListener('unhandledrejection', onRejection);
+      });
+
+      afterEach(() => {
+        window.removeEventListener('unhandledrejection', onRejection);
+      });
+
+      // Stands in for a traversal the browser refuses after the entries() check: it never lands.
+      async function failRollback(): Promise<void> {
+        const traverseTo = window.navigation.traverseTo;
+
+        window.navigation.traverseTo = () => {
+          const refused = Promise.reject(failure);
+
+          return { committed: refused, finished: refused };
+        };
+
+        try {
+          router().urlService.url('/probe/locked', false);
+          await vi.waitFor(() => expect(reported).toEqual([failure]));
+          await settle(router());
+        } finally {
+          window.navigation.traverseTo = traverseTo;
+        }
+      }
+
+      it('reports the failure and falls back to core’s replace', async () => {
+        await failRollback();
+
+        expect(unhandled).toEqual([]);
+        expect(router().globals.current.name).toBe('a');
+        expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/a']);
+      });
+
+      it('a back after it is not bounced', async () => {
+        await failRollback();
+        router().urlService.url('/probe/c', false);
+        await vi.waitFor(() => expect(router().globals.current.name).toBe('c'));
+        await settle(router());
+
+        history.go(-2);
+        await vi.waitFor(() => expect(router().globals.current.name).toBe('a'));
+        await settle(router());
+
+        expect(trail(probe!)).toEqual([
+          '/',
+          '*/probe/a',
+          '/probe/a',
+          '/probe/c',
+        ]);
+      });
+    });
+
     // A guard that decides in microtasks lets the newer push commit before the traversal lands.
     for (const guardDelay of [10, 0]) {
       it(`a push during the rollback traversal wins over it (guards ${guardDelay} ms)`, async () => {
