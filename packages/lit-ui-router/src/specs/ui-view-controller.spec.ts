@@ -609,6 +609,20 @@ describe('UiViewController', () => {
     expect(host.view.routedElement).toBeNull();
   });
 
+  it("has no routedElement for a class component once the host's template stops rendering the outlet", async () => {
+    const host = await mount(
+      document.createElement('test-outlet-closable-host'),
+    );
+
+    await go('detail', { id: '1' });
+    expect(host.view.routedElement).toBeInstanceOf(OutletDetail);
+
+    host.closed = true;
+    await host.updateComplete;
+
+    expect(host.view.routedElement).toBeNull();
+  });
+
   it('drops a registration whose sync detached the host', async () => {
     const host = await mount(document.createElement('test-outlet-host'));
     await go('detail', { id: '1' });

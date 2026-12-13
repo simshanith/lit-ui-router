@@ -315,6 +315,7 @@ export class UiViewController implements ReactiveController {
     // A detached host keeps its part: the re-attach replays missed params to the template root in it.
     if (this.outletPart === part && this.host.isConnected) {
       this.outletPart = undefined;
+      this.classElement = undefined;
     }
   };
 
