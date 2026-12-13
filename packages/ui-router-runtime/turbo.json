@@ -29,8 +29,9 @@
         "typecheck:tests"
       ]
     },
+    // error-codes.test.ts imports this package's own dist
     "typecheck:tests": {
-      "dependsOn": ["^build:types"],
+      "dependsOn": ["^build:types", "build:types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
     }
   }
