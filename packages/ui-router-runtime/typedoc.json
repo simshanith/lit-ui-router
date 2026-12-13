@@ -1,0 +1,39 @@
+{
+  "$schema": "https://typedoc.org/schema.json",
+  "entryPoints": [
+    "src/index.ts",
+    "src/location-memory.ts",
+    "src/url-rules.ts",
+    "src/url-matcher.ts",
+    "src/compat.ts"
+  ],
+  "tsconfig": "tsconfig.src.json",
+  "out": "../../www/lit-ui-router.dev/reference/ui-router-runtime",
+  "docsRoot": "../../www/lit-ui-router.dev",
+  "plugin": [
+    "typedoc-plugin-markdown",
+    "typedoc-vitepress-theme",
+    "@tools/typedoc-plugin-lit-ui-router/kind-indexes"
+  ],
+  "excludeExternals": true,
+  "excludeInternal": true,
+  "excludePrivate": true,
+  "readme": "none",
+  "githubPages": false,
+  "treatWarningsAsErrors": true,
+  "validation": {
+    "notDocumented": true,
+    "notExported": false
+  },
+  "entryFileName": "index",
+  "useCodeBlocks": true,
+  "expandObjects": true,
+  "parametersFormat": "table",
+  "propertiesFormat": "table",
+  "enumMembersFormat": "table",
+  "typeDeclarationFormat": "table",
+  "sort": ["alphabetical", "source-order"],
+  "sidebar": {
+    "pretty": true
+  }
+}

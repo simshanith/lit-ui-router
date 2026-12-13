@@ -125,7 +125,11 @@ describe('faceted-index pure logic', () => {
       )
       .map((entry) => entry.id);
 
-    assert.deepEqual(serverPkgs, ['ui-router-server', 'ui-router-otel']);
+    assert.deepEqual(serverPkgs, [
+      'ui-router-runtime',
+      'ui-router-server',
+      'ui-router-otel',
+    ]);
   });
 
   it('appends rows in insertion order and clears filter on removal', () => {

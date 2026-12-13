@@ -12,7 +12,7 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 
 Third-party notices
 
-Portions of this software (src/url-matcher.ts: UrlMatcher, Param, and ParamTypes logic) are derived from @uirouter/core (https://github.com/ui-router/core), used under the following license:
+Portions of this software (dist/shared/url-matcher.js, the url matcher: UrlMatcher, Param, and ParamTypes logic) are derived from @uirouter/core (https://github.com/ui-router/core), used under the following license:
 
 The MIT License
 

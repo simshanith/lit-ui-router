@@ -39,6 +39,7 @@
     "ui-router-navigation-location-plugin": "catalog:workspace",
     "ui-router-otel": "catalog:workspace",
     "ui-router-registry": "catalog:workspace",
+    "ui-router-runtime": "catalog:workspace",
     "ui-router-server": "catalog:workspace",
     "ui-router-signals": "catalog:workspace"
   }

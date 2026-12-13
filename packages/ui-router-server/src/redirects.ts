@@ -12,7 +12,11 @@ import type { RawParams, UIRouter, UIRouterPlugin } from '@uirouter/core';
 
 import type { InexpressibleRoute } from './route-trie.ts';
 
-import { appendUrl, dottedParent, isPatternUrl } from './state-url.ts';
+import {
+  appendUrl,
+  dottedParent,
+  isPatternUrl,
+} from '@repo/router-url/state-url';
 import {
   assertRespellable,
   onOrigin,
@@ -27,12 +31,12 @@ import {
   format,
   resolveCompilerConfig,
   urlMatcherFactory,
-} from './url-matcher.ts';
+} from '@repo/router-url/url-matcher';
 import type {
   CompiledMatcher,
   CompiledParam,
   UrlMatcherCompilerConfig,
-} from './url-matcher.ts';
+} from '@repo/router-url/url-matcher';
 
 /**
  * A route table's url options: the matcher compiler's, plus the

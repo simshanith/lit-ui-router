@@ -216,7 +216,7 @@ interface NavigationTraverseInterceptOptions extends Omit<
 
 ### `NavigationLocationService`
 
-The location service class that extends `BaseLocationServices` from `@uirouter/core`. Handles URL reading and writing using the Navigation API. Its constructor takes the router and `NavigationLocationPluginOptions`.
+The location service class. It implements `LocationServices` from `@uirouter/core` itself, with no runtime import of core, and handles URL reading and writing using the Navigation API. Its constructor takes the router and `NavigationLocationPluginOptions`.
 
 #### `protected _navigation(): Navigation`
 
@@ -246,7 +246,7 @@ class StubbedNavigationLocationService extends NavigationLocationService {
 
 ### `isUIRouterNavigateEvent(event)`
 
-Type guard function to check if a `NavigateEvent` was triggered by UIRouter. Use it in a `navigate` listener that observes navigations to read the router off `event.info`; the plugin intercepts its own navigations, and extra work on them goes through the `intercept` option.
+Type guard function to check if a `NavigateEvent` was triggered by UIRouter: its `info.uiRouter` is a router a `NavigationLocationService` serves. Use it in a `navigate` listener that observes navigations to read the router off `event.info`; the plugin intercepts its own navigations, and extra work on them goes through the `intercept` option.
 
 ```typescript
 function isUIRouterNavigateEvent(
@@ -267,6 +267,14 @@ interface UIRouterNavigateInfo {
   uiRouter: UIRouter;
 }
 ```
+
+### `UrlChangeEvent`
+
+What a url change listener registered with `onChange` receives: the Navigation API's `currententrychange` event, `{ url }` when `fireAfterUpdate` is on, or `undefined` when the service is disposed.
+
+### `QueryValues`
+
+The shape of the query parameters `search()` returns, by name; a repeated name collects its values in order. `search()` itself is typed `any`, as core types it.
 
 ## Browser Compatibility
 
@@ -306,5 +314,4 @@ Without the Navigation API, the `NavigationLocationService` constructor throws a
 - [Chrome for Developers - Modern client-side routing: the Navigation API](https://developer.chrome.com/docs/web-platform/navigation-api)
 - [@uirouter/core - LocationPlugin](https://ui-router.github.io/core/docs/latest/interfaces/_vanilla_interface_.locationplugin.html)
 - [@uirouter/core - LocationServices](https://ui-router.github.io/core/docs/latest/interfaces/_common_coreservices_.locationservices.html)
-- [@uirouter/core - BaseLocationServices](https://ui-router.github.io/core/docs/latest/classes/_vanilla_baselocationservice_.baselocationservices.html)
 - [Can I Use - Navigation API](https://caniuse.com/mdn-api_navigation)

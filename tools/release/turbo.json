@@ -31,6 +31,7 @@
         "ui-router-navigation-location-plugin#build",
         "ui-router-otel#build",
         "ui-router-registry#build",
+        "ui-router-runtime#build",
         "ui-router-server#build",
         "ui-router-signals#build"
       ],

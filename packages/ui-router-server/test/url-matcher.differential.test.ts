@@ -14,7 +14,8 @@ import type {
   UrlMatcherCompileConfig,
 } from '@uirouter/core';
 
-import { serverLocationPlugin } from '../src/location.ts';
+import { html5MemoryLocationPlugin } from '@tools/router-oracle/core-router';
+
 import { compileRedirects } from '../src/redirects.ts';
 import type { RouteDeclaration } from '../src/redirects.ts';
 import {
@@ -1268,7 +1269,7 @@ const typeNames = Object.keys(typeDefinitions) as TypeName[];
 const typedRouter = (): UIRouter => {
   const router = new UIRouter();
   router.plugin(servicesPlugin);
-  router.plugin(serverLocationPlugin);
+  router.plugin(html5MemoryLocationPlugin);
   const { config } = router.urlService;
 
   for (const name of typeNames) {

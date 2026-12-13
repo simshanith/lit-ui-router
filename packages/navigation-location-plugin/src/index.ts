@@ -1,24 +1,48 @@
-import {
-  BaseLocationServices,
-  BrowserLocationConfig,
+import type {
+  HistoryLike,
   LocationConfig,
+  LocationLike,
   LocationPlugin,
-  root,
-  splitHash,
-  splitQuery,
-  stripLastPathElement,
-  type Transition,
+  LocationServices,
+  Transition,
   UIRouter,
 } from '@uirouter/core';
 
+import { BrowserLocationConfig } from './browser-location-config.js';
 import { composeNavigateUrl } from './compose-navigate-url.js';
+import {
+  getParams,
+  parseUrl,
+  type QueryValues,
+  splitHash,
+  splitQuery,
+  stripLastPathElement,
+} from './url-parts.js';
 
 const CURRENT_ENTRY_CHANGE_EVENT = 'currententrychange';
 
 const NAVIGATE_EVENT = 'navigate';
 
-// SAFETY: @uirouter/core types `root` as `any`; it is the global object in browsers.
-const globalRoot = root as typeof globalThis;
+const globalRoot = globalThis;
+
+// Routers a NavigationLocationService serves, so the plugin knows its own navigations without a core class (#2667).
+const served = new WeakSet();
+
+// Services mid-dispose, so a listener that disposes again returns; module-private so subclasses keep the names.
+const disposing = new WeakSet<NavigationLocationService>();
+
+/** What a url change listener receives: the entry change, the url {@link NavigationLocationService.url} set, or nothing on dispose. */
+export type UrlChangeEvent =
+  | NavigationCurrentEntryChangeEvent
+  | {
+      /** The url {@link NavigationLocationService.url} set. */
+      url: string;
+    }
+  | undefined;
+
+export type { QueryValues } from './url-parts.js';
+
+type UrlChangeListener = (event?: UrlChangeEvent) => void;
 
 /**
  * Shape of the `info` payload this plugin passes to `navigation.navigate()`,
@@ -58,7 +82,10 @@ export function isUIRouterNavigateEvent(
     (typeof info === 'object' || typeof info === 'function') &&
     info !== null &&
     'uiRouter' in info &&
-    info.uiRouter instanceof UIRouter
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- WeakSet.has needs an object
+    typeof info.uiRouter === 'object' &&
+    info.uiRouter !== null &&
+    served.has(info.uiRouter)
   );
 }
 
@@ -184,7 +211,26 @@ export interface NavigationLocationPluginOptions {
  *
  * @see https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API
  */
-export class NavigationLocationService extends BaseLocationServices {
+export class NavigationLocationService implements LocationServices {
+  /** Whether {@link url} notifies listeners itself after setting the url; the `currententrychange` listener does instead. */
+  fireAfterUpdate: boolean = false;
+
+  private readonly _listeners: UrlChangeListener[] = [];
+
+  /** The browser's `location`, which the service reads the current url from. */
+  _location: LocationLike = globalRoot.location;
+
+  /** The browser's `history`, as core's location services carry it. */
+  _history: HistoryLike = globalRoot.history;
+
+  /** Calls every url change listener with the event, a {@link UrlChangeEvent}. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types the event any
+  _listener = (event: any): void => {
+    // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
+    // SAFETY: the service calls _listener only with a UrlChangeEvent; core types it any.
+    this._listeners.forEach((listener) => listener(event as UrlChangeEvent));
+  };
+
   /** @internal */
   _config: LocationConfig;
 
@@ -209,8 +255,6 @@ export class NavigationLocationService extends BaseLocationServices {
       throw new Error('NavigationLocationService requires a UIRouter instance');
     }
 
-    super(router, false);
-
     if (!this._navigation()) {
       throw new Error(
         'NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable',
@@ -218,6 +262,7 @@ export class NavigationLocationService extends BaseLocationServices {
     }
 
     this._router = router;
+    served.add(router);
     this._options = options;
     this._config = router.urlService.config;
     this._navigation().addEventListener(
@@ -427,7 +472,7 @@ export class NavigationLocationService extends BaseLocationServices {
   protected _set(
     // oxlint-disable-next-line anti-slop/no-unknown-parameters -- opaque history state, forwarded to navigate() which types it unknown
     state: unknown,
-    title: string,
+    title: string | null,
     url: string,
     replace: boolean,
   ): void {
@@ -449,18 +494,105 @@ export class NavigationLocationService extends BaseLocationServices {
     });
   }
 
+  /** The url's hash, without the `#`: a string. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types it any
+  hash = (): any => parseUrl(this._get()).hash;
+
+  /** The url's path: a string. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types it any
+  path = (): any => parseUrl(this._get()).path;
+
+  /** The url's query parameters, values left encoded: {@link QueryValues}. */
+  // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types it any
+  search = (): any => getParams(parseUrl(this._get()).search);
+
   /**
-   * Cleans up the location service by removing its Navigation API listeners.
-   * @param router - The UIRouter instance
+   * Gets the current url, or sets it first and then gets it.
+   * @param url - The url to set; omitted, the url is only read
+   * @param replace - Whether to replace the current history entry instead of pushing one
    */
-  public dispose(router: UIRouter): void {
-    super.dispose(router);
+  url(url?: string, replace = true): string {
+    if (url !== undefined && url !== this._get()) {
+      this._set(null, null, url, replace);
+
+      if (this.fireAfterUpdate) {
+        // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
+        this._listeners.forEach((listener) => listener({ url }));
+      }
+    }
+
+    // Core's buildUrl: the url rebuilt from the members, so an override reads as urlService.parts() does.
+    // SAFETY: the members return these types, and an override must keep them; core types them any. Core reads them in this order.
+    const [path, search, hash] = [this.path(), this.search(), this.hash()] as [
+      string,
+      QueryValues,
+      string,
+    ];
+
+    const query = Object.entries(search)
+      .flatMap(([key, value]) =>
+        (Array.isArray(value) ? value : [value]).map(
+          (each) => `${key}=${each}`,
+        ),
+      )
+      .join('&');
+
+    return path + (query ? `?${query}` : '') + (hash ? `#${hash}` : '');
+  }
+
+  /**
+   * Registers a listener for url changes.
+   * @returns a function that removes the listener and returns the remaining ones, as core's does
+   */
+  // oxlint-disable-next-line typescript/no-unsafe-function-type -- core's BaseLocationServices returns Function[]
+  onChange(callback: EventListener): () => Function[] {
+    // SAFETY: core types the listener as a DOM EventListener but calls it with a UrlChangeEvent.
+    const listener = callback as UrlChangeListener;
+    this._listeners.push(listener);
+
+    return () => removeFrom(this._listeners, listener);
+  }
+
+  /**
+   * Cleans up the location service: calls and removes its url change listeners, as core's
+   * `deregAll` does, and removes its Navigation API listeners.
+   * @param _router - The UIRouter instance, unread
+   */
+  public dispose(_router: UIRouter): void {
+    // A listener that disposes again would recurse in core's deregAll.
+    if (disposing.has(this)) return;
+
+    disposing.add(this);
+
+    try {
+      // Core's deregAll: a throw leaves the thrower and later listeners registered; one added meanwhile stays.
+      for (const listener of [...this._listeners]) {
+        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped callers can register a non-function, which core skips
+        if (typeof listener === 'function') listener();
+        removeFrom(this._listeners, listener);
+      }
+    } finally {
+      disposing.delete(this);
+    }
+
     this._navigation().removeEventListener(
       CURRENT_ENTRY_CHANGE_EVENT,
       this._onCurrentEntryChange,
     );
     this._navigation().removeEventListener(NAVIGATE_EVENT, this._intercept);
   }
+}
+
+// Core's removeFrom: drops the listener and returns what remains.
+function removeFrom(
+  listeners: UrlChangeListener[],
+  listener: UrlChangeListener,
+): UrlChangeListener[] {
+  const index = listeners.indexOf(listener);
+
+  if (index >= 0) listeners.splice(index, 1);
+
+  return listeners;
 }
 
 /** A [UIRouterPlugin](https://ui-router.github.io/core/docs/latest/interfaces/_interface_.uirouterplugin.html) that gets/sets the current location using the browser's `location` and `navigation` apis */

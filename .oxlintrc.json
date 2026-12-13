@@ -473,6 +473,7 @@
         "tools/turbo-summary/**/*.test.ts",
         "tools/workers-builds/**/*.test.ts",
         "packages/ui-router-registry/test/**/*.test.ts",
+        "packages/ui-router-runtime/test/**/*.test.ts",
         "packages/ui-router-server/test/**/*.test.ts",
         "apps/sample-app-lit-e2e/scripts/**/*.test.ts",
         "apps/sample-app-routes/test/**/*.test.ts",
@@ -489,6 +490,7 @@
     {
       "files": [
         "packages/ui-router-server/src/**/*.ts",
+        "packages/shared/router-url/src/*.ts",
         "apps/sample-app-routes/src/**/*.ts"
       ],
       "rules": {
@@ -609,6 +611,37 @@
                   "@uirouter/core/**"
                 ],
                 "message": "ui-router-server and its adapters bundle into one file without @uirouter/core; import from src/server-router.ts. The simulate tier enters through the caller's loader of ui-router-server/strategies/simulate."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Declarations that ship or inline this source never name @uirouter/core, type imports and import() type queries included.
+      "files": [
+        "packages/ui-router-runtime/src/**/*.ts",
+        "packages/shared/router-url/src/*.ts"
+      ],
+      "rules": {
+        // no-restricted-imports can't see import() type queries; this bans them outright.
+        "typescript/consistent-type-imports": [
+          "error",
+          { "disallowTypeAnnotations": true }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@uirouter/core",
+                "message": "core-free, types included: this source ships in declarations that never name @uirouter/core. Restate the member locally and pin it to core in a type test."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@uirouter/core/**"],
+                "message": "core-free, types included: this source ships in declarations that never name @uirouter/core. Restate the member locally and pin it to core in a type test."
               }
             ]
           }
@@ -751,6 +784,32 @@
                 "group": ["@lit-labs/ssr/**"],
                 "allowTypeImports": true,
                 "message": "the root entry claims to bundle without @lit-labs/ssr (bundleProbe[\".\"].free); it is a devDependency for the specs only."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Core-neutral (#2667): the plugin runs on @uirouter/core or ui-router-runtime, so it takes only types from core.
+      "files": ["packages/navigation-location-plugin/src/**/*.ts"],
+      "excludeFiles": ["packages/navigation-location-plugin/src/specs/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@uirouter/core",
+                "allowTypeImports": true,
+                "message": "the plugin runs on either core (#2667); use `import type`, and copy any helper it needs."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@uirouter/core/**"],
+                "allowTypeImports": true,
+                "message": "the plugin runs on either core (#2667); use `import type`."
               }
             ]
           }

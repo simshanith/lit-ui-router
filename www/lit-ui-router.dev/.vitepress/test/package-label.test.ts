@@ -33,6 +33,7 @@ describe('splitFamilyPrefix', () => {
     assert.deepEqual(
       PACKAGES.map(({ name }) => splitFamilyPrefix(name)),
       [
+        ['ui-router-', 'runtime'],
         ['', 'lit-ui-router'],
         ['ui-router-', 'effect'],
         ['lit-ui-router-', 'effect'],

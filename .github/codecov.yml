@@ -58,6 +58,10 @@ component_management:
       name: ui-router-mobx
       paths:
         - packages/ui-router-mobx/src/**
+    - component_id: ui-router-runtime
+      name: ui-router-runtime
+      paths:
+        - packages/ui-router-runtime/src/**
     - component_id: ui-router-server
       name: ui-router-server
       paths:
@@ -86,6 +90,10 @@ component_management:
       name: router-events
       paths:
         - packages/shared/router-events/src/**
+    - component_id: router-url
+      name: router-url
+      paths:
+        - packages/shared/router-url/src/**
     - component_id: transition-status
       name: transition-status
       paths:
