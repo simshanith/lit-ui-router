@@ -147,6 +147,19 @@ class MovableOutletHost extends LitElement {
   }
 }
 
+@customElement('test-outlet-closable-host')
+class ClosableOutletHost extends LitElement {
+  readonly view = new UiViewController(this);
+
+  @property({ type: Boolean }) closed = false;
+
+  render() {
+    return this.closed
+      ? html`<p>Closed</p>`
+      : html`<main>${this.view.outlet()}</main>`;
+  }
+}
+
 @customElement('test-outlet-sibling-host')
 class SiblingOutletHost extends LitElement {
   readonly view = new UiViewController(this);
@@ -178,6 +191,7 @@ declare global {
     'test-outlet-gated-page': GatedPage;
     'test-outlet-own-router-observer': OwnRouterObserver;
     'test-outlet-movable-host': MovableOutletHost;
+    'test-outlet-closable-host': ClosableOutletHost;
     'test-outlet-sibling-host': SiblingOutletHost;
     'test-outlet-class-shell': ClassShell;
   }
@@ -579,6 +593,20 @@ describe('UiViewController', () => {
     expect(root).toBeInstanceOf(OutletDetail);
     expect(host.view.routedElement).toBe(root);
     expect(spy).toHaveBeenCalledWith({ id: '2' });
+  });
+
+  it("has no routedElement once the host's template stops rendering the outlet", async () => {
+    const host = await mount(
+      document.createElement('test-outlet-closable-host'),
+    );
+
+    await go('home');
+    expect(host.view.routedElement?.textContent).toBe('Home');
+
+    host.closed = true;
+    await host.updateComplete;
+
+    expect(host.view.routedElement).toBeNull();
   });
 
   it('drops a registration whose sync detached the host', async () => {
