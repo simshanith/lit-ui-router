@@ -9,17 +9,20 @@ Each Worker has [Workers Logs](https://developers.cloudflare.com/workers/observa
 and [Workers traces](https://developers.cloudflare.com/workers/observability/traces/) on. The
 traces are the platform's own: one trace per invocation, with spans for the handler and for the
 calls it makes to bindings and `fetch`. The release ledger adds its own on top, named `ledger.*`
-and `GET <source>`, through the tracer its `worker/index.ts` provides; the other two add none.
+and `GET <source>`, through the tracer its `worker/index.ts` provides; the others add none.
 
-| Worker         | Config                                                                                                                              |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Docs site      | `observability` in [`lit-ui-router.dev/wrangler.jsonc`](./lit-ui-router.dev/wrangler.jsonc)                                         |
-| Release ledger | `observability` in [`release-ledger.lit-ui-router.dev/wrangler.jsonc`](./release-ledger.lit-ui-router.dev/wrangler.jsonc)           |
-| Release diffs  | `observability` in [`release-diffs.lit-ui-router.dev/cloudflare.config.ts`](./release-diffs.lit-ui-router.dev/cloudflare.config.ts) |
+| Worker         | Config                                                                                                                                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Docs site      | `observability` in [`lit-ui-router.dev/wrangler.jsonc`](./lit-ui-router.dev/wrangler.jsonc)                                                                                                                  |
+| Release ledger | `observability` in [`release-ledger.lit-ui-router.dev/wrangler.jsonc`](./release-ledger.lit-ui-router.dev/wrangler.jsonc)                                                                                    |
+| Release diffs  | `observability` in [`release-diffs.lit-ui-router.dev/cloudflare.config.ts`](./release-diffs.lit-ui-router.dev/cloudflare.config.ts)                                                                          |
+| Altitude Atlas | `observability` in [`atlas.lit-ui-router.dev/worker/wrangler.jsonc`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/wrangler.jsonc) on the `www/atlas` branch |
 
 Sampling is the platform default; `head_sampling_rate` (`headSamplingRate` in
-`cloudflare.config.ts`) under `traces` lowers it. The three blocks are held equal by a test, so
-a change goes in each config and in the test's expected block.
+`cloudflare.config.ts`) under `traces` lowers it. The three blocks on `main` are held equal by a test, so
+a change goes in each config and in the test's expected block. The atlas's config is on its
+own branch ([DEPLOY.md](./DEPLOY.md#cloudflare-workers-the-altitude-atlas)), outside that test,
+and takes the same change by hand.
 
 ## Where it goes
 
@@ -66,9 +69,10 @@ Account changes go through the [`cf` CLI](./DEPLOY.md#cf-setup), with `--dry-run
 
 ## Not covered
 
-The [Altitude Atlas](./DEPLOY.md#cloudflare-pages-the-altitude-atlas) is on Cloudflare Pages
-and reports nothing here.
-
 The router's own spans, from the server's transitions or from a page, are not sent anywhere
 yet, and neither are build timings from CI. Both are tracked in
 [issue 2220](https://github.com/simshanith/lit-ui-router/issues/2220).
+
+The Altitude Atlas app is the exception for a page: it can export the router's spans to a
+receiver named when the site is staged. See "Spans" in the branch's
+[`app/README.md`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/app/README.md).
