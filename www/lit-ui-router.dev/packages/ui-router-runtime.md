@@ -48,6 +48,58 @@ router.stateRegistry.register({ name: 'home', url: '/home' });
 await router.stateService.go('home');
 ```
 
+## Development and production builds
+
+Each entry ships two builds. The `development` and `node` export conditions resolve the development build, which throws full error and rejection messages: `@uirouter/core`'s wording wherever core has the same error. Every other condition (`production`, `deno` and the default) resolves the production build, which throws a short code instead, so a client bundle doesn't carry the message text. Vite's dev server resolves `development` on its own. With esbuild and `--platform=node`, pass `--conditions=production` to bundle the production build.
+
+In the production build:
+
+- a rejection's `message` is its type's name, such as `SUPERSEDED` or `ABORTED`;
+- a thrown error's `message`, and a string rejection `detail`, is a code from the table below, followed by the names its message carries, where there are any: `UIR3 home`.
+
+Each code's message is the one the development build throws, in core's wording where core raises the same error. The runtime's limits (`UIR18` to `UIR21`) and some of the url matcher's checks have no core counterpart.
+
+| Code    | Development message                                                                                                                                                                                                     |
+| ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UIR1`  | States that specify the 'parent:' property should not have a '.' in their name                                                                                                                                          |
+| `UIR2`  | State must have a valid name                                                                                                                                                                                            |
+| `UIR3`  | State '…' is already defined                                                                                                                                                                                            |
+| `UIR4`  | Future state '…' is not supported yet                                                                                                                                                                                   |
+| `UIR5`  | Invalid url in state '…'                                                                                                                                                                                                |
+| `UIR6`  | No reference point given for path '…'                                                                                                                                                                                   |
+| `UIR7`  | Can't deregister state; not found: …                                                                                                                                                                                    |
+| `UIR8`  | Path '…' not valid for …                                                                                                                                                                                                |
+| `UIR9`  | Invalid reload state object                                                                                                                                                                                             |
+| `UIR10` | No such reload state '…'                                                                                                                                                                                                |
+| `UIR11` | Another transition is in progress and supercede has been set to false in TransitionOptions for the transition. So the transition was ignored in favour of the existing one in progress. (an IGNORED rejection's detail) |
+| `UIR12` | Required property `name` missing on plugin: …                                                                                                                                                                           |
+| `UIR13` | Too many consecutive Transition redirects (20+)                                                                                                                                                                         |
+| `UIR14` | Cannot transition to abstract state '…' (an INVALID rejection's detail)                                                                                                                                                 |
+| `UIR15` | The following parameter values are not valid for state '…': … (an INVALID rejection's detail)                                                                                                                           |
+| `UIR16` | Hook aborted transition (an ABORTED rejection's detail)                                                                                                                                                                 |
+| `UIR17` | UIRouter instance #… has been stopped (disposed) (an ABORTED rejection's detail)                                                                                                                                        |
+| `UIR18` | Array parameters are not supported by the runtime (param '…')                                                                                                                                                           |
+| `UIR19` | 'replace' configs are not supported by the runtime (param '…')                                                                                                                                                          |
+| `UIR20` | Function (injected) defaults are not supported by the runtime (param '…')                                                                                                                                               |
+| `UIR21` | Unknown type '…' for '…'                                                                                                                                                                                                |
+| `UIR22` | Could not resolve '…' from state '…' (an invalid target's error)                                                                                                                                                        |
+| `UIR23` | No such state '…' (an invalid target's error)                                                                                                                                                                           |
+| `UIR30` | Invalid squash policy: '…'. Valid policies: false, true, or arbitrary string                                                                                                                                            |
+| `UIR31` | Default value (…) for parameter '…' is not an instance of ParamType (…)                                                                                                                                                 |
+| `UIR32` | Param type '…' is not supported by the standalone matcher                                                                                                                                                               |
+| `UIR33` | Param '…' has two type configurations.                                                                                                                                                                                  |
+| `UIR34` | Unknown type '…' for param '…'; known types: …                                                                                                                                                                          |
+| `UIR35` | Array parameters are not supported by the standalone matcher (param '…' in pattern '…')                                                                                                                                 |
+| `UIR36` | 'replace' is not supported by the standalone matcher (param '…' in pattern '…')                                                                                                                                         |
+| `UIR37` | Function (injected) defaults are not supported by the standalone matcher (param '…' in pattern '…')                                                                                                                     |
+| `UIR38` | Invalid parameter name '…' in pattern '…'                                                                                                                                                                               |
+| `UIR39` | Duplicate parameter name '…' in pattern '…'                                                                                                                                                                             |
+| `UIR40` | Unbalanced capture group in route '…'                                                                                                                                                                                   |
+| `UIR41` | Param type '…' is registered with name '…'; a type's name must be its key                                                                                                                                               |
+| `UIR42` | Invalid squash policy: …. Valid policies: false, true, arbitrary-string                                                                                                                                                 |
+
+`UIR24` to `UIR29` are unassigned. `UIR30` to `UIR42` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. The url service, url rules and the runtime's url matcher factory still throw their own errors with full messages in both builds; a pattern that fails to compile, through `compile()` or a state's `url`, throws the shared matcher's code.
+
 ## Bundle size
 
 `test/bundle-size.test.ts` gates each plugin combination's minified and gzip size, under esbuild and rolldown.

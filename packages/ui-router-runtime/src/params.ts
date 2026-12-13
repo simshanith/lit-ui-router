@@ -27,6 +27,9 @@ import type {
   RawParamDeclaration as ParamDeclaration,
 } from '@repo/router-url/compiled-param';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 export { isString, unwrapShorthand };
 
 export type { ParamDeclaration };
@@ -263,9 +266,6 @@ export class Param {
   }
 }
 
-const unsupported = (id: string, what: string) =>
-  new Error(`${what} are not supported by the runtime (param '${id}')`);
-
 /** @internal A config param, typed `any` unless declared: core's DefType.CONFIG. */
 export const configParam = (
   lookupType: (name: string) => StateParamType | undefined,
@@ -275,13 +275,27 @@ export const configParam = (
 ): CompiledParam => {
   const array = config.array ?? id.endsWith('[]');
 
-  if (array) throw unsupported(id, 'Array parameters');
+  if (array)
+    throw new Error(
+      DEV
+        ? `Array parameters are not supported by the runtime (param '${id}')`
+        : `UIR18 ${id}`,
+    );
 
-  if (config.replace !== undefined) throw unsupported(id, "'replace' configs");
+  if (config.replace !== undefined)
+    throw new Error(
+      DEV
+        ? `'replace' configs are not supported by the runtime (param '${id}')`
+        : `UIR19 ${id}`,
+    );
 
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core injects a function default; the runtime has no injector
   if (typeof config.value === 'function')
-    throw unsupported(id, 'Function (injected) defaults');
+    throw new Error(
+      DEV
+        ? `Function (injected) defaults are not supported by the runtime (param '${id}')`
+        : `UIR20 ${id}`,
+    );
 
   const { type: declared = 'any' } = config;
   let type: StateParamType | undefined;
@@ -289,7 +303,12 @@ export const configParam = (
   if (isString(declared)) {
     type = lookupType(declared);
 
-    if (!type) throw new Error(`Unknown type '${declared}' for '${id}'`);
+    if (!type)
+      throw new Error(
+        DEV
+          ? `Unknown type '${declared}' for '${id}'`
+          : `UIR21 ${declared} ${id}`,
+      );
   } else {
     type = declared;
   }

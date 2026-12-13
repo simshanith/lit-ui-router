@@ -42,6 +42,9 @@ import {
 } from './transition-hook.ts';
 import type { UIRouter } from './router.ts';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 /** A transition's options, with core's `current` and `redirectedFrom` typed. */
 export interface TransitionRunOptions extends Omit<
   TransitionOptions,
@@ -225,7 +228,9 @@ export class Transition extends TransitionHookRegistry<Transition> {
       trans = trans.redirectedFrom()
     )
       if (++redirects > MAX_REDIRECTS)
-        throw new Error(`Too many consecutive Transition redirects (20+)`);
+        throw new Error(
+          DEV ? 'Too many consecutive Transition redirects (20+)' : 'UIR13',
+        );
 
     const redirectOptions: TransitionRunOptions = {
       redirectedFrom: this,
@@ -372,7 +377,9 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
     if (state.self.abstract)
       return Rejection.invalid(
-        `Cannot transition to abstract state '${state.name}'`,
+        DEV
+          ? `Cannot transition to abstract state '${state.name}'`
+          : `UIR14 ${state.name}`,
       );
 
     const values = this.params();
@@ -381,15 +388,14 @@ export class Transition extends TransitionHookRegistry<Transition> {
       (param) => !param.validates(values[param.id]),
     );
 
-    if (invalid.length > 0) {
-      const described = invalid
-        .map(({ id }) => `[${id}:${stringify(values[id])}]`)
-        .join(', ');
-
+    if (invalid.length > 0)
       return Rejection.invalid(
-        `The following parameter values are not valid for state '${state.name}': ${described}`,
+        DEV
+          ? `The following parameter values are not valid for state '${state.name}': ${invalid
+              .map(({ id }) => `[${id}:${stringify(values[id])}]`)
+              .join(', ')}`
+          : `UIR15 ${state.name}`,
       );
-    }
 
     return this.success === false ? this.#error : undefined;
   }

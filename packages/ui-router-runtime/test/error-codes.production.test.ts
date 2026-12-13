@@ -1,0 +1,197 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { memoryLocationPlugin } from '../src/memory-location.ts';
+import { Rejection } from '../src/rejection.ts';
+import { UIRouter } from '../src/router.ts';
+import type { StateDeclaration } from '../src/state-tree.ts';
+import { urlMatcherFactory } from '../src/url-matcher.ts';
+
+// src under production's DEV (test/production-env.ts): each guarded site throws or rejects with its short code (README: Development and production builds).
+
+const routerWith = (...states: StateDeclaration[]) => {
+  const router = new UIRouter();
+  router.plugin(memoryLocationPlugin);
+  router.stateService.defaultErrorHandler(() => undefined);
+
+  for (const state of states) router.stateRegistry.register(state);
+
+  return router;
+};
+
+// SAFETY: invalid declarations on purpose, past the types the registry checks at runtime.
+const loose = (declaration: Omit<StateDeclaration, 'url'> & { url?: number }) =>
+  declaration as StateDeclaration;
+
+// Core's invalid-target hook throws the INVALID rejection, so the transition errors; its error() holds the code.
+const rejectsInvalid = async (
+  router: UIRouter,
+  transition: () => Promise<StateDeclaration>,
+  detail: string,
+) => {
+  const details: unknown[] = [];
+
+  const off = router.transitionService.onError({}, (trans) => {
+    details.push(trans.error()?.detail);
+  });
+
+  await assert.rejects(transition(), { message: 'ERROR' });
+  off();
+  assert.deepEqual(details, [detail]);
+};
+
+describe('short codes (production DEV)', () => {
+  it('reads DEV as false', async () => {
+    const router = routerWith();
+
+    await assert.rejects(router.stateService.transitionTo('nowhere'), {
+      message: 'INVALID',
+      detail: 'UIR23 nowhere',
+    });
+  });
+
+  it('throws the state registry codes', () => {
+    const router = routerWith({ name: 'a' }, { name: 'a.b' });
+    const registry = router.stateRegistry;
+
+    const cases: [() => void, string][] = [
+      [() => registry.register({ name: 'a.c', parent: 'a' }), 'UIR1 a.c'],
+      [() => registry.register(loose({})), 'UIR2'],
+      [() => registry.register({ name: 'a' }), 'UIR3 a'],
+      [() => registry.register({ name: 'f.**' }), 'UIR4 f.**'],
+      [() => registry.register(loose({ name: 'u', url: 5 })), 'UIR5 u'],
+      [() => registry.register({ name: 'r', parent: '^.a' }), 'UIR6 ^.a'],
+      [() => registry.deregister('nope'), 'UIR7 nope'],
+      [() => registry.matcher.find('.x', 'nope'), 'UIR8 .x'],
+      [() => registry.matcher.find('^.^.x', 'a'), 'UIR8 ^.^.x'],
+      [() => registry.matcher.find('.x'), 'UIR6 .x'],
+    ];
+
+    for (const [run, message] of cases) assert.throws(run, { message });
+  });
+
+  it('throws the state service and plugin codes', () => {
+    const router = routerWith({ name: 'a' });
+    const { stateService } = router;
+
+    assert.throws(() => stateService.target('a', {}, { reload: loose({}) }), {
+      message: 'UIR9',
+    });
+    assert.throws(() => stateService.target('a', {}, { reload: 'nope' }), {
+      message: 'UIR10 nope',
+    });
+    assert.throws(
+      () =>
+        router.plugin(
+          class {
+            name = '';
+          },
+        ),
+      { message: 'UIR12 [object Object]' },
+    );
+  });
+
+  it('throws the param codes', () => {
+    const cases: [NonNullable<StateDeclaration['params']>, string][] = [
+      [{ 'ids[]': [] }, 'UIR18 ids[]'],
+      [{ p: { value: 'x', replace: [] } }, 'UIR19 p'],
+      [{ p: { value: () => 'x' } }, 'UIR20 p'],
+      [{ p: { value: 'x', type: 'nope' } }, 'UIR21 nope p'],
+    ];
+
+    for (const [params, message] of cases)
+      assert.throws(() => routerWith({ name: 's', params }), {
+        message,
+      });
+  });
+
+  it('throws the shared matcher codes', () => {
+    const { compile } = urlMatcherFactory();
+
+    assert.throws(() => compile('/a/{x:json}'), { message: 'UIR32 json' });
+    assert.throws(() => compile('/a/:x[]'), { message: 'UIR35 x[]' });
+    assert.throws(() => compile('/a/:x/:x'), { message: 'UIR39 x' });
+  });
+
+  it('rejects with the transition codes', async () => {
+    const router = routerWith(
+      { name: 'a' },
+      { name: 'abs', abstract: true },
+      { name: 'int', url: '/int/:n', params: { n: { type: 'int' } } },
+    );
+
+    const { stateService, transitionService } = router;
+
+    await rejectsInvalid(
+      router,
+      () => stateService.transitionTo('abs'),
+      'UIR14 abs',
+    );
+    await rejectsInvalid(
+      router,
+      () => stateService.transitionTo('int', { n: 'x' }),
+      'UIR15 int',
+    );
+    await assert.rejects(
+      stateService.transitionTo('x', {}, { relative: 'a' }),
+      { message: 'INVALID', detail: 'UIR22 x' },
+    );
+
+    const off = transitionService.onStart({ to: 'a' }, () => false);
+
+    await assert.rejects(stateService.go('a'), {
+      message: 'ABORTED',
+      detail: 'UIR16',
+    });
+    off();
+  });
+
+  it('rejects a superseded, ignored and errored transition', async () => {
+    const router = routerWith({ name: 'a' }, { name: 'b' });
+    const { stateService, transitionService } = router;
+    let release = () => {};
+
+    const off = transitionService.onStart(
+      { to: 'a' },
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+
+    const first = stateService.go('a');
+    const ignored = stateService.go('b', {}, { supercede: false });
+    const second = stateService.go('b');
+    release();
+    off();
+
+    await assert.rejects(ignored, { message: 'IGNORED', detail: 'UIR11' });
+    await assert.rejects(first, { message: 'SUPERSEDED' });
+    await second;
+
+    transitionService.onStart({ to: 'a' }, () => {
+      throw new Error('boom');
+    });
+
+    await assert.rejects(stateService.go('a'), { message: 'ERROR' });
+  });
+
+  it('rejects past 20 redirects and on a disposed router', async () => {
+    const router = routerWith({ name: 'a' }, { name: 'b' });
+    const { stateService, transitionService } = router;
+
+    transitionService.onBefore({ to: 'a' }, () => stateService.target('b'));
+    transitionService.onBefore({ to: 'b' }, () => stateService.target('a'));
+
+    await assert.rejects(stateService.go('a'), { message: 'UIR13' });
+
+    const disposed = routerWith({ name: 'c' });
+    disposed.transitionService.onBefore({}, () => disposed.dispose());
+
+    await assert.rejects(disposed.stateService.go('c'), {
+      message: 'ABORTED',
+      detail: `UIR17 ${disposed.$id}`,
+    });
+    assert.equal(Rejection.superseded().message, 'SUPERSEDED');
+  });
+});

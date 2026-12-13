@@ -33,6 +33,9 @@ import type {
   UrlService,
 } from './url-service.ts';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 // The one console method the default error handler calls; ES2022 has no console.
 declare const console: { error(...data: unknown[]): void };
 
@@ -208,7 +211,7 @@ export class StateService {
     const registry = this.#router.stateRegistry;
 
     if (reload instanceof Object && !reload.name)
-      throw new Error('Invalid reload state object');
+      throw new Error(DEV ? 'Invalid reload state object' : 'UIR9');
 
     options.reloadState =
       reload === true
@@ -224,8 +227,10 @@ export class StateService {
       // SAFETY: an untyped caller may pass any truthy value; Object() boxes a primitive.
       const { name } = Object(reload) as { name?: unknown };
 
+      const missing = String(isString(reload) ? reload : name);
+
       throw new Error(
-        `No such reload state '${String(isString(reload) ? reload : name)}'`,
+        DEV ? `No such reload state '${missing}'` : `UIR10 ${missing}`,
       );
     }
 
@@ -412,7 +417,9 @@ export class StateService {
 
     if (runOptions.supercede === false && getCurrent())
       return Rejection.ignored(
-        'Another transition is in progress and supercede has been set to false in TransitionOptions for the transition. So the transition was ignored in favour of the existing one in progress.',
+        DEV
+          ? 'Another transition is in progress and supercede has been set to false in TransitionOptions for the transition. So the transition was ignored in favour of the existing one in progress.'
+          : 'UIR11',
       ).toPromise();
 
     const rejected =
@@ -624,7 +631,7 @@ export class UIRouter {
     if (!instance.name)
       throw new Error(
         // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the instance
-        `Required property \`name\` missing on plugin: ${String(instance)}`,
+        `${DEV ? 'Required property `name` missing on plugin:' : 'UIR12'} ${String(instance)}`,
       );
 
     this.#disposables.push(instance);

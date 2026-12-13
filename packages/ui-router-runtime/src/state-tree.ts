@@ -18,6 +18,9 @@ import type { RedirectToResult } from './transition-service.ts';
 import type { Transition } from './transition.ts';
 import type { UrlMatcher } from './url-matcher-factory.ts';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 /** The slice of core's `StateDeclaration` the runtime implements, with core's field types. */
 export interface StateDeclaration {
   /** The state name, dotted for a nested state. */
@@ -145,7 +148,9 @@ const parentNameOf = (state: StateDeclaration, name: string): string => {
 
   if (parent)
     throw new Error(
-      `States that specify the 'parent:' property should not have a '.' in their name (${name})`,
+      DEV
+        ? `States that specify the 'parent:' property should not have a '.' in their name (${name})`
+        : `UIR1 ${name}`,
     );
 
   return name.slice(0, dot);
@@ -201,25 +206,34 @@ export class StateRegistry {
   register(declaration: StateDeclaration): StateObject {
     const { name } = declaration;
 
-    if (!isString(name)) throw new Error('State must have a valid name');
+    if (!isString(name))
+      throw new Error(DEV ? 'State must have a valid name' : 'UIR2');
 
     if (
       this.#states[name] ||
       this.#queue.some((queued) => queued.name === name)
     )
-      throw new Error(`State '${name}' is already defined`);
+      throw new Error(
+        DEV ? `State '${name}' is already defined` : `UIR3 ${name}`,
+      );
 
     if (name === '**' || name.endsWith('.**'))
-      throw new Error(`Future state '${name}' is not supported yet`);
+      throw new Error(
+        DEV ? `Future state '${name}' is not supported yet` : `UIR4 ${name}`,
+      );
 
     if (declaration.url != null && !isString(declaration.url))
-      throw new Error(`Invalid url in state '${name}'`);
+      throw new Error(DEV ? `Invalid url in state '${name}'` : `UIR5 ${name}`);
 
     const parent = parentNameOf(declaration, name);
 
     // Core resolves a relative parent name without a base, which throws.
     if (isRelative(parent))
-      throw new Error(`No reference point given for path '${parent}'`);
+      throw new Error(
+        DEV
+          ? `No reference point given for path '${parent}'`
+          : `UIR6 ${parent}`,
+      );
 
     const state = this.#create(declaration, name);
     this.#parents.set(state, parent);
@@ -239,7 +253,7 @@ export class StateRegistry {
     if (!state)
       throw new Error(
         // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the argument as given
-        `Can't deregister state; not found: ${String(stateOrName)}`,
+        `${DEV ? "Can't deregister state; not found:" : 'UIR7'} ${String(stateOrName)}`,
       );
 
     const all = this._states();
@@ -406,13 +420,17 @@ export class StateRegistry {
 
   // Core's StateMatcher.resolvePath: leading '.' is the base, each '^' its parent.
   #resolve(name: string, base: StateOrName | undefined): string {
-    if (!base) throw new Error(`No reference point given for path '${name}'`);
+    if (!base)
+      throw new Error(
+        DEV ? `No reference point given for path '${name}'` : `UIR6 ${name}`,
+      );
     const baseState = this.#find(base);
 
     const badPath = (what: string) =>
-      new Error(`Path '${name}' not valid for ${what}`);
+      new Error(DEV ? `Path '${name}' not valid for ${what}` : `UIR8 ${name}`);
 
-    if (!baseState) throw badPath(`unknown state '${String(nameOf(base))}'`);
+    if (!baseState)
+      throw badPath(DEV ? `unknown state '${String(nameOf(base))}'` : '');
 
     const segments = name.split('.');
     let current = baseState;
@@ -425,7 +443,8 @@ export class StateRegistry {
 
       if (segment !== '^') break;
 
-      if (!current.parent) throw badPath(`state '${baseState.name}'`);
+      if (!current.parent)
+        throw badPath(DEV ? `state '${baseState.name}'` : '');
       current = current.parent;
     }
 
