@@ -9,7 +9,7 @@ describe(memoryVariant.name, () => {
     try {
       probe.router.urlService.url('/probe/locked', false);
       await vi.waitFor(() => expect(probe.started).toContain('locked'));
-      await settle(probe.router);
+      await settle(probe);
 
       expect(probe.router.urlService.url()).toBe('/probe/a');
       expect(probe.router.getPlugin('locationRollback')).toMatchObject({

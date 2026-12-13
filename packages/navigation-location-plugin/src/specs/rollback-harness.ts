@@ -53,10 +53,25 @@ export const memoryVariant: Variant = {
   syncsNavigate: false,
 };
 
+/** A `navigation.traverseTo()` call, which only the rollback plugin makes. */
+export interface Traversal {
+  key: string;
+  /** URL of the entry it heads for, when that entry existed at the call. */
+  url: string | undefined;
+  /** It settled, or a navigation to another entry committed after it: Firefox never settles an overtaken traversal. */
+  done: boolean;
+}
+
 export interface Probe {
   router: UIRouter;
+  /** Every rollback traversal started since the probe's first state. */
+  traversals: Traversal[];
+  /** Transitions to these states wait on their promise before deciding. */
+  gates: Map<string, Promise<unknown>>;
   /** Names of every transition created. */
   started: string[];
+  /** Transitions created and not yet settled; core sets `globals.transition` only after `onBefore`. */
+  running: Set<Promise<unknown>>;
   /** States the guard refuses to leave. */
   lockedFrom: Set<string>;
   /** Key of the entry the probe started on. */
@@ -64,6 +79,12 @@ export interface Probe {
   /** How long every guard waits before deciding, in ms; 0 decides in microtasks. */
   guardDelay: number;
   dispose(): void;
+}
+
+function pathOf(href: string): string {
+  const url = new URL(href);
+
+  return `${url.pathname}${url.hash}`;
 }
 
 /**
@@ -75,22 +96,61 @@ export function trail(probe: Probe): string[] {
   const first = entries.findIndex((entry) => entry.key === probe.startKey);
 
   return entries.slice(first).map((entry) => {
-    const url = new URL(entry.url ?? '');
     const current = entry.key === window.navigation.currentEntry?.key;
 
-    return `${current ? '*' : ''}${url.pathname}${url.hash}`;
+    return `${current ? '*' : ''}${pathOf(entry.url ?? '')}`;
   });
 }
 
-/** Waits for the router to go idle and for any rollback traversal to land. */
-export async function settle(router: UIRouter): Promise<void> {
+/** Path and hash of each rollback traversal's destination. */
+export const traversalUrls = (probe: Probe): (string | undefined)[] =>
+  probe.traversals.map(({ url }) => url && pathOf(url));
+
+/** Waits for the router to go idle and for every rollback traversal to settle. */
+export async function settle(probe: Probe): Promise<void> {
   await vi.waitFor(() => {
-    expect(router.globals.transition).toBeFalsy();
+    expect(probe.running.size).toBe(0);
+    expect(probe.traversals.filter(({ done }) => !done)).toEqual([]);
   });
-  await new Promise((resolve) => setTimeout(resolve, 100));
-  await vi.waitFor(() => {
-    expect(router.globals.transition).toBeFalsy();
-  });
+}
+
+// Records the plugin's traversals; specs that stub traverseTo capture this wrapper and call through it.
+function recordTraversals(traversals: Traversal[]): () => void {
+  const navigation = window.navigation;
+  const traverseTo = navigation.traverseTo;
+
+  const supersede = () => {
+    const key = navigation.currentEntry?.key;
+
+    for (const traversal of traversals) {
+      if (traversal.key !== key) traversal.done = true;
+    }
+  };
+
+  navigation.traverseTo = function (key, options) {
+    const traversal = {
+      key,
+      url:
+        navigation.entries().find((entry) => entry.key === key)?.url ??
+        undefined,
+      done: false,
+    };
+
+    const result = traverseTo.call(this, key, options);
+    const finish = () => void (traversal.done = true);
+
+    traversals.push(traversal);
+    void (result.finished ?? Promise.resolve()).then(finish, finish);
+
+    return result;
+  };
+
+  navigation.addEventListener('currententrychange', supersede);
+
+  return () => {
+    navigation.removeEventListener('currententrychange', supersede);
+    Reflect.deleteProperty(navigation, 'traverseTo');
+  };
 }
 
 /** Intercepts navigations no router started, so a foreign navigate() stays same-document. */
@@ -115,6 +175,12 @@ function restoreUrl(href: string): void {
 
 export async function createProbe(variant: Variant): Promise<Probe> {
   const originalHref = window.location.href;
+  const traversals: Traversal[] = [];
+
+  const stopRecording = window.navigation
+    ? recordTraversals(traversals)
+    : () => undefined;
+
   const router = new UIRouter();
   router.plugin(servicesPlugin);
   variant.location(router);
@@ -126,6 +192,8 @@ export async function createProbe(variant: Variant): Promise<Probe> {
     router.stateRegistry.register({ name, url: `/probe/${name}` });
   }
 
+  router.stateRegistry.register({ name: 'overlay' });
+
   router.stateRegistry.register({
     name: 'redir',
     url: '/probe/redir',
@@ -134,24 +202,37 @@ export async function createProbe(variant: Variant): Promise<Probe> {
 
   const probe: Probe = {
     router,
+    traversals,
+    gates: new Map(),
     started: [],
+    running: new Set(),
     lockedFrom: new Set(),
     startKey: window.navigation?.currentEntry?.key,
     guardDelay: 10,
     dispose() {
       router.dispose();
+      stopRecording();
       restoreUrl(originalHref);
     },
   };
 
   router.transitionService.onCreate({}, (transition) => {
+    const { promise } = transition;
+    const settled = () => void probe.running.delete(promise);
+
     probe.started.push(transition.to().name ?? '');
+    probe.running.add(promise);
+    promise.then(settled, settled);
   });
 
   router.transitionService.onBefore({}, async (transition) => {
     if (probe.guardDelay) {
       await new Promise((resolve) => setTimeout(resolve, probe.guardDelay));
     }
+
+    const gate = probe.gates.get(transition.to().name ?? '');
+
+    if (gate) await gate;
 
     if (transition.to().name === 'locked') return false;
 
@@ -165,7 +246,7 @@ export async function createProbe(variant: Variant): Promise<Probe> {
 
   router.urlService.listen();
   await router.stateService.go('a');
-  await settle(router);
+  await settle(probe);
   probe.started.length = 0;
 
   return probe;

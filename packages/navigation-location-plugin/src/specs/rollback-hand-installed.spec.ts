@@ -71,12 +71,12 @@ describe.skipIf(!('navigation' in window))(detected.name, () => {
     });
 
     await router.stateService.go('b');
-    await settle(router);
+    await settle(probe);
     probe.lockedFrom.add('b');
 
     history.back();
     await vi.waitFor(() => expect(probe!.started).toContain('a'));
-    await settle(router);
+    await settle(probe);
 
     expect(router.globals.current.name).toBe('b');
     expect(trail(probe)).toEqual(['/', '/probe/a', '*/probe/b']);

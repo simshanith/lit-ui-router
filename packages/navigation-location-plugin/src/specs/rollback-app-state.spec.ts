@@ -36,7 +36,7 @@ describe.each([pushStateVariant, navigationVariant])(
         history.replaceState(state, '');
         probe.router.urlService.url('/probe/locked', false);
         await vi.waitFor(() => expect(probe.started).toContain('locked'));
-        await settle(probe.router);
+        await settle(probe);
 
         expect(window.location.pathname).toBe('/probe/a');
         expect(history.state).toEqual(state);

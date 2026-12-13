@@ -79,6 +79,11 @@ interface Attempt {
   overtaken: boolean;
 }
 
+const PLUGIN_NAME = 'locationRollback';
+
+// Installs that are still live; core keeps a disposed plugin in getPlugin().
+const live = new WeakSet();
+
 function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   // oxlint-disable-next-line typescript/no-deprecated -- update() exists only on UrlRouter; UrlService has no rollback seam
   const { urlRouter, urlService } = router;
@@ -87,8 +92,13 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   const currentKey = () => navigation.currentEntry?.key;
   const isCurrent = (key: string) => currentKey() === key;
   const attempts = new WeakSet<Attempt>();
+  // The browser reuses a queued traversal to the same entry and drops the newer call's info.
+  const inFlight = new Map<string, Attempt>();
   let committed = currentKey();
   let rejected: Transition | undefined;
+  let disposed = false;
+  // A success during a rollback traversal skipped core's read of a URL that is about to change.
+  let stale = false;
 
   // The rollback traversal no newer navigation has synced over yet.
   let pending: Attempt | undefined;
@@ -105,20 +115,44 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
       : undefined;
   };
 
+  // Core's read, held while a rollback traversal is in flight: the URL then is the one it is leaving.
+  const read = (): void => {
+    const flight = pending ?? landing?.attempt;
+
+    rejected = undefined;
+    stale = flight !== undefined;
+
+    if (flight) {
+      committed = flight.key;
+
+      return;
+    }
+
+    originalUpdate.call(urlRouter, true);
+    committed = currentKey();
+  };
+
   const fail =
     (attempt: Attempt) =>
     // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason is untyped
     (error: unknown): void => {
+      if (disposed) return;
+
       const unanswered = pending === attempt;
 
       if (unanswered) pending = undefined;
 
       if (landing?.attempt === attempt) landing = undefined;
 
+      if (inFlight.get(attempt.key) === attempt) inFlight.delete(attempt.key);
+
       if (isAbortError(error)) return;
 
       // A refused traversal never lands, so with no newer navigation the URL is still the rejected one.
-      if (unanswered) originalUpdate.call(urlRouter);
+      if (unanswered) {
+        originalUpdate.call(urlRouter);
+        read();
+      }
 
       router.stateService.defaultErrorHandler()(error);
     };
@@ -146,14 +180,17 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   };
 
   const rollBack = (key: string): boolean => {
-    const attempt: Attempt = { key, overtaken: false };
+    const attempt = inFlight.get(key) ?? { key, overtaken: false };
 
+    attempt.overtaken = false;
+    inFlight.set(key, attempt);
     // Set before traversing: a navigation started from inside traverseTo() must overtake it.
     pending = attempt;
 
     if (traverseTo(attempt)) return true;
 
     pending = undefined;
+    inFlight.delete(key);
 
     return false;
   };
@@ -165,13 +202,8 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
 
   navigation.addEventListener('navigate', onNavigate);
 
-  urlRouter.update = function (read?: boolean) {
-    if (read) {
-      originalUpdate.call(this, read);
-      committed = currentKey();
-
-      return;
-    }
+  urlRouter.update = function (reading?: boolean) {
+    if (reading) return read();
 
     const transition = rejected;
     rejected = undefined;
@@ -193,8 +225,14 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
     if (arrival && isCurrent(arrival.attempt.key)) {
       if (pending === arrival.attempt) pending = undefined;
 
+      inFlight.delete(arrival.attempt.key);
+
       // The router already holds the state of the entry it rolled back to.
-      if (!arrival.attempt.overtaken) return;
+      if (!arrival.attempt.overtaken) {
+        if (stale) read();
+
+        return;
+      }
 
       // The user moved on before it landed, so it returns to where they were.
       if (arrival.from !== undefined && rollBack(arrival.from)) return;
@@ -207,6 +245,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   };
 
   return () => {
+    disposed = true;
     stopWatching();
     navigation.removeEventListener('navigate', onNavigate);
     urlRouter.update = originalUpdate;
@@ -218,11 +257,11 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
  * Rolls back a rejected URL change by traversing history to the last committed
  * entry, instead of letting core replace the entry the browser landed on.
  *
- * When a guard aborts a transition that came from the URL, `@uirouter/core`
- * puts the last good URL back by replacing the current entry: a rejected back
- * turns history `[A, B]` into `[B, B]`. With this plugin, history stays
- * `[A, B]`. An ignored transition keeps core's replace, which canonicalizes an
- * equivalent URL.
+ * When a guard aborts a transition that came from a same-document URL change,
+ * `@uirouter/core` puts the last good URL back by replacing the current entry:
+ * a rejected back turns history `[A, B]` into `[B, B]`. With this plugin,
+ * history stays `[A, B]`. An ignored transition keeps core's replace, which
+ * canonicalizes an equivalent URL.
  *
  * Install it after the location plugin. It tracks Navigation API entry keys
  * under `navigationLocationPlugin` and core's `pushStateLocationPlugin`, and
@@ -231,6 +270,21 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
  * `'none'`. Detection reads the location plugin by name, so when you install a
  * push-state service yourself or through a subclass, pass
  * `{ strategy: 'navigation' }` to skip it.
+ *
+ * It registers as `'locationRollback'`. Installing it again while it's live
+ * returns the installed plugin and ignores the new options.
+ *
+ * A newer navigation that overtakes a rollback traversal wins: when the
+ * traversal still lands, the plugin traverses back to the entry that
+ * navigation left you on. When the browser refuses a rollback traversal for
+ * any other reason, the error goes to
+ * `router.stateService.defaultErrorHandler()` and core's replace puts the last
+ * good URL back.
+ *
+ * The traversal's navigate `info` is the plugin's own, not a
+ * `UIRouterNavigateInfo`, so under `navigationLocationPlugin`'s
+ * `interceptTraverse` your function runs for it, and its `handler` receives
+ * `undefined`: the landing starts no transition.
  *
  * It wraps the deprecated `router.urlRouter.update` and
  * `router.urlService.sync`.
@@ -251,17 +305,32 @@ export function locationRollbackPlugin(
   router: UIRouter,
   options: LocationRollbackOptions = {},
 ): LocationRollbackPlugin {
+  // SAFETY: only this factory registers under PLUGIN_NAME, and live holds only its plugins.
+  const installed = router.getPlugin(PLUGIN_NAME) as
+    | LocationRollbackPlugin
+    | undefined;
+
+  if (installed && live.has(installed)) return installed;
+
   const navigation = globalRoot.navigation;
   const requested = options.strategy ?? detectStrategy(router);
 
-  const dispose =
+  const unwrap =
     requested === 'navigation' && navigation
       ? wrapRouter(router, navigation)
       : undefined;
 
-  return {
-    name: 'locationRollback',
-    strategy: dispose ? 'navigation' : 'none',
-    dispose: () => dispose?.(),
+  const plugin: LocationRollbackPlugin = {
+    name: PLUGIN_NAME,
+    strategy: unwrap ? 'navigation' : 'none',
+    dispose: () => {
+      if (!live.delete(plugin)) return;
+
+      unwrap?.();
+    },
   };
+
+  live.add(plugin);
+
+  return plugin;
 }

@@ -30,7 +30,7 @@ describe(`${pushStateVariant.name} without the Navigation API`, () => {
 
     probe.router.urlService.url('/probe/locked', false);
     await vi.waitFor(() => expect(probe!.started).toContain('locked'));
-    await settle(probe.router);
+    await settle(probe);
     vi.unstubAllGlobals();
 
     expect(probe.router.globals.current.name).toBe('a');
