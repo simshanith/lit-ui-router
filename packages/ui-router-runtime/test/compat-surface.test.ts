@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { Param } from '../src/params.ts';
 import { isRejectionPromise, Rejection } from '../src/rejection.ts';
 import { StateObject } from '../src/state-tree.ts';
 import { isTargetStateDef, TargetState } from '../src/target-state.ts';
@@ -17,6 +18,12 @@ const TRANSITION_MEMBERS = [
   'retained',
 ];
 
+const TO_STRING_PROTOTYPES = [
+  Transition.prototype,
+  TargetState.prototype,
+  Param.prototype,
+];
+
 describe('./compat', () => {
   it('adds the members core has and the root entry leaves out', async () => {
     assert.equal(Object.hasOwn(TargetState, 'isDef'), false);
@@ -26,6 +33,14 @@ describe('./compat', () => {
 
     for (const member of TRANSITION_MEMBERS)
       assert.equal(member in Transition.prototype, false, member);
+
+    // toString() is inherited from Object.prototype until compat adds its own.
+    for (const proto of TO_STRING_PROTOTYPES)
+      assert.equal(
+        Object.hasOwn(proto, 'toString'),
+        false,
+        proto.constructor.name,
+      );
 
     // The root Rejection#toString() prints core's format in development, detail included.
     assert.match(String(Rejection.invalid('x')), /message: .+, detail: x\)$/);
@@ -46,5 +61,8 @@ describe('./compat', () => {
       assert.ok(Object.hasOwn(Transition.prototype, member), member);
 
     assert.deepEqual(Object.keys(Transition.prototype), []);
+
+    for (const proto of TO_STRING_PROTOTYPES)
+      assert.ok(Object.hasOwn(proto, 'toString'), proto.constructor.name);
   });
 });
