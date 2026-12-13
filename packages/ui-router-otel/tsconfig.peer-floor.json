@@ -1,6 +1,7 @@
 {
-  // Typechecks src against the published floors of the @uirouter/core and
-  // @opentelemetry/api peer ranges (the <peer>-floor aliases). Never emits.
+  // Typechecks src against the published floor of the @opentelemetry/api
+  // peer range, and the core-neutral types test against the floor of the
+  // @uirouter/core peer range (the <peer>-floor aliases). Never emits.
   "extends": "./tsconfig.src.json",
   "compilerOptions": {
     "noEmit": true,
@@ -10,5 +11,6 @@
       ],
       "@uirouter/core": ["./node_modules/@uirouter/core-floor/lib/index.d.ts"]
     }
-  }
+  },
+  "files": ["src/specs/router-types.types.ts"]
 }

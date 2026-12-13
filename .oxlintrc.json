@@ -826,7 +826,8 @@
         "packages/shared/router-events/src/*.ts",
         "packages/shared/router-types/src/*.ts",
         "packages/shared/transition-status/src/*.ts",
-        "packages/ui-router-devtools/src/**/*.ts"
+        "packages/ui-router-devtools/src/**/*.ts",
+        "packages/ui-router-otel/src/**/*.ts"
       ],
       "excludeFiles": ["**/specs/**"],
       "rules": {

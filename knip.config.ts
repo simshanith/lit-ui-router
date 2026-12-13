@@ -123,10 +123,6 @@ const workspaces = {
     // the inlined @repo/router-events/observable-router declarations import it
     ignoreDependencies: ['@repo/router-types'],
   },
-  'packages/ui-router-otel': {
-    // the inlined @repo/router-events declarations import it
-    ignoreDependencies: ['@repo/router-types'],
-  },
   'packages/shared/transition-status': { entry: ['src/specs/*.test-d.ts'] },
   'packages/eslint-plugin-lit-ui-router': {
     // oxlint fixture inputs, never imported
