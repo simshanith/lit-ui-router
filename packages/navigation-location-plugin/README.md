@@ -177,7 +177,7 @@ A `navigate` listener of the app's own is correct for a navigation the router do
 
 ## Rolling Back Rejected URL Changes
 
-When a guard rejects a transition that came from a same-document URL change (a back or forward, a hash change, or a link or `navigation.navigate()` that `navigationLocationPlugin` intercepts), the browser has already moved to the new entry. `@uirouter/core` puts the last good URL back by **replacing** that entry, so a rejected back turns history `[A, B]` into `[B, B]`. The `ui-router-navigation-location-plugin/rollback` entry traverses back to the last good entry instead, and history stays `[A, B]`:
+When a guard rejects a transition that came from a same-document URL change (a back or forward, a hash change, a `urlService.url()` push, or a link or `navigation.navigate()` that your own `navigate` listener intercepts), the browser has already moved to the new entry. `@uirouter/core` puts the last good URL back by **replacing** that entry, so a rejected back turns history `[A, B]` into `[B, B]`. The `ui-router-navigation-location-plugin/rollback` entry traverses back to the last good entry instead, and history stays `[A, B]`:
 
 ```ts check
 import { UIRouter, servicesPlugin } from '@uirouter/core';
@@ -195,9 +195,10 @@ router.plugin(locationRollbackPlugin);
 - It detects the location service by its plugin name, so a push-state service you install yourself or through a subclass resolves `'none'`. Pass `{ strategy: 'navigation' }` to skip detection: `router.plugin(locationRollbackPlugin, { strategy: 'navigation' })`.
 - Only an aborted transition rolls back, including a URL change redirected into a rejection. An ignored one keeps core's replace, which canonicalizes an equivalent URL.
 - A rejected push still leaves the rejected URL as a forward entry.
-- It registers as `'locationRollback'`, so `router.getPlugin('locationRollback')` returns it. Installing it again while it's live returns the installed plugin and ignores the new options.
+- It registers as `'locationRollback'`, so `router.getPlugin('locationRollback')` returns it. Installing it again while a `'navigation'` install is live returns that plugin and ignores the new options; a `'none'` install, such as one made before the location plugin, is replaced.
 - Core's `pushStateLocationPlugin` doesn't sync `navigation.navigate()`, so under it a rejected `navigate()` is never rolled back.
 - A newer navigation that overtakes a rollback traversal wins. When the traversal still lands, the plugin traverses back to the entry that navigation left you on, so a replace to C during the rollback ends `[A, C]`.
+- Firefox never lands or settles a rollback traversal that a newer navigation overtakes ([#2741](https://github.com/simshanith/lit-ui-router/issues/2741)). Half a second after the overtake, the plugin treats it as dropped: if no newer navigation took over, core's replace puts the last good URL back, and rollbacks to that entry use core's replace until a history traversal lands there. Firefox hands the dropped traversal's `info` to the next traversal to that entry, so in Firefox a back or forward there within that half second is taken for the late landing and bounced to the entry the newer navigation left you on.
 - A rollback traversal the browser refuses for any reason other than a newer navigation goes to `router.stateService.defaultErrorHandler()`, and core's replace puts the last good URL back.
 - The rollback traversal's navigate `info` is the plugin's own, not a [`UIRouterNavigateInfo`](#uirouternavigateinfo), so under [`interceptTraverse`](#back-and-forward) your function runs for it, and its `handler` receives `undefined`: the landing starts no transition.
 - It wraps `router.urlRouter.update` (deprecated) and `router.urlService.sync`. An optional `rollback()` hook on core's `LocationServices` would replace both.
