@@ -2,6 +2,25 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.15.0 (2026-12-13)
+
+<!-- notes-through: 5fea3244cf57ef186aea95bb2801e162f2549a2c -->
+
+### Features
+
+* **ui-router-runtime:** extract the headless runtime into its own package ([#2690](https://github.com/simshanith/lit-ui-router/issues/2690)) ([4907862](https://github.com/simshanith/lit-ui-router/commit/4907862a6e045b2027f3032eb974a73dd4e1ac50)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) [#2697](https://github.com/simshanith/lit-ui-router/issues/2697)
+* **ui-router-server:** move url-matcher, url-parts and state-url to `@repo/router-url` ([#2689](https://github.com/simshanith/lit-ui-router/issues/2689)) ([4590f10](https://github.com/simshanith/lit-ui-router/commit/4590f10152e592946854e264130041ef23f8131a)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+
+<details>
+<summary>Also touched this package (2)</summary>
+
+* **ui-router-runtime:** split format-only url matcher from matching and sorting ([#2703](https://github.com/simshanith/lit-ui-router/pull/2703))
+* **ui-router-runtime:** compile state urls lazily when a url plugin installs ([#2702](https://github.com/simshanith/lit-ui-router/pull/2702))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.15.0/) · [Diff from 0.14.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.14.0...0.15.0/)
+
 ## 0.14.0 (2026-12-10)
 
 <!-- notes-through: 8ee558d07da6fcc03af6088e81617969f396c726 -->
