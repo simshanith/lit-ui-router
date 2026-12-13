@@ -8,6 +8,8 @@ import {
 } from '@uirouter/core';
 import type { Param as CoreParam } from '@uirouter/core';
 
+// Core's Param.toString() lives on compat.
+import '../src/compat.ts';
 import { Queue } from '../src/globals.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { deepEquals, Param, parametersOf } from '../src/params.ts';
@@ -101,6 +103,7 @@ type SharedParam = Pick<
   | 'validates'
   | 'isDefaultValue'
   | 'isSearch'
+  | 'squash'
   | 'toString'
 > & { readonly type: { readonly name: string } };
 
@@ -112,6 +115,7 @@ const describeParam = (param: SharedParam, location: number) => ({
   dynamic: param.dynamic,
   inherit: param.inherit,
   isSearch: param.isSearch(),
+  squash: param.squash,
   string: param.toString(),
   values: INPUTS.map((input) => {
     try {

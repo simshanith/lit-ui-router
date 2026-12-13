@@ -170,6 +170,8 @@ export class Param {
   readonly dynamic: boolean;
   /** Whether a relative transition inherits the current value. */
   readonly inherit: boolean;
+  /** The url squash policy: false, true, or the placeholder string. */
+  readonly squash: boolean | string;
   readonly #compiled: CompiledParam;
 
   constructor(
@@ -183,6 +185,7 @@ export class Param {
     this.type = compiled.type;
     this.location = location;
     this.isOptional = compiled.isOptional;
+    this.squash = compiled.squash;
 
     // The declaration's own key, even undefined, replaces the owner's default.
     const dynamic = Object.hasOwn(declaration, 'dynamic')
@@ -253,16 +256,6 @@ export class Param {
   /** Whether the param lives in the url search. */
   isSearch(): boolean {
     return this.location === 'search';
-  }
-
-  /** Core's debug string for the param. */
-  toString(): string {
-    // Core wraps a search param's type in an array type, which has no toString of its own.
-    const type = this.isSearch()
-      ? '[object Object]'
-      : `{ParamType:${this.type.name}}`;
-
-    return `{Param:${this.id} ${type} squash: '${String(this.#compiled.squash)}' optional: ${String(this.isOptional)}}`;
   }
 }
 

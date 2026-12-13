@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+// Core's debug strings for TargetState and Transition live on compat.
+import '../src/compat.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Rejection, stringify } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';

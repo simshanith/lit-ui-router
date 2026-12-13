@@ -27,6 +27,7 @@ const BUILDS = [
     duplicate: 'UIR3 a',
     unknown: 'UIR23 nowhere',
     rejection: 'INVALID',
+    printed: /^Transition Rejection\(\$id: \d+ type: 4, message: INVALID\)$/,
   },
   {
     build: 'development',
@@ -37,6 +38,8 @@ const BUILDS = [
     duplicate: "State 'a' is already defined",
     unknown: "No such state 'nowhere'",
     rejection: 'This transition is invalid',
+    printed:
+      /^Transition Rejection\(\$id: \d+ type: 4, message: This transition is invalid, detail: No such state 'nowhere'\)$/,
   },
 ] as const;
 
@@ -48,6 +51,7 @@ for (const {
   duplicate,
   unknown,
   rejection,
+  printed,
 } of BUILDS) {
   describe(`error messages (${build} build)`, () => {
     it('throws for a duplicate state', () => {
@@ -78,6 +82,20 @@ for (const {
         message: rejection,
         detail: unknown,
       });
+    });
+
+    it('prints a rejection', async () => {
+      const router = new runtime.UIRouter();
+      router.stateService.defaultErrorHandler(() => undefined);
+
+      await assert.rejects(
+        router.stateService.transitionTo('nowhere'),
+        (error) => {
+          assert.match(String(error), printed);
+
+          return true;
+        },
+      );
     });
   });
 }

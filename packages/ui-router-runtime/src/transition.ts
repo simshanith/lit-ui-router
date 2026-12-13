@@ -326,22 +326,4 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
     return this.success === false ? this.#error : undefined;
   }
-
-  toString(): string {
-    const withoutEmptyHash = (params: RawParams) => {
-      if (params['#'] != null) return params;
-      const { '#': _hash, ...rest } = params;
-
-      return rest;
-    };
-
-    const fromParams = stringify(
-      withoutEmptyHash(paramValues(this.#treeChanges.from)),
-    );
-
-    const toParams = stringify(withoutEmptyHash(this.params()));
-    const toValid = this.valid() ? '' : '(X) ';
-
-    return `Transition#${this.$id}( '${this.$from().name}'${fromParams} -> ${toValid}'${this.$to().name}'${toParams} )`;
-  }
 }

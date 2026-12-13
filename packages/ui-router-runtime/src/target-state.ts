@@ -7,7 +7,6 @@
  */
 
 import { isString } from './params.ts';
-import { stringify } from './rejection.ts';
 import { StateObject } from './state-tree.ts';
 import type {
   StateDeclaration,
@@ -168,11 +167,6 @@ export class TargetState {
     }
 
     return `No such state '${this.name()}'`;
-  }
-
-  /** Compact debug string for the target. */
-  toString(): string {
-    return `'${this.name()}'${stringify(this.#params)}`;
   }
 
   /** A copy targeting another state, with the same params and options. */

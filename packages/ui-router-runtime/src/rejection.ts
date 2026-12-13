@@ -60,6 +60,26 @@ export const stringify = (value: unknown): string => {
   }
 };
 
+/** Core's `Rejection.toString()`. */
+export const rejectionString = ({
+  $id,
+  type,
+  message,
+  detail,
+}: Rejection): string => {
+  // SAFETY: a truthy primitive or object; call its own toString when it defines one.
+  const own = detail as { toString?: () => string } | undefined;
+
+  const described =
+    own &&
+    isFunction(own.toString) &&
+    own.toString !== Object.prototype.toString
+      ? own.toString()
+      : stringify(detail);
+
+  return `Transition Rejection($id: ${$id} type: ${type}, message: ${String(message)}, detail: ${described})`;
+};
+
 let nextId = 0;
 
 /** Why a transition failed: core's `Rejection`. */
@@ -149,20 +169,13 @@ export class Rejection {
     return detail instanceof Rejection ? detail : Rejection.errored(detail);
   }
 
-  /** Compact debug string for the rejection. */
+  /** Core's debug string in development; the id, type and message in production, where `ui-router-runtime/compat` puts core's back. */
   toString(): string {
-    const { $id, type, message, detail } = this;
-    // SAFETY: a truthy primitive or object; call its own toString when it defines one.
-    const own = detail as { toString?: () => string } | undefined;
+    const { $id, type, message } = this;
 
-    const described =
-      own &&
-      isFunction(own.toString) &&
-      own.toString !== Object.prototype.toString
-        ? own.toString()
-        : stringify(detail);
-
-    return `Transition Rejection($id: ${$id} type: ${type}, message: ${String(message)}, detail: ${described})`;
+    return DEV
+      ? rejectionString(this)
+      : `Transition Rejection($id: ${$id} type: ${type}, message: ${String(message)})`;
   }
 
   /** A rejected promise of this rejection, already handled so it never reports unhandled. */
