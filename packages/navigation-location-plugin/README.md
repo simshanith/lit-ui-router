@@ -192,6 +192,7 @@ router.plugin(locationRollbackPlugin);
 ```
 
 - It requires the Navigation API, and tracks its entry keys under this plugin and under core's `pushStateLocationPlugin`; `history.state` is left alone. Without the Navigation API, or under any other location service such as `memoryLocationPlugin`, it is a no-op and core's replace stands. The returned plugin's `strategy` reads `'navigation'` or `'none'`, so an app can check which it got.
+- It detects the location service by its plugin name, so a push-state service you install yourself or through a subclass resolves `'none'`. Pass `{ strategy: 'navigation' }` to skip detection: `router.plugin(locationRollbackPlugin, { strategy: 'navigation' })`.
 - Only an aborted transition rolls back, including a URL change redirected into a rejection. An ignored one keeps core's replace, which canonicalizes an equivalent URL.
 - A rejected push still leaves the rejected URL as a forward entry.
 - A replace that overtakes a rollback traversal can land on the restored entry once the traversal completes, so history ends `[C, C]` instead of `[A, C]`.

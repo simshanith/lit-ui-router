@@ -22,7 +22,7 @@ const REJECT_TYPE_ABORTED = 3 as RejectType.ABORTED;
  * - `'navigation'`: Navigation API entry keys, under
  *   `navigationLocationPlugin` or core's `pushStateLocationPlugin`.
  * - `'none'`: nothing; core's rollback stands. Resolved without the
- *   Navigation API, or under any other location service.
+ *   Navigation API, or under any other location plugin.
  */
 export type RollbackStrategy = 'navigation' | 'none';
 
@@ -34,7 +34,12 @@ export interface LocationRollbackPlugin extends UIRouterPlugin {
 
 /** Options for {@link locationRollbackPlugin}. */
 export interface LocationRollbackOptions {
-  /** Force a strategy instead of detecting it from the router's location service. */
+  /**
+   * Force a strategy instead of detecting it from the router's location
+   * plugin, such as `'navigation'` for a push-state service you install
+   * yourself or through a subclass. `'navigation'` still resolves `'none'`
+   * without the Navigation API.
+   */
   strategy?: RollbackStrategy;
 }
 
@@ -198,7 +203,9 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
  * under `navigationLocationPlugin` and core's `pushStateLocationPlugin`, and
  * leaves `history.state` alone. Without the Navigation API, or under any other
  * location service, it is a no-op and the returned plugin's `strategy` is
- * `'none'`.
+ * `'none'`. Detection reads the location plugin by name, so when you install a
+ * push-state service yourself or through a subclass, pass
+ * `{ strategy: 'navigation' }` to skip it.
  *
  * It wraps the deprecated `router.urlRouter.update` and
  * `router.urlService.sync`.

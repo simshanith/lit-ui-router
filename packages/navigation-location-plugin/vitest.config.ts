@@ -23,6 +23,7 @@ const browserOnlySpecs = [
   'src/specs/intercept-traverse.spec.ts',
   'src/specs/url-shape.spec.ts',
   'src/specs/rollback-app-state.spec.ts',
+  'src/specs/rollback-hand-installed.spec.ts',
   'src/specs/rollback-navigation.spec.ts',
   'src/specs/rollback-none.spec.ts',
   'src/specs/rollback-push-state.spec.ts',

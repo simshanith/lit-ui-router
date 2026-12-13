@@ -9,7 +9,11 @@ import {
 } from '@uirouter/core';
 
 import { navigationLocationPlugin } from '../index.js';
-import { locationRollbackPlugin, type RollbackStrategy } from '../rollback.js';
+import {
+  type LocationRollbackOptions,
+  locationRollbackPlugin,
+  type RollbackStrategy,
+} from '../rollback.js';
 
 /**
  * Helpers for the rollback specs. Not a spec file: `src/specs/**\/*.spec.ts`
@@ -20,8 +24,10 @@ export interface Variant {
   name: string;
   /** The location plugin the router installs before the rollback plugin. */
   location: (router: UIRouter) => object;
-  /** The strategy the rollback plugin should detect. */
+  /** The strategy the rollback plugin should resolve. */
   strategy: RollbackStrategy;
+  /** Options passed to the rollback plugin. */
+  rollback?: LocationRollbackOptions;
   /** Whether the location service syncs on a foreign `navigation.navigate()`. */
   syncsNavigate: boolean;
 }
@@ -112,7 +118,7 @@ export async function createProbe(variant: Variant): Promise<Probe> {
   const router = new UIRouter();
   router.plugin(servicesPlugin);
   variant.location(router);
-  router.plugin(locationRollbackPlugin);
+  router.plugin(locationRollbackPlugin, variant.rollback);
   router.urlService.config.baseHref = () => '/';
   router.stateService.defaultErrorHandler(() => undefined);
 
