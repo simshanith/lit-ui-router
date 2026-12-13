@@ -2,6 +2,21 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/).
 
+## 1.3.0 (2026-12-13)
+
+<!-- notes-through: 88edc2064b4a331b08665ec70f54b19fd7d6ffb2 -->
+
+### Features
+
+* **navigation-location-plugin:** implement LocationServices without core's BaseLocationServices ([#2686](https://github.com/simshanith/lit-ui-router/issues/2686)) ([92303b8](https://github.com/simshanith/lit-ui-router/commit/92303b8b0c67a99e6f2d99f701c7f284fca14a15)), references [#2667](https://github.com/simshanith/lit-ui-router/issues/2667)
+
+### Bug Fixes
+
+* carry `@uirouter/core`'s notice for the code the runtime and the navigation plugin derive from it ([#2722](https://github.com/simshanith/lit-ui-router/issues/2722)) ([92d9cf6](https://github.com/simshanith/lit-ui-router/commit/92d9cf66741f6f6792b834469219836753043a52)), references [#2686](https://github.com/simshanith/lit-ui-router/issues/2686)
+* **navigation-location-plugin:** walk redirectedFrom() instead of originalTransition() ([#2731](https://github.com/simshanith/lit-ui-router/issues/2731)) ([257dcbc](https://github.com/simshanith/lit-ui-router/commit/257dcbc1b0de26595d47e05d7a05d189b24abbfc))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.3.0/) · [Diff from 1.2.5](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.2.5...1.3.0/)
+
 ## 1.2.5 (2026-12-10)
 
 <!-- notes-through: 81c60b009500c74579bd18533bcbdb0201cf4843 -->
