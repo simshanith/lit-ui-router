@@ -194,4 +194,11 @@ describe('short codes (production DEV)', () => {
     });
     assert.equal(Rejection.superseded().message, 'SUPERSEDED');
   });
+
+  it('prints a rejection without its detail', () => {
+    assert.match(
+      String(Rejection.invalid('x')),
+      /^Transition Rejection\(\$id: \d+ type: 4, message: INVALID\)$/,
+    );
+  });
 });
