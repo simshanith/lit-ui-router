@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.15.0 (2026-12-13)
+
+<!-- notes-through: 7f3c1f27cfa89fd82fe3899829f289fd0bd5f404 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.14.0 to ^0.15.0.
+
+### Features
+
+* **lit-ui-router-ssr:** narrow the ui-router-server peer to ^0.15.0 ([#2717](https://github.com/simshanith/lit-ui-router/issues/2717)) ([7f3c1f2](https://github.com/simshanith/lit-ui-router/commit/7f3c1f27cfa89fd82fe3899829f289fd0bd5f404))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.15.0/) · [Diff from 0.14.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.14.0...0.15.0/)
+
 ## 0.14.0 (2026-12-10)
 
 <!-- notes-through: 8153aca391692b3aa296fd8d3ad7299e6a36f381 -->
