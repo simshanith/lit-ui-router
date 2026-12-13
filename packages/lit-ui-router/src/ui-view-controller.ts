@@ -451,16 +451,20 @@ export class UiViewController implements ReactiveController {
       return;
     }
 
-    if (!registration || !(config instanceof LitViewConfig)) {
+    const applied = this.appliedConfig === config;
+
+    if (
+      !registration ||
+      !(config instanceof LitViewConfig) ||
+      (applied && registration.config === config)
+    ) {
       return;
     }
 
-    if (this.appliedConfig === config) {
-      // A new registration after a re-attach: the kept element missed the transitions that ran while detached.
-      if (registration.config !== config) {
-        registration.config = config;
-        replayMissedParams(this.router, registration, this);
-      }
+    // A new registration after a re-attach: the kept element missed the transitions that ran while detached.
+    if (applied) {
+      registration.config = config;
+      replayMissedParams(this.router, registration, this);
 
       return;
     }

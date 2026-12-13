@@ -180,10 +180,9 @@ export const markParamsSeen = (
   // Core's globals hook runs ahead of view activation, so the tail is the transition the element is built in.
   const built = router?.globals.successfulTransitions.peekTail();
 
+  // A config reaches a view only once a transition has succeeded.
   if (built) {
     paramsSeenBy.set(target, built);
-  } else {
-    paramsSeenBy.delete(target);
   }
 };
 
