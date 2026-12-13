@@ -142,7 +142,7 @@ export class TransitionHook implements HookInvocation {
 }
 
 /** Runs the hooks one after another, each after the previous one's promise settles. */
-export const chainHooks = (
+const chainHooks = (
   hooks: readonly TransitionHook[],
   waitFor: PromiseLike<unknown>,
 ): Promise<unknown> =>

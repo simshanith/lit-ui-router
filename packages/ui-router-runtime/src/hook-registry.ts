@@ -74,7 +74,10 @@ const PATH_NAMES: readonly PathTypeName[] = [
 /** The tree-change paths a criteria object names, `to` and `from` transition-scoped: core's `_criteriaPaths`. */
 // SAFETY: one entry per PathTypeName.
 const PATH_TYPES = Object.fromEntries(
-  PATH_NAMES.map((name, index) => [name, { name, scope: index > 1 ? 1 : 0 }]),
+  PATH_NAMES.map((name, index) => [
+    name,
+    { name, scope: index > 1 ? STATE : 0 },
+  ]),
 ) as Readonly<Record<PathTypeName, PathType>>;
 
 export type HookEventName =
