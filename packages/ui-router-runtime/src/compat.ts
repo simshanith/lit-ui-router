@@ -25,8 +25,8 @@ import {
 } from './rejection.ts';
 import { memoryLocationPlugin as memoryLocation } from './memory-location.ts';
 import type { MemoryLocationOptions } from './memory-location.ts';
-import { StateService, UIRouter } from './router.ts';
-import type { PluginFactory, UIRouterPlugin } from './router.ts';
+import { StateService } from './router.ts';
+import type { UIRouter } from './router.ts';
 import { urlRulesPlugin } from './rules.ts';
 import type { LocationPlugin } from './url-service.ts';
 import { StateObject } from './state-tree.ts';
@@ -270,31 +270,6 @@ Object.defineProperty(StateService.prototype, 'onInvalid', {
   },
   set(this: StateService, value: StateService['onInvalid']) {
     ownOnInvalid(this, value);
-  },
-});
-
-const { plugin } = UIRouter.prototype;
-
-// Core builds url rules into every router, so installing urlRulesPlugin again returns the installed one.
-patch(UIRouter.prototype, {
-  plugin<T extends UIRouterPlugin, O>(
-    this: UIRouter,
-    factory: PluginFactory<T, O>,
-    options?: O,
-  ): T {
-    // SAFETY: the plugin under urlRulesPlugin's name is the one it returned.
-    const installed = Object.is(factory, urlRulesPlugin)
-      ? (this.getPlugin('runtime.urlRules') as T | undefined)
-      : undefined;
-
-    return (
-      installed ??
-      plugin.call<UIRouter, [PluginFactory<T, O>, O?], T>(
-        this,
-        factory,
-        options,
-      )
-    );
   },
 });
 

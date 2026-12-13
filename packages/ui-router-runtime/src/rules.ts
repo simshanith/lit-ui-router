@@ -431,6 +431,8 @@ export class UrlRules {
 export interface UrlRulesPlugin extends UIRouterPlugin {
   /** The router's url rules. */
   rules: UrlRules;
+  /** @internal Set by dispose(): installing again builds fresh rules. */
+  _disposed?: true;
 }
 
 // Core's UrlRouter.href: the matcher's url, shaped by the location config.
@@ -570,6 +572,13 @@ const attachUrlHooks = (router: UIRouter, urlService: UrlService): void => {
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
+  // SAFETY: only this function installs under this name.
+  const installed = router.getPlugin('runtime.urlRules') as
+    | UrlRulesPlugin
+    | undefined;
+
+  if (installed && !installed._disposed) return installed;
+
   installUrlCompilation(router);
   const urlService = installUrlService(router);
   attachUrlHooks(router, urlService);
@@ -607,6 +616,7 @@ export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
       unsubscribe();
       stateRules.clear();
       rules.dispose();
+      this._disposed = true;
     },
   };
 }

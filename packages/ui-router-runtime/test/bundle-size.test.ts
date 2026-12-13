@@ -52,6 +52,18 @@ const URL_RULES = [
   'url-matcher.js',
 ];
 
+// Compat imports every plugin's module, but not the location-memory entry; minifying drops what its exports don't reach.
+const COMPAT = [
+  ...new Set([
+    ...HEADLESS,
+    ...MEMORY_LOCATION.filter((name) => name !== 'location-memory.js'),
+    ...URL_RULES,
+    'on-invalid.js',
+    'invalid-target.js',
+    'compat.js',
+  ]),
+];
+
 interface Combination {
   readonly label: string;
   /** Each import as its name and the dist entry it comes from. */
@@ -106,7 +118,24 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 37.5, gzip: 14 },
+    // Raised 0.25 KiB for the guard that makes a second install return the installed plugin.
+    ceiling: { min: 37.75, gzip: 14 },
+  },
+  {
+    label: 'compat',
+    imports: [['UIRouter', 'compat']],
+    modules: COMPAT,
+    // Url rules enter a compat bundle only through its memoryLocationPlugin.
+    ceiling: { min: 26.25, gzip: 9.5 },
+  },
+  {
+    label: 'compat + memory location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['memoryLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 41.25, gzip: 15.25 },
   },
   {
     label: 'url-matcher',

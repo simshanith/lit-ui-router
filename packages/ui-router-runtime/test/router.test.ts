@@ -269,6 +269,29 @@ describe('runtime router', () => {
     );
   });
 
+  it('returns the installed url rules on a second install, and builds fresh ones after a dispose', () => {
+    const router = new UIRouter();
+    const first = router.plugin(urlRulesPlugin);
+    router.stateRegistry.register({ name: 'a', url: '/a' });
+
+    assert.equal(router.plugin(urlRulesPlugin), first);
+    assert.equal(router.urlService?.rules, first.rules);
+
+    router.dispose(first);
+    assert.equal(router.urlService?.match({ path: '/a' }), undefined);
+
+    const second = router.plugin(urlRulesPlugin);
+    assert.notEqual(second, first);
+    assert.equal(router.getPlugin('runtime.urlRules'), second);
+    assert.equal(router.urlService?.rules, second.rules);
+    assert.equal(router.urlService?.match({ path: '/a' })?.rule.type, 'STATE');
+
+    // Disposing the dead instance again leaves the fresh rules in place.
+    router.dispose(first);
+    assert.equal(router.urlService?.rules, second.rules);
+    router.dispose();
+  });
+
   it('keeps disposing past a disposable that throws, and retries it next time', () => {
     const router = new UIRouter();
     const calls: string[] = [];
