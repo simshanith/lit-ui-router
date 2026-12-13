@@ -8,6 +8,10 @@ import {
   UIRouter,
 } from '@uirouter/core';
 
+// Core's isString, kept local so the snapshot takes no value import of core for it (#2667).
+const isString = (value: StateOrName): value is string =>
+  typeof value === 'string';
+
 /**
  * The router's current state as one immutable value, for a reactive cell to hold.
  *
@@ -52,8 +56,7 @@ export function snapshotRoute(
     includes(stateOrName, values) {
       let target = stateOrName;
 
-      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- StateOrName's own union: a name or a declaration
-      if (typeof stateOrName === 'string' && Glob.is(stateOrName)) {
+      if (isString(stateOrName) && Glob.is(stateOrName)) {
         if (!Glob.fromString(stateOrName).matches($current.name)) return false;
         target = $current.name;
       }
