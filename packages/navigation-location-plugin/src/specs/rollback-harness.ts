@@ -58,7 +58,7 @@ export interface Traversal {
   key: string;
   /** URL of the entry it heads for, when that entry existed at the call. */
   url: string | undefined;
-  /** It settled, or, in Firefox, which drops a traversal overtaken by a same-task push, a push to another entry committed after it. */
+  /** It settled, or, in Firefox, which drops a traversal overtaken by a push before its navigate event, a push to another entry committed after it. */
   done: boolean;
 }
 

@@ -394,6 +394,10 @@ router.plugin(locationRollbackPlugin);
   a rejection. An ignored one keeps core's replace, which canonicalizes an
   equivalent URL.
 - A rejected push still leaves the rejected URL as a forward entry.
+- A rejected move between two entries with the same URL (such as from a URL-less
+  child state, or after a `location: false` transition) is not rolled back; the
+  router state and URL stay right, and only the history position stays on the
+  new entry.
 - It registers as `'locationRollback'`, so
   `router.getPlugin('locationRollback')` returns it. Installing it again while
   a `'navigation'` install is live returns that plugin and ignores the new
@@ -404,8 +408,8 @@ router.plugin(locationRollbackPlugin);
 - A newer navigation that overtakes a rollback traversal wins. When the
   traversal still lands, the plugin traverses back to the entry that navigation
   left you on, so a replace to C during the rollback ends `[A, C]`.
-- Firefox never lands or settles a rollback traversal that a push started in the
-  same task as the rollback overtakes
+- Firefox never lands or settles a rollback traversal overtaken by a push before
+  its `navigate` event fires
   ([#2741](https://github.com/simshanith/lit-ui-router/issues/2741)). Half a
   second after the overtake, the plugin treats it as dropped: if no newer
   navigation took over, core's replace puts the last good URL back, and

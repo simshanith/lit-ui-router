@@ -13,7 +13,7 @@ const NAVIGATION_PLUGIN_NAME = 'vanilla.navigationLocation';
 // Core's pushStateLocationPlugin name.
 const PUSH_STATE_PLUGIN_NAME = 'vanilla.pushStateLocation';
 
-// How long a rollback traversal overtaken by a same-task push may stay unsettled before treating it as dropped by Firefox (#2741).
+// How long a rollback traversal overtaken by a push before its navigate event may stay unsettled before treating it as dropped by Firefox (#2741).
 const WATCHDOG_MS = 500;
 
 // SAFETY: core's RejectType.ABORTED is 3; swap for the shared RejectType mirror (#2684) and rejection helper (#2695) once they land.
@@ -80,9 +80,9 @@ interface Attempt {
   key: string;
   // A newer navigation synced before the traversal landed.
   overtaken: boolean;
-  // Armed when a same-task push overtakes the traversal; firing means Firefox dropped it.
+  // Armed when a push arrives before the traversal's navigate event; firing means Firefox dropped it.
   watchdog?: ReturnType<typeof setTimeout>;
-  // True until the next task; Firefox drops an overtaken traversal only on a same-task push.
+  // True until this attempt's own navigate event fires; Firefox drops an overtaken traversal when pushed before then.
   fresh: boolean;
 }
 
@@ -120,9 +120,14 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
     // SAFETY: membership is by identity, and a non-object is never a member.
     const attempt = event.info as Attempt;
 
-    landing = attempts.has(attempt)
-      ? { attempt, from: currentKey() }
-      : undefined;
+    if (attempts.has(attempt)) {
+      attempt.fresh = false;
+      landing = { attempt, from: currentKey() };
+
+      return;
+    }
+
+    landing = undefined;
 
     if (event.navigationType !== 'push') return;
 
@@ -207,7 +212,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
       router.stateService.defaultErrorHandler()(error);
     };
 
-  // Firefox drops a traversal a same-task push overtakes, then hands its info to the next history traversal to that entry.
+  // Firefox drops a traversal a push before its navigate event overtakes, then hands its info to the next history traversal to that entry.
   const expire = (attempt: Attempt): void => {
     retire(attempt);
     attempts.delete(attempt);
@@ -243,10 +248,11 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   };
 
   const rollBack = (key: string): boolean => {
-    const reused = inFlight.get(key);
-    const attempt: Attempt = reused ?? { key, overtaken: false, fresh: true };
-
-    if (!reused) setTimeout(() => void (attempt.fresh = false), 0);
+    const attempt: Attempt = inFlight.get(key) ?? {
+      key,
+      overtaken: false,
+      fresh: true,
+    };
 
     attempt.overtaken = false;
     inFlight.set(key, attempt);
@@ -368,8 +374,8 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
  * `router.stateService.defaultErrorHandler()` and core's replace puts the last
  * good URL back.
  *
- * Firefox never lands or settles a rollback traversal that a push started in
- * the same task as the rollback overtakes. Half a second after the overtake,
+ * Firefox never lands or settles a rollback traversal overtaken by a push
+ * before its `navigate` event fires. Half a second after the overtake,
  * the plugin treats it as dropped: if no newer navigation took over, core's
  * replace puts the last good URL back, and rollbacks to that entry use core's
  * replace until a history traversal lands there. Firefox hands the dropped
