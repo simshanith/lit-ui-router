@@ -209,7 +209,8 @@ const describeState = (
   // TargetState.$state() is the public route to the built StateObject.
   const object = router.stateService.target(name).$state();
 
-  const params = (object?.parameters({ inherit: false }) ?? [])
+  // The own params, as core's parameters({ inherit: false }): a headless StateObject has no parameters().
+  const params = Object.values(object?.params ?? {})
     .filter((param) => param.id !== '#')
     .map((param) => ({
       id: param.id,
@@ -340,11 +341,41 @@ const invalidOf = (trans: Transition, error: Rejection): Rejection | null => {
 const invalidParamsOf = (trans: Transition): string[] => {
   const values = trans.params();
 
+  // The target's params with its ancestors', as core's $to().parameters(), read from the path both cores build.
   return trans
-    .$to()
-    .parameters()
+    .treeChanges('to')
+    .flatMap((node) => node.paramSchema)
     .filter((param) => !param.validates(values[param.id]))
     .map((param) => param.id);
+};
+
+/* oxlint-disable anti-slop/no-unknown-parameters -- param values are untyped in both cores */
+// Core's ParamType.equals, else its loose default: a headless param type may declare none.
+const paramChanged = (
+  type: { equals?(left: unknown, right: unknown): boolean },
+  left: unknown,
+  right: unknown,
+): boolean => !(type.equals ? type.equals(left, right) : left == right);
+/* oxlint-enable anti-slop/no-unknown-parameters */
+
+// Core's Transition.dynamic(), from the tree changes both cores build: no state enters or exits and a dynamic param changed.
+const dynamicOf = (trans: Transition): boolean => {
+  const { to, from, entering, exiting } = trans.treeChanges();
+
+  if (trans.options().reload || entering.length > 0 || exiting.length > 0)
+    return false;
+
+  return to.some((node, index) =>
+    node.paramSchema.some(
+      (param) =>
+        param.dynamic &&
+        paramChanged(
+          param.type,
+          node.paramValues[param.id],
+          from[index]?.paramValues[param.id],
+        ),
+    ),
+  );
 };
 
 type Settled = Omit<Draft<ResultEvent>, 'type' | 'id'>;
@@ -559,7 +590,7 @@ export const observe = (
           retained: names(changes.retained),
           redirectedFrom,
           options: optionsOf(trans),
-          dynamic: trans.dynamic(),
+          dynamic: dynamicOf(trans),
         });
         trans.promise.then(
           () => settle(trans, { outcome: 'success' }),
