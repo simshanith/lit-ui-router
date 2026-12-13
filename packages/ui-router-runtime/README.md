@@ -9,13 +9,14 @@ It is a 0.x package, so a minor release can break. A differential suite checks e
 
 ## Entries
 
-| Entry                                     | Exports                                                                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                 |
-| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                   |
-| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                         |
-| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher `ui-router-server/url-matcher` exports                                   |
-| `ui-router-runtime/compat` (experimental) | the root, memory location and url rules entries under core's names; a headless router only, until the views plugin lands |
+| Entry                                     | Exports                                                                                                                                                                            |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                           |
+| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                             |
+| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                   |
+| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                       |
+| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher `ui-router-server/url-matcher` exports                                                                                             |
+| `ui-router-runtime/compat` (experimental) | the root, memory location, url rules and on-invalid entries under core's names, with `onInvalid()` installed on every router; a headless router only, until the views plugin lands |
 
 ## Usage
 
@@ -32,6 +33,22 @@ router.stateRegistry.register({ name: 'home', url: '/home' });
 await router.stateService.go('home');
 ```
 
+## Unknown targets
+
+A target that names no registered state rejects INVALID straight away. Core first runs the `stateService.onInvalid()` callbacks, which may redirect it; install `onInvalidPlugin` to get them:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
+
+const router = new UIRouter();
+router.plugin(onInvalidPlugin);
+router.stateRegistry.register({ name: 'home' });
+router.stateService.onInvalid(() => router.stateService.target('home'));
+```
+
+`ui-router-runtime/compat` installs it on every router.
+
 ## Core members on compat
 
 The runtime's classes leave out some of `@uirouter/core`'s members to keep client bundles small. Importing `ui-router-runtime/compat` puts each back, with core's behaviour, on the same classes the root entry exports:
@@ -40,6 +57,7 @@ The runtime's classes leave out some of `@uirouter/core`'s members to keep clien
 | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `TargetState.isDef`                                                                                                       | `isTargetStateDef` from the root entry                                                                                                                                                                       |
 | `Rejection.isRejectionPromise`                                                                                            | `isRejectionPromise` from the root entry                                                                                                                                                                     |
+| `StateService#onInvalid()`                                                                                                | `onInvalidPlugin` from `ui-router-runtime/on-invalid`                                                                                                                                                        |
 | `StateObject#parameters()`                                                                                                | `stateParameters(state)` from the root entry                                                                                                                                                                 |
 | `StateObject#parameter()`                                                                                                 | `stateParameter(state, id)` from the root entry                                                                                                                                                              |
 | `Transition#entering()`, `exiting()`, `retained()`                                                                        | `treeChanges('entering')` and the other paths, as path nodes                                                                                                                                                 |

@@ -4,6 +4,7 @@
     "src/index.ts",
     "src/location-memory.ts",
     "src/url-rules.ts",
+    "src/on-invalid.ts",
     "src/url-matcher.ts",
     "src/compat.ts"
   ],

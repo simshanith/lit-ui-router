@@ -15,3 +15,9 @@ export const rejected: boolean = compat.Rejection.isRejectionPromise(
 );
 
 export const isDef: boolean = compat.TargetState.isDef({ state: 'home' });
+
+export const offInvalid: () => void = router.stateService.onInvalid(
+  (): undefined => undefined,
+);
+
+export type InvalidCallback = compat.OnInvalidCallback;

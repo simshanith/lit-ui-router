@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import { Param } from '../src/params.ts';
 import { isRejectionPromise, Rejection } from '../src/rejection.ts';
+import { StateService, UIRouter } from '../src/router.ts';
 import { StateObject } from '../src/state-tree.ts';
 import { isTargetStateDef, TargetState } from '../src/target-state.ts';
 import { Transition } from '../src/transition.ts';
@@ -64,5 +65,40 @@ describe('./compat', () => {
 
     for (const proto of TO_STRING_PROTOTYPES)
       assert.ok(Object.hasOwn(proto, 'toString'), proto.constructor.name);
+  });
+
+  it("binds onInvalid() to each state service, as core's is", async () => {
+    await import('../src/compat.ts');
+
+    const router = new UIRouter();
+    const { onInvalid } = router.stateService;
+    const seen: string[] = [];
+
+    onInvalid((to) => {
+      seen.push(to.name());
+    });
+    router.stateService.defaultErrorHandler(() => undefined);
+    await router.stateService.transitionTo('nowhere').catch(() => undefined);
+
+    assert.deepEqual(seen, ['nowhere']);
+    assert.ok(Object.hasOwn(router.stateService, 'onInvalid'));
+    assert.equal(Object.hasOwn(StateService.prototype, 'onInvalid'), true);
+  });
+
+  it('lets onInvalidPlugin install onInvalid() on a compat router', async () => {
+    await import('../src/compat.ts');
+    const { onInvalidPlugin } = await import('../src/on-invalid.ts');
+
+    const router = new UIRouter();
+    const seen: string[] = [];
+
+    router.plugin(onInvalidPlugin);
+    router.stateService.onInvalid((to) => {
+      seen.push(to.name());
+    });
+    router.stateService.defaultErrorHandler(() => undefined);
+    await router.stateService.transitionTo('nowhere').catch(() => undefined);
+
+    assert.deepEqual(seen, ['nowhere']);
   });
 });

@@ -11,6 +11,7 @@
  */
 
 import { Queue } from './globals.ts';
+import { handleInvalid, onInvalid } from './invalid-target.ts';
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
 import { paramValues } from './path.ts';
@@ -21,6 +22,7 @@ import {
   rejectionString,
   stringify,
 } from './rejection.ts';
+import { StateService } from './router.ts';
 import { StateObject } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
@@ -236,6 +238,35 @@ patch(Queue.prototype, {
   },
 });
 
+// Core's onInvalid(), on every router: what onInvalidPlugin installs on one.
+patch(StateService.prototype, { _handleInvalid: handleInvalid });
+
+const ownOnInvalid = (
+  service: StateService,
+  value: StateService['onInvalid'],
+) =>
+  Object.defineProperty(service, 'onInvalid', {
+    value,
+    writable: true,
+    configurable: true,
+  });
+
+// Core binds every StateService method, so the first read binds onInvalid to its service and keeps it.
+// The setter keeps assignment working, as onInvalidPlugin's does.
+Object.defineProperty(StateService.prototype, 'onInvalid', {
+  configurable: true,
+  get(this: StateService) {
+    const bound = onInvalid.bind(this);
+
+    ownOnInvalid(this, bound);
+
+    return bound;
+  },
+  set(this: StateService, value: StateService['onInvalid']) {
+    ownOnInvalid(this, value);
+  },
+});
+
 patch(StateObject.prototype, {
   parameters(this: StateObject, opts?: Parameters<typeof stateParameters>[1]) {
     return stateParameters(this, opts);
@@ -282,6 +313,10 @@ export type {
   LocationPlugin,
   MemoryLocationOptions,
 } from './location-memory.ts';
+
+export { onInvalidPlugin } from './on-invalid.ts';
+
+export type { OnInvalidCallback } from './on-invalid.ts';
 
 export { urlRulesPlugin } from './url-rules.ts';
 

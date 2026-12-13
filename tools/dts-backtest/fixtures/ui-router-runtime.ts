@@ -14,6 +14,10 @@ import {
   type CompiledMatcher,
   type UrlCompileConfig,
 } from 'ui-router-runtime/url-matcher';
+import {
+  onInvalidPlugin,
+  type OnInvalidCallback,
+} from 'ui-router-runtime/on-invalid';
 import { urlRulesPlugin, type UrlRules } from 'ui-router-runtime/url-rules';
 
 const router = new UIRouter();
@@ -23,6 +27,12 @@ const location: UIRouterPlugin = router.plugin(memoryLocationPlugin, {
 });
 
 const rules: UrlRules = router.plugin(urlRulesPlugin).rules;
+
+router.plugin(onInvalidPlugin);
+
+const toHome: OnInvalidCallback = () => router.stateService.target('home');
+
+export const offInvalid: () => void = router.stateService.onInvalid(toHome);
 
 const home: StateDeclaration = { name: 'home', url: '/home' };
 
