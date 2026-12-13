@@ -74,10 +74,7 @@ export class Rejection {
 
   constructor(type: number, message?: string, detail?: unknown) {
     // @repo/router-events' brand (#2667), set here because a class body or module statement keeps an unused class in esbuild.
-    const brand = Symbol.for('@uirouter/rejection');
-
-    if (!(brand in Rejection.prototype))
-      Object.defineProperty(Rejection.prototype, brand, { value: true });
+    Reflect.set(Rejection.prototype, Symbol.for('@uirouter/rejection'), true);
 
     // SAFETY: core takes any number and types the field as its enum.
     this.type = type as RejectType;
