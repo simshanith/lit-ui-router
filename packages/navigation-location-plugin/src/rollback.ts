@@ -13,6 +13,9 @@ const NAVIGATION_PLUGIN_NAME = 'vanilla.navigationLocation';
 // Core's pushStateLocationPlugin name.
 const PUSH_STATE_PLUGIN_NAME = 'vanilla.pushStateLocation';
 
+// How long an overtaken rollback traversal may stay unsettled: Chromium and WebKit settle one within a few ms, a busy test run's Firefox commits any traversal within 200 ms, and Firefox never settles an overtaken one (#2741).
+const WATCHDOG_MS = 500;
+
 // SAFETY: core's RejectType.ABORTED is 3; swap for the shared RejectType mirror (#2684) and rejection helper (#2695) once they land.
 const REJECT_TYPE_ABORTED = 3 as RejectType.ABORTED;
 
@@ -77,6 +80,8 @@ interface Attempt {
   key: string;
   // A newer navigation synced before the traversal landed.
   overtaken: boolean;
+  // Armed when a newer navigation overtakes the traversal; firing means the browser dropped it.
+  watchdog?: ReturnType<typeof setTimeout>;
 }
 
 const PLUGIN_NAME = 'locationRollback';
@@ -94,6 +99,8 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   const attempts = new WeakSet<Attempt>();
   // The browser reuses a queued traversal to the same entry and drops the newer call's info.
   const inFlight = new Map<string, Attempt>();
+  // Firefox returns a dropped traversal's promises for every traverseTo() to its entry, until a history traversal lands there.
+  const dead = new Set<string>();
   let committed = currentKey();
   let rejected: Transition | undefined;
   let disposed = false;
@@ -113,6 +120,12 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
     landing = attempts.has(attempt)
       ? { attempt, from: currentKey() }
       : undefined;
+
+    for (const other of inFlight.values()) {
+      if (other !== attempt) {
+        other.watchdog ??= setTimeout(() => expire(other), WATCHDOG_MS);
+      }
+    }
   };
 
   // Core's read, held while a rollback traversal is in flight: the URL then is the one it is leaving.
@@ -132,34 +145,64 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
     committed = currentKey();
   };
 
+  const retire = (attempt: Attempt): void => {
+    clearTimeout(attempt.watchdog);
+    attempt.watchdog = undefined;
+
+    if (inFlight.get(attempt.key) === attempt) inFlight.delete(attempt.key);
+  };
+
+  // A traversal that never lands leaves the rejected URL in place unless a newer navigation took over.
+  const answer = (attempt: Attempt): void => {
+    if (pending !== attempt) return;
+
+    pending = undefined;
+    originalUpdate.call(urlRouter);
+    read();
+  };
+
+  const settled = (attempt: Attempt): void => {
+    clearTimeout(attempt.watchdog);
+    attempt.watchdog = undefined;
+    dead.delete(attempt.key);
+  };
+
   const fail =
     (attempt: Attempt) =>
     // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason is untyped
     (error: unknown): void => {
-      if (disposed) return;
+      settled(attempt);
 
-      const unanswered = pending === attempt;
-
-      if (unanswered) pending = undefined;
+      if (disposed || !attempts.has(attempt)) return;
 
       if (landing?.attempt === attempt) landing = undefined;
 
-      if (inFlight.get(attempt.key) === attempt) inFlight.delete(attempt.key);
+      retire(attempt);
 
-      if (isAbortError(error)) return;
+      if (isAbortError(error)) {
+        if (pending === attempt) pending = undefined;
 
-      // A refused traversal never lands, so with no newer navigation the URL is still the rejected one.
-      if (unanswered) {
-        originalUpdate.call(urlRouter);
-        read();
+        return;
       }
 
+      answer(attempt);
       router.stateService.defaultErrorHandler()(error);
     };
 
+  // Firefox drops a traversal a push overtakes, then hands its info to the next history traversal to that entry.
+  const expire = (attempt: Attempt): void => {
+    retire(attempt);
+    attempts.delete(attempt);
+    dead.add(attempt.key);
+    answer(attempt);
+  };
+
   // Starts a traversal to `key`; `false` when the entry is gone.
   const traverseTo = (attempt: Attempt): boolean => {
-    if (!navigation.entries().some((entry) => entry.key === attempt.key)) {
+    if (
+      dead.has(attempt.key) ||
+      !navigation.entries().some((entry) => entry.key === attempt.key)
+    ) {
       return false;
     }
 
@@ -170,6 +213,8 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
     });
 
     void committed?.then(() => {
+      settled(attempt);
+
       if (pending === attempt) pending = undefined;
     }, fail(attempt));
 
@@ -190,7 +235,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
     if (traverseTo(attempt)) return true;
 
     pending = undefined;
-    inFlight.delete(key);
+    retire(attempt);
 
     return false;
   };
@@ -207,6 +252,19 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
 
     const transition = rejected;
     rejected = undefined;
+
+    // The navigation that overtook a rollback was rejected too, after its late landing: the user belongs where it landed.
+    if (
+      committed !== undefined &&
+      isRejectedUrlSync(transition) &&
+      isCurrent(committed)
+    ) {
+      if (landing?.attempt.key === committed) landing.attempt.overtaken = false;
+      else if (pending && pending.key !== committed) {
+        pending.overtaken = true;
+        pending = undefined;
+      }
+    }
 
     if (
       committed === undefined ||
@@ -225,7 +283,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
     if (arrival && isCurrent(arrival.attempt.key)) {
       if (pending === arrival.attempt) pending = undefined;
 
-      inFlight.delete(arrival.attempt.key);
+      retire(arrival.attempt);
 
       // The router already holds the state of the entry it rolled back to.
       if (!arrival.attempt.overtaken) {
@@ -246,6 +304,9 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
 
   return () => {
     disposed = true;
+
+    for (const attempt of inFlight.values()) retire(attempt);
+
     stopWatching();
     navigation.removeEventListener('navigate', onNavigate);
     urlRouter.update = originalUpdate;
@@ -271,8 +332,10 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
  * push-state service yourself or through a subclass, pass
  * `{ strategy: 'navigation' }` to skip it.
  *
- * It registers as `'locationRollback'`. Installing it again while it's live
- * returns the installed plugin and ignores the new options.
+ * It registers as `'locationRollback'`. Installing it again while a
+ * `'navigation'` install is live returns that plugin and ignores the new
+ * options; a `'none'` install, such as one made before the location plugin, is
+ * replaced.
  *
  * A newer navigation that overtakes a rollback traversal wins: when the
  * traversal still lands, the plugin traverses back to the entry that
@@ -280,6 +343,15 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
  * any other reason, the error goes to
  * `router.stateService.defaultErrorHandler()` and core's replace puts the last
  * good URL back.
+ *
+ * Firefox never lands or settles a rollback traversal that a newer navigation
+ * overtakes. Half a second after the overtake, the plugin treats it as
+ * dropped: if no newer navigation took over, core's replace puts the last good
+ * URL back, and rollbacks to that entry use core's replace until a history
+ * traversal lands there. Firefox hands the dropped traversal's `info` to the
+ * next traversal to that entry, so a back or forward there within that half
+ * second is taken for the late landing and bounced to the entry the newer
+ * navigation left you on.
  *
  * The traversal's navigate `info` is the plugin's own, not a
  * `UIRouterNavigateInfo`, so under `navigationLocationPlugin`'s
@@ -310,7 +382,12 @@ export function locationRollbackPlugin(
     | LocationRollbackPlugin
     | undefined;
 
-  if (installed && live.has(installed)) return installed;
+  if (installed && live.has(installed)) {
+    if (installed.strategy === 'navigation') return installed;
+
+    // A no-op install, such as one made before the location plugin, gives way to this one.
+    live.delete(installed);
+  }
 
   const navigation = globalRoot.navigation;
   const requested = options.strategy ?? detectStrategy(router);

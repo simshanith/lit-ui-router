@@ -58,7 +58,7 @@ export interface Traversal {
   key: string;
   /** URL of the entry it heads for, when that entry existed at the call. */
   url: string | undefined;
-  /** It settled, or a navigation to another entry committed after it: Firefox never settles an overtaken traversal. */
+  /** It settled, or, in Firefox, which never settles an overtaken traversal, a navigation to another entry committed after it. */
   done: boolean;
 }
 
@@ -114,6 +114,9 @@ export async function settle(probe: Probe): Promise<void> {
   });
 }
 
+// Chromium and WebKit settle every traversal, so only Firefox needs the overtaken shortcut.
+const firefox = navigator.userAgent.includes('Firefox/');
+
 // Records the plugin's traversals; specs that stub traverseTo capture this wrapper and call through it.
 function recordTraversals(traversals: Traversal[]): () => void {
   const navigation = window.navigation;
@@ -145,7 +148,7 @@ function recordTraversals(traversals: Traversal[]): () => void {
     return result;
   };
 
-  navigation.addEventListener('currententrychange', supersede);
+  if (firefox) navigation.addEventListener('currententrychange', supersede);
 
   return () => {
     navigation.removeEventListener('currententrychange', supersede);
