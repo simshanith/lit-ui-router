@@ -129,7 +129,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
-    ceiling: { min: 36.75, gzip: 13.75 },
+    // Raised 0.25 KiB for the Rejection brand #2695 added.
+    ceiling: { min: 37, gzip: 13.75 },
   },
   {
     label: 'headless + memory location + url rules',
