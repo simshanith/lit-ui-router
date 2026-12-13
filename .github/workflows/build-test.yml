@@ -50,9 +50,7 @@ jobs:
       # Main pushes build the superset; the dispatch input asks for it against
       # any ref. `inputs` is null on pull_request, so PRs get the PR graph.
       mainGraph: ${{ inputs.mainGraph || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
-      # 2 suites per job cuts 7 e2e runners to 4 (reducing runner-cap queueing
-      # across concurrent PRs) while keeping each leg ~2.2m uncontended.
-      # Repo variable E2E_SUITES_PER_JOB overrides.
+      # Repo variable E2E_SUITES_PER_JOB overrides; 2 groups 7 suites into 4 legs.
       suitesPerJob: ${{ fromJSON(vars.E2E_SUITES_PER_JOB || '2') }}
     secrets:
       TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}

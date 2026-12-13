@@ -103,8 +103,9 @@ neither event can instantiate the other's jobs:
 
 `run` is the turbo graph. `plan` groups the default e2e suites
 `suitesPerJob` at a time, and each `e2e (<suites>)` job runs one group on its own
-runner. PRs and `main` use one suite per job; the branch lane uses three, or the
-`E2E_SUITES_PER_JOB_BRANCH` repo variable. `e2e result` fails unless every suite succeeded, so the rulesets
+runner. PRs and `main` use two suites per job, or the `E2E_SUITES_PER_JOB` repo
+variable; the branch lane uses three, or `E2E_SUITES_PER_JOB_BRANCH`. `e2e result`
+fails unless every suite succeeded, so the rulesets
 require one e2e check however many suites there are.
 
 Branch-head pushes are gated: `build_and_test (signal gate)` asks whether a

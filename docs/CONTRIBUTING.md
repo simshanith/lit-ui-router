@@ -114,7 +114,7 @@ flagging those over crap4ts' default threshold. It never fails and no CI
 lane runs it. With coverage already on disk, `pnpm --filter lit-ui-router
 run crap 25` prints a longer list for one package.
 
-`mise run ci` and `mise run ci_main` run what CI runs: CI splits each into its turbo graph (`ci_graph`, `ci_main_graph`) and one `mise run test_e2e <suite>` job per suite, in parallel ([`build-test-run.yml`](../.github/workflows/build-test-run.yml)). `pnpm run ci` remains as an alias for the PR pipeline's turbo graph.
+`mise run ci` and `mise run ci_main` run what CI runs: CI splits each into its turbo graph (`ci_graph`, `ci_main_graph`) and grouped `mise run test_e2e <suites>` jobs in parallel ([`build-test-run.yml`](../.github/workflows/build-test-run.yml)). `pnpm run ci` remains as an alias for the PR pipeline's turbo graph.
 
 They are the same invocations, not the same room: CI builds from a fresh
 checkout, a local run reuses whatever `dist/` already holds. No build here
@@ -227,10 +227,10 @@ report near the end. Save it to a file and search for `repro:`. Run the `repro:`
 cached. `exact:` is the command turbo ran, from the directory it ran in.
 
 Two workflows run the same jobs: `run` for the turbo graph, `plan`, and one
-`e2e (<suites>)` job per group of e2e suites: one suite per job on PRs and
-`main`, three on the branch lane unless the `E2E_SUITES_PER_JOB_BRANCH` repo
-variable says otherwise. Both lanes also run `e2e result`, which is green only
-when every group is:
+`e2e (<suites>)` job per group of e2e suites: two suites per job on PRs and
+`main` unless the `E2E_SUITES_PER_JOB` repo variable says otherwise, and three
+on the branch lane unless `E2E_SUITES_PER_JOB_BRANCH` says otherwise. Both lanes
+also run `e2e result`, which is green only when every group is:
 
 - `build-test.yml` (`build_and_test / run`, `build_and_test / e2e result`) runs on pull requests and pushes to
   `main`. A pull-request run tests the branch merged into `main`, not the
