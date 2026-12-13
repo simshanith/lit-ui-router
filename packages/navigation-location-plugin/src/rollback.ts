@@ -5,6 +5,8 @@ import type {
   UIRouterPlugin,
 } from '@uirouter/core';
 
+import { firstTransition } from './first-transition.js';
+
 const globalRoot = globalThis;
 
 // Matches navigationLocationPlugin's name; importing it would bundle the whole service into this entry.
@@ -73,7 +75,7 @@ function detectStrategy(router: UIRouter): RollbackStrategy {
 const isRejectedUrlSync = (transition: Transition | undefined): boolean =>
   // Core normalizes every transition error to a Rejection, so its numeric type is the whole check.
   transition?.error().type === REJECT_TYPE_ABORTED &&
-  transition.originalTransition().options().source === 'url';
+  firstTransition(transition).options().source === 'url';
 
 // One rollback traversal; it travels as the traversal's navigate `info`, so only it can claim its landing.
 interface Attempt {
