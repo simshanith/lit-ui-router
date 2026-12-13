@@ -96,7 +96,7 @@ catalog:
   fast-xml-parser: ^5.12.1
   fast-xml-validator: ^1.4.4
   happy-dom: ^21.0.4
-  hono: ^4.13.23
+  hono: ^5.0.1
   husky: ^9.1.7
   jose: ^6.3.0
   jsonc-parser: ^3.3.1

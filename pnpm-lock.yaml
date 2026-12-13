@@ -263,8 +263,8 @@ catalogs:
       specifier: ^21.0.4
       version: 21.0.4
     hono:
-      specifier: ^4.13.23
-      version: 4.13.23
+      specifier: ^5.0.1
+      version: 5.0.1
     husky:
       specifier: ^9.1.7
       version: 9.1.7
@@ -2504,7 +2504,7 @@ importers:
         version: link:../ui-router-server
       ui-router-server-floor:
         specifier: catalog:registry-floor
-        version: ui-router-server@0.12.0(@uirouter/core@6.1.2)(hono@4.13.23)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: ui-router-server@0.12.0(@uirouter/core@6.1.2)(hono@4.0.0)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       ui-router-signals:
         specifier: catalog:workspace
         version: link:../ui-router-signals
@@ -2640,7 +2640,7 @@ importers:
         version: 21.0.4
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 5.0.1
       hono-floor:
         specifier: catalog:peerFloor
         version: hono@4.0.0
@@ -3078,7 +3078,7 @@ importers:
         version: 4.1.7
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 5.0.1
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -3865,7 +3865,7 @@ importers:
         version: link:../../examples
       hono:
         specifier: 'catalog:'
-        version: 4.13.23
+        version: 5.0.1
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -8687,9 +8687,9 @@ packages:
     resolution: {integrity: sha512-8dKhuBBpRZEodUttQhrSFJ6PQqHRjXHyeeegfxOf132pvgbf0tOb9qqb7q7eYwAWpOcYrsUOsWdJ0sQIIovhZg==}
     engines: {node: '>=16.0.0'}
 
-  hono@4.13.23:
-    resolution: {integrity: sha512-OS90dj7dcsftEEWCOef8jRbnHE5lbrOq0hNRqjSyPsOnaGZvvfof1KS05hQNb4kUOCfDq1mG3PmHoX37DMnHQg==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.1:
+    resolution: {integrity: sha512-siurwv4W+0FS3eK2HSrvq01HB3HPC4dQCKtjiKVArZfCFgZldKjAqjrSJwjGTFY3oDjOrholT29hcV/VzMiiWw==}
+    engines: {node: '>=22.12.0'}
 
   hookable@5.5.3:
     resolution: {integrity: sha512-Yc+BQe8SvoXH1643Qez1zqLRmbA5rCL+sSmk6TVos0LWVfNIB7PGncdlId77WzLGSIB5KaWgTaNTs2lNVEI6VQ==}
@@ -15202,7 +15202,7 @@ snapshots:
 
   hono@4.0.0: {}
 
-  hono@4.13.23: {}
+  hono@5.0.1: {}
 
   hookable@5.5.3: {}
 
@@ -17387,12 +17387,12 @@ snapshots:
 
   uc.micro@2.1.0: {}
 
-  ui-router-server@0.12.0(@uirouter/core@6.1.2)(hono@4.13.23)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  ui-router-server@0.12.0(@uirouter/core@6.1.2)(hono@4.0.0)(vite@8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       escape-html: 1.0.3
     optionalDependencies:
       '@uirouter/core': 6.1.2
-      hono: 4.13.23
+      hono: 4.0.0
       vite: 8.4.1(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   unbash@6.0.5: {}
