@@ -1,5 +1,5 @@
 import { ReactiveController, ReactiveControllerHost } from 'lit';
-import { isFunction, UIRouter } from '@uirouter/core';
+import { isFunction, Rejection, Transition, UIRouter } from '@uirouter/core';
 import { getScopedRouter, requestRouter } from 'lit-ui-router/context';
 import { RouterSignals, watchSelection } from 'ui-router-signals';
 
@@ -62,7 +62,7 @@ export class RouterSignalController<T> implements ReactiveController {
   value: T;
 
   /** The watched router signals; set once a router is known. */
-  signals?: RouterSignals;
+  signals?: RouterSignals<Transition, Rejection>;
 
   /** A router given directly; discovery is skipped while one is set. */
   private pinned?: UIRouter;
@@ -80,7 +80,9 @@ export class RouterSignalController<T> implements ReactiveController {
 
   constructor(
     private readonly host: ReactiveControllerHost & Element,
-    private readonly selector: (route: RouterSignals) => T,
+    private readonly selector: (
+      route: RouterSignals<Transition, Rejection>,
+    ) => T,
     private readonly options: RouterSignalControllerOptions<T> = {},
   ) {
     const option = options.router;
