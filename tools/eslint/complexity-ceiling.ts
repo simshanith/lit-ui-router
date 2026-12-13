@@ -12,6 +12,7 @@ export default defineConfig(
     '**/node_modules/**',
     '**/client_modules/**',
     '**/coverage/**',
+    '**/coverage-effect3/**',
     '**/.turbo/**',
     '**/.cache/**',
     '**/.vitest/**',
@@ -23,7 +24,12 @@ export default defineConfig(
     'www/lit-ui-router.dev/.vitepress/cache/**',
     'www/lit-ui-router.dev/.vitepress/.temp/**',
     'www/lit-ui-router.dev/reference/*/**',
-    'www/lit-ui-router.dev/worker/worker-configuration.d.ts',
+  ]),
+  // Non-gitignored files with no branching bodies to measure.
+  globalIgnores([
+    '**/*.d.{ts,mts,cts}',
+    // Generated type probe; its only functions are one-line value thunks.
+    'packages/ui-router-registry/test-d/lineage-differential/lineage-differential.test-d.ts',
   ]),
   {
     files: ['**/*.{ts,mts,cts,tsx}'],
