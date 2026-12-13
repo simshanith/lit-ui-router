@@ -103,13 +103,14 @@ function withStyles(
   doc: Document,
   source: string,
   opts: ProcessOptions | undefined,
+  hasStyle: boolean,
 ): Layout {
   const { sites, cssBodies, cssStrings } = templatesOf(
     source,
     getUserConfig('postcss-lit').babelOptions,
   );
 
-  const styles = /<style\b/i.test(source) ? styleElements(source, sites) : [];
+  const styles = hasStyle ? styleElements(source, sites) : [];
 
   const dropped = droppedBackslashes(source, [
     ...cssStrings,
@@ -183,7 +184,7 @@ export const parse: Parser = (css, opts) => {
 
   const layout: Layout =
     hasStyle || (doc.nodes.length > 0 && source.includes('\\\\'))
-      ? withStyles(doc, source, opts)
+      ? withStyles(doc, source, opts, hasStyle)
       : { placed: [], dropped: [] };
 
   relocate(doc, source, layout);

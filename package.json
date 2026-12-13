@@ -30,7 +30,7 @@
     "lint": "turbo run lint",
     "lint:actionlint": "mise run lint_actionlint",
     "lint:complexity": "eslint --config tools/eslint/complexity-ceiling.ts --format ./tools/eslint/github-formatter.ts --quiet .",
-    "lint:css": "stylelint --max-warnings 0 --ignore-path .gitignore --globby-options '{\"dot\":true}' \"{apps,examples,packages,tools,www}/**/*.{css,vue,ts,mts,cts,js,mjs,cjs}\"",
+    "lint:css": "stylelint --max-warnings 0 --globby-options '{\"dot\":true}' \"{apps,examples,packages,tools,www}/**/*.{css,vue,ts,mts,cts,js,mjs,cjs}\"",
     "lint:doc-examples": "check-doc-examples",
     "lint:markdown": "mise run lint_markdown",
     "lint:md-examples": "check-md-examples",
