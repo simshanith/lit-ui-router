@@ -277,12 +277,11 @@ in `bumpArgs`, `tools/release/src/steps/release-it.core.ts`), which fetches the
 alias from the registry. On a bump made by hand, `floor-guard` names a
 still-linked alias and that command.
 
-A peer range on a 0.x workspace package keeps two legs: the dep's current minor
-and the one before it. When the dep ships a new minor, the dependent's next
-release adds the new leg and drops the oldest, which narrows the range and so
-ships as a minor. A leg goes early when keeping it needs a shim or version
-branch in the dependent, or blocks a new API of the dep. `floor-guard` warns,
-without failing, on each leg outside the window.
+A peer range on a 0.x workspace package covers the dep's current minor alone.
+When the dep ships a new minor, the dependent narrows its range to that minor,
+which ships as a minor of the dependent in the same release round, so the
+`latest` of each package agrees. `floor-guard` still accepts the minor before,
+and warns, without failing, on any leg older than that.
 
 `published-diff` picks that tag from the workspace version by the same rule
 release-it publishes under: a prerelease answers to its own channel tag,
