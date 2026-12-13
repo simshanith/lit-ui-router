@@ -129,6 +129,21 @@ describe('viewsPlugin installation', () => {
     assert.equal(router._compileState, compile);
   });
 
+  it('keeps the first install and its factories on a second install', async () => {
+    const router = new UIRouter();
+    const first = router.plugin(viewsPlugin);
+    wireTestViews(router);
+    const { viewService } = router;
+
+    assert.equal(router.plugin(viewsPlugin), first);
+    assert.equal(router.viewService, viewService);
+
+    register(router, { name: 'home', component: 'home' });
+    router.viewService!.registerUIView(rootView(router));
+    await router.stateService.go('home');
+    assert.equal(router.globals.current.name, 'home');
+  });
+
   it('decorates states a url plugin installed after it compiles', () => {
     const router = new UIRouter();
     router.plugin(viewsPlugin);

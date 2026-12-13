@@ -469,6 +469,8 @@ const rank = (key: string) => {
 
 const noop = (): undefined => undefined;
 
+const VIEWS_PLUGIN = 'runtime.views';
+
 /** Core's `Transition.views()`. */
 function transitionViews(
   this: Transition,
@@ -494,6 +496,12 @@ function transitionViews(
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function viewsPlugin(router: UIRouter): ViewsPlugin {
+  // A second install keeps the first: its view service holds the registered factories.
+  // SAFETY: only viewsPlugin installs under this name.
+  const installed = router.getPlugin(VIEWS_PLUGIN) as ViewsPlugin | undefined;
+
+  if (installed) return installed;
+
   const { globals, stateRegistry, transitionService } = router;
   const viewService = new ViewService(router);
   viewService._pluginapi._rootViewContext(stateRegistry.root());
@@ -520,6 +528,10 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
     const list = buildersOf(name);
 
     if (!func) return list[1] ? [...list] : list[0];
+
+    // As core, a builder that isn't a function registers nothing.
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped callers pass any value, as core guards
+    if (typeof func !== 'function') return undefined;
 
     return addListener(list, func);
   }) as typeof stateRegistry.decorator;
@@ -638,10 +650,12 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
     // The app removed the built-in already.
     if (index < 0) continue;
 
+    // A builder's undefined shadows the declaration's hook, as on core's StateObject.
     const hookOf = (state: StateObject) =>
       // SAFETY: a decorated state hook is a hook function, as the declaration's is.
-      (propsOf(state)[name] as TransitionStateHookFn | undefined) ??
-      state.self[name];
+      (name in state ? propsOf(state)[name] : state.self[name]) as
+        | TransitionStateHookFn
+        | undefined;
 
     Object.assign(deregisterFns, {
       [name]: transitionService[name](
@@ -671,7 +685,7 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
   ];
 
   return {
-    name: 'runtime.views',
+    name: VIEWS_PLUGIN,
     viewService,
     _disposeRank: 1,
     dispose() {

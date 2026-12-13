@@ -119,7 +119,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...VIEWS],
-    ceiling: { min: 27, gzip: 10 },
+    // Raised 0.25 KiB for core's decorator() and double-install guards.
+    ceiling: { min: 27.25, gzip: 10 },
   },
   {
     label: 'headless + memory location + views',

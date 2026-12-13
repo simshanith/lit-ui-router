@@ -568,6 +568,40 @@ describe('differential: StateRegistry.decorator()', () => {
   );
 
   differential(
+    "skips the declaration's onEnter when its builder returns undefined",
+    async (h) => {
+      const reg = h.router.stateRegistry;
+      const log: string[] = [];
+
+      reg.decorator('onEnter', () => undefined);
+
+      reg.register({
+        name: 'entered',
+        onEnter: () => {
+          log.push('declared');
+        },
+      });
+
+      await h.router.stateService.go('entered');
+
+      return log;
+    },
+  );
+
+  differential('ignores a builder that is not a function', ({ router }) => {
+    const reg = router.stateRegistry;
+    // SAFETY: a non-function builder, as untyped callers pass.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a deliberately ill-typed builder
+    const added = reg.decorator('data', 'nope' as unknown as DecoratorFn);
+    reg.register({ name: 'plain', data: { base: 'b' } });
+
+    // SAFETY: 'plain' declares TestData, and no builder ran on it.
+    const data = reg.matcher.find('plain')!.data as TestData;
+
+    return { added, base: data.base };
+  });
+
+  differential(
     'leaves a state whose builder throws unregistered',
     ({ router }) => {
       const reg = router.stateRegistry;
