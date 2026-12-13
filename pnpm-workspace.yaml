@@ -203,7 +203,7 @@ catalogs:
     '@uirouter/core': ^6.0.8
     effect: '^3.22.0 || ^4.0.2'
     eslint: '^9.0.0 || ^10.0.0'
-    hono: ^4.0.0
+    hono: '^4.0.0 || ^5.0.0'
     lit: '^2.0.0 || ^3.0.0'
     mobx: '^6.0.0 || ^7.0.0'
     signal-polyfill: ^0.2.0
