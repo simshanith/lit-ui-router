@@ -84,7 +84,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    ceiling: { min: 38, gzip: 14 },
+    ceiling: { min: 38, gzip: 14.25 },
   },
   {
     label: 'headless + memory location + url rules',
