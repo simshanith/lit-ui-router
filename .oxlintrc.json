@@ -791,6 +791,32 @@
       }
     },
     {
+      // Core-neutral (#2667): the plugin runs on @uirouter/core or ui-router-runtime, so it takes only types from core.
+      "files": ["packages/navigation-location-plugin/src/**/*.ts"],
+      "excludeFiles": ["packages/navigation-location-plugin/src/specs/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@uirouter/core",
+                "allowTypeImports": true,
+                "message": "the plugin runs on either core (#2667); use `import type`, and copy any helper it needs."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@uirouter/core/**"],
+                "allowTypeImports": true,
+                "message": "the plugin runs on either core (#2667); use `import type`."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Mirrors bundleProbe["./context"].free in packages/lit-ui-router/package.json.
       "files": ["packages/lit-ui-router/src/context.ts"],
       "rules": {
