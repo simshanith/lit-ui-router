@@ -82,7 +82,7 @@ Each code's message is the one the development build throws, in core's wording w
 | `UIR41` | Param type '…' is registered with name '…'; a type's name must be its key                                                                      |
 | `UIR42` | Invalid squash policy: …. Valid policies: false, true, arbitrary-string                                                                        |
 
-`UIR24` to `UIR29` are unassigned. `UIR30` to `UIR42` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. The url service, url rules and the runtime's url matcher factory still throw their full messages in both builds.
+`UIR24` to `UIR29` are unassigned. `UIR30` to `UIR42` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. The url service, url rules and the runtime's url matcher factory still throw their own errors with full messages in both builds; a pattern that fails to compile, through `compile()` or a state's `url`, throws the shared matcher's code.
 
 ## Bundle size
 
