@@ -94,7 +94,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 38.75, gzip: 14.5 },
+    // Raised 0.25 KiB for the Rejection brand #2695 added.
+    ceiling: { min: 39, gzip: 14.5 },
   },
   {
     label: 'url-matcher',
