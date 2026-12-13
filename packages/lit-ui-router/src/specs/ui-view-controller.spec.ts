@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { html, LitElement, render } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import type { ActiveUIView, RawParams } from '@uirouter/core';
+import { getByRole } from '@testing-library/dom';
 
 import { UIRouterLit } from '../core.js';
 import type {
@@ -98,6 +99,21 @@ class GatedOutletHost extends LitElement {
   }
 }
 
+let pageGate: Deferred<void> | undefined;
+
+/** A template component's root that holds its first update until the gate opens. */
+@customElement('test-outlet-gated-page')
+class GatedPage extends LitElement {
+  protected override async scheduleUpdate(): Promise<void> {
+    await pageGate?.promise;
+    await super.scheduleUpdate();
+  }
+
+  render() {
+    return html`<h2>Page</h2>`;
+  }
+}
+
 @customElement('test-outlet-own-router-observer')
 class OwnRouterObserver extends LitElement {
   readonly view: UiViewController;
@@ -159,6 +175,7 @@ declare global {
     'test-outlet-nested-host': NestedOutletHost;
     'test-outlet-own-router-host': OwnRouterHost;
     'test-outlet-gated-host': GatedOutletHost;
+    'test-outlet-gated-page': GatedPage;
     'test-outlet-own-router-observer': OwnRouterObserver;
     'test-outlet-movable-host': MovableOutletHost;
     'test-outlet-sibling-host': SiblingOutletHost;
@@ -176,6 +193,12 @@ const states: LitStateDeclaration[] = [
     url: '/home',
     component: () => html`<h1 class="home">Home</h1>`,
   },
+  {
+    name: 'page',
+    url: '/page',
+    component: () => html`<test-outlet-gated-page></test-outlet-gated-page>`,
+  },
+  { name: 'text', url: '/text', component: () => html`Only text` },
   {
     name: 'detail',
     url: '/detail/:id',
@@ -263,6 +286,8 @@ describe('UiViewController', () => {
     canExit = () => true;
     paramsChanged = () => {};
 
+    pageGate = undefined;
+
     router = createTestRouter(states);
   });
 
@@ -296,7 +321,40 @@ describe('UiViewController', () => {
     const main = host.shadowRoot!.querySelector('main')!;
     expect(main.querySelector('h1.home')?.textContent).toBe('Home');
     expect(host.shadowRoot!.querySelector('ui-view')).toBeNull();
+  });
+
+  it("exposes a template component's first element as routedElement, as <ui-view> does", async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+
+    await go('home');
+
+    expect(host.view.routedElement).toBe(
+      getByRole(host.shadowRoot!.querySelector('main')!, 'heading', {
+        name: 'Home',
+      }),
+    );
+  });
+
+  it('has no routedElement for a template component that renders only text', async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+
+    await go('text');
+
+    expect(host.shadowRoot!.querySelector('main')!.textContent).toBe(
+      'Only text',
+    );
     expect(host.view.routedElement).toBeNull();
+  });
+
+  it('has no routedElement once no state fills the view', async () => {
+    const host = await mount(document.createElement('test-named-outlet-host'));
+
+    await go('layout');
+    expect(host.header.routedElement?.textContent).toBe('Title');
+
+    await go('home');
+
+    expect(host.header.routedElement).toBeNull();
   });
 
   it('renders a class component with its resolves, and exposes it as routedElement', async () => {
@@ -321,8 +379,9 @@ describe('UiViewController', () => {
 
     const main = host.shadowRoot!.querySelector('main')!;
     expect(main.querySelector('test-outlet-detail')).toBeNull();
-    expect(main.querySelector('h1.home')).not.toBeNull();
-    expect(host.view.routedElement).toBeNull();
+    expect(host.view.routedElement).toBe(
+      getByRole(main, 'heading', { name: 'Home' }),
+    );
   });
 
   it("calls the routed element's uiOnParamsChanged with the changed params", async () => {
@@ -593,6 +652,32 @@ describe('UiViewController', () => {
     await done;
 
     expect(host.shadowRoot!.querySelector('h1.home')).not.toBeNull();
+  });
+
+  it("makes viewRendered wait for the update of a template component's root element", async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+    const gate = defer();
+    pageGate = gate;
+
+    await routerGo(router, 'page');
+    let rendered = false;
+
+    const done = viewRendered(router).then(() => {
+      rendered = true;
+    });
+
+    await host.updateComplete;
+    await tick();
+
+    const page = host.shadowRoot!.querySelector('test-outlet-gated-page')!;
+    expect(page.hasUpdated).toBe(false);
+    expect(rendered).toBe(false);
+    expect(host.view.routedElement).toBe(page);
+
+    gate.resolve();
+    await done;
+
+    expect(page.hasUpdated).toBe(true);
   });
 
   it("leaves the host's own router requests to the provider above", async () => {

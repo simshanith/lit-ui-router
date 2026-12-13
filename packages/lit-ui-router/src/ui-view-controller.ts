@@ -144,6 +144,23 @@ function isInPart(part: ChildPart, node: Node | null): boolean {
   );
 }
 
+/** The first element in `part`'s content, as `firstElementChild` is to a `<ui-view>`. */
+function firstElementIn(part: ChildPart): Element | null {
+  const { parentNode, startNode, endNode } = part;
+
+  for (
+    let node = startNode ? startNode.nextSibling : parentNode.firstChild;
+    node && node !== endNode;
+    node = node.nextSibling
+  ) {
+    if (node instanceof Element) {
+      return node;
+    }
+  }
+
+  return null;
+}
+
 /**
  * A Lit
  * {@link https://lit.dev/docs/composition/controllers/ | ReactiveController}
@@ -224,7 +241,7 @@ export class UiViewController implements ReactiveController {
 
   private resolveContext?: ResolveContext;
 
-  /** The element a class component rendered; a template component leaves it unset. */
+  /** The element a class component rendered; a template component's is read from the outlet part. */
   private classElement?: Element;
 
   private readonly deregisterFns: DeregisterFn[] = [];
@@ -296,11 +313,19 @@ export class UiViewController implements ReactiveController {
   };
 
   /**
-   * The element a class component rendered, once {@link outlet} has rendered
-   * it; `null` for a template component, or while no component fills the view.
+   * The element the routed component rendered, once {@link outlet} has
+   * rendered it: a class component's instance, or the first element a
+   * template component rendered. `null` for a template that renders no
+   * element, or while no component fills the view.
    */
   get routedElement(): Element | null {
-    return this.classElement ?? null;
+    if (this.classElement) {
+      return this.classElement;
+    }
+
+    return this.component && this.outletPart
+      ? firstElementIn(this.outletPart)
+      : null;
   }
 
   /** @internal */
