@@ -17,6 +17,7 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@repo/router-types": "catalog:workspace",
     "@tools/lit-test-env": "catalog:workspace",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
@@ -24,6 +25,7 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "vitest": "catalog:"
   }
 }
