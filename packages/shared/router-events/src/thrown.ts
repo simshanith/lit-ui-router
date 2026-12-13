@@ -1,5 +1,5 @@
-import type { Rejection } from '@uirouter/core';
 import * as RejectType from './reject-type.ts';
+import type { RouterRejection } from '@repo/router-types';
 
 // The Symbol.for key of the brand ui-router-runtime sets on its Rejection.prototype (#2667).
 const REJECTION_BRAND = '@uirouter/rejection';
@@ -12,7 +12,7 @@ const isRejectionField = (key: string): boolean =>
   key === 'redirected';
 
 // A value app code threw or rejected with, from a resolve, a hook or a lazyLoad: no contract says what it is.
-const isThrownRejection = (value: unknown): value is Rejection => {
+const isThrownRejection = (value: unknown): value is RouterRejection => {
   if (typeof value !== 'object' || value === null) return false;
 
   if (Symbol.for(REJECTION_BRAND) in value) return true;
@@ -35,7 +35,7 @@ const isThrownRejection = (value: unknown): value is Rejection => {
 
 /** The value as a `Rejection`, when it carries the brand or exactly core's own `Rejection` fields. */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
-export const rejectionOf = (value: unknown): Rejection | undefined =>
+export const rejectionOf = (value: unknown): RouterRejection | undefined =>
   isThrownRejection(value) ? value : undefined;
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection's detail, which core types any
@@ -49,12 +49,12 @@ const describe = (detail: unknown, otherwise: () => string): string => {
 };
 
 /** The message a transition's `Rejection` carries: its detail's, else its own. */
-export const rejectionMessageOf = (rejection: Rejection): string =>
-  describe(rejection.detail, () => rejection.message);
+export const rejectionMessageOf = (rejection: RouterRejection): string =>
+  describe(rejection.detail, () => rejection.message ?? '');
 
 /** The `name` of the Error a transition's `Rejection` wraps, if it wraps one. */
 export const rejectionErrorNameOf = (
-  rejection: Rejection,
+  rejection: RouterRejection,
 ): string | undefined => {
   const detail: unknown = rejection.detail;
 

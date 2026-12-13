@@ -18,17 +18,12 @@ const routers: { dispose(): void }[] = [];
 
 afterEach(() => routers.splice(0).forEach((router) => router.dispose()));
 
-const asCore = (router: UIRouter): CoreUIRouter =>
-  // SAFETY: the runtime mirrors core's object model; the observer reads only that surface.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's router and core's share no declared type
-  router as unknown as CoreUIRouter;
-
 const headless = () => {
   const router = new UIRouter();
   routers.push(router);
   router.stateService.defaultErrorHandler(() => {});
 
-  return { router, core: asCore(router) };
+  return router;
 };
 
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -43,13 +38,13 @@ const byType = <T extends RouterEvent['type']>(
 
 describe('observe on headless ui-router-runtime', () => {
   it('observes transitions, state changes and config without viewService or urlService', async () => {
-    const { router, core } = headless();
+    const router = headless();
     router.stateRegistry.register({ name: 'home' });
     router.stateRegistry.register({ name: 'item', params: { id: null } });
 
     const events: RouterEvent[] = [];
 
-    const stop = observe(core, (event) => events.push(event), {
+    const stop = observe(router, (event) => events.push(event), {
       views: true,
       timeResolves: true,
     });
@@ -116,7 +111,7 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('classifies every rejection outcome on a headless runtime router', async () => {
-    const { router, core } = headless();
+    const router = headless();
 
     for (const name of ['a', 'b', 'held', 'abort', 'redirect', 'boom'])
       router.stateRegistry.register({ name });
@@ -136,7 +131,10 @@ describe('observe on headless ui-router-runtime', () => {
     });
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event), { views: true });
+
+    const stop = observe(router, (event) => events.push(event), {
+      views: true,
+    });
 
     await router.stateService.go('a');
     // IGNORED: same state and params.
@@ -181,14 +179,14 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('flags a dynamic-only param change, and not a reload, without Transition.dynamic()', async () => {
-    const { router, core } = headless();
+    const router = headless();
     router.stateRegistry.register({
       name: 'list',
       params: { page: { value: 1, dynamic: true }, sort: { value: 'a' } },
     });
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event));
+    const stop = observe(router, (event) => events.push(event));
 
     await router.stateService.go('list');
     await router.stateService.go('list', { page: 2 });
@@ -206,7 +204,7 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('names the invalid params of a headless target from its path', async () => {
-    const { router, core } = headless();
+    const router = headless();
     router.plugin(urlRulesPlugin);
     router.stateRegistry.register({
       name: 'parent',
@@ -215,7 +213,7 @@ describe('observe on headless ui-router-runtime', () => {
     router.stateRegistry.register({ name: 'parent.child' });
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event));
+    const stop = observe(router, (event) => events.push(event));
 
     await router.stateService
       .go('parent.child', { id: 'nope' })
@@ -230,12 +228,12 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('reports an invalid target once onInvalidPlugin is installed', async () => {
-    const { router, core } = headless();
+    const router = headless();
     router.plugin(onInvalidPlugin);
     router.stateRegistry.register({ name: 'a' });
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event));
+    const stop = observe(router, (event) => events.push(event));
 
     await router.stateService.go('a');
     await router.stateService.go('missing').catch(() => {});
@@ -248,15 +246,15 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('reports invalid targets only to observers that start after onInvalidPlugin installs', async () => {
-    const { router, core } = headless();
+    const router = headless();
 
     const early: RouterEvent[] = [];
-    const stopEarly = observe(core, (event) => early.push(event));
+    const stopEarly = observe(router, (event) => early.push(event));
 
     router.plugin(onInvalidPlugin);
 
     const late: RouterEvent[] = [];
-    const stopLate = observe(core, (event) => late.push(event));
+    const stopLate = observe(router, (event) => late.push(event));
 
     await router.stateService.go('missing').catch(() => {});
 
@@ -270,13 +268,16 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('reads urlMatcherFactory config when urlRulesPlugin is installed without a location plugin', () => {
-    const { router, core } = headless();
+    const router = headless();
     router.plugin(urlRulesPlugin);
     router.urlService?.config.strictMode(false);
     router.urlService?.config.caseInsensitive(true);
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event), { views: true });
+
+    const stop = observe(router, (event) => events.push(event), {
+      views: true,
+    });
 
     expect(byType(events, 'config')[0]).toMatchObject({
       location: {

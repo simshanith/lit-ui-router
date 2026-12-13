@@ -1,5 +1,5 @@
-import type { UIRouter } from '@uirouter/core';
 import { observe, type ObserveOptions } from '@repo/router-events';
+import type { ObservableRouter } from '@repo/router-events/observable-router';
 import {
   keepAll,
   redactionOf,
@@ -55,11 +55,11 @@ const GENERATOR: Session['generator'] = {
   version: import.meta.env.PACKAGE_VERSION,
 };
 
-const ids = new WeakMap<UIRouter, string>();
+const ids = new WeakMap<ObservableRouter, string>();
 
 let nextRouter = 0;
 
-const routerIdOf = (router: UIRouter): string => {
+const routerIdOf = (router: ObservableRouter): string => {
   let id = ids.get(router);
 
   if (!id) ids.set(router, (id = `router-${++nextRouter}`));
@@ -103,7 +103,7 @@ const keyOf = (event: Buffered): number =>
 
 /** Records a router's events into a ring buffer, through the adapter `observe`. */
 export const record = (
-  router: UIRouter,
+  router: ObservableRouter,
   { limit = 2000, views = true, ...options }: RecordOptions = {},
 ): Recorder => {
   const id = uuid();

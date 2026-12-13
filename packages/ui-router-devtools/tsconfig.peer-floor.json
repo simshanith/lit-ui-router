@@ -1,7 +1,7 @@
 {
-  // Typechecks src against the published floors of the @uirouter/core peer
-  // range and the lit and valibot dependency ranges (the <dep>-floor aliases).
-  // Never emits.
+  // Typechecks src against the published floors of the lit and valibot
+  // dependency ranges, and the core-neutral types test against the floor of
+  // the @uirouter/core peer range (the <dep>-floor aliases). Never emits.
   "extends": "./tsconfig.src.json",
   "compilerOptions": {
     "noEmit": true,
@@ -13,5 +13,6 @@
       ],
       "valibot": ["./node_modules/valibot-floor/dist/index.d.ts"]
     }
-  }
+  },
+  "files": ["src/specs/router-types.types.ts"]
 }
