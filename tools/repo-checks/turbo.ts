@@ -160,8 +160,8 @@ export function nonPersistentWith(
   return found.sort();
 }
 
-/** Unqualified task names turbo plans when it runs `lanes`. */
-export async function plannedLanes(
+/** Task ids turbo plans when it runs `lanes`. */
+export async function plannedTaskIds(
   lanes: readonly string[],
   exec: Exec = defaultCapture,
 ): Promise<Set<string>> {
@@ -177,9 +177,18 @@ export async function plannedLanes(
   return new Set(
     (plan.tasks ?? [])
       .map((task) => task.taskId)
-      .filter((id) => id !== undefined)
-      .map((id) => splitTaskId(id)[1]),
+      .filter((id) => id !== undefined),
   );
+}
+
+/** Unqualified task names turbo plans when it runs `lanes`. */
+export async function plannedLanes(
+  lanes: readonly string[],
+  exec: Exec = defaultCapture,
+): Promise<Set<string>> {
+  const ids = await plannedTaskIds(lanes, exec);
+
+  return new Set([...ids].map((id) => splitTaskId(id)[1]));
 }
 
 /**

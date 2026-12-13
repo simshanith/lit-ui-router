@@ -18,6 +18,9 @@
     },
     "lint:oxlint": {
       "dependsOn": ["^build:types", "build:types", "@tools/lint-elements#test"]
+    },
+    "test:ci": {
+      "dependsOn": ["test:coverage"]
     }
   }
 }

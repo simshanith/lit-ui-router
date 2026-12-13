@@ -37,8 +37,7 @@ The root `turbo.json` defines shared task configurations inherited by all worksp
 ```text
 ci:pull_request
 ├── build
-├── test
-├── test:coverage
+├── test:ci                               (umbrella: `test`, or `test:coverage` where defined)
 ├── test:lit2-compat
 ├── test:mobx6-compat
 ├── test:effect3-compat
@@ -147,12 +146,13 @@ key and its own upstream edges (`^build:types` sits on `lint:oxlint` and
 `typecheck:tsc`, not on the umbrella). Siblings under one umbrella run in
 parallel, and a leaf's failure fails the run.
 
-| Umbrella       | Per-package leaf     | Other leaves                                                                                                      |
-| -------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `lint`         | `lint:oxlint`        | the `//#lint:*` lanes, `@tools/repo-checks#check:*`, `@tools/release#check:release-closure`                       |
-| `typecheck`    | `typecheck:tsc`      | `//#typecheck:root`, `typecheck:src`, `typecheck:lit2`, `typecheck:mobx6`, `typecheck:effect3`, `typecheck:vite7` |
-| `format`       | `format:oxfmt`       | `//#format:root`, `//#format:toml`                                                                                |
-| `format:check` | `format:check:oxfmt` | `//#format:check:root`, `//#format:check:toml`                                                                    |
+| Umbrella       | Per-package leaf          | Other leaves                                                                                                      |
+| -------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `test:ci`      | `test` or `test:coverage` | packages with `test:coverage` override the umbrella to run it instead of plain `test`                             |
+| `lint`         | `lint:oxlint`             | the `//#lint:*` lanes, `@tools/repo-checks#check:*`, `@tools/release#check:release-closure`                       |
+| `typecheck`    | `typecheck:tsc`           | `//#typecheck:root`, `typecheck:src`, `typecheck:lit2`, `typecheck:mobx6`, `typecheck:effect3`, `typecheck:vite7` |
+| `format`       | `format:oxfmt`            | `//#format:root`, `//#format:toml`                                                                                |
+| `format:check` | `format:check:oxfmt`      | `//#format:check:root`, `//#format:check:toml`                                                                    |
 
 Packages add their own leaves by overriding the umbrella: eslint-plugin-lit-ui-router
 (`lint:docs`, `lint:rules`; its `test` umbrella over `test:unit`, `test:oxlint`,
@@ -304,8 +304,7 @@ TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }
 | Turbo Task                                           | CI Placement                                                                                                                                                                                    |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `build`                                              | `ci:pull_request` (every PR and push)                                                                                                                                                           |
-| `test`                                               | `ci:pull_request`                                                                                                                                                                               |
-| `test:coverage`                                      | `ci:pull_request`, feeds coverage reports                                                                                                                                                       |
+| `test:ci`                                            | `ci:pull_request` — umbrella: runs `test:coverage` (feeding coverage reports) for packages that define it, and `test` for the rest                                                              |
 | `lint`                                               | `ci:pull_request`                                                                                                                                                                               |
 | `typecheck`                                          | `ci:pull_request`                                                                                                                                                                               |
 | `test:lit2-compat`, `typecheck:lit2`                 | `ci:pull_request` — unit suites and types against the lit-2 alias, separate tasks so a runtime failure never masks the typecheck; `typecheck:lit2` is a leaf of the `typecheck` umbrella        |

@@ -531,11 +531,16 @@
     "//#typecheck:root": {
       "inputs": ["$TURBO_DEFAULT$"]
     },
+    // Umbrella for the unit test pass in ci:pull_request: defaults to `test`;
+    // packages with `test:coverage` override it to `test:coverage` so CI never
+    // runs their suite twice.
+    "test:ci": {
+      "dependsOn": ["test"]
+    },
     "ci:pull_request": {
       "dependsOn": [
         "build",
-        "test",
-        "test:coverage",
+        "test:ci",
         "test:lit2-compat",
         "test:mobx6-compat",
         "test:effect3-compat",

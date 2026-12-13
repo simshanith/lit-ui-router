@@ -6,6 +6,9 @@
       "outputs": [
         "../../www/lit-ui-router.dev/reference/ui-router-navigation-location-plugin/**"
       ]
+    },
+    "test:ci": {
+      "dependsOn": ["test:coverage"]
     }
   }
 }

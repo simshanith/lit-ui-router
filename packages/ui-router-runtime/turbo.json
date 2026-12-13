@@ -42,6 +42,9 @@
     "typecheck:tests": {
       "dependsOn": ["^build:types", "build:types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
+    },
+    "test:ci": {
+      "dependsOn": ["test:coverage"]
     }
   }
 }

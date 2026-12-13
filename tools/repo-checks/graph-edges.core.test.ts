@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { formatMissing, missingEdges } from './graph-edges.core.ts';
+import {
+  auditCoverageSplit,
+  formatMissing,
+  missingEdges,
+} from './graph-edges.core.ts';
 
 describe('missingEdges', () => {
   const resolved = [
@@ -50,6 +54,37 @@ describe('formatMissing', () => {
     assert.match(
       text,
       /^@www\/lit-ui-router\.dev#build does not order on "a-new-pkg#docs:api": because$/,
+    );
+  });
+});
+
+describe('auditCoverageSplit', () => {
+  it('passes when coverage members run only test:coverage in CI', () => {
+    const planned = new Set([
+      'lit-ui-router#test:coverage',
+      'ui-router-server#test:coverage',
+      'ui-router-registry#test',
+    ]);
+
+    assert.deepEqual(
+      auditCoverageSplit(['lit-ui-router', 'ui-router-server'], planned),
+      { missingCoverage: [], duplicateTest: [] },
+    );
+  });
+
+  it('flags missing coverage and duplicate plain test runs', () => {
+    const planned = new Set([
+      'lit-ui-router#test',
+      'lit-ui-router#test:coverage',
+      'ui-router-server#test',
+    ]);
+
+    assert.deepEqual(
+      auditCoverageSplit(['ui-router-server', 'lit-ui-router'], planned),
+      {
+        missingCoverage: ['ui-router-server'],
+        duplicateTest: ['lit-ui-router', 'ui-router-server'],
+      },
     );
   });
 });
