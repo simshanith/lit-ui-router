@@ -57,6 +57,10 @@ The runtime's classes leave out some of `@uirouter/core`'s members to keep clien
 | `TargetState.isDef`            | `isTargetStateDef` from the root entry   |
 | `Rejection.isRejectionPromise` | `isRejectionPromise` from the root entry |
 
+::: warning
+Compat's types reach the whole TypeScript program: one import of `ui-router-runtime/compat` anywhere, even `import type`, types these members on the root entry's classes everywhere. They exist at runtime only once compat's module has run, so an app that reaches them must import `ui-router-runtime/compat` for its side effects, not just its types.
+:::
+
 ## Development and production builds
 
 Each entry ships two builds. The `development` and `node` export conditions resolve the development build, which throws full error and rejection messages: `@uirouter/core`'s wording wherever core has the same error. Every other condition (`production`, `deno` and the default) resolves the production build, which throws a short code instead, so a client bundle doesn't carry the message text. Vite's dev server resolves `development` on its own. With esbuild and `--platform=node`, pass `--conditions=production` to bundle the production build.

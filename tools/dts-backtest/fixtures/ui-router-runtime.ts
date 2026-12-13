@@ -1,4 +1,5 @@
 import {
+  isRejectionPromise,
   Rejection,
   UIRouter,
   type RawParams,
@@ -6,7 +7,6 @@ import {
   type Transition,
   type UIRouterPlugin,
 } from 'ui-router-runtime';
-import * as compat from 'ui-router-runtime/compat';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import {
   exec,
@@ -51,9 +51,6 @@ router.stateRegistry.register({
   onRetain: stateHook,
 });
 
-export const hasParams: boolean =
-  router.stateRegistry.get('every')?.$$state?.().parameters().length !== 0;
-
 rules.otherwise('/home');
 
 export const onSuccess: () => void = router.transitionService.onSuccess(
@@ -65,14 +62,15 @@ export const onSuccess: () => void = router.transitionService.onSuccess(
 
 const going = router.stateService.go('home');
 
-export const rejected: boolean = Rejection.isRejectionPromise(going);
+export const rejected: boolean = isRejectionPromise(going);
+
+// @ts-expect-error -- compat only: this program loads no compat augmentation
+export type CompatOnly = typeof Rejection.isRejectionPromise;
 
 const config: UrlCompileConfig = { strict: false, caseInsensitive: true };
 
 const matcher: CompiledMatcher = urlMatcherFactory(config).compile('/x/:id');
 
 export const params: RawParams | null = exec(matcher, '/x/1');
-
-export const compatRouter: compat.UIRouter = new compat.UIRouter();
 
 export const pluginName: string = location.name;
