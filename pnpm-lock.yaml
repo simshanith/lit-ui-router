@@ -1967,6 +1967,9 @@ importers:
 
   packages/shared/route-snapshot:
     devDependencies:
+      '@repo/router-types':
+        specifier: catalog:workspace
+        version: link:../router-types
       '@tools/lit-test-env':
         specifier: catalog:workspace
         version: link:../../../tools/lit-test-env
@@ -1988,6 +1991,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      ui-router-runtime:
+        specifier: catalog:workspace
+        version: link:../../ui-router-runtime
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
