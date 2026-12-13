@@ -542,6 +542,7 @@ See Cloudflare Workers Testing Docs: [Local Development](https://developers.clou
 [![Build and Test - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=build_and_test%20%28branch%29%20%2F%20run&label=Build%20and%20Test%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/build-test-branch.yml?query=branch%3Awww%2Fatlas)
 [![E2E - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=build_and_test%20%28branch%29%20%2F%20e2e%20result&label=E2E%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/build-test-branch.yml?query=branch%3Awww%2Fatlas)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fatlas.lit-ui-router.dev)](https://atlas.lit-ui-router.dev)
+[![Deploy - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=worker-deploy%20%28altitude-atlas%29&label=Deploy%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/release-signals.yml)
 
 The Altitude Atlas is a drawing set of this repository and a consumer app served by
 `lit-ui-router-ssr`. It lives in `www/atlas.lit-ui-router.dev/` on the `www/atlas` branch and
@@ -558,10 +559,13 @@ the build recipe.
   push deploys nothing: a deploy is run by hand from a checkout of the branch, through the steps
   of [`generator/ship.mjs`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/generator/ship.mjs), and its `verify` step checks the live
   site. [`docs/SHIPPING.md`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/docs/SHIPPING.md) on the branch holds the order.
-- **Deploy signal.** No check reports whether the site serves the branch head. The
-  `pages-deploy (altitude-atlas)` check run that [`release-signals.yml`](../.github/workflows/release-signals.yml)
-  posts on the branch head reads the Cloudflare Pages project that served the site before the
-  Worker, so it does not describe the site
-  ([issue 2773](https://github.com/simshanith/lit-ui-router/issues/2773)).
+- **Deploy signal.** The deploy badge is the `worker-deploy (altitude-atlas)` check run that
+  [`release-signals.yml`](../.github/workflows/release-signals.yml) posts on the branch head. The
+  deploy records the first eight characters of the commit it ships as the deployment message, and
+  the check compares the message of the Worker's active deployment with the head: green when the
+  head starts with it, orange (`action_required`) when it names another commit or none, gray
+  (`neutral`) when the check could not run. It reads with the
+  [same two secrets](#cd-pipeline-verification-signal) as the trigger check, through the token's
+  **Workers Scripts: Read**.
 - **Observability.** The Worker's config carries the `observability` block the Workers on
   `main` have ([OBSERVABILITY.md](./OBSERVABILITY.md)).

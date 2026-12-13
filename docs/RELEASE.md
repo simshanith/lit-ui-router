@@ -218,7 +218,7 @@ effect, `publishedPeerSignals` and `peerFloorSignals` for signals, and
 `ui-router-server` peer the same way.
 
 These run in the `release signals (npm)` job. A separate `release signals (cloudflare)`
-job posts the `workers-builds (triggers)` and `pages-deploy (altitude-atlas)` check runs
+job posts the `workers-builds (triggers)` and `worker-deploy (altitude-atlas)` check runs
 ([`www/DEPLOY.md`](../www/DEPLOY.md)), so a failure in one job never skips the other.
 
 On the post-publish dispatch, Publish to NPM passes the new release as the

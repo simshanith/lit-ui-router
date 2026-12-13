@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Posts the pages-deploy verdict on the www/atlas head; a failure is a warning, never an exit; only a usage error exits 2.
+// Posts the worker-deploy verdict on the www/atlas head; a failure is a warning, never an exit; only a usage error exits 2.
 
 import { fileURLToPath } from 'node:url';
 
@@ -16,11 +16,11 @@ import {
 import {
   branchHeadApiArgs,
   parseBranchHead,
-  toPagesDeployCheckRun,
-} from './pages-deploy-check-runs.core.ts';
+  toWorkerDeployCheckRun,
+} from './worker-deploy-check-runs.core.ts';
 
 const CLI = fileURLToPath(
-  import.meta.resolve('@tools/workers-builds/pages-deploy.ts'),
+  import.meta.resolve('@tools/workers-builds/worker-deploy.ts'),
 );
 
 async function main() {
@@ -29,7 +29,7 @@ async function main() {
 
   if (!process.env.GITHUB_REPOSITORY && !dryRun) {
     console.error(
-      'pages-deploy-check-runs: GITHUB_REPOSITORY must be set (or pass --dry-run)',
+      'worker-deploy-check-runs: GITHUB_REPOSITORY must be set (or pass --dry-run)',
     );
     process.exitCode = 2;
 
@@ -42,12 +42,12 @@ async function main() {
   const headSha = parseBranchHead(stdout);
 
   const result = await runCli(CLI, [headSha]);
-  console.log(`pages-deploy exited ${result.exitCode}`);
+  console.log(`worker-deploy exited ${result.exitCode}`);
   console.log(result.output);
 
-  const payload = toPagesDeployCheckRun(result);
+  const payload = toWorkerDeployCheckRun(result);
 
-  await appendStepSummary(checkRunsMarkdown('pages-deploy', [payload]));
+  await appendStepSummary(checkRunsMarkdown('worker-deploy', [payload]));
 
   if (dryRun) {
     console.log(JSON.stringify(payload, null, 2));
@@ -62,6 +62,6 @@ async function main() {
 }
 
 const warn = (cause: unknown): void =>
-  logWarning(`pages-deploy check run not reported: ${messageOf(cause)}`);
+  logWarning(`worker-deploy check run not reported: ${messageOf(cause)}`);
 
 if (import.meta.main) await main().catch(warn);
