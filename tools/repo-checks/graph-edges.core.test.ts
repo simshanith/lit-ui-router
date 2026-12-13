@@ -83,7 +83,7 @@ describe('auditCoverageSplit', () => {
       auditCoverageSplit(['ui-router-server', 'lit-ui-router'], planned),
       {
         missingCoverage: ['ui-router-server'],
-        duplicateTest: ['lit-ui-router', 'ui-router-server'],
+        duplicateTest: ['lit-ui-router'],
       },
     );
   });

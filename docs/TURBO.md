@@ -139,7 +139,7 @@ That host-dependence is also why the task is uncached: the Chromium build and th
 
 ### Umbrella and Leaf Tasks
 
-`lint`, `typecheck`, `format` and `format:check` are umbrellas: no package
+`test:ci`, `lint`, `typecheck`, `format` and `format:check` are umbrellas: no package
 defines a script by those names, so turbo runs nothing for them and only
 schedules their `dependsOn`. The scripts live on leaves, each with its own cache
 key and its own upstream edges (`^build:types` sits on `lint:oxlint` and
@@ -148,13 +148,15 @@ parallel, and a leaf's failure fails the run.
 
 | Umbrella       | Per-package leaf          | Other leaves                                                                                                      |
 | -------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `test:ci`      | `test` or `test:coverage` | packages with `test:coverage` override the umbrella to run it instead of plain `test`                             |
+| `test:ci`      | `test` or `test:coverage` | —                                                                                                                 |
 | `lint`         | `lint:oxlint`             | the `//#lint:*` lanes, `@tools/repo-checks#check:*`, `@tools/release#check:release-closure`                       |
 | `typecheck`    | `typecheck:tsc`           | `//#typecheck:root`, `typecheck:src`, `typecheck:lit2`, `typecheck:mobx6`, `typecheck:effect3`, `typecheck:vite7` |
 | `format`       | `format:oxfmt`            | `//#format:root`, `//#format:toml`                                                                                |
 | `format:check` | `format:check:oxfmt`      | `//#format:check:root`, `//#format:check:toml`                                                                    |
 
-Packages add their own leaves by overriding the umbrella: eslint-plugin-lit-ui-router
+Packages add their own leaves by overriding the umbrella: every package with a
+`test:coverage` script overrides `test:ci` to depend on `test:coverage` instead
+of plain `test` (enforced by `check:graph-edges`), and eslint-plugin-lit-ui-router
 (`lint:docs`, `lint:rules`; its `test` umbrella over `test:unit`, `test:oxlint`,
 `test:peer-floor`), `examples` (`lint:examples`), `ui-router-server`
 (`typecheck:tests`, `typecheck:runtime-globals`), `ui-router-runtime`
@@ -179,6 +181,7 @@ Workspaces extend the root configuration using `"extends": ["//"]`:
 
 | Workspace                                                                        | Custom Configuration                                                                                                                                                                                                                                                                   |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/*` with `test:coverage` (including `packages/shared/*`)                | Overrides `test:ci` to depend on `test:coverage` instead of plain `test`; `check:graph-edges` enforces it                                                                                                                                                                              |
 | `packages/lit-ui-router`                                                         | Runs `build:custom-elements` with build, configures `docs:api` outputs                                                                                                                                                                                                                 |
 | `packages/lit-ui-router-mobx`                                                    | Configures `docs:api` outputs                                                                                                                                                                                                                                                          |
 | `packages/navigation-location-plugin`                                            | Configures `docs:api` outputs                                                                                                                                                                                                                                                          |

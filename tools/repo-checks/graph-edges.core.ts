@@ -50,7 +50,11 @@ export function auditCoverageSplit(
     .sort();
 
   const duplicateTest = coverageMembers
-    .filter((name) => plannedIds.has(`${name}#test`))
+    .filter(
+      (name) =>
+        plannedIds.has(`${name}#test`) &&
+        plannedIds.has(`${name}#test:coverage`),
+    )
     .sort();
 
   return { missingCoverage, duplicateTest };

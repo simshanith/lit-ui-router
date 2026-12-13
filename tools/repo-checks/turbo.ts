@@ -181,16 +181,6 @@ export async function plannedTaskIds(
   );
 }
 
-/** Unqualified task names turbo plans when it runs `lanes`. */
-export async function plannedLanes(
-  lanes: readonly string[],
-  exec: Exec = defaultCapture,
-): Promise<Set<string>> {
-  const ids = await plannedTaskIds(lanes, exec);
-
-  return new Set([...ids].map((id) => splitTaskId(id)[1]));
-}
-
 /**
  * turbo's complaint about planning `lanes`, or `undefined` when it plans. The
  * dry run deliberately omits `--only`: that flag strips the dependency edges,
