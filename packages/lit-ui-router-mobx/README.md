@@ -81,16 +81,16 @@ No router configuration is required: on `hostConnected` the controller requests 
 
 An observable mirror of a router's current state, updated by its router's `onSuccess` and `onStart` hooks. It is `ui-router-mobx`'s `RouterStore`, re-exported.
 
-| Member                      | Description                                                                                                |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `RouterStore.for(router)`   | The store for a router — memoized, one per router instance                                                 |
-| `current`                   | The current `StateDeclaration` (`globals.current`)                                                         |
-| `params`                    | The current `RawParams` (`globals.params`), replaced per transition                                        |
-| `transition`                | The most recent successful `Transition`                                                                    |
-| `pending`                   | The newest transition still in flight, `undefined` when none is                                            |
-| `error`                     | The newest transition's `RejectType.ERROR` rejection, or `undefined`                                       |
-| `includes(stateOrName, p?)` | Observable version of `StateService.includes` (supports globs like `'a.**'`)                               |
-| `attach(router)`            | Manual attachment, for self-managed store instances — idempotent per router, and returns a detach function |
+| Member                      | Description                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `RouterStore.for(router)`   | The store for a router — memoized, one per router instance                                                                         |
+| `current`                   | The current state (`globals.current`), a structural `RouterStateDeclaration`; `data` is `unknown` unless `RouteTypes` is filled in |
+| `params`                    | The current `RawParams` (`globals.params`), replaced per transition                                                                |
+| `transition`                | The most recent successful `Transition`                                                                                            |
+| `pending`                   | The newest transition still in flight, `undefined` when none is                                                                    |
+| `error`                     | The newest transition's `RejectType.ERROR` rejection, or `undefined`                                                               |
+| `includes(stateOrName, p?)` | Observable version of `StateService.includes` (supports globs like `'a.**'`)                                                       |
+| `attach(router)`            | Manual attachment, for self-managed store instances — idempotent per router, and returns a detach function                         |
 
 ### `RouterReactionController`
 
@@ -100,7 +100,7 @@ A ReactiveController that observes the `RouterStore` of the router the host's ne
 new RouterReactionController(host, selector, options?)
 ```
 
-- `selector: (store: RouterStore) => T` — the observed expression; the result is exposed as `.value`
+- `selector: (store: RouterStore<Transition, Rejection>) => T` — the observed expression; the result is exposed as `.value`
 - `options.router` — explicit router instance, skipping context discovery
 - `options.onChange` — effect invoked when the selected value changes (and once on every (re)connect); useful for resetting component state from route params
 - `options.equals` — MobX comparer (e.g. `compareStructural`) for precise, value-based change detection

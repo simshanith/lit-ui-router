@@ -1,6 +1,6 @@
 import { ReactiveController, ReactiveControllerHost } from 'lit';
 import { IReactionDisposer, reaction } from 'mobx';
-import { UIRouter } from '@uirouter/core';
+import { Rejection, Transition, UIRouter } from '@uirouter/core';
 import { requestRouter } from 'lit-ui-router/context';
 import { RouterStore } from 'ui-router-mobx';
 
@@ -56,7 +56,7 @@ export class RouterReactionController<T> implements ReactiveController {
   value: T;
 
   /** The observed store; set while connected to a router context. */
-  store?: RouterStore;
+  store?: RouterStore<Transition, Rejection>;
 
   private dispose?: IReactionDisposer;
 
@@ -64,7 +64,7 @@ export class RouterReactionController<T> implements ReactiveController {
 
   constructor(
     private readonly host: ReactiveControllerHost & Element,
-    private readonly selector: (store: RouterStore) => T,
+    private readonly selector: (store: RouterStore<Transition, Rejection>) => T,
     private readonly options: RouterReactionControllerOptions<T> = {},
   ) {
     // SAFETY: undefined unless `initialValue` is given, the pre-connect shape either way; `.value` stays `T` for render code.
