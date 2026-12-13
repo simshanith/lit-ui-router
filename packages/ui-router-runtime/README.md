@@ -36,15 +36,17 @@ await router.stateService.go('home');
 
 The runtime's classes leave out some of `@uirouter/core`'s members to keep client bundles small. Importing `ui-router-runtime/compat` puts each back, with core's behaviour, on the same classes the root entry exports:
 
-| Member                                             | Without compat                                               |
-| -------------------------------------------------- | ------------------------------------------------------------ |
-| `TargetState.isDef`                                | `isTargetStateDef` from the root entry                       |
-| `Rejection.isRejectionPromise`                     | `isRejectionPromise` from the root entry                     |
-| `StateObject#parameters()`                         | `stateParameters(state)` from the root entry                 |
-| `StateObject#parameter()`                          | `stateParameter(state, id)` from the root entry              |
-| `Transition#entering()`, `exiting()`, `retained()` | `treeChanges('entering')` and the other paths, as path nodes |
-| `Transition#originalTransition()`                  | following `redirectedFrom()` to the first transition         |
-| `Transition#is()`, `paramsChanged()`, `dynamic()`  | compat only                                                  |
+| Member                                                  | Without compat                                                                           |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `TargetState.isDef`                                     | `isTargetStateDef` from the root entry                                                   |
+| `Rejection.isRejectionPromise`                          | `isRejectionPromise` from the root entry                                                 |
+| `StateObject#parameters()`                              | `stateParameters(state)` from the root entry                                             |
+| `StateObject#parameter()`                               | `stateParameter(state, id)` from the root entry                                          |
+| `Transition#entering()`, `exiting()`, `retained()`      | `treeChanges('entering')` and the other paths, as path nodes                             |
+| `Transition#originalTransition()`                       | following `redirectedFrom()` to the first transition                                     |
+| `Transition#is()`, `paramsChanged()`, `dynamic()`       | compat only                                                                              |
+| `toString()` on `Transition`, `TargetState` and `Param` | compat only                                                                              |
+| `Rejection#toString()`                                  | core's format in the development build; the id, type and message in the production build |
 
 > [!WARNING]
 > Compat's types reach the whole TypeScript program: one import of `ui-router-runtime/compat` anywhere, even `import type`, types these members on the root entry's classes everywhere. They exist at runtime only once compat's module has run, so an app that reaches them must import `ui-router-runtime/compat` for its side effects, not just its types.

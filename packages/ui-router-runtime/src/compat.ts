@@ -11,8 +11,14 @@
 
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
+import { paramValues } from './path.ts';
 import type { Path } from './path.ts';
-import { isRejectionPromise, Rejection } from './rejection.ts';
+import {
+  isRejectionPromise,
+  Rejection,
+  rejectionString,
+  stringify,
+} from './rejection.ts';
 import { StateObject } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
@@ -77,10 +83,33 @@ declare module './transition.js' {
     exiting(): StateDeclaration[];
     /** Core's `retained()`: the declarations of the states being retained. */
     retained(): StateDeclaration[];
+    /** Core's debug string for the transition. */
+    toString(): string;
+  }
+}
+
+declare module './target-state.js' {
+  interface TargetState {
+    /** Core's debug string for the target. */
+    toString(): string;
+  }
+}
+
+declare module './params.js' {
+  interface Param {
+    /** Core's debug string for the param. */
+    toString(): string;
   }
 }
 
 const selves = (path: Path) => path.map(({ state }) => state.self);
+
+const withoutEmptyHash = (params: RawParams) => {
+  if (params['#'] != null) return params;
+  const { '#': _hash, ...rest } = params;
+
+  return rest;
+};
 
 patch(TargetState, { isDef: isTargetStateDef });
 
@@ -139,6 +168,39 @@ patch(Transition.prototype, {
   },
   retained(this: Transition): StateDeclaration[] {
     return selves(this.treeChanges('retained'));
+  },
+  toString(this: Transition): string {
+    const fromParams = stringify(
+      withoutEmptyHash(paramValues(this.treeChanges('from'))),
+    );
+
+    const toParams = stringify(withoutEmptyHash(this.params()));
+    const toValid = this.valid() ? '' : '(X) ';
+
+    return `Transition#${this.$id}( '${this.$from().name}'${fromParams} -> ${toValid}'${this.$to().name}'${toParams} )`;
+  },
+});
+
+patch(TargetState.prototype, {
+  toString(this: TargetState): string {
+    return `'${this.name()}'${stringify(this.params())}`;
+  },
+});
+
+patch(Param.prototype, {
+  toString(this: Param): string {
+    // Core wraps a search param's type in an array type, which has no toString of its own.
+    const type = this.isSearch()
+      ? '[object Object]'
+      : `{ParamType:${this.type.name}}`;
+
+    return `{Param:${this.id} ${type} squash: '${String(this.squash)}' optional: ${String(this.isOptional)}}`;
+  },
+});
+
+patch(Rejection.prototype, {
+  toString(this: Rejection): string {
+    return rejectionString(this);
   },
 });
 
