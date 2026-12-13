@@ -38,7 +38,7 @@ every later step.
 
 An activated shell also gets the config's `[shell_alias]` entries. `cd_config_root`
 changes to the root of the checkout or worktree you are in, from any directory
-inside it.
+inside it. `cd_main_checkout` changes to the main checkout's root, from any worktree.
 
 An `[env]` assignment overrides the inherited value, and the checked-in config
 evaluates before `config.local.toml`, so a default declared there defeats a
@@ -64,6 +64,21 @@ calls [`agent_env`](../.config/mise/tasks/agent_env), which has the shell
 re-derive mise's environment before every command, for that command's starting
 directory. New sessions pick it up; `mise run agent_hook --remove` takes it out.
 The settings file is per checkout, so run it in each worktree you use.
+
+### JSON output from tools scripts
+
+A `tools/` CLI that emits machine-readable output takes one JSON destination,
+following [clig.dev](https://clig.dev/#output):
+
+- `--json-out <path>` writes the JSON document to `<path>`; `-` is stdout.
+- `--json` is shorthand for `--json-out -`.
+- With neither flag, a script that keeps a default file (a turbo task output or
+  a `.cache/` report) writes it there; any other script writes no JSON.
+- JSON on stdout is the only thing on stdout; the human report moves to stderr
+  or is dropped. JSON to a file leaves the human report on stdout.
+
+[`tools/cli/src/json-output.ts`](../tools/cli/src/json-output.ts) parses
+the flags and writes the document; new scripts use it.
 
 ## Running Tests
 
@@ -135,13 +150,36 @@ config keys its Vite cache directory by it; pick a port no script uses so the
 run can't collide with a turbo task. Install the browsers with
 `mise run '//tools/build_and_test:playwright'` if they are missing.
 
+### Testing HTML output
+
+A test of rendered HTML parses it before asserting. Pick the parser by what
+the test checks:
+
+| What the test checks                                                                              | Parse with                                                                                                                                             | Assert with                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What a page means (links, headings, forms, text): release pages, prerendered apps, rendered links | [`parseHtml`](../tools/lit-test-env/README.md#parse-htmlts-what-a-page-means): happy-dom's `DOMParser`, with no global registration                    | `@testing-library/dom` role and accessible-name queries, plus `node:assert` or `expect`. `querySelector` only as a fallback, with a one-line reason. |
+| The format of Lit SSR output (`<!--lit-part-->` markers, declarative shadow roots, child order)   | [`ssr-tree`](../tools/lit-test-env/README.md#ssr-treets-the-format-of-lit-ssr-output): parse5, which keeps comments, template contents and child order | `outlineTree`, `litPart`, `shadowRoot`, `lightChildren` and the lookups                                                                              |
+| Exact bytes (stub passthroughs, generated Markdown)                                               | none                                                                                                                                                   | string equality                                                                                                                                      |
+
+Regexes and substrings over HTML don't belong in the first two rows. CSS is
+parsed with postcss and postcss-html.
+
+Both helpers live in `@tools/lit-test-env`; its
+[README](../tools/lit-test-env/README.md#testing-html-output) lists their API.
+testing-library's types need lib.dom, so a node test that queries a parsed page
+typechecks under its own `tsconfig.dom.json`, as the docs worker's
+[`worker/test`](../www/lit-ui-router.dev/worker/test/tsconfig.dom.json) and
+`ui-router-server`'s
+[`test`](../packages/ui-router-server/test/tsconfig.dom.json) do.
+
 ### Reproducing a CI failure
 
 A `Build and Test` job ends with the `Turbo run summary` step. It reads every
-`--summarize` JSON the job wrote (the ci graph, the docs build, the e2e suites)
-and reports only the tasks that failed. The ci graph and the e2e suites run with
-`--continue=dependencies-successful`, so one red run reports every independent
-failure, and a task whose dependency failed doesn't run. The docs build stops
+`--summarize` JSON the job wrote (the ci graph, the Codecov bundle upload, the
+docs build, the e2e suites) and reports only the tasks that failed. The ci graph
+and the e2e suites run with `--continue=dependencies-successful`, so one red run
+reports every independent failure, and a task whose dependency failed doesn't
+run. The docs build stops
 at the first failure, and turbo's stream also prints `ELIFECYCLE` for every task
 it cancelled. The headline is a run annotation, so `gh run view <run-id>` shows
 it:
@@ -189,7 +227,7 @@ report near the end. Save it to a file and search for `repro:`. Run the `repro:`
 cached. `exact:` is the command turbo ran, from the directory it ran in.
 
 Two workflows run the same jobs: `run` for the turbo graph, `plan`, and one
-`e2e (<suites>)` job per group of Cypress suites: one suite per job on PRs and
+`e2e (<suites>)` job per group of e2e suites: one suite per job on PRs and
 `main`, three on the branch lane unless the `E2E_SUITES_PER_JOB_BRANCH` repo
 variable says otherwise. Both lanes also run `e2e result`, which is green only
 when every group is:
@@ -226,9 +264,9 @@ Where the `repro:` line isn't enough:
   is the only source.
 - `test:e2e:*` tasks need a server. Reproduce one with `mise run test_e2e <suite>`
   ([the suite README](../apps/sample-app-lit-e2e/README.md)). A failed suite
-  uploads `cypress-screenshots-<group>` (each failing test's screenshot) and
-  `wrangler-logs-<group>` (server logs); `cypress-videos-<group>` exists only
-  when the `cypressVideo` dispatch input was set. A failed axe pass uploads
+  uploads `playwright-traces-<group>` (each failing test's screenshot and
+  trace; open a trace with `playwright show-trace`) and `wrangler-logs-<group>`
+  (server logs). A failed axe pass uploads
   `axe-screenshots-a11y` (the page of each scan that found violations) and
   `wrangler-logs-a11y`.
 - The uncapped summaries are the `turbo-run-summaries` artifact:
@@ -325,8 +363,8 @@ Expected on a green run:
 - `actions/checkout`'s `hint:` lines about the default branch name.
 - `GOOGLE_ANALYTICS_TRACKING_ID missing` from the docs build; only the
   production deploy sets it ([www/DEPLOY.md](../www/DEPLOY.md)).
-- Cypress's Chrome connect retries and workerd's `Broken pipe`; the
-  [suite README](../apps/sample-app-lit-e2e/README.md) says when each matters.
+- workerd's `Broken pipe`; the
+  [suite README](../apps/sample-app-lit-e2e/README.md) says when it matters.
 
 A warning that also shows in a recent `main` run predates the change. A
 `neutral` or `action_required` check from
@@ -348,7 +386,7 @@ resolves the sample app's route table through `ui-router-server`.
   it times stale code.
 - Alternate the versions on one machine (A, B, A, B) and keep every run's
   report. Each run overwrites `apps/sample-app-routes/.cache/routes-bench.json`
-  unless given `--json <path>`; `BENCH_TIME_MS` sets tinybench's time budget
+  unless given `--json-out <path>`, or `--json` for stdout; `BENCH_TIME_MS` sets tinybench's time budget
   per task. A single run, or a CI run compared against a local one, is not
   evidence.
 - Judge a gap against how much the same task moves between runs, not against
@@ -386,7 +424,66 @@ discussion (see the tool README).
 - A maintainer will review and run CI on your behalf
 - Ensure your changes pass local tests before submitting
 
+### Screenshots
+
+A visual change to the docs site or a sample app carries before and after
+screenshots in a PR comment, at the widths where the layout changes, in light
+and dark. Dragging the images into the comment box in the browser is the
+simplest way.
+
+`gh` cannot upload attachments, so an agent or script hosts the images in a
+repo of its operator's own and links each by commit SHA; never push them to a
+branch of this repo. The maintainer's agents use
+[`simshanith/assets`](https://github.com/simshanith/assets), on the branch
+`simshanith/lit-ui-router/pr/<number>`; its README has the layout and URL
+form. That repo deletes a branch 90 days after its PR closes, so those images
+are for review, not a permanent record.
+
 ### Automated review
+
+[Pullfrog](https://docs.pullfrog.com) is the first reviewer. Its GitHub App
+dispatches [`pullfrog.yml`](../.github/workflows/pullfrog.yml), which runs the
+review on a free OpenCode Zen model by default. The workflow names the default; the
+`PULLFROG_MODEL` repository variable overrides it, for when the default is
+rate-limited (`gh variable set PULLFROG_MODEL --body opencode/big-pickle`, and
+`gh variable delete PULLFROG_MODEL` to go back). The job signs in to
+OpenCode over OIDC, so no provider key is stored, and no other credential
+reaches it: the OpenCode workspace decides which models can run, so a metered
+model runs only if the workspace allows it. The model reaches the action as an
+environment variable, so a model picked in the Pullfrog console or a `--model=`
+flag on a comment does not apply, and Pullfrog's hosted trial models stay off. Which PRs it reviews is set in
+the Pullfrog console, and what it looks for in
+[`.github/pullfrog/review.md`](../.github/pullfrog/review.md). Comment
+`@pullfrog` on a PR to ask for a run; only collaborators can. It cannot push. It
+approves a PR when it finds no issues, but no approval is required to merge, so
+like CodeRabbit it is advisory.
+
+Drafts get no automatic review, so on a draft ask for one with an
+`@pullfrog review this PR` comment once the local gate passes, and again after
+each round of fixes. Marking the PR ready triggers a review of its own, and
+every push after that gets a re-review of the new commits. Each run shows on
+the PR as the `pullfrog` check: a first review typically takes 10–20 minutes,
+a re-review 2–5. `gh pr checks <n>` shows its state without waiting. To wait,
+call the `pr_wait` tool of Pullfrog's MCP server (`npx pullfrog mcp`) or
+`npx pullfrog watch --pr <n> --once` in a loop: each returns on new activity or
+after under a minute with nothing, so call again until the review arrives.
+`gh pr checks <n> --watch` waits for every check, not just this one.
+
+A `pullfrog` check that fails with Pullfrog's "out of credit" comment means OpenCode
+refused the run with its free-model limit (`FreeUsageLimitError`).
+[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns it, up to three
+attempts within two hours of the run's start, so keep waiting rather than asking again:
+a new request starts a second review alongside the rerun. Only a run still red after
+that needs `gh run rerun <id> --failed`; `gh run view <id> --json attempt` shows the
+attempts used.
+
+Judge each finding on its merits. Fix the sound ones in new commits; for one
+you reject, reply in its thread with the reason and leave the thread open for
+the maintainer. Pullfrog resolves its own threads when a re-review finds them
+addressed, so don't resolve them yourself. The cycle ends when a re-review
+reports no new issues, or when every finding left open has a reply saying why
+it stands; then summarize what is still open on the PR. Asking CodeRabbit for
+a review stays the maintainer's call.
 
 [CodeRabbit](https://docs.coderabbit.ai) reviews by request, not by default —
 the free OSS tier meters reviews, so they are worth spending deliberately. Label
@@ -451,6 +548,11 @@ built from the PR itself:
   footer in a commit message (or `!` in the PR title) is what signals a major.
 - **PR description → review artifact only.** It never lands in git history;
   write whatever helps reviewers, HTML comments and all.
+- **Reverts name their target.** A `revert` PR carries a `Reverts: #N`
+  trailer in a branch commit, naming the PR it reverts, so the release notes
+  can drop the pair when both land in one release
+  ([RELEASE: Release notes](RELEASE.md#release-notes)). A PR description's
+  `Reverts #N` never reaches git.
 
 The `Semantic PR` workflow (`.github/workflows/semantic-pr.yml`) enforces the
 title on every PR. It runs only when GitHub can build a merge ref, so it skips
@@ -590,10 +692,12 @@ advisory.
 
 The check runs `pnpm audit` and splits its findings by what reaches them. The
 tree the workspace ships and tests must have no finding at or above `high`.
-Findings only a `peerFloor*` catalog alias reaches are accepted: a peer floor is
-a compatibility claim, and consumers choose their own versions in the range. A
-floor finding at or above `high` with no patched version in the package's
-published peer range fails, since keeping that floor is a support decision.
+Findings only a floor alias reaches are accepted: a `peerFloor*` catalog alias
+for a peer, or a `<dep>-floor` alias in any catalog for a published dependency,
+as `floor-guard` reads them. A floor is a compatibility claim, and consumers
+choose their own versions in the range. A floor finding at or above `high` with
+no patched version in the package's published range fails, since keeping that
+floor is a support decision.
 Accepted real-tree advisories go in the `audit:` section of
 `pnpm-workspace.yaml`.
 

@@ -1,6 +1,6 @@
-// What each createServerRouter router delegates, shared by index.ts and the adapters; no package entry exports it.
+// What each createServerRouter router delegates, shared by server-router.ts and the adapters; no package entry exports it.
 
-import type { ServerRouter, Verdict } from './index.ts';
+import type { ServerRouter, Verdict } from './server-router.ts';
 
 /**
  * A WeakMap stored on `globalThis` under `Symbol.for(name)`, so duplicate
@@ -31,10 +31,14 @@ export interface DelegateRegistration {
   readonly keys: ReadonlySet<string>;
   /** Every response state's name. */
   readonly responses: ReadonlySet<string>;
+  /** The base of every mount with setup hooks, whose answers vary with the adapters' `vary` list. */
+  readonly guarded: ReadonlySet<string>;
   /** The delegate or response verdict for a pathname or url, or null; url matching only, never a transition. */
   markedFor(
     pathnameOrUrl: string,
   ): Promise<Extract<Verdict, { kind: 'delegate' | 'response' }> | null>;
+  /** The error a route's decode throws for a pathname or url, which `resolve` answers with the mount's `malformedUrl` verdict; null when none does. */
+  undecodable(pathnameOrUrl: string): URIError | null;
 }
 
 const registrations = sharedWeakMap<ServerRouter, DelegateRegistration>(

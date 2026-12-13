@@ -1,6 +1,8 @@
 ---
 title: Reactive Components
 description: Keep any component in sync with the router using TransitionController
+type: guide
+topic: reactivity
 ---
 
 # Reactive Components
@@ -11,14 +13,14 @@ nav header highlighting the active section, a breadcrumb trail, a user menu
 that appears after login. Lit doesn't know these components care about the
 router, so by default they render once and go stale.
 
-[`TransitionController`](/api/reference/controllers/TransitionController) is
+[`TransitionController`](/reference/lit-ui-router/controllers/TransitionController) is
 the core package's answer: a zero-dependency Lit
 [ReactiveController](https://lit.dev/docs/composition/controllers/) that
 calls `host.requestUpdate()` whenever a matching transition event fires.
 
 ## Basic usage
 
-```ts
+```ts check
 import { html, LitElement } from 'lit';
 import { TransitionController } from 'lit-ui-router';
 
@@ -48,9 +50,9 @@ that is not a Lit host, a third-party component — asks the same provider
 directly, over the community
 [`context-request` protocol](https://github.com/webcomponents-cg/community-protocols/blob/main/proposals/context.md)
 from the `lit-ui-router/context` entry.
-[`requestRouter(target)`](/api/reference/core/requestRouter) returns the
+[`requestRouter(target)`](/reference/lit-ui-router/core/requestRouter) returns the
 router a provider answered with synchronously, or `undefined`, and takes any
-`EventTarget`. [`routerContext`](/api/reference/core/routerContext) is the
+`EventTarget`. [`routerContext`](/reference/lit-ui-router/core/routerContext) is the
 key, in the protocol's branded shape, so `@lit/context` consumes it with
 nothing in between:
 
@@ -65,7 +67,7 @@ class UserMenu extends LitElement {
 }
 ```
 
-The [Hello Solar System (Signals)](/tutorial/live-examples#hello-solar-system-signals)
+The [Hello Solar System (Signals)](/examples/#hello-solar-system-signals)
 example consumes it this way, beside a context of its own that hands routed
 views a signal.
 
@@ -76,16 +78,16 @@ it, and `<ui-view>` passes that on to its own subscribers; any other answer is
 one call and a no-op unsubscribe.
 
 `<ui-router>` also answers the house `ui-router-context` event, which
-[`UIRouterLitElement.seekRouter(element)`](/api/reference/components/UIRouterLitElement)
+[`UIRouterLitElement.seekRouter(element)`](/reference/lit-ui-router/components/UIRouterLitElement)
 dispatches, and core's controllers and directives fall back to it when no
-`context-request` provider answers. Both are deprecated in favour of
+`context-request` provider answers. Both are deprecated in favor of
 `context-request`.
 
 `<ui-view>` answers the same way for its own key,
-[`parentUiViewContext`](/api/reference/core/parentUiViewContext): a
+[`parentUiViewContext`](/reference/lit-ui-router/core/parentUiViewContext): a
 `@consume({ context: parentUiViewContext })` or
 `requestContext(element, parentUiViewContext)` gets the nearest enclosing
-`<ui-view>` as a [`ParentUiView`](/api/reference/types/ParentUiView) — the
+`<ui-view>` as a [`ParentUiView`](/reference/lit-ui-router/types/ParentUiView) — the
 element itself, with the view name it fills and the router it renders for. A
 nested view gets the view above it rather than itself; an element that needs
 more than that surface narrows with `instanceof UiView`.
@@ -150,11 +152,11 @@ values immediately instead of waiting for the next transition.
 
 A nav link needs more than "the router moved": it needs to know whether _its_
 state is the current one.
-[`SrefStatusController`](/api/reference/controllers/SrefStatusController)
+[`SrefStatusController`](/reference/lit-ui-router/controllers/SrefStatusController)
 exposes exactly that — `active`, `exact`, `entering`, `exiting` — and leaves
 the rendering to you:
 
-```ts
+```ts check
 import { html, LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
@@ -176,7 +178,7 @@ class NavLink extends LitElement {
 }
 ```
 
-This is the composition path [`srefActiveClass`](/api/reference/directives/srefActiveClass)
+This is the composition path [`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass)
 cannot offer: a `class` attribute holds one toggling directive, so the
 directive and `classMap` cannot share it. Reach for the directive when the
 link's classes are all the component needs; reach for the controller when the
@@ -218,8 +220,8 @@ it.
 
 This is the minimal version — the solar-system tutorial with a store layered
 in where the router stops helping, small enough to read in one sitting. For
-the full comparison, the two sample apps below build the same application
-twice, once with each idiom.
+the full comparison, the sample apps below build the same application four
+times, once in each reactivity idiom.
 
 <LiveExample name="hellosolarsystem-mobx" />
 
@@ -229,10 +231,13 @@ The <a href="/app" target="_self">vanilla sample app</a> is built on this
 pattern — its
 [`App`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-lit-vanilla/src/app/main/App.ts),
 nav header, and message compose view each use a `TransitionController`. The
-behaviorally identical <a href="/app-mobx" target="_self">MobX sample app</a>
-solves the same problems with the observable store and reaction controllers
-from [`lit-ui-router-mobx`](/packages/), one of the
-[companion packages](/packages/) — if your app already uses MobX, prefer
-[those bindings](/packages/lit-ui-router-mobx); the
-[two codebases](https://github.com/simshanith/lit-ui-router/tree/main/apps)
+behaviorally identical <a href="/app-mobx" target="_self">MobX</a>,
+<a href="/app-effect" target="_self">Effect</a>, and
+<a href="/app-signals" target="_self">Signals</a> sample apps solve the same
+problems with their companion packages —
+[`lit-ui-router-mobx`](/packages/lit-ui-router-mobx),
+[`lit-ui-router-effect`](/packages/lit-ui-router-effect), and
+[`lit-ui-router-signals`](/packages/lit-ui-router-signals). If your app already
+uses one of those libraries, prefer its bindings; the
+[four codebases](https://github.com/simshanith/lit-ui-router/tree/main/apps)
 compare the idioms file-by-file.

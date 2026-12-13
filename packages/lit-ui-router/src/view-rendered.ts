@@ -78,10 +78,13 @@ function pendingUpdates(router: UIRouter): PromiseLike<unknown>[] {
  *
  * @example Move focus once the new view is in the DOM
  * ```ts
- * import { viewRendered } from 'lit-ui-router';
+ * import { viewRendered, type UIRouterLit } from 'lit-ui-router';
+ *
+ * declare const router: UIRouterLit;
  *
  * router.transitionService.onSuccess({}, async (trans) => {
  *   await viewRendered(router, trans);
+ *   // The heading needs tabindex="-1" to take focus.
  *   document.querySelector<HTMLElement>('main h1')?.focus();
  * });
  * ```
@@ -89,7 +92,9 @@ function pendingUpdates(router: UIRouter): PromiseLike<unknown>[] {
  * @example Show an error view, and wait for it to render
  * ```ts
  * import { RejectType } from '@uirouter/core';
- * import { viewRendered } from 'lit-ui-router';
+ * import { viewRendered, type UIRouterLit } from 'lit-ui-router';
+ *
+ * declare const router: UIRouterLit;
  *
  * router.transitionService.onError({}, async (trans) => {
  *   // Skip superseded transitions, and stop if the error state itself fails.
@@ -97,16 +102,21 @@ function pendingUpdates(router: UIRouter): PromiseLike<unknown>[] {
  *   if (trans.to().name === 'error') return;
  *   const redirect = router.stateService.go('error');
  *   await viewRendered(router, redirect.transition);
+ *   // The heading needs tabindex="-1" to take focus.
  *   document.querySelector<HTMLElement>('main h1')?.focus();
  * });
  * ```
  *
  * @example Release a View Transition
  * ```ts
- * import { viewRendered } from 'lit-ui-router';
+ * import { viewRendered, type UIRouterLit } from 'lit-ui-router';
+ *
+ * declare const router: UIRouterLit;
  *
  * router.transitionService.onStart({}, (trans) => {
  *   if (!document.startViewTransition) return;
+ *   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+ *   // A view transition doesn't move focus; pair it with the focus example.
  *   let captured!: () => void;
  *   const oldViewCaptured = new Promise<void>((resolve) => (captured = resolve));
  *   document.startViewTransition(() => {

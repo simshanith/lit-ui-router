@@ -9,6 +9,8 @@ import type {
 } from '../src/redirects.ts';
 import { compileRouteTrie } from '../src/route-trie.ts';
 import type { UrlMatcherCompilerConfig } from '../src/url-matcher.ts';
+import { urlPatternCompiler } from '../src/url-pattern-server.ts';
+import { urlPattern } from '../src/url-pattern.ts';
 
 // The divergence guard for the trie: every route set/url pair runs through
 // the trie and through matchRoute over the routes the trie expresses, and
@@ -38,7 +40,10 @@ const assertAgrees = ({
   urls,
   inexpressible = [],
 }: DifferentialCase): void => {
-  const compiled = compileRoutes(routes, config);
+  const compiled = compileRoutes(routes, config, {
+    urlPattern: urlPatternCompiler,
+  });
+
   const trie = compileRouteTrie(compiled);
 
   assert.deepStrictEqual(
@@ -90,12 +95,18 @@ const appProbes = [
   '/contacts/3/edit/extra',
   '/contacts/new',
   '/contacts/b%20ob',
+  '/contacts/100%',
+  '/contacts/%E0%A4%A/edit',
+  '/contacts/new%',
   '/mymessages',
   '/mymessages/compose',
   '/mymessages/inbox',
   '/mymessages/inbox/5',
   '/mymessages/inbox/5/extra',
+  '/mymessages/%/5',
+  '/mymessages/inbox/%G1',
   '/definitely-not-a-route',
+  '/definitely-not-a-route/%',
 ];
 
 const featureCases: DifferentialCase[] = [
@@ -318,6 +329,48 @@ const featureCases: DifferentialCase[] = [
     inexpressible: ['files', 'any'],
   },
   {
+    label: 'URLPattern routes mixed with string routes',
+    routes: [
+      { name: 'users', url: urlPattern('/users') },
+      {
+        name: 'users.detail',
+        url: urlPattern('/:id'),
+        params: { id: { type: 'int' } },
+      },
+      { name: 'users.new', url: urlPattern('/new') },
+      { name: 'files', url: urlPattern('/files/:name.:ext') },
+      { name: 'codes', url: urlPattern('/codes/:code([a-z]{3})') },
+      { name: 'rest', url: urlPattern('/rest/:all(.*)') },
+      { name: 'legacy', url: '/users/{id:int}/old' },
+      { name: 'plain', url: '/files/:id' },
+    ],
+    urls: [
+      '/users',
+      '/users/',
+      '/users/42',
+      '/users/new',
+      '/users/abc',
+      '/users/42/old',
+      '/files/a.b.c',
+      '/files/a',
+      '/codes/abc',
+      '/codes/abcd',
+      '/rest/a/b',
+      '/files/%zz',
+    ],
+    inexpressible: ['rest'],
+  },
+  {
+    label: 'URLPattern routes mixed with string routes, not strict',
+    routes: [
+      { name: 'users', url: urlPattern('/users') },
+      { name: 'user', url: urlPattern('/users/:id') },
+      { name: 'legacy', url: '/legacy/:id' },
+    ],
+    config: { strict: false },
+    urls: ['/users', '/users/', '/users/1', '/users/1/', '/legacy/1/', '/'],
+  },
+  {
     label: 'a case-insensitive compiler',
     routes: [{ name: 'hello', url: '/hello' }],
     config: { caseInsensitive: true },
@@ -337,6 +390,27 @@ const featureCases: DifferentialCase[] = [
       { name: 'other', url: '/n/7' },
     ],
     urls: ['/files/%zz', '/files/ok', '/n', '/n/7', '/n/8'],
+  },
+  {
+    label: 'malformed percent-escapes',
+    routes: [
+      { name: 'code', url: '/promo/:code' },
+      { name: 'promo', url: '/promo/100%' },
+      { name: 'num', url: '/promo/{n:int}' },
+      { name: 'pct', url: '/v/:b%.json' },
+      { name: 'json', url: '/v/:a.json' },
+      { name: 'plain', url: '/v/:id' },
+    ],
+    urls: [
+      '/promo/100%',
+      '/promo/50%',
+      '/promo/%E0%A4%A',
+      '/promo/7%',
+      '/v/100%.json',
+      '/v/%G1.json',
+      '/v/100%',
+      '/v/ok.json',
+    ],
   },
 ];
 
@@ -403,7 +477,10 @@ describe(`differential: route trie vs matchRoute (${allCases.length} route sets,
     const trie = compileRouteTrie(compiled);
 
     for (const url of appProbes) {
-      assert.deepStrictEqual(trie.match(url), matchRoute(compiled, url));
+      assert.deepStrictEqual(
+        settle(() => trie.match(url)),
+        settle(() => matchRoute(compiled, url)),
+      );
     }
   });
 });

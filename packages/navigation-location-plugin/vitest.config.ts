@@ -16,8 +16,12 @@ const nodeSpecs = ['src/specs/compose-navigate-url.spec.ts'];
 // need a real browser, and those are the specs listed here.
 const browserOnlySpecs = [
   'src/specs/index.spec.ts',
+  'src/specs/intercept-traverse.spec.ts',
   'src/specs/url-shape.spec.ts',
 ];
+
+// TLA+ model checks; run by test:model only.
+const modelSpecs = ['model/*.model.ts'];
 
 // Key caches by the API port so the concurrently running `test` and
 // `test:coverage` turbo tasks never share a Vite dep-optimizer dir.
@@ -37,9 +41,18 @@ export default defineConfig({
     coverage: {
       reporter: ['text', 'json', 'lcov'],
       reportsDirectory: './coverage',
-      exclude: ['src/specs/**'],
+      exclude: ['src/specs/**', 'model/**'],
     },
     projects: [
+      {
+        cacheDir: `node_modules/.vite-${cacheKey}-model`,
+        test: {
+          name: 'model',
+          globals: true,
+          environment: 'node',
+          include: modelSpecs,
+        },
+      },
       {
         cacheDir: `node_modules/.vite-${cacheKey}-node`,
         test: {

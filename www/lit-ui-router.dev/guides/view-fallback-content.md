@@ -1,6 +1,8 @@
 ---
 title: View Fallback Content
-description: What <ui-view> renders when no routed component is active — the capture rules, the master/detail idiom, and prerendered shells
+description: What <ui-view> renders when no routed component is active — the capture rules, the list/detail idiom, and prerendered shells
+type: guide
+topic: views
 ---
 
 # View Fallback Content
@@ -25,7 +27,7 @@ view, and it is replaced the moment one does.
 | The active state declares no view for this view name | A parent state is active with no child yet |
 | After navigating away to a state without a view here | The previous component was torn down       |
 
-The third row is the interesting one: it is the master/detail case, and it
+The third row is the interesting one: it is the list/detail case, and it
 is the reason fallback content exists at all.
 
 Fallback content swaps in the same update as the routed content it replaces
@@ -40,11 +42,15 @@ _moved_ between that fragment and the light DOM: they stand in the element
 while no component is active, and go back to the fragment while one is.
 Three consequences are worth knowing:
 
-- **Captured on connect.** Children appended to a `<ui-view>` _after_ it
-  connects are not part of the fallback set, so they never come back once a
-  routed component has replaced them. Write the fallback into the markup or
-  template that declares the view. A prerendered view, which the document parser can fill
-  after connecting it, captures at its wake instead — see below.
+- **Captured on connect.** The fallback set is what the element holds when it
+  connects. Nodes the enclosing template renders into the view after that,
+  such as a template its `${...}` part swaps in, park and come back with it.
+  A node app code appends stays where it lands until the view next parks: it
+  stands beside routed content that is showing, and if it lands after a
+  trailing `${...}` part, that part's next re-render removes it. Write the
+  fallback into the markup or template that declares the view. A prerendered
+  view, which the document parser can fill after connecting it, captures at
+  its wake instead — see below.
 - **The same nodes every time.** The fallback is moved, never copied, so the
   nodes on screen are the authored ones and they keep their identity across
   any number of round trips through a routed component. A reference you hold
@@ -54,12 +60,14 @@ Three consequences are worth knowing:
   rather than to a shadow root, so there is no slot assignment and no
   `::slotted()` styling at runtime — style the fallback with ordinary
   selectors. The one place a `<slot>` appears is a server render without
-  [`lit-ui-router-ssr`](/packages/ssr); see below.
+  [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr); see below.
 
-The fallback set stands ahead of the render marker `<ui-view>` writes for
-its own output, so routed content and fallback content never interleave.
+A `<ui-view>` the client creates writes its own output ahead of the fallback
+set, ending at a comment node the view owns. Routed content and fallback
+content never interleave, and a part of the enclosing template that ends the
+view's children cannot clear the routed content when it re-renders.
 
-## Master/detail
+## List/detail
 
 The idiom is a list beside a detail pane, where the detail pane is a nested
 `<ui-view>` filled by a grandchild state. Until the user picks something,
@@ -83,6 +91,10 @@ class StarsContainer extends LitElement {
   }
 }
 ```
+
+A relative link in the fallback, such as `uiSref('.detail')`, resolves against
+the state whose template wrote it, not the empty view, so the prompt can link
+straight to a child state.
 
 <LiveExample name="hellogalaxy" />
 
@@ -129,7 +141,7 @@ whatever the client renders into the light DOM. For
 <ui-view><template shadowroot="open" shadowrootmode="open"><!--lit-part Pz0gobCCM4E=--><slot></slot><!--/lit-part--></template><p>fallback</p></ui-view>
 ```
 
-[`lit-ui-router-ssr`](/packages/ssr) draws the view itself instead. Its
+[`lit-ui-router-ssr`](/packages/lit-ui-router-ssr) draws the view itself instead. Its
 renderer writes the routed component into the view's light DOM — no
 declarative shadow root and no `<slot>` — and the served view, the `<ui-view>`
 that `lit-ui-router-ssr/register` defines, arrives asleep, holding that markup
@@ -151,7 +163,7 @@ until the client's hydrate wakes it. Three things follow for fallback content:
 Fallback content reads the same on both sides, then: the nodes an author wrote
 inside a `<ui-view>` are that view's fallback set whether the client created it
 or a prerender drew it. The prerender and hydration model as a whole is on the
-[`lit-ui-router-ssr` page](/packages/ssr).
+[`lit-ui-router-ssr` page](/packages/lit-ui-router-ssr).
 
 Prerendered links are a separate question. `uiSref` is an element-part
 directive and `@lit-labs/ssr` skips element parts, so it emits nothing; the
@@ -167,5 +179,5 @@ of [Server-Side Routing](./server-route-matching) for where that axis stands.
 - [Hello Galaxy: nested ui-view with fallback content](/tutorial/hellogalaxy#nested-ui-view-with-fallback-content)
 - [Component Lifecycle Hooks](./component-lifecycle)
 - [Server-Side Routing](./server-route-matching)
-- [`lit-ui-router-ssr`](/packages/ssr)
-- [`<ui-view>` API reference](/api/reference/components/UiView)
+- [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr)
+- [`<ui-view>` API reference](/reference/lit-ui-router/components/UiView)

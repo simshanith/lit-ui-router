@@ -6,13 +6,22 @@
   // cloudflare-effect-tracer imports node:async_hooks.
   "compatibility_flags": ["nodejs_compat"],
   "main": "./worker/index.ts",
-  // Only the route serves /claims; Previews get no URL of their own.
+  // Only the route serves /claims and /ledger; Previews get no URL of their own.
   "workers_dev": false,
   "preview_urls": false,
   "routes": [
     { "pattern": "release-ledger.lit-ui-router.dev", "custom_domain": true },
   ],
-  "observability": { "enabled": true, "traces": { "enabled": true } },
+  "observability": {
+    "enabled": true,
+    // Names a destination set up on the account, which holds the endpoint and key.
+    "traces": {
+      "enabled": true,
+      // Stored traces count toward the account's Observability usage; Honeycomb holds them.
+      "persist": false,
+      "destinations": ["honeycomb-traces"],
+    },
+  },
   // A Preview binds only what this block names, so branches reach no production data.
   "previews": {},
   // Placeholder schedule for the tag sweep.
@@ -26,6 +35,11 @@
       "simshanith/lit-ui-router/.github/workflows/publish-npm.yml",
     ],
     "OIDC_ENVIRONMENT": "publish",
+    // GET /ledger's policy; its audience and workflows are disjoint from /claims'.
+    "OIDC_READ_AUDIENCE": "https://release-ledger.lit-ui-router.dev/ledger",
+    "OIDC_READ_WORKFLOWS": [
+      "simshanith/lit-ui-router/.github/workflows/release-signals.yml",
+    ],
   },
   "d1_databases": [
     {

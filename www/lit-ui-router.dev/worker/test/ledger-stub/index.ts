@@ -8,12 +8,24 @@ export class LedgerReader extends WorkerEntrypoint {
     return fixtureLedger.packages();
   }
 
+  distTags(name: string) {
+    return fixtureLedger.distTags(name);
+  }
+
   tagged(name: string, tag: string) {
     return fixtureLedger.tagged(name, tag);
   }
 
   versions(name: string) {
     return fixtureLedger.versions(name);
+  }
+
+  publishRun(name: string, version: string) {
+    return fixtureLedger.publishRun?.(name, version) ?? null;
+  }
+
+  recent(limit: number) {
+    return fixtureLedger.recent(limit);
   }
 }
 

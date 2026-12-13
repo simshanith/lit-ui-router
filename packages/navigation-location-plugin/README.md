@@ -1,7 +1,7 @@
 # ui-router-navigation-location-plugin
 
 [![npm version](https://img.shields.io/npm/v/ui-router-navigation-location-plugin.svg)](https://npmx.dev/package/ui-router-navigation-location-plugin)
-[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-navigation-location-plugin@*)](https://lit-ui-router.dev/gh/releases/ui-router-navigation-location-plugin/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-navigation-location-plugin@*&color=blue)](https://lit-ui-router.dev/gh/releases/ui-router-navigation-location-plugin/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=navigation-location-plugin)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=navigation-location-plugin)
@@ -28,7 +28,7 @@ The type declarations reference the global `Navigation`, `NavigateEvent` and `Na
 
 Framework bindings (`UIRouterLit`, and likewise the React and Angular bindings) set up the router's services for you. A plain `@uirouter/core` `UIRouter` needs `servicesPlugin` registered before the location plugin:
 
-```typescript
+```typescript check
 import { UIRouter, servicesPlugin } from '@uirouter/core';
 import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
 
@@ -169,11 +169,11 @@ router.transitionService.onSuccess({}, () => {
 });
 ```
 
-See [What else observes navigation](https://lit-ui-router.dev/packages/navigation-plugin#what-else-observes-navigation) for the full walkthrough.
+See [What else observes navigation](https://lit-ui-router.dev/packages/ui-router-navigation-location-plugin#what-else-observes-navigation) for the full walkthrough.
 
 ## Reaching Past the Router
 
-A `navigate` listener of the app's own is correct for a navigation the router does not own, such as a link that leaves the app while a draft is unsaved. On the router's own navigations it is a smell: guard those with transition hooks and do extra work through `intercept`. See [Reaching past the router](https://lit-ui-router.dev/packages/navigation-plugin#reaching-past-the-router) for when each applies, with a live example.
+A `navigate` listener of the app's own is correct for a navigation the router does not own, such as a link that leaves the app while a draft is unsaved. On the router's own navigations it is a smell: guard those with transition hooks and do extra work through `intercept`. See [Reaching past the router](https://lit-ui-router.dev/packages/ui-router-navigation-location-plugin#reaching-past-the-router) for when each applies, with a live example.
 
 ## API
 
@@ -281,9 +281,9 @@ The Navigation API is supported in all modern engines:
 
 Check [caniuse.com](https://caniuse.com/mdn-api_navigation) for current support status.
 
-The real round-trip specs — `index.spec.ts` and `url-shape.spec.ts`, where navigations actually commit and events actually fire — run on Chromium on every pull request via `test`/`test:coverage`, and on Firefox and WebKit on every push to `main` via `test:engines` (on demand through a `ci-main/` branch or the `mainGraph` dispatch). The Cypress end-to-end suite runs in Chrome only.
+Tested in Chromium, Firefox, and WebKit.
 
-For older browsers, consider using:
+Without the Navigation API, the `NavigationLocationService` constructor throws an `Error` naming the missing API. For older browsers, consider using:
 
 - `pushStateLocationPlugin` - History API based (wide support)
 - `hashLocationPlugin` - Hash-based URLs (universal support)
@@ -300,7 +300,7 @@ For older browsers, consider using:
 
 ## Links
 
-- [Docs - Navigation API Plugin](https://lit-ui-router.dev/packages/navigation-plugin)
+- [Docs - Navigation API Plugin](https://lit-ui-router.dev/packages/ui-router-navigation-location-plugin)
 - [Docs - Location Plugins guide](https://lit-ui-router.dev/guides/location-plugins)
 - [MDN - Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API)
 - [Chrome for Developers - Modern client-side routing: the Navigation API](https://developer.chrome.com/docs/web-platform/navigation-api)

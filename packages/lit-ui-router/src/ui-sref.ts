@@ -14,11 +14,13 @@ import {
   clickBelongsToBrowser,
   isNativeLink,
   sameTarget,
-  srefTransitionOptions,
+  srefOptions,
   uiSrefTargetEvent,
   uiSrefTargetRemovedEvent,
+  unresolvableRelative,
 } from './sref-internals.js';
 import type { UiSrefElement } from './sref-internals.js';
+import { ViewBase } from './view-state.js';
 
 export {
   /**
@@ -201,7 +203,7 @@ export class UiSrefDirective extends AsyncDirective {
 
   /** the transition options with `relative` defaulted to the enclosing view */
   getOptions(opts: TransitionOptions = this.options): TransitionOptions {
-    return srefTransitionOptions(this.parentView, opts);
+    return srefOptions(this.base.for(this.uiRouter), opts);
   }
 
   /** @internal */
@@ -225,12 +227,24 @@ export class UiSrefDirective extends AsyncDirective {
       return noChange;
     }
 
-    const targetState = $state.target(state, params, this.getOptions(options));
+    const opts = this.getOptions(options);
+
+    // the enclosing view does not know its state yet: leave the element as it stands
+    this._waiting = !!this.parentView && unresolvableRelative(state, opts);
+
+    if (this._waiting) {
+      this.withdraw();
+      this.dropHref();
+
+      return noChange;
+    }
+
+    const targetState = $state.target(state, params, opts);
     const targetChanged = !sameTarget(this.targetState, targetState);
     this.element.targetState = this.targetState = targetState;
 
     // core returns null from href() for a state whose navigable has no url
-    this.href = $state.href(state, params, this.getOptions(options));
+    this.href = $state.href(state, params, opts);
 
     if (this.shouldAssignHref()) {
       if (this.href !== this.element.getAttribute('href')) {
@@ -251,7 +265,7 @@ export class UiSrefDirective extends AsyncDirective {
     // the href is not the target: a url-less state has none, and non-url
     // params change the target without changing it
     if (targetChanged) {
-      this.element.dispatchEvent(uiSrefTargetEvent(this.targetState));
+      this.element.dispatchEvent(uiSrefTargetEvent(this.targetState, router));
     }
 
     return noChange;
@@ -308,11 +322,25 @@ export class UiSrefDirective extends AsyncDirective {
 
   /** What a disconnect and reconnect would do, for the router that replaced the one found. */
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
-    this._unsubscribeRouter = undefined;
     this.unsubscribe?.();
     this.uiRouter = router;
     this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
     this.doRender();
+    this.awaitView();
+  };
+
+  /** Waits for the enclosing view's state while the last render waited on it. */
+  private awaitView(): void {
+    if (this._waiting && this.element) {
+      this.base.wait(this.element, this.onViewKnown);
+    }
+  }
+
+  /** The enclosing view learned its state: render the name that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this._waiting) return;
+    this.doRender();
+    this.awaitView();
   };
 
   /**
@@ -333,8 +361,15 @@ export class UiSrefDirective extends AsyncDirective {
 
   /** @internal */
   seekParentView(): void {
-    this.parentView = UiView.seekParentView(this.element!);
+    this.parentView = UiView.seekParentView(this.element!, this.uiRouter);
+    this.base.view = this.parentView;
   }
+
+  /** the enclosing view's base, kept once known, and the wait for it */
+  private readonly base = new ViewBase();
+
+  /** the last render left a relative name for a base that may still arrive */
+  private _waiting = false;
 
   /** @internal */
   disconnected(): void {
@@ -350,6 +385,7 @@ export class UiSrefDirective extends AsyncDirective {
     this.unsubscribe = undefined;
     this._unsubscribeRouter?.();
     this._unsubscribeRouter = undefined;
+    this.base.view = undefined;
     // re-arming is what `reconnected` does; without this it would no-op
     this._firstUpdated = false;
   }
@@ -387,7 +423,11 @@ export class UiSrefDirective extends AsyncDirective {
     }
 
     // SAFETY: `currentTarget` is the link element this listener was added to
-    if (clickBelongsToBrowser(event, event.currentTarget as Element)) {
+    if (
+      clickBelongsToBrowser(event, event.currentTarget as Element) ||
+      // waiting on the view's state: the href as it stands is the link
+      unresolvableRelative(state, options)
+    ) {
       return;
     }
 
@@ -423,7 +463,32 @@ export class UiSrefDirective extends AsyncDirective {
       }, 0);
     }
 
-    return this.doRender();
+    this.doRender();
+
+    // a name that turned relative while the view sleeps waits like a first one
+    if (this._firstUpdated) this.awaitView();
+
+    return noChange;
+  }
+
+  /** A base deregistered since it was read stops the wait and drops the href, as a missing absolute target does; a sleeping view keeps it. */
+  private dropHref(): void {
+    if (!this.base.deregistered(this.uiRouter)) return;
+    this._waiting = false;
+    this.href = null;
+
+    // the render's rule: an href this link may write goes, even one it matched rather than wrote
+    if (this.shouldAssignHref() || this._ownsHref) {
+      this.element!.removeAttribute('href');
+      this._ownsHref = false;
+    }
+  }
+
+  /** A waiting link has no target: a container drops the one it announced, and hears the next. */
+  private withdraw(): void {
+    if (!this.targetState) return;
+    this.targetState = null;
+    this.element!.dispatchEvent(uiSrefTargetRemovedEvent());
   }
 
   /** @internal */
@@ -454,6 +519,7 @@ export class UiSrefDirective extends AsyncDirective {
     }
 
     this.doRender();
+    this.awaitView();
     this._firstUpdated = true;
   }
 }
@@ -481,16 +547,25 @@ export class UiSrefDirective extends AsyncDirective {
  *
  * @example With parameters
  * ```ts
+ * import { html } from 'lit';
+ * import { uiSref } from 'lit-ui-router';
+ *
  * html`<a ${uiSref('user.detail', { userId: 123 })}>View User</a>`
  * ```
  *
  * @example With transition options
  * ```ts
+ * import { html } from 'lit';
+ * import { uiSref } from 'lit-ui-router';
+ *
  * html`<a ${uiSref('dashboard', {}, { reload: true })}>Reload Dashboard</a>`
  * ```
  *
  * @example Relative state references
  * ```ts
+ * import { html } from 'lit';
+ * import { uiSref } from 'lit-ui-router';
+ *
  * // Navigate to child state
  * html`<a ${uiSref('.child')}>Go to Child</a>`
  *
@@ -500,6 +575,9 @@ export class UiSrefDirective extends AsyncDirective {
  *
  * @example On an element that is not a link
  * ```ts
+ * import { html } from 'lit';
+ * import { uiSref } from 'lit-ui-router';
+ *
  * // `<button>` has no href in HTML; 'auto' keeps the attribute off it.
  * // Clicking still navigates — the option governs the href only.
  * html`<button ${uiSref('.new', {}, { assignHref: 'auto' })}>New</button>`

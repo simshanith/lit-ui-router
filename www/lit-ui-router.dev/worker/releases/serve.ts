@@ -6,10 +6,20 @@ import { prerender, responder, settle } from 'lit-ui-router-ssr';
 import { createServerRouter, mergeSearch } from 'ui-router-server';
 import type { ServerRouter, Verdict } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
+import { isMalformedUrlError } from 'ui-router-server/ssr';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 
-import { type PageHead, releaseDocument } from './document.ts';
+import type { ReleaseDiffs } from './diff-data.ts';
+import { DIFF_SCRIPT, type PageHead, releaseDocument } from './document.ts';
 import { type Answer, cached, type EdgeCache } from './edge-cache.ts';
-import { type LedgerReader, NotInLedger } from './ledger.ts';
+import {
+  adjacentIn,
+  type LedgerReader,
+  type LedgerVersion,
+  NotInLedger,
+} from './ledger.ts';
+import { PRERELEASES_PARAM } from './lines.ts';
+import type { NotesReader } from './notes.ts';
 import { mounts, urlConfig } from './routes.ts';
 import {
   type ReleaseState,
@@ -20,33 +30,72 @@ import { rootView, unavailableView } from './views.ts';
 
 export const resolver = createServerRouter({ mounts });
 
-const slashed = (path: string): string =>
-  path.endsWith('/') ? path : `${path}/`;
-
 const isNotInLedger = (error: Error): boolean =>
   error.cause instanceof Rejection && error.cause.detail instanceof NotInLedger;
+
+/** A version page's neighbours, as its pager links them. */
+const seriesOf = (router: UIRouterLit): Pick<PageHead, 'prev' | 'next'> => {
+  const injector = router.globals.successfulTransitions.peekTail()?.injector();
+
+  if (!injector) return {};
+
+  // The version state resolves both tokens to these shapes.
+  const versions = injector.get<LedgerVersion[]>('versions');
+  const release = injector.get<LedgerVersion>('release');
+
+  const { older, newer } = adjacentIn(versions, release);
+
+  const href = (row: LedgerVersion | null) =>
+    row
+      ? router.stateService.href(
+          'releases.package.version',
+          { pkg: row.name, version: row.version },
+          { inherit: false },
+        )
+      : undefined;
+
+  return { prev: href(older), next: href(newer) };
+};
 
 const headOf = (router: UIRouterLit): PageHead => {
   const { current, params } = router.globals;
   const pkg = String(params.pkg);
   const version = String(params.version);
+  // Any spelling of the view is a filtered copy of a page the sitemap lists.
+  const filtered = router.urlService.search()[PRERELEASES_PARAM] !== undefined;
+
+  if (current.name === 'releases.package.compare') {
+    const [from, to] = [String(params.from), String(params.to)];
+
+    return {
+      title: `${pkg} ${from}...${to}`,
+      description: `What changed in the files ${pkg} published to npm between ${from} and ${to}.`,
+      script: DIFF_SCRIPT,
+      noindex: true,
+    };
+  }
 
   if (current.name === 'releases.package.version')
     return {
       title: `${pkg}@${version}`,
-      description: `The ${pkg}@${version} release: its npm publish, git tag and GitHub release.`,
+      description: `The ${pkg}@${version} release: its release notes, npm publish, git tag and GitHub release.`,
+      ...seriesOf(router),
+      noindex: filtered,
     };
 
   if (current.name === 'releases.package')
     return {
       title: `${pkg} releases`,
-      description: `Every ${pkg} release, newest first, linking to each GitHub release.`,
+      description: `Every ${pkg} release, newest first, with its release notes.`,
+      noindex: filtered,
     };
 
   if (current.name === 'releases')
     return {
       title: 'Releases',
-      description: 'The latest stable release of every lit-ui-router package.',
+      index: true,
+      description:
+        'The newest stable releases across the lit-ui-router packages, and the latest stable release of each.',
     };
 
   return {
@@ -62,6 +111,8 @@ type ResponseVerdict = Extract<Verdict, { kind: 'response' }>;
 interface Page {
   status: number;
   head: PageHead;
+  /** The path a state's `redirectTo` sent the transition to, relative to the mount. */
+  redirected?: string;
 }
 
 const UNAVAILABLE: PageHead = {
@@ -70,15 +121,22 @@ const UNAVAILABLE: PageHead = {
 };
 
 /** One request's page router at `mount`, and its states by name. */
-const routerFor = (mount: string, ledger: LedgerReader) => {
-  const router = installServerLocation(new UIRouterLit(), {
+const routerFor = (
+  mount: string,
+  ledger: LedgerReader,
+  diffs: ReleaseDiffs,
+  notes: NotesReader,
+) => {
+  const router = new UIRouterLit();
+  installServerLocation(router, {
     baseHref: `${mount}/`,
     urlConfig,
+    urlPattern: urlPatternCompiler,
   });
 
   const states = new Map<string, ReleaseState>();
 
-  for (const state of releaseStates(mount, ledger)) {
+  for (const state of releaseStates(mount, ledger, diffs, notes)) {
     router.stateRegistry.register(state);
     states.set(state.name, state);
   }
@@ -103,6 +161,7 @@ const render = async (
   let html = '';
   // serveReleases already holds the verdict, so the loop resolves nothing again.
   const decided: ServerRouter = { resolve: () => Promise.resolve(verdict) };
+  let malformed = false;
 
   await prerender({
     resolver: decided,
@@ -117,9 +176,26 @@ const render = async (
     renderShell: async (_verdict, { subpath }) => {
       try {
         if (failure) throw failure;
-        await settle(router, subpath);
+
+        const landed = await settle(
+          router,
+          `${subpath}${new URL(request.url).search}`,
+        );
+
+        if (landed.redirectedFrom()) {
+          page = {
+            status: 308,
+            head: headOf(router),
+            redirected: router.urlService.path(),
+          };
+
+          return '';
+        }
       } catch (error) {
-        if (!(error instanceof Error && isNotInLedger(error))) {
+        // A path or declared search param its route cannot decode: the not-found view, at 400.
+        malformed = isMalformedUrlError(error);
+
+        if (!malformed && !(error instanceof Error && isNotInLedger(error))) {
           page = { status: 503, head: UNAVAILABLE };
 
           return unavailableView();
@@ -129,8 +205,9 @@ const render = async (
       }
 
       page = {
-        status:
-          router.globals.current.name === 'notFound'
+        status: malformed
+          ? 400
+          : router.globals.current.name === 'notFound'
             ? 404
             : (verdict.status ?? 200),
         head: headOf(router),
@@ -152,7 +229,7 @@ const redirect = (location: string, status: number, url: URL): Response =>
 
 // Pages and misses may be cached briefly; an outage never is.
 const cacheControl = (status: number): string =>
-  status === 503 ? 'no-store' : 'public, max-age=300';
+  status === 503 ? 'no-store' : 'public, max-age=60';
 
 const withoutBody = (response: Response): Response =>
   new Response(null, { status: response.status, headers: response.headers });
@@ -182,6 +259,19 @@ const htmlAnswer = async (
   failure?: Error,
 ): Promise<Answer> => {
   const { page, html } = await render(request, pageRouter, verdict, failure);
+
+  if (page.redirected !== undefined) {
+    const response = redirect(
+      `${verdict.mount}${page.redirected}`,
+      308,
+      new URL(request.url),
+    );
+
+    response.headers.set('Cache-Control', cacheControl(page.status));
+
+    return { response, cacheable: false };
+  }
+
   const headers = new Headers({ 'Content-Type': 'text/html; charset=utf-8' });
   headers.set('Cache-Control', cacheControl(page.status));
 
@@ -211,15 +301,6 @@ const answer = async (
     : { response: answered, cacheable: true };
 };
 
-// A page lives at the slashed spelling; a response state keeps the url it was asked for.
-const wantsSlash = (
-  verdict: PageVerdict | ResponseVerdict,
-  url: URL,
-): boolean =>
-  verdict.kind === 'shell' &&
-  verdict.status === undefined &&
-  !url.pathname.endsWith('/');
-
 const cacheKeyOf = (
   { states }: PageRouter,
   verdict: PageVerdict | ResponseVerdict,
@@ -229,10 +310,12 @@ const cacheKeyOf = (
     ? states.get(verdict.state)?.cacheKey?.(request)
     : undefined;
 
-/** Serves a /releases or /gh request, or returns null for a path neither mount owns; `edge` caches the states that name a key. */
+/** Serves a /releases or /gh request, or returns null for a path neither mount owns; `notes` are the prebuilt release notes, and `edge` caches the states that name a key. */
 export const serveReleases = async (
   request: Request,
   ledger: LedgerReader,
+  diffs: ReleaseDiffs,
+  notes: NotesReader,
   edge?: EdgeCache,
 ): Promise<Response | null> => {
   const url = new URL(request.url);
@@ -245,14 +328,12 @@ export const serveReleases = async (
     return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
 
   if (verdict.kind === 'redirect')
-    return redirect(slashed(verdict.location), verdict.status, url);
+    return redirect(verdict.location, verdict.status, url);
 
   // Both mounts project otherwise and name no delegates, so only pages and response states remain.
   if (verdict.kind !== 'shell' && verdict.kind !== 'response') return null;
 
-  if (wantsSlash(verdict, url)) return redirect(`${url.pathname}/`, 308, url);
-
-  const pageRouter = routerFor(mount, ledger);
+  const pageRouter = routerFor(mount, ledger, diffs, notes);
   const fresh = () => answer(request, pageRouter, verdict);
 
   const key = cacheKeyOf(pageRouter, verdict, request);

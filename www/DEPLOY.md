@@ -21,7 +21,7 @@ repo config, and whether the site it deploys is up. See
 ## [Cloudflare Workers](https://developers.cloudflare.com/workers/) with [Static Assets](https://developers.cloudflare.com/workers/static-assets/)
 
 The Cloudflare [GitHub integration](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/) deploys documentation on push.
-It deploys every Worker app under `www/` the same way: each is a package in `www/<domain>`, named
+It deploys every Worker app under `www/` the same way, except the [frozen 1.x docs](#frozen-1x-docs-at-v1), which are deployed by hand: each is a package in `www/<domain>`, named
 `@www/<domain>`, with its own worker config and its own Workers Builds triggers, and the domain is
 the site key that the build and deploy commands below take as their last argument. This section
 describes the docs site, the default when that argument is omitted; [Adding a site](#adding-a-site)
@@ -34,11 +34,22 @@ covers the rest.
 
 All of them live in the site package, `www/lit-ui-router.dev/`:
 
-| File              | Purpose                                                                                                                                                                                                                                                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `wrangler.jsonc`  | [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/) - defines worker name, entry point, assets directory, and routing                                                                                                                                                                              |
-| `worker/index.ts` | [Worker script](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/) - serves `ui-router-server` verdicts for `/app/*` and `/app-mobx/*` (shell, 302, or 404) from the tables in `sample-app-routes`, and renders the `/gh` release pages; everything else serves static assets, misses fall back to `404.html` |
-| `public/_headers` | [Headers](https://developers.cloudflare.com/pages/configuration/headers/) - sets security headers (COOP, COEP) and a `Link` header advertising `/llms.txt`                                                                                                                                                                                 |
+| File              | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wrangler.jsonc`  | [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/) - defines worker name, entry point, assets directory, and routing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `worker/index.ts` | [Worker script](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/) - runs first for the paths `run_worker_first` lists in `wrangler.jsonc`: it renders the release pages and their sitemap (`/releases/sitemap.xml`) and answers the `/gh` redirects from the tables in `worker/releases/routes.ts`, redirects `/main/` to the root, serves `ui-router-server` verdicts (shell, 302, or 404) for the sample-app and exhibit mounts in `sample-app-routes` (`apps/sample-app-routes/src/routes.ts`), and serves the shell unrouted under `/not-found-naive`; everything else serves static assets, misses fall back to `404.html` |
+| `public/_headers` | [Headers](https://developers.cloudflare.com/pages/configuration/headers/) - sets COOP, COEP, the security headers of `catalog/security-headers.ts` (which the worker adds to its own responses, since `_headers` reaches only static assets) and a `Link` header advertising `/llms.txt`, and caches `/assets/` for a year, where Vite names every file by a hash of its content                                                                                                                                                                                                                                                                              |
+| `catalog/`        | Site data the config, build and worker read: `navigation.ts` (sidebar and top nav), `packages.ts` (package roles), `redirects.ts` (moved docs URLs as [redirects](https://developers.cloudflare.com/workers/static-assets/redirects/); the build writes them to `dist/_redirects`, and the dev server answers them too) and `surfaces.ts` (each URL space's renderer, and whether the sitemap index (the build's `/sitemap.xml`, over `/sitemap-pages.xml` and each listed worker row's own), `llms.txt`, local search and the dead-link check include it; its test holds the worker rows to `run_worker_first`)                                              |
+
+Package READMEs, manifests and shipped sources link the site, and a published tarball can't
+change. `.vitepress/test/published-links.test.ts` resolves each such link against the page
+sources, the generated API reference, the worker's routes and `redirects.ts`, headings
+included. `catalog/published-urls.txt` lists every link a package ships, released or about
+to be, as a path or `path#fragment`, and the test fails until a new link is listed there.
+Every listed path and fragment must keep resolving, and a redirect rule that catches one
+carries `linkedFrom` naming the packages behind it. A fragment must match a Markdown
+heading id on the target page; raw `<a id>` anchors don't count. To rename a heading that
+a listed fragment names, keep the old id with `## New heading {#old-id}`.
 
 ### Wrangler Setup
 
@@ -68,10 +79,10 @@ the build output beside it).
 
 | Environment                                                                                             | Build                                        | Deploy                                               |
 | ------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ---------------------------------------------------- |
-| Production                                                                                              | `./tools/workers-builds/cloudflare-build.sh` | `./tools/workers-builds/cloudflare-deploy.ts main`   |
-| Preview ([Versions](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/)) | `./tools/workers-builds/cloudflare-build.sh` | `./tools/workers-builds/cloudflare-deploy.ts branch` |
+| Production                                                                                              | `./tools/workers-builds/cloudflare-build.ts` | `./tools/workers-builds/cloudflare-deploy.ts main`   |
+| Preview ([Versions](https://developers.cloudflare.com/workers/configuration/versions-and-deployments/)) | `./tools/workers-builds/cloudflare-build.ts` | `./tools/workers-builds/cloudflare-deploy.ts branch` |
 
-Every other site appends its key to both commands (`cloudflare-build.sh <site>`,
+Every other site appends its key to both commands (`cloudflare-build.ts <site>`,
 `cloudflare-deploy.ts main <site>`), as its entry in
 [`workers-builds-triggers.config.jsonc`](../tools/workers-builds/workers-builds-triggers.config.jsonc)
 records. The key resolves to `www/<site>/`, whose `package.json` must be named `@www/<site>`; an
@@ -80,22 +91,17 @@ commands stay bare because a trigger's command is shared by every branch it buil
 branches whose checkout predates the argument.
 
 Both commands are **repo scripts, not the steps themselves**
-([`cloudflare-build.sh`](../tools/workers-builds/cloudflare-build.sh),
+([`cloudflare-build.ts`](../tools/workers-builds/cloudflare-build.ts),
 [`cloudflare-deploy.ts`](../tools/workers-builds/cloudflare-deploy.ts)). A trigger holds one
 command for every branch it matches, so inlining the steps means a branch cannot
 change them — and a package-manager change is exactly a branch that needs to. Pinning the
 path instead lets the script differ per branch while the declared value stays constant, so
 divergence never reads as drift and never needs an `--apply` to test.
 
-`cloudflare-build.sh` is a two-line shim over
-[`cloudflare-build.ts`](../tools/workers-builds/cloudflare-build.ts), which holds the actual
-steps. The script runs **before** the install, so it cannot import a workspace package by
-name; its one non-builtin import is a relative reach into
-[`@tools/bootstrap`](../tools/bootstrap), whose own lint rule holds it to node builtins and
-its own files, so resolution never consults `node_modules`. The shim keeps the path still: the pinned value is the same for every branch
-at once, so renaming it would break the preview build of every branch whose checkout does not
-carry the new name. Once every open branch carries the `.ts`, `build_command` can name it
-directly and the shim can go.
+[`cloudflare-build.ts`](../tools/workers-builds/cloudflare-build.ts) runs **before** the
+install, so it cannot import a workspace package by name; its one non-builtin import is a relative
+reach into [`@tools/bootstrap`](../tools/bootstrap), whose own lint rule holds it to node builtins
+and its own files, so resolution never consults `node_modules`.
 
 That resolve-without-`node_modules` constraint is lint-enforced, not just documented:
 `.oxlintrc.json` scopes `no-restricted-imports` to `cloudflare-build.ts` and allows only node
@@ -106,13 +112,15 @@ per-file and cannot see what a sibling imports — `workers-builds-triggers.core
 has to be a file whose own imports are node builtins all the way down — which for
 `@tools/bootstrap` is its package's own structural guarantee rather than a case-by-case read.
 
-The build image is Ubuntu with node and npm; the script installs pnpm, and `pnpm install`
-provides everything after that. There is no mise, so none of the repo's mise-managed tools —
+The build image is Ubuntu with node and npm 10; the script installs the npm that mise pins, then
+pnpm, and `pnpm install` provides everything after that. The npm version is restated in the
+script, since node reads no TOML before `pnpm install`, and `npm-pin.test.ts` holds it to the
+mise pin. There is no mise, so none of the repo's mise-managed tools —
 `taplo`, `shellcheck`, `rumdl`, `actionlint`, `zizmor` — exists during a deploy. The build's
 turbo target is `@www/<site>#build`; `build` is defined at the root, so a site with no build
 script of its own (wrangler bundles it at deploy) builds only its dependencies and succeeds.
 Anything that target reaches has to run on workspace binaries alone. It does today: for the
-docs site that closure is 133 tasks, 39 of which run a command, and every one of those is a
+docs site that closure is 151 tasks, 44 of which run a command, and every one of those is a
 package `devDependency` or node itself. Nothing enforces this, because nothing needs to — a
 violation turns the Workers Builds check red on the branch that introduces it, before any merge.
 
@@ -142,8 +150,9 @@ the merge.
 It is TypeScript rather than bash: by deploy time the install has run, so it is node's own
 type stripping like every other tool script, and it exports its commands so the trigger
 test checks each site's wrangler invocations by importing them instead of grepping the source. The
-build script stays bash — it is the bootstrap, and runs before there is anything to run it
-with. `process.execve` replaces the process the way bash `exec` did, so wrangler's exit
+build script is TypeScript too, though it is the bootstrap and runs before the install: type
+stripping needs nothing installed, and its imports are held to what resolves without
+`node_modules`. `process.execve` replaces the process the way bash `exec` did, so wrangler's exit
 code and signals are the script's; execve does not search `PATH`, so the script asks the
 shell (`command -v npx`) for the path before handing over.
 
@@ -171,7 +180,12 @@ The release ledger and the release diffs build their branches as
 block `wrangler preview` requires, and a Preview binds only what that block names, so a branch
 reaches none of the ledger's production data, while each Preview gets Durable Object namespaces of
 its own. `cf previews deploy` evaluates the release diffs' `cloudflare.config.ts` with `isPreview`
-set, so that config, not a `previews` block, decides what its Previews bind. The
+set, so that config, not a `previews` block, decides what its Previews bind: the
+`release-diffs-preview` R2 bucket in place of `release-diffs`, so the release diffs' own branches
+build apart from production's. A service binding always calls the bound Worker's production
+deployment, even from a Preview, so a docs-site branch that binds the release diffs reaches
+production's worker and bucket. Its `ReleaseDiff` Durable Object class is declared in the config's `exports`
+map, which takes the place of wrangler's `migrations` list. The
 ledger's routes, cron trigger and queue consumers stay with production. The docs site still uploads
 versions.
 
@@ -179,6 +193,113 @@ Cloudflare's switch to Previews is one-way, and it replaces the Worker's preview
 Previews base config on the Worker itself, which `check:workers-builds` diffs and patches in the
 trigger's place. The switched command applies to every branch at once, so a branch whose checkout
 predates the `preview` mode fails its preview build until it is rebased.
+
+A branch's first push copies the base config into a per-branch trigger, which later applies never
+touch and `cf builds triggers list` does not return. Branches first pushed before 2026-11-03T18:21Z
+copied `build_command` as `./tools/workers-builds/cloudflare-build.sh`, so
+[`cloudflare-build.sh`](../tools/workers-builds/cloudflare-build.sh) stays as a shim over the `.ts`
+until none of those branches remain.
+
+### Preview deployments on GitHub
+
+[`preview-deployments.yml`](../.github/workflows/preview-deployments.yml) runs
+[`preview-deployment.ts`](../tools/workers-builds/preview-deployment.ts) when a
+`Workers Builds: <worker>` check run succeeds. `post` reads the `Version ID:`, `Preview URL:` and
+`Preview Alias URL:` lines of the check run's summary, and records two GitHub Deployments on the
+check run's commit, each with the branch in its payload: the commit's own preview in
+`preview/<worker>/commit`, then the branch alias, which always serves the branch's latest build, in
+`preview/<worker>`. A PR lists the newest deployment first, so the alias heads its deployments box.
+A summary without an alias gets only the `/commit` deployment. It skips a `main` build, which is a production deploy, and a Workers Previews build
+whose summary names no URL. A successful branch build of any other Worker without a
+`Preview URL:` line fails the job, since that means the summary format changed.
+
+Every PR shares the environment, so the deployments are transient and `auto_inactive` never
+retires them. In each environment, `post` reads every page of deployments and marks the
+branch's deployments created before its own inactive, and the job runs one at a time per Worker. When a PR closes, the `retire` job runs `retire --branch` to
+mark the branch's deployments in every `preview/*` environment inactive. A `pull_request` run
+from a fork gets a read-only token, so that job skips forks; Workers Builds builds only this
+repository's branches.
+
+`./tools/workers-builds/preview-deployment.ts read --pr <number> --json` prints each Worker's
+`branchUrl` and `commitUrl` for a PR's head. `post --check-run <id> --dry-run` and
+`retire --branch <branch> --dry-run` print what the workflow would do, through `gh`.
+
+### Unreleased docs alias at `/main/`
+
+The unprefixed URLs are the unreleased docs, built from `main`. `/main`, `/main/` and every
+`/main/<path>` answer a 302 to the same path without the prefix, query string kept, so a link to the
+unreleased docs has an address that names them. The docs worker owns the redirect
+(`worker/main-alias.ts`), with `/main` and `/main/*` in `run_worker_first`, so `_redirects` has no
+rule for it. The build fails if a page is ever built under `/main`, where the redirect would hide
+it.
+
+### Frozen 1.x docs at `/v1/`
+
+The 1.x docs are their own Worker, `lit-ui-router-docs-v1`, configured in
+[`www/v1.versions.lit-ui-router.dev`](v1.versions.lit-ui-router.dev/README.md). It has static
+assets and no script: the snapshot sits under `v1/` in its assets, so it answers `/v1/...` paths
+itself, with the docs site's `auto-trailing-slash` HTML handling and its own `/v1/404.html` for a
+miss. Its `_redirects` sends `/v1/<mount>` and `/v1/<mount>/*` to the unversioned mount for every
+worker row in `catalog/surfaces.ts` but its own, since the VitePress client renders some nav links
+with the `/v1/` base, such as the mobile menu. Its `_headers` is the main site's, moved under
+`/v1/`.
+
+The docs worker lists `/v1` and `/v1/*` in `run_worker_first` and hands those requests unchanged to
+the `DOCS_V1` service binding (`worker/snapshot.ts`). A service binding reaches the bound Worker's
+production deployment, so the docs worker's branch versions serve `/v1/` too. Without the binding,
+or when the snapshot Worker fails, `/v1/*` answers a plain 503. The snapshot Worker has no route,
+custom domain, `workers.dev` URL or Workers Builds trigger, and no deploy of the docs site touches
+it; the docs build and its tests run without the snapshot.
+
+The repo keeps a manifest instead of the files:
+[`catalog/snapshots/v1.json`](lit-ui-router.dev/catalog/snapshots/v1.json) records the tag, the file
+count, the byte total, a digest (the sha256 of the `sha256sum` listing of every assets file, sorted
+by path) and each page's canonical target. The docs build fails if a target is neither a built page
+nor a `catalog/redirects.ts` source, so moving a page that 1.x points at owes a redirect. It also
+fails if `sitemap-pages.xml`, `llms.txt` or `llms-full.txt` lists a `/v1/` URL.
+
+[`public/versions.json`](lit-ui-router.dev/public/versions.json), served at `/versions.json`, is the
+one list of docs versions, and its schema is `VersionManifest` in `.vitepress/versions.ts`. `others`
+holds the site-wide snapshots, each with the `tag` it is built from, and `packages` holds each
+package's lines by npm name: a line's id (`v0`, `v1`), the tag it was baked from and whether it is
+`current` or `frozen`. No package line is baked yet, so `packages` is empty. The version menu reads
+it through `.vitepress/lines.ts`: a package's page and reference list that package's lines, the
+guides list the site-wide versions, which `lit-ui-router`'s pages list too until it has a line of
+that major, and the menu is hidden where one entry or none is left: a package with no line, the
+reactivity hubs and the package and reference indexes, the site page and the release stubs. A build fetches the live manifest, so a frozen build lists what
+was baked after it, as far as its own menu reads the manifest: the published `/v1/` snapshot
+predates package lines and lists the site-wide versions only, until it is rebuilt.
+
+The version menu is off by default. `WWW_VERSION_MENU=1` in the build's environment appends it to
+the top nav (`.vitepress/version-menu.ts`); the site's `build` and `docs` tasks declare the variable
+in `turbo.json`, and `docs:snapshot` passes it to the snapshot's build. The version banner is not
+behind the switch: it renders only on a build that is not the current version, where it names the
+version and links the same page in the current docs.
+
+To produce, deploy or replace the snapshot (mise and git required; `cf` logged in to the account):
+
+1. Build this checkout's site: `mise exec -- turbo run build --filter=@www/lit-ui-router.dev`.
+2. `pnpm run docs:snapshot` in the site package
+   ([`scripts/docs-snapshot.ts`](lit-ui-router.dev/scripts/docs-snapshot.ts)). It checks out the tag
+   named as the version's `tag` in `public/versions.json` in a throwaway worktree,
+   copies in this checkout's version banner and menu, runs `mise run setup` and the site's turbo
+   build there, then rebuilds the site with `vitepress build --base /v1/` into
+   `www/v1.versions.lit-ui-router.dev/dist/v1/` (gitignored). It removes what the main site serves
+   (`_headers`, `_redirects`, the sitemaps, `robots.txt`, `versions.json`, the sample-app shells and
+   bundles, the release-page script and stylesheet), points links into the worker's mounts at the
+   unversioned paths, moves the embedded examples under `/v1/examples/`, and rewrites `llms.txt` and
+   `llms-full.txt` to list the `/v1/` pages. Last, it gives every page a canonical link to the same
+   path in step 1's build, else where `catalog/redirects.ts` sends it, else the home page, and
+   writes `_redirects` and `_headers`. `--bake-only` redoes only that last step.
+3. `pnpm run docs:snapshot:publish -- --dry-run`, then without `--dry-run`
+   ([`scripts/docs-snapshot-publish.ts`](lit-ui-router.dev/scripts/docs-snapshot-publish.ts)). It
+   runs `cf deploy` in the Worker's package and writes the manifest; commit it.
+
+The snapshot is refreshed by hand, once per release round and not per release: when the last
+package of a round has published, set the version's `tag` in `public/versions.json` to that release's tag and run the three steps
+again. A round that changes no 1.x page owes no refresh. The last 1.x tag before 2.0 lands on `main`
+always gets one; after that, a 1.x fix reaches the snapshot the same way, from the branch cut from
+the last tag.
 
 ### Adding a site
 
@@ -195,6 +316,8 @@ predates the `preview` mode fails its preview build until it is rebased.
    Worker name matching the one its config names and the build and deploy commands from the
    entry. Give its builds an API token of its own, scoped to what that site's deploy touches.
 4. Run `pnpm check:workers-builds -- --site <domain>`, and `--apply` for anything it reports.
+5. Give its config the `observability` block the other sites have, as
+   [OBSERVABILITY.md](./OBSERVABILITY.md#operating-it) describes; a test fails until it matches.
 
 ### Dashboard as Code
 
@@ -273,7 +396,7 @@ entry: a mise-managed copy would shadow the system one and lose its desktop-app 
 #### CD-pipeline verification signal
 
 [`release-signals.yml`](../.github/workflows/release-signals.yml) runs the same read-only diff on every push to
-`main` — the push that Workers Builds deploys from — plus a weekly sweep, and reports it as the
+`main` — the push that Workers Builds deploys from — plus a daily sweep, and reports it as the
 `workers-builds (triggers)` check run alongside its `published-diff` and `peer-floor` siblings. It is
 non-gating: green in sync, orange (`action_required`) on drift, gray (`neutral`) when the check could not run.
 It never applies; resolving drift is still a local `--apply`.
@@ -294,7 +417,7 @@ snapshots its environment when a build is enqueued, so pushing first spends one 
 old config.
 
 The trap is the other case. When the value being applied names a file in the repo — as `build_command` and
-`deploy_command` both do, pointing at [`cloudflare-build.sh`](../tools/workers-builds/cloudflare-build.sh)
+`deploy_command` both do, pointing at [`cloudflare-build.ts`](../tools/workers-builds/cloudflare-build.ts)
 and [`cloudflare-deploy.ts`](../tools/workers-builds/cloudflare-deploy.ts) — the apply has to
 _follow_ the merge, or it breaks the preview build of every branch that does not have the file yet.
 But the push-triggered run fires seconds after that merge, so it necessarily reads the pre-apply
@@ -328,12 +451,12 @@ and leaves every other variable on the trigger untouched.
 **Declared** (plaintext, committed, `--apply` writes them):
 
 - `SKIP_DEPENDENCY_INSTALL=1` — **required.** Hands the dependency install to
-  `cloudflare-build.sh`, per [Build & Deploy Commands](#build--deploy-commands). Without it, Cloudflare
+  `cloudflare-build.ts`, per [Build & Deploy Commands](#build--deploy-commands). Without it, Cloudflare
   runs its own corepack-provisioned `pnpm install` first and the build fails there;
   deleting it in the dashboard breaks every deploy.
-- `CYPRESS_INSTALL_BINARY=0` — the Cypress binary belongs to the e2e suite, which a docs
-  deploy never runs. Without it, the install downloads and unzips it every build (~15s).
-  `mise run setup` sets the same thing locally.
+- `CYPRESS_INSTALL_BINARY=0` — skips the Cypress binary download during the install. No
+  workspace package depends on Cypress now that the e2e suite runs on Playwright, so the
+  variable has no effect on a current checkout.
 - `HUSKY=0` — the root `prepare` script installs git hooks, which mean nothing in a build
   container. Matches the `env: HUSKY: 0` every CI workflow sets.
 
@@ -379,9 +502,34 @@ The worker renders `/releases/` and the pages under it from the
 urls GitHub lacks, such as `/gh/releases/<pkg>/latest`, a redirect to that
 package's latest GitHub release. The route tables are
 [`worker/releases/routes.ts`](lit-ui-router.dev/worker/releases/routes.ts).
-Preview uploads bind the production ledger the same way. Locally the binding
-reaches only a ledger running in another dev process, and the pages answer 503
-without one. To serve fixture rows, pass both configs, the docs worker's first:
+`/releases/<pkg>/diff/<from>...<to>/` is a shell the worker validates against
+the ledger; its one script, `/release-diff.js`, renders the patch `npm diff`
+would print beside a
+[`@pierre/trees`](https://www.npmjs.com/package/@pierre/trees)
+file tree. Presets narrow both to source, published JS, types or all files;
+`?files=js|types|all` names any but the default, source (their labels and url
+handling live in
+[`worker/releases/npm-diff/file-filter.ts`](lit-ui-router.dev/worker/releases/npm-diff/file-filter.ts)).
+The docs build
+emits that script from
+[`worker/releases/release-diff.ts`](lit-ui-router.dev/worker/releases/release-diff.ts)
+in a Vite build of its own (`.vitepress/vite.config.ts`).
+
+The browser never fetches a tarball. The script reads the page's data routes,
+`<layout>/index.json`, `<layout>/files/<preset>` and `<layout>/patch`, which the
+worker answers only for a pair the ledger validates and the layout this build
+imports from the release-diffs package. Each calls the method of the same name on the
+`RELEASE_DIFFS` service binding, the
+[release-diffs worker](release-diffs.lit-ui-router.dev/README.md)'s default
+entrypoint, which builds a pair once and keeps it in R2. The index lists the
+presets each file belongs to. The answers are immutable, so the Cache API keeps
+them without refreshing (`cacheKey` in `worker/releases/states.ts`). A failed
+call answers 503 and is never cached.
+
+Preview uploads bind the production ledger and release-diffs workers the same
+way. Locally the bindings reach only workers running in another dev process,
+and the pages answer 503 without one. To serve fixture rows, pass both configs,
+the docs worker's first; the diff pages' data routes still answer 503:
 
 ```bash
 pnpm --filter @www/lit-ui-router.dev wrangler:dev -c wrangler.jsonc -c worker/test/ledger-stub/wrangler.jsonc

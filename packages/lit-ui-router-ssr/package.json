@@ -1,8 +1,8 @@
 {
   "name": "lit-ui-router-ssr",
-  "version": "0.7.0",
+  "version": "0.14.0",
   "description": "Static prerendering for lit-ui-router: mount verdicts in, an emitted site out",
-  "homepage": "https://lit-ui-router.dev/packages/ssr",
+  "homepage": "https://lit-ui-router.dev/packages/lit-ui-router-ssr",
   "bugs": {
     "url": "https://github.com/simshanith/lit-ui-router/issues"
   },
@@ -69,6 +69,14 @@
       "deno": "./dist/testing.js",
       "node": "./dist/development/testing.js",
       "default": "./dist/testing.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "development": "./dist/development/vite.js",
+      "production": "./dist/vite.js",
+      "deno": "./dist/vite.js",
+      "node": "./dist/development/vite.js",
+      "default": "./dist/vite.js"
     }
   },
   "scripts": {
@@ -79,12 +87,13 @@
     "check:dev-split": "oxc-emit-check-dev-split",
     "codecov:bundle": "upload-entry-bundles",
     "crap": "crap-report",
-    "docs:api": "rimraf ../../www/lit-ui-router.dev/api/lit-ui-router-ssr && typedoc",
+    "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/lit-ui-router-ssr && typedoc",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",
-    "test": "VITEST_BROWSER_API_PORT=63360 vitest run",
-    "test:coverage": "VITEST_BROWSER_API_PORT=63365 vitest run --coverage",
+    "test": "VITEST_BROWSER_API_PORT=63360 vitest run --project=node --project=prod-conditions --project=vite --project=happy-dom --project=coexist --project=chrome",
+    "test:coverage": "VITEST_BROWSER_API_PORT=63365 vitest run --coverage --project=node --project=prod-conditions --project=vite --project=happy-dom --project=coexist --project=chrome",
+    "test:engines": "VITEST_BROWSER_API_PORT=63361 vitest run --project=firefox --project=safari",
     "typecheck:peer-floor": "floor-guard && floor-types-guard tsconfig.peer-floor.json && tsc -p tsconfig.peer-floor.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
@@ -100,6 +109,7 @@
     "@oxc-project/runtime-floor": "catalog:oxc-compat",
     "@release-it/conventional-changelog": "catalog:",
     "@repo/dev-gate": "catalog:workspace",
+    "@testing-library/dom": "catalog:",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",
     "@tools/crap": "catalog:workspace",
@@ -110,6 +120,8 @@
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "@uirouter/core-floor": "catalog:peerFloor",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "happy-dom": "catalog:",
     "lit": "catalog:",
@@ -117,6 +129,7 @@
     "lit-ui-router-floor": "catalog:peerFloorSsr",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "playwright": "catalog:",
     "release-it": "catalog:",
     "rimraf": "catalog:",
     "typedoc": "catalog:",
@@ -126,6 +139,7 @@
     "typescript-7": "catalog:",
     "ui-router-server": "catalog:workspace",
     "ui-router-server-floor": "catalog:peerFloorSsr",
+    "vite": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependencies": {
@@ -179,6 +193,19 @@
         "lit",
         "lit-ui-router",
         "ui-router-server",
+        "hono",
+        "vite",
+        "node:fs",
+        "node:path"
+      ]
+    },
+    "./vite": {
+      "free": [
+        "@lit-labs/ssr",
+        "@lit-labs/ssr-client",
+        "@uirouter/core",
+        "lit",
+        "lit-ui-router",
         "hono",
         "vite",
         "node:fs",

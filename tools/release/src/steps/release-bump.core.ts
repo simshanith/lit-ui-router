@@ -28,32 +28,56 @@ export interface ReleaseCommitMessage {
   warning?: string;
 }
 
-/**
- * The release commit message: `Release <version>`, a blank line, then the
- * captured `release-it --changelog` output — the shape the old
- * `commit:changelog` package scripts echoed. An empty changelog still
- * yields the bare `Release <version>` (the shape #733 shipped with) plus a
- * warning for the driver to surface, since it usually means the range pin
- * is wrong rather than that nothing shipped.
- */
-export function releaseCommitMessage(
+/** Where a stable release's notes went: its CHANGELOG.md section. */
+export interface NotesSection {
+  changelogPath: string;
+}
+
+function messageLines(
   version: string,
-  changelog: string,
-  from?: string,
-): ReleaseCommitMessage {
+  body: string,
+  section: NotesSection | undefined,
+): string[] {
+  if (section === undefined) return body === '' ? [] : [body];
+
+  return [`Release notes: the ${version} section of ${section.changelogPath}.`];
+}
+
+/**
+ * The release commit message, which is also the release PR's title and body.
+ * A stable release's (`section` set) is `Release <version>`, a line naming the
+ * CHANGELOG.md section that holds the notes; the section's own marker names
+ * the commit the notes were generated at. A prerelease has no
+ * section, so its message carries the captured notes, as every release's did
+ * before. An empty changelog adds a warning for the driver to surface, since
+ * the notes always open with at least one line: an empty capture means the
+ * render failed.
+ */
+export function releaseCommitMessage(options: {
+  version: string;
+  changelog: string;
+  section?: NotesSection;
+  from?: string;
+}): ReleaseCommitMessage {
+  const { version, changelog, section, from } = options;
+
   if (version.trim() === '') throw new Error('version must be non-empty');
+
   const body = changelog.trim();
 
-  if (body === '') {
-    const range = from === undefined ? '' : ` (${from}..HEAD)`;
+  const message = [
+    `Release ${version}`,
+    ...messageLines(version, body, section),
+  ].join('\n\n');
 
-    return {
-      message: `Release ${version}`,
-      warning:
-        `empty changelog for ${version}${range}: no changelog-worthy ` +
-        'commits under this package since the range start; check the range pin',
-    };
-  }
+  if (body !== '') return { message };
 
-  return { message: `Release ${version}\n\n${body}` };
+  const range = from === undefined ? '' : ` (${from}..HEAD)`;
+
+  return {
+    message,
+    warning:
+      `empty changelog for ${version}${range}: the notes render returned ` +
+      'nothing, where it always writes at least one line; check the capture',
+  };
 }

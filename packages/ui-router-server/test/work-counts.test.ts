@@ -3,7 +3,6 @@ import { describe, it, mock } from 'node:test';
 
 import { StateRegistry } from '@uirouter/core';
 
-import { createServerRouter } from '../src/index.ts';
 import type { MountConfig, ServerRouter } from '../src/index.ts';
 import {
   config,
@@ -14,6 +13,7 @@ import {
   REDIRECTS,
   SIZES,
 } from './route-tables.ts';
+import { createServerRouter } from './server-router.ts';
 
 // The generated tables leave the bare mount base unserved.
 mock.method(console, 'warn', () => {});
@@ -256,4 +256,22 @@ describe('mount construction', () => {
       });
     }
   }
+
+  // A params key on one state that another state's url may declare costs a compile of each url in the chain.
+  it('compiles nothing extra for parent chains whose params stay on their own urls', () => {
+    const routes = [
+      { name: 'crew', url: '/crew/:id', params: { id: '1' } },
+      { name: 'crew.bio', url: '/bio/:tab', params: { tab: 'main' } },
+      { name: 'crew.bio.edit', url: '/edit', params: { draft: true } },
+    ];
+
+    const { patterns } = patternsBuiltBy(() =>
+      createServerRouter({ mounts: { [MOUNT]: { routes } } }),
+    );
+
+    assert.deepEqual(
+      { compiled: patterns.length, recompiled: repeatedSources(patterns) },
+      { compiled: routes.length, recompiled: [] },
+    );
+  });
 });

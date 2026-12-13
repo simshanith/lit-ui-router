@@ -15,10 +15,16 @@
       "outputs": ["dist/**"]
     },
     "build:js": {
+      // oxc-emit inlines the exported @repo/* sources; no task edge hashes them
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/shared/*/src/*.ts",
+        "$TURBO_ROOT$/packages/shared/*/package.json"
+      ],
       "outputs": ["dist/**/*.js", "dist/**/*.js.map"]
     },
     "build:types": {
-      // self-chain to build types transitively
+      // self-chain to build types transitively; the edge also hashes the @repo/* sources a package declares and inlines
       "dependsOn": ["^build:types"],
       "outputs": ["dist/**/*.d.ts", "dist/**/*.d.ts.map"]
     },
@@ -32,20 +38,12 @@
         "$TURBO_DEFAULT$",
         "src/**/*.ts",
         "vitest.config.ts",
-        "vitest.setup.ts",
-        "cypress.config.ts"
+        "vitest.setup.ts"
       ],
       "env": ["VITEST_BROWSER_API_PORT", "VITE_EXPECT_LIT_MAJOR"],
-      // CYPRESS_video: CI disables Cypress recording (build-test.yml);
-      // strict env mode would scrub the override before it reaches Cypress.
       // CI, GITHUB_ACTIONS: they only pick reporters, so the artifact is
       // identical either way — hashing them would wall laptops off from CI's cache.
-      "passThroughEnv": [
-        "WRANGLER_LOG",
-        "CYPRESS_video",
-        "CI",
-        "GITHUB_ACTIONS"
-      ]
+      "passThroughEnv": ["WRANGLER_LOG", "CI", "GITHUB_ACTIONS"]
     },
     "@tools/dts-backtest#test": {
       "dependsOn": ["^build"],
@@ -165,6 +163,8 @@
         "//#lint:markdown",
         "//#lint:workflows",
         "//#lint:templates",
+        "//#lint:doc-examples",
+        "//#lint:md-examples",
         "//#lint:css",
         "@tools/repo-checks#check:patches",
         "@tools/repo-checks#check:shared-source",
@@ -191,6 +191,7 @@
         "**/*.ts",
         "**/*.js",
         "!**/node_modules/**",
+        "!**/client_modules/**",
         "!**/dist/**",
         "!**/coverage/**",
         "!**/coverage-effect3/**",
@@ -221,17 +222,9 @@
       // turns on github-formatter annotations, which the turbo_summary step re-emits
       "passThroughEnv": ["GITHUB_ACTIONS"]
     },
-    // lit-analyzer over every tracked src .ts, as ONE program-wide pass (the
-    // tag registry is global to the run, so cross-package `<ui-view>` usage
-    // only resolves when everything is analyzed together).
+    // @tools/lit-template-lint over every tracked src .ts, each in its own tsconfig project.
     "//#lint:templates": {
-      // Cross-package element types come from the published d.ts, not src:
-      // with dist absent `<ui-view>` resolves to nothing, so a
-      // type-incompatible binding against it goes unreported (the run only
-      // fails on unrelated no-missing-import noise). Root has
-      // no workspace dep on the packages, so `^build:types` cannot reach
-      // them; these are package-qualified for that reason (check:graph-edges
-      // holds the list to every publishable package with a build:types script).
+      // element types come from each package's d.ts; check:graph-edges holds this list
       "dependsOn": [
         "eslint-plugin-lit-ui-router#build:types",
         "lit-ui-router#build:types",
@@ -239,32 +232,111 @@
         "lit-ui-router-mobx#build:types",
         "lit-ui-router-signals#build:types",
         "lit-ui-router-ssr#build:types",
+        "ui-router-devtools#build:types",
         "ui-router-effect#build:types",
         "ui-router-mobx#build:types",
         "ui-router-navigation-location-plugin#build:types",
+        "ui-router-otel#build:types",
         "ui-router-registry#build:types",
+        "ui-router-runtime#build:types",
         "ui-router-server#build:types",
         "ui-router-signals#build:types"
       ],
       "inputs": [
         "$TURBO_DEFAULT$",
-        // over-approximate: `**/*.ts` would skip files sitting directly in
-        // `src/`, which is exactly the bug these globs used to have
+        // `src/**`, not `src/**/*.ts`, so files directly in src/ count
         "packages/*/src/**",
         "apps/*/src/**",
         "examples/*/src/**",
-        // examples resolve a published lit-ui-router, so a lockfile bump can
-        // change what the analyzer sees without any src change
+        // examples check against the lit-ui-router their lockfile pins
         "examples/*/package-lock.json",
         "tools/lit-template-lint/src/**",
-        "tools/compat-guards/src/**",
         "tools/shared/src/**",
-        // carries the `ts-lit-plugin` ruleset lit-analyzer reads from cwd
-        "tsconfig.json",
+        // each file is checked in its own tsconfig project
+        "{packages,apps,examples}/*/tsconfig*.json",
+        "tsconfig*.json",
         "pnpm-workspace.yaml"
       ]
     },
-    // stylelint over .css, .vue <style> and lit `css` blocks;
+    // @tools/doc-example-check over the `ts` blocks in packages/*/src
+    // `@example` tags, each one an in-memory module checked on the 7.1 API.
+    "//#lint:doc-examples": {
+      // examples import the published entry points, which resolve to dist
+      // d.ts; package-qualified as for //#lint:templates (check:graph-edges)
+      "dependsOn": [
+        "eslint-plugin-lit-ui-router#build:types",
+        "lit-ui-router#build:types",
+        "lit-ui-router-effect#build:types",
+        "lit-ui-router-mobx#build:types",
+        "lit-ui-router-signals#build:types",
+        "lit-ui-router-ssr#build:types",
+        "ui-router-devtools#build:types",
+        "ui-router-effect#build:types",
+        "ui-router-mobx#build:types",
+        "ui-router-navigation-location-plugin#build:types",
+        "ui-router-otel#build:types",
+        "ui-router-registry#build:types",
+        "ui-router-runtime#build:types",
+        "ui-router-server#build:types",
+        "ui-router-signals#build:types"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "packages/*/src/**",
+        "packages/shared/*/src/**",
+        // export maps decide what each example's import resolves to
+        "packages/*/package.json",
+        "tools/doc-example-check/src/**",
+        "tools/shared/src/resolution.ts",
+        "tools/bootstrap/src/**",
+        "pnpm-workspace.yaml",
+        "pnpm-lock.yaml"
+      ]
+    },
+    // @tools/md-content-mapper over the Markdown `ts` fences flagged `check`,
+    // each one a module tsc checks through the 7.1 content mapper.
+    "//#lint:md-examples": {
+      // fences import each package's entry points, published or private, which
+      // resolve to dist d.ts; package-qualified as for //#lint:templates (check:graph-edges)
+      "dependsOn": [
+        "eslint-plugin-lit-ui-router#build:types",
+        "lit-ui-router#build:types",
+        "lit-ui-router-effect#build:types",
+        "lit-ui-router-mobx#build:types",
+        "lit-ui-router-signals#build:types",
+        "lit-ui-router-ssr#build:types",
+        "ui-router-devtools#build:types",
+        "ui-router-effect#build:types",
+        "ui-router-mobx#build:types",
+        "ui-router-navigation-location-plugin#build:types",
+        "ui-router-otel#build:types",
+        "ui-router-registry#build:types",
+        "ui-router-runtime#build:types",
+        "ui-router-server#build:types",
+        "ui-router-signals#build:types"
+      ],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        // the Markdown tools/md-content-mapper/docs/tsconfig.json includes
+        "*.md",
+        "{apps,docs}/*.md",
+        "packages/*/*.md",
+        // reference/*/ is generated, so only the tracked tree is named
+        "www/lit-ui-router.dev/*.md",
+        "www/lit-ui-router.dev/{guides,packages,tutorial}/**/*.md",
+        "www/lit-ui-router.dev/reference/index.md",
+        // export maps decide what each fence's import resolves to
+        "packages/*/package.json",
+        "tools/md-content-mapper/package.json",
+        "tools/md-content-mapper/src/**",
+        "tools/md-content-mapper/docs/**",
+        "tools/shared/src/resolution.ts",
+        "tools/bootstrap/src/**",
+        "pnpm-workspace.yaml",
+        "pnpm-lock.yaml"
+      ]
+    },
+    // stylelint over .css, .vue <style>, lit `css` blocks and <style> in lit html/svg templates;
     // stylelint.config.mjs maps each to its syntax and owns the ignores.
     "//#lint:css": {
       "inputs": [
@@ -272,6 +344,7 @@
         // not gitignore-pruned, so the generated trees come off by hand
         "{apps,examples,packages,tools,www}/**/*.{css,vue,ts,mts,cts,js,mjs,cjs}",
         "!**/node_modules/**",
+        "!**/client_modules/**",
         "!**/dist/**",
         "!**/coverage/**",
         "!**/coverage-effect3/**",
@@ -289,6 +362,7 @@
         "$TURBO_DEFAULT$",
         "**/package.json",
         "!**/node_modules/**",
+        "!**/client_modules/**",
         "!.claude/worktrees/**",
         "!**/.vitepress/cache/**",
         "eslint.config.ts",
@@ -308,10 +382,18 @@
       "inputs": [
         "**/*.md",
         "!**/node_modules/**",
+        "!**/client_modules/**",
         // rumdl lints tracked .md only, and this glob is not gitignore-pruned:
-        // the sample apps stage READMEs into dist, typedoc writes www api/
+        // the sample apps stage READMEs into dist, typedoc writes www api/,
+        // docs:release-stubs writes www package-releases/, cf build copies
+        // assets into .cloudflare/, pnpm links @playwright/cli's skill into
+        // .agents/skills/ and .claude/skills/
         "!**/dist/**",
-        "!www/lit-ui-router.dev/api/**",
+        "!**/.cloudflare/**",
+        "!.agents/skills/playwright-cli/**",
+        "!.claude/skills/playwright-cli/**",
+        "!www/lit-ui-router.dev/reference/*/**",
+        "!www/lit-ui-router.dev/package-releases/**",
         "$TURBO_ROOT$/.config/rumdl.toml",
         "$TURBO_ROOT$/.config/mise/tasks/rumdl",
         "$TURBO_ROOT$/.config/mise/mise.lock"
@@ -352,6 +434,7 @@
       "inputs": [
         "**/*.toml",
         "!**/node_modules/**",
+        "!**/client_modules/**",
         // gitignored mise overrides (setup writes one per worktree)
         "!$TURBO_ROOT$/.config/mise/**/*.local.toml",
         "$TURBO_ROOT$/.config/taplo.toml",
@@ -366,6 +449,7 @@
         "**/*.sh",
         "**/*.bash",
         "!**/node_modules/**",
+        "!**/client_modules/**",
         "$TURBO_ROOT$/.config/mise/tasks/**",
         "$TURBO_ROOT$/.config/mise/mise.lock"
       ]
@@ -521,11 +605,13 @@
       // oxfmt skips gitignored files but this glob does not, so the generated
       // trees have to come off by hand (same set as `lint:oxlint` above)
       "inputs": [
-        "**/*.{ts,js,mjs,cjs,json,jsonc,md,yml,yaml,html,vue}",
+        "**/*.{ts,js,mjs,cjs,json,jsonc,md,yml,yaml,html,vue,css}",
         "!**/node_modules/**",
+        "!**/client_modules/**",
         "!**/dist/**",
         "!**/coverage/**",
         "!**/coverage-effect3/**",
+        "!**/test-results/**",
         "!**/.turbo/**",
         "!**/.probe-scratch/**",
         "!.cache/**",
@@ -551,6 +637,7 @@
       "inputs": [
         "**/*.toml",
         "!**/node_modules/**",
+        "!**/client_modules/**",
         // gitignored mise overrides (setup writes one per worktree)
         "!$TURBO_ROOT$/.config/mise/**/*.local.toml",
         "$TURBO_ROOT$/.config/taplo.toml",
@@ -562,8 +649,8 @@
       "dependsOn": ["^build"],
       "with": ["@www/lit-ui-router.dev#wrangler:dev"],
       // Override of the default in www/lit-ui-router.dev/dev-port.ts; both the
-      // server and the Cypress config read it, so it must reach both.
-      // E2E_BASE_URL points the Cypress config at another origin instead.
+      // server and the Playwright config read it, so it must reach both.
+      // E2E_BASE_URL points the Playwright config at another origin instead.
       "passThroughEnv": ["WWW_DEV_PORT", "E2E_BASE_URL"],
       "cache": false,
       "persistent": true

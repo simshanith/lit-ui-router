@@ -13,9 +13,13 @@ import { probePaths, withRouteIndex } from './mount-paths.ts';
 // The trie against the linear scan on the docs site's own mounts: every probe path, the same verdict.
 const linear = createServerRouter({
   mounts: withRouteIndex(mounts, undefined),
+  simulate: () => import('ui-router-server/strategies/simulate'),
 });
 
-const trie = createServerRouter({ mounts: withRouteIndex(mounts, routeTrie) });
+const trie = createServerRouter({
+  mounts: withRouteIndex(mounts, routeTrie),
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
 
 describe('routeTrie on the sample-app mounts', () => {
   for (const [base, config] of Object.entries(mounts)) {

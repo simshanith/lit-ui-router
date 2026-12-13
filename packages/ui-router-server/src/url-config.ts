@@ -8,10 +8,20 @@
  */
 
 import type {
+  BuilderFunction,
+  RawParams,
+  StateObject,
   UIRouter,
-  UrlConfig,
-  UrlMatcherCompileConfig,
+  UrlMatcher,
 } from '@uirouter/core';
+
+import type { UrlCompileConfig } from '@repo/router-url/url-matcher';
+
+import { slashPolicies } from './slash-policies.ts';
+import { assertRespellable, respell, slashOf } from './trailing-slash.ts';
+import type { TrailingSlashPolicy } from './trailing-slash.ts';
+
+export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
 
 /**
  * The url options every `@uirouter/core` router takes through
@@ -19,15 +29,52 @@ import type {
  * {@link index!MountConfig.config | `MountConfig.config`}. An option left
  * undefined keeps core's default: strict, case-sensitive, no squash.
  */
-export interface RouterUrlConfig extends Pick<
-  UrlMatcherCompileConfig,
-  'strict' | 'caseInsensitive'
-> {
-  /** Squash policy for defaulted params that don't declare one (default false); value type pinned to core's UrlConfig.defaultSquashPolicy. */
-  defaultSquashPolicy?: NonNullable<
-    Parameters<UrlConfig['defaultSquashPolicy']>[0]
-  >;
+export interface RouterUrlConfig extends UrlCompileConfig {
+  /**
+   * Which spelling of a trailing slash is canonical, per kind of state; needs
+   * `strict: false`, so both spellings match first. A server mount answers the
+   * other spelling with a `308` redirect to the canonical one, and a router
+   * this config is applied to formats `href()` and the urls it pushes in the
+   * canonical spelling.
+   *
+   * @example
+   * ```ts
+   * import type { RouterUrlConfig } from 'ui-router-server/url-config';
+   *
+   * // pages at /releases/pkg/, response states at the url they were asked for
+   * export const urlConfig = {
+   *   strict: false,
+   *   trailingSlash: { pages: 'always' },
+   * } satisfies RouterUrlConfig;
+   * ```
+   */
+  trailingSlash?: TrailingSlashPolicy;
 }
+
+const respellFormat = (router: UIRouter): void => {
+  const builder: BuilderFunction = (state: StateObject, parent) => {
+    // SAFETY: core's url builder chain returns the state's UrlMatcher, or null for a url-less state.
+    const url = parent?.(state) as UrlMatcher | null;
+    const slash = slashOf(state.self, slashPolicies.get(router));
+
+    if (!url || state.self.url === undefined || slash === 'as-requested')
+      return url;
+    const format: (values?: RawParams) => string | null = url.format.bind(url);
+
+    const respelled = (values?: RawParams): string | null => {
+      const formatted = format(values);
+
+      return formatted === null ? null : respell(formatted, slash);
+    };
+
+    // SAFETY: core's format returns null for invalid params, though its type says string.
+    url.format = respelled as UrlMatcher['format'];
+
+    return url;
+  };
+
+  router.stateRegistry.decorator('url', builder);
+};
 
 const compiledUrl = (router: UIRouter): string | undefined => {
   // The root state ('') always exists; its url never reaches a child's regexp.
@@ -47,12 +94,16 @@ const compiledUrl = (router: UIRouter): string | undefined => {
 /**
  * Applies {@link RouterUrlConfig} to `router` through
  * `urlService.config.strictMode`, `caseInsensitive` and
- * `defaultSquashPolicy`, and returns the same router.
+ * `defaultSquashPolicy`, plus a `stateRegistry` url decorator for
+ * `trailingSlash`, and returns the same router.
  *
  * Call it before registering any state or `when()` rule. Core compiles each
  * url when it registers, reading these options then, so a later change
  * never reaches an already registered url. This helper throws instead of
  * silently doing nothing in that case.
+ *
+ * A route table's `types` is not applied here: register the same param
+ * types with `urlService.config.type()`.
  *
  * Undefined options keep the router's current value. An invalid
  * `defaultSquashPolicy` throws core's own error.
@@ -62,6 +113,7 @@ const compiledUrl = (router: UIRouter): string | undefined => {
  * @param config - the options to apply; a mount's `config` fits as is
  * @returns `router`, for chaining
  * @throws if a state with a url, or a `when()` url rule, is already registered
+ * @throws if `trailingSlash` respells a kind of state while the router is strict
  *
  * @example
  * ```ts
@@ -70,13 +122,15 @@ const compiledUrl = (router: UIRouter): string | undefined => {
  * export const urlConfig = { strict: false } satisfies RouterUrlConfig;
  *
  * // client
- * import { UIRouterLit } from 'lit-ui-router';
+ * import { UIRouterLit, type LitStateDeclaration } from 'lit-ui-router';
  * import { applyUrlConfig } from 'ui-router-server/url-config';
+ * declare const states: LitStateDeclaration[];
  * const router = applyUrlConfig(new UIRouterLit(), urlConfig);
  * states.forEach((state) => router.stateRegistry.register(state));
  *
  * // server
- * import { createServerRouter } from 'ui-router-server';
+ * import { createServerRouter, type RouteDeclaration } from 'ui-router-server';
+ * declare const routes: RouteDeclaration[];
  * const server = createServerRouter({
  *   mounts: { '/': { routes, config: urlConfig } },
  * });
@@ -97,6 +151,16 @@ export function applyUrlConfig<T extends UIRouter>(
   urlConfig.strictMode(config.strict);
   urlConfig.caseInsensitive(config.caseInsensitive);
   urlConfig.defaultSquashPolicy(config.defaultSquashPolicy);
+
+  if (config.trailingSlash !== undefined) {
+    assertRespellable('applyUrlConfig', {
+      strict: urlConfig.strictMode(),
+      trailingSlash: config.trailingSlash,
+    });
+
+    if (!slashPolicies.has(router)) respellFormat(router);
+    slashPolicies.set(router, config.trailingSlash);
+  }
 
   return router;
 }

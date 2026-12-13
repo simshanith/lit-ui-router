@@ -24,6 +24,12 @@
  * Response is returned. The middleware forwards `c.env` and `c.executionCtx`
  * after the original request, its url unchanged, so `delegates: { ledger: ledger.fetch }`
  * fits bare and a route reads the match with `delegateContext(c.req.raw, 'ledger')`.
+ * {@link FetchAdapterOptions.locals} gets the same arguments, so a session
+ * secret can come from a binding, and {@link FetchAdapterOptions.vary} names
+ * the headers they read.
+ *
+ * {@link FetchAdapterOptions.base} serves the site under a url path: a
+ * request outside it goes to `next()`.
  */
 
 import { createFetchHandler } from './fetch.ts';
@@ -32,7 +38,10 @@ import type {
   RequiredDelegates,
   RequiredServeResponse,
 } from './fetch.ts';
-import type { ServerRouter, ServerRouterDeclarations } from './index.ts';
+import type {
+  ServerRouter,
+  ServerRouterDeclarations,
+} from './server-router.ts';
 
 import type { Context, Env, ExecutionContext, MiddlewareHandler } from 'hono';
 

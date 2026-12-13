@@ -1,13 +1,14 @@
 ---
 title: lit-ui-router-effect
 description: A SubscriptionRef of the route and ref-following Lit controllers with lit-ui-router-effect
+type: package
 ---
 
 # lit-ui-router-effect
 
 <p class="badges">
 <a href="https://npmx.dev/package/lit-ui-router-effect" target="_blank" class="badge"><img alt="NPM Version" src="https://img.shields.io/npm/v/lit-ui-router-effect" /></a>
-<a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-effect/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-effect@*" /></a>
+<a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-effect/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-effect@*&color=blue" /></a>
 </p>
 
 [`lit-ui-router-effect`](https://npmx.dev/package/lit-ui-router-effect)
@@ -27,7 +28,7 @@ system, with automatic `requestUpdate()` and no manual refresh plumbing.
 ::: tip Not using Effect?
 You don't need this package to react to route changes. The core package's
 zero-dependency
-[`TransitionController`](/api/reference/controllers/TransitionController)
+[`TransitionController`](/reference/lit-ui-router/controllers/TransitionController)
 covers the same ground with transition hooks instead of refs.
 :::
 
@@ -51,7 +52,7 @@ selections as unchanged.
 
 ## Quick start
 
-```ts
+```ts check
 import { html, LitElement } from 'lit';
 import { Equal } from 'effect';
 import { RouterRefController } from 'lit-ui-router-effect';
@@ -79,20 +80,20 @@ No router configuration is required: the controller discovers the router from
 the enclosing `<ui-router>` element when the host connects, and the route ref
 lazily attaches its single transition hook on first use. On the server, where
 there is no element to seek, it reads the router
-[`withRouterSync`](/api/reference/core/withRouterSync) scoped at construction.
+[`withRouterSync`](/reference/lit-ui-router/core/withRouterSync) scoped at construction.
 
 ## The pieces
 
 ### routeRef
 
-[`routeRef(router)`](/api/lit-ui-router-effect/functions/routeRef) is the
+[`routeRef(router)`](/reference/lit-ui-router-effect/functions/routeRef) is the
 `SubscriptionRef<TypedRouteSnapshot>` for a router — memoized, one per router
 instance. The first call registers one `transitionService.onSuccess` hook that
 replaces the value per successful transition. It is `ui-router-effect`'s
 `routeRef`, re-exported, so code using either package shares one ref per
 router.
 
-A [`RouteSnapshot`](/api/lit-ui-router-effect/interfaces/RouteSnapshot) is a
+A [`RouteSnapshot`](/reference/lit-ui-router-effect/interfaces/RouteSnapshot) is a
 value taken once per successful transition. Every member answers for that
 moment, so a selector asking during a later transition gets the settled
 answer, not the in-flight one.
@@ -106,7 +107,7 @@ answer, not the in-flight one.
 
 ### RouterRefController
 
-[`RouterRefController`](/api/lit-ui-router-effect/classes/RouterRefController)
+[`RouterRefController`](/reference/lit-ui-router-effect/classes/RouterRefController)
 follows the route ref of the host's `<ui-router>` context:
 
 ```ts
@@ -115,7 +116,7 @@ new RouterRefController(host, selector, options?)
 
 - `selector: (route: TypedRouteSnapshot) => T` — the selected expression;
   the result is exposed as `.value`.
-  [`TypedRouteSnapshot`](/api/lit-ui-router-effect/type-aliases/TypedRouteSnapshot)
+  [`TypedRouteSnapshot`](/reference/lit-ui-router-effect/type-aliases/TypedRouteSnapshot)
   is the snapshot `routeRef` holds: typed when an app or a registry fills in
   [`ui-router-effect`'s `RouteTypes`](/packages/ui-router-effect#typed-snapshots),
   a `RouteSnapshot` otherwise
@@ -124,7 +125,7 @@ new RouterRefController(host, selector, options?)
   connects. A thunk (`() => UIRouter | undefined`) is resolved at construction
   and again on every `hostConnected`; when it returns `undefined`, the
   controller discovers the router as if the option were omitted. Discovery
-  subscribes, so on a page served by [`lit-ui-router-ssr`](/packages/ssr) the
+  subscribes, so on a page served by [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr) the
   host follows `<ui-router>` from its placeholder router to the app's when
   `hydrateRoot()` sets it. A `lit-ui-router` that does not hand that router to
   subscribers leaves the host on the placeholder; hand such a host its router
@@ -140,7 +141,7 @@ new RouterRefController(host, selector, options?)
   defaults to Effect's default runtime, and a `ManagedRuntime` satisfies it
   directly
 
-[`controller.setRouter(router)`](/api/lit-ui-router-effect/classes/RouterRefController#setrouter)
+[`controller.setRouter(router)`](/reference/lit-ui-router-effect/classes/RouterRefController#setrouter)
 hands the controller a router after construction, such as one that arrives as
 a host property. A connected host interrupts its fiber, re-seeds `.value` from
 the new router, re-forks, and updates; a disconnected one takes the router on
@@ -148,7 +149,7 @@ its next `hostConnected`. Passing the router already followed does nothing.
 
 ### RefController
 
-[`RefController`](/api/lit-ui-router-effect/classes/RefController) is the
+[`RefController`](/reference/lit-ui-router-effect/classes/RefController) is the
 generic primitive behind `RouterRefController` — the same selector/options
 contract over **any** `SubscriptionRef`s, not just the router's:
 
@@ -226,8 +227,8 @@ that reads refs during `render()`:
 
 The route ref mirrors `current`, `params` and `transition` — not resolves.
 Resolved data reaches a routed component exactly as it does without these
-bindings: as [`UIViewInjectedProps`](/api/reference/types/UIViewInjectedProps)
-on `_uiViewProps`, scoped to that component's own view.
+bindings: as [`UIViewInjectedProps`](/reference/lit-ui-router/types/UIViewInjectedProps)
+on `uiViewProps`, scoped to that component's own view.
 
 There is no resolve accessor on the snapshot, and
 `route.transition.injector().get(token)` is not a substitute: that is the
@@ -236,7 +237,7 @@ a different token set than the component's own view sees.
 
 The split the Effect sample app follows:
 
-- resolved data → `_uiViewProps.resolves`
+- resolved data → `uiViewProps.resolves`
 - active state, and anything that outlives a single activation → a
   `SubscriptionRef`, selected by ref controllers
 
@@ -252,14 +253,17 @@ application built on these controllers. It is behaviorally identical to the
 can be compared file-by-file to see exactly what the Effect idiom changes.
 
 For a smaller picture, the
-[Hello Galaxy (Effect)](/tutorial/live-examples#hello-galaxy-effect) example
+[Hello Galaxy (Effect)](/examples/#hello-galaxy-effect) example
 is the galaxy tutorial rebuilt on these controllers, installed from npm.
+
+## Releases
+
+<ReleaseDiffPicker name="lit-ui-router-effect" />
 
 ## Further reading
 
-- [API reference](/api/lit-ui-router-effect/)
+- [API reference](/reference/lit-ui-router-effect/)
+- [Releases](/releases/lit-ui-router-effect/){target="_self"} — every version, newest first, with its release notes
 - [Effect — SubscriptionRef](https://effect.website/docs/state-management/subscriptionref/)
 - [Lit — Reactive Controllers](https://lit.dev/docs/composition/controllers/)
-- [On the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-effect) — this package as
-  a brick in sheet 2's model in the round, sized by its authored files and
-  seated on what it peers
+- [Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-effect) — package size and dependency map

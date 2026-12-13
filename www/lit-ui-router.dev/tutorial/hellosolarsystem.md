@@ -1,22 +1,30 @@
 ---
 title: Hello Solar System
-description: Learn about resolves and state parameters
+description: Fetch data before entering a state with resolves, declare URL state parameters, and redirect numbered URLs
+type: tutorial
 ---
 
 # Hello Solar System
 
-Building on [Hello World](./helloworld), this tutorial introduces data fetching with **resolves** and **state parameters**. We'll build a list/detail tour of the solar system — the Sun, all eight planets, and one beloved dwarf planet — with real facts and CSS-gradient planet visuals.
+Building on [Hello World](./helloworld), this tutorial introduces data fetching with **resolves** and **state parameters** through a list/detail tour of the solar system — the Sun, all eight planets, and one beloved dwarf planet — with real facts and CSS-gradient planet visuals.
 
 ## Live Demo
 
 <LiveExample name="hellosolarsystem" />
+
+To run this step locally, copy this example with [tiged](https://github.com/tiged/tiged), then run `npm install` and `npm run dev` in `my-app`:
+
+```bash
+npx tiged simshanith/lit-ui-router/examples/hellosolarsystem my-app
+```
 
 ## What We're Building
 
 - A `planets` state listing every body in the solar system, ordered by distance from the Sun
 - A `planet` state showing details of a selected body: kind, distance, diameter, moons, orbital period, and a fun fact
 - Data is fetched **before** each state is activated using resolves, from a service with simulated network latency
-- The URL includes a parameter for the selected body: `/planets/4` is Earth
+- The URL includes a parameter for the selected body: `/planets/earth` is Earth
+- Numbered URLs such as `/planets/4` redirect to the named ones
 
 ---
 
@@ -24,15 +32,15 @@ Building on [Hello World](./helloworld), this tutorial introduces data fetching 
 
 ### What is a Resolve?
 
-A **resolve** fetches data before a state is entered. The state's component only renders after all resolves have completed. This ensures your component always has the data it needs.
+A **resolve** fetches data before a state is entered. The state's component renders only after all resolves complete, so the data is already available.
 
 ### The Solar System Service
 
-First, we create a data service. Each body carries real data plus a CSS gradient used to draw it:
+The data service holds each body's facts and the CSS gradient used to draw it:
 
-```typescript
+```typescript check
 interface SolarBody {
-  id: number;
+  id: string;
   name: string;
   kind: 'star' | 'rocky planet' | 'gas giant' | 'ice giant' | 'dwarf planet';
   distanceAu: number;
@@ -46,7 +54,7 @@ interface SolarBody {
 // Ordered by distance from the Sun. (Abbreviated — the example has all ten bodies.)
 const solarBodies: SolarBody[] = [
   {
-    id: 1,
+    id: 'sun',
     name: 'Sun',
     kind: 'star',
     distanceAu: 0,
@@ -66,12 +74,12 @@ const delay = <T>(value: T, ms = 300): Promise<T> =>
 
 const SolarSystemService = {
   getAllBodies: (): Promise<SolarBody[]> => delay(solarBodies),
-  getBody: (id: number): Promise<SolarBody | undefined> =>
+  getBody: (id: string): Promise<SolarBody | undefined> =>
     delay(solarBodies.find((b) => b.id === id)),
 };
 ```
 
-The `delay` helper makes each fetch take ~300ms, like a real API call. The router waits for it — notice the pause before each view appears.
+The `delay` helper delays each fetch by 300 ms to simulate an API call. The router waits for the resolve, so there is a brief pause before each view appears.
 
 ### Adding Resolves to States
 
@@ -103,25 +111,20 @@ When navigating to `planets`, the router:
 
 ### Accessing Resolved Data
 
-Components receive resolved data through `_uiViewProps`:
+Components receive resolved data through `uiViewProps`:
 
 ```typescript
 import type { UIViewInjectedProps } from 'lit-ui-router';
 
 @customElement('planet-list')
 class PlanetListComponent extends LitElement {
-  // The router constructs routed components with injected props.
+  // Assigned by <ui-view> before the first render, then each time the view renders.
   @property({ attribute: false })
-  _uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this._uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ planets: SolarBody[] }>;
 
   // Populated by the `planets` resolve on the list state.
   get planets(): SolarBody[] {
-    return this._uiViewProps.resolves!.planets;
+    return this.uiViewProps?.resolves.planets ?? [];
   }
 
   render() {
@@ -150,13 +153,13 @@ class PlanetListComponent extends LitElement {
 
 Key points:
 
-- **`_uiViewProps`**: Injected by `<ui-view>`, contains `resolves`, `router`, and `transition`
-- **Constructor parameter**: The props are passed to the constructor when the component is created
+- **`uiViewProps`**: Injected by `<ui-view>`, contains `resolves`, `router`, and `transition`
+- **Assigned as a property**: `<ui-view>` assigns `uiViewProps` before the element first renders, and again each time the view renders, so the class needs no constructor. Declaring it with `@property` re-renders the element when the props change
 - **`resolves.planets`**: Access data using the resolve's token name
 
 Each list item draws its body as a `radial-gradient` circle. A `dotSize` helper log-scales the circle by real diameter, so the Sun and Pluto fit on the same screen:
 
-```typescript
+```typescript check
 // Log scale keeps the Sun and Pluto on the same screen.
 const dotSize = (diameterKm: number): number =>
   Math.round(Math.log2(diameterKm / 1000) * 6 + 10);
@@ -180,18 +183,16 @@ const planetState: LitStateDeclaration = {
     {
       token: 'planet',
       deps: ['$transition$'],
-      resolveFn: ($transition$: Transition) => {
-        const planetId = parseInt($transition$.params().planetId);
-        return SolarSystemService.getBody(planetId);
-      },
+      resolveFn: ($transition$: Transition) =>
+        SolarSystemService.getBody($transition$.params().planetId),
     },
   ],
 };
 ```
 
-- **`:planetId`**: Defines a URL parameter. For `/planets/4`, `planetId` would be `"4"`
-- **`deps: ['$transition$']`**: Inject the current transition object
-- **`$transition$.params()`**: Access all state parameters
+- **`:planetId`**: Defines a URL parameter. For `/planets/earth`, `planetId` is `"earth"`
+- **`deps: ['$transition$']`**: Injects the current transition object
+- **`$transition$.params()`**: Accesses all state parameters
 
 ### Linking with Parameters
 
@@ -201,7 +202,7 @@ Pass parameters when creating state links:
 html`<a ${uiSref('planet', { planetId: planet.id })}>${planet.name}</a>`;
 ```
 
-The second argument to `uiSref` is a parameters object. This generates a URL like `/planets/4`.
+The second argument to `uiSref` is a parameters object. This generates a URL like `/planets/earth`.
 
 ### The Planet Detail Component
 
@@ -211,16 +212,11 @@ The detail view renders a larger orb plus a definition list of facts:
 @customElement('planet-detail')
 class PlanetDetailComponent extends LitElement {
   @property({ attribute: false })
-  _uiViewProps!: UIViewInjectedProps;
-
-  constructor(props: UIViewInjectedProps) {
-    super();
-    this._uiViewProps = props;
-  }
+  uiViewProps?: UIViewInjectedProps<{ planet: SolarBody | undefined }>;
 
   // Populated by the `planet` resolve, keyed off the :planetId route param.
   get planet(): SolarBody | undefined {
-    return this._uiViewProps.resolves!.planet;
+    return this.uiViewProps?.resolves.planet;
   }
 
   render() {
@@ -257,20 +253,59 @@ class PlanetDetailComponent extends LitElement {
 }
 ```
 
-Note the graceful fallback: if the URL contains an unknown id (say `/planets/42`), the resolve returns `undefined` and the component renders "Body not found" with a link back to the list.
+If the URL contains an unknown id (such as `/planets/vulcan`), the resolve returns `undefined` and the component renders "Body not found" with a link back to the list.
+
+### Redirecting Numbered URLs
+
+Numbered URLs also work: `/planets/4` is the fourth body from the Sun, and it redirects to `/planets/earth`. A `redirectTo` function on the `planet` state maps each number to its body's id.
+
+```typescript
+const numberedPlanetId = (planetId: string): string | undefined =>
+  /^\d+$/.test(planetId) ? solarBodies[Number(planetId) - 1]?.id : undefined;
+
+const planetState: LitStateDeclaration = {
+  name: 'planet',
+  url: '/planets/:planetId',
+  redirectTo: ($transition$: Transition) => {
+    const planetId = numberedPlanetId($transition$.params().planetId);
+
+    return planetId === undefined
+      ? undefined
+      : $transition$.targetState().withParams({ planetId });
+  },
+  // ...component and resolve as above
+};
+```
+
+Returning `undefined` lets the transition proceed. Returning a target state
+redirects, before any resolve runs. With a path location plugin, a redirect from
+a URL replaces the browser history entry, so the Back button skips the numbered
+URL; the hash plugin this tutorial uses always adds an entry (see
+[`replace` under the hash plugin](/guides/unmatched-urls#replace-under-the-hash-plugin)).
+
+On a server or a prerendered site, the same function becomes an HTTP redirect. See [Page, response state or redirect](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when).
 
 ---
 
 ## Router Setup
 
-The router configuration is the same as Hello World, plus the [UI Router visualizer](https://github.com/ui-router/visualizer) so you can watch states and transitions as you click around:
+The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It adds the [`ui-router-devtools`](/packages/ui-router-devtools) panel, which shows the state tree, each transition, and its resolves, loaded only when the page URL has `?devtools`, before the `#`. Try it on the <a href="/examples/hellosolarsystem/?devtools" target="_self">running example</a>.
 
 ```typescript
 const router = new UIRouterLit();
 router.plugin(hashLocationPlugin);
-import('@uirouter/visualizer').then(({ Visualizer }) =>
-  router.plugin(Visualizer),
-);
+router.trace.enable('TRANSITION');
+if (new URLSearchParams(location.search).has('devtools')) {
+  void Promise.all([
+    import('ui-router-devtools/plugin'),
+    import('ui-router-devtools/lit-ui-router'),
+  ]).then(([{ DevtoolsPlugin }, { litViewLocator }]) =>
+    router.plugin(DevtoolsPlugin, {
+      timeResolves: true,
+      viewLocator: litViewLocator,
+    }),
+  );
+}
 router.stateRegistry.register(planetsState);
 router.stateRegistry.register(planetState);
 router.urlService.rules.initial({ state: 'planets' });
@@ -285,12 +320,12 @@ The complete source — including all ten solar bodies and the starfield styling
 
 ## URL Persistence
 
-Notice that the URL contains all the state information:
+The URL contains all the state information:
 
-- `/#/planets` - The full list
-- `/#/planets/4` - Earth's details
+- `/#/planets` — The full list
+- `/#/planets/earth` — Earth's details
 
-You can bookmark these URLs or refresh the page, and the application will restore to the same state — the resolves re-run and the data is re-fetched. This is one of the key benefits of state-based routing.
+You can bookmark these URLs or refresh the page, and the application restores the same state — the resolves re-run and the data is re-fetched.
 
 ---
 

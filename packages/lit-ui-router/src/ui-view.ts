@@ -6,6 +6,7 @@ import type {
   TemplateResult,
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
+import type { DirectiveResult } from 'lit/directive.js';
 import {
   ActiveUIView,
   ResolveContext,
@@ -15,11 +16,17 @@ import {
   isFunction,
   ViewContext,
   StateObject,
+  type UIRouter,
 } from '@uirouter/core';
 
 import { RoutedLitTemplate } from './interface.js';
+import { keyedView } from './keyed-view.js';
 import { LitViewConfig, UIRouterLit } from './core.js';
-import { routedElementOf } from './routed-element.js';
+import {
+  isRoutedClassRenderer,
+  releaseElement,
+  routedElementOf,
+} from './routed-element.js';
 import { routedViewTemplate } from './routed-view.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { UIRouterLitElement } from './ui-router.js';
@@ -33,13 +40,20 @@ import {
   isContextRequest,
   parentUiViewContext,
 } from './context.js';
-import { RouterSubscribers, subscribeRouter } from './router-subscription.js';
+import {
+  ContextSubscribers,
+  RouterSubscribers,
+  subscribeRouter,
+} from './router-subscription.js';
+import { viewStateContext } from './view-state.js';
 import { setViewHost } from './view-rendered.js';
 import {
   createViewRegistration,
   type DeregisterFn,
+  markParamsSeen,
   nextViewId,
   registerView,
+  replayMissedParams,
   routedComponentOf,
 } from './view-registration.js';
 
@@ -49,20 +63,25 @@ import {
  */
 const COMMENT_NODE = 8 satisfies Node['COMMENT_NODE'];
 
+const FOLLOWING = 4 satisfies Node['DOCUMENT_POSITION_FOLLOWING'];
+
+/** The text of `node` when it is a comment. */
+const commentData = (node: ChildNode | null): string | undefined =>
+  // SAFETY: `nodeType` COMMENT_NODE is a Comment
+  node?.nodeType === COMMENT_NODE ? (node as Comment).data : undefined;
+
 /**
  * Whether `node` opens another render's output: lit's own empty child-part
  * comment, or a part marker a render wrote under whatever prefix.
  */
 const isRenderMarker = (node: ChildNode | null): boolean => {
-  if (!node || node.nodeType !== COMMENT_NODE) {
-    return false;
-  }
+  const data = commentData(node);
 
-  // SAFETY: `nodeType` COMMENT_NODE is a Comment
-  const { data } = node as Comment;
-
-  return data === '' || data.includes('lit-part');
+  return data === '' || !!data?.includes('lit-part');
 };
+
+/** The text of the comment ending a view's render ahead of its fallback set. */
+const RENDER_END = 'ui-view-end';
 
 /** Whether `node` sits inside `host`, across shadow roots. */
 const composedContains = (host: Node, node: Node): boolean => {
@@ -75,6 +94,16 @@ const composedContains = (host: Node, node: Node): boolean => {
 
   return current === host;
 };
+
+/**
+ * The element a `context-request` was made for; `@lit/context` names it on a request it dispatches again.
+ *
+ * @internal
+ */
+export const contextRequester = (event: Event): EventTarget | undefined =>
+  // SAFETY: `contextTarget` is the optional field `@lit/context` adds to its own request event
+  (event as Event & { contextTarget?: EventTarget }).contextTarget ??
+  event.composedPath()[0];
 
 /** The attribute marking a view's routed element. */
 const ROUTED_ATTRIBUTE = 'routed';
@@ -106,8 +135,10 @@ interface ServedSlot {
  * the view's first render.
  *
  * That render assigns the element its props and places it, instead of
- * constructing one, when it is an instance of the routed class; any other
- * element is ignored. A view that has already rendered ignores it.
+ * constructing one, when it is an instance of the routed class that still
+ * stands in the view; any other element is ignored. A view that has already
+ * rendered ignores it, and a view whose adopter drops the element, after a
+ * hydrate render placed it, forgets it and constructs another.
  *
  * Plumbing for `lit-ui-router-ssr`'s served view, not a supported import.
  *
@@ -161,7 +192,11 @@ const noParentViewUnsubscribe = () => {};
  * {@link parentUiViewContext} with itself, from the same listener position, so
  * an element built on <code>@lit/context</code> finds its enclosing view too.
  * A view never answers its own request, so a nested
- * <code>&lt;ui-view&gt;</code> gets the view above it.
+ * <code>&lt;ui-view&gt;</code> gets the view above it. Nor does it answer a
+ * request from its fallback set: that markup was authored in the enclosing
+ * view's template, so it resolves against the view above as well. A
+ * <code>&lt;ui-view&gt;</code> in the fallback set still registers under this
+ * view.
  *
  * @summary
  *
@@ -175,7 +210,12 @@ const noParentViewUnsubscribe = () => {};
  *
  * Whatever the author wrote inside the element, ahead of any render, is this
  * view's fallback set: it stands in the document while no component occupies
- * the view, parks while one does, and comes back when none does.
+ * the view, parks while one does, and comes back when none does. Nodes the
+ * enclosing template renders into the element later park and come back with
+ * it. A node app code appends stays where it lands until the view next parks:
+ * it stands beside routed content that is showing, and if it lands after a
+ * trailing part of the enclosing template, that part's next re-render removes
+ * it.
  *
  * A prerendered page needs the served variant this element is the base of —
  * <code>lit-ui-router-ssr/register</code> defines <code>ui-view</code> with it.
@@ -214,6 +254,13 @@ export class UiView extends LitElement {
   /** Whether those nodes sit in the fragment rather than in the light DOM. */
   private fallbackParked = true;
 
+  /**
+   * Ends this view's render ahead of the fallback set, so a part of the
+   * parent's template trailing in the view clears up to the element's end
+   * without reaching the render. Made by the connect-time capture.
+   */
+  private renderEnd?: Comment;
+
   /** The element a class component rendered; a template component leaves it unset. */
   private classElement?: Element;
 
@@ -244,10 +291,24 @@ export class UiView extends LitElement {
 
   private _uiViewData!: ActiveUIView;
 
+  /**
+   * This view's registration with core's view service, as
+   * `trace.traceUIViewEvent` takes it.
+   *
+   * @internal
+   */
+  get uiViewData(): ActiveUIView | undefined {
+    return this._uiViewData;
+  }
+
   private resolveContext!: ResolveContext;
+
+  // Outlives the per-connect registration, so a re-attached view keeps its routed element.
+  private appliedConfig?: LitViewConfig;
 
   private _viewConfigUpdated(config: ViewConfig) {
     if (!config) {
+      this.appliedConfig = undefined;
       this.component = null;
       this.requestUpdate();
 
@@ -258,8 +319,14 @@ export class UiView extends LitElement {
       return;
     }
 
-    // The "new" viewconfig is already applied, so exit early
-    if (this._uiViewData.config === config) {
+    // The "new" viewconfig is already applied, so keep the element
+    if (this.appliedConfig === config) {
+      // A new registration after a re-attach: the kept element missed the transitions that ran while detached.
+      if (this._uiViewData.config !== config) {
+        this._uiViewData.config = config;
+        replayMissedParams(this.uiRouter, this._uiViewData, this);
+      }
+
       return;
     }
 
@@ -268,6 +335,8 @@ export class UiView extends LitElement {
   }
 
   private _applyUpdatedConfig(config: LitViewConfig) {
+    this.appliedConfig = config;
+    markParamsSeen(this.uiRouter, this);
     this._uiViewData.config = config;
 
     if (!this.viewAddress && config?.viewDecl?.$context) {
@@ -282,14 +351,60 @@ export class UiView extends LitElement {
     this.component = routedComponentOf(config);
 
     this.requestUpdate();
+    this.pushViewState();
   }
 
   @state()
   private parentView!: ParentView | null;
 
+  /**
+   * Whether this view should leave an enclosing-view request to the view above:
+   * its own, or one from its fallback set, which the parent's template authored.
+   * A view in the fallback set seeking its own parent still gets this view.
+   */
+  private passesOn(event: Event): boolean {
+    // `target` is retargeted to this host for a view inside our shadow root, the path's first entry never is
+    const path = event.composedPath();
+
+    if (path[0] === this) {
+      return true;
+    }
+
+    // a view's registration keeps its parent, even from a fallback set
+    if (path[0] === UiView.registering) {
+      return false;
+    }
+
+    // SAFETY: a path entry that is not a node never matches a fallback node
+    const child = path[path.indexOf(this) - 1] as ChildNode;
+
+    // a served view asleep has not captured yet, but its fallback set already stands ahead of the render it holds
+    const fallbackNodes = this.captured
+      ? this.fallbackNodes
+      : this.authoredPrefix();
+
+    return fallbackNodes.includes(child) || this.amidFallback(child);
+  }
+
+  /** Whether `child` stands between two fallback nodes, where a part of the parent's template renders after capture. */
+  private amidFallback(child: ChildNode): boolean {
+    // a node the parent's template has since removed sits outside the document order
+    const nodes = this.fallbackParked
+      ? []
+      : this.fallbackNodes.filter((node) => node.parentNode === this);
+
+    if (nodes.length < 2) {
+      return false;
+    }
+
+    return (
+      !!(nodes[0].compareDocumentPosition(child) & FOLLOWING) &&
+      !!(child.compareDocumentPosition(nodes[nodes.length - 1]) & FOLLOWING)
+    );
+  }
+
   private readonly onUiViewContextEvent = (event: UiViewContextEvent) => {
-    // can't adopt self; `target` is retargeted to this host for a view inside our shadow root, the path's first entry never is
-    if (event.composedPath()[0] === this) {
+    if (this.passesOn(event)) {
       return;
     }
 
@@ -305,11 +420,7 @@ export class UiView extends LitElement {
    * view of its descendants for as long as it is connected.
    */
   private readonly onParentViewContextRequest = (event: Event) => {
-    // A view's own request must reach the view above it; `target` is retargeted to this host for a view inside our shadow root, the path's first entry never is.
-    if (
-      event.composedPath()[0] === this ||
-      !isContextRequest(event, parentUiViewContext)
-    ) {
+    if (this.passesOn(event) || !isContextRequest(event, parentUiViewContext)) {
       return;
     }
 
@@ -317,9 +428,37 @@ export class UiView extends LitElement {
     event.callback(this, event.subscribe ? noParentViewUnsubscribe : undefined);
   };
 
+  /** Requests made while this view did not know its state, owed one call once it does. */
+  private readonly stateSubscribers = new ContextSubscribers(viewStateContext);
+
+  /** Open adoptions: a registration can adopt again before the outer one returns. */
+  private adopting = 0;
+
+  /** Whether this view renders a state; a placeholder router never gives it one. */
+  private knowsState(): boolean {
+    return !!this.viewContext;
+  }
+
+  /** Answers a `context-request` for the view state with itself. */
+  private readonly onViewStateRequest = (event: Event) => {
+    if (!isContextRequest(event, viewStateContext) || this.passesOn(event)) {
+      return;
+    }
+
+    this.stateSubscribers.answer(event, this, !this.knowsState());
+  };
+
+  /** Tells the hosts that met this view before it knew its state; an adoption tells them after its router. */
+  private pushViewState(): void {
+    if (!this.adopting && this.knowsState()) {
+      this.stateSubscribers.deliver(this);
+    }
+  }
+
   /** @internal */
   connectedCallback(): void {
     super.connectedCallback();
+    this.attached = true;
     this.addEventListener(
       this.constructor.uiViewContextEventName,
       // SAFETY: only `UiViewContextEvent`s are dispatched under this name
@@ -329,11 +468,16 @@ export class UiView extends LitElement {
       contextRequestEventName,
       this.onParentViewContextRequest,
     );
+    this.addEventListener(contextRequestEventName, this.onViewStateRequest);
+    const held = !!this.uiRouter;
     this.setupUiView();
 
-    if (this.hasUpdated) {
-      // Re-attached under another provider: the seek above was skipped, the router it holds may no longer be the enclosing one.
+    // Re-attached, perhaps under another provider: the seek above was skipped, and the subscription went at disconnect.
+    if (this.hasUpdated || (held && !this.providerSubscription)) {
       this.adoptProvidedRouter();
+    }
+
+    if (this.hasUpdated) {
       this.syncRoutedMark();
     } else {
       // Past the first render the children are lit's own nodes and part markers, never authored content.
@@ -355,15 +499,30 @@ export class UiView extends LitElement {
   }
 
   /** @internal */
-  static seekParentView(candidate: Element): ParentView | null {
+  static seekParentView(
+    candidate: Element,
+    router?: UIRouter,
+  ): ParentView | null {
     const uiViewContextEvent = this.uiViewContextEvent();
     candidate.dispatchEvent(uiViewContextEvent);
 
-    return uiViewContextEvent.detail.parentView;
+    const parentView = uiViewContextEvent.detail.parentView;
+
+    return router && parentView?.uiRouter !== router ? null : parentView;
   }
 
-  private seekParentView() {
-    this.parentView = this.constructor.seekParentView(this);
+  /** The view seeking its own parent to register; the seek dispatches synchronously. */
+  private static registering?: UiView;
+
+  /** The view enclosing this one now, which may differ from the one it registered under. */
+  private findParentView(router?: UIRouter): ParentView | null {
+    UiView.registering = this;
+
+    try {
+      return this.constructor.seekParentView(this, router);
+    } finally {
+      UiView.registering = undefined;
+    }
   }
 
   // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
@@ -389,14 +548,15 @@ export class UiView extends LitElement {
    * this view adopts.
    */
   private readonly onContextRequest = (event: Event) => {
-    if (this.seekingProvidedRouter) {
+    // Our own request, a provider's replay of it included, is for the provider above.
+    if (contextRequester(event) === this) {
       return;
     }
 
     this.routerSubscribers.answer(
       event,
       this.uiRouter,
-      !!this.providerSubscription && this.uiRouter === this.soughtRouter,
+      this.followsProvider || !this.attached,
     );
   };
 
@@ -431,13 +591,61 @@ export class UiView extends LitElement {
   /** Set only for the synchronous span of our own re-seek. */
   private seekingProvidedRouter = false;
 
+  /** Set between connect and disconnect: outside it this view holds no subscription, so its router is not final. */
+  private attached = false;
+
   /** Drops this view's subscription to its provider; set while the provider may still replace its router. */
   private providerSubscription?: () => void;
 
+  /** Whether the provider this view sought its router from may still replace it. */
+  private get followsProvider(): boolean {
+    return !!this.providerSubscription && this.uiRouter === this.soughtRouter;
+  }
+
+  /** The router the provider pushed last, so a delivery overtaken by another can tell. */
+  private pushedRouter?: UIRouterLit;
+
   /** The provider replaced the router this view sought: adopt it, and pass it on. */
-  private readonly onProvidedRouterReplaced = () => {
-    this.providerSubscription = undefined;
-    this.adoptProvidedRouter();
+  private readonly onProvidedRouterReplaced = (
+    router: UIRouterLit,
+    ended: boolean,
+  ) => {
+    this.pushedRouter = router;
+
+    if (ended) {
+      this.providerSubscription = undefined;
+    }
+
+    if (!this.isConnected || this.uiRouter !== this.soughtRouter) {
+      return;
+    }
+
+    const setup = this.setupCount;
+    const found = this.findParentView();
+
+    const parentView =
+      found && (found.uiRouter === this.uiRouter || found.uiRouter === router)
+        ? found
+        : null;
+
+    // The seek ran app code that registered this view again, detached it, pushed another router, or assigned one.
+    if (
+      setup !== this.setupCount ||
+      this.pushedRouter !== router ||
+      this.uiRouter !== this.soughtRouter
+    ) {
+      return;
+    }
+
+    // A view that connected after this one now encloses it: follow that view, which has yet to adopt.
+    if (parentView !== this.parentView) {
+      this.adoptProvidedRouter();
+
+      return;
+    }
+
+    // Adopted as pushed: seeking again would subscribe inside the provider's own delivery.
+    this.adoptRouter(router);
   };
 
   /**
@@ -456,6 +664,13 @@ export class UiView extends LitElement {
         this,
         this.onProvidedRouterReplaced,
       );
+
+      // The request ran app code that detached this view; `disconnectedCallback` had no subscription to drop yet.
+      if (!this.isConnected) {
+        unsubscribe?.();
+
+        return undefined;
+      }
 
       this.providerSubscription = unsubscribe;
 
@@ -493,23 +708,49 @@ export class UiView extends LitElement {
     }
 
     const assigned = !!this.uiRouter && this.uiRouter !== this.soughtRouter;
-    const router = assigned ? this.uiRouter : this.seekProvidedRouter();
 
+    if (!assigned) {
+      this.adoptRouter(this.seekProvidedRouter());
+    } else if (this.uiRouter !== this.registeredRouter) {
+      this.register(this.uiRouter);
+    }
+  }
+
+  /** Takes `router` as the one this view sought, unless it is registered with it already. */
+  private adoptRouter(router: UIRouterLit | undefined): void {
     if (!router || router === this.registeredRouter) {
       return;
     }
 
-    if (!assigned) {
-      this.soughtRouter = router;
+    this.soughtRouter = router;
+    this.register(router);
+  }
+
+  /** Moves this view's registration to `router`, and hands it to the subscribers this view answered. */
+  private register(router: UIRouterLit): void {
+    let stood = false;
+
+    this.adopting++;
+
+    try {
+      this.deregisterAll();
+      this.uiRouter = router;
+      stood = this.setupUiView();
+    } finally {
+      this.adopting--;
     }
 
-    this.deregisterAll();
-    this.uiRouter = router;
-    this.setupUiView();
-    this.routerSubscribers.deliver(router);
+    // An overtaken registration leaves delivery to the one that overtook it.
+    if (stood) {
+      this.routerSubscribers.deliver(router, this.followsProvider);
+    }
+
+    this.pushViewState();
   }
 
   private deregisterAll(): void {
+    this.registeredRouter = undefined;
+
     while (this.disconnectedHandlers.length) {
       const handler = this.disconnectedHandlers.shift();
       handler?.();
@@ -526,9 +767,14 @@ export class UiView extends LitElement {
    */
   private authoredPrefix(): ChildNode[] {
     const authored: ChildNode[] = [];
+    let inPart = false;
 
     for (const child of this.childNodes) {
-      if (isRenderMarker(child)) break;
+      const data = commentData(child);
+
+      // past a part marker of the enclosing template, an empty comment bounds one of that part's items
+      if (isRenderMarker(child) && !(inPart && data === '')) break;
+      inPart ||= !!data?.startsWith('?lit$');
       authored.push(child);
     }
 
@@ -544,18 +790,61 @@ export class UiView extends LitElement {
    * stands them back up when no component occupies the view.
    *
    * A view whose first child is a render marker holds a render's output from
-   * the first child down, so it captures nothing and the nodes stay where they
-   * stand: they are lit's own on a re-attached view, and never ours to move.
+   * the first child down, so the nodes stay where they stand: they are lit's
+   * own on a re-attached view, and never ours to move. A clone of a view that
+   * showed its fallback set captures the nodes past that render's end.
    */
   protected captureContent(): void {
-    if (this.captured || isRenderMarker(this.firstChild)) {
+    if (this.captured) {
+      return;
+    }
+
+    const cloned = isRenderMarker(this.firstChild);
+
+    const end = cloned
+      ? this.clonedRenderEnd()
+      : document.createComment(RENDER_END);
+
+    if (!end) {
       return;
     }
 
     this.captured = true;
     this.fallback ??= document.createDocumentFragment();
-    this.fallbackNodes = this.authoredPrefix();
+    this.fallbackNodes = cloned ? this.nodesAfter(end) : this.authoredPrefix();
     this.fallback.append(...this.fallbackNodes);
+    this.renderEnd = end;
+  }
+
+  /** The render end a clone carries with fallback nodes past it; a clone of a routed view carries none. */
+  private clonedRenderEnd(): Comment | undefined {
+    for (const child of this.childNodes) {
+      if (commentData(child) === RENDER_END) {
+        const next = child.nextSibling;
+
+        // A render marker past the end is a routed clone's own render, never fallback.
+        // SAFETY: a node with comment data is a Comment
+        return next && !isRenderMarker(next) ? (child as Comment) : undefined;
+      }
+    }
+
+    return undefined;
+  }
+
+  /** Opens the first render ahead of everything, ending at {@link renderEnd}. */
+  private placeRenderEnd(): void {
+    const end = this.renderEnd;
+
+    if (!end) {
+      return;
+    }
+
+    // a clone's end stays behind the stale render it carries
+    if (end.parentNode !== this) {
+      this.prepend(end);
+    }
+
+    this.renderOptions.renderBefore = end;
   }
 
   /**
@@ -595,9 +884,11 @@ export class UiView extends LitElement {
   /**
    * Moves the fallback set between the light DOM and the fragment.
    *
-   * It goes in ahead of everything else, and lit appends its own render marker
-   * at the end of the element, so the two never interleave and the component's
-   * nodes stay the only ones lit owns.
+   * Captured at connect, it goes in past the render's end, and parking takes
+   * every node there, including any the parent's template rendered since the
+   * capture. Captured in place, it goes in ahead of everything else, and lit
+   * appends its own render marker at the end of the element. Either way the two
+   * never interleave and the component's nodes stay the only ones lit owns.
    */
   private placeFallback(): void {
     const fallback = this.fallback;
@@ -609,20 +900,43 @@ export class UiView extends LitElement {
 
     this.fallbackParked = park;
 
+    const end = this.renderEnd;
+
     if (park) {
-      fallback.append(...this.fallbackNodes);
+      fallback.append(...(end ? this.nodesAfter(end) : this.fallbackNodes));
     } else {
-      this.insertBefore(fallback, this.firstChild);
+      this.insertBefore(fallback, end ? end.nextSibling : this.firstChild);
     }
+  }
+
+  private nodesAfter(node: ChildNode): ChildNode[] {
+    const nodes: ChildNode[] = [];
+
+    for (let next = node.nextSibling; next; next = next.nextSibling) {
+      nodes.push(next);
+    }
+
+    return nodes;
   }
 
   private readonly disconnectedHandlers: DeregisterFn[] = [];
 
-  private setupUiView() {
-    this.seekRouter();
-    this.seekParentView();
-    const { viewId: id, uiRouter: router, parentView, name } = this;
+  /** Counts registrations and disconnects, so a registration overtaken while it synced can tell. */
+  private setupCount = 0;
 
+  /** Registers this view with its router; false when there was none, or the registration was overtaken. */
+  private setupUiView(): boolean {
+    const setup = ++this.setupCount;
+    this.seekRouter();
+    const { viewId: id, uiRouter: router, name } = this;
+    const parentView = this.findParentView(router);
+
+    // The seeks ran app code that registered this view again or detached it; a newer registration owns `_uiViewData` and `parentView`.
+    if (setup !== this.setupCount) {
+      return false;
+    }
+
+    this.parentView = parentView;
     this._uiViewData = createViewRegistration({
       id,
       name,
@@ -632,14 +946,24 @@ export class UiView extends LitElement {
     });
     setViewHost(this._uiViewData, this);
 
-    if (!router) {
-      return;
+    // No router, or a detach before the seeks began (a controller's `hostConnected`); a detach during them returned above.
+    if (!router || !this.isConnected) {
+      return false;
     }
 
-    this.disconnectedHandlers.push(
-      ...registerView(router, this._uiViewData, this),
-    );
+    const deregisters = registerView(router, this._uiViewData, this);
+
+    // The sync above ran app code that moved this view to another router, or detached it.
+    if (setup !== this.setupCount || !this.isConnected) {
+      for (const deregister of deregisters) deregister();
+
+      return false;
+    }
+
+    this.disconnectedHandlers.push(...deregisters);
     this.registeredRouter = router;
+
+    return true;
   }
 
   /** @internal */
@@ -654,7 +978,10 @@ export class UiView extends LitElement {
       contextRequestEventName,
       this.onParentViewContextRequest,
     );
+    this.removeEventListener(contextRequestEventName, this.onViewStateRequest);
 
+    this.setupCount++;
+    this.attached = false;
     this.providerSubscription?.();
     this.providerSubscription = undefined;
     this.deregisterAll();
@@ -724,6 +1051,8 @@ export class UiView extends LitElement {
 
     if (!this.hasUpdated) {
       this.adoptProvidedRouter();
+      // Placed here rather than at capture: children replaced before the first update would take it.
+      this.placeRenderEnd();
     }
 
     this.placeFallback();
@@ -787,11 +1116,17 @@ export class UiView extends LitElement {
    * The routed component's template, or nothing while the fallback set stands
    * in the light DOM on its own.
    */
-  render(): TemplateResult | typeof nothing | typeof noChange {
+  render():
+    | TemplateResult
+    | DirectiveResult
+    | typeof nothing
+    | typeof noChange {
     // Inside an element its parent is retiring, so a config routed here is the incoming element's to render.
     if (this.parentView instanceof UiView && this.parentView.retires(this)) {
       return noChange;
     }
+
+    this.forgetDropped();
 
     if (this.showsFallback) {
       this.dropElements();
@@ -802,8 +1137,10 @@ export class UiView extends LitElement {
 
     // SAFETY: the slot is a symbol-keyed expando no `UiView` member declares
     const slot = this as UiView & ServedSlot;
-    const served = this.hasUpdated ? undefined : slot[servedElement];
+    const handed = this.hasUpdated ? undefined : slot[servedElement];
     delete slot[servedElement];
+    // An adopter that fell back dropped the served element with the rest of the render.
+    const served = handed?.parentNode === this ? handed : undefined;
 
     const result = routedViewTemplate(
       this.component!,
@@ -817,7 +1154,8 @@ export class UiView extends LitElement {
     if (!element) {
       this.dropElements();
 
-      return result;
+      // Two states sharing a template would otherwise reuse its nodes, which read the old state's context at connect.
+      return keyedView(this._uiViewData.config, result);
     }
 
     return this.placeElement(element);
@@ -901,6 +1239,23 @@ export class UiView extends LitElement {
     const outgoing = this.outgoingElement;
 
     return !!outgoing && composedContains(outgoing, node);
+  }
+
+  /**
+   * Forgets an element a hydrate render placed ahead of the first update when
+   * the adopter has since dropped it, there and in the renderer that holds it,
+   * which a `sticky` declaration shares across views.
+   */
+  private forgetDropped(): void {
+    const dropped = this.classElement;
+
+    if (this.hasUpdated || !dropped || dropped.parentNode === this) return;
+
+    if (this.component && isRoutedClassRenderer(this.component)) {
+      this.component[releaseElement]?.(dropped);
+    }
+
+    this.dropElements();
   }
 
   private dropElements(): void {

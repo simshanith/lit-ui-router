@@ -107,7 +107,7 @@ export class AppRoot extends LitElement {
   }
 
   private readout(row: HrefRow) {
-    // read through the tick so lit re-evaluates when the attribute changes
+    // oxlint-disable-next-line typescript/no-meaningless-void-operator -- read through the tick so lit re-evaluates when the attribute changes
     void this.hrefTick;
     const href = row.value?.getAttribute('href') ?? null;
 
@@ -216,6 +216,10 @@ const tokensState: LitStateDeclaration = {
 function createRouter(): UIRouterLit {
   const router = new UIRouterLit();
   router.plugin(hashLocationPlugin);
+
+  // Logs each transition to the console.
+  router.trace.enable('TRANSITION');
+
   router.stateRegistry.register(componentsState);
   router.stateRegistry.register(tokensState);
   router.urlService.rules.initial({ state: 'components' });

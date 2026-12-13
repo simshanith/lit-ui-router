@@ -6,6 +6,7 @@
 import type { UIRouter } from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
+import { noUnsubscribe } from './no-unsubscribe.js';
 
 /**
  * A context key branded with the type of the value it references, as the
@@ -99,6 +100,7 @@ export type RouterContext = Context<RouterContextKey, UIRouterLit>;
  * @example
  * ```ts
  * import { consume } from '@lit/context';
+ * import { LitElement } from 'lit';
  * import { routerContext } from 'lit-ui-router/context';
  * import type { UIRouterLit } from 'lit-ui-router';
  *
@@ -258,6 +260,8 @@ export type RequestRouterOptions = RequestContextOptions<RouterContext>;
  * ```ts
  * import { requestContext, routerContext } from 'lit-ui-router/context';
  *
+ * declare const element: HTMLElement;
+ *
  * const router = requestContext(element, routerContext);
  * ```
  *
@@ -306,6 +310,7 @@ export const requestContext: <T extends UnknownContext>(
  * @example
  * ```ts
  * import { requestRouter } from 'lit-ui-router/context';
+ * import { LitElement } from 'lit';
  * import type { UIRouterLit } from 'lit-ui-router';
  *
  * class MyElement extends LitElement {
@@ -355,8 +360,13 @@ export const requestRouter: (
  * @example
  * ```ts
  * import { provideContext, routerContext } from 'lit-ui-router/context';
+ * import type { UIRouterLit } from 'lit-ui-router';
  *
- * const uninstall = provideContext(globalThis.litServerRoot, routerContext, router);
+ * declare const router: UIRouterLit;
+ * // installed on globalThis by the @lit-labs/ssr DOM shim
+ * declare const litServerRoot: EventTarget;
+ *
+ * const uninstall = provideContext(litServerRoot, routerContext, router);
  * try {
  *   // …render…
  * } finally {
@@ -378,7 +388,7 @@ export const provideContext: <T extends UnknownContext>(
   const listener = (event: Event): void => {
     if (!isContextRequest(event, key)) return;
     event.stopImmediatePropagation();
-    event.callback(value, event.subscribe ? () => {} : undefined);
+    event.callback(value, event.subscribe ? noUnsubscribe : undefined);
   };
 
   root.addEventListener(contextRequestEventName, listener);
@@ -402,8 +412,13 @@ export const provideContext: <T extends UnknownContext>(
  * @example
  * ```ts
  * import { provideRouter } from 'lit-ui-router/context';
+ * import type { UIRouterLit } from 'lit-ui-router';
  *
- * const uninstall = provideRouter(globalThis.litServerRoot, router);
+ * declare const router: UIRouterLit;
+ * // installed on globalThis by the @lit-labs/ssr DOM shim
+ * declare const litServerRoot: EventTarget;
+ *
+ * const uninstall = provideRouter(litServerRoot, router);
  * try {
  *   // …render…
  * } finally {
@@ -460,11 +475,14 @@ export type ParentUiViewContext = Context<ParentUiViewContextKey, ParentUiView>;
  *
  * A `<ui-view>` seeks its own parent over the house `ui-view-context` event;
  * this key is the protocol form of that answer, for everyone else. The nearest
- * enclosing view wins, and no view answers its own request.
+ * enclosing view wins. No view answers its own request, nor one from its
+ * fallback set: that markup was authored in the enclosing view's template, so
+ * the view above answers it.
  *
  * @example
  * ```ts
  * import { consume } from '@lit/context';
+ * import { LitElement } from 'lit';
  * import { parentUiViewContext } from 'lit-ui-router/context';
  * import type { ParentUiView } from 'lit-ui-router/context';
  *
@@ -477,6 +495,8 @@ export type ParentUiViewContext = Context<ParentUiViewContextKey, ParentUiView>;
  * @example
  * ```ts
  * import { parentUiViewContext, requestContext } from 'lit-ui-router/context';
+ *
+ * declare const element: HTMLElement;
  *
  * const parentView = requestContext(element, parentUiViewContext);
  * ```
@@ -547,6 +567,10 @@ const isThenable = <T>(value: T): value is T & PromiseLike<unknown> =>
  * import { render } from '@lit-labs/ssr';
  * import { collectResultSync } from '@lit-labs/ssr/lib/render-result.js';
  * import { withRouterSync } from 'lit-ui-router/context';
+ * import { html } from 'lit';
+ * import type { UIRouterLit } from 'lit-ui-router';
+ *
+ * declare const router: UIRouterLit;
  *
  * const markup = withRouterSync(router, () =>
  *   collectResultSync(render(html`<my-page></my-page>`)),

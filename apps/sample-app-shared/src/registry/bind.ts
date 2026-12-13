@@ -5,8 +5,10 @@
  */
 import type {
   LazyLoadResult,
+  RedirectToResult,
   ResolvePolicy,
   StateDeclaration,
+  Transition,
 } from '@uirouter/core';
 import type { LitStateDeclaration, UIViewInjectedProps } from 'lit-ui-router';
 import { appTable } from 'sample-app-routes/state-table/app';
@@ -57,6 +59,16 @@ type ResolveBinding<N extends SampleAppStateName> = [OwnTokens<N>] extends [
 // The table owns these; a binding can't restate them.
 type TableKey = 'name' | 'parent' | 'url' | 'params' | 'redirectTo';
 
+// A data redirect stays in the table for the server; a binding adds only a client-decided function.
+type RedirectBinding<N extends SampleAppStateName> =
+  Extract<TableRow, { name: N }> extends { redirectTo: unknown }
+    ? { redirectTo?: never }
+    : {
+        redirectTo?: (
+          transition: Transition,
+        ) => RedirectToResult | Promise<RedirectToResult>;
+      };
+
 /** What binds to state `N`: everything that isn't table data. */
 export type Binding<N extends SampleAppStateName> = Omit<
   StateDeclaration,
@@ -64,7 +76,8 @@ export type Binding<N extends SampleAppStateName> = Omit<
 > & {
   component?: ViewFor<N>;
   views?: Record<string, ViewFor<N>>;
-} & ResolveBinding<N>;
+} & ResolveBinding<N> &
+  RedirectBinding<N>;
 
 /** A table row with its binding applied, as the router registers it. */
 export type BoundState<N extends SampleAppStateName> = LitStateDeclaration & {

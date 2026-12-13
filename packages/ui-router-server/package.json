@@ -1,8 +1,8 @@
 {
   "name": "ui-router-server",
-  "version": "0.7.1",
+  "version": "0.14.0",
   "description": "Server-side UI-Router state matching for Connect, Vite, Hono, and fetch handlers",
-  "homepage": "https://lit-ui-router.dev/packages/server",
+  "homepage": "https://lit-ui-router.dev/packages/ui-router-server",
   "bugs": {
     "url": "https://github.com/simshanith/lit-ui-router/issues"
   },
@@ -37,6 +37,11 @@
       "node": "./dist/node-conditions.node.js",
       "default": "./dist/node-conditions.js"
     },
+    "#node-output": {
+      "types": "./src/node-output.ts",
+      "node": "./dist/node-output.node.js",
+      "default": "./dist/node-output.js"
+    },
     "#prerender-thread": {
       "node": "./dist/prerender-thread.js"
     }
@@ -67,6 +72,14 @@
       "node": "./dist/development/fetch.js",
       "default": "./dist/fetch.js"
     },
+    "./headless": {
+      "types": "./dist/headless.d.ts",
+      "development": "./dist/development/headless.js",
+      "production": "./dist/headless.js",
+      "deno": "./dist/headless.js",
+      "node": "./dist/development/headless.js",
+      "default": "./dist/headless.js"
+    },
     "./hono": {
       "types": "./dist/hono.d.ts",
       "development": "./dist/development/hono.js",
@@ -82,14 +95,6 @@
       "deno": "./dist/location.js",
       "node": "./dist/development/location.js",
       "default": "./dist/location.js"
-    },
-    "./matcher": {
-      "types": "./dist/url-matcher.d.ts",
-      "development": "./dist/development/url-matcher.js",
-      "production": "./dist/url-matcher.js",
-      "deno": "./dist/url-matcher.js",
-      "node": "./dist/development/url-matcher.js",
-      "default": "./dist/url-matcher.js"
     },
     "./package.json": "./package.json",
     "./prerender": {
@@ -108,14 +113,6 @@
       "node": "./dist/development/redirects.js",
       "default": "./dist/redirects.js"
     },
-    "./simulate": {
-      "types": "./dist/simulate.d.ts",
-      "development": "./dist/development/simulate.js",
-      "production": "./dist/simulate.js",
-      "deno": "./dist/simulate.js",
-      "node": "./dist/development/simulate.js",
-      "default": "./dist/simulate.js"
-    },
     "./ssr": {
       "types": "./dist/ssr.d.ts",
       "development": "./dist/development/ssr.js",
@@ -132,6 +129,14 @@
       "node": "./dist/development/ssr-client.js",
       "default": "./dist/ssr-client.js"
     },
+    "./strategies/simulate": {
+      "types": "./dist/strategies-simulate.d.ts",
+      "development": "./dist/development/strategies-simulate.js",
+      "production": "./dist/strategies-simulate.js",
+      "deno": "./dist/strategies-simulate.js",
+      "node": "./dist/development/strategies-simulate.js",
+      "default": "./dist/strategies-simulate.js"
+    },
     "./url-config": {
       "types": "./dist/url-config.d.ts",
       "development": "./dist/development/url-config.js",
@@ -139,6 +144,38 @@
       "deno": "./dist/url-config.js",
       "node": "./dist/development/url-config.js",
       "default": "./dist/url-config.js"
+    },
+    "./url-matcher": {
+      "types": "./dist/url-matcher.d.ts",
+      "development": "./dist/development/url-matcher.js",
+      "production": "./dist/url-matcher.js",
+      "deno": "./dist/url-matcher.js",
+      "node": "./dist/development/url-matcher.js",
+      "default": "./dist/url-matcher.js"
+    },
+    "./url-pattern": {
+      "types": "./dist/url-pattern.d.ts",
+      "development": "./dist/development/url-pattern.js",
+      "production": "./dist/url-pattern.js",
+      "deno": "./dist/url-pattern.js",
+      "node": "./dist/development/url-pattern.js",
+      "default": "./dist/url-pattern.js"
+    },
+    "./url-pattern/client": {
+      "types": "./dist/url-pattern-client.d.ts",
+      "development": "./dist/development/url-pattern-client.js",
+      "production": "./dist/url-pattern-client.js",
+      "deno": "./dist/url-pattern-client.js",
+      "node": "./dist/development/url-pattern-client.js",
+      "default": "./dist/url-pattern-client.js"
+    },
+    "./url-pattern/server": {
+      "types": "./dist/url-pattern-server.d.ts",
+      "development": "./dist/development/url-pattern-server.js",
+      "production": "./dist/url-pattern-server.js",
+      "deno": "./dist/url-pattern-server.js",
+      "node": "./dist/development/url-pattern-server.js",
+      "default": "./dist/url-pattern-server.js"
     },
     "./vite": {
       "types": "./dist/vite.d.ts",
@@ -157,7 +194,7 @@
     "check:bundle": "floor-guard && check-bundle-inputs",
     "check:dev-split": "oxc-emit-check-dev-split",
     "codecov:bundle": "upload-entry-bundles",
-    "docs:api": "rimraf ../../www/lit-ui-router.dev/api/ui-router-server && typedoc",
+    "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-server && typedoc",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",
@@ -166,24 +203,33 @@
     "test:vite7-compat": "vite7-compat-guard && node --import ./test/import-meta-env.ts --import ./test/vite7-compat.ts --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
     "typecheck:runtime-globals": "tsc -p tsconfig.runtime-globals.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit",
+    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit && tsc -p test/tsconfig.dom.json --noEmit",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit",
     "typecheck:vite7": "vite7-compat-guard && tsc -p tsconfig.vite7.json --noEmit"
+  },
+  "dependencies": {
+    "escape-html": "catalog:publishedDependencies"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
     "@repo/dev-gate": "catalog:workspace",
+    "@repo/router-url": "catalog:workspace",
+    "@testing-library/dom": "catalog:",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",
     "@tools/lcov-rebase": "catalog:workspace",
+    "@tools/lit-test-env": "catalog:workspace",
     "@tools/oxc-emit": "catalog:workspace",
     "@tools/release-config": "catalog:workspace",
+    "@tools/router-oracle": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@tools/typedoc-plugin-lit-ui-router": "catalog:workspace",
     "@tools/wintercg-globals": "catalog:workspace",
+    "@types/escape-html": "catalog:",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "@uirouter/core-floor": "catalog:peerFloor",
+    "fast-check": "catalog:",
     "happy-dom": "catalog:",
     "hono": "catalog:",
     "hono-floor": "catalog:peerFloor",
@@ -197,6 +243,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "urlpattern-polyfill": "catalog:",
     "vite": "catalog:",
     "vite-7": "catalog:vite7-compat",
     "vitest": "catalog:"
@@ -245,11 +292,6 @@
         "hono"
       ]
     },
-    "./matcher": {
-      "free": [
-        "@uirouter/core"
-      ]
-    },
     "./prerender": {
       "free": [
         "@uirouter/core",
@@ -288,6 +330,26 @@
       ]
     },
     "./url-config": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-matcher": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-pattern": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-pattern/client": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./url-pattern/server": {
       "free": [
         "@uirouter/core"
       ]

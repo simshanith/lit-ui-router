@@ -1,13 +1,14 @@
 ---
 title: lit-ui-router-mobx
 description: Observable router state and reaction-based controllers with lit-ui-router-mobx
+type: package
 ---
 
 # lit-ui-router-mobx
 
 <p class="badges">
 <a href="https://npmx.dev/package/lit-ui-router-mobx" target="_blank" class="badge"><img alt="NPM Version" src="https://img.shields.io/npm/v/lit-ui-router-mobx" /></a>
-<a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-mobx/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-mobx@*" /></a>
+<a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-mobx/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-mobx@*&color=blue" /></a>
 </p>
 
 [`lit-ui-router-mobx`](https://npmx.dev/package/lit-ui-router-mobx)
@@ -26,7 +27,7 @@ plumbing.
 ::: tip Not using MobX?
 You don't need this package to react to route changes. The core package's
 zero-dependency
-[`TransitionController`](/api/reference/controllers/TransitionController)
+[`TransitionController`](/reference/lit-ui-router/controllers/TransitionController)
 covers the same ground with transition hooks instead of observables.
 :::
 
@@ -73,7 +74,7 @@ excludes 2.x. `RouterReactionController` finds its router through
 
 ## Quick start
 
-```ts
+```ts check
 import { html, LitElement } from 'lit';
 import { RouterReactionController } from 'lit-ui-router-mobx';
 
@@ -103,7 +104,7 @@ protocols.
 
 ### RouterStore
 
-[`RouterStore`](/api/lit-ui-router-mobx/classes/RouterStore) is an observable
+[`RouterStore`](/reference/lit-ui-router-mobx/classes/RouterStore) is an observable
 mirror of a router's current state, updated by its router's `onSuccess` and
 `onStart` hooks. It is `ui-router-mobx`'s `RouterStore`, re-exported.
 
@@ -120,7 +121,7 @@ mirror of a router's current state, updated by its router's `onSuccess` and
 
 ### RouterReactionController
 
-[`RouterReactionController`](/api/lit-ui-router-mobx/classes/RouterReactionController)
+[`RouterReactionController`](/reference/lit-ui-router-mobx/classes/RouterReactionController)
 observes the `RouterStore` of the router the host's nearest provider supplies:
 
 ```ts
@@ -141,7 +142,7 @@ new RouterReactionController(host, selector, options?)
 
 ### ReactionController
 
-[`ReactionController`](/api/lit-ui-router-mobx/classes/ReactionController) is
+[`ReactionController`](/reference/lit-ui-router-mobx/classes/ReactionController) is
 the generic primitive behind `RouterReactionController` — the same
 selector/options contract over **any** MobX observables, not just the router:
 
@@ -206,8 +207,8 @@ composition-friendly alternative:
 `RouterStore` mirrors `current`, `params`, `transition`, `pending` and
 `error` — not resolves. Resolved data reaches a routed component exactly as it
 does without these bindings: as
-[`UIViewInjectedProps`](/api/reference/types/UIViewInjectedProps)
-on `_uiViewProps`, scoped to that component's own view.
+[`UIViewInjectedProps`](/reference/lit-ui-router/types/UIViewInjectedProps)
+on `uiViewProps`, scoped to that component's own view.
 
 There is no resolve accessor on the store, and
 `store.transition?.injector().get(token)` is not a substitute: that is the
@@ -216,7 +217,7 @@ a different token set than the component's own view sees.
 
 The split both the live example below and the MobX sample app follow:
 
-- resolved data → `_uiViewProps.resolves`
+- resolved data → `uiViewProps.resolves`
 - active state, and anything that outlives a single activation → the store,
   selected by reaction controllers
 
@@ -237,8 +238,8 @@ arrival — where the router landed, and what that state resolved — because bo
 are facts about the same completed transition. `onSuccess` rather than an
 entering hook on purpose: `onEnter` fires while the transition is still in
 flight, and a later hook can still redirect or fail it, so history built on it
-can record arrivals that never happened. The id is parsed once, in the resolve,
-and no component ever reads a route param.
+can record arrivals that never happened. The resolve looks the id up, and no
+component ever reads a route param.
 
 Everything else derives. The visited set and its count are `computed` over that
 history, and the tab title comes from a plain `reaction` over `RouterStore`
@@ -252,24 +253,29 @@ The Edit in StackBlitz tab boots the workspace from the published
 `lit-ui-router-mobx` package, so it doubles as an install check.
 
 Read it as the minimal case: the vanilla tutorial with the store layered in,
-not a rewrite. The sample apps below are where the two idioms are compared
-directly, at the scale of a whole application.
+not a rewrite. The sample apps below compare the reactivity idioms directly, at
+the scale of a whole application.
 
 ## See it in a real app
 
 The <a href="/app-mobx" target="_self">MobX sample app</a> is a complete
 application built on these controllers. It is behaviorally identical to the
 <a href="/app" target="_self">vanilla sample app</a> (which uses
-`TransitionController`), so the
-[two codebases](https://github.com/simshanith/lit-ui-router/tree/main/apps)
+`TransitionController`), the
+<a href="/app-effect" target="_self">Effect sample app</a>, and the
+<a href="/app-signals" target="_self">Signals sample app</a>, so the
+[four codebases](https://github.com/simshanith/lit-ui-router/tree/main/apps)
 can be compared file-by-file to see exactly what the MobX idiom changes.
+
+## Releases
+
+<ReleaseDiffPicker name="lit-ui-router-mobx" />
 
 ## Further reading
 
-- [API reference](/api/lit-ui-router-mobx/)
+- [API reference](/reference/lit-ui-router-mobx/)
+- [Releases](/releases/lit-ui-router-mobx/){target="_self"} — every version, newest first, with its release notes
 - [ui-router-mobx](/packages/ui-router-mobx)
 - [MobX — reactions](https://mobx.js.org/reactions.html)
 - [Lit — Reactive Controllers](https://lit.dev/docs/composition/controllers/)
-- [On the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-mobx) — this package as
-  a brick in sheet 2's model in the round, sized by its authored files and
-  seated on what it peers
+- [Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-mobx) — package size and dependency map

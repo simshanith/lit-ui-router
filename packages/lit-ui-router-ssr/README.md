@@ -1,13 +1,16 @@
 # lit-ui-router-ssr
 
 [![npm version](https://img.shields.io/npm/v/lit-ui-router-ssr.svg)](https://npmx.dev/package/lit-ui-router-ssr)
-[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-ssr@*)](https://lit-ui-router.dev/gh/releases/lit-ui-router-ssr/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-ssr@*&color=blue)](https://lit-ui-router.dev/gh/releases/lit-ui-router-ssr/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/ssr)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/lit-ui-router-ssr)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=lit-ui-router-ssr)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=lit-ui-router-ssr)
 
-Static prerendering for [lit-ui-router](https://lit-ui-router.dev): a
-[`ui-router-server`](https://lit-ui-router.dev/packages/server) mount table in, an emitted site out.
+Server-side rendering (SSR) and static prerendering for
+[lit-ui-router](https://lit-ui-router.dev): render a Lit template with a
+settled router per request, or turn a
+[`ui-router-server`](https://lit-ui-router.dev/packages/ui-router-server) mount
+table into an emitted static site.
 
 `prerender()` asks the mount table for a verdict per path and turns each one into an artefact: a
 shell verdict becomes `<subpath>/index.html`, a redirect becomes a host rules line and no page, and
@@ -24,23 +27,29 @@ imports the pre-1.0 renderer or re-derives the incantation.
   on the page carries `defer-hydration` and renders nothing until the client's walk reaches it.
 - **The hydration signature.** A page rendered from a template opens on a JSON data block,
   `<script type="application/json" data-lit-ui-router-ssr>`, naming this package's version, the
-  state the router stood on, that state's url parameter values, and the resolved values
-  `dehydrate` or the `payload` hook draws. A page `renderShell` returns as a string is written as-is, without one.
+  state the router stood on, that state's url parameter values, the fully qualified name of each
+  `<ui-view>` it drew a routed component into, and the resolved values `dehydrate` or the
+  `payload` hook draws. A page `renderShell` returns as a string is written as-is, without one.
 - **The lit render inside the emit loop.** The loop itself — verdict to file name, redirect to
   rules line, the `_redirects` file, delegating states skipped, tally, warnings for paths that
   matched nothing — is
   `prerender` from `ui-router-server/prerender`, which takes any render. This package's `prerender`
-  supplies the lit one and takes the same options, plus `router`, `renderShell`, `document`,
-  `root`, `elementRenderers`, `dehydrate`, `payload`, `responses` and `origin`. No SPA catch-all is ever written: one
+  supplies the lit one and takes the same options, plus `router`, `template` or `renderShell`,
+  `document`, `root`, `elementRenderers`, `dehydrate`, `payload`, `responses` and `origin`. No SPA catch-all is ever written: one
   turns every 404 into a 200.
+- **One page for a host that owns the request.** `renderToString` is that render alone, for a
+  framework route or a worker that settles the router itself.
 - **Response states after settle.** `responder` runs the handler bound to a response state's name
   with the resolves its transition landed with.
 - **`<ui-view>` on both sides.** `UiViewRenderer` fills the element's light DOM on the server;
   `lit-ui-router-ssr/client` adopts what it drew.
 
 Path enumeration, the html document, and `<title>` stay with the caller — `paths`, `document()`,
-and an async `renderShell()` are the seams for them. `settle()` drives the router to each path
-inside `renderShell()`.
+and `template` or an async `renderShell()` are the seams for them. `template` takes the router and
+returns the page's template; `prerender` settles the router on each path within its mount with
+`settle()` before calling it. That includes the 404 document's probe path, so a mount that projects an `otherwise`
+needs the router to declare an `otherwise` rule of its own. A `renderShell()` hook, for a page that needs the verdict or more than a settle, calls
+`settle()` itself. Pass one or the other; passing both throws.
 
 ## Installation
 
@@ -51,15 +60,20 @@ npm install lit-ui-router-ssr
 `lit-ui-router`, `ui-router-server`, `@lit-labs/ssr`, `@lit-labs/ssr-client`, `lit`, and
 `@uirouter/core` are peer dependencies. `@lit-labs/ssr` is the server half and `@lit-labs/ssr-client`
 the client half, so a bundle takes one or the other, never both. `@lit-labs/ssr-client` is optional:
-install it when you import `lit-ui-router-ssr/client`.
+install it when you import `lit-ui-router-ssr/client`. `lit-ui-router-ssr/vite` wraps
+`ui-router-server/vite`, so it takes `vite` through that package's optional peer.
 
-The `lit-ui-router` peer is `^1.19.0`: the server renders a view through the helper `<ui-view>`
+The `lit-ui-router` peer is `^1.20.0`: the server renders a view through the helper `<ui-view>`
 renders through, and the client hands a served class element to the view it wakes.
+
+The `ui-router-server` peer is `^0.14.0`: `prerender` asks its `redirectedTo` whether a page's
+`redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`. This
+package re-exports `isMalformedUrlError`, which 0.14 adds.
 
 ## Quick Start
 
 ```typescript
-import { prerender, settle } from 'lit-ui-router-ssr';
+import { prerender } from 'lit-ui-router-ssr';
 
 const result = await prerender({
   mounts,
@@ -67,14 +81,11 @@ const result = await prerender({
   outDir: 'dist',
   paths: ['/', '/sheet/7B', '/legacy'],
   extraRules: [{ from: '/megacanvas', to: '/megacanvas.html', status: 301 }],
-  renderShell: async (_verdict, { path }) => {
-    await settle(router, path);
-    return page();
-  },
+  template: page,
   document: (body, { path }) => fillShell(titles.get(path), body),
 });
 
-console.log(result.tally); // { shell: 2, redirect: 1, notFound: 0, delegate: 0, document: 1 }
+console.log(result.tally); // { shell: 2, redirect: 1, notFound: 0, delegate: 0, response: 0, document: 1 }
 ```
 
 `result.delegated` lists the paths that matched a delegating state. They get no page and no rules
@@ -90,9 +101,12 @@ virtual fs instead.
 
 ## After `vite build`
 
-`ui-router-server/vite`'s `serverRouterPlugin` prerenders the built app after `vite build`. Call
-this package's `prerender` in the prerender script for Lit rendering;
-[Prerender with Vite](https://lit-ui-router.dev/guides/prerender-with-vite) shows the script in full.
+`lit-ui-router-ssr/vite` prerenders the built app after `vite build`. Its `serverRouterPlugin` is
+`ui-router-server/vite`'s, with the DOM shim and `lit-ui-router-ssr/register` loaded before the
+prerender script, and its `definePrerender` calls this package's `prerender` with the options the
+script returns; [Prerender with Vite](https://lit-ui-router.dev/guides/prerender-with-vite) shows
+both files in full. [Prerender with Eleventy](https://lit-ui-router.dev/guides/prerender-with-eleventy)
+calls `prerender` from an Eleventy data file instead, and lets Eleventy write the pages.
 
 ## Static hosts add a trailing slash
 
@@ -121,7 +135,10 @@ A server render reads the router only once its transition has landed, resolves i
 `settle(router, path)`, the `ui-router-server/ssr` step this package re-exports, sets the url, syncs
 the router to it, and resolves with the transition that landed, so the synchronous render after it
 reads every resolve. A `redirectTo` chain settles on its final state, and a path the router already
-stands on resolves at once.
+stands on resolves at once. A path that changes only a `dynamic` param keeps the earlier path's
+resolves, so `prerender` resets the router before each path. Every page is then entered from the
+root, so ancestor resolves run once per page rather than once per build, as on a client boot.
+`redirectedTo` reports where a redirected transition landed.
 
 A page fails to land in four ways, and each rejects rather than hangs:
 
@@ -137,16 +154,129 @@ A page fails to land in four ways, and each rejects rather than hangs:
 `settle()` never calls `router.start()`, which runs once per router: it drives `urlService`
 directly, so a page loop calls it once per path on the same router, started or not.
 
+## Page, response state or redirect: which decides when
+
+A url's answer is decided at one of two points:
+
+- **The verdict**, from the url alone, before any of the app's code runs. A pattern rule or a data
+  `redirectTo` answers a redirect, a state marked `response: true` a response state, a `delegate` a
+  host handler, and any other state a page.
+- **Settle**, once the page's transition runs its resolves, hooks and `redirectTo` functions. They
+  can change only a page's answer: a `redirectTo` function can move the transition elsewhere, and a
+  resolve that rejects fails `settle`, which the host maps to an error page.
+
+A response state suits a url whose pattern alone says it is not a page. When urls of one pattern
+are sometimes a page and sometimes a redirect, such as a compare page whose reversed pair redirects
+to the forward one, only a `redirectTo` function tells them apart.
+
+The state whose `redirectTo` fires, data or function, declares the status in `redirectStatusCode`:
+`301`, `302`, `303`, `307` or `308`, `302` by default. A redirect function often depends on data,
+and browsers cache a permanent redirect with no expiry, so a redirect that never changes opts into
+`308`. A pattern rule's redirect answers `302`.
+
+After `settle`, `redirectedTo(router, transition)` returns `{ url, status }` for a transition a
+redirect moved, a change of params alone included: the url it landed on, relative to the mount,
+query included, and the redirecting state's `redirectStatusCode`. A live host answers with it:
+
+```ts
+import { redirectedTo, settle } from 'lit-ui-router-ssr';
+
+// A shell verdict under /releases, on a router built for this request.
+const redirect = redirectedTo(router, await settle(router, subpath));
+
+if (redirect)
+  return new Response(null, {
+    status: redirect.status,
+    headers: { Location: `/releases${redirect.url}` },
+  });
+```
+
+`prerender` does the same after each render, through `template` or `renderShell`: when the
+transition it landed was redirected, the path gets a rules line in place of a page, counted in `tally.redirect`. A url rule
+that rewrites the url, `when('/old', '/new')`, starts a new transition rather than redirecting one,
+so `redirectedTo` reports nothing for it; declare it in the mount's `redirects`. See
+[page, response state or redirect](https://lit-ui-router.dev/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when).
+
+## Rendering one page per request
+
+A host that owns the request, such as a framework route or a worker, renders one page with
+`renderToString(template, { router })`. It is the render `prerender()` runs for each page, hydration
+signature and `deferHydration` included, so its markup is byte for byte what `prerender()` hands
+`document` for the same template and router. The host settles the router, decides the response and
+writes the document around the markup:
+
+```typescript
+import { redirectedTo, renderToString, settle } from 'lit-ui-router-ssr';
+
+// `router` serves the mount at /releases; `subpath` is the request's url within it, query included.
+const redirect = redirectedTo(router, await settle(router, subpath));
+
+if (redirect)
+  return new Response(null, {
+    status: redirect.status,
+    headers: { Location: `/releases${redirect.url}` },
+  });
+
+const { html } = renderToString(page(router), { router, dehydrate: {} });
+
+return new Response(shell(html), {
+  status: router.globals.current.name === 'notFound' ? 404 : 200,
+  headers: { 'Content-Type': 'text/html; charset=utf-8' },
+});
+```
+
+The router must stand on the page before the call. It is provided on `root`, a fresh `EventTarget`
+unless one is passed, for the render alone. `elementRenderers` and `dehydrate` act as `prerender()`'s
+options of the same name, and `payload` takes a payload drawn by hand rather than a hook. The result's
+`payload` reports the bytes the resolve payload adds to the signature and, under `dehydrate`, the
+resolves left to re-run on the client.
+
+Ask for the verdict before the render, and catch `settle`'s rejection too. A path its route cannot
+decode, such as `/contacts/100%`, verdicts as the shell at 400. The verdict reads the pathname
+alone, so a malformed escape in a declared search param, such as `/inbox?page=100%`, shows only
+when `settle` rejects, and `isMalformedUrlError` tells that rejection apart. The host serves the
+unrendered shell at 400 for either:
+
+```typescript
+import { isMalformedUrlError, renderToString, settle } from 'lit-ui-router-ssr';
+
+const badRequest = () =>
+  new Response(shell(''), {
+    status: 400,
+    headers: { 'Content-Type': 'text/html; charset=utf-8' },
+  });
+
+// `resolver` is the createServerRouter router the host answers verdicts with; `sitePath` is the
+// request's path with the site base taken off, as resolve expects.
+const verdict = await resolver.resolve(sitePath);
+
+if (verdict.kind === 'shell' && verdict.status === 400) return badRequest();
+
+try {
+  await settle(router, subpath);
+} catch (error) {
+  if (isMalformedUrlError(error)) return badRequest();
+
+  throw error;
+}
+
+const { html } = renderToString(page(router), { router });
+```
+
+See [malformed urls](https://lit-ui-router.dev/packages/ui-router-server#malformed-urls).
+
+The markup is collected into one string, synchronously. A streamed render would be a separate export.
+
 ## Response states
 
-A [response state](https://lit-ui-router.dev/packages/server#response-states) answers with a
+A [response state](https://lit-ui-router.dev/packages/ui-router-server#response-states) answers with a
 `Response` built from its resolves instead of a page. `responder(router, responses)` settles
 `router` on the verdict's subpath, query included, runs the handler bound to the landed state's
 name with that transition's resolves (inherited ones included) and the request, and returns the
 `Response` as built; a HEAD gets it without its body. A resolve that throws rejects before any
 handler runs. It fits the fetch adapter's `serveResponse`, and `prerender` takes the same handlers
 as `responses`, writing a 2xx body at the path its url spells or a 3xx as a rules line. See
-[response states](https://lit-ui-router.dev/packages/ssr#response-states).
+[response states](https://lit-ui-router.dev/packages/lit-ui-router-ssr#response-states).
 
 ## Adopting the resolves on boot
 
@@ -158,7 +288,7 @@ from `ui-router-server/ssr` on the page's landed transition with the options giv
 import { prerender } from 'lit-ui-router-ssr';
 
 await prerender({
-  // mounts, router, paths, renderShell, …
+  // mounts, router, paths, template, …
   dehydrate: {
     shouldDehydrate: ({ token }) => token !== 'manifest',
   },
@@ -172,12 +302,12 @@ function. Every other resolve runs as it would without one: a value `dehydrate` 
 `NOWAIT` resolve, every resolve of a boot that lands on another state or other parameters, and
 every resolve of a page whose block carries no `resolves`. Without `dehydrate` or a `payload` hook
 no page carries resolves. What `dehydrate` draws, and which values it leaves out, is in
-[its documentation](https://lit-ui-router.dev/packages/server#handing-resolves-to-the-client).
+[its documentation](https://lit-ui-router.dev/packages/ui-router-server#handing-resolves-to-the-client).
 
 A value plain JSON can't carry, such as a `Date`, travels through a transporter. Pass the same
 `transport` in `dehydrate` and to `bootstrap()`: the signature keeps the payload's `transported`
 marks, and `bootstrap()` hands `transport` to `seed`. See
-[values beyond plain JSON](https://lit-ui-router.dev/packages/server#values-beyond-plain-json).
+[values beyond plain JSON](https://lit-ui-router.dev/packages/ui-router-server#values-beyond-plain-json).
 
 The `payload` option takes the drawing over by hand: a hook handed each page's landed transition
 returns the payload to write, or `undefined` to write none. Pass one or the other; passing both
@@ -187,7 +317,7 @@ throws.
 import { dehydrate } from 'ui-router-server/ssr';
 
 await prerender({
-  // mounts, router, paths, renderShell, …
+  // mounts, router, paths, template, …
   payload: (transition, { path }) =>
     path.startsWith('/drafts/')
       ? undefined
@@ -241,7 +371,9 @@ Post-processing of prerendered HTML keys on the [hydration signature](#the-clien
 The use site opts in with `uiViewSlot()`, which is what reaches the renderer's light-DOM render and
 commits nothing on the client:
 
-```typescript
+```typescript check
+import { html } from 'lit';
+import type { UIRouterLit } from 'lit-ui-router';
 import { uiViewSlot } from 'lit-ui-router-ssr/client';
 
 const page = (router: UIRouterLit) => html`
@@ -256,7 +388,7 @@ same strings with the hole empty and each `<ui-view>` fills itself.
 
 Take a card that receives a post by property and draws it in its own `render()`:
 
-```typescript
+```typescript check
 import { html, LitElement } from 'lit';
 
 type Post = { title: string; summary: string };
@@ -335,22 +467,16 @@ the mismatch, and the view drops everything the server drew inside it and render
 card and its children go, the client draws the empty card in their place, and in development the
 console warns that the element could not adopt the server render.
 
-The other answer is a renderer for the card. `LitElementRenderer` from `@lit-labs/ssr`, passed beside
-`UiViewRenderer`, sets the property on the server and draws the card's `render()` into a declarative
-shadow root:
+The other answer is a renderer for the card. `shadowElementRenderers` is the default list with
+`@lit-labs/ssr`'s `LitElementRenderer` after it, which sets the property on the server and draws the
+card's `render()` into a declarative shadow root:
 
 ```typescript
-import { LitElementRenderer } from '@lit-labs/ssr';
-import {
-  LightElementRenderer,
-  prerender,
-  UiViewRenderer,
-} from 'lit-ui-router-ssr';
+import { prerender, shadowElementRenderers } from 'lit-ui-router-ssr';
 
 await prerender({
   // …
-  // The list replaces the default; LightElementRenderer stays ahead of the shadow-root renderer.
-  elementRenderers: [UiViewRenderer, LightElementRenderer, LitElementRenderer],
+  elementRenderers: shadowElementRenderers,
 });
 ```
 
@@ -365,6 +491,14 @@ The children stay where the card's `render()` put them, in a shadow root the bro
 parses, and hydration adopts them there. `LitElementRenderer` does the same for every `LitElement`
 on the page, whether or not it has anything to show on the server, which is the cost the default
 avoids.
+
+A shell element needs that list too: a shadow-DOM component that holds `<ui-view>` in its own
+template, such as an `<app-root>`. Under the default it renders as its bare tag, empty, and the
+views inside it are missing with it. Under `shadowElementRenderers`, the `<ui-view>` in its shadow
+root renders, hydrates and adopts. A list of your own keeps `LitElementRenderer` after
+the package's own renderers, `UiViewRenderer` and `LightElementRenderer`: the first renderer that matches a class wins. In development, `prerender()` and
+`renderToString()` warn once per tag when a shadow-DOM `LitElement` reaches no renderer that draws
+it; `<ui-router>`, whose shadow root is a bare slot, is left out.
 
 ## Registering the elements
 
@@ -399,22 +533,35 @@ The build-time entry that calls `prerender()` needs the DOM shim installed befor
 an element. The shim module awaits at its top level, so a static import beside it evaluates first:
 lit's Node build installs a registry of its own, the elements are defined there, and the shim then
 replaces `globalThis.customElements` with an empty one. Load the shim and `lit-ui-router-ssr/register`
-before the entry starts. Under `serverRouterPlugin`, name them as preloads:
+before the entry starts. `serverRouterPlugin` from `lit-ui-router-ssr/vite` names both as preloads
+of its prerender worker, and its `definePrerender` calls `prerender()` with the options the entry
+returns:
 
 ```typescript
-serverRouterPlugin(
-  { mounts },
-  {
-    prerender: {
-      entry: './src/prerender.ts',
-      preload: [
-        '@lit-labs/ssr/lib/install-global-dom-shim.js',
-        'lit-ui-router-ssr/register',
-      ],
-    },
-  },
-);
+// vite.config.ts
+import { createServerRouter } from 'ui-router-server';
+import { serverRouterPlugin } from 'lit-ui-router-ssr/vite';
+
+plugins: [
+  serverRouterPlugin(createServerRouter({ mounts }), {
+    prerender: './src/prerender.ts',
+  }),
+];
+
+// src/prerender.ts
+import { definePrerender } from 'lit-ui-router-ssr/vite';
+
+export default definePrerender(() => ({
+  mounts,
+  router,
+  paths,
+  template: page,
+}));
 ```
+
+With no `document` in the options, `definePrerender` puts each page's body into the built
+`index.html` in place of its `<!--app-->` marker, and a shell without one fails the build. A
+`document` the entry returns wins.
 
 The entry then uses plain static imports; see
 [Prerender with Vite](https://lit-ui-router.dev/guides/prerender-with-vite). An entry node runs
@@ -429,7 +576,7 @@ registry holds no `<ui-view>`.
 It imports `lit-ui-router/pure`, which registers nothing, and defines the served class under a tag
 of its own:
 
-```typescript
+```typescript check
 import { UiView } from 'lit-ui-router/pure';
 import { withServedRender } from 'lit-ui-router-ssr/client';
 
@@ -457,12 +604,23 @@ const { outcome } = await bootstrap(router, root, page(router));
   signature, starts the router, waits for the boot transition to land — following redirects to the
   one that succeeds — then runs `hydrateRoot()`. The walk commits `.uiRouter` onto `<ui-router>` and
   each `<ui-view>` re-seeks the router before its own first render, so every view finds the settled
-  router rather than the placeholder it registered against. The call waits for every awake
-  `<ui-view>`, nested ones included, to finish updating, then releases the adopter. It resolves with
-  `outcome` — `adopted` or `cold` — and `signature` (`BootstrapSignature`): `matched` when the boot
-  landed on the state and url parameters the signature names, `elsewhere` when the document carried
-  a signature and the boot landed somewhere else or landed no transition, and `absent` when it
-  carried none. Nothing constrains when `lit-ui-router-ssr/register` is imported.
+  router rather than the placeholder it registered against. It resolves with `outcome` — `adopted`
+  or `cold`, what the root hydrate came to — `signature` (`BootstrapSignature`): `matched` when the
+  boot landed on the state and url parameters the signature names, `elsewhere` when the document
+  carried a signature and the boot landed somewhere else or landed no transition, and `absent` when
+  it carried none — and `views`, described next. Nothing constrains when
+  `lit-ui-router-ssr/register` is imported.
+- **`views` says what each view came to.** A read-only map keyed by a view's fully qualified name
+  (`$default`, `$default.$default`, `$default.aside`) to a `BootstrapViewReport`: `outcome`, an
+  `AdoptOutcome` or `pending`, with the reporting `view` and, on `fell-back`, its `error`. It lists
+  every view the signature says the document was drawn with, then any other view that woke and
+  requested the adopter. Views are tracked by what they report to the adopter, whose request is a
+  composed event, so a view in a shadow root counts like any other. The call
+  resolves once the views that woke have updated, nested ones and those in shadow roots their hosts
+  hydrated included, and lists a drawn view that has not woken as `pending`. The map is a snapshot:
+  the adopter stays installed until every drawn view has reported, so a view whose host hydrates
+  later still adopts and still reaches `onAdopt`. A document that booted where it was drawn and
+  adopted none of its drawn views warns once in development.
 - **The cold path is the same call.** A container with nothing to adopt is emptied and `value`
   rendered into it before the router starts. A boot transition that fails, a url that starts none,
   and a root `hydrate()` that throws over a mutated document all empty the container and render
@@ -530,9 +688,63 @@ const { outcome } = await bootstrap(router, root, page(router));
   served nodes are the live ones — `fell-back` — a mismatch or a lost pair, with `detail.error`
   carrying the cause — or `none`, nothing to adopt. It fires once per view, parent first, in
   production as in development. The `onAdopt(view, outcome, error)` option of `bootstrap()` and `hydrateRoot()` receives
-  the same reports for every view its walk reaches, a view the pin adopts after the release included.
+  the same reports for every view its walk reaches, a view the pin adopts after the release included,
+  and a view in a shadow root its host hydrates after the walk.
 - **A mutated document throws.** `hydrateRoot()` rethrows what `hydrate()` threw, over a container it
   first empties. The caller renders into it.
+
+### Tracing hydration
+
+`@uirouter/core`'s trace logs hydration too, so `router.trace.enable(...)` is the one switch for watching a page wake:
+
+- **`UIVIEW`:** each served view logs its outcome once, through core's `traceUIViewEvent`: `Adopted`, `Fell back` with the cause, or `Rendered cold` for a view with nothing to adopt.
+- **`TRANSITION`:** `bootstrap` logs how the boot compared with the document's hydration signature, the state it was drawn for and the state it booted into, and each view's outcome.
+- **`RESOLVE`:** `bootstrap` logs which resolves the boot transition adopted from the payload and which re-run on the client.
+
+```ts
+router.trace.enable('UIVIEW', 'TRANSITION', 'RESOLVE');
+await bootstrap(router, root, page(router));
+```
+
+```text
+Transition #0-0:         Seeded from payload: adopted [app.contacts.contacts], re-runs []
+ui-view: Adopted                        [ui-view#0 lit:$default ($default@(root))] for state='app'
+ui-view: Adopted                        [ui-view#1 lit:$default.$default ($default@app)] for state='app.contacts'
+bootstrap: adopted, signature matched (drawn for 'app.contacts', booted into 'app.contacts'), views: $default=adopted $default.$default=adopted
+```
+
+Core's own lines for those categories interleave with these. Like them, these lines are gated at runtime rather than folded out of the production build, so a deployed page can turn them on.
+
+The trace is a module singleton, so it reaches the prerender script's router too. With `TRANSITION` on there, `prerender` logs one line per listed path: its verdict kind, the state its render landed on, any redirect, and the resolves it dehydrated:
+
+```ts
+router.trace.enable('TRANSITION');
+await prerender({ router, mounts, paths, outDir, renderShell, dehydrate: {} });
+```
+
+```text
+prerender: '/contacts' shell, landed 'app.contacts', dehydrated [app.contacts.contacts]
+prerender: '/old' redirect, redirect 302 '/contacts'
+prerender: '/api/health' delegate
+```
+
+The path is as it was listed. A redirect's target is as the host serves it, so under a `base` other than `/` it carries the base and the line says so: `prerender: '/old' redirect, redirect 302 '/solar/contacts' (with base '/solar/')`. The report the caller's own `onPath` receives stays base-free.
+
+#### A dedicated switch
+
+Core's categories also turn on core's own lines. To watch hydration alone, register the `HYDRATION` category with `registerTraceCategory` and enable it by name. It turns on every line above except core's own, and leaves core's categories as they are. Register it right after creating the router, before anything enables it and before `bootstrap`:
+
+```ts
+import { bootstrap, registerTraceCategory } from 'lit-ui-router-ssr/client';
+
+registerTraceCategory(router, 'HYDRATION');
+router.trace.enable('HYDRATION');
+await bootstrap(router, root, page(router));
+```
+
+The prerender script does the same with `PRERENDER`, imported from `lit-ui-router-ssr`, for the per-path lines alone.
+
+Core reads every category name through a fixed enum, so on its own an unregistered name such as `'HYDRATION'` shares one key with every other unknown name. `registerTraceCategory` keeps registered names apart by wrapping `router.trace`: the wrapper answers `enable`, `disable` and `enabled` for registered names, including a no-argument `enable()` or `disable()`, and hands everything else to core's trace. Every router registered over the same trace sees the same switches for registered names. A router that never called `registerTraceCategory` reads core's trace unwrapped, and core's imported `trace.disable()` leaves registered names on. Registering one of core's own names, such as `'TRANSITION'`, throws.
 
 ### Light-DOM elements
 
@@ -541,7 +753,7 @@ cycle with `LightDomHydrating(Base)` from `lit-ui-router-ssr/client`. `LightElem
 `lit-ui-router-ssr`, one of `prerender()`'s default renderers, draws it on the server, and
 `lightSlot()` marks the hole at the use site:
 
-```typescript
+```typescript check
 import { html, LitElement } from 'lit';
 import { property } from 'lit/decorators.js';
 import { LightDomHydrating, lightSlot } from 'lit-ui-router-ssr/client';
@@ -610,7 +822,7 @@ unchanged, and it lives here: `lit-ui-router-ssr/register` defines `<ui-view>` w
 so an app that never prerenders carries none of it — Qwik, which resumes rather than hydrates, is off
 the grid entirely.
 
-The [guide](https://lit-ui-router.dev/packages/ssr#how-this-compares) carries the longer discussion.
+The [guide](https://lit-ui-router.dev/packages/lit-ui-router-ssr#how-this-compares) carries the longer discussion.
 
 ## Measuring the round trip
 
@@ -654,8 +866,8 @@ expect(await page.evaluate('countRetained(servedStamp)')).toMatchObject({
 
 ## Documentation
 
-- [Guide](https://lit-ui-router.dev/packages/ssr)
-- [API reference](https://lit-ui-router.dev/api/lit-ui-router-ssr/)
+- [Guide](https://lit-ui-router.dev/packages/lit-ui-router-ssr)
+- [API reference](https://lit-ui-router.dev/reference/lit-ui-router-ssr/)
 
 ## License
 

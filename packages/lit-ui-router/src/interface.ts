@@ -17,6 +17,10 @@ import { TemplateResult, LitElement } from 'lit';
  *
  * @example
  * ```ts
+ * import type { RawParams, Transition } from '@uirouter/core';
+ * import { LitElement } from 'lit';
+ * import type { UiOnParamsChanged } from 'lit-ui-router';
+ *
  * class UserDetail extends LitElement implements UiOnParamsChanged {
  *   uiOnParamsChanged(newParams: RawParams, trans?: Transition) {
  *     console.log('Parameters changed:', newParams);
@@ -24,6 +28,10 @@ import { TemplateResult, LitElement } from 'lit';
  *     if (newParams.userId) {
  *       this.loadUser(newParams.userId);
  *     }
+ *   }
+ *
+ *   loadUser(userId: string) {
+ *     // fetch and render the user
  *   }
  * }
  * ```
@@ -63,6 +71,10 @@ export interface UiOnParamsChanged {
  *
  * @example
  * ```ts
+ * import type { HookResult, Transition } from '@uirouter/core';
+ * import { LitElement } from 'lit';
+ * import type { UiOnExit } from 'lit-ui-router';
+ *
  * class EditForm extends LitElement implements UiOnExit {
  *   hasUnsavedChanges = false;
  *
@@ -113,7 +125,7 @@ export interface UiOnExit {
  * @see {@link UIViewResolves}
  * @category types
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- backwards compatible default
+// eslint-disable-next-line @typescript-eslint/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- backwards compatible default until 2.0 (#1474)
 export type DefaultResolvesType = Record<string, any>;
 
 /**
@@ -128,7 +140,7 @@ export type DefaultResolvesType = Record<string, any>;
  * @category types
  */
 export type UIViewResolves<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > = T;
 
@@ -143,6 +155,9 @@ export type UIViewResolves<
  *
  * @example Using in a template function
  * ```ts
+ * import { html } from 'lit';
+ * import type { RoutedLitTemplate } from 'lit-ui-router';
+ *
  * const UserDetail: RoutedLitTemplate = (props) => {
  *   const { resolves, router } = props!;
  *   return html`
@@ -156,11 +171,18 @@ export type UIViewResolves<
  *
  * @example Using in a LitElement class
  * ```ts
+ * import { html, LitElement } from 'lit';
+ * import type { UIViewInjectedProps } from 'lit-ui-router';
+ *
+ * interface User {
+ *   name: string;
+ * }
+ *
  * class UserDetail extends LitElement {
- *   _uiViewProps?: UIViewInjectedProps<{ user: User }>;
+ *   uiViewProps?: UIViewInjectedProps<{ user: User }>;
  *
  *   render() {
- *     const user = this._uiViewProps?.resolves?.user;
+ *     const user = this.uiViewProps?.resolves?.user;
  *     return html`<h1>${user?.name}</h1>`;
  *   }
  * }
@@ -190,14 +212,20 @@ export interface UIViewInjectedProps<
  *
  * @example Simple template (no props needed)
  * ```ts
+ * import { html } from 'lit';
+ * import type { LitStateDeclaration, RoutedLitTemplate } from 'lit-ui-router';
+ *
  * const HomeView: RoutedLitTemplate = () => html`<h1>Welcome Home</h1>`;
  *
- * // Or use directly inline in a state declaration:
- * { name: 'home', url: '/', component: () => html`<h1>Home</h1>` }
+ * // Or inline in a state declaration:
+ * const home: LitStateDeclaration = { name: 'home', url: '/', component: () => html`<h1>Home</h1>` };
  * ```
  *
  * @example With route parameters
  * ```ts
+ * import { html } from 'lit';
+ * import type { RoutedLitTemplate } from 'lit-ui-router';
+ *
  * const UserView: RoutedLitTemplate = (props) => html`
  *   <h1>User: ${props?.transition?.params().id}</h1>
  * `;
@@ -205,6 +233,9 @@ export interface UIViewInjectedProps<
  *
  * @example With resolved data (typed)
  * ```ts
+ * import { html } from 'lit';
+ * import type { RoutedLitTemplate } from 'lit-ui-router';
+ *
  * interface UserResolves { user: { name: string } }
  *
  * const UserDetail: RoutedLitTemplate<UserResolves> = (props) => html`
@@ -215,7 +246,7 @@ export interface UIViewInjectedProps<
  * @category types
  */
 export type RoutedLitTemplate<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > = (props: UIViewInjectedProps<T>) => TemplateResult;
 
@@ -228,7 +259,7 @@ export type RoutedLitTemplate<
  * @category types
  */
 export type LitViewDeclarationTemplate<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > = RoutedLitTemplate<T> & _ViewDeclaration;
 
@@ -237,20 +268,36 @@ export type LitViewDeclarationTemplate<
  *
  * The class should extend LitElement. The router delivers {@link UIViewInjectedProps}
  * two ways: as a constructor argument on first render, and by assigning the
- * `_uiViewProps` property on every render (the only channel that fires when a
+ * `uiViewProps` property on every render (the only channel that fires when a
  * `sticky` instance is reused). Constructor args are optional — argless
  * constructors, as is typical for custom elements, work too. The `sticky`
  * property can be set to `true` to reuse the same component instance across
  * state transitions.
  *
+ * The same props are assigned to `_uiViewProps`, the property's name before
+ * 1.20, so a class that declares only that name keeps working.
+ *
+ * The router owns both names on a routed class: it assigns them on every
+ * render, so a class cannot keep its own data there or define either as a
+ * getter without a setter.
+ *
  * @example Constructor injection
  * ```ts
+ * import { html, LitElement } from 'lit';
+ * import type {
+ *   LitStateDeclaration,
+ *   UIRouterLit,
+ *   UIViewInjectedProps,
+ * } from 'lit-ui-router';
+ *
+ * declare const router: UIRouterLit;
+ *
  * class UserList extends LitElement {
- *   _uiViewProps: UIViewInjectedProps;
+ *   uiViewProps: UIViewInjectedProps;
  *
  *   constructor(props: UIViewInjectedProps) {
  *     super();
- *     this._uiViewProps = props;
+ *     this.uiViewProps = props;
  *   }
  *
  *   render() {
@@ -258,21 +305,26 @@ export type LitViewDeclarationTemplate<
  *   }
  * }
  *
- * router.stateRegistry.register({
+ * const usersState: LitStateDeclaration = {
  *   name: 'users',
  *   url: '/users',
  *   component: UserList
- * });
+ * };
+ * router.stateRegistry.register(usersState);
  * ```
  *
  * @example Argless constructor with property injection (typical Lit)
  * ```ts
+ * import { html, LitElement } from 'lit';
+ * import { property } from 'lit/decorators.js';
+ * import type { UIViewInjectedProps } from 'lit-ui-router';
+ *
  * class UserDetail extends LitElement {
  *   // reactive property: sticky reuse re-renders when props are reassigned
- *   @property({ attribute: false }) _uiViewProps?: UIViewInjectedProps;
+ *   @property({ attribute: false }) uiViewProps?: UIViewInjectedProps;
  *
  *   render() {
- *     return html`<h1>${this._uiViewProps?.transition?.params().id}</h1>`;
+ *     return html`<h1>${this.uiViewProps?.transition?.params().id}</h1>`;
  *   }
  * }
  * ```
@@ -288,6 +340,12 @@ export interface RoutedLitElement<
    */
   new (props: UIViewInjectedProps<T>): LitElement & {
     /** assigned on every render; declare it reactive to re-render when reused */
+    uiViewProps?: UIViewInjectedProps<T>;
+    /**
+     * assigned on every render, alongside `uiViewProps`
+     *
+     * @deprecated Declare `uiViewProps` instead. Removed in 2.0.
+     */
     _uiViewProps?: UIViewInjectedProps<T>;
   };
 
@@ -305,7 +363,7 @@ export interface RoutedLitElement<
  * @category types
  */
 export type RoutedLitComponent<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > = RoutedLitTemplate<T> | RoutedLitElement<T>;
 
@@ -342,7 +400,7 @@ export interface LitViewDeclarationObject<
  * @category types
  */
 export type LitViewDeclaration<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- backwards compatible default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > =
   | LitViewDeclarationObject<T>
@@ -356,12 +414,12 @@ export type LitViewDeclaration<
  * The `component` property accepts template functions, LitElement classes, or both.
  *
  * @example Simplest: inline template function
- * ```ts
+ * ```ts nocheck
  * { name: 'home', url: '/', component: () => html`<h1>Home</h1>` }
  * ```
  *
  * @example Template with route parameters
- * ```ts
+ * ```ts nocheck
  * {
  *   name: 'user',
  *   url: '/user/:id',
@@ -370,7 +428,7 @@ export type LitViewDeclaration<
  * ```
  *
  * @example Template with resolved data
- * ```ts
+ * ```ts nocheck
  * {
  *   name: 'users',
  *   url: '/users',
@@ -382,12 +440,18 @@ export type LitViewDeclaration<
  * ```
  *
  * @example LitElement class (for complex components)
- * ```ts
+ * ```ts nocheck
  * { name: 'dashboard', url: '/dashboard', component: DashboardElement }
  * ```
  *
  * @example Nested states
  * ```ts
+ * import { html, LitElement } from 'lit';
+ * import type { LitStateDeclaration } from 'lit-ui-router';
+ *
+ * class AppShell extends LitElement {}
+ * class UsersView extends LitElement {}
+ *
  * const states: LitStateDeclaration[] = [
  *   { name: 'app', abstract: true, component: AppShell },
  *   { name: 'app.home', url: '/home', component: () => html`<h1>Home</h1>` },
@@ -436,7 +500,7 @@ export interface LitStateDeclaration<
  * @category types
  */
 export type TypedLitViewComponent<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches LitStateDeclaration's default
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches LitStateDeclaration's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > =
   | ((props: UIViewInjectedProps<T>) => void)
@@ -447,6 +511,12 @@ export type TypedLitViewComponent<
         keyof LitElement
       > & {
         /** assigned on every render; declare it reactive to re-render when reused */
+        uiViewProps?: UIViewInjectedProps<T>;
+        /**
+         * assigned on every render, alongside `uiViewProps`
+         *
+         * @deprecated Declare `uiViewProps` instead. Removed in 2.0.
+         */
         _uiViewProps?: UIViewInjectedProps<T>;
       };
 
@@ -461,7 +531,7 @@ export type TypedLitViewComponent<
  * @category types
  */
 export type TypedLitViewDeclaration<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches LitStateDeclaration's default
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches LitStateDeclaration's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > =
   | (TypedLitViewComponent<T> & _ViewDeclaration)
@@ -487,6 +557,11 @@ export type TypedLitViewDeclaration<
  *
  * @example
  * ```ts
+ * import { LitElement } from 'lit';
+ * import type { TypedLitStateDeclaration } from 'lit-ui-router';
+ *
+ * class ContactView extends LitElement {}
+ *
  * const contactState = {
  *   name: 'contacts.contact',
  *   url: '/:contactId',

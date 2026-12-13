@@ -1,110 +1,3 @@
-/* Theme tokens: spacing on a 4px unit, radii by role, type and icon sizes, durations. */
-:root {
-  --site-unit: 4px;
-  --site-space-0-5: calc(0.5 * var(--site-unit));
-  --site-space-1: var(--site-unit);
-  --site-space-1-5: calc(1.5 * var(--site-unit));
-  --site-space-2: calc(2 * var(--site-unit));
-  --site-space-3: calc(3 * var(--site-unit));
-  --site-space-4: calc(4 * var(--site-unit));
-  --site-space-5: calc(5 * var(--site-unit));
-  --site-space-6: calc(6 * var(--site-unit));
-  --site-space-8: calc(8 * var(--site-unit));
-
-  --site-border-width: 1px;
-  --site-focus-ring-width: 2px;
-  --site-focus-ring-offset: 1px;
-
-  /* Radii by role; a nested corner shares its container's centre: inner = outer − border − inset. */
-  --site-radius-control: 8px;
-  --site-radius-card: 12px;
-  --site-radius-pill: 9999px;
-  --site-inset-control: var(--site-space-1);
-  --site-radius-control-inner: calc(
-    var(--site-radius-control) - var(--site-border-width) -
-      var(--site-inset-control)
-  );
-
-  --site-text-micro: 10px;
-  --site-text-caption: 11px;
-  --site-text-xs: 12px;
-  --site-text-sm: 14px;
-  --site-text-md: 15px;
-
-  --site-icon-sm: 20px;
-  --site-icon-md: 24px;
-
-  --site-duration-fast: 150ms;
-  --site-duration-base: 200ms;
-  --site-duration-slow: 300ms;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-
-  /* Example embed geometry, shared by LiveExample's reservation and the embeds. */
-  --example-actions-gap: var(--site-space-2);
-  --example-control-size: calc(
-    var(--site-icon-md) + 2 * (var(--site-space-1-5) + var(--site-border-width))
-  );
-  --example-icon-size: var(--site-icon-md);
-  /* Caps a tall frame so a small viewport keeps the page; svh dodges mobile toolbars. */
-  --example-frame-max-height: calc(100svh - 120px);
-  /* Widen the desktop sidebar (default 272px) to match the mobile drawer's
-     320px, giving the deep API identifiers room to sit on one line. The
-     ≥1440px width formula derives from this variable too. */
-  --vp-sidebar-width: 320px;
-  --vp-home-hero-image-background-image: url(/images/hero-glow.svg);
-
-  /* Colour roles. color-roles.ts says where each may sit; test/color-roles.test.ts holds the contrast. */
-  --site-color-text: var(--vp-c-text-1);
-  --site-color-text-muted: var(--vp-c-text-2);
-  --site-color-text-inactive: var(--vp-c-text-3);
-  --site-color-surface: var(--vp-c-bg);
-  --site-color-surface-soft: var(--vp-c-bg-soft);
-  --site-color-surface-hover: var(--vp-c-default-soft);
-  --site-color-ground-shade: rgb(0 0 0 / 0.05);
-  --site-color-line: var(--vp-c-divider);
-
-  /* The brand scale is for interaction only: links, buttons, focus, hover and active state. */
-  --site-color-interaction: var(--vp-c-brand-1);
-  --site-color-interaction-hover: var(--vp-c-brand-2);
-
-  /* The logo gradient is identity only; the ink is its blue, shifted per theme to hold text contrast. */
-  --site-color-identity-start: #0098dc;
-  --site-color-identity-end: #ffe0a3;
-  --site-color-identity-ink: #006a9a;
-
-  /* The hero name runs the logo's blue into its glow, darkened in light mode to hold large-text contrast. */
-  --site-color-identity-sweep-start: #0077ad;
-  --site-color-identity-sweep-end: #009aa6;
-
-  /* One accent: the brand scale is the identity ink. */
-  --vp-c-brand-1: var(--site-color-identity-ink);
-  --vp-c-brand-2: #00577f;
-  --vp-c-brand-3: var(--site-color-identity-ink);
-  --vp-c-brand-soft: rgb(0 152 220 / 0.14);
-
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(
-    120deg,
-    var(--site-color-identity-sweep-start) 25%,
-    var(--site-color-identity-sweep-end)
-  );
-  --vp-code-color: var(--site-color-text);
-  --vp-c-tip-soft: var(--vp-c-default-soft);
-}
-
-.dark {
-  --vp-home-hero-image-background-image: url(/images/hero-glow-dark.svg);
-  --site-color-ground-shade: rgb(0 0 0 / 0.22);
-  --site-color-identity-ink: #29abe6;
-  --site-color-identity-sweep-start: var(--site-color-identity-start);
-  --site-color-identity-sweep-end: #50ffff;
-  --vp-c-brand-2: #4dbbec;
-  --vp-c-brand-3: #006a9a;
-  --vp-c-brand-soft: rgb(0 152 220 / 0.16);
-  --vp-button-brand-hover-bg: #00577f;
-  --vp-button-brand-active-bg: #004c6f;
-}
-
 /* A tip's links keep the interaction colour; its code is not a link. */
 .custom-block.tip :not(a) > code {
   color: var(--vp-code-color);
@@ -178,6 +71,48 @@
   font-size: var(--site-icon-sm);
 }
 
+/* === Expand dialogs: an embed is its own <dialog>, inline while closed, filling the window under showModal() (expand-dialog.ts) === */
+.site-expand:not([open]) {
+  display: block;
+}
+
+.site-expand {
+  position: static;
+  inline-size: auto;
+  block-size: auto;
+  max-inline-size: none;
+  max-block-size: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+}
+
+.site-expand:modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--example-actions-gap);
+  box-sizing: border-box;
+  inline-size: 100dvw;
+  block-size: 100dvh;
+  margin: 0;
+  padding: var(--site-space-4);
+  background: var(--site-color-surface);
+}
+
+.site-expand::backdrop {
+  background: var(--site-color-surface);
+}
+
+html:has(.site-expand:modal) {
+  overflow: hidden;
+}
+
+/* === end expand dialogs === */
+
 /* Style links in the homepage tagline */
 .VPHero .tagline a {
   color: var(--site-color-interaction);
@@ -207,7 +142,7 @@
   }
 }
 
-.VPHero .tagline a.library>img {
+.VPHero .tagline a.library > img {
   display: inline;
   block-size: 1em;
   inline-size: auto;
@@ -215,7 +150,7 @@
   vertical-align: -0.125em;
 }
 
-.vp-doc .badges a.badge>img {
+.vp-doc .badges a.badge > img {
   display: inline-block;
   border-radius: var(--site-radius-control-inner);
   box-shadow: 0 0 0 0 currentColor;
@@ -223,7 +158,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .vp-doc .badges a.badge:hover>img {
+  .vp-doc .badges a.badge:hover > img {
     box-shadow: 0 0 var(--site-space-3) 0 currentColor;
   }
 }
@@ -254,6 +189,23 @@
   inline-size: 100%;
 }
 
+/* A sidebar heading that is itself a link has no items, so it takes a collapsed group's spacing. */
+.VPSidebar .VPSidebarItem.level-0.is-link {
+  padding-block-end: 0.625rem;
+}
+
+/* A package name in the sidebar: the family prefix keeps the sidebar's muted text and the rest takes body text. */
+.VPSidebarItem .package-name-rest {
+  color: var(--site-color-text);
+  transition: color 0.25s;
+}
+
+/* Current or hovered, VitePress gives the label the link colour, so the whole name takes it. */
+.VPSidebarItem.is-active > .item .package-name-rest,
+.VPSidebarItem.is-link > .item > .link:hover .package-name-rest {
+  color: var(--site-color-interaction);
+}
+
 /* Version badges on package pages */
 .vp-doc .badges {
   display: flex;
@@ -274,9 +226,12 @@
   display: block;
   inline-size: 100%;
   margin-block: 0;
-  aspect-ratio: 3 / 2;
+  /* the picture is a 3:4 card with the model in its top 55%: 3% 4% padding keeps the content box 4:3, so the window is the picture's rows 0-450 */
+  box-sizing: border-box;
+  padding: 3% 4%;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
-  object-position: center 8%;
+  object-position: top;
   border-radius: var(--site-radius-card);
   box-shadow: 0 0 0 0 currentColor;
   transition: box-shadow var(--site-duration-base) var(--ease-out);
@@ -315,20 +270,20 @@
 
 /* Shields badges: pin a legible height so the wide release badge doesn't
    scale down to fit a table column (it wraps to the next line instead). */
-.vp-doc img[src*="img.shields.io"] {
+.vp-doc img[src*='img.shields.io'] {
   height: 20px;
   width: auto;
   max-width: none;
   vertical-align: middle;
 }
 
-.VPHero  .tagline {
-    max-width: 292px;
+.VPHero .tagline {
+  max-width: 292px;
 }
 
 @media (min-width: 960px) {
-  .VPHero  .tagline {
-      max-width: 720px;
+  .VPHero .tagline {
+    max-width: 720px;
   }
 }
 
@@ -375,15 +330,23 @@
   background-position: center;
 }
 
-/* The home page has no footer to clear; VitePress's 6–8rem bottom margin only adds scroll. */
+/* The site footer follows every page at one gap, in place of VitePress's 6–10.5rem clearances. */
 .VPHome.VPHome {
-  margin-block-end: var(--site-space-6);
+  margin-block-end: 4rem;
+}
+
+:is(.VPDoc.VPDoc, .NotFound.NotFound) {
+  padding-block-end: 4rem;
+}
+
+.VPDoc > .container > .content {
+  padding-block-end: 0;
 }
 
 @media (min-width: 768px) {
-    .VPHero.has-image .image-container {
-      --hero-logo-size: calc((100cqi - 1rem) / 2);
-    }
+  .VPHero.has-image .image-container {
+    --hero-logo-size: calc((100cqi - 1rem) / 2);
+  }
 }
 
 /* The blend also makes the logo a stacking context, so it paints over the filtered glow. */
@@ -395,34 +358,34 @@
   mix-blend-mode: plus-lighter;
 }
 
-.box>.VPImage {
+.box > .VPImage {
   background-color: var(--site-color-surface);
   border-radius: var(--site-radius-control);
 }
 
 @media (min-width: 960px) {
-    /* The feature cards' three columns and 1rem gutter (VPFeatures' rem gutter, not a theme token): text spans two, the logo fills the third. */
-    .VPHero.has-image .container {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      column-gap: 1rem;
-    }
+  /* The feature cards' three columns and 1rem gutter (VPFeatures' rem gutter, not a theme token): text spans two, the logo fills the third. */
+  .VPHero.has-image .container {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 1rem;
+  }
 
-    .VPHero.has-image .main.main {
-      grid-column: span 2;
-      inline-size: auto;
-      max-inline-size: none;
-    }
+  .VPHero.has-image .main.main {
+    grid-column: span 2;
+    inline-size: auto;
+    max-inline-size: none;
+  }
 
-    .VPHero.has-image .image {
-      margin: 0;
-    }
+  .VPHero.has-image .image {
+    margin: 0;
+  }
 
-    .VPHero.has-image .image-container {
-      --hero-logo-size: 100cqi;
-      place-items: center end;
-      block-size: 100%;
-    }
+  .VPHero.has-image .image-container {
+    --hero-logo-size: 100cqi;
+    place-items: center end;
+    block-size: 100%;
+  }
 }
 
 /* === HTTP status colors: one fill per status for the chips and diagrams === */
@@ -449,10 +412,18 @@ html.dark {
 /* Ink is white on a fill darker than the threshold lightness and black on one lighter. */
 @supports (color: oklch(from red l c h)) {
   html {
-    --status-ok-ink: oklch(from var(--status-ok) clamp(0, (0.6 - l) * 1000, 1) 0 0);
-    --status-redirect-ink: oklch(from var(--status-redirect) clamp(0, (0.6 - l) * 1000, 1) 0 0);
-    --status-not-found-ink: oklch(from var(--status-not-found) clamp(0, (0.6 - l) * 1000, 1) 0 0);
-    --status-as-served-ink: oklch(from var(--status-as-served) clamp(0, (0.6 - l) * 1000, 1) 0 0);
+    --status-ok-ink: oklch(
+      from var(--status-ok) clamp(0, (0.6 - l) * 1000, 1) 0 0
+    );
+    --status-redirect-ink: oklch(
+      from var(--status-redirect) clamp(0, (0.6 - l) * 1000, 1) 0 0
+    );
+    --status-not-found-ink: oklch(
+      from var(--status-not-found) clamp(0, (0.6 - l) * 1000, 1) 0 0
+    );
+    --status-as-served-ink: oklch(
+      from var(--status-as-served) clamp(0, (0.6 - l) * 1000, 1) 0 0
+    );
   }
 }
 
@@ -477,7 +448,12 @@ html.dark {
   --status-fill-ink: var(--status-as-served-ink);
 }
 
-.VPBadge:is(.status-ok, .status-redirect, .status-not-found, .status-as-served) {
+.VPBadge:is(
+  .status-ok,
+  .status-redirect,
+  .status-not-found,
+  .status-as-served
+) {
   margin-inline-start: 6px;
   border-radius: 4px;
   padding-inline: 6px;
@@ -489,7 +465,7 @@ html.dark {
 /* === end HTTP status colors === */
 
 /* === Diagrams: the outline box every inlined diagram sits in (docs/DIAGRAMS.md) === */
-.vp-doc svg[role="img"][viewBox^="0 0 720 "] {
+.vp-doc svg[role='img'][viewBox^='0 0 720 '] {
   display: block;
   box-sizing: border-box;
   margin-block: 16px;
@@ -499,3 +475,25 @@ html.dark {
 }
 /* === end diagrams === */
 
+/* A feature card's link to its card in the app below it, on a line of its own under the details. */
+.VPFeature .details a {
+  display: block;
+  inline-size: fit-content;
+  margin-block-start: var(--site-space-2);
+  color: var(--site-color-interaction);
+  text-decoration: underline;
+  text-underline-offset: 0.125rem;
+  transition: color var(--site-duration-base) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .VPFeature .details a:hover {
+    color: var(--site-color-interaction-hover);
+  }
+}
+
+.VPFeature .details a:focus-visible {
+  outline: var(--site-focus-ring-width) solid var(--site-color-interaction);
+  outline-offset: var(--site-focus-ring-offset);
+  border-radius: var(--site-radius-control-inner);
+}

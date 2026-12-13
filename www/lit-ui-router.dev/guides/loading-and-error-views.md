@@ -1,6 +1,8 @@
 ---
 title: Loading and Error Views
 description: Show a pending indicator while a transition runs, render NOWAIT resolves behind a skeleton, and route failed transitions to an error view
+type: guide
+topic: transitions
 ---
 
 # Loading and Error Views
@@ -11,6 +13,12 @@ each state of a page from transition hooks and one resolve policy: a pending
 indicator while the transition runs, a skeleton for data the transition does
 not wait for, and an error view when it fails. [Route Guards](./route-guards)
 covers how hooks are registered and matched.
+
+<DiagramEmbed src="/diagrams/loading-and-error-views-timeline.svg">
+
+<!--@include: ../public/diagrams/loading-and-error-views-timeline.svg-->
+
+</DiagramEmbed>
 
 ## Pending indicator
 
@@ -23,7 +31,7 @@ settles, which it does on success and on failure alike. `onFinish` is no end
 signal: it is the last hook before success and never runs once an earlier
 hook or resolve rejects.
 
-```ts
+```ts check
 import type { Transition } from '@uirouter/core';
 import type { UIRouterLit } from 'lit-ui-router';
 
@@ -85,11 +93,11 @@ indicator only starts once that fetch settles and never shows for it. For
 EAGER resolves, register the same hook with `onBefore`.
 
 Inside a Lit element, a
-[`TransitionController`](/api/reference/controllers/TransitionController)
+[`TransitionController`](/reference/lit-ui-router/controllers/TransitionController)
 observing `onStart` registers the same hook for as long as the element is
 connected, and hands its callback the transition:
 
-```ts
+```ts check
 import type { Transition } from '@uirouter/core';
 import { LitElement, html, nothing } from 'lit';
 import { state } from 'lit/decorators.js';
@@ -161,11 +169,11 @@ import type { UIViewInjectedProps } from 'lit-ui-router';
 
 class ContactList extends LitElement {
   @property({ attribute: false })
-  _uiViewProps?: UIViewInjectedProps<ContactResolves>;
+  uiViewProps?: UIViewInjectedProps<ContactResolves>;
 
   private contacts = new Task(this, {
     task: ([contacts]) => contacts,
-    args: () => [this._uiViewProps?.resolves.contacts],
+    args: () => [this.uiViewProps?.resolves.contacts],
   });
 
   render() {
@@ -197,7 +205,7 @@ listening to it see the failure too.
 
 [`onError`](https://ui-router.github.io/core/docs/latest/classes/_transition_transitionservice_.transitionservice.html#onerror)
 runs for every transition that does not succeed, including one superseded by a
-newer transition, one redirected by a hook, and one a guard cancelled. A real
+newer transition, one redirected by a hook, and one a guard canceled. A real
 failure, a resolve that rejected or a hook that threw, is the transition's
 [`error()`](https://ui-router.github.io/core/docs/latest/classes/_transition_transition_.transition.html#error)
 with the
@@ -259,7 +267,7 @@ The error view holds the failed
 [`TargetState`](https://ui-router.github.io/core/docs/latest/classes/_state_targetstate_.targetstate.html)
 in its `failed` param. Retrying is a new transition to it:
 
-```ts
+```ts check
 import type { TargetState } from '@uirouter/core';
 import { html } from 'lit';
 import type { RoutedLitTemplate } from 'lit-ui-router';

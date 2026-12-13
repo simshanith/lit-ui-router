@@ -1,12 +1,12 @@
 # ui-router-server
 
 [![npm version](https://img.shields.io/npm/v/ui-router-server.svg)](https://npmx.dev/package/ui-router-server)
-[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-server@*)](https://lit-ui-router.dev/gh/releases/ui-router-server/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-server@*&color=blue)](https://lit-ui-router.dev/gh/releases/ui-router-server/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/server)
+[![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/ui-router-server)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=ui-router-server)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=ui-router-server)
 
-Server-side routing for ui-router state trees. Given per-mount routing config and a request URL, it resolves the path against the registered states and returns a plain routing verdict (render, redirect, or miss) — runtime-agnostic, with no fetch/Response or workers types in the core. Adapters turn verdicts into HTTP for Connect/Vite middleware and fetch/Hono handlers. Matcher-only mounts are dependency-free; `simulate` mounts lazily replay the path through a headless `@uirouter/core` router (an optional peer dependency).
+Server-side routing for ui-router state trees. Given per-mount routing config and a request URL, it resolves the path against the registered states and returns a plain routing verdict (render, redirect, or miss) — runtime-agnostic, with no fetch/Response or workers types in the core. Adapters turn verdicts into HTTP for Connect/Vite middleware and fetch/Hono handlers. Matcher-only mounts are dependency-free at runtime; `simulate` mounts replay the path through a headless `@uirouter/core` router (an optional peer dependency), loaded through a `simulate` loader you pass to `createServerRouter`. The routers `simulate` builds register copies of the mount's declarations, so inside a declaration's own functions (`redirectTo`, resolves, hooks) `transition.to()` and `state.self` are the copy, not the app's object; compare states by `name`, as UI-Router code does.
 
 The matcher composes each state's url along its parent as `@uirouter/core` does: a state's parent is its `parent:`, otherwise its name minus the last dotted segment.
 
@@ -19,10 +19,42 @@ install.
 npm install ui-router-server
 ```
 
-`@uirouter/core` (only for `simulate` mounts and the `/location`, `/ssr` and
+`@uirouter/core` (only for `simulate` mounts and the `/headless`, `/location`, `/ssr` and
 `/ssr/client` entries) and `hono` are optional peer
-dependencies. Full docs:
-[lit-ui-router.dev/packages/server](https://lit-ui-router.dev/packages/server).
+dependencies. That is the runtime requirement: the other entries' type
+declarations still reference `@uirouter/core` types, so a TypeScript project
+without it either installs it as a dev dependency or keeps `skipLibCheck` on.
+Full docs:
+[lit-ui-router.dev/packages/ui-router-server](https://lit-ui-router.dev/packages/ui-router-server).
+
+## Single-file bundles
+
+A bundler that emits one file, the usual shape of a Lambda or other function zip, inlines every
+dynamic `import()`. The root entry has none of its own, so a router without a `simulate` loader
+bundles into one file without `@uirouter/core`. Its declaration files still name core's types, so
+type-checking without the peer installed needs `skipLibCheck`. See
+[matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
+
+A router with a `'simulate'` mount needs `@uirouter/core` installed, since its loader imports it.
+Either bundle it or keep it out of the entry chunk:
+
+- Leave `@uirouter/core` out of `external`. A single file then builds and loads, with core inside
+  it.
+
+- Keep code splitting, mark `@uirouter/core` external and install it where the bundle runs. The
+  loader's `import()` keeps the simulate tier in its own chunk, so ship the output directory rather
+  than one file:
+
+  ```bash
+  esbuild handler.ts --bundle --splitting --format=esm --platform=node \
+    --conditions=production --external:@uirouter/core --outdir=dist
+  ```
+
+  A Vite library build splits by default; list `@uirouter/core` in `external` and leave
+  `inlineDynamicImports` (Vite 7) or `codeSplitting` (Vite 8) unset.
+
+With `--platform=node`, esbuild matches the `node` export condition, which maps to the development
+build; pass `--conditions=production` to bundle the production one.
 
 ## When to use it
 
@@ -50,8 +82,211 @@ route, an earlier middleware, or in Hono a route registered before the router's 
 outside every mount already pass through (the fetch adapter returns `null`, and the Hono and Connect
 middleware call `next()`), so the host keeps its own fallthrough and 404 handling. A path a mount
 owns but no state matches is that mount's 404, which `serveNotFound` can answer with the app's own
-404 page. See
-[when to use it](https://lit-ui-router.dev/packages/server#when-to-use-it).
+404 page. A path whose route matches but cannot decode it, because a param holds a malformed
+percent-escape (the `100%` in `/contacts/100%`), gets the shell at 400,
+`{ kind: 'shell', mount, status: 400 }`, on either strategy; a mount's `malformedUrl` answers with
+another verdict instead, such as `{ kind: 'notFound' }`. The verdict reads the pathname alone, so a
+malformed escape in a declared search param gets the plain shell, and `settle` rejects such a url
+with an error named `MalformedUrlError`, the `URIError` its `cause`, which `isMalformedUrlError`
+detects. A path that begins with `//` below its mount (`//about`, `/docs//about` in a `/docs`
+mount) is answered from its collapsed spelling, so no state matches it with an empty leading param:
+a `302` to that spelling, the redirect that spelling itself answers, or `notFound` when it matches
+no route. A non-navigation request to a response state or a delegate is matched as written. See
+[when to use it](https://lit-ui-router.dev/packages/ui-router-server#when-to-use-it).
+
+## Sharing states with the client
+
+Keep one data-only module of names, urls and redirects. The client spreads each entry into a state
+and adds its component and resolves; the server compiles its mount from the same module with
+`routesFromStates`:
+
+```ts
+// states.ts: data only, so vite.config.ts and a Worker can import it.
+import type { StateDeclaration } from '@uirouter/core';
+
+export const states = [
+  { name: 'planets', url: '/' },
+  { name: 'planet', url: '/planets/:planetId' },
+  { name: 'legacy', url: '/legacy', redirectTo: 'planets' },
+  { name: 'notFound' },
+] as const satisfies readonly StateDeclaration[];
+```
+
+Keep `as const satisfies`: an array annotated `readonly StateDeclaration[]` loses its literal names
+and no longer fits `routesFromStates`.
+
+```ts
+// vite.config.ts
+import { createServerRouter, routesFromStates } from 'ui-router-server';
+
+import { states } from './src/states.ts';
+
+const router = createServerRouter({
+  mounts: {
+    '/': { routes: routesFromStates(states), otherwise: { state: 'notFound' } },
+  },
+});
+```
+
+Each route keeps only the fields a mount reads, and a function or `TargetState` `redirectTo` throws
+at the call. Literal names check the mount's targets too: a `redirectTo`, `redirects`
+rule `to` or `otherwise` state that names no fitting state of the mount fails to compile, while a
+target widened to `string` is left to the construction checks. An abstract state with a url
+prefixes its children and is never matched itself. See
+[sharing states with the client](https://lit-ui-router.dev/packages/ui-router-server#sharing-states-with-the-client).
+
+## Simulate mounts
+
+A mount with `strategy: 'simulate'` replays each path through pooled headless `@uirouter/core`
+routers. `createServerRouter` takes the strategy through its `simulate` option, an async loader of
+`ui-router-server/strategies/simulate`. The `import()` is in your code, so only a config that
+simulates bundles core. A `'simulate'` mount without the loader throws at construction.
+
+```ts
+import { createServerRouter, routesFromStates } from 'ui-router-server';
+
+import { states } from './src/states.ts';
+
+const router = createServerRouter({
+  mounts: {
+    '/': {
+      routes: routesFromStates(states),
+      strategy: 'simulate',
+      otherwise: { state: 'notFound' },
+    },
+  },
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
+```
+
+`prerender({ mounts })` takes the same `simulate` option. See
+[simulate mounts](https://lit-ui-router.dev/packages/ui-router-server#simulate-mounts).
+
+## Guards on simulate mounts
+
+A simulate mount can run the client's own transition hooks. `setup(router)`
+registers them on each router the mount builds, and row `data` carries what
+their criteria read. That lets the client's `requiresAuth` predicate run
+unchanged on the server. The host passes what it knows about the request as
+`locals`, as SvelteKit and Astro do, and a hook reads them with
+`locals(transition)`:
+
+```ts
+import { createServerRouter, locals } from 'ui-router-server';
+import type { MountConfig } from 'ui-router-server';
+import { createFetchHandler } from 'ui-router-server/fetch';
+
+declare module 'ui-router-server' {
+  interface Locals {
+    authenticated: boolean;
+  }
+}
+
+const app: MountConfig = {
+  routes: [
+    { name: 'login', url: '/login' },
+    { name: 'contacts', url: '/contacts', data: { requiresAuth: true } },
+  ],
+  strategy: 'simulate',
+  setup(router) {
+    router.transitionService.onBefore(
+      {
+        to: (state) =>
+          Boolean(
+            (state?.data as { requiresAuth?: boolean } | undefined)
+              ?.requiresAuth,
+          ),
+      },
+      (transition) =>
+        locals(transition)?.authenticated
+          ? undefined
+          : transition.router.stateService.target('login', undefined, {
+              location: false,
+            }),
+      { priority: 10 },
+    );
+  },
+};
+
+const router = createServerRouter({
+  mounts: { '/': app },
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
+
+export const handle = createFetchHandler(router, {
+  serveShell: (_mount, request) => env.ASSETS.fetch(request),
+  locals: (request) => ({
+    authenticated: request.headers.get('cookie')?.includes('session=') ?? false,
+  }),
+  vary: ['Cookie'],
+});
+```
+
+`setup` runs once per pooled router, prewarm included, so it registers hooks
+and does no I/O. The `locals` option on the fetch, Hono and Connect adapters
+runs only for a mount with `setup`, and only for a navigation that needs a
+transition: a delegate or response url answers without calling it. No router
+is checked out while it runs. It may be async, so a session lookup belongs
+there rather than in a hook: a hook that waits on I/O risks the tier's settle
+timeout, which degrades the request to the shell. `router.resolve(url, { locals })` takes the
+same thunk.
+
+A guard that redirects answers in one of two ways:
+
+- **A redirect, by default.** The verdict is a redirect to the state the hook
+  lands on, even with `{ location: false }`: a signed-out `/contacts` gets a
+  `302` to `/login`, as SvelteKit's `redirect()` does. It's always a `302`: a
+  state's `redirectStatusCode` belongs to its data `redirectTo`, and a cached
+  permanent redirect would outlive a sign-in. A step that follows the source
+  state's data `redirectTo` stays a data redirect with its own status, and a
+  hook landing back on the requested url answers the shell. Pick this when the
+  login page should own its url.
+- **A 403 shell, with `denied: { state: 'login' }`.** A hook that lands on
+  that state with the url unmoved answers the shell at `403`, at the
+  requested url, and the client's own hook shows the login view there. Pick
+  this for a static SPA that wants an honest status at the edge while its url
+  stays put. `denied: { state: 'login', status: 404 }` answers `404` instead,
+  to hide that the area exists at all. It needs `otherwise`, so an unknown url
+  answers the same `404` shell, and a url its route cannot decode answers that
+  shell too rather than `malformedUrl`'s `400`. Without `otherwise`, or with a
+  `malformedUrl` that answers anything else, the mount throws at construction.
+
+`otherwise` answers before a guard does, so an unknown path is a `404`
+whether the user is signed in or not, as long as the guard's criteria don't
+match the `otherwise` state. A blanket guard such as
+`{ to: (state) => state.name !== 'login' }` does match it, and redirects a
+signed-out unknown path like any other. A pattern redirect into a guarded
+state answers as the guard does.
+
+A trailing-slash `308` answers before a guard's redirect or
+`403`, which then answer at the canonical spelling;
+`trailingSlash: { pages: 'never', afterGuard: true }` in the mount's `config`
+answers them first instead. A `denied` `404` always answers first, so a
+signed-out request for a guarded url's other spelling gets the same `404` as
+an unknown url. A signed-in request gets the `308` either way.
+
+A direct request for the login url is a page.
+Delegating and response states never reach a guard; they keep their auth in
+their handlers. A hook should redirect rather than return `false`, since an
+aborted transition degrades to the plain shell. A hook may be `async` and
+return its target state directly. Only a target a hook returns is tracked as a
+guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
+itself isn't, so return the target. On a mount with `setup`, a row's own
+`onEnter`, `onExit` or `onRetain` throws at construction: register state hooks
+in `setup` instead.
+
+The answer now varies by request, so name the request headers your `locals`
+read in the adapter's `vary` option; the adapter can't tell which ones they
+are. It merges them into `Vary` on every answer from a mount with `setup`
+(shell, redirect, denied and not-found alike) and leaves other mounts'
+answers alone. For a per-user answer, set `Cache-Control: private` in
+`serveShell` as well. It's HTTP semantics, not a security boundary: the
+shell is public, and your data APIs still check auth. `prerender` has no
+request, so it throws for a path a hook redirects or denies. Leave those paths
+out of its list.
+Resolves don't run on the server yet; a later field adds them.
+
+See [guards on simulate mounts](https://lit-ui-router.dev/packages/ui-router-server#guards-on-simulate-mounts).
 
 ## After `vite build`
 
@@ -68,6 +303,37 @@ serverRouterPlugin(router, {
 
 [Prerender with Vite](https://lit-ui-router.dev/guides/prerender-with-vite) walks through the
 plugin option and the script.
+
+## Hosts without redirect rules
+
+`prerender()` hands redirects to the host as rules lines, and `rules` decides what happens to them:
+`'_redirects'` (the default) writes the file Cloudflare Pages and Netlify read, `'none'` leaves
+them in `result.rules`, and a function receives them with the run's `write`, `outDir` and written
+`pages`. A host with no redirect rules, such as GitHub Pages or a plain bucket, takes
+`redirectPages()` from `ui-router-server/prerender`: each line becomes a page at
+`<from>/index.html` holding a `location.replace` that keeps the request's query and fragment when
+the target has none, a meta refresh, a plain link, a canonical link to the target, and `noindex`.
+The page answers 200, so the line's status never reaches the host; the canonical link tells search
+engines the content moved. A line whose page would replace one the run wrote throws, as does a
+pattern line; the first line for a page wins, and a line between a path's two spellings, as a
+mount's trailing-slash policy adds, writes nothing. `base` is the url path `outDir` is served at, and
+`redirectsFile: true` also writes `_redirects`. `page` replaces the template: it receives each
+line (`from`, `to`, `status`) and returns the HTML, or a promise of it. `redirectPage` is the
+default, exported to wrap or reuse; it escapes `to` with
+[`escape-html`](https://www.npmjs.com/package/escape-html). A template gets `to` unescaped, so
+HTML-escape it in markup (`escape-html` or the template's own escaper), and escape it as a script
+string too if it goes in a script.
+
+```ts
+import { redirectPage, redirectPages } from 'ui-router-server/prerender';
+
+const rules = redirectPages({
+  page: (line) => redirectPage(line).replace('</head>', `${analytics}</head>`),
+});
+```
+
+See
+[hosts without redirect rules](https://lit-ui-router.dev/packages/ui-router-server#hosts-without-redirect-rules).
 
 ## Delegating states
 
@@ -90,7 +356,7 @@ throws for delegate keys unless you pass
 the path in `result.tally.delegate` and lists it in `result.delegated`, so route those paths to
 your server; on Cloudflare, list them in the Worker's `assets.run_worker_first` so the asset layer
 doesn't answer them first. See
-[delegating states](https://lit-ui-router.dev/packages/server#delegating-states).
+[delegating states](https://lit-ui-router.dev/packages/ui-router-server#delegating-states).
 
 ## Response states
 
@@ -101,12 +367,226 @@ marker; the host binds a handler to the state's name, typed with `ResponseHandle
 A handler receives `{ resolves, request }`. The verdict is `response`, decided by url matching
 alone, so a host tells it from a page before rendering. A response state needs a url and no
 `redirectTo`, and can't also delegate; `createServerRouter` throws for each, and `as const` routes
-make a row with both markers a compile error. The fetch and Hono adapters pass a GET or HEAD of any
+make a row with both markers a compile error. A url whose pattern is sometimes a page and sometimes a
+redirect needs a `redirectTo` function instead, answered after `settle` with `redirectedTo(router,
+transition)` from `ui-router-server/ssr` at the state's `redirectStatusCode` (`302` by default),
+which a data `redirectTo`'s verdict honors too; see
+[which decides when](https://lit-ui-router.dev/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when). The fetch and Hono adapters pass a GET or HEAD of any
 `Accept` that matches one to `serveResponse(verdict, request, ...args)` and answer other methods
 with a 405; the Connect adapter throws unless you pass `responses: 'next'`. `prerender()` hands a
 response state to its `respond` hook and writes a 2xx body at the path its url spells
 (`badge.svg`), or a 3xx as a `_redirects` line, counting it in `result.tally.response`. See
-[response states](https://lit-ui-router.dev/packages/server#response-states).
+[response states](https://lit-ui-router.dev/packages/ui-router-server#response-states).
+
+## Trailing slashes
+
+A mount's `config` can name the canonical spelling of a trailing slash per kind of state, so the
+route table spells no slash and both sides agree on it:
+
+```ts check
+import type { RouterUrlConfig } from 'ui-router-server/url-config';
+
+const urlConfig = {
+  strict: false,
+  trailingSlash: { pages: 'always' },
+} satisfies RouterUrlConfig;
+```
+
+`pages` covers states answered with a page and `responses` covers response states, each
+`'always'`, `'never'` or `'as-requested'` (the default). A delegating state's url belongs to its
+host handler and keeps the spelling requested. A navigation in the other spelling verdicts as a
+`308` redirect to the canonical one, so a shell's canonical `Link` names that spelling, a data `redirectTo` lands in its target's canonical spelling,
+and a non-navigation request to a response state or delegate is answered at either spelling. The
+policy needs `strict: false`, so both spellings match before it picks one; `createServerRouter`,
+`compileRedirects` and `applyUrlConfig` throw without it. `applyUrlConfig` installs a
+`stateRegistry` url decorator, so `href()` and the urls a transition pushes come out canonical on a
+client router and on a server one built with `installServerLocation(router, { urlConfig })`.
+`prerender()` follows the mount's policy: it writes a `308` line from each page's or response
+state's other spelling onto the canonical path it was listed at. A
+Cloudflare `assets.html_handling` of `force-trailing-slash` maps to `{ pages: 'always' }`, and
+`drop-trailing-slash` to `{ pages: 'never' }`. On a mount with [guards](#guards-on-simulate-mounts),
+`afterGuard: true` answers a guard before the `308`. See
+[trailing slashes](https://lit-ui-router.dev/packages/ui-router-server#trailing-slashes).
+
+## URLPattern urls
+
+**Experimental:** the three `url-pattern` entries can change in a minor release.
+
+A state can declare its url in [URLPattern](https://developer.mozilla.org/en-US/docs/Web/API/URL_Pattern_API)
+pathname syntax, and the client router and both server strategies then match it with the
+platform's `URLPattern`, so one engine decides on both sides. For a walkthrough of declaring states
+and wiring both sides, see [URLPattern URLs](https://lit-ui-router.dev/guides/url-pattern). The
+work is split over three entries, and a bundle carries only the ones it imports:
+
+- `ui-router-server/url-pattern`: `urlPattern(input, { query })` declares a url, validated when
+  declared, and `urlPatternOf(url)` reads it back. No matching code.
+- `ui-router-server/url-pattern/client`: `urlPatternPlugin`, for a `@uirouter/core` router.
+- `ui-router-server/url-pattern/server`: `urlPatternCompiler`, for a mount's `urlPattern` option,
+  `compileRoutes(routes, config, { urlPattern })`, a `RedirectTable` and
+  `installServerLocation(router, { urlPattern })`. A server with only `'matcher'` mounts and route
+  tables can take `urlPatternMatcherCompiler` instead, which leaves the client plugin out of its
+  bundle; a `'simulate'` mount, `createHeadlessRouter` or `installServerLocation` given it throws.
+
+```ts check
+// states.ts: data only, shared by the client and the server
+import type { StateDeclaration } from '@uirouter/core';
+import { urlPattern } from 'ui-router-server/url-pattern';
+
+export const states = [
+  { name: 'users', url: urlPattern('/users', { query: ['sort'] }) },
+  {
+    name: 'users.detail',
+    url: urlPattern('/:id'),
+    params: { id: { type: 'int' } },
+  },
+  { name: 'codes', url: urlPattern('/codes/:code([a-z]{3})') },
+] satisfies StateDeclaration[];
+```
+
+```ts check
+// client: the plugin goes on before the states register
+import { UIRouter } from '@uirouter/core';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
+
+const router = new UIRouter();
+router.plugin(urlPatternPlugin);
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+```
+
+```ts check
+// server: the mount names the compiler, on either strategy
+import { createServerRouter } from 'ui-router-server';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+
+const server = createServerRouter({
+  mounts: {
+    '/': {
+      routes: [{ name: 'user', url: urlPattern('/users/:id') }],
+      urlPattern: urlPatternCompiler,
+    },
+  },
+});
+```
+
+```ts check
+// server render: the page router takes the same compiler
+import { servicesPlugin, UIRouter } from '@uirouter/core';
+import { installServerLocation } from 'ui-router-server/location';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+installServerLocation(router, {
+  url: '/users/42/',
+  urlConfig: { strict: false, trailingSlash: { pages: 'always' } },
+  urlPattern: urlPatternCompiler,
+});
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+```
+
+The [Shared URLPattern Routes example](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls)
+runs one such table on both sides: a server answers each url with a 200, a 302 or a 404, and the
+client router renders it. Its
+[source](https://github.com/simshanith/lit-ui-router/tree/main/examples/urlpattern-shared-routes)
+is in `examples/urlpattern-shared-routes`.
+
+A `urlPattern()` url is typed `string` but is a frozen `{ pathname, query }` object at runtime.
+Coerced to a string, as in an error message, it reads `urlPattern(/users/:id?sort)`. That text is
+deliberately not a url: a string url built from it never matches the paths it reads as. Declare a
+child with its own `urlPattern()` instead of concatenating.
+
+The plugin imports only types from `@uirouter/core`, so it works with any framework built on it.
+Apply it before the first `urlPattern()` state registers, or core rejects that url. Applying it
+again to the same router returns the plugin already applied, so each module that registers such
+states can apply it.
+
+The subset is what can also be formatted back into a url, since `URLPattern` only matches:
+literal text, `:name` groups and `:name(regexp)` groups, in `pathname` only. `urlPattern()` throws
+for a wildcard (`*`), an unnamed or `{}` group, a `?`, `*` or `+` modifier, a literal `.` or `..`
+segment, a literal `\`, and any other component. A path the engine would rewrite before matching
+(dot segments, unencoded characters) doesn't match, as it doesn't match a string url; a path with a
+raw `\` doesn't match either. A group takes a regexp or a declared param `type`, not both, and no default or array
+mode. Query params are declared by name and keep core's types, defaults and squash. Each param
+takes its config from the `params` of the state whose url declares it. A child `urlPattern()` url
+joins its parent's pathname, an abstract parent's included; a chain can't mix it with string urls,
+in either direction. A future state (`name.**`) keeps a string url, which core widens with a
+wildcard; the states it loads can use `urlPattern()`. `href()` and redirect targets return `null`
+for values the pattern rejects. Apply the plugin before `applyUrlConfig`, so a trailing-slash
+policy formats these urls too; applied after one, the plugin throws when it builds a url the
+policy respells. `installServerLocation(router, { urlPattern, urlConfig })` applies the plugin
+before the url config.
+
+`urlPattern()` returns `UrlPatternUrl<Pathname, Query>`, a `string` brand that keeps the literal
+pathname and query names it was given, so `url` stays assignable to core's `StateDeclaration` while
+types can read the declaration. A bare `UrlPatternUrl` annotation accepts any of them.
+[`ui-router-registry`](https://lit-ui-router.dev/packages/ui-router-registry) reads it to type the
+state's params as it would a string url's.
+
+A mount that declares a `urlPattern()` url without `urlPattern: urlPatternCompiler` throws at
+construction, and a table of string urls loads no URLPattern code. `execRoute(route, path)` and
+`formatRoute(route, params)` from `ui-router-server/redirects` match and format a compiled route
+of either kind. `routeTrie` expresses a URLPattern route unless a regexp group may match a `/` or
+its literal text holds a character URLPattern percent-encodes.
+
+Node 24, Deno, workerd and current browsers ship `URLPattern`. Node 22 and older browsers need
+[`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill) loaded first; without a
+global `URLPattern`, registering or compiling a URLPattern state throws an error naming it. See
+[URLPattern urls](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls).
+
+### Differences from string urls
+
+A param value is written the same way in both syntaxes, in a plain group (`:v`, or `{v}` in a
+string url) and in a regexp group (`:v(.*)`, or `{v:.*}`). `href()` and `formatRoute()` write it
+percent-encoded, and the client and the server match it back to the same value:
+
+| Value   | Written as |
+| ------- | ---------- |
+| `/`     | `%2F`      |
+| `~`     | `~`        |
+| `%`     | `%25`      |
+| a space | `%20`      |
+| `?`     | `%3F`      |
+| `#`     | `%23`      |
+| `+`     | `%2B`      |
+| `é`     | `%C3%A9`   |
+
+`@uirouter/angularjs` replaces the path type so that `/` is written `~2F` and `~` is written `~~`.
+Its `href()` writes those spellings in both syntaxes. The server's `formatRoute()` writes `%2F` and
+`~` until its url config's `types` hands it the same path type, as on the client. Keep the default `decodeParams: true`, since adapters hand the matcher the raw,
+percent-encoded pathname:
+
+```ts
+const config = {
+  types: { path: angularjsRouter.urlService.config.type('path') },
+};
+```
+
+`types` also registers custom param type names, for `{id:name}` and `type: 'name'`, as core's
+`urlService.config.type()` does on the client.
+
+A string url's `{pkg}` matches an empty segment, and `href()` with an empty `pkg` builds
+`/releases//latest`. `:pkg` in a `urlPattern()` url doesn't match an empty segment, and `href()`
+with an empty value returns `null`.
+
+### Polyfill limits
+
+`urlpattern-polyfill` differs from the native engines in two ways that `urlPattern()` doesn't
+smooth over:
+
+- **Group regexps:** native engines compile a group's regexp with the `v` flag and the polyfill
+  with `u`. Under `v`, a `/` inside a character class must be escaped, so `:id([^/]+)` throws when
+  a native engine compiles it and works on the polyfill. `:id([^\/]+)` works on both.
+- **A leading `//`:** the polyfill reads a path that starts with `//` as a host name. `/:rest(.*)`
+  matches `//a` with `rest` as `/a` on a native engine, and doesn't match it on the polyfill.
+
+A backslash behaves the same on both. The polyfill reads a raw `\` as `/`, as the URL parser does
+for an http url, so `urlPattern()` throws for a literal `\` in a pattern, and a path with a raw
+`\` doesn't match, though a string url matches it. `href()` writes a backslash in a value as `%5C`,
+which matches on both, and returns `null` for a `raw` param type that would write it unescaped. Under `@uirouter/angularjs`, which
+matches decoded paths, a `\` in the path matches as `%5C` does.
 
 ## Values beyond plain JSON
 
@@ -117,7 +597,7 @@ name both sides share. `encode` answers with plain JSON data for a value it carr
 `[false]`; `decode` rebuilds the value on the client. A value nested in an array or plain
 object is carried too.
 
-```ts
+```ts check
 import type { Transporter } from 'ui-router-server/ssr';
 
 export const transport = {
@@ -133,9 +613,9 @@ export const transport = {
 The payload lists where each carried value sits, apart from the values, so a value of the app's
 own never passes for one. A resolve whose value the client can't rebuild, for want of a transporter
 or because `decode` throws, runs its function, and `seed` warns in development. See
-[values beyond plain JSON](https://lit-ui-router.dev/packages/server#values-beyond-plain-json)
-and [`dehydrate`](https://lit-ui-router.dev/api/ui-router-server/ssr/functions/dehydrate).
+[values beyond plain JSON](https://lit-ui-router.dev/packages/ui-router-server#values-beyond-plain-json)
+and [`dehydrate`](https://lit-ui-router.dev/reference/ui-router-server/ssr/functions/dehydrate).
 
 ## Attribution
 
-URL-matching logic (`src/url-matcher.ts`) is derived from [@uirouter/core](https://github.com/ui-router/core) (MIT) — see [LICENSE](./LICENSE).
+URL-matching logic (`packages/shared/router-url/src/url-matcher.ts`, inlined as `dist/shared/url-matcher.js`) is derived from [@uirouter/core](https://github.com/ui-router/core) (MIT) — see [LICENSE](./LICENSE).

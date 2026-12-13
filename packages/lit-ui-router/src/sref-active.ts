@@ -88,9 +88,11 @@ export abstract class SrefStatusDirective<
   private _routerDeregister: deregisterFn[] = [];
   /** bumped on disconnect, so a settlement subscribed before it stays quiet */
   private _connection = 0;
+  /** bumped on each start, since a superseded transition can settle after its successor */
+  private _transitionEpoch = 0;
 
-  /** the attribute this directive is bound in, for warnings */
-  private readonly attributeName: string;
+  /** the attribute this directive is bound in */
+  protected readonly attributeName: string;
 
   /**
    * @param directiveName the public function's name, for errors and warnings
@@ -138,10 +140,8 @@ export abstract class SrefStatusDirective<
     const router = getScopedRouter();
 
     if (!router) return this.status;
-    this.targets.router = router;
     this.targets.params = params;
-    this.targets.setExplicit();
-    this.status = this.targets.status();
+    this.status = this.targets.scopedStatus(router);
 
     return this.status;
   }
@@ -158,8 +158,8 @@ export abstract class SrefStatusDirective<
       setTimeout(() => {
         this.firstUpdated();
       }, 0);
-    } else if (this.uiRouter) {
-      // a re-render may name a different state
+    } else if (this.uiRouter && this._firstUpdated) {
+      // a re-render may name a different state; before the (re)seek, the status in hand stands
       this.targets.setExplicit();
       this.refresh();
 
@@ -188,32 +188,13 @@ export abstract class SrefStatusDirective<
       this._deregister.push(unsubscribe);
     }
 
-    this.parentView = UiView.seekParentView(element);
-    this.targets.router = this.uiRouter;
-    this.targets.relative = this.parentView?.viewContext?.name;
+    this.parentView = UiView.seekParentView(element, router);
+    this.targets.connect(this.parentView, element, this.onViewKnown);
+    this.targets.attach(this.uiRouter);
     this.targets.setExplicit();
 
     // listened for in named mode too: a re-render may drop the name
-    element.addEventListener(
-      UI_SREF_TARGET_EVENT,
-      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
-      this.onUiSrefTargetEvent as EventListener,
-    );
-    element.addEventListener(
-      UI_SREF_TARGET_REMOVED_EVENT,
-      this.onUiSrefTargetRemovedEvent,
-    );
-    this._deregister.push(() => {
-      element.removeEventListener(
-        UI_SREF_TARGET_EVENT,
-        // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
-        this.onUiSrefTargetEvent as EventListener,
-      );
-      element.removeEventListener(
-        UI_SREF_TARGET_REMOVED_EVENT,
-        this.onUiSrefTargetRemovedEvent,
-      );
-    });
+    this.listenForLinks();
 
     if (router) {
       this.watch(router);
@@ -227,6 +208,30 @@ export abstract class SrefStatusDirective<
 
     this._firstUpdated = true;
     this.refresh();
+  }
+
+  private listenForLinks(): void {
+    this.element?.addEventListener(
+      UI_SREF_TARGET_EVENT,
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      this.onUiSrefTargetEvent as EventListener,
+    );
+    this.element?.addEventListener(
+      UI_SREF_TARGET_REMOVED_EVENT,
+      this.onUiSrefTargetRemovedEvent,
+    );
+  }
+
+  private stopListeningForLinks(): void {
+    this.element?.removeEventListener(
+      UI_SREF_TARGET_EVENT,
+      // SAFETY: only `uiSrefTargetEvent()` dispatches UI_SREF_TARGET_EVENT
+      this.onUiSrefTargetEvent as EventListener,
+    );
+    this.element?.removeEventListener(
+      UI_SREF_TARGET_REMOVED_EVENT,
+      this.onUiSrefTargetRemovedEvent,
+    );
   }
 
   private watch(router: UIRouterLit): void {
@@ -249,16 +254,24 @@ export abstract class SrefStatusDirective<
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unwatch();
     this.uiRouter = router;
-    this.targets.router = router;
-    this.targets.rebuild();
+    this.targets.attach(router);
+    this.targets.rebuild(true);
     this.watch(router);
+    this.refresh();
+  };
+
+  /** The enclosing view learned its state: build the name that waited for it, once. */
+  private readonly onViewKnown = (): void => {
+    if (!this.targets.waiting) return;
+    this.targets.setExplicit();
     this.refresh();
   };
 
   /** @internal */
   onUiSrefTargetEvent = (event: UiSrefTargetEvent): void => {
-    this.targets.onLink(event);
-    this.refresh();
+    if (this.targets.onLink(event)) {
+      this.refresh();
+    }
   };
 
   /** @internal */
@@ -284,9 +297,10 @@ export abstract class SrefStatusDirective<
     // deregistering stops the next start, not a settlement already subscribed;
     // past a disconnect the class directive would write a detached element
     const connection = this._connection;
+    const epoch = ++this._transitionEpoch;
 
     const settled = (evt: TransEvt['evt']): void => {
-      if (connection === this._connection) {
+      if (connection === this._connection && epoch === this._transitionEpoch) {
         this.refresh({ evt, trans });
       }
     };
@@ -315,6 +329,8 @@ export abstract class SrefStatusDirective<
   /** @internal */
   disconnected(): void {
     this.unwatch();
+    this.targets.connect(undefined);
+    this.stopListeningForLinks();
     this._deregister.forEach((deregister) => deregister());
     this._deregister = [];
     this._firstUpdated = false;
@@ -322,6 +338,8 @@ export abstract class SrefStatusDirective<
 
   /** @internal */
   reconnected(): void {
+    // the restoring render's links announce before the deferred seek below
+    this.listenForLinks();
     // lit reconnects while the cached fragment is still detached; seek once
     // the element is back in the document
     setTimeout(() => {
@@ -548,9 +566,16 @@ export class SrefAriaCurrentDirective extends SrefStatusDirective<
       return this._wrote ? nothing : noChange;
     }
 
+    const value = this.render(this.params!);
+
+    // hydration commits no value, so lit skips a first `nothing`: a token served for another status would stand
+    if (!this._wrote && value === nothing) {
+      this.element?.removeAttribute(this.attributeName);
+    }
+
     this._wrote = true;
 
-    return this.render(this.params!);
+    return value;
   }
 
   /**
@@ -602,15 +627,23 @@ export class SrefAriaCurrentDirective extends SrefStatusDirective<
  *
  * @example In place of classMap
  * ```ts
+ * import { html } from 'lit';
+ * import { srefActiveClass } from 'lit-ui-router';
+ *
+ * declare const locked: boolean;
+ *
  * html`<a class=${srefActiveClass({
  *   state: 'users',
  *   activeClasses: ['active'],
- *   classes: { 'nav-link': true, disabled: this.locked },
+ *   classes: { 'nav-link': true, disabled: locked },
  * })}>Users</a>`
  * ```
  *
  * @example Container mode
  * ```ts
+ * import { html } from 'lit';
+ * import { srefActiveClass, srefHref } from 'lit-ui-router';
+ *
  * html`<li class=${srefActiveClass({ activeClasses: ['active'] })}>
  *   <a href=${srefHref('users')}>Users</a>
  * </li>`

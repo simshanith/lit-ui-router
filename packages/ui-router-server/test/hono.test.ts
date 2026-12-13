@@ -6,6 +6,7 @@ import type { ExecutionContext } from 'hono';
 
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { delegateContext, serverRouterHono } from '../src/hono.ts';
+import { createServerRouter } from './server-router.ts';
 
 const routerOf = (verdict: Verdict): ServerRouter => ({
   resolve: () => Promise.resolve(verdict),
@@ -60,8 +61,28 @@ describe('serverRouterHono', () => {
     const app = appWith({ kind: 'shell', mount: '/app' });
     const res = await navigate(app, '/app/about');
     assert.equal(res.status, 200);
-    assert.equal(res.headers.get('Link'), '</app>; rel="canonical"');
+    assert.equal(res.headers.get('Link'), '</app/about>; rel="canonical"');
     // serveShell got a request rewritten to the mount base.
+    assert.equal(await bodyText(res), 'shell:/app');
+  });
+
+  it('serves the shell at 400 for a url its route cannot decode', async () => {
+    const app = new Hono();
+    app.use(
+      '*',
+      serverRouterHono(
+        createServerRouter({
+          mounts: { '/app': { routes: [{ name: 'contact', url: '/c/:id' }] } },
+        }),
+        {
+          serveShell: (_mount, request) =>
+            new Response(`shell:${new URL(request.url).pathname}`),
+        },
+      ),
+    );
+
+    const res = await navigate(app, '/app/c/100%');
+    assert.equal(res.status, 400);
     assert.equal(await bodyText(res), 'shell:/app');
   });
 
@@ -145,5 +166,47 @@ describe('serverRouterHono', () => {
 
     const withCtx = await app.request('/app/ctx', {}, { queue }, executionCtx);
     assert.equal(await bodyText(withCtx), 'ctx-props');
+  });
+});
+
+describe('serverRouterHono under a base', () => {
+  const app = new Hono();
+
+  app.use(
+    '*',
+    serverRouterHono(
+      createServerRouter({
+        mounts: {
+          '/': {
+            routes: [
+              { name: 'about', url: '/about' },
+              { name: 'legacy', url: '/legacy', redirectTo: 'about' },
+            ],
+          },
+        },
+      }),
+      {
+        base: '/solar/',
+        serveShell: (_mount, request) =>
+          new Response(`shell:${new URL(request.url).pathname}`),
+      },
+    ),
+  );
+  app.all('*', (c) => c.text('downstream', 200));
+
+  it('serves the shell at the base for a path under it', async () => {
+    const res = await navigate(app, '/solar/about');
+    assert.equal(await bodyText(res), 'shell:/solar/');
+  });
+
+  it('puts the base back on a redirect Location', async () => {
+    const res = await navigate(app, '/solar/legacy');
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('Location'), '/solar/about');
+  });
+
+  it('passes a request outside the base to the downstream handler', async () => {
+    const res = await navigate(app, '/legacy');
+    assert.equal(await bodyText(res), 'downstream');
   });
 });

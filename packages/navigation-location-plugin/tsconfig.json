@@ -1,5 +1,5 @@
 {
-  // tooling umbrella (IDE, tsgolint, typedoc): src + specs, no emit
+  // tooling umbrella (IDE, tsgolint, typedoc): src, specs + model, no emit
   "extends": "./tsconfig.src.json",
   "compilerOptions": {
     "noEmit": true,
@@ -7,6 +7,6 @@
     "isolatedDeclarations": false,
     "types": ["vitest/globals"]
   },
-  "include": ["src/**/*", "vitest.config.ts"],
+  "include": ["src/**/*", "model/**/*", "vitest.config.ts"],
   "exclude": ["node_modules", "dist"]
 }

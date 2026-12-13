@@ -1,5 +1,10 @@
 import type { DefaultTheme, MarkdownEnv } from 'vitepress';
 
+import { expandIndexes } from './index-pages.ts';
+import { stripLlmOnly } from './index-markdown.ts';
+import { withSearchAliases } from './search-aliases.ts';
+import { pageUrl, surfaceOf } from './surfaces.ts';
+
 type SearchRender = NonNullable<DefaultTheme.LocalSearchOptions['_render']>;
 
 type Markdown = Parameters<SearchRender>[2];
@@ -26,9 +31,6 @@ const DROPPED_COLUMNS = new Set(['Defined in', 'Inherited from', 'Overrides']);
 
 // Source locations and re-export pointers.
 const GENERATED_LINE = /^(Defined in:|Re-exports|Renames and re-exports) /;
-
-// typedoc-vitepress-theme writes each package under api/<package>/; api/index.md is authored.
-const TYPEDOC_PAGE = /^api\/[^/]+\//;
 
 interface Heading {
   open: number;
@@ -273,14 +275,19 @@ export function trimApiTokens(tokens: Token[]): Token[] {
   return out;
 }
 
-/** Local search `_render`: typedoc pages are indexed without their generated repetition. */
-export const renderForSearch: SearchRender = async (
+/** Typedoc pages are indexed without their generated repetition. */
+const renderPage: SearchRender = async (
   src: string,
   env: MarkdownEnv,
   md: Markdown,
 ) => {
-  if (!TYPEDOC_PAGE.test(env.relativePath)) {
-    const html = await md.renderAsync(src, env);
+  const { renderer, search } = surfaceOf(pageUrl(env.relativePath));
+
+  if (!search) return '';
+
+  if (renderer !== 'typedoc') {
+    // Search reads the source from disk, past the vite transform.
+    const html = await md.renderAsync(stripLlmOnly(expandIndexes(src)), env);
 
     return env.frontmatter?.search === false ? '' : html;
   }
@@ -296,3 +303,7 @@ export const renderForSearch: SearchRender = async (
     env,
   );
 };
+
+/** Local search `_render`: each page, with the aliases of the names it uses. */
+export const renderForSearch: SearchRender = async (src, env, md) =>
+  withSearchAliases(await renderPage(src, env, md));

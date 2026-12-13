@@ -27,6 +27,9 @@ on:
           - ui-router-effect
           - ui-router-mobx
           - ui-router-registry
+          - ui-router-devtools
+          - ui-router-otel
+          - ui-router-runtime
         default: 'lit-ui-router'
       increment:
         description: 'Increment'
@@ -55,6 +58,11 @@ on:
         type: string
       dryRun:
         description: 'Dry run: show the computed version/changelog, skip branch push and PR creation'
+        required: false
+        default: false
+        type: boolean
+      autoMerge:
+        description: 'Enable squash auto-merge on the release PR (merges once required checks pass)'
         required: false
         default: false
         type: boolean
@@ -114,5 +122,6 @@ jobs:
           PR_BASE: ${{ inputs.prBase }}
           BRANCH_PREFIX_INPUT: ${{ inputs.branchPrefix }}
           DRY_RUN: ${{ inputs.dryRun }}
-          # PAT scoped to this step only: gh pr create must trigger workflows on merge
+          AUTO_MERGE: ${{ inputs.autoMerge }}
+          # PAT scoped to this step only: gh pr create and auto-merge must trigger workflows on merge
           GH_TOKEN: ${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}

@@ -28,7 +28,9 @@ const builds = Object.fromEntries(
   await Promise.all(
     BUILDS.map(async (build) => [
       build,
-      { index: await load<Entry>(`${dir(build)}index.js`) },
+      {
+        index: await load<Entry>(`${dir(build)}index.js`),
+      },
     ]),
   ),
 ) as Record<Build, { index: Entry }>;

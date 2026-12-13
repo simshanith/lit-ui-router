@@ -3,7 +3,7 @@
 <img src="https://lit-ui-router.dev/images/lit-ui-router.svg" alt="Lit UI Router" width="120" height="120" />
 
 [![npm version](https://img.shields.io/npm/v/lit-ui-router.svg)](https://npmx.dev/package/lit-ui-router)
-[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router@*)](https://lit-ui-router.dev/gh/releases/lit-ui-router/latest)
+[![GitHub Release](https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router@*&color=blue)](https://lit-ui-router.dev/gh/releases/lit-ui-router/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=lit-ui-router)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=lit-ui-router)
@@ -18,21 +18,55 @@ npm install lit-ui-router lit @uirouter/core
 
 ## Quick Start
 
-```ts
-import { UIRouterLit, LitStateDeclaration } from 'lit-ui-router';
+```ts check
+import {
+  UIRouterLit,
+  uiSref,
+  uiSrefActive,
+  type LitStateDeclaration,
+} from 'lit-ui-router';
 import { hashLocationPlugin } from '@uirouter/core';
-import { html } from 'lit';
+import { LitElement, html, render } from 'lit';
 
+class UserListElement extends LitElement {
+  override render() {
+    return html`<h1>Users</h1>`;
+  }
+}
+customElements.define('user-list', UserListElement);
+
+// 1. Create router and add location plugin
 const router = new UIRouterLit();
 router.plugin(hashLocationPlugin);
 
+// 2. Define states
 const states: LitStateDeclaration[] = [
-  { name: 'home', url: '/', component: () => html`<h1>Home</h1>` },
-  { name: 'about', url: '/about', component: () => html`<h1>About</h1>` },
+  { name: 'home', url: '/home', component: () => html`<h1>Home</h1>` },
+  { name: 'users', url: '/users', component: UserListElement },
 ];
-states.forEach((state) => router.stateRegistry.register(state));
 
+// 3. Register states and start
+states.forEach((state) => router.stateRegistry.register(state));
+router.urlService.rules.initial({ state: 'home' });
 router.start();
+
+// 4. Render your app
+render(
+  html`
+    <ui-router .uiRouter=${router}>
+      <nav aria-label="Main">
+        <a ${uiSref('home')} ${uiSrefActive({ activeClasses: ['active'] })}
+          >Home</a
+        >
+        <a ${uiSref('users')} ${uiSrefActive({ activeClasses: ['active'] })}
+          >Users</a
+        >
+      </nav>
+      <ui-view></ui-view>
+    </ui-router>
+  `,
+  document.getElementById('root')!,
+);
 ```
 
 ## Entry Points
@@ -59,7 +93,7 @@ into registration explicitly.
 
 Every entry point above publishes twice: `dist/development/*.js` alongside `dist/*.js`, picked by the `development` export condition, which bundlers resolve automatically. Nothing to configure.
 
-The development build carries three console warnings — `uiSref` writing an inert `href`, `uiSrefActive` taking over an `aria-current` it did not set, and any binding finding no `<ui-router>` ancestor. Each is gated on lit's own development build as well, and none of them, message text included, is present in a production bundle. See the [Development & Production Builds guide](https://lit-ui-router.dev/guides/development-builds) for what each warning means and how the split is verified.
+The development build carries five console warnings — `uiSref` writing an inert `href`, `uiSrefActive` taking over an `aria-current` it did not set, any binding finding no `<ui-router>` ancestor, swapping `uiRouter` on a `<ui-router>` after its first update, and a view component class extending a different copy of `LitElement`. Each is gated on lit's own development build as well, and none of them, message text included, is present in a production bundle. See the [Development and Production Builds guide](https://lit-ui-router.dev/guides/development-builds) for what each warning means and how the split is verified.
 
 ## Component Styles
 
@@ -103,7 +137,7 @@ class UserDetail extends LitElement {
 
 ## Navigation Links
 
-`uiSref` and `uiSrefActive` bind a link from the element; `srefHref`, `srefActiveClass` and `srefAriaCurrent` bind the same link from inside the attribute it writes, so the `href` is real markup a static analyser or server renderer can read — see [Attribute-part forms](https://lit-ui-router.dev/api/#attribute-part-forms).
+`uiSref` and `uiSrefActive` bind a link from the element; `srefHref`, `srefActiveClass` and `srefAriaCurrent` bind the same link from inside the attribute it writes, so the `href` is real markup a static analyser or server renderer can read — see [Attribute-part forms](https://lit-ui-router.dev/packages/lit-ui-router#attribute-part-forms).
 
 ## Documentation
 

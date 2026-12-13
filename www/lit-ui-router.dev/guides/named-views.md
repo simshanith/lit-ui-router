@@ -1,6 +1,8 @@
 ---
 title: Named Views
-description: Fill several <ui-view> viewports from one state with views, and target a view another state created with name@state, relative ^ anchors and absolute ! paths
+description: Fill several <ui-view> viewports from one state with views, and target a view another state created with name@state, relative ^ anchors, and absolute ! paths
+type: guide
+topic: views
 ---
 
 # Named Views
@@ -15,7 +17,7 @@ that fill it declare `views` instead of `component`.
 `<ui-view>` takes its view name from the `name` attribute. A view without one
 is named `$default`.
 
-```ts
+```ts check
 import { LitElement, html } from 'lit';
 import type { LitStateDeclaration } from 'lit-ui-router';
 
@@ -61,7 +63,7 @@ const folderState = {
 A bare name targets a view in the parent state's template, just as `component`
 targets that template's `$default` view. Each view's component
 receives the `resolves` of the state that declares it, through
-[`_uiViewProps`](./routed-components).
+[`uiViewProps`](./routed-components).
 
 A state declares `views` or `component`, not both: when `views` is present,
 `component` is ignored. A named `<ui-view>` that no active state fills shows

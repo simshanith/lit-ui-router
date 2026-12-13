@@ -17,6 +17,7 @@ import {
 } from '@uirouter/core';
 import type { LocationPlugin, UIRouter } from '@uirouter/core';
 
+import type { UrlPatternCompiler } from './redirects.ts';
 import { applyUrlConfig } from './url-config.ts';
 import type { RouterUrlConfig } from './url-config.ts';
 
@@ -28,9 +29,8 @@ import type { RouterUrlConfig } from './url-config.ts';
  */
 export class ServerLocationConfig extends MemoryLocationConfig {
   /** Takes the router and `isHtml5` a location plugin passes; html5 unless told otherwise. */
-  constructor(router?: UIRouter, isHtml5?: boolean) {
+  constructor(_router?: UIRouter, isHtml5?: boolean) {
     super();
-    void router;
     this.html5Mode = () => isHtml5 ?? true;
   }
 }
@@ -107,17 +107,19 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
   baseHref?: string;
   /**
    * The url options the router compiles its urls with, applied through
-   * {@link url-config!applyUrlConfig | `applyUrlConfig`} before anything else,
-   * so a mount's `config` passes as is. Its `strict` wins over
-   * {@link ServerLocationOptions.strictMode | `strictMode`}.
+   * {@link url-config!applyUrlConfig | `applyUrlConfig`} before the location
+   * plugin and after only {@link ServerLocationOptions.urlPattern | `urlPattern`}'s
+   * plugin, so a mount's `config` passes as is.
    */
   urlConfig?: RouterUrlConfig;
   /**
-   * Whether a trailing slash has to match exactly; most static hosts want `false`.
-   *
-   * @deprecated Shorthand for `urlConfig: { strict }`.
+   * The compiler for {@link url-pattern!urlPattern | urlPattern} urls:
+   * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}.
+   * Its plugin is applied before
+   * {@link ServerLocationOptions.urlConfig | `urlConfig`}, so a
+   * `trailingSlash` policy formats these urls too.
    */
-  strictMode?: boolean;
+  urlPattern?: Pick<UrlPatternCompiler, 'plugin'>;
 }
 
 /**
@@ -138,14 +140,18 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  *
  * @typeParam T - the router type, returned unchanged
  * @param router - a freshly constructed router, with no location plugin yet
- * @param options - the request's url, the mount's shape, the url shape, and the url config
+ * @param options - the request's url, the mount's shape, the url shape, the url config, and the urlPattern compiler
  * @returns `router`, for chaining
- * @throws if `urlConfig` or `strictMode` is given and a state with a url, or a `when()` url rule, is already registered; the router is left unchanged
+ * @throws if `urlConfig` is given and a state with a url, or a `when()` url rule, is already registered; the router is left unchanged
+ * @throws if `urlPattern` carries no plugin, as {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`} doesn't; the router is left unchanged
  *
  * @example
  * ```ts
- * import { servicesPlugin, UIRouter } from '@uirouter/core';
+ * import { servicesPlugin, UIRouter, type StateDeclaration } from '@uirouter/core';
  * import { installServerLocation } from 'ui-router-server/location';
+ *
+ * declare const request: Request;
+ * declare const states: StateDeclaration[];
  *
  * const { pathname, search } = new URL(request.url);
  * const router = new UIRouter();
@@ -154,12 +160,36 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  *   url: pathname + search,
  *   urlConfig: { strict: false },
  * });
- * states.forEach((state) => router.stateRegistry.register(state));
+ * // core stamps each registered declaration with $$state, so register a copy per router
+ * states.forEach((state) => router.stateRegistry.register({ ...state }));
  * const settled = new Promise<void>((resolve) => {
  *   router.transitionService.onSuccess({}, () => resolve());
  * });
  * router.urlService.sync();
  * await settled;
+ * ```
+ *
+ * @example
+ * States with {@link url-pattern!urlPattern | urlPattern} urls take the
+ * compiler a mount takes:
+ * ```ts
+ * import { servicesPlugin, UIRouter } from '@uirouter/core';
+ * import { installServerLocation } from 'ui-router-server/location';
+ * import { urlPattern } from 'ui-router-server/url-pattern';
+ * import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+ *
+ * const router = new UIRouter();
+ * router.plugin(servicesPlugin);
+ * installServerLocation(router, {
+ *   url: '/releases/lit-ui-router',
+ *   urlConfig: { strict: false, trailingSlash: { pages: 'always' } },
+ *   urlPattern: urlPatternCompiler,
+ * });
+ * router.stateRegistry.register({
+ *   name: 'release',
+ *   url: urlPattern('/releases/:pkg'),
+ * });
+ * router.stateService.href('release', { pkg: 'lit-ui-router' }); // '/releases/lit-ui-router/'
  * ```
  */
 export const installServerLocation: <T extends UIRouter>(
@@ -169,15 +199,19 @@ export const installServerLocation: <T extends UIRouter>(
   router: T,
   options: ServerLocationOptions = {},
 ): T => {
-  // eslint-disable-next-line typescript/no-deprecated -- the option still honors its shorthand
-  const { strictMode, urlConfig } = options;
+  // A JS caller can hand over urlPatternMatcherCompiler, whose type has no plugin.
+  if (options.urlPattern && !('plugin' in options.urlPattern))
+    throw new Error(
+      'installServerLocation: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin',
+    );
 
-  // First, so the ordering guard throws before the plugin or url changes.
-  if (urlConfig || strictMode !== undefined)
-    applyUrlConfig(router, {
-      ...urlConfig,
-      strict: urlConfig?.strict ?? strictMode,
-    });
+  // With no config, applyUrlConfig only runs its ordering guard: first, so a throw leaves the router unchanged.
+  if (options.urlConfig) applyUrlConfig(router);
+
+  // Before the url config, whose url decorator then wraps the plugin's matchers too.
+  if (options.urlPattern) router.plugin(options.urlPattern.plugin);
+
+  if (options.urlConfig) applyUrlConfig(router, options.urlConfig);
 
   router.plugin(serverLocationPlugin, { html5Mode: options.html5Mode });
 

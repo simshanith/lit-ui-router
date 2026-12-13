@@ -1,5 +1,5 @@
 // The house events `<ui-router>` and `<ui-view>` seek each other with.
-import type { ViewContext } from '@uirouter/core';
+import type { UIRouter, ViewContext } from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
 
@@ -11,6 +11,19 @@ export const uiRouterContextEventName = 'ui-router-context';
 
 /** @internal */
 export const uiViewContextEventName = 'ui-view-context';
+
+/**
+ * Event name dispatched when a uiSref target state changes.
+ * @internal
+ */
+export const UI_SREF_TARGET_EVENT = 'uiSrefTarget';
+
+/**
+ * Event name dispatched when a link's part leaves the DOM, so an enclosing
+ * container drops its target at once instead of on the next transition.
+ * @internal
+ */
+export const UI_SREF_TARGET_REMOVED_EVENT = 'uiSrefTargetRemoved';
 
 interface UiRouterContextEventDetail {
   uiRouter?: UIRouterLit;
@@ -30,6 +43,8 @@ export type UiRouterContextEvent = CustomEvent<UiRouterContextEventDetail>;
 export interface ParentView {
   readonly fqn: string | undefined;
   readonly viewContext: ViewContext | undefined;
+  /** The router the view renders for; its `viewContext` is a base for that router's names only. */
+  readonly uiRouter?: UIRouter;
 }
 
 interface UiViewContextEventDetail {

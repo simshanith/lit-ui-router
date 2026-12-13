@@ -42,8 +42,23 @@ jobs:
         uses: jdx/mise-action@v5
         with:
           auto_update: true
+      - name: Restore examples npm cache
+        # setup's examples postinstall runs `npm ci` per example; a cold ~/.npm refetches every published package.
+        id: npm-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.npm
+          key: npm-examples-${{ runner.os }}-${{ hashFiles('examples/*/package-lock.json') }}
+          restore-keys: npm-examples-${{ runner.os }}-
       - name: Install dependencies
         run: mise run setup
+      - name: Save examples npm cache
+        # Main only: PR-scoped entries would crowd the repo's cache quota.
+        if: github.ref == 'refs/heads/main' && steps.npm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm-cache.outputs.cache-primary-key }}
       - name: Bench
         # The builds it needs come from the remote cache. Same continue-on-error
         # hand-off to the summary step as build-test-run.yml.
@@ -59,7 +74,7 @@ jobs:
       - name: Bench summary
         # After a crash too: it reports whichever result file was written.
         if: ${{ !cancelled() }}
-        run: mise run //tools/build_and_test:bench_summary
+        run: mise run //tools/turbo-summary:bench_summary
       - name: Upload turbo run summaries
         # Same fail-open uploads as build-test-run.yml; the report links both.
         id: run_summaries
@@ -90,15 +105,107 @@ jobs:
             www/lit-ui-router.dev/.turbo/turbo-*.log
             www/release-diffs.lit-ui-router.dev/.turbo/turbo-*.log
             www/release-ledger.lit-ui-router.dev/.turbo/turbo-*.log
+            www/v1.versions.lit-ui-router.dev/.turbo/turbo-*.log
           include-hidden-files: true
           retention-days: 5
           if-no-files-found: warn
       - name: Turbo run summary
         # Goes red after a crashed bench, so a red job opens on the report.
         if: ${{ !cancelled() }}
-        run: mise run //tools/build_and_test:turbo_summary
+        run: mise run //tools/turbo-summary:turbo_summary
         env:
           BUILD_OUTCOME: ${{ steps.bench.outcome }}
+          # Presence only: the remote is off by design without a token (Dependabot, forks).
+          TURBO_SUMMARY_TOKEN_SET: ${{ secrets.TURBO_TOKEN != '' }}
+          TURBO_SUMMARY_ARTIFACT_URL: ${{ steps.run_summaries.outputs.artifact-url }}
+          TURBO_LOGS_ARTIFACT_URL: ${{ steps.task_logs.outputs.artifact-url }}
+
+  npm-diff:
+    # The release-diffs worker's npm diff against `npm diff` (`test:npm-diff`),
+    # byte for byte, both reading the npm registry.
+    name: acceptance (npm-diff)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: 'Checkout code'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup mise
+        uses: jdx/mise-action@v5
+        with:
+          auto_update: true
+      - name: Restore examples npm cache
+        # setup's examples postinstall runs `npm ci` per example; a cold ~/.npm refetches every published package.
+        id: npm-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.npm
+          key: npm-examples-${{ runner.os }}-${{ hashFiles('examples/*/package-lock.json') }}
+          restore-keys: npm-examples-${{ runner.os }}-
+      - name: Install dependencies
+        run: mise run setup
+      - name: Save examples npm cache
+        # Main only: PR-scoped entries would crowd the repo's cache quota.
+        if: github.ref == 'refs/heads/main' && steps.npm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm-cache.outputs.cache-primary-key }}
+      - name: Parity
+        # Same continue-on-error hand-off to the summary step as build-test-run.yml.
+        id: parity
+        continue-on-error: true
+        run: mise run npm_diff_parity
+        env:
+          TURBO_OUTPUT_LOGS: errors-only
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }}
+          TURBO_API: ${{ secrets.TURBO_API }}
+          TURBO_TEAM: ${{ vars.TURBO_TEAM }}
+      - name: Upload turbo run summaries
+        # Same fail-open uploads as build-test-run.yml; the report links both.
+        id: run_summaries
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: turbo-run-summaries-npm-diff
+          path: .turbo/runs/
+          retention-days: 30
+          if-no-files-found: warn
+      - name: Upload turbo task logs
+        # The suite is uncached, so this is the only record of a green run.
+        id: task_logs
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: turbo-task-logs-npm-diff
+          path: |
+            .turbo/turbo-*.log
+            .turbo/logs/*.json
+            apps/*/.turbo/turbo-*.log
+            examples/.turbo/turbo-*.log
+            packages/*/.turbo/turbo-*.log
+            packages/shared/*/.turbo/turbo-*.log
+            tools/*/.turbo/turbo-*.log
+            www/lit-ui-router.dev/.turbo/turbo-*.log
+            www/release-diffs.lit-ui-router.dev/.turbo/turbo-*.log
+            www/release-ledger.lit-ui-router.dev/.turbo/turbo-*.log
+            www/v1.versions.lit-ui-router.dev/.turbo/turbo-*.log
+          include-hidden-files: true
+          retention-days: 5
+          if-no-files-found: warn
+      - name: Turbo run summary
+        # Goes red after a failed suite, so a red job opens on the report.
+        if: ${{ !cancelled() }}
+        run: mise run //tools/turbo-summary:turbo_summary
+        env:
+          BUILD_OUTCOME: ${{ steps.parity.outcome }}
           # Presence only: the remote is off by design without a token (Dependabot, forks).
           TURBO_SUMMARY_TOKEN_SET: ${{ secrets.TURBO_TOKEN != '' }}
           TURBO_SUMMARY_ARTIFACT_URL: ${{ steps.run_summaries.outputs.artifact-url }}
@@ -122,8 +229,23 @@ jobs:
         uses: jdx/mise-action@v5
         with:
           auto_update: true
+      - name: Restore examples npm cache
+        # setup's examples postinstall runs `npm ci` per example; a cold ~/.npm refetches every published package.
+        id: npm-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.npm
+          key: npm-examples-${{ runner.os }}-${{ hashFiles('examples/*/package-lock.json') }}
+          restore-keys: npm-examples-${{ runner.os }}-
       - name: Install dependencies
         run: mise run setup
+      - name: Save examples npm cache
+        # Main only: PR-scoped entries would crowd the repo's cache quota.
+        if: github.ref == 'refs/heads/main' && steps.npm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.npm
+          key: ${{ steps.npm-cache.outputs.cache-primary-key }}
       - name: Resolve Playwright version
         id: playwright-version
         run: mise run //tools/build_and_test:playwright_version
@@ -139,7 +261,7 @@ jobs:
         run: mise run //tools/build_and_test:playwright
       - name: Mark summary session
         # Bounds the report below to this job's runs: the docs build and the suite.
-        run: mise run //tools/build_and_test:mark_session
+        run: mise run //tools/turbo-summary:mark_session
       - name: Axe
         # Same continue-on-error hand-off to the summary step as build-test-run.yml.
         id: axe
@@ -184,6 +306,7 @@ jobs:
             www/lit-ui-router.dev/.turbo/turbo-*.log
             www/release-diffs.lit-ui-router.dev/.turbo/turbo-*.log
             www/release-ledger.lit-ui-router.dev/.turbo/turbo-*.log
+            www/v1.versions.lit-ui-router.dev/.turbo/turbo-*.log
           include-hidden-files: true
           retention-days: 5
           if-no-files-found: warn
@@ -201,7 +324,7 @@ jobs:
       - name: Turbo run summary
         # Goes red after a failed suite, so a red job opens on the report.
         if: ${{ !cancelled() }}
-        run: mise run //tools/build_and_test:turbo_summary
+        run: mise run //tools/turbo-summary:turbo_summary
         env:
           BUILD_OUTCOME: ${{ steps.axe.outcome }}
           # Presence only: the remote is off by design without a token (Dependabot, forks).
@@ -219,3 +342,56 @@ jobs:
           path: ~/.config/.wrangler/logs/
           retention-days: 5
           if-no-files-found: warn
+
+  links:
+    # lychee over the external URLs in READMEs, manifests and the docs pages'
+    # Markdown (`mise run check_links`, lychee.toml), reported as the job summary.
+    # Other servers decide the verdict, so a red run can be a timeout. Runs on
+    # every commit like its siblings; the day-long cache keeps a rerun to seconds.
+    name: acceptance (links)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: 'Checkout code'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup mise
+        uses: jdx/mise-action@v5
+        with:
+          auto_update: true
+      - name: Restore lychee cache
+        # Results from the last day skip the request; a fresh key saves each run's.
+        uses: actions/cache/restore@v6
+        with:
+          path: .lycheecache
+          key: lychee-${{ github.run_id }}
+          restore-keys: lychee-
+      - name: Links
+        id: links
+        continue-on-error: true
+        run: mise run check_links --output "$RUNNER_TEMP/links.md"
+        env:
+          # github.com URLs go through the API, which rate-limits anonymous calls.
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Links summary
+        # Goes red after a broken link, so a red job opens on the report; a run
+        # that died before lychee wrote one has none to show.
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "$RUNNER_TEMP/links.md" ]; then
+            tee -a "$GITHUB_STEP_SUMMARY" < "$RUNNER_TEMP/links.md"
+          fi
+          test "$LINKS_OUTCOME" = success
+        env:
+          LINKS_OUTCOME: ${{ steps.links.outcome }}
+      - name: Save lychee cache
+        # A separate save: the combined action saves only from a green job.
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v6
+        with:
+          path: .lycheecache
+          key: lychee-${{ github.run_id }}

@@ -45,7 +45,7 @@ The `publish` environment uses **OIDC Trusted Publishing** instead of NPM tokens
 
 ### Repository Variables (Turbo Remote Cache)
 
-The following [repository variables](https://docs.github.com/en/actions/reference/variables) enable turborepo remote caching via Cloudflare R2:
+The following [repository variables](https://docs.github.com/en/actions/reference/workflows-and-actions/variables) enable turborepo remote caching via Cloudflare R2:
 
 | Variable     | Purpose                                      |
 | ------------ | -------------------------------------------- |
@@ -72,7 +72,7 @@ Runs the CI pipeline including:
 
 - Build verification
 - Unit tests with Vitest
-- E2E tests with Playwright and Cypress
+- E2E tests with Playwright
 - Lint, typecheck, format, and bundle checks
 - Coverage reporting to Codecov
 - PR coverage comments (on PRs)
@@ -101,7 +101,7 @@ neither event can instantiate the other's jobs:
 | `build-test-branch.yml` | pushes to any other branch   | `build_and_test (signal gate)`, `build_and_test (branch) / run`, `/ plan`, `/ e2e (<suites>)` per group, `/ e2e result` |
 | `build-test-run.yml`    | `workflow_call` only         | the jobs both callers share: `run`, `plan`, `e2e (<suites>)`, `e2e result`                                              |
 
-`run` is the turbo graph. `plan` groups the default Cypress suites
+`run` is the turbo graph. `plan` groups the default e2e suites
 `suitesPerJob` at a time, and each `e2e (<suites>)` job runs one group on its own
 runner. PRs and `main` use one suite per job; the branch lane uses three, or the
 `E2E_SUITES_PER_JOB_BRANCH` repo variable. `e2e result` fails unless every suite succeeded, so the rulesets
@@ -126,7 +126,8 @@ Creates a release PR by:
 
 1. Calculating the new version based on increment type
 2. Creating a release branch (`release/lit-ui-router/vX.Y.Z`)
-3. Committing version changes
+3. Committing version changes and, for a stable version, the version's
+   section in the package's `CHANGELOG.md` (see [Release notes](#release-notes))
 4. Opening a PR against `main`
 
 **Inputs:**
@@ -135,6 +136,15 @@ Creates a release PR by:
 - `other` - Custom version string (when using `other`)
 - `prBase` - Target branch (default: `main`)
 - `branchPrefix` - Branch prefix (default: `release/lit-ui-router/v`)
+- `autoMerge` - Enable squash auto-merge on the release PR (default: off)
+
+With `autoMerge`, the workflow enables GitHub auto-merge on the PR it opens,
+using the PAT so the merge still triggers tagging and publishing. The PR then
+merges itself once the `main` ruleset's required checks pass; the ruleset
+requires no approving review, so nothing else holds it. A `dryRun` only
+reports that it would enable auto-merge. If GitHub refuses to enable it, for
+example because the PR is already mergeable, the run fails with the PR left
+open and unmerged; merge it by hand or enable auto-merge on the PR.
 
 ### 3. Tag & Push (`publish-gh.yml`)
 
@@ -162,8 +172,14 @@ The final release stage:
 2. Creates a tarball
 3. Generates build provenance attestation
 4. Publishes to NPM using OIDC trusted publishing
-5. Creates a draft GitHub Release with the tarball
+5. Creates a draft GitHub Release with the tarball, its body read from the
+   version's `CHANGELOG.md` section
 6. Marks the GitHub Release as final
+
+Before anything publishes, a stable version must have its `CHANGELOG.md`
+section and pass the [Notes-Through check](#notes-through-check); either
+failure stops the run. A dry run reports a failed Notes-Through check as a
+warning.
 
 After the publish, the job's last step runs
 `mise run ledger_claim` ([`.config/mise/tasks/ledger_claim`](../.config/mise/tasks/ledger_claim)),
@@ -175,14 +191,16 @@ job summary, and posts nothing.
 The step is `continue-on-error`: a failed claim leaves a warning annotation and
 a job summary line, and the ledger's tag sweep records the release later.
 
-The repository has GitHub immutable releases enabled: a published release, its
+The repository has GitHub immutable releases enabled: a published release's
 assets and the tag it points at can never be edited or deleted, and npm
-versions are equally permanent. A bad release body or a missing asset ships
-for good, and test or canary publishes stay as evidence rather than cleanup.
+versions are equally permanent. A missing asset ships for good, and test or
+canary publishes stay as evidence rather than cleanup. A stable release's
+title and notes stay editable; its notes are corrected through its
+`CHANGELOG.md` section ([Correcting published notes](#correcting-published-notes)).
 
 ### 5. Release signals (`release-signals.yml`)
 
-**Triggers:** Pushes to `main`; dispatched by Publish to NPM after a publish; manual dispatch
+**Triggers:** Pushes to `main`; dispatched by Publish to NPM after a publish; a daily schedule; manual dispatch
 
 [Actions ▸ Release signals ▸ **Run workflow**](https://github.com/simshanith/lit-ui-router/actions/workflows/release-signals.yml)
 
@@ -201,6 +219,40 @@ effect, `publishedPeerSignals` and `peerFloorSignals` for signals, and
 These run in the `release signals (npm)` job. A separate `release signals (cloudflare)`
 job posts the `workers-builds (triggers)` and `pages-deploy (altitude-atlas)` check runs
 ([`www/DEPLOY.md`](../www/DEPLOY.md)), so a failure in one job never skips the other.
+
+On the post-publish dispatch, Publish to NPM passes the new release as the
+`release` input. npm's dist-tags lag a publish by minutes, and its tarball
+downloads can lag the dist-tags, so `published-diff` first waits until a
+dist-tag points at that version and at the workspace version of every other
+package already on npm, and until a `HEAD` on each listed version's tarball
+responds. It re-reads with the release ledger's policy, exponential and
+jittered with a capped delay: reads come at most 30 seconds apart, for about
+five minutes, unless npm rate-limits a read and names a longer wait. Each
+post-publish run thus covers the whole batch of releases, and a bump whose
+publish is still running or failed holds that run for the whole wait. Once
+the wait runs out, the run fails naming each version npm lists but still
+doesn't serve; otherwise it warns with each version npm still doesn't list
+and compares against what npm lists. A push to `main` cancels a waiting run, and the push's own run does not
+wait, so its verdict can be stale until the next run.
+
+The cloudflare job also posts the `release-ledger` check run. It reads the
+release ledger's `GET /ledger` with its OIDC id-token
+([`www/release-ledger.lit-ui-router.dev`](../www/release-ledger.lit-ui-router.dev/README.md))
+and compares every version against GitHub's tags and releases and npm. It only
+reports: `action_required` when a source disagrees with the ledger or a step lags
+past an hour, `neutral` when a source can't be read. A deprecation is a note in
+the summary. On the post-publish dispatch, Publish to NPM passes the new release
+as the `release` input, and the check also compares its `.tgz` asset with npm's
+tarball.
+
+The cloudflare job's last step posts the `changelog` check run, from the same
+ledger read: each published package's `CHANGELOG.md` against the GitHub release
+bodies the ledger stores for its stable releases, trailing whitespace aside.
+It is `action_required` when a stored body has no section, a section's body
+differs from its stored body, or a section has no published release, and
+`neutral` when the ledger can't be read. A package's newest section, when its
+version is above every release with a stored body, is a note instead: its
+release PR has merged and the publish has not recorded the GitHub release yet.
 
 `eslint-plugin-lit-ui-router` has no check run: its floor is a published eslint,
 so `test:peer-floor` runs its rule suite on the `eslint-floor` alias in every PR.
@@ -252,6 +304,15 @@ one job and reports one check run on the commit, named `acceptance (<suite>)`:
 - `acceptance (bench)`: ui-router-server's tinybench timings on a short budget
   (`mise run bench_pulse`), reported as the job summary. It has no thresholds,
   so it goes red only when a bench crashes.
+- `acceptance (links)`: lychee over the external URLs in the root and `docs/`
+  Markdown, package READMEs and manifests, and the docs site's Markdown pages
+  (`mise run check_links`, [`lychee.toml`](../lychee.toml)), with the broken ones
+  listed per file in the job summary. `lit-ui-router.dev` URLs are left to the
+  build's offline check. Results are cached for a day, so most runs make few
+  requests; a red run can be another server's timeout or rate limit.
+- `acceptance (npm-diff)`: the patch the release-diffs worker stores against
+  `npm diff`, byte for byte but for a final blank context line npm trims, for a few published version pairs (`mise run npm_diff_parity`).
+  Both read the npm registry.
 
 A red check is a real failure on that commit, unlike a release signal, but it
 gates nothing: Tag & push needs only `build_and_test`. The README badges read
@@ -262,19 +323,25 @@ these check runs.
 ### Standard Release
 
 1. **Start the version bump:**
-   - Preview the release notes first: `pnpm --silent changelog` in the
-     package directory runs the real release-it config, so its output is what
-     ships (see [Release Configuration](#release-configuration)); dispatching
-     with `dryRun` shows the same
+   - Preview the release notes first: in the package directory, on a clean
+     working tree, `pnpm --silent changelog` runs the real release-it config,
+     peer statement included (see [Release notes](#release-notes)). Add the
+     version you mean to release to get the whole body, docs-site links
+     included:
+     `pnpm --silent changelog --plugins.@release-it/conventional-changelog.context.releaseVersion=<version>`
    - Go to Actions → "Bump version"
    - Click "Run workflow"
    - Select increment type (`patch`, `minor`, or `major`)
+   - Tick `autoMerge` to have the release PR merge itself once its
+     required checks pass; step 3 then needs no action
    - Run the workflow
 
 2. **Review the release PR:**
-   - Wait for CI to pass
+   - Wait for CI to pass, including the
+     [Notes-Through check](#notes-through-check)
    - Review version changes in `package.json`
-   - Check changelog updates
+   - Read the new section of the package's `CHANGELOG.md`; to change the
+     notes, edit that section on the release branch
 
 3. **Merge the release PR:**
    - Merge with squash commit
@@ -290,6 +357,12 @@ these check runs.
    - Check Actions for publish-npm workflow
    - Verify on [npmjs.com/package/lit-ui-router](https://www.npmjs.com/package/lit-ui-router)
    - Check GitHub Releases page
+
+5. **Refresh the frozen 1.x docs, once per release round:**
+   - When the last package of the round has published, rebuild and redeploy
+     the `/v1/` snapshot from that release's tag
+     ([DEPLOY: Frozen 1.x docs](../www/DEPLOY.md#frozen-1x-docs-at-v1)).
+     Nothing automates or checks this step
 
 ### Prerelease / Custom Version
 
@@ -459,6 +532,12 @@ branch verifies a tip that will never ship, so it is not part of the
 procedure. Merging such PRs ahead of an already-owed release makes that
 release their end-to-end check.
 
+A PR that changes where the bump writes release notes or where the publish
+reads them must not merge while a release PR is open: that release PR was
+bumped by the old drivers, so its notes are not where the new publish reads
+them. Merge or close open release PRs first, or re-run their bump after the
+change lands.
+
 ## Milestones
 
 A milestone gates one package's release train and is named for it:
@@ -513,6 +592,15 @@ which refuses a manifest that disagrees with its lock.
 - Verify OIDC trusted publishing is configured on npmjs.com
 - Check that the `publish` environment exists
 - Ensure tag format matches `lit-ui-router@*`
+- `has no <version> section`: the tagged commit's `CHANGELOG.md` lacks the
+  version. The bump writes it; the publish never regenerates it.
+- A failed [Notes-Through check](#notes-through-check): a commit the notes
+  would list reached `main` after the notes were rendered and before the
+  release commit, and the release PR's check last ran before it landed. The
+  version is tagged and unpublished; the maintainer decides how to recover.
+  `no <version> section with a notes-through marker`: the marker line under
+  the version's heading was removed or edited. Restore it from the release
+  commit.
 
 ### Fork PRs not running CI
 
@@ -525,7 +613,7 @@ This is intentional. Fork PRs don't have access to repository secrets for securi
 ## Release Configuration
 
 Release behavior is configured once, in `@tools/release-config`
-(`tools/release-config/src/release-it.js`):
+(`tools/release-config/src/release-it.ts`):
 
 ```js
 export default {
@@ -551,13 +639,146 @@ The config defaults most options to `false` so workflows can enable them explici
 A package's range is the commits that touched its directory, plus commits to
 `pnpm-workspace.yaml` that changed a catalog entry its `dependencies`,
 `peerDependencies` or `optionalDependencies` resolve through `catalog:`
-(`tools/release-config/src/catalog-commits.js`).
+(`tools/release-config/src/catalog-commits.ts`).
 
 The changelog lists its commit types explicitly, with the `conventionalcommits`
-preset's section names. A package range made only of unlisted types renders
-empty, and release-it silently falls back to a flat repo-wide git log; a range
-mixing listed and unlisted types silently omits the unlisted commits. Preview
-with `pnpm --silent changelog` before a bump.
+preset's section names. A package range made only of unlisted types opens
+with the no-commits line described under [Release notes](#release-notes); a
+range mixing listed and unlisted types silently omits the unlisted commits.
+Preview with `pnpm --silent changelog` before a bump.
 
-It is plain JS rather than JSON because `conventional-changelog-writer` 9 takes
+It is code rather than JSON because `conventional-changelog-writer` 9 takes
 template partials as functions.
+
+### Release notes
+
+A stable release's notes live in its package's `CHANGELOG.md`, one
+`## <version> (<YYYY-MM-DD>)` section per release
+([file contract](../tools/changelog/README.md#file-contract)). The bump
+renders them and writes the section, dated the bump day in UTC, from
+release-it's `after:bump` hook, so it lands in the release commit (`bumpArgs`
+in `tools/release/src/steps/release-it.core.ts`). The section opens with a
+`<!-- notes-through: <sha> -->` marker naming the commit the release branch
+was cut from, where the notes were rendered; the release commit and PR body
+name the section. The marker rides in the file rather than the commit message
+because a squash merge from some clients drops the commit body. The publish
+passes `--github.releaseNotes` a command that prints the section without its
+marker (`tools/changelog/src/extract.ts`), so the GitHub release body is the
+section as merged. To change the notes, edit the section on the release branch
+before merging, leaving the marker line in place.
+
+#### Correcting published notes
+
+A published stable release's notes are corrected file first, never on GitHub:
+
+1. Open a PR that edits the release's section in `packages/<pkg>/CHANGELOG.md`.
+   Once it merges, the `changelog` check run on `main`
+   ([Release signals](#5-release-signals-release-signalsyml)) reports the
+   section as differing from the published notes.
+2. A maintainer runs Actions ▸ Release notes re-sync ▸ **Run workflow**
+   ([`release-notes-resync.yml`](../.github/workflows/release-notes-resync.yml))
+   with the package and version, as a dry run
+   first. Its job summary lists each release whose GitHub body differs from
+   its section, with a unified diff; unticking `dry_run` makes the edits,
+   from `main` only.
+
+The re-sync (`mise run //tools/release:notes_resync`,
+`tools/release/src/steps/release-notes-resync.ts`) writes only with
+`gh release edit <tag> --notes-file`, and only for an existing, non-draft,
+stable release whose section exists. It passes `--latest` as the release
+stands, since the update API's `make_latest` defaults to true, checks the
+Latest marker after each edit, and stops after putting it back if it moved.
+It sends no title, draft, prerelease or asset change.
+
+Until the ledger's next daily tag sweep re-reads the edited releases, the
+`release-ledger` check reports their notes as edited on GitHub and the
+`changelog` check still compares against the old bodies; both clear once the
+ledger records the new body. A manual claim through the ledger's `enqueue`
+script ([`www/release-ledger.lit-ui-router.dev`](../www/release-ledger.lit-ui-router.dev/README.md#backfill--manual-claims))
+records it sooner.
+
+A prerelease has no section: its release commit carries the notes, and its
+GitHub release body is the notes the publish renders from the same pinned
+range.
+
+The writer's `finalizeContext` and `footerPartial`
+(`tools/release-config/src/notes.ts`) shape the notes:
+
+- A `BREAKING CHANGE:` note ends at the first `* type(scope): …` line, so a
+  squash body's sub-commit list stays out of the breaking block.
+- A revert and the commit it reverts leave the main sections when both fall in
+  the range. A revert names its target with a `Reverts: #N` trailer
+  ([commit conventions](CONTRIBUTING.md#commit-conventions)), GitHub's
+  `Reverts owner/repo#N` line, or git's `This reverts commit <sha>.`
+  (`reverts.ts`). A revert of a revert restores the original.
+- A commit whose scope names another workspace member (`scopes.ts`; short
+  scopes such as `ssr` map through `SCOPE_ALIASES`) stays in the main sections
+  only when it changed what this package ships: `src/` or `bin/` outside
+  specs, a packed manifest field, or a catalog entry the package's shipped
+  fields consume. Its breaking notes are dropped either way, since they
+  describe the other package. Unscoped commits and scopes naming no member
+  (`deps`) behave like the package's own.
+- Commits that left the main sections close the notes in a collapsed
+  `Also touched this package (N)` list, each revert pair annotated. When
+  nothing else remains, the body opens with `No changes to this package's
+  published code.`
+- A range with no commits to list (none left after the path and type
+  filters, as when only built output drifted, or only types the notes leave
+  out) opens with `No commits to list for this package in this release.` The notes never
+  render empty, since release-it would fall back to an unfiltered repo-wide
+  `git log`. The generator can't tell why the release is owed, and a hidden
+  type such as a `chore(deps)` bump can still change what ships, so name the
+  cause on the release branch from the published diff.
+- Peer changes come from the manifests (`peer-changes.ts`): the previous
+  release tag's manifest and the manifest about to publish, each with its
+  `catalog:` specs resolved through that revision's catalogs. A narrowed
+  range, a new required peer, or an optional peer made required goes under
+  `⚠ BREAKING CHANGES`; widened, removed, newly optional and non-semver
+  changes go under `Peer Dependencies`. A statement a kept breaking note
+  already makes (it names the peer and the new range) is left out.
+- An `@name` (a JSDoc tag, npm scope or decorator) renders as code, never as a
+  user link or a GitHub mention; only `#<digits>` references are linked. A `<`
+  in commit text is escaped, so a placeholder such as `<name>` is not dropped
+  as an HTML tag.
+- The body ends with links to the release's page on lit-ui-router.dev and,
+  after a package's first release in the lane, to the diff from the previous
+  version (`/releases/<pkg>/<version>/`, `/releases/<pkg>/diff/<from>...<to>/`).
+
+The drivers pass `context.releaseVersion` and `context.previousVersion` (the
+previous tag in the lane, empty on a first release) through the
+`changelogArgs` and `publishArgs` argv in `@tools/release`. Without
+`previousVersion`, the notes compare against the package's latest stable tag,
+as the drivers do for a stable release; a prerelease preview passes
+`--plugins.@release-it/conventional-changelog.context.previousVersion=<version>`
+too. Without `releaseVersion`, the links are left out.
+
+#### Notes-Through check
+
+A commit that lands on `main` after the bump rendered the notes and before
+the release PR merges would ship in the tarball without appearing in any
+notes. `tools/release/src/checks/check-notes-through.ts` reads the sha from
+the version's section marker at the commit being checked and fails when
+`<sha>..<tip>` holds a commit the notes would list: one in the
+notes' path (`gitRawCommitsOpts.path`), of a listed type, breaking, a git
+revert or carrying a `release-as:` line, and not skipped as an unconsumed
+catalog change. Scopes are not consulted, since the notes list a foreign-scope
+commit too, in `Also touched this package`. A test, chore or CI commit that is
+none of those never trips it, and since `CHANGELOG.md` is outside the notes'
+path, hand edits to the section never do either. The commit that wrote the
+marker line, found by `git log -S`, is left out of the range, so a release
+commit with a listed header (a squash title, say) does not trip it. It runs
+twice:
+
+- On release PRs (the `release` label), as the last step of
+  `build_and_test / run`, against the base branch's tip
+  (`mise run //tools/release:check_notes_through`).
+- In the publish driver, against the tagged commit, before anything is
+  published.
+
+A section bumped before the marker existed has none; the check then falls
+back to the newest commit that changed `CHANGELOG.md` and carries a
+`Notes-Through: <sha>` trailer, the form those bumps wrote into the release
+commit. A stable section with neither fails it. On a release PR, the
+remedy is to close the PR, delete its branch and run the bump again, which
+renders the notes through the new tip; carry over any hand edits to the
+section.

@@ -1,5 +1,5 @@
 // The docs theme's colour roles: what each colour is for and which grounds it may sit on.
-// test/color-roles.test.ts resolves every pair from custom.css and VitePress's vars.css.
+// test/color-roles.test.ts resolves every pair from tokens.css, custom.css and VitePress's vars.css.
 
 /** A ground a role may sit on; `over` composites a translucent ground onto another. */
 export interface Ground {
@@ -17,6 +17,11 @@ export const GROUNDS = {
   },
   'ground-shade': {
     property: '--site-color-ground-shade',
+    over: 'surface-soft',
+  },
+  'identity-ink': { property: '--site-color-identity-ink' },
+  'diagram-wash': {
+    property: '--site-color-diagram-wash',
     over: 'surface-soft',
   },
   code: { property: '--vp-code-bg', over: 'surface' },
@@ -58,14 +63,20 @@ export const ROLES = [
   {
     property: '--site-color-text',
     kind: 'text',
-    use: 'body text, control labels, inline code',
-    on: [...PAGE_GROUNDS, 'code', 'callout-tip', 'callout-warning'],
+    use: "body text, control labels, inline code, the home diagram's hovered chips",
+    on: [
+      ...PAGE_GROUNDS,
+      'code',
+      'callout-tip',
+      'callout-warning',
+      'diagram-wash',
+    ],
   },
   {
     property: '--site-color-text-muted',
     kind: 'text',
-    use: 'secondary text: captions, blurbs, idle tabs, notes',
-    on: [...PAGE_GROUNDS, 'ground-shade'],
+    use: "secondary text: captions, blurbs, idle tabs, notes, the home diagram's idle chips",
+    on: [...PAGE_GROUNDS, 'ground-shade', 'diagram-wash'],
   },
   {
     property: '--site-color-text-inactive',
@@ -77,8 +88,8 @@ export const ROLES = [
   {
     property: '--site-color-interaction',
     kind: 'text',
-    use: 'links, focus rings, hover and active borders',
-    on: PAGE_GROUNDS,
+    use: "links, focus rings, hover and active borders, the focus ring on the home diagram's chips",
+    on: [...PAGE_GROUNDS, 'diagram-wash'],
   },
   {
     property: '--site-color-interaction-hover',
@@ -99,8 +110,14 @@ export const ROLES = [
   {
     property: '--site-color-identity-ink',
     kind: 'text',
-    use: "the brand scale and this stack's marks on the spectrum",
-    on: ['surface', 'surface-soft'],
+    use: "the brand scale, this stack's marks on the spectrum, the home diagram's current state, the footer mark",
+    on: ['surface', 'surface-soft', 'diagram-wash'],
+  },
+  {
+    property: '--site-color-surface',
+    kind: 'text',
+    use: "the label of the home diagram's current-value chip",
+    on: ['identity-ink'],
   },
   {
     property: '--site-color-identity-sweep-start',
@@ -113,6 +130,18 @@ export const ROLES = [
     kind: 'large-text',
     use: 'the end of the hero name gradient',
     on: ['surface'],
+  },
+  {
+    property: '--site-color-footer-mark-start',
+    kind: 'mark',
+    use: "the start of the home footer mark's gradient",
+    on: ['surface-soft'],
+  },
+  {
+    property: '--site-color-footer-mark-end',
+    kind: 'mark',
+    use: "the end of the home footer mark's gradient",
+    on: ['surface-soft'],
   },
   {
     property: '--site-color-identity-start',

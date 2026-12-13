@@ -10,6 +10,7 @@ import {
   SrefStatusControllerOptions,
 } from '../sref-status-controller.js';
 import { srefHref } from '../sref-href.js';
+import { withRouterSync } from '../context.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
 import { UIRouterLit } from '../core.js';
@@ -134,6 +135,8 @@ declare global {
 
 let slowGate = defer();
 
+let slowerGate = defer();
+
 const states: LitStateDeclaration[] = [
   { name: 'home', url: '/home' },
   {
@@ -149,6 +152,12 @@ const states: LitStateDeclaration[] = [
     resolve: [{ token: 'gate', resolveFn: () => slowGate.promise }],
   },
   {
+    name: 'slower',
+    url: '/slower',
+    resolve: [{ token: 'gate', resolveFn: () => slowerGate.promise }],
+  },
+  { name: 'refused', url: '/refused', onEnter: () => false },
+  {
     name: 'broken',
     url: '/broken',
     resolve: [{ token: 'nope', resolveFn: () => Promise.reject(new Error()) }],
@@ -161,6 +170,7 @@ describe('SrefStatusController', () => {
 
   beforeEach(() => {
     slowGate = defer();
+    slowerGate = defer();
     container = document.createElement('div');
     document.body.appendChild(container);
     router = createTestRouter(states);
@@ -289,6 +299,154 @@ describe('SrefStatusController', () => {
       expect(controller.active).toBe(true);
       expect(controller.entering).toBe(false);
       expect(controller.exiting).toBe(false);
+    });
+
+    it('ignores a superseded transition that rejects after its successor succeeded', async () => {
+      const host = await mountHost({ state: 'users' });
+      const controller = host.controller!;
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      await goTo('home');
+      expect(controller.active).toBe(false);
+
+      slowGate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(controller.active).toBe(false);
+      await waitForUpdate(host);
+      expect(anchor(host).classList.contains('active')).toBe(false);
+    });
+
+    it('keeps the successor in flight when its predecessor rejects as superseded', async () => {
+      const host = await mountHost({ state: 'users' });
+      const exiting = host.controller!;
+      const entering = new SrefStatusController(host, { state: 'slower' });
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      const successor = router.stateService.go('slower');
+      await tick(5);
+
+      slowGate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(entering.entering).toBe(true);
+      expect(exiting.exiting).toBe(true);
+      expect(exiting.active).toBe(true);
+
+      slowerGate.resolve();
+      await successor;
+      await tick(20);
+      expect(entering.entering).toBe(false);
+      expect(entering.exact).toBe(true);
+      expect(exiting.exiting).toBe(false);
+      expect(exiting.active).toBe(false);
+    });
+
+    it('settles on the router when the successor aborts while its predecessor is parked', async () => {
+      const host = await mountHost({ state: 'users' });
+      const controller = host.controller!;
+      await goTo('users');
+
+      router.stateService.defaultErrorHandler(() => {});
+      const superseded = router.stateService.go('slow');
+      await tick();
+      await router.stateService.go('refused').catch(() => {});
+      await tick(20);
+      expect(controller.active).toBe(true);
+      expect(controller.exiting).toBe(false);
+
+      slowGate.resolve();
+      await expect(superseded).rejects.toMatchObject({
+        type: RejectType.SUPERSEDED,
+      });
+      await tick(20);
+      expect(router.stateService.is('users')).toBe(true);
+      expect(controller.active).toBe(true);
+      expect(controller.exiting).toBe(false);
+    });
+
+    it('settles on the router when a transition parked before its start aborts after another succeeded', async () => {
+      const host = await mountHost({ state: 'users' });
+      const home = new SrefStatusController(host, { state: 'home' });
+      await goTo('users');
+
+      const beforeGate = defer();
+      router.transitionService.onBefore(
+        { to: 'refused' },
+        () => beforeGate.promise,
+      );
+      router.stateService.defaultErrorHandler(() => {});
+      const aborted = router.stateService.go('refused');
+      await tick();
+      await goTo('home');
+
+      beforeGate.resolve();
+      await expect(aborted).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(host.controller!.active).toBe(false);
+      expect(home.active).toBe(true);
+    });
+
+    it('reads the router while a transition parked before its start is in flight', async () => {
+      const host = await mountHost({ state: 'users' });
+      const home = new SrefStatusController(host, { state: 'home' });
+      await goTo('users');
+
+      const beforeGate = defer();
+      router.transitionService.onBefore(
+        { to: 'slower' },
+        () => beforeGate.promise,
+      );
+      const parked = router.stateService.go('slower');
+      await tick();
+      await goTo('home');
+
+      beforeGate.resolve();
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(router.globals.transition?.to().name).toBe('slower');
+      expect(host.controller!.active).toBe(false);
+      expect(home.active).toBe(true);
+
+      slowerGate.resolve();
+      await parked;
+    });
+
+    it('settles on the router when a transition issued from the last onFinish aborts', async () => {
+      const host = await mountHost({ state: 'users' });
+      const home = new SrefStatusController(host, { state: 'home' });
+      await goTo('users');
+
+      let aborted: Promise<unknown> | undefined;
+      router.transitionService.onFinish({ to: 'home' }, () => {
+        queueMicrotask(() => {
+          aborted = router.stateService.go('refused');
+        });
+      });
+      router.stateService.defaultErrorHandler(() => {});
+      await goTo('home');
+
+      await expect(aborted).rejects.toMatchObject({
+        type: RejectType.ABORTED,
+      });
+      await tick(20);
+      expect(router.stateService.is('home')).toBe(true);
+      expect(host.controller!.active).toBe(false);
+      expect(home.active).toBe(true);
     });
 
     it('follows a state registered after the host connected', async () => {
@@ -424,6 +582,17 @@ describe('SrefStatusController', () => {
     });
   });
 
+  describe('a relative name without a base', () => {
+    it('throws on connect outside any `<ui-view>`, as core does', async () => {
+      const uiRouter = await mountRouter();
+      const routed = document.createElement('test-sref-status-relative');
+
+      expect(() => uiRouter.appendChild(routed)).toThrow(
+        "No reference point given for path '.detail'",
+      );
+    });
+  });
+
   describe('container mode', () => {
     it('watches the srefHref links in the host template', async () => {
       const uiRouter = await mountRouter();
@@ -552,6 +721,19 @@ describe('SrefStatusController', () => {
       ).toBe('location');
       expect(controller.ariaCurrent('step')).toBe(nothing);
     });
+
+    it('treats null from an untyped caller as omitted', async () => {
+      const host = await mountHost({ state: 'users' });
+      const controller = host.controller!;
+
+      await goTo('users');
+      // @ts-expect-error outside the type, but untyped callers can pass it
+      expect(controller.ariaCurrent(null)).toBe('page');
+
+      await goTo('users.detail', { userId: 1 });
+      // @ts-expect-error outside the type, but untyped callers can pass it
+      expect(controller.ariaCurrent(null)).toBe(nothing);
+    });
   });
 
   describe('host updates', () => {
@@ -675,6 +857,42 @@ describe('SrefStatusController', () => {
       expect(wrapper.querySelector('test-sref-status-link')).toBe(link);
       expect(link.status.exact).toBe(true);
       expect(anchor(link).classList.contains('active')).toBe(true);
+    });
+  });
+
+  describe('outside a connection', () => {
+    it('leaves the first refresh to render after a status read before connect', async () => {
+      const host = document.createElement('test-sref-status-plain');
+
+      expect(host.status.active).toBe(false);
+      expect(host.updates).toBe(0);
+
+      (await mountRouter()).appendChild(host);
+
+      expect(host.updates).toBe(1);
+    });
+
+    it('stays inert on a connected host with no <ui-router>, even inside withRouterSync', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        router.start();
+        await goTo('users');
+        const host = document.createElement('test-sref-status-link');
+
+        withRouterSync(router, () => {
+          container.appendChild(host);
+          expect(host.status.router).toBeUndefined();
+          expect(host.status.active).toBe(false);
+        });
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        await waitForUpdate(host);
+        expect(host.status.router).toBeUndefined();
+        expect(anchor(host).classList.contains('active')).toBe(false);
+      } finally {
+        warn.mockRestore();
+      }
     });
   });
 });

@@ -102,9 +102,23 @@ const FLAG_CONFIGS: FlagConfig[] = [
     ],
   },
   {
+    key: 'enable-devtools',
+    label: 'Enable Devtools',
+    description: 'Show the ui-router-devtools panel (requires page reload)',
+    type: 'boolean',
+  },
+  {
+    key: 'enable-otel',
+    label: 'Enable OpenTelemetry',
+    description:
+      'Show OpenTelemetry spans in the devtools Timeline; they stay in the page unless an OTLP endpoint is set (needs Devtools; requires page reload)',
+    type: 'boolean',
+  },
+  {
     key: 'enable-visualizer',
     label: 'Enable Visualizer',
-    description: 'Show UI-Router state visualizer',
+    description:
+      'Show the @uirouter/visualizer state tree and transition log (requires page reload)',
     type: 'boolean',
   },
   {
@@ -116,7 +130,8 @@ const FLAG_CONFIGS: FlagConfig[] = [
   {
     key: 'enable-api-docs',
     label: 'Enable API Docs',
-    description: 'Enable Custom Elements Manifest API Docs Viewer',
+    description:
+      'Show the Custom Elements Manifest API viewer below the app (requires page reload)',
     type: 'boolean',
   },
 ];

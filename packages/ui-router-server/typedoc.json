@@ -3,11 +3,15 @@
   "entryPoints": [
     "src/index.ts",
     "src/url-matcher.ts",
+    "src/strategies-simulate.ts",
     "src/redirects.ts",
     "src/prerender.ts",
-    "src/simulate.ts",
+    "src/headless.ts",
     "src/location.ts",
     "src/url-config.ts",
+    "src/url-pattern.ts",
+    "src/url-pattern-client.ts",
+    "src/url-pattern-server.ts",
     "src/ssr.ts",
     "src/ssr-client.ts",
     "src/connect.ts",
@@ -15,7 +19,7 @@
     "src/hono.ts",
     "src/vite.ts"
   ],
-  "out": "../../www/lit-ui-router.dev/api/ui-router-server",
+  "out": "../../www/lit-ui-router.dev/reference/ui-router-server",
   "docsRoot": "../../www/lit-ui-router.dev",
   "plugin": [
     "typedoc-plugin-markdown",

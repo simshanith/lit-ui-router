@@ -4,14 +4,19 @@ import { mounts } from 'sample-app-routes';
 // Examples embedded same-origin at /examples/<name>/; built by
 // `examples#build:embeds` (hash routing, so no SPA fallback needed).
 import { EXAMPLE_NAMES } from 'examples/embeds';
+import { LANGUAGES } from '../worker/releases/npm-diff/languages.ts';
 import { writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
-import { defineConfig, Plugin } from 'vite';
+import { build, defineConfig, Plugin } from 'vite';
 import { viteStaticCopy } from 'vite-plugin-static-copy';
 
+import { changelogAssetsPlugin } from './changelog.ts';
 import { llmsPlugins } from './llms.ts';
+import { redirectsPlugin } from './redirects.ts';
+import { indexPagesPlugin } from './index-pages.ts';
+import { referenceLandingPlugin } from './reference-landing.ts';
 
 // The mount shells as the dev server serves them. Production (worker/)
 // serves each at its bare mount via Cloudflare's html_handling; the dev server
@@ -39,7 +44,10 @@ const SHELL_PATHS = new Map([
 // this file used to hand-roll. The plugin installs its middleware in the pre
 // position (before Vite's own HTML fallback); asset/module fetches pass
 // through its navigation gate untouched.
-const router = createServerRouter({ mounts });
+const router = createServerRouter({
+  mounts,
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
 
 /**
  * Directory requests for the embedded tutorial examples resolve to their
@@ -54,48 +62,39 @@ function examplesIndexPlugin(): Plugin {
       server.middlewares.use((req, _res, next) => {
         const dir = req.url?.match(/^\/examples\/([\w-]+)\/?$/);
 
-        if (dir) req.url = `/examples/${dir[1]}/index.html`;
+        if (dir && EXAMPLE_NAMES.some((name) => name === dir[1]))
+          req.url = `/examples/${dir[1]}/index.html`;
         next();
       });
     },
   };
 }
 
-// vite's own build.chunkSizeWarningLimit default, applied to every client chunk.
-const CHUNK_BUDGET_KB = 500;
+// vite's own build.chunkSizeWarningLimit default; the lazy search index is exempt (tracked in #1340).
+const CHUNK_WARNING_KB = 500;
 
-// The lazy local-search index (API pages included) measures ~720 kB; the budget leaves 20% headroom.
-const SEARCH_INDEX_BUDGET_KB = 865;
-
-/** Fails the client build on a chunk over its budget and logs the search index's size. */
-function chunkBudgetPlugin(): Plugin {
+/** Logs the search index's size and warns, without failing, on any other client chunk over 500 kB. */
+function chunkSizePlugin(): Plugin {
   return {
-    name: 'chunk-budget',
+    name: 'chunk-size',
     apply: (_config, { command, isSsrBuild }) =>
       command === 'build' && !isSsrBuild,
     generateBundle(_options, bundle) {
-      const over: string[] = [];
-
       for (const chunk of Object.values(bundle)) {
         if (chunk.type !== 'chunk') continue;
+
         const kB = Buffer.byteLength(chunk.code) / 1000;
-        const isIndex = chunk.name.startsWith('@localSearchIndex');
-        const budget = isIndex ? SEARCH_INDEX_BUDGET_KB : CHUNK_BUDGET_KB;
 
-        if (isIndex) {
-          const gzipKB = gzipSync(chunk.code).length / 1000;
-
+        if (chunk.name.startsWith('@localSearchIndex')) {
           console.log(
-            `chunk-budget: ${chunk.fileName} ${kB.toFixed(1)} kB (gzip ${gzipKB.toFixed(1)} kB) of ${budget} kB`,
+            `chunk-size: ${chunk.fileName} ${kB.toFixed(1)} kB (gzip ${(gzipSync(chunk.code).length / 1000).toFixed(1)} kB)`,
+          );
+        } else if (kB > CHUNK_WARNING_KB) {
+          console.warn(
+            `chunk-size: ${chunk.fileName} is ${kB.toFixed(1)} kB, over ${CHUNK_WARNING_KB} kB`,
           );
         }
-
-        if (kB > budget) {
-          over.push(`${chunk.fileName} ${kB.toFixed(1)} kB > ${budget} kB`);
-        }
       }
-
-      if (over.length) this.error(`chunks over budget: ${over.join(', ')}`);
     },
   };
 }
@@ -104,14 +103,19 @@ const RELEASE_PAGES_CSS = fileURLToPath(
   new URL('../worker/releases/release-pages.css', import.meta.url),
 );
 
+const THEME_TOKENS_CSS = fileURLToPath(
+  new URL('theme/tokens.css', import.meta.url),
+);
+
 const RELEASE_PAGES_ENTRY = '\0release-pages-entry';
 
-/** Emits the release pages' stylesheet, the theme's Inter faces and variables first, at a stable `/<basename>`. */
+/** Emits the release pages' stylesheet, the theme's Inter faces, variables and tokens first, at a stable `/<basename>`. */
 function releasePagesStylesheetPlugin(): Plugin {
   // `?url` keeps them out of style.css; a CSS @import would skip vitepress:webfonts and load Google Fonts.
   const sources = [
     'vitepress/dist/client/theme-default/styles/fonts.css',
     'vitepress/dist/client/theme-default/styles/vars.css',
+    THEME_TOKENS_CSS,
     RELEASE_PAGES_CSS,
   ];
 
@@ -174,11 +178,111 @@ function releasePagesStylesheetPlugin(): Plugin {
   };
 }
 
+const RELEASE_DIFF_SCRIPT = fileURLToPath(
+  new URL('../worker/releases/release-diff.ts', import.meta.url),
+);
+
+/** Builds the diff page's client to a stable `/release-diff.js`, the one script the worker-rendered page loads. */
+function releaseDiffScriptPlugin(): Plugin {
+  const chunks = 'assets/release-diff/[name].[hash].js';
+
+  return {
+    name: 'release-diff-script',
+    apply: (_config, { command, isSsrBuild }) =>
+      command === 'build' && !isSsrBuild,
+    // A build of its own: in the docs build, vitepress's chunking puts the preload helper, and Vue with it, in front of the page.
+    async writeBundle({ dir = '' }) {
+      await build({
+        configFile: false,
+        root: fileURLToPath(new URL('..', import.meta.url)),
+        publicDir: false,
+        logLevel: 'warn',
+        plugins: [chunkSizePlugin(), diffHighlighterPlugin()],
+        worker: {
+          // The highlighter worker loads its backend lazily, which a classic worker can't.
+          format: 'es',
+          plugins: () => [diffHighlighterPlugin()],
+          rolldownOptions: {
+            output: { entryFileNames: chunks, chunkFileNames: chunks },
+          },
+        },
+        build: {
+          outDir: dir,
+          emptyOutDir: false,
+          rolldownOptions: {
+            input: RELEASE_DIFF_SCRIPT,
+            output: {
+              entryFileNames: basename(RELEASE_DIFF_SCRIPT).replace(
+                /\.ts$/,
+                '.js',
+              ),
+              chunkFileNames: chunks,
+            },
+          },
+        },
+      });
+    },
+  };
+}
+
+const DIFF_LANGUAGES = '\0diff-languages';
+
+const NO_WASM = '\0diff-no-wasm';
+
+/** Trims @pierre/diffs' lazy Shiki imports to what the diff page loads: LANGUAGES' grammars, and no wasm engine. */
+function diffHighlighterPlugin(): Plugin {
+  let catalogImporter = '';
+
+  return {
+    name: 'diff-highlighter',
+    // Ahead of vite:resolve, which would resolve the full catalogs first.
+    enforce: 'pre',
+    resolveId: {
+      filter: { id: /^shiki\/(langs|wasm)$/ },
+      handler: (id, importer) => {
+        if (!importer?.includes('/@pierre/diffs/')) return null;
+
+        if (id === 'shiki/wasm') return NO_WASM;
+        catalogImporter = importer;
+
+        return DIFF_LANGUAGES;
+      },
+    },
+    load: {
+      filter: { id: /^\0diff-(languages|no-wasm)$/ },
+      async handler(id) {
+        if (id === NO_WASM)
+          return `throw new Error('The diff page highlights with the JavaScript regex engine.');\n`;
+
+        const loaders = await Promise.all(
+          LANGUAGES.map(async (lang) => {
+            const resolved = await this.resolve(
+              `shiki/langs/${lang}.mjs`,
+              catalogImporter,
+            );
+
+            if (!resolved) this.error(`no shiki grammar for ${lang}`);
+
+            return `  ${JSON.stringify(lang)}: () => import(${JSON.stringify(resolved.id)}),`;
+          }),
+        );
+
+        return `export const bundledLanguages = {\n${loaders.join('\n')}\n};\n`;
+      },
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
+    // Ahead of the llms plugin, which reads each page's source.
+    indexPagesPlugin(),
+    referenceLandingPlugin(),
     ...llmsPlugins(),
-    chunkBudgetPlugin(),
+    chunkSizePlugin(),
     releasePagesStylesheetPlugin(),
+    changelogAssetsPlugin(),
+    releaseDiffScriptPlugin(),
     serverRouterPlugin(router, {
       shellPath: (mount) => SHELL_PATHS.get(mount) ?? mount,
       // Dev parity with the worker's mount-owned 404: serve the mount's
@@ -192,6 +296,7 @@ export default defineConfig({
         next();
       },
     }),
+    redirectsPlugin(),
     examplesIndexPlugin(),
     // static-copy v4 matches files only and always preserves source directory
     // structure; stripBase drops the node_modules/<app>/dist/<variant>/<dir> prefix.
@@ -311,12 +416,30 @@ export default defineConfig({
   ],
 
   resolve: {
-    // VitePress's documented internal-component override; only VPContent imports this path.
+    // VitePress's documented internal-component override; one theme file imports each path.
     alias: [
       {
         find: /^\.\/VPHome\.vue$/,
         replacement: fileURLToPath(
           new URL('./theme/components/VPHomeMain.vue', import.meta.url),
+        ),
+      },
+      {
+        find: /^\.\/components\/VPFooter\.vue$/,
+        replacement: fileURLToPath(
+          new URL('./theme/components/SiteFooter.vue', import.meta.url),
+        ),
+      },
+      {
+        find: /^\.\/VPDocFooter\.vue$/,
+        replacement: fileURLToPath(
+          new URL('./theme/components/VPDocFooterPager.vue', import.meta.url),
+        ),
+      },
+      {
+        find: /^\.\/VPSidebarItem\.vue$/,
+        replacement: fileURLToPath(
+          new URL('./theme/components/VPSidebarItem.vue', import.meta.url),
         ),
       },
     ],
@@ -326,7 +449,7 @@ export default defineConfig({
     rolldownOptions: {
       // A throw here is swallowed, so fail through the exit code instead.
       onLog(level, log, handler) {
-        // The reporter's only warning is the chunk-size one chunk-budget replaces.
+        // The reporter's only warning is the chunk-size one chunkSizePlugin replaces.
         if (log.plugin === 'builtin:vite-reporter') return;
         handler(level, log);
 

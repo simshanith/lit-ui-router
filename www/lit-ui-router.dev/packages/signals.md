@@ -1,6 +1,7 @@
 ---
 title: Signals
 description: The TC39 Signals packages for UI-Router — ui-router-signals mirrors the router's state into signals, and lit-ui-router-signals builds Lit controllers on that mirror
+type: package
 ---
 
 # Signals
@@ -29,16 +30,14 @@ should list a single version.
 
 ## In use
 
-- [Hello Solar System (Signals)](/tutorial/live-examples#hello-solar-system-signals)
+- [Hello Solar System (Signals)](/examples/#hello-solar-system-signals)
   follows the route from an un-routed header with a `RouterSignalController`,
   shares a `Signal.State` between routed and un-routed views, and sets the
   tab title with a bare `watchSelection`.
-- [Hello Galaxy (Signals)](/tutorial/live-examples#hello-galaxy-signals) puts
+- [Hello Galaxy (Signals)](/examples/#hello-galaxy-signals) puts
   `@lit-labs/signals` and `lit-ui-router-signals` on one graph: a star chart
   that nested views share, and a breadcrumb built from `RouterSignals`.
 - The <a href="/app-signals" target="_self">Signals sample app</a> keeps its
   client state in `Signal.State`s and renders it with `@lit-labs/signals`,
   beside `RouterSignalController` for the route.
-- Both stand on [the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-signals) as
-  bricks in sheet 2's model in the round, each sized by its authored files and
-  seated on what it peers.
+- See how both packages sit in the workspace on [the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-signals).

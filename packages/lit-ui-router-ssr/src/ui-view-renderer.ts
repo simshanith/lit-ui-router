@@ -35,6 +35,40 @@ let viewIdCounter = 0;
 // Every `<ui-view>` between the render root and the one now rendering. A render is synchronous and depth-first, so the last entry is the parent view.
 const openViews: UiViewRenderer[] = [];
 
+// The fqn of each view the render in progress drew a routed component into, when a caller collects them.
+let drawnViews: string[] | undefined;
+
+/**
+ * Runs `draw`, collecting the fully qualified name of every `<ui-view>` it
+ * drew a routed component into, parent first.
+ *
+ * @internal
+ */
+export const collectDrawnViews = <T>(draw: () => T): [T, string[]] => {
+  const outer = drawnViews;
+  const views: string[] = [];
+  drawnViews = views;
+
+  try {
+    return [draw(), views];
+  } finally {
+    drawnViews = outer;
+  }
+};
+
+/**
+ * Keys, on the render's router, the state the served view now rendering is
+ * for; `lit-ui-router` reads it as the relative base of an sref. A
+ * `Symbol.for` key, not an import, so a `lit-ui-router` that predates it
+ * ignores it.
+ */
+const viewContextSlot: unique symbol = Symbol.for('lit-ui-router#view-context');
+
+/** A router as the served view writes it; `UIRouter` declares no such member. */
+interface ViewContextSlot {
+  [viewContextSlot]?: string;
+}
+
 /** The registration a server `<ui-view>` hands core, before any config arrives. */
 type Registration = Omit<ActiveUIView, 'config'> & { config?: ViewConfig };
 
@@ -172,6 +206,8 @@ const renderClassView = (
  *
  * @example
  * ```ts
+ * import { html } from 'lit';
+ * import type { UIRouterLit } from 'lit-ui-router';
  * import { uiViewSlot } from 'lit-ui-router-ssr/client';
  *
  * // `uiViewSlot()` is the use site's opt-in: it is what reaches this
@@ -265,25 +301,32 @@ export class UiViewRenderer extends ElementRenderer {
       return undefined;
     }
 
-    const result = routedViewTemplate(
-      component,
-      router,
-      new ResolveContext(config.path),
-    );
-
-    const isClass =
-      isRoutedLitElement(component) || isRoutedClassRenderer(component);
-
-    // SAFETY: core renders a routed class as an instance of that LitElement subclass
-    const element = isClass
-      ? (routedElementOf(result) as LitElement | undefined)
-      : undefined;
+    drawnViews?.push(this.fqn);
 
     return [
       () => {
         openViews.push(this);
+        // SAFETY: the slot is an optional member `UIRouter` does not declare
+        const slot = router as ViewContextSlot;
+        const outer = slot[viewContextSlot];
+        // Relative sref names inside, constructors included, resolve against this view's state, as the client's `viewContext` does.
+        slot[viewContextSlot] = config.viewDecl.$context?.name;
 
         try {
+          const result = routedViewTemplate(
+            component,
+            router,
+            new ResolveContext(config.path),
+          );
+
+          const isClass =
+            isRoutedLitElement(component) || isRoutedClassRenderer(component);
+
+          // SAFETY: core renders a routed class as an instance of that LitElement subclass
+          const element = isClass
+            ? (routedElementOf(result) as LitElement | undefined)
+            : undefined;
+
           // renderValue writes the `<!--lit-part digest-->` pair the element's own render() hydrates against; collecting it here is what lets the interior be prefixed.
           return prefixInterior(
             element
@@ -291,6 +334,9 @@ export class UiViewRenderer extends ElementRenderer {
               : collectResultSync(renderValue(result, renderInfo)),
           );
         } finally {
+          // the outermost view leaves the router as it found it, with no own slot
+          if (outer === undefined) delete slot[viewContextSlot];
+          else slot[viewContextSlot] = outer;
           openViews.pop();
           deregister();
         }

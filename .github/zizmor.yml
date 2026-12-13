@@ -1,5 +1,9 @@
 # zizmor (lint:zizmor) audit config — https://docs.zizmor.sh/configuration/
 rules:
+  dangerous-triggers:
+    ignore:
+      # workflow_run on Pullfrog: checks out nothing and runs no code from the triggering run
+      - pullfrog-retry.yml
   artipacked:
     ignore:
       # PAT checkout persists by design: release-it pushes the release branch

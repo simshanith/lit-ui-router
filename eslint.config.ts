@@ -27,10 +27,11 @@ export default defineConfig(
     // build outputs (every output lives under a dist/ dir): parallel tasks
     // rewrite these mid-lint, so the **/package.json glob must never traverse them
     '**/dist/**',
-    'www/lit-ui-router.dev/api/**',
+    'www/lit-ui-router.dev/reference/*/**',
     'tools/release/.cache/**',
     '**/coverage/**',
     '**/node_modules/**',
+    '**/client_modules/**',
     '**/.vitepress/cache/**',
     '**/.claude/**',
     // this example ships its own eslint.config.js, which ESLint resolves ahead
@@ -176,7 +177,12 @@ export default defineConfig(
         'error',
         {
           checkDuplicates: 'exact-version',
-          allow: ['@lit-labs/ssr', 'lit-ui-router', 'lit-ui-router-floor'],
+          allow: [
+            '@lit-labs/ssr',
+            'lit-ui-router',
+            'lit-ui-router-floor',
+            'ui-router-server-floor',
+          ],
         },
       ],
     },

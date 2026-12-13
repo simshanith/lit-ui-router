@@ -4,16 +4,12 @@ import type { TestContext } from 'node:test';
 
 import { StateRegistry, UrlService } from '@uirouter/core';
 
-import {
-  createServerRouter,
-  diagnoseMounts,
-  mergeSearch,
-  routeTrie,
-} from '../src/index.ts';
-import type { MountConfig } from '../src/index.ts';
+import { diagnoseMounts, mergeSearch, routeTrie } from '../src/index.ts';
+import type { MountConfig, RedirectStatusCode } from '../src/index.ts';
 import { registeredDelegates } from '../src/delegate-registry.ts';
 import { warnMountDiagnostics } from '../src/dev-warn.ts';
 import { stubDev } from './import-meta-env.ts';
+import { createServerRouter } from './server-router.ts';
 
 // 'trie' is the matcher strategy over routeTrie: every tier must reach the same verdicts.
 type Tier = MountConfig['strategy'] | 'trie';
@@ -109,6 +105,33 @@ for (const strategy of TIERS) {
       });
     });
 
+    it('serves the shell at 400 for a malformed percent-escape in a path param', async () => {
+      for (const url of [
+        '/app/contacts/100%',
+        '/app/contacts/%E0%A4%A',
+        '/app/contacts/100%?q=1',
+      ])
+        assert.deepEqual(
+          await router.resolve(url),
+          { kind: 'shell', mount: '/app', status: 400 },
+          url,
+        );
+    });
+
+    it('decodes no path that matches no route', async () => {
+      assert.deepEqual(await router.resolve('/app/contacts/3/100%'), {
+        kind: 'notFound',
+        mount: '/app',
+      });
+    });
+
+    it('resolves the pathname alone: a malformed declared search param keeps the plain shell', async () => {
+      assert.deepEqual(await router.resolve('/app/inbox?page=100%'), {
+        kind: 'shell',
+        mount: '/app',
+      });
+    });
+
     it('may carry the target query string inside location', async () => {
       // The pin for the query contract: consumers merge params into this,
       // never concatenate the request's search onto it.
@@ -137,6 +160,103 @@ for (const strategy of TIERS) {
     });
   });
 }
+
+for (const strategy of TIERS) {
+  describe(`redirectStatusCode (${strategy} strategy)`, () => {
+    const router = createServerRouter({
+      mounts: {
+        '/app': {
+          ...tierConfig(strategy),
+          routes: [
+            { name: 'home', url: '/home' },
+            { name: 'item', url: '/items/:id' },
+            {
+              name: 'moved',
+              url: '/moved',
+              redirectTo: 'home',
+              redirectStatusCode: 308,
+            },
+            {
+              name: 'renamed',
+              url: '/renamed/:id',
+              redirectTo: 'item',
+              redirectStatusCode: 301,
+            },
+            {
+              name: 'hop',
+              url: '/hop',
+              redirectTo: 'moved',
+              redirectStatusCode: 307,
+            },
+            { name: 'plain', url: '/plain', redirectTo: 'home' },
+          ],
+          redirects: [{ pattern: '/rule', to: 'moved' }],
+        },
+      },
+    });
+
+    const redirect = (location: string, status: number) => ({
+      kind: 'redirect',
+      mount: '/app',
+      location,
+      status,
+    });
+
+    it("answers a data redirectTo with its state's redirectStatusCode", async () => {
+      assert.deepEqual(
+        await router.resolve('/app/moved'),
+        redirect('/app/home', 308),
+      );
+      assert.deepEqual(
+        await router.resolve('/app/renamed/4'),
+        redirect('/app/items/4', 301),
+      );
+    });
+
+    it('takes the status of the state the url matched, not a later hop', async () => {
+      assert.deepEqual(
+        await router.resolve('/app/hop'),
+        redirect('/app/home', 307),
+      );
+    });
+
+    it('answers 302 for a state that declares none, and for a pattern rule', async () => {
+      assert.deepEqual(
+        await router.resolve('/app/plain'),
+        redirect('/app/home', 302),
+      );
+      assert.deepEqual(
+        await router.resolve('/app/rule'),
+        redirect('/app/home', 302),
+      );
+    });
+  });
+}
+
+describe('redirectStatusCode validation', () => {
+  it('rejects a status outside the redirect codes at construction', () => {
+    assert.throws(
+      () =>
+        createServerRouter({
+          mounts: {
+            '/': {
+              routes: [
+                { name: 'home', url: '/' },
+                {
+                  name: 'old',
+                  url: '/old',
+                  redirectTo: 'home',
+                  // SAFETY: an untyped caller's value the union excludes.
+                  redirectStatusCode: 304 as 301,
+                },
+              ],
+            },
+          },
+        }),
+      /Route 'old': redirectStatusCode must be one of 301, 302, 303, 307, 308/,
+    );
+  });
+});
 
 // The otherwise projection: the mount declares the client's otherwise()
 // mapping (a url-less notFound state), and unknown paths become shell-404
@@ -170,6 +290,19 @@ for (const strategy of TIERS) {
       });
     });
 
+    it('serves the shell at 400, not the 404, for a malformed percent-escape', async () => {
+      assert.deepEqual(await router.resolve('/app/contacts/100%'), {
+        kind: 'shell',
+        mount: '/app',
+        status: 400,
+      });
+      assert.deepEqual(await router.resolve('/app/contacts/3/100%'), {
+        kind: 'shell',
+        mount: '/app',
+        status: 404,
+      });
+    });
+
     it('never outranks a route match or a redirect rule', async () => {
       // Precedence, as in the client: rules and matchers first, then 404.
       assert.deepEqual(await router.resolve('/app/welcome'), {
@@ -191,6 +324,167 @@ for (const strategy of TIERS) {
     });
   });
 }
+
+// A mount's malformedUrl verdict, answered alike by every tier.
+for (const strategy of TIERS) {
+  describe(`malformedUrl (${strategy} strategy)`, () => {
+    const resolveWith = (malformedUrl: MountConfig['malformedUrl']) =>
+      createServerRouter({
+        mounts: { '/app': { ...appMountWith404(strategy), malformedUrl } },
+      }).resolve('/app/contacts/100%');
+
+    it('answers with the verdict it names, the mount added', async () => {
+      assert.deepEqual(await resolveWith({ kind: 'notFound' }), {
+        kind: 'notFound',
+        mount: '/app',
+      });
+      assert.deepEqual(await resolveWith({ kind: 'shell', status: 404 }), {
+        kind: 'shell',
+        mount: '/app',
+        status: 404,
+      });
+      assert.deepEqual(await resolveWith({ kind: 'shell' }), {
+        kind: 'shell',
+        mount: '/app',
+      });
+      assert.deepEqual(
+        await resolveWith({
+          kind: 'redirect',
+          location: '/app/contacts',
+          status: 302,
+        }),
+        {
+          kind: 'redirect',
+          mount: '/app',
+          location: '/app/contacts',
+          status: 302,
+        },
+      );
+      assert.deepEqual(
+        await resolveWith({ kind: 'redirect', location: '/app/contacts' }),
+        {
+          kind: 'redirect',
+          mount: '/app',
+          location: '/app/contacts',
+          status: 302,
+        },
+        'a redirect status defaults to 302',
+      );
+    });
+
+    it('ranks a route that cannot decode the path as core ranks it', async () => {
+      const router = createServerRouter({
+        mounts: {
+          '/app': {
+            ...(strategy === 'trie'
+              ? { strategy: 'matcher', routeIndex: routeTrie }
+              : { strategy }),
+            routes: [
+              { name: 'promo', url: '/promo/100%' },
+              { name: 'code', url: '/promo/:code' },
+            ],
+          },
+        },
+      });
+
+      assert.deepEqual(
+        await router.resolve('/app/promo/100%'),
+        { kind: 'shell', mount: '/app' },
+        'the static route matches first, so the param route never decodes',
+      );
+      assert.deepEqual(await router.resolve('/app/promo/50%'), {
+        kind: 'shell',
+        mount: '/app',
+        status: 400,
+      });
+      assert.equal(
+        registeredDelegates(router)?.undecodable('/app/promo/100%'),
+        null,
+      );
+    });
+
+    it('leaves a path no route matches to otherwise', async () => {
+      const router = createServerRouter({
+        mounts: {
+          '/app': {
+            ...appMountWith404(strategy),
+            malformedUrl: { kind: 'notFound' },
+          },
+        },
+      });
+
+      assert.deepEqual(await router.resolve('/app/contacts/3/100%'), {
+        kind: 'shell',
+        mount: '/app',
+        status: 404,
+      });
+    });
+  });
+}
+
+describe('malformedUrl construction checks', () => {
+  it('throws for a kind it cannot answer with', () => {
+    assert.throws(
+      () =>
+        createServerRouter({
+          mounts: {
+            // @ts-expect-error -- a delegate verdict needs a matched state
+            '/app': { routes: [], malformedUrl: { kind: 'delegate' } },
+          },
+        }),
+      /Mount '\/app': malformedUrl kind must be 'shell', 'notFound' or 'redirect'/,
+    );
+  });
+
+  it('throws for a redirect without a location', () => {
+    assert.throws(
+      () =>
+        createServerRouter({
+          mounts: {
+            '/app': {
+              routes: [],
+              malformedUrl: { kind: 'redirect', location: '', status: 302 },
+            },
+          },
+        }),
+      /Mount '\/app': a malformedUrl redirect needs a location/,
+    );
+  });
+
+  for (const status of [304, 200])
+    it(`throws for status ${status} on a redirect, as a JS caller may write it`, () => {
+      assert.throws(
+        () =>
+          createServerRouter({
+            mounts: {
+              '/app': {
+                routes: [],
+                malformedUrl: {
+                  kind: 'redirect',
+                  location: '/app',
+                  // SAFETY: a JS caller may pass any number; the construction check is under test.
+                  status: status as RedirectStatusCode,
+                },
+              },
+            },
+          }),
+        /a malformedUrl redirect status must be one of 301, 302, 303, 307, 308/,
+      );
+    });
+
+  for (const status of [99, 400.5, 304, 204])
+    it(`throws for status ${status} on a shell`, () => {
+      assert.throws(
+        () =>
+          createServerRouter({
+            mounts: {
+              '/app': { routes: [], malformedUrl: { kind: 'shell', status } },
+            },
+          }),
+        /a malformedUrl shell status must be an integer from 200 to 599 that carries a body/,
+      );
+    });
+});
 
 // The mount's config reaches both tiers: core compiles state urls at
 // registration, so simulate must apply it before the routes register.
@@ -376,6 +670,18 @@ for (const strategy of TIERS) {
       mounts: { '/app': delegateMount(strategy) },
     });
 
+    it('marks no state for a malformed percent-escape in a path param', async () => {
+      assert.deepEqual(await router.resolve('/app/claims/100%'), {
+        kind: 'shell',
+        mount: '/app',
+        status: 400,
+      });
+      assert.equal(
+        await registeredDelegates(router)?.markedFor('/app/claims/100%'),
+        null,
+      );
+    });
+
     it('delegates a delegating state with its key, state and params', async () => {
       assert.deepEqual(await router.resolve('/app/claims'), {
         kind: 'delegate',
@@ -460,6 +766,123 @@ for (const strategy of TIERS) {
     });
   });
 }
+
+for (const strategy of TIERS) {
+  describe(`abstract states (${strategy} strategy)`, () => {
+    const routes: MountConfig['routes'] = [
+      { name: 'home', url: '' },
+      { name: 'mission', url: '/mission', abstract: true },
+      { name: 'mission.log', url: '/log' },
+      { name: 'crew', url: '/crew/:id', abstract: true, params: { id: '1' } },
+      { name: 'crew.bio', url: '/bio' },
+      { name: 'notFound' },
+    ];
+
+    const router = createServerRouter({
+      mounts: {
+        '/app': { ...tierConfig(strategy), routes },
+        '/with404': {
+          ...tierConfig(strategy),
+          routes,
+          otherwise: { state: 'notFound' },
+        },
+        '/bare': {
+          ...tierConfig(strategy),
+          routes: [
+            { name: 'root', url: '', abstract: true },
+            { name: 'root.page', url: '/page' },
+          ],
+        },
+      },
+    });
+
+    it('serves the shell for the children of an abstract state', async () => {
+      for (const path of ['/app/mission/log', '/app/crew/3/bio'])
+        assert.deepEqual(await router.resolve(path), {
+          kind: 'shell',
+          mount: '/app',
+        });
+    });
+
+    it("leaves the abstract state's own url unmatched", async () => {
+      for (const path of ['/app/mission', '/app/crew/3'])
+        assert.deepEqual(await router.resolve(path), {
+          kind: 'notFound',
+          mount: '/app',
+        });
+      assert.deepEqual(await router.resolve('/with404/mission'), {
+        kind: 'shell',
+        mount: '/with404',
+        status: 404,
+      });
+    });
+
+    it('reports an abstract bare base as a 404', () => {
+      assert.deepEqual(
+        diagnoseMounts(router).map(({ kind, mount }) => [kind, mount]),
+        [['bareBaseNotFound', '/bare']],
+      );
+    });
+  });
+}
+
+describe('abstract state configuration', () => {
+  const routes: MountConfig['routes'] = [
+    { name: 'mission', url: '/mission', abstract: true },
+    { name: 'mission.log', url: '/log' },
+    { name: 'frame', abstract: true },
+  ];
+
+  const mountOf = (config: Partial<MountConfig>) => () =>
+    createServerRouter({
+      mounts: { '/app': { ...config, routes: config.routes ?? routes } },
+    });
+
+  for (const strategy of ['matcher', 'simulate'] as const)
+    it(`rejects a redirect onto an abstract state at construction (${strategy} strategy)`, () => {
+      assert.throws(
+        mountOf({
+          strategy,
+          routes: [
+            ...routes,
+            { name: 'old', url: '/old', redirectTo: 'mission' },
+          ],
+        }),
+        /State 'old' redirects to abstract state 'mission'/,
+      );
+      assert.throws(
+        mountOf({
+          strategy,
+          redirects: [{ pattern: '/go', to: { state: 'frame' } }],
+        }),
+        /Rule '\/go' redirects to abstract state 'frame'/,
+      );
+    });
+
+  it('rejects an abstract otherwise state at construction', () => {
+    assert.throws(
+      mountOf({ otherwise: { state: 'frame' } }),
+      /otherwise state 'frame' must not be abstract/,
+    );
+  });
+
+  it('rejects an abstract delegating or response state at construction', () => {
+    assert.throws(
+      mountOf({
+        routes: [{ name: 'cmd', url: '/cmd', abstract: true, delegate: 'x' }],
+      }),
+      /delegating state 'cmd' cannot be abstract/,
+    );
+    assert.throws(
+      mountOf({
+        routes: [
+          { name: 'feed', url: '/feed', abstract: true, response: true },
+        ],
+      }),
+      /response state 'feed' cannot be abstract/,
+    );
+  });
+});
 
 describe('delegate configuration', () => {
   const mountOf = (routes: MountConfig['routes']) => ({
@@ -1324,6 +1747,25 @@ describe('simulate prewarm', () => {
   });
 });
 
+describe('simulate mounts whose core router throws', () => {
+  it('degrades a throw other than a URIError to the plain shell', async (t) => {
+    const register = mock.method(StateRegistry.prototype, 'register', () => {
+      throw new Error('boom');
+    });
+
+    t.after(() => register.mock.restore());
+
+    const router = createServerRouter({
+      mounts: { '/app': appMount('simulate') },
+    });
+
+    assert.deepEqual(await router.resolve('/app/contacts/100%'), {
+      kind: 'shell',
+      mount: '/app',
+    });
+  });
+});
+
 describe('routeTrie mounts', () => {
   const build = (mount: MountConfig) =>
     createServerRouter({ mounts: { '/app': mount } });
@@ -1370,6 +1812,16 @@ describe('routeTrie mounts', () => {
     assert.throws(
       () => build({ ...appMount('simulate'), routeIndex: routeTrie }),
       { message: "Mount '/app': routeIndex needs the 'matcher' strategy" },
+    );
+  });
+
+  it('rejects config.types on a simulate mount', () => {
+    assert.throws(
+      () => build({ ...appMount('simulate'), config: { types: {} } }),
+      {
+        message:
+          "Mount '/app': config.types needs the 'matcher' strategy; it isn't forwarded to a 'simulate' mount's core router yet",
+      },
     );
   });
 

@@ -1,6 +1,8 @@
 ---
 title: Route Guards
-description: Protect states with transition hooks - the requiresAuth pattern
+description: Protect states with transition hooks using the requiresAuth pattern
+type: guide
+topic: transitions
 ---
 
 # Route Guards
@@ -79,7 +81,11 @@ offers the full lifecycle — `onBefore`, `onStart`, `onEnter`, `onRetain`,
 `onExit`, `onFinish`, `onSuccess`, `onError` — and all of them accept the
 same criteria/callback shape.
 
+<DiagramEmbed src="/diagrams/route-guards-transition-lifecycle.svg">
+
 <!--@include: ../public/diagrams/route-guards-transition-lifecycle.svg-->
+
+</DiagramEmbed>
 
 ## Return the user after login
 
@@ -117,7 +123,7 @@ function returnTo($transition$: Transition) {
 After authenticating, the login component navigates to the resolved target:
 
 ```ts
-const { returnTo } = this._uiViewProps.resolves;
+const { returnTo } = this.uiViewProps.resolves;
 router.stateService.go(returnTo.state(), returnTo.params(), {
   reload: true,
 });
@@ -125,8 +131,8 @@ router.stateService.go(returnTo.state(), returnTo.params(), {
 
 ## Async guards
 
-Hook callbacks may return a Promise; the transition waits for it. That makes
-guards a natural place for "check the session with the server" logic:
+Hook callbacks may return a Promise, and the transition waits for it to settle.
+Use an async guard to check a session with the server:
 
 ```ts
 router.transitionService.onBefore(criteria, async (transition) => {
@@ -141,5 +147,6 @@ router.transitionService.onBefore(criteria, async (transition) => {
 
 For per-component concerns — like an edit form warning about unsaved changes
 before the user navigates away — implement the `uiCanExit` lifecycle hook on
-the routed component instead of a global guard. See the
-[UiOnExit](/api/reference/hooks/UiOnExit) interface.
+the routed component instead of a global guard. See
+[Component Lifecycle Hooks](./component-lifecycle#uicanexit-confirm-or-block-navigation)
+(and the [`UiOnExit`](/reference/lit-ui-router/hooks/UiOnExit) interface).

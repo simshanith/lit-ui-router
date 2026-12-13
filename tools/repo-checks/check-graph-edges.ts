@@ -28,6 +28,10 @@ const CHECK = 'check-graph-edges';
 const hasScript = (task: string) => (member: Member) =>
   member.manifest?.scripts?.[task] !== undefined;
 
+// `packages/*` itself, published or private; `packages/shared/*` is inlined source with no dist of its own.
+const isTopLevelPackage = (member: Member) =>
+  /^packages\/[^/]+$/.test(member.dir);
+
 const RULES: (EdgeRule & { select: (member: Member) => boolean })[] = [
   ...[
     '@www/lit-ui-router.dev#build',
@@ -50,7 +54,23 @@ const RULES: (EdgeRule & { select: (member: Member) => boolean })[] = [
     producerTask: 'build:types',
     select: (member) =>
       isPublishable(member) && hasScript('build:types')(member),
-    why: 'lit-analyzer resolves cross-package imports to dist d.ts, so an unbuilt package hides template errors against its elements; add the line to turbo.json',
+    why: 'the template checker resolves cross-package imports to dist d.ts, so an unbuilt package hides template errors against its elements; add the line to turbo.json',
+  },
+  {
+    consumer: '//#lint:doc-examples',
+    producerTask: 'build:types',
+    select: (member) =>
+      isPublishable(member) && hasScript('build:types')(member),
+    why: "the doc-example checker resolves each example's imports to dist d.ts, so an unbuilt package checks examples against stale or missing types; add the line to turbo.json",
+  },
+  {
+    consumer: '//#lint:md-examples',
+    producerTask: 'build:types',
+    // a private package's README fences import its dist d.ts too
+    select: (member) =>
+      (isPublishable(member) || isTopLevelPackage(member)) &&
+      hasScript('build:types')(member),
+    why: "the Markdown fence checker resolves each fence's imports to dist d.ts, so an unbuilt package checks fences against stale or missing types; add the line to turbo.json",
   },
 ];
 

@@ -99,3 +99,19 @@ bindStates(only('welcome'), {
   // @ts-expect-error a url belongs to the table, not the binding
   welcome: { url: '/hello' },
 });
+
+// -- redirects: a function only, and never over the table's own ---------------
+
+bindStates(only('messagePermalink'), {
+  messagePermalink: { redirectTo: () => 'welcome' },
+});
+
+bindStates(only('messagePermalink'), {
+  // @ts-expect-error a data redirect belongs in the table, where the server reads it
+  messagePermalink: { redirectTo: 'welcome' },
+});
+
+bindStates(only('app'), {
+  // @ts-expect-error the table already redirects this state
+  app: { redirectTo: () => 'home' },
+});

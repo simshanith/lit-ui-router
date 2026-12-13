@@ -19,6 +19,9 @@ hero:
       link: ./app
       target: _self
 
+positioning: >-
+  Start minimal with simple, plain Lit templates and scale cleanly to non-trivial apps without switching routers. Built on <a href="https://npmx.dev/package/@uirouter/core" target="_blank" rel="noopener"><code>@uirouter/core</code></a>, the same engine behind UI-Router for <a href="https://npmx.dev/package/@uirouter/angular" target="_blank" rel="noopener">Angular</a> and <a href="https://npmx.dev/package/@uirouter/react" target="_blank" rel="noopener">React</a>.
+
 features:
   - title: State-based Routing
     icon:
@@ -26,19 +29,22 @@ features:
       alt: ⚡
       width: 40
       height: 40
-    details: Organize your app with hierarchical states. Define URLs, components, and data requirements declaratively.
+    details: >-
+      Organize your app with hierarchical states. Define URLs, components, and data requirements declaratively. <a href="#see-it-run/states">Open states in the app below</a>
   - title: Nested Views
     icon:
       src: /images/lit-standards.svg
       alt: 📋
       width: 40
       height: 40
-    details: Build complex layouts with nested ui-views. Child states render inside parent state components.
+    details: >-
+      Build complex layouts with nested ui-views. Child states render inside parent state components. <a href="#see-it-run/views">Open views in the app below</a>
   - title: Data Resolves
     icon:
       src: /images/lit-future.svg
       alt: ✨
       width: 40
       height: 40
-    details: Fetch data before states activate. Components always have the data they need, with automatic loading states.
+    details: >-
+      By default, transitions wait for data before activating a state. Components render with data ready, and a failed fetch stops navigation. <a href="#see-it-run/resolves">Open resolves in the app below</a>
 ---

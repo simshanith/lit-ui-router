@@ -1,5 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { html, LitElement, nothing } from 'lit';
+import type { PropertyValues } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { ResolveContext } from '@uirouter/core';
 
@@ -66,8 +67,22 @@ class RoutedViewOther extends LitElement {
   }
 }
 
+/** Renders ahead of its first update, then drops what it holds, as a served view's adopter does when the hydrate throws. */
+@customElement('fell-back-view')
+class FellBackView extends UiView {
+  protected override willUpdate(changed: PropertyValues<this>): void {
+    if (!this.hasUpdated) {
+      this.render();
+      this.replaceChildren();
+    }
+
+    super.willUpdate(changed);
+  }
+}
+
 declare global {
   interface HTMLElementTagNameMap {
+    'fell-back-view': FellBackView;
     'routed-view-card': RoutedViewCard;
     'routed-view-sticky': RoutedViewSticky;
     'routed-view-other': RoutedViewOther;
@@ -297,6 +312,55 @@ describe('<ui-view> handed a served class element', () => {
     expect(view.routedElement).not.toBe(served);
   });
 
+  it('constructs past an element the adopter dropped', async () => {
+    const { view, served } = await wake('card', 'routed-view-card', (v, s) => {
+      adoptServedElement(v, s);
+      s.remove();
+    });
+
+    expect(view.routedElement).toBeInstanceOf(RoutedViewCard);
+    expect(view.routedElement).not.toBe(served);
+  });
+
+  it.each([
+    ['card', 'routed-view-card'],
+    ['sticky', 'routed-view-sticky'],
+  ] as const)(
+    'releases the %s element a render placed before its adopter dropped it',
+    async (state, tag) => {
+      router = createTestRouter(states);
+      router.start();
+      await routerGo(router, state);
+
+      container = document.createElement('div');
+      container.innerHTML = servedView(tag).replaceAll(
+        'ui-view',
+        'fell-back-view',
+      );
+      const view = container.querySelector('fell-back-view')!;
+      const served = view.querySelector(tag)!;
+      view.uiRouter = router;
+      adoptServedElement(view, served);
+      document.body.append(container);
+      await waitForUpdate(view);
+
+      const fresh = view.routedElement;
+
+      expect(fresh).toBeInstanceOf(DeferredCard);
+      expect(fresh).not.toBe(served);
+      expect(fresh?.parentElement).toBe(view);
+      expect(view.children).toHaveLength(1);
+
+      await routerGo(router, 'other');
+      await waitForUpdate(view);
+      await routerGo(router, state);
+      await waitForUpdate(view);
+
+      expect(view.routedElement === fresh).toBe(state === 'sticky');
+      expect(view.routedElement).not.toBe(served);
+    },
+  );
+
   it('adopts nothing when no element is handed over', async () => {
     const { view, served } = await wake('card', 'routed-view-card', null);
 
@@ -313,6 +377,15 @@ const foreignRoutedClass: unique symbol = Symbol.for(
 const foreignServedElement: unique symbol = Symbol.for(
   'lit-ui-router#served-element',
 );
+
+const foreignReleaseElement: unique symbol = Symbol.for(
+  'lit-ui-router#release-element',
+);
+
+/** A bound renderer as another copy reads it, through the shared release key. */
+interface ForeignRelease {
+  readonly [foreignReleaseElement]: (element: Element) => void;
+}
 
 describe('brands read across copies of lit-ui-router', () => {
   it('stamps a bound renderer with its class', () => {
@@ -350,6 +423,38 @@ describe('brands read across copies of lit-ui-router', () => {
 
     expect(routedElementOf(result)).toBe(served);
     expect(served._uiViewProps?.resolves.detail).toBe('card leaf');
+  });
+
+  it('lets another copy release the element a bound renderer holds', async () => {
+    router = createTestRouter(states);
+    router.start();
+    await routerGo(router, 'card');
+
+    const context = new ResolveContext(
+      router.globals.successfulTransitions.peekTail().treeChanges('to'),
+    );
+
+    const renderer = routedLitElementRenderer(RoutedViewCard);
+    const served = new RoutedViewCard();
+    const render = () => routedViewTemplate(renderer, router, context, served);
+    expect(routedElementOf(render())).toBe(served);
+
+    // SAFETY: a bound renderer carries its release under the shared key
+    const { [foreignReleaseElement]: release } = renderer as typeof renderer &
+      ForeignRelease;
+
+    expect(release).toBeTypeOf('function');
+    release(new RoutedViewCard());
+    expect(routedElementOf(render())).toBe(served);
+
+    release(served);
+
+    const fresh = routedElementOf(
+      routedViewTemplate(renderer, router, context),
+    );
+
+    expect(fresh).toBeInstanceOf(RoutedViewCard);
+    expect(fresh).not.toBe(served);
   });
 
   it('adopts an element another copy handed over, and clears it', async () => {

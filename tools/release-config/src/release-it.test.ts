@@ -1,65 +1,16 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
-import { ConventionalChangelog } from 'conventional-changelog';
 import { stringify, type ToStringOptions } from 'yaml';
 
-import config from './release-it.js';
-
-const GIT_ENV = {
-  ...process.env,
-  GIT_AUTHOR_NAME: 'test',
-  GIT_AUTHOR_EMAIL: 'test@example.com',
-  GIT_COMMITTER_NAME: 'test',
-  GIT_COMMITTER_EMAIL: 'test@example.com',
-};
-
-function git(cwd: string, ...args: string[]): void {
-  const run = spawnSync('git', args, { cwd, encoding: 'utf8', env: GIT_ENV });
-  assert.equal(run.status, 0, `git ${args.join(' ')} failed: ${run.stderr}`);
-}
+import { commitFiles, git, renderNotes } from './test-repo.ts';
 
 // gitRawCommitsOpts.path drops empty commits, so each one touches a file.
 function commit(cwd: string, file: string, message: string): void {
-  fs.writeFileSync(path.join(cwd, file), message);
-  git(cwd, 'add', file);
-  git(cwd, 'commit', '-q', '-m', message);
-}
-
-const plugin = config.plugins['@release-it/conventional-changelog'];
-
-// The writer's skip reads the package from cwd, as release-it runs inside it.
-async function renderNotes(cwd: string): Promise<string> {
-  const previous = process.cwd();
-
-  process.chdir(cwd);
-
-  try {
-    return await renderNotesFrom(cwd);
-  } finally {
-    process.chdir(previous);
-  }
-}
-
-async function renderNotesFrom(cwd: string): Promise<string> {
-  const generator = new ConventionalChangelog(cwd)
-    .loadPreset(plugin.preset)
-    .repository('https://github.com/simshanith/lit-ui-router')
-    .context({ version: '1.0.0' })
-    .commits(plugin.gitRawCommitsOpts)
-    .writer(plugin.writerOpts);
-
-  let notes = '';
-
-  for await (const chunk of generator.write()) {
-    notes += chunk;
-  }
-
-  return notes;
+  commitFiles(cwd, { [file]: message }, message);
 }
 
 function issueLinks(notes: string): string[] {
@@ -76,6 +27,11 @@ describe('release notes issue references', () => {
   before(async () => {
     repo = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-test-'));
     git(repo, 'init', '-q');
+    commitFiles(
+      repo,
+      { 'package.json': '{"name":"fixture"}' },
+      'chore: scaffold',
+    );
     commit(
       repo,
       'a.txt',
@@ -143,20 +99,6 @@ function setEntry(
   return catalogs;
 }
 
-function commitFiles(
-  cwd: string,
-  files: Record<string, string>,
-  message: string,
-): void {
-  for (const [file, content] of Object.entries(files)) {
-    fs.mkdirSync(path.dirname(path.join(cwd, file)), { recursive: true });
-    fs.writeFileSync(path.join(cwd, file), content);
-    git(cwd, 'add', file);
-  }
-
-  git(cwd, 'commit', '-q', '-m', message);
-}
-
 describe('release notes catalog commits', () => {
   let repo: string;
   let notesA: string;
@@ -190,6 +132,24 @@ describe('release notes catalog commits', () => {
       repo,
       { 'packages/a/index.js': 'a' },
       'feat(a): add the entry point',
+    );
+    commitFiles(
+      repo,
+      { 'packages/a/CHANGELOG.md': '# Changelog\n' },
+      'fix(a): backfill the changelog',
+    );
+    commitFiles(
+      repo,
+      {
+        'packages/a/CHANGELOG.md': '# Changelog\n\n## 1.0.0\n',
+        'packages/a/README.md': 'a',
+      },
+      'fix(a): document the entry point',
+    );
+    commitFiles(
+      repo,
+      { 'packages/a/docs/CHANGELOG.md': 'nested' },
+      'fix(a): add the nested changelog',
     );
     commitFiles(
       repo,
@@ -285,6 +245,18 @@ describe('release notes catalog commits', () => {
 
   it('keeps commits inside the package directory', () => {
     assert.match(notesA, /add the entry point/);
+  });
+
+  it('leaves out a commit that only edits the package changelog', () => {
+    assert.doesNotMatch(notesA, /backfill the changelog/);
+  });
+
+  it('keeps a commit that edits the changelog and the package', () => {
+    assert.match(notesA, /document the entry point/);
+  });
+
+  it('keeps a changelog edit in a subdirectory', () => {
+    assert.match(notesA, /add the nested changelog/);
   });
 
   it('lists a commit touching both the directory and the workspace file once', () => {

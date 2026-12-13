@@ -5,16 +5,20 @@
 //
 // Usage: enqueue.ts (--all | <name>@<version>...) --actor <label> [--dry-run]
 import { readFileSync } from 'node:fs';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 
-import { Effect, Option, Schema } from 'effect';
-import { FetchHttpClient, Headers } from 'effect/http';
+import {
+  bulkPushMessages,
+  listQueues,
+} from '@distilled.cloud/cloudflare/queues';
+import { type CloudflareApi, callResult } from '@tools/cloudflare-api/call.ts';
+import { Effect, Schema, Stream } from 'effect';
+import { FetchHttpClient } from 'effect/http';
 import { parse } from 'jsonc-parser';
 
 import { Claim } from './claim.ts';
 import { CLAIMS_QUEUE } from './consume.ts';
-import { listTags, requestedWait } from './observe.ts';
+import { listTags } from './observe.ts';
 import { type ReleaseTag, releaseTags, SEND_BATCH_LIMIT } from './sweep.ts';
 
 const USAGE =
@@ -108,11 +112,11 @@ export const manualClaims = (
     origin: { kind: 'manual', repository, sha, actor },
   }));
 
-/** A request body for the batch endpoint. */
+/** One request to the batch endpoint, in the SDK's camelCase. */
 export interface QueueBatch {
-  readonly messages: readonly {
+  readonly messages: {
     readonly body: typeof Claim.Encoded;
-    readonly content_type: 'json';
+    readonly contentType: 'json';
   }[];
 }
 
@@ -125,113 +129,12 @@ export function batchesOf(claims: readonly Claim[]): QueueBatch[] {
     batches.push({
       messages: claims
         .slice(start, start + SEND_BATCH_LIMIT)
-        .map((claim) => ({ body: encode(claim), content_type: 'json' })),
+        .map((claim) => ({ body: encode(claim), contentType: 'json' })),
     });
   }
 
   return batches;
 }
-
-export interface CloudflareApi {
-  readonly token: string;
-  readonly accountId: string;
-  readonly fetch: typeof globalThis.fetch;
-  readonly sleep?: (ms: number) => Promise<void>;
-}
-
-const API_BASE = 'https://api.cloudflare.com/client/v4/accounts';
-
-/** Attempts per call; only a 429 retries, since nothing was accepted. */
-const MAX_ATTEMPTS = 4;
-
-// the Queues API answers `errors: null` on success
-const Envelope = Schema.Struct({
-  success: Schema.optionalKey(Schema.Boolean),
-  errors: Schema.optionalKey(
-    Schema.NullOr(
-      Schema.Array(
-        Schema.Struct({
-          code: Schema.optionalKey(Schema.Number),
-          message: Schema.optionalKey(Schema.String),
-        }),
-      ),
-    ),
-  ),
-  result: Schema.optionalKey(Schema.Unknown),
-});
-
-const decodeEnvelope = Schema.decodeUnknownOption(Envelope);
-
-type CallResult<T> =
-  | { readonly ok: true; readonly result: T }
-  | { readonly ok: false; readonly error: string };
-
-/** One call under /accounts/{account_id}, retried on 429 with Retry-After or exponential waits. */
-export async function call<T>(
-  api: CloudflareApi,
-  path: string,
-  result: Schema.Decoder<T>,
-  body?: QueueBatch,
-): Promise<CallResult<T>> {
-  const method = body === undefined ? 'GET' : 'POST';
-  const shown = `${method} /{account_id}${path}`;
-
-  for (let attempt = 1; ; attempt += 1) {
-    let response: Response;
-
-    try {
-      response = await api.fetch(`${API_BASE}/${api.accountId}${path}`, {
-        method,
-        headers: {
-          authorization: `Bearer ${api.token}`,
-          ...(body !== undefined && { 'content-type': 'application/json' }),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-    } catch (error) {
-      return { ok: false, error: `${shown}: ${String(error)}` };
-    }
-
-    if (response.status === 429 && attempt < MAX_ATTEMPTS) {
-      const wait =
-        requestedWait(
-          { headers: Headers.fromInput(response.headers) },
-          Date.now(),
-        ) ?? 2 ** (attempt - 1);
-
-      await (api.sleep ?? sleep)(wait * 1000);
-      continue;
-    }
-
-    const parsed = Option.getOrElse(
-      decodeEnvelope(await response.json().catch(() => null)),
-      (): typeof Envelope.Type => ({}),
-    );
-
-    if (!response.ok || parsed.success !== true) {
-      const details = (parsed.errors ?? [])
-        .map((error) => `${error.code ?? '?'}: ${error.message ?? '?'}`)
-        .join('; ');
-
-      return {
-        ok: false,
-        error: `Cloudflare API ${shown} failed (HTTP ${response.status})${details ? ` — ${details}` : ''}`,
-      };
-    }
-
-    const decoded = Schema.decodeUnknownOption(result)(parsed.result);
-
-    if (Option.isNone(decoded)) {
-      return { ok: false, error: `${shown} answered an unexpected result` };
-    }
-
-    return { ok: true, result: decoded.value };
-  }
-}
-
-const Queues = Schema.Array(
-  Schema.Struct({ queue_id: Schema.String, queue_name: Schema.String }),
-);
 
 export async function resolveQueueId(
   api: CloudflareApi,
@@ -240,14 +143,18 @@ export async function resolveQueueId(
   | { readonly ok: true; readonly queueId: string }
   | { readonly ok: false; readonly error: string }
 > {
-  const listed = await call(api, '/queues', Queues);
+  const listed = await callResult(
+    api,
+    'GET /{account_id}/queues',
+    listQueues.items({ accountId: api.accountId }).pipe(Stream.runCollect),
+  );
 
   if (!listed.ok) return listed;
 
-  const queue = listed.result.find((entry) => entry.queue_name === name);
+  const queue = listed.result.find((entry) => entry.queueName === name);
 
-  return queue
-    ? { ok: true, queueId: queue.queue_id }
+  return queue?.queueId
+    ? { ok: true, queueId: queue.queueId }
     : { ok: false, error: `no queue named ${name} in the account` };
 }
 
@@ -264,11 +171,10 @@ export async function publish(
   let sent = 0;
 
   for (const [index, batch] of batches.entries()) {
-    const pushed = await call(
+    const pushed = await callResult(
       api,
-      `/queues/${queueId}/messages/batch`,
-      Schema.Unknown,
-      batch,
+      `POST /{account_id}/queues/${queueId}/messages/batch`,
+      bulkPushMessages({ accountId: api.accountId, queueId, ...batch }),
     );
 
     if (!pushed.ok) return pushed;
@@ -361,8 +267,8 @@ const main = async (argv: readonly string[]): Promise<void> => {
   );
 
   if (args.dryRun) {
+    // stdout is one JSON claim per line and nothing else, so it pipes into another tool
     for (const claim of claims) console.log(JSON.stringify(claim));
-    console.log(`dry run: ${claims.length} claims, none sent`);
 
     return;
   }

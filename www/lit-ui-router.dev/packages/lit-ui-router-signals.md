@@ -1,13 +1,14 @@
 ---
 title: lit-ui-router-signals
 description: Watcher-based Lit controllers over TC39 Signals of the route with lit-ui-router-signals
+type: package
 ---
 
 # lit-ui-router-signals
 
 <p class="badges">
 <a href="https://npmx.dev/package/lit-ui-router-signals" target="_blank" class="badge"><img alt="NPM Version" src="https://img.shields.io/npm/v/lit-ui-router-signals" /></a>
-<a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-signals/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-signals@*" /></a>
+<a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-signals/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-signals@*&color=blue" /></a>
 </p>
 
 [`lit-ui-router-signals`](https://npmx.dev/package/lit-ui-router-signals)
@@ -36,7 +37,7 @@ dependencies, and `signal-polyfill` is a peer of `ui-router-signals`.
 
 ## Quick start
 
-```ts
+```ts check
 import { html, LitElement } from 'lit';
 import { RouterSignalController } from 'lit-ui-router-signals';
 
@@ -60,7 +61,7 @@ the enclosing `<ui-router>` element when the host connects, and
 
 ### RouterSignalController
 
-[`RouterSignalController`](/api/lit-ui-router-signals/classes/RouterSignalController)
+[`RouterSignalController`](/reference/lit-ui-router-signals/classes/RouterSignalController)
 watches the `RouterSignals` of a router and exposes the selector's result as
 `.value`. The router comes from the `router` option (a router or a thunk), a
 `withRouterSync` scope at construction, or the nearest provider on
@@ -69,7 +70,7 @@ watches the `RouterSignals` of a router and exposes the selector's result as
 
 ### SignalController
 
-[`SignalController`](/api/lit-ui-router-signals/classes/SignalController) is
+[`SignalController`](/reference/lit-ui-router-signals/classes/SignalController) is
 the generic primitive: it watches any selector over signals while the host is
 connected, and calls `requestUpdate()` only when the selected value changes
 under `equals` (default `Object.is`).
@@ -103,12 +104,15 @@ behaviorally identical to the <a href="/app" target="_self">vanilla sample app</
 [four codebases](https://github.com/simshanith/lit-ui-router/tree/main/apps)
 can be compared file-by-file to see exactly what the Signals idiom changes.
 
+## Releases
+
+<ReleaseDiffPicker name="lit-ui-router-signals" />
+
 ## Further reading
 
-- [API reference](/api/lit-ui-router-signals/)
+- [API reference](/reference/lit-ui-router-signals/)
+- [Releases](/releases/lit-ui-router-signals/){target="_self"} — every version, newest first, with its release notes
 - [ui-router-signals](/packages/ui-router-signals)
 - [TC39 Signals proposal](https://github.com/tc39/proposal-signals)
 - [Lit — Reactive Controllers](https://lit.dev/docs/composition/controllers/)
-- [On the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-signals) — this package as
-  a brick in sheet 2's model in the round, sized by its authored files and
-  seated on what it peers
+- [Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=lit-ui-router-signals) — package size and dependency map

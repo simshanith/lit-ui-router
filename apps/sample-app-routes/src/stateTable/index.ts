@@ -1,4 +1,4 @@
-// Dependency-free on its own `./state-table` subpath, so the client imports it without ui-router-server's types.
+// On its own `./state-table` subpath, so the client imports the tables without the mounts' server config.
 import { appTable } from './app.ts';
 import { contactsTable } from './contacts.ts';
 import { mymessagesTable } from './mymessages.ts';

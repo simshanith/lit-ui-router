@@ -20,10 +20,10 @@ export default {
     '**/.cloudflare/**',
     '**/*.d.ts',
     'tools/dts-backtest/.probe-scratch/**',
-    'apps/sample-app-lit-e2e/cypress/**',
+    'apps/sample-app-lit-e2e/test-results/**',
     'www/lit-ui-router.dev/.vitepress/cache/**',
     'www/lit-ui-router.dev/.vitepress/.temp/**',
-    'www/lit-ui-router.dev/api/**',
+    'www/lit-ui-router.dev/reference/*/**',
   ],
   rules: {
     'function-no-unknown': true,
@@ -32,7 +32,7 @@ export default {
   overrides: [
     {
       files: ['**/*.{ts,mts,cts,js,mjs,cjs}'],
-      customSyntax: 'postcss-lit',
+      customSyntax: '@tools/postcss-lit-html',
     },
     {
       files: ['**/*.vue'],

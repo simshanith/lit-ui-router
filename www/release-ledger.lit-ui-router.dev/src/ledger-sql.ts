@@ -1,57 +1,19 @@
 // Reads decode through SqlSchema; the consumer's writes are the statements in
 // ledger-statements.ts.
 import {
-  GH_STATES,
-  NPM_STATES,
-  STATUSES,
-  type VersionRow,
+  DistTagRowSchema,
+  type LedgerSnapshot,
+  type LedgerVersion,
+  LedgerVersionSchema,
+  VersionRowSchema,
 } from '@tools/release-ledger';
 import { Effect, Schema } from 'effect';
 import { SqlClient, SqlSchema } from 'effect/sql';
 
 import type { Statement } from './ledger-statements.ts';
 
-const NullableString = Schema.NullOr(Schema.String);
-
-const NullableNumber = Schema.NullOr(Schema.Number);
-
-const VersionRowSchema = Schema.Struct({
-  name: Schema.String,
-  version: Schema.String,
-  first_seen_at: Schema.String,
-  git_sha: NullableString,
-  tag_conflict: NullableString,
-  npm_integrity: NullableString,
-  npm_published_at: NullableString,
-  npm_deprecated: NullableString,
-  npm_conflict: NullableString,
-  gh_release_id: NullableNumber,
-  gh_url: NullableString,
-  gh_prerelease: NullableNumber,
-  gh_body: NullableString,
-  gh_published_at: NullableString,
-  gh_conflict: NullableString,
-}) satisfies Schema.Schema<VersionRow>;
-
-/** A `versions` row with the states `version_states` derives from it. */
-const LedgerVersionSchema = Schema.Struct({
-  ...VersionRowSchema.fields,
-  npm_state: Schema.Literals(NPM_STATES),
-  gh_state: Schema.Literals(GH_STATES),
-  status: Schema.Literals(STATUSES),
-});
-
-export type LedgerVersion = typeof LedgerVersionSchema.Type;
-
 const LEDGER_VERSIONS = `SELECT versions.*, npm_state, gh_state, status
   FROM versions JOIN version_states USING (name, version)`;
-
-const DistTagRowSchema = Schema.Struct({
-  name: Schema.String,
-  tag: Schema.String,
-  version: Schema.String,
-  updated_at: Schema.String,
-});
 
 const NameVersion = Schema.Struct({
   name: Schema.String,
@@ -113,6 +75,31 @@ export const findTagged = (request: typeof NameTag.Type) =>
     })(request);
   });
 
+const PublishRunSchema = Schema.Struct({
+  repository: Schema.String,
+  job_workflow_ref: Schema.String,
+  run_id: Schema.String,
+  run_attempt: Schema.Number,
+});
+
+/** The Actions run whose claim a version's publish posted. */
+export type PublishRun = typeof PublishRunSchema.Type;
+
+/** A version's earliest run claim; only the publish job's last step posts one. */
+export const findPublishRun = (request: typeof NameVersion.Type) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    return yield* SqlSchema.findOneOption({
+      Request: NameVersion,
+      Result: PublishRunSchema,
+      execute: ({ name, version }) =>
+        sql`SELECT repository, job_workflow_ref, run_id, run_attempt FROM claims
+            WHERE name = ${name} AND version = ${version} AND origin = 'run'
+            ORDER BY id LIMIT 1`,
+    })(request);
+  });
+
 /** A package the ledger has recorded, with the version its npm `latest` dist-tag points at. */
 export interface LedgerPackage {
   name: string;
@@ -144,6 +131,50 @@ export const findPackages = Effect.gen(function* () {
     name,
     latest: latest.version === null ? null : latest,
   }));
+});
+
+/** The most `recent` reads at once; a larger or malformed limit reads this many, or one. */
+export const RECENT_MAX = 100;
+
+const Limit = Schema.Struct({ limit: Schema.Number });
+
+/**
+ * The newest stable versions npm has published, across packages, newest first by npm publish time.
+ * Stable only: a version with a prerelease identifier, a canary among them, is left out.
+ */
+export const findRecent = (request: typeof Limit.Type) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+
+    return yield* SqlSchema.findAll({
+      Request: Limit,
+      Result: LedgerVersionSchema,
+      execute: ({ limit }) =>
+        sql`${sql.literal(LEDGER_VERSIONS)}
+            WHERE npm_published_at IS NOT NULL AND version NOT LIKE '%-%'
+            ORDER BY npm_published_at DESC, name, version
+            LIMIT ${Math.min(Math.max(Math.trunc(limit) || 1, 1), RECENT_MAX)}`,
+    })(request);
+  });
+
+/** Every version with its derived states and every dist-tag, as the reconcile check reads them. */
+export const findLedger = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+
+  const versions = yield* SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: LedgerVersionSchema,
+    execute: () =>
+      sql`${sql.literal(LEDGER_VERSIONS)} ORDER BY name, first_seen_at`,
+  })(undefined);
+
+  const distTags = yield* SqlSchema.findAll({
+    Request: Schema.Void,
+    Result: DistTagRowSchema,
+    execute: () => sql`SELECT * FROM dist_tags ORDER BY name, tag`,
+  })(undefined);
+
+  return { versions, distTags } satisfies LedgerSnapshot;
 });
 
 export const findClaim = (request: typeof MessageId.Type) =>

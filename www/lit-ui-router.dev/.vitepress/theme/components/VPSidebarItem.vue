@@ -1,0 +1,247 @@
+<script setup lang="ts">
+// Derived from vitepress@2.0.0-alpha.21 dist/client/theme-default/components/VPSidebarItem.vue (MIT, see THIRD_PARTY_NOTICES.md); vite.config.ts aliases VPSidebarGroup's import here.
+import type { DefaultTheme } from 'vitepress/theme';
+import { useSidebarItemControl } from 'vitepress/dist/client/theme-default/composables/sidebar.js';
+import VPLink from 'vitepress/dist/client/theme-default/components/VPLink.vue';
+import { computed } from 'vue';
+
+const props = defineProps<{
+  item: DefaultTheme.SidebarItem;
+  depth: number;
+}>();
+
+const {
+  collapsed,
+  collapsible,
+  isLink,
+  isActiveLink,
+  isCurrentLink,
+  hasActiveLink,
+  hasChildren,
+  toggle,
+} = useSidebarItemControl(computed(() => props.item));
+
+/** The open/closed decision: a group starts open when it includes the active page, then follows its caret. */
+function useOpen() {
+  // Upstream opens it a tick after mount, which the server render never reaches.
+  if (hasActiveLink.value) collapsed.value = false;
+
+  return computed(() => !collapsed.value);
+}
+
+// Upstream renders a collapsed group's children too and hides them with CSS.
+const open = useOpen();
+
+const linkTag = computed(() => (isLink.value ? 'a' : 'div'));
+
+const textTag = computed(() =>
+  hasChildren.value && props.depth < 5 ? `h${props.depth + 2}` : 'p',
+);
+
+// a section needs a heading
+const sectionTag = computed(() =>
+  props.item.text && textTag.value !== 'p' ? 'section' : 'div',
+);
+
+function onItemClick() {
+  if (!props.item.link) toggle();
+}
+</script>
+
+<template>
+  <component
+    :is="sectionTag"
+    class="VPSidebarItem"
+    :class="[
+      `level-${depth}`,
+      {
+        collapsible,
+        collapsed,
+        'is-link': isLink,
+        'is-active': isActiveLink,
+        'has-active': hasActiveLink,
+      },
+    ]"
+  >
+    <div v-if="item.text" class="item" @click="onItemClick">
+      <div class="indicator" />
+
+      <VPLink
+        v-if="item.link"
+        :tag="linkTag"
+        class="link"
+        :aria-current="isCurrentLink ? 'page' : undefined"
+        :href="item.link"
+        :rel="item.rel"
+        :target="item.target"
+      >
+        <component :is="textTag" class="text"
+          ><bdi v-html="item.text"
+        /></component>
+      </VPLink>
+      <component v-else :is="textTag" class="text"
+        ><bdi v-html="item.text"
+      /></component>
+
+      <button
+        v-if="item.collapsed != null && item.items && item.items.length"
+        type="button"
+        class="caret"
+        aria-label="toggle section"
+        :aria-expanded="!collapsed"
+        @click.stop="toggle"
+      >
+        <span class="vpi-chevron-right caret-icon" />
+      </button>
+    </div>
+
+    <ul v-if="item.items && item.items.length && open" class="items">
+      <li v-if="depth < 5">
+        <VPSidebarItem
+          v-for="i in item.items"
+          :key="i.text"
+          :item="i"
+          :depth="depth + 1"
+        />
+      </li>
+    </ul>
+  </component>
+</template>
+
+<style scoped>
+.VPSidebarItem.level-0 {
+  padding-bottom: 1.5rem;
+}
+
+.VPSidebarItem.collapsed.level-0 {
+  padding-bottom: 0.625rem;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  width: 100%;
+}
+
+.VPSidebarItem.collapsible > .item {
+  cursor: pointer;
+}
+
+.indicator {
+  position: absolute;
+  top: 0.375rem;
+  bottom: 0.375rem;
+  inset-inline-start: calc(-1rem - 1px);
+  width: 2px;
+  border-radius: 2px;
+  transition: background-color 0.25s;
+}
+
+.VPSidebarItem.level-2.is-active > .item > .indicator,
+.VPSidebarItem.level-3.is-active > .item > .indicator,
+.VPSidebarItem.level-4.is-active > .item > .indicator,
+.VPSidebarItem.level-5.is-active > .item > .indicator {
+  background-color: var(--site-color-interaction);
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  flex-grow: 1;
+}
+
+.text {
+  flex-grow: 1;
+  padding: 0.25rem 0;
+  line-height: 1.7142857;
+  font-size: 0.875rem;
+  transition: color 0.25s;
+}
+
+.VPSidebarItem.level-0 .text {
+  font-weight: 700;
+  color: var(--vp-c-text-1);
+}
+
+.VPSidebarItem.level-1 .text,
+.VPSidebarItem.level-2 .text,
+.VPSidebarItem.level-3 .text,
+.VPSidebarItem.level-4 .text,
+.VPSidebarItem.level-5 .text {
+  font-weight: 500;
+  color: var(--vp-c-text-2);
+}
+
+.VPSidebarItem.level-0.is-link > .item > .link:hover .text,
+.VPSidebarItem.level-1.is-link > .item > .link:hover .text,
+.VPSidebarItem.level-2.is-link > .item > .link:hover .text,
+.VPSidebarItem.level-3.is-link > .item > .link:hover .text,
+.VPSidebarItem.level-4.is-link > .item > .link:hover .text,
+.VPSidebarItem.level-5.is-link > .item > .link:hover .text {
+  color: var(--site-color-interaction);
+}
+
+.VPSidebarItem.level-0.has-active > .item > .text,
+.VPSidebarItem.level-1.has-active > .item > .text,
+.VPSidebarItem.level-2.has-active > .item > .text,
+.VPSidebarItem.level-3.has-active > .item > .text,
+.VPSidebarItem.level-4.has-active > .item > .text,
+.VPSidebarItem.level-5.has-active > .item > .text,
+.VPSidebarItem.level-0.has-active > .item > .link > .text,
+.VPSidebarItem.level-1.has-active > .item > .link > .text,
+.VPSidebarItem.level-2.has-active > .item > .link > .text,
+.VPSidebarItem.level-3.has-active > .item > .link > .text,
+.VPSidebarItem.level-4.has-active > .item > .link > .text,
+.VPSidebarItem.level-5.has-active > .item > .link > .text {
+  color: var(--vp-c-text-1);
+}
+
+.VPSidebarItem.level-0.is-active > .item .link > .text,
+.VPSidebarItem.level-1.is-active > .item .link > .text,
+.VPSidebarItem.level-2.is-active > .item .link > .text,
+.VPSidebarItem.level-3.is-active > .item .link > .text,
+.VPSidebarItem.level-4.is-active > .item .link > .text,
+.VPSidebarItem.level-5.is-active > .item .link > .text {
+  color: var(--site-color-interaction);
+}
+
+.caret {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-inline-end: -0.4375rem;
+  width: 2rem;
+  height: 2rem;
+  color: var(--vp-c-text-3);
+  cursor: pointer;
+  transition: color 0.25s;
+  flex-shrink: 0;
+}
+
+.item:hover .caret {
+  color: var(--vp-c-text-2);
+}
+
+.item:hover .caret:hover {
+  color: var(--vp-c-text-1);
+}
+
+.caret-icon {
+  font-size: 1.125rem;
+  transform: rotate(90deg);
+  transition: transform 0.25s;
+}
+
+.VPSidebarItem.collapsed .caret-icon {
+  transform: rotate(0);
+}
+
+.VPSidebarItem.level-1 .items,
+.VPSidebarItem.level-2 .items,
+.VPSidebarItem.level-3 .items,
+.VPSidebarItem.level-4 .items,
+.VPSidebarItem.level-5 .items {
+  border-inline-start: 1px solid var(--vp-c-divider);
+  padding-inline-start: 1rem;
+}
+</style>

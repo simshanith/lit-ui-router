@@ -22,7 +22,13 @@ import type {
   SrefStatus,
   UiSrefActiveParams,
 } from './ui-sref-active.js';
+import {
+  UI_SREF_TARGET_EVENT,
+  UI_SREF_TARGET_REMOVED_EVENT,
+} from './events.js';
 import type { ParentView } from './events.js';
+
+export { UI_SREF_TARGET_EVENT, UI_SREF_TARGET_REMOVED_EVENT };
 
 /** @internal */
 export interface TransEvt {
@@ -53,7 +59,7 @@ export enum TransitionStateChange {
 /** Whether `value` is the per-state object form rather than a shorthand. */
 const isAriaCurrentValues = (
   value: UiSrefActiveParams['ariaCurrentValue'],
-): value is AriaCurrentValues => typeof value === 'object';
+): value is AriaCurrentValues => value !== null && typeof value === 'object';
 
 /**
  * Widens the shorthand forms to the per-state shape. A token, `false`, or
@@ -67,12 +73,6 @@ export const toAriaCurrentValues = (
   isAriaCurrentValues(ariaCurrentValue)
     ? ariaCurrentValue
     : { exact: ariaCurrentValue };
-
-/**
- * Event name dispatched when a uiSref target state changes.
- * @internal
- */
-export const UI_SREF_TARGET_EVENT = 'uiSrefTarget';
 
 /**
  * Interface for elements that have been enhanced with uiSref.
@@ -92,6 +92,8 @@ export interface UiSrefElement extends Element {
  */
 export interface UiSrefTargetEvent extends CustomEvent<{
   targetState: TargetState;
+  /** The router the link built `targetState` on; a container on another router ignores it. */
+  router?: UIRouter;
 }> {
   target: UiSrefElement;
 }
@@ -99,24 +101,35 @@ export interface UiSrefTargetEvent extends CustomEvent<{
 /**
  * Create a uiSrefTarget event with the given target state.
  * @param targetState - The target state for the event
+ * @param router - The router the link built `targetState` on
  * @returns A custom event with the target state in the detail
  * @internal
  */
-export function uiSrefTargetEvent(targetState: TargetState): UiSrefTargetEvent {
+export function uiSrefTargetEvent(
+  targetState: TargetState,
+  router?: UIRouter,
+): UiSrefTargetEvent {
   // SAFETY: callers dispatch it on the link element, which becomes `target`
   return new CustomEvent(UI_SREF_TARGET_EVENT, {
     bubbles: true,
     composed: true,
-    detail: { targetState },
+    detail: { targetState, router },
   }) as UiSrefTargetEvent;
 }
 
 /**
- * Event name dispatched when a link's part leaves the DOM, so an enclosing
- * container drops its target at once instead of on the next transition.
+ * Whether a container on `router` adopts a link's target; either side
+ * without a router yet adopts it, as it always has.
  * @internal
  */
-export const UI_SREF_TARGET_REMOVED_EVENT = 'uiSrefTargetRemoved';
+export const sameRouterLink = (
+  event: UiSrefTargetEvent,
+  router: UIRouter | undefined,
+): boolean => {
+  const linkRouter = event.detail.router;
+
+  return !router || !linkRouter || linkRouter === router;
+};
 
 /**
  * @internal
@@ -160,22 +173,47 @@ export function sameTarget(a: TargetState | null, b: TargetState): boolean {
 }
 
 /**
+ * A relative name (`.child`, `^`) with no base to resolve against, which core
+ * rejects, `''` included: what a server render outside a served `<ui-view>`
+ * sees, and a client one under a view that does not know its state yet.
+ * @internal
+ */
+export function unresolvableRelative(
+  state: string,
+  opts: TransitionOptions,
+): boolean {
+  return /^[.^]/.test(state) && !opts.relative;
+}
+
+/**
+ * Core's transition options as an sref sends them: relative to `relative`,
+ * inheriting params, attributed to `sref`. Shared by the element-part
+ * {@link uiSref} and the attribute-part `srefHref`.
+ * @internal
+ */
+export function srefOptions(
+  relative: string | undefined,
+  opts: TransitionOptions = {},
+): TransitionOptions {
+  const defaultOpts: TransitionOptions = {
+    relative,
+    inherit: true,
+    source: 'sref',
+  };
+
+  return { ...defaultOpts, ...opts };
+}
+
+/**
  * Core's transition options as an sref sends them: relative to the enclosing
- * view's state, inheriting params, attributed to `sref`. Shared by the
- * element-part {@link uiSref} and the attribute-part `srefHref`.
+ * view's state, inheriting params, attributed to `sref`.
  * @internal
  */
 export function srefTransitionOptions(
   parentView: ParentView | null,
   opts: TransitionOptions = {},
 ): TransitionOptions {
-  const defaultOpts: TransitionOptions = {
-    relative: parentView?.viewContext?.name,
-    inherit: true,
-    source: 'sref',
-  };
-
-  return { ...defaultOpts, ...opts };
+  return srefOptions(parentView?.viewContext?.name, opts);
 }
 
 /**
@@ -339,19 +377,35 @@ export function srefStatus(
 
   const isStartEvent = event?.evt === 'start';
   const isSuccessEvent = event?.evt === 'success';
-  const activePath: PathNode[] | undefined = isSuccessEvent ? tc?.to : tc?.from;
+
+  // start and error read the router: even the latest start can carry a stale `from`
+  const activePath: PathNode[] | undefined = isSuccessEvent
+    ? tc?.to
+    : undefined;
+
+  // an unregistered relative target keeps its raw name, which core would resolve against the current state; globs stay core's
+  const resolvable = srefTarget.exists() || !/^[.^]/.test(srefTarget.name());
+
+  // core types these boolean, yet returns undefined for a state that is not registered
+  const included = (): boolean | undefined =>
+    resolvable
+      ? router.stateService.includes(srefTarget.name(), srefTarget.params())
+      : undefined;
+
+  const current = (): boolean | undefined =>
+    resolvable
+      ? router.stateService.is(srefTarget.name(), srefTarget.params())
+      : undefined;
 
   const isActive = () =>
     activePath
       ? spreadToSubPaths([], activePath)
           .map(pathMatchesTarget)
           .reduce(anyTrueR, false)
-      : router.stateService.includes(srefTarget.name(), srefTarget.params());
+      : (included() ?? false);
 
   const isExact = () =>
-    activePath
-      ? pathMatchesTarget(activePath)
-      : router.stateService.is(srefTarget.name(), srefTarget.params());
+    activePath ? pathMatchesTarget(activePath) : (current() ?? false);
 
   const isEntering = () =>
     spreadToSubPaths(tc!.retained, tc!.entering)

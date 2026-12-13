@@ -5,7 +5,8 @@ import { customElement } from 'lit/decorators.js';
 import { requestRouter, type ContextCallback } from '../context.js';
 import { UIRouterLit } from '../core.js';
 import { LitStateDeclaration } from '../interface.js';
-import { RouterSubscribers } from '../router-subscription.js';
+import { noUnsubscribe } from '../no-unsubscribe.js';
+import { RouterSubscribers, subscribeRouter } from '../router-subscription.js';
 import { srefActiveClass } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import { SrefStatusController } from '../sref-status-controller.js';
@@ -389,5 +390,48 @@ describe('RouterSubscribers without reportError', () => {
         errors: [first, second],
       }),
     );
+  });
+});
+
+describe('subscribeRouter', () => {
+  let first: UIRouterLit;
+  let final: UIRouterLit;
+  let late: UIRouterLit;
+
+  beforeEach(() => {
+    first = createTestRouter();
+    final = createTestRouter();
+    late = createTestRouter();
+  });
+
+  afterEach(() => {
+    first.dispose();
+    final.dispose();
+    late.dispose();
+  });
+
+  it('ignores a router pushed after a final one by a provider that ignores unsubscribe', () => {
+    const provider = document.createElement('div');
+    const target = provider.appendChild(document.createElement('div'));
+    const dropped = vi.fn();
+    let push: ContextCallback<UIRouterLit> | undefined;
+
+    provider.addEventListener('context-request', (event) => {
+      event.stopImmediatePropagation();
+      // SAFETY: the only context-request dispatched under this provider is the router's
+      push = (event as Event & { callback: ContextCallback<UIRouterLit> })
+        .callback;
+      push(first, dropped);
+    });
+
+    const onReplaced = vi.fn();
+    const { router } = subscribeRouter(target, onReplaced);
+
+    push!(final, noUnsubscribe);
+    push!(late, dropped);
+
+    expect(router).toBe(first);
+    expect(onReplaced.mock.calls).toEqual([[final, true]]);
+    expect(dropped).toHaveBeenCalled();
   });
 });

@@ -4,7 +4,6 @@ import { describe, it, mock } from 'node:test';
 import { TransitionService } from '@uirouter/core';
 
 import { registeredDelegates } from '../src/delegate-registry.ts';
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { createFetchHandler, delegateContext } from '../src/fetch.ts';
 import type {
@@ -12,6 +11,7 @@ import type {
   DelegateHandler,
   FetchAdapterOptions,
 } from '../src/fetch.ts';
+import { createServerRouter } from './server-router.ts';
 
 // A router that answers every request with one fixed verdict — isolates the
 // adapter's verdict -> response mechanics from the resolver under test.
@@ -100,6 +100,22 @@ describe('createFetchHandler', () => {
     assert.equal(res.headers.get('Location'), '/app/home?ref=email');
   });
 
+  it('reads a ? after the fragment as fragment text, not a search', async () => {
+    const handler = createFetchHandler(
+      routerOf({
+        kind: 'redirect',
+        mount: '/app',
+        location: '/app/home',
+        status: 302,
+      }),
+      { serveShell: noShell },
+    );
+
+    const res = await handler(navigation('/app/old#section?ref=email'));
+    assert.ok(res);
+    assert.equal(res.headers.get('Location'), '/app/home');
+  });
+
   // The other direction: the fragment belongs to the TARGET, not the request.
   // Merging past it emitted `/app/home#section?ref=email`, where the agent
   // reads `section?ref=email` as the fragment and the params never come back.
@@ -139,10 +155,65 @@ describe('createFetchHandler', () => {
     assert.equal(shell.calls.length, 1);
     assert.equal(shell.calls[0].mount, '/app');
     assert.equal(shell.calls[0].request.url, `${ORIGIN}/app`);
-    // The wrapped response carries the canonical Link and the asset's status/body.
-    assert.equal(res.headers.get('Link'), '</app>; rel="canonical"');
+    // The wrapped response names its own path canonical and keeps the asset's status/body.
+    assert.equal(res.headers.get('Link'), '</app/about>; rel="canonical"');
     assert.equal(res.status, 200);
     assert.equal(await bodyText(res), '<html>shell</html>');
+  });
+
+  it("keeps the shell asset's own Link beside the canonical one", async () => {
+    const handler = createFetchHandler(
+      routerOf({ kind: 'shell', mount: '/app' }),
+      {
+        serveShell: () =>
+          new Response('<html>shell</html>', {
+            headers: { Link: '</app.js>; rel=preload; as=script' },
+          }),
+      },
+    );
+
+    const res = await handler(navigation('/app/about'));
+
+    assert.equal(
+      res?.headers.get('Link'),
+      '</app.js>; rel=preload; as=script, </app/about>; rel="canonical"',
+    );
+  });
+
+  it("names the policy's spelling of a page canonical, without the query or fragment", async () => {
+    const handler = createFetchHandler(
+      createServerRouter({
+        mounts: {
+          '/': {
+            routes: [{ name: 'sheet', url: '/sheet/:id' }],
+            config: { strict: false, trailingSlash: { pages: 'always' } },
+          },
+        },
+      }),
+      { serveShell: () => new Response('<html>shell</html>') },
+    );
+
+    const respelled = await handler(navigation('/sheet/7?view=full'));
+    assert.equal(respelled?.status, 308);
+    assert.equal(respelled?.headers.get('Location'), '/sheet/7/?view=full');
+    assert.equal(respelled?.headers.get('Link'), null);
+
+    const page = await handler(navigation('/sheet/7/?view=full#notes'));
+    assert.equal(page?.status, 200);
+    assert.equal(page?.headers.get('Link'), '</sheet/7/>; rel="canonical"');
+  });
+
+  it('keeps the canonical Link on its own origin for a path with a doubled leading slash', async () => {
+    const handler = createFetchHandler(
+      routerOf({ kind: 'shell', mount: '/' }),
+      { serveShell: () => new Response('<html>shell</html>') },
+    );
+
+    const res = await handler(navigation('//elsewhere.test/about'));
+    assert.equal(
+      res?.headers.get('Link'),
+      '</elsewhere.test/about>; rel="canonical"',
+    );
   });
 
   it('strips validators and relabels the status for a status’d shell', async () => {
@@ -197,6 +268,50 @@ describe('createFetchHandler', () => {
     // can answer 304 — which the adapter passes unrelabeled.
     assert.equal(shell.calls[0].request.headers.get('If-None-Match'), '"v1"');
     assert.equal(res.status, 304);
+  });
+
+  it('serves the shell at 400 for a url its route cannot decode', async () => {
+    const shell = shellSpy(new Response('<html>app</html>', { status: 200 }));
+
+    const handler = createFetchHandler(
+      createServerRouter({
+        mounts: { '/app': { routes: [{ name: 'contact', url: '/c/:id' }] } },
+      }),
+      { serveShell: shell.serveShell },
+    );
+
+    const res = await handler(
+      navigation('/app/c/100%', {
+        headers: { accept: 'text/html', 'If-None-Match': '"abc"' },
+      }),
+    );
+
+    assert.ok(res);
+    assert.equal(res.status, 400);
+    assert.equal(res.headers.get('Link'), null);
+    assert.equal(shell.calls[0].request.headers.get('If-None-Match'), null);
+    assert.equal(await bodyText(res), '<html>app</html>');
+  });
+
+  it('adds the site base to a malformedUrl redirect location', async () => {
+    const handler = createFetchHandler(
+      createServerRouter({
+        base: '/docs',
+        mounts: {
+          '/docs/app': {
+            routes: [{ name: 'contact', url: '/c/:id' }],
+            // Base-free, unlike the mount key: '/docs/app/help' would give '/docs/docs/app/help'.
+            malformedUrl: { kind: 'redirect', location: '/app/help' },
+          },
+        },
+      }),
+      { serveShell: noShell },
+    );
+
+    const res = await handler(navigation('/docs/app/c/100%'));
+    assert.ok(res);
+    assert.equal(res.status, 302);
+    assert.equal(res.headers.get('Location'), '/docs/app/help');
   });
 
   it('answers a mount-owned miss with an honest 404', async () => {
@@ -289,12 +404,12 @@ describe('createFetchHandler', () => {
       serveShell: shell.serveShell,
     });
 
-    // A matched route -> shell at the mount base, canonical Link.
+    // A matched route -> shell at the mount base, its own path canonical.
     {
       const res = await handler(navigation('/app/about'));
       assert.ok(res);
       assert.equal(shell.calls.at(-1)?.request.url, `${ORIGIN}/app`);
-      assert.equal(res.headers.get('Link'), '</app>; rel="canonical"');
+      assert.equal(res.headers.get('Link'), '</app/about>; rel="canonical"');
     }
 
     // A redirect rule -> 302.
@@ -743,6 +858,62 @@ describe('delegateContext', () => {
     assert.throws(
       () => delegateContext(new Request(request.url, request), 'ledger'),
       /was not delegated/,
+    );
+  });
+});
+
+describe('createFetchHandler under a base', () => {
+  const router = createServerRouter({
+    mounts: {
+      '/': {
+        routes: [
+          { name: 'home', url: '/' },
+          { name: 'about', url: '/about' },
+          { name: 'legacy', url: '/legacy', redirectTo: 'about' },
+        ],
+      },
+    },
+  });
+
+  it('matches the url with the base taken off and fetches the shell at the base', async () => {
+    const spy = shellSpy(new Response('<main></main>', { status: 200 }));
+
+    const handler = createFetchHandler(router, {
+      base: '/solar/',
+      serveShell: spy.serveShell,
+    });
+
+    const res = await handler(navigation('/solar/about?x=1'));
+    assert.equal(res?.status, 200);
+    assert.equal(spy.calls[0]?.request.url, `${ORIGIN}/solar/`);
+    assert.equal(res?.headers.get('Link'), '</solar/about>; rel="canonical"');
+  });
+
+  it('puts the base back on a redirect Location', async () => {
+    const handler = createFetchHandler(router, {
+      base: '/solar',
+      serveShell: noShell,
+    });
+
+    const res = await handler(navigation('/solar/legacy?ref=x'));
+    assert.equal(res?.status, 302);
+    assert.equal(res?.headers.get('Location'), '/solar/about?ref=x');
+  });
+
+  it('passes a request outside the base as null', async () => {
+    const handler = createFetchHandler(router, {
+      base: '/solar/',
+      serveShell: noShell,
+    });
+
+    assert.equal(await handler(navigation('/legacy')), null);
+    assert.equal(await handler(navigation('/solarium/about')), null);
+  });
+
+  it('rejects a relative base', () => {
+    assert.throws(
+      () => createFetchHandler(router, { base: './', serveShell: noShell }),
+      /is relative/,
     );
   });
 });

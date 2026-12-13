@@ -1,13 +1,14 @@
 ---
 title: ui-router-signals
 description: A framework-agnostic TC39 Signals mirror of the router's current state with ui-router-signals
+type: package
 ---
 
 # ui-router-signals
 
 <p class="badges">
 <a href="https://npmx.dev/package/ui-router-signals" target="_blank" class="badge"><img alt="NPM Version" src="https://img.shields.io/npm/v/ui-router-signals" /></a>
-<a href="https://lit-ui-router.dev/gh/releases/ui-router-signals/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-signals@*" /></a>
+<a href="https://lit-ui-router.dev/gh/releases/ui-router-signals/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-signals@*&color=blue" /></a>
 </p>
 
 [`ui-router-signals`](https://npmx.dev/package/ui-router-signals) mirrors a
@@ -30,7 +31,7 @@ two separate signal graphs.
 
 ## RouterSignals
 
-[`RouterSignals.for(router)`](/api/ui-router-signals/classes/RouterSignals#for)
+[`RouterSignals.for(router)`](/reference/ui-router-signals/classes/RouterSignals#for)
 returns the router's one instance, attaching its
 transition hooks on first use. An `onSuccess` hook writes one route snapshot
 per successful transition, so every value is a settled route. Its fields are
@@ -83,7 +84,7 @@ const stop = watchSelection(
 
 ## Typed snapshots
 
-[`RouteTypes`](/api/ui-router-signals/interfaces/RouteTypes) is empty, and
+[`RouteTypes`](/reference/ui-router-signals/interfaces/RouteTypes) is empty, and
 `route` holds a `RouteSnapshot`. Filling in its `snapshot` member by module
 augmentation types `route`: a snapshot whose `includes(name)` is a type
 predicate narrows `current` and `params` to that state. The `current`,
@@ -99,7 +100,7 @@ declare module 'ui-router-signals' {
 
 ## watchSelection
 
-[`watchSelection(selector, equals, apply)`](/api/ui-router-signals/functions/watchSelection)
+[`watchSelection(selector, equals, apply)`](/reference/ui-router-signals/functions/watchSelection)
 watches a selector through a
 `Signal.Computed` and hands each new value to `apply`: once synchronously, then
 in a microtask after any source changes. A watcher's notify callback may not
@@ -118,11 +119,14 @@ const stop = watchSelection(
 );
 ```
 
+## Releases
+
+<ReleaseDiffPicker name="ui-router-signals" />
+
 ## Further reading
 
-- [API reference](/api/ui-router-signals/)
+- [API reference](/reference/ui-router-signals/)
+- [Releases](/releases/ui-router-signals/){target="_self"} — every version, newest first, with its release notes
 - [TC39 Signals proposal](https://github.com/tc39/proposal-signals)
 - [`signal-polyfill`](https://github.com/proposal-signals/signal-polyfill)
-- [On the Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=ui-router-signals) — this package as
-  a brick in sheet 2's model in the round, sized by its authored files and
-  seated on what it peers
+- [Altitude Atlas](https://atlas.lit-ui-router.dev/bricks/?focus=ui-router-signals) — package size and dependency map

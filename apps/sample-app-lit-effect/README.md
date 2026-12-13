@@ -3,7 +3,7 @@
 This is the [Effect](https://effect.website) variant of the [vanilla sample app](../sample-app-lit-vanilla/): the
 same non-trivial ui-router lit application, with reactivity handled by Effect's
 `SubscriptionRef` instead of the zero-dependency `TransitionController`. The four apps are
-intentionally behaviorally identical (the same Cypress suite runs against all of them) so the
+intentionally behaviorally identical (the same e2e suite runs against all of them) so the
 integration idioms can be compared file-by-file — in the spirit of
 [TodoMVC](https://todomvc.com) and the
 [ui-router sample apps](https://github.com/ui-router/sample-app-react).
@@ -42,11 +42,22 @@ This sample app is intended to demonstrate a non-trivial ui-router lit applicati
 
 ---
 
-## Visualizer
+## Devtools
 
-We're using the [State and Transition Visualizer](http://github.com/ui-router/visualizer) to visually represent
-the current state tree, as well as the transitions between states. Explore how transitions work by hovering
-over them, and clicking to expand details (params and resolves).
+The app loads [`ui-router-devtools`](../../packages/ui-router-devtools/README.md) to show the current state tree and
+the transitions between states. Open the panel from the pill in the corner of the page, and select a transition
+to see its params, phases and the reason it ended as it did.
+
+Two feature flags choose the tooling: `enable-devtools` (on by default) loads the panel, and `enable-visualizer`
+(off by default) loads the [State and Transition Visualizer](http://github.com/ui-router/visualizer) it replaces.
+Set either on the Preferences page or in the URL, as `?feature-enable-visualizer=true`.
+
+With the panel loaded, `enable-otel` (on by default) adds [`ui-router-otel`](../../packages/ui-router-otel/README.md)
+and records OpenTelemetry spans for the panel's Timeline: the router's transitions, phases and resolves, and a span for
+each simulated REST call, such as `GET contacts`. The panel is the tracer provider's only processor unless an OTLP
+endpoint is set, so no span leaves the page (see [Exporting spans](../sample-app-shared/README.md#exporting-spans)).
+Select a transition into Contacts or a message folder and open the Timeline: each REST call is a filled bar beside the
+resolve that made it, and its details say it is joined as a child of the router's span.
 
 Note how states are _entered_ when they were previously not active, _exited_ and re-_entered_ when parameters change,
 and how parent states whose parameters did not change are _retained_. Each of these (_exited, entered, retained_)

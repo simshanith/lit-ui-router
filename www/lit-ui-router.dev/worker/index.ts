@@ -4,13 +4,21 @@ import { mounts } from 'sample-app-routes';
 import { createServerRouter } from 'ui-router-server';
 import { createFetchHandler } from 'ui-router-server/fetch';
 
+import type { ReleaseDiffs } from './releases/diff-data.ts';
+import { isMainAliasPath, redirectMainAlias } from './main-alias.ts';
 import type { LedgerReader } from './releases/ledger.ts';
+import { assetNotes } from './releases/notes.ts';
 import { serveReleases } from './releases/serve.ts';
+import { withSecurityHeaders } from './security-headers.ts';
+import { isSnapshotPath, serveSnapshot } from './snapshot.ts';
 
 // All routing intelligence lives in ui-router-server; the ./fetch adapter
 // turns a verdict into an HTTP Response. Module scope: the mount tables
 // compile once per isolate.
-const router = createServerRouter({ mounts });
+const router = createServerRouter({
+  mounts,
+  simulate: () => import('ui-router-server/strategies/simulate'),
+});
 
 // Mount-agnostic shell: ONE vanilla build serves every vanilla pushState mount.
 // The shell derives its <base href> from location.pathname at boot (see
@@ -52,15 +60,26 @@ const withNoindex = (response: Response): Response => {
 // bypasses the router entirely rather than riding a verdict.
 const NAIVE_MOUNT = '/not-found-naive';
 
-export default {
+const site = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (isSnapshotPath(url.pathname))
+      return serveSnapshot(request, env.DOCS_V1);
+
+    if (isMainAliasPath(url.pathname)) return redirectMainAlias(url);
 
     // SAFETY: wrangler types the binding as an untyped Service; LedgerReader names the entrypoint's methods.
     // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- an untyped Service shares no members with the RPC methods, so one assertion can't reach them
     const ledger = env.LEDGER as unknown as LedgerReader;
 
-    const releases = await serveReleases(request, ledger, {
+    // SAFETY: wrangler types the binding as an untyped Service; ReleaseDiffs names the release-diffs entrypoint's methods.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- an untyped Service shares no members with the RPC methods, so one assertion can't reach them
+    const diffs = env.RELEASE_DIFFS as unknown as ReleaseDiffs;
+
+    const notes = assetNotes(env.ASSETS, url.origin);
+
+    const releases = await serveReleases(request, ledger, diffs, notes, {
       cache: caches.default,
       waitUntil: (promise) => ctx.waitUntil(promise),
       now: Date.now,
@@ -136,4 +155,10 @@ export default {
     // output (the redirect Response it builds has no host hook of its own).
     return isExhibit(url.pathname) ? withNoindex(response) : response;
   },
+} satisfies ExportedHandler<Env>;
+
+export default {
+  // Added on the way out, after the edge cache: a stored entry never pins an old header set.
+  fetch: async (request, env, ctx) =>
+    withSecurityHeaders(await site.fetch(request, env, ctx)),
 } satisfies ExportedHandler<Env>;

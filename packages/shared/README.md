@@ -12,6 +12,9 @@ split between them. `check:shared-source`
 rejects any top-level statement that could hold state or run a side effect.
 Module-local ambient `declare` bindings pass, since they emit nothing; that
 is how a module types a global such as `process` without `@types/node`.
+A statement that holds no shared state, such as a read-only table or a cache
+keyed by identity, passes behind a `// shared-source-allow -- <reason>` line
+comment, and the check fails a waiver on a statement that needs none.
 
 ## How it ships
 
@@ -24,7 +27,10 @@ public npm.
 ## Adding and consuming one
 
 - Model a new package on an existing one: each `exports` subpath names one
-  `.ts` file. Register it in the `workspace` catalog of `pnpm-workspace.yaml`.
+  `.ts` file, and every `src/*.ts` file but specs is named by one, including
+  helpers only a sibling imports. oxc-emit inlines exported files only, and
+  `check:shared-source` fails on a file it would leave out. Register the
+  package in the `workspace` catalog of `pnpm-workspace.yaml`.
 - Give it a codecov component in `.github/codecov.yml` and add its coverage
   files to the Codecov upload step of `.github/workflows/build-test-run.yml`.
 - A consumer lists it in `devDependencies` as `catalog:workspace`, which is

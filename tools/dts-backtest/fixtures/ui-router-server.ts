@@ -5,15 +5,24 @@ import {
   createServerRouter,
   diagnoseMounts,
   mergeSearch,
+  routesFromStates,
+  routeTrie,
+  type DeclaredTargets,
   type ExclusiveMarkers,
   type MountConfig,
   type MountDiagnostic,
   type MountDiagnosticKind,
+  type OtherwiseState,
+  type RedirectState,
   type RedirectRule,
   type ResponseState,
   type RouteDeclaration,
   type ServerRouter,
   type ServerRouterDeclarations,
+  type SimulateLoader,
+  type SimulateStrategy,
+  type StateRoutes,
+  type UrlPatternCompiler,
   type Verdict,
 } from 'ui-router-server';
 import {
@@ -55,27 +64,38 @@ import {
   urlMatcherFactory,
   type CompiledMatcher,
   type UrlMatcherCompilerConfig,
-} from 'ui-router-server/matcher';
+} from 'ui-router-server/url-matcher';
 import {
   prerender,
+  redirectPage,
+  redirectPages,
+  withBase,
   type EmittedPage,
   type FileWriter,
   type PrerenderOptions,
   type PrerenderResult,
   type PrerenderTally,
   type RedirectLine,
+  type RedirectPagesOptions,
   type RenderContext,
 } from 'ui-router-server/prerender';
 import {
   compileRedirects,
   compileRoutes,
   evaluateRedirects,
+  execRoute,
+  formatRoute,
   matchRoute,
   type CompiledRoute,
+  type CompileRoutesOptions,
   type RedirectTable,
   type RouteMatch,
 } from 'ui-router-server/redirects';
-import { createHeadlessRouter, onceSettled } from 'ui-router-server/simulate';
+import { createHeadlessRouter, onceSettled } from 'ui-router-server/headless';
+import {
+  simulateStrategy,
+  type SimulateStrategy as StrategySimulateStrategy,
+} from 'ui-router-server/strategies/simulate';
 import {
   dehydrate,
   settle,
@@ -99,6 +119,15 @@ import {
   applyUrlConfig,
   type RouterUrlConfig,
 } from 'ui-router-server/url-config';
+import {
+  urlPattern,
+  urlPatternOf,
+  type UrlPatternDeclaration,
+  type UrlPatternOptions,
+  type UrlPatternUrl,
+} from 'ui-router-server/url-pattern';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 import {
   serverRouterPlugin,
   type ServerRouterPlugin,
@@ -156,6 +185,7 @@ const router: ServerRouter = createServerRouter({
       ignoreDiagnostics: quietKinds,
     },
   },
+  simulate: () => import('ui-router-server/strategies/simulate'),
 });
 
 // The verdict union must stay exhaustively narrowable by `kind` — the whole
@@ -298,10 +328,24 @@ const staticSite: PrerenderOptions = {
   notFound: { file: '404.html' },
   rules: '_redirects',
   extraRules: legacyRules,
-  trailingSlash: 'exact',
   write: writeEmitted,
   dryRun: true,
 };
+
+// Redirect pages: the default template wrapped, returned as a promise.
+const pageOptions: RedirectPagesOptions = {
+  base: '/',
+  page: (line) =>
+    Promise.resolve(`${redirectPage(line)}<!-- ${line.status} -->`),
+};
+
+export const pagesSite: PrerenderOptions = {
+  ...staticSite,
+  rules: redirectPages(pageOptions),
+};
+
+// A reported redirect target, as a host under the base serves it.
+export const servedTarget: string = withBase('/solar/', '/contacts');
 
 export async function staticTally(): Promise<{
   tally: PrerenderTally;
@@ -431,6 +475,50 @@ export function sharedUrlConfig(router: UIRouter): UIRouter {
   return applyUrlConfig(router, matcherConfig);
 }
 
+// URLPattern tier: the branded url fits core's string-typed url field, and
+// the server compiler is handed over where routes compile.
+const patternOptions: UrlPatternOptions = { query: ['sort'] };
+
+const usersPattern: UrlPatternUrl = urlPattern(
+  { pathname: '/users/:id' },
+  patternOptions,
+);
+
+// The literal pathname and query names survive into the type on every leg.
+export const literalPattern: UrlPatternUrl<
+  '/users/:id(\\d+)',
+  readonly ['sort']
+> = urlPattern({ pathname: '/users/:id(\\d+)' }, { query: ['sort'] });
+
+export function patternRouter(router: UIRouter): UrlPatternDeclaration | null {
+  router.plugin(urlPatternPlugin);
+  router.stateRegistry.register({ name: 'users', url: usersPattern });
+
+  return urlPatternOf(usersPattern);
+}
+
+const patternCompile: CompileRoutesOptions = { urlPattern: urlPatternCompiler };
+
+export const patternRoutes: CompiledRoute[] = compileRoutes(
+  [{ name: 'user', url: urlPattern('/user/:id') }],
+  {},
+  patternCompile,
+);
+
+export const patternMount: MountConfig = {
+  routes: [{ name: 'user', url: usersPattern }],
+  urlPattern: urlPatternCompiler,
+};
+
+export const patternParams: RawParams | null = execRoute(
+  patternRoutes[0],
+  '/user/42',
+);
+
+export const patternHref: string | null = formatRoute(patternRoutes[0], {
+  id: 42,
+});
+
 const hashLocationOptions: ServerLocationPluginOptions = { html5Mode: false };
 
 export function serverHashHref(states: StateDeclaration[]): string {
@@ -548,6 +636,7 @@ const claimsRouter = createServerRouter({
 
 const receiptsRouter = createServerRouter({
   mounts: { '/': { routes: claimRoutes, strategy: 'simulate' } },
+  simulate: () => import('ui-router-server/strategies/simulate'),
 });
 
 export const typedKey: DelegateKey<
@@ -800,6 +889,70 @@ export const bothMarkers = createServerRouter({
 
 export const exclusive: ExclusiveMarkers<BadgeRoute> = {};
 
+// Typed targets: redirects and otherwise name states of their own mount.
+const targetRoutes = [
+  { name: 'home', url: '' },
+  { name: 'old', url: '/old', redirectTo: { state: 'home' } },
+  { name: 'notFound' },
+] as const;
+
+export const typedTargets = createServerRouter({
+  mounts: {
+    '/': {
+      routes: targetRoutes,
+      redirects: [{ pattern: '/start', to: 'home' }],
+      otherwise: { state: 'notFound' },
+    },
+  },
+});
+
+export const otherwiseName: OtherwiseState<(typeof targetRoutes)[number]> =
+  'notFound';
+
+export const redirectName: RedirectState<(typeof targetRoutes)[number]> = 'old';
+
+export const declaredTargets: DeclaredTargets<
+  (typeof targetRoutes)[number],
+  'home',
+  'notFound'
+> = {};
+
+const hoistedTargets = {
+  '/': {
+    routes: [...targetRoutes],
+    redirects: [{ pattern: '/start', to: 'home' }],
+    otherwise: { state: 'notFound' },
+  },
+} satisfies Record<string, MountConfig>;
+
+export const hoistedRouter = createServerRouter({ mounts: hoistedTargets });
+
+export const wrongRule = createServerRouter({
+  mounts: {
+    // @ts-expect-error a rule targets a state of its own mount
+    '/': { routes: targetRoutes, redirects: [{ pattern: '/s', to: 'hme' }] },
+  },
+});
+
+export const wrongOtherwise = createServerRouter({
+  mounts: {
+    // @ts-expect-error otherwise names a url-less state
+    '/': { routes: targetRoutes, otherwise: { state: 'home' } },
+  },
+});
+
+const misspelledRoutes = [
+  { name: 'home', url: '' },
+  { name: 'old', url: '/old', redirectTo: 'hme' },
+] as const;
+
+export const wrongRedirectTo = createServerRouter({
+  mounts: {
+    // @ts-expect-error redirectTo names a state the mount declares
+    '/': { routes: misspelledRoutes },
+  },
+});
+
 const serveBadge: ServeResponse<[{ QUEUE: string }]> = (
   verdict,
   request,
@@ -839,3 +992,62 @@ export const badgeSite = (): Promise<PrerenderResult> =>
     render: () => '',
     respond: (verdict, { file }) => new Response(`${verdict.state} ${file}`),
   });
+
+// strategies/simulate: the loader takes the module, and the strategy stays opaque.
+export const simulateLoader: SimulateLoader = () =>
+  Promise.resolve({ simulateStrategy });
+
+export const sameStrategyType: [
+  AssignableTo<StrategySimulateStrategy, SimulateStrategy>,
+] = [true];
+
+// @ts-expect-error the strategy is the module's export, not something to build
+export const builtStrategy: SimulateStrategy = {};
+
+// A config without the loader still builds matcher-only routers, typed as before.
+const matcherStates = [
+  { name: 'home', url: '/' },
+  { name: 'claims', url: '/claims/{id}', delegate: 'ledger' },
+] as const satisfies readonly StateDeclaration[];
+
+const matcherRoutes: StateRoutes<typeof matcherStates> =
+  routesFromStates(matcherStates);
+
+const docsRoutes = [{ name: 'page', url: '/{slug:path}' }] as const;
+
+const matcherOnlyRouter = createServerRouter({
+  base: '/site/',
+  mounts: {
+    '/site/': { routes: matcherRoutes },
+    '/site/docs': { routes: docsRoutes, routeIndex: routeTrie },
+  },
+});
+
+// The compiler slot takes the url-pattern/server compiler.
+export const matcherPatternCompiler: UrlPatternCompiler = urlPatternCompiler;
+
+export const matcherPatternMount: MountConfig = {
+  routes: [{ name: 'org', url: '/orgs/:org' }],
+  urlPattern: urlPatternCompiler,
+};
+
+export const matcherDiagnostics: MountDiagnostic[] =
+  diagnoseMounts(matcherOnlyRouter);
+
+export const matcherHandler: FetchHandler = createFetchHandler(
+  matcherOnlyRouter,
+  {
+    serveShell: (_mountBase, request) =>
+      new Response(mergeSearch(request.url, '?from=matcher')),
+    delegates: { ledger },
+  },
+);
+
+export const matcherMissingKey: FetchHandler = createFetchHandler(
+  matcherOnlyRouter,
+  {
+    serveShell: (_mountBase, request) => new Response(request.url),
+    // @ts-expect-error a typed router requires every key it names
+    delegates: { feed: ledger },
+  },
+);

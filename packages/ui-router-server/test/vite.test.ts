@@ -5,9 +5,11 @@ import path from 'node:path';
 import { describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
 
-import { createServerRouter } from '../src/index.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
-import type { ConnectMiddleware } from '../src/connect.ts';
+import type {
+  ConnectAdapterOptions,
+  ConnectMiddleware,
+} from '../src/connect.ts';
 import { definePrerender, serverRouterPlugin } from '../src/vite.ts';
 import type {
   PrerenderEntry,
@@ -15,6 +17,7 @@ import type {
   ViteBuildContext,
   ViteResolvedConfig,
 } from '../src/vite.ts';
+import { createServerRouter } from './server-router.ts';
 
 const routerOf = (verdict: Verdict): ServerRouter => ({
   resolve: () => Promise.resolve(verdict),
@@ -128,7 +131,83 @@ describe('serverRouterPlugin', () => {
       middleware(req, res, () => resolve());
     });
     assert.equal(req.url, '/app'); // rewritten to the mount shell
-    assert.deepEqual(link, ['</app>; rel="canonical"']);
+    assert.deepEqual(link, ['</app/about>; rel="canonical"']);
+  });
+
+  it("strips the resolved config's base in dev and puts it back on the Location", async () => {
+    const plugin = serverRouterPlugin(
+      createServerRouter({
+        mounts: {
+          '/': {
+            routes: [
+              { name: 'about', url: '/about' },
+              { name: 'legacy', url: '/legacy', redirectTo: 'about' },
+            ],
+          },
+        },
+      }),
+    );
+
+    plugin.configResolved(configOf('/nonexistent', { base: '/solar/' }));
+    const server = fakeServer();
+    plugin.configureServer(server);
+    const [middleware] = server.installed;
+    assert.ok(middleware);
+
+    const answer = (url: string) =>
+      new Promise<{ status?: number; location?: string; url?: string }>(
+        (resolve) => {
+          const req = { url, method: 'GET', headers: { accept: 'text/html' } };
+
+          const res = {
+            writeHead: (status: number, headers?: { Location?: string }) =>
+              resolve({ status, location: headers?.Location }),
+            setHeader: () => {},
+            end: () => {},
+          };
+
+          middleware(req, res, () => resolve({ url: req.url }));
+        },
+      );
+
+    assert.deepEqual(await answer('/solar/legacy'), {
+      status: 302,
+      location: '/solar/about',
+    });
+    assert.deepEqual(await answer('/solar/about'), { url: '/solar/' });
+    assert.deepEqual(await answer('/legacy'), { url: '/legacy' });
+  });
+
+  it("takes a shared adapter options bag whose base matches Vite's, and throws for one that differs", async () => {
+    const router = createServerRouter({ mounts: { '/': { routes: [] } } });
+    const shared: ConnectAdapterOptions = { base: '/solar' };
+
+    await serverRouterPlugin(router, shared).configResolved(
+      configOf('/nonexistent', { base: '/solar/' }),
+    );
+
+    await assert.rejects(
+      serverRouterPlugin(router, shared).configResolved(
+        configOf('/nonexistent', { base: '/moon/' }),
+      ),
+      /serverRouterPlugin: the base option '\/solar' differs from Vite's base '\/moon\/'/,
+    );
+  });
+
+  it("hands Vite the router's base, and throws for a Vite base that differs", () => {
+    const plugin = serverRouterPlugin(
+      createServerRouter({
+        base: '/solar/',
+        mounts: { '/solar/': { routes: [] } },
+      }),
+    );
+
+    assert.deepEqual(plugin.config({}), { base: '/solar/' });
+    assert.equal(plugin.config({ base: '/solar' }), undefined);
+    assert.throws(
+      () => plugin.config({ base: '/moon/' }),
+      /serverRouterPlugin: Vite's base '\/moon\/' differs from the router's base '\/solar\/'; set one of them/,
+    );
   });
 
   it('never reports mount diagnostics; construction does', (t) => {
@@ -166,6 +245,7 @@ const configOf = (
 
   return {
     root,
+    base: '/',
     command: 'build',
     mode: 'production',
     build: { outDir: 'dist', ssr: false },
@@ -213,6 +293,26 @@ describe('serverRouterPlugin prerender build step', () => {
       '<main></main>!',
     );
     assert.match(config.logged[0] ?? '', /prerendered 0 files and 0 rules/);
+  });
+
+  it('hands the entry the resolved base, and fails a relative base before it runs', async (t) => {
+    const root = await buildRoot(
+      t,
+      `export default async ({ outDir, base, write }) => {
+        await write(outDir + '/base.txt', base);
+        return { ${RESULT}, outDir };
+      };`,
+    );
+
+    await runHook(configOf(root, { base: '/solar/' }));
+    assert.equal(
+      await readFile(path.join(root, 'dist/base.txt'), 'utf8'),
+      '/solar/',
+    );
+    await assert.rejects(
+      runHook(configOf(root, { base: './' })),
+      /serverRouterPlugin: prerender: base '.\/' is relative/,
+    );
   });
 
   it('takes the entry path as a string', async (t) => {
@@ -384,4 +484,188 @@ describe('serverRouterPlugin prerender build step', () => {
     });
     assert.equal(req.url, '/app');
   });
+
+  for (const [status, url] of [
+    [404, '/app/404.html'],
+    [400, '/app'],
+  ] as const)
+    it(`previews ${url} for a shell at ${status}`, async (t) => {
+      const root = await mkdtemp(path.join(tmpdir(), 'preview-status-'));
+      t.after(() => rm(root, { recursive: true, force: true }));
+      await mkdir(path.join(root, 'dist'), { recursive: true });
+      await writeFile(path.join(root, 'dist', '404.html'), '');
+
+      const plugin = serverRouterPlugin(
+        routerOf({ kind: 'shell', mount: '/app', status }),
+        { prerender: { entry: './entry.mjs' } },
+      );
+
+      plugin.configResolved(configOf(root));
+      const server = fakeServer();
+      plugin.configurePreviewServer(server);
+
+      const req = {
+        url: '/app/c/100%',
+        method: 'GET',
+        headers: { accept: 'text/html' },
+      };
+
+      const res = {
+        writeHead: () => res,
+        setHeader: () => res,
+        end: () => res,
+      };
+
+      await new Promise<void>((resolve) => {
+        server.installed[0]?.(req, res, () => resolve());
+      });
+      assert.equal(req.url, url);
+    });
+
+  it('previews a page written under a decoded file name', async (t) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'preview-decoded-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(path.join(root, 'dist', 'tags', 'a b'), { recursive: true });
+    await writeFile(path.join(root, 'dist', 'tags', 'a b', 'index.html'), '');
+
+    const plugin = serverRouterPlugin(routerOf({ kind: 'shell', mount: '/' }), {
+      prerender: { entry: './entry.mjs' },
+    });
+
+    plugin.configResolved(configOf(root));
+    const server = fakeServer();
+    plugin.configurePreviewServer(server);
+
+    const req = {
+      url: '/tags/a%20b',
+      method: 'GET',
+      headers: { accept: 'text/html' },
+    };
+
+    const res = { writeHead: () => res, setHeader: () => res, end: () => res };
+
+    await new Promise<void>((resolve) => {
+      server.installed[0]?.(req, res, () => resolve());
+    });
+    assert.equal(req.url, '/tags/a%20b/index.html');
+  });
+
+  it('previews the shell for a page whose file name holds a # or ?', async (t) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'preview-reserved-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(path.join(root, 'dist', 'tags', 'a#b'), { recursive: true });
+    await writeFile(path.join(root, 'dist', 'tags', 'a#b', 'index.html'), '');
+
+    const plugin = serverRouterPlugin(routerOf({ kind: 'shell', mount: '/' }), {
+      prerender: { entry: './entry.mjs' },
+    });
+
+    plugin.configResolved(configOf(root));
+    const server = fakeServer();
+    plugin.configurePreviewServer(server);
+
+    const req = {
+      url: '/tags/a%23b',
+      method: 'GET',
+      headers: { accept: 'text/html' },
+    };
+
+    const res = { writeHead: () => res, setHeader: () => res, end: () => res };
+
+    await new Promise<void>((resolve) => {
+      server.installed[0]?.(req, res, () => resolve());
+    });
+    assert.equal(req.url, '/');
+  });
+
+  it('previews the mount shell for a path that climbs out of outDir', async (t) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'preview-contained-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    await mkdir(path.join(root, 'dist'), { recursive: true });
+    await mkdir(path.join(root, 'secret'), { recursive: true });
+    await writeFile(path.join(root, 'secret', 'index.html'), '');
+
+    const plugin = serverRouterPlugin(
+      createServerRouter({
+        mounts: { '/': { routes: [{ name: 'pair', url: '/:a/:b' }] } },
+      }),
+      { prerender: { entry: './entry.mjs' } },
+    );
+
+    await plugin.configResolved(configOf(root));
+    const server = fakeServer();
+    plugin.configurePreviewServer(server);
+
+    const req = {
+      url: '/../secret',
+      method: 'GET',
+      headers: { accept: 'text/html' },
+    };
+
+    const res = { writeHead: () => res, setHeader: () => res, end: () => res };
+
+    await new Promise<void>((resolve) => {
+      server.installed[0]?.(req, res, () => resolve());
+    });
+
+    assert.equal(req.url, '/');
+  });
+
+  for (const base of ['/', '/atlas/'])
+    it(`names a prerendered page itself as canonical under base '${base}'`, async (t) => {
+      const root = await mkdtemp(path.join(tmpdir(), 'preview-canonical-'));
+      t.after(() => rm(root, { recursive: true, force: true }));
+      await mkdir(path.join(root, 'dist', 'sheet', '7'), { recursive: true });
+      await writeFile(path.join(root, 'dist', 'sheet', '7', 'index.html'), '');
+
+      const plugin = serverRouterPlugin(
+        createServerRouter({
+          base,
+          mounts: {
+            [base]: {
+              routes: [
+                { name: 'home', url: '/' },
+                { name: 'sheet', url: '/sheet/:id/' },
+              ],
+            },
+          },
+        }),
+        { prerender: { entry: './entry.mjs' } },
+      );
+
+      await plugin.configResolved(configOf(root, { base }));
+      const server = fakeServer();
+      plugin.configurePreviewServer(server);
+
+      const preview = async (url: string) => {
+        const req = { url, method: 'GET', headers: { accept: 'text/html' } };
+        const links: string[] = [];
+
+        const res = {
+          writeHead: () => res,
+          setHeader: (_name: string, value: string) => {
+            links.push(value);
+
+            return res;
+          },
+          end: () => res,
+        };
+
+        await new Promise<void>((resolve) => {
+          server.installed[0]?.(req, res, () => resolve());
+        });
+
+        return { url: req.url, links };
+      };
+
+      const prefix = base.slice(0, -1);
+      assert.deepEqual(await preview(`${prefix}/sheet/7/?view=full`), {
+        url: `${prefix}/sheet/7/index.html`,
+        links: [`<${prefix}/sheet/7/>; rel="canonical"`],
+      });
+      assert.deepEqual(await preview(`${prefix}/`), {
+        url: base,
+        links: [`<${base}>; rel="canonical"`],
+      });
+    });
 });

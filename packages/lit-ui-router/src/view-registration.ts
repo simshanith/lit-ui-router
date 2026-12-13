@@ -117,10 +117,20 @@ const invokeUiCanExit = (
   }
 };
 
-/** The params `$transition$` added or changed, among those its `to` path declares. */
-const changedParams = ($transition$: Transition): RawParams | undefined => {
+/**
+ * The params `$transition$` added or changed, among those its `to` path
+ * declares; against `since`'s when the element missed the transitions between.
+ */
+const changedParams = (
+  $transition$: Transition,
+  since?: Transition,
+): RawParams | undefined => {
   const toParams: RawParams = $transition$.params('to');
-  const fromParams: RawParams = $transition$.params('from');
+
+  const fromParams: RawParams = since
+    ? since.params('to')
+    : $transition$.params('from');
+
   const getNodeSchema = (node: PathNode) => node.paramSchema;
 
   const toSchema: Param[] = $transition$
@@ -128,8 +138,8 @@ const changedParams = ($transition$: Transition): RawParams | undefined => {
     .map(getNodeSchema)
     .reduce<Param[]>(unnestR, []);
 
-  const fromSchema: Param[] = $transition$
-    .treeChanges('from')
+  const fromSchema: Param[] = (since ?? $transition$)
+    .treeChanges(since ? 'to' : 'from')
     .map(getNodeSchema)
     .reduce<Param[]>(unnestR, []);
 
@@ -154,18 +164,45 @@ const changedParams = ($transition$: Transition): RawParams | undefined => {
   return filter(toParams, (_, key) => changedKeys.includes(key!));
 };
 
+/** The last transition each target's params hook saw, so a re-attach can diff against it. */
+const paramsSeenBy = new WeakMap<ViewTarget, Transition>();
+
+/**
+ * Records the transition `target`'s routed element is built in, as the one
+ * its params hook saw last.
+ *
+ * @internal
+ */
+export const markParamsSeen = (
+  router: UIRouter | undefined,
+  target: ViewTarget,
+): void => {
+  // Core's globals hook runs ahead of view activation, so the tail is the transition the element is built in.
+  const built = router?.globals.successfulTransitions.peekTail();
+
+  if (built) {
+    paramsSeenBy.set(target, built);
+  } else {
+    paramsSeenBy.delete(target);
+  }
+};
+
 /**
  * Re-renders the view after a successful transition, and hands the routed
  * element's `uiOnParamsChanged` the params that changed, unless the transition
  * created the view or exits its state.
+ *
+ * @param since - the transition the element last saw, when it missed the ones in between
  */
 const invokeUiOnParamsChanged = (
   registration: ActiveUIView,
   target: ViewTarget,
   $transition$: Transition,
+  since?: Transition,
 ): void => {
   // Fresh resolves need a re-render; rendering reuses the element rather than rebuilding it.
   target.requestUpdate();
+  paramsSeenBy.set(target, $transition$);
 
   const instance: (Partial<UiOnParamsChanged> & Element) | null =
     target.routedElement;
@@ -185,11 +222,34 @@ const invokeUiOnParamsChanged = (
     return;
   }
 
-  const newValues = changedParams($transition$);
+  const newValues = changedParams($transition$, since);
 
   if (newValues) {
     instance.uiOnParamsChanged(newValues, $transition$);
   }
+};
+
+/**
+ * Hands a re-attached element the latest transition, with params diffed
+ * against the last one it saw.
+ *
+ * @internal
+ */
+export const replayMissedParams = (
+  router: UIRouter | undefined,
+  registration: ActiveUIView,
+  target: ViewTarget,
+): void => {
+  const latest = router?.globals.successfulTransitions.peekTail();
+  const since = paramsSeenBy.get(target);
+
+  if (!latest || !since || latest === since) {
+    target.requestUpdate();
+
+    return;
+  }
+
+  invokeUiOnParamsChanged(registration, target, latest, since);
 };
 
 /**
