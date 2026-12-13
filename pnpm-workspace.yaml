@@ -28,6 +28,7 @@ catalog:
   '@distilled.cloud/cloudflare': 1.0.0-rc.23
   '@distilled.cloud/core': 1.0.0-rc.23
   '@effect/sql-d1': ~4.1.7
+  '@effect/tsgo': 0.77.1
   '@iconify-json/lucide': ^1.2.165
   '@lit-labs/signals': ^0.3.0
   '@lit-labs/ssr': ^4.1.0

@@ -33,7 +33,11 @@
       ],
       // The root task's explicit globs would hash the gitignored d.ts, which
       // wrangler.jsonc already keys.
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/.oxlintrc.json"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/.oxlintrc.json",
+        "$TURBO_ROOT$/.oxlintrc.effect.json"
+      ]
     },
     "format:check:oxfmt": {
       // The root task's explicit glob would hash the gitignored

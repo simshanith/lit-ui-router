@@ -11,7 +11,7 @@
   "scripts": {
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,json,md}\"",
-    "lint:oxlint": "oxlint .",
+    "lint:oxlint": "effect-tsgo oxlint -c ../../.oxlintrc.effect.json .",
     "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"src/**/*.test.ts\"",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
@@ -22,7 +22,6 @@
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
-    "oxlint": "catalog:",
     "typescript": "catalog:"
   }
 }

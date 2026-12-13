@@ -1,0 +1,29 @@
+{
+  "$schema": "./node_modules/@effect/tsgo/oxlint-schema.json",
+  // stock oxlint rejects the effecttsgo plugin; only `effect-tsgo oxlint` reads this file
+  "extends": [
+    "./.oxlintrc.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/recommended.json"
+  ],
+  // oxlint drops `settings` from extended configs
+  "settings": {
+    "wc": { "elementBaseClasses": ["LitElement"] },
+    "litUiRouterSources": ["sample-app-shared/registry/lit.js"]
+  },
+  // trial: the preset error rules report as warnings
+  "rules": {
+    "effecttsgo/class-self-mismatch": "warn",
+    "effecttsgo/effect-fn-implicit-any": "warn",
+    "effecttsgo/floating-effect": "warn",
+    "effecttsgo/floating-effect-in-vitest": "warn",
+    "effecttsgo/missing-effect-context": "warn",
+    "effecttsgo/missing-effect-error": "warn",
+    "effecttsgo/missing-layer-context": "warn",
+    "effecttsgo/missing-return-yield-star": "warn",
+    "effecttsgo/missing-star-in-yield-effect-gen": "warn",
+    "effecttsgo/non-object-effect-service-type": "warn",
+    "effecttsgo/overridden-schema-constructor": "warn",
+    "effecttsgo/schema-literal-non-finite": "warn",
+    "effecttsgo/schema-opaque-instance-member": "warn"
+  }
+}

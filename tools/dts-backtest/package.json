@@ -7,7 +7,7 @@
   "scripts": {
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
-    "lint:oxlint": "oxlint .",
+    "lint:oxlint": "effect-tsgo oxlint -c ../../.oxlintrc.effect.json .",
     "test": "node run.ts --versions=current",
     "test:matrix": "node run.ts --versions=full"
   },
@@ -26,7 +26,6 @@
     "lit-ui-router-ssr": "catalog:workspace",
     "mobx": "catalog:",
     "oxfmt": "catalog:",
-    "oxlint": "catalog:",
     "signal-polyfill": "catalog:",
     "typescript-5.0": "catalog:",
     "typescript-5.9": "catalog:",
