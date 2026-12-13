@@ -239,7 +239,23 @@ patch(Queue.prototype, {
 });
 
 // Core's onInvalid(), on every router: what onInvalidPlugin installs on one.
-patch(StateService.prototype, { onInvalid, _handleInvalid: handleInvalid });
+patch(StateService.prototype, { _handleInvalid: handleInvalid });
+
+// Core binds every StateService method, so the first read binds onInvalid to its service and keeps it.
+Object.defineProperty(StateService.prototype, 'onInvalid', {
+  configurable: true,
+  get(this: StateService) {
+    const bound = onInvalid.bind(this);
+
+    Object.defineProperty(this, 'onInvalid', {
+      value: bound,
+      writable: true,
+      configurable: true,
+    });
+
+    return bound;
+  },
+});
 
 patch(StateObject.prototype, {
   parameters(this: StateObject, opts?: Parameters<typeof stateParameters>[1]) {
@@ -287,6 +303,10 @@ export type {
   LocationPlugin,
   MemoryLocationOptions,
 } from './location-memory.ts';
+
+export { onInvalidPlugin } from './on-invalid.ts';
+
+export type { OnInvalidCallback } from './on-invalid.ts';
 
 export { urlRulesPlugin } from './url-rules.ts';
 

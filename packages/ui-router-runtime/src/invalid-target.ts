@@ -119,5 +119,5 @@ export function onInvalidPlugin(router: UIRouter): UIRouterPlugin {
   stateService.onInvalid = onInvalid.bind(stateService);
   stateService._handleInvalid = handleInvalid;
 
-  return { name: 'onInvalidPlugin' };
+  return { name: 'runtime.onInvalid' };
 }
