@@ -17,7 +17,7 @@ import type { StateDeclaration, StateObject } from './state-tree.ts';
 import type { TargetState } from './target-state.ts';
 import type { Transition } from './transition.ts';
 
-// The phase and scope numbers the pipeline compares, inlined by bundlers; the enums below are for plugins.
+// The phase and scope numbers the pipeline compares. Rolldown inlines them; esbuild doesn't, as this module has imports. Either way the enum objects below, which only the oracle reads, drop out of bundles.
 export const CREATE = 0;
 
 export const BEFORE = 1;

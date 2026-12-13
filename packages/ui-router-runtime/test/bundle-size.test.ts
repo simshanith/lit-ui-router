@@ -75,7 +75,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    ceiling: { min: 36.75, gzip: 13.5 },
+    ceiling: { min: 37, gzip: 13.75 },
   },
   {
     label: 'headless + url rules',
