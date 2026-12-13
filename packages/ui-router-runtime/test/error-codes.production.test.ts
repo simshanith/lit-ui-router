@@ -22,18 +22,22 @@ const routerWith = (...states: StateDeclaration[]) => {
 const loose = (declaration: Omit<StateDeclaration, 'url'> & { url?: number }) =>
   declaration as StateDeclaration;
 
-// Core's invalid-target hook throws the INVALID rejection, so the transition errors with it as detail.
-const rejectsInvalid = (promise: Promise<unknown>, detail: string) =>
-  assert.rejects(promise, (error) => {
-    assert.ok(error instanceof Rejection);
-    assert.equal(error.message, 'ERROR');
-    assert.match(
-      String(error.detail),
-      new RegExp(`message: INVALID, detail: ${detail}\\)$`),
-    );
+// Core's invalid-target hook throws the INVALID rejection, so the transition errors; its error() holds the code.
+const rejectsInvalid = async (
+  router: UIRouter,
+  transition: () => Promise<StateDeclaration>,
+  detail: string,
+) => {
+  const details: unknown[] = [];
 
-    return true;
+  const off = router.transitionService.onError({}, (trans) => {
+    details.push(trans.error()?.detail);
   });
+
+  await assert.rejects(transition(), { message: 'ERROR' });
+  off();
+  assert.deepEqual(details, [detail]);
+};
 
 describe('short codes (production DEV)', () => {
   it('reads DEV as false', async () => {
@@ -109,9 +113,14 @@ describe('short codes (production DEV)', () => {
 
     const { stateService, transitionService } = router;
 
-    await rejectsInvalid(stateService.transitionTo('abs'), 'UIR14 abs');
     await rejectsInvalid(
-      stateService.transitionTo('int', { n: 'x' }),
+      router,
+      () => stateService.transitionTo('abs'),
+      'UIR14 abs',
+    );
+    await rejectsInvalid(
+      router,
+      () => stateService.transitionTo('int', { n: 'x' }),
       'UIR15 int',
     );
     await assert.rejects(
