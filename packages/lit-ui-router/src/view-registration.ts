@@ -263,17 +263,27 @@ export const registerView = (
   router: UIRouter,
   registration: ActiveUIView,
   target: ViewTarget,
-): DeregisterFn[] => [
-  // SAFETY: hook registration returns its deregistration function
-  router.transitionService.onBefore({}, (trans) => {
-    invokeUiCanExit(registration, target, trans);
-  }) as DeregisterFn,
-  // SAFETY: hook registration returns its deregistration function
-  router.transitionService.onSuccess({}, (trans) => {
-    invokeUiOnParamsChanged(registration, target, trans);
-  }) as DeregisterFn,
-  router.viewService.registerUIView(registration),
-];
+): DeregisterFn[] => {
+  const hooks = [
+    // SAFETY: hook registration returns its deregistration function
+    router.transitionService.onBefore({}, (trans) => {
+      invokeUiCanExit(registration, target, trans);
+    }) as DeregisterFn,
+    // SAFETY: hook registration returns its deregistration function
+    router.transitionService.onSuccess({}, (trans) => {
+      invokeUiOnParamsChanged(registration, target, trans);
+    }) as DeregisterFn,
+  ];
+
+  try {
+    return [...hooks, router.viewService.registerUIView(registration)];
+  } catch (thrown) {
+    // The sync ran app code that threw: the caller never gets the hooks to drop.
+    for (const deregister of hooks) deregister();
+
+    throw thrown;
+  }
+};
 
 /**
  * The template a lit view config routes: a class bound to a fresh renderer,

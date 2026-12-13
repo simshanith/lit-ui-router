@@ -410,10 +410,13 @@ export class UiViewController implements ReactiveController {
     this.register();
   };
 
+  /** Counts deregistrations, so a registration overtaken while it synced can tell. */
+  private deregistrations = 0;
+
   private register(): void {
     this.deregister();
 
-    const { router, id } = this;
+    const { router, id, deregistrations } = this;
 
     this.registration = createViewRegistration({
       id,
@@ -428,11 +431,21 @@ export class UiViewController implements ReactiveController {
       return;
     }
 
-    this.deregisterFns.push(...registerView(router, this.registration, this));
+    const deregisters = registerView(router, this.registration, this);
+
+    // The sync above ran app code that registered this outlet again, or detached its host.
+    if (deregistrations !== this.deregistrations || !this.host.isConnected) {
+      for (const deregister of deregisters) deregister();
+
+      return;
+    }
+
+    this.deregisterFns.push(...deregisters);
     this.registeredRouter = router;
   }
 
   private deregister(): void {
+    this.deregistrations++;
     this.registeredRouter = undefined;
 
     while (this.deregisterFns.length) {

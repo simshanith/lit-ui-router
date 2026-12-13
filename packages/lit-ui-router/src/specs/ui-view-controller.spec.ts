@@ -497,6 +497,37 @@ describe('UiViewController', () => {
     expect(spy).toHaveBeenCalledWith({ id: '2' });
   });
 
+  it('drops a registration whose sync detached the host', async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+    await go('detail', { id: '1' });
+    const parent = host.parentElement!;
+    host.remove();
+    await routerGo(router, 'detail', { id: '2' });
+    paramsChanged = () => host.remove();
+
+    parent.appendChild(host);
+
+    expect(host.isConnected).toBe(false);
+    expect(registeredFqns(router)).not.toContain('$default');
+  });
+
+  it('drops its transition hooks when the registration sync throws', async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+    await go('detail', { id: '1' });
+    const parent = host.parentElement!;
+    host.remove();
+    await routerGo(router, 'detail', { id: '2' });
+    const hooks = () => router.transitionService.getHooks('onSuccess').length;
+    const before = hooks();
+
+    paramsChanged = () => {
+      throw new Error('params hook failed');
+    };
+
+    expect(() => parent.appendChild(host)).toThrow('params hook failed');
+    expect(hooks()).toBe(before);
+  });
+
   it('renders a template two states share from fresh nodes for each state', async () => {
     const host = await mount(document.createElement('test-outlet-host'));
 
