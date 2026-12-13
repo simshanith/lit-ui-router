@@ -389,15 +389,35 @@ const urlParameter = (
 };
 
 /**
+ * Core's `StateObject.parameters()`: the state's own params, after its
+ * ancestors' unless `inherit` is false; with `matchingKeys`, only params whose
+ * id is a key on it. `ui-router-runtime/compat` puts the method back on `StateObject`.
+ */
+export const stateParameters = (
+  state: StateObject,
+  opts: { inherit?: boolean; matchingKeys?: object | null } = {},
+): Param[] => {
+  // As core's defaults(): an own `inherit: undefined` key overrides the default.
+  const inherit = 'inherit' in opts ? opts.inherit : true;
+  const { matchingKeys } = opts;
+  const params = parametersOf(state, { inherit: Boolean(inherit) });
+
+  return matchingKeys
+    ? params.filter(({ id }) => Object.hasOwn(matchingKeys, id))
+    : [...params];
+};
+
+/**
  * Core's `StateObject.parameter()`: param `id` from the state's url (its
  * ancestors' url params included), then its own params, then, with
- * `inherit`, its parent's `parameter(id)`.
+ * `inherit`, its parent's. `ui-router-runtime/compat` puts the method back
+ * on `StateObject`.
  */
-export const parameterOf = (
+export const stateParameter = (
   state: StateObject,
   id: string,
   opts: { inherit?: boolean } = {},
 ): Param | undefined =>
   urlParameter(state, id, opts.inherit !== false) ??
   parametersOf(state, { inherit: false }).find((param) => param.id === id) ??
-  (opts.inherit ? state.parent?.parameter(id) : undefined);
+  (opts.inherit && state.parent ? stateParameter(state.parent, id) : undefined);

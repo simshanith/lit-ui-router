@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { stateParameter, stateParameters } from '../src/params.ts';
 import { StateRegistry } from '../src/state-tree.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 
@@ -26,8 +27,8 @@ describe('runtime StateRegistry', () => {
   it('has no params without a router to build them', () => {
     const state = stateOf(registry({ name: 'a', url: '/a/:id' }), 'a');
 
-    assert.deepEqual(state.parameters(), []);
-    assert.equal(state.parameter('id'), undefined);
+    assert.deepEqual(stateParameters(state), []);
+    assert.equal(stateParameter(state, 'id'), undefined);
     assert.deepEqual(state.params, {});
   });
 

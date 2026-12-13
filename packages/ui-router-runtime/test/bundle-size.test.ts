@@ -66,7 +66,7 @@ const COMBINATIONS: readonly Combination[] = [
     label: 'headless',
     imports: [['UIRouter', 'index']],
     modules: HEADLESS,
-    ceiling: { min: 25, gzip: 9 },
+    ceiling: { min: 24.5, gzip: 9 },
   },
   {
     label: 'headless + memory location',
@@ -75,7 +75,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    ceiling: { min: 34.75, gzip: 13 },
+    ceiling: { min: 34.25, gzip: 12.75 },
   },
   {
     label: 'headless + url rules',
@@ -84,7 +84,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    ceiling: { min: 38.5, gzip: 14.25 },
+    ceiling: { min: 38, gzip: 14.25 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -95,7 +95,7 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
     // Raised 0.25 KiB for the Rejection brand #2695 added.
-    ceiling: { min: 40.25, gzip: 14.75 },
+    ceiling: { min: 39.75, gzip: 14.75 },
   },
   {
     label: 'url-matcher',

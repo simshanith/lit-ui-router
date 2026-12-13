@@ -1,14 +1,18 @@
 import { describe, it, expect } from 'vitest';
 import type { UIRouter as CoreRouter } from '@uirouter/core';
-import { UIRouter } from 'ui-router-runtime';
-import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
-import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import {
+  memoryLocationPlugin,
+  UIRouter,
+  urlRulesPlugin,
+} from 'ui-router-runtime/compat';
 
 import { RouterSignals } from '../router-signals.js';
 import { hold, routerGo, testStates, tick } from './test-utils.js';
 
 // The reactive-mirror smoke check (#2636 R4): the mirror runs on the modular
-// runtime in place of @uirouter/core, through the same router surface.
+// runtime in place of @uirouter/core, through the same router surface. The
+// mirror reads core's members, such as StateObject.parameters(), which the
+// runtime keeps on ./compat.
 
 const runtimeRouter = (): CoreRouter => {
   const router = new UIRouter();
@@ -38,12 +42,15 @@ describe('RouterSignals on ui-router-runtime', () => {
   });
 
   // A known gap (#2697): core's Param.equals calls type.equals, which the runtime's param types may omit.
-  it.fails('matches params in includes()', async () => {
+  // When #2697 lands, this throws nothing: assert includes() is true instead.
+  it('throws matching params in includes() (#2697)', async () => {
     const router = runtimeRouter();
     const signals = RouterSignals.for(router);
 
     await routerGo(router, 'b', { id: '42' });
-    expect(signals.route.get().includes('b', { id: '42' })).toBe(true);
+    expect(() => signals.route.get().includes('b', { id: '42' })).toThrow(
+      new TypeError('param.type.equals is not a function'),
+    );
   });
 
   it('tracks the pending transition until it settles', async () => {

@@ -11,7 +11,7 @@
 
 import { addListener } from './globals.ts';
 import type { TransitionStateHookFn } from './hook-registry.ts';
-import { isString, parameterOf, parametersOf } from './params.ts';
+import { isString } from './params.ts';
 import type { Param } from './params.ts';
 import type { RawParams } from './target-state.ts';
 import type { RedirectToResult } from './transition-service.ts';
@@ -100,28 +100,6 @@ export class StateObject {
     this.name = name;
     this.data = self.data;
     this.abstract = self.abstract === true;
-  }
-
-  /**
-   * Core's `parameters()`: the state's own params, after its ancestors'
-   * unless `inherit` is false; with `matchingKeys`, only the ids it owns.
-   */
-  parameters(
-    opts: { inherit?: boolean; matchingKeys?: object | null } = {},
-  ): Param[] {
-    // As core's defaults(): an own `inherit: undefined` key overrides the default.
-    const inherit = 'inherit' in opts ? opts.inherit : true;
-    const { matchingKeys } = opts;
-    const params = parametersOf(this, { inherit: Boolean(inherit) });
-
-    return matchingKeys
-      ? params.filter(({ id }) => Object.hasOwn(matchingKeys, id))
-      : [...params];
-  }
-
-  /** Core's `parameter()`: param `id` from the state's url, its own params, then, with `inherit`, its parent's. */
-  parameter(id: string, opts?: { inherit?: boolean }): Param | undefined {
-    return parameterOf(this, id, opts);
   }
 
   /** Core's `fqn()`: the parent's fqn, then this name. */
