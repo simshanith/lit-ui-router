@@ -78,6 +78,10 @@
     },
     "./views": {
       "types": "./dist/views.d.ts",
+      "development": "./dist/development/views.js",
+      "production": "./dist/views.js",
+      "deno": "./dist/views.js",
+      "node": "./dist/development/views.js",
       "default": "./dist/views.js"
     }
   },
