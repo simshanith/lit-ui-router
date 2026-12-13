@@ -9,6 +9,9 @@
 
 import { isPromise } from './promise.ts';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 /** Core's `RejectType` enum: names to numbers and numbers back to names. */
 export const RejectType = {
   /** Another transition started. */
@@ -98,7 +101,9 @@ export class Rejection {
   ): Rejection {
     const rejection = new Rejection(
       RejectType.SUPERSEDED,
-      'The transition has been superseded by a different transition',
+      DEV
+        ? 'The transition has been superseded by a different transition'
+        : 'SUPERSEDED',
       detail,
     );
 
@@ -116,7 +121,7 @@ export class Rejection {
   static invalid(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.INVALID,
-      'This transition is invalid',
+      DEV ? 'This transition is invalid' : 'INVALID',
       detail,
     );
   }
@@ -125,7 +130,7 @@ export class Rejection {
   static ignored(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.IGNORED,
-      'The transition was ignored',
+      DEV ? 'The transition was ignored' : 'IGNORED',
       detail,
     );
   }
@@ -134,14 +139,18 @@ export class Rejection {
   static aborted(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.ABORTED,
-      'The transition has been aborted',
+      DEV ? 'The transition has been aborted' : 'ABORTED',
       detail,
     );
   }
 
   /** An ERROR rejection: a hook threw or rejected. */
   static errored(detail?: unknown): Rejection {
-    return new Rejection(RejectType.ERROR, 'The transition errored', detail);
+    return new Rejection(
+      RejectType.ERROR,
+      DEV ? 'The transition errored' : 'ERROR',
+      detail,
+    );
   }
 
   /** The value itself if it is a Rejection, else an ERROR rejection wrapping it. */

@@ -17,6 +17,9 @@ import type {
 
 import type { RawParams } from '@repo/router-url/url-format';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 // The url matcher's RawParams: core's shape, `any` values, so every entry names one type.
 export type { RawParams };
 
@@ -148,6 +151,8 @@ export class TargetState {
     if (this.#definition) return undefined;
 
     const base = this.#options.relative;
+
+    if (!DEV) return `UIR${base ? 22 : 23} ${this.name()}`;
 
     if (base) {
       const baseName = isString(base)

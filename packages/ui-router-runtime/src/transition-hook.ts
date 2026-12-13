@@ -28,6 +28,9 @@ import type { StateDeclaration } from './state-tree.ts';
 import { TargetState } from './target-state.ts';
 import type { Transition } from './transition.ts';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 /** A hook step: nothing to wait for, or a promise the chain waits on. */
 export type HookStep = Promise<unknown> | undefined;
 
@@ -114,7 +117,9 @@ export class TransitionHook implements HookInvocation {
       );
 
     if (result === false)
-      return Rejection.aborted('Hook aborted transition').toPromise();
+      return Rejection.aborted(
+        DEV ? 'Hook aborted transition' : 'UIR16',
+      ).toPromise();
 
     if (result instanceof TargetState)
       return Rejection.redirected(result).toPromise();
@@ -129,7 +134,9 @@ export class TransitionHook implements HookInvocation {
 
     if (router._disposed)
       return Rejection.aborted(
-        `UIRouter instance #${router.$id} has been stopped (disposed)`,
+        DEV
+          ? `UIRouter instance #${router.$id} has been stopped (disposed)`
+          : `UIR17 ${router.$id}`,
       ).toPromise();
 
     if (transition._aborted) return Rejection.aborted().toPromise();

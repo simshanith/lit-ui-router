@@ -26,31 +26,52 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "development": "./dist/development/index.js",
+      "production": "./dist/index.js",
+      "deno": "./dist/index.js",
+      "node": "./dist/development/index.js",
       "default": "./dist/index.js"
     },
     "./compat": {
       "types": "./dist/compat.d.ts",
+      "development": "./dist/development/compat.js",
+      "production": "./dist/compat.js",
+      "deno": "./dist/compat.js",
+      "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
     "./location/memory": {
       "types": "./dist/location-memory.d.ts",
+      "development": "./dist/development/location-memory.js",
+      "production": "./dist/location-memory.js",
+      "deno": "./dist/location-memory.js",
+      "node": "./dist/development/location-memory.js",
       "default": "./dist/location-memory.js"
     },
     "./package.json": "./package.json",
     "./url-matcher": {
       "types": "./dist/url-matcher.d.ts",
+      "development": "./dist/development/url-matcher.js",
+      "production": "./dist/url-matcher.js",
+      "deno": "./dist/url-matcher.js",
+      "node": "./dist/development/url-matcher.js",
       "default": "./dist/url-matcher.js"
     },
     "./url-rules": {
       "types": "./dist/url-rules.d.ts",
+      "development": "./dist/development/url-rules.js",
+      "production": "./dist/url-rules.js",
+      "deno": "./dist/url-rules.js",
+      "node": "./dist/development/url-rules.js",
       "default": "./dist/url-rules.js"
     }
   },
   "scripts": {
-    "build:js": "oxc-emit-js",
+    "build:js": "oxc-emit-js --development",
     "build:types": "oxc-emit-dts",
     "changelog": "release-it --changelog --git.tagMatch=\"ui-router-runtime@[0-9]*.[0-9]*.[0-9]*\"",
     "check:bundle": "check-bundle-inputs",
+    "check:dev-split": "oxc-emit-check-dev-split",
     "codecov:bundle": "upload-entry-bundles",
     "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-runtime && typedoc",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
