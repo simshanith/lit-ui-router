@@ -1,6 +1,12 @@
 import postcssLit from 'postcss-lit';
 import { getUserConfig } from 'postcss-lit/lib/userConfig.js';
-import type { Document, Parser, ProcessOptions, Syntax } from 'postcss';
+import {
+  Document,
+  Input,
+  type Parser,
+  type ProcessOptions,
+  type Syntax,
+} from 'postcss';
 
 import {
   droppedBackslashes,
@@ -97,13 +103,14 @@ function withStyles(
   doc: Document,
   source: string,
   opts: ProcessOptions | undefined,
+  hasStyle: boolean,
 ): Layout {
   const { sites, cssBodies, cssStrings } = templatesOf(
     source,
     getUserConfig('postcss-lit').babelOptions,
   );
 
-  const styles = /<style\b/i.test(source) ? styleElements(source, sites) : [];
+  const styles = hasStyle ? styleElements(source, sites) : [];
 
   const dropped = droppedBackslashes(source, [
     ...cssStrings,
@@ -145,15 +152,40 @@ function withStyles(
   return { placed: roots, dropped };
 }
 
+function emptyDocument(
+  source: string,
+  opts: ProcessOptions | undefined,
+): Document {
+  const doc = new Document();
+
+  doc.source = {
+    input: new Input(source, opts),
+    start: { line: 1, column: 1, offset: 0 },
+  };
+
+  return doc;
+}
+
 /** Parses the CSS of a file's lit `css` templates and of the `<style>` elements in its `html` and `svg` templates. */
 export const parse: Parser = (css, opts) => {
   const source = css.toString();
-  // SAFETY: postcss-lit's parse always returns a Document
-  const doc = postcssLit.parse(source, opts) as Document;
 
-  const layout: Layout = /<style\b|\\\\/i.test(source)
-    ? withStyles(doc, source, opts)
-    : { placed: [], dropped: [] };
+  if (!source.includes('`')) return emptyDocument(source, opts);
+
+  const hasCss = /\bcss\b/.test(source);
+  const hasStyle = /<style\b/i.test(source);
+
+  if (!hasCss && !hasStyle) return emptyDocument(source, opts);
+
+  // SAFETY: postcss-lit's parse always returns a Document
+  const doc = hasCss
+    ? (postcssLit.parse(source, opts) as Document)
+    : emptyDocument(source, opts);
+
+  const layout: Layout =
+    hasStyle || (doc.nodes.length > 0 && source.includes('\\\\'))
+      ? withStyles(doc, source, opts, hasStyle)
+      : { placed: [], dropped: [] };
 
   relocate(doc, source, layout);
 
