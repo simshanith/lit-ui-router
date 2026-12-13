@@ -53,7 +53,7 @@ const PATCHED: readonly (readonly [
       Object.getPrototypeOf(
         new runtime.UIRouter().globals.transitionHistory,
       ) as object,
-    ['onEvict', 'dequeue', 'size', 'remove', 'peekHead'],
+    ['dequeue', 'size', 'remove', 'peekHead'],
   ],
 ];
 
@@ -78,6 +78,26 @@ for (const build of ['', 'development/']) {
           assert.ok(Object.hasOwn(pick(runtime), member), `${label}.${member}`);
 
       assert.match(String(runtime.Rejection.invalid('x')), /, detail: x\)$/);
+    });
+
+    it('keeps evict listeners when compat evaluates twice', async () => {
+      // SAFETY: both builds emit from the same source, so their exports match.
+      const runtime = (await import(
+        path.join(distDir, build, 'index.js')
+      )) as typeof Runtime;
+
+      const queue = new runtime.UIRouter().globals.transitionHistory;
+      const evicted: unknown[] = [];
+      queue.onEvict((item) => evicted.push(item));
+
+      await import(`${path.join(distDir, build, 'compat.js')}?twice`);
+
+      // SAFETY: the queue only stores and evicts what it is given.
+      const items = ['a', 'b'] as never[];
+
+      for (const item of items) queue.enqueue(item);
+
+      assert.deepEqual(evicted, ['a']);
     });
   });
 }

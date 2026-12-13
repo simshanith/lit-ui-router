@@ -99,8 +99,6 @@ declare module './target-state.js' {
 
 declare module './globals.js' {
   interface Queue<T> {
-    /** Core's `onEvict()`: calls the listener with each evicted item, and returns it. */
-    onEvict(listener: (item: T) => void): (item: T) => void;
     /** Core's `dequeue()`: removes and returns the oldest item. */
     dequeue(): T | undefined;
     /** Core's `size()`. */
@@ -221,29 +219,7 @@ patch(Rejection.prototype, {
   },
 });
 
-// Core's Queue keeps its listeners on the instance; compat keeps them beside it.
-const evictListeners = new WeakMap<object, ((item: never) => void)[]>();
-
 patch(Queue.prototype, {
-  onEvict<T>(this: Queue<T>, listener: (item: T) => void) {
-    const listeners = evictListeners.get(this) ?? [];
-
-    evictListeners.set(this, listeners);
-    listeners.push(listener);
-
-    return listener;
-  },
-  evict<T>(this: Queue<T>) {
-    const item = this._items.shift();
-
-    // SAFETY: onEvict stores this queue's listeners, which take its items.
-    for (const listener of (evictListeners.get(this) ?? []) as ((
-      item: T | undefined,
-    ) => void)[])
-      listener(item);
-
-    return item;
-  },
   dequeue<T>(this: Queue<T>) {
     return this._items.shift();
   },

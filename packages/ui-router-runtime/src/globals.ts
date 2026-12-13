@@ -24,11 +24,16 @@ export const addListener = <T>(list: T[], item: T): (() => void) => {
   return () => removeFrom(list, item);
 };
 
-/** A queue that evicts its oldest item past a limit: the part of core's `Queue` the globals use. `ui-router-runtime/compat` adds the rest. */
+/** A queue that evicts its oldest item past a limit: the part of core's `Queue` the globals and plugins use. `ui-router-runtime/compat` adds the rest. */
 export class Queue<T> {
   /** @internal The queued items, oldest first: core's field. */
   _items: T[];
   readonly #limit: number | null;
+  readonly #listeners: ((item: T) => void)[] = [];
+
+  /** Listens for evicted items and returns a deregister function; bound to its queue, as core's is. */
+  readonly onEvict = (listener: (item: T) => void): (() => void) =>
+    addListener(this.#listeners, listener);
 
   constructor(items: T[] = [], limit: number | null = null) {
     this._items = items;
@@ -44,7 +49,11 @@ export class Queue<T> {
   }
 
   evict(): T | undefined {
-    return this._items.shift();
+    const item = this._items.shift();
+
+    for (const listener of this.#listeners) listener(item!);
+
+    return item;
   }
 
   /** Empties the queue and returns what it held. */

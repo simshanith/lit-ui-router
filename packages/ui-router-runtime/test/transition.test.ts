@@ -319,9 +319,11 @@ describe('runtime params', () => {
 
 describe("differential: compat's globals queue vs @uirouter/core", () => {
   // Core's Queue and the runtime's, driven by one script; compat adds the members the globals don't use.
-  type SharedQueue = Pick<
+  // Core's onEvict returns the listener, the runtime's a deregister function.
+  type SharedQueue = {
+    readonly onEvict: (listener: (item: number) => void) => void;
+  } & Pick<
     Queue<number>,
-    | 'onEvict'
     | 'enqueue'
     | 'clear'
     | 'size'
@@ -333,7 +335,9 @@ describe("differential: compat's globals queue vs @uirouter/core", () => {
 
   const script = (queue: SharedQueue) => {
     const evicted: number[] = [];
-    queue.onEvict((item) => evicted.push(item));
+    // Core's onEvict is bound to its queue; so is the runtime's.
+    const { onEvict } = queue;
+    onEvict((item) => evicted.push(item));
 
     const head = queue.peekHead();
     queue.enqueue(1);
@@ -354,6 +358,19 @@ describe("differential: compat's globals queue vs @uirouter/core", () => {
       script(new CoreQueue<number>([], 2)),
     );
     assert.equal(new Queue().size(), new CoreQueue().size());
+  });
+
+  it('deregisters an evict listener, where core returns the listener', () => {
+    const queue = new Queue<number>([], 1);
+    const evicted: number[] = [];
+    const off = queue.onEvict((item) => evicted.push(item));
+
+    queue.enqueue(1);
+    queue.enqueue(2);
+    off();
+    queue.enqueue(3);
+
+    assert.deepEqual(evicted, [1]);
   });
 });
 
