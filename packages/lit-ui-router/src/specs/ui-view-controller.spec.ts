@@ -200,6 +200,12 @@ const states: LitStateDeclaration[] = [
   },
   { name: 'text', url: '/text', component: () => html`Only text` },
   {
+    name: 'templated',
+    url: '/templated/:id',
+    params: { id: { dynamic: true } },
+    component: () => html`<test-outlet-detail></test-outlet-detail>`,
+  },
+  {
     name: 'detail',
     url: '/detail/:id',
     params: { id: { dynamic: true } },
@@ -553,6 +559,25 @@ describe('UiViewController', () => {
     await viewRendered(router);
 
     expect(host.view.routedElement).toBe(detail);
+    expect(spy).toHaveBeenCalledWith({ id: '2' });
+  });
+
+  it("hands a template component's root element the params that changed while detached", async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+    const spy = vi.fn();
+    paramsChanged = spy;
+    await go('templated', { id: '1' });
+    const root = host.view.routedElement;
+    const parent = host.parentElement!;
+
+    host.remove();
+    await routerGo(router, 'templated', { id: '2' });
+    expect(spy).not.toHaveBeenCalled();
+    parent.appendChild(host);
+    await viewRendered(router);
+
+    expect(root).toBeInstanceOf(OutletDetail);
+    expect(host.view.routedElement).toBe(root);
     expect(spy).toHaveBeenCalledWith({ id: '2' });
   });
 

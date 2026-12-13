@@ -252,7 +252,7 @@ export class UiViewController implements ReactiveController {
 
   private readonly routerSubscribers = new RouterSubscribers();
 
-  /** The child part `outlet()` renders into, while it is connected. */
+  /** The child part `outlet()` renders into, until the host's template drops it. */
   private outletPart?: ChildPart;
 
   /**
@@ -308,7 +308,12 @@ export class UiViewController implements ReactiveController {
   ): void => {
     if (connected) {
       this.outletPart = part;
-    } else if (this.outletPart === part) {
+
+      return;
+    }
+
+    // A detached host keeps its part: the re-attach replays missed params to the template root in it.
+    if (this.outletPart === part && this.host.isConnected) {
       this.outletPart = undefined;
     }
   };
