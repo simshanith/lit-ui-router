@@ -14,10 +14,8 @@ class AuthService {
       'devguy@angular.dev',
     ];
 
-    // The server answered from the cookie, so boot agrees with it: no cookie, no sign-in.
+    // Boot agrees with the server: no cookie, no sign-in. A signed-out tab leaves the shared cookie alone.
     if (this.isAuthenticated() && !serverSawSignIn()) this.logout();
-    // A new tab shares the cookie but not sessionStorage; clear a cookie nothing backs.
-    else mirrorAuthCookie(this.isAuthenticated());
   }
 
   isAuthenticated() {

@@ -552,4 +552,33 @@ test.describe('/full-stack-app (the auth-tier exhibit)', () => {
     await expect(page.getByRole('heading', { name: 'Log In' })).toBeVisible();
     expect(await context.cookies()).toEqual([]);
   });
+
+  test('keeps the first tab signed in when a second tab opens', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/full-stack-app/login');
+    await page.getByLabel('Username').selectOption('myself@angular.dev');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeVisible();
+
+    // The second tab shares the cookie but has its own, empty sessionStorage.
+    const second = await context.newPage();
+    await second.goto('/full-stack-app/welcome');
+    await expect(
+      second.getByRole('heading', { name: 'UI-Router Sample App' }),
+    ).toBeVisible();
+    await expect(
+      second.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeHidden();
+
+    const reloaded = await page.goto('/full-stack-app/prefs');
+
+    expect(reloaded?.status()).toBe(200);
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeVisible();
+  });
 });
