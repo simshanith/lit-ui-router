@@ -9,7 +9,8 @@ import {
 } from '../index.ts';
 import { LazyDevtoolsPlugin } from '../lazy.ts';
 import { litViewLocator } from '../lit-ui-router.ts';
-import { DevtoolsPlugin } from '../plugin.ts';
+import { DevtoolsPlugin, type DevtoolsPluginOptions } from '../plugin.ts';
+import type { ViewLocator } from '../views.ts';
 import type { UIRouterDevtools } from '../ui-router-devtools.ts';
 
 type Assignable<From, To> = [From] extends [To] ? true : false;
@@ -55,3 +56,10 @@ export const runtimeLazy: LazyDevtoolsPlugin = runtimeRouter.plugin(
 );
 
 element.router = runtimeRouter;
+
+declare const coreLocator: (router: CoreRouter) => ViewLocator;
+
+// A locator typed for core's router, as viewLocator took before it widened.
+export const coreLocatorOptions: DevtoolsPluginOptions = {
+  viewLocator: coreLocator,
+};

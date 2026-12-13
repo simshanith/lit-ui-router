@@ -5,6 +5,7 @@ import { memoryLocationPlugin as runtimeMemoryLocation } from 'ui-router-runtime
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { routerGo, testStates } from '@tools/lit-test-env/router.ts';
+import type { RouterParam, RouterStateObject } from '@repo/router-types';
 import { snapshotRoute, type SnapshotRouter } from '../route-snapshot.ts';
 
 function createTestRouter(): UIRouter {
@@ -106,27 +107,35 @@ describe('RouteSnapshot.includes', () => {
   });
 
   it('falls back to loose equality when a param omits both equals and type.equals', () => {
+    const id: RouterParam = {
+      id: 'id',
+      type: { name: 'loose' },
+      isOptional: false,
+      dynamic: false,
+      inherit: true,
+      value: (raw) => raw,
+      validates: () => true,
+    };
+
+    const item: RouterStateObject = {
+      name: 'item',
+      includes: { item: true },
+      get path() {
+        return [item];
+      },
+      params: { id },
+    };
+
     const router: SnapshotRouter = {
       globals: {
-        $current: {
-          name: 'item',
-          includes: { item: true },
-          parameters: () => [
-            {
-              id: 'id',
-              type: {},
-              value: (raw) => raw,
-            },
-          ],
-        },
+        $current: item,
         current: { name: 'item' },
         params: { id: 42 },
         successfulTransitions: { peekTail: () => undefined },
       },
       stateRegistry: {
         matcher: {
-          find: (name) =>
-            name === 'item' ? router.globals.$current : undefined,
+          find: (name) => (name === 'item' ? item : undefined),
         },
       },
     };

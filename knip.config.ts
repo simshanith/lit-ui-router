@@ -119,6 +119,10 @@ const workspaces = {
     entry: ['src/specs/*.test-d.ts', 'test-d/**/*.test-d.ts'],
   },
   'packages/shared/router-events': { entry: ['src/specs/*.test-d.ts'] },
+  'packages/ui-router-devtools': {
+    // the inlined @repo/router-events/observable-router declarations import it
+    ignoreDependencies: ['@repo/router-types'],
+  },
   'packages/shared/transition-status': { entry: ['src/specs/*.test-d.ts'] },
   'packages/eslint-plugin-lit-ui-router': {
     // oxlint fixture inputs, never imported

@@ -1,54 +1,22 @@
+import type {
+  RouterDeregisterFn,
+  RouterRejection,
+  RouterTransition,
+} from '@repo/router-types';
 import * as RejectType from './transition-reject-type.ts';
 
-/** Untyped parameter bag shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface TransitionStatusParams {
-  // oxlint-disable-next-line typescript/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- core and runtime both type RawParams values as any
-  [key: string]: any;
-}
-
-/** Minimal state declaration surface shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface TransitionStatusState {
-  readonly name?: string;
-  readonly abstract?: boolean;
-  readonly data?: unknown;
-}
-
-/** Minimal rejection surface shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface TransitionRejection {
-  readonly $id: number;
-  readonly type: 2 | 3 | 4 | 5 | 6;
-  readonly message?: string;
-  readonly detail?: unknown;
-  readonly redirected?: boolean;
-  toString(): string;
-}
-
-/** Minimal transition surface shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface StatusTransition {
-  readonly $id: number;
-  readonly promise: Promise<unknown>;
-  readonly success?: boolean;
-  from(): TransitionStatusState;
-  to(): TransitionStatusState;
-  params(pathname?: 'to' | 'from'): TransitionStatusParams;
-  error(): TransitionRejection | undefined;
-  abort(): void;
-}
-
-/** Hook deregistration handle returned by both `@uirouter/core` (`Function`) and `ui-router-runtime` (`() => void`). */
-// oxlint-disable-next-line typescript/no-unsafe-function-type -- core types hook deregistration as Function
-export type DeregisterFn = Function;
-
-/** Minimal router surface accepted by {@link trackTransitionStatus}. */
+/** The router surface `trackTransitionStatus` reads; both cores' `UIRouter` satisfies it. */
 export interface TransitionStatusRouter {
+  /** The router's in-flight transition. */
   readonly globals: {
-    readonly transition?: StatusTransition | null;
+    readonly transition?: RouterTransition | null;
   };
+  /** The router's transition service, to hook each transition's start. */
   readonly transitionService: {
     onStart(
       criteria: Record<string, never>,
-      callback: (transition: StatusTransition) => void,
-    ): DeregisterFn;
+      callback: (transition: RouterTransition) => void,
+    ): RouterDeregisterFn;
   };
 }
 
@@ -59,25 +27,25 @@ export type TransitionOf<R extends TransitionStatusRouter> = R extends {
   };
 }
   ? [NonNullable<T>] extends [never]
-    ? StatusTransition
-    : NonNullable<T> extends StatusTransition
+    ? RouterTransition
+    : NonNullable<T> extends RouterTransition
       ? NonNullable<T>
-      : StatusTransition
-  : StatusTransition;
+      : RouterTransition
+  : RouterTransition;
 
 /** Infers the concrete rejection type a transition's `error()` returns. */
-export type RejectionOf<T extends StatusTransition> = [
+export type RejectionOf<T extends RouterTransition> = [
   NonNullable<ReturnType<T['error']>>,
 ] extends [never]
-  ? TransitionRejection
-  : NonNullable<ReturnType<T['error']>> extends TransitionRejection
+  ? RouterRejection
+  : NonNullable<ReturnType<T['error']>> extends RouterRejection
     ? NonNullable<ReturnType<T['error']>>
-    : TransitionRejection;
+    : RouterRejection;
 
 /** The router's newest transition: in flight, or how it last failed. */
 export interface TransitionStatus<
-  TTransition extends StatusTransition = StatusTransition,
-  TRejection extends TransitionRejection = TransitionRejection,
+  TTransition extends RouterTransition = RouterTransition,
+  TRejection extends RouterRejection = RouterRejection,
 > {
   /** The newest transition still in flight; `undefined` when none is. */
   readonly pending: TTransition | undefined;
@@ -112,9 +80,9 @@ export function trackTransitionStatus(
   router: TransitionStatusRouter,
   set: (status: TransitionStatus) => void,
 ): () => void {
-  let newest: StatusTransition | undefined;
+  let newest: RouterTransition | undefined;
 
-  const start = (transition: StatusTransition): void => {
+  const start = (transition: RouterTransition): void => {
     newest = transition;
     set({ pending: transition, error: undefined });
 

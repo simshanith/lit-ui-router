@@ -94,6 +94,7 @@
     "@axe-core/playwright": "catalog:",
     "@release-it/conventional-changelog": "catalog:",
     "@repo/router-events": "catalog:workspace",
+    "@repo/router-types": "catalog:workspace",
     "@testing-library/dom": "catalog:",
     "@tools/bootstrap": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",

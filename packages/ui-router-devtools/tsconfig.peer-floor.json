@@ -1,15 +1,18 @@
 {
   // Typechecks src against the published floors of the lit and valibot
-  // dependency ranges (the <dep>-floor aliases). Never emits.
+  // dependency ranges, and the core-neutral types test against the floor of
+  // the @uirouter/core peer range (the <dep>-floor aliases). Never emits.
   "extends": "./tsconfig.src.json",
   "compilerOptions": {
     "noEmit": true,
     "paths": {
+      "@uirouter/core": ["./node_modules/@uirouter/core-floor/lib/index.d.ts"],
       "lit": ["./node_modules/lit-floor/index.d.ts"],
       "lit/directives/repeat.js": [
         "./node_modules/lit-floor/directives/repeat.d.ts"
       ],
       "valibot": ["./node_modules/valibot-floor/dist/index.d.ts"]
     }
-  }
+  },
+  "files": ["src/specs/router-types.types.ts"]
 }

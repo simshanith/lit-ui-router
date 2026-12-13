@@ -183,14 +183,14 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('flags a dynamic-only param change, and not a reload, without Transition.dynamic()', async () => {
-    const { router, core } = headless();
+    const router = headless();
     router.stateRegistry.register({
       name: 'list',
       params: { page: { value: 1, dynamic: true }, sort: { value: 'a' } },
     });
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event));
+    const stop = observe(router, (event) => events.push(event));
 
     await router.stateService.go('list');
     await router.stateService.go('list', { page: 2 });
@@ -208,7 +208,7 @@ describe('observe on headless ui-router-runtime', () => {
   });
 
   it('names the invalid params of a headless target from its path', async () => {
-    const { router, core } = headless();
+    const router = headless();
     router.plugin(urlRulesPlugin);
     router.stateRegistry.register({
       name: 'parent',
@@ -217,7 +217,7 @@ describe('observe on headless ui-router-runtime', () => {
     router.stateRegistry.register({ name: 'parent.child' });
 
     const events: RouterEvent[] = [];
-    const stop = observe(core, (event) => events.push(event));
+    const stop = observe(router, (event) => events.push(event));
 
     await router.stateService
       .go('parent.child', { id: 'nope' })

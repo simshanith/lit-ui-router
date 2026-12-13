@@ -3,7 +3,7 @@ import type {
   ObservableRouter,
   RouterPathNode,
   RouterResolvable,
-} from '@repo/router-events/router-types';
+} from '@repo/router-events/observable-router';
 
 import { runActive, type SpanEnds } from './active-span.ts';
 

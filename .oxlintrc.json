@@ -821,7 +821,9 @@
       "files": [
         "packages/shared/route-snapshot/src/*.ts",
         "packages/shared/router-events/src/*.ts",
+        "packages/shared/router-types/src/*.ts",
         "packages/shared/transition-status/src/*.ts",
+        "packages/ui-router-devtools/src/**/*.ts",
         "packages/ui-router-otel/src/**/*.ts"
       ],
       "excludeFiles": ["**/specs/**"],
@@ -830,30 +832,6 @@
           "error",
           { "disallowTypeAnnotations": true }
         ],
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@uirouter/core",
-                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["@uirouter/core/**"],
-                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      // Core-neutral devtools (#2667): panel.ts uses typeof import() for local lazy chunks, so only @uirouter/core imports are banned here.
-      "files": ["packages/ui-router-devtools/src/**/*.ts"],
-      "excludeFiles": ["**/specs/**"],
-      "rules": {
         "no-restricted-imports": [
           "error",
           {

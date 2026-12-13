@@ -4,10 +4,10 @@ import type {
   ObservableTransitionService,
   RouterHookEventName,
   RouterHookMatchCriteria,
+  ObservedTransition,
   RouterRegisteredHook,
-  RouterStateDeclaration,
-  RouterTransition,
-} from '@repo/router-events/router-types';
+} from '@repo/router-events/observable-router';
+import type { RouterStateDeclaration } from '@repo/router-types';
 import type { KnownPhase } from '@repo/router-events/schema';
 
 /** The span of a phase that is open now; the reporter's, so a hook runs with its own phase's span active. */
@@ -49,7 +49,7 @@ type Bind = RouterRegisteredHook['bind'];
 
 type Hook = (
   this: Bind,
-  trans: RouterTransition,
+  trans: ObservedTransition,
   state?: RouterStateDeclaration,
   // oxlint-disable-next-line anti-slop/no-unknown-returns -- hook callbacks return core's HookResult (boolean | TargetState | Promise | void)
 ) => unknown;
@@ -59,7 +59,8 @@ interface MutableRegisteredHook extends RouterRegisteredHook {
   callback: Function;
 }
 
-type Registry = Pick<ObservableTransitionService, 'getHooks'>;
+// Core's TransitionService and Transition both declare getHooks; the runtime's declare neither.
+type Registry = Required<Pick<ObservableTransitionService, 'getHooks'>>;
 
 type Keep = (criteria: RouterHookMatchCriteria, callback: Hook) => Hook;
 
@@ -118,10 +119,13 @@ export const activateHookSpans = (
   router: ObservableRouter,
   spans: HookSpans,
 ): (() => void) => {
-  const service = router.transitionService;
-  const core = coreHooksOf(service);
+  const core = coreHooksOf(router.transitionService);
 
-  if (!core || !service.getHooks) return () => {};
+  if (!core) return () => {};
+
+  // SAFETY: coreHooksOf found core's private registration, so this is core's TransitionService.
+  const service = router.transitionService as ObservableTransitionService &
+    Registry;
 
   const originals = new WeakMap<Hook, Hook>();
 
@@ -159,8 +163,6 @@ export const activateHookSpans = (
   };
 
   const scan = (registry: Registry) => {
-    if (!registry.getHooks) return;
-
     for (const name of EVENTS)
       for (const hook of registry.getHooks(name)) wrap(hook, PHASES[name]);
   };
@@ -168,9 +170,10 @@ export const activateHookSpans = (
   scan(service);
 
   // A hook registered later, on the service or on the transition, is wrapped before the phase that runs it.
-  const rescan = (trans: RouterTransition) => {
+  const rescan = (trans: ObservedTransition) => {
     scan(service);
-    scan(trans);
+    // SAFETY: core's service passes core's Transition, which declares getHooks.
+    scan(trans as ObservedTransition & Registry);
   };
 
   // SAFETY: core types every hook deregistration as Function; each takes no arguments
@@ -186,7 +189,7 @@ export const activateHookSpans = (
     for (const off of offs) off();
 
     for (const name of EVENTS)
-      for (const registered of service.getHooks?.(name) ?? []) {
+      for (const registered of service.getHooks(name)) {
         // SAFETY: core's RegisteredHook exposes a writable `callback` field; only reached when coreHooksOf succeeded.
         const hook = registered as MutableRegisteredHook;
         // SAFETY: core invokes every hook as `callback.call(bind, transition, state)`

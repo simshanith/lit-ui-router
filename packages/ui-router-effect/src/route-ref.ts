@@ -1,21 +1,19 @@
 import { Effect, SubscriptionRef } from 'effect';
 
-import {
-  snapshotRoute,
-  type SnapshotRouter,
-  type SnapshotTransition,
-} from '@repo/route-snapshot';
-import type { DeregisterFn } from '@repo/transition-status';
+import { snapshotRoute, type SnapshotRouter } from '@repo/route-snapshot';
+import type { RouterDeregisterFn, RouterTransition } from '@repo/router-types';
 
 import type { TypedRouteSnapshot } from './route-types.js';
 
-/** Minimal router surface accepted by {@link routeRef}. */
+/** The router surface {@link routeRef} reads; both cores' `UIRouter` satisfies it. */
 export interface RouteRefRouter extends SnapshotRouter {
+  /** The router's transition service, to hook each successful transition. */
   readonly transitionService: {
+    /** Registers a hook that runs after each transition succeeds. */
     onSuccess(
       criteria: Record<string, never>,
-      callback: (transition: SnapshotTransition) => void,
-    ): DeregisterFn;
+      callback: (transition: RouterTransition) => void,
+    ): RouterDeregisterFn;
   };
 }
 

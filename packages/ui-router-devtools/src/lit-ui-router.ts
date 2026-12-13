@@ -1,5 +1,5 @@
 // The Views' page side for lit-ui-router; it reads the DOM and the public members of `<ui-view>`, and imports neither lit-ui-router nor lit.
-import type { ObservableRouter } from '@repo/router-events/router-types';
+import type { ObservableRouter } from '@repo/router-events/observable-router';
 import type { ViewInfo } from './schema.ts';
 import type { ViewLocator } from './views.ts';
 

@@ -4,7 +4,7 @@ import type {
   ObservableRouter,
   RouterActiveUIView,
   RouterViewConfig,
-} from './router-types.ts';
+} from './observable-router.ts';
 
 type Draft = Omit<ViewsEvent, 'v' | 'seq' | 't'>;
 

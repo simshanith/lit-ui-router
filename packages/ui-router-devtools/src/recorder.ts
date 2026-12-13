@@ -1,8 +1,5 @@
-import {
-  observe,
-  type ObservableRouter,
-  type ObserveOptions,
-} from '@repo/router-events';
+import { observe, type ObserveOptions } from '@repo/router-events';
+import type { ObservableRouter } from '@repo/router-events/observable-router';
 import {
   keepAll,
   redactionOf,

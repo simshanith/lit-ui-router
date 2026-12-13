@@ -1,19 +1,16 @@
 import { Effect, SubscriptionRef } from 'effect';
 
+import type { RouterRejection, RouterTransition } from '@repo/router-types';
 import {
   trackTransitionStatus,
-  type StatusTransition,
-  type TransitionRejection,
   type TransitionStatusRouter,
 } from '@repo/transition-status';
 
 interface TransitionRefs {
   readonly pending: SubscriptionRef.SubscriptionRef<
-    StatusTransition | undefined
+    RouterTransition | undefined
   >;
-  readonly error: SubscriptionRef.SubscriptionRef<
-    TransitionRejection | undefined
-  >;
+  readonly error: SubscriptionRef.SubscriptionRef<RouterRejection | undefined>;
 }
 
 const transitionRefs = new WeakMap<TransitionStatusRouter, TransitionRefs>();
@@ -26,16 +23,16 @@ function refsFor(router: TransitionStatusRouter): TransitionRefs {
 
   const refs: TransitionRefs = {
     pending: Effect.runSync(
-      SubscriptionRef.make<StatusTransition | undefined>(undefined),
+      SubscriptionRef.make<RouterTransition | undefined>(undefined),
     ),
     error: Effect.runSync(
-      SubscriptionRef.make<TransitionRejection | undefined>(undefined),
+      SubscriptionRef.make<RouterRejection | undefined>(undefined),
     ),
   };
 
-  let error: TransitionRejection | undefined;
+  let error: RouterRejection | undefined;
 
-  const setError = (next: TransitionRejection | undefined): void => {
+  const setError = (next: RouterRejection | undefined): void => {
     if (next === error) return;
     error = next;
     Effect.runSync(SubscriptionRef.set(refs.error, next));
@@ -70,7 +67,7 @@ function refsFor(router: TransitionStatusRouter): TransitionRefs {
  */
 export function pendingRef(
   router: TransitionStatusRouter,
-): SubscriptionRef.SubscriptionRef<StatusTransition | undefined> {
+): SubscriptionRef.SubscriptionRef<RouterTransition | undefined> {
   return refsFor(router).pending;
 }
 
@@ -87,6 +84,6 @@ export function pendingRef(
  */
 export function errorRef(
   router: TransitionStatusRouter,
-): SubscriptionRef.SubscriptionRef<TransitionRejection | undefined> {
+): SubscriptionRef.SubscriptionRef<RouterRejection | undefined> {
   return refsFor(router).error;
 }

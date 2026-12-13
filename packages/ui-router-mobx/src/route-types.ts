@@ -1,10 +1,8 @@
 import type {
-  TransitionStatusParams as RawParams,
-  TransitionStatusState as StateDeclaration,
-} from '@repo/transition-status';
-
-/** A state name, declaration, or registered state object. */
-export type RouterStateOrName = string | StateDeclaration;
+  RouterParams as RawParams,
+  RouterStateDeclaration as StateDeclaration,
+  RouterStateOrName,
+} from '@repo/router-types';
 
 /**
  * Typed store fields, filled in by module augmentation. Empty, the store's

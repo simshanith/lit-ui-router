@@ -1,9 +1,9 @@
 import { trace, type Tracer } from '@opentelemetry/api';
-import {
-  observe,
-  type ObservableRouter,
-  type ObservableRouterPlugin,
-} from '@repo/router-events';
+import { observe } from '@repo/router-events';
+import type {
+  ObservableRouter,
+  ObservableRouterPlugin,
+} from '@repo/router-events/observable-router';
 
 import { reportToTracer, type ReportOptions } from './reporter.ts';
 import { activateHookSpans } from './hook-context.ts';

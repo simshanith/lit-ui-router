@@ -1,86 +1,35 @@
-/** Untyped parameter bag shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface SnapshotParams {
-  // oxlint-disable-next-line typescript/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- core and runtime both type RawParams values as any
-  [key: string]: any;
-}
+import type {
+  RouterParam,
+  RouterParams,
+  RouterStateDeclaration,
+  RouterStateObject,
+  RouterStateOrName,
+  RouterTransition,
+} from '@repo/router-types';
 
-/** Minimal state declaration surface shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface SnapshotStateDeclaration {
-  readonly name?: string;
-  readonly abstract?: boolean;
-  readonly data?: unknown;
-}
-
-/** A state name, declaration, or registered state object. */
-export type SnapshotStateOrName = string | SnapshotStateDeclaration;
-
-/** Minimal rejection surface shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface SnapshotRejection {
-  readonly $id: number;
-  readonly type: 2 | 3 | 4 | 5 | 6;
-  readonly message?: string;
-  readonly detail?: unknown;
-  readonly redirected?: boolean;
-  toString(): string;
-}
-
-/** Minimal transition surface shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface SnapshotTransition {
-  readonly $id: number;
-  readonly promise: Promise<unknown>;
-  readonly success?: boolean;
-  from(): SnapshotStateDeclaration;
-  to(): SnapshotStateDeclaration;
-  params(pathname?: 'to' | 'from'): SnapshotParams;
-  error(): SnapshotRejection | undefined;
-  abort(): void;
-}
-
-/** Minimal param surface read when matching parameters in {@link RouteSnapshot.includes}. */
-export interface SnapshotParam {
-  readonly id: string;
-  readonly type: {
-    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- param values are untyped across both cores
-    equals?(a: unknown, b: unknown): boolean;
-  };
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are untyped across both cores
-  value(raw?: unknown): unknown;
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- param values are untyped across both cores
-  equals?(a: unknown, b: unknown): boolean;
-}
-
-/** Minimal registered state object surface read by {@link snapshotRoute}. */
-export interface SnapshotStateObject {
-  readonly name: string;
-  readonly includes: Readonly<Record<string, boolean | undefined>>;
-  parameters(opts?: {
-    inherit?: boolean;
-    // oxlint-disable-next-line anti-slop/no-object-parameters -- matches core and runtime StateObject.parameters
-    matchingKeys?: object | null;
-  }): readonly SnapshotParam[];
-}
-
-/** Minimal router surface accepted by {@link snapshotRoute}. */
+/** The router surface `snapshotRoute` reads; both cores' `UIRouter` satisfies it. */
 export interface SnapshotRouter {
+  /** The router's current state, params and transition history. */
   readonly globals: {
-    readonly $current: SnapshotStateObject;
-    readonly current: SnapshotStateDeclaration | undefined;
-    readonly params: SnapshotParams;
+    readonly $current: RouterStateObject;
+    readonly current: RouterStateDeclaration | undefined;
+    readonly params: RouterParams;
     readonly successfulTransitions: {
-      peekTail(): SnapshotTransition | undefined;
+      peekTail(): RouterTransition | undefined;
     };
   };
+  /** The router's state registry, to look a state up by name. */
   readonly stateRegistry: {
     readonly matcher: {
       find(
-        stateOrName: SnapshotStateOrName,
-        base?: SnapshotStateOrName,
-      ): SnapshotStateObject | undefined;
+        stateOrName: RouterStateOrName,
+        base?: RouterStateOrName,
+      ): RouterStateObject | undefined;
     };
   };
 }
 
-const isString = (value: SnapshotStateOrName): value is string =>
+const isString = (value: RouterStateOrName): value is string =>
   typeof value === 'string';
 
 /**
@@ -92,20 +41,20 @@ const isString = (value: SnapshotStateOrName): value is string =>
  */
 export interface RouteSnapshot {
   /** The current state declaration (`globals.current`). */
-  readonly current: SnapshotStateDeclaration | undefined;
+  readonly current: RouterStateDeclaration | undefined;
 
   /** The current parameter values (`globals.params`), replaced per transition. */
-  readonly params: SnapshotParams;
+  readonly params: RouterParams;
 
   /** The transition that produced this snapshot; `undefined` before the first. */
-  readonly transition: SnapshotTransition | undefined;
+  readonly transition: RouterTransition | undefined;
 
   /**
    * `StateService.includes` evaluated against this snapshot: is the state (or
    * glob pattern, e.g. `'admin.**'`) included in the snapshot's active state,
    * with these parameter values?
    */
-  includes(stateOrName: SnapshotStateOrName, params?: SnapshotParams): boolean;
+  includes(stateOrName: RouterStateOrName, params?: RouterParams): boolean;
 }
 
 const GLOB_LIKE = /[!,*]+/;
@@ -126,7 +75,7 @@ const matchesGlob = (pattern: string, name: string): boolean =>
 
 /* oxlint-disable anti-slop/no-unknown-parameters -- param values are untyped across both cores */
 const paramEquals = (
-  param: SnapshotParam,
+  param: RouterParam,
   left: unknown,
   right: unknown,
 ): boolean => {
@@ -144,11 +93,11 @@ const paramEquals = (
 export function snapshotRoute(
   router: SnapshotRouter,
   transition:
-    | SnapshotTransition
+    | RouterTransition
     | undefined = router.globals.successfulTransitions.peekTail(),
 ): RouteSnapshot {
   const { $current, current } = router.globals;
-  const params: SnapshotParams = { ...router.globals.params };
+  const params: RouterParams = { ...router.globals.params };
   const { matcher } = router.stateRegistry;
 
   return {
@@ -168,7 +117,11 @@ export function snapshotRoute(
       if (!state || !$current.includes[state.name]) return false;
 
       if (!values) return true;
-      const schema = state.parameters({ inherit: true, matchingKeys: values });
+
+      // Core's parameters({ inherit: true, matchingKeys }), from the path both cores keep.
+      const schema = state.path
+        .flatMap((node) => Object.values(node.params))
+        .filter(({ id }) => Object.hasOwn(values, id));
 
       return schema.every((param) =>
         paramEquals(param, param.value(params[param.id]), values[param.id]),

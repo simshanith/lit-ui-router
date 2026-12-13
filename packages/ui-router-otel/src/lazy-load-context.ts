@@ -1,10 +1,12 @@
 import type { Span } from '@opentelemetry/api';
 import type {
   ObservableRouter,
+  ObservedTransition,
+} from '@repo/router-events/observable-router';
+import type {
   RouterStateDeclaration,
   RouterStateObject,
-  RouterTransition,
-} from '@repo/router-events/router-types';
+} from '@repo/router-types';
 
 import { runActive, type SpanEnds } from './active-span.ts';
 
@@ -14,7 +16,7 @@ export interface LazyLoadSpans extends SpanEnds {
 }
 
 type LazyLoadFn = (
-  transition: RouterTransition,
+  transition: ObservedTransition,
   declaration: RouterStateDeclaration,
   // oxlint-disable-next-line anti-slop/no-unknown-returns -- core's lazyLoad returns Promise<LazyLoadResult>
 ) => unknown;

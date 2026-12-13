@@ -1,5 +1,5 @@
 import * as RejectType from './reject-type.ts';
-import type { RouterRejection } from './router-types.ts';
+import type { RouterRejection } from '@repo/router-types';
 
 // The Symbol.for key of the brand ui-router-runtime sets on its Rejection.prototype (#2667).
 const REJECTION_BRAND = '@uirouter/rejection';

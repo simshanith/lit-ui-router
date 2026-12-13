@@ -2,35 +2,39 @@ import { Signal } from 'signal-polyfill';
 import {
   snapshotRoute,
   type RouteSnapshot,
-  type SnapshotParams,
   type SnapshotRouter,
-  type SnapshotStateDeclaration,
-  type SnapshotStateOrName,
-  type SnapshotTransition,
 } from '@repo/route-snapshot';
+import type {
+  RouterDeregisterFn,
+  RouterParams,
+  RouterRejection,
+  RouterStateDeclaration,
+  RouterStateOrName,
+  RouterTransition,
+} from '@repo/router-types';
 import {
   trackTransitionStatus,
-  type DeregisterFn,
   type RejectionOf,
-  type StatusTransition,
   type TransitionOf,
-  type TransitionRejection,
   type TransitionStatus,
   type TransitionStatusRouter,
 } from '@repo/transition-status';
 
 import type { TypedRouteSnapshot } from './route-types.js';
 
-/** Minimal router surface accepted by {@link RouterSignals}. */
+/** The router surface {@link RouterSignals} reads; both cores' `UIRouter` satisfies it. */
 export interface RouterSignalsRouter
   extends SnapshotRouter, TransitionStatusRouter {
+  /** The router's current state, params and transitions. */
   readonly globals: SnapshotRouter['globals'] &
     TransitionStatusRouter['globals'];
+  /** The router's transition service, to hook each transition. */
   readonly transitionService: TransitionStatusRouter['transitionService'] & {
+    /** Registers a hook that runs after each transition succeeds. */
     onSuccess(
       criteria: Record<string, never>,
-      callback: (transition: SnapshotTransition) => void,
-    ): DeregisterFn;
+      callback: (transition: RouterTransition) => void,
+    ): RouterDeregisterFn;
   };
 }
 
@@ -59,8 +63,8 @@ const detached: RouteSnapshot = {
  * router: it memoizes one instance (and its transition hooks) per router.
  */
 export class RouterSignals<
-  TTransition extends StatusTransition = StatusTransition,
-  TRejection extends TransitionRejection = TransitionRejection,
+  TTransition extends RouterTransition = RouterTransition,
+  TRejection extends RouterRejection = RouterRejection,
 > {
   private readonly state = new Signal.State<RouteSnapshot>(detached);
 
@@ -78,11 +82,11 @@ export class RouterSignals<
   );
 
   /** The current state declaration (`globals.current`). */
-  readonly current: Signal.Computed<SnapshotStateDeclaration | undefined> =
+  readonly current: Signal.Computed<RouterStateDeclaration | undefined> =
     new Signal.Computed(() => this.state.get().current);
 
   /** The current parameter values (`globals.params`), replaced per transition. */
-  readonly params: Signal.Computed<SnapshotParams> = new Signal.Computed(
+  readonly params: Signal.Computed<RouterParams> = new Signal.Computed(
     () => this.state.get().params,
   );
 
@@ -201,7 +205,7 @@ export class RouterSignals<
    * `'admin.**'`) included in the settled active state? Reading it inside a
    * computed or watcher subscribes to every transition.
    */
-  includes(stateOrName: SnapshotStateOrName, params?: SnapshotParams): boolean {
+  includes(stateOrName: RouterStateOrName, params?: RouterParams): boolean {
     return this.state.get().includes(stateOrName, params);
   }
 }

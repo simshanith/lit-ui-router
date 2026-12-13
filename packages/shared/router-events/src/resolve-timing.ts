@@ -1,13 +1,16 @@
 import { errorNameOf, messageOf } from './thrown.ts';
 import type { ResolveEvent } from './event-schema.ts';
-import type { RouterPathNode, RouterTransition } from './router-types.ts';
+import type {
+  ObservedTransition,
+  RouterPathNode,
+} from './observable-router.ts';
 
 /** A resolve event before the adapter stamps its schema version, sequence number and time. */
 export type ResolveDraft = Omit<ResolveEvent, 'v' | 'seq' | 't'>;
 
 // Opt-in monkey-patch: core has no resolve notification, so this wraps each per-transition Resolvable clone's resolveFn.
 export const timeResolvables = (
-  trans: RouterTransition,
+  trans: ObservedTransition,
   node: RouterPathNode,
   now: () => number,
   emit: (draft: ResolveDraft) => void,

@@ -7,7 +7,7 @@
 import type {
   ObservableRouter,
   ObservableRouterPlugin,
-} from '@repo/router-events/router-types';
+} from '@repo/router-events/observable-router';
 import { redactionOf } from '@repo/router-events/redaction';
 
 import './define.ts';
@@ -23,8 +23,9 @@ export interface DevtoolsPluginOptions {
   timeResolves?: boolean;
   /** What Export scrubs by default: param keys without their values and messages kept, unless set here. */
   redaction?: Partial<Redaction>;
+  // A method, so a locator typed for one core's router still fits.
   /** Makes the element's `viewLocator` for the router, such as `litViewLocator` from `ui-router-devtools/lit-ui-router`. */
-  viewLocator?: (router: ObservableRouter) => ViewLocator;
+  viewLocator?(router: ObservableRouter): ViewLocator;
 }
 
 /** Appends a `<ui-router-devtools>` for the router to `document.body`; `dispose()` removes it. */

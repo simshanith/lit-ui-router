@@ -7,7 +7,7 @@
 import type {
   ObservableRouter,
   ObservableRouterPlugin,
-} from '@repo/router-events/router-types';
+} from '@repo/router-events/observable-router';
 import { redactionOf } from '@repo/router-events/redaction';
 
 import type { DevtoolsPluginOptions } from './plugin.ts';

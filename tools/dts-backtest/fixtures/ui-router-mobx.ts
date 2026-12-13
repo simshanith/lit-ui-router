@@ -4,7 +4,7 @@ import {
   UIRouter as RuntimeRouter,
   type Transition as RuntimeTransition,
 } from 'ui-router-runtime';
-import { RouterStore, type StatusTransition } from 'ui-router-mobx';
+import { RouterStore, type RouterTransition } from 'ui-router-mobx';
 
 const router = new UIRouter();
 
@@ -18,7 +18,7 @@ export const params: RawParams = store.params;
 
 export const transition: Transition | undefined = store.transition;
 
-export const structuralTransition: StatusTransition | undefined =
+export const structuralTransition: RouterTransition | undefined =
   widenedStore.transition;
 
 const detach: () => void = new RouterStore().attach(router);

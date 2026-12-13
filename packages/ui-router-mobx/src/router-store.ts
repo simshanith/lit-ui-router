@@ -1,49 +1,62 @@
 import { makeAutoObservable } from 'mobx';
+import type {
+  RouterDeregisterFn,
+  RouterParams,
+  RouterRejection,
+  RouterStateDeclaration,
+  RouterStateOrName,
+  RouterTransition,
+} from '@repo/router-types';
 import {
   trackTransitionStatus,
-  type DeregisterFn,
   type RejectionOf,
-  type StatusTransition,
   type TransitionOf,
-  type TransitionRejection,
   type TransitionStatus,
-  type TransitionStatusParams,
   type TransitionStatusRouter,
-  type TransitionStatusState,
 } from '@repo/transition-status';
 
 import type {
-  RouterStateOrName,
   TypedStoreName,
   TypedStoreNarrowing,
   TypedStoreState,
   TypedStoreTarget,
 } from './route-types.js';
 
-/** Minimal router surface accepted by {@link RouterStore}. */
+/** The router surface {@link RouterStore} reads; both cores' `UIRouter` satisfies it. */
 export interface RouterStoreRouter extends TransitionStatusRouter {
+  /** The router's current state, params and transitions. */
   readonly globals: {
-    readonly current: TransitionStatusState | undefined;
-    readonly params: TransitionStatusParams;
-    readonly transition?: StatusTransition | null;
+    /** The current state declaration. */
+    readonly current: RouterStateDeclaration | undefined;
+    /** The current param values. */
+    readonly params: RouterParams;
+    /** The transition in flight, if any. */
+    readonly transition?: RouterTransition | null;
+    /** The router's recent successful transitions. */
     readonly successfulTransitions: {
-      peekTail(): StatusTransition | undefined;
+      /** The newest successful transition. */
+      peekTail(): RouterTransition | undefined;
     };
   };
+  /** The router's transition service, to hook each transition. */
   readonly transitionService: {
+    /** Registers a hook that runs as each transition starts. */
     onStart(
       criteria: Record<string, never>,
-      callback: (transition: StatusTransition) => void,
-    ): DeregisterFn;
+      callback: (transition: RouterTransition) => void,
+    ): RouterDeregisterFn;
+    /** Registers a hook that runs after each transition succeeds. */
     onSuccess(
       criteria: Record<string, never>,
-      callback: (transition: StatusTransition) => void,
-    ): DeregisterFn;
+      callback: (transition: RouterTransition) => void,
+    ): RouterDeregisterFn;
   };
+  /** The router's state service, for `includes`. */
   readonly stateService: {
+    /** Whether the state, with these params, is active. */
     includes(
       stateOrName: RouterStateOrName,
-      params?: TransitionStatusParams,
+      params?: RouterParams,
     ): boolean | undefined;
   };
 }
@@ -64,8 +77,8 @@ export interface RouterStoreRouter extends TransitionStatusRouter {
  * instance.
  */
 export class RouterStore<
-  TTransition extends StatusTransition = StatusTransition,
-  TRejection extends TransitionRejection = TransitionRejection,
+  TTransition extends RouterTransition = RouterTransition,
+  TRejection extends RouterRejection = RouterRejection,
 > {
   /** The current state declaration (`globals.current`). */
   current?: TypedStoreState['current'] = undefined;
@@ -194,7 +207,7 @@ export class RouterStore<
     this.error = error as TRejection | undefined;
   }
 
-  private update(transition?: StatusTransition) {
+  private update(transition?: RouterTransition) {
     const globals = this.router?.globals;
     this.current = globals?.current;
     this.params = { ...globals?.params };
@@ -210,16 +223,10 @@ export class RouterStore<
    */
   includes<N extends TypedStoreName>(
     state: N,
-    params?: TransitionStatusParams,
+    params?: RouterParams,
   ): this is TypedStoreNarrowing<N>;
-  includes(
-    stateOrName: TypedStoreTarget,
-    params?: TransitionStatusParams,
-  ): boolean;
-  includes(
-    stateOrName: RouterStateOrName,
-    params?: TransitionStatusParams,
-  ): boolean {
+  includes(stateOrName: TypedStoreTarget, params?: RouterParams): boolean;
+  includes(stateOrName: RouterStateOrName, params?: RouterParams): boolean {
     // oxlint-disable-next-line typescript/no-meaningless-void-operator -- MobX tracks this read in observer renders
     void this.current;
     // oxlint-disable-next-line typescript/no-meaningless-void-operator -- MobX tracks this read in observer renders

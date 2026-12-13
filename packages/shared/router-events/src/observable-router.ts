@@ -1,113 +1,106 @@
 /**
- * Structural router interfaces shared by `@repo/router-events`, `ui-router-devtools`,
- * and `ui-router-otel` so they accept both `@uirouter/core` and `ui-router-runtime`
- * without importing either core's types.
+ * The router surface `@repo/router-events`, `ui-router-devtools` and
+ * `ui-router-otel` observe, built on `@repo/router-types` so it accepts both
+ * `@uirouter/core` and `ui-router-runtime` without importing either core's
+ * types.
  *
  * @module
  */
-
-/** Untyped parameter bag shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface RouterParams {
-  // oxlint-disable-next-line typescript/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- core and runtime both type RawParams values as any
-  [key: string]: any;
-}
-
-/** Minimal rejection surface shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface RouterRejection {
-  readonly $id: number;
-  readonly type: 2 | 3 | 4 | 5 | 6;
-  readonly message?: string;
-  readonly detail?: unknown;
-  readonly redirected?: boolean;
-  toString(): string;
-}
-
-/** Minimal param surface read when describing states or validating invalid transitions. */
-export interface RouterParam {
-  readonly id: string;
-  readonly type: { readonly name: string };
-  readonly isOptional: boolean;
-  readonly dynamic: boolean;
-  readonly array?: boolean;
-  readonly inherit: boolean;
-  readonly squash?: boolean | string;
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- param values are untyped across both cores
-  validates(value: unknown): boolean;
-}
-
-/** Minimal target-state surface shared by `@uirouter/core` and `ui-router-runtime`. */
-export interface RouterTargetState {
-  name(): string;
-  params(): RouterParams;
-  $state(): RouterStateObject | undefined;
-}
-
-/** Hook deregistration handle returned by both `@uirouter/core` (`Function`) and `ui-router-runtime` (`() => void`). */
-// oxlint-disable-next-line typescript/no-unsafe-function-type -- core types hook deregistration as Function
-export type RouterDeregisterFn = Function;
+import type {
+  RouterDeregisterFn,
+  RouterParam,
+  RouterParams,
+  RouterStateDeclaration,
+  RouterStateObject,
+  RouterTransition,
+} from '@repo/router-types';
 
 /** One entry in an array-form state `resolve` declaration. */
 export type RouterResolveEntry =
   | { readonly token: unknown }
   | { readonly provide: unknown };
 
-/** Minimal state declaration surface read by event observers and plugins. */
-export interface RouterStateDeclaration {
-  readonly name?: string;
-  readonly parent?: string | RouterStateDeclaration;
+/** A state declaration as the observers read it: {@link RouterStateDeclaration} plus its parent, url, resolves and redirect. */
+export interface ObservedStateDeclaration extends RouterStateDeclaration {
+  /** The parent state's name or declaration. */
+  readonly parent?: string | ObservedStateDeclaration;
+  /** The state's url fragment. */
   readonly url?: string | null;
-  readonly abstract?: boolean;
+  /** The state's resolves, in array or object form. */
   readonly resolve?:
     | readonly RouterResolveEntry[]
     // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- object-form state resolves map arbitrary token names to injectable factories
     | Readonly<Record<string, unknown>>;
+  /** Where the state redirects to: a name, a target, a target literal or a function. */
   readonly redirectTo?:
     | string
     | RouterTargetState
-    | { readonly state?: string | RouterStateDeclaration }
+    | { readonly state?: string | ObservedStateDeclaration }
     // oxlint-disable-next-line anti-slop/no-unknown-returns -- redirectTo functions return core's RedirectToResult or a Promise of one
     | ((...args: never[]) => unknown)
     | void;
 }
 
-/** Minimal registered state object surface read by event observers and OTel lazy-load tracing. */
-export interface RouterStateObject {
-  readonly name: string;
-  parameters(opts?: { inherit?: boolean }): readonly RouterParam[];
-  // oxlint-disable-next-line anti-slop/no-unknown-returns -- core's lazyLoad returns Promise<LazyLoadResult>
-  lazyLoad?: (...args: never[]) => unknown;
+/** A target state: the members both cores' `TargetState` share. */
+export interface RouterTargetState {
+  /** The target state's name. */
+  name(): string;
+  /** The target's param values. */
+  params(): RouterParams;
+  /** The registered state the target names, if any. */
+  $state(): RouterStateObject | undefined;
 }
 
-/** Minimal resolvable surface wrapped by opt-in resolve timing and OTel resolve spans. */
+/** A resolvable that opt-in resolve timing and OTel resolve spans wrap. */
 export interface RouterResolvable {
+  /** The resolve's token. */
   readonly token: unknown;
+  /** Whether the resolve has settled. */
   readonly resolved: boolean;
+  /** The resolve's promise, once it starts. */
   readonly promise?: unknown;
+  /** The function that produces the resolved value. */
   // oxlint-disable-next-line typescript/no-unsafe-function-type -- core types Resolvable.resolveFn as Function
   resolveFn?: Function;
 }
 
-/** Minimal path-node surface read from `Transition.treeChanges()`. */
+/** A node in a transition's path. */
 export interface RouterPathNode {
+  /** The node's state. */
   readonly state: RouterStateObject;
+  /** The state's own params. */
+  readonly paramSchema: readonly RouterParam[];
+  /** The values of the state's own params on this path. */
+  readonly paramValues: RouterParams;
+  /** The state's resolvables; core only. */
   readonly resolvables?: readonly RouterResolvable[];
 }
 
-/** Minimal tree-changes surface read from `Transition.treeChanges()`. */
+/** A transition's paths, as `Transition.treeChanges()` returns them. */
 export interface RouterTreeChanges {
+  /** The path the transition leaves. */
   readonly from: readonly RouterPathNode[];
+  /** The path the transition enters. */
   readonly to: readonly RouterPathNode[];
+  /** The nodes both paths keep. */
   readonly retained: readonly RouterPathNode[];
+  /** The nodes the transition exits. */
   readonly exiting: readonly RouterPathNode[];
+  /** The nodes the transition enters. */
   readonly entering: readonly RouterPathNode[];
 }
 
-/** Minimal transition-options surface read from `Transition.options()`. */
+/** The transition options the observers read. */
 export interface RouterTransitionOptions {
+  /** Whether and how the transition updates the url. */
   readonly location?: boolean | 'replace';
+  /** Which states the transition reloads. */
   readonly reload?: boolean | string | { readonly name?: string };
+  /** Whether the transition inherits current param values. */
   readonly inherit?: boolean;
+  /** Whether the transition may supersede a running one. */
   readonly supercede?: boolean;
+  /** What started the transition. */
   readonly source?: 'sref' | 'url' | 'redirect' | 'otherwise' | 'unknown';
 }
 
@@ -122,32 +115,34 @@ export type RouterHookEventName =
   | 'onSuccess'
   | 'onError';
 
-/** Minimal registered hook surface read by `activateHookSpans`. */
+/** A registered hook, as `activateHookSpans` reads it. */
 export interface RouterRegisteredHook {
+  /** The hook's callback. */
   // oxlint-disable-next-line typescript/no-unsafe-function-type -- hook callbacks vary across transition and state hooks
   readonly callback: Function;
+  /** The hook's priority. */
   readonly priority: number;
+  /** The `this` the callback runs with. */
   readonly bind?: unknown;
 }
 
-/** Minimal transition surface read by event observers and OTel instrumentation. */
-export interface RouterTransition {
-  readonly $id: number;
-  readonly promise: Promise<unknown>;
-  from(): RouterStateDeclaration;
-  to(): RouterStateDeclaration;
+/** A transition as the observers read it: {@link RouterTransition} plus its paths and options. */
+export interface ObservedTransition extends RouterTransition {
+  /** The registered state the transition enters. */
   $to(): RouterStateObject;
-  params(pathname?: 'to' | 'from'): RouterParams;
+  /** The transition's options. */
   options(): RouterTransitionOptions;
-  dynamic(): boolean;
-  error(): RouterRejection | undefined;
-  redirectedFrom(): RouterTransition | null | undefined;
+  /** The transition this one redirected from. */
+  redirectedFrom(): ObservedTransition | null | undefined;
+  /** The transition's paths. */
   treeChanges(): RouterTreeChanges;
+  /** One of the transition's paths. */
   treeChanges(pathname: keyof RouterTreeChanges): readonly RouterPathNode[];
+  /** The hooks registered for an event on this transition; core only. */
   getHooks?(name: RouterHookEventName): readonly RouterRegisteredHook[];
 }
 
-/** Minimal hook match criteria passed when registering observer hooks. */
+/** Hook match criteria passed when registering observer hooks. */
 // Type alias (not interface) so it satisfies core's `[key: string]: HookMatchCriterion` index signature.
 export type RouterHookMatchCriteria = {
   readonly to?: boolean | ((state?: RouterStateObject) => boolean);
@@ -157,22 +152,24 @@ export type RouterHookMatchCriteria = {
   readonly entering?: boolean | ((state?: RouterStateObject) => boolean);
 };
 
-/** Minimal hook registration options passed when registering observer hooks. */
+/** Hook registration options passed when registering observer hooks. */
 export interface RouterHookRegOptions {
+  /** The hook's priority. */
   readonly priority?: number;
 }
 
 /** Transition-scoped observer hook callback. */
-export type RouterTransitionHookFn = (transition: RouterTransition) => void;
+export type RouterTransitionHookFn = (transition: ObservedTransition) => void;
 
 /** State-scoped observer hook callback. */
 export type RouterStateHookFn = (
-  transition: RouterTransition,
-  state?: RouterStateDeclaration,
+  transition: ObservedTransition,
+  state?: ObservedStateDeclaration,
 ) => void;
 
-/** Minimal view-config surface read by `observeViews`. */
+/** A view config, as `observeViews` reads it. */
 export interface RouterViewConfig {
+  /** The view's declaration. */
   readonly viewDecl: {
     readonly $context?: { readonly name?: string };
     readonly $name?: string;
@@ -182,92 +179,117 @@ export interface RouterViewConfig {
   };
 }
 
-/** Minimal active `ui-view` surface read by `observeViews`. */
+/** An active `ui-view`, as `observeViews` reads it. */
 export interface RouterActiveUIView {
+  /** The view's id. */
   readonly id: number;
+  /** The view's name. */
   readonly name: string;
+  /** The view's fully qualified name. */
   readonly fqn: string;
+  /** The view's type. */
   readonly $type: string;
+  /** The state context the view was created in. */
   readonly creationContext: { readonly name?: string };
+  /** The view config the view renders. */
   readonly config?: RouterViewConfig;
 }
 
-/** Minimal view-sync pairing tuple passed by `viewService._pluginapi._onSync`. */
+/** A view-sync pairing, as `viewService._pluginapi._onSync` passes it. */
 export interface RouterViewTuple {
+  /** The `ui-view`, when one is paired. */
   readonly uiView?: RouterActiveUIView;
+  /** The view config. */
   readonly viewConfig: RouterViewConfig;
 }
 
-/** Minimal view-service plugin API surface read by `observeViews`. */
+/** The view-service plugin API `observeViews` reads. */
 export interface RouterViewPluginApi {
+  /** The active view configs. */
   _activeViewConfigs(): readonly RouterViewConfig[];
+  /** The registered `ui-view`s. */
   _registeredUIViews(): readonly RouterActiveUIView[];
+  /** Calls the listener after each view sync. */
   _onSync(
     listener: (tuples: readonly RouterViewTuple[]) => void,
   ): RouterDeregisterFn;
 }
 
-/** Minimal transition-service surface read by event observers and OTel instrumentation. */
+/** The transition-service surface the observers register hooks on. */
 export interface ObservableTransitionService {
+  /** Registers a hook that runs before the transition starts. */
   onBefore(
     criteria: RouterHookMatchCriteria,
     callback: RouterTransitionHookFn,
     options?: RouterHookRegOptions,
   ): RouterDeregisterFn;
+  /** Registers a hook that runs when the transition starts. */
   onStart(
     criteria: RouterHookMatchCriteria,
     callback: RouterTransitionHookFn,
     options?: RouterHookRegOptions,
   ): RouterDeregisterFn;
+  /** Registers a hook that runs as each state exits. */
   onExit(
     criteria: RouterHookMatchCriteria,
     callback: RouterStateHookFn,
     options?: RouterHookRegOptions,
   ): RouterDeregisterFn;
+  /** Registers a hook that runs for each retained state. */
   onRetain(
     criteria: RouterHookMatchCriteria,
     callback: RouterStateHookFn,
     options?: RouterHookRegOptions,
   ): RouterDeregisterFn;
+  /** Registers a hook that runs as each state enters. */
   onEnter(
     criteria: RouterHookMatchCriteria,
     callback: RouterStateHookFn,
     options?: RouterHookRegOptions,
   ): RouterDeregisterFn;
+  /** Registers a hook that runs before the transition finishes. */
   onFinish(
     criteria: RouterHookMatchCriteria,
     callback: RouterTransitionHookFn,
     options?: RouterHookRegOptions,
   ): RouterDeregisterFn;
+  /** Registers a hook that runs after the transition succeeds. */
   onSuccess(
     criteria: RouterHookMatchCriteria,
     callback: RouterTransitionHookFn,
     options?: RouterHookRegOptions,
   ): RouterDeregisterFn;
+  /** Registers a hook that runs after the transition fails. */
   onError(
     criteria: RouterHookMatchCriteria,
     callback: RouterTransitionHookFn,
     options?: RouterHookRegOptions,
   ): RouterDeregisterFn;
+  /** The hooks registered for an event; core only. */
   getHooks?(name: RouterHookEventName): readonly RouterRegisteredHook[];
 }
 
-/** Minimal plugin surface compatible with both `@uirouter/core` and `ui-router-runtime`. */
+/** A router plugin, as both cores' `UIRouterPlugin` declare it. */
 export interface ObservableRouterPlugin {
+  /** The plugin's name. */
   name: string;
+  /** Removes the plugin's hooks; the router calls it when it disposes. */
   dispose(router?: ObservableRouter): void;
 }
 
-/** Minimal router surface accepted by `observe()`, `record()`, `DevtoolsPlugin`, and `OtelPlugin`. */
+/** The router surface `observe()`, `record()`, `DevtoolsPlugin` and `OtelPlugin` accept. */
 export interface ObservableRouter {
+  /** The router's current state and params. */
   readonly globals: {
-    readonly current: RouterStateDeclaration;
+    readonly current: ObservedStateDeclaration;
     readonly params: RouterParams;
   };
+  /** The router's state registry. */
   readonly stateRegistry: {
-    get(): readonly RouterStateDeclaration[];
+    get(): readonly ObservedStateDeclaration[];
     onStatesChanged(listener: () => void): RouterDeregisterFn;
   };
+  /** The router's state service. */
   readonly stateService: {
     target(identifier: string): RouterTargetState;
     onInvalid?(
@@ -275,7 +297,9 @@ export interface ObservableRouter {
     ): RouterDeregisterFn;
     go(to: string): Promise<{ readonly name?: string }>;
   };
+  /** The router's transition service. */
   readonly transitionService: ObservableTransitionService;
+  /** The router's url service; absent on a headless router. */
   readonly urlService?: {
     readonly config?: {
       baseHref(): string;
@@ -285,8 +309,10 @@ export interface ObservableRouter {
       caseInsensitive(): boolean;
     };
   };
+  /** The router's view service; absent on a headless router. */
   readonly viewService?: {
     readonly _pluginapi?: RouterViewPluginApi;
   };
+  /** The router's installed plugins. */
   getPlugin(): readonly { readonly name: string }[];
 }

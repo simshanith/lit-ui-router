@@ -9,8 +9,8 @@ import {
   snapshotRoute,
   type RouteRefRouter,
   type RouteSnapshot,
-  type StatusTransition,
-  type TransitionRejection,
+  type RouterTransition,
+  type RouterRejection,
   type TransitionStatusRouter,
 } from '../index.js';
 
@@ -39,11 +39,11 @@ export const coreRoute: SubscriptionRef.SubscriptionRef<RouteSnapshot> =
   routeRef(coreRouter);
 
 export const corePending: SubscriptionRef.SubscriptionRef<
-  StatusTransition | undefined
+  RouterTransition | undefined
 > = pendingRef(coreRouter);
 
 export const coreError: SubscriptionRef.SubscriptionRef<
-  TransitionRejection | undefined
+  RouterRejection | undefined
 > = errorRef(coreRouter);
 
 export const coreSnapshot: RouteSnapshot = snapshotRoute(coreRouter);
@@ -52,11 +52,11 @@ export const runtimeRoute: SubscriptionRef.SubscriptionRef<RouteSnapshot> =
   routeRef(runtimeRouter);
 
 export const runtimePending: SubscriptionRef.SubscriptionRef<
-  StatusTransition | undefined
+  RouterTransition | undefined
 > = pendingRef(runtimeRouter);
 
 export const runtimeError: SubscriptionRef.SubscriptionRef<
-  TransitionRejection | undefined
+  RouterRejection | undefined
 > = errorRef(runtimeRouter);
 
 export const runtimeSnapshot: RouteSnapshot = snapshotRoute(runtimeRouter);

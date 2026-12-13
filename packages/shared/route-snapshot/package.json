@@ -16,6 +16,7 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@repo/router-types": "catalog:workspace",
     "@tools/lit-test-env": "catalog:workspace",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",

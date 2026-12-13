@@ -1,5 +1,5 @@
 import type { LitElement } from 'lit';
-import type { ObservableRouter } from '@repo/router-events/router-types';
+import type { ObservableRouter } from '@repo/router-events/observable-router';
 
 import { DevtoolsPanel } from './element/panel.ts';
 import type { Recorder } from './recorder.ts';

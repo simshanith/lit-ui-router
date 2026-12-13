@@ -1,15 +1,17 @@
 import * as RejectType from './reject-type.ts';
 import type {
-  ObservableRouter,
   RouterDeregisterFn,
-  RouterHookMatchCriteria,
   RouterParams,
-  RouterPathNode,
   RouterRejection,
+} from '@repo/router-types';
+import type {
+  ObservableRouter,
+  ObservedStateDeclaration,
+  ObservedTransition,
   RouterResolveEntry,
-  RouterStateDeclaration,
-  RouterTransition,
-} from './router-types.ts';
+  RouterHookMatchCriteria,
+  RouterPathNode,
+} from './observable-router.ts';
 import {
   errorNameOf,
   messageOf,
@@ -34,33 +36,6 @@ import {
   type StateInfo,
   type TransitionOptionsInfo,
 } from './event-schema.ts';
-
-export type {
-  ObservableRouter,
-  ObservableRouterPlugin,
-  ObservableTransitionService,
-  RouterActiveUIView,
-  RouterHookEventName,
-  RouterHookMatchCriteria,
-  RouterHookRegOptions,
-  RouterParam,
-  RouterParams,
-  RouterPathNode,
-  RouterRegisteredHook,
-  RouterRejection,
-  RouterResolvable,
-  RouterStateDeclaration,
-  RouterStateHookFn,
-  RouterStateObject,
-  RouterTargetState,
-  RouterTransition,
-  RouterTransitionHookFn,
-  RouterTransitionOptions,
-  RouterTreeChanges,
-  RouterViewConfig,
-  RouterViewPluginApi,
-  RouterViewTuple,
-} from './router-types.ts';
 
 export interface ObserveOptions {
   /** Time each resolve by wrapping its `resolveFn`; off by default because it patches core objects. */
@@ -138,10 +113,10 @@ const tokenName = (token: unknown): string =>
   token instanceof Function ? token.name || '[function]' : String(token);
 
 const isResolveList = (
-  resolve: RouterStateDeclaration['resolve'],
+  resolve: ObservedStateDeclaration['resolve'],
 ): resolve is readonly RouterResolveEntry[] => Array.isArray(resolve);
 
-const resolveTokens = (decl: RouterStateDeclaration): string[] => {
+const resolveTokens = (decl: ObservedStateDeclaration): string[] => {
   const resolve = decl.resolve;
 
   return isResolveList(resolve)
@@ -152,7 +127,7 @@ const resolveTokens = (decl: RouterStateDeclaration): string[] => {
 };
 
 interface NamedTarget {
-  state?: string | RouterStateDeclaration;
+  state?: string | ObservedStateDeclaration;
 }
 
 type DsrProp =
@@ -162,14 +137,14 @@ type DsrProp =
   | { default?: string | NamedTarget };
 
 // The @uirouter/dsr and @uirouter/sticky-states declaration properties, which core does not declare.
-interface PluginDeclaration extends RouterStateDeclaration {
+interface PluginDeclaration extends ObservedStateDeclaration {
   dsr?: DsrProp;
   deepStateRedirect?: DsrProp;
   sticky?: boolean;
 }
 
 type DeclaredTarget =
-  | RouterStateDeclaration['redirectTo']
+  | ObservedStateDeclaration['redirectTo']
   | NamedTarget
   | boolean
   | ((...args: never[]) => void);
@@ -189,7 +164,8 @@ const isTargetData = (target: DeclaredTarget): target is TargetData =>
 
 const isDeclaration = (
   state: NamedTarget['state'],
-): state is RouterStateDeclaration => typeof state === 'object' && state !== null;
+): state is ObservedStateDeclaration =>
+  typeof state === 'object' && state !== null;
 
 // A target literal declares no name() method, so an object with one is the TargetState member (core's TargetState.isDef, turned around).
 const isTargetState = (
@@ -321,7 +297,7 @@ const readConfig = (router: ObservableRouter): Draft<ConfigEvent> => {
   };
 };
 
-const optionsOf = (trans: RouterTransition): TransitionOptionsInfo => {
+const optionsOf = (trans: ObservedTransition): TransitionOptionsInfo => {
   const options = trans.options();
   const reload = options.reload;
 
@@ -358,7 +334,7 @@ const outcomeOf = (error: RouterRejection): Outcome => {
 
 // Core's invalid-transition hook throws `trans.error()` as a plain Error's message, so the rejection arrives as an error.
 const invalidOf = (
-  trans: RouterTransition,
+  trans: ObservedTransition,
   error: RouterRejection,
 ): RouterRejection | null => {
   if (typeOf(error) !== RejectType.ERROR) return null;
@@ -375,7 +351,7 @@ const invalidOf = (
     : null;
 };
 
-const invalidParamsOf = (trans: RouterTransition): string[] => {
+const invalidParamsOf = (trans: ObservedTransition): string[] => {
   const values = trans.params();
 
   // The target's params with its ancestors', as core's $to().parameters(), read from the path both cores build.
@@ -398,7 +374,7 @@ const paramChanged = (
 /* oxlint-enable anti-slop/no-unknown-parameters */
 
 // Core's Transition.dynamic(), from the tree changes both cores build: no state enters or exits and a dynamic param changed.
-const dynamicOf = (trans: RouterTransition): boolean => {
+const dynamicOf = (trans: ObservedTransition): boolean => {
   const { to, from, entering, exiting } = trans.treeChanges();
 
   if (trans.options().reload || entering.length > 0 || exiting.length > 0)
@@ -421,7 +397,7 @@ type Settled = Omit<Draft<ResultEvent>, 'type' | 'id'>;
 
 // What a rejection says, read from core's own objects rather than its printed form.
 const settledOf = (
-  trans: RouterTransition,
+  trans: ObservedTransition,
   error: RouterRejection,
 ): Settled => {
   const invalid = invalidOf(trans, error);
@@ -457,7 +433,7 @@ const settledOf = (
 
 // Core normalises a hook's errors, but a match criterion that throws rejects the promise with the raw value.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
-const failedOf = (trans: RouterTransition, reason: unknown): Settled => {
+const failedOf = (trans: ObservedTransition, reason: unknown): Settled => {
   const rejection = rejectionOf(reason);
 
   if (rejection) return settledOf(trans, rejection);
@@ -538,7 +514,7 @@ export const observe = (
     return index === -1 ? undefined : began[index + 1];
   };
 
-  const settle = (trans: RouterTransition, settled: Settled) => {
+  const settle = (trans: ObservedTransition, settled: Settled) => {
     const id = trans.$id;
 
     const send = () => {
@@ -572,7 +548,7 @@ export const observe = (
 
   const mark =
     (phase: KnownPhase, edge: 'start' | 'end') =>
-    (trans: RouterTransition, state?: RouterStateDeclaration) => {
+    (trans: ObservedTransition, state?: ObservedStateDeclaration) => {
       // State hooks also fire for the unnamed root state; it is not a row anywhere.
       if (state && !state.name) return;
 
