@@ -284,6 +284,23 @@ const states: LitStateDeclaration[] = [
     component: () => html`<p class="leaf">Leaf</p>`,
   },
   {
+    name: 'empty',
+    url: '/empty',
+    component: () =>
+      html`<ui-view
+        ><test-named-outlet-host></test-named-outlet-host
+        ><ui-view name="inner"></ui-view
+        ><a ${uiSref('.panel')}>Show the panel</a></ui-view
+      >`,
+  },
+  {
+    name: 'empty.panel',
+    url: '/panel',
+    views: {
+      '$default.header@empty': { component: () => html`<h2>Panel</h2>` },
+    },
+  },
+  {
     name: 'layout',
     url: '/layout',
     views: {
@@ -508,6 +525,64 @@ describe('UiViewController', () => {
       expect(UiView.seekParentView(nested)).toBe(host.view);
       expect(nested.querySelector('p.leaf')?.textContent).toBe('Leaf');
       expect(registeredFqns(router)).toContain('$default.$default.$default');
+    });
+  });
+
+  describe("in a <ui-view>'s fallback content", () => {
+    async function mountEmpty(): Promise<{
+      view: UiView;
+      host: NamedOutletHost;
+    }> {
+      const root = await mount(document.createElement('ui-view'));
+      await go('empty');
+      // uiSref seeks its router a task after the first render
+      await tick();
+
+      const view = root.querySelector('ui-view')!;
+
+      return { view, host: view.querySelector('test-named-outlet-host')! };
+    }
+
+    const registered = (fqn: string): ActiveUIView | undefined =>
+      router.viewService._pluginapi
+        ._registeredUIViews()
+        .find((view: ActiveUIView) => view.fqn === fqn);
+
+    it('registers under that view and renders the state that fills it', async () => {
+      const { view, host } = await mountEmpty();
+
+      expect(view.uiViewData?.fqn).toBe('$default.$default');
+      expect(host.header.fqn).toBe('$default.$default.header');
+
+      await go('empty.panel');
+
+      expect(host.isConnected).toBe(true);
+      expect(
+        getByRole(host.shadowRoot!.querySelector('header')!, 'heading', {
+          name: 'Panel',
+        }),
+      ).toBe(host.header.routedElement);
+    });
+
+    it('registers where a <ui-view> in the same content does', async () => {
+      const { view, host } = await mountEmpty();
+      const inner = view.querySelector<UiView>('ui-view[name="inner"]')!;
+
+      expect(inner.uiViewData?.fqn).toBe('$default.$default.inner');
+      expect(host.header.fqn).toBe('$default.$default.header');
+      expect(registered('$default.$default.header')?.creationContext).toBe(
+        inner.uiViewData?.creationContext,
+      );
+    });
+
+    it('leaves a uiSref and its own later seeks to the view above', async () => {
+      const { view, host } = await mountEmpty();
+      const root = view.parentElement!.closest('ui-view')!;
+      const link = getByRole(view, 'link', { name: 'Show the panel' });
+
+      expect(link.getAttribute('href')).toBe('#/empty/panel');
+      expect(UiView.seekParentView(link)).toBe(root);
+      expect(UiView.seekParentView(host)).toBe(root);
     });
   });
 

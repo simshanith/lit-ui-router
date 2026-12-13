@@ -28,7 +28,7 @@ import { warnMissingRouter } from './dev-warn.js';
 import type { UiViewContextEvent } from './events.js';
 import {
   contextRequester,
-  seekParentView,
+  seekRegistrationParent,
   uiViewContextEventName,
 } from './events.js';
 import type { RoutedLitTemplate } from './interface.js';
@@ -468,7 +468,7 @@ export class UiViewController implements ReactiveController {
     this.registration = createViewRegistration({
       id,
       name: this.options.name ?? '',
-      parentView: seekParentView(this.host, router),
+      parentView: seekRegistrationParent(this.host, router),
       router,
       configUpdated: this.configUpdated,
     });

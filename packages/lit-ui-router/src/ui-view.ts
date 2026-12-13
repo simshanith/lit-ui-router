@@ -34,7 +34,12 @@ import type {
   UiRouterContextEvent,
   UiViewContextEvent,
 } from './events.js';
-import { contextRequester, seekParentView } from './events.js';
+import {
+  contextRequester,
+  isRegistrationSeek,
+  seekParentView,
+  seekRegistrationParent,
+} from './events.js';
 import {
   contextRequestEventName,
   isContextRequest,
@@ -361,7 +366,7 @@ export class UiView extends LitElement {
     }
 
     // a view's registration keeps its parent, even from a fallback set
-    if (path[0] === UiView.registering) {
+    if (isRegistrationSeek(path[0])) {
       return false;
     }
 
@@ -486,18 +491,11 @@ export class UiView extends LitElement {
     return seekParentView(candidate, router);
   }
 
-  /** The view seeking its own parent to register; the seek dispatches synchronously. */
-  private static registering?: UiView;
-
   /** The view enclosing this one now, which may differ from the one it registered under. */
   private findParentView(router?: UIRouter): ParentView | null {
-    UiView.registering = this;
-
-    try {
-      return this.constructor.seekParentView(this, router);
-    } finally {
-      UiView.registering = undefined;
-    }
+    return seekRegistrationParent(this, router, (candidate, seekRouter) =>
+      this.constructor.seekParentView(candidate, seekRouter),
+    );
   }
 
   // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
