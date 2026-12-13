@@ -3,6 +3,7 @@ import { html } from 'lit';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 
 import {
+  type LitStateDeclaration,
   UIRouterLit,
   UIRouterLitElement,
   UiView,
@@ -37,11 +38,14 @@ describe('lit-ui-router/runtime placeholder router upgrade', () => {
 
     const realRouter = new UIRouterLit();
     realRouter.plugin(memoryLocationPlugin);
-    realRouter.stateRegistry.register({
+
+    const ready: LitStateDeclaration = {
       name: 'ready',
       url: '/ready',
       component: () => html`<div class="upgraded">Upgraded</div>`,
-    });
+    };
+
+    realRouter.stateRegistry.register(ready);
 
     cleanups.push(() => {
       container.remove();

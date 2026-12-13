@@ -16,7 +16,7 @@ const packageDir = path.resolve(
   '../..',
 );
 
-const runtimeEntry = path.join(packageDir, 'src/runtime.ts');
+const runtimeEntry = path.join(packageDir, 'dist/runtime.js');
 
 const scratchRoot = path.join(packageDir, 'node_modules/.runtime-probe');
 

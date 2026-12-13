@@ -42,7 +42,7 @@ import {
   runtimeCreationTransition,
   runtimeRoutedViewTemplate,
 } from './routed-view.js';
-import { createResolveContext, paramEquals } from './router-hooks.js';
+import { paramEquals, resolveContextOf } from './router-hooks.js';
 import { isFunction } from './predicates.js';
 import { warnForeignClass, warnMissingRouter } from './dev-warn.js';
 import { UIRouterLitElement } from './ui-router.js';
@@ -157,16 +157,6 @@ export const adoptServedElement = (view: UiView, element: Element): void => {
   // SAFETY: the slot is a symbol-keyed expando no `UiView` member declares
   (view as UiView & ServedSlot)[servedElement] = element;
 };
-
-/** Optional core hook attached to core's `UIRouterLit`; absent on `ui-router-runtime`. */
-interface ResolveContextProvider {
-  [createResolveContext]?: (path: PathNode[]) => ResolveContext;
-}
-
-const getResolveContext = (
-  router: (UIRouter & ResolveContextProvider) | undefined,
-  path: PathNode[],
-): ResolveContext | undefined => router?.[createResolveContext]?.(path);
 
 /** @internal */
 interface ViewAddress {
@@ -368,7 +358,7 @@ export class UiView extends LitElement {
       };
     }
 
-    this.resolveContext = getResolveContext(this.uiRouter, config.path);
+    this.resolveContext = resolveContextOf(config.path);
     // Past the identity gate, so the config genuinely changed: a fresh renderer
     // here is what drops the old element.
     // SAFETY: `litViewsBuilder` normalizes every view declaration of a lit state
@@ -1064,7 +1054,9 @@ export class UiView extends LitElement {
     if (isFunction(uiCanExitFn)) {
       const state: StateDeclaration = this.state;
 
-      if (trans.exiting().includes(state)) {
+      if (
+        trans.treeChanges('exiting').some((node) => node.state.self === state)
+      ) {
         trans.onStart({}, function () {
           return uiCanExitFn.call(instance, trans);
         });
@@ -1143,7 +1135,7 @@ export class UiView extends LitElement {
 
     const viewState = this.state;
     const path = this._uiViewData.config.path;
-    const resolveContext = getResolveContext(this.uiRouter, path);
+    const resolveContext = resolveContextOf(path);
 
     const viewCreationTrans: unknown = resolveContext
       ? resolveContext.getResolvable('$transition$').data
@@ -1153,7 +1145,9 @@ export class UiView extends LitElement {
     // Exit early if the $transition$ will exit the state the view is for.
     if (
       $transition$ === viewCreationTrans ||
-      $transition$.exiting().includes(viewState)
+      $transition$
+        .treeChanges('exiting')
+        .some((node) => node.state.self === viewState)
     )
       return;
 

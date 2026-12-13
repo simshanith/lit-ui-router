@@ -82,15 +82,17 @@ state that reads the query needs the function form — see
 
 ## Entry Points
 
-| Import                                        | Effect                                                                                                                                                                                                             |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `import { ... } from 'lit-ui-router'`         | The router, the elements, the directives and the controllers. Any value import registers the `<ui-router>`/`<ui-view>` custom elements as a side effect.                                                           |
-| `import { ... } from 'lit-ui-router/pure'`    | The same API — element classes included — with no registration and no `HTMLElementTagNameMap` globals.                                                                                                             |
-| `import 'lit-ui-router/register'`             | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                            |
-| `import 'lit-ui-router/ui-view.register'`     | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                        |
-| `import { ... } from 'lit-ui-router/context'` | The only home of the `context-request` key, event and request helper, and of the tree-less router hand-off — nothing from `lit` — see [Reactive Components](/guides/reactive-components#router-discovery).         |
-| `lit-ui-router/custom-elements.json`          | The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) for `<ui-router>` and `<ui-view>`, also named by the `customElements` field. Bundlers load it as a URL or JSON, e.g. `?url` in Vite. |
-| `import type { ... } from 'lit-ui-router'`    | Types are erased at compile time — always free, from any entry.                                                                                                                                                    |
+| Import                                             | Effect                                                                                                                                                                                                             |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `import { ... } from 'lit-ui-router'`              | The router, the elements, the directives and the controllers. Any value import registers the `<ui-router>`/`<ui-view>` custom elements as a side effect.                                                           |
+| `import { ... } from 'lit-ui-router/pure'`         | The same API — element classes included — with no registration and no `HTMLElementTagNameMap` globals.                                                                                                             |
+| `import { ... } from 'lit-ui-router/runtime'`      | Experimental entry backed by `ui-router-runtime` instead of `@uirouter/core`, registering `<ui-router>`/`<ui-view>`. See [below](#the-experimental-runtime-entry).                                                 |
+| `import { ... } from 'lit-ui-router/runtime/pure'` | The `lit-ui-router/runtime` API with no registration.                                                                                                                                                              |
+| `import 'lit-ui-router/register'`                  | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                            |
+| `import 'lit-ui-router/ui-view.register'`          | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                        |
+| `import { ... } from 'lit-ui-router/context'`      | The only home of the `context-request` key, event and request helper, and of the tree-less router hand-off — nothing from `lit` — see [Reactive Components](/guides/reactive-components#router-discovery).         |
+| `lit-ui-router/custom-elements.json`               | The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) for `<ui-router>` and `<ui-view>`, also named by the `customElements` field. Bundlers load it as a URL or JSON, e.g. `?url` in Vite. |
+| `import type { ... } from 'lit-ui-router'`         | Types are erased at compile time — always free, from any entry.                                                                                                                                                    |
 
 These entries are the supported import paths. Deep `lit-ui-router/dist/...` paths still resolve, but they are unsupported and 2.0 removes them.
 
@@ -99,6 +101,39 @@ when you need the APIs (or the element classes themselves, e.g. for scoped
 registries or custom tag names) without touching the global registry, and pair
 it with `lit-ui-router/register` — or a single `*.register` entry — to opt
 into registration explicitly.
+
+### The experimental runtime entry
+
+`lit-ui-router/runtime` runs the same elements, directives and controllers on
+[`ui-router-runtime`](/packages/ui-router-runtime) instead of `@uirouter/core`, so an app that
+needs none of core's resolve, lazy loading or URL machinery bundles none of it.
+Its JS and `.d.ts` import no `@uirouter/core`. Install `ui-router-runtime`
+beside it; `@uirouter/core` stays a peer of the package for the root entry.
+
+```ts check
+import { html } from 'lit';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { UIRouterLit, type LitStateDeclaration } from 'lit-ui-router/runtime';
+
+const home: LitStateDeclaration = {
+  name: 'home',
+  url: '/',
+  component: () => html`<h1>Home</h1>`,
+};
+
+const router = new UIRouterLit();
+router.plugin(memoryLocationPlugin);
+router.stateRegistry.register(home);
+router.start();
+```
+
+- `UIRouterLit` from this entry installs `ui-router-runtime`'s `viewsPlugin`.
+  Add a location plugin, or call `start()` with none to run headless.
+- A state declares no `resolve` or `lazyLoad`, and a view's `resolves` holds
+  only `$transition$`.
+- The entry declares no `HTMLElementTagNameMap` entries: they would clash with
+  the root entry's in a program that loads both.
+- Its surface may change in a minor release while it is experimental.
 
 ## Development and Production Builds
 

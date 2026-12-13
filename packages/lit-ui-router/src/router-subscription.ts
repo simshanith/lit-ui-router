@@ -32,29 +32,37 @@ export class ContextSubscribers<T extends UnknownContext> {
   /**
    * Answers a `context-request` for the key. A subscriber is kept, with an
    * unsubscribe that drops it, only while `provisional`; otherwise it gets
-   * {@link noUnsubscribe}.
+   * {@link noUnsubscribe}. With no value yet, only a provisional subscriber
+   * is answered, with `undefined`, as `@lit/context` providers do.
    */
   answer(
     event: Event,
     value: ContextType<T> | undefined,
     provisional: boolean,
   ): void {
-    if (value === undefined || !isContextRequest(event, this.key)) {
+    if (!isContextRequest(event, this.key)) {
+      return;
+    }
+
+    const { callback, subscribe } = event;
+
+    if (value === undefined && !(provisional && subscribe)) {
       return;
     }
 
     // stopped first: a throwing consumer must not leak the request outward
     event.stopImmediatePropagation();
-    const { callback, subscribe } = event;
+    // SAFETY: undefined passes the check above only for a provisional subscriber, which takes it as `@lit/context` consumers do.
+    const answer = value!;
 
     if (!subscribe) {
-      callback(value);
+      callback(answer);
 
       return;
     }
 
     if (!provisional) {
-      callback(value, noUnsubscribe);
+      callback(answer, noUnsubscribe);
 
       return;
     }
@@ -65,7 +73,7 @@ export class ContextSubscribers<T extends UnknownContext> {
     };
 
     this.pending.add(subscriber);
-    callback(value, subscriber.unsubscribe);
+    callback(answer, subscriber.unsubscribe);
   }
 
   /**

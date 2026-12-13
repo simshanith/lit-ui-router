@@ -18,13 +18,17 @@
   ],
   "type": "module",
   "sideEffects": [
+    "./dist/core.js",
     "./dist/index.js",
     "./dist/register.js",
+    "./dist/runtime-core.js",
     "./dist/runtime.js",
     "./dist/ui-router.register.js",
     "./dist/ui-view.register.js",
+    "./dist/development/core.js",
     "./dist/development/index.js",
     "./dist/development/register.js",
+    "./dist/development/runtime-core.js",
     "./dist/development/runtime.js",
     "./dist/development/ui-router.register.js",
     "./dist/development/ui-view.register.js"
@@ -146,9 +150,6 @@
     "ui-router-runtime": "catalog:publishedPeer"
   },
   "peerDependenciesMeta": {
-    "@uirouter/core": {
-      "optional": true
-    },
     "ui-router-runtime": {
       "optional": true
     }

@@ -1,25 +1,18 @@
 /* oxlint-disable anti-slop/no-chained-type-assertions -- re-types shared core-free runtime implementations against ui-router-runtime so dist/runtime*.d.ts stays free of @uirouter/core */
+import { UIRouter, type PathNode, type UrlService } from 'ui-router-runtime';
 import {
-  UIRouter,
-  type BuilderFunction,
-  type PathNode,
-  type UrlService,
-} from 'ui-router-runtime';
-import {
+  ViewService,
   viewsPlugin,
+  type BuilderFunction,
   type ViewConfig,
-  type ViewService,
   type _ViewDeclaration,
 } from 'ui-router-runtime/views';
 
 import { LitViewConfig as BaseLitViewConfig } from './lit-view-config.js';
 import { isRoutedLitElement as baseIsRoutedLitElement } from './routed-element.js';
 import { setDefaultRouterFactory } from './router-hooks.js';
-import type {
-  DefaultResolvesType,
-  RoutedLitElement,
-} from './runtime-interface.js';
-import { litViewsBuilder } from './view-builder.js';
+import type { RoutedLitElement } from './runtime-interface.js';
+import { litViewsBuilderFor } from './view-builder.js';
 
 /**
  * The view config {@link UIRouterLit} builds for each lit view declaration,
@@ -60,17 +53,15 @@ export const LitViewConfig: LitViewConfigConstructor =
  * @category core
  */
 // SAFETY: runtime guard checks `prototype instanceof LitElement`, independent of router engine
-export const isRoutedLitElement: <
-  T extends DefaultResolvesType = DefaultResolvesType,
->(
+export const isRoutedLitElement: (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- public type guard accepts any candidate value
   component?: unknown,
-) => component is RoutedLitElement<T> = baseIsRoutedLitElement as unknown as <
-  T extends DefaultResolvesType = DefaultResolvesType,
->(
+) => component is RoutedLitElement = baseIsRoutedLitElement as unknown as (
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- public type guard accepts any candidate value
   component?: unknown,
-) => component is RoutedLitElement<T>;
+) => component is RoutedLitElement;
+
+const litViewsBuilder = litViewsBuilderFor(ViewService.normalizeUIViewTarget);
 
 const viewConfigFactory = (path: PathNode[], config: _ViewDeclaration) =>
   new LitViewConfig(path, config);

@@ -1,4 +1,9 @@
-// Side-effect-free runtime entry: the full `ui-router-runtime`-backed Lit API without element registration.
+/**
+ * The `lit-ui-router/runtime` API without element registration.
+ *
+ * @experimental
+ * @module runtime/pure
+ */
 /* oxlint-disable anti-slop/no-chained-type-assertions -- re-types shared core-free runtime implementations against ui-router-runtime so dist/runtime*.d.ts stays free of @uirouter/core */
 import type {
   LitElement,

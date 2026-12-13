@@ -4,15 +4,16 @@ import {
   servicesPlugin,
   ServicesPlugin,
   UIRouter,
+  ViewService,
   _ViewDeclaration,
 } from '@uirouter/core';
 
 import { LitViewConfig } from './lit-view-config.js';
 import {
-  createResolveContext,
   setDefaultRouterFactory,
+  setResolveContextFactory,
 } from './router-hooks.js';
-import { litViewsBuilder } from './view-builder.js';
+import { litViewsBuilderFor, type LitViewsBuilder } from './view-builder.js';
 
 export { LitViewConfig } from './lit-view-config.js';
 
@@ -24,12 +25,17 @@ export {
    * @deprecated View-builder plumbing, not a supported import (#541).
    */
   isLitViewDeclarationTemplate,
-  /**
-   * @internal
-   * @deprecated View-builder plumbing, not a supported import (#541).
-   */
-  litViewsBuilder,
 } from './view-builder.js';
+
+const viewsBuilder = litViewsBuilderFor(ViewService.normalizeUIViewTarget);
+
+/**
+ * The `views` state builder `UIRouterLit` registers.
+ *
+ * @internal
+ * @deprecated View-builder plumbing, not a supported import (#541).
+ */
+export const litViewsBuilder: LitViewsBuilder = viewsBuilder;
 
 /**
  * Factory function for creating LitViewConfig instances.
@@ -99,7 +105,7 @@ export class UIRouterLit extends UIRouter {
     this.plugin<ServicesPlugin>(servicesPlugin);
     // Apply lit ui-view handling code
     this.viewService._pluginapi._viewConfigFactory('lit', viewConfigFactory);
-    this.stateRegistry.decorator('views', litViewsBuilder);
+    this.stateRegistry.decorator('views', viewsBuilder);
   }
 
   /** Whether the router has been started */
@@ -137,8 +143,6 @@ export class UIRouterLit extends UIRouter {
   }
 }
 
-Object.defineProperty(UIRouterLit.prototype, createResolveContext, {
-  value: (path: PathNode[]): ResolveContext => new ResolveContext(path),
-});
+setResolveContextFactory((path) => new ResolveContext(path));
 
 setDefaultRouterFactory(() => new UIRouterLit());

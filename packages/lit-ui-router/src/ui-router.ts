@@ -152,10 +152,11 @@ export class UIRouterLitElement extends LitElement {
       return;
     }
 
+    // No router yet, or the placeholder: the app's router is still to come.
     this.routerSubscribers.answer(
       event,
       this.uiRouter,
-      !!this.ownRouter && this.uiRouter === this.ownRouter,
+      this.uiRouter === this.ownRouter,
     );
   };
 

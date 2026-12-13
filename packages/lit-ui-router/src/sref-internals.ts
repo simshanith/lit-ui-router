@@ -361,16 +361,15 @@ const pathMatches = (target: TargetState): Predicate<PathNode[]> => {
   const state: StateObject = target.$state();
   const targetParamVals = target.params();
 
-  const paramSchema: Param[] = state
-    .parameters({ inherit: true })
-    .filter((param: Param) =>
-      Object.prototype.hasOwnProperty.call(targetParamVals, param.id),
-    );
-
   return (path: PathNode[] = []) => {
     const tailNode = path[path.length - 1];
 
     if (!tailNode || tailNode.state !== state) return false;
+
+    // The path ends at the target, so its nodes own the target's params.
+    const paramSchema: Param[] = path
+      .flatMap((node) => node.paramSchema)
+      .filter((param) => Object.hasOwn(targetParamVals, param.id));
 
     const paramValues: RawParams = {};
 

@@ -8,6 +8,7 @@ import type {
 
 import type {
   RoutedLitComponent,
+  RoutedLitTemplate,
   UIViewInjectedProps,
   UIViewResolves,
 } from './interface.js';
@@ -59,25 +60,26 @@ const routedViewProps = (
 
 /** Path node shape exposed by `ui-router-runtime/views` without `ResolveContext`. */
 export interface RuntimePathNode extends PathNode {
-  transition?: Transition | null;
+  /** @internal The transition that created the node; `ui-router-runtime/views` sets it. */
+  _transition?: Transition | null;
 }
 
 /**
  * The transition that created the view config's path when running on
- * `ui-router-runtime/views` (which attaches `transition` to each `PathNode`).
+ * `ui-router-runtime/views` (which attaches `_transition` to each `PathNode`).
  *
  * @internal
  */
 export const runtimeCreationTransition = (
   path: readonly RuntimePathNode[],
-): Transition | null | undefined => path.at(-1)?.transition;
+): Transition | null | undefined => path.at(-1)?._transition;
 
 const runtimeViewProps = (
   router: UIRouter,
   path: readonly RuntimePathNode[],
 ): UIViewInjectedProps => {
   const transition =
-    path.at(-1)?.transition ?? router.globals.successfulTransitions.peekTail();
+    path.at(-1)?._transition ?? router.globals.successfulTransitions.peekTail();
 
   return {
     router,
@@ -88,23 +90,18 @@ const runtimeViewProps = (
 
 /**
  * The template a routed view renders when running on `ui-router-runtime`
- * (no `ResolveContext` available).
+ * (no `ResolveContext` available). `<ui-view>` binds a class to its renderer
+ * before calling, so `component` is never a bare class.
  *
  * @internal
  */
 export const runtimeRoutedViewTemplate = (
-  component: RoutedLitComponent,
+  component: RoutedLitTemplate,
   router: UIRouter,
   path: readonly RuntimePathNode[],
   adopted?: Element,
 ): TemplateResult =>
-  renderRoutedView(
-    isRoutedLitElement(component)
-      ? routedLitElementRenderer(component)
-      : component,
-    runtimeViewProps(router, path),
-    adopted,
-  );
+  renderRoutedView(component, runtimeViewProps(router, path), adopted);
 
 /**
  * The template a routed view renders for its single entry, from the props

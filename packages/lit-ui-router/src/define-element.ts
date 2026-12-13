@@ -1,4 +1,4 @@
-// Shared custom-element registration guard used by the runtime entry without pulling `@uirouter/core` types into `dist/runtime.d.ts`.
+// First definition wins; a subclass is a deliberate extension and passes silently.
 
 /** @internal */
 export function defineElement(

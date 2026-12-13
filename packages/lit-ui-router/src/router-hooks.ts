@@ -1,16 +1,36 @@
 // Internal seams linking core/runtime router entries to `<ui-router>` and `<ui-view>` without pulling `@uirouter/core` into shared rendering code.
+import type { PathNode, ResolveContext } from '@uirouter/core';
+
 import type { UIRouterLit } from './core.js';
 import { isFunction } from './predicates.js';
 
+let resolveContextFactory: ((path: PathNode[]) => ResolveContext) | undefined;
+
 /**
- * Symbol-keyed method on core's `UIRouterLit` that builds a `ResolveContext`
- * for a view config's path; absent on `ui-router-runtime` routers.
+ * Registers how `<ui-view>` builds a `ResolveContext` over a core view
+ * config's path; `core.js` sets it, so any `@uirouter/core` router gets
+ * resolves, `UIRouterLit` or one wired by hand.
  *
  * @internal
  */
-export const createResolveContext: unique symbol = Symbol.for(
-  'lit-ui-router#create-resolve-context',
-);
+export const setResolveContextFactory = (
+  factory: (path: PathNode[]) => ResolveContext,
+): void => {
+  resolveContextFactory ??= factory;
+};
+
+/**
+ * The resolve context over a view config's path, when its nodes are
+ * `@uirouter/core`'s; `ui-router-runtime`'s nodes carry no resolvables.
+ *
+ * @internal
+ */
+export const resolveContextOf = (
+  path: PathNode[],
+): ResolveContext | undefined =>
+  path[0] && 'resolvables' in path[0]
+    ? resolveContextFactory?.(path)
+    : undefined;
 
 let defaultRouterFactory: (() => UIRouterLit) | undefined;
 
