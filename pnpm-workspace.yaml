@@ -339,6 +339,7 @@ overrides:
   'knip>oxc-parser': 0.161.0
   'lit-dialog>lit': ^3.3.3
   'miniflare>ws': ^8.23.1
+  'miniflare>zod': ^4.6.7
 
 packageExtensions:
   '@pierre/trees':
