@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
 
@@ -45,9 +45,11 @@ describe('UiViewController under a router provider defined after it connects', (
 
   afterEach(() => {
     container?.remove();
+    vi.restoreAllMocks();
   });
 
-  it('takes the placeholder on its first update, then follows the router that replaces it', async () => {
+  it('takes the placeholder on its first update without a missing-router warning, then follows the router that replaces it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     container = document.body.appendChild(document.createElement('div'));
 
     const uiRouter = container.appendChild(
@@ -62,6 +64,8 @@ describe('UiViewController under a router provider defined after it connects', (
 
     customElements.define('test-late-ui-router', LateUiRouter);
     await waitForUpdate(host);
+
+    expect(warn).not.toHaveBeenCalled();
 
     const provider = uiRouter;
     const placeholder = provider.uiRouter!;
@@ -81,6 +85,7 @@ describe('UiViewController under a router provider defined after it connects', (
     await viewRendered(router);
 
     expect(host.shadowRoot!.querySelector('main h1.home')).not.toBeNull();
+    expect(warn).not.toHaveBeenCalled();
 
     container.remove();
     container = undefined;

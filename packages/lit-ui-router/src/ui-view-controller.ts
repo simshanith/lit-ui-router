@@ -24,6 +24,7 @@ import {
 
 import { contextRequestEventName } from './context.js';
 import { LitViewConfig, type UIRouterLit } from './core.js';
+import { warnMissingRouter } from './dev-warn.js';
 import type { UiViewContextEvent } from './events.js';
 import {
   contextRequester,
@@ -401,6 +402,18 @@ export class UiViewController implements ReactiveController {
     ) {
       this.seekRouter();
       this.register();
+    }
+  }
+
+  /** @internal */
+  hostUpdated(): void {
+    // Only after an update: `hostUpdate` re-seeks first, so a provider that upgraded late has answered.
+    if (!this.router) {
+      warnMissingRouter(
+        this.host,
+        `new UiViewController() on <${this.host.localName}>`,
+        'will never render a routed view',
+      );
     }
   }
 

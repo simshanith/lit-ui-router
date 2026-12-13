@@ -622,6 +622,68 @@ describe('UiViewController', () => {
     expect(host.shadowRoot!.querySelector('h1.home')).not.toBeNull();
   });
 
+  describe('missing router', () => {
+    it('warns once when the host updates with no router option and no provider', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        const host = document.createElement('test-outlet-host');
+        document.body.appendChild(host);
+        cleanup = () => host.remove();
+        await host.updateComplete;
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls[0]?.[0]).toBe(
+          'lit-ui-router: new UiViewController() on <test-outlet-host> ' +
+            'found no <ui-router> ancestor, so it will never render a routed view. ' +
+            'Wrap this subtree in <ui-router>, or pass a router explicitly.',
+        );
+        expect(warn.mock.calls[0]?.[1]).toBe(host);
+
+        host.requestUpdate();
+        await host.updateComplete;
+        host.remove();
+        document.body.appendChild(host);
+        await host.updateComplete;
+
+        expect(warn).toHaveBeenCalledTimes(1);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('stays quiet for a router passed in the options', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        const host = new OwnRouterHost();
+        host.view = new UiViewController(host, {
+          router: createTestRouter(states),
+        });
+        document.body.appendChild(host);
+        cleanup = () => host.remove();
+        await host.updateComplete;
+
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('stays quiet under a provider', async () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      try {
+        await mount(document.createElement('test-outlet-host'));
+        await go('home');
+
+        expect(warn).not.toHaveBeenCalled();
+      } finally {
+        warn.mockRestore();
+      }
+    });
+  });
+
   it('throws when outlet() is bound outside child position', () => {
     const host = document.createElement('test-outlet-host');
     const container = document.createElement('div');
