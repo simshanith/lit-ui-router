@@ -1,6 +1,5 @@
 import {
   Glob,
-  isString,
   Param,
   RawParams,
   StateDeclaration,
@@ -8,6 +7,10 @@ import {
   Transition,
   UIRouter,
 } from '@uirouter/core';
+
+// Core's isString, kept local so the snapshot takes no value import of core for it (#2667).
+const isString = (value: StateOrName): value is string =>
+  typeof value === 'string';
 
 /**
  * The router's current state as one immutable value, for a reactive cell to hold.

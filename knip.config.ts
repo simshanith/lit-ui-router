@@ -118,6 +118,8 @@ const workspaces = {
   'packages/ui-router-registry': {
     entry: ['src/specs/*.test-d.ts', 'test-d/**/*.test-d.ts'],
   },
+  'packages/shared/router-events': { entry: ['src/specs/*.test-d.ts'] },
+  'packages/shared/transition-status': { entry: ['src/specs/*.test-d.ts'] },
   'packages/eslint-plugin-lit-ui-router': {
     // oxlint fixture inputs, never imported
     ignore: ['test/oxlint/**/*.js'],
