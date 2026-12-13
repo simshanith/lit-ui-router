@@ -15,6 +15,7 @@
 // from its tokens with DRESS_JS, the same function the bake runs. The second lane
 // is the KHR_materials_variants variant `test-light`; a primitive that belongs to
 // one lane only is mapped to the transparent `void` in the other.
+import { brotliCompressSync, constants as zlib } from 'node:zlib';
 import { CITY } from './sheet7.mjs';
 import { SURVEY } from './sheet7a.mjs';
 import { plantPlan } from './city-plant.mjs';
@@ -85,7 +86,15 @@ const DASH = [5 * PX, 4 * PX], DISTRICT_DASH = [7 * PX, 6 * PX];
 const WALL_FOOT = 0.9;
 export const CROWN_FOOT = 0.78;
 const PAD = 30, GRID_STEP = 50;
-export const BUDGET = { city: 352 * 1024, plant: 688 * 1024 };
+// raw bytes a census member, and the whole file's bytes at brotli quality 5
+export const BUDGET = { city: { perMember: 5.5 * 1024, wire: 40 * 1024 }, plant: { perMember: 11 * 1024, wire: 112 * 1024 } };
+// steps per plan unit: a node past 546 units from its origin takes fewer, never under MIN_Q
+const Q = 60, MIN_Q = 8;
+/** A model's bytes, its bytes per census member, and its brotli quality-5 bytes. */
+export function glbWeight(glb) {
+  const wire = brotliCompressSync(glb, { params: { [zlib.BROTLI_PARAM_QUALITY]: 5 } }).length;
+  return { bytes: glb.length, perMember: Math.ceil(glb.length / CITY.length), wire };
+}
 
 // The material dress, as one function the page and the bake both run: `c` is a token
 // name → linear [r, g, b], `M` the material plan, `lane` 'tier' or 'light'.
@@ -492,21 +501,25 @@ function writeCity(plant) {
   const { materials, tiles, MAT } = wornMaterials(nodes, M);
   const matOf = (name) => MAT.get(name);
 
-  // ---- write: positions as int16 on one strided view, scaled back by each node's own scale ----
-  // steps per plan unit: int16 holds the ground out to 546 units from the centre
-  const Q = 60;
+  // ---- write: positions as int16 on one strided view, each node at its own steps and scaled back by them ----
+  for (const nd of nodes) {
+    const reach = nd.prims.reduce((m, p) => p.pos.reduce((a, v) => Math.max(a, Math.abs(v)), m), 0);
+    nd.q = Math.min(Q, Math.floor(32767 / reach));
+    if (nd.q < MIN_Q) throw new Error(`city-glb: ${nd.name} reaches ${r3(reach)} units, past the ${Math.floor(32767 / MIN_Q)} that ${MIN_Q} steps a unit hold in an int16`);
+    for (const p of nd.prims) p.q = nd.q;
+  }
   const w = glbWriter();
   const patterns = indexPatterns(w, nodes);
   const live = nodes.flatMap((nd) => nd.prims.filter((p) => p.n > 0));
   const { runs, counts } = vertexRuns(live);
-  const views = packVertices(w, live, runs, counts, tiles, Q);
+  const views = packVertices(w, live, runs, counts, tiles);
   const once = new Map();
   const shared = (key, make) => {
     if (!once.has(key)) once.set(key, make());
     return once.get(key);
   };
-  const { meshes, gNodes, parents, triangles } = meshNodes(w, shared, nodes, { patterns, runs, views, matOf, Q });
-  const { channels, samplers } = riseClip(w, shared, nodes, parents, Q);
+  const { meshes, gNodes, parents, triangles } = meshNodes(w, shared, nodes, { patterns, runs, views, matOf });
+  const { channels, samplers } = riseClip(w, shared, nodes, parents);
   gNodes.push({ name: plant ? 'the working city' : 'the city', children: parents });
 
   for (const b of CITY) {
@@ -596,14 +609,14 @@ function vertexRuns(live) {
   return { runs, counts: { verts, shaded, tiled } };
 }
 
-function packVertices(w, live, runs, { verts, shaded, tiled }, tiles, Q) {
+function packVertices(w, live, runs, { verts, shaded, tiled }, tiles) {
   const P16 = new Int16Array(verts * 4), C8 = new Uint8Array(shaded * 4), UV = new Float32Array(tiled * 2);
   for (const r of runs.values()) for (let u = 0; u < r.units; u++) C8.set(r.col, (r.at + (u * r.col.length) / 4) * 4);
   for (const p of live) {
     const count = p.pos.length / 3;
     p.min = [Infinity, Infinity, Infinity]; p.max = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < count; i++) for (let k = 0; k < 3; k++) {
-      const q = Math.round(p.pos[i * 3 + k] * Q);
+      const q = Math.round(p.pos[i * 3 + k] * p.q);
       if (Math.abs(q) > 32767) throw new Error(`city-glb: a ${p.mat} vertex lies outside the int16 range`);
       P16[(p.vAt + i) * 4 + k] = q;
       p.min[k] = Math.min(p.min[k], q); p.max[k] = Math.max(p.max[k], q);
@@ -616,7 +629,7 @@ function packVertices(w, live, runs, { verts, shaded, tiled }, tiles, Q) {
   return { tileViews, posView, colView, uvView };
 }
 
-function meshNodes(w, shared, nodes, { patterns, runs, views, matOf, Q }) {
+function meshNodes(w, shared, nodes, { patterns, runs, views, matOf }) {
   const { posView, colView, uvView } = views;
   let triangles = 0;
   const meshes = [], gNodes = [], parents = [];
@@ -639,14 +652,14 @@ function meshNodes(w, shared, nodes, { patterns, runs, views, matOf, Q }) {
     });
     meshes.push({ primitives });
     parents.push(gNodes.length);
-    gNodes.push({ name: nd.name, mesh: meshes.length - 1, translation: nd.translation, scale: [1 / Q, 1 / Q, 1 / Q] });
+    gNodes.push({ name: nd.name, mesh: meshes.length - 1, translation: nd.translation, scale: [1 / nd.q, 1 / nd.q, 1 / nd.q] });
   }
   return { meshes, gNodes, parents, triangles };
 }
 
 // the rise clip: each mass and annex scales up out of the ground, the crowns last;
 // keys ride two shared views, and a member's mass and annex share one sampler
-function riseClip(w, shared, nodes, parents, Q) {
+function riseClip(w, shared, nodes, parents) {
   const frames = nodes.map((nd) => {
     if (!nd.rise) return null;
     if (nd.rise === 'crown') return [[0, CROWNS_AT, RISE_SECONDS], [[FLAT, FLAT, FLAT], [FLAT, FLAT, FLAT], [1, 1, 1]]];
@@ -658,7 +671,7 @@ function riseClip(w, shared, nodes, parents, Q) {
     if (!seen.has(k)) { seen.set(k, list.length); list.push(...values); }
     return seen.get(k);
   };
-  const placed = frames.map((f) => f && [slot(T, f[0]), slot(O, f[1].flat().map((v) => v / Q)), f[0]]);
+  const placed = frames.map((f, i) => f && [slot(T, f[0]), slot(O, f[1].flat().map((v) => v / nodes[i].q)), f[0]]);
   const tView = w.view(new Float32Array(T)), oView = w.view(new Float32Array(O));
   const channels = [], samplers = [], sampler = new Map();
   placed.forEach((f, i) => {
@@ -696,8 +709,9 @@ function assembleGlb(w, plant, { gNodes, meshes, materials, tiles, tileViews, ch
     animations: [{ name: 'rise', channels, samplers }],
   };
   const glb = packGlb(gltf, bin);
-  const budget = BUDGET[plant ? 'plant' : 'city'];
-  if (glb.length > budget) throw new Error(`city-glb: ${plant ? 'plant' : 'city'}.glb is ${glb.length} bytes, over its ${budget}-byte budget`);
+  const tag = plant ? 'plant' : 'city', budget = BUDGET[tag], weight = glbWeight(glb);
+  if (weight.perMember > budget.perMember) throw new Error(`city-glb: ${tag}.glb is ${weight.bytes} bytes, ${weight.perMember} a member across ${CITY.length}, over its ${budget.perMember}-byte-a-member budget`);
+  if (weight.wire > budget.wire) throw new Error(`city-glb: ${tag}.glb is ${weight.wire} bytes at brotli 5, over its ${budget.wire}-byte wire budget`);
   return glb;
 }
 

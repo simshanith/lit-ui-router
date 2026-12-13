@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { ROOT } from './basis.mjs';
 import { readGlb } from './glb.mjs';
-import { BUDGET, CITY_GLB, CROWN_FOOT, DRESS_JS, PLANT_GLB, cityModel } from './city-glb.mjs';
+import { BUDGET, CITY_GLB, CROWN_FOOT, DRESS_JS, PLANT_GLB, cityModel, glbWeight } from './city-glb.mjs';
 import { BRICKS_GLB, bricksGlb } from './brick-scene.mjs';
 import { BUILD_GLB_BUDGET } from './builds-glb.mjs';
 import { buildsGlbs } from './builds-scene.mjs';
@@ -50,7 +50,9 @@ for (const plant of [false, true]) {
   const file = readFileSync(join(PUBLIC, plant ? PLANT_GLB : CITY_GLB));
   const { json } = readGlb(file);
   check(file.equals(cityModel({ plant }).glb), `${tag} is the generator's own bytes`);
-  check(file.length <= BUDGET[plant ? 'plant' : 'city'], `${tag} ${file.length.toLocaleString('en-US')} bytes, inside its budget`);
+  const budget = BUDGET[plant ? 'plant' : 'city'], weight = glbWeight(file), n = (v) => v.toLocaleString('en-US');
+  check(weight.perMember <= budget.perMember && weight.wire <= budget.wire,
+    `${tag} ${n(weight.bytes)} bytes, ${n(weight.perMember)} a member inside ${n(budget.perMember)}, ${n(weight.wire)} at brotli 5 inside ${n(budget.wire)}`);
   const names = json.materials.map((m) => m.name);
   check(new Set(names).size === names.length, `${tag} ${names.length} materials, every name unique`);
   check(json.materials.every((m) => m.extensions?.KHR_materials_unlit), `${tag} every material unlit`);

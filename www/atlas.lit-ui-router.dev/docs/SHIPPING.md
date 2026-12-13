@@ -86,7 +86,8 @@ are done by hand between the steps.
    call, and only the main session deploys.
 8. **`verify [--page <path> --marker <text>]`** fetches the page twice; both fetches carry
    `typekit` and agree on the change's marker, and `/`, `/sheet/7/`, `/sheet/2a`, a retired
-   `/set/` URL and `/sheet/99` answer with the codes the step lists. The first fetch after a
+   `/set/` URL and `/sheet/99` answer with the codes the step lists, and `/models/city.glb`
+   arrives `br`-encoded and decodes to the tracked file. The first fetch after a
    deploy can read the previous deploy; a stop on disagreement is rerun once. `--site <url>`
    runs the same checks against another origin, such as the Worker's `workers.dev` URL.
 9. **`artifact`** builds `app/dist-artifact/index.html`, the condensed atlas: the gallery and the
@@ -101,6 +102,9 @@ The Worker `altitude-atlas`, described by [worker/wrangler.jsonc](../worker/wran
 serves the staged `dist/` as static assets, with its `_headers` and `_redirects`, at
 `atlas.lit-ui-router.dev`, the config's custom domain. The Worker's entry passes every request
 to the assets, so a request has a trace, and the config names the account's trace destination.
+A whole `.glb` response leaves with `Content-Encoding` set to `br` or `gzip`, whichever the
+client accepts, and the runtime compresses it: `model/gltf-binary` is outside the types the
+edge compresses unasked.
 
 ## Records
 

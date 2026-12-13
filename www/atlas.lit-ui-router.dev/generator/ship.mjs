@@ -15,7 +15,8 @@
 //                         origin, dist/city/index.html carries typekit and no Google font link
 //   deploy                check, then dist to the Worker in worker/wrangler.jsonc; prints its URL
 //   verify [--page p --marker m --site url]   two live fetches must agree on the marker and on
-//                         typekit; seven status codes must match; --site names another origin
+//                         typekit; seven status codes must match; /models/city.glb must arrive
+//                         br-encoded and decode to the tracked file; --site names another origin
 //   artifact              the single-file build for the claude.ai Artifact
 //
 // Run from anywhere: every path is resolved from this file. The hook in
@@ -23,8 +24,11 @@
 // docs/SHIPPING.md is the account of the whole run.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { get as httpGet } from 'node:http';
+import { get as httpsGet } from 'node:https';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { brotliDecompressSync } from 'node:zlib';
 import { ROOT } from './basis.mjs';
 
 const ATLAS = fileURLToPath(new URL('../', import.meta.url)).replace(/\/$/, '');
@@ -54,6 +58,14 @@ const read = (cmd, args, cwd) => {
   if (r.status !== 0) stop(`${cmd} ${args.join(' ')} exited ${r.status ?? r.signal}`);
   return r.stdout ?? '';
 };
+// a GET whose body is kept as it crossed the wire: fetch would decode it
+const wire = (url) => new Promise((resolve, reject) => {
+  (url.startsWith('https:') ? httpsGet : httpGet)(url, { headers: { 'Accept-Encoding': 'br' } }, (res) => {
+    const chunks = [];
+    res.on('data', (chunk) => chunks.push(chunk));
+    res.on('end', () => resolve({ status: res.statusCode, coding: res.headers['content-encoding'], body: Buffer.concat(chunks) }));
+  }).on('error', reject);
+});
 const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' }).trim();
 const lastRun = () => (existsSync(join(STATE, 'last.json')) ? JSON.parse(readFileSync(join(STATE, 'last.json'), 'utf8')) : {});
 const remember = (patch) => { mkdirSync(STATE, { recursive: true }); writeFileSync(join(STATE, 'last.json'), JSON.stringify({ ...lastRun(), ...patch }, null, 1)); };
@@ -155,6 +167,11 @@ const STEPS = {
       const r = await fetch(`${site}${path}`, { redirect: 'follow', cache: 'no-store' });
       if (r.status !== status) stop(`${path}: ${r.status}, expected ${status}`);
     }
+    const model = '/models/city.glb', tracked = readFileSync(join(APP, 'public', model));
+    const sent = await wire(`${site}${model}`);
+    if (sent.status !== 200 || sent.coding !== 'br') stop(`${model}: ${sent.status} with content-encoding ${sent.coding ?? 'none'}, expected 200 and br`);
+    if (!brotliDecompressSync(sent.body).equals(tracked)) stop(`${model}: the decoded body is not app/public${model}`);
+    say(`${model}: br, ${sent.body.length.toLocaleString('en-US')} bytes on the wire for the tracked ${tracked.length.toLocaleString('en-US')}`);
     say(`${site}${page}: typekit ${kit.join('/')} · ${Object.keys(EXPECT).length} status codes as expected`);
   },
 

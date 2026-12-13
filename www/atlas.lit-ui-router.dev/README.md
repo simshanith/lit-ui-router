@@ -58,7 +58,7 @@ mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs app       # typ
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs audit     # the frame audit, then light and dark photographs under tmp/shots/
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs stage     # dist/: the app at /, its _redirects merged
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs deploy    # the branch, tree, and kit checks, then the Worker upload
-mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs verify    # 2 live fetches agree; 7 status codes match
+mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs verify    # 2 live fetches agree; 7 status codes match; city.glb arrives br
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs artifact  # the single-file build published as a claude.ai Artifact
 ```
 
