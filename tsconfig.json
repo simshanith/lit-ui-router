@@ -26,6 +26,7 @@
     "examples/embeds.test.ts",
     "examples/embeds.ts",
     "knip.config.ts",
+    "oxlint.cloudflare-trial.config.ts",
     "tools/dts-backtest/run.ts",
     "tools/vue-check/bin.ts"
   ]
