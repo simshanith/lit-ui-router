@@ -27,6 +27,9 @@ describe('./compat', () => {
     for (const member of TRANSITION_MEMBERS)
       assert.equal(member in Transition.prototype, false, member);
 
+    // The root Rejection#toString() prints core's format in development, detail included.
+    assert.match(String(Rejection.invalid('x')), /message: .+, detail: x\)$/);
+
     await import('../src/compat.ts');
 
     assert.equal(TargetState.isDef, isTargetStateDef);
