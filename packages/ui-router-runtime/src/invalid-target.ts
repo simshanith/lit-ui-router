@@ -6,7 +6,6 @@
  * @internal
  * @module
  */
-/* oxlint-disable anti-slop/no-unknown-returns -- an onInvalid callback returns core's untyped (`any`) value */
 
 import { addListener } from './globals.ts';
 import { paramValues } from './path.ts';

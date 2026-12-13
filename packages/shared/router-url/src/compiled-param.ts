@@ -135,7 +135,6 @@ export const typeEncode = (
 /** @internal Core's ParamType class default equals: loose equality when omitted. */
 export const typeEquals = (type: ParamType, a: unknown, b: unknown): boolean =>
   // core's default equals coerces (null/undefined/'' and string/number pairs compare loosely)
-  // oxlint-disable-next-line eqeqeq -- core's default equals coerces null, undefined and ''
   type.equals ? type.equals(a, b) : a == b;
 
 /** @internal Core's ParamType.$normalize: a value the type accepts as-is, else its decoding. */

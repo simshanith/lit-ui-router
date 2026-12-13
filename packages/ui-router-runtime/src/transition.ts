@@ -7,7 +7,6 @@
  * @internal
  * @module
  */
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a transition's error is core's untyped (`any`) value */
 
 import {
   BEFORE,

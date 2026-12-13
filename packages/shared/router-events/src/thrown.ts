@@ -12,7 +12,6 @@ const isRejectionField = (key: string): boolean =>
   key === 'redirected';
 
 // A value app code threw or rejected with, from a resolve, a hook or a lazyLoad: no contract says what it is.
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
 const isThrownRejection = (value: unknown): value is Rejection => {
   if (typeof value !== 'object' || value === null) return false;
 

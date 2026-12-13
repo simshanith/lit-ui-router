@@ -6,7 +6,7 @@ import type {
   RouterUnderTest,
 } from './engine-router.ts';
 
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, anti-slop/no-unsafe-dictionary-type -- rule handlers, params and matches are core's untyped (`any`) values */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type -- rule handlers, params and matches are core's untyped (`any`) values */
 
 export interface RouterCase {
   label: string;
