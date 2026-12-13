@@ -7,9 +7,14 @@ import type {
   Transition,
   UIRouter,
 } from '@uirouter/core';
-import { isRejection, isTargetState } from './core-classes.ts';
 import * as RejectType from './reject-type.ts';
-import { errorNameOf, messageOf } from './thrown.ts';
+import {
+  errorNameOf,
+  messageOf,
+  rejectionErrorNameOf,
+  rejectionMessageOf,
+  rejectionOf,
+} from './thrown.ts';
 import { timeResolvables } from './resolve-timing.ts';
 import { sourceOf } from './transition-source.ts';
 import { observeViews } from './views.ts';
@@ -136,19 +141,43 @@ type DeclaredTarget =
   | boolean
   | ((...args: never[]) => void);
 
+// Type guards over the declaration's own union: a name, a target, a target literal or a function.
+const isName = (
+  value: DeclaredTarget | NamedTarget['state'],
+): value is string => typeof value === 'string';
+
+type TargetData = Exclude<
+  Extract<DeclaredTarget, object>,
+  (...args: never[]) => void
+>;
+
+const isTargetData = (target: DeclaredTarget): target is TargetData =>
+  typeof target === 'object' && target !== null;
+
+const isDeclaration = (
+  state: NamedTarget['state'],
+): state is StateDeclaration => typeof state === 'object' && state !== null;
+
+// A target literal declares no name() method, so an object with one is the TargetState member (core's TargetState.isDef, turned around).
+const isTargetState = (
+  target: TargetData,
+): target is TargetData & { name(): string } =>
+  'name' in target && typeof target.name === 'function';
+
 // A target is named only when the declaration holds it as data; a function's result is unknown until it runs.
 const staticTarget = (target: DeclaredTarget): string | null => {
+  if (isName(target)) return target;
+
+  if (!isTargetData(target)) return null;
+
   if (isTargetState(target)) return target.name();
 
-  /* oxlint-disable anti-slop/no-runtime-typeof -- the declaration's own union: a name, a target literal or a function */
-  if (typeof target === 'string') return target;
+  // A TargetState's state is its state() method, which the name() check took.
+  const { state } = target;
 
-  if (typeof target !== 'object' || target === null) return null;
+  if (isName(state)) return state;
 
-  const state: NamedTarget['state'] = target.state;
-
-  return (typeof state === 'string' ? state : state?.name) ?? null;
-  /* oxlint-enable anti-slop/no-runtime-typeof */
+  return isDeclaration(state) ? (state.name ?? null) : null;
 };
 
 const dsrOf = (decl: PluginDeclaration): StateInfo['dsr'] => {
@@ -268,10 +297,7 @@ const optionsOf = (trans: Transition): TransitionOptionsInfo => {
 // Core's enum widened to its number, to compare with the mirrored constants.
 const typeOf = (rejection: Rejection): number => rejection.type;
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
-const outcomeOf = (error: unknown): Outcome => {
-  if (!isRejection(error)) return 'error';
-
+const outcomeOf = (error: Rejection): Outcome => {
   switch (typeOf(error)) {
     case RejectType.SUPERSEDED:
       return error.redirected ? 'redirected' : 'superseded';
@@ -287,14 +313,13 @@ const outcomeOf = (error: unknown): Outcome => {
 };
 
 // Core's invalid-transition hook throws `trans.error()` as a plain Error's message, so the rejection arrives as an error.
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
-const invalidOf = (trans: Transition, error: unknown): Rejection | null => {
-  if (!isRejection(error) || typeOf(error) !== RejectType.ERROR) return null;
+const invalidOf = (trans: Transition, error: Rejection): Rejection | null => {
+  if (typeOf(error) !== RejectType.ERROR) return null;
 
-  const invalid: unknown = trans.error();
+  // SAFETY: `error()` is undefined until the transition fails; core types it as `Rejection`.
+  const invalid = trans.error() as Rejection | undefined;
 
-  if (!isRejection(invalid) || typeOf(invalid) !== RejectType.INVALID)
-    return null;
+  if (!invalid || typeOf(invalid) !== RejectType.INVALID) return null;
 
   const thrown: unknown = error.detail;
 
@@ -317,8 +342,7 @@ const invalidParamsOf = (trans: Transition): string[] => {
 type Settled = Omit<Draft<ResultEvent>, 'type' | 'id'>;
 
 // What a rejection says, read from core's own objects rather than its printed form.
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
-const settledOf = (trans: Transition, error: unknown): Settled => {
+const settledOf = (trans: Transition, error: Rejection): Settled => {
   const invalid = invalidOf(trans, error);
 
   if (invalid) {
@@ -326,13 +350,13 @@ const settledOf = (trans: Transition, error: unknown): Settled => {
 
     return {
       outcome: 'invalid',
-      message: messageOf(invalid),
+      message: rejectionMessageOf(invalid),
       ...(invalidParams.length && { invalidParams }),
     };
   }
 
   const outcome = outcomeOf(error);
-  const detail: unknown = isRejection(error) ? error.detail : null;
+  const detail: unknown = error.detail;
 
   // Core says why it aborted: a hook returned false, or the router was disposed; abort() gives no reason.
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's abort reason is a string or nothing
@@ -341,11 +365,28 @@ const settledOf = (trans: Transition, error: unknown): Settled => {
 
   if (outcome !== 'error' && outcome !== 'invalid') return { outcome };
 
-  const errorName = errorNameOf(error);
+  const errorName = rejectionErrorNameOf(error);
 
   return {
     outcome,
-    message: messageOf(error),
+    message: rejectionMessageOf(error),
+    ...(errorName !== undefined && { errorName }),
+  };
+};
+
+// Core normalises a hook's errors, but a match criterion that throws rejects the promise with the raw value.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
+const failedOf = (trans: Transition, reason: unknown): Settled => {
+  const rejection = rejectionOf(reason);
+
+  if (rejection) return settledOf(trans, rejection);
+
+  const thrown: unknown = reason ?? 'rejected';
+  const errorName = errorNameOf(thrown);
+
+  return {
+    outcome: 'error',
+    message: messageOf(thrown),
     ...(errorName !== undefined && { errorName }),
   };
 };
@@ -416,12 +457,8 @@ export const observe = (
     return index === -1 ? undefined : began[index + 1];
   };
 
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
-  const settle = (trans: Transition, error?: unknown) => {
+  const settle = (trans: Transition, settled: Settled) => {
     const id = trans.$id;
-
-    const settled: Settled =
-      error === undefined ? { outcome: 'success' } : settledOf(trans, error);
 
     const send = () => {
       pendingRedirects.delete(id);
@@ -517,9 +554,9 @@ export const observe = (
           dynamic: trans.dynamic(),
         });
         trans.promise.then(
-          () => settle(trans),
+          () => settle(trans, { outcome: 'success' }),
           // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
-          (error: unknown) => settle(trans, error ?? 'rejected'),
+          (reason: unknown) => settle(trans, failedOf(trans, reason)),
         );
       },
       { priority: HIGH + 1 },
