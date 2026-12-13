@@ -49,8 +49,12 @@ const EXHIBITS = [
   '/full-stack-app',
 ];
 
-// The one mount with setup hooks: its answers vary by the auth cookie, per user.
-const AUTH_MOUNT = '/full-stack-app';
+// Mounts with setup hooks: their answers vary by the auth cookie, per user.
+const GUARDED_MOUNTS = new Set(
+  Object.entries(mounts)
+    .filter(([, config]) => config.setup !== undefined)
+    .map(([mount]) => mount),
+);
 
 const withPrivateCache = (response: Response): Response => {
   const headers = new Headers(response.headers);
@@ -138,7 +142,7 @@ const site = {
       serveShell: async (mount, shellRequest) => {
         const shell = await env.ASSETS.fetch(shellRequest);
 
-        return mount === AUTH_MOUNT ? withPrivateCache(shell) : shell;
+        return GUARDED_MOUNTS.has(mount) ? withPrivateCache(shell) : shell;
       },
       // Read only for the mount with setup (/full-stack-app): the cookie its
       // build mirrors sign-in into, since sessionStorage never reaches a GET.

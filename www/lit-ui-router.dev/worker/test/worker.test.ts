@@ -401,6 +401,11 @@ describe('/full-stack-app (the auth-tier exhibit)', () => {
         res.headers.get('Link'),
         `</full-stack-app${path}>; rel="canonical"`,
       );
+      assert.equal(
+        res.headers.get('Cache-Control'),
+        'private, max-age=0, must-revalidate',
+        path,
+      );
       assertExhibit(res, path);
     }
   });
@@ -442,6 +447,11 @@ describe('/full-stack-app (the auth-tier exhibit)', () => {
       const res = await dispatch(path);
       assert.equal(res.status, 200, path);
       assert.equal(res.headers.get('Vary'), null, path);
+      assert.doesNotMatch(
+        res.headers.get('Cache-Control') ?? '',
+        /private/,
+        path,
+      );
     }
   });
 });
