@@ -230,6 +230,26 @@ describe('observe on headless ui-router-runtime', () => {
     stop();
   });
 
+  it('observes a headless router whose state service has no onInvalid', async () => {
+    const { router, core } = headless();
+    router.stateRegistry.register({ name: 'home' });
+    // As ui-router-runtime without its onInvalidPlugin.
+    Object.defineProperty(router.stateService, 'onInvalid', {
+      value: undefined,
+    });
+
+    const events: RouterEvent[] = [];
+    const stop = observe(core, (event) => events.push(event));
+
+    await router.stateService.go('home');
+    await router.stateService.go('missing').catch(() => {});
+
+    expect(byType(events, 'result').map((r) => r.outcome)).toEqual(['success']);
+    expect(byType(events, 'invalid')).toEqual([]);
+
+    stop();
+  });
+
   it('reads urlMatcherFactory config when urlRulesPlugin is installed without a location plugin', () => {
     const { router, core } = headless();
     router.plugin(urlRulesPlugin);

@@ -4,6 +4,7 @@ import type {
   RawParams,
   Rejection,
   StateDeclaration,
+  StateService,
   Transition,
   UIRouter,
 } from '@uirouter/core';
@@ -627,20 +628,24 @@ export const observe = (
 
   add(service.onSuccess({}, emitCurrent, { priority: LOW }));
   add(router.stateRegistry.onStatesChanged(emitStates));
-  // Returning undefined leaves core's onInvalid chain unchanged.
-  add(
-    router.stateService.onInvalid((to, from) => {
-      emit({
-        type: 'invalid',
-        // name() returns the state object for the root state, whose name is empty.
-        from: from?.$state()?.name ?? router.globals.current.name ?? '',
-        to: to?.name() ?? '',
-        toParams: paramsOf(to?.params() ?? {}),
-      });
+  // ui-router-runtime keeps onInvalid on its onInvalidPlugin, so a headless router may lack it.
+  const states: Partial<Pick<StateService, 'onInvalid'>> = router.stateService;
 
-      return undefined;
-    }),
-  );
+  // Returning undefined leaves core's onInvalid chain unchanged.
+  if (states.onInvalid)
+    add(
+      states.onInvalid((to, from) => {
+        emit({
+          type: 'invalid',
+          // name() returns the state object for the root state, whose name is empty.
+          from: from?.$state()?.name ?? router.globals.current.name ?? '',
+          to: to?.name() ?? '',
+          toParams: paramsOf(to?.params() ?? {}),
+        });
+
+        return undefined;
+      }),
+    );
 
   return () => {
     stopViews?.();
