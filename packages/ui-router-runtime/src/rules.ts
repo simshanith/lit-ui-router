@@ -327,7 +327,8 @@ export class UrlRules {
     this.rule(
       this.urlRuleFactory.create(
         ({ path }, router) =>
-          router.globals.transitionHistory.size() === 0 && /^\/?$/.test(path),
+          router.globals.transitionHistory._items.length === 0 &&
+          /^\/?$/.test(path),
         handlerFn,
       ),
     );

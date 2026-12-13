@@ -9,6 +9,7 @@
  * @module compat
  */
 
+import { Queue } from './globals.ts';
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
 import { paramValues } from './path.ts';
@@ -92,6 +93,21 @@ declare module './target-state.js' {
   interface TargetState {
     /** Core's debug string for the target. */
     toString(): string;
+  }
+}
+
+declare module './globals.js' {
+  interface Queue<T> {
+    /** Core's `onEvict()`: calls the listener with each evicted item, and returns it. */
+    onEvict(listener: (item: T) => void): (item: T) => void;
+    /** Core's `dequeue()`: removes and returns the oldest item. */
+    dequeue(): T | undefined;
+    /** Core's `size()`. */
+    size(): number;
+    /** Core's `remove()`: removes the item, returning it, or false when it isn't queued. */
+    remove(item: T): T | false;
+    /** Core's `peekHead()`: the oldest item. */
+    peekHead(): T | undefined;
   }
 }
 
@@ -201,6 +217,45 @@ patch(Param.prototype, {
 patch(Rejection.prototype, {
   toString(this: Rejection): string {
     return rejectionString(this);
+  },
+});
+
+// Core's Queue keeps its listeners on the instance; compat keeps them beside it.
+const evictListeners = new WeakMap<object, ((item: never) => void)[]>();
+
+patch(Queue.prototype, {
+  onEvict<T>(this: Queue<T>, listener: (item: T) => void) {
+    const listeners = evictListeners.get(this) ?? [];
+
+    evictListeners.set(this, listeners);
+    listeners.push(listener);
+
+    return listener;
+  },
+  evict<T>(this: Queue<T>) {
+    const item = this._items.shift();
+
+    // SAFETY: onEvict stores this queue's listeners, which take its items.
+    for (const listener of (evictListeners.get(this) ?? []) as ((
+      item: T | undefined,
+    ) => void)[])
+      listener(item);
+
+    return item;
+  },
+  dequeue<T>(this: Queue<T>) {
+    return this._items.shift();
+  },
+  size<T>(this: Queue<T>) {
+    return this._items.length;
+  },
+  remove<T>(this: Queue<T>, item: T) {
+    const index = this._items.indexOf(item);
+
+    return index > -1 && this._items.splice(index, 1)[0];
+  },
+  peekHead<T>(this: Queue<T>) {
+    return this._items[0];
   },
 });
 
