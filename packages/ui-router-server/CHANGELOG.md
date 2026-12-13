@@ -10,6 +10,15 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 * **ui-router-runtime:** extract the headless runtime into its own package ([#2690](https://github.com/simshanith/lit-ui-router/issues/2690)) ([4907862](https://github.com/simshanith/lit-ui-router/commit/4907862a6e045b2027f3032eb974a73dd4e1ac50)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) [#2697](https://github.com/simshanith/lit-ui-router/issues/2697)
 * **ui-router-server:** move url-matcher, url-parts and state-url to `@repo/router-url` ([#2689](https://github.com/simshanith/lit-ui-router/issues/2689)) ([4590f10](https://github.com/simshanith/lit-ui-router/commit/4590f10152e592946854e264130041ef23f8131a)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+  * `ui-router-server/url-matcher` now also exports the `UrlCompileConfig` and `RawParams` types, and `RouterUrlConfig` extends `UrlCompileConfig`.
+
+### Deep `dist/` paths
+
+These modules were reachable only through the undocumented `./dist/*` export.
+
+* The 17 `dist/runtime-*` modules are removed, with their `dist/development/` twins: `glob`, `globals`, `hook-registry`, `location`, `params`, `path`, `promise`, `rejection`, `router`, `state-tree`, `target-state`, `transition-hook`, `transition-service`, `transition`, `url-matcher`, `url-rules` and `url-service`. They were `@internal`; the headless runtime now ships as `ui-router-runtime`.
+* `dist/state-url.*` and `dist/url-parts.*`, with their `dist/development/` twins, moved to `dist/shared/`.
+* `dist/shared/` also gains `compiled-param` and `url-format`: the inlined url matcher carries the `@repo/router-url` refactors from [#2702](https://github.com/simshanith/lit-ui-router/pull/2702), [#2703](https://github.com/simshanith/lit-ui-router/pull/2703) and [#2705](https://github.com/simshanith/lit-ui-router/pull/2705). The `ui-router-server/url-matcher` exports are unchanged by them.
 
 <details>
 <summary>Also touched this package (2)</summary>
