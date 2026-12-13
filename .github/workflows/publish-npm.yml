@@ -26,6 +26,7 @@ on:
       - 'ui-router-registry@*'
       - 'ui-router-devtools@*'
       - 'ui-router-otel@*'
+      - 'ui-router-runtime@*'
   workflow_dispatch:
     inputs:
       package:
@@ -47,6 +48,7 @@ on:
           - ui-router-registry
           - ui-router-devtools
           - ui-router-otel
+          - ui-router-runtime
       dryRun:
         description: 'Dry run: log the publish/release/attestation release-it would perform without doing it'
         required: false

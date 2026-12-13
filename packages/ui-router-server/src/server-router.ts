@@ -23,7 +23,7 @@ import type { ResolveOptions } from './locals.ts';
 import type { SimulateRouter } from './mount-hooks.ts';
 import { subpathIn } from './site-paths.ts';
 import { onOrigin, registerMountPolicies, respell } from './trailing-slash.ts';
-import { splitUrl } from './url-parts.ts';
+import { splitUrl } from '@repo/router-url/url-parts';
 
 declare module '@uirouter/core' {
   interface StateDeclaration {

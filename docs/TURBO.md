@@ -157,7 +157,8 @@ parallel, and a leaf's failure fails the run.
 Packages add their own leaves by overriding the umbrella: eslint-plugin-lit-ui-router
 (`lint:docs`, `lint:rules`; its `test` umbrella over `test:unit`, `test:oxlint`,
 `test:peer-floor`), `examples` (`lint:examples`), `ui-router-server`
-(`typecheck:tests`, `typecheck:runtime-globals`) and `@www/lit-ui-router.dev`
+(`typecheck:tests`, `typecheck:runtime-globals`), `ui-router-runtime`
+(`typecheck:tests`) and `@www/lit-ui-router.dev`
 (`typecheck:vue`, `typecheck:worker`, `typecheck:worker:tests`). A package
 override **replaces** the root's `dependsOn`, so each one restates the root
 umbrella's list before its own leaves.
@@ -182,6 +183,7 @@ Workspaces extend the root configuration using `"extends": ["//"]`:
 | `packages/lit-ui-router-mobx`                                                    | Configures `docs:api` outputs                                                                                                                                                                                                                                                          |
 | `packages/navigation-location-plugin`                                            | Configures `docs:api` outputs                                                                                                                                                                                                                                                          |
 | `packages/ui-router-server`                                                      | `test` and `test:coverage` ride the `transit` chain plus the own `build:js` (specs read `dist/`); adds `typecheck:tests`, `typecheck:runtime-globals`                                                                                                                                  |
+| `packages/ui-router-runtime`                                                     | `test` and `test:coverage` ride the `transit` chain plus the own `build:js` (the bundle-size spec reads `dist/`); adds `typecheck:tests`                                                                                                                                               |
 | `apps/sample-app-lit-vanilla`                                                    | `build` is an umbrella over `build:vanilla` and `build:hash` (VITE\_\* env on each)                                                                                                                                                                                                    |
 | `apps/sample-app-lit-mobx`                                                       | Adds env vars for build (VITE\_\*)                                                                                                                                                                                                                                                     |
 | `apps/sample-app-lit-effect`                                                     | Adds env vars for build (VITE\_\*)                                                                                                                                                                                                                                                     |

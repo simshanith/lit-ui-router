@@ -1,0 +1,13 @@
+{
+  // Runtime-neutral: no DOM, node or worker types, so the router compiles
+  // for a browser, a server or a worker alike.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["src/**/*"]
+}

@@ -12,10 +12,10 @@ import type {
   RawParams,
   StateObject,
   UIRouter,
-  UrlConfig,
   UrlMatcher,
-  UrlMatcherCompileConfig,
 } from '@uirouter/core';
+
+import type { UrlCompileConfig } from '@repo/router-url/url-matcher';
 
 import { slashPolicies } from './slash-policies.ts';
 import { assertRespellable, respell, slashOf } from './trailing-slash.ts';
@@ -29,14 +29,7 @@ export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
  * {@link index!MountConfig.config | `MountConfig.config`}. An option left
  * undefined keeps core's default: strict, case-sensitive, no squash.
  */
-export interface RouterUrlConfig extends Pick<
-  UrlMatcherCompileConfig,
-  'strict' | 'caseInsensitive'
-> {
-  /** Squash policy for defaulted params that don't declare one (default false); value type pinned to core's UrlConfig.defaultSquashPolicy. */
-  defaultSquashPolicy?: NonNullable<
-    Parameters<UrlConfig['defaultSquashPolicy']>[0]
-  >;
+export interface RouterUrlConfig extends UrlCompileConfig {
   /**
    * Which spelling of a trailing slash is canonical, per kind of state; needs
    * `strict: false`, so both spellings match first. A server mount answers the

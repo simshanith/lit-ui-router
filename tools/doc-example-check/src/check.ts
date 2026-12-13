@@ -49,7 +49,8 @@ const COMPILER_OPTIONS = {
   skipLibCheck: true,
 };
 
-const SOURCES = 'packages/*/src/**/*.ts';
+// Shared source ships too, inlined into each consumer's dist.
+const SOURCES = ['packages/*/src/**/*.ts', 'packages/shared/*/src/**/*.ts'];
 
 const NOT_PUBLISHED = [
   '**/specs/**',

@@ -13,7 +13,7 @@
 import { isCompiledUrlPattern, matchRoute } from './redirects.ts';
 import type { CompiledRoute, RouteIndex, RouteMatch } from './redirects.ts';
 import { mayMatchSlash } from './regexp-slash.ts';
-import type { CompiledMatcher } from './url-matcher.ts';
+import type { CompiledMatcher } from '@repo/router-url/url-matcher';
 
 /**
  * Why a route stays out of the trie: its compiler was `caseInsensitive`, a

@@ -2,6 +2,7 @@
 
 /** Package roles, in the order every list shows them. */
 export const ROLES = [
+  { id: 'runtime', label: 'Runtime' },
   { id: 'renderer', label: 'Renderer' },
   { id: 'reactivity', label: 'Reactivity' },
   { id: 'location', label: 'Location' },
@@ -17,7 +18,7 @@ export const SUBJECTS = ['router', 'lit'] as const;
 
 export type Subject = (typeof SUBJECTS)[number];
 
-/** `agnostic` peers on `@uirouter/core` and its runtime only; `lit` also peers on `lit` or `lit-ui-router`. */
+/** `agnostic` peers on `@uirouter/core` and its runtime only, or on nothing; `lit` also peers on `lit` or `lit-ui-router`. */
 export const LAYERS = ['agnostic', 'lit'] as const;
 
 export type Layer = (typeof LAYERS)[number];
@@ -46,6 +47,14 @@ export interface PackageEntry {
 
 /** Each published package, in display order within its role. */
 export const PACKAGES = [
+  {
+    // No peers, so none decides its layer; it's agnostic by having no Lit.
+    name: 'ui-router-runtime',
+    role: 'runtime',
+    subject: 'router',
+    layer: 'agnostic',
+    runtime: ['browser', 'server'],
+  },
   {
     name: 'lit-ui-router',
     role: 'renderer',

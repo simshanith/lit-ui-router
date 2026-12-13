@@ -1,6 +1,6 @@
 // Vite's `base`: a prefix the host adds in front of the site, which the route table never sees.
 
-import { splitUrl } from './url-parts.ts';
+import { splitUrl } from '@repo/router-url/url-parts';
 
 /**
  * The base with one trailing slash, `/` when `undefined`.

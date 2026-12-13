@@ -131,6 +131,7 @@ const PACKAGE_DIRS = [
   'ui-router-mobx',
   'ui-router-otel',
   'ui-router-registry',
+  'ui-router-runtime',
   'ui-router-server',
   'ui-router-signals',
 ].map(distDir);

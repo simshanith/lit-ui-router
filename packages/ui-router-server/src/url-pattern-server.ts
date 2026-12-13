@@ -32,12 +32,12 @@ import {
   decodeCaptures,
   formatParts,
   paramValidates,
-} from './url-matcher.ts';
+} from '@repo/router-url/url-matcher';
 import type {
   CompiledParam,
   ResolvedConfig,
   UrlMatcherCompilerConfig,
-} from './url-matcher.ts';
+} from '@repo/router-url/url-matcher';
 import { urlPatternPlugin } from './url-pattern-client.ts';
 import {
   isRewrittenPath,
