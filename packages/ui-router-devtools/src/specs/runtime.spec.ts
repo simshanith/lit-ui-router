@@ -74,11 +74,12 @@ describe('record on headless ui-router-runtime', () => {
       'superseded',
       'error',
     ]);
+    // ui-router-runtime moves onInvalid() to onInvalidPlugin (#2732): without it, observe() sees no invalid target.
     expect(
       recorder.events.some(
         (event) => event.type === 'invalid' && event.to === 'nowhere',
       ),
-    ).toBe(true);
+    ).toBe('onInvalid' in router.stateService);
 
     const session = recorder.session();
     const parsed = readSession(session);

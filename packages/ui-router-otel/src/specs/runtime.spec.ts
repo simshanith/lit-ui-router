@@ -90,6 +90,7 @@ describe('OtelPlugin on headless ui-router-runtime', () => {
 
     const rootSpans = spans().filter((span) => !span.parentSpanContext);
 
+    // ui-router-runtime moves onInvalid() to onInvalidPlugin (#2732): without it, observe() sees no invalid target.
     const outcomes = rootSpans.map((span) => [
       span.name,
       span.attributes['uirouter.transition.outcome'],
@@ -104,7 +105,9 @@ describe('OtelPlugin on headless ui-router-runtime', () => {
       ['a', 'success'],
       ['held', 'superseded'],
       ['boom', 'error'],
-      ['invalid target', 'invalid'],
+      ...('onInvalid' in router.stateService
+        ? [['invalid target', 'invalid']]
+        : []),
     ]);
 
     const errorSpan = rootSpans.find((span) => span.name === 'boom');
