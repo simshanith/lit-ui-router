@@ -27,16 +27,19 @@ import { LitViewConfig, type UIRouterLit } from './core.js';
 import type { UiViewContextEvent } from './events.js';
 import { uiViewContextEventName } from './events.js';
 import type { RoutedLitTemplate } from './interface.js';
+import { keyedView } from './keyed-view.js';
 import { routedElementOf } from './routed-element.js';
 import { routedViewTemplate } from './routed-view.js';
 import { RouterSubscribers, subscribeRouter } from './router-subscription.js';
-import { UiView } from './ui-view.js';
+import { contextRequester, UiView } from './ui-view.js';
 import { setViewHost } from './view-rendered.js';
 import {
   createViewRegistration,
   type DeregisterFn,
+  markParamsSeen,
   nextViewId,
   registerView,
+  replayMissedParams,
   routedComponentOf,
 } from './view-registration.js';
 
@@ -69,6 +72,8 @@ const outlets = new WeakMap<HTMLElement, UiViewController>();
 
 type OutletPartCallback = (part: ChildPart, connected: boolean) => void;
 
+type OutletValue = TemplateResult | DirectiveResult | typeof nothing;
+
 /** Renders the outlet's output and reports the child part holding it. */
 class OutletDirective extends AsyncDirective {
   private part?: ChildPart;
@@ -85,17 +90,14 @@ class OutletDirective extends AsyncDirective {
     }
   }
 
-  render(
-    _onPart: OutletPartCallback,
-    value: TemplateResult | typeof nothing,
-  ): TemplateResult | typeof nothing {
+  render(_onPart: OutletPartCallback, value: OutletValue): OutletValue {
     return value;
   }
 
   override update(
     part: ChildPart,
     [onPart, value]: Parameters<this['render']>,
-  ): TemplateResult | typeof nothing {
+  ): OutletValue {
     this.part = part;
     this.onPart = onPart;
     onPart(part, true);
@@ -166,6 +168,9 @@ function isInPart(part: ChildPart, node: Node | null): boolean {
  *
  * @example Render the routed view inside the host's layout
  * ```ts
+ * import { html, LitElement } from 'lit';
+ * import { UiViewController } from 'lit-ui-router';
+ *
  * class AppShell extends LitElement {
  *   private readonly view = new UiViewController(this);
  *
@@ -177,6 +182,7 @@ function isInPart(part: ChildPart, node: Node | null): boolean {
  *
  * @example With no lit-ui-router elements
  * ```ts
+ * import { html, LitElement } from 'lit';
  * import { UIRouterLit, UiViewController, uiSref } from 'lit-ui-router/pure';
  *
  * const router = new UIRouterLit();
@@ -207,6 +213,9 @@ export class UiViewController implements ReactiveController {
   private registeredRouter?: UIRouterLit;
 
   private registration?: ActiveUIView;
+
+  // Outlives the per-connect registration, so a re-attached host keeps its routed element.
+  private appliedConfig?: LitViewConfig;
 
   private component: RoutedLitTemplate | null = null;
 
@@ -254,9 +263,9 @@ export class UiViewController implements ReactiveController {
    * the host's template belongs to the view above.
    */
   outlet(): DirectiveResult {
-    const { component, router, resolveContext } = this;
+    const { component, router, resolveContext, appliedConfig } = this;
 
-    if (!component || !router || !resolveContext) {
+    if (!component || !router || !resolveContext || !appliedConfig) {
       this.classElement = undefined;
 
       return outletDirective(this.onOutletPart, nothing);
@@ -265,7 +274,11 @@ export class UiViewController implements ReactiveController {
     const result = routedViewTemplate(component, router, resolveContext);
     this.classElement = routedElementOf(result);
 
-    return outletDirective(this.onOutletPart, result);
+    return outletDirective(
+      this.onOutletPart,
+      // Two states sharing a template would otherwise reuse its nodes, which read the old state's context at connect.
+      this.classElement ? result : keyedView(appliedConfig, result),
+    );
   }
 
   private readonly onOutletPart = (
@@ -295,6 +308,15 @@ export class UiViewController implements ReactiveController {
   /** @internal */
   get viewContext(): ViewContext | undefined {
     return this.registration?.config?.viewDecl.$context;
+  }
+
+  /**
+   * The router this outlet renders for; a parent seek made for another gets no parent.
+   *
+   * @internal
+   */
+  get uiRouter(): UIRouterLit | undefined {
+    return this.router;
   }
 
   /** @internal */
@@ -384,7 +406,6 @@ export class UiViewController implements ReactiveController {
   }
 
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
-    this.unsubscribe = undefined;
     this.router = router;
     this.register();
   };
@@ -397,7 +418,7 @@ export class UiViewController implements ReactiveController {
     this.registration = createViewRegistration({
       id,
       name: this.options.name ?? '',
-      parentView: UiView.seekParentView(this.host),
+      parentView: UiView.seekParentView(this.host, router),
       router,
       configUpdated: this.configUpdated,
     });
@@ -423,21 +444,30 @@ export class UiViewController implements ReactiveController {
     const registration = this.registration;
 
     if (!config) {
+      this.appliedConfig = undefined;
       this.component = null;
       this.host.requestUpdate();
 
       return;
     }
 
-    if (
-      !registration ||
-      !(config instanceof LitViewConfig) ||
-      registration.config === config
-    ) {
+    if (!registration || !(config instanceof LitViewConfig)) {
+      return;
+    }
+
+    if (this.appliedConfig === config) {
+      // A new registration after a re-attach: the kept element missed the transitions that ran while detached.
+      if (registration.config !== config) {
+        registration.config = config;
+        replayMissedParams(this.router, registration, this);
+      }
+
       return;
     }
 
     trace.traceUIViewConfigUpdated(registration, config.viewDecl.$context!);
+    this.appliedConfig = config;
+    markParamsSeen(this.router, this);
     registration.config = config;
     this.resolveContext = new ResolveContext(config.path);
     this.component = routedComponentOf(config);
@@ -447,7 +477,7 @@ export class UiViewController implements ReactiveController {
   /** Offers the router from the options to the host's descendants. */
   private readonly onContextRequest = (event: Event): void => {
     // The host's own requests belong to the provider above.
-    if (event.composedPath()[0] === this.host) {
+    if (contextRequester(event) === this.host) {
       return;
     }
 

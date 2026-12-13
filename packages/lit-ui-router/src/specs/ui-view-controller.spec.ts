@@ -166,7 +166,11 @@ declare global {
   }
 }
 
+const twin = () => html`<p class="twin">Twin</p>`;
+
 const states: LitStateDeclaration[] = [
+  { name: 'twinA', url: '/twin-a', component: twin },
+  { name: 'twinB', url: '/twin-b', component: twin },
   {
     name: 'home',
     url: '/home',
@@ -473,6 +477,46 @@ describe('UiViewController', () => {
 
     expect(registeredFqns(router)).toContain('$default');
     expect(host.shadowRoot!.querySelector('h1.home')).not.toBeNull();
+  });
+
+  it('keeps its class element across a re-attach, and hands it the params that changed while detached', async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+    const spy = vi.fn();
+    paramsChanged = spy;
+    await go('detail', { id: '1' });
+    const detail = host.view.routedElement;
+    const parent = host.parentElement!;
+
+    host.remove();
+    await routerGo(router, 'detail', { id: '2' });
+    expect(spy).not.toHaveBeenCalled();
+    parent.appendChild(host);
+    await viewRendered(router);
+
+    expect(host.view.routedElement).toBe(detail);
+    expect(spy).toHaveBeenCalledWith({ id: '2' });
+  });
+
+  it('renders a template two states share from fresh nodes for each state', async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+
+    await go('twinA');
+    const first = host.shadowRoot!.querySelector('p.twin');
+    await go('twinB');
+    const second = host.shadowRoot!.querySelector('p.twin');
+
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(second).not.toBe(first);
+  });
+
+  it('is no parent to a view seeking for another router', async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+    await go('home');
+    const heading = host.shadowRoot!.querySelector('h1.home')!;
+
+    expect(UiView.seekParentView(heading, router)).toBe(host.view);
+    expect(UiView.seekParentView(heading, createTestRouter(states))).toBeNull();
   });
 
   it('renders for a router passed in the options, outside any provider', async () => {
