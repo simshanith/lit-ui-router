@@ -1,5 +1,5 @@
 import AppConfig from './appConfig.js';
-import { mirrorAuthCookie } from './authCookie.js';
+import { mirrorAuthCookie, serverSawSignIn } from './authCookie.js';
 
 /**
  * This service emulates an Authentication Service.
@@ -13,8 +13,11 @@ class AuthService {
       'devgal@angular.dev',
       'devguy@angular.dev',
     ];
-    // A new tab shares the cookie but not sessionStorage; reconcile at boot.
-    mirrorAuthCookie(this.isAuthenticated());
+
+    // The server answered from the cookie, so boot agrees with it: no cookie, no sign-in.
+    if (this.isAuthenticated() && !serverSawSignIn()) this.logout();
+    // A new tab shares the cookie but not sessionStorage; clear a cookie nothing backs.
+    else mirrorAuthCookie(this.isAuthenticated());
   }
 
   isAuthenticated() {

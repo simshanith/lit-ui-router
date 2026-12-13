@@ -1,4 +1,4 @@
-import { authCookie } from 'sample-app-routes/auth-cookie';
+import { authCookie, hasAuthCookie } from 'sample-app-routes/auth-cookie';
 
 // A session cookie, like the sessionStorage it mirrors; Secure wherever the page is.
 const write = (signedIn: boolean) => {
@@ -10,12 +10,19 @@ const write = (signedIn: boolean) => {
     : `${name}=; Path=${path}; Max-Age=0; SameSite=Lax${secure}`;
 };
 
+const enabled = import.meta.env.VITE_SAMPLE_APP_AUTH_COOKIE === 'true';
+
 /**
  * Mirrors sign-in into the cookie the docs worker's `/full-stack-app` guard
  * reads, in the `--mode full-stack-app` build only; elsewhere it does nothing.
- * sessionStorage stays the source of truth.
+ * After boot, sessionStorage is the source of truth.
  */
-export const mirrorAuthCookie =
-  import.meta.env.VITE_SAMPLE_APP_AUTH_COOKIE === 'true'
-    ? write
-    : (_signedIn: boolean) => {};
+export const mirrorAuthCookie = enabled ? write : (_signedIn: boolean) => {};
+
+/**
+ * Whether the server saw the sign-in on the request that loaded this page.
+ * Always true outside the `--mode full-stack-app` build.
+ */
+export const serverSawSignIn = enabled
+  ? () => hasAuthCookie(document.cookie)
+  : () => true;

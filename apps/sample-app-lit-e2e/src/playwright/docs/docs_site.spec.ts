@@ -532,4 +532,24 @@ test.describe('/full-stack-app (the auth-tier exhibit)', () => {
 
     expect(afterLogout?.status()).toBe(403);
   });
+
+  test('signs the client out when the cookie is gone at boot', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/full-stack-app/login');
+    await page.getByLabel('Username').selectOption('myself@angular.dev');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeVisible();
+
+    // sessionStorage still holds the sign-in; only the server's view of it goes.
+    await context.clearCookies();
+    const denied = await page.goto('/full-stack-app/prefs');
+
+    expect(denied?.status()).toBe(403);
+    await expect(page.getByRole('heading', { name: 'Log In' })).toBeVisible();
+    expect(await context.cookies()).toEqual([]);
+  });
 });
