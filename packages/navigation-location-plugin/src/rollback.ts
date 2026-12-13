@@ -1,18 +1,20 @@
-import {
-  PushStateLocationService,
+import type {
   RejectType,
-  Rejection,
-  root,
-  type Transition,
-  type UIRouter,
-  type UIRouterPlugin,
+  Transition,
+  UIRouter,
+  UIRouterPlugin,
 } from '@uirouter/core';
 
-// SAFETY: @uirouter/core types `root` as `any`; it is the global object in browsers.
-const globalRoot = root as typeof globalThis;
+const globalRoot = globalThis;
 
 // Matches navigationLocationPlugin's name; importing it would bundle the whole service into this entry.
 const NAVIGATION_PLUGIN_NAME = 'vanilla.navigationLocation';
+
+// Core's pushStateLocationPlugin name.
+const PUSH_STATE_PLUGIN_NAME = 'vanilla.pushStateLocation';
+
+// SAFETY: core's RejectType.ABORTED is 3; swap for the shared RejectType mirror (#2684) and rejection helper (#2695) once they land.
+const REJECT_TYPE_ABORTED = 3 as RejectType.ABORTED;
 
 /**
  * How {@link locationRollbackPlugin} tracks session history entries:
@@ -51,26 +53,23 @@ function detectStrategy(router: UIRouter): RollbackStrategy {
   const service = router.locationService;
 
   // SAFETY: a location plugin's object carries the service it installed.
-  const navigationPlugin = router.getPlugin(NAVIGATION_PLUGIN_NAME) as
-    | (UIRouterPlugin & { service?: object })
-    | undefined;
+  const installed = (name: string) =>
+    (
+      router.getPlugin(name) as
+        | (UIRouterPlugin & { service?: object })
+        | undefined
+    )?.service === service;
 
-  return navigationPlugin?.service === service ||
-    service instanceof PushStateLocationService
+  return installed(NAVIGATION_PLUGIN_NAME) || installed(PUSH_STATE_PLUGIN_NAME)
     ? 'navigation'
     : 'none';
 }
 
 // A URL-sourced transition a guard aborted, as opposed to an ignored one, which core's replace canonicalizes.
-const isRejectedUrlSync = (transition: Transition | undefined): boolean => {
-  const error: unknown = transition?.error();
-
-  return (
-    error instanceof Rejection &&
-    error.type === RejectType.ABORTED &&
-    transition?.originalTransition().options().source === 'url'
-  );
-};
+const isRejectedUrlSync = (transition: Transition | undefined): boolean =>
+  // Core normalizes every transition error to a Rejection, so its numeric type is the whole check.
+  transition?.error().type === REJECT_TYPE_ABORTED &&
+  transition.originalTransition().options().source === 'url';
 
 interface Attempt {
   key: string;
