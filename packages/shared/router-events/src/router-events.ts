@@ -141,26 +141,43 @@ type DeclaredTarget =
   | boolean
   | ((...args: never[]) => void);
 
+// Type guards over the declaration's own union: a name, a target, a target literal or a function.
+const isName = (
+  value: DeclaredTarget | NamedTarget['state'],
+): value is string => typeof value === 'string';
+
+type TargetData = Exclude<
+  Extract<DeclaredTarget, object>,
+  (...args: never[]) => void
+>;
+
+const isTargetData = (target: DeclaredTarget): target is TargetData =>
+  typeof target === 'object' && target !== null;
+
+const isDeclaration = (
+  state: NamedTarget['state'],
+): state is StateDeclaration => typeof state === 'object' && state !== null;
+
+// A target literal declares no name() method, so an object with one is the TargetState member (core's TargetState.isDef, turned around).
+const isTargetState = (
+  target: TargetData,
+): target is TargetData & { name(): string } =>
+  'name' in target && typeof target.name === 'function';
+
 // A target is named only when the declaration holds it as data; a function's result is unknown until it runs.
 const staticTarget = (target: DeclaredTarget): string | null => {
-  /* oxlint-disable anti-slop/no-runtime-typeof -- the declaration's own union: a name, a target, a target literal or a function */
-  if (typeof target === 'string') return target;
+  if (isName(target)) return target;
 
-  if (typeof target !== 'object' || target === null) return null;
+  if (!isTargetData(target)) return null;
 
-  // A target literal declares no name() method, so an object with one is the TargetState member (core's TargetState.isDef, turned around).
-  if ('name' in target && typeof target.name === 'function')
-    return target.name();
+  if (isTargetState(target)) return target.name();
 
   // A TargetState's state is its state() method, which the name() check took.
   const { state } = target;
 
-  if (typeof state === 'string') return state;
+  if (isName(state)) return state;
 
-  return typeof state === 'object' && state !== null
-    ? (state.name ?? null)
-    : null;
-  /* oxlint-enable anti-slop/no-runtime-typeof */
+  return isDeclaration(state) ? (state.name ?? null) : null;
 };
 
 const dsrOf = (decl: PluginDeclaration): StateInfo['dsr'] => {

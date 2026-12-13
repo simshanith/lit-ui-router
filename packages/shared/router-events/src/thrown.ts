@@ -13,8 +13,7 @@ const isRejectionField = (key: string): boolean =>
 
 // A value app code threw or rejected with, from a resolve, a hook or a lazyLoad: no contract says what it is.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
-const isThrownRejection = (value: unknown): boolean => {
-  /* oxlint-disable anti-slop/no-runtime-typeof -- a thrown value may be anything; core's $id and type are numbers */
+const isThrownRejection = (value: unknown): value is Rejection => {
   if (typeof value !== 'object' || value === null) return false;
 
   if (Symbol.for(REJECTION_BRAND) in value) return true;
@@ -33,14 +32,12 @@ const isThrownRejection = (value: unknown): boolean => {
     value.type >= RejectType.SUPERSEDED &&
     value.type <= RejectType.ERROR
   );
-  /* oxlint-enable anti-slop/no-runtime-typeof */
 };
 
 /** The value as a `Rejection`, when it carries the brand or exactly core's own `Rejection` fields. */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a thrown value, which the app types
 export const rejectionOf = (value: unknown): Rejection | undefined =>
-  // SAFETY: a branded value, or one with exactly a core Rejection's own fields, is that core's Rejection.
-  isThrownRejection(value) ? (value as Rejection) : undefined;
+  isThrownRejection(value) ? value : undefined;
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection's detail, which core types any
 const describe = (detail: unknown, otherwise: () => string): string => {
