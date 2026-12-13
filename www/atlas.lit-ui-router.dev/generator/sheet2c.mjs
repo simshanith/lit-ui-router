@@ -3,7 +3,7 @@ import { defs } from './chrome.mjs';
 import { txt, keyRow, npmUrl, schedule } from './helpers.mjs';
 import { brickKit, paintOrder } from './brick-iso.mjs';
 import { cordHit, cordKit } from './connector-iso.mjs';
-import { BRICK_MODEL, BRICK_ROWS, COMPILE_TIME, INSTRUMENTS, EXPLODE, STUDS, SLOC_PER_STUD, FILES_PER_COURSE } from './sheet2.mjs';
+import { BRICK_MODEL, BRICK_ROWS, COMPILE_TIME, FREE_PARTS, INSTRUMENTS, EXPLODE, STUDS, SLOC_PER_STUD, FILES_PER_COURSE } from './sheet2.mjs';
 import { hueOf } from './brick-hues.mjs';
 
 const P = 's2c';
@@ -65,6 +65,7 @@ const brickRow = (name) => {
 const FAMILY = [
   ...BRICK_ROWS.map((b) => ({ n: b.n, name: b.name, disp: b.disp, ver: b.ver, files: b.files, sloc: b.sloc, shape: b.shape, courses: b.courses, hue: b.hue })),
   ...COMPILE_TIME.map(({ name }) => brickRow(name)).map((r, i) => ({ n: BRICK_ROWS.length + 1 + i, name: r.name, disp: r.name, ver: r.version, files: r.files, sloc: r.sloc, shape: r.shape.split('x').map(Number), courses: r.courses })),
+  ...FREE_PARTS.map(({ name }) => brickRow(name)).map((r, i) => ({ n: BRICK_ROWS.length + COMPILE_TIME.length + INSTRUMENTS.length + 1 + i, name: r.name, disp: r.name, ver: r.version, files: r.files, sloc: r.sloc, shape: r.shape.split('x').map(Number), courses: r.courses })),
 ];
 for (const n of INSTR) brickRow(n);
 const FAMILY_NAMES = new Set(BRICKS.rows.map((r) => r.name).filter((n) => n !== CORE && !INSTR.has(n)));
@@ -217,11 +218,11 @@ if (CORE_ROW.optional || CORE_ROW.peers.length) throw new Error(`sheet 2C: the n
 // other parts by rank, 'vanilla' dropped unless no other word remains; the table's entry order is the words' rank
 const BUILD_WORDS = {
   'lit-ui-router': 'vanilla', 'lit-ui-router-signals': 'signals', 'ui-router-signals': 'signals', 'lit-ui-router-effect': 'effect', 'ui-router-effect': 'effect',
-  'lit-ui-router-mobx': 'mobx', 'ui-router-mobx': 'mobx', 'ui-router-navigation-location-plugin': 'nav', 'lit-ui-router-ssr': 'ssr', 'ui-router-server': 'server', 'ui-router-registry': 'typed', 'eslint-plugin-lit-ui-router': 'eslinted',
+  'lit-ui-router-mobx': 'mobx', 'ui-router-mobx': 'mobx', 'ui-router-navigation-location-plugin': 'nav', 'lit-ui-router-ssr': 'ssr', 'ui-router-server': 'server', 'ui-router-runtime': 'runtime', 'ui-router-registry': 'typed', 'eslint-plugin-lit-ui-router': 'eslinted',
 };
 const WORD_RANK = [...new Set(Object.values(BUILD_WORDS))];
-if (Object.values(BUILD_WORDS).some((w) => WORD_RANK.indexOf(w) < 0) || WORD_RANK.join() !== 'vanilla,signals,effect,mobx,nav,ssr,server,typed,eslinted')
-  throw new Error(`sheet 2C: the build words rank [${WORD_RANK}], not vanilla, signals, effect, mobx, nav, ssr, server, typed, eslinted`);
+if (Object.values(BUILD_WORDS).some((w) => WORD_RANK.indexOf(w) < 0) || WORD_RANK.join() !== 'vanilla,signals,effect,mobx,nav,ssr,server,runtime,typed,eslinted')
+  throw new Error(`sheet 2C: the build words rank [${WORD_RANK}], not vanilla, signals, effect, mobx, nav, ssr, server, runtime, typed, eslinted`);
 // the compile-time parts' words rank last and lead a build's name
 const PREFIX = COMPILE_TIME.map(({ name }) => BUILD_WORDS[name]);
 if (PREFIX.join() !== WORD_RANK.slice(-PREFIX.length).join()) throw new Error(`sheet 2C: the compile-time words [${PREFIX}] are not the last in the rank [${WORD_RANK}]`);
@@ -234,8 +235,11 @@ const nameOf = (build) => {
 };
 // the words describe every build; the atlas app's own model is named THE ATLAS and carries its words as its description
 const ATLAS_NAME = 'the atlas';
+// 'vanilla' stays in a name only to tell a build apart from one without lit-ui-router that would carry the same words
+const hasLit = (build) => build.bricks.some((x) => x.name === 'lit-ui-router');
 for (const b of MODELS) {
   b.words = nameOf(b);
+  if (hasLit(b) && MODELS.some((o) => o !== b && !hasLit(o) && nameOf(o) === b.words)) b.words = `vanilla ${b.words}`;
   b.name = b.atlas ? ATLAS_NAME : b.words;
 }
 for (const key of ['name', 'words']) {
@@ -1035,12 +1039,12 @@ function plateBadge(build, b, ox, oy, taken) {
   const ok = (c) => seated(c) && underClear(c) && clearOfDrop(c) && clearOfCords(build, ox, oy, c) && taken.every(([x, y]) => Math.hypot(x - c[0], y - c[1]) >= BADGE_GAP);
   const home = badgeHome(build, b, ox, oy, [rx, ry]);
   let at = null;
-  for (let d = 0; d <= 120 && !at; d++)
+  for (let d = 0; d <= 128 && !at; d++)
     for (let k = 0; k < (d ? 24 : 1) && !at; k++) {
       const c = [+(home[0] + d * Math.cos((k * Math.PI) / 12)).toFixed(1), +(home[1] + d * Math.sin((k * Math.PI) / 12)).toFixed(1)];
       if (ok(c)) at = c;
     }
-  if (!at) throw new Error(`sheet 2C: plate ${r.letter}'s badge in build ${build.numeral} finds no seat within 120 units`);
+  if (!at) throw new Error(`sheet 2C: plate ${r.letter}'s badge in build ${build.numeral} finds no seat within 128 units`);
   // the guard: a letter badge on no roof of its own never straddles a ground's top face or edge
   if (!onRoof(at) && !onSlab(at) && !inAir(at)) throw new Error(`sheet 2C: plate ${r.letter}'s badge in build ${build.numeral} straddles a ground's top face`);
   const ring = [rx, ry - SH], gap = Math.hypot(ring[0] - at[0], ring[1] - at[1]), halo = RX + 5.5 * K;
@@ -1298,7 +1302,7 @@ ${panels}
 </svg>`;
 
 export const sheet2c = {
-  num: '2C', id: 'companions-runtimes', rev: 'G',
+  num: '2C', id: 'companions-runtimes', rev: 'H',
   title: 'THE ALTERNATE BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE ECOSYSTEM: one box of ${fmt(FAMILY.length)} family bricks at sheet 2’s mold and ${fmt(RUNTIMES.length)} runtimes as baseplate stacks at the same scale (core as on sheet 2), assembled into ${fmt(BUILT.length)} consumer models plus ${anOrd(MODELS.length)} for the atlas app on its own branch · census-builds.json, both readings, and census-peers.json @ ${PEERS.sha}`,
   scale: SHEET2C_SCALE,

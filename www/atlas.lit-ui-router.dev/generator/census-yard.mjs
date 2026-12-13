@@ -41,7 +41,7 @@ const INSTRUMENTS = [
   ['publish — release-it', [/^tools\/release\//, /^tools\/release-config\//, /^tools\/release-ledger\//, /^tools\/changelog\//]],
   ['compat-guards', [/^tools\/compat-guards\//]],
   ['dts-backtest', [/^tools\/dts-backtest\//]],
-  ['tests — vitest harness', [/^tools\/lit-test-env\//, /^tools\/happy-dom\//, /^tools\/wintercg-globals\//]],
+  ['tests — vitest harness', [/^tools\/lit-test-env\//, /^tools\/happy-dom\//, /^tools\/wintercg-globals\//, /^tools\/router-oracle\//]],
   ['anti-slop — vendored oxlint rules', [/^tools\/oxlint-anti-slop\//]],
   ['lint & probe fleet', [/^tools\/lit-template-lint\//, /^tools\/lint-elements\//, /^tools\/eslint\//, /^tools\/eslint-ts-parser\//, /^tools\/embed-heights\//, /^tools\/bundle-probe\//, /^tools\/vue-check\//, /^tools\/lcov-rebase\//, /^tools\/crap\//, /^tools\/build_and_test\//, /^tools\/a11y\//, /^tools\/ci-logs\//, /^tools\/doc-example-check\//, /^tools\/md-content-mapper\//, /^tools\/turbo-summary\//, /^tools\/postcss-lit-html\//]],
   ['repo checks — graph edges, task inputs, knip, patches', [/^tools\/repo-checks\//]],

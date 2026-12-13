@@ -53,6 +53,11 @@ const KB_PER_PX = KB_STEPS.find((k) => TALLEST_GZ / (k * 1024) <= TOWER_MAX);
 if (!KB_PER_PX) throw new Error(`sheet 9: no height step in ${KB_STEPS.join(', ')} KB per px stands ${TALLEST_GZ} gzipped bytes within ${TOWER_MAX} px — extend the list`);
 export const HT = (gz) => Math.max(8, gz / (KB_PER_PX * 1024));
 
+// the mirror stands 4 units clear of the html tower, and the small towers 4 units clear of the mirror
+const MIRROR_Y = Math.max(252, Math.ceil(2 + SIDE(row('html pages').files) + 4));
+// the diff client and the chunks stand 4 units east of the html tower
+const EAST_X = Math.max(584, Math.ceil(334 + SIDE(row('html pages').files) + 4));
+const FRONT_ROW = Math.max(500, Math.ceil(MIRROR_Y + SIDE(row('markdown pages').files) + 4));
 // Manual plan, grouped by role, tall districts in back. [name → x, y]
 const PLAN = {
   // the demo payload: the vendored packages a no-bundler example copies in front of the vacant lot, then a front row of
@@ -63,20 +68,20 @@ const PLAN = {
   'static data': [130, 440],
   // the site: the html tower and the diff client along the back, the Markdown mirror in front of the tower, the chunks in front of the client
   'html pages': [334, 2],
-  'release diff': [584, 4],
-  'markdown pages': [344, 252],
-  'page chunks': [590, 160],
+  'release diff': [EAST_X, 4],
+  'markdown pages': [344, MIRROR_Y],
+  'page chunks': [EAST_X + 6, 160],
   // the small towers in a row in front of the mirror
-  'inter fonts': [348, 500],
-  'vp framework': [398, 500],
-  'diagrams': [448, 500],
-  'site css': [512, 500],
-  // the five shells, a group of their own in front of the vendored packages
-  'app: vanilla': [340, 570],
-  'app: hash': [352, 668],
-  'app: mobx': [430, 615],
-  'app: effect': [420, 565],
-  'app: signals': [392, 640],
+  'inter fonts': [348, FRONT_ROW],
+  'vp framework': [398, FRONT_ROW],
+  'diagrams': [448, FRONT_ROW],
+  'site css': [512, FRONT_ROW],
+  // the five shells, a group of their own in front of the vendored packages, stepping back with the front row
+  'app: vanilla': [340, 570 + FRONT_ROW - 500],
+  'app: hash': [352, 668 + FRONT_ROW - 500],
+  'app: mobx': [430, 615 + FRONT_ROW - 500],
+  'app: effect': [420, 565 + FRONT_ROW - 500],
+  'app: signals': [392, 640 + FRONT_ROW - 500],
 };
 
 // The demo corpora are not shipped; their footprint is drawn as a vacant lot so
@@ -86,8 +91,8 @@ const LOT = { name: 'demo corpora', x: 28, y: 8, files: 15, gz: 899000 };
 // the origin keeps the highest cap corner 24 px inside the frame's top; the frame guard below holds every district there
 const OY = Math.ceil(24 + Math.max(...PLATE.rows.filter((r) => PLAN[r.district]).map((r) => HT(r.gz) - (PLAN[r.district][0] + PLAN[r.district][1]) / 2)));
 
-// the role labels: the demo payload's above its north-west edge, clear of the vendored slab's cap, the site's off its south corner, the apps' off their west corner
-const LABEL_DEMO = ((p) => [p[0] - 16, p[1] - 62])(isoPt(OX, OY, 12, 230));
+// the role labels: the demo payload's above its north-west edge, clear of the vendored slab's cap and the examples tower's, the site's off its south corner, the apps' off their west corner
+const LABEL_DEMO = ((p) => [p[0] - 16, Math.min(p[1] - 62, isoPt(OX, OY, ...PLAN.examples, HT(row('examples').gz))[1] - 6)])(isoPt(OX, OY, 12, 230));
 const LABEL_SITE = ((p) => [p[0] + 12, p[1] + 6])(isoPt(OX, OY, 930, 550));
 const LABEL_APPS = ((p) => [p[0] - 10, p[1] + 4])(isoPt(OX, OY, 336, 700));
 
@@ -210,7 +215,10 @@ const SCRIPT = ['examples', 'release diff', 'page chunks', 'vp framework', 'vend
 const SCRIPT_ABOVE = TALLER_THAN_INTER.filter((n) => n !== PAGES.district && n !== MIRROR.district);
 if (!ORD[INTER_RANK - 1] || SCRIPT_ABOVE[0] !== EXAMPLES.district || SCRIPT_ABOVE.some((n) => !SCRIPT.includes(n))) throw new Error(`sheet 9: the notes say only the prose and script districts, the examples first, outrank the lettering, and the plate ranks [${TALLER_THAN_INTER}] above it`);
 const PROSE_TYPE = PAGES.gz + MIRROR.gz + INTER.gz;
-if (PROSE_TYPE * 2 <= PLATE.totals.gzBytes) throw new Error('sheet 9: the notes call the deploy mostly prose and typography, and the plate weighs them under half');
+// the notes weigh prose and typography against the script districts and routed apps, and the script side heavier
+const SCRIPT_W = SCRIPT.reduce((a, n) => a + all.find((r) => r.name === n).gz, 0) + APPS;
+if (SCRIPT_W <= PROSE_TYPE) throw new Error('sheet 9: the notes weigh the script districts and routed apps over prose and typography, and the plate weighs them under it');
+const pctOf = (b) => Math.round((b / PLATE.totals.gzBytes) * 100);
 if (PLATE.orphans.length) throw new Error(`sheet 9: the notes say the deploy carries no unreachable file, and the plate lists ${PLATE.orphans.length}`);
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : xs.length === 2 ? `${xs[0]} and ${xs[1]}` : `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`);
 const RUNNER_GAP = RANKED[0].gz - RANKED[1].gz;
@@ -247,17 +255,17 @@ ${txt(VB_W - 40, 26, `SCALE — 1 px of height = ${KB_PER_PX} KB gzipped`, 'lbls
 </svg>`;
 
 export const sheet9 = {
-  num: 9, id: 'shipped', rev: 'L',
+  num: 9, id: 'shipped', rev: 'M',
   title: 'THE SHIPPED CITY',
   sub: `ALTITUDE 2¾ — what the browser downloads · lit-ui-router.dev, one deploy · ${fmt(PLATE.totals.files)} files in ${all.length} districts, ${MB(PLATE.totals.gzBytes)} on the wire, footprint from file count and height from gzipped bytes — ${BASIS}`,
   scale: 'ONE DEPLOY',
   form: 'SHIPPED CITY',
   svg,
   schedule: SCHEDULE,
-  caption: `The production docs deploy ships ${fmt(PLATE.totals.files)} files (${MB(PLATE.totals.gzBytes)} gzipped on the wire) across ${all.length} districts, dominated by prerendered HTML prose while the ${APP_N} routed sample apps total ${KB(APPS)} (${APP_PCT}%). Every file is reachable from the build’s entry shells, leaving zero orphans.`,
+  caption: `The production docs deploy ships ${fmt(PLATE.totals.files)} files (${MB(PLATE.totals.gzBytes)} gzipped on the wire) across ${all.length} districts, led by prerendered HTML prose while the ${APP_N} routed sample apps total ${KB(APPS)} (${APP_PCT}%). Every file is reachable from the build’s entry shells, leaving zero orphans.`,
   notes: `
 <p><strong>Method.</strong> Every count is imported at build time from <a href="${HOME.plate}"><code>www/atlas.lit-ui-router.dev/data/census-shipped.json</code></a> (${BASIS}). The probe builds <a href="${HOME.siteDir}"><code>www/lit-ui-router.dev</code></a><code>/dist</code> inside a materialized, installed archive of the ref and weighs each file at gzip level 9 (the wire measure served by the CDN), with footprint from file count as on sheets 7 and 8. A reachability walk from every HTML shell and hashed chunk sorts assets into districts; shared chunks count where first claimed (vanilla → mobx → effect → hash → signals) because the CDN ships each chunk once. In the survey quartet, sheet 7 measures source, sheet 8 measures npm installs, this sheet measures one deploy (${fmt(PLATE.totals.files)} files, ${MB(PLATE.totals.rawBytes)} raw, ${MB(PLATE.totals.gzBytes)} gzipped), and sheet 10 opens one bundle.</p>
-<p><strong>Prose and typography lead.</strong> <a href="${HOME.site}">The site</a>'s ${PAGES.files} prerendered HTML pages top the skyline at ${KB(PAGES.gz)}, ahead of <code>${RANKED[1].name}</code> (${KB(RANKED[1].gz)}) by ${fmt(RUNNER_GAP)} bytes—a ${(PAGES.gz / RANKED[1].gz).toFixed(1)} to 1 lead. <a href="${HOME.inter}">Inter</a>'s ${INTER.files} <code>woff2</code> faces rank ${ORD[INTER_RANK - 1]} at ${KB(INTER.gz)}: on the wire, the deploy is mostly prose and typography, with ${SCRIPT_ABOVE.length === 1 ? 'only one script district' : 'the script districts'} outranking the fonts (${listOf(SCRIPT_ABOVE.map((n) => (n === EXAMPLES.district ? 'the examples, led by a single galaxy' : n === VENDORED.district ? 'the vendored packages' : `the ${n}`)).reverse())}). Prose also ships as a Markdown mirror (${MIRROR.files} files, ${KB(MIRROR.gz)}, including <code>llms.txt</code> and <code>llms-full.txt</code>), and the ${DIAGRAMS.files} inline diagrams stand separately as public <code>.svg</code> files (${KB(DIAGRAMS.gz)}). A vacant lot at the plan's edge marks the unshipped demo corpora's footprint.</p>
+<p><strong>Prose and typography lead.</strong> <a href="${HOME.site}">The site</a>'s ${PAGES.files} prerendered HTML pages top the skyline at ${KB(PAGES.gz)}, ahead of <code>${RANKED[1].name}</code> (${KB(RANKED[1].gz)}) by ${fmt(RUNNER_GAP)} bytes—a ${(PAGES.gz / RANKED[1].gz).toFixed(1)} to 1 lead. <a href="${HOME.inter}">Inter</a>'s ${INTER.files} <code>woff2</code> faces rank ${ORD[INTER_RANK - 1]} at ${KB(INTER.gz)}. On the wire, prose and typography weigh ${pctOf(PROSE_TYPE)}% of the deploy and the script districts and routed apps ${pctOf(SCRIPT_W)}%, with ${SCRIPT_ABOVE.length === 1 ? 'only one script district' : 'those script districts'} outranking the fonts (${listOf(SCRIPT_ABOVE.map((n) => (n === EXAMPLES.district ? 'the examples, led by a single galaxy' : n === VENDORED.district ? 'the vendored packages' : `the ${n}`)).reverse())}). Prose also ships as a Markdown mirror (${MIRROR.files} files, ${KB(MIRROR.gz)}, including <code>llms.txt</code> and <code>llms-full.txt</code>), and the ${DIAGRAMS.files} inline diagrams stand separately as public <code>.svg</code> files (${KB(DIAGRAMS.gz)}). A vacant lot at the plan's edge marks the unshipped demo corpora's footprint.</p>
 <p><strong>The routed sample apps are a small share of the deploy.</strong> The ${APP_N} routed <a href="${HOME.sampleApp}">sample apps</a> total ${KB(APPS)} gzipped (${APP_PCT}% of the deploy). First claim places <a href="${HOME.visualizer}"><code>visualizer.esm</code></a> and the <a href="${HOME.manifest}">custom-elements manifest</a> in <code>app: vanilla</code> (${VANILLA.files} files, ${KB(VANILLA.gz)}), leaving <code>app: hash</code> at ${HASH.files} files and ${KB(HASH.gz)}. Two build rules shape those figures: a <a href="${HOME.overrides}">scoped override</a> holds <a href="${HOME.apiViewer}"><code>@api-viewer</code></a> and <a href="${HOME.litDialog}"><code>lit-dialog</code></a> to one lit major so shared lit chunks hash identically across apps, and the feature-flagged api-viewer panel loads in a lazy <code>api-docs</code> chunk rather than the eager main bundle.</p>
 <p><strong>No unreachable files ship in the deploy.</strong> Because the reachability walk also follows backtick-quoted asset URLs constructed in app chunks, the api-viewer custom-elements manifest is reachable and the orphan list is empty. An orphan count is only as good as its walk, and scanning an accumulated local <code>dist/</code> mistakes stale build artifacts for shipped weight; building clean inside a materialized archive isolates what a browser can actually fetch.</p>
 <p><strong>The release-diff route brings its own client bundle.</strong> The worker's release-diff route loads <a href="${HOME.releaseDiff}"><code>/release-diff.js</code></a> and its highlighter chunks: ${DIFF.files} files (${KB(DIFF.gz)}), ranking ${ORD[rank('release diff') - 1]} on the skyline and addressed by the worker rather than any prerendered page.</p>

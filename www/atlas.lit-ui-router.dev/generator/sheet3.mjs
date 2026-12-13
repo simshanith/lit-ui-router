@@ -105,6 +105,9 @@ const FLEET_Y = Math.ceil(SRC_SE[1] + 2);
 const PUB_X = 578.3;
 const BOUNDARY_X = Math.ceil(PUB_X + S(C('publish — release-it')[1])) + 4;
 const REG_X = BOUNDARY_X + 62.6;
+// the harness clears published-diff's roof in projection, and the compat guards stand 4 units east of it
+const HARNESS_X = 372;
+const GUARDS_X = Math.ceil(HARNESS_X + S(C('tests — vitest harness')[1]) + 4);
 // [n, name, tier, x, y, files, sloc, fixed side, fixed height, schedule note]
 const M = [
   // --- the conveyor (packages/), one straight lane at y = 71 --------------------
@@ -115,8 +118,8 @@ const M = [
   [5,  'publish — release-it',      'line',   PUB_X,  49.6,  ...C('publish — release-it'), null, null, 'bump · tag · push · publish steps'],
   [6,  'npm registry',              'off',    REG_X,  36,     0,    0,   70,   32, 'immutable after publish'],
   // --- instrument yard, row A: the checks that stop a pull request --------------
-  [7,  'tests — vitest harness',    'pr',     360,   215,    ...C('tests — vitest harness'), null, null, 'lit-test-env + happy-dom · 3 real browsers'],
-  [8,  'compat-guards',             'pr',     399,   215,    ...C('compat-guards'), null, null, 'the lit 2 / mobx 6 / effect 3 / vite 7 lanes'],
+  [7,  'tests — vitest harness',    'pr',     HARNESS_X, 215,    ...C('tests — vitest harness'), null, null, 'lit-test-env + happy-dom + router-oracle · 3 real browsers'],
+  [8,  'compat-guards',             'pr',     GUARDS_X, 215,    ...C('compat-guards'), null, null, 'the lit 2 / mobx 6 / effect 3 / vite 7 lanes'],
   [9,  'dts-backtest',              'pr',     230,   215,    ...C('dts-backtest'), null, null, `${C('dts-backtest')[0]} file${C('dts-backtest')[0] === 1 ? '' : 's'} · ${fmt(C('dts-backtest')[1])} lines hold the TS 5.0 floor`],
   [10, 'check:exports',             'pr',     276,   215,    ...C('check:exports'), null, null, 'publint + attw over the raw pack'],
   [11, 'published-diff',            'halt',   313.9, 215,    ...C('published-diff'), null, null, 'diffs the live npm tarball · halts publishing'],
@@ -240,9 +243,10 @@ const drive = leg(
 // ---- districts --------------------------------------------------------------------
 const district = (x1, y1, x2, y2) =>
   `<polygon points="${[[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([px, py]) => p2(px, py)).join(' ')}" class="skf fnone" stroke-dasharray="5 4"/>`;
-const YARD = [6, 172, 445, 410];
-const YARD_MEMBERS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20];
 const AIR = 4;
+// the yard's east edge clears the compat guards by its air
+const YARD = [6, 172, Math.max(445, Math.ceil(GUARDS_X + S(C('compat-guards')[1]) + AIR)), 410];
+const YARD_MEMBERS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20];
 for (const n of YARD_MEMBERS) {
   const { x, y, side } = g(n), [x1, y1, x2, y2] = YARD;
   const over = [['west', x1 + AIR - x], ['north', y1 + AIR - y], ['east', x + side - (x2 - AIR)], ['south', y + side - (y2 - AIR)]]
@@ -316,7 +320,7 @@ const RETURN_Y = 900 + DY, VH = RETURN_Y + 20;
 // (workflows, mise tasks) and census-plate.json (the ci graph).  Non-iso: plumbing.
 const ibox = (x, y, w, h, name, count) =>
   `<rect x="${x}" y="${y}" width="${w}" height="${h}" class="sk fp"/>
-${txt(x + w / 2, count ? y + 15 : y + h / 2 + 3.5, name, 'lbls', 'middle')}${count ? `\n${txt(x + w / 2, y + 26, count, 'lblf', 'middle')}` : ''}`;
+${txt(x + w / 2, count ? y + 15 : y + h / 2 + 3.5, name, 'lbls', 'middle')}${count ? `\n${txt(x + w / 2, y + 27, count, 'lblf', 'middle')}` : ''}`;
 const iflow = (d, cls = 'sk', mk = 'ai') => arrow(P, d, mk, cls);
 
 // the inset hangs top right, where the conveyor leaves air: its frame, with 8 px of margin, may cover no mass
@@ -333,7 +337,7 @@ ${txt(52, 55, 'mise — node-free umbrella · turbo — cached fan-out (remote R
 
 ${ibox(52, 74, 104, 32, 'GITHUB ACTIONS', `${HW.calling} workflows`)}
 ${ibox(254, 74, 166, 32, 'mise', `${HM.tasks} tasks · ${HM.withDepends} declare depends`)}
-${ibox(498, 74, 126, 32, 'turbo', `ci = ${CI_NODES} task nodes`)}
+${ibox(498, 74, 126, 32, 'turbo', `ci = ${fmt(CI_NODES)} task nodes`)}
 ${ibox(52, 128, 214, 32, 'AQUA TOOL BELT', 'rumdl · taplo · shellcheck · actionlint · zizmor')}
 
 ${iflow('M160,90 L250,90')}
@@ -348,7 +352,7 @@ ${txt(540, 151, 'cache key over tools node never installs', 'lblf', 'middle')}
 ${txt(272, 120, 'mise/aqua provisions them', 'lblf', 'end')}
 </g>`;
 
-const svg = `<svg viewBox="0 0 1400 ${VH}" role="img" aria-label="Isometric map of the lit-ui-router monorepo as an industrial site massed from measured source. A build conveyor runs along one straight isometric lane from upper left to lower right: the packages source slab, the oxc-emit build shed, the packer, a green crate representing the single tarball, the publish hall, and the npm registry beyond a dashed boundary. Below and to the left stands the instrument yard: two large reporter masses at its west end, and the small gates and reporters in two rows to their east. Below that stands a proving ground of sample apps, end-to-end tests, and the docs deploy watch. Every structure is massed from its census—footprint side proportional to the square root of authored source lines, height 1.5 pixels per authored file—so none of the three heaviest masses on the sheet (${HEAVY.map((n) => `${heavyName(n)} at ${nfl(n)}`).join(', ')}) is a gate. Color and hatch carry gate severity: ${PR_GATES.length} small red-hatched pads stop the pull-request line—the vitest harness, compat-guards, dts-backtest, check:exports, and Playwright end-to-end; one solid red block, published-diff, halts publishing outright; two accent-hatched blocks gate later stages, version bumps and the docs deploy; and faint unhatched blocks never gate. A dashed trunk carries the single cached tarball from the green crate to the three checks that read it, and a long accent return runs from the registry around the front of the site back into published-diff, closing the circuit. A structure schedule below the drawing lists all ${M.length} structures with file counts, line counts, and gate tiers. In the upper right corner, a flat schematic shows the two task managers as a re-entrant loop: GitHub Actions enters mise at ${HW.callSites} call sites across ${HW.calling} workflows, mise holds ${HM.tasks} tasks with ${HM.withDepends} declaring dependencies, seven mise tasks shell turbo whose CI graph expands to ${CI_NODES} task nodes, and an accent return arrow runs from turbo back into mise, where seven root scripts shell mise for the aqua-provisioned linters—rumdl, taplo, shellcheck, actionlint, and zizmor—that node never installs.">
+const svg = `<svg viewBox="0 0 1400 ${VH}" role="img" aria-label="Isometric map of the lit-ui-router monorepo as an industrial site massed from measured source. A build conveyor runs along one straight isometric lane from upper left to lower right: the packages source slab, the oxc-emit build shed, the packer, a green crate representing the single tarball, the publish hall, and the npm registry beyond a dashed boundary. Below and to the left stands the instrument yard: two large reporter masses at its west end, and the small gates and reporters in two rows to their east. Below that stands a proving ground of sample apps, end-to-end tests, and the docs deploy watch. Every structure is massed from its census—footprint side proportional to the square root of authored source lines, height 1.5 pixels per authored file—so none of the three heaviest masses on the sheet (${HEAVY.map((n) => `${heavyName(n)} at ${nfl(n)}`).join(', ')}) is a gate. Color and hatch carry gate severity: ${PR_GATES.length} small red-hatched pads stop the pull-request line—the vitest harness, compat-guards, dts-backtest, check:exports, and Playwright end-to-end; one solid red block, published-diff, halts publishing outright; two accent-hatched blocks gate later stages, version bumps and the docs deploy; and faint unhatched blocks never gate. A dashed trunk carries the single cached tarball from the green crate to the three checks that read it, and a long accent return runs from the registry around the front of the site back into published-diff, closing the circuit. A structure schedule below the drawing lists all ${M.length} structures with file counts, line counts, and gate tiers. In the upper right corner, a flat schematic shows the two task managers as a re-entrant loop: GitHub Actions enters mise at ${HW.callSites} call sites across ${HW.calling} workflows, mise holds ${HM.tasks} tasks with ${HM.withDepends} declaring dependencies, seven mise tasks shell turbo whose CI graph expands to ${fmt(CI_NODES)} task nodes, and an accent return arrow runs from turbo back into mise, where seven root scripts shell mise for the aqua-provisioned linters—rumdl, taplo, shellcheck, actionlint, and zizmor—that node never installs.">
 ${defs(P)}
 
 ${inset}
@@ -383,9 +387,10 @@ ${txt(1060, 613 + DY, 'beyond the boundary a release is immutable', 'lblf')}
 ${txt(1060, 625 + DY, 'and only published-diff still reads it', 'lblf')}
 <line x1="1054" y1="${596 + DY}" x2="1037" y2="${593 + DY}" class="skf"/>
 
-${txt(572, 535 + DY, 'published-diff — the only halt', 'lblr')}
-${txt(572, 548 + DY, `${nf(11)} files, ${fmt(nl(11))} sloc`, 'lblf')}
-<line x1="566" y1="${532 + DY}" x2="455" y2="${499 + DY}" class="skf"/>
+${txt(604, 535 + DY, 'published-diff —', 'lblr')}
+${txt(604, 548 + DY, 'the only halt', 'lblr')}
+${txt(604, 561 + DY, `${nf(11)} files, ${fmt(nl(11))} sloc`, 'lblf')}
+<line x1="598" y1="${532 + DY}" x2="455" y2="${499 + DY}" class="skf"/>
 
 ${txt(490, 832 + DY, 'docs deploy — gates the site', 'lbls')}
 <line x1="566" y1="${820 + DY}" x2="578" y2="${768 + DY}" class="skf"/>
@@ -410,7 +415,7 @@ ${txt(700, 830 + DY, 'apps/ + www/ — proving ground & shopfront', 'lblf')}
 </svg>`;
 
 export const sheet3 = {
-  num: 3, id: 'monorepo', rev: 'L',
+  num: 3, id: 'monorepo', rev: 'M',
   title: 'THE INSTRUMENT YARD',
   sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · ${TOT_F} authored files, ${fmt(TOT_L)} sloc across ${massed.length} massed structures · ${COUNTED} (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates`,
   scale: 'THE MONOREPO',
@@ -423,7 +428,7 @@ export const sheet3 = {
 <p><strong>Code volume does not predict gate authority.</strong> Footprint side is <code>1.6 · √sloc</code> (plan area tracks lines) and height is <code>1.5 px</code> per authored file, so block volume equals <code>sloc × files</code>. The three heaviest masses on the sheet gate nothing: ${HEAVY.map((n) => `${heavyName(n)} (${nfl(n)})`).join(', ')}. By contrast, the ${PR_GATES.length} structures that stop a PR total ${PR_GATES.reduce((a, n) => a + nf(n), 0)} files between them—including <a href="${HOME.dtsBacktest}"><code>dts-backtest</code></a> at ${nfl(9)}—showing that a gate's authority is independent of its code size.</p>
 <p><strong>Color and hatch carry gate severity.</strong> Red hatch across cap and flank marks the ${PR_GATES.length} PR gates: the <a href="${HOME.vitest}">vitest</a> harness (7), <a href="${HOME.compatGuards}"><code>compat-guards</code></a> (8), <code>dts-backtest</code> (9), <code>check:exports</code> (10), and <a href="${HOME.playwright}">Playwright</a> <code>e2e</code> (17). Solid red marks <code>published-diff</code> (11), the sole block that halts publishing outright; it pulls the <em>live</em> npm tarball back for comparison, putting the registry inside the circuit. Accent hatch marks later-stage gates: <code>peer-floor</code> tier-2 (12) gates version bumps, and the workers-builds watch (19) gates the docs deploy. Faint unhatched blocks never gate—<code>peer-floor</code> tier-1 reports check runs, the lint and probe fleet is advisory, and <a href="${HOME.shared}"><code>@tools/shared</code></a>, <a href="${HOME.typedocPlugin}">the typedoc plugin</a>, and the vendored anti-slop rules (20) are libraries. Hatching distinguishes every tier independently of hue (solid red, red hatch, accent hatch, and unhatched), so the encoding holds in both themes.</p>
 <p><strong>One packer, many readers (<a href="${HOME.pr449}">#449</a>).</strong> The dashed trunk leaving the green crate is literal: <code>check:exports</code> (<a href="${HOME.publint}">publint</a> and <a href="${HOME.attw}">attw</a>), <code>dts-backtest</code>, and <code>published-diff</code> all read one cached <code>packPublishTarball</code> output. No check re-packs, so every drift verdict inspects the exact artifact that ships. One failure mode is not drawn here: a poisoned remote cache entry can replay a stale verdict, cleared with <code>--force</code>.</p>
-<p><strong>Two task managers form a re-entrant loop.</strong> The top-right inset stays flat because task managers are plumbing, and their coupling is re-entrant. <a href="${HOME.actions}">GitHub Actions</a> enters <a href="${HOME.mise}">mise</a> at ${HW.callSites} call sites across ${HW.calling} workflows (${HW.targets} distinct tasks); mise stays nearly graphless—${HM.tasks} tasks with ${HM.withDepends} declaring <code>depends</code> (${HM.dependsEdges} edges, including <code>lint_workflows</code> → its four linters and <code>setup</code> → <code>turbo_pin_worktree</code>)—delegating fan-out to <a href="${HOME.turbo}">turbo</a>. Seven mise tasks shell turbo, whose <code>ci</code> graph expands to ${CI_NODES} task nodes. The loop then closes: seven root <code>package.json</code> scripts shell <code>mise run</code>, so turbo's <code>//#lint:markdown</code> node runs <code>mise run lint_markdown</code>. That return is the point: mise and <a href="${HOME.aqua}">aqua</a> pin the versions of non-node tools (<a href="${HOME.rumdl}">rumdl</a>, <a href="${HOME.taplo}">taplo</a>, <a href="${HOME.shellcheck}">shellcheck</a>, <a href="${HOME.actionlint}">actionlint</a>, and <a href="${HOME.zizmor}">zizmor</a>), and turbo calls back into mise to get a cache key over tools node never installs. Neither scheduler sits above the other.</p>`,
+<p><strong>Two task managers form a re-entrant loop.</strong> The top-right inset stays flat because task managers are plumbing, and their coupling is re-entrant. <a href="${HOME.actions}">GitHub Actions</a> enters <a href="${HOME.mise}">mise</a> at ${HW.callSites} call sites across ${HW.calling} workflows (${HW.targets} distinct tasks); mise stays nearly graphless—${HM.tasks} tasks with ${HM.withDepends} declaring <code>depends</code> (${HM.dependsEdges} edges, including <code>lint_workflows</code> → its four linters and <code>setup</code> → <code>turbo_pin_worktree</code>)—delegating fan-out to <a href="${HOME.turbo}">turbo</a>. Seven mise tasks shell turbo, whose <code>ci</code> graph expands to ${fmt(CI_NODES)} task nodes. The loop then closes: seven root <code>package.json</code> scripts shell <code>mise run</code>, so turbo's <code>//#lint:markdown</code> node runs <code>mise run lint_markdown</code>. That return is the point: mise and <a href="${HOME.aqua}">aqua</a> pin the versions of non-node tools (<a href="${HOME.rumdl}">rumdl</a>, <a href="${HOME.taplo}">taplo</a>, <a href="${HOME.shellcheck}">shellcheck</a>, <a href="${HOME.actionlint}">actionlint</a>, and <a href="${HOME.zizmor}">zizmor</a>), and turbo calls back into mise to get a cache key over tools node never installs. Neither scheduler sits above the other.</p>`,
   key: [
     keyRow('<rect x="6" y="3" width="36" height="12" class="fr"/><rect x="6" y="3" width="36" height="12" class="skr fnone"/>', 'halts a publish (published-diff alone)'),
     keyRow('<rect x="6" y="3" width="36" height="12" class="fp"/><rect x="6" y="3" width="36" height="12" fill="url(#s3-hr)"/><rect x="6" y="3" width="36" height="12" class="skr fnone"/>', 'stops the PR line'),

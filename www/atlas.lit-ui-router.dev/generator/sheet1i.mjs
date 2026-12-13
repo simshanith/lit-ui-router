@@ -50,7 +50,7 @@ const NOTES = `
 export const sheet1i = {
   num: '1i',
   id: 'loop-walked',
-  rev: 'B',
+  rev: 'C',
   title: 'THE RENDER LOOP, WALKED',
   scale: 'ONE PACKAGE',
   form: 'INTERACTIVE CIRCUIT',

@@ -28,6 +28,9 @@ export const COMPILE_TIME = [REGISTRY, LINT];
 const DEVTOOLS = row('ui-router-devtools');
 const OTEL = row('ui-router-otel');
 export const INSTRUMENTS = [DEVTOOLS, OTEL];
+// the published packages that peer no plate: each a brick on bare ground beside the baseplate
+const RUNTIME = row('ui-router-runtime');
+export const FREE_PARTS = [RUNTIME];
 const TABLE = { 'ui-router-registry': 'types', 'eslint-plugin-lit-ui-router': 'lint' };
 // census-couplings.json supplies the peer ranges the schedule quotes
 const COUPLINGS = JSON.parse(readFileSync(new URL('../data/census-couplings.json', import.meta.url), 'utf8'));
@@ -94,11 +97,16 @@ const BRICKS = [
 // the hue table names the bricks on this plate and nothing else
 for (const name of Object.keys(BRICK_HUES))
   if (!BRICKS.some((b) => b.name === name)) throw new Error(`sheet2: brick-hues.mjs colours ${name}, which is no brick on this plate`);
-// the family is every census row but the baseplate; each member is a brick or a compile-time part
+// the family is every census row but the baseplate; each member is a brick, an instrument, a compile-time part, or a free part
 const FAMILY = PLATE.rows.filter((r) => r.name !== CORE_ROW.name);
-const unseated = FAMILY.filter((r) => !BRICKS.some((b) => b.name === r.name) && !COMPILE_TIME.includes(r) && !INSTRUMENTS.includes(r));
-if (unseated.length || FAMILY.length !== BRICKS.length + INSTRUMENTS.length + COMPILE_TIME.length)
-  throw new Error(`sheet2: ${FAMILY.length} published packages but ${BRICKS.length} bricks + ${INSTRUMENTS.length} instruments + ${COMPILE_TIME.length} compile-time parts — seat the newcomer (${unseated.map((r) => r.name)})`);
+const unseated = FAMILY.filter((r) => !BRICKS.some((b) => b.name === r.name) && !COMPILE_TIME.includes(r) && !INSTRUMENTS.includes(r) && !FREE_PARTS.includes(r));
+if (unseated.length || FAMILY.length !== BRICKS.length + INSTRUMENTS.length + COMPILE_TIME.length + FREE_PARTS.length)
+  throw new Error(`sheet2: ${FAMILY.length} published packages but ${BRICKS.length} bricks + ${INSTRUMENTS.length} instruments + ${COMPILE_TIME.length} compile-time parts + ${FREE_PARTS.length} free parts — seat the newcomer (${unseated.map((r) => r.name)})`);
+// a free part peers nothing; one that peers a plate or a brick seats there instead
+for (const r of FREE_PARTS) {
+  const peers = COUPLINGS.rows.filter((c) => c.kind === 'peer' && c.from === r.name);
+  if (peers.length) throw new Error(`sheet2: ${r.name} stands on bare ground as a free part, which peers nothing — it peers [${peers.map((c) => c.to)}]`);
+}
 // an instrument peers core and no brick; one that peers a brick seats on it and is a brick
 {
   const names = new Set(BRICKS.map((b) => b.name));
@@ -113,7 +121,7 @@ const B = (n) => BRICKS.find((b) => b.n === n);
 // ---- iso brick geometry: the kit at this sheet's pitch --------------------------------
 // A plan circle projects to an AXIS-ALIGNED ellipse under this iso, so a stud is one
 // ellipse plus a swept side wall; z0 > 0 leaves a brick hovering, which is the exploded view.
-const { U, CRS, PT, SH, RY, pt, p2, face, brick, plate } = brickKit({ U: 40, p: P });
+const { U, CRS, PT, SH, RY, pt, p2, face, brick, plate, block } = brickKit({ U: 40, p: P });
 
 // A drop line: the exploded-view fall from a brick's underside onto the stud it
 // seats on.  Vertical in screen space, because z is the screen's vertical axis.
@@ -330,13 +338,16 @@ ${Array.from({ length: ws * ds }, (_, i) => {
 const mouldOf = (b) => `${shapeName(b.shape)} · ${b.courses} course${b.courses > 1 ? 's' : ''}`;
 
 // A row is as tall as its own brick, so no part stands over the row above it.
-const PARTS_MU = 8, PARTS_MC = 3, PARTS_ROW_MIN = 24, PARTS_GAP = 4, PARTS_TOP = 52, PARTS_FLOOR = 452;
-const PARTS = BRICKS.reduce((rows, b) => {
-  const above = b.courses * PARTS_MC + MSH + MRY, below = ((b.shape[0] + b.shape[1]) * PARTS_MU) / 2;
+// A course stands at the largest step in PARTS_MCS at which the callout ends above its floor.
+const PARTS_MU = 8, PARTS_MCS = [3, 2.5, 2], PARTS_ROW_MIN = 24, PARTS_GAP = 4, PARTS_TOP = 52, PARTS_FLOOR = 452;
+const partsAt = (mc) => BRICKS.reduce((rows, b) => {
+  const above = b.courses * mc + MSH + MRY, below = ((b.shape[0] + b.shape[1]) * PARTS_MU) / 2;
   const top = rows.length ? rows.at(-1).bottom + PARTS_GAP : PARTS_TOP;
   const h = Math.max(PARTS_ROW_MIN, above + below);
   return [...rows, { b, oy: top + (h - above - below) / 2 + above, mid: top + h / 2, bottom: top + h }];
 }, []);
+const PARTS_MC = PARTS_MCS.find((mc) => partsAt(mc).at(-1).bottom + 8 <= PARTS_FLOOR) ?? PARTS_MCS.at(-1);
+const PARTS = partsAt(PARTS_MC);
 const PARTS_BOTTOM = PARTS.at(-1).bottom + 8;
 const partsBox = `<rect x="30" y="16" width="246" height="${PARTS_BOTTOM - 16}" class="skf fnone"/>
 ${txt(44, 38, `PARTS — ${BRICKS.length} BRICKS, 2 PLATES`, 'lbls')}
@@ -370,6 +381,25 @@ ${txt(IN_COL[i] + 34, INSTR_BASE - 30, r.name, 'lbl')}
 ${txt(IN_COL[i] + 34, INSTR_BASE - 18, `${r.version} · ${r.files}f · ${fmt(r.sloc)} sloc`, 'lblf')}
 ${txt(IN_COL[i] + 34, INSTR_BASE - 6, `x1 · ${shapeName(shape)} · ${courses} course${courses > 1 ? 's' : ''}`, 'lblf')}`).join('\n')}
 ${txt(INX + 14, INY + 110, 'both queue on stud A and watch the router — pull either off and nothing routed breaks', 'lblf')}`;
+
+// ---- the free part: a brick on bare ground beside the baseplate, peering no plate -------------
+const FREE_MOULD = FREE_PARTS.map((r) => ({ r, shape: SHAPE(STUDS(r.sloc)), courses: COURSES(r.files) }));
+for (const { r, shape, courses } of FREE_MOULD)
+  if (`${shape[0]}x${shape[1]}` !== r.shape || courses !== r.courses)
+    throw new Error(`sheet2: ${r.name} moulds ${shapeName(shape)} × ${courses} here but ${r.shape} × ${r.courses} in census-bricks.json`);
+// the notes and lettering name one free part
+if (FREE_MOULD.length !== 1) throw new Error(`sheet2: the notes name one free part, and the plate seats ${FREE_MOULD.length}`);
+const [FREE] = FREE_MOULD;
+// east of the bridge's lettering, its ground's near corner over brick 4's lettering, its cap's west corner under the bridge's
+const OX3 = 1272, OY3 = 280;
+const FREE_FOOT = pt(OX3, OY3, FREE.shape[0] * U + 20, FREE.shape[1] * U + 20, 0)[1];
+if (FREE_FOOT + 4 * 12 + 4 > 472) throw new Error(`sheet2: the free part's lettering runs to ${FREE_FOOT + 52}, into brick 4's at 472`);
+const freePart = `${block(OX3, OY3, -20, -20, FREE.shape[0] * U + 40, FREE.shape[1] * U + 40, 0, CRS)}
+${brick(OX3, OY3, 0, 0, FREE.shape[0], FREE.shape[1], FREE.courses, { z0: CRS, studEdge: 'sk' })}
+${txt(1390, FREE_FOOT + 14, `${FREE.r.name} ${FREE.r.version}`, 'lblb', 'end')}
+${txt(1390, FREE_FOOT + 26, `${FREE.r.files}f · ${fmt(FREE.r.sloc)} sloc · ${mouldOf(FREE)}`, 'lblf', 'end')}
+${txt(1390, FREE_FOOT + 38, 'A FREE PART — BARE GROUND, NO PLATE', 'lbla', 'end')}
+${txt(1390, FREE_FOOT + 50, 'peers nothing: core’s object model, no dependencies', 'lblf', 'end')}`;
 
 // ---- stud schedule: the published surface each brick seats on ------------------------
 const STUDROWS = [
@@ -467,12 +497,12 @@ ${txt(734, 670, 'STUDS C · E — on the plate itself', 'lbla')}
 ${txt(734, 682, 'carries J — RouterSignals.for()', 'lbla')}
 
 ${badge(744, 118, 6, 'ska fp', 'lbla')}
-<!-- east of the bridge's cap, over brick 4's -->
-${txt(818, 37, `${B(6).name} ${B(6).ver}`, 'lblb')}
-${txt(818, 49, stats(B(6)), 'lblf')}
-${txt(818, 61, 'SEATS ON BRICK 1 — G · context-request', 'lbla')}
-${txt(818, 73, 'AND ON BRICK 4 — H · createServerRouter()', 'lbla')}
-${txt(818, 85, 'the bridge — a drop line onto each assembly', 'lblf')}
+<!-- east of brick 4's cap, which the server's courses lift into this band -->
+${txt(968, 37, `${B(6).name} ${B(6).ver}`, 'lblb')}
+${txt(968, 49, stats(B(6)), 'lblf')}
+${txt(968, 61, 'SEATS ON BRICK 1 — G · context-request', 'lbla')}
+${txt(968, 73, 'AND ON BRICK 4 — H · createServerRouter()', 'lbla')}
+${txt(968, 85, 'the bridge — a drop line onto each assembly', 'lblf')}
 
 ${badge(974, 472, 4, 'ska fp', 'lbla')}
 ${txt(990, 476, `${B(4).name} ${B(4).ver}`, 'lblb')}
@@ -522,11 +552,11 @@ ${txt(920, 706, '@uirouter/core is an OPTIONAL peer for it', 'lblr')}
 
 ${txt(1044, 544, 'THE SECOND PLATE — the same core, headless', 'lbls')}
 ${txt(1044, 556, 'peerDependenciesMeta marks core optional;', 'lblf')}
-${txt(1044, 568, 'simulate.ts builds a headless UIRouter —', 'lblf')}
+${txt(1044, 568, 'headless.ts builds a headless UIRouter —', 'lblf')}
 ${txt(1044, 580, 'servicesPlugin + serverLocationPlugin, the mount’s', 'lblf')}
 ${txt(1044, 592, 'matcher config replayed — pooled per mount,', 'lblf')}
 ${txt(1044, 604, 'prewarm builds them ahead; reached only through', 'lblf')}
-${txt(1044, 616, 'a lazy import(), so the default ‘matcher’ tier, the one', 'lblf')}
+${txt(1044, 616, 'the caller’s import(), so the default ‘matcher’ tier, the one', 'lblf')}
 ${txt(1044, 628, `brick ${BRIDGE} drives by default, ships with no plate at all`, 'lblf')}
 
 ${txt(700, 848, `bricks ${listOf(ON1)} seat on brick 1 and ${listOf(ON4)} on brick 4 too, and bricks ${listOf(REACHES.map(([a]) => a))} peer studs ${listOf(REACHES.map(([, , s]) => s))} on bricks ${listOf(PLATE_SEATED)} — every brick-to-brick joint is a seam the lower brick publishes`, 'lbla', 'middle')}`;
@@ -622,8 +652,8 @@ const SCHED = [
   [
     bhead(4, `NO STUD on this plate · carries H`),
     '    peerDependenciesMeta: { ‘@uirouter/core’: { optional: true } }—the ‘matcher’ tier is dependency-free pattern matching',
-    '    the ‘simulate’ tier reaches plates of its own behind a lazy import(): createHeadlessRouter(states, config)—new UIRouter() + plugin(servicesPlugin) + plugin(serverLocationPlugin), replaying the mount’s strict, caseInsensitive, and defaultSquashPolicy config   [src/simulate.ts]',
-    '    pooled per mount, one request at a time—prewarm builds routers ahead, release() resets each for the next request   [src/index.ts, src/router-pool.ts]',
+    '    the ‘simulate’ tier reaches plates of its own behind the caller’s loader, a lazy import() of ui-router-server/strategies/simulate: createHeadlessRouter(states, config)—new UIRouter() + plugin(servicesPlugin) + plugin(serverLocationPlugin), replaying the mount’s strict, caseInsensitive, and defaultSquashPolicy config   [src/strategies-simulate.ts, src/headless.ts]',
+    '    pooled per mount, one request at a time—prewarm builds routers ahead, release() resets each for the next request   [src/simulate-tier.ts, src/router-pool.ts]',
   ],
   [
     bhead(5, `seats on brick 1 (F) · peers brick ${REACH('I')[1]} (I)`),
@@ -669,6 +699,10 @@ const SCHED = [
     [BRICKS.length + COMPILE_TIME.length + 2, OTEL.name, OTEL.version, OTEL.files, OTEL.sloc, `${mouldOf(INSTR_MOULD[1])} · in the tray`, `stud A · peers core ${peerRange(OTEL.name, '@uirouter/core')} only`],
     `    OtelPlugin implements UIRouterPlugin—router.plugin(OtelPlugin, { tracer }) reports router transitions as OpenTelemetry spans; dispose() ends open spans · peers @opentelemetry/api ${peerRange(OTEL.name, '@opentelemetry/api')}   [src/plugin.ts]`,
   ],
+  [
+    [BRICKS.length + COMPILE_TIME.length + INSTRUMENTS.length + 1, RUNTIME.name, RUNTIME.version, RUNTIME.files, RUNTIME.sloc, `${mouldOf(FREE)} · on bare ground`, 'no stud on any plate · peers nothing'],
+    '    UIRouter with @uirouter/core’s object model—the state tree, the transition pipeline, and StateService—built with no dependencies; memoryLocationPlugin and urlRulesPlugin arrive on entries of their own, and ./compat exports them under core’s names   [src/router.ts, src/compat.ts]',
+  ],
 ];
 if (COMPILE_TIME.some((r) => !TABLE[r.name])) throw new Error('sheet2: every compile-time part names its table');
 const TOT_F = BRICKS.reduce((a, b) => a + b.files, 0);
@@ -707,7 +741,7 @@ for (const n of ON_F) {
 if ([...F_LOOKS.values()].flat().length !== ON_F.length) throw new Error('sheet2: the aria-label gives every F brick a look');
 const F_GROUPS = [...F_LOOKS].map(([look, names]) => `${oxford(names)}, ${names.length > 1 ? `each ${look}` : look}`);
 const F_LOOK = F_GROUPS.length < 2 ? F_GROUPS.join('') : `${F_GROUPS.slice(0, -1).join(', ')}, and ${F_GROUPS.at(-1)}`;
-const ARIA = `An exploded isometric LEGO assembly. A flat baseplate labeled @uirouter/core carries a grid of studs; its back row is ringed in the accent color and labeled A, router.plugin—the plugin rail. ${Cap(WORD[BRICKS.length])} bricks hover above it unseated, each with a dashed accent drop line falling onto its stud. ${Cap(looks(1))}, laid long side to the rail over its far seats, drops onto the rail; ${looks(2)}, drops onto the rail's first stud, ringed in red—the single location seat per router, so this brick swaps out core's own location plugin. ${Cap(looks(8))}, drops onto stud C (transitionService) under brick 2's lettering, ${looks(9)}, onto stud E (globals), and ${looks(10)}, onto the far seat of stud C's front rail: all ${PLATE_SEATED.length} peer core alone, and their caps carry ringed studs ${oxford(REACHES.map(([, , s]) => s))}, peered by bricks ${oxford(REACHES.map(([a]) => a))} from brick 1's cap and labeled at both ends without a drop line. ${Cap(WORD[ON1.length])} bricks drop onto ringed studs on top of brick 1, stepped in height so no brick obscures another's drop: bricks ${oxford(ON_F)}—${F_LOOK}—take stud F (seekRouter); ${looks(BRIDGE)}, takes stud G (context-request) and bridges across to a smaller dashed baseplate on the right, dropping a second line onto ringed stud H on brick 4, ui-router-server (createServerRouter). A dashed tie between the two plates is crossed out in red because @uirouter/core is an optional peer for ui-router-server and its default matcher tier never loads a plate. Named studs along the front of the plate are labeled below it, and a stud schedule explains all ${SEAMS} seams. A parts callout at upper left lists all ${BRICKS.length} bricks, a dashed spare-parts box at lower left shows ${SPARE.length} ghost one-by-one bricks (visualizer, sticky-states, dsr, and rx) that also queue on stud A, and an instruments tray at lower right holds ${INSTRUMENTS.length} unseated plugins on stud A. Beneath the exploded view, the same parts appear seated in three build steps—bricks ${oxford(ON_P1)} on the plate, bricks ${oxford(ON1.filter((n) => n !== BRIDGE))} on brick 1's cap, then brick ${BRIDGE} bridging to brick 4—followed by the finished model from the opposite corner and the server side on two ground levels: browser ground under the client plate and a server shelf standing ${SHELF_STANDS} under the dashed second plate so brick 4's cap meets brick 1's across the no-DOM line. A structure schedule lists each package's file count, line count, quantized shape, and coupling API.`;
+const ARIA = `An exploded isometric LEGO assembly. A flat baseplate labeled @uirouter/core carries a grid of studs; its back row is ringed in the accent color and labeled A, router.plugin—the plugin rail. ${Cap(WORD[BRICKS.length])} bricks hover above it unseated, each with a dashed accent drop line falling onto its stud. ${Cap(looks(1))}, laid long side to the rail over its far seats, drops onto the rail; ${looks(2)}, drops onto the rail's first stud, ringed in red—the single location seat per router, so this brick swaps out core's own location plugin. ${Cap(looks(8))}, drops onto stud C (transitionService) under brick 2's lettering, ${looks(9)}, onto stud E (globals), and ${looks(10)}, onto the far seat of stud C's front rail: all ${PLATE_SEATED.length} peer core alone, and their caps carry ringed studs ${oxford(REACHES.map(([, , s]) => s))}, peered by bricks ${oxford(REACHES.map(([a]) => a))} from brick 1's cap and labeled at both ends without a drop line. ${Cap(WORD[ON1.length])} bricks drop onto ringed studs on top of brick 1, stepped in height so no brick obscures another's drop: bricks ${oxford(ON_F)}—${F_LOOK}—take stud F (seekRouter); ${looks(BRIDGE)}, takes stud G (context-request) and bridges across to a smaller dashed baseplate on the right, dropping a second line onto ringed stud H on brick 4, ui-router-server (createServerRouter). A dashed tie between the two plates is crossed out in red because @uirouter/core is an optional peer for ui-router-server and its default matcher tier never loads a plate. Named studs along the front of the plate are labeled below it, and a stud schedule explains all ${SEAMS} seams. A parts callout at upper left lists all ${BRICKS.length} bricks, a dashed spare-parts box at lower left shows ${SPARE.length} ghost one-by-one bricks (visualizer, sticky-states, dsr, and rx) that also queue on stud A, and an instruments tray at lower right holds ${INSTRUMENTS.length} unseated plugins on stud A, and ${RUNTIME.name}, the free part, stands on a bare ground slab at upper right with no drop line, peering no plate. Beneath the exploded view, the same parts appear seated in three build steps—bricks ${oxford(ON_P1)} on the plate, bricks ${oxford(ON1.filter((n) => n !== BRIDGE))} on brick 1's cap, then brick ${BRIDGE} bridging to brick 4—followed by the finished model from the opposite corner and the server side on two ground levels: browser ground under the client plate and a server shelf standing ${SHELF_STANDS} under the dashed second plate so brick 4's cap meets brick 1's across the no-DOM line. A structure schedule lists each package's file count, line count, quantized shape, and coupling API.`;
 const svg = `<svg viewBox="0 0 1400 ${VH}" role="img" aria-label="${ARIA}">
 ${defs(P)}${huePatterns(P, BRICKS.map((b) => b.hue))}
 
@@ -718,15 +752,16 @@ ${spareBox}
 ${instrBox}
 
 ${assembly}
+${freePart}
 ${lettering}
 ${finishedBand}
 
 </svg>`;
 
 export const sheet2 = {
-  num: 2, id: 'companions', rev: 'M',
+  num: 2, id: 'companions', rev: 'N',
   title: 'THE BRICK ASSEMBLY',
-  sub: `ALTITUDE 2 — 1 baseplate, ${BRICKS.length} bricks, ${INSTRUMENTS.length} instruments, ${COMPILE_TIME.length} compile-time parts · ${TOT_F} authored files · exploded LEGO assembly naming each coupling to its API call · ${COUNTED}`,
+  sub: `ALTITUDE 2 — 1 baseplate, ${BRICKS.length} bricks, ${INSTRUMENTS.length} instruments, ${COMPILE_TIME.length} compile-time parts, ${FREE_PARTS.length} free part${FREE_PARTS.length === 1 ? '' : 's'} · ${TOT_F} authored files · exploded LEGO assembly naming each coupling to its API call · ${COUNTED}`,
   scale: `${WORD[BRICKS.length].toUpperCase()} PACKAGES`,
   form: 'BRICK ASSEMBLY',
   svg,
@@ -741,7 +776,7 @@ export const sheet2 = {
 <p><strong>ui-router-server stands on its own optional plate.</strong> ${npmLink('ui-router-server')} declares <code>@uirouter/core</code> as an <em>optional</em> peer (<code>peerDependenciesMeta</code>): its default <code>'matcher'</code> tier is dependency-free pattern matching, while its <code>'simulate'</code> tier lazy-imports headless <code>UIRouter</code> instances (<code>servicesPlugin</code> plus <code>serverLocationPlugin</code>, replaying mount matcher config) pooled per mount—created on demand or via <code>prewarm</code>, reset between requests, and discarded after failed transitions because core mutates registrations. Drawing it over a dashed second plate with a crossed-out tie to the client plate reflects that optional boundary. Seated, the server shelf—a DOM-free request runtime (Node ${SRV_NODE}; <a href="${HOME.connect}">Connect</a>, <a href="${HOME.vite}">Vite</a>, fetch, and <a href="${HOME.hono}">Hono</a> adapters)—stands ${SHELF_STANDS} relative to browser ground so brick 4's cap meets brick 1's for brick ${BRIDGE}. Brick 4 publishes stud H: <code>createServerRouter({ mounts }).resolve(path)</code>.</p>
 <p><strong>Brick ${BRIDGE} bridges the client and server assemblies.</strong> <code>lit-ui-router-ssr</code> peers <code>lit-ui-router</code> ${peerRange(row6.name, 'lit-ui-router')} and <code>ui-router-server</code> ${peerRange(row6.name, 'ui-router-server')}, making it the sole package with drop lines onto both assemblies (G on brick 1, H on brick 4). <code>prerender()</code> compiles the mount table with <code>createServerRouter()</code>, resolves each path into a verdict, and maps shell verdicts to pages, redirects to host rules, and <code>otherwise</code> to the 404 document without touching the second plate's studs directly. Its other two peers—<a href="${HOME.ssr}"><code>@lit-labs/ssr</code></a> ${peerRange(row6.name, '@lit-labs/ssr')} and <a href="${HOME.ssrClient}"><code>@lit-labs/ssr-client</code></a> ${peerRange(row6.name, '@lit-labs/ssr-client')}—belong to the render layer and take no router stud.</p>
 <p><strong>Brick size comes from quantized sloc and file counts.</strong> Plan area rounds up at 1 stud per 150 sloc to the next standard shape (1×1, 1×2, 2×2, 2×3, 2×4), and height rounds up at 1 course per 3 authored files. The quantization shows where the code weight sits: the ${BIG.length} core subsystems—renderer, server, and prerender bridge—are all 2×4s, while the ${TILES.length} integration adapters are ${tileShapes} tile${TILES.length > 1 ? 's' : ''} (${oxford(TILES.map((b) => fmt(b.sloc)))} sloc). Core itself (${CORE[2]} files, ${fmt(CORE[3])} sloc) stays unmassed as ground.</p>
-<p><strong>How all ${FAMILY.length} published packages map onto the sheet.</strong> All ${BRICKS.length} routing runtime companions appear as bricks. ${Cap(WORD[INSTRUMENTS.length])} runtime instruments observe without routing: ${npmLink(DEVTOOLS.name)} ${DEVTOOLS.version} (${DEVTOOLS.files} files, ${fmt(DEVTOOLS.sloc)} sloc) mounts a transition-recording panel, and ${npmLink(OTEL.name)} ${OTEL.version} (${OTEL.files} files, ${fmt(OTEL.sloc)} sloc) emits OpenTelemetry spans. Both register through <code>router.plugin()</code> on stud A, peer <code>@uirouter/core</code> alone, and sit unseated in the instruments tray molded by the same rule (${oxford(INSTR_MOULD.map((m) => mouldOf(m)))}). The remaining ${COMPILE_TIME.length} packages operate at compile time without router studs: ${npmLink(REGISTRY.name)} ${REGISTRY.version} (${REGISTRY.files} files, ${fmt(REGISTRY.sloc)} sloc) supplies TypeScript types through module augmentation of <code>Register</code> (peering <code>@uirouter/core</code> for declarations only), and ${npmLink(LINT.name)} ${LINT.version} (${LINT.files} files, ${fmt(LINT.sloc)} sloc) plugs into <a href="${HOME.eslint}">ESLint</a> and <a href="${HOME.oxlint}">oxlint</a>. All counts come from <code>www/atlas.lit-ui-router.dev/data/census-bricks.json</code> (${COUNTED}).</p>`,
+<p><strong>How all ${FAMILY.length} published packages map onto the sheet.</strong> All ${BRICKS.length} routing runtime companions appear as bricks. ${Cap(WORD[INSTRUMENTS.length])} runtime instruments observe without routing: ${npmLink(DEVTOOLS.name)} ${DEVTOOLS.version} (${DEVTOOLS.files} files, ${fmt(DEVTOOLS.sloc)} sloc) mounts a transition-recording panel, and ${npmLink(OTEL.name)} ${OTEL.version} (${OTEL.files} files, ${fmt(OTEL.sloc)} sloc) emits OpenTelemetry spans. Both register through <code>router.plugin()</code> on stud A, peer <code>@uirouter/core</code> alone, and sit unseated in the instruments tray molded by the same rule (${oxford(INSTR_MOULD.map((m) => mouldOf(m)))}). The remaining ${COMPILE_TIME.length} packages operate at compile time without router studs: ${npmLink(REGISTRY.name)} ${REGISTRY.version} (${REGISTRY.files} files, ${fmt(REGISTRY.sloc)} sloc) supplies TypeScript types through module augmentation of <code>Register</code> (peering <code>@uirouter/core</code> for declarations only), and ${npmLink(LINT.name)} ${LINT.version} (${LINT.files} files, ${fmt(LINT.sloc)} sloc) plugs into <a href="${HOME.eslint}">ESLint</a> and <a href="${HOME.oxlint}">oxlint</a>. ${npmLink(RUNTIME.name)} ${RUNTIME.version} (${RUNTIME.files} files, ${fmt(RUNTIME.sloc)} sloc) is the free part: it builds <code>@uirouter/core</code>'s object model with no dependencies and peers no plate, so it stands on bare ground beside the baseplate, molded by the same rule (${mouldOf(FREE)}). All counts come from <code>www/atlas.lit-ui-router.dev/data/census-bricks.json</code> (${COUNTED}).</p>`,
   key: [
     keyRow('<polygon points="4,12 16,5 30,12 30,16 16,9 4,16" class="sk fp"/><ellipse cx="10" cy="8" rx="4" ry="2.3" class="sk fp2"/><ellipse cx="24" cy="8" rx="4" ry="2.3" class="sk fp2"/>', 'published package—plan ∝ quantized sloc, courses ∝ files'),
     keyRow('<ellipse cx="24" cy="9" rx="6" ry="3.5" class="ska fp"/><ellipse cx="24" cy="9" rx="11" ry="6.5" class="ska fnone"/>', 'stud—published extension point on core or a brick'),
@@ -752,5 +787,6 @@ export const sheet2 = {
     keyRow('<line x1="2" y1="9" x2="44" y2="9" class="skf" stroke-dasharray="5 4"/><circle cx="23" cy="9" r="6" class="skr fp"/><line x1="19" y1="13" x2="27" y2="5" class="skr"/>', 'no coupling—server takes no stud on the client plate'),
     keyRow('<polygon points="8,12 16,7 26,12 26,15 16,10 8,15" class="sks fp" stroke-dasharray="3 2"/>', 'spare part—same stud A, outside this repo (sheet 4)'),
     keyRow('<polygon points="4,8 16,2 44,9 44,15 16,8 4,14" class="sk fp"/>', 'ground—browser DOM and server shelf across the no-DOM line'),
+    keyRow('<polygon points="4,14 18,8 44,14 44,17 18,11 4,17" class="sk fp"/><polygon points="14,12 22,8 32,12 32,4 22,0 14,4" class="sk fp"/>', 'free part—a brick on bare ground, peering no plate'),
   ].join('\n'),
 };

@@ -1,15 +1,15 @@
 {
   "ref": "origin/main",
-  "sha": "3bb1d4f2e",
-  "commitDate": "2026-12-06T07:52:58Z",
-  "generatedAtTime": "2026-12-06T19:43:23.698Z",
+  "sha": "5fea3244",
+  "commitDate": "2026-12-12T16:49:48-08:00",
+  "generatedAtTime": "2026-12-13T00:52:56.389Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-handoff.mjs",
-  "used": "git archive origin/main @ 3bb1d4f2e",
+  "used": "git archive origin/main @ 5fea3244",
   "wasAssociatedWith": [
     "git"
   ],
   "workflows": {
-    "files": 17,
+    "files": 18,
     "calling": 12,
     "callSites": 70,
     "targets": 41
@@ -22,11 +22,11 @@
     "dependsEdges": 17
   },
   "turbo": {
-    "files": 36,
+    "files": 37,
     "distinctNames": 103,
-    "definitions": 171,
+    "definitions": 176,
     "rootDefinitions": 57,
-    "memberDefinitions": 114,
+    "memberDefinitions": 119,
     "cacheFalse": 16,
     "rootCacheFalse": 8,
     "memberCacheFalse": 8
@@ -45,6 +45,7 @@
     {"file":"preview-deployments.yml","name":"preview-deployments","callSites":4},
     {"file":"publish-gh.yml","name":"publish-gh","callSites":4},
     {"file":"publish-npm.yml","name":"publish-npm","callSites":8},
+    {"file":"pullfrog-retry.yml","name":"pullfrog-retry","callSites":0},
     {"file":"pullfrog.yml","name":"pullfrog","callSites":1},
     {"file":"release-notes-resync.yml","name":"release-notes-resync","callSites":2},
     {"file":"release-signals.yml","name":"release-signals","callSites":11},
@@ -120,6 +121,7 @@
     {"file":"packages/ui-router-mobx/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"packages/ui-router-otel/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"packages/ui-router-registry/turbo.json","root":false,"definitions":1,"cacheFalse":0},
+    {"file":"packages/ui-router-runtime/turbo.json","root":false,"definitions":5,"cacheFalse":0},
     {"file":"packages/ui-router-server/turbo.json","root":false,"definitions":6,"cacheFalse":0},
     {"file":"packages/ui-router-signals/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"tools/bootstrap/turbo.json","root":false,"definitions":1,"cacheFalse":0},

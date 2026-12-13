@@ -152,8 +152,10 @@ const lanes = (items, span) => {
 
 // ---- geometry: the river's west mouth takes the cited items older than the window ----
 // the river runs to 1830, where five rows of the 6ae72d27 refresh's 46 yards reach 1,824
-const W = 1870, RXS = 140, RXE = 1830, CR = 7, BADGE_DX = 10, LP = 26, MOUTH_PITCH = 34;
+const W = 1870, RXS = 140, RXE = 1830, CR = 7, BADGE_DX = 10, LP = 26;
 const badgeW = (c) => tw(String(c.n), 'lbls');
+// a mouth column clears its widest crate and numeral by the lanes' 4 px
+const MOUTH_PITCH = Math.max(34, Math.ceil(CR + BADGE_DX + Math.max(0, ...OFF.map(badgeW)) + 2 + 4));
 // lanes are counted on a provisional axis; the mouth's width then sets the axis itself
 const laneCount = (rx0) => {
   const X = (t) => rx0 + ((t - T0) / (T1 - T0)) * (RXE - 20 - rx0);
@@ -170,7 +172,7 @@ OFF.forEach((c, i) => { c.x = RXS + 8 + CR + 2 + Math.floor(i / RLANES) * MOUTH_
 
 // THE NORTH BANK — one yard per work, slots sized to the widest line they letter;
 // rows are added, nearest the river first, until the bank holds every slot
-const MIN_W = 24, K_W = 10, YH = 30, LINE = 13, LABEL_H = 4 * LINE, ROW_H = LABEL_H + YH + 18, NB_TOP = 92;
+const MIN_W = 24, K_W = 10, YH = 30, LINE = 14, LABEL_H = 4 * LINE, ROW_H = LABEL_H + YH + 18, NB_TOP = 92;
 const footW = (stars) => (stars == null ? MIN_W : MIN_W + K_W * Math.log10(Math.max(1, stars)));
 const host = (y) => (y.host === 'github' ? y.id.split('/')[0] : y.id);
 const work = (y) => (y.host === 'github' ? y.id : y.name);
@@ -435,7 +437,7 @@ const topLine = TOP
   : 'no work takes a consignment';
 
 export const sheet14 = {
-  num: 14, id: 'upstream', rev: 'G',
+  num: 14, id: 'upstream', rev: 'H',
   title: 'THE UPSTREAM WORKS',
   sub: `ALTITUDE 14 — the city among the commons it builds on · ${consWord} to ${yardsWord} cited by the city's own record, ${fmt(SENT)} sent and ${fmt(WATCHED)} watched, ${fmt(TRACKED)} tracked, ${fmt(RETURNED)} returned home, ${fmt(OFF_RIVER)} off the river${GONE.length ? ` (${fmt(GONE.length)} missing)` : ''} · ${BASIS}`,
   scale: 'CITY × COMMONS',

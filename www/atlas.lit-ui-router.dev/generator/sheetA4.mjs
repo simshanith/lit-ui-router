@@ -168,7 +168,7 @@ const HEAD = 104;          // the header band's foot
 const SEAM_W = 60;         // screen px across the seam between the two deploys
 const SLOT_MIN = 140;      // a role's lettering slot, screen px, where its block is narrower
 const GAP_MIN = 8;         // screen px between two slots
-const ZOOM_MIN = 0.7;      // the smallest fraction of sheet 9's ruler this sheet draws at
+const ZOOM_MIN = 0.69;     // the smallest fraction of sheet 9's ruler this sheet draws at
 const RISE_MAX = 640;      // the tallest block's height on the sheet, screen px
 const ROLE_ROW = GROUPS.filter((g) => g.kind === 'role');
 const CITY_ROW = GROUPS.filter((g) => g.kind === 'city');
@@ -371,7 +371,7 @@ const HOME = {
 };
 
 export const sheetA4 = {
-  num: 'A4', id: 'self-shipped', rev: 'G',
+  num: 'A4', id: 'self-shipped', rev: 'H',
   head: 'APPENDIX A4 · META',
   appendix: true,
   title: 'THE ATLAS, SHIPPED',

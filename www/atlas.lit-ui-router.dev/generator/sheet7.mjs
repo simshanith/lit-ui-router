@@ -82,16 +82,16 @@ export const PLACED = [
   [2,  'ui-router-server',         'packages/ui-router-server',          'pkg',  'line',   312,   20, `the server adapter · annex ${ratio('packages/ui-router-server')}×`],
   // the bindings stand in one column under the flagship, each core in the column north of the server's annex
   [3,  'lit-ui-router-mobx',       'packages/lit-ui-router-mobx',        'pkg',  'line',   30,  152, `the mobx companion · annex ${ratio('packages/lit-ui-router-mobx')}×`],
-  [4,  'navigation-location-plugin','packages/navigation-location-plugin','pkg', 'line',   398,  222, `the location seat, core's pushStateLocation swapped out · annex ${ratio('packages/navigation-location-plugin')}×`],
+  [4,  'navigation-location-plugin','packages/navigation-location-plugin','pkg', 'line',   375,  250, `the location seat, core's pushStateLocation swapped out · annex ${ratio('packages/navigation-location-plugin')}×`],
   // --- apps/ — the proving ground ----------------------------------------------
-  [5,  'sample-app-shared',        'apps/sample-app-shared',             'app',  'line',   688,   10, 'routes and views shared by every sample app'],
-  [6,  'sample-app-lit-vanilla',   'apps/sample-app-lit-vanilla',        'app',  'line',   852,   10, 'the plain-lit demo'],
-  [7,  'sample-app-lit-mobx',      'apps/sample-app-lit-mobx',           'app',  'line',   852,   90, 'the mobx demo'],
-  [8,  'sample-app-routes',        'apps/sample-app-routes',             'app',  'line',   818,  150, 'the shared route table, server-side too'],
-  [9,  'sample-app-lit-e2e',       'apps/sample-app-lit-e2e',            'app',  'pr',     698,  150, 'playwright · drives the docs build'],
+  [5,  'sample-app-shared',        'apps/sample-app-shared',             'app',  'line',   715,   10, 'routes and views shared by every sample app'],
+  [6,  'sample-app-lit-vanilla',   'apps/sample-app-lit-vanilla',        'app',  'line',   879,   10, 'the plain-lit demo'],
+  [7,  'sample-app-lit-mobx',      'apps/sample-app-lit-mobx',           'app',  'line',   879,   90, 'the mobx demo'],
+  [8,  'sample-app-routes',        'apps/sample-app-routes',             'app',  'line',   845,  150, 'the shared route table, server-side too'],
+  [9,  'sample-app-lit-e2e',       'apps/sample-app-lit-e2e',            'app',  'pr',     725,  150, 'playwright · drives the docs build'],
   // --- www/ + examples/ — the shopfront ---------------------------------------
-  [10, 'docs',                     'www/lit-ui-router.dev',              'site', 'line',   682,  350, 'VitePress and its serving worker'],
-  [11, 'examples',                 'examples',                           'site', 'line',   682,  500, 'stackblitz-ready copies, own lockfiles'],
+  [10, 'docs',                     'www/lit-ui-router.dev',              'site', 'line',   719,  350, 'VitePress and its serving worker'],
+  [11, 'examples',                 'examples',                           'site', 'line',   719,  500, 'stackblitz-ready copies, own lockfiles'],
   // --- tools/ — the instrument yard --------------------------------------------
   // south-west off 20, 430, where the 150 px tower stands in front of dts-backtest,
   // eslint-ts-parser and lit-test-env on the 350 row; at y 452 it still hides none of them
@@ -125,7 +125,7 @@ export const PLACED = [
   [34, '@tools/eslint',            'tools/eslint',                       'tool', 'report', 514,  552, 'repo rule plugin, complexity ceiling, and Actions formatter composed by root eslint.config.ts'],
   [35, '@tools/repo-checks',       'tools/repo-checks',                  'tool', 'pr',     440,  434, 'graph edges, inputs, versions, coverage, patches, deps'],
   // --- the effect pair, born 2026-09-11/12 (#721, #833) ----------------------------
-  [36, 'sample-app-lit-effect',    'apps/sample-app-lit-effect',         'app',  'line',   778,  98, 'the effect demo — the fourth app shell the docs site serves'],
+  [36, 'sample-app-lit-effect',    'apps/sample-app-lit-effect',         'app',  'line',   805,  98, 'the effect demo — the fourth app shell the docs site serves'],
   [37, 'lit-ui-router-effect',     'packages/lit-ui-router-effect',      'pkg',  'line',    30,  200, `the effect bindings · annex ${ratio('packages/lit-ui-router-effect')}×`],
   // --- the prerender package, born 2026-09-14 (#806) -------------------------------
   [38, 'lit-ui-router-ssr',        'packages/lit-ui-router-ssr',         'pkg',  'line',   0,  -144, `the prerender bridge · verdicts in, @lit-labs/ssr pages out · annex ${ratio('packages/lit-ui-router-ssr')}×`],
@@ -136,23 +136,23 @@ export const PLACED = [
   // --- the signals trio and the shared snapshot, born 2026-10-12/13 (#1185) ---------
   [41, 'lit-ui-router-signals',    'packages/lit-ui-router-signals',     'pkg',  'line',   310,  197, `the signals bindings · annex ${ratio('packages/lit-ui-router-signals')}×`],
   // the cores and the private shared packages: one column east of the server's annex, clear of road A at y 45 and road F at y 115
-  [42, 'ui-router-signals',        'packages/ui-router-signals',         'pkg',  'line',   571,   -199, `the framework-agnostic signal mirror · annex ${ratio('packages/ui-router-signals')}×`],
-  [43, 'ui-router-effect',         'packages/ui-router-effect',          'pkg',  'line',   571,   -100, `the framework-agnostic SubscriptionRef · annex ${ratio('packages/ui-router-effect')}×`],
-  [44, '@repo/route-snapshot',     'packages/shared/route-snapshot',     'pkg',  'line',   571,  -71, `private · inlined into each consumer's dist by oxc-emit · annex ${ratio('packages/shared/route-snapshot')}×`],
-  [45, 'sample-app-lit-signals',   'apps/sample-app-lit-signals',        'app',  'line',   708,  98, 'the signals demo — no test script, the fifth app shell the docs site serves'],
+  [42, 'ui-router-signals',        'packages/ui-router-signals',         'pkg',  'line',   571,   -219, `the framework-agnostic signal mirror · annex ${ratio('packages/ui-router-signals')}×`],
+  [43, 'ui-router-effect',         'packages/ui-router-effect',          'pkg',  'line',   571,   -120, `the framework-agnostic SubscriptionRef · annex ${ratio('packages/ui-router-effect')}×`],
+  [44, '@repo/route-snapshot',     'packages/shared/route-snapshot',     'pkg',  'line',   571,  -91, `private · inlined into each consumer's dist by oxc-emit · annex ${ratio('packages/shared/route-snapshot')}×`],
+  [45, 'sample-app-lit-signals',   'apps/sample-app-lit-signals',        'app',  'line',   735,  98, 'the signals demo — no test script, the fifth app shell the docs site serves'],
   [46, '@tools/a11y',              'tools/a11y',                         'tool', 'report', 540,  508, 'axe over the docs pages and app mounts — acceptance, gates nothing'],
-  [47, 'ui-router-mobx',           'packages/ui-router-mobx',            'pkg',  'line',   571,   -139, `the framework-agnostic MobX store · annex ${ratio('packages/ui-router-mobx')}×`],
+  [47, 'ui-router-mobx',           'packages/ui-router-mobx',            'pkg',  'line',   571,   -159, `the framework-agnostic MobX store · annex ${ratio('packages/ui-router-mobx')}×`],
   // --- born 2026-10-15/16 (#1388, #1409) --------------------------------------------
   // the yard's south row, east of @tools/shared's annex and south of bundle-probe
   [48, '@tools/ci-logs',           'tools/ci-logs',                      'tool', 'report', 295, 636, 'a CI run\'s task logs fetched into one file — run by hand, gates nothing'],
-  [49, '@repo/dev-gate',           'packages/shared/dev-gate',           'pkg',  'line',   571,   -166, `private · both halves of each package's #dev-gate import, inlined by oxc-emit · annex ${ratio('packages/shared/dev-gate')}×`],
-  [50, 'ui-router-registry',       'packages/ui-router-registry',        'pkg',  'line',   507,  200, `typed state names and params · types only · annex ${ratio('packages/ui-router-registry')}×`],
+  [49, '@repo/dev-gate',           'packages/shared/dev-gate',           'pkg',  'line',   571,   -186, `private · both halves of each package's #dev-gate import, inlined by oxc-emit · annex ${ratio('packages/shared/dev-gate')}×`],
+  [50, 'ui-router-registry',       'packages/ui-router-registry',        'pkg',  'line',   507,  245, `typed state names and params · types only · annex ${ratio('packages/ui-router-registry')}×`],
   // the yard's south-east lot, east of ci-logs' annex and south of bundle-probe's
   [51, '@tools/release-ledger',    'tools/release-ledger',               'tool', 'report', 392, 594, 'the ledger\'s model — one fold over npm and GitHub'],
-  [52, 'release-diffs',            'www/release-diffs.lit-ui-router.dev', 'site', 'line',  870,  510, 'npm diff between two published versions, cached in R2 after first build'],
-  [53, 'release-ledger',           'www/release-ledger.lit-ui-router.dev', 'site', 'line', 804,  257, 'OIDC claims in, a D1 ledger of every release out'],
+  [52, 'release-diffs',            'www/release-diffs.lit-ui-router.dev', 'site', 'line',  907,  510, 'npm diff between two published versions, cached in R2 after first build'],
+  [53, 'release-ledger',           'www/release-ledger.lit-ui-router.dev', 'site', 'line', 841,  257, 'OIDC claims in, a D1 ledger of every release out'],
   // --- born 2026-11-01/09 (#1793, #1840, #1956, #1769, #1663) ---------------------------
-  [54, '@repo/transition-status',  'packages/shared/transition-status',  'pkg',  'line',   571, -45, `private · the newest transition's status, inlined into each agnostic core by oxc-emit · annex ${ratio('packages/shared/transition-status')}×`],
+  [54, '@repo/transition-status',  'packages/shared/transition-status',  'pkg',  'line',   571, -65, `private · the newest transition's status, inlined into each agnostic core by oxc-emit · annex ${ratio('packages/shared/transition-status')}×`],
   // the yard's middle, on the lot build_and_test held before the summary left it
   [55, '@tools/turbo-summary',     'tools/turbo-summary',                'tool', 'report', 236, 406, 'every CI turbo run reported to the step summary — reports, gates nothing'],
   // under the eslint plugin, west of the registry
@@ -165,13 +165,17 @@ export const PLACED = [
   [60, '@tools/cli',               'tools/cli',                          'tool', 'report', 585,  556, 'the JSON output flags the tools\' command-line scripts share'],
   // --- born 2026-11-13 (#2069, #2104, #2128) -----------------------------------------
   // north of the flagship's and the server's annexes, the bridge's row beyond it
-  [61, 'ui-router-devtools',       'packages/ui-router-devtools',        'pkg',  'line',   253, -210, `the transition recorder and the Lit panel the sample apps load · annex ${ratio('packages/ui-router-devtools')}×`],
+  [61, 'ui-router-devtools',       'packages/ui-router-devtools',        'pkg',  'line',   253, -199, `the transition recorder and the Lit panel the sample apps load · annex ${ratio('packages/ui-router-devtools')}×`],
   [62, 'ui-router-otel',           'packages/ui-router-otel',            'pkg',  'line',   0, -246, `one OpenTelemetry span per transition · annex ${ratio('packages/ui-router-otel')}×`],
   [63, '@repo/router-events',      'packages/shared/router-events',      'pkg',  'line',   134, -239, `private · the event adapter devtools and otel share, inlined by oxc-emit · annex ${ratio('packages/shared/router-events')}×`],
   // the yard's south edge, south of ci-logs' annex and west of the release ledger's
   [64, '@tools/changelog',         'tools/changelog',                    'tool', 'report', 380,  640, 'the published packages\' CHANGELOG.md files, read and written for the release tool'],
   // --- born 2026-11-16 (#2167): the shopfront's south-east lot, under the release diffs ---
-  [65, 'v1.versions',              'www/v1.versions.lit-ui-router.dev',  'site', 'line',   870,  566, 'the frozen 1.x docs, served at /v1/'],
+  [65, 'v1.versions',              'www/v1.versions.lit-ui-router.dev',  'site', 'line',   907,  566, 'the frozen 1.x docs, served at /v1/'],
+  // --- born 2026-12-10 (#2688, #2689, #2690): the runtime north of the devtools, the shared url code atop the cores' column, the oracle at the yard's south-east corner; the city stays inside city.glb's int16 reach ---
+  [66, 'ui-router-runtime',        'packages/ui-router-runtime',         'pkg',  'line',      280, -321, `the dependency-free router runtime, @uirouter/core's object model · annex ${ratio('packages/ui-router-runtime')}×`],
+  [67, '@repo/router-url',         'packages/shared/router-url',         'pkg',  'line',   571, -300, `private · the url matcher and helpers the server and the runtime share, inlined by oxc-emit · annex ${ratio('packages/shared/router-url')}×`],
+  [68, '@tools/router-oracle',     'tools/router-oracle',                'tool', 'pr',     605,  620, 'the differential harness: @uirouter/core as the oracle the runtime suites compare against'],
 ];
 
 // [n, name, district, tier, x, y, srcFiles, srcSloc, specFiles, specSloc, note]
@@ -210,7 +214,7 @@ const SMALL_ANNEX = SMALL_ANNEX_ALL.filter((p) => PUB.includes(p));
 const SMALL_PRIVATE = SMALL_ANNEX_ALL.filter((p) => !PUB.includes(p));
 if (SMALL_ANNEX.some((p) => !TYPES_ONLY.includes(p[2]) && !THIN_ANNEX.includes(p[2])) || THIN_ANNEX.some((d) => !SMALL_ANNEX.some((p) => p[2] === d))) throw new Error(`sheet 7: ${SMALL_ANNEX.map((p) => p[1]).join(', ')} carries an annex no bigger than itself, and only a types-only package may`);
 const BIG_ANNEX = PLACED.filter((p) => p[3] === 'pkg').length - SMALL_ANNEX_ALL.length;
-if (M.filter((r) => r[3] === 'pr').length !== 7) throw new Error('sheet 7: the notes count seven members that can stop a pull request, and the tiers say otherwise');
+if (M.filter((r) => r[3] === 'pr').length !== 8) throw new Error('sheet 7: the notes count eight members that can stop a pull request, and the tiers say otherwise');
 // the broadest-block claims, ranked from the plate: examples first, then whoever follows
 const SRC_RANK = M.slice().sort((a, b) => b[7] - a[7]);
 const ORDW = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
@@ -225,8 +229,11 @@ const OVER_SAS_ANNEX = M.filter((r) => r[9] > M.find((q) => q[0] === 5)[7]).leng
 // the smallest structure that can stop a pull request — the node-side DOM harness
 const HARNESS = M.find((r) => r[1] === '@tools/happy-dom');
 if (!HARNESS) throw new Error('sheet 7: the harness member is missing from PLACED');
-// the release callout calls its block the tallest on the sheet, annexes included
-if (M.some((r) => r[0] !== 12 && Math.max(H(r[6]), r[8] ? H(r[8]) : 0) >= H(M.find((q) => q[0] === 12)[6]))) throw new Error('sheet 7: the release callout calls @tools/release the tallest block, and the plate says otherwise');
+// the release callout calls its block the tallest: no source block reaches it and no annex passes it
+const REL_H = H(M.find((q) => q[0] === 12)[6]);
+if (M.some((r) => r[0] !== 12 && (H(r[6]) >= REL_H || (r[8] ? H(r[8]) : 0) > REL_H))) throw new Error('sheet 7: the release callout calls @tools/release the tallest block, and the plate says otherwise');
+// an annex level with it narrows the claim to source blocks
+const REL_TALLEST = M.some((r) => r[8] && H(r[8]) === REL_H) ? 'the tallest source block on the sheet,' : 'the tallest block on the sheet,';
 // the cover index's fit verdict, told from the plate's own tallies
 export const SHEET7_VERDICT = `the census with districts and roads: tests as annexes, every edge cited—the ${HARNESS[7]}-line harness stops every PR across ${M.length} members on the scc ruler`;
 
@@ -418,8 +425,8 @@ ${masses}
 </svg>`;
 }
 
-// the packages lettering stands off the devtools roof's east corner
-const PKG_NE = pt(g(61).x + g(61).s, g(61).y, g(61).h);
+// the packages lettering stands off the runtime annex roof's east corner, the district's north-east roof
+const PKG_NE = pt(g(66).ax + g(66).sa, g(66).ay, g(66).ha);
 // the shopfront lettering stands off the district's north-east corner and names its workers
 const SITE_NE = pt(DISTRICT_BOUNDS.site[2], DISTRICT_BOUNDS.site[1]);
 const RELEASE_WORKERS = PLACED.filter((p) => p[3] === 'site' && p[2].startsWith('www/release-'));
@@ -468,27 +475,28 @@ ${[['A', ...pt(LANE_F - 1, 45), -4, -8], ['B', ...pt(196, 275), -12, 3], ['C', .
   .map(([k, x, y, dx, dy]) => txt((x + dx).toFixed(0), (y + dy).toFixed(0), k, 'lbl')).join('\n')}
 
 <!-- district lettering, off the geometry, leaders where the gap is wide -->
-<!-- north-east of the devtools roof's east corner -->
-${txt(PKG_NE[0] + 26, PKG_NE[1] - 44, 'packages/ — THE PRODUCT', 'lblb')}
-${txt(PKG_NE[0] + 26, PKG_NE[1] - 31, `${DP.n} members, ${PUBLISHED_PKGS} published · ${DP.f} files · ${fmt(DP.sl)} sloc`, 'lblf')}
-${txt(PKG_NE[0] + 26, PKG_NE[1] - 17, BIG_ANNEX === DP.n ? 'every one carries a bigger annex than itself' : `${BIG_ANNEX} of ${DP.n} carry a bigger annex than themselves`, 'lblf')}
-${lead(PKG_NE[0] + 20, PKG_NE[1] - 34, g(61).x + 0.8 * g(61).s, g(61).y + 0.25 * g(61).s, g(61).h)}
+<!-- north-east of the runtime annex roof's east corner -->
+${txt(1540, PKG_NE[1] - 84, 'packages/ — THE PRODUCT', 'lblb', 'end')}
+${txt(1540, PKG_NE[1] - 71, `${DP.n} members, ${PUBLISHED_PKGS} published · ${DP.f} files · ${fmt(DP.sl)} sloc`, 'lblf', 'end')}
+${txt(1540, PKG_NE[1] - 57, BIG_ANNEX === DP.n ? 'every one carries a bigger annex than itself' : `${BIG_ANNEX} of ${DP.n} carry a bigger annex than themselves`, 'lblf', 'end')}
+${lead(1540, PKG_NE[1] - 50, g(66).ax + 0.8 * g(66).sa, g(66).ay + 0.25 * g(66).sa, g(66).ha)}
 
 ${txt(1540, 351 + DY, `sample-app-shared — ${g(5).sf}f · ${fmt(g(5).sl)} sloc`, 'lblb', 'end')}
 ${txt(1540, 364 + DY, 'the proving ground’s broadest block —', 'lblf', 'end')}
-${txt(1540, 378 + DY, `outbuilt by ${wordn(OVER_SAS_SRC.length)} source blocks and ${wordn(OVER_SAS_ANNEX)} spec annexes`, 'lblf', 'end')}
+${txt(1540, 378 + DY, `outbuilt by ${wordn(OVER_SAS_SRC.length)} source blocks`, 'lblf', 'end')}
+${txt(1540, 391 + DY, `and ${wordn(OVER_SAS_ANNEX)} spec annexes`, 'lblf', 'end')}
 ${lead(1300, 368 + DY, g(5).x + g(5).s, g(5).y + 0.32 * g(5).s, 0.8 * g(5).h)}
 
-${txt(1540, 404 + DY, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
-${txt(1540, 417 + DY, `${DA.n} members · ${DA.f} files · ${fmt(DA.sl)} sloc`, 'lblf', 'end')}
-${txt(1540, 431 + DY, 'the proving ground gates nothing but e2e', 'lblf', 'end')}
-${lead(1296, 438 + DY, DISTRICT_BOUNDS.app[2], DISTRICT_BOUNDS.app[1])}
+${txt(1540, 416 + DY, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
+${txt(1540, 429 + DY, `${DA.n} members · ${DA.f} files · ${fmt(DA.sl)} sloc`, 'lblf', 'end')}
+${txt(1540, 443 + DY, 'the proving ground gates nothing but e2e', 'lblf', 'end')}
+${lead(1296, 450 + DY, DISTRICT_BOUNDS.app[2], DISTRICT_BOUNDS.app[1])}
 
-${txt(SITE_NE[0] + 24, SITE_NE[1] + 14, 'www/ + examples/ — THE SHOPFRONT', 'lblb')}
-${txt(SITE_NE[0] + 24, SITE_NE[1] + 27, `${DS.n} members · ${DS.f} files · ${fmt(DS.sl)} sloc`, 'lblf')}
-${txt(SITE_NE[0] + 24, SITE_NE[1] + 41, SHOPFRONT[0], 'lblf')}
-${txt(SITE_NE[0] + 24, SITE_NE[1] + 53, SHOPFRONT[1], 'lblf')}
-${lead(SITE_NE[0] + 18, SITE_NE[1] + 10, DISTRICT_BOUNDS.site[2], DISTRICT_BOUNDS.site[1])}
+${txt(1540, SITE_NE[1] + 84, 'www/ + examples/ — THE SHOPFRONT', 'lblb', 'end')}
+${txt(1540, SITE_NE[1] + 97, `${DS.n} members · ${DS.f} files · ${fmt(DS.sl)} sloc`, 'lblf', 'end')}
+${txt(1540, SITE_NE[1] + 111, SHOPFRONT[0], 'lblf', 'end')}
+${txt(1540, SITE_NE[1] + 123, SHOPFRONT[1], 'lblf', 'end')}
+${lead(1540, SITE_NE[1] + 72, DISTRICT_BOUNDS.site[2], DISTRICT_BOUNDS.site[1])}
 
 ${txt(60 + DX, 576 + DY, 'tools/ — THE INSTRUMENT YARD', 'lblb')}
 ${txt(60 + DX, 589 + DY, `${DT.n} members · ${DT.f} files · ${fmt(DT.sl)} sloc`, 'lblf')}
@@ -503,13 +511,13 @@ ${txt(60 + DX, 126, 'the biggest thing this district ever built is a test', 'lbl
 ${lead(346 + DX, 92, g(1).x + 0.24 * g(1).s, g(1).y + g(1).s, 0.41 * g(1).h)}
 
 ${txt(20 + DX, 502 + DY, `@tools/release — ${g(12).sf}f · ${fmt(g(12).sl)} sloc`, 'lblr')}
-${txt(20 + DX, 515 + DY, 'the tallest block on the sheet,', 'lblf')}
+${txt(20 + DX, 515 + DY, REL_TALLEST, 'lblf')}
 ${txt(20 + DX, 529 + DY, 'and the only publish halt', 'lblf')}
 ${lead(178 + DX, 497 + DY, g(12).x + g(12).s, g(12).y + g(12).s / 2, (g(12).ha + g(12).h) / 2)}
 </svg>`;
 
 export const sheet7 = {
-  num: 7, id: 'census', rev: 'P',
+  num: 7, id: 'census', rev: 'Q',
   title: 'THE MEASURED CITY',
   sub: `ALTITUDE 3½ — the same city as sheet 3, surveyed by mass · ${M.length} members in 4 districts, footprint ∝ √sloc, height ∝ authored files, spec mass drawn as an annex, gate severity in color · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',
@@ -521,7 +529,7 @@ export const sheet7 = {
 <p><strong>Method.</strong> Every count is imported at build time from <a href="${HOME.plate}"><code>www/atlas.lit-ui-router.dev/data/census-city.json</code></a>, written by <a href="${HOME.probe}"><code>census-city.mjs</code></a> at a named ref (${BASIS}); an unplaced or missing member stops the build. Authored source counts <code>.ts</code>, <code>.tsx</code>, <code>.js</code>, <code>.jsx</code>, and <code>.mjs</code> under each member's source directory, excluding <code>*.d.ts</code>, <code>*.test-d.ts</code>, fixtures, <code>dist/</code>, and <code>node_modules/</code>. <em>sloc</em> is <a href="${HOME.scc}"><code>scc</code></a>'s string-aware <code>Code</code> count, so template-literal interiors count as code rather than single lines. Unlike sheet 3, which omits tests, this census groups files matching <code>*.{spec,test,cy}.*</code> or living under <code>specs/</code>, <code>test/</code>, <code>tests/</code>, <code>__tests__/</code>, or <code>cypress/</code> into a second series drawn beside each member as its annex. Across ${M.length} members, the census totals ${TOT_SF} authored files and ${fmt(TOT_SL)} sloc of source plus ${TOT_PF} spec files and ${fmt(TOT_PL)} sloc of annex. The packages district's ${DP.n} buildings reconcile exactly with sheet 3's source slab (${DP.f} files, ${fmt(DP.sl)} lines) because both query one snapshot.</p>
 <p><strong>Test mass concentrates in published packages.</strong> Every published building${SMALL_ANNEX.length ? ` except ${SMALL_ANNEX.map((p) => `<code>${p[1]}</code>`).join(' and ')}` : ''} carries an annex larger than itself: ${dirLink('packages/lit-ui-router', '<code>lit-ui-router</code>')} (${fmt(g(1).sl)} vs ${fmt(g(1).pl)}, ${ratio('packages/lit-ui-router')}×), ${dirLink('packages/ui-router-server', '<code>ui-router-server</code>')} (${fmt(g(2).sl)} vs ${fmt(g(2).pl)}, ${ratio('packages/ui-router-server')}×), ${dirLink('packages/lit-ui-router-mobx', '<code>lit-ui-router-mobx</code>')} (${fmt(g(3).sl)} vs ${fmt(g(3).pl)}, ${ratio('packages/lit-ui-router-mobx')}×), ${dirLink('packages/eslint-plugin-lit-ui-router', '<code>eslint-plugin-lit-ui-router</code>')} (${fmt(g(31).sl)} vs ${fmt(g(31).pl)}, ${ratio('packages/eslint-plugin-lit-ui-router')}×), ${dirLink('packages/lit-ui-router-effect', '<code>lit-ui-router-effect</code>')} (${fmt(g(37).sl)} vs ${fmt(g(37).pl)}, ${ratio('packages/lit-ui-router-effect')}×), ${dirLink('packages/lit-ui-router-ssr', '<code>lit-ui-router-ssr</code>')} (${fmt(g(38).sl)} vs ${fmt(g(38).pl)}, ${ratio('packages/lit-ui-router-ssr')}×), ${dirLink('packages/navigation-location-plugin', '<code>navigation-location-plugin</code>')} (${fmt(g(4).sl)} lines in ${g(4).sf} file${g(4).sf === 1 ? '' : 's'} under ${g(4).pf} spec files, ${ratio('packages/navigation-location-plugin')}×), and ${[41, 42, 43, 47, 62].map((n) => `${dirLink(PLACED.find((p) => p[0] === n)[2], `<code>${g(n).name}</code>`)} (${fmt(g(n).sl)} vs ${fmt(g(n).pl)}, ${ratio(PLACED.find((p) => p[0] === n)[2])}×)`).join(', ')}. ${SMALL_ANNEX.map((p) => (TYPES_ONLY.includes(p[2]) ? `${dirLink(p[2], `<code>${p[1]}</code>`)} ships types only: ${fmt(row(p[2]).srcSloc)} lines against a ${fmt(row(p[2]).specSloc)}-line fixture (${ratio(p[2])}×), because the census excludes its <code>*.test-d.ts</code> assertions` : `${dirLink(p[2], `<code>${p[1]}</code>`)} is the one runtime package whose annex is smaller than its source: ${fmt(row(p[2]).srcSloc)} authored lines against ${fmt(row(p[2]).specSloc)} of spec (${ratio(p[2])}×)`)).join('. ')}${SMALL_ANNEX.length ? '. ' : ''}${SMALL_PRIVATE.length ? `Among private packages, ${SMALL_PRIVATE.map((p) => `${dirLink(p[2], `<code>${p[1]}</code>`)} carries a smaller annex: ${fmt(row(p[2]).srcSloc)} lines against ${fmt(row(p[2]).specSloc)} of spec (${ratio(p[2])}×)`).join('; ')}. ` : ''}Test mass concentrates in <code>packages/*</code> at ratios no other district matches.</p>
 <p><strong>Every road traces a real dependency or task edge.</strong> Solid roads mark build dependencies backed by <a href="${HOME.turbo}">turbo</a>'s <code>^build</code>: <code>packages/*</code> into the sample apps, the apps into ${dirLink('www/lit-ui-router.dev', '<code>docs</code>')}, and ${dirLink('tools/oxc-emit', '<code>@tools/oxc-emit</code>')} into all ${PUBLISHED_PKGS} published packages${OXC_ALSO}. Dashed soft roads mark test edges: ${dirLink('tools/dts-backtest', '<code>@tools/dts-backtest</code>')} checks the runtime packages' emitted <code>.d.ts</code> against the TS 5.0 floor; ${dirLink('tools/lit-test-env', '<code>@tools/lit-test-env</code>')} and ${dirLink('tools/happy-dom', '<code>@tools/happy-dom</code>')} feed <code>lit-ui-router</code>'s annex as its test harness; and ${dirLink('apps/sample-app-lit-e2e', '<code>sample-app-lit-e2e</code>')} depends on <code>docs</code> with <code>@www/lit-ui-router.dev#wrangler:dev</code> so <a href="${HOME.playwright}">Playwright</a> drives the built worker rather than a vite dev server. The accent road leaves both the source block and its spec annex because <code>typecheck</code> includes <code>src/**</code> (only <code>typecheck:src</code> excludes specs), while <code>^build:types</code> carries declarations to downstream districts. One faint road represents ${SHARED_IMP.length} dependents of ${dirLink('tools/shared', '<code>@tools/shared</code>')} (${SHARED_TOOLS} of them instruments), whose <a href="${HOME.globs}"><code>src/globs.ts</code></a> (<a href="${HOME.pr655}">#655</a>) holds the custom-element glob shared by three lanes; drawing all ${SHARED_IMP.length} would obscure the yard.</p>
-<p><strong>Gate severity rarely tracks size.</strong> Sheet 3's gate tiers apply here to whole members. ${dirLink('tools/release', '<code>@tools/release</code>')} is solid red because it hosts <code>published-diff</code>, the sole publish halt. Red hatch marks the 7 members that stop pull requests: Playwright <code>e2e</code>, <code>dts-backtest</code>, ${dirLink('tools/compat-guards', '<code>compat-guards</code>')}, <code>lit-test-env</code>, <code>happy-dom</code>, ${dirLink('tools/lint-elements', '<code>lint-elements</code>')} (running at <code>--max-warnings 0</code>), and ${dirLink('tools/repo-checks', '<code>repo-checks</code>')} (6 checks—graph edges, task inputs, single version, patches, knip, and dedupe—on the lint lane). Accent hatch marks ${dirLink('tools/workers-builds', '<code>@tools/workers-builds</code>')}, which gates only the docs deploy. Mass and severity align on <code>release</code> and diverge everywhere else: the ${g(26).sl}-line <code>@tools/happy-dom</code> harness sits on the minimum footprint yet can stop every pull request.</p>
+<p><strong>Gate severity rarely tracks size.</strong> Sheet 3's gate tiers apply here to whole members. ${dirLink('tools/release', '<code>@tools/release</code>')} is solid red because it hosts <code>published-diff</code>, the sole publish halt. Red hatch marks the 8 members that stop pull requests: Playwright <code>e2e</code>, <code>dts-backtest</code>, ${dirLink('tools/compat-guards', '<code>compat-guards</code>')}, <code>lit-test-env</code>, <code>happy-dom</code>, ${dirLink('tools/router-oracle', '<code>router-oracle</code>')}, ${dirLink('tools/lint-elements', '<code>lint-elements</code>')} (running at <code>--max-warnings 0</code>), and ${dirLink('tools/repo-checks', '<code>repo-checks</code>')} (6 checks—graph edges, task inputs, single version, patches, knip, and dedupe—on the lint lane). Accent hatch marks ${dirLink('tools/workers-builds', '<code>@tools/workers-builds</code>')}, which gates only the docs deploy. Mass and severity align on <code>release</code> and diverge everywhere else: the ${g(26).sl}-line <code>@tools/happy-dom</code> harness sits on the minimum footprint yet can stop every pull request.</p>
 <p><strong>The largest blocks sit outside the product.</strong> The product spans ${DP.n} buildings (${fmt(DP.sl)} lines) against ${fmt(DT.sl)} in the instrument yard and ${fmt(DA.sl)} in the proving ground. The broadest source block is ${dirLink(TOP_DIR, `<code>${TOP[1]}</code>`)} at ${fmt(TOP[7])} lines${TOP[0] === 11 ? ' of StackBlitz copies' : ''}, ${SRC_RANK[1][0] === 5 ? `followed by ${dirLink('apps/sample-app-shared', '<code>sample-app-shared</code>')} (unshipped and ungated) at ${fmt(g(5).sl)}` : `followed by <code>${SRC_RANK[1][1]}</code>${SRC_RANK[1][0] === 11 ? '\'s StackBlitz copies' : ''} at ${fmt(SRC_RANK[1][7])}, with ${dirLink('apps/sample-app-shared', '<code>sample-app-shared</code>')} (unshipped and ungated) ${SAS_RANK} at ${fmt(g(5).sl)}`}; ${OVER_TOP.length === 1 ? `only <code>${OVER_TOP[0]}</code>'s spec annex has a wider footprint than <code>${TOP[1]}</code>` : `${OVER_TOP.length} spec annexes have wider footprints than <code>${TOP[1]}</code>`}. ${dirLink('tools/wintercg-globals', '<code>@tools/wintercg-globals</code>')} lies flat on the floor with zero mass: it holds ambient types only, and the census keeps empty members visible.</p>`,
   key: [
     keyRow('<rect x="6" y="3" width="36" height="12" class="sk fp"/>', 'a member, massed — footprint ∝ √sloc, height ∝ files'),

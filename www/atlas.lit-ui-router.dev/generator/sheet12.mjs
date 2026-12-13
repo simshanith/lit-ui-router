@@ -43,7 +43,7 @@ const phantomPct = (p) => Math.round(((p.nodes - p.real) / p.nodes) * 100);
 // column order = pipeline stage, not fan; every fanned name in the plate must be placed here
 const COLS = [
   'transit', 'build:types', 'types:worker', 'build:js', 'build', 'docs:api',
-  'typecheck', 'typecheck:tsc', 'typecheck:src', 'typecheck:worker', 'typecheck:lit2', 'typecheck:mobx6', 'typecheck:effect3', 'typecheck:vite7',
+  'typecheck', 'typecheck:tsc', 'typecheck:src', 'typecheck:tests', 'typecheck:worker', 'typecheck:lit2', 'typecheck:mobx6', 'typecheck:effect3', 'typecheck:vite7',
   'lint', 'lint:oxlint', 'format:check', 'format:check:oxfmt',
   'test', 'test:coverage', 'test:lit2-compat', 'test:mobx6-compat', 'test:effect3-compat', 'test:vite7-compat', 'check:bundle', 'check:dev-split',
   'ci:pull_request', 'ci',
@@ -64,7 +64,7 @@ if ([...ALLP].sort().join() !== ['transit', ...UMBRELLAS, 'ci:pull_request', 'ci
 const UPPER = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN'];
 const LOWER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen'];
 const PRODUCERS = LOWER[Object.values(CELLS).filter((c) => c['docs:api'] === 'r').length] ?? (() => { throw new Error('sheet 12: no word for the docs:api producer count — extend LOWER'); })();
-const STAGES = [[0, 0, 'GATHER'], [1, 5, 'EMIT'], [6, 17, 'CHECK'], [18, 25, 'PROVE'], [26, 27, 'ROLL-UP']];
+const STAGES = [[0, 0, 'GATHER'], [1, 5, 'EMIT'], [6, 18, 'CHECK'], [19, 26, 'PROVE'], [27, 28, 'ROLL-UP']];
 // each stage opens where the last closes, and the five cover every column
 if (STAGES.some(([a, b], i) => b < a || a !== (i ? STAGES[i - 1][1] + 1 : 0)) || STAGES.at(-1)[1] !== COLS.length - 1 || COLS[STAGES[1][0]] !== 'build:types' || COLS[STAGES[2][0]] !== 'typecheck' || COLS[STAGES[3][0]] !== 'test' || COLS[STAGES[4][0]] !== 'ci:pull_request')
   throw new Error(`sheet 12: STAGES [${STAGES.map(([a, b, l]) => `${l} ${a}–${b}`)}] do not tile the ${COLS.length} columns at build:types, typecheck, test and ci:pull_request`);
@@ -182,7 +182,7 @@ const LEDGER = [
 // ---------------------------------------------------------------------------
 const LX = 252;              // right edge of the row-label gutter
 // the pitch keeps the overlay frame west of the RX annotation column; the guard under ox() holds it
-const CX0 = 268, CP = 16;    // first column centre, column pitch
+const CX0 = 268, CP = 15;    // first column centre, column pitch
 const RP = 16;               // row pitch
 const CW = 14, CH = 10;      // card-hole size
 const RX = 810;              // right annotation column
@@ -397,7 +397,7 @@ const HOME = {
 };
 
 export const sheet12 = {
-  num: 12, id: 'graph', rev: 'I',
+  num: 12, id: 'graph', rev: 'J',
   title: 'THE REGISTER PLATE',
   sub: `ALTITUDE 3¼ — the monorepo as its CI reads it · every task node punched · ${BASIS}`,
   scale: 'PR CI GRAPH',

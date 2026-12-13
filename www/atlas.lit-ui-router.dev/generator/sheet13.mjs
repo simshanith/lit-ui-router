@@ -70,14 +70,14 @@ const PLACED = [
   [1, 'lit-ui-router', 'packages/lit-ui-router', 'pkg', 0, 20],
   [2, 'ui-router-server', 'packages/ui-router-server', 'pkg', 312, 20],
   [3, 'lit-ui-router-mobx', 'packages/lit-ui-router-mobx', 'pkg', 30, 152],
-  [4, 'navigation-location-plugin', 'packages/navigation-location-plugin', 'pkg', 398, 222],
-  [5, 'sample-app-shared', 'apps/sample-app-shared', 'app', 688, 10],
-  [6, 'sample-app-lit-vanilla', 'apps/sample-app-lit-vanilla', 'app', 852, 10],
-  [7, 'sample-app-lit-mobx', 'apps/sample-app-lit-mobx', 'app', 852, 90],
-  [8, 'sample-app-routes', 'apps/sample-app-routes', 'app', 818, 150],
-  [9, 'sample-app-lit-e2e', 'apps/sample-app-lit-e2e', 'app', 698, 156],
-  [10, 'docs', 'www/lit-ui-router.dev', 'site', 682, 380],
-  [11, 'examples', 'examples', 'site', 682, 530],
+  [4, 'navigation-location-plugin', 'packages/navigation-location-plugin', 'pkg', 375, 250],
+  [5, 'sample-app-shared', 'apps/sample-app-shared', 'app', 715, 10],
+  [6, 'sample-app-lit-vanilla', 'apps/sample-app-lit-vanilla', 'app', 879, 10],
+  [7, 'sample-app-lit-mobx', 'apps/sample-app-lit-mobx', 'app', 879, 90],
+  [8, 'sample-app-routes', 'apps/sample-app-routes', 'app', 845, 150],
+  [9, 'sample-app-lit-e2e', 'apps/sample-app-lit-e2e', 'app', 725, 156],
+  [10, 'docs', 'www/lit-ui-router.dev', 'site', 719, 380],
+  [11, 'examples', 'examples', 'site', 719, 530],
   [12, '@tools/release', 'tools/release', 'tool', 0, 470],
   [13, '@tools/typedoc-plugin', 'tools/typedoc-plugin-lit-ui-router', 'tool', 486, 630],
   [14, '@tools/dts-backtest', 'tools/dts-backtest', 'tool', 8, 380],
@@ -101,25 +101,25 @@ const PLACED = [
   [33, '@tools/bootstrap', 'tools/bootstrap', 'tool', 444, 380],
   [34, '@tools/eslint', 'tools/eslint', 'tool', 514, 582],
   [35, '@tools/repo-checks', 'tools/repo-checks', 'tool', 440, 464],
-  [36, 'sample-app-lit-effect', 'apps/sample-app-lit-effect', 'app', 778, 98],
+  [36, 'sample-app-lit-effect', 'apps/sample-app-lit-effect', 'app', 805, 98],
   [37, 'lit-ui-router-effect', 'packages/lit-ui-router-effect', 'pkg', 30, 200],
   [38, 'lit-ui-router-ssr', 'packages/lit-ui-router-ssr', 'pkg', 0, -144],
   [39, '@tools/crap', 'tools/crap', 'tool', 560, 630],
   [40, '@tools/oxlint-anti-slop', 'tools/oxlint-anti-slop', 'tool', 0, 592],
   [41, 'lit-ui-router-signals', 'packages/lit-ui-router-signals', 'pkg', 310, 197],
-  [42, 'ui-router-signals', 'packages/ui-router-signals', 'pkg', 571, -199],
-  [43, 'ui-router-effect', 'packages/ui-router-effect', 'pkg', 571, -100],
-  [44, '@repo/route-snapshot', 'packages/shared/route-snapshot', 'pkg', 571, -71],
-  [45, 'sample-app-lit-signals', 'apps/sample-app-lit-signals', 'app', 708, 98],
+  [42, 'ui-router-signals', 'packages/ui-router-signals', 'pkg', 571, -219],
+  [43, 'ui-router-effect', 'packages/ui-router-effect', 'pkg', 571, -120],
+  [44, '@repo/route-snapshot', 'packages/shared/route-snapshot', 'pkg', 571, -91],
+  [45, 'sample-app-lit-signals', 'apps/sample-app-lit-signals', 'app', 735, 98],
   [46, '@tools/a11y', 'tools/a11y', 'tool', 540, 538],
-  [47, 'ui-router-mobx', 'packages/ui-router-mobx', 'pkg', 571, -139],
+  [47, 'ui-router-mobx', 'packages/ui-router-mobx', 'pkg', 571, -159],
   [48, '@tools/ci-logs', 'tools/ci-logs', 'tool', 295, 666],
-  [49, '@repo/dev-gate', 'packages/shared/dev-gate', 'pkg', 571, -166],
-  [50, 'ui-router-registry', 'packages/ui-router-registry', 'pkg', 507, 200],
+  [49, '@repo/dev-gate', 'packages/shared/dev-gate', 'pkg', 571, -186],
+  [50, 'ui-router-registry', 'packages/ui-router-registry', 'pkg', 507, 245],
   [51, '@tools/release-ledger', 'tools/release-ledger', 'tool', 392, 624],
-  [52, 'release-diffs', 'www/release-diffs.lit-ui-router.dev', 'site', 870, 540],
-  [53, 'release-ledger', 'www/release-ledger.lit-ui-router.dev', 'site', 910, 287],
-  [54, '@repo/transition-status', 'packages/shared/transition-status', 'pkg', 571, -45],
+  [52, 'release-diffs', 'www/release-diffs.lit-ui-router.dev', 'site', 907, 540],
+  [53, 'release-ledger', 'www/release-ledger.lit-ui-router.dev', 'site',  947, 287],
+  [54, '@repo/transition-status', 'packages/shared/transition-status', 'pkg', 571, -65],
   [55, '@tools/turbo-summary', 'tools/turbo-summary', 'tool', 236, 436],
   [56, '@tools/postcss-lit-html', 'tools/postcss-lit-html', 'tool', 520, 670],
   [57, '@tools/doc-example-check', 'tools/doc-example-check', 'tool', 319, 524],
@@ -127,12 +127,16 @@ const PLACED = [
   // a step south of sheet 7's lot, its badge clear of 19's ticks
   [59, '@tools/cloudflare-api', 'tools/cloudflare-api', 'tool', 130, 643],
   [60, '@tools/cli', 'tools/cli', 'tool', 585, 586],
-  [61, 'ui-router-devtools', 'packages/ui-router-devtools', 'pkg', 253, -210],
+  [61, 'ui-router-devtools', 'packages/ui-router-devtools', 'pkg', 253, -199],
   [62, 'ui-router-otel', 'packages/ui-router-otel', 'pkg', 0, -246],
   [63, '@repo/router-events', 'packages/shared/router-events', 'pkg', 134, -239],
   // west of sheet 7's lot, clear of the typedoc plugin's callout
   [64, '@tools/changelog', 'tools/changelog', 'tool', 105, 670],
-  [65, 'v1.versions', 'www/v1.versions.lit-ui-router.dev', 'site', 870, 596],
+  [65, 'v1.versions', 'www/v1.versions.lit-ui-router.dev', 'site', 907, 596],
+  // north of the devtools, as on sheet 7
+  [66, 'ui-router-runtime', 'packages/ui-router-runtime', 'pkg', 280, -321],
+  [67, '@repo/router-url', 'packages/shared/router-url', 'pkg', 571, -300],
+  [68, '@tools/router-oracle', 'tools/router-oracle', 'tool', 605, 650],
 ];
 // every census member stands on a lot, so the totals and the blocks cannot disagree
 const UNPLACED = CITY.rows.filter((r) => !PLACED.some((p) => p[2] === r.member)).map((r) => r.member);
@@ -421,7 +425,7 @@ ${txt(g(13).x2, g(13).y2 + 51, `index.ts laid ${SYM.first},`, 'lblf', 'end')}
 ${txt(g(13).x2, g(13).y2 + 63, 'still under the chisel —', 'lblf', 'end')}
 ${txt(g(13).x2, g(13).y2 + 75, `×${SYM.touches}, idle ${days(SYM.last)}d`, 'lblf', 'end')}
 
-${txt(60, g(12).y - 55, `@tools/release — ${filesOf(row(12))} walls,`, 'lbl')}
+${txt(60, g(12).y - 56, `@tools/release — ${filesOf(row(12))} walls,`, 'lbl')}
 ${txt(60, g(12).y - 43, 'every one summer-built;', 'lbl')}
 ${txt(60, g(12).y - 30, `the yard’s largest building is ${days(row(12)[9])} days old`, 'lblf')}
 ${leader(214, g(12).y - 26, 226, g(12).y - 2)}
@@ -475,7 +479,7 @@ const tree = (path) => `${REPO}/tree/main/${path}`;
 const blob = (path) => `${REPO}/blob/main/${path}`;
 
 export const sheet13 = {
-  num: 13, id: 'weathering', rev: 'O',
+  num: 13, id: 'weathering', rev: 'P',
   title: 'THE WEATHERING MAP',
   sub: `ALTITUDE t — the same city as sheet 7, surveyed in time · ${fmt(TOT_F)} files dated from the whole history · three construction seasons, ${MONTHS.length - ALIVE} silent months · ${BASIS}`,
   scale: 'WORKSPACE × TIME',

@@ -23,7 +23,7 @@ import { basisStrip, laneCss, laneHints, LANE_TOK_JS } from './lane-chrome.mjs';
 import { CYTOSCAPE_URL } from './pipeline-graph.mjs';
 import { SPRITES, spriteSvg } from './sprites.mjs';
 
-export const REV = 'J';
+export const REV = 'K';
 
 const C = JSON.parse(readFileSync(new URL('../data/census-couplings.json', import.meta.url), 'utf8'));
 const B = JSON.parse(readFileSync(new URL('../data/census-bricks.json', import.meta.url), 'utf8'));
@@ -69,6 +69,8 @@ const BENCH = new Map([
   // sheet 2's instruments stand under the wall: the devtools east of its foot, so its tie to lit clears the wall's block
   ['ui-router-otel', { x: 40, y: 260, short: 'ui-router-otel' }],
   ['ui-router-devtools', { x: 260, y: 260, band: 'INSTRUMENTS — ON router.plugin(), SEATING NO BRICK', short: 'ui-router-devtools', halign: 'center' }],
+  // sheet 2's free part stands in the eslint bay's column, below it: it peers nothing, so no tie reaches it
+  ['ui-router-runtime', { x: 1120, y: 120, band: 'A FREE PART — PEERS NOTHING', short: 'ui-router-runtime', halign: 'center' }],
 ]);
 for (const n of C.nodes) {
   if (!BENCH.has(n.key)) throw new Error(`coupling-bench: ${n.key} is on the plate but has no place on the bench`);
@@ -324,7 +326,9 @@ ${LANE_TOK_JS}
     }));
     h += list('OFF THE BENCH', off.map(contract));
     if (!outs.length && !ins.length) {
-      h += field('ON THIS BENCH', 'no contract in either direction — it couples to eslint, and to nothing here');
+      h += field('ON THIS BENCH', off.length
+        ? 'no contract in either direction — it couples to ' + esc(off.map(function (e) { return e.to; }).join(', ')) + ', and to nothing here'
+        : 'no contract in either direction, here or off the bench — it peers nothing');
     }
     return h;
   }

@@ -1,8 +1,8 @@
 # Census pipeline rework — design record
 
 **COMPLETE.** Initiatives I1–I8 all landed 2026-09-02/03; the cabinet has since been
-refreshed thirty-one times and stands at `origin/main` @ **3bb1d4f2e** (commit
-2026-12-06T07:52:58Z), 23 census plates all pinned to the same ref.
+refreshed thirty-two times and stands at `origin/main` @ **5fea3244c** (commit
+2026-12-13T00:49:48Z), 23 census plates all pinned to the same ref.
 
 The architecture that came out of it: `generator/basis.mjs` materializes any ref once (`git
 archive` → tmpdir), one `scc --by-file` pass over that archive is the master per-file
@@ -528,6 +528,28 @@ sitting); order is dependency order.
   gz; nm 173,820 lines / 41,155 d.ts; mass3b 13,307 hashes over 235 real tasks and 3,029 command
   sloc; the ci graph 864 / 235 / 3,024 edges; steam 643 commits; weather 448 dated files; 7A 11,937
   of 19,307 metered sloc lit over 25 members.
+- 2026-12-12 — THE THIRTY-SECOND REFRESH, at `origin/main` @ 5fea3244c (commit 2026-12-13T00:49:48Z), the
+  census plates re-run at the one ref after the 0.13 and 0.14 server and ssr releases and the birth of
+  `ui-router-runtime` 0.2.0. The user: "time for another round of updates i think". THREE MEMBERS
+  WERE BORN: `ui-router-runtime`, `@repo/router-url` and `@tools/router-oracle`. The runtime peers
+  nothing, so it seats on no plate; the owner took the recommended seat, a FREE PART on bare ground,
+  with "recommendations accepted; proceed", and `FREE_PARTS` carries it through sheet 2's family (2,
+  2A, 2B, 2C, 2E and 2F) and into a free-part lot with no stem on sheet 4. The same word set A4's
+  floor at 0.69×. Sheet 2C's badge bound is 128 ("yes"), and sheet 7 counts eight members that can
+  stop a pull request.
+  What the refresh taught: A MODEL'S GRID IS A BOUND ON THE PLAN: three births spread sheet 7's city to
+  1,284 × 1,115 plan units, past the 1,031 an int16 grid holds at 60 steps a unit, and `city-glb.mjs`
+  threw; sheets 7 and 13 recompose inside 1,031 × 1,031. The budgets moved by the owner's word:
+  `city.glb` 336 → 352 KiB ("yes, raise it to 352 and proceed") and `plant.glb` 672 → 688 KiB
+  ("proceed as recommended that sounds solid"). A FRAME AUDIT MEASURES AT THE PLATE'S SCALE: sheets 3
+  and 14 grew taller, fit their viewport smaller, and read 33 new text overlaps on lettering that had
+  not moved; their count and crate lines open by 1 px, and the bar takes sheet 12's eight from its
+  narrower pitch. The owner: "yes, open the spacing and accept the remainder".
+  THE NUMBERS: city 67 members, 746 src files / 84,306 sloc and 470 spec / 106,023; 15 published
+  packages; doors 54 at 1,071,266 min / 376,505 gz; the bundle 232,945 gz in 39 chunks; the deploy
+  4,070 files / 12,723,010 gz; the ci graph 1,738 nodes / 7,748 edges; mass3b 421 tasks, 39,771
+  hashes; upstream 48 yards, 116 consignments; pins 62; city.glb 350,332 bytes, plant.glb 693,064,
+  the-atlas.glb 132,580; audit escapes 0, hits 0, text-on-text 131; 37 card pictures × 2 themes.
 - 2026-12-06 — THE THIRTY-FIRST REFRESH, at `origin/main` @ 3bb1d4f2e (commit 2026-12-06), the
   census plates re-run at the one ref after the 0.12 server and ssr releases and registry 0.6. The
   user: "time for a refresh". The refresh raised six calls and the owner took them whole: "go with

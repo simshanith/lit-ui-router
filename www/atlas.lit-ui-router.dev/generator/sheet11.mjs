@@ -96,18 +96,18 @@ const ORDER = [
   ['ui-router-navigation-location-plugin', '.'],
   ['ui-router-server', '.'],
   ['ui-router-server', './redirects'],
-  ['ui-router-server', './matcher'],
+  ['ui-router-server', './url-matcher'],
   ['ui-router-server', './hono'],
   ['ui-router-server', './fetch'],
   ['ui-router-server', './vite'],
   ['ui-router-server', './connect'],
-  ['ui-router-server', './simulate'],
+  ['ui-router-server', './headless'],
   ['ui-router-server', './location'],
   ['ui-router-server', './url-config'],
   ['ui-router-server', './ssr'],
   ['ui-router-server', './ssr/client'],
   ['ui-router-server', './prerender'],
-  ['ui-router-server', './router/matcher'],
+  ['ui-router-server', './strategies/simulate'],
   ['ui-router-server', './url-pattern'],
   ['ui-router-server', './url-pattern/client'],
   ['ui-router-server', './url-pattern/server'],
@@ -127,6 +127,11 @@ const ORDER = [
   ['ui-router-devtools', './lit-ui-router'],
   ['ui-router-devtools', './testing'],
   ['ui-router-otel', '.'],
+  ['ui-router-runtime', './compat'],
+  ['ui-router-runtime', '.'],
+  ['ui-router-runtime', './url-rules'],
+  ['ui-router-runtime', './location/memory'],
+  ['ui-router-runtime', './url-matcher'],
   ['eslint-plugin-lit-ui-router', '.'],
 ];
 // A door the plate carries but the drawing does not place is a build error.
@@ -138,6 +143,8 @@ if (ORDER.length !== DOOR_N) {
 // in back, the three adapter-typing doors stepping forward
 const REG_X = 470, REG_Y = -330;
 const DEV_X = 760, DEV_Y = -420, OTEL_X = 1180, OTEL_Y = -170;
+// the runtime's quarter: the compat door in back, the index and the two plugin doors in front of it, the matcher at the corner
+const RT_X = 1040, RT_Y = 190;
 // Manual plan: one quarter per package, tall doors in back. [pkg + door → x, y]
 const PLAN = {
   // set back from the plate's top edge: the bare door stands 234 px tall at this
@@ -166,12 +173,12 @@ const PLAN = {
   'ui-router-navigation-location-plugin|.': [460, 370],
   'ui-router-server|.': [425, 15],
   'ui-router-server|./redirects': [488, 40],
-  'ui-router-server|./matcher': [565, 70],
+  'ui-router-server|./url-matcher': [565, 70],
   'ui-router-server|./hono': [640, 95],
   'ui-router-server|./fetch': [445, 120],
   'ui-router-server|./vite': [510, 140],
   'ui-router-server|./connect': [575, 160],
-  'ui-router-server|./simulate': [645, 180],
+  'ui-router-server|./headless': [645, 180],
   'ui-router-server|./location': [690, 195],
   'ui-router-server|./url-config': [705, 60],
   // the renderer-free ssr pair on the quarter's east edge, between the url config and the location door
@@ -179,8 +186,8 @@ const PLAN = {
   'ui-router-server|./ssr/client': [705, 140],
   // the prerender loop in back, east of the redirects and north of the matcher
   'ui-router-server|./prerender': [540, 4],
-  // the router matcher and the URLPattern trio in a row along the storefront's north edge, the north tip left clear for the quarter's lettering
-  'ui-router-server|./router/matcher': [540, -85],
+  // the simulate strategy and the URLPattern trio in a row along the storefront's north edge, the north tip left clear for the quarter's lettering
+  'ui-router-server|./strategies/simulate': [540, -85],
   'ui-router-server|./url-pattern': [605, -85],
   'ui-router-server|./url-pattern/client': [633, -85],
   'ui-router-server|./url-pattern/server': [670, -85],
@@ -195,6 +202,11 @@ const PLAN = {
   'ui-router-devtools|./lit-ui-router': [DEV_X + 218, DEV_Y + 218],
   'ui-router-devtools|./testing': [DEV_X + 260, DEV_Y + 168],
   'ui-router-otel|.': [OTEL_X, OTEL_Y],
+  'ui-router-runtime|./compat': [RT_X, RT_Y],
+  'ui-router-runtime|.': [RT_X + 120, RT_Y],
+  'ui-router-runtime|./url-rules': [RT_X, RT_Y + 120],
+  'ui-router-runtime|./location/memory': [RT_X + 110, RT_Y + 110],
+  'ui-router-runtime|./url-matcher': [RT_X + 175, RT_Y + 105],
   // recentred in its quarter: the door grew 9.7 → 16.9 KB min at the 1.14.1 ref and
   // its old lot pushed the block's base through the quarter's south-east dashes
   'eslint-plugin-lit-ui-router|.': [320, 258],
@@ -248,7 +260,7 @@ const UMB = at('lit-ui-router', './register');
 const EL1 = at('lit-ui-router', './ui-router.register');
 const EL2 = at('lit-ui-router', './ui-view.register');
 const SRV = at('ui-router-server', '.');
-const SIM = at('ui-router-server', './simulate');
+const SIM = at('ui-router-server', './headless');
 const MOBX = at('lit-ui-router-mobx', '.');
 const EFF = at('lit-ui-router-effect', '.');
 const SSR = at('lit-ui-router-ssr', '.');
@@ -289,6 +301,7 @@ const TOLD = {
   alone: ['lit-ui-router-signals', 'ui-router-signals', 'ui-router-effect', 'ui-router-mobx'], plugins: ['lit-ui-router-mobx', 'ui-router-navigation-location-plugin'],
   compiled: COMPILED_PKGS,
   instruments: ['ui-router-devtools', 'ui-router-otel'],
+  runtime: ['ui-router-runtime'],
 };
 {
   const told = Object.values(TOLD).flat().sort(), quarters = [...new Set(all.map((r) => r.pkg))].sort();
@@ -308,9 +321,9 @@ if (REG !== CHEAPEST || REG.s > Math.min(...all.map((r) => r.s)) || REG.h > Math
 // the storefront's three cheapest doors, priciest first; the paragraph calls the last the storefront's cheapest
 const SRV_DOORS = all.filter((r) => r.pkg === 'ui-router-server');
 const SMALL = [...SRV_DOORS].sort((a, b) => a.gz - b.gz).slice(0, 3).sort((a, b) => b.gz - a.gz);
-// the URLPattern trio and the router matcher, which the paragraph tells as one row
+// the URLPattern trio and the simulate strategy, which the paragraph tells as one row
 const URLP = ['./url-pattern', './url-pattern/client', './url-pattern/server'].map((d) => at('ui-router-server', d));
-const RMATCH = at('ui-router-server', './router/matcher');
+const STRAT = at('ui-router-server', './strategies/simulate');
 // the quarters whose doors undercut the storefront's cheapest, priciest first, one door each
 const UNDER = all.filter((r) => r.pkg !== 'ui-router-server' && r.gz < SMALL.at(-1).gz).sort((x, y) => y.gz - x.gz).filter((r, i, rs) => rs.findIndex((o) => o.pkg === r.pkg) === i);
 if (!UNDER.includes(CHEAPEST_RUN) && UNDER.length) throw new Error(`sheet 11: the storefront paragraph names the cheapest door a browser opens, and the plate's is ${CHEAPEST_RUN.pkg} ${CHEAPEST_RUN.door}`);
@@ -342,12 +355,12 @@ const NOTE = {
   'ui-router-navigation-location-plugin|.': 'full plugin',
   'ui-router-server|.': `${fmt(SRV_GAP)} gz under the flagship`,
   'ui-router-server|./redirects': 'redirect machinery',
-  'ui-router-server|./matcher': 'standalone matcher',
+  'ui-router-server|./url-matcher': 'standalone matcher',
   'ui-router-server|./hono': 'adapter',
   'ui-router-server|./fetch': 'adapter',
   'ui-router-server|./vite': 'adapter',
   'ui-router-server|./connect': 'adapter',
-  'ui-router-server|./simulate': `headless-router recipe built by the pool—${SIM.gz} bytes`,
+  'ui-router-server|./headless': `headless-router recipe the simulate pool builds—${SIM.gz} bytes`,
   'ui-router-server|./location': 'server location service',
   'ui-router-server|./url-config': 'mount URL config, shared with any router',
   'ui-router-server|./ssr': 'settle and dehydrate, for any renderer',
@@ -357,7 +370,7 @@ const NOTE = {
   'ui-router-registry|./effect': 'Effect adapter types, empty emit',
   'ui-router-registry|./mobx': 'MobX adapter types, empty emit',
   'ui-router-registry|./signals': 'signals adapter types, empty emit',
-  'ui-router-server|./router/matcher': 'verdict API without the simulate tier—no core import',
+  'ui-router-server|./strategies/simulate': 'simulate tier—pooled headless routers, loaded by the caller',
   'ui-router-server|./url-pattern': 'URLPattern URLs as plain data',
   'ui-router-server|./url-pattern/client': 'client half—URLPattern plugin',
   'ui-router-server|./url-pattern/server': 'server half—URLPattern compiler',
@@ -370,6 +383,11 @@ const NOTE = {
   'ui-router-devtools|./plugin': 'plugin—appends the panel to the body',
   'ui-router-devtools|./testing': 'test helpers over recorded transitions',
   'ui-router-otel|.': 'transitions as OpenTelemetry spans',
+  'ui-router-runtime|.': "headless router, core's object model, no dependencies",
+  'ui-router-runtime|./compat': "every plugin under core's names, experimental",
+  'ui-router-runtime|./url-rules': 'url rules plugin—matching, when(), otherwise()',
+  'ui-router-runtime|./location/memory': 'memory location plugin',
+  'ui-router-runtime|./url-matcher': "the server's standalone matcher, public subset",
   'eslint-plugin-lit-ui-router|.': 'lint plugin—editor-side, never shipped',
 };
 for (const r of all) if (!NOTE[`${r.pkg}|${r.door}`]) throw new Error(`sheet 11: door ${r.n}, ${r.pkg} ${r.door}, has no NOTE`);
@@ -378,8 +396,9 @@ const SCHEDULE = schedule(
   ['#', 'package', 'door', 'minified', 'gzipped', 'note'],
   all.map((r) => [r.n, r.pkg, r.door, r.m, r.gz, NOTE[`${r.pkg}|${r.door}`]]),
 );
-// the ssr quarter's label is the plate's lowest lettering
-const VB_H = 785, VB_W = 1800;
+// the runtime quarter's label, under its south corner, is the plate's lowest lettering
+const RT_LBL = isoPt(OX, OY, RT_X + 235, RT_Y + 175);
+const VB_H = Math.ceil(RT_LBL[1] + 34), VB_W = 1800;
 // leaders land on the door each callout names: the server's index tower and the lint plugin's door, mid-face
 const SRV_FACE = isoPt(OX, OY, SRV.x + SRV.s, SRV.y + SRV.s / 2, SRV.h * 0.7);
 const LINT_FACE = isoPt(OX, OY, LINT.x + LINT.s / 2, LINT.y + LINT.s, LINT.h * 0.15);
@@ -389,6 +408,11 @@ const FLAG_CAP = isoPt(OX, OY, FLAG.x + FLAG.s / 2, FLAG.y + FLAG.s / 2, FLAG.h)
 const PANEL = ['./plugin', './lazy', './define'].map((d) => at('ui-router-devtools', d));
 const DEV_REST = all.filter((r) => r.pkg === 'ui-router-devtools' && !PANEL.includes(r));
 if (Math.min(...PANEL.map((d) => d.gz)) < 2 * Math.max(...all.filter((r) => !PANEL.includes(r)).map((r) => r.gz))) throw new Error('sheet 11: the callout sets the three panel doors apart as the tallest on the sheet by double, and the plate does not');
+// the runtime quarter's notes: its compat door the tallest off the panel band, over its own index
+const RT_DOORS = all.filter((r) => r.pkg === 'ui-router-runtime');
+const [RT, RT_COMPAT, RT_RULES, RT_MEM, RT_URL] = ['.', './compat', './url-rules', './location/memory', './url-matcher'].map((d) => at('ui-router-runtime', d));
+const SRV_URL = at('ui-router-server', './url-matcher');
+if (RT_COMPAT.gz !== Math.max(...all.filter((r) => !PANEL.includes(r)).map((r) => r.gz))) throw new Error('sheet 11: the notes call the runtime\'s ./compat the tallest door off the panel band, and the plate says otherwise');
 const PANEL_FACE = isoPt(OX, OY, PANEL[2].x + 30, PANEL[2].y + PANEL[2].s, PANEL[2].h * 0.7);
 const HONO_FACE = isoPt(OX, OY, HONO.x + HONO.s, HONO.y + HONO.s / 2, HONO.h / 2);
 
@@ -409,6 +433,7 @@ ${quarter(325, 500, 380, 550, 'ui-router-mobx', 384, 650)}
 ${quarter(REG_X - 12, REG_Y - 12, REG_X + 66, REG_Y + 66, 'ui-router-registry', 1173, 348, 'middle')}
 ${quarter(DEV_X - 10, DEV_Y - 10, DEV_X + 314, DEV_Y + 324, `ui-router-devtools — ${doorsOf('ui-router-devtools')}`, 1480, 705, 'end')}
 ${quarter(OTEL_X - 10, OTEL_Y - 10, OTEL_X + 53, OTEL_Y + 53, 'ui-router-otel', 1650, 772, 'middle')}
+${quarter(RT_X - 10, RT_Y - 10, RT_X + 235, RT_Y + 175, `ui-router-runtime — ${doorsOf('ui-router-runtime')}`, RT_LBL[0], RT_LBL[1] + 18, 'middle')}
 
 ${bodies}
 
@@ -430,7 +455,7 @@ ${leader(624, 240, ...UMB_FACE)}
 ${txt(250, 560, `the lint plugin's door, ${fmt(LINT.gz)} gz, and the`, 'lbls')}
 ${txt(250, 574, `registry's ${word(REG_DOORS.length)}: the ${word(COMPILED.length)} no browser ever opens`, 'lbls')}
 ${leader(456, 556, ...LINT_FACE)}
-${txt(1120, 695, `four adapters within ${ADAPTER_SPREAD} bytes of one`, 'lbla', 'end')}
+${txt(1120, 695, `four adapters within ${fmt(ADAPTER_SPREAD)} bytes of one`, 'lbla', 'end')}
 ${txt(1120, 709, 'another — thin skins on one server core', 'lbla', 'end')}
 ${leader(1000, 684, ...HONO_FACE)}
 
@@ -441,7 +466,7 @@ ${PLATE.used.split(' + ').map((stage, i) => txt(1120, 40 + i * 14, i ? `+ ${stag
 </svg>`;
 
 export const sheet11 = {
-  num: 11, id: 'entries', rev: 'P',
+  num: 11, id: 'entries', rev: 'Q',
   title: 'THE ENTRY QUARTERS',
   sub: `ALTITUDE 2⅞ — the same wire, cut by published package · every exported entry priced alone · ${DOOR_N} doors in ${PKG_N} package quarters, footprint from minified bytes and height from gzipped, dependencies external — ${BASIS}`,
   scale: `${word(PKG_N).toUpperCase()} PACKAGES`,
@@ -452,13 +477,14 @@ export const sheet11 = {
   notes: `
 <p><strong>Method.</strong> This sheet runs sheet 10's doors probe across every exported entry of all ${PKG_N} publishable packages: each entry is bundled alone with <a href="${HOME.rolldown}">rolldown</a>, minified, with declared dependencies and peers external—the exact cost a consumer's bundler pays at that door and byte-for-byte the <code>&lt;pkg&gt;-&lt;label&gt;-esm</code> series CI uploads to <a href="${HOME.codecov}">Codecov</a>. Footprint encodes minified bytes; height encodes gzipped bytes on a stepped scale, taking the smallest round step from ${GZ_STEPS[0]} up at which the tallest door stays within ${DOOR_MAX} px (${fmt(GZ_PER_PX)} bytes/px at this ref, standing ${npmLink('ui-router-devtools')}'s panel doors at ${Math.round(HT(TALLEST_GZ))} px while doors under ${fmt(6 * GZ_PER_PX)} gz sit on the 6-px floor). Every count reads at build time from <code>www/atlas.lit-ui-router.dev/data/census-doors.json</code> (${BASIS}, probed as <code>${PLATE.used}</code>), and any unplaced door fails the build. Quarters do not sum because doors overlap—<code>./pure</code> is <code>.</code> minus element registration—which is what the split view isolates against sheet 10's unified app bundle.</p>
 <p><strong>Flagship registration is cheap, while the element doors overlap.</strong> The twin towers <code>.</code> and <code>./pure</code> differ by ${REG_COST} gzipped bytes, the full cost of custom-element registration. Register doors invert that trade-off: the two single-element doors sum to ${fmt(ELEM_SUM)} gz while the umbrella <code>./register</code> costs ${fmt(UMB.gz)}, because each element door bundles the shared element core. Import the umbrella or one element door; importing both single-element doors ships the shared core twice.</p>
-<p><strong>The server quarter spreads thin adapters across one core.</strong> ${word(SRV_DOORS.length).replace(/^./, (c) => c.toUpperCase())} doors sit in the server quarter: an index at ${fmt(SRV.gz)} gz (${fmt(SRV_GAP)} under the client flagship); redirect and matcher wings at ${fmt(at('ui-router-server', './redirects').gz)} and ${fmt(at('ui-router-server', './matcher').gz)}; four framework adapters—<a href="${HOME.hono}">Hono</a>, <a href="${HOME.fetch}">Fetch</a>, <a href="${HOME.vite}">Vite</a>, and <a href="${HOME.connect}">Connect</a>—within ${ADAPTER_SPREAD} bytes of each other as thin skins over one core; along the north edge, <code>./router/matcher</code> (the verdict API without the simulate tier) at ${fmt(RMATCH.gz)} and the URLPattern trio (plain-data URLs, client plugin, and server compiler) at ${listOf(URLP.map((d) => fmt(d.gz)))}; and the ${word(SMALL.length)} cheapest doors, ${SMALL.map((d, i) => `${i === SMALL.length - 1 ? 'and ' : ''}<code>${d.door}</code> at ${d.gz}${i ? '' : ' bytes'}`).join(SMALL.length > 2 ? ', ' : ' ')}, ${SMALL_TAIL}.</p>
+<p><strong>The server quarter spreads thin adapters across one core.</strong> ${word(SRV_DOORS.length).replace(/^./, (c) => c.toUpperCase())} doors sit in the server quarter: an index at ${fmt(SRV.gz)} gz (${fmt(SRV_GAP)} under the client flagship); redirect and matcher wings at ${fmt(at('ui-router-server', './redirects').gz)} and ${fmt(at('ui-router-server', './url-matcher').gz)}; four framework adapters—<a href="${HOME.hono}">Hono</a>, <a href="${HOME.fetch}">Fetch</a>, <a href="${HOME.vite}">Vite</a>, and <a href="${HOME.connect}">Connect</a>—within ${ADAPTER_SPREAD} bytes of each other as thin skins over one core; along the north edge, <code>./strategies/simulate</code> (the pooled simulate tier a caller's loader imports) at ${fmt(STRAT.gz)} and the URLPattern trio (plain-data URLs, client plugin, and server compiler) at ${listOf(URLP.map((d) => fmt(d.gz)))}; and the ${word(SMALL.length)} cheapest doors, ${SMALL.map((d, i) => `${i === SMALL.length - 1 ? 'and ' : ''}<code>${d.door}</code> at ${d.gz}${i ? '' : ' bytes'}`).join(SMALL.length > 2 ? ', ' : ' ')}, ${SMALL_TAIL}.</p>
 <p><strong>The SSR quarter bridges client and server, with Effect beside it.</strong> ${Cap(word(TOLD.pair.length))} more quarters sit south and between: ${npmLink('lit-ui-router-effect')} enters at ${fmt(EFF.gz)} gz through its single door, and ${npmLink('lit-ui-router-ssr')} opens ${word(SSR_DOORS.length)} doors—the prerender index at ${fmt(SSR.gz)} gz, <code>./client</code> (the browser half that adopts a served render) at ${fmt(SSR_CLIENT.gz)}, <code>./register</code> (defining <code>&lt;ui-router&gt;</code> and a served <code>&lt;ui-view&gt;</code> in place of <code>lit-ui-router/register</code>) at ${fmt(SSR_REG.gz)}, <code>./testing</code> (stamping served elements before boot and counting those kept) at ${fmt(SSR_TEST.gz)}, and <code>./vite</code> (the server's Vite plugin with the prerender worker configured for Lit) at ${fmt(SSR_VITE.gz)}. The SSR quarter stands between the client and server quarters because it is the single package here that peers both ${npmLink('lit-ui-router')} and ${npmLink('ui-router-server')} (sheet 4 draws that bridge). npm serves it under <code>latest</code> at <code>${SSR_NPM.version}</code>, matching its <a href="${HOME.repo}/blob/main/packages/lit-ui-router-ssr/package.json"><code>package.json</code></a> at this ref.</p>
 <p><strong>${Cap(word(TOLD.alone.length))} single-door quarters each cost less than the element-door gap.</strong> ${npmLink('lit-ui-router-signals')} binds the router to a Lit host at ${fmt(SIG.gz)} gz. The renderer-free halves that hold one hook per router—${npmLink('ui-router-signals')}, ${npmLink('ui-router-effect')}, and ${npmLink('ui-router-mobx')}—enter at ${fmt(USG.gz)}, ${fmt(UEF.gz)}, and ${fmt(UMX.gz)}, each under the ${fmt(ELEM_GAP)}-byte element-door gap. npm serves all ${word(TOLD.alone.length)} under <code>latest</code> at <code>${latest('lit-ui-router-signals')}</code>, <code>${latest('ui-router-signals')}</code>, <code>${latest('ui-router-effect')}</code>, and <code>${latest('ui-router-mobx')}</code>, matching their <code>package.json</code> files at this ref.</p>
 <p><strong>Plugins cost a fraction of the core.</strong> The ${npmLink('lit-ui-router-mobx', 'MobX Lit binding')} enters at ${fmt(MOBX.gz)} gz, its store at ${fmt(UMX.gz)}, and the ${npmLink('ui-router-navigation-location-plugin', 'navigation-location plugin')} at ${fmt(NAV.gz)}—each cheaper than the ${fmt(ELEM_GAP)}-byte gap between <code>./register</code> and its two element doors. Both the Effect and SSR index doors (${fmt(EFF.gz)} and ${fmt(SSR.gz)}) cost under half the flagship's <code>.</code> door at ${fmt(FLAG.gz)}. The state machine they defer to—sheet 10's ${npmLink('@uirouter/core')}, external here by design—carries the weight; adapters cost a fraction of it.</p>
 <p><strong>Door ${LINT.n} runs in a lint host, never in a browser.</strong> ${npmLink('eslint-plugin-lit-ui-router')} (<a href="${HOME.repo}/issues/676">#676</a>) is one of the family's ${word(COMPILED_PKGS.length)} non-runtime published packages: its ${fmt(LINT.m)} minified / ${fmt(LINT.gz)} gz footprint is what a <em>lint host</em> loads at author time. The probe prices every published entry without exception, showing that the plugin equals ${LINT_SHARE}% of the flagship's weight inside a tool that already holds Node's module graph resident. None of it enters an app bundle: it peers <a href="${HOME.eslint}">ESLint</a> alone (oxlint loads it unpeered as a <a href="${HOME.jsPlugins}">JS plugin</a>) and never ${npmLink('@uirouter/core')}, which is why sheet 2 omits it.</p>
 <p><strong>Doors ${REG.n}–${REG_DOORS.at(-1).n} are empty emits.</strong> ${npmLink('ui-router-registry')} ships types alone: an app augments its <code>Register</code> interface so <code>StateName</code>, <code>ParamsOf</code>, and typed <code>StateService</code> narrow to that app's states in the type checker. Its index door and ${word(REG_SUBS.length)} adapter doors (${listOf(REG_SUBS.map((r) => `<code>${r.door}</code>`))}, typing the route state returned by ${listOf(REG_SUBS.map((r) => npmLink(`ui-router-${r.door.slice(2)}`)))} hooks) each bundle to ${fmt(REG.m)} minified bytes and ${fmt(REG.gz)} gz—gzip framing around nothing. The floors draw them at the sheet's smallest lot (${fmt(+REG.s.toFixed(1))} × ${fmt(+REG.s.toFixed(1))} × ${fmt(+REG.h.toFixed(1))}), making the index the cheapest door on the plate. npm serves it under <code>latest</code> at <code>${latest('ui-router-registry')}</code>; it peers ${npmLink('@uirouter/core')} for the declarations it narrows and adds zero bytes to any bundle.</p>
 <p><strong>The devtools panel doors set the sheet's height scale.</strong> ${npmLink('ui-router-devtools')} opens ${word(PANEL.length + DEV_REST.length)} doors. Three of them—<code>./plugin</code>, <code>./lazy</code>, and <code>./define</code>—ship the full <code>&lt;ui-router-devtools&gt;</code> panel at ${fmt(Math.min(...PANEL.map((d) => d.gz)))}–${fmt(Math.max(...PANEL.map((d) => d.gz)))} gz, standing more than twice as tall as any other door on the sheet and driving the stepped height scale. Its other ${word(DEV_REST.length)} doors (recorder index, console logger, performance tracks, <code>lit-ui-router</code> views adapter, and test helpers) enter at ${listOf([...DEV_REST].sort((a, b) => b.gz - a.gz).map((d) => fmt(d.gz)))}. ${npmLink('ui-router-otel')} reports router transitions as OpenTelemetry spans through one door at ${fmt(at('ui-router-otel', '.').gz)} gz. Both register via <code>router.plugin()</code>.</p>
+<p><strong>The runtime quarter splits core's object model across plugin doors.</strong> ${npmLink('ui-router-runtime')} opens ${word(RT_DOORS.length)} doors: the headless router at <code>.</code> (${fmt(RT.gz)} bytes gz), with location and url rules on entries of their own—<code>./location/memory</code> at ${fmt(RT_MEM.gz)} and <code>./url-rules</code> at ${fmt(RT_RULES.gz)}—so a bundle holds only what it imports. <code>./compat</code> re-exports all three under core's names at ${fmt(RT_COMPAT.gz)}, the tallest door off the devtools panel band, and <code>./url-matcher</code> ships the server's standalone matcher at ${fmt(RT_URL.gz)} against the server door's ${fmt(SRV_URL.gz)}.</p>
 <p><strong>How this ledger pairs with sheet 10's receipt.</strong> This split view is the seller's ledger—each door's price at the threshold. Sheet 10 is the buyer's receipt—what one app's bundler kept after tree-shaking (${fmt(RECEIPT)} of the flagship's ${fmt(FLAG.gz)} gz). <a href="${HOME.codecov}">Codecov</a> tracks the ledger per commit; sheet 10 audits the receipt.</p>`,
   key: [
     keyRow('<rect x="8" y="3" width="18" height="12" class="sk fp"/>', 'exported entry — height = gz, deps external'),

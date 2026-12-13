@@ -50,6 +50,9 @@ const CITES = {
   // #1002: the eslint 9.0.0 floor lane runs the guard ahead of node --test
   'eslint-plugin-lit-ui-router#test:peer-floor': { files: ['tools/compat-guards/src/floor-guard.ts'] },
   'ui-router-server#test:coverage': { files: ['tools/lcov-rebase/src/rebase-lcov.ts'] },
+  'ui-router-runtime#test:coverage': { files: ['tools/lcov-rebase/src/rebase-lcov.ts'] },
+  // the runtime peers nothing, so its bundle check runs no floor guard
+  'ui-router-runtime#check:bundle': { files: ['tools/bundle-probe/src/check-bundle-inputs.ts'] },
   'examples#build:embeds': { files: ['examples/build-embeds.ts'] },
 };
 // per-task-name rules for the bins shared across the package quarters

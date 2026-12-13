@@ -284,7 +284,7 @@ function badge(n) {
 ${txt(bx.toFixed(1), (cy + 3.4).toFixed(1), String(n), t.num, 'middle')}`;
 }
 // badges lifted clear of roofs AND of their own steam plumes
-const BADGE_LIFT = { 1: 46, 2: 34, 5: 48, 6: 35, 7: 52, 9: 28, 10: 11, 11: 18, 12: 20, 16: 30, 20: 26, 21: 34, 23: 34, 26: 13, 27: 34 };
+const BADGE_LIFT = { 1: 46, 2: 34, 5: 22, 6: 35, 7: 52, 9: 28, 10: 11, 11: 18, 12: 20, 16: 30, 20: 26, 21: 34, 23: 34, 26: 13, 27: 34 };
 
 // ---- districts: sheet 7's padded plan bounds, imported ---------------------------
 const districts = Object.values(DISTRICT_BOUNDS).map(([x1, y1, x2, y2]) => {
@@ -372,7 +372,8 @@ ${lead(1292, 420 + DY, DISTRICT_BOUNDS.app[2], DISTRICT_BOUNDS.app[1])}
 
 ${txt(1540, SITE_NE[1] + 18, 'www/ + examples/ — THE SHOPFRONT', 'lblb', 'end')}
 ${txt(1540, SITE_NE[1] + 31, `docs: ${PUFFS(g(10).steam)} puffs (${g(10).steam}c), ${lampsNote(g(10))} — ${dimOf(10)} metered light`, 'lblf', 'end')}
-${txt(1540, SITE_NE[1] + 45, `examples: ${PUFFS(g(11).steam)} puffs (${g(11).steam}c), ${lampsNote(g(11))}, rust ${RUST_T[g(11).rust]} — ${PUFFS(g(11).steam) === 3 ? 'at full steam' : 'steaming'}, ${g(11).lamps ? 'barely lit' : 'unlit'}`, 'lblf', 'end')}
+${txt(1540, SITE_NE[1] + 45, `examples: ${PUFFS(g(11).steam)} puffs (${g(11).steam}c), ${lampsNote(g(11))},`, 'lblf', 'end')}
+${txt(1540, SITE_NE[1] + 58, `rust ${RUST_T[g(11).rust]} — ${PUFFS(g(11).steam) === 3 ? 'at full steam' : 'steaming'}, ${g(11).lamps ? 'barely lit' : 'unlit'}`, 'lblf', 'end')}
 ${lead(SITE_NE[0] + 78, SITE_NE[1] + 12, DISTRICT_BOUNDS.site[2], DISTRICT_BOUNDS.site[1])}
 
 ${txt(60 + DX, 576 + DY, 'tools/ — THE INSTRUMENT YARD', 'lblb')}
@@ -397,7 +398,7 @@ ${leader(20 + DX, 624 + DY, 146 + DX, 418 + DY)}
 </svg>`;
 
 export const sheet7b = {
-  num: '7B', id: 'working', rev: 'O',
+  num: '7B', id: 'working', rev: 'P',
   title: 'THE WORKING CITY',
   sub: `ALTITUDE 3½ — SYNTHESIS PLATE TO SHEET 7: the census city as a working plant · weathering (13) × test light (7A) × gates (7) × live build, one sprite per member · steam window ${WINDOW} · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

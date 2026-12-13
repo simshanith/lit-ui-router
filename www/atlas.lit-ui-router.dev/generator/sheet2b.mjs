@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { PROJECT_MARK, titleBlock } from './chrome.mjs';
 import { keyRow, npmUrl } from './helpers.mjs';
 import { BENCH_COLUMNS, CORE_ONLY, TWO_TIES, couplingBenchSection } from './coupling-bench.mjs';
-import { INSTRUMENTS } from './sheet2.mjs';
+import { FREE_PARTS, INSTRUMENTS } from './sheet2.mjs';
 
 const C = JSON.parse(readFileSync(new URL('../data/census-couplings.json', import.meta.url), 'utf8'));
 
@@ -43,6 +43,8 @@ const HOME = {
 };
 const declaredBy = (to) => C.rows.filter((r) => r.to === to);
 const declares = (from) => C.rows.filter((r) => r.from === from);
+// the notes say the free part declares nothing and nothing declares it
+const guardFree = () => { throw new Error('sheet 2B: the notes say the free part has no contract, and the plate gives it one'); };
 
 const CORE_PEER = contract('lit-ui-router', '@uirouter/core');
 const LIT_PEER = contract('lit-ui-router', 'lit');
@@ -94,7 +96,7 @@ const OFF_CLAUSE = OFF_LANE.map((r) => `; <code>${r.from}</code> narrows it to <
 const OXC_CLAUSE = OXC_ALSO.length ? `; ${OXC_ALSO.map((r) => `<code>${r.from}</code>`).join(' and ')} ${OXC_ALSO.length === 1 ? 'ships' : 'ship'} the same helper at the same range` : '';
 
 export const sheet2b = {
-  num: '2B', id: 'coupling-bench', rev: 'J',
+  num: '2B', id: 'coupling-bench', rev: 'K',
   title: 'THE COUPLING BENCH',
   sub: `ALTITUDE 2 — INTERACTIVE PLATE: sheet 2A’s joints as live package contracts · ${T.nodes} nodes in ${BENCH_COLUMNS} columns, ${T.drawnContracts} straight-run edges · declared ranges on hover`,
   scale: `${T.nodes} NODES · ${T.drawnContracts} DRAWN CONTRACTS`,
@@ -114,7 +116,7 @@ const notes = `
 <p><strong>Catalog references are resolved to packed ranges.</strong> In source manifests, every range is a pnpm <a href="${HOME.catalogs}">catalog</a> reference (<code>${CORE_PEER.spec}</code> rather than <code>${CORE_PEER.range}</code>) rewritten at pack time. <code>census-couplings.mjs</code> resolves each reference against the archive's <a href="${HOME.workspace}"><code>pnpm-workspace.yaml</code></a> and stores both forms so the panel displays what is written alongside what consumers install. External anchors <code>@uirouter/core</code> (${version('@uirouter/core')}) and <code>lit</code> (${version('lit')}) take their resolved versions from the lockfile.</p>
 <p><strong>Nearly every contract is a peer dependency.</strong> Of ${T.contracts} declared contracts, ${T.peers} are peers and ${T.deps} are shipped dependencies—${NO_ROUTER}. <code>lit-ui-router</code> declares <code>@uirouter/core ${CORE_PEER.range}</code> and <code>lit ${LIT_PEER.range}</code> as peers, shipping only ${npmLink(OXC.to)} (<code>${OXC.range}</code>) as a wide-range runtime helper${OXC_CLAUSE}. <code>lit-ui-router-mobx</code> ships zero dependencies: all ${MBX.length} contracts are peers, including its ${MBX_SIBS.length} sibling joints—<code>lit-ui-router ${MBX_LIT.range}</code> (below the flagship's ${version('lit-ui-router')}) and <code>ui-router-mobx ${MBX_UMX.range}</code> (below its store's ${version('ui-router-mobx')}).</p>
 <p><strong>Packages share a tested Lit compatibility lane.</strong> <code>${LIT_PEER.range}</code> is declared by ${LANE_COUNT} packages that touch <code>lit</code>${OFF_CLAUSE}. The lockfile resolves <em>two</em> Lit majors (${version('lit')}), confirming both majors run in the test suite.</p>
-<p><strong>Optional peers are dashed red, and the lint plugin stands alone.</strong> Drawn in red dashes, <code>ui-router-server</code> declares <code>@uirouter/core ${SRV_CORE.range}</code> optionally because its default matcher tier never loads core (crossed out on sheet 2A), and <code>ui-router-registry</code> marks all ${REG_SIBS.length} sibling hook adapters optional so apps install only what they use. Separately, ${npmLink('eslint-plugin-lit-ui-router')} sits in an isolated bay declaring ${declares('eslint-plugin-lit-ui-router').length} off-bench contracts (<code>eslint ${ESL_PEER.range}</code> and shipped <code>${SHIPPED.find((r) => r.from === 'eslint-plugin-lit-ui-router').to}</code>) with zero ties to any sibling.</p>
+<p><strong>Optional peers are dashed red, and the lint plugin stands alone.</strong> Drawn in red dashes, <code>ui-router-server</code> declares <code>@uirouter/core ${SRV_CORE.range}</code> optionally because its default matcher tier never loads core (crossed out on sheet 2A), and <code>ui-router-registry</code> marks all ${REG_SIBS.length} sibling hook adapters optional so apps install only what they use. Separately, ${npmLink('eslint-plugin-lit-ui-router')} sits in an isolated bay declaring ${declares('eslint-plugin-lit-ui-router').length} off-bench contracts (<code>eslint ${ESL_PEER.range}</code> and shipped <code>${SHIPPED.find((r) => r.from === 'eslint-plugin-lit-ui-router').to}</code>) with zero ties to any sibling. Below it in the same column, ${npmLink(FREE_PARTS[0].name)}, sheet 2's free part, declares ${declares(FREE_PARTS[0].name).length === 0 && !C.rows.some((r) => r.to === FREE_PARTS[0].name) ? 'no contract at all and is declared by none' : guardFree()}.</p>
 <p><strong>Core peer counts and how buildings are sized.</strong> ${CORE_PEERS.length} of the ${T.published} published packages declare <code>@uirouter/core</code> (${CORE_PEERS.filter((r) => r.optional).length} optionally), and <code>${NAV_CORE.from}</code> declares only <code>@uirouter/core ${NAV_CORE.range}</code>. Building front-face area tracks sloc (with the smallest companions clamped to a legible minimum), and building stories match the quantized <code>courses</code> band from <code>census-bricks.json</code>.</p>`;
 
 const key = [

@@ -57,6 +57,7 @@ const IS_SPEC = (rel) =>
 
 export const CITY_DIRS = new Map([
   ['packages/ui-router-server', ['src', 'test']],
+  ['packages/ui-router-runtime', ['src', 'test']],
   ['packages/eslint-plugin-lit-ui-router', ['src', 'test']],
   ['apps/sample-app-routes', ['src', 'test']],
   ['apps/sample-app-lit-e2e', ['src', 'scripts']],

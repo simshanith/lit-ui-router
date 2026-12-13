@@ -250,7 +250,7 @@ const E_DEMOS = `${['no', 'one', 'two', 'three', 'four', 'five'][E_APPS.length -
 // prose only — every figure in the schedule is computed from the two plates
 const NOTE = {
   1: 'in shadow: barrels + interface.ts',
-  2: SH.get(2).shadow?.join() === 'src/prerender-thread.ts' ? 'all but the prerender worker thread lit' : guardFail(2, 'only the prerender worker thread is in shadow'),
+  2: SH.get(2).shadow?.join() === 'src/mount-hooks.ts,src/prerender-thread.ts' ? 'all but the prerender worker thread and the simulate hook types lit' : guardFail(2, 'only the prerender worker thread and the simulate hook types are in shadow'),
   3: SH.get(3).shadow?.join() === 'src/index.ts,src/router-store.ts' ? 'in shadow: the barrel and the router-store.ts re-export' : guardFail(3, 'the barrel and the router-store.ts re-export are in shadow'),
   4: NAV_FULL === 3 ? 'all three meters read 100' : `${['no', 'one', 'two'][NAV_FULL]} of three meters read 100`,
   5: 'tests pass · no provider in browser mode',
@@ -313,10 +313,13 @@ const NOTE = {
   63: SH.get(63).shadow?.length === 0 ? 'private · the event adapter, lit wall to wall' : guardFail(63, 'lit wall to wall'),
   64: SH.get(64).shadow?.join() === 'src/backfill.ts' ? 'the backfill CLI wrapper in shadow, the readers and writers lit' : guardFail(64, 'only the backfill CLI wrapper is in shadow'),
   65: SH.get(65).cat === 'n' ? 'the frozen 1.x docs worker — config only, no test script' : guardFail(65, 'no test script'),
+  66: SH.get(66).shadow?.join() === 'src/compat.ts,src/index.ts,src/location-memory.ts,src/url-matcher.ts,src/url-rules.ts' ? 'its five entry barrels in shadow, the runtime behind them lit' : guardFail(66, 'only the five entry barrels are in shadow'),
+  67: SH.get(67).shadow?.length === 0 ? 'private · the shared url code, lit wall to wall' : guardFail(67, 'lit wall to wall'),
+  68: SH.get(68).cat === 'n' ? 'the differential harness — the runtime suites run it, no test script of its own' : guardFail(68, 'no test script'),
 };
 const pctS = (v) => (v == null ? '—' : `${v}%`);
 // №12's callout stands under the shopfront district and east of the yard's edge; its leader ends on the lamp's east face
-const C12 = { x: EDGE.tool.x2 + 8, y: [14, 27, 39, 51].map((d) => EDGE.site.y2 + d) };
+const C12 = { x: EDGE.tool.x2 + 12, y: [14, 27, 39, 51].map((d) => EDGE.site.y2 + d) };
 C12.lines = [
   ['№12 @tools/release — the yard in one building:', 'lblr'],
   [`${g(12).r[10]} files lit at ${pctS(g(12).r[13])} bright; ${g(12).r[6] - g(12).r[10]} in shadow, ${fmt(g(12).r[7] - g(12).r[11])} sloc —`, 'lblf'],
@@ -379,9 +382,9 @@ ${txt(120, EDGE.pkg.y1 - 21, `${pct1(DP.linesHit, DP.lines)}% of ${fmt(DP.lines)
 ${txt(120, EDGE.pkg.y1 - 9, `bought by sheet 7's ${ANNEX_RANGE} annexes`, 'lblf')}
 
 <!-- over the district's north edge: the shopfront's north row leaves no air under it -->
-${txt(1110, EDGE.app.y1 - 27, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
-${txt(1110, EDGE.app.y1 - 15, `${DA.metered} metered member${DA.metered === 1 ? '' : 's'} · ${E_DEMOS} + the rig`, 'lblf', 'end')}
-${txt(1110, EDGE.app.y1 - 3, 'live on e2e light alone · №5 tests pass with no meter', 'lblf', 'end')}
+${txt(1124, EDGE.app.y1 - 27, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
+${txt(1124, EDGE.app.y1 - 15, `${DA.metered} metered member${DA.metered === 1 ? '' : 's'} · ${E_DEMOS} + the rig`, 'lblf', 'end')}
+${txt(1124, EDGE.app.y1 - 3, 'live on e2e light alone · №5 tests pass with no meter', 'lblf', 'end')}
 
 <!-- east of the district's edge, under the №5 callout -->
 ${txt(EDGE.site.x2 + 14, 560 + DY, 'www/ + examples/ — THE SHOPFRONT', 'lblb')}
@@ -423,7 +426,7 @@ ${leader(594, YARD_Y - 4, X(g(16).x + g(16).s / 2), +Y(g(16).y + g(16).s) + 2)}
 </svg>`;
 
 export const sheet7a = {
-  num: '7A', id: 'shadow', rev: 'N',
+  num: '7A', id: 'shadow', rev: 'O',
   title: 'THE SHADOW SURVEY',
   sub: `ALTITUDE 3½ — ALTERNATE PLATE TO SHEET 7: the measured city under its own test light · same city as sheet 7, ${M.length} members · reach = the source each suite loads, brightness = line coverage of what it loads · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

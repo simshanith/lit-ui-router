@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
 import { txt, keyRow, npmUrl, schedule, face, leader, dimH, dimV, rad, nb, DIMENSIONAL } from './helpers.mjs';
-import { COMPILE_TIME, INSTRUMENTS } from './sheet2.mjs';
+import { COMPILE_TIME, FREE_PARTS, INSTRUMENTS } from './sheet2.mjs';
 import { PITCH, CRS, PT, SH, SR, SEG } from './brick-glb.mjs';
 import { brickKit } from './brick-iso.mjs';
 import { CORD_CAP, capTop, cordKit } from './connector-iso.mjs';
@@ -31,10 +31,10 @@ const UMX = brick('ui-router-mobx');
 const fmt = (v) => v.toLocaleString('en-US');
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 const Cap = (w) => w[0].toUpperCase() + w.slice(1);
-// every block drawn here; the plate holds every census row but the wall, sheet 2's compile-time parts and its instruments
+// every block drawn here; the plate holds every census row but the wall, sheet 2's compile-time parts, its instruments, and its free parts
 const DRAWN = [LIT, NAV, MBX, SRV, EFF, SSR, SIG, UEF, USG, UMX];
 {
-  const plate = B.rows.map((r) => r.name).filter((n) => n !== CORE[0] && !COMPILE_TIME.some((c) => c.name === n) && !INSTRUMENTS.some((c) => c.name === n)).sort();
+  const plate = B.rows.map((r) => r.name).filter((n) => n !== CORE[0] && !COMPILE_TIME.some((c) => c.name === n) && !INSTRUMENTS.some((c) => c.name === n) && !FREE_PARTS.some((c) => c.name === n)).sort();
   const drawn = DRAWN.map(([n]) => n).sort();
   if (plate.join() !== drawn.join()) throw new Error(`sheet 2A: census-bricks.json carries [${plate}] but the plan draws [${drawn}] — place the newcomer`);
 }
@@ -474,7 +474,7 @@ ${mouldPanel}
 </svg>`;
 
 export const sheet2a = {
-  num: '2A', id: 'companions-couplings', rev: 'K',
+  num: '2A', id: 'companions-couplings', rev: 'L',
   title: 'THE COUPLING PLAN',
   sub: `ALTITUDE 2 — ALTERNATE PLATE: ${DRAWN.length} companions from sheet 2 laid out for reading · disengaged couplings labeled to their API calls, plus third-angle brick mold · census-bricks.json @ ${B.sha}`,
   scale: `${WORD[DRAWN.length].toUpperCase()} PACKAGES`,
@@ -489,7 +489,7 @@ export const sheet2a = {
 <p><strong>lit-ui-router-mobx plugs the flagship's underside stud.</strong> ${npmLink('lit-ui-router-mobx')} plugs a downward stud on <code>lit-ui-router</code>'s underside—<code>seekRouter(host)</code>, the bubbling <code>ui-router-context</code> fallback used when no <a href="${HOME.protocol}"><code>context-request</code></a> provider answers—and holds no transition hook of its own, instead peering ${npmLink('ui-router-mobx')} ${MBX_UMX} (block 10) for <code>RouterStore.for()</code> and reacting read-only.</p>
 <p><strong>${CC.length} joints couple companions directly off the wall.</strong> ${Cap(WORD[CC_FROM.length])} companions make those joints, and ${CC_SPAN.length} reach two blocks. <code>lit-ui-router-mobx</code> connects to block 1 (${MBX_LIT}) and block 10 (${MBX_UMX}). The other three leave block 1's right face as nested L-shaped arms, the highest turning down farthest out so no arms cross: (1) ${npmLink('lit-ui-router-ssr')} (block 6, ${SSR[2]} files, ${fmt(SSR[3])} sloc) takes the outermost arm, peering ${npmLink('lit-ui-router')} ${SSR_LIT} and ${npmLink('ui-router-server')} ${SSR_SRV} across the no-DOM line to block 4; (2) ${npmLink('lit-ui-router-effect')} (block 5, ${EFF[2]} files, ${fmt(EFF[3])} sloc) takes the middle arm (${EFF_LIT}) and plugs a top stud on ${npmLink('ui-router-effect')} (${EFF_UEF}) to bind <code>routeRef()</code> and <code>snapshotRoute()</code> to Lit; and (3) ${npmLink('lit-ui-router-signals')} (block 7, ${SIG[2]} files, ${fmt(SIG[3])} sloc) takes the lowest arm (${SIG_LIT}) and plugs a top stud on ${npmLink('ui-router-signals')} (${SIG_USG}) to bind <code>RouterSignals.for()</code> and <code>watchSelection()</code> to Lit. None of the three bindings registers its own hook.</p>
 <p><strong>${Cap(WORD[AGN.length])} renderer-free blocks peer core alone.</strong> <code>ui-router-effect</code> (block 8, ${fmt(UEF[3])} sloc), <code>ui-router-signals</code> (block 9, ${fmt(USG[3])} sloc), and ${npmLink('ui-router-mobx')} (block 10, ${fmt(UMX[3])} sloc) peer <code>@uirouter/core</code> alone: each registers one <code>onSuccess</code> hook on stud C and reads <code>globals</code> on stud E into an Effect <code>SubscriptionRef</code>, a <code>Signal.State</code>, or MobX observables. Block 10 carries the C and E plugs, with dashed taps from blocks 8 and 9 joining its E plug to show shared-stud queueing. Each exposes a stud for its Lit binding—blocks 8 and 9 on top, block 10 on its right face beside block 3.</p>
-<p><strong>${Cap(WORD[INSTRUMENTS.length])} instruments sit off this plan.</strong> ${INSTRUMENTS.map((r) => npmLink(r.name)).join(' and ')} register via <code>router.plugin()</code> and peer <code>@uirouter/core</code> alone, so no joint on this plan reaches them; sheet 2 molds them unseated in its instruments tray.</p>
+<p><strong>${Cap(WORD[INSTRUMENTS.length])} instruments and the free part sit off this plan.</strong> ${INSTRUMENTS.map((r) => npmLink(r.name)).join(' and ')} register via <code>router.plugin()</code> and peer <code>@uirouter/core</code> alone, so no joint on this plan reaches them; sheet 2 molds them unseated in its instruments tray. ${FREE_PARTS.map((r) => npmLink(r.name)).join(' and ')} peers nothing at all, so no joint reaches it either; sheet 2 stands it on bare ground as a free part.</p>
 <p><strong>The server's core peer is optional, and block area tracks sloc.</strong> <code>ui-router-server</code> carries a crossed-out dashed tie because ${npmLink('@uirouter/core')} is an <em>optional</em> peer (<a href="${HOME.peerMeta}"><code>peerDependenciesMeta</code></a>): its default <code>'matcher'</code> tier is dependency-free, while its <code>'simulate'</code> tier lazy-imports its own headless router pool. Block front-face area scales roughly at 35 px² per sloc from <code>census-bricks.json</code> (${B.ref} @ ${B.sha}, putting <code>lit-ui-router</code> at ${fmt(LIT[3])} sloc), with the two smallest companions (${SMALL_SHAPES}) clamped to a legible minimum.</p>
 <p><strong>THE MOULD dimensions the shared brick geometry.</strong> Every brick on sheets 2, 2C, 2E, and 2F, in the 3D models, and in the lower panel derives from 6 base constants—P1 pitch, C1 course, P2 plate, S1 stud height, R1 stud radius, and N1 segments—exported from <code>generator/brick-glb.mjs</code>, plus 2 cord-cap constants (K1, K2) in <code>generator/connector-iso.mjs</code>. The panel draws a 2×2 brick at 2:1 in third-angle projection (top, front, right, and hatched section A–A through a stud row) beside a cord-cap detail. THE MOULD schedule below reads those exact identifiers with derived rows as formulas, and the generator throws if any scheduled value disagrees with the drawing kits. The panel follows the physical-product branch of <a href="${DIMENSIONAL.skill}"><code>dimensional-drawing</code></a> by enesozturk (MIT), after <a href="${DIMENSIONAL.apple}">Apple's accessory dimensional drawings</a>.</p>`,
   key: [

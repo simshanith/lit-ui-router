@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
 import { txt, keyRow, npmUrl, schedule } from './helpers.mjs';
 import { brickKit } from './brick-iso.mjs';
-import { BRICK_ROWS, COMPILE_TIME, INSTRUMENTS } from './sheet2.mjs';
+import { BRICK_ROWS, COMPILE_TIME, FREE_PARTS, INSTRUMENTS } from './sheet2.mjs';
 import { BUILD_MODELS } from './sheet2c.mjs';
 import { SHEET2E_TAGS } from './sheet2e.mjs';
 
@@ -34,7 +34,8 @@ for (const { name } of COMPILE_TIME) if (!BRICKS.rows.some((r) => r.name === nam
 for (const { name } of INSTRUMENTS) if (!BRICKS.rows.some((r) => r.name === name)) throw new Error(`sheet 2F: census-bricks.json has no instrument ${name}`);
 // sheet 2's instruments are pinned like any part and numbered as its schedule numbers them, but seat no brick, so no build is keyed by them
 const FAMILY = [...BRICK_ROWS.map((b) => ({ n: b.n, name: b.name, hue: b.hue })), ...COMPILE_TIME.map(({ name }, i) => ({ n: BRICK_ROWS.length + 1 + i, name, hue: null })),
-  ...INSTRUMENTS.map(({ name }, i) => ({ n: BRICK_ROWS.length + COMPILE_TIME.length + 1 + i, name, hue: null, instrument: true }))];
+  ...INSTRUMENTS.map(({ name }, i) => ({ n: BRICK_ROWS.length + COMPILE_TIME.length + 1 + i, name, hue: null, instrument: true })),
+  ...FREE_PARTS.map(({ name }, i) => ({ n: BRICK_ROWS.length + COMPILE_TIME.length + INSTRUMENTS.length + 1 + i, name, hue: null }))];
 const INSTR = new Set(INSTRUMENTS.map((r) => r.name));
 const lift = (xs) => xs.filter((p) => !INSTR.has(p));
 const part = (name) => FAMILY.find((b) => b.name === name) ?? (() => { throw new Error(`sheet 2F: ${name} is not a family part`); })();
@@ -220,7 +221,7 @@ ${laid.map(panelSvg).join('\n')}
 </svg>`;
 
 export const sheet2f = {
-  num: '2F', id: 'companions-pins', rev: 'E',
+  num: '2F', id: 'companions-pins', rev: 'F',
   title: 'THE PINNED BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE PINS: ${fmt(CAB.consumers)} consumers in the cabinet’s tree and the atlas app as pin stacks (a course per family part, a plate per runtime dependency), read from the tree for pnpm members and from each lockfile for npm consumers against npm’s latest · census-pins.json, both readings, @ ${PINS.sha}`,
   scale: SHEET2F_SCALE,

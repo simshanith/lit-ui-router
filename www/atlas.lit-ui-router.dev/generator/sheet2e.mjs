@@ -3,7 +3,7 @@ import { defs } from './chrome.mjs';
 import { txt, keyRow, npmUrl, schedule } from './helpers.mjs';
 import { brickKit, paintOrder } from './brick-iso.mjs';
 import { cordHit, cordKit } from './connector-iso.mjs';
-import { BRICK_ROWS, COMPILE_TIME, INSTRUMENTS, COURSES, FILES_PER_COURSE, SHAPE, SLOC_PER_STUD, STUDS } from './sheet2.mjs';
+import { BRICK_ROWS, COMPILE_TIME, FREE_PARTS, INSTRUMENTS, COURSES, FILES_PER_COURSE, SHAPE, SLOC_PER_STUD, STUDS } from './sheet2.mjs';
 import { BUILD_MODELS } from './sheet2c.mjs';
 
 const P = 's2e';
@@ -25,13 +25,13 @@ const oxford = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).jo
 const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 const shapeName = ([w, d]) => `${w}×${d}`;
 
-// ---- the family: sheet 2's bricks and its compile-time parts, at sheet 2's mould ----
-const COMPILED = COMPILE_TIME.map(({ name }) => BRICKS.rows.find((r) => r.name === name) ?? (() => { throw new Error(`sheet 2E: census-bricks.json has no ${name} row`); })());
+// ---- the family: sheet 2's bricks, its compile-time parts, and its free parts, at sheet 2's mould and numbered as its schedule numbers them ----
+const NON_BRICKS = [...COMPILE_TIME, ...FREE_PARTS].map(({ name }) => BRICKS.rows.find((r) => r.name === name) ?? (() => { throw new Error(`sheet 2E: census-bricks.json has no ${name} row`); })());
 const FAMILY = [
   ...BRICK_ROWS.map((b) => ({ n: b.n, name: b.name, disp: b.disp, files: b.files, sloc: b.sloc, shape: b.shape, courses: b.courses, hue: b.hue })),
-  ...COMPILED.map((r, i) => ({ n: BRICK_ROWS.length + 1 + i, name: r.name, disp: r.name, files: r.files, sloc: r.sloc, shape: SHAPE(STUDS(r.sloc)), courses: COURSES(r.files), hue: null })),
+  ...NON_BRICKS.map((r, i) => ({ n: BRICK_ROWS.length + 1 + i + (i < COMPILE_TIME.length ? 0 : INSTRUMENTS.length), name: r.name, disp: r.name, files: r.files, sloc: r.sloc, shape: SHAPE(STUDS(r.sloc)), courses: COURSES(r.files), hue: null })),
 ];
-for (const r of COMPILED) {
+for (const r of NON_BRICKS) {
   const b = FAMILY.find((x) => x.name === r.name);
   if (b.shape.join('x') !== r.shape || b.courses !== r.courses) throw new Error(`sheet 2E: ${r.name} moulds differently here than in census-bricks.json`);
 }
@@ -653,7 +653,7 @@ ${ART}
 </svg>`;
 
 export const sheet2e = {
-  num: '2E', id: 'companions-consumers', rev: 'G',
+  num: '2E', id: 'companions-consumers', rev: 'H',
   title: 'THE CONSUMER BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE CONSUMERS: ${fmt(CAB.consumers)} consumers in the cabinet’s tree and the atlas app as bricks at sheet 2’s mold, each seated on the family parts it pins · census-consumers.json, both readings, @ ${CONS.sha}`,
   scale: SHEET2E_SCALE,
