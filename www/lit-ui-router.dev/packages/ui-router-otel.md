@@ -78,6 +78,8 @@ Every span is `SpanKind.INTERNAL`, and its start and end times are the router ev
 
 Attributes that describe the transition sit under `uirouter.transition.*`, on the invalid target span too, so a query on `uirouter.transition.to` also finds a `go()` to a state that does not exist. `uirouter.phase`, `uirouter.resolve` and `uirouter.state` describe the span's own phase, resolve or state, so they sit outside it.
 
+On a `ui-router-runtime` router, install `onInvalidPlugin` before `OtelPlugin`: the plugin looks for `stateService.onInvalid` once, when it starts, so with `onInvalidPlugin` installed later no invalid target span appears.
+
 A span name never holds params or a URL. A phase cut short by a redirect, a supersede or `dispose()` ends with its transition. A resolve whose value is already resolved, such as a retained parent's, gets no span.
 
 ### Outcomes

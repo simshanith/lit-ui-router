@@ -199,8 +199,8 @@ export interface RouterActiveUIView {
 export interface RouterViewTuple {
   /** The `ui-view`, when one is paired. */
   readonly uiView?: RouterActiveUIView;
-  /** The view config. */
-  readonly viewConfig: RouterViewConfig;
+  /** The view config; core passes none for a `ui-view` that nothing fills. */
+  readonly viewConfig: RouterViewConfig | undefined;
 }
 
 /** The view-service plugin API `observeViews` reads. */

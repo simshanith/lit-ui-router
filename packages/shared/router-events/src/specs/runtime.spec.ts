@@ -251,6 +251,35 @@ describe('observe on headless ui-router-runtime', () => {
     stop();
   });
 
+  it('reports invalid targets only to observers that start after onInvalid is installed', async () => {
+    const router = headless();
+    const { onInvalid } = router.stateService;
+    // As ui-router-runtime before its onInvalidPlugin installs.
+    Object.defineProperty(router.stateService, 'onInvalid', {
+      value: undefined,
+      writable: true,
+    });
+
+    const early: RouterEvent[] = [];
+    const stopEarly = observe(router, (event) => early.push(event));
+
+    // As onInvalidPlugin does.
+    router.stateService.onInvalid = onInvalid;
+
+    const late: RouterEvent[] = [];
+    const stopLate = observe(router, (event) => late.push(event));
+
+    await router.stateService.go('missing').catch(() => {});
+
+    expect(byType(early, 'invalid')).toEqual([]);
+    expect(byType(late, 'invalid')).toEqual<InvalidEvent[]>([
+      expect.objectContaining({ to: 'missing' }),
+    ]);
+
+    stopLate();
+    stopEarly();
+  });
+
   it('reads urlMatcherFactory config when urlRulesPlugin is installed without a location plugin', () => {
     const router = headless();
     router.plugin(urlRulesPlugin);

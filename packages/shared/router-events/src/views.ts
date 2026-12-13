@@ -110,7 +110,7 @@ export const observeViews = (
       ),
     );
     left = tuples.flatMap(({ uiView, viewConfig }) =>
-      uiView ? [] : [viewConfig],
+      uiView || !viewConfig ? [] : [viewConfig],
     );
 
     if (queued) return;

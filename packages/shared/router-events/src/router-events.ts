@@ -642,7 +642,7 @@ export const observe = (
 
   add(service.onSuccess({}, emitCurrent, { priority: LOW }));
   add(router.stateRegistry.onStatesChanged(emitStates));
-  // ui-router-runtime keeps onInvalid on its onInvalidPlugin, so a headless router may lack it.
+  // ui-router-runtime keeps onInvalid on its onInvalidPlugin, so a headless router may lack it; read once, so install the plugin first.
   const states = router.stateService;
 
   // Returning undefined leaves core's onInvalid chain unchanged.
