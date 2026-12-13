@@ -13,20 +13,19 @@ import {
   BEFORE,
   CREATE,
   ERROR,
-  matchState,
   RUN,
   SUCCESS,
   TransitionHookRegistry,
 } from './hook-registry.ts';
 import type { HookMatchCriterion, PathTypeName } from './hook-registry.ts';
-import { Param, parametersOf } from './params.ts';
+import { parametersOf } from './params.ts';
 import {
   buildToPath,
   matching,
   paramValues,
   treeChanges as changesBetween,
 } from './path.ts';
-import type { Path, PathNode, TreeChanges } from './path.ts';
+import type { Path, TreeChanges } from './path.ts';
 import { defer, silenceUncaught, when } from './promise.ts';
 import { Rejection, stringify } from './rejection.ts';
 import type { StateDeclaration, StateObject } from './state-tree.ts';
@@ -62,8 +61,6 @@ export interface TransitionCompare {
 }
 
 const MAX_REDIRECTS = 20;
-
-const selves = (path: Path) => path.map(({ state }) => state.self);
 
 /** One transition from a path to a target state: core's `Transition`. */
 export class Transition extends TransitionHookRegistry<Transition> {
@@ -140,41 +137,9 @@ export class Transition extends TransitionHookRegistry<Transition> {
     return this.#targetState;
   }
 
-  /** Whether the transition goes to and from states matching the criteria, or another transition's. */
-  is(compare: Transition | TransitionCompare): boolean {
-    if (compare instanceof Transition)
-      return this.is({ to: compare.$to().name, from: compare.$from().name });
-
-    return !(
-      (compare.to && !matchState(this.$to(), compare.to, this)) ||
-      (compare.from && !matchState(this.$from(), compare.from, this))
-    );
-  }
-
   /** The param values along the `to` path (or another path), frozen. */
   params(pathname: PathTypeName = 'to'): Readonly<RawParams> {
     return Object.freeze(paramValues(this.#treeChanges[pathname]));
-  }
-
-  /** The `to` values of the params whose values change. */
-  paramsChanged(): RawParams {
-    const fromParams = this.params('from');
-    const toParams = this.params('to');
-
-    const schema = [
-      ...new Set(
-        [...this.#treeChanges.to, ...this.#treeChanges.from].flatMap(
-          (node) => node.paramSchema,
-        ),
-      ),
-    ];
-
-    return Object.fromEntries(
-      Param.changed(schema, fromParams, toParams).map(({ id }) => [
-        id,
-        toParams[id],
-      ]),
-    );
   }
 
   /** The transition a redirect created this one from, else null. */
@@ -182,29 +147,9 @@ export class Transition extends TransitionHookRegistry<Transition> {
     return this.#options.redirectedFrom ?? null;
   }
 
-  /** The first transition of this one's redirect chain. */
-  originalTransition(): Transition {
-    return this.redirectedFrom()?.originalTransition() ?? this;
-  }
-
   /** The options as created, `custom` included; core's live object. */
   options(): TransitionRunOptions {
     return this.#options;
-  }
-
-  /** The declarations of the states being entered. */
-  entering(): StateDeclaration[] {
-    return selves(this.#treeChanges.entering);
-  }
-
-  /** Deepest first. */
-  exiting(): StateDeclaration[] {
-    return selves(this.#treeChanges.exiting).reverse();
-  }
-
-  /** The declarations of the states being retained. */
-  retained(): StateDeclaration[] {
-    return selves(this.#treeChanges.retained);
   }
 
   /** Every tree-change path. */
@@ -254,24 +199,6 @@ export class Transition extends TransitionHookRegistry<Transition> {
       this.#treeChanges.from,
       // SAFETY: the options carry this transition; TargetState keeps them opaque.
       targetState.withOptions(options, true),
-    );
-  }
-
-  /** Whether only dynamic params change, so no state enters or exits. */
-  dynamic(): boolean {
-    const { exiting, entering, to, from } = this.#treeChanges;
-
-    return (
-      !this.#options.reload &&
-      exiting.length === 0 &&
-      entering.length === 0 &&
-      to.some((node: PathNode, index) =>
-        Param.changed(
-          node.paramSchema,
-          node.paramValues,
-          from[index].paramValues,
-        ).some((param) => param.dynamic),
-      )
     );
   }
 
