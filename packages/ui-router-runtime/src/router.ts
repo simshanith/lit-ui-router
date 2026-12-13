@@ -10,9 +10,9 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- an error handler takes, and an onInvalid callback returns, core's untyped (`any`) values */
 
 import { Glob } from './glob.ts';
-import { addListener, removeFrom, UIRouterGlobals } from './globals.ts';
+import { removeFrom, UIRouterGlobals } from './globals.ts';
 import { buildConfigParams, isString, Param, parametersOf } from './params.ts';
-import { PathNode, paramValues } from './path.ts';
+import { PathNode } from './path.ts';
 import type { Path } from './path.ts';
 import { rejectWith, silenceUncaught, when } from './promise.ts';
 import { Rejection, RejectType } from './rejection.ts';
@@ -151,7 +151,15 @@ const bindMethods = (target: object, keys: readonly string[]) => {
 export class StateService {
   readonly #router: UIRouter;
   #defaultErrorHandler: ErrorHandler = logError;
-  #invalidCallbacks: OnInvalidCallback[] = [];
+  /** @internal The onInvalid callbacks, which `onInvalidPlugin` or `./compat` keeps. */
+  declare _invalidCallbacks?: OnInvalidCallback[];
+  /** @internal Set by `onInvalidPlugin` or `./compat`: runs the onInvalid callbacks for a target that names no state. */
+  declare _handleInvalid?: (
+    this: StateService,
+    router: UIRouter,
+    fromPath: Path,
+    toState: TargetState,
+  ) => Promise<StateDeclaration>;
 
   constructor(router: UIRouter) {
     this.#router = router;
@@ -164,7 +172,6 @@ export class StateService {
       'includes',
       'get',
       'reload',
-      'onInvalid',
       'defaultErrorHandler',
       'getCurrentPath',
     ]);
@@ -236,15 +243,6 @@ export class StateService {
 
     // SAFETY: the options carry transitions; TargetState keeps them opaque.
     return new TargetState(registry, identifier, params, options);
-  }
-
-  /**
-   * Adds a callback for a target that names no registered state. A callback
-   * may return a target (or a promise of one) to go to instead; the first
-   * that does wins. Returns the deregister function.
-   */
-  onInvalid(callback: OnInvalidCallback): () => void {
-    return addListener(this.#invalidCallbacks, callback);
   }
 
   /** Goes to the state, relative to the current one, inheriting its params. */
@@ -413,7 +411,11 @@ export class StateService {
     const currentPath = this.getCurrentPath();
 
     // Core then rejects a target that exists but isn't valid; here one that exists is always valid.
-    if (!ref.exists()) return this.#handleInvalidTarget(currentPath, ref);
+    if (!ref.exists())
+      return (
+        this._handleInvalid?.(router, currentPath, ref) ??
+        Rejection.invalid(ref.error()).toPromise()
+      );
 
     if (runOptions.supercede === false && getCurrent())
       return Rejection.ignored(
@@ -469,62 +471,7 @@ export class StateService {
   /** Restores the default error handler and drops the onInvalid callbacks. */
   dispose(): void {
     this.defaultErrorHandler(() => undefined);
-    this.#invalidCallbacks = [];
-  }
-
-  // Core's _handleInvalidTargetState: each onInvalid callback in turn, until one redirects.
-  #handleInvalidTarget(
-    fromPath: Path,
-    toState: TargetState,
-  ): Promise<StateDeclaration> {
-    const { globals, stateRegistry } = this.#router;
-
-    const fromState = new TargetState(
-      stateRegistry,
-      fromPath.at(-1)!.state,
-      paramValues(fromPath),
-      {},
-    );
-
-    const latestThing = () => globals.transitionHistory.peekTail();
-    const latest = latestThing();
-    const callbacks = [...this.#invalidCallbacks];
-
-    const checkForRedirect = (
-      result: unknown,
-    ): Promise<StateDeclaration> | undefined => {
-      if (!(result instanceof TargetState)) return undefined;
-
-      // Recreated, in case the state is defined by now.
-      const target = this.target(
-        result.identifier(),
-        result.params(),
-        result.options(),
-      );
-
-      if (!target.valid()) return Rejection.invalid(target.error()).toPromise();
-
-      if (latestThing() !== latest) return Rejection.superseded().toPromise();
-
-      return this.transitionTo(
-        target.identifier(),
-        target.params(),
-        target.options(),
-      );
-    };
-
-    const invokeNext = (): Promise<StateDeclaration> => {
-      const callback = callbacks.shift();
-
-      if (callback === undefined)
-        return Rejection.invalid(toState.error()).toPromise();
-
-      return when(callback(toState, fromState))
-        .then(checkForRedirect)
-        .then((result) => result || invokeNext());
-    };
-
-    return invokeNext();
+    this._invalidCallbacks = undefined;
   }
 }
 

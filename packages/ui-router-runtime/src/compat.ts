@@ -11,6 +11,7 @@
  */
 
 import { Queue } from './globals.ts';
+import { handleInvalid, onInvalid } from './invalid-target.ts';
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
 import { paramValues } from './path.ts';
@@ -21,6 +22,7 @@ import {
   rejectionString,
   stringify,
 } from './rejection.ts';
+import { StateService } from './router.ts';
 import { StateObject } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
@@ -235,6 +237,9 @@ patch(Queue.prototype, {
     return this._items[0];
   },
 });
+
+// Core's onInvalid(), on every router: what onInvalidPlugin installs on one.
+patch(StateService.prototype, { onInvalid, _handleInvalid: handleInvalid });
 
 patch(StateObject.prototype, {
   parameters(this: StateObject, opts?: Parameters<typeof stateParameters>[1]) {

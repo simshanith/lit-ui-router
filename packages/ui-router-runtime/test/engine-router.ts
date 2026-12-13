@@ -6,6 +6,7 @@ import {
 
 import { coreRouter } from '@tools/router-oracle/core-router';
 
+import { onInvalidPlugin } from '../src/invalid-target.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Rejection, RejectType } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
@@ -71,6 +72,8 @@ export const runtime: RouterEngine = {
     const router = new UIRouter();
     router.plugin(memoryLocationPlugin, { html5Mode });
     router.plugin(urlRulesPlugin);
+    // Core's onInvalid() through the plugin; the compat suites reach it through ./compat.
+    router.plugin(onInvalidPlugin);
 
     // SAFETY: the two plugins set urlService and its rules.
     return router as RouterUnderTest;

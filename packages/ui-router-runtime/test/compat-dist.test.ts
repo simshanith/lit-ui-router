@@ -47,6 +47,11 @@ const PATCHED: readonly (readonly [
   ],
   ['Param.prototype', (runtime) => runtime.Param.prototype, ['toString']],
   [
+    'StateService.prototype',
+    (runtime) => runtime.StateService.prototype,
+    ['onInvalid', '_handleInvalid'],
+  ],
+  [
     'Queue.prototype',
     (runtime) =>
       // SAFETY: a class instance's prototype is an object.
