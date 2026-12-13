@@ -266,11 +266,9 @@ export function describeDroppedRollback(variant: Variant): void {
 
     it('a replace during the rollback traversal wins over it, and a back after it is not bounced', async () => {
       const traverseTo = window.navigation.traverseTo;
-      // Firefox drops the traversal and bounces a back that comes before the watchdog; flushing it stands in for the wait.
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       probe().started.length = 0;
 
-      // Whether the browser cancels the traversal or lands it late, the replace wins.
+      // Every engine lands or aborts a traversal overtaken by a replace, so the replace wins without the watchdog.
       window.navigation.traverseTo = function (key, options) {
         window.navigation.traverseTo = traverseTo;
         const result = traverseTo.call(this, key, options);
@@ -292,7 +290,6 @@ export function describeDroppedRollback(variant: Variant): void {
           expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/c']);
         });
 
-        vi.runOnlyPendingTimers();
         history.back();
         await vi.waitFor(() => expect(router().globals.current.name).toBe('a'));
         await settle(probe());
@@ -302,12 +299,58 @@ export function describeDroppedRollback(variant: Variant): void {
         );
       } finally {
         window.navigation.traverseTo = traverseTo;
-        vi.useRealTimers();
       }
+    });
+
+    it('a late-landing rollback after a replace still bounces back when the main thread was busy', async () => {
+      const traverseTo = window.navigation.traverseTo;
+      await at('b');
+      probe().lockedFrom.add('b');
+      probe().guardDelay = 0;
+      probe().started.length = 0;
+
+      window.navigation.traverseTo = function (key, options) {
+        window.navigation.traverseTo = traverseTo;
+        const result = traverseTo.call(this, key, options);
+        probe().lockedFrom.clear();
+        router().urlService.url('/probe/c', true);
+        // Holds the main thread past WATCHDOG_MS (500 ms) so a falsely armed watchdog would expire before the landing.
+        const end = performance.now() + 550;
+
+        while (performance.now() < end) continue;
+
+        return result;
+      };
+
+      try {
+        router().urlService.url('/probe/locked', false);
+        await vi.waitFor(
+          () => expect(probe().started).toEqual(['locked', 'c']),
+          { timeout: 2000 },
+        );
+        await settle(probe());
+      } finally {
+        window.navigation.traverseTo = traverseTo;
+      }
+
+      await vi.waitFor(() => {
+        expect(router().globals.current.name).toBe('c');
+        expect(readUrl()).toBe('/probe/c');
+        expect(window.location.pathname).toBe('/probe/c');
+        expect(trail(probe())).toEqual([
+          '/',
+          '/probe/a',
+          '/probe/b',
+          '*/probe/c',
+        ]);
+      });
     });
 
     it('a second rejected push during the rollback traversal puts back the URL it left', async () => {
       const traverseTo = window.navigation.traverseTo;
+      // Flushing the watchdog stands in for waiting it out in Firefox.
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      probe().guardDelay = 0;
       probe().lockedFrom.add('a');
       probe().started.length = 0;
 
@@ -323,8 +366,11 @@ export function describeDroppedRollback(variant: Variant): void {
         router().urlService.url('/probe/b', false);
         await vi.waitFor(() => expect(probe().started).toEqual(['b', 'c']));
         await settle(probe());
+        vi.runOnlyPendingTimers();
+        await settle(probe());
       } finally {
         window.navigation.traverseTo = traverseTo;
+        vi.useRealTimers();
       }
 
       await vi.waitFor(() => {
@@ -428,6 +474,53 @@ export function describeDroppedRollback(variant: Variant): void {
           expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/a']);
         });
         expect(probe().traversals).toEqual([]);
+      } finally {
+        window.navigation.traverseTo = traverseTo;
+        vi.useRealTimers();
+      }
+    });
+
+    it('a push in a later task does not arm the watchdog', async () => {
+      const traverseTo = window.navigation.traverseTo;
+      const never = new Promise<NavigationHistoryEntry>(() => undefined);
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      probe().guardDelay = 0;
+      probe().lockedFrom.add('a');
+      probe().started.length = 0;
+
+      window.navigation.traverseTo = () => {
+        window.navigation.traverseTo = traverseTo;
+
+        return { committed: never, finished: never };
+      };
+
+      try {
+        router().urlService.url('/probe/b', false);
+        await vi.waitFor(() => expect(probe().started).toEqual(['b']));
+        await vi.waitFor(() => expect(probe().running.size).toBe(0));
+
+        // Advances past the 0 ms task boundary before the overtaking push arrives.
+        vi.advanceTimersByTime(0);
+        probe().lockedFrom.clear();
+        router().urlService.url('/probe/c', false);
+        await vi.waitFor(() => expect(router().globals.current.name).toBe('c'));
+        await settle(probe());
+
+        // Past WATCHDOG_MS (500 ms), the entry is still not marked dead.
+        vi.advanceTimersByTime(1000);
+        history.go(-2);
+        await vi.waitFor(() => expect(router().globals.current.name).toBe('a'));
+        await settle(probe());
+        probe().lockedFrom.add('a');
+        probe().traversals.length = 0;
+
+        await rejectPush('/probe/locked');
+
+        await vi.waitFor(() => {
+          expect(router().globals.current.name).toBe('a');
+          expect(trail(probe())).toEqual(['/', '*/probe/a', '/probe/locked']);
+        });
+        expect(traversalUrls(probe())).toEqual(['/probe/a']);
       } finally {
         window.navigation.traverseTo = traverseTo;
         vi.useRealTimers();

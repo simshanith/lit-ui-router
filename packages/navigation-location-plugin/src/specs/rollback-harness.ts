@@ -58,7 +58,7 @@ export interface Traversal {
   key: string;
   /** URL of the entry it heads for, when that entry existed at the call. */
   url: string | undefined;
-  /** It settled, or, in Firefox, which never settles an overtaken traversal, a navigation to another entry committed after it. */
+  /** It settled, or, in Firefox, which drops a traversal overtaken by a same-task push, a push to another entry committed after it. */
   done: boolean;
 }
 
@@ -121,29 +121,49 @@ const firefox = navigator.userAgent.includes('Firefox/');
 function recordTraversals(traversals: Traversal[]): () => void {
   const navigation = window.navigation;
   const traverseTo = navigation.traverseTo;
+  const pending = new Map<Traversal, Promise<unknown>>();
+  // Firefox returns the same never-settling promise for every later traverseTo() to a dropped entry.
+  const dropped = new WeakSet<Promise<unknown>>();
 
-  const supersede = () => {
+  const supersede = (event: NavigationCurrentEntryChangeEvent) => {
+    if (event.navigationType !== 'push') return;
+
     const key = navigation.currentEntry?.key;
 
     for (const traversal of traversals) {
-      if (traversal.key !== key) traversal.done = true;
+      if (traversal.key !== key && !traversal.done) {
+        traversal.done = true;
+
+        const promise = pending.get(traversal);
+
+        if (promise) dropped.add(promise);
+      }
     }
   };
 
   navigation.traverseTo = function (key, options) {
+    const result = traverseTo.call(this, key, options);
+    const finished = result.finished ?? Promise.resolve();
+
     const traversal = {
       key,
       url:
         navigation.entries().find((entry) => entry.key === key)?.url ??
         undefined,
-      done: false,
+      done: dropped.has(finished),
     };
 
-    const result = traverseTo.call(this, key, options);
-    const finish = () => void (traversal.done = true);
+    const finish = () => {
+      traversal.done = true;
+      pending.delete(traversal);
+    };
 
     traversals.push(traversal);
-    void (result.finished ?? Promise.resolve()).then(finish, finish);
+
+    if (!traversal.done) {
+      pending.set(traversal, finished);
+      void finished.then(finish, finish);
+    }
 
     return result;
   };
@@ -173,7 +193,24 @@ export function interceptForeignNavigations(): () => void {
 }
 
 function restoreUrl(href: string): void {
-  if (window.location.href !== href) history.replaceState(null, '', href);
+  if (window.location.href === href) return;
+
+  if (!window.navigation) {
+    history.replaceState(null, '', href);
+
+    return;
+  }
+
+  // Avoids burning WebKit's 100/10 s history.replaceState() quota across spec files.
+  const intercept = (event: NavigateEvent) => {
+    if (event.canIntercept) event.intercept();
+  };
+
+  window.navigation.addEventListener('navigate', intercept, { once: true });
+  void window.navigation
+    .navigate(href, { history: 'replace' })
+    .finished?.catch(() => undefined);
+  window.navigation.removeEventListener('navigate', intercept);
 }
 
 export async function createProbe(variant: Variant): Promise<Probe> {

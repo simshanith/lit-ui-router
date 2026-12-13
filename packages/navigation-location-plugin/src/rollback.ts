@@ -13,7 +13,7 @@ const NAVIGATION_PLUGIN_NAME = 'vanilla.navigationLocation';
 // Core's pushStateLocationPlugin name.
 const PUSH_STATE_PLUGIN_NAME = 'vanilla.pushStateLocation';
 
-// How long an overtaken rollback traversal may stay unsettled: Chromium and WebKit settle one within a few ms, a busy test run's Firefox commits any traversal within 200 ms, and Firefox never settles an overtaken one (#2741).
+// How long a rollback traversal overtaken by a same-task push may stay unsettled before treating it as dropped by Firefox (#2741).
 const WATCHDOG_MS = 500;
 
 // SAFETY: core's RejectType.ABORTED is 3; swap for the shared RejectType mirror (#2684) and rejection helper (#2695) once they land.
@@ -80,8 +80,10 @@ interface Attempt {
   key: string;
   // A newer navigation synced before the traversal landed.
   overtaken: boolean;
-  // Armed when a newer navigation overtakes the traversal; firing means the browser dropped it.
+  // Armed when a same-task push overtakes the traversal; firing means Firefox dropped it.
   watchdog?: ReturnType<typeof setTimeout>;
+  // True until the next task; Firefox drops an overtaken traversal only on a same-task push.
+  fresh: boolean;
 }
 
 const PLUGIN_NAME = 'locationRollback';
@@ -102,6 +104,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   // Firefox returns a dropped traversal's promises for every traverseTo() to its entry, until a history traversal lands there.
   const dead = new Set<string>();
   let committed = currentKey();
+  let committedUrl = navigation.currentEntry?.url;
   let rejected: Transition | undefined;
   let disposed = false;
   // A success during a rollback traversal skipped core's read of a URL that is about to change.
@@ -121,10 +124,21 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
       ? { attempt, from: currentKey() }
       : undefined;
 
+    if (event.navigationType !== 'push') return;
+
     for (const other of inFlight.values()) {
-      if (other !== attempt) {
+      if (other.fresh) {
         other.watchdog ??= setTimeout(() => expire(other), WATCHDOG_MS);
       }
+    }
+  };
+
+  // Moving between entries with the same URL starts no transition, so read() never updates committed.
+  const syncCommitted = (): void => {
+    const entry = navigation.currentEntry;
+
+    if (!pending && !landing && entry && entry.url === committedUrl) {
+      committed = entry.key;
     }
   };
 
@@ -137,12 +151,16 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
 
     if (flight) {
       committed = flight.key;
+      committedUrl = navigation
+        .entries()
+        .find((entry) => entry.key === flight.key)?.url;
 
       return;
     }
 
     originalUpdate.call(urlRouter, true);
     committed = currentKey();
+    committedUrl = navigation.currentEntry?.url;
   };
 
   const retire = (attempt: Attempt): void => {
@@ -189,7 +207,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
       router.stateService.defaultErrorHandler()(error);
     };
 
-  // Firefox drops a traversal a push overtakes, then hands its info to the next history traversal to that entry.
+  // Firefox drops a traversal a same-task push overtakes, then hands its info to the next history traversal to that entry.
   const expire = (attempt: Attempt): void => {
     retire(attempt);
     attempts.delete(attempt);
@@ -225,7 +243,10 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   };
 
   const rollBack = (key: string): boolean => {
-    const attempt = inFlight.get(key) ?? { key, overtaken: false };
+    const reused = inFlight.get(key);
+    const attempt: Attempt = reused ?? { key, overtaken: false, fresh: true };
+
+    if (!reused) setTimeout(() => void (attempt.fresh = false), 0);
 
     attempt.overtaken = false;
     inFlight.set(key, attempt);
@@ -246,6 +267,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   }) as () => void;
 
   navigation.addEventListener('navigate', onNavigate);
+  navigation.addEventListener('currententrychange', syncCommitted);
 
   urlRouter.update = function (reading?: boolean) {
     if (reading) return read();
@@ -300,6 +322,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
 
     pending = undefined;
     originalSync.call(this, event);
+    syncCommitted();
   };
 
   return () => {
@@ -309,6 +332,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
 
     stopWatching();
     navigation.removeEventListener('navigate', onNavigate);
+    navigation.removeEventListener('currententrychange', syncCommitted);
     urlRouter.update = originalUpdate;
     urlService.sync = originalSync;
   };
@@ -344,14 +368,14 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
  * `router.stateService.defaultErrorHandler()` and core's replace puts the last
  * good URL back.
  *
- * Firefox never lands or settles a rollback traversal that a newer navigation
- * overtakes. Half a second after the overtake, the plugin treats it as
- * dropped: if no newer navigation took over, core's replace puts the last good
- * URL back, and rollbacks to that entry use core's replace until a history
- * traversal lands there. Firefox hands the dropped traversal's `info` to the
- * next traversal to that entry, so a back or forward there within that half
- * second is taken for the late landing and bounced to the entry the newer
- * navigation left you on.
+ * Firefox never lands or settles a rollback traversal that a push started in
+ * the same task as the rollback overtakes. Half a second after the overtake,
+ * the plugin treats it as dropped: if no newer navigation took over, core's
+ * replace puts the last good URL back, and rollbacks to that entry use core's
+ * replace until a history traversal lands there. Firefox hands the dropped
+ * traversal's `info` to the next traversal to that entry, so a back or forward
+ * there within that half second is taken for the late landing and bounced to
+ * the entry the newer navigation left you on.
  *
  * The traversal's navigate `info` is the plugin's own, not a
  * `UIRouterNavigateInfo`, so under `navigationLocationPlugin`'s

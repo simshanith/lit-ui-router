@@ -75,6 +75,45 @@ export function describeRollback(variant: Variant): void {
       });
     });
 
+    it('a rejected push returns to the current entry when an earlier entry has the same URL', async () => {
+      await at('b');
+      const firstKey = window.navigation.currentEntry?.key;
+      history.pushState(null, '', '/probe/b');
+      probe().lockedFrom.add('b');
+
+      await rejectPush('/probe/locked');
+
+      await vi.waitFor(() => {
+        expect(router().globals.current.name).toBe('b');
+        expect(trail(probe())).toEqual([
+          '/',
+          '/probe/a',
+          '/probe/b',
+          '*/probe/b',
+          '/probe/locked',
+        ]);
+      });
+
+      // Moving back to the earlier entry with the same URL also updates the rollback target.
+      history.back();
+      await vi.waitFor(() =>
+        expect(window.navigation.currentEntry?.key).toBe(firstKey),
+      );
+      probe().started.length = 0;
+
+      await rejectPush('/probe/locked');
+
+      await vi.waitFor(() => {
+        expect(router().globals.current.name).toBe('b');
+        expect(trail(probe())).toEqual([
+          '/',
+          '/probe/a',
+          '*/probe/b',
+          '/probe/locked',
+        ]);
+      });
+    });
+
     it('a push redirected into a rejection returns to the entry it left', async () => {
       await rejectPush('/probe/redir');
 
