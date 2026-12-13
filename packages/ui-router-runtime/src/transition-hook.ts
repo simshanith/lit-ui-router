@@ -9,18 +9,20 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a hook's result and error are core's untyped (`any`) values */
 
 import {
+  CREATE,
   getEvents,
   matchingHooks,
-  TransitionHookPhase,
-  TransitionHookScope,
+  RUN,
+  STATE,
 } from './hook-registry.ts';
 import type {
   HookInvocation,
+  TransitionHookPhase,
   RegisteredHook,
   TransitionEventType,
 } from './hook-registry.ts';
 import type { PathNode } from './path.ts';
-import { isPromise, when } from './promise.ts';
+import { isPromise } from './promise.ts';
 import { Rejection } from './rejection.ts';
 import type { StateDeclaration } from './state-tree.ts';
 import { TargetState } from './target-state.ts';
@@ -31,76 +33,33 @@ export type HookStep = Promise<unknown> | undefined;
 
 /** A registered hook bound to a transition and, for a state event, a state. */
 export class TransitionHook implements HookInvocation {
-  readonly transition: Transition;
-  /** The state a state event's hook runs for, else null. */
-  readonly stateContext: StateDeclaration | null;
-  readonly registeredHook: RegisteredHook<Transition>;
-  readonly type: TransitionEventType;
+  readonly #transition: Transition;
+  // The state a state event's hook runs for, else null.
+  readonly #state: StateDeclaration | null;
+  readonly #hook: RegisteredHook<Transition>;
+  readonly #type: TransitionEventType;
 
   constructor(
     transition: Transition,
     stateContext: StateDeclaration | null,
     registeredHook: RegisteredHook<Transition>,
   ) {
-    this.transition = transition;
-    this.stateContext = stateContext;
-    this.registeredHook = registeredHook;
-    this.type = registeredHook.eventType;
-  }
-
-  /** Runs the hooks one after another, each after the previous one's promise settles. */
-  static chain(
-    hooks: readonly TransitionHook[],
-    waitFor?: PromiseLike<unknown>,
-  ): Promise<unknown> {
-    return hooks.reduce<Promise<unknown>>(
-      (previous, hook) => previous.then(() => hook.invokeHook()),
-      // SAFETY: core chains off any thenable a hook step returns; each step is a native promise.
-      (waitFor as Promise<unknown> | undefined) ?? when(undefined),
-    );
-  }
-
-  /**
-   * Runs the hooks synchronously until one returns a promise, then chains
-   * the rest after it; `done` runs last either way.
-   */
-  static invokeHooks<T>(
-    hooks: readonly TransitionHook[],
-    done: () => T,
-  ): T | Promise<T> {
-    for (let index = 0; index < hooks.length; index++) {
-      const result = hooks[index].invokeHook();
-
-      if (isPromise(result))
-        return TransitionHook.chain(hooks.slice(index + 1), result).then(done);
-    }
-
-    return done();
-  }
-
-  /** Runs every hook, ignoring the results. */
-  static runAllHooks(hooks: readonly TransitionHook[]): void {
-    for (const hook of hooks) void hook.invokeHook();
-  }
-
-  /** A RUN hook of a transition that is no longer the one in flight. */
-  isSuperseded(): boolean {
-    return (
-      this.type.hookPhase === TransitionHookPhase.RUN &&
-      !this.transition.isActive()
-    );
+    this.#transition = transition;
+    this.#state = stateContext;
+    this.#hook = registeredHook;
+    this.#type = registeredHook.eventType;
   }
 
   logError(error: unknown): void {
-    this.transition.router.stateService.defaultErrorHandler()(error);
+    this.#transition.router.stateService.defaultErrorHandler()(error);
   }
 
   invokeHook(): HookStep {
-    const hook = this.registeredHook;
+    const hook = this.#hook;
 
     if (hook._deregistered) return undefined;
 
-    const notCurrent = this.getNotCurrentRejection();
+    const notCurrent = this.#notCurrent();
 
     if (notCurrent) return notCurrent;
 
@@ -114,19 +73,20 @@ export class TransitionHook implements HookInvocation {
   }
 
   #invokeCallback(): HookStep {
-    const hook = this.registeredHook;
-    const handleResult = this.type.getResultHandler(this);
-    const handleError = this.type.getErrorHandler(this);
+    const hook = this.#hook;
+    const type = this.#type;
+    const handleResult = type.getResultHandler(this);
+    const handleError = type.getErrorHandler(this);
 
     try {
       const result: unknown = hook.callback.call(
         hook.bind,
-        this.transition,
+        this.#transition,
         // SAFETY: a state event always has a state context; others ignore it.
-        this.stateContext!,
+        this.#state!,
       );
 
-      if (!this.type.synchronous && isPromise(result))
+      if (!type.synchronous && isPromise(result))
         // SAFETY: core chains `catch` off a hook's promise; native promises have it.
         return (result as Promise<unknown>)
           .catch(normalizeError)
@@ -143,7 +103,7 @@ export class TransitionHook implements HookInvocation {
    * is waited for and its value handled in turn.
    */
   handleHookResult(result: unknown): Promise<unknown> | undefined {
-    const notCurrent = this.getNotCurrentRejection();
+    const notCurrent = this.#notCurrent();
 
     if (notCurrent) return notCurrent;
 
@@ -162,28 +122,58 @@ export class TransitionHook implements HookInvocation {
     return undefined;
   }
 
-  /**
-   * A rejection when the router is disposed, the transition aborted, or a
-   * newer transition superseded it; else undefined.
-   */
-  getNotCurrentRejection(): Promise<never> | undefined {
-    const { router } = this.transition;
+  // Core's getNotCurrentRejection: the router is disposed, the transition aborted, or (for a RUN hook) a newer one superseded it.
+  #notCurrent(): Promise<never> | undefined {
+    const transition = this.#transition;
+    const { router } = transition;
 
     if (router._disposed)
       return Rejection.aborted(
         `UIRouter instance #${router.$id} has been stopped (disposed)`,
       ).toPromise();
 
-    if (this.transition._aborted) return Rejection.aborted().toPromise();
+    if (transition._aborted) return Rejection.aborted().toPromise();
 
-    if (this.isSuperseded())
-      return Rejection.superseded(
-        this.transition.options().current?.(),
-      ).toPromise();
+    if (this.#type.hookPhase === RUN && !transition.isActive())
+      return Rejection.superseded(transition.options().current?.()).toPromise();
 
     return undefined;
   }
 }
+
+/** Runs the hooks one after another, each after the previous one's promise settles. */
+export const chainHooks = (
+  hooks: readonly TransitionHook[],
+  waitFor: PromiseLike<unknown>,
+): Promise<unknown> =>
+  hooks.reduce<Promise<unknown>>(
+    (previous, hook) => previous.then(() => hook.invokeHook()),
+    // SAFETY: core chains off any thenable a hook step returns; each step is a native promise.
+    waitFor as Promise<unknown>,
+  );
+
+/**
+ * Runs the hooks synchronously until one returns a promise, then chains
+ * the rest after it; `done` runs last either way.
+ */
+export const invokeHooks = <T>(
+  hooks: readonly TransitionHook[],
+  done: () => T,
+): T | Promise<T> => {
+  for (let index = 0; index < hooks.length; index++) {
+    const result = hooks[index].invokeHook();
+
+    if (isPromise(result))
+      return chainHooks(hooks.slice(index + 1), result).then(done);
+  }
+
+  return done();
+};
+
+/** Runs every hook, ignoring the results. */
+export const runAllHooks = (hooks: readonly TransitionHook[]): void => {
+  for (const hook of hooks) void hook.invokeHook();
+};
 
 const normalizeError = (error: unknown) =>
   Rejection.normalize(error).toPromise();
@@ -197,7 +187,7 @@ export const buildHooks = (
   eventType: TransitionEventType,
 ): TransitionHook[] => {
   const service = transition.router.transitionService;
-  const isCreate = eventType.hookPhase === TransitionHookPhase.CREATE;
+  const isCreate = eventType.hookPhase === CREATE;
 
   const tuples = matchingHooks<PathNode, Transition>(
     isCreate ? [service] : [transition, service],
@@ -206,8 +196,7 @@ export const buildHooks = (
     transition,
   );
 
-  const isState =
-    eventType.criteriaMatchPath.scope === TransitionHookScope.STATE;
+  const isState = eventType.criteriaMatchPath.scope === STATE;
 
   return tuples.map(
     ({ hook, node }) =>

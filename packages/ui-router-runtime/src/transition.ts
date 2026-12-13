@@ -10,8 +10,12 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a transition's error is core's untyped (`any`) value */
 
 import {
+  BEFORE,
+  CREATE,
+  ERROR,
   matchState,
-  TransitionHookPhase,
+  RUN,
+  SUCCESS,
   TransitionHookRegistry,
 } from './hook-registry.ts';
 import type { HookMatchCriterion, PathTypeName } from './hook-registry.ts';
@@ -31,7 +35,11 @@ import type {
   TargetState,
   TransitionOptions,
 } from './target-state.ts';
-import { buildHooksForPhase, TransitionHook } from './transition-hook.ts';
+import {
+  buildHooksForPhase,
+  invokeHooks,
+  runAllHooks,
+} from './transition-hook.ts';
 import type { UIRouter } from './router.ts';
 
 /** A transition's options, with core's `current` and `redirectedFrom` typed. */
@@ -51,8 +59,6 @@ export interface TransitionCompare {
 }
 
 const MAX_REDIRECTS = 20;
-
-const { CREATE, BEFORE, RUN, SUCCESS, ERROR } = TransitionHookPhase;
 
 const selves = (path: Path) => path.map(({ state }) => state.self);
 
@@ -97,10 +103,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
       this.#options.reloadState,
     );
 
-    const created = TransitionHook.invokeHooks(
-      buildHooksForPhase(this, CREATE),
-      () => null,
-    );
+    const created = invokeHooks(buildHooksForPhase(this, CREATE), () => null);
 
     // Core leaves this rejection unhandled when an onCreate hook aborts the transition or the router is disposed.
     if (created) void silenceUncaught(created);
@@ -316,7 +319,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
     const transitionSuccess = () => {
       this.success = true;
       this.#deferred.resolve(this.to());
-      TransitionHook.runAllHooks(buildHooksForPhase(this, SUCCESS));
+      runAllHooks(buildHooksForPhase(this, SUCCESS));
     };
 
     // As core's: invokeHooks normalizes every hook failure to a Rejection.
@@ -324,14 +327,12 @@ export class Transition extends TransitionHookRegistry<Transition> {
       this.success = false;
       this.#deferred.reject(reason);
       this.#error = reason;
-      TransitionHook.runAllHooks(buildHooksForPhase(this, ERROR));
+      runAllHooks(buildHooksForPhase(this, ERROR));
     };
 
     // Built after BEFORE, so a BEFORE hook can add RUN hooks to this transition.
     const runTransition = () =>
-      TransitionHook.invokeHooks(buildHooksForPhase(this, RUN), () =>
-        when(undefined),
-      );
+      invokeHooks(buildHooksForPhase(this, RUN), () => when(undefined));
 
     const startTransition = () => {
       const { globals } = this.router;
@@ -344,7 +345,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
     // SAFETY: invokeHooks always ends in startTransition's promise.
     (
-      TransitionHook.invokeHooks(
+      invokeHooks(
         buildHooksForPhase(this, BEFORE),
         startTransition,
       ) as Promise<void>
