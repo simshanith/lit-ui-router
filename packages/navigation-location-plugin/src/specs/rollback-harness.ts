@@ -254,3 +254,71 @@ export async function createProbe(variant: Variant): Promise<Probe> {
 
   return probe;
 }
+
+export interface RollbackSpecContext {
+  probe: () => Probe;
+  router: () => UIRouter;
+  /** The URL core last read, which `update()` puts back. */
+  readUrl: () => string;
+  /** Resolves once the current entry is `path`, as a late-landing traversal makes it. */
+  reached: (path: string) => Promise<void>;
+  /** Key of the newest entry at `path`. */
+  keyOf: (path: string) => string;
+  /** Goes to a state and settles. */
+  at: (name: string) => Promise<void>;
+  /** Pushes a URL the guard rejects and settles. */
+  rejectPush: (url: string) => Promise<void>;
+}
+
+/** Creates a probe before each spec in the calling describe block and disposes it after. */
+export function useRollbackProbe(variant: Variant): RollbackSpecContext {
+  let current: Probe | undefined;
+  let stopIntercepting: (() => void) | undefined;
+
+  beforeEach(async () => {
+    stopIntercepting = interceptForeignNavigations();
+    current = await createProbe(variant);
+  });
+
+  afterEach(() => {
+    stopIntercepting?.();
+    current?.dispose();
+    current = undefined;
+  });
+
+  const probe = () => current!;
+  const router = () => probe().router;
+
+  return {
+    probe,
+    router,
+    // SAFETY: core keeps the URL it last read, which update() puts back, in UrlRouter's private `location`.
+    readUrl: () =>
+      // oxlint-disable-next-line typescript/no-deprecated, anti-slop/no-chained-type-assertions -- the field is private, so only a cast through unknown reaches it
+      (router().urlRouter as unknown as { location: string }).location,
+    reached: (path) =>
+      new Promise((resolve) => {
+        const check = () => {
+          if (window.location.pathname !== path) return;
+          window.navigation.removeEventListener('currententrychange', check);
+          resolve();
+        };
+
+        window.navigation.addEventListener('currententrychange', check);
+      }),
+    keyOf: (path) =>
+      window.navigation
+        .entries()
+        .filter((entry) => new URL(entry.url ?? '').pathname === path)
+        .at(-1)!.key,
+    at: async (name) => {
+      await router().stateService.go(name);
+      await settle(probe());
+    },
+    rejectPush: async (url) => {
+      router().urlService.url(url, false);
+      await vi.waitFor(() => expect(probe().started).toContain('locked'));
+      await settle(probe());
+    },
+  };
+}

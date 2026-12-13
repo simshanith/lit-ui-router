@@ -7,17 +7,14 @@ import {
   UrlService,
   servicesPlugin,
 } from '@uirouter/core';
-import { server } from 'vitest/browser';
 
 import { locationRollbackPlugin } from '../rollback.js';
 import {
-  type Probe,
   type Variant,
-  createProbe,
-  interceptForeignNavigations,
   settle,
   trail,
   traversalUrls,
+  useRollbackProbe,
 } from './rollback-harness.js';
 
 // Assertions read session history through the Navigation API, whatever API the variant writes to.
@@ -26,57 +23,10 @@ const hasNavigationAPI = 'navigation' in window;
 /** Registers the rollback specs for one variant; each spec file holds one, to stay under the 50-entry session history cap. */
 export function describeRollback(variant: Variant): void {
   describe.skipIf(!hasNavigationAPI)(variant.name, () => {
-    let probe: Probe | undefined;
-    let stopIntercepting: (() => void) | undefined;
+    const { probe, router, readUrl, at, rejectPush } =
+      useRollbackProbe(variant);
 
     const navigateIt = variant.syncsNavigate ? it : it.skip;
-
-    beforeEach(async () => {
-      stopIntercepting = interceptForeignNavigations();
-      probe = await createProbe(variant);
-    });
-
-    afterEach(() => {
-      stopIntercepting?.();
-      probe?.dispose();
-      probe = undefined;
-    });
-
-    const router = () => probe!.router;
-
-    // SAFETY: core keeps the URL it last read, which update() puts back, in UrlRouter's private `location`.
-    const readUrl = () =>
-      // oxlint-disable-next-line typescript/no-deprecated, anti-slop/no-chained-type-assertions -- the field is private, so only a cast through unknown reaches it
-      (router().urlRouter as unknown as { location: string }).location;
-
-    // Resolves once the current entry is `path`, as a late-landing traversal makes it.
-    const reached = (path: string): Promise<void> =>
-      new Promise((resolve) => {
-        const check = () => {
-          if (window.location.pathname !== path) return;
-          window.navigation.removeEventListener('currententrychange', check);
-          resolve();
-        };
-
-        window.navigation.addEventListener('currententrychange', check);
-      });
-
-    async function at(name: string): Promise<void> {
-      await router().stateService.go(name);
-      await settle(probe!);
-    }
-
-    const keyOf = (path: string): string =>
-      window.navigation
-        .entries()
-        .filter((entry) => new URL(entry.url ?? '').pathname === path)
-        .at(-1)!.key;
-
-    async function rejectPush(url: string): Promise<void> {
-      router().urlService.url(url, false);
-      await vi.waitFor(() => expect(probe!.started).toContain('locked'));
-      await settle(probe!);
-    }
 
     it(`detects the ${variant.strategy} strategy`, () => {
       expect(router().getPlugin('locationRollback')).toMatchObject({
@@ -86,15 +36,15 @@ export function describeRollback(variant: Variant): void {
 
     it('a rejected back keeps the entry it landed on', async () => {
       await at('b');
-      probe!.lockedFrom.add('b');
+      probe().lockedFrom.add('b');
 
       history.back();
-      await vi.waitFor(() => expect(probe!.started).toContain('a'));
-      await settle(probe!);
+      await vi.waitFor(() => expect(probe().started).toContain('a'));
+      await settle(probe());
 
       await vi.waitFor(() => {
         expect(router().globals.current.name).toBe('b');
-        expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/b']);
+        expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/b']);
       });
     });
 
@@ -102,17 +52,17 @@ export function describeRollback(variant: Variant): void {
       await at('b');
       history.back();
       await vi.waitFor(() => expect(router().globals.current.name).toBe('a'));
-      await settle(probe!);
-      probe!.lockedFrom.add('a');
-      probe!.started.length = 0;
+      await settle(probe());
+      probe().lockedFrom.add('a');
+      probe().started.length = 0;
 
       history.forward();
-      await vi.waitFor(() => expect(probe!.started).toContain('b'));
-      await settle(probe!);
+      await vi.waitFor(() => expect(probe().started).toContain('b'));
+      await settle(probe());
 
       await vi.waitFor(() => {
         expect(router().globals.current.name).toBe('a');
-        expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/b']);
+        expect(trail(probe())).toEqual(['/', '*/probe/a', '/probe/b']);
       });
     });
 
@@ -121,7 +71,7 @@ export function describeRollback(variant: Variant): void {
 
       await vi.waitFor(() => {
         expect(router().globals.current.name).toBe('a');
-        expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/locked']);
+        expect(trail(probe())).toEqual(['/', '*/probe/a', '/probe/locked']);
       });
     });
 
@@ -130,17 +80,17 @@ export function describeRollback(variant: Variant): void {
 
       await vi.waitFor(() => {
         expect(router().globals.current.name).toBe('a');
-        expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/redir']);
+        expect(trail(probe())).toEqual(['/', '*/probe/a', '/probe/redir']);
       });
     });
 
     it('a rejected hash-only change returns to the entry it left', async () => {
       window.location.hash = 'blocked';
-      await vi.waitFor(() => expect(probe!.started).toContain('a'));
-      await settle(probe!);
+      await vi.waitFor(() => expect(probe().started).toContain('a'));
+      await settle(probe());
 
       await vi.waitFor(() =>
-        expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/a#blocked']),
+        expect(trail(probe())).toEqual(['/', '*/probe/a', '/probe/a#blocked']),
       );
     });
 
@@ -148,11 +98,11 @@ export function describeRollback(variant: Variant): void {
       'a rejected foreign navigate() returns to the entry it left',
       async () => {
         await window.navigation.navigate('/probe/locked').finished;
-        await settle(probe!);
+        await settle(probe());
 
         await vi.waitFor(() => {
           expect(router().globals.current.name).toBe('a');
-          expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/locked']);
+          expect(trail(probe())).toEqual(['/', '*/probe/a', '/probe/locked']);
         });
       },
     );
@@ -169,16 +119,18 @@ export function describeRollback(variant: Variant): void {
 
       await vi.waitFor(() => {
         expect(router().globals.current.name).toBe('a');
-        expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/a']);
+        expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/a']);
       });
     });
 
     it('a rejected replace is still undone in place', async () => {
       router().urlService.url('/probe/locked', true);
-      await vi.waitFor(() => expect(probe!.started).toContain('locked'));
-      await settle(probe!);
+      await vi.waitFor(() => expect(probe().started).toContain('locked'));
+      await settle(probe());
 
-      await vi.waitFor(() => expect(trail(probe!)).toEqual(['/', '*/probe/a']));
+      await vi.waitFor(() =>
+        expect(trail(probe())).toEqual(['/', '*/probe/a']),
+      );
     });
 
     it('a navigation after a rollback lands normally', async () => {
@@ -186,11 +138,11 @@ export function describeRollback(variant: Variant): void {
 
       router().urlService.url('/probe/c', false);
       await vi.waitFor(() => expect(router().globals.current.name).toBe('c'));
-      await settle(probe!);
+      await settle(probe());
 
       await vi.waitFor(() => {
-        expect(trail(probe!).slice(0, 2)).toEqual(['/', '/probe/a']);
-        expect(trail(probe!).at(-1)).toBe('*/probe/c');
+        expect(trail(probe()).slice(0, 2)).toEqual(['/', '/probe/a']);
+        expect(trail(probe()).at(-1)).toBe('*/probe/c');
       });
     });
 
@@ -213,7 +165,7 @@ export function describeRollback(variant: Variant): void {
       try {
         router().urlService.url('/probe/locked', false);
         await vi.waitFor(() => expect(superseded).toBe(true));
-        await settle(probe!);
+        await settle(probe());
       } finally {
         window.navigation.traverseTo = traverseTo;
       }
@@ -222,363 +174,70 @@ export function describeRollback(variant: Variant): void {
 
       history.back();
       await vi.waitFor(() => expect(router().globals.current.name).toBe('a'));
-      await settle(probe!);
+      await settle(probe());
 
       await vi.waitFor(() =>
-        expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/c']),
+        expect(trail(probe())).toEqual(['/', '*/probe/a', '/probe/c']),
       );
     });
 
-    it('a replace during the rollback traversal wins over it, and a back after it is not bounced', async () => {
+    it('a rollback traversal aborted with no newer navigation stops holding core’s read', async () => {
       const traverseTo = window.navigation.traverseTo;
-      // Firefox drops the traversal and bounces a back that comes before the watchdog; flushing it stands in for the wait.
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      probe!.started.length = 0;
 
-      // Whether the browser cancels the traversal or lands it late, the replace wins.
-      window.navigation.traverseTo = function (key, options) {
-        window.navigation.traverseTo = traverseTo;
-        const result = traverseTo.call(this, key, options);
-        router().urlService.url('/probe/c', true);
-
-        return result;
-      };
-
-      try {
-        router().urlService.url('/probe/locked', false);
-        await vi.waitFor(() => expect(probe!.started).toEqual(['locked', 'c']));
-        await settle(probe!);
+      // Stands in for an app's navigate listener cancelling the traversal: nothing newer syncs.
+      window.navigation.traverseTo = () => {
         window.navigation.traverseTo = traverseTo;
 
-        await vi.waitFor(() => {
-          expect(router().globals.current.name).toBe('c');
-          expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/c']);
-        });
-
-        vi.runOnlyPendingTimers();
-        history.back();
-        await vi.waitFor(() => expect(router().globals.current.name).toBe('a'));
-        await settle(probe!);
-
-        await vi.waitFor(() =>
-          expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/c']),
+        const aborted = Promise.reject(
+          new DOMException('cancelled', 'AbortError'),
         );
-      } finally {
-        window.navigation.traverseTo = traverseTo;
-        vi.useRealTimers();
-      }
-    });
 
-    it('syncs to a late-landing rollback when the entry to bounce back to is gone', async () => {
-      const { entries, traverseTo } = window.navigation;
-      let superseded = false;
-      probe!.guardDelay = 0;
-
-      window.navigation.traverseTo = function (key, options) {
-        const result = traverseTo.call(this, key, options);
-        superseded = true;
-        router().urlService.url('/probe/c', false);
-        window.navigation.entries = () => [];
-
-        return result;
+        return { committed: aborted, finished: aborted };
       };
 
       try {
-        router().urlService.url('/probe/locked', false);
-        await vi.waitFor(() => expect(superseded).toBe(true));
-        await settle(probe!);
-      } finally {
-        window.navigation.entries = entries;
-        window.navigation.traverseTo = traverseTo;
-      }
-
-      // Whichever entry the browser ends on, the router follows its URL.
-      await vi.waitFor(() =>
-        expect(router().urlService.url()).toBe(
-          `/probe/${router().globals.current.name}`,
-        ),
-      );
-    });
-
-    it('a rollback traversal that lands after two pushes leaves the router on the newest entry', async () => {
-      const traverseTo = window.navigation.traverseTo;
-      const traversals: NavigationResult[] = [];
-
-      // Starts the first rollback traversal only once two pushes commit, so it lands late in every engine.
-      window.navigation.traverseTo = function (key, options) {
-        if (!traversals.length) {
-          router().urlService.url('/probe/c', false);
-          router().urlService.url('/probe/b', false);
-        }
-
-        const result = traverseTo.call(this, key, options);
-        traversals.push(result);
-
-        return result;
-      };
-
-      try {
-        router().urlService.url('/probe/locked', false);
-        await vi.waitFor(() => expect(traversals).not.toHaveLength(0));
-        await traversals[0].committed;
-        await traversals.at(-1)?.committed;
-        await settle(probe!);
+        await rejectPush('/probe/locked');
       } finally {
         window.navigation.traverseTo = traverseTo;
       }
 
-      await vi.waitFor(() => {
-        expect(probe!.started).toEqual(['locked', 'c', 'b']);
-        expect(router().globals.current.name).toBe('b');
-        expect(readUrl()).toBe('/probe/b');
-        expect(trail(probe!)).toEqual([
-          '/',
-          '/probe/a',
-          '/probe/locked',
-          '/probe/c',
-          '*/probe/b',
-        ]);
-      });
-    });
-
-    it('a second rejected traversal during the rollback traversal still lands on the entry it left', async () => {
-      const traverseTo = window.navigation.traverseTo;
       await at('b');
-      await at('c');
-      const aKey = keyOf('/probe/a');
-      probe!.lockedFrom.add('c');
-      probe!.guardDelay = 0;
-      probe!.started.length = 0;
 
-      // Bypasses the recorder: only the plugin's traversals count as rollbacks.
-      window.navigation.traverseTo = function (key, options) {
-        window.navigation.traverseTo = traverseTo;
-        const result = traverseTo.call(this, key, options);
-        void Navigation.prototype.traverseTo
-          .call(window.navigation, aKey)
-          .finished?.catch(() => undefined);
-
-        return result;
-      };
-
-      try {
-        history.back();
-        await vi.waitFor(() => expect(probe!.started).toEqual(['b', 'a']));
-        await settle(probe!);
-      } finally {
-        window.navigation.traverseTo = traverseTo;
-      }
-
-      await vi.waitFor(() => {
-        expect(router().globals.current.name).toBe('c');
-        expect(trail(probe!)).toEqual([
-          '/',
-          '/probe/a',
-          '/probe/b',
-          '*/probe/c',
-        ]);
-        expect(new Set(traversalUrls(probe!))).toEqual(new Set(['/probe/c']));
-      });
-    });
-
-    it('a second rejected push during the rollback traversal puts back the URL it left', async () => {
-      const traverseTo = window.navigation.traverseTo;
-      probe!.lockedFrom.add('a');
-      probe!.started.length = 0;
-
-      window.navigation.traverseTo = function (key, options) {
-        window.navigation.traverseTo = traverseTo;
-        const result = traverseTo.call(this, key, options);
-        router().urlService.url('/probe/c', false);
-
-        return result;
-      };
-
-      try {
-        router().urlService.url('/probe/b', false);
-        await vi.waitFor(() => expect(probe!.started).toEqual(['b', 'c']));
-        await settle(probe!);
-      } finally {
-        window.navigation.traverseTo = traverseTo;
-      }
-
-      await vi.waitFor(() => {
-        expect(router().globals.current.name).toBe('a');
-        expect(readUrl()).toBe('/probe/a');
-        expect(window.location.pathname).toBe('/probe/a');
-        // Firefox drops the overtaken traversal, so core's replace puts the URL back.
-        expect(trail(probe!)).toEqual(
-          server.browser === 'firefox'
-            ? ['/', '/probe/a', '/probe/b', '*/probe/a']
-            : ['/', '*/probe/a', '/probe/b', '/probe/c'],
-        );
-      });
-    });
-
-    it('a back to the entry of a rollback traversal the browser dropped is not bounced', async () => {
-      const traverseTo = window.navigation.traverseTo;
-      // Flushing the watchdog stands in for waiting it out.
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-      probe!.guardDelay = 0;
-
-      try {
-        await at('b');
-        probe!.lockedFrom.add('b');
-        probe!.started.length = 0;
-
-        window.navigation.traverseTo = function (key, options) {
-          window.navigation.traverseTo = traverseTo;
-          const result = traverseTo.call(this, key, options);
-          probe!.lockedFrom.clear();
-          router().urlService.url('/probe/c', false);
-
-          return result;
-        };
-
-        router().urlService.url('/probe/locked', false);
-        await vi.waitFor(() => expect(probe!.started).toEqual(['locked', 'c']));
-        await settle(probe!);
-        window.navigation.traverseTo = traverseTo;
-
-        await vi.waitFor(() => {
-          expect(router().globals.current.name).toBe('c');
-          expect(trail(probe!).at(-1)).toBe('*/probe/c');
-        });
-
-        vi.runOnlyPendingTimers();
-        history.go(-2);
-        await vi.waitFor(() => expect(router().globals.current.name).toBe('b'));
-        await settle(probe!);
-
-        await vi.waitFor(() =>
-          expect(trail(probe!)).toEqual([
-            '/',
-            '/probe/a',
-            '*/probe/b',
-            '/probe/locked',
-            '/probe/c',
-          ]),
-        );
-      } finally {
-        window.navigation.traverseTo = traverseTo;
-        vi.useRealTimers();
-      }
+      expect(router().globals.current.name).toBe('b');
+      expect(readUrl()).toBe('/probe/b');
     });
 
     it('a URL-less state an onError hook opens during the rollback traversal keeps the entry it returned to', async () => {
       await at('b');
-      probe!.lockedFrom.add('b');
+      probe().lockedFrom.add('b');
       // Lets the hook's transition succeed before the traversal lands.
-      probe!.guardDelay = 0;
-      probe!.started.length = 0;
+      probe().guardDelay = 0;
+      probe().started.length = 0;
 
       // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
       const stop = router().transitionService.onError({ to: 'a' }, () => {
         stop();
-        probe!.lockedFrom.clear();
+        probe().lockedFrom.clear();
         void router().stateService.go('overlay');
       }) as () => void;
 
       history.back();
-      await vi.waitFor(() => expect(probe!.started).toEqual(['a', 'overlay']));
-      await settle(probe!);
+      await vi.waitFor(() => expect(probe().started).toEqual(['a', 'overlay']));
+      await settle(probe());
 
       await vi.waitFor(() => {
         expect(router().globals.current.name).toBe('overlay');
         expect(readUrl()).toBe('/probe/b');
-        expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/b']);
+        expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/b']);
       });
 
       // An ignored transition puts back the URL core last read.
       await router().stateService.go('overlay');
-      await settle(probe!);
+      await settle(probe());
 
       await vi.waitFor(() => {
         expect(router().globals.current.name).toBe('overlay');
-        expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/b']);
-      });
-    });
-
-    it('a URL transition that succeeds while a bounce is in flight commits the entry the bounce returns to', async () => {
-      const traverseTo = window.navigation.traverseTo;
-      await at('b');
-      probe!.lockedFrom.add('b');
-      probe!.guardDelay = 0;
-      // The overtaking transition succeeds once the rollback traversal lands late, before the bounce does.
-      probe!.gates.set('c', reached('/probe/b'));
-      probe!.started.length = 0;
-
-      window.navigation.traverseTo = function (key, options) {
-        window.navigation.traverseTo = traverseTo;
-        probe!.lockedFrom.clear();
-        router().urlService.url('/probe/c', false);
-
-        return traverseTo.call(this, key, options);
-      };
-
-      try {
-        router().urlService.url('/probe/locked', false);
-        await vi.waitFor(() => expect(probe!.started).toEqual(['locked', 'c']));
-        await settle(probe!);
-      } finally {
-        window.navigation.traverseTo = traverseTo;
-      }
-
-      await vi.waitFor(() => {
-        expect(router().globals.current.name).toBe('c');
-        expect(readUrl()).toBe('/probe/c');
-        expect(trail(probe!)).toEqual([
-          '/',
-          '/probe/a',
-          '/probe/b',
-          '/probe/locked',
-          '*/probe/c',
-        ]);
-      });
-
-      await router().stateService.go('c');
-      await settle(probe!);
-
-      await vi.waitFor(() => {
-        expect(router().globals.current.name).toBe('c');
-        expect(trail(probe!).at(-1)).toBe('*/probe/c');
-      });
-    });
-
-    it('a newer push rejected while the bounce is in flight returns to the entry the rollback landed on', async () => {
-      const traverseTo = window.navigation.traverseTo;
-      await at('b');
-      probe!.lockedFrom.add('b');
-      probe!.guardDelay = 0;
-      // The overtaking transition is rejected once the rollback traversal lands late, before the bounce does.
-      probe!.gates.set('c', reached('/probe/b'));
-      probe!.started.length = 0;
-
-      window.navigation.traverseTo = function (key, options) {
-        window.navigation.traverseTo = traverseTo;
-        router().urlService.url('/probe/c', false);
-
-        return traverseTo.call(this, key, options);
-      };
-
-      try {
-        router().urlService.url('/probe/locked', false);
-        await vi.waitFor(() => expect(probe!.started).toEqual(['locked', 'c']));
-        await settle(probe!);
-      } finally {
-        window.navigation.traverseTo = traverseTo;
-      }
-
-      await vi.waitFor(() => {
-        expect(router().globals.current.name).toBe('b');
-        expect(readUrl()).toBe('/probe/b');
-        expect(trail(probe!)).toEqual([
-          '/',
-          '/probe/a',
-          '*/probe/b',
-          '/probe/locked',
-          '/probe/c',
-        ]);
+        expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/b']);
       });
     });
 
@@ -592,9 +251,9 @@ export function describeRollback(variant: Variant): void {
       await rejectPush('/probe/locked');
 
       await vi.waitFor(() =>
-        expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/a']),
+        expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/a']),
       );
-      expect(probe!.traversals).toEqual([]);
+      expect(probe().traversals).toEqual([]);
     });
 
     it('a second install returns the first plugin and wraps nothing again', async () => {
@@ -614,9 +273,9 @@ export function describeRollback(variant: Variant): void {
       await rejectPush('/probe/locked');
 
       await vi.waitFor(() =>
-        expect(trail(probe!)).toEqual(['/', '*/probe/a', '/probe/locked']),
+        expect(trail(probe())).toEqual(['/', '*/probe/a', '/probe/locked']),
       );
-      expect(traversalUrls(probe!)).toEqual(['/probe/a']);
+      expect(traversalUrls(probe())).toEqual(['/probe/a']);
     });
 
     it('an install after a no-op one replaces it', () => {
@@ -673,7 +332,7 @@ export function describeRollback(variant: Variant): void {
         try {
           router().urlService.url('/probe/locked', false);
           await vi.waitFor(() => expect(reported).toEqual([failure]));
-          await settle(probe!);
+          await settle(probe());
         } finally {
           window.navigation.traverseTo = traverseTo;
         }
@@ -685,7 +344,7 @@ export function describeRollback(variant: Variant): void {
         await vi.waitFor(() => {
           expect(unhandled).toEqual([]);
           expect(router().globals.current.name).toBe('a');
-          expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/a']);
+          expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/a']);
         });
       });
 
@@ -701,8 +360,8 @@ export function describeRollback(variant: Variant): void {
 
         try {
           router().urlService.url('/probe/locked', false);
-          await vi.waitFor(() => expect(probe!.started).toContain('locked'));
-          await vi.waitFor(() => expect(probe!.running.size).toBe(0));
+          await vi.waitFor(() => expect(probe().started).toContain('locked'));
+          await vi.waitFor(() => expect(probe().running.size).toBe(0));
         } finally {
           window.navigation.traverseTo = traverseTo;
         }
@@ -710,25 +369,25 @@ export function describeRollback(variant: Variant): void {
         router().dispose(router().getPlugin('locationRollback'));
         refuse(failure);
         await refused.catch(() => undefined);
-        await settle(probe!);
+        await settle(probe());
 
         expect(reported).toEqual([]);
         expect(unhandled).toEqual([]);
-        expect(trail(probe!)).toEqual(['/', '/probe/a', '*/probe/locked']);
+        expect(trail(probe())).toEqual(['/', '/probe/a', '*/probe/locked']);
       });
 
       it('a back after it is not bounced', async () => {
         await failRollback();
         router().urlService.url('/probe/c', false);
         await vi.waitFor(() => expect(router().globals.current.name).toBe('c'));
-        await settle(probe!);
+        await settle(probe());
 
         history.go(-2);
         await vi.waitFor(() => expect(router().globals.current.name).toBe('a'));
-        await settle(probe!);
+        await settle(probe());
 
         await vi.waitFor(() =>
-          expect(trail(probe!)).toEqual([
+          expect(trail(probe())).toEqual([
             '/',
             '*/probe/a',
             '/probe/a',
@@ -737,40 +396,5 @@ export function describeRollback(variant: Variant): void {
         );
       });
     });
-
-    // A guard that decides in microtasks lets the newer push commit before the traversal lands.
-    for (const guardDelay of [10, 0]) {
-      it(`a push during the rollback traversal wins over it (guards ${guardDelay} ms)`, async () => {
-        const traverseTo = window.navigation.traverseTo;
-        let superseded = false;
-        probe!.guardDelay = guardDelay;
-
-        const supersede = () => {
-          superseded = true;
-          router().urlService.url('/probe/c', false);
-        };
-
-        window.navigation.traverseTo = function (key, options) {
-          window.navigation.traverseTo = traverseTo;
-          const result = traverseTo.call(this, key, options);
-          supersede();
-
-          return result;
-        };
-
-        try {
-          router().urlService.url('/probe/locked', false);
-          await vi.waitFor(() => expect(superseded).toBe(true));
-          await settle(probe!);
-        } finally {
-          window.navigation.traverseTo = traverseTo;
-        }
-
-        await vi.waitFor(() => {
-          expect(router().globals.current.name).toBe('c');
-          expect(trail(probe!).at(-1)).toBe('*/probe/c');
-        });
-      });
-    }
   });
 }
