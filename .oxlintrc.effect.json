@@ -3,27 +3,48 @@
   // stock oxlint rejects the effecttsgo plugin; only `effect-tsgo oxlint` reads this file
   "extends": [
     "./.oxlintrc.json",
-    "./node_modules/@effect/tsgo/oxlint-presets/recommended.json"
+    "./node_modules/@effect/tsgo/oxlint-presets/recommended.json",
+    "./node_modules/@effect/tsgo/oxlint-presets/correctness.json"
   ],
   // oxlint drops `settings` from extended configs
   "settings": {
     "wc": { "elementBaseClasses": ["LitElement"] },
     "litUiRouterSources": ["sample-app-shared/registry/lit.js"]
   },
-  // trial: the preset error rules report as warnings
+  // correctness-class rules fail the lane; style rules stay advisory at the presets' warn
   "rules": {
-    "effecttsgo/class-self-mismatch": "warn",
-    "effecttsgo/effect-fn-implicit-any": "warn",
-    "effecttsgo/floating-effect": "warn",
-    "effecttsgo/floating-effect-in-vitest": "warn",
-    "effecttsgo/missing-effect-context": "warn",
-    "effecttsgo/missing-effect-error": "warn",
-    "effecttsgo/missing-layer-context": "warn",
-    "effecttsgo/missing-return-yield-star": "warn",
-    "effecttsgo/missing-star-in-yield-effect-gen": "warn",
-    "effecttsgo/non-object-effect-service-type": "warn",
-    "effecttsgo/overridden-schema-constructor": "warn",
-    "effecttsgo/schema-literal-non-finite": "warn",
-    "effecttsgo/schema-opaque-instance-member": "warn"
+    "effecttsgo/any-unknown-in-error-context": "error",
+    "effecttsgo/class-self-mismatch": "error",
+    "effecttsgo/duplicate-package": "error",
+    "effecttsgo/effect-fn-implicit-any": "error",
+    "effecttsgo/effect-in-failure": "error",
+    "effecttsgo/effect-in-void-success": "error",
+    "effecttsgo/effect-try-without-catch": "error",
+    "effecttsgo/error-payload-shadows-name": "error",
+    "effecttsgo/experimental-api-usage": "error",
+    "effecttsgo/floating-effect": "error",
+    "effecttsgo/floating-effect-in-vitest": "error",
+    "effecttsgo/generic-effect-services": "error",
+    "effecttsgo/global-error-in-effect-catch": "error",
+    "effecttsgo/lazy-promise-in-effect-sync": "error",
+    "effecttsgo/missing-effect-context": "error",
+    "effecttsgo/missing-effect-error": "error",
+    "effecttsgo/missing-layer-context": "error",
+    "effecttsgo/missing-star-in-yield-effect-gen": "error",
+    "effecttsgo/non-object-effect-service-type": "error",
+    "effecttsgo/obsolete-match-import": "error",
+    "effecttsgo/obsolete-schema-import": "error",
+    "effecttsgo/outdated-api": "error",
+    "effecttsgo/overridden-schema-constructor": "error",
+    "effecttsgo/promise-in-effect-success": "error",
+    "effecttsgo/return-effect-in-gen": "error",
+    "effecttsgo/schema-class-object-literal": "error",
+    "effecttsgo/schema-literal-non-finite": "error",
+    "effecttsgo/schema-opaque-instance-member": "error",
+    "effecttsgo/unknown-in-effect-catch": "error",
+    "effecttsgo/unsafe-effect-type-assertion": "error",
+    // conflicts with typescript/consistent-return in generators that only sometimes fail
+    "effecttsgo/missing-return-yield-star": "off",
+    "effecttsgo/unstable-api-usage": "off"
   }
 }

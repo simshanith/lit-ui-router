@@ -18,8 +18,8 @@ import {
 } from './resolve-published.core.ts';
 
 /** Runs `effect` on a TestClock, stepping virtual time until it ends; `retries` holds each scheduled retry. */
-async function onTestClock<A>(
-  wait: (onRetry: (retry: Retry) => void) => Effect.Effect<A, unknown>,
+async function onTestClock<A, E>(
+  wait: (onRetry: (retry: Retry) => void) => Effect.Effect<A, E>,
 ): Promise<{ result: A; retries: Retry[]; waitedMs: number }> {
   const retries: Retry[] = [];
 
