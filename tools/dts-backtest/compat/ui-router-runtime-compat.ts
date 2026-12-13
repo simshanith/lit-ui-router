@@ -21,3 +21,11 @@ export const offInvalid: () => void = router.stateService.onInvalid(
 );
 
 export type InvalidCallback = compat.OnInvalidCallback;
+
+export const compatConfig: compat.BrowserLocationConfig =
+  new compat.BrowserLocationConfig(router, true);
+
+export const compatPushState: compat.UIRouterPlugin = router.plugin(
+  compat.pushStateLocationPlugin,
+  { baseHref: '/app/' },
+);

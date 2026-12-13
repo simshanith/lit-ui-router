@@ -104,5 +104,83 @@ export const params: RawParams | null = exec(matcher, '/x/1');
 
 export const pluginName: string = location.name;
 
-  type LocationServices,
-  type PathNode,
+const viewService: ViewService = router.plugin(viewsPlugin).viewService;
+
+const viewsBuilder: BuilderFunction = (state, parent) => {
+  void parent(state);
+  const target = ViewService.normalizeUIViewTarget(state, '$default');
+
+  return {
+    $default: {
+      $type: 'dts',
+      $context: state,
+      $name: '$default',
+      $uiViewName: target.uiViewName,
+      $uiViewContextAnchor: target.uiViewContextAnchor,
+    },
+  };
+};
+
+export const unDecorate: () => void = router.stateRegistry.decorator(
+  'views',
+  viewsBuilder,
+);
+
+viewService._pluginapi._viewConfigFactory(
+  'dts',
+  (path: PathNode[], viewDecl: _ViewDeclaration): ViewConfig => ({
+    $id: 0,
+    path,
+    viewDecl,
+    loaded: true,
+    load() {
+      return Promise.resolve(this);
+    },
+  }),
+);
+
+const rootContext: ViewContext = router.stateRegistry.root();
+
+const uiView: ActiveUIView = {
+  $type: 'dts',
+  id: 0,
+  name: '$default',
+  fqn: '$default',
+  config: undefined,
+  creationContext: rootContext,
+  configUpdated: (config: ViewConfig | undefined) => {
+    void config?.path.at(-1)?.views;
+  },
+};
+
+export const unRegisterView: () => void = viewService.registerUIView(uiView);
+
+export const unSync: () => void = viewService._pluginapi._onSync(
+  (tuples: ViewTuple[]) => {
+    void tuples.length;
+  },
+);
+
+const pushStateOptions: PushStateLocationOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+  service: PushStateLocationService,
+};
+
+export const domWindow: BrowserWindow = window;
+
+export const pushStatePlugin: UIRouterPlugin = router.plugin(
+  pushStateLocationPlugin,
+  pushStateOptions,
+);
+
+export const browserConfig: BrowserLocationConfig = new BrowserLocationConfig(
+  true,
+  { location: window.location, document },
+);
+
+export const rollbackHook: NonNullable<LocationServices['rollback']> = (
+  url: string,
+  transition: Transition,
+) => Boolean(url && transition.to().name);
