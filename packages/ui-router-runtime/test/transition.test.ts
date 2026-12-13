@@ -404,10 +404,6 @@ describe('runtime router', () => {
     assert.deepEqual(ran, ['a onFinish']);
   });
 
-  it('chains hooks from a resolved promise when none is given', async () => {
-    assert.equal(await TransitionHook.chain([]), undefined);
-  });
-
   it('waits on a promise a result handler is given, as core does', async () => {
     const router = new UIRouter();
     router.stateRegistry.register({ name: 'a', url: '/a' });

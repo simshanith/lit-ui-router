@@ -66,7 +66,7 @@ const COMBINATIONS: readonly Combination[] = [
     label: 'headless',
     imports: [['UIRouter', 'index']],
     modules: HEADLESS,
-    ceiling: { min: 28, gzip: 10.25 },
+    ceiling: { min: 26.75, gzip: 9.75 },
   },
   {
     label: 'headless + memory location',
@@ -75,7 +75,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    ceiling: { min: 38, gzip: 14 },
+    ceiling: { min: 37, gzip: 13.75 },
   },
   {
     label: 'headless + url rules',
@@ -84,7 +84,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    ceiling: { min: 41.75, gzip: 15.5 },
+    ceiling: { min: 40.5, gzip: 15 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -94,7 +94,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 43.25, gzip: 16 },
+    ceiling: { min: 42, gzip: 15.5 },
   },
   {
     label: 'url-matcher',
