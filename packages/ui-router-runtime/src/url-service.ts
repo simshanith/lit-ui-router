@@ -21,7 +21,9 @@ import type { MatchResult, UrlParts, UrlRules } from './rules.ts';
 
 /** A url change a location reports: core's `LocationServices` event. */
 export interface UrlChangeEvent {
+  /** The url the location service set. */
   url?: string;
+  /** Whether a listener cancelled the change; `sync()` skips a prevented event. */
   defaultPrevented?: boolean;
 }
 
@@ -29,21 +31,56 @@ export interface UrlChangeEvent {
 export interface LocationServices {
   /** Gets, or sets and then gets, the url. */
   url(newUrl?: string, replace?: boolean, state?: unknown): string;
+  /** The url's path, without the base href, query or hash. */
   path(): string;
+  /** The url's query parameters, values left encoded. */
   search(): RawParams;
+  /** The url's hash, without `#`. */
   hash(): string;
+  /** Listens for url changes; returns the deregister function. */
   onChange(callback: (event: UrlChangeEvent) => void): () => void;
+  /**
+   * Puts the url back after a rejected transition, in place of core's
+   * `url(url, true)` replace. Return `true` when the service handled it;
+   * anything else falls back to the replace.
+   *
+   * - The url rules call it only for the latest transition rejected as
+   *   IGNORED or ABORTED, and only while the url differs from `url`, the url
+   *   of the last successful transition. The service decides which of those
+   *   it rolls back, by `transition.error()` and the transition's source.
+   * - Only the runtime's own location services are asked, by brand: the
+   *   browser location plugins install the call, and it reaches instances of
+   *   the runtime's browser location classes and their subclasses, however
+   *   they are installed. Any other service, even one handed to a plugin,
+   *   keeps core's replace, as the memory location does.
+   * - A rollback may be asynchronous, such as a history traversal. Until it
+   *   lands, the url stays the rejected one.
+   * - The service swallows the url change its own rollback causes: the router
+   *   already holds the state it rolls back to, so it must not sync again.
+   *
+   * The push-state service implements none, so it keeps core's replace: a
+   * rejected Back turns history `[A, B]` into `[B, B]`.
+   */
+  rollback?(url: string, transition: Transition): boolean | void;
+  /** Lets go of the listeners and anything else the service holds. */
   dispose(router?: UIRouter): void;
 }
 
 /** A location's url shape: core's `LocationConfig`. */
 export interface LocationConfig {
+  /** The port number, defaulting to 80 for http and 443 for https. */
   port(): number;
+  /** The protocol, without the trailing `:`. */
   protocol(): string;
+  /** The hostname, without the port. */
   host(): string;
+  /** The base href path. */
   baseHref(): string;
+  /** Whether urls are html5 paths rather than hash fragments. */
   html5Mode(): boolean;
+  /** Gets, or sets and then gets, the hash prefix for hash-mode urls. */
   hashPrefix(newPrefix?: string): string;
+  /** Lets go of anything the config holds. */
   dispose(router?: UIRouter): void;
 }
 
@@ -146,8 +183,17 @@ export class UrlService {
   rules?: UrlRules;
   /** @internal Set by the url rules plugin: core's updateUrl hook body. */
   _updateUrl?: (transition: Transition) => void;
-  /** @internal Set by the url rules plugin: reads the url, or puts the last read one back. */
-  _update?: (read?: boolean) => void;
+  /**
+   * @internal Set by the url rules plugin: `true` reads the url; otherwise it
+   * puts the last read one back after the rejected transition, offering it to
+   * `_rollback` first.
+   */
+  _update?: (read?: true | Transition) => void;
+  /**
+   * @internal Set by a browser location plugin: offers the rejected
+   * transition to the location's `rollback`; `true` when it handled it.
+   */
+  _rollback?: (last: string, transition: Transition) => boolean;
   /** @internal Set by the url rules plugin: sets the url to the matcher's for the params. */
   _push?: (
     matcher: UrlMatcher,

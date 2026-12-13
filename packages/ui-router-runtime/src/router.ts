@@ -427,19 +427,10 @@ export class StateService {
       (trans: Transition) =>
       (error: unknown): Promise<StateDeclaration> => {
         if (error instanceof Rejection) {
-          const isLatest = globals.lastStartedTransitionId <= trans.$id;
-
-          if (error.type === RejectType.IGNORED) {
-            // Puts back a url the ignored transition's sync changed.
-            if (isLatest) router.urlService?._update?.();
-
-            return when(globals.current);
-          }
-
-          const { detail } = error;
+          const { type, detail } = error;
 
           if (
-            error.type === RejectType.SUPERSEDED &&
+            type === RejectType.SUPERSEDED &&
             error.redirected &&
             detail instanceof TargetState
           ) {
@@ -448,10 +439,14 @@ export class StateService {
             return redirect.run().catch(rejected(redirect));
           }
 
-          if (error.type === RejectType.ABORTED) {
-            if (isLatest) router.urlService?._update?.();
+          if (type === RejectType.IGNORED || type === RejectType.ABORTED) {
+            // Puts back a url the transition's sync changed, or lets the location roll it back.
+            if (trans.$id >= globals.lastStartedTransitionId)
+              router.urlService?._update?.(trans);
 
-            return rejectWith(error);
+            return type === RejectType.IGNORED
+              ? when(globals.current)
+              : rejectWith(error);
           }
         }
 

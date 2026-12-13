@@ -1,16 +1,22 @@
 /**
  * The runtime under `@uirouter/core`'s names, with every plugin the runtime
- * ships: the headless router, the memory location, the url rules, on-invalid
- * and the views plugin. Importing it puts back
- * the core members the runtime's own classes leave out, on those same
- * classes, so each class serves both entries. The package README lists the
- * members. Its `memoryLocationPlugin` installs `urlRulesPlugin` too, as core
- * builds url rules into every router, so core's recipe compiles state urls.
+ * ships: the headless router, the memory and push-state locations, the url
+ * rules, on-invalid and the views plugin. Importing it puts back the core
+ * members the runtime's own classes leave out, on those same classes, so each
+ * class serves both entries. The package README lists the members. Its
+ * location plugins install `urlRulesPlugin` too, as core builds url rules into
+ * every router, so core's recipe compiles state urls.
  *
  * @experimental
  * @module compat
  */
 
+import {
+  BrowserLocationConfig as RuntimeBrowserLocationConfig,
+  pushStateLocationPlugin as runtimePushStateLocationPlugin,
+} from './location-push-state.ts';
+import type { PushStateLocationOptions } from './location-push-state.ts';
+import type { UrlChangeEvent } from './url-service.ts';
 import { Queue } from './globals.ts';
 import { handleInvalid, onInvalid } from './invalid-target.ts';
 import { matchState } from './hook-registry.ts';
@@ -23,7 +29,7 @@ import {
   rejectionString,
   stringify,
 } from './rejection.ts';
-import { memoryLocationPlugin as memoryLocation } from './memory-location.ts';
+import { memoryLocationPlugin as runtimeMemoryLocationPlugin } from './memory-location.ts';
 import type { MemoryLocationOptions } from './memory-location.ts';
 import { StateService } from './router.ts';
 import type { UIRouter } from './router.ts';
@@ -300,6 +306,8 @@ export {
 export type {
   HookMatchCriteria,
   HookResult,
+  LocationConfig,
+  LocationServices,
   ParamsFn,
   Path,
   RawParams,
@@ -311,33 +319,13 @@ export type {
   TransitionStateHookFn,
   TreeChanges,
   UIRouterPlugin,
+  UrlChangeEvent,
   UrlMatcher,
   UrlMatcherFactory,
   UrlService,
 } from './index.ts';
 
 export { PathNode } from './path.ts';
-
-/**
- * Core's `memoryLocationPlugin`: the memory location, with `urlRulesPlugin`
- * installed too, so state urls compile, hrefs format and transitions write
- * the url, as on core's router.
- *
- * @example
- * ```ts nocheck
- * router.plugin(memoryLocationPlugin);
- * router.stateService.href('home');
- * ```
- */
-// A `function` declaration, not an arrow: `plugin()` calls it with `new`.
-export function memoryLocationPlugin(
-  router: UIRouter,
-  options?: MemoryLocationOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-
-  return memoryLocation(router, options);
-}
 
 export type {
   LocationPlugin,
@@ -347,6 +335,103 @@ export type {
 export { onInvalidPlugin } from './on-invalid.ts';
 
 export type { OnInvalidCallback } from './on-invalid.ts';
+
+export { PushStateLocationService } from './location-push-state.ts';
+
+export type {
+  BrowserBaseElement,
+  BrowserDocument,
+  BrowserHistory,
+  BrowserLocation,
+  BrowserLocationConfigOptions,
+  BrowserLocationRouter,
+  BrowserWindow,
+  PushStateLocationOptions,
+  PushStateLocationServiceClass,
+} from './location-push-state.ts';
+
+/** Core's `BrowserLocationConfig`, with core's constructor: the router, unread, then html5 mode. */
+export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- core's constructor takes the router and never reads it
+  constructor(_router?: unknown, isHtml5 = false) {
+    super(isHtml5);
+  }
+}
+
+type Listener = (event?: UrlChangeEvent) => void;
+
+// Core's removeFrom: drops the item and returns what remains.
+const removeFrom = (list: Listener[], item: Listener): Listener[] => {
+  const index = list.indexOf(item);
+
+  if (index >= 0) list.splice(index, 1);
+
+  return list;
+};
+
+// Installs url rules with the location, as core's router builds them in; on dispose, core's deregAll calls each url change listener once, with no event, then drops it.
+const asCoreLocation = <O>(
+  install: (router: UIRouter, options?: O) => LocationPlugin,
+) =>
+  // A `function`, not an arrow: `plugin()` calls it with `new`.
+  function (router: UIRouter, options?: O): LocationPlugin {
+    router.plugin(urlRulesPlugin);
+    const plugin = install(router, options);
+    const { service } = plugin;
+    const { onChange, dispose } = service;
+    const listeners: Listener[] = [];
+
+    service.onChange = (callback) => {
+      const off = onChange.call(service, callback);
+      // SAFETY: core calls a listener with no event on dispose, and types it to allow that.
+      const listener = callback as Listener;
+      listeners.push(listener);
+
+      return () => {
+        removeFrom(listeners, listener);
+        off();
+      };
+    };
+
+    service.dispose = (owner) => {
+      for (const listener of [...listeners]) {
+        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped callers can register a non-function, which core skips
+        if (typeof listener === 'function') listener();
+        removeFrom(listeners, listener);
+      }
+
+      dispose.call(service, owner);
+    };
+
+    return plugin;
+  };
+
+/**
+ * Core's `memoryLocationPlugin`: the memory location, with `urlRulesPlugin`
+ * installed too, so state urls compile, hrefs format and transitions write
+ * the url, as on core's router. Dispose calls each url change listener once,
+ * with no event, as core's does.
+ *
+ * @example
+ * ```ts nocheck
+ * router.plugin(memoryLocationPlugin);
+ * router.stateService.href('home');
+ * ```
+ */
+export const memoryLocationPlugin: (
+  router: UIRouter,
+  options?: MemoryLocationOptions,
+) => LocationPlugin = asCoreLocation(runtimeMemoryLocationPlugin);
+
+/**
+ * Core's `pushStateLocationPlugin`, with `urlRulesPlugin` installed too, as
+ * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
+ * with no event, as core's does.
+ */
+export const pushStateLocationPlugin: (
+  router: UIRouter,
+  options?: PushStateLocationOptions,
+) => LocationPlugin = asCoreLocation(runtimePushStateLocationPlugin);
 
 export { urlRulesPlugin } from './url-rules.ts';
 

@@ -2,6 +2,7 @@ import {
   isRejectionPromise,
   Rejection,
   UIRouter,
+  type LocationServices,
   type PathNode,
   type RawParams,
   type StateDeclaration,
@@ -9,6 +10,13 @@ import {
   type UIRouterPlugin,
 } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import {
+  BrowserLocationConfig,
+  PushStateLocationService,
+  pushStateLocationPlugin,
+  type BrowserWindow,
+  type PushStateLocationOptions,
+} from 'ui-router-runtime/location/push-state';
 import {
   exec,
   urlMatcherFactory,
@@ -96,59 +104,5 @@ export const params: RawParams | null = exec(matcher, '/x/1');
 
 export const pluginName: string = location.name;
 
-const viewService: ViewService = router.plugin(viewsPlugin).viewService;
-
-const viewsBuilder: BuilderFunction = (state, parent) => {
-  void parent(state);
-  const target = ViewService.normalizeUIViewTarget(state, '$default');
-
-  return {
-    $default: {
-      $type: 'dts',
-      $context: state,
-      $name: '$default',
-      $uiViewName: target.uiViewName,
-      $uiViewContextAnchor: target.uiViewContextAnchor,
-    },
-  };
-};
-
-export const unDecorate: () => void = router.stateRegistry.decorator(
-  'views',
-  viewsBuilder,
-);
-
-viewService._pluginapi._viewConfigFactory(
-  'dts',
-  (path: PathNode[], viewDecl: _ViewDeclaration): ViewConfig => ({
-    $id: 0,
-    path,
-    viewDecl,
-    loaded: true,
-    load() {
-      return Promise.resolve(this);
-    },
-  }),
-);
-
-const rootContext: ViewContext = router.stateRegistry.root();
-
-const uiView: ActiveUIView = {
-  $type: 'dts',
-  id: 0,
-  name: '$default',
-  fqn: '$default',
-  config: undefined,
-  creationContext: rootContext,
-  configUpdated: (config: ViewConfig | undefined) => {
-    void config?.path.at(-1)?.views;
-  },
-};
-
-export const unRegisterView: () => void = viewService.registerUIView(uiView);
-
-export const unSync: () => void = viewService._pluginapi._onSync(
-  (tuples: ViewTuple[]) => {
-    void tuples.length;
-  },
-);
+  type LocationServices,
+  type PathNode,

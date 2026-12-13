@@ -509,18 +509,28 @@ const attachUrlHooks = (router: UIRouter, urlService: UrlService): void => {
   // The url as of the last successful transition: core's UrlRouter.location.
   let lastLocation: string | undefined;
 
-  const update = (read?: boolean): void => {
+  const update = (read?: true | Transition): void => {
     const services = router.locationService;
 
     if (!services) return;
 
-    if (read) {
+    if (read === true) {
       lastLocation = services.url();
 
       return;
     }
 
-    if (services.url() !== lastLocation) services.url(lastLocation, true);
+    if (services.url() === lastLocation) return;
+
+    // A browser location may roll the rejected transition back itself.
+    if (
+      read &&
+      lastLocation !== undefined &&
+      urlService._rollback?.(lastLocation, read) === true
+    )
+      return;
+
+    services.url(lastLocation, true);
   };
 
   const push = (
