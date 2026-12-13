@@ -8,6 +8,7 @@ const allSpecs = ['src/specs/**/*.spec.ts'];
 // Pure functions — no DOM at all, so they get plain node speed.
 const nodeSpecs = [
   'src/specs/compose-navigate-url.spec.ts',
+  'src/specs/first-transition.spec.ts',
   'src/specs/url-parts.spec.ts',
 ];
 

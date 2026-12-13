@@ -10,6 +10,7 @@ import type {
 
 import { BrowserLocationConfig } from './browser-location-config.js';
 import { composeNavigateUrl } from './compose-navigate-url.js';
+import { firstTransition } from './first-transition.js';
 import {
   getParams,
   parseUrl,
@@ -343,7 +344,7 @@ export class NavigationLocationService implements LocationServices {
         // Only the traversal's URL sync starts the chain; a redirect or app go() in the navigate window must not (#2491).
         if (
           transition
-            ? created.originalTransition() === transition.originalTransition()
+            ? firstTransition(created) === firstTransition(transition)
             : this._inEntryChangeListener
         ) {
           transition = created;
