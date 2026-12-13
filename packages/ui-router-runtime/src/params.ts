@@ -390,8 +390,8 @@ const urlParameter = (
 
 /**
  * Core's `StateObject.parameters()`: the state's own params, after its
- * ancestors' unless `inherit` is false; with `matchingKeys`, only the ids it
- * owns. `ui-router-runtime/compat` puts the method back on `StateObject`.
+ * ancestors' unless `inherit` is false; with `matchingKeys`, only params whose
+ * id is a key on it. `ui-router-runtime/compat` puts the method back on `StateObject`.
  */
 export const stateParameters = (
   state: StateObject,
