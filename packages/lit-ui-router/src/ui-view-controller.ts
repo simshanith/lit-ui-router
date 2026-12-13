@@ -277,7 +277,7 @@ export class UiViewController implements ReactiveController {
 
   /**
    * The routed view, or nothing while no component fills the view. Call it
-   * from the host's `render`, in child position.
+   * once in the host's `render`, in child position.
    *
    * Only views and `uiSref` links inside this output take the outlet as their
    * parent view; a <code>&lt;ui-view name="…"&gt;</code> or link elsewhere in
@@ -323,7 +323,8 @@ export class UiViewController implements ReactiveController {
    * The element the routed component rendered, once {@link outlet} has
    * rendered it: a class component's instance, or the first element a
    * template component rendered. `null` for a template that renders no
-   * element, or while no component fills the view.
+   * element, while no component fills the view, or after the host's template
+   * stops rendering the outlet.
    */
   get routedElement(): Element | null {
     if (this.classElement) {

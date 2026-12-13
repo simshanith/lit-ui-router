@@ -55,9 +55,10 @@ function pendingUpdates(router: UIRouter): PromiseLike<unknown>[] {
  * Resolves once the routed views have rendered `transition`.
  *
  * `onSuccess` hooks and `transition.promise` settle when the transition
- * succeeded; each `<ui-view>` swaps its component in a Lit update after that,
- * and the element it rendered updates after the view does. This waits for
- * every `<ui-view>` registered with `router`, and its
+ * succeeded; each `<ui-view>` and {@link UiViewController} swaps its component
+ * in a Lit update after that, and the element it rendered updates after the
+ * view does. This waits for every `<ui-view>` and `UiViewController`
+ * registered with `router`, and its
  * {@link UiView.routedElement | routedElement}, to complete its update, then
  * repeats until none has an update queued: that covers the views those
  * updates connected, and the view's update that retires the element a swap
