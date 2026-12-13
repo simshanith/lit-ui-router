@@ -25,6 +25,7 @@
     "This transition is invalid",
     "The transition was ignored",
     "The transition has been aborted",
-    "The transition errored"
+    "The transition errored",
+    "Unknown type '"
   ]
 }
