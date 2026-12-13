@@ -35,21 +35,22 @@ const HEADLESS = [
   'transition.js',
 ];
 
-const URL_FORMAT = [
-  'url-service.js',
-  'url-matcher-factory.js',
-  'state-url.js',
-  'url-format.js',
-];
-
 const MEMORY_LOCATION = [
   'location-memory.js',
   'memory-location.js',
   'url-parts.js',
-  ...URL_FORMAT,
+  'url-service.js',
 ];
 
-const URL_RULES = ['url-rules.js', 'rules.js', 'url-matcher.js', ...URL_FORMAT];
+const URL_RULES = [
+  'url-rules.js',
+  'rules.js',
+  'url-service.js',
+  'url-matcher-factory.js',
+  'state-url.js',
+  'url-format.js',
+  'url-matcher.js',
+];
 
 interface Combination {
   readonly label: string;
@@ -84,7 +85,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    ceiling: { min: 32.25, gzip: 12 },
+    // Under the 25 KiB target #2636 sets for a headless router with a location.
+    ceiling: { min: 24.75, gzip: 9.25 },
   },
   {
     label: 'headless + url rules',
@@ -93,7 +95,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    ceiling: { min: 36, gzip: 13.5 },
+    // Raised 0.25 KiB for core's updateUrl transition hook, which only the location plugin reached before.
+    ceiling: { min: 36.25, gzip: 13.5 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -103,8 +106,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB for the Rejection brand #2695 added.
-    ceiling: { min: 37.75, gzip: 14 },
+    ceiling: { min: 37.5, gzip: 14 },
   },
   {
     label: 'url-matcher',
