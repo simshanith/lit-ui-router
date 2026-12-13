@@ -471,8 +471,9 @@ after under a minute with nothing, so call again until the review arrives.
 
 A `pullfrog` check that fails with Pullfrog's "out of credit" comment means OpenCode
 refused the run with its free-model limit (`FreeUsageLimitError`).
-[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns it, up to three
-attempts within two hours of the run's start, so keep waiting rather than asking again:
+[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns it once right away
+and once more about an hour later, within three hours of the run's start, so keep waiting
+rather than asking again:
 a new request starts a second review alongside the rerun. Only a run still red after
 that needs `gh run rerun <id> --failed`; `gh run view <id> --json attempt` shows the
 attempts used.
