@@ -3,12 +3,14 @@
  * ships: the headless router, the memory location and the url rules. A
  * headless router only, until the views plugin lands. Importing it puts back
  * the core members the runtime's own classes leave out, on those same
- * classes, so one `Rejection` or `TargetState` serves both entries.
+ * classes, so each class serves both entries. The package README lists the
+ * members.
  *
  * @experimental
  * @module compat
  */
 
+import { Queue } from './globals.ts';
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
 import { paramValues } from './path.ts';
@@ -92,6 +94,19 @@ declare module './target-state.js' {
   interface TargetState {
     /** Core's debug string for the target. */
     toString(): string;
+  }
+}
+
+declare module './globals.js' {
+  interface Queue<T> {
+    /** Core's `dequeue()`: removes and returns the oldest item. */
+    dequeue(): T | undefined;
+    /** Core's `size()`. */
+    size(): number;
+    /** Core's `remove()`: removes the item, returning it, or false when it isn't queued. */
+    remove(item: T): T | false;
+    /** Core's `peekHead()`: the oldest item. */
+    peekHead(): T | undefined;
   }
 }
 
@@ -201,6 +216,23 @@ patch(Param.prototype, {
 patch(Rejection.prototype, {
   toString(this: Rejection): string {
     return rejectionString(this);
+  },
+});
+
+patch(Queue.prototype, {
+  dequeue<T>(this: Queue<T>) {
+    return this._items.shift();
+  },
+  size<T>(this: Queue<T>) {
+    return this._items.length;
+  },
+  remove<T>(this: Queue<T>, item: T) {
+    const index = this._items.indexOf(item);
+
+    return index > -1 && this._items.splice(index, 1)[0];
+  },
+  peekHead<T>(this: Queue<T>) {
+    return this._items[0];
   },
 });
 

@@ -75,8 +75,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    // Raised 0.25 KiB for the Rejection brand #2695 added.
-    ceiling: { min: 33, gzip: 12.25 },
+    ceiling: { min: 32.75, gzip: 12.25 },
   },
   {
     label: 'headless + url rules',
@@ -95,7 +94,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 38.25, gzip: 14.25 },
+    ceiling: { min: 38, gzip: 14.25 },
   },
   {
     label: 'url-matcher',

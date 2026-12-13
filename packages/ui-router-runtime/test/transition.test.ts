@@ -3,6 +3,7 @@ import { describe, it, mock } from 'node:test';
 
 import {
   equals as coreEquals,
+  Queue as CoreQueue,
   servicesPlugin,
   UIRouter as CoreRouter,
 } from '@uirouter/core';
@@ -316,27 +317,60 @@ describe('runtime params', () => {
     });
 });
 
-describe('runtime globals queue', () => {
-  it("evicts past its limit, as core's Queue", () => {
-    const evicted: number[] = [];
-    const queue = new Queue<number>([], 2);
-    queue.onEvict((item) => evicted.push(item));
+describe("differential: compat's globals queue vs @uirouter/core", () => {
+  // Core's Queue and the runtime's, driven by one script; compat adds the members the globals don't use.
+  // Core's onEvict returns the listener, the runtime's a deregister function.
+  type SharedQueue = {
+    readonly onEvict: (listener: (item: number) => void) => void;
+  } & Pick<
+    Queue<number>,
+    | 'enqueue'
+    | 'clear'
+    | 'size'
+    | 'remove'
+    | 'dequeue'
+    | 'peekHead'
+    | 'peekTail'
+  >;
 
-    assert.equal(queue.peekHead(), undefined);
+  const script = (queue: SharedQueue) => {
+    const evicted: number[] = [];
+    // Core's onEvict is bound to its queue; so is the runtime's.
+    const { onEvict } = queue;
+    onEvict((item) => evicted.push(item));
+
+    const head = queue.peekHead();
     queue.enqueue(1);
     queue.enqueue(2);
     queue.enqueue(3);
-    assert.deepEqual(evicted, [1]);
-    assert.equal(queue.size(), 2);
-    assert.equal(queue.peekHead(), 2);
-    assert.equal(queue.peekTail(), 3);
-    assert.equal(queue.remove(9), false);
-    assert.equal(queue.remove(2), 2);
-    assert.equal(queue.dequeue(), 3);
-    assert.equal(queue.dequeue(), undefined);
+
+    const reads = [queue.size(), queue.peekHead(), queue.peekTail()];
+    const removed = [queue.remove(9), queue.remove(2)];
+    const dequeued = [queue.dequeue(), queue.dequeue()];
     queue.enqueue(4);
-    assert.deepEqual(queue.clear(), [4]);
-    assert.equal(new Queue().size(), 0);
+
+    return { head, evicted, reads, removed, dequeued, cleared: queue.clear() };
+  };
+
+  it("evicts past its limit, as core's Queue", () => {
+    assert.deepEqual(
+      script(new Queue<number>([], 2)),
+      script(new CoreQueue<number>([], 2)),
+    );
+    assert.equal(new Queue().size(), new CoreQueue().size());
+  });
+
+  it('deregisters an evict listener, where core returns the listener', () => {
+    const queue = new Queue<number>([], 1);
+    const evicted: number[] = [];
+    const off = queue.onEvict((item) => evicted.push(item));
+
+    queue.enqueue(1);
+    queue.enqueue(2);
+    off();
+    queue.enqueue(3);
+
+    assert.deepEqual(evicted, [1]);
   });
 });
 
