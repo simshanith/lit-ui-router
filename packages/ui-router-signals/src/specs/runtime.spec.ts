@@ -42,12 +42,15 @@ describe('RouterSignals on ui-router-runtime', () => {
   });
 
   // A known gap (#2697): core's Param.equals calls type.equals, which the runtime's param types may omit.
-  it.fails('matches params in includes()', async () => {
+  // When #2697 lands, this throws nothing: assert includes() is true instead.
+  it('throws matching params in includes() (#2697)', async () => {
     const router = runtimeRouter();
     const signals = RouterSignals.for(router);
 
     await routerGo(router, 'b', { id: '42' });
-    expect(signals.route.get().includes('b', { id: '42' })).toBe(true);
+    expect(() => signals.route.get().includes('b', { id: '42' })).toThrow(
+      new TypeError('param.type.equals is not a function'),
+    );
   });
 
   it('tracks the pending transition until it settles', async () => {
