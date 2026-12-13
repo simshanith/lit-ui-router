@@ -25,14 +25,14 @@ It has no dependencies and no peers.
 
 ## Entries
 
-| Entry                                     | Exports                                                                                                                  |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                 |
-| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                   |
-| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                         |
-| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                             |
-| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher [`ui-router-server/url-matcher`](/packages/ui-router-server) exports     |
-| `ui-router-runtime/compat` (experimental) | the root, memory location and url rules entries under core's names; a headless router only, until the views plugin lands |
+| Entry                                     | Exports                                                                                                                                                                            |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                           |
+| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                             |
+| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                   |
+| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                       |
+| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher [`ui-router-server/url-matcher`](/packages/ui-router-server) exports                                                               |
+| `ui-router-runtime/compat` (experimental) | the root, memory location, url rules and on-invalid entries under core's names, with `onInvalid()` installed on every router; a headless router only, until the views plugin lands |
 
 ## Usage
 

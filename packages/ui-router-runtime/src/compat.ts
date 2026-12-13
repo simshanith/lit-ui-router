@@ -241,19 +241,29 @@ patch(Queue.prototype, {
 // Core's onInvalid(), on every router: what onInvalidPlugin installs on one.
 patch(StateService.prototype, { _handleInvalid: handleInvalid });
 
+const ownOnInvalid = (
+  service: StateService,
+  value: StateService['onInvalid'],
+) =>
+  Object.defineProperty(service, 'onInvalid', {
+    value,
+    writable: true,
+    configurable: true,
+  });
+
 // Core binds every StateService method, so the first read binds onInvalid to its service and keeps it.
+// The setter keeps assignment working, as onInvalidPlugin's does.
 Object.defineProperty(StateService.prototype, 'onInvalid', {
   configurable: true,
   get(this: StateService) {
     const bound = onInvalid.bind(this);
 
-    Object.defineProperty(this, 'onInvalid', {
-      value: bound,
-      writable: true,
-      configurable: true,
-    });
+    ownOnInvalid(this, bound);
 
     return bound;
+  },
+  set(this: StateService, value: StateService['onInvalid']) {
+    ownOnInvalid(this, value);
   },
 });
 

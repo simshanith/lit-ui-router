@@ -84,4 +84,21 @@ describe('./compat', () => {
     assert.ok(Object.hasOwn(router.stateService, 'onInvalid'));
     assert.equal(Object.hasOwn(StateService.prototype, 'onInvalid'), true);
   });
+
+  it('lets onInvalidPlugin install onInvalid() on a compat router', async () => {
+    await import('../src/compat.ts');
+    const { onInvalidPlugin } = await import('../src/on-invalid.ts');
+
+    const router = new UIRouter();
+    const seen: string[] = [];
+
+    router.plugin(onInvalidPlugin);
+    router.stateService.onInvalid((to) => {
+      seen.push(to.name());
+    });
+    router.stateService.defaultErrorHandler(() => undefined);
+    await router.stateService.transitionTo('nowhere').catch(() => undefined);
+
+    assert.deepEqual(seen, ['nowhere']);
+  });
 });
