@@ -1,4 +1,5 @@
 import {
+  memoryLocationPlugin,
   servicesPlugin,
   UIRouter as CoreRouter,
   type Transition as CoreTransition,
@@ -9,7 +10,7 @@ import { firstTransition, type RedirectLink } from '../first-transition.js';
 
 // The traverse watcher's chain check, on a root-only runtime router (no ./compat) and on core.
 
-/** Registers `from` (redirecting to `to`) and `to`, goes to `from`, and returns each transition created. */
+/** Registers `start` → `middle` → `end` redirects, goes to `start`, and returns each transition created. */
 const chain = async <T extends RedirectLink>(
   register: (name: string, redirectTo?: string) => void,
   onCreate: (hook: (created: T) => void) => void,
@@ -17,10 +18,11 @@ const chain = async <T extends RedirectLink>(
 ): Promise<T[]> => {
   const created: T[] = [];
 
-  register('from', 'to');
-  register('to');
+  register('start', 'middle');
+  register('middle', 'end');
+  register('end');
   onCreate((transition) => void created.push(transition));
-  await go('from');
+  await go('start');
 
   return created;
 };
@@ -29,7 +31,7 @@ describe('firstTransition', () => {
   it('walks a root-only runtime router redirect chain to its first transition', async () => {
     const router = new UIRouter();
 
-    const [first, redirect, ...rest] = await chain<Transition>(
+    const created = await chain<Transition>(
       (name, redirectTo) =>
         void router.stateRegistry.register({ name, redirectTo }),
       (hook) => void router.transitionService.onCreate({}, hook),
@@ -38,17 +40,19 @@ describe('firstTransition', () => {
       },
     );
 
-    expect(rest).toEqual([]);
-    expect(first).toBeDefined();
-    expect(redirect).toBeDefined();
+    const [first] = created;
+
+    expect(created).toHaveLength(3);
     expect('originalTransition' in (first ?? {})).toBe(false);
-    expect(redirect && firstTransition(redirect)).toBe(first);
-    expect(first && firstTransition(first)).toBe(first);
+
+    for (const transition of created)
+      expect(firstTransition(transition)).toBe(first);
   });
 
   it("agrees with core's originalTransition()", async () => {
     const router = new CoreRouter();
     router.plugin(servicesPlugin);
+    router.plugin(memoryLocationPlugin);
 
     const created = await chain<CoreTransition>(
       (name, redirectTo) =>
@@ -59,7 +63,7 @@ describe('firstTransition', () => {
       },
     );
 
-    expect(created).toHaveLength(2);
+    expect(created).toHaveLength(3);
     expect(created.map(firstTransition)).toEqual(
       created.map((transition) => transition.originalTransition()),
     );
