@@ -180,7 +180,6 @@
     },
     "./register": {
       "free": [
-        "@uirouter/core",
         "ui-router-runtime",
         "ui-router-server",
         "@lit-labs/ssr"
@@ -202,7 +201,6 @@
     },
     "./ui-router.register": {
       "free": [
-        "@uirouter/core",
         "ui-router-runtime",
         "ui-router-server",
         "@lit-labs/ssr"
@@ -210,7 +208,6 @@
     },
     "./ui-view.register": {
       "free": [
-        "@uirouter/core",
         "ui-router-runtime",
         "ui-router-server",
         "@lit-labs/ssr"

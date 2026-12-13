@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 
 import type { LitStateDeclaration } from '../index.js';
 
@@ -9,6 +9,7 @@ import type { LitStateDeclaration } from '../index.js';
 
 describe('a router assigned after the elements upgrade', () => {
   it('renders with the router in a later chunk than lit-ui-router/register', async () => {
+    const warn = vi.spyOn(console, 'warn');
     const host = document.createElement('div');
     host.innerHTML = '<ui-router><ui-view></ui-view></ui-router>';
     document.body.appendChild(host);
@@ -25,6 +26,9 @@ describe('a router assigned after the elements upgrade', () => {
     // The entry defined <ui-router>, which upgraded in place.
     const routerEl = host.querySelector('ui-router')!;
     await routerEl.updateComplete;
+    await host.querySelector('ui-view')!.updateComplete;
+    // The placeholder router reached <ui-view>, so it warns of no missing router.
+    expect(routerEl.uiRouter).toBeDefined();
 
     const router = new UIRouterLit();
     router.plugin(memoryLocationPlugin);
@@ -44,6 +48,8 @@ describe('a router assigned after the elements upgrade', () => {
     await viewRendered(router, going.transition);
 
     expect(host.querySelector('.late')?.textContent).toBe('Home');
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
 
     host.remove();
     router.dispose();

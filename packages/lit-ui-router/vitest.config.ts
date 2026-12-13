@@ -28,6 +28,7 @@ const browserOnlySpecs = [
   // elements in the page before the entry defines them, upgraded in place
   'src/specs/late-router.browser.spec.ts',
   'src/specs/late-router-register.browser.spec.ts',
+  'src/specs/register-default-router.browser.spec.ts',
   // lit-ui-router/runtime against real engines
   'src/specs/runtime.spec.ts',
   'src/specs/runtime-placeholder.spec.ts',
