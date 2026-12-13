@@ -3,7 +3,8 @@
  * ships: the headless router, the memory location and the url rules. A
  * headless router only, until the views plugin lands. Importing it puts back
  * the core members the runtime's own classes leave out, on those same
- * classes, so one `Rejection` or `TargetState` serves both entries.
+ * classes, so each class serves both entries. The package README lists the
+ * members.
  *
  * @experimental
  * @module compat
