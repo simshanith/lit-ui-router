@@ -37,8 +37,7 @@ The root `turbo.json` defines shared task configurations inherited by all worksp
 ```text
 ci:pull_request
 ├── build
-├── test
-├── test:coverage
+├── test:ci                               (umbrella: `test`, or `test:coverage` where defined)
 ├── test:lit2-compat
 ├── test:mobx6-compat
 ├── test:effect3-compat
@@ -140,21 +139,24 @@ That host-dependence is also why the task is uncached: the Chromium build and th
 
 ### Umbrella and Leaf Tasks
 
-`lint`, `typecheck`, `format` and `format:check` are umbrellas: no package
+`test:ci`, `lint`, `typecheck`, `format` and `format:check` are umbrellas: no package
 defines a script by those names, so turbo runs nothing for them and only
 schedules their `dependsOn`. The scripts live on leaves, each with its own cache
 key and its own upstream edges (`^build:types` sits on `lint:oxlint` and
 `typecheck:tsc`, not on the umbrella). Siblings under one umbrella run in
 parallel, and a leaf's failure fails the run.
 
-| Umbrella       | Per-package leaf     | Other leaves                                                                                                      |
-| -------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `lint`         | `lint:oxlint`        | the `//#lint:*` lanes, `@tools/repo-checks#check:*`, `@tools/release#check:release-closure`                       |
-| `typecheck`    | `typecheck:tsc`      | `//#typecheck:root`, `typecheck:src`, `typecheck:lit2`, `typecheck:mobx6`, `typecheck:effect3`, `typecheck:vite7` |
-| `format`       | `format:oxfmt`       | `//#format:root`, `//#format:toml`                                                                                |
-| `format:check` | `format:check:oxfmt` | `//#format:check:root`, `//#format:check:toml`                                                                    |
+| Umbrella       | Per-package leaf          | Other leaves                                                                                                      |
+| -------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `test:ci`      | `test` or `test:coverage` | —                                                                                                                 |
+| `lint`         | `lint:oxlint`             | the `//#lint:*` lanes, `@tools/repo-checks#check:*`, `@tools/release#check:release-closure`                       |
+| `typecheck`    | `typecheck:tsc`           | `//#typecheck:root`, `typecheck:src`, `typecheck:lit2`, `typecheck:mobx6`, `typecheck:effect3`, `typecheck:vite7` |
+| `format`       | `format:oxfmt`            | `//#format:root`, `//#format:toml`                                                                                |
+| `format:check` | `format:check:oxfmt`      | `//#format:check:root`, `//#format:check:toml`                                                                    |
 
-Packages add their own leaves by overriding the umbrella: eslint-plugin-lit-ui-router
+Packages add their own leaves by overriding the umbrella: every package with a
+`test:coverage` script overrides `test:ci` to depend on `test:coverage` instead
+of plain `test` (enforced by `check:graph-edges`), and eslint-plugin-lit-ui-router
 (`lint:docs`, `lint:rules`; its `test` umbrella over `test:unit`, `test:oxlint`,
 `test:peer-floor`), `examples` (`lint:examples`), `ui-router-server`
 (`typecheck:tests`, `typecheck:runtime-globals`), `ui-router-runtime`
@@ -179,6 +181,7 @@ Workspaces extend the root configuration using `"extends": ["//"]`:
 
 | Workspace                                                                        | Custom Configuration                                                                                                                                                                                                                                                                   |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/*` with `test:coverage` (including `packages/shared/*`)                | Overrides `test:ci` to depend on `test:coverage` instead of plain `test`; `check:graph-edges` enforces it                                                                                                                                                                              |
 | `packages/lit-ui-router`                                                         | Runs `build:custom-elements` with build, configures `docs:api` outputs                                                                                                                                                                                                                 |
 | `packages/lit-ui-router-mobx`                                                    | Configures `docs:api` outputs                                                                                                                                                                                                                                                          |
 | `packages/navigation-location-plugin`                                            | Configures `docs:api` outputs                                                                                                                                                                                                                                                          |
@@ -304,8 +307,7 @@ TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }
 | Turbo Task                                           | CI Placement                                                                                                                                                                                    |
 | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `build`                                              | `ci:pull_request` (every PR and push)                                                                                                                                                           |
-| `test`                                               | `ci:pull_request`                                                                                                                                                                               |
-| `test:coverage`                                      | `ci:pull_request`, feeds coverage reports                                                                                                                                                       |
+| `test:ci`                                            | `ci:pull_request` — umbrella: runs `test:coverage` (feeding coverage reports) for packages that define it, and `test` for the rest                                                              |
 | `lint`                                               | `ci:pull_request`                                                                                                                                                                               |
 | `typecheck`                                          | `ci:pull_request`                                                                                                                                                                               |
 | `test:lit2-compat`, `typecheck:lit2`                 | `ci:pull_request` — unit suites and types against the lit-2 alias, separate tasks so a runtime failure never masks the typecheck; `typecheck:lit2` is a leaf of the `typecheck` umbrella        |

@@ -40,6 +40,9 @@
     "typecheck:runtime-globals": {
       "dependsOn": ["transit"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
+    },
+    "test:ci": {
+      "dependsOn": ["test:coverage"]
     }
   }
 }

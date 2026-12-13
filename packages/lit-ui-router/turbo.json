@@ -23,6 +23,9 @@
     },
     "docs:api": {
       "outputs": ["../../www/lit-ui-router.dev/reference/lit-ui-router/**"]
+    },
+    "test:ci": {
+      "dependsOn": ["test:coverage"]
     }
   }
 }

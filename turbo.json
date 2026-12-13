@@ -531,11 +531,14 @@
     "//#typecheck:root": {
       "inputs": ["$TURBO_DEFAULT$"]
     },
+    // coverage packages override to test:coverage so CI runs each suite once
+    "test:ci": {
+      "dependsOn": ["test"]
+    },
     "ci:pull_request": {
       "dependsOn": [
         "build",
-        "test",
-        "test:coverage",
+        "test:ci",
         "test:lit2-compat",
         "test:mobx6-compat",
         "test:effect3-compat",
