@@ -4,14 +4,28 @@ import { describe, it } from 'node:test';
 import { isRejectionPromise, Rejection } from '../src/rejection.ts';
 import { StateObject } from '../src/state-tree.ts';
 import { isTargetStateDef, TargetState } from '../src/target-state.ts';
+import { Transition } from '../src/transition.ts';
 
-// The root entry leaves core's members off its classes (#2636 C7, C8); ./compat puts them back on the same classes.
+// The root entry leaves core's members off its classes (#2636 C5, C7, C8); ./compat puts them back on the same classes.
+const TRANSITION_MEMBERS = [
+  'is',
+  'paramsChanged',
+  'dynamic',
+  'originalTransition',
+  'entering',
+  'exiting',
+  'retained',
+];
+
 describe('./compat', () => {
   it('adds the members core has and the root entry leaves out', async () => {
     assert.equal(Object.hasOwn(TargetState, 'isDef'), false);
     assert.equal(Object.hasOwn(Rejection, 'isRejectionPromise'), false);
     assert.equal('parameters' in StateObject.prototype, false);
     assert.equal('parameter' in StateObject.prototype, false);
+
+    for (const member of TRANSITION_MEMBERS)
+      assert.equal(member in Transition.prototype, false, member);
 
     await import('../src/compat.ts');
 
@@ -24,5 +38,10 @@ describe('./compat', () => {
     assert.ok(Object.hasOwn(StateObject.prototype, 'parameters'));
     assert.ok(Object.hasOwn(StateObject.prototype, 'parameter'));
     assert.deepEqual(Object.keys(StateObject.prototype), []);
+
+    for (const member of TRANSITION_MEMBERS)
+      assert.ok(Object.hasOwn(Transition.prototype, member), member);
+
+    assert.deepEqual(Object.keys(Transition.prototype), []);
   });
 });
