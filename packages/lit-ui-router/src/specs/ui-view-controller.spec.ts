@@ -729,6 +729,28 @@ describe('UiViewController', () => {
     expect(hooks()).toBe(before);
   });
 
+  it('does not register again after a registration sync that threw', async () => {
+    const host = await mount(document.createElement('test-outlet-host'));
+    await go('detail', { id: '1' });
+    const parent = host.parentElement!;
+    host.remove();
+    await routerGo(router, 'detail', { id: '2' });
+
+    paramsChanged = () => {
+      throw new Error('params hook failed');
+    };
+
+    expect(() => parent.appendChild(host)).toThrow('params hook failed');
+    paramsChanged = () => {};
+
+    host.requestUpdate();
+    await host.updateComplete;
+
+    expect(
+      registeredFqns(router).filter((fqn) => fqn === '$default'),
+    ).toHaveLength(1);
+  });
+
   it('renders a template two states share from fresh nodes for each state', async () => {
     const host = await mount(document.createElement('test-outlet-host'));
 

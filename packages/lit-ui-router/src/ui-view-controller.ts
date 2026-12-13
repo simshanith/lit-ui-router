@@ -479,6 +479,9 @@ export class UiViewController implements ReactiveController {
       return;
     }
 
+    // Core lists the view before a sync that throws, so a retry from hostUpdate would list it twice.
+    this.registeredRouter = router;
+
     const deregisters = registerView(router, this.registration, this);
 
     // The sync above ran app code that registered this outlet again, or detached its host.
@@ -489,7 +492,6 @@ export class UiViewController implements ReactiveController {
     }
 
     this.deregisterFns.push(...deregisters);
-    this.registeredRouter = router;
   }
 
   private deregister(): void {
