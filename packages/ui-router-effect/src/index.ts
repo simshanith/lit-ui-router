@@ -1,7 +1,27 @@
 export { errorRef, pendingRef } from './transition-refs.js';
 
-export { routeRef } from './route-ref.js';
+export { routeRef, type RouteRefRouter } from './route-ref.js';
 
-export { type RouteSnapshot, snapshotRoute } from '@repo/route-snapshot';
+export type {
+  RouterParam,
+  RouterParams,
+  RouterRejection,
+  RouterStateDeclaration,
+  RouterStateObject,
+  RouterStateOrName,
+  RouterTransition,
+} from '@repo/router-types';
+
+export {
+  type RouteSnapshot,
+  type SnapshotRouter,
+  snapshotRoute,
+} from '@repo/route-snapshot';
+
+export {
+  type RejectionOf,
+  type TransitionOf,
+  type TransitionStatusRouter,
+} from '@repo/transition-status';
 
 export { type RouteTypes, type TypedRouteSnapshot } from './route-types.js';

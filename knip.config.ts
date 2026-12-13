@@ -120,10 +120,6 @@ const workspaces = {
   },
   'packages/shared/router-events': { entry: ['src/specs/*.test-d.ts'] },
   'packages/shared/transition-status': { entry: ['src/specs/*.test-d.ts'] },
-  'packages/ui-router-effect': {
-    // the inlined @repo/transition-status declarations import it
-    ignoreDependencies: ['@repo/router-types'],
-  },
   'packages/eslint-plugin-lit-ui-router': {
     // oxlint fixture inputs, never imported
     ignore: ['test/oxlint/**/*.js'],
