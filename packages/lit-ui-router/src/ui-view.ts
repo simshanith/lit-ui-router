@@ -35,6 +35,7 @@ import type {
   UiRouterContextEvent,
   UiViewContextEvent,
 } from './events.js';
+import { contextRequester, seekParentView } from './events.js';
 import {
   contextRequestEventName,
   isContextRequest,
@@ -94,16 +95,6 @@ const composedContains = (host: Node, node: Node): boolean => {
 
   return current === host;
 };
-
-/**
- * The element a `context-request` was made for; `@lit/context` names it on a request it dispatches again.
- *
- * @internal
- */
-export const contextRequester = (event: Event): EventTarget | undefined =>
-  // SAFETY: `contextTarget` is the optional field `@lit/context` adds to its own request event
-  (event as Event & { contextTarget?: EventTarget }).contextTarget ??
-  event.composedPath()[0];
 
 /** The attribute marking a view's routed element. */
 const ROUTED_ATTRIBUTE = 'routed';
@@ -488,27 +479,12 @@ export class UiView extends LitElement {
   private static readonly uiViewContextEventName =
     UIRouterLitElement.uiViewContextEventName;
 
-  private static uiViewContextEvent(): UiViewContextEvent {
-    return new CustomEvent(this.uiViewContextEventName, {
-      bubbles: true,
-      composed: true,
-      detail: {
-        parentView: null,
-      },
-    });
-  }
-
   /** @internal */
   static seekParentView(
     candidate: Element,
     router?: UIRouter,
   ): ParentView | null {
-    const uiViewContextEvent = this.uiViewContextEvent();
-    candidate.dispatchEvent(uiViewContextEvent);
-
-    const parentView = uiViewContextEvent.detail.parentView;
-
-    return router && parentView?.uiRouter !== router ? null : parentView;
+    return seekParentView(candidate, router);
   }
 
   /** The view seeking its own parent to register; the seek dispatches synchronously. */

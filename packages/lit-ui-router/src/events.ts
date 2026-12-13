@@ -55,3 +55,35 @@ interface UiViewContextEventDetail {
  * @internal
  */
 export type UiViewContextEvent = CustomEvent<UiViewContextEventDetail>;
+
+/**
+ * Seeks the view enclosing `candidate`; a view of another router than `router` is no parent.
+ *
+ * @internal
+ */
+export const seekParentView = (
+  candidate: Element,
+  router?: UIRouter,
+): ParentView | null => {
+  const event: UiViewContextEvent = new CustomEvent(uiViewContextEventName, {
+    bubbles: true,
+    composed: true,
+    detail: { parentView: null },
+  });
+
+  candidate.dispatchEvent(event);
+
+  const { parentView } = event.detail;
+
+  return router && parentView?.uiRouter !== router ? null : parentView;
+};
+
+/**
+ * The element a `context-request` was made for; `@lit/context` names it on a request it dispatches again.
+ *
+ * @internal
+ */
+export const contextRequester = (event: Event): EventTarget | undefined =>
+  // SAFETY: `contextTarget` is the optional field `@lit/context` adds to its own request event
+  (event as Event & { contextTarget?: EventTarget }).contextTarget ??
+  event.composedPath()[0];

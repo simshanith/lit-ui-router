@@ -25,13 +25,16 @@ import {
 import { contextRequestEventName } from './context.js';
 import { LitViewConfig, type UIRouterLit } from './core.js';
 import type { UiViewContextEvent } from './events.js';
-import { uiViewContextEventName } from './events.js';
+import {
+  contextRequester,
+  seekParentView,
+  uiViewContextEventName,
+} from './events.js';
 import type { RoutedLitTemplate } from './interface.js';
 import { keyedView } from './keyed-view.js';
 import { routedElementOf } from './routed-element.js';
 import { routedViewTemplate } from './routed-view.js';
 import { RouterSubscribers, subscribeRouter } from './router-subscription.js';
-import { contextRequester, UiView } from './ui-view.js';
 import { setViewHost } from './view-rendered.js';
 import {
   createViewRegistration,
@@ -421,7 +424,7 @@ export class UiViewController implements ReactiveController {
     this.registration = createViewRegistration({
       id,
       name: this.options.name ?? '',
-      parentView: UiView.seekParentView(this.host, router),
+      parentView: seekParentView(this.host, router),
       router,
       configUpdated: this.configUpdated,
     });

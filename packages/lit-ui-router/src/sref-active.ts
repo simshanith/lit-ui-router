@@ -26,8 +26,8 @@ import {
   AriaCurrentValues,
   SrefStatus,
 } from './ui-sref-active.js';
+import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
-import { UiView } from './ui-view.js';
 
 /**
  * Which state an attribute-part active directive watches. Name a state, or
@@ -188,7 +188,7 @@ export abstract class SrefStatusDirective<
       this._deregister.push(unsubscribe);
     }
 
-    this.parentView = UiView.seekParentView(element, router);
+    this.parentView = seekParentView(element, router);
     this.targets.connect(this.parentView, element, this.onViewKnown);
     this.targets.attach(this.uiRouter);
     this.targets.setExplicit();

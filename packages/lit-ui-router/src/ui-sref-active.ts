@@ -28,8 +28,8 @@ import {
   UI_SREF_TARGET_REMOVED_EVENT,
   unresolvableRelative,
 } from './sref-internals.js';
+import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
-import { UiView } from './ui-view.js';
 import { ViewBase } from './view-state.js';
 
 export {
@@ -230,7 +230,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
   parentView: ParentView | null = null;
   /** @internal */
   seekParentView(): void {
-    this.parentView = UiView.seekParentView(this.element!, this.uiRouter);
+    this.parentView = seekParentView(this.element!, this.uiRouter);
     this.base.view = this.parentView;
   }
 
