@@ -11,7 +11,7 @@ import type { UIViewInjectedProps } from 'lit-ui-router';
 
 import './Contacts.js';
 import ContactView from './ContactView.js';
-import { type Contact } from './interface.js';
+import type { Contact } from './interface.js';
 import EditContact from './EditContact.js';
 
 import { dsrRedirectToDefaultFromWithin } from '../util/dsr-default-redirect-within.js';
