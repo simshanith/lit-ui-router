@@ -326,6 +326,25 @@ describe('lint', () => {
       { ...at(code, 'colr'), rule: 'property-no-unknown' },
     ]);
   });
+
+  it('skips postcss-lit when a file has no css tag or <style> element', async () => {
+    const spy = vi.spyOn(postcssLit, 'parse');
+
+    try {
+      for (const code of [
+        src('export const x = 1;'),
+        src('export const s = `hello \\\\ world`;'),
+        src("import { html } from 'lit';", 'export const a = html`<p>hi</p>`;'),
+      ]) {
+        expect((await lint(code)).warnings).toEqual([]);
+        expect((await lint(code, FIXABLE, true)).code).toBe(code);
+      }
+
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });
 
 describe('fallbacks', () => {
