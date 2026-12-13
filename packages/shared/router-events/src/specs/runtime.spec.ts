@@ -181,6 +181,55 @@ describe('observe on headless ui-router-runtime', () => {
     stop();
   });
 
+  it('flags a dynamic-only param change, and not a reload, without Transition.dynamic()', async () => {
+    const { router, core } = headless();
+    router.stateRegistry.register({
+      name: 'list',
+      params: { page: { value: 1, dynamic: true }, sort: { value: 'a' } },
+    });
+
+    const events: RouterEvent[] = [];
+    const stop = observe(core, (event) => events.push(event));
+
+    await router.stateService.go('list');
+    await router.stateService.go('list', { page: 2 });
+    await router.stateService.go('list', { sort: 'b' });
+    await router.stateService.go('list', { page: 3 }, { reload: true });
+
+    expect(byType(events, 'transition').map((t) => t.dynamic)).toEqual([
+      false,
+      true,
+      false,
+      false,
+    ]);
+
+    stop();
+  });
+
+  it('names the invalid params of a headless target from its path', async () => {
+    const { router, core } = headless();
+    router.plugin(urlRulesPlugin);
+    router.stateRegistry.register({
+      name: 'parent',
+      params: { id: { value: 0, type: 'int' } },
+    });
+    router.stateRegistry.register({ name: 'parent.child' });
+
+    const events: RouterEvent[] = [];
+    const stop = observe(core, (event) => events.push(event));
+
+    await router.stateService
+      .go('parent.child', { id: 'nope' })
+      .catch(() => {});
+
+    expect(byType(events, 'result').at(-1)).toMatchObject({
+      outcome: 'invalid',
+      invalidParams: ['id'],
+    });
+
+    stop();
+  });
+
   it('reads urlMatcherFactory config when urlRulesPlugin is installed without a location plugin', () => {
     const { router, core } = headless();
     router.plugin(urlRulesPlugin);
