@@ -87,7 +87,10 @@ The root entry is exactly `pure` + `register`: reach for `lit-ui-router/pure`
 when you need the APIs (or the element classes themselves, e.g. for scoped
 registries or custom tag names) without touching the global registry, and pair
 it with `lit-ui-router/register` — or a single `*.register` entry — to opt
-into registration explicitly.
+into registration explicitly. An app using `UiViewController` with an explicit
+`router` option can import from `lit-ui-router/pure` alone and omit both custom
+elements; see the
+[UiViewController Outlet guide](https://lit-ui-router.dev/guides/ui-view-controller).
 
 ## Development and Production Builds
 
@@ -102,6 +105,31 @@ The development build carries five console warnings — `uiSref` writing an iner
 | Template function   | Simple views, prototyping     | `` () => html`...` ``      |
 | Template with props | Views needing params/resolves | `` (props) => html`...` `` |
 | LitElement class    | Complex views with lifecycle  | `MyComponent`              |
+
+## Controller-Style Outlet
+
+`<ui-view>` is the recommended way to render routed views. For interoperability
+with `@lit-labs/router`'s `Routes.outlet()` idiom, or for an elements-free
+bundle via `lit-ui-router/pure`, `UiViewController` renders a single routed
+view directly in a `LitElement` host's template:
+
+```ts check
+import { html, LitElement } from 'lit';
+import { UiViewController } from 'lit-ui-router';
+
+class AppShell extends LitElement {
+  private readonly view = new UiViewController(this);
+
+  override render() {
+    return html`<main>${this.view.outlet()}</main>`;
+  }
+}
+```
+
+Avoid mixing `<ui-view>` and `UiViewController` in the same app. The outlet is
+client-only and omits class-swap holds, built-in fallback content, the `routed`
+attribute, and `parentUiViewContext`; see the
+[UiViewController Outlet guide](https://lit-ui-router.dev/guides/ui-view-controller).
 
 ## Reacting to Transitions
 

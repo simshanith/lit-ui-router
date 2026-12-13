@@ -98,7 +98,10 @@ The root entry is exactly `pure` + `register`: reach for `lit-ui-router/pure`
 when you need the APIs (or the element classes themselves, e.g. for scoped
 registries or custom tag names) without touching the global registry, and pair
 it with `lit-ui-router/register` — or a single `*.register` entry — to opt
-into registration explicitly.
+into registration explicitly. An app using
+[`UiViewController`](/guides/ui-view-controller#elements-free-setup-with-lit-ui-router-pure)
+with an explicit `router` option can import from `lit-ui-router/pure` alone and
+omit both custom elements.
 
 ## Development and Production Builds
 
@@ -163,6 +166,33 @@ lit-ui-router supports multiple ways to define route components:
 
 [Routed Components](/guides/routed-components) covers reading params and
 typing a state's resolves.
+
+## Controller-Style Outlet
+
+`<ui-view>` is the recommended way to render routed views. For interoperability
+with `@lit-labs/router`'s `Routes.outlet()` idiom, or for an elements-free
+bundle via `lit-ui-router/pure`,
+[`UiViewController`](/reference/lit-ui-router/controllers/UiViewController)
+renders a single routed view directly in a `LitElement` host's template:
+
+```ts check
+import { html, LitElement } from 'lit';
+import { UiViewController } from 'lit-ui-router';
+
+class AppShell extends LitElement {
+  private readonly view = new UiViewController(this);
+
+  override render() {
+    return html`<main>${this.view.outlet()}</main>`;
+  }
+}
+```
+
+Avoid mixing `<ui-view>` and `UiViewController` in the same app. The outlet is
+client-only and omits class-swap holds, built-in fallback content, the `routed`
+attribute, and `parentUiViewContext`; see the
+[UiViewController Outlet guide](/guides/ui-view-controller) for constraints,
+elements-free bundling, and differences from `<ui-view>`.
 
 ## Reacting to Transitions
 
@@ -343,7 +373,7 @@ the directive then never writes and never takes ownership.
 
 [`UIRouterLit`](/reference/lit-ui-router/core/UIRouterLit) is the main router class. It extends `@uirouter/core`'s UIRouter with Lit-specific view handling.
 
-[`viewRendered(router, transition?)`](/reference/lit-ui-router/core/viewRendered) resolves once every `<ui-view>` registered with the router, and the element each one rendered, has completed its update for the transition. It waits on `updateComplete`, never on a frame — see [Component Lifecycle](/guides/component-lifecycle#after-the-transition-waiting-for-the-view-to-render).
+[`viewRendered(router, transition?)`](/reference/lit-ui-router/core/viewRendered) resolves once every `<ui-view>` and `UiViewController` registered with the router, and the element each one rendered, has completed its update for the transition. It waits on `updateComplete`, never on a frame — see [Component Lifecycle](/guides/component-lifecycle#after-the-transition-waiting-for-the-view-to-render).
 
 ### Elements
 
