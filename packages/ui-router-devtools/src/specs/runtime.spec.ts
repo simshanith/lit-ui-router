@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { UIRouter as CoreUIRouter } from '@uirouter/core';
 import { UIRouter } from 'ui-router-runtime';
+import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 
 import { record } from '../index.ts';
 import { readSession } from '../session-schema.ts';
@@ -74,11 +75,10 @@ describe('record on headless ui-router-runtime', () => {
       'superseded',
       'error',
     ]);
-    expect(
-      recorder.events.some(
-        (event) => event.type === 'invalid' && event.to === 'nowhere',
-      ),
-    ).toBe(true);
+    // Without onInvalidPlugin the runtime's state service has no onInvalid to observe.
+    expect(recorder.events.some((event) => event.type === 'invalid')).toBe(
+      false,
+    );
 
     const session = recorder.session();
     const parsed = readSession(session);
@@ -102,6 +102,24 @@ describe('record on headless ui-router-runtime', () => {
         plugins: [],
       });
     }
+
+    recorder.stop();
+  });
+
+  it('records an invalid target when onInvalidPlugin is installed first', async () => {
+    const { router, core } = headless();
+    router.plugin(onInvalidPlugin);
+    router.stateRegistry.register({ name: 'home' });
+
+    const recorder = record(core);
+
+    await router.stateService.go('home');
+    await router.stateService.go('nowhere').catch(() => {});
+    await settled(recorder);
+
+    expect(recorder.events.filter((event) => event.type === 'invalid')).toEqual(
+      [expect.objectContaining({ from: 'home', to: 'nowhere' })],
+    );
 
     recorder.stop();
   });

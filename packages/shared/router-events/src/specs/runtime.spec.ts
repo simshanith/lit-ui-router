@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { UIRouter as CoreUIRouter } from '@uirouter/core';
 import { UIRouter } from 'ui-router-runtime';
+import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import type {
@@ -173,10 +174,8 @@ describe('observe on headless ui-router-runtime', () => {
       message: 'kaboom',
     });
 
-    const invalids: InvalidEvent[] = byType(events, 'invalid');
-    expect(invalids).toEqual([
-      expect.objectContaining({ from: 'a', to: 'missing' }),
-    ]);
+    // Without onInvalidPlugin the runtime's state service has no onInvalid to observe.
+    expect(byType(events, 'invalid')).toEqual([]);
 
     stop();
   });
@@ -230,24 +229,44 @@ describe('observe on headless ui-router-runtime', () => {
     stop();
   });
 
-  it('observes a headless router whose state service has no onInvalid', async () => {
+  it('reports an invalid target once onInvalidPlugin is installed', async () => {
     const { router, core } = headless();
-    router.stateRegistry.register({ name: 'home' });
-    // As ui-router-runtime without its onInvalidPlugin.
-    Object.defineProperty(router.stateService, 'onInvalid', {
-      value: undefined,
-    });
+    router.plugin(onInvalidPlugin);
+    router.stateRegistry.register({ name: 'a' });
 
     const events: RouterEvent[] = [];
     const stop = observe(core, (event) => events.push(event));
 
-    await router.stateService.go('home');
+    await router.stateService.go('a');
     await router.stateService.go('missing').catch(() => {});
 
-    expect(byType(events, 'result').map((r) => r.outcome)).toEqual(['success']);
-    expect(byType(events, 'invalid')).toEqual([]);
+    expect(byType(events, 'invalid')).toEqual<InvalidEvent[]>([
+      expect.objectContaining({ from: 'a', to: 'missing' }),
+    ]);
 
     stop();
+  });
+
+  it('reports invalid targets only to observers that start after onInvalidPlugin installs', async () => {
+    const { router, core } = headless();
+
+    const early: RouterEvent[] = [];
+    const stopEarly = observe(core, (event) => early.push(event));
+
+    router.plugin(onInvalidPlugin);
+
+    const late: RouterEvent[] = [];
+    const stopLate = observe(core, (event) => late.push(event));
+
+    await router.stateService.go('missing').catch(() => {});
+
+    expect(byType(early, 'invalid')).toEqual([]);
+    expect(byType(late, 'invalid')).toEqual<InvalidEvent[]>([
+      expect.objectContaining({ to: 'missing' }),
+    ]);
+
+    stopLate();
+    stopEarly();
   });
 
   it('reads urlMatcherFactory config when urlRulesPlugin is installed without a location plugin', () => {

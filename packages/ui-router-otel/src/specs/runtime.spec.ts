@@ -8,6 +8,7 @@ import {
 } from '@opentelemetry/sdk-trace';
 import type { UIRouter as CoreUIRouter } from '@uirouter/core';
 import { UIRouter } from 'ui-router-runtime';
+import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 
 import { OtelPlugin } from '../index.ts';
 
@@ -103,13 +104,34 @@ describe('OtelPlugin on headless ui-router-runtime', () => {
       ['b', 'success'],
       ['a', 'success'],
       ['held', 'superseded'],
+      // Without onInvalidPlugin the runtime's state service has no onInvalid to observe.
       ['boom', 'error'],
-      ['invalid target', 'invalid'],
     ]);
 
     const errorSpan = rootSpans.find((span) => span.name === 'boom');
     expect(errorSpan?.status.code).toBe(SpanStatusCode.ERROR);
     expect(errorSpan?.attributes['error.type']).toBe('RangeError');
+
+    plugin.dispose();
+  });
+
+  it('traces an invalid target when onInvalidPlugin is installed first', async () => {
+    const { router, core, tracer, flush: flushSpans, spans } = setup();
+    router.plugin(onInvalidPlugin);
+    router.stateRegistry.register({ name: 'a' });
+
+    const plugin = core.plugin(OtelPlugin, { tracer });
+
+    await router.stateService.go('a');
+    await router.stateService.go('missing').catch(() => {});
+    await flushSpans();
+
+    const invalid = spans().find((span) => span.name === 'invalid target');
+    expect(invalid?.attributes).toMatchObject({
+      'uirouter.transition.from': 'a',
+      'uirouter.transition.to': 'missing',
+      'uirouter.transition.outcome': 'invalid',
+    });
 
     plugin.dispose();
   });
