@@ -480,6 +480,22 @@ export function describeDroppedRollback(variant: Variant): void {
             '/probe/c',
           ]),
         );
+
+        // Firefox settles the dropped traversal on that landing, so rollbacks to the entry traverse again.
+        probe().lockedFrom.add('b');
+        probe().traversals.length = 0;
+        await rejectPush('/probe/locked');
+
+        await vi.waitFor(() => {
+          expect(router().globals.current.name).toBe('b');
+          expect(trail(probe())).toEqual([
+            '/',
+            '/probe/a',
+            '*/probe/b',
+            '/probe/locked',
+          ]);
+        });
+        expect(traversalUrls(probe())).toEqual(['/probe/b']);
       } finally {
         window.navigation.traverseTo = traverseTo;
         vi.useRealTimers();
