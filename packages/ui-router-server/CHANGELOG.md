@@ -2,6 +2,21 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.15.1 (2026-12-13)
+
+<!-- notes-through: 0a18ac0845e085f014c2cf000f2320a868cc972c -->
+
+### Bug Fixes
+
+* **ui-router-server:** accept hono 5 as a peer ([#2737](https://github.com/simshanith/lit-ui-router/issues/2737)) ([0a18ac0](https://github.com/simshanith/lit-ui-router/commit/0a18ac0845e085f014c2cf000f2320a868cc972c))
+* **ui-router-server:** typecheck the hono entry against hono 4.0.0 ([#2736](https://github.com/simshanith/lit-ui-router/issues/2736)) ([b140419](https://github.com/simshanith/lit-ui-router/commit/b1404197738958d6f4a8f95f63df3fae961c8924))
+
+### Peer Dependencies
+
+* **ui-router-server:** the hono peer widens from ^4.0.0 to ^4.0.0 || ^5.0.0.
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.15.1/) · [Diff from 0.15.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.15.0...0.15.1/)
+
 ## 0.15.0 (2026-12-13)
 
 <!-- notes-through: d9728ea869e6fac2e111046aa8d7a7ea1cd16121 -->
