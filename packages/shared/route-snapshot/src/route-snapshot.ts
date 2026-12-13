@@ -123,8 +123,9 @@ export function snapshotRoute(
         .flatMap((node) => Object.values(node.params))
         .filter(({ id }) => Object.hasOwn(values, id));
 
+      // Core's Param.equals(schema, Param.values(schema, values), params): type the supplied side.
       return schema.every((param) =>
-        paramEquals(param, param.value(params[param.id]), values[param.id]),
+        paramEquals(param, param.value(values[param.id]), params[param.id]),
       );
     },
   };
