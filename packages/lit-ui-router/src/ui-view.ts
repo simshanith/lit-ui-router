@@ -11,7 +11,6 @@ import {
   ActiveUIView,
   ResolveContext,
   ViewConfig,
-  StateDeclaration,
   trace,
   isFunction,
   ViewContext,
@@ -1004,12 +1003,6 @@ export class UiView extends LitElement {
   /** @internal */
   public get viewContext(): ViewContext | undefined {
     return this?._uiViewData?.config?.viewDecl.$context;
-  }
-
-  /** @internal */
-  public get state(): StateDeclaration {
-    // SAFETY: a lit view's `$context` is the StateObject that declared it
-    return (this.viewContext as StateObject).self;
   }
 
   /**

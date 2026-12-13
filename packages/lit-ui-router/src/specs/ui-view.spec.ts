@@ -1066,7 +1066,6 @@ describe('UiView', () => {
       await waitForUpdate(uiView);
       const leaf = uiView.routedElement;
       expect(leaf).toBeInstanceOf(TestRetainedLeaf);
-      expect(uiView.state.name).toBe('leaf');
 
       uiRouter.remove();
       await tick();
