@@ -56,9 +56,9 @@ import type {
   UrlMatcherCompilerConfig,
 } from './url-format.ts';
 
-// Core's full message, except in a production emit, which throws a short code (ui-router-runtime's README lists them).
+// Full messages, except in ui-router-runtime's production emit (oxc-emit --error-codes), which throws short codes its README lists.
 // shared-source-allow -- a build-time constant: oxc-emit folds it in each consumer's emit, and nothing writes it
-const DEV = import.meta.env?.DEV !== false;
+const MESSAGES = !import.meta.env?.ERROR_CODES;
 
 export {
   compileParam,
@@ -260,7 +260,9 @@ export function exec(
   // A custom inline regexp with its own capture group would misalign values.
   if (match.length - 1 !== matcher.pathParams.length)
     throw new Error(
-      DEV ? `Unbalanced capture group in route '${matcher.pattern}'` : 'UIR40',
+      MESSAGES
+        ? `Unbalanced capture group in route '${matcher.pattern}'`
+        : 'UIR40',
     );
 
   return decodeCaptures(matcher, match.slice(1), search, hash);
@@ -362,7 +364,7 @@ export function resolveCompilerConfig(
   for (const [name, type] of Object.entries(config.types ?? {})) {
     if (type.name !== name)
       throw new Error(
-        DEV
+        MESSAGES
           ? `Param type '${name}' is registered with name '${type.name}'; a type's name must be its key`
           : `UIR41 ${name}`,
       );
@@ -377,7 +379,7 @@ export function resolveCompilerConfig(
     !isString(defaultSquashPolicy)
   )
     throw new Error(
-      DEV
+      MESSAGES
         ? `Invalid squash policy: ${String(defaultSquashPolicy)}. Valid policies: false, true, arbitrary-string`
         : 'UIR42',
     );

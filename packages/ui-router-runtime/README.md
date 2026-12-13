@@ -39,7 +39,7 @@ Each entry ships two builds. The `development` and `node` export conditions reso
 In the production build:
 
 - a rejection's `message` is its type's name, such as `SUPERSEDED` or `ABORTED`;
-- a thrown error's `message`, and a string rejection `detail`, is a code from the table below, followed by the state, param or type it names, where there is one: `UIR3 home`.
+- a thrown error's `message`, and a string rejection `detail`, is a code from the table below, followed by the names its message carries, where there are any: `UIR3 home`.
 
 Each code's message is the one the development build throws, in core's wording where core raises the same error. The runtime's limits (`UIR18` to `UIR21`) and some of the url matcher's checks have no core counterpart.
 
@@ -82,7 +82,7 @@ Each code's message is the one the development build throws, in core's wording w
 | `UIR41` | Param type '…' is registered with name '…'; a type's name must be its key                                                                      |
 | `UIR42` | Invalid squash policy: …. Valid policies: false, true, arbitrary-string                                                                        |
 
-`UIR30` to `UIR42` come from the url matcher that `ui-router-server/url-matcher` shares, so that package's production build throws them too. The url service, url rules and the runtime's url matcher factory still throw their full messages in both builds.
+`UIR24` to `UIR29` are unassigned. `UIR30` to `UIR42` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. The url service, url rules and the runtime's url matcher factory still throw their full messages in both builds.
 
 ## Bundle size
 

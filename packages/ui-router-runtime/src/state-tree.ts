@@ -252,10 +252,8 @@ export class StateRegistry {
 
     if (!state)
       throw new Error(
-        DEV
-          ? // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the argument as given
-            `Can't deregister state; not found: ${String(stateOrName)}`
-          : 'UIR7',
+        // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the argument as given
+        `${DEV ? "Can't deregister state; not found:" : 'UIR7'} ${String(stateOrName)}`,
       );
 
     const all = this._states();

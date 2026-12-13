@@ -152,7 +152,7 @@ export class TargetState {
 
     const base = this.#options.relative;
 
-    if (!DEV) return `UIR${base ? 22 : 23} ${this.name()}`;
+    if (!DEV) return `${base ? 'UIR22' : 'UIR23'} ${this.name()}`;
 
     if (base) {
       const baseName = isString(base)

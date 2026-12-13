@@ -5,8 +5,9 @@ import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Rejection } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
+import { urlMatcherFactory } from '../src/url-matcher.ts';
 
-// src under production's DEV (test/production-env.ts): each guarded site throws or rejects with its short code (README: Error codes).
+// src under production's DEV (test/production-env.ts): each guarded site throws or rejects with its short code (README: Development and production builds).
 
 const routerWith = (...states: StateDeclaration[]) => {
   const router = new UIRouter();
@@ -60,7 +61,7 @@ describe('short codes (production DEV)', () => {
       [() => registry.register({ name: 'f.**' }), 'UIR4 f.**'],
       [() => registry.register(loose({ name: 'u', url: 5 })), 'UIR5 u'],
       [() => registry.register({ name: 'r', parent: '^.a' }), 'UIR6 ^.a'],
-      [() => registry.deregister('nope'), 'UIR7'],
+      [() => registry.deregister('nope'), 'UIR7 nope'],
       [() => registry.matcher.find('.x', 'nope'), 'UIR8 .x'],
       [() => registry.matcher.find('^.^.x', 'a'), 'UIR8 ^.^.x'],
       [() => registry.matcher.find('.x'), 'UIR6 .x'],
@@ -77,7 +78,7 @@ describe('short codes (production DEV)', () => {
       message: 'UIR9',
     });
     assert.throws(() => stateService.target('a', {}, { reload: 'nope' }), {
-      message: 'UIR10',
+      message: 'UIR10 nope',
     });
     assert.throws(
       () =>
@@ -86,7 +87,7 @@ describe('short codes (production DEV)', () => {
             name = '';
           },
         ),
-      { message: 'UIR12' },
+      { message: 'UIR12 [object Object]' },
     );
   });
 
@@ -95,13 +96,21 @@ describe('short codes (production DEV)', () => {
       [{ 'ids[]': [] }, 'UIR18 ids[]'],
       [{ p: { value: 'x', replace: [] } }, 'UIR19 p'],
       [{ p: { value: () => 'x' } }, 'UIR20 p'],
-      [{ p: { value: 'x', type: 'nope' } }, 'UIR21 nope'],
+      [{ p: { value: 'x', type: 'nope' } }, 'UIR21 nope p'],
     ];
 
     for (const [params, message] of cases)
       assert.throws(() => routerWith({ name: 's', params }), {
         message,
       });
+  });
+
+  it('throws the shared matcher codes', () => {
+    const { compile } = urlMatcherFactory();
+
+    assert.throws(() => compile('/a/{x:json}'), { message: 'UIR32 json' });
+    assert.throws(() => compile('/a/:x[]'), { message: 'UIR35 x[]' });
+    assert.throws(() => compile('/a/:x/:x'), { message: 'UIR39 x' });
   });
 
   it('rejects with the transition codes', async () => {

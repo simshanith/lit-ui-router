@@ -6,14 +6,23 @@
       "outputs": ["../../www/lit-ui-router.dev/reference/ui-router-runtime/**"]
     },
     // the bundle-size spec reads this package's own dist
+    // error-code-table.test.ts reads the shared matcher's src and the www page
     "test": {
       "dependsOn": ["transit", "build:js"],
-      "inputs": ["$TURBO_DEFAULT$"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/shared/router-url/src/*.ts",
+        "$TURBO_ROOT$/www/lit-ui-router.dev/packages/ui-router-runtime.md"
+      ]
     },
     // root task keys inputs on vitest configs; this suite is node --test
     "test:coverage": {
       "dependsOn": ["transit", "build:js"],
-      "inputs": ["$TURBO_DEFAULT$"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/shared/router-url/src/*.ts",
+        "$TURBO_ROOT$/www/lit-ui-router.dev/packages/ui-router-runtime.md"
+      ],
       "outputs": ["coverage/**"]
     },
     // restates the root umbrella's list, plus this package's test graph

@@ -305,7 +305,9 @@ export const configParam = (
 
     if (!type)
       throw new Error(
-        DEV ? `Unknown type '${declared}' for '${id}'` : `UIR21 ${declared}`,
+        DEV
+          ? `Unknown type '${declared}' for '${id}'`
+          : `UIR21 ${declared} ${id}`,
       );
   } else {
     type = declared;

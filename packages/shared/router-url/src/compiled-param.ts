@@ -10,9 +10,9 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are core's untyped (`any`) values; this port keeps them unknown */
 // Derived from @uirouter/core (MIT, Copyright (c) 2013-2015 The AngularUI Team, Karsten Sperling) — UrlMatcher/Param/ParamTypes, https://github.com/ui-router/core
 
-// Core's full message, except in a production emit, which throws a short code (ui-router-runtime's README lists them).
+// Full messages, except in ui-router-runtime's production emit (oxc-emit --error-codes), which throws short codes its README lists.
 // shared-source-allow -- a build-time constant: oxc-emit folds it in each consumer's emit, and nothing writes it
-const DEV = import.meta.env?.DEV !== false;
+const MESSAGES = !import.meta.env?.ERROR_CODES;
 
 /**
  * The pieces of a ui-router ParamType that path matching and url formatting
@@ -168,7 +168,7 @@ export const getSquashPolicy = (
   if (declared === true || isString(declared)) return declared;
 
   throw new Error(
-    DEV
+    MESSAGES
       ? `Invalid squash policy: '${JSON.stringify(declared)}'. Valid policies: false, true, or arbitrary string`
       : 'UIR30',
   );
@@ -214,7 +214,7 @@ export const paramValue = (param: CompiledParam, input: unknown): unknown => {
 
     if (value != null && !param.type.is(value))
       throw new Error(
-        DEV
+        MESSAGES
           ? `Default value (${JSON.stringify(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`
           : `UIR31 ${param.id}`,
       );

@@ -1,7 +1,7 @@
 // Not `vite/client` (TS 6 `types` defaults to `[]`); never published, since `define` folds every `import.meta.env` read out of dist/.
 interface ImportMetaEnv {
-  /** `true` in dist/development, `false` in dist — see check:dev-split. */
-  readonly DEV: boolean;
+  /** `true` only in ui-router-runtime's dist (oxc-emit --error-codes), `false` in every other emit. */
+  readonly ERROR_CODES: boolean;
 }
 
 interface ImportMeta {

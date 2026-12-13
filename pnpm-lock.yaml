@@ -2520,6 +2520,9 @@ importers:
       '@repo/router-url':
         specifier: catalog:workspace
         version: link:../shared/router-url
+      '@tools/bootstrap':
+        specifier: catalog:workspace
+        version: link:../../tools/bootstrap
       '@tools/bundle-probe':
         specifier: catalog:workspace
         version: link:../../tools/bundle-probe

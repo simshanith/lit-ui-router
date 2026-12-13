@@ -409,11 +409,6 @@ its loader imports it. Either bundle it or keep it out of the entry chunk:
 With `--platform=node`, esbuild matches the `node` export condition, which
 maps to the development build; pass `--conditions=production` to bundle the
 production one.
-The production build throws the url matcher's errors as short codes (`UIR30`
-to `UIR42`), which
-[`ui-router-runtime`'s page](/packages/ui-router-runtime#development-and-production-builds)
-lists with their messages; the development build throws the messages
-themselves.
 
 ## Quick start
 

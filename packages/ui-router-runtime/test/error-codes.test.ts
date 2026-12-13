@@ -17,7 +17,7 @@ const developmentMatcher = (await import(
   DEVELOPMENT_MATCHER
 )) as typeof productionMatcher;
 
-// The production build throws short codes and the development build core's messages (README: Error codes).
+// The production build throws short codes and the development build core's messages (README: Development and production builds).
 const BUILDS = [
   {
     build: 'production',

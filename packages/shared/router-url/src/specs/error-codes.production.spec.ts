@@ -3,10 +3,10 @@ import { describe, it, vi } from 'vitest';
 
 import type { ParamType } from '../url-matcher.ts';
 
-// The matcher under production's DEV, as dist/*.js defines it: each guarded
-// site throws its short code. Each module reads DEV once, as it loads, so the
-// stub precedes the import; vitest isolates this file's module graph.
-vi.stubEnv('DEV', false);
+// The matcher as ui-router-runtime's production emit defines it: each guarded
+// site throws its short code. Each module reads ERROR_CODES once, as it loads, so
+// the stub precedes the import; vitest isolates this file's module graph.
+vi.stubEnv('ERROR_CODES', 'true');
 
 const { exec, urlMatcherFactory } = await import('../url-matcher.ts');
 
@@ -24,7 +24,7 @@ const upper: ParamType = {
 // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- deliberately ill-typed policy exercises the runtime check
 const badPolicy = 5 as unknown as boolean;
 
-describe('short codes (production DEV)', () => {
+describe('short codes (runtime production emit)', () => {
   it('throws each matcher code', () => {
     const cases: [() => void, string][] = [
       [
@@ -49,7 +49,7 @@ describe('short codes (production DEV)', () => {
       ],
       [
         () => compile('/a/:x', { params: { x: { type: 'uuid' } } }),
-        'UIR34 uuid',
+        'UIR34 uuid x',
       ],
       [() => compile('/a/{ids[]}'), 'UIR35 ids[]'],
       [

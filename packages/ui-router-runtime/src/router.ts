@@ -227,10 +227,10 @@ export class StateService {
       // SAFETY: an untyped caller may pass any truthy value; Object() boxes a primitive.
       const { name } = Object(reload) as { name?: unknown };
 
+      const missing = String(isString(reload) ? reload : name);
+
       throw new Error(
-        DEV
-          ? `No such reload state '${String(isString(reload) ? reload : name)}'`
-          : 'UIR10',
+        DEV ? `No such reload state '${missing}'` : `UIR10 ${missing}`,
       );
     }
 
@@ -630,10 +630,8 @@ export class UIRouter {
 
     if (!instance.name)
       throw new Error(
-        DEV
-          ? // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the instance
-            `Required property \`name\` missing on plugin: ${String(instance)}`
-          : 'UIR12',
+        // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the instance
+        `${DEV ? 'Required property `name` missing on plugin:' : 'UIR12'} ${String(instance)}`,
       );
 
     this.#disposables.push(instance);

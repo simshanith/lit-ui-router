@@ -24,13 +24,22 @@ export const DEV_DEFINE_KEY = 'import.meta.env.DEV';
 // The manifest version, defined only for sources that read it.
 export const VERSION_DEFINE_KEY = 'import.meta.env.PACKAGE_VERSION';
 
+// Whether a source throws short error codes; true only in the production pass of a package built with `--error-codes`.
+export const ERROR_CODES_DEFINE_KEY = 'import.meta.env.ERROR_CODES';
+
 // Undefined when empty: any define turns on oxc's define plugin, which rewrites unrelated code.
 export function passDefine(
   source: string,
   version: string | undefined,
   dev: string | undefined,
+  errorCodes = false,
 ): Record<string, string> | undefined {
   const define: Record<string, string> = {};
+
+  // `import.meta.env?.ERROR_CODES` too: node --test runs src unbundled, where nothing defines env.
+  if (/import\.meta\.env\??\.ERROR_CODES/.test(source)) {
+    define[ERROR_CODES_DEFINE_KEY] = String(errorCodes && dev === 'false');
+  }
 
   if (version !== undefined && source.includes(VERSION_DEFINE_KEY)) {
     define[VERSION_DEFINE_KEY] = JSON.stringify(version);
