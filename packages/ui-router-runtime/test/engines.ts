@@ -10,6 +10,8 @@ import type {
   PipelineRouter,
 } from '@tools/router-oracle/pipeline';
 
+// The suites compare core's surface, so the runtime runs with ./compat's members in place.
+import '../src/compat.ts';
 import { Glob } from '../src/glob.ts';
 import {
   HookRegistry,

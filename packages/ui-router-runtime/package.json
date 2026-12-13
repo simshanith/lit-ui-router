@@ -19,7 +19,10 @@
     "src/*.ts"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/compat.js",
+    "./dist/development/compat.js"
+  ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",

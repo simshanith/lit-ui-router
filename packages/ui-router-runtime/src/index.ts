@@ -19,7 +19,7 @@ export type {
 
 export { Param } from './params.ts';
 
-export { Rejection, RejectType } from './rejection.ts';
+export { isRejectionPromise, Rejection, RejectType } from './rejection.ts';
 
 export { StateService, UIRouter } from './router.ts';
 
@@ -29,7 +29,7 @@ export { StateObject, StateRegistry } from './state-tree.ts';
 
 export type { StateDeclaration } from './state-tree.ts';
 
-export { TargetState } from './target-state.ts';
+export { isTargetStateDef, TargetState } from './target-state.ts';
 
 export type {
   RawParams,

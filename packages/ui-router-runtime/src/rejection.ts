@@ -85,15 +85,6 @@ export class Rejection {
     this.detail = detail;
   }
 
-  /** Whether a value is a promise {@link Rejection.toPromise} made. */
-  static isRejectionPromise(value: unknown): value is RejectionPromise {
-    return (
-      isPromise(value) &&
-      '_transitionRejection' in value &&
-      value._transitionRejection instanceof Rejection
-    );
-  }
-
   /** A SUPERSEDED rejection: another transition started. */
   static superseded(
     detail?: unknown,
@@ -183,3 +174,12 @@ export class Rejection {
     return Object.assign(promise, { _transitionRejection: this });
   }
 }
+
+/**
+ * Whether a value is a promise {@link Rejection.toPromise} made. Core's
+ * static `Rejection.isRejectionPromise`, which `./compat` adds.
+ */
+export const isRejectionPromise = (value: unknown): value is RejectionPromise =>
+  isPromise(value) &&
+  '_transitionRejection' in value &&
+  value._transitionRejection instanceof Rejection;
