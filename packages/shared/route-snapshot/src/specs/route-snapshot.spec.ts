@@ -81,3 +81,62 @@ describe('RouteSnapshot.includes', () => {
     expect(router.stateService.includes('b')).toBe(true);
   });
 });
+
+// Each case asserts the core answer too, so a core change surfaces here.
+describe('RouteSnapshot.includes against @uirouter/core (#2738)', () => {
+  const typedStates = [
+    { name: 'list', url: '/list?{page:int}', params: { page: 1 } },
+    { name: 'filter', url: '/filter?{query:json}' },
+    { name: 'day', url: '/day/{on:date}' },
+    { name: 'item', url: '/item/:id' },
+  ];
+
+  const typedRouter = (): UIRouter => {
+    const router = new UIRouter();
+    router.plugin(servicesPlugin);
+    router.plugin(memoryLocationPlugin);
+    typedStates.forEach((state) => router.stateRegistry.register({ ...state }));
+
+    return router;
+  };
+
+  const cases = [
+    {
+      title: 'an omitted param with a default',
+      state: 'list',
+      go: {},
+      includes: { page: undefined },
+    },
+    {
+      title: 'a json param supplied as its JSON string',
+      state: 'filter',
+      go: { query: { tag: 'a' } },
+      includes: { query: '{"tag":"a"}' },
+    },
+    {
+      title: 'a date param supplied as an ISO string',
+      state: 'day',
+      go: { on: new Date(2026, 11, 12) },
+      includes: { on: '2026-12-12' },
+    },
+    {
+      title: 'a plain string id',
+      state: 'item',
+      go: { id: '7' },
+      includes: { id: '7' },
+    },
+  ];
+
+  it.each(cases)('matches core for $title', async ({ state, go, includes }) => {
+    const router = typedRouter();
+    await router.stateService.go(state, go);
+    const route = snapshotRoute(router);
+
+    const core = router.stateService.includes(state, includes);
+
+    expect(core).toBe(true);
+    expect(route.includes(state, includes)).toBe(core);
+
+    router.dispose();
+  });
+});

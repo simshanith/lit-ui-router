@@ -71,7 +71,8 @@ export function snapshotRoute(
       if (!values) return true;
       const schema = state.parameters({ inherit: true, matchingKeys: values });
 
-      return Param.equals(schema, Param.values(schema, params), values);
+      // Core's Param.equals(schema, Param.values(schema, values), params): type the supplied side.
+      return Param.equals(schema, Param.values(schema, values), params);
     },
   };
 }
