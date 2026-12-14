@@ -116,7 +116,7 @@ if (route.includes('contacts.contact')) {
 }
 ```
 
-Until an app registers, the adapters keep their untyped `RouteSnapshot`, `StateDeclaration` and `RawParams`.
+Until an app registers, the adapters keep their untyped `RouteSnapshot` and the structural `RouterStateDeclaration` and `RouterParams`.
 
 ### Relative refs and unchecked targets
 
