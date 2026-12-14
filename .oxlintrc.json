@@ -118,6 +118,7 @@
     "no-var": "error",
     "no-warning-comments": ["error", { "terms": ["@nocommit"] }],
     "object-shorthand": "error",
+    "prefer-arrow-callback": ["error", { "allowNamedFunctions": true }],
     "prefer-object-has-own": "error",
     "import/export": "error",
     "import/no-self-import": "error",

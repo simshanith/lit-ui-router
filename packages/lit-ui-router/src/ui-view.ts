@@ -1057,7 +1057,7 @@ export class UiView extends LitElement {
       if (
         trans.treeChanges('exiting').some((node) => node.state.self === state)
       ) {
-        trans.onStart({}, function () {
+        trans.onStart({}, () => {
           return uiCanExitFn.call(instance, trans);
         });
       }
