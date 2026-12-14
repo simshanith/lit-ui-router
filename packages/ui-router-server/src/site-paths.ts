@@ -6,7 +6,7 @@ export const subpathIn = (mount: string, path: string): string | null => {
 
   if (path === mount) return '';
 
-  if (path.startsWith(`${mount}/`)) return path.substring(mount.length);
+  if (path.startsWith(`${mount}/`)) return path.slice(mount.length);
 
   return null;
 };
