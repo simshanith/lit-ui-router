@@ -8,7 +8,7 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 ### Features
 
-* **navigation-location-plugin:** add a ./rollback entry that traverses back to undo rejected URLs ([#2566](https://github.com/simshanith/lit-ui-router/issues/2566)) ([47a4baa](https://github.com/simshanith/lit-ui-router/commit/47a4baae8f9072c93081d1eb3b632640df7b5651)), references [#2741](https://github.com/simshanith/lit-ui-router/issues/2741) [#2741](https://github.com/simshanith/lit-ui-router/issues/2741)
+* **navigation-location-plugin:** add a ./rollback entry that traverses back to undo rejected URLs ([#2566](https://github.com/simshanith/lit-ui-router/issues/2566)) ([47a4baa](https://github.com/simshanith/lit-ui-router/commit/47a4baae8f9072c93081d1eb3b632640df7b5651)), references [#2741](https://github.com/simshanith/lit-ui-router/issues/2741)
 
 ### Performance Improvements
 
