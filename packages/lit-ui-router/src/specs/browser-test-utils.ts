@@ -1,4 +1,4 @@
-import { page, UserEventClickOptions } from 'vitest/browser';
+import { page, type UserEventClickOptions } from 'vitest/browser';
 
 // Browser-project-only: vitest/browser has no node implementation.
 export function clickLocatedElement(

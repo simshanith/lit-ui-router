@@ -1,6 +1,6 @@
 import { html, LitElement, css, render } from 'lit';
 import { customElement, property, query } from 'lit/decorators.js';
-import { hashLocationPlugin, Transition } from '@uirouter/core';
+import { hashLocationPlugin, type Transition } from '@uirouter/core';
 import { compareStructural, makeAutoObservable, reaction } from 'mobx';
 import {
   UIRouterLit,

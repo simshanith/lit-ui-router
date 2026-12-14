@@ -4,9 +4,9 @@ import { customElement, property } from 'lit/decorators.js';
 
 import '../ui-view.register.js';
 import { viewRendered } from '../pure.js';
-import { UIRouterLit } from '../core.js';
+import type { UIRouterLit } from '../core.js';
 import type { UiView } from '../ui-view.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   defer,

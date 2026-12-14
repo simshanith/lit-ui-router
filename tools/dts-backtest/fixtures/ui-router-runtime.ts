@@ -1,6 +1,6 @@
 import {
   isRejectionPromise,
-  Rejection,
+  type Rejection,
   UIRouter,
   type LocationServices,
   type PathNode,

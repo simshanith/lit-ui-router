@@ -1,13 +1,13 @@
 import {
   Effect,
-  Fiber,
+  type Fiber,
   Predicate,
-  PubSub,
+  type PubSub,
   Scheduler,
   Stream,
   SubscriptionRef,
 } from 'effect';
-import { ReactiveController, ReactiveControllerHost } from 'lit';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
 
 /**
  * The slice of a runtime the controllers need. `Effect.runFork` /

@@ -1,4 +1,4 @@
-import { UIRouter } from '@uirouter/core';
+import type { UIRouter } from '@uirouter/core';
 import {
   isUIRouterNavigateEvent,
   navigationLocationPlugin,

@@ -3,7 +3,7 @@ import { html } from 'lit';
 import { hashLocationPlugin, pushStateLocationPlugin } from '@uirouter/core';
 
 import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { LitStateDeclaration } from '../interface.js';
 
 // Each location plugin owns a boot + URL-shape assertion at package level:
 // hash routes in location.hash, pushState in a hash-free pathname (navigation

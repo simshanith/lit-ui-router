@@ -12,7 +12,7 @@ import type {
   TransitionHookFn,
   TransitionStateHookFn,
 } from '../src/index.ts';
-import { ViewService, viewsPlugin } from '../src/views.ts';
+import { type ViewService, viewsPlugin } from '../src/views.ts';
 import type {
   ActiveUIView,
   BuilderFunction,

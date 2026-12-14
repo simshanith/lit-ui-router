@@ -1,20 +1,26 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { RejectType, type RawParams } from '@uirouter/core';
-import { html, LitElement, nothing, ReactiveController, render } from 'lit';
+import {
+  html,
+  LitElement,
+  nothing,
+  type ReactiveController,
+  render,
+} from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
 import { classMap } from 'lit/directives/class-map.js';
 
 import {
   SrefStatusController,
-  SrefStatusControllerOptions,
+  type SrefStatusControllerOptions,
 } from '../sref-status-controller.js';
 import { srefHref } from '../sref-href.js';
 import { withRouterSync } from '../context.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
-import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   defer,

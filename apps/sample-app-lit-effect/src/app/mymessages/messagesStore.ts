@@ -2,7 +2,7 @@ import { Effect, Stream, SubscriptionRef } from 'effect';
 
 import { appModulesRegistered } from 'sample-app-shared/app/global/appModules.js';
 import { MessagesStorage } from 'sample-app-shared/app/global/dataSources.js';
-import { Message } from 'sample-app-shared/app/mymessages/interface.js';
+import type { Message } from 'sample-app-shared/app/mymessages/interface.js';
 import { snapshot } from 'sample-app-shared/app/mymessages/snapshot.js';
 
 import { runtime } from '../effect/runtime.js';

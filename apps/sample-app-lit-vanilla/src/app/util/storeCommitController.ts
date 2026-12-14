@@ -1,4 +1,4 @@
-import { ReactiveController, ReactiveControllerHost } from 'lit';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
 
 /** The event-emitting surface of a fake REST store (see ./sessionStorage.js) */
 interface CommitEventSource {

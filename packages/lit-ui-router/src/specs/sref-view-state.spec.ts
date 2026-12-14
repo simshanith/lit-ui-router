@@ -14,17 +14,17 @@ import {
   requestContext,
   routerContext,
 } from '../context.js';
-import { UIRouterLit } from '../core.js';
+import type { UIRouterLit } from '../core.js';
 import type { ParentView } from '../events.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { LitStateDeclaration } from '../interface.js';
 import { srefActiveClass, srefAriaCurrent } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import { SrefStatusController } from '../sref-status-controller.js';
 import { SrefTargets } from '../sref-status.js';
 import { uiSref } from '../ui-sref.js';
 import { uiSrefActive } from '../ui-sref-active.js';
-import { UIRouterLitElement } from '../ui-router.js';
-import { UiView } from '../ui-view.js';
+import type { UIRouterLitElement } from '../ui-router.js';
+import type { UiView } from '../ui-view.js';
 import {
   srefTransitionOptions,
   UI_SREF_TARGET_EVENT,

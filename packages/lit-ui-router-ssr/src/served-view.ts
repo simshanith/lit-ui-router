@@ -3,7 +3,7 @@ import { noChange } from 'lit';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { requestContext } from 'lit-ui-router/context';
-import { adoptServedElement, UiView } from 'lit-ui-router/pure';
+import { adoptServedElement, type UiView } from 'lit-ui-router/pure';
 import { devGate } from '#dev-gate';
 
 import { adoptUiViewContext } from './adopt-context.js';

@@ -2,15 +2,15 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { Data, Effect, Equal, Fiber, Layer, ManagedRuntime } from 'effect';
-import { UIRouterLit, UIRouterLitElement } from 'lit-ui-router';
+import type { UIRouterLit, UIRouterLitElement } from 'lit-ui-router';
 import {
-  ContextCallback,
+  type ContextCallback,
   contextRequestEventName,
   isRouterContextRequest,
   withRouterSync,
 } from 'lit-ui-router/context';
 
-import { RefRuntime } from '../ref-controller.js';
+import type { RefRuntime } from '../ref-controller.js';
 import { isInterrupted, serviceKey } from './effect-compat.js';
 import { RouterRefController } from '../router-ref-controller.js';
 import { appendParentFirst } from '@tools/happy-dom/append.ts';

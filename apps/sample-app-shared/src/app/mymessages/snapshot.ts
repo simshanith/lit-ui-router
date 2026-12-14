@@ -1,4 +1,4 @@
-import { Message } from './interface.js';
+import type { Message } from './interface.js';
 
 /**
  * A frozen deep clone of a folder's messages.

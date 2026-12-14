@@ -1,4 +1,4 @@
-import { UIRouter as RootRouter } from 'ui-router-runtime';
+import type { UIRouter as RootRouter } from 'ui-router-runtime';
 import * as compat from 'ui-router-runtime/compat';
 
 const router = new compat.UIRouter();

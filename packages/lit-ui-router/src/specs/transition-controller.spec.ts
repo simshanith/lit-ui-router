@@ -4,13 +4,13 @@ import { customElement } from 'lit/decorators.js';
 import { Transition } from '@uirouter/core';
 
 import {
-  TransitionCallback,
+  type TransitionCallback,
   TransitionController,
-  TransitionControllerOptions,
+  type TransitionControllerOptions,
 } from '../transition-controller.js';
 import '../ui-router.register.js';
-import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   routerGo,

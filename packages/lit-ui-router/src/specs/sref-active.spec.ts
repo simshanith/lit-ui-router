@@ -1,9 +1,13 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { RejectType, type RawParams } from '@uirouter/core';
 import { getByRole } from '@testing-library/dom';
-import { html, nothing, render, TemplateResult } from 'lit';
+import { html, nothing, render, type TemplateResult } from 'lit';
 import { cache } from 'lit/directives/cache.js';
-import { AttributePartInfo, PartInfo, PartType } from 'lit/directive.js';
+import {
+  type AttributePartInfo,
+  type PartInfo,
+  PartType,
+} from 'lit/directive.js';
 
 import {
   srefActiveClass,
@@ -14,8 +18,8 @@ import {
 } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import '../ui-view.register.js';
-import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   defer,

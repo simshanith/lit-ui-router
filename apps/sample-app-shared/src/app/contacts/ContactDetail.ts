@@ -1,6 +1,6 @@
 import { LitElement, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { Contact } from './interface.js';
+import type { Contact } from './interface.js';
 
 @customElement('sample-contact-detail')
 export class ContactDetail extends LitElement {

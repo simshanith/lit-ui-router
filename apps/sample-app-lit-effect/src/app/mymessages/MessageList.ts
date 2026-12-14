@@ -1,12 +1,12 @@
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { UIViewInjectedProps } from 'lit-ui-router';
+import type { UIViewInjectedProps } from 'lit-ui-router';
 
-import { MessageListResolves } from 'sample-app-shared/app/mymessages/interface.js';
+import type { MessageListResolves } from 'sample-app-shared/app/mymessages/interface.js';
 import 'sample-app-shared/app/mymessages/MessageTable.js';
 
 import { RefController } from 'lit-ui-router-effect';
-import { byFolder, messages$, MessagesSnapshot } from './messagesStore.js';
+import { byFolder, messages$, type MessagesSnapshot } from './messagesStore.js';
 
 @customElement('sample-message-list')
 export class MessageList extends LitElement {

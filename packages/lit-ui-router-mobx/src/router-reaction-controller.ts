@@ -1,11 +1,11 @@
-import { ReactiveController, ReactiveControllerHost } from 'lit';
-import { IReactionDisposer, reaction } from 'mobx';
-import { UIRouter } from '@uirouter/core';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { type IReactionDisposer, reaction } from 'mobx';
+import type { UIRouter } from '@uirouter/core';
 import { requestRouter } from 'lit-ui-router/context';
 import { RouterStore } from 'ui-router-mobx';
 
 import { warnMissingRouter } from './dev-warn.js';
-import { ReactionControllerOptions } from './reaction-controller.js';
+import type { ReactionControllerOptions } from './reaction-controller.js';
 
 /** Options for {@link RouterReactionController}. */
 export interface RouterReactionControllerOptions<

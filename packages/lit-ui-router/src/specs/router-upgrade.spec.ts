@@ -3,15 +3,15 @@ import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
 
 import { requestRouter, type ContextCallback } from '../context.js';
-import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { LitStateDeclaration } from '../interface.js';
 import { noUnsubscribe } from '../no-unsubscribe.js';
 import { RouterSubscribers, subscribeRouter } from '../router-subscription.js';
 import { srefActiveClass } from '../sref-active.js';
 import { srefHref } from '../sref-href.js';
 import { SrefStatusController } from '../sref-status-controller.js';
 import { TransitionController } from '../transition-controller.js';
-import { UIRouterLitElement } from '../ui-router.js';
+import type { UIRouterLitElement } from '../ui-router.js';
 import { uiSref } from '../ui-sref.js';
 import { uiSrefActive } from '../ui-sref-active.js';
 import '../ui-router.register.js';

@@ -3,12 +3,12 @@ import { html } from 'lit';
 import { ContextProvider } from '@lit/context';
 
 import { routerContext } from '../context.js';
-import { UIRouterLit } from '../core.js';
+import type { UIRouterLit } from '../core.js';
 import { UiView } from '../ui-view.js';
-import { UIRouterLitElement } from '../ui-router.js';
+import type { UIRouterLitElement } from '../ui-router.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   routerGo,

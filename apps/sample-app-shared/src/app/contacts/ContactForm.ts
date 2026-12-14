@@ -1,7 +1,7 @@
 import { LitElement, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { get, set } from 'lodash-es';
-import { Contact } from './interface.js';
+import type { Contact } from './interface.js';
 
 const formInputs = [
   { label: 'First', path: 'name.first' },

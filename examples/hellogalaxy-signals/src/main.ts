@@ -2,7 +2,7 @@ import { html, LitElement, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { render } from 'lit';
 import { computed, signal, SignalWatcher, watch } from '@lit-labs/signals';
-import { hashLocationPlugin, Transition } from '@uirouter/core';
+import { hashLocationPlugin, type Transition } from '@uirouter/core';
 import {
   UIRouterLit,
   uiSref,
@@ -16,7 +16,7 @@ import {
 } from 'lit-ui-router-signals';
 // Carries the registry into ui-router-signals' route snapshot.
 import type {} from 'ui-router-registry/signals';
-import { RouterSignals } from 'ui-router-signals';
+import type { RouterSignals } from 'ui-router-signals';
 
 // Data Service
 interface Star {

@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { UIViewInjectedProps } from 'lit-ui-router';
+import type { UIViewInjectedProps } from 'lit-ui-router';
 
 import { MessagesStorage } from 'sample-app-shared/app/global/dataSources.js';
 import { StoreCommitController } from '../util/storeCommitController.js';
-import {
+import type {
   Message,
   MessageListResolves,
 } from 'sample-app-shared/app/mymessages/interface.js';

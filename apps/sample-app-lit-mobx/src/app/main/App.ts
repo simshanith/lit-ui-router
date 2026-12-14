@@ -2,7 +2,7 @@ import { html, LitElement } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import { customElement, property } from 'lit/decorators.js';
 import { compareStructural } from 'mobx';
-import { UIViewInjectedProps, RoutedLitElement } from 'lit-ui-router';
+import type { UIViewInjectedProps, RoutedLitElement } from 'lit-ui-router';
 
 import { RouterReactionController } from 'lit-ui-router-mobx';
 

@@ -1,4 +1,4 @@
-import { equals } from '@uirouter/core';
+import type { equals } from '@uirouter/core';
 
 // Type-level canary — the compile is the assertion (package `typecheck`;
 // umbrella tsconfig covers src/specs); never executed.

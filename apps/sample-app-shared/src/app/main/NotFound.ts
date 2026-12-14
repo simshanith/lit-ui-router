@@ -1,5 +1,5 @@
 import { html } from 'lit';
-import { uiSref, UIViewInjectedProps } from 'lit-ui-router';
+import { uiSref, type UIViewInjectedProps } from 'lit-ui-router';
 
 export interface NotFoundResolves {
   attemptedPath: string | null;

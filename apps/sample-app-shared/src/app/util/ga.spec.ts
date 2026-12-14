@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   memoryLocationPlugin,
   servicesPlugin,
-  Transition,
+  type Transition,
   UIRouter,
   type HookMatchCriteria,
 } from '@uirouter/core';

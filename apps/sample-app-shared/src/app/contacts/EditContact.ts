@@ -1,11 +1,11 @@
 import { LitElement, html } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
-import { UIViewInjectedProps, uiSref } from 'lit-ui-router';
+import { type UIViewInjectedProps, uiSref } from 'lit-ui-router';
 import { isEqual, cloneDeep } from 'lodash-es';
 
 import './ContactList.js';
 import './ContactForm.js';
-import { Contact } from './interface.js';
+import type { Contact } from './interface.js';
 import { ContactsStorage } from '../global/dataSources.js';
 import DialogService from '../global/dialogService.js';
 

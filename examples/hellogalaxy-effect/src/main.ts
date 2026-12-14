@@ -23,7 +23,7 @@ import {
 
 import {
   CurrentTransition,
-  EffectPlugin,
+  type EffectPlugin,
   type EffectStateDeclaration,
   effectPlugin,
   provide,

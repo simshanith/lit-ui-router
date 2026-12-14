@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { StateObject, PathNode } from '@uirouter/core';
+import type { StateObject, PathNode } from '@uirouter/core';
 
 import { UIRouterLit, LitViewConfig, isRoutedLitElement } from '../core.js';
 import { isLitViewDeclarationTemplate } from '../view-builder.js';
 import { createTestRouter } from './test-utils.js';
-import {
+import type {
   UIViewInjectedProps,
   LitStateDeclaration,
   LitViewDeclaration,

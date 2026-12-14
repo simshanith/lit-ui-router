@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { UIViewInjectedProps } from 'lit-ui-router';
+import type { UIViewInjectedProps } from 'lit-ui-router';
 
 import { MessagesStorage } from '../global/dataSources.js';
 import DialogService from '../global/dialogService.js';
-import { Message } from './interface.js';
+import type { Message } from './interface.js';
 
 interface MessageResolves {
   message: Message;

@@ -3,7 +3,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { uiSref, uiSrefActive } from 'lit-ui-router';
 
-import { Contact } from './interface.js';
+import type { Contact } from './interface.js';
 
 @customElement('sample-contact-list')
 export class ContactList extends LitElement {

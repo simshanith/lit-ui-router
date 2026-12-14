@@ -1,6 +1,10 @@
 import { LitElement, html } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { RoutedLitElement, UIViewInjectedProps, uiSref } from 'lit-ui-router';
+import {
+  type RoutedLitElement,
+  type UIViewInjectedProps,
+  uiSref,
+} from 'lit-ui-router';
 
 import type { StateResolves } from '../../registry/states.js';
 import './ContactDetail.js';

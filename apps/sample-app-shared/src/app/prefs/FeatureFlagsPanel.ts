@@ -1,14 +1,14 @@
-import { html, LitElement, css, TemplateResult } from 'lit';
+import { html, LitElement, css, type TemplateResult } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import {
   bootedLocationPlugin,
   canUseNavigationAPI,
   describeLocationPlugin,
   featureFlags,
-  FeatureFlagDefinitions,
-  LocationPluginFeatureSymbol,
-  LocationPluginSource,
-  ResolvedLocationPlugin,
+  type FeatureFlagDefinitions,
+  type LocationPluginFeatureSymbol,
+  type LocationPluginSource,
+  type ResolvedLocationPlugin,
 } from '../util/featureDetection.js';
 
 /** Flag keys whose declared value type is assignable to `T`. */

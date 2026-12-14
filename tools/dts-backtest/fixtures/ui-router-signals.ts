@@ -1,4 +1,4 @@
-import { Signal } from 'signal-polyfill';
+import type { Signal } from 'signal-polyfill';
 import { UIRouter } from '@uirouter/core';
 import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 import {

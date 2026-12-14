@@ -4,8 +4,8 @@ import type {
   Transition,
   TransitionOptions,
 } from '@uirouter/core';
-import { noChange, ElementPart } from 'lit';
-import { directive, PartInfo, PartType } from 'lit/directive.js';
+import { noChange, type ElementPart } from 'lit';
+import { directive, type PartInfo, PartType } from 'lit/directive.js';
 import type { DirectiveResult } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 
@@ -19,11 +19,11 @@ import {
   srefEventLink,
   srefStatus,
   toAriaCurrentValues,
-  TransEvt,
+  type TransEvt,
   TRANSITION_STATE_CHANGE_EVENT,
   TransitionStateChange,
-  UiSrefElement,
-  UiSrefTargetEvent,
+  type UiSrefElement,
+  type UiSrefTargetEvent,
   UI_SREF_TARGET_EVENT,
   UI_SREF_TARGET_REMOVED_EVENT,
   unresolvableRelative,

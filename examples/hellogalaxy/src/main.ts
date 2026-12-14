@@ -1,7 +1,7 @@
 import { html, LitElement, css } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { render } from 'lit';
-import { hashLocationPlugin, Transition } from '@uirouter/core';
+import { hashLocationPlugin, type Transition } from '@uirouter/core';
 import {
   UIRouterLit,
   uiSref,

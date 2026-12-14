@@ -1,4 +1,4 @@
-import { StateObject, Transition } from '@uirouter/core';
+import type { StateObject, Transition } from '@uirouter/core';
 import { AuthService } from './appModules.js';
 /**
  * This file contains a Transition Hook which protects a

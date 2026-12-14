@@ -10,7 +10,7 @@ import type {
   NavigationLocationPluginOptions,
   UIRouterNavigateEvent,
 } from '../index.js';
-import { navigationLocationPlugin } from '../index.js';
+import type { navigationLocationPlugin } from '../index.js';
 
 // The upstream contract the plugin must keep with @uirouter/core: it has to be
 // a thing `router.plugin()` accepts, and what it hands back has to be a

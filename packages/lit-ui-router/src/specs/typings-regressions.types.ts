@@ -9,7 +9,7 @@ import type {
   UIViewInjectedProps,
 } from '../interface.js';
 import * as pure from '../pure.js';
-import { LitViewConfig } from '../pure.js';
+import type { LitViewConfig } from '../pure.js';
 
 // Type-level regressions — the compile is the assertion (package `typecheck`;
 // umbrella tsconfig covers src/specs); never executed. Runtime half

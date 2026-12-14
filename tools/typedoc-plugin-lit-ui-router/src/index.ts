@@ -8,11 +8,11 @@
  */
 
 import {
-  Application,
+  type Application,
   Converter,
-  Context,
+  type Context,
   DeclarationReflection,
-  ContainerReflection,
+  type ContainerReflection,
   Comment,
   CommentTag,
   ReflectionKind,

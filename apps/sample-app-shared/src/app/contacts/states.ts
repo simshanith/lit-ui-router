@@ -1,5 +1,5 @@
 import { html } from 'lit';
-import { Transition } from '@uirouter/core';
+import type { Transition } from '@uirouter/core';
 
 import { ContactsStorage } from '../global/dataSources.js';
 import { contactsTable } from 'sample-app-routes/state-table/contacts';

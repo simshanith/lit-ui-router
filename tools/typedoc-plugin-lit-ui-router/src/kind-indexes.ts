@@ -12,7 +12,7 @@
  * @packageDocumentation
  */
 
-import { Application, RendererEvent } from 'typedoc';
+import { type Application, RendererEvent } from 'typedoc';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 

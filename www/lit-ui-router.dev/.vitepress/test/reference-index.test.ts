@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 
 import { API_REFERENCES } from '../../catalog/references.ts';
 import { PACKAGES } from '../../catalog/packages.ts';
-import { expandIndexes, INDEX_MARKERS } from '../index-pages.ts';
+import { expandIndexes, type INDEX_MARKERS } from '../index-pages.ts';
 import { referenceIndex } from '../reference-index.ts';
 
 const site = join(import.meta.dirname, '../..');

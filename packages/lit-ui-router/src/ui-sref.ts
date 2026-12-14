@@ -1,6 +1,6 @@
 import type { RawParams, TransitionOptions, TargetState } from '@uirouter/core';
-import { noChange, ElementPart } from 'lit';
-import { directive, PartInfo, PartType } from 'lit/directive.js';
+import { noChange, type ElementPart } from 'lit';
+import { directive, type PartInfo, PartType } from 'lit/directive.js';
 import type { DirectiveResult } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 

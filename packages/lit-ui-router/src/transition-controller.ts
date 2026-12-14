@@ -8,7 +8,7 @@ import type {
   UIRouter,
   UIRouterGlobals,
 } from '@uirouter/core';
-import { ReactiveController, ReactiveControllerHost } from 'lit';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
 
 import { subscribeRouter } from './router-subscription.js';
 
