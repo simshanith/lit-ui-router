@@ -112,7 +112,7 @@ mirror of a router's current state, updated by its router's `onSuccess` and
 | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `RouterStore.for(router)`   | The store for a router — memoized, one per router instance                                                                         |
 | `current`                   | The current state (`globals.current`), a structural `RouterStateDeclaration`; `data` is `unknown` unless `RouteTypes` is filled in |
-| `params`                    | The current `RawParams` (`globals.params`), replaced per transition                                                                |
+| `params`                    | The current `RouterParams` (`globals.params`), replaced per transition                                                             |
 | `transition`                | The most recent successful `Transition`                                                                                            |
 | `pending`                   | The newest transition still in flight, `undefined` when none is                                                                    |
 | `error`                     | The newest transition's `RejectType.ERROR` rejection, or `undefined`                                                               |
