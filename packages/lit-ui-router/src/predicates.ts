@@ -1,5 +1,5 @@
 // Tiny runtime type predicates replacing `@uirouter/core`'s `isFunction`/`isString`/`isNumber` without pulling in `@uirouter/core`.
-/* oxlint-disable anti-slop/no-runtime-typeof, anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- foundational JS type predicates */
+/* oxlint-disable anti-slop/no-unknown-returns -- foundational JS type predicates */
 
 /** @internal */
 export const isFunction = (

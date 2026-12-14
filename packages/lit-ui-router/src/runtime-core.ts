@@ -54,10 +54,8 @@ export const LitViewConfig: LitViewConfigConstructor =
  */
 // SAFETY: runtime guard checks `prototype instanceof LitElement`, independent of router engine
 export const isRoutedLitElement: (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- public type guard accepts any candidate value
   component?: unknown,
 ) => component is RoutedLitElement = baseIsRoutedLitElement as unknown as (
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- public type guard accepts any candidate value
   component?: unknown,
 ) => component is RoutedLitElement;
 
