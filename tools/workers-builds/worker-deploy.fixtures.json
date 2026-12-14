@@ -1,0 +1,39 @@
+{
+  "$comment": "Fixtures for worker-deploy.test.ts. `result` documents the shape GET /workers/scripts/altitude-atlas/deployments returns for `wrangler deploy --message <sha prefix>` (ids and the author replaced), newest first as the API lists them; `liveCommit` is a commit the newest deployment's `workers/message` is the first eight characters of. `forbidden` is the envelope a token without Workers Scripts read scope gets.",
+  "liveCommit": "7c893cda19015bdc5e50629e13808e89d7c5da34",
+  "branchAhead": "aab08d5900000000000000000000000000000000",
+  "result": {
+    "deployments": [
+      {
+        "id": "4a5b6c7d-live",
+        "source": "wrangler",
+        "strategy": "percentage",
+        "author_email": "deployer@example.com",
+        "annotations": {
+          "workers/message": "7c893cda",
+          "workers/triggered_by": "deployment"
+        },
+        "versions": [{ "version_id": "1f2e3d4c-live", "percentage": 100 }],
+        "created_on": "2026-12-13T07:25:18.303205Z"
+      },
+      {
+        "id": "0b1c2d3e-older",
+        "source": "wrangler",
+        "strategy": "percentage",
+        "author_email": "deployer@example.com",
+        "annotations": {
+          "workers/message": "8086afee",
+          "workers/triggered_by": "deployment"
+        },
+        "versions": [{ "version_id": "5a6b7c8d-older", "percentage": 100 }],
+        "created_on": "2026-12-09T17:02:18.386568Z"
+      }
+    ]
+  },
+  "forbidden": {
+    "success": false,
+    "errors": [{ "code": 10000, "message": "Authentication error" }],
+    "messages": [],
+    "result": null
+  }
+}

@@ -1,17 +1,17 @@
-// Pure shaping: the pages-deploy CLI's exit code in, one Checks API payload out.
+// Pure shaping: the worker-deploy CLI's exit code in, one Checks API payload out.
 
 import {
-  PAGES_PROJECT,
   PRODUCTION_BRANCH,
+  WORKER,
   isCommitSha,
-} from '@tools/workers-builds/pages-deploy.core.ts';
+} from '@tools/workers-builds/worker-deploy.core.ts';
 
 import type { CliResult } from '../lib/run-cli.ts';
 import type { CheckRunPayload } from './publish-check-runs.core.ts';
 import { reportBlock } from './workers-builds-check-runs.core.ts';
 
 /** The exact run name the www/DEPLOY.md badge nameFilter must match. */
-export const PAGES_DEPLOY_CHECK_RUN_NAME = `pages-deploy (${PAGES_PROJECT})`;
+export const WORKER_DEPLOY_CHECK_RUN_NAME = `worker-deploy (${WORKER})`;
 
 /** argv for `gh api` printing the production branch's head sha. */
 export function branchHeadApiArgs(repo: string): string[] {
@@ -37,8 +37,8 @@ export function parseBranchHead(stdout: string): string {
 }
 
 /** The CLI's verdict → its Checks API payload. */
-export function toPagesDeployCheckRun(result: CliResult): CheckRunPayload {
-  const name = PAGES_DEPLOY_CHECK_RUN_NAME;
+export function toWorkerDeployCheckRun(result: CliResult): CheckRunPayload {
+  const name = WORKER_DEPLOY_CHECK_RUN_NAME;
 
   if (result.exitCode === 0) {
     return {
@@ -46,8 +46,8 @@ export function toPagesDeployCheckRun(result: CliResult): CheckRunPayload {
       conclusion: 'success',
       title: `production serves the ${PRODUCTION_BRANCH} head`,
       summary: [
-        `The latest production deployment of the \`${PAGES_PROJECT}\` Pages`,
-        `project records this commit, the head of \`${PRODUCTION_BRANCH}\`.`,
+        `The active deployment of the \`${WORKER}\` Worker records this`,
+        `commit, the head of \`${PRODUCTION_BRANCH}\`, in its message.`,
         ...reportBlock(result.output),
       ].join('\n'),
     };
@@ -59,8 +59,8 @@ export function toPagesDeployCheckRun(result: CliResult): CheckRunPayload {
       conclusion: 'action_required',
       title: `a deploy is owed: production does not serve the ${PRODUCTION_BRANCH} head`,
       summary: [
-        `The latest production deployment of the \`${PAGES_PROJECT}\` Pages`,
-        `project records a different commit than the head of \`${PRODUCTION_BRANCH}\`.`,
+        `The \`${WORKER}\` Worker's active deployment does not show that it`,
+        `serves the head of \`${PRODUCTION_BRANCH}\`; the report below says why.`,
         '',
         `To resolve: ship from a checkout of \`${PRODUCTION_BRANCH}\` as the atlas`,
         "tree's `docs/SHIPPING.md` describes, then run the release-signals",
@@ -76,8 +76,8 @@ export function toPagesDeployCheckRun(result: CliResult): CheckRunPayload {
     title: 'could not verify — observer error, not a verdict on the deploy',
     summary: [
       `The deploy check could not reach a verdict (exit ${result.exitCode}).`,
-      'A missing `CLOUDFLARE_API_TOKEN` secret, a token without Pages read',
-      'scope, or a Cloudflare API outage says nothing about whether a deploy',
+      'A missing `CLOUDFLARE_API_TOKEN` secret, a token without Workers Scripts',
+      'read scope, or a Cloudflare API outage says nothing about whether a deploy',
       'is owed, so this renders grey rather than sharing a colour with one.',
       ...reportBlock(result.output),
     ].join('\n'),
