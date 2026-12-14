@@ -4,7 +4,7 @@
 // disable comment can waive; this runner parses with oxc-parser and ignores
 // disable comments.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { basename, join, relative, resolve, sep } from 'node:path';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import { annotationCommand } from '@tools/shared/gha.core.ts';
 import { parseSync, visitorKeys } from 'oxc-parser';
@@ -156,8 +156,27 @@ function isLintableFile(name: string, rel: string): boolean {
   return !IGNORED_FILES.has(rel);
 }
 
+function hasIgnoredAncestor(rel: string): boolean {
+  if (!rel || rel === '.') return false;
+
+  const parts = rel.split('/');
+  let prefix = '';
+
+  for (const part of parts) {
+    prefix = prefix ? `${prefix}/${part}` : part;
+
+    if (isIgnoredDir(part, prefix)) return true;
+  }
+
+  return false;
+}
+
 /** Walk `dir`, returning sorted `root`-relative POSIX paths of JS/TS files in scope. */
 export function collectFiles(root: string, dir = root): string[] {
+  const startRel = toPosix(relative(root, dir));
+
+  if (hasIgnoredAncestor(startRel)) return [];
+
   const files: string[] = [];
 
   const visit = (current: string): void => {
@@ -376,7 +395,14 @@ function offsetToLineCol(source: string, offset: number): LineCol {
   let lineStart = 0;
 
   for (let i = 0; i < clamped; i++) {
-    if (source.charCodeAt(i) === 10) {
+    const code = source.charCodeAt(i);
+
+    if (code === 13) {
+      if (i + 1 < clamped && source.charCodeAt(i + 1) === 10) i += 1;
+
+      line += 1;
+      lineStart = i + 1;
+    } else if (code === 10 || code === 0x2028 || code === 0x2029) {
       line += 1;
       lineStart = i + 1;
     }
@@ -483,12 +509,20 @@ function resolveTargets(root: string, args: readonly string[]): string[] {
 
   for (const arg of args) {
     const abs = resolve(arg);
-    const stat = statSync(abs);
+    const stat = statSync(abs, { throwIfNoEntry: false });
+
+    if (!stat) {
+      throw new Error(`path not found: ${arg}`);
+    }
 
     if (stat.isDirectory()) {
       for (const file of collectFiles(root, abs)) files.add(file);
     } else {
-      files.add(toPosix(relative(root, abs)));
+      const rel = toPosix(relative(root, abs));
+
+      if (!hasIgnoredAncestor(rel) && isLintableFile(basename(abs), rel)) {
+        files.add(rel);
+      }
     }
   }
 
@@ -496,7 +530,17 @@ function resolveTargets(root: string, args: readonly string[]): string[] {
 }
 
 function main(): void {
-  const targets = resolveTargets(workspaceRoot, process.argv.slice(2));
+  let targets: string[];
+
+  try {
+    targets = resolveTargets(workspaceRoot, process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exitCode = 2;
+
+    return;
+  }
+
   const violations: ComplexityViolation[] = [];
   const parseErrors: ParseViolation[] = [];
 
