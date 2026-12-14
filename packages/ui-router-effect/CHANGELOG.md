@@ -13,6 +13,10 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
   `@uirouter/core`'s types; cast to reach core's members:
   (route.current as StateDeclaration | undefined)?.url, or
   route.transition as Transition | undefined. pendingRef and errorRef are generic over the
+  router: a core router's refs keep core's Transition and Rejection, and a runtime router's
+  carry the runtime's. SubscriptionRef is invariant in its value type, so a variable
+  annotated SubscriptionRef\<RouterTransition | undefined> does not accept a core router's
+  pendingRef; annotate it with core's types or let it infer.
 
 ### Features
 
