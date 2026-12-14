@@ -304,6 +304,7 @@ export const withServedRender = (
         const served = heldElement(this);
 
         if (served) adoptServedElement(this, served);
+
         adopt(this);
 
         return;
