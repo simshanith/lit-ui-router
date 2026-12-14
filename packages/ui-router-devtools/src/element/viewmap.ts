@@ -564,7 +564,8 @@ const onPathKey = (host: DevtoolsPanel, event: KeyboardEvent) => {
     ...host.renderRoot.querySelectorAll<HTMLElement>('.vp button'),
   ];
 
-  const at = items.findIndex((item) => item === event.target);
+  // SAFETY: indexOf compares by identity, so any other target finds -1
+  const at = items.indexOf(event.target as HTMLElement);
   const rtl = getComputedStyle(host).direction === 'rtl';
   const key = (rtl && MIRRORED.get(event.key)) || event.key;
   const step = STEPS.get(key);
