@@ -123,6 +123,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "valibot-floor": "catalog:devtools-floor",
     "vite": "catalog:",
     "vitest": "catalog:"

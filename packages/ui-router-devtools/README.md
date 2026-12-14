@@ -191,6 +191,7 @@ Two scripts work against the running demo: `pnpm shots` writes the proposal scre
 ## Known limits
 
 - An app `onInvalid` handler registered after the devtools that rescues a target still leaves an `invalid` row: callbacks run in registration order and the adapter cannot see the outcome.
+- On a `ui-router-runtime` router, install `onInvalidPlugin` before `DevtoolsPlugin` or `record()`: the adapter looks for `stateService.onInvalid` once, when it starts, so with the plugin installed later no `invalid` rows appear.
 - RTL mirrors the rails, map edges and selection bar; Latin text inside rows is not bidi-isolated.
 - In the dock the nested Map keeps a column free at its end for the inspector popover whenever the diagram leaves room for one, so a selection moves nothing. When it does not, the popover takes the place that covers least: never the selected box when any place clears it, then edges and the boxes they end at, then pills. The maximised panel shows the inspector below the diagram.
 - Selecting a transition whose states sit inside a collapsed compound opens it, which re-packs the diagram.

@@ -4,6 +4,7 @@ import type {
   RawParams,
   Rejection,
   StateDeclaration,
+  StateService,
   Transition,
   UIRouter,
 } from '@uirouter/core';
@@ -209,16 +210,17 @@ const describeState = (
   // TargetState.$state() is the public route to the built StateObject.
   const object = router.stateService.target(name).$state();
 
-  const params = (object?.parameters({ inherit: false }) ?? [])
+  // The own params, as core's parameters({ inherit: false }): a headless StateObject has no parameters().
+  const params = Object.values(object?.params ?? {})
     .filter((param) => param.id !== '#')
     .map((param) => ({
       id: param.id,
       type: param.type.name,
       optional: param.isOptional,
       dynamic: param.dynamic,
-      array: param.array,
+      array: param.array ?? false,
       inherit: param.inherit,
-      squash: param.squash,
+      squash: param.squash ?? false,
     }));
 
   const redirectTo = staticTarget(decl.redirectTo);
@@ -251,15 +253,23 @@ const locationKind = (plugin: string | null): LocationInfo['kind'] => {
   return 'other';
 };
 
+// Headless routers omit urlService, and url-rules without a location plugin throw on location config getters.
+const readOr = <T>(read: () => T | undefined, fallback: T): T => {
+  try {
+    return read() ?? fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 const readConfig = (router: UIRouter): Draft<ConfigEvent> => {
-  const config = router.urlService.config;
-  const plugins = router.getPlugin().map((plugin) => plugin.name);
+  const config = router.urlService?.config;
+  const installed = router.getPlugin();
+  const plugins = installed.map((plugin) => plugin.name);
 
   // Location plugins are the ones that carry a `service`; the plugin type does not declare it.
   const location =
-    router
-      .getPlugin()
-      .find((plugin) => 'service' in plugin && 'configuration' in plugin)
+    installed.find((plugin) => 'service' in plugin && 'configuration' in plugin)
       ?.name ?? null;
 
   return {
@@ -267,12 +277,12 @@ const readConfig = (router: UIRouter): Draft<ConfigEvent> => {
     location: {
       kind: locationKind(location),
       plugin: location,
-      baseHref: config.baseHref(),
-      hashPrefix: config.hashPrefix(),
-      html5Mode: config.html5Mode(),
+      baseHref: readOr(() => config?.baseHref(), ''),
+      hashPrefix: readOr(() => config?.hashPrefix(), ''),
+      html5Mode: readOr(() => config?.html5Mode(), false),
     },
-    strictMode: config.strictMode(),
-    caseInsensitive: config.caseInsensitive(),
+    strictMode: readOr(() => config?.strictMode(), true),
+    caseInsensitive: readOr(() => config?.caseInsensitive(), false),
     plugins,
   };
 };
@@ -332,11 +342,41 @@ const invalidOf = (trans: Transition, error: Rejection): Rejection | null => {
 const invalidParamsOf = (trans: Transition): string[] => {
   const values = trans.params();
 
+  // The target's params with its ancestors', as core's $to().parameters(), read from the path both cores build.
   return trans
-    .$to()
-    .parameters()
+    .treeChanges('to')
+    .flatMap((node) => node.paramSchema)
     .filter((param) => !param.validates(values[param.id]))
     .map((param) => param.id);
+};
+
+/* oxlint-disable anti-slop/no-unknown-parameters -- param values are untyped in both cores */
+// Core's ParamType.equals, else its loose default: a headless param type may declare none.
+const paramChanged = (
+  type: { equals?(left: unknown, right: unknown): boolean },
+  left: unknown,
+  right: unknown,
+): boolean => !(type.equals ? type.equals(left, right) : left == right);
+/* oxlint-enable anti-slop/no-unknown-parameters */
+
+// Core's Transition.dynamic(), from the tree changes both cores build: no state enters or exits and a dynamic param changed.
+const dynamicOf = (trans: Transition): boolean => {
+  const { to, from, entering, exiting } = trans.treeChanges();
+
+  if (trans.options().reload || entering.length > 0 || exiting.length > 0)
+    return false;
+
+  return to.some((node, index) =>
+    node.paramSchema.some(
+      (param) =>
+        param.dynamic &&
+        paramChanged(
+          param.type,
+          node.paramValues[param.id],
+          from[index]?.paramValues[param.id],
+        ),
+    ),
+  );
 };
 
 type Settled = Omit<Draft<ResultEvent>, 'type' | 'id'>;
@@ -551,7 +591,7 @@ export const observe = (
           retained: names(changes.retained),
           redirectedFrom,
           options: optionsOf(trans),
-          dynamic: trans.dynamic(),
+          dynamic: dynamicOf(trans),
         });
         trans.promise.then(
           () => settle(trans, { outcome: 'success' }),
@@ -586,20 +626,24 @@ export const observe = (
 
   add(service.onSuccess({}, emitCurrent, { priority: LOW }));
   add(router.stateRegistry.onStatesChanged(emitStates));
-  // Returning undefined leaves core's onInvalid chain unchanged.
-  add(
-    router.stateService.onInvalid((to, from) => {
-      emit({
-        type: 'invalid',
-        // name() returns the state object for the root state, whose name is empty.
-        from: from?.$state()?.name ?? router.globals.current.name ?? '',
-        to: to?.name() ?? '',
-        toParams: paramsOf(to?.params() ?? {}),
-      });
+  // ui-router-runtime keeps onInvalid on its onInvalidPlugin, so a headless router may lack it.
+  const states: Partial<Pick<StateService, 'onInvalid'>> = router.stateService;
 
-      return undefined;
-    }),
-  );
+  // Returning undefined leaves core's onInvalid chain unchanged.
+  if (states.onInvalid)
+    add(
+      states.onInvalid((to, from) => {
+        emit({
+          type: 'invalid',
+          // name() returns the state object for the root state, whose name is empty.
+          from: from?.$state()?.name ?? router.globals.current.name ?? '',
+          to: to?.name() ?? '',
+          toParams: paramsOf(to?.params() ?? {}),
+        });
+
+        return undefined;
+      }),
+    );
 
   return () => {
     stopViews?.();
