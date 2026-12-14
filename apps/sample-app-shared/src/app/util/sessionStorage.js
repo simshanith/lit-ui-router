@@ -22,8 +22,8 @@ export class SessionStorage {
    * @param sourceUrl The url that contains the initial data.
    */
   constructor(sessionStorageKey, sourceUrl) {
-    let data,
-      fromSession = sessionStorage.getItem(sessionStorageKey);
+    let data;
+    const fromSession = sessionStorage.getItem(sessionStorageKey);
 
     // A promise for *all* of the data.
     this._data = undefined;
@@ -48,7 +48,7 @@ export class SessionStorage {
       }
     }
 
-    let stripHashKey = (obj) => setProp(obj, '$$hashKey', undefined);
+    const stripHashKey = (obj) => setProp(obj, '$$hashKey', undefined);
 
     // Create a promise for the data; Either the existing data from session storage, or the initial data via fetch request
     this._data = (
@@ -72,7 +72,7 @@ export class SessionStorage {
   /** Simulates a request with `verb` in a span: a delay, then provides the `thenFn` with the data */
   _request = (verb, thenFn) =>
     restSpan(verb, this.sessionStorageKey, () => {
-      let promise = new Promise((resolve) => {
+      const promise = new Promise((resolve) => {
         setTimeout(() => resolve(this._data), AppConfig.restDelay);
       });
 
@@ -84,10 +84,10 @@ export class SessionStorage {
 
   /** Given a sample item, returns a promise for all the data for items which have the same properties as the sample */
   search = (exampleItem) => {
-    let contains = (search, inString) =>
+    const contains = (search, inString) =>
       ('' + inString).indexOf('' + search) !== -1;
 
-    let matchesExample = (example, item) =>
+    const matchesExample = (example, item) =>
       Object.keys(example).reduce(
         (memo, key) => memo && contains(example[key], item[key]),
         true,
@@ -120,7 +120,7 @@ export class SessionStorage {
   /** Returns a promise to save (PUT) an existing item. */
   put = (item, eqFn = this._eqFn) => {
     return this._request('PUT', (items) => {
-      let idx = items.findIndex(eqFn.bind(null, item));
+      const idx = items.findIndex(eqFn.bind(null, item));
 
       if (idx === -1) throw Error(`${item} not found in ${this}`);
       items[idx] = item;
@@ -132,7 +132,7 @@ export class SessionStorage {
   /** Returns a promise to remove (DELETE) an item. */
   remove = (item, eqFn = this._eqFn) => {
     return this._request('DELETE', (items) => {
-      let idx = items.findIndex(eqFn.bind(null, item));
+      const idx = items.findIndex(eqFn.bind(null, item));
 
       if (idx === -1) throw Error(`${item} not found in ${this}`);
       items.splice(idx, 1);
