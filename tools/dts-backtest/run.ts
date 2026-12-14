@@ -15,6 +15,7 @@
 // dropped that API, so its legs drive the native compiler: 7.0 through
 // `typescript/unstable/sync`, 7.1 through its successor `typescript/sync`.
 
+import { spawn } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -23,6 +24,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -111,9 +113,12 @@ async function open71(
 }
 
 // open70 is the repo-current leg; open71 tracks the rc alias.
-const NATIVE_LEGS = [open70, open71];
+const NATIVE_LEGS = [
+  { name: 'typescript-7', open: open70 },
+  { name: 'typescript-7.1', open: open71 },
+] as const;
 
-type NativeOpen = (typeof NATIVE_LEGS)[number];
+type NativeOpen = (typeof NATIVE_LEGS)[number]['open'];
 
 const distDir = (dir: string) =>
   resolve(here, '..', '..', 'packages', dir, 'dist') + sep;
@@ -543,9 +548,156 @@ async function selftestNative() {
   return true;
 }
 
+const FULL_LEGS: readonly string[] = [
+  'selftest',
+  'selftest-native',
+  ...API_VERSIONS,
+  ...NATIVE_LEGS.map((leg) => leg.name),
+];
+
+// Start the single-threaded classic legs first so fast legs fill the tail.
+const SCHEDULE_ORDER: readonly string[] = [
+  ...[...API_VERSIONS].reverse(),
+  ...NATIVE_LEGS.map((leg) => leg.name),
+  'selftest',
+  'selftest-native',
+];
+
+async function runLeg(leg: string): Promise<boolean> {
+  if (leg === 'selftest') return selftest();
+
+  if (leg === 'selftest-native') return selftestNative();
+
+  if (API_VERSIONS.includes(leg)) {
+    let ok = true;
+
+    for (const configFile of CONFIGS.keys()) {
+      ok = run(leg, configFile) && ok;
+    }
+
+    return ok;
+  }
+
+  const nativeLeg = NATIVE_LEGS.find((entry) => entry.name === leg);
+
+  if (!nativeLeg) throw new Error(`unknown leg: ${leg}`);
+
+  let ok = true;
+
+  for (const configFile of CONFIGS.keys()) {
+    ok = (await runNative(nativeLeg.open, configFile)) && ok;
+  }
+
+  return ok;
+}
+
+type LegResult = { ok: boolean; stdout: string; stderr: string };
+
+const SELF_PATH = fileURLToPath(import.meta.url);
+
+function spawnLeg(leg: string): Promise<LegResult> {
+  return new Promise((resolveResult) => {
+    const child = spawn(process.execPath, [SELF_PATH, `--leg=${leg}`], {
+      cwd: here,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    let stdout = '';
+    let stderr = '';
+
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+
+    let settled = false;
+
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      resolveResult({
+        ok: false,
+        stdout,
+        stderr: `${stderr}${error.message}\n`,
+      });
+    });
+
+    child.on('close', (code, signal) => {
+      if (settled) return;
+      settled = true;
+
+      const tail = signal ? `leg ${leg} exited via signal ${signal}\n` : '';
+
+      resolveResult({ ok: code === 0, stdout, stderr: `${stderr}${tail}` });
+    });
+  });
+}
+
+async function runFullParallel(): Promise<boolean> {
+  const results = new Map<string, LegResult>();
+
+  const concurrency = Math.max(
+    1,
+    Math.min(SCHEDULE_ORDER.length, availableParallelism()),
+  );
+
+  let next = 0;
+
+  const worker = async (): Promise<void> => {
+    while (next < SCHEDULE_ORDER.length) {
+      const leg = SCHEDULE_ORDER[next++];
+      results.set(leg, await spawnLeg(leg));
+    }
+  };
+
+  await Promise.all(Array.from({ length: concurrency }, worker));
+
+  let ok = true;
+
+  for (const leg of FULL_LEGS) {
+    const result = results.get(leg);
+
+    if (!result) {
+      ok = false;
+      continue;
+    }
+
+    if (result.stdout) process.stdout.write(result.stdout);
+
+    if (result.stderr) process.stderr.write(result.stderr);
+
+    ok = result.ok && ok;
+  }
+
+  return ok;
+}
+
 const main = async (): Promise<void> => {
+  const legArg = process.argv
+    .find((arg) => arg.startsWith('--leg='))
+    ?.slice('--leg='.length);
+
+  if (legArg !== undefined) {
+    if (!FULL_LEGS.includes(legArg)) {
+      console.error(
+        `unknown --leg=${legArg} (expected ${FULL_LEGS.join('|')})`,
+      );
+      process.exitCode = 2;
+
+      return;
+    }
+
+    if (!(await runLeg(legArg))) process.exitCode = 1;
+
+    return;
+  }
+
   // --versions=current runs only the repo-current (native TS 7) leg; the
-  // default full matrix adds the pinned classic legs and their self-test.
+  // default full matrix fans out all legs across child processes.
   const versionsArg = process.argv
     .find((arg) => arg.startsWith('--versions='))
     ?.slice('--versions='.length);
@@ -557,27 +709,19 @@ const main = async (): Promise<void> => {
     return;
   }
 
-  const currentOnly = versionsArg === 'current';
+  if (versionsArg === 'current') {
+    let ok = await selftestNative();
 
-  let ok = currentOnly ? true : selftest();
-
-  ok = (await selftestNative()) && ok;
-
-  if (!currentOnly) {
-    for (const specifier of API_VERSIONS) {
-      for (const configFile of CONFIGS.keys()) {
-        ok = run(specifier, configFile) && ok;
-      }
-    }
-  }
-
-  for (const open of currentOnly ? [open70] : NATIVE_LEGS) {
     for (const configFile of CONFIGS.keys()) {
-      ok = (await runNative(open, configFile)) && ok;
+      ok = (await runNative(open70, configFile)) && ok;
     }
+
+    if (!ok) process.exitCode = 1;
+
+    return;
   }
 
-  if (!ok) process.exitCode = 1;
+  if (!(await runFullParallel())) process.exitCode = 1;
 };
 
 if (import.meta.main) await main();
