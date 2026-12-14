@@ -2,6 +2,48 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-effect/).
 
+## 0.4.0 (2026-12-14)
+
+<!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-effect:** RouteSnapshot's current, params and transition are the structural
+  RouterStateDeclaration (with data typed unknown), RouterParams and RouterTransition, not
+  `@uirouter/core`'s types; cast to reach core's members:
+  (route.current as StateDeclaration | undefined)?.url, or
+  route.transition as Transition | undefined. pendingRef and errorRef are generic over the
+
+### Features
+
+* **ui-router-effect:** type routeRef and the transition refs against structural router shapes ([#2762](https://github.com/simshanith/lit-ui-router/issues/2762)) ([bc8a42b](https://github.com/simshanith/lit-ui-router/commit/bc8a42bba082a3c71eab4aae8425763d680a40eb)), closes [#2744](https://github.com/simshanith/lit-ui-router/issues/2744)
+
+### Bug Fixes
+
+* **route-snapshot:** type the supplied params in includes(), as core does ([#2759](https://github.com/simshanith/lit-ui-router/issues/2759)) ([2a2e3ea](https://github.com/simshanith/lit-ui-router/commit/2a2e3ea2a076172f7ed8fafa7dd14765f6d950ad)), closes [#2738](https://github.com/simshanith/lit-ui-router/issues/2738)
+
+### Code Refactoring
+
+* mirror RejectType in the shared router sources and put core class checks behind one module ([#2684](https://github.com/simshanith/lit-ui-router/issues/2684)) ([386dc2d](https://github.com/simshanith/lit-ui-router/commit/386dc2d5bbd56eb9bae2e4eec60780c72c56a311)), references [#2667](https://github.com/simshanith/lit-ui-router/issues/2667)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+### Build System
+
+* drop stale overrides, knip ignores and lint disables from the exception lists ([#1909](https://github.com/simshanith/lit-ui-router/issues/1909)) ([52faefd](https://github.com/simshanith/lit-ui-router/commit/52faefd28347d7437db68607d629f5a6f02c8ad7)), references [#721](https://github.com/simshanith/lit-ui-router/issues/721) [#1448](https://github.com/simshanith/lit-ui-router/issues/1448) [#1474](https://github.com/simshanith/lit-ui-router/issues/1474) [#1534](https://github.com/simshanith/lit-ui-router/issues/1534) [#1907](https://github.com/simshanith/lit-ui-router/issues/1907) [#1901](https://github.com/simshanith/lit-ui-router/issues/1901)
+
+<details>
+<summary>Also touched this package (2)</summary>
+
+* **ui-router-mobx:** type RouterStore against structural router shapes ([#2760](https://github.com/simshanith/lit-ui-router/pull/2760))
+* **www:** move the API reference to /reference/\<npm-name>/ ([#2028](https://github.com/simshanith/lit-ui-router/pull/2028))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-effect/0.4.0/) · [Diff from 0.3.0](https://lit-ui-router.dev/releases/ui-router-effect/diff/0.3.0...0.4.0/)
+
 ## 0.3.0 (2026-11-01)
 
 ### Features
