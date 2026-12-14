@@ -101,10 +101,6 @@ import { RouterSignals } from 'ui-router-signals';
 const signals: RouterSignals<Transition, Rejection> = RouterSignals.for(router);
 ```
 
-On `signal-polyfill` 0.2.0 and 0.2.1, `Signal.Computed` is invariant in its
-value type, so that result cannot be passed where a bare `RouterSignals` is
-expected; from 0.2.2 it can.
-
 `current` is the structural `RouterStateDeclaration` on every instance, with
 `data` typed `unknown`. Cast it to reach a member of core's `StateDeclaration`:
 `(signals.current.get() as StateDeclaration | undefined)?.url`.
