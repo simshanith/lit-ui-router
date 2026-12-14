@@ -200,7 +200,7 @@
     "lint:oxlint": "oxlint .",
     "test": "node --import ./test/import-meta-env.ts --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
     "test:coverage": "mkdir -p coverage && node --import ./test/import-meta-env.ts --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=@tools/shared/test-reporter.ts --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && rebase-lcov coverage/lcov.info",
-    "test:vite7-compat": "vite7-compat-guard && node --import ./test/import-meta-env.ts --import ./test/vite7-compat.ts --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
+    "test:vite7-compat": "vite7-compat-guard && node --import ./test/import-meta-env.ts --import ./test/vite7-compat.ts --test --test-reporter=@tools/shared/test-reporter.ts test/leading-slashes.test.ts test/redirect-location.test.ts test/vite-prerender.test.ts test/vite.test.ts",
     "typecheck:peer-floor": "floor-guard && floor-types-guard tsconfig.peer-floor.json && tsc -p tsconfig.peer-floor.json --noEmit",
     "typecheck:runtime-globals": "tsc -p tsconfig.runtime-globals.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",

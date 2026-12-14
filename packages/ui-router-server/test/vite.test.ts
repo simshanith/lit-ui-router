@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import type {
@@ -668,4 +676,84 @@ describe('serverRouterPlugin prerender build step', () => {
         links: [`<${base}>; rel="canonical"`],
       });
     });
+});
+
+describe('test:vite7-compat coverage', () => {
+  it('lists every test file that reaches vite or src/vite.ts', async () => {
+    const testDir = path.dirname(fileURLToPath(import.meta.url));
+    const pkgDir = path.dirname(testDir);
+    const viteEntry = path.join(pkgDir, 'src', 'vite.ts');
+
+    // SAFETY: ui-router-server/package.json declares scripts as a string map.
+    const manifest = JSON.parse(
+      await readFile(path.join(pkgDir, 'package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> };
+
+    const script = manifest.scripts['test:vite7-compat'] ?? '';
+    const listed = script.match(/\btest\/[\w.-]+\.test\.ts\b/g) ?? [];
+
+    const specifiersOf = (source: string): string[] => [
+      ...[...source.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)].map((m) => m[1]),
+      ...[...source.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map(
+        (m) => m[1],
+      ),
+    ];
+
+    const cache = new Map<string, boolean>();
+
+    const reachesVite = async (
+      file: string,
+      seen = new Set<string>(),
+    ): Promise<boolean> => {
+      const cached = cache.get(file);
+
+      if (cached !== undefined) return cached;
+
+      if (file === viteEntry) return true;
+
+      if (seen.has(file)) return false;
+      seen.add(file);
+
+      const source = await readFile(file, 'utf8').catch(() => '');
+
+      for (const spec of specifiersOf(source)) {
+        if (
+          spec === 'vite' ||
+          spec.startsWith('vite/') ||
+          spec === 'ui-router-server/vite'
+        ) {
+          cache.set(file, true);
+
+          return true;
+        }
+
+        if (!spec.startsWith('.')) continue;
+        const resolved = path.resolve(path.dirname(file), spec);
+
+        if (await reachesVite(resolved, seen)) {
+          cache.set(file, true);
+
+          return true;
+        }
+      }
+
+      cache.set(file, false);
+
+      return false;
+    };
+
+    const testFiles = (await readdir(testDir))
+      .filter((name) => name.endsWith('.test.ts'))
+      .sort();
+
+    const expected: string[] = [];
+
+    for (const name of testFiles) {
+      if (await reachesVite(path.join(testDir, name))) {
+        expected.push(`test/${name}`);
+      }
+    }
+
+    assert.deepEqual([...listed].sort(), expected);
+  });
 });
