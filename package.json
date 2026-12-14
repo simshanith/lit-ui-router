@@ -29,6 +29,7 @@
     "format:toml": "mise run format_toml",
     "lint": "turbo run lint",
     "lint:actionlint": "mise run lint_actionlint",
+    "lint:cloudflare-trial": "oxlint -c oxlint.cloudflare-trial.config.ts .",
     "lint:complexity": "eslint --config tools/eslint/complexity-ceiling.ts --format ./tools/eslint/github-formatter.ts --quiet .",
     "lint:css": "stylelint --max-warnings 0 --globby-options '{\"dot\":true}' \"{apps,examples,packages,tools,www}/**/*.{css,vue,ts,mts,cts,js,mjs,cjs}\"",
     "lint:doc-examples": "check-doc-examples",
@@ -46,6 +47,7 @@
     "typecheck:root": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@cloudflare/oxlint-config": "catalog:",
     "@commitlint/cli": "catalog:",
     "@commitlint/config-conventional": "catalog:",
     "@commitlint/types": "catalog:",

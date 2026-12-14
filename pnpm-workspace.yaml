@@ -18,6 +18,7 @@ catalog:
   '@babel/parser': ^7.29.19
   '@babel/types': ^7.29.8
   '@cloudflare/config': 1.0.0-rc.5
+  '@cloudflare/oxlint-config': 0.3.0
   '@codecov/bundle-analyzer': ^2.0.1
 
   oxc-project-runtime: 'npm:@oxc-project/runtime@0.161.0'

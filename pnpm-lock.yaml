@@ -34,6 +34,9 @@ catalogs:
     '@cloudflare/config':
       specifier: 1.0.0-rc.5
       version: 1.0.0-rc.5
+    '@cloudflare/oxlint-config':
+      specifier: 0.3.0
+      version: 0.3.0
     '@codecov/bundle-analyzer':
       specifier: ^2.0.1
       version: 2.0.1
@@ -760,6 +763,9 @@ importers:
 
   .:
     devDependencies:
+      '@cloudflare/oxlint-config':
+        specifier: 'catalog:'
+        version: 0.3.0(eslint@10.17.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(supports-color@10.2.2)
       '@commitlint/cli':
         specifier: 'catalog:'
         version: 21.3.0(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.2)(typescript@7.0.2)
@@ -4322,6 +4328,21 @@ packages:
     resolution: {integrity: sha512-48OysfSW3MkQY1XjkhkpPkgrEkOvgfoyHzA2eyX5wpzFpijC02uWigv3hkNdJdT3C7ybW/U17yYHXeR68pLeww==}
     engines: {node: '>=22.0.0'}
 
+  '@cloudflare/oxlint-config@0.3.0':
+    resolution: {integrity: sha512-Lvfa85b0LU0RSGxsQRBKRJT4OKsYbpyrvbDjebBRlEzZHzm6BlOnCYplUD9Pj9baA10XhKbrzFCkdJaFK8E3Ww==}
+    engines: {node: ^22.18.0 || >=24.0.0}
+    peerDependencies:
+      oxlint: ^1.94.0
+      tsrs: '>=7.1.0-beta.tsrs2'
+      vite-plus: '>=1.7.0'
+    peerDependenciesMeta:
+      oxlint:
+        optional: true
+      tsrs:
+        optional: true
+      vite-plus:
+        optional: true
+
   '@cloudflare/runtime-types@0.1.36':
     resolution: {integrity: sha512-I3HSTmvL5T1ZLKTdCH6+T4qnOCMWHeS4C6DZbUd2daNEBgrn+R9ivvHHIuBCMdfebv4ymIfsDoeg0EzNWZeZvQ==}
 
@@ -5250,6 +5271,31 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
+
+  '@nkzw/eslint-plugin@3.0.0':
+    resolution: {integrity: sha512-J6Ms/OzUxx7BNBggCKOqFWbESgAJYjvXvekCjjpxVJA2fBv5xOsC5P+2WDYqQUMCvDOU3GxBgG/jrmbqf+/wQA==}
+    peerDependencies:
+      eslint: '>= 9'
+    peerDependenciesMeta:
+      eslint:
+        optional: true
+
+  '@nkzw/oxlint-config@4.2.1':
+    resolution: {integrity: sha512-I3AV7Bq8Ix4VoOj/u4BdBQOVcpEaKQe/jl/8djZXG5KYLG6/P9/eSQADKinj5NyAL6Eo9DRvU7frJi8jx47t6w==}
+    peerDependencies:
+      eslint-plugin-perfectionist: ^5.14.0
+      oxlint: '>=1.94.0'
+      tsrs: '>=0.25.0-ts7.1.0-beta || ^7.1.0-beta.tsrs2'
+      vite-plus: '>=1.7.0'
+    peerDependenciesMeta:
+      eslint-plugin-perfectionist:
+        optional: true
+      oxlint:
+        optional: true
+      tsrs:
+        optional: true
+      vite-plus:
+        optional: true
 
   '@nodable/base-output-builder@2.0.1':
     resolution: {integrity: sha512-dZ5tRk1YEjKjwEJh/xcPlKWfuuuILj7Nqltlswm4GImQ4pFX94wF83UJ+0Q1YLCTlw8czA7yTGOTbX3++mfbTw==}
@@ -8353,6 +8399,10 @@ packages:
     peerDependencies:
       eslint: '>= 8'
 
+  eslint-plugin-no-only-tests@3.4.0:
+    resolution: {integrity: sha512-4S3/9Nb7A2tiMcpzEQE9bQSlpeOz6WJkgryBuou/SA8W2x2c8Zf4j0NvTKBjv6qNhF9T79tmkecm/0CHqV0UGg==}
+    engines: {node: '>=5.0.0'}
+
   eslint-plugin-oxlint@1.96.0:
     resolution: {integrity: sha512-SeHiUavS7sYsVFlO0JTE3WKTeMehGiycPgSY28sfcpDex1DVwac8+8xzSWPfPEnTtcBgmMBp8X+JwIQHZMssMA==}
     peerDependencies:
@@ -11279,6 +11329,16 @@ snapshots:
 
   '@cloudflare/kv-asset-handler@0.5.1': {}
 
+  '@cloudflare/oxlint-config@0.3.0(eslint@10.17.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(supports-color@10.2.2)':
+    dependencies:
+      '@nkzw/oxlint-config': 4.2.1(eslint@10.17.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(supports-color@10.2.2)
+    optionalDependencies:
+      oxlint: 1.96.0(oxlint-tsgolint@7.0.2009)
+    transitivePeerDependencies:
+      - eslint
+      - eslint-plugin-perfectionist
+      - supports-color
+
   '@cloudflare/runtime-types@0.1.36(@types/node@24.19.5)':
     dependencies:
       miniflare: 5.20261127.1-beta(@types/node@24.19.5)
@@ -12103,6 +12163,22 @@ snapshots:
       '@emnapi/runtime': 2.0.0-beta.3
       '@tybys/wasm-util': 0.10.3
     optional: true
+
+  '@nkzw/eslint-plugin@3.0.0(eslint@10.17.0)(supports-color@10.2.2)':
+    optionalDependencies:
+      eslint: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@nkzw/oxlint-config@4.2.1(eslint@10.17.0)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(supports-color@10.2.2)':
+    dependencies:
+      '@nkzw/eslint-plugin': 3.0.0(eslint@10.17.0)(supports-color@10.2.2)
+      eslint-plugin-no-only-tests: 3.4.0
+    optionalDependencies:
+      oxlint: 1.96.0(oxlint-tsgolint@7.0.2009)
+    transitivePeerDependencies:
+      - eslint
+      - supports-color
 
   '@nodable/base-output-builder@2.0.1':
     dependencies:
@@ -14794,6 +14870,8 @@ snapshots:
       parse5-htmlparser2-tree-adapter: 8.0.2
     transitivePeerDependencies:
       - supports-color
+
+  eslint-plugin-no-only-tests@3.4.0: {}
 
   eslint-plugin-oxlint@1.96.0(oxlint@1.96.0(oxlint-tsgolint@7.0.2009)):
     dependencies:

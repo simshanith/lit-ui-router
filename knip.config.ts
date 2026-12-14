@@ -226,6 +226,8 @@ export default async function config(): Promise<KnipConfiguration> {
     ],
     // an ignore that stops matching anything is a finding, not a comfort
     treatConfigHintsAsErrors: true,
+    // its jsPlugins are .oxlintrc.json's (via --print-config), which knip credits to @tools/lint-elements
+    ignoreIssues: { 'oxlint.cloudflare-trial.config.ts': ['unlisted'] },
     workspaces: Object.fromEntries(merged),
   };
 }
