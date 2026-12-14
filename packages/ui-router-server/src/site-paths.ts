@@ -43,7 +43,7 @@ export const fileName = (path: string): string =>
 
 /** The path as a rules line spells it: whitespace, control and non-ASCII characters percent-encoded, escapes kept. */
 export const rulePath = (path: string): string =>
-  path.replace(/[^\x21-\x7e]+/g, (run) =>
+  path.replace(/[^\u0021-\u007e]+/g, (run) =>
     encodeURIComponent(run.replace(/\p{Cs}/gu, '\uFFFD')),
   );
 

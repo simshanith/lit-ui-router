@@ -235,6 +235,7 @@
     "unicorn/consistent-empty-array-spread": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "unicorn/no-array-fill-with-reference-type": "error",
+    "unicorn/no-hex-escape": "error",
     "unicorn/no-invalid-fetch-options": "error",
     "unicorn/no-invalid-remove-event-listener": "error",
     "unicorn/no-magic-array-flat-depth": "error",

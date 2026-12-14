@@ -155,9 +155,9 @@ describe('plannedTasks', () => {
         ? Promise.reject(
             Object.assign(new Error('turbo failed'), {
               stderr:
-                '  \x1B[31m×\x1B[0m Missing tasks in project\n' +
-                '\x1B[31m  ╰─▶ \x1B[0m  \x1B[31m×\x1B[0m Could not find task `typecheck:example:hellosolarsystem-\n' +
-                '\x1B[31m      \x1B[0m  \x1B[31m│\x1B[0m mobx` in project\n',
+                '  \u001B[31m×\u001B[0m Missing tasks in project\n' +
+                '\u001B[31m  ╰─▶ \u001B[0m  \u001B[31m×\u001B[0m Could not find task `typecheck:example:hellosolarsystem-\n' +
+                '\u001B[31m      \u001B[0m  \u001B[31m│\u001B[0m mobx` in project\n',
             }),
           )
         : Promise.resolve({ stdout: planFor(args[1] ?? ''), stderr: '' });
