@@ -2,6 +2,24 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/).
 
+## 1.4.0 (2026-12-14)
+
+<!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
+
+### Features
+
+* **navigation-location-plugin:** add a ./rollback entry that traverses back to undo rejected URLs ([#2566](https://github.com/simshanith/lit-ui-router/issues/2566)) ([47a4baa](https://github.com/simshanith/lit-ui-router/commit/47a4baae8f9072c93081d1eb3b632640df7b5651)), references [#2741](https://github.com/simshanith/lit-ui-router/issues/2741)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+### Build System
+
+* **lint:** fail on unused disable directives ([#2778](https://github.com/simshanith/lit-ui-router/issues/2778)) ([3253bf2](https://github.com/simshanith/lit-ui-router/commit/3253bf2ad92b6a343d3f92c8125585e297c8a564))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.4.0/) · [Diff from 1.3.0](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.3.0...1.4.0/)
+
 ## 1.3.0 (2026-12-13)
 
 <!-- notes-through: 88edc2064b4a331b08665ec70f54b19fd7d6ffb2 -->
