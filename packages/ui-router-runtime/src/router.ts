@@ -327,9 +327,9 @@ export class StateService {
   }
 
   /**
-   * The url for the state and params, or null when it has none or no url
-   * plugin is installed. With url rules alone it's the formatted path; a
-   * location plugin adds its base and hash prefix.
+   * The url for the state and params, or null when it has none or `urlRulesPlugin`
+   * is not installed. With url rules alone it's the formatted path; a location
+   * plugin adds its base and hash prefix.
    */
   href(
     stateOrName: StateOrName,
@@ -359,7 +359,7 @@ export class StateService {
     const { urlService, locationConfig } = this.#router;
 
     // Without a location there is no url shape: the bare path.
-    return urlService && locationConfig
+    return urlService?._href && locationConfig
       ? urlService._href(nav.url, values, { absolute: Boolean(absolute) })
       : nav.url.format(values);
   }
@@ -431,7 +431,7 @@ export class StateService {
 
           if (error.type === RejectType.IGNORED) {
             // Puts back a url the ignored transition's sync changed.
-            if (isLatest) router.urlService?._update();
+            if (isLatest) router.urlService?._update?.();
 
             return when(globals.current);
           }
@@ -449,7 +449,7 @@ export class StateService {
           }
 
           if (error.type === RejectType.ABORTED) {
-            if (isLatest) router.urlService?._update();
+            if (isLatest) router.urlService?._update?.();
 
             return rejectWith(error);
           }
@@ -505,10 +505,9 @@ interface Disposable {
 
 /**
  * The headless router: core's state tree, globals, transition service and
- * state service. A location or url rules plugin installs
- * `urlMatcherFactory` (compiling state urls) and `urlService`; a location
- * plugin also sets `locationService` and `locationConfig`, and the url
- * rules plugin adds `urlService.rules`.
+ * state service. A location plugin sets `locationService`, `locationConfig`
+ * and the `urlService` facade; `urlRulesPlugin` installs `urlMatcherFactory`
+ * (compiling state urls), url push/href formatting and `urlService.rules`.
  */
 export class UIRouter {
   /** A unique id for the router. */
@@ -517,9 +516,9 @@ export class UIRouter {
   _disposed = false;
   /** Router-wide state: the current state, params and transition. */
   readonly globals: UIRouterGlobals = new UIRouterGlobals();
-  /** Set by a location or url rules plugin: compiles state urls. */
+  /** Set by `urlRulesPlugin`: compiles state urls. */
   urlMatcherFactory?: UrlMatcherFactory;
-  /** @internal Compiles a state's params (and url once a url plugin installs). */
+  /** @internal Compiles a state's params (and url once `urlRulesPlugin` installs). */
   _compileState: (state: StateObject) => void = buildConfigParams;
   /** Registers and looks up states. */
   readonly stateRegistry: StateRegistry = new StateRegistry((state) => {

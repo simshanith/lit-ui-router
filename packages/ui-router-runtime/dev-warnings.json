@@ -38,6 +38,8 @@
     "Array parameters are",
     "'replace' is",
     "Function (injected) defaults are",
-    "parameter name '"
+    "parameter name '",
+    "No location plugin is installed",
+    "No url rules plugin is installed"
   ]
 }

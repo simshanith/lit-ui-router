@@ -35,21 +35,34 @@ const HEADLESS = [
   'transition.js',
 ];
 
-const URL_FORMAT = [
-  'url-service.js',
-  'url-matcher-factory.js',
-  'state-url.js',
-  'url-format.js',
-];
-
 const MEMORY_LOCATION = [
   'location-memory.js',
   'memory-location.js',
   'url-parts.js',
-  ...URL_FORMAT,
+  'url-service.js',
 ];
 
-const URL_RULES = ['url-rules.js', 'rules.js', 'url-matcher.js', ...URL_FORMAT];
+const URL_RULES = [
+  'url-rules.js',
+  'rules.js',
+  'url-service.js',
+  'url-matcher-factory.js',
+  'state-url.js',
+  'url-format.js',
+  'url-matcher.js',
+];
+
+// Compat imports every plugin's module, but not the location-memory entry; minifying drops what its exports don't reach.
+const COMPAT = [
+  ...new Set([
+    ...HEADLESS,
+    ...MEMORY_LOCATION.filter((name) => name !== 'location-memory.js'),
+    ...URL_RULES,
+    'on-invalid.js',
+    'invalid-target.js',
+    'compat.js',
+  ]),
+];
 
 interface Combination {
   readonly label: string;
@@ -84,7 +97,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    ceiling: { min: 32.25, gzip: 12 },
+    // Under the 25 KiB target #2636 sets for a headless router with a location.
+    ceiling: { min: 24.75, gzip: 9.25 },
   },
   {
     label: 'headless + url rules',
@@ -93,7 +107,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    ceiling: { min: 36, gzip: 13.5 },
+    // Raised 0.25 KiB for core's updateUrl transition hook, which only the location plugin reached before.
+    ceiling: { min: 36.25, gzip: 13.5 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -103,8 +118,24 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB for the Rejection brand #2695 added.
+    // Raised 0.25 KiB for the guard that makes a second install return the installed plugin.
     ceiling: { min: 37.75, gzip: 14 },
+  },
+  {
+    label: 'compat',
+    imports: [['UIRouter', 'compat']],
+    modules: COMPAT,
+    // Url rules enter a compat bundle only through its memoryLocationPlugin.
+    ceiling: { min: 26.25, gzip: 9.5 },
+  },
+  {
+    label: 'compat + memory location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['memoryLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 41.25, gzip: 15.25 },
   },
   {
     label: 'url-matcher',

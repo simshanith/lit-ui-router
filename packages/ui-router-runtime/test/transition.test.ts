@@ -12,11 +12,11 @@ import type { Param as CoreParam } from '@uirouter/core';
 // Core's Param.toString() lives on compat.
 import '../src/compat.ts';
 import { Queue } from '../src/globals.ts';
-import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { deepEquals, Param, parametersOf } from '../src/params.ts';
 import { PathNode } from '../src/path.ts';
 import { Rejection, RejectType } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
+import { urlRulesPlugin } from '../src/rules.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 import { TransitionHook } from '../src/transition-hook.ts';
 import type { Transition } from '../src/transition.ts';
@@ -134,7 +134,7 @@ describe('runtime params', () => {
     const core = new CoreRouter();
     core.plugin(servicesPlugin);
     const runtime = new UIRouter();
-    runtime.plugin(memoryLocationPlugin);
+    runtime.plugin(urlRulesPlugin);
 
     for (const state of STATES) {
       // SAFETY: the declarations are core's shapes; its params type is narrower.
@@ -210,7 +210,7 @@ describe('runtime params', () => {
 
   it('compare values through the static helpers', () => {
     const router = new UIRouter();
-    router.plugin(memoryLocationPlugin);
+    router.plugin(urlRulesPlugin);
     router.stateRegistry.register({ ...STATES[0] });
     const params = parametersOf(router.stateRegistry.matcher.find('p')!);
 
@@ -261,7 +261,7 @@ describe('runtime params', () => {
 
   it("encode and decode the types core adds beside url-matcher's", () => {
     const router = new UIRouter();
-    router.plugin(memoryLocationPlugin);
+    router.plugin(urlRulesPlugin);
     router.stateRegistry.register({ ...STATES[0] });
     router.stateRegistry.register({ ...STATES[1] });
 

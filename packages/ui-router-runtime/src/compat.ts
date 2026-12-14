@@ -4,7 +4,8 @@
  * headless router only, until the views plugin lands. Importing it puts back
  * the core members the runtime's own classes leave out, on those same
  * classes, so each class serves both entries. The package README lists the
- * members.
+ * members. Its `memoryLocationPlugin` installs `urlRulesPlugin` too, as core
+ * builds url rules into every router, so core's recipe compiles state urls.
  *
  * @experimental
  * @module compat
@@ -22,7 +23,12 @@ import {
   rejectionString,
   stringify,
 } from './rejection.ts';
+import { memoryLocationPlugin as memoryLocation } from './memory-location.ts';
+import type { MemoryLocationOptions } from './memory-location.ts';
 import { StateService } from './router.ts';
+import type { UIRouter } from './router.ts';
+import { urlRulesPlugin } from './rules.ts';
+import type { LocationPlugin } from './url-service.ts';
 import { StateObject } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
@@ -307,7 +313,26 @@ export type {
   UrlService,
 } from './index.ts';
 
-export { memoryLocationPlugin } from './location-memory.ts';
+/**
+ * Core's `memoryLocationPlugin`: the memory location, with `urlRulesPlugin`
+ * installed too, so state urls compile, hrefs format and transitions write
+ * the url, as on core's router.
+ *
+ * @example
+ * ```ts nocheck
+ * router.plugin(memoryLocationPlugin);
+ * router.stateService.href('home');
+ * ```
+ */
+// A `function` declaration, not an arrow: `plugin()` calls it with `new`.
+export function memoryLocationPlugin(
+  router: UIRouter,
+  options?: MemoryLocationOptions,
+): LocationPlugin {
+  router.plugin(urlRulesPlugin);
+
+  return memoryLocation(router, options);
+}
 
 export type {
   LocationPlugin,

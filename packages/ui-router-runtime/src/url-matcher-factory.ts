@@ -1,8 +1,9 @@
 /**
  * Core's `UrlMatcherFactory` and `UrlMatcher` for the modular runtime
  * (#2636): the router's param types and url settings, which every state's
- * url compiles through, as a thin layer over `url-matcher`. A location or
- * url rules plugin installs it; the headless core doesn't import it.
+ * url compiles through, as a thin layer over `url-matcher`. Only
+ * `urlRulesPlugin` installs it; the headless core and location plugins
+ * don't import it.
  *
  * @internal
  * @module
@@ -29,6 +30,8 @@ import {
   formatPattern,
 } from '@repo/router-url/url-format';
 import type { CompiledPattern } from '@repo/router-url/url-format';
+import { compileRegExp, exec } from '@repo/router-url/url-matcher';
+import type { CompiledMatcher } from '@repo/router-url/url-matcher';
 
 const identity = (value: unknown) => value;
 
@@ -44,14 +47,6 @@ export interface UrlMatcherCompileConfig {
   /** Core's form: the declarations as a state's `params`. */
   state?: { params?: RawParams };
 }
-
-/** @internal Hook installed by `urlRulesPlugin` to run `UrlMatcher.exec()`. */
-export type UrlMatcherExec = (
-  matcher: UrlMatcher,
-  path: string,
-  search?: RawParams,
-  hash?: string,
-) => RawParams | null;
 
 // As core's appended matcher: the chain's pieces under the last pattern's settings.
 const chainPattern = (levels: readonly CompiledPattern[]): CompiledPattern => {
@@ -75,30 +70,34 @@ const chainPattern = (levels: readonly CompiledPattern[]): CompiledPattern => {
   };
 };
 
-/** A compiled url pattern: core's `UrlMatcher`, over a `url-format` pattern. */
+/** A compiled url pattern: core's `UrlMatcher`, over a `url-matcher` pattern. */
 export class UrlMatcher {
   /** This matcher's own pattern, without its parents'. */
   readonly pattern: string;
   /** @internal The parents' levels, then this matcher's own. */
   readonly _levels: readonly CompiledPattern[];
-  /** @internal The whole chain as one format-only compiled pattern. */
+  /** @internal The whole chain as one compiled pattern. */
   readonly _compiled: CompiledPattern;
-  readonly #factory: UrlMatcherFactory;
+  #matcher?: CompiledMatcher;
 
-  constructor(levels: readonly CompiledPattern[], factory: UrlMatcherFactory) {
+  constructor(levels: readonly CompiledPattern[]) {
     this._levels = levels;
     this._compiled = chainPattern(levels);
     this.pattern = this._compiled.pattern;
-    this.#factory = factory;
   }
 
-  /** The param values for a url that matches, else null. Requires `urlRulesPlugin`. */
+  /** The param values for a url that matches, else null. */
   exec(path: string, search?: RawParams, hash?: string): RawParams | null {
-    const run = this.#factory._exec;
+    if (!this.#matcher) {
+      const { strict, caseInsensitive, ...rest } = this._compiled;
 
-    if (!run) throw new Error('No url rules plugin is installed');
+      this.#matcher = {
+        ...rest,
+        regexp: compileRegExp(this._levels, strict, caseInsensitive),
+      };
+    }
 
-    return run(this, path, search, hash);
+    return exec(this.#matcher, path, search, hash);
   }
 
   /** The url for the values, or null when a value fails its param's validation. */
@@ -134,8 +133,6 @@ export class UrlMatcher {
  * with the setters core keeps on `urlService.config`, which delegates here.
  */
 export class UrlMatcherFactory {
-  /** @internal Installed by `urlRulesPlugin`; absent on a format-only router. */
-  _exec?: UrlMatcherExec;
   // Null-prototype, as a type name like `constructor` is a key.
   // SAFETY: an empty object filled with the built-ins.
   readonly #types = Object.assign(
@@ -215,7 +212,7 @@ export class UrlMatcherFactory {
 
   /** Compiles a pattern with the router's settings and types. */
   compile(pattern: string, config: UrlMatcherCompileConfig = {}): UrlMatcher {
-    return new UrlMatcher([this._level(pattern, config)], this);
+    return new UrlMatcher([this._level(pattern, config)]);
   }
 
   /** @internal Compiles one pattern of a chain under the current settings. */
@@ -315,6 +312,5 @@ export const compileStateUrl = (
 
   state.url = new UrlMatcher(
     absolute ? [level] : [...base.url!._levels, level],
-    factory,
   );
 };

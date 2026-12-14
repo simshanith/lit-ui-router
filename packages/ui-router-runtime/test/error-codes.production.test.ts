@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Rejection } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
+import { urlRulesPlugin } from '../src/rules.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 import { urlMatcherFactory } from '../src/url-matcher.ts';
 
@@ -12,6 +13,7 @@ import { urlMatcherFactory } from '../src/url-matcher.ts';
 const routerWith = (...states: StateDeclaration[]) => {
   const router = new UIRouter();
   router.plugin(memoryLocationPlugin);
+  router.plugin(urlRulesPlugin);
   router.stateService.defaultErrorHandler(() => undefined);
 
   for (const state of states) router.stateRegistry.register(state);
@@ -86,6 +88,20 @@ describe('short codes (production DEV)', () => {
         ),
       { message: 'UIR12 [object Object]' },
     );
+  });
+
+  it('throws the missing plugin codes', () => {
+    const rulesOnly = new UIRouter();
+    rulesOnly.plugin(urlRulesPlugin);
+
+    assert.throws(() => rulesOnly.urlService!.url(), { message: 'UIR24' });
+
+    const locationOnly = new UIRouter();
+    locationOnly.plugin(memoryLocationPlugin);
+
+    assert.throws(() => locationOnly.urlService!.config.strictMode(), {
+      message: 'UIR25',
+    });
   });
 
   it('throws the param codes', () => {

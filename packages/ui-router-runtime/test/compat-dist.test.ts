@@ -85,6 +85,32 @@ for (const build of ['', 'development/']) {
       assert.match(String(runtime.Rejection.invalid('x')), /, detail: x\)$/);
     });
 
+    it("installs url rules with the memory location, once across that build's entries", async () => {
+      // SAFETY: both builds emit from the same source, so their exports match.
+      const runtime = (await import(
+        path.join(distDir, build, 'index.js')
+      )) as typeof Runtime;
+
+      // SAFETY: as above.
+      const compat = (await import(
+        path.join(distDir, build, 'compat.js')
+      )) as typeof import('../dist/compat.js');
+
+      // SAFETY: as above.
+      const urlRules = (await import(
+        path.join(distDir, build, 'url-rules.js')
+      )) as typeof import('../dist/url-rules.js');
+
+      const router = new runtime.UIRouter();
+      router.plugin(compat.memoryLocationPlugin);
+      router.stateRegistry.register({ name: 'home', url: '/home' });
+      const installed = router.getPlugin('runtime.urlRules');
+
+      assert.equal(router.stateService.href('home'), '#/home');
+      assert.equal(router.plugin(urlRules.urlRulesPlugin), installed);
+      router.dispose();
+    });
+
     it('keeps evict listeners when compat evaluates twice', async () => {
       // SAFETY: both builds emit from the same source, so their exports match.
       const runtime = (await import(

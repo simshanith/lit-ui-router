@@ -1,8 +1,8 @@
 /**
  * Core's state `Param`s for the modular runtime (#2636): the params a state
  * owns, their values, defaults and equality, which transitions compare to
- * build tree changes. Headless states build config params only; a url plugin
- * installs url compilation to add path and search params.
+ * build tree changes. Headless states build config params only;
+ * `urlRulesPlugin` installs url compilation to add path and search params.
  *
  * @internal
  * @module
