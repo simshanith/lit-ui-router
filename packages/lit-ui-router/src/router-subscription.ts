@@ -49,11 +49,15 @@ export class ContextSubscribers<T extends UnknownContext> {
     const { callback, subscribe } = event;
 
     if (!subscribe) {
-      return callback(value);
+      callback(value);
+
+      return;
     }
 
     if (!provisional) {
-      return callback(value, noUnsubscribe);
+      callback(value, noUnsubscribe);
+
+      return;
     }
 
     const subscriber: ContextSubscriber<ContextType<T>> = {
@@ -183,7 +187,9 @@ export const subscribeRouter = (
   const callback = (value: UIRouterLit | undefined, next?: () => void) => {
     if (!live) {
       // A provider that mounted late, or ignores unsubscribe, reaching a dropped subscription.
-      return next?.();
+      next?.();
+
+      return;
     }
 
     const previous = offered;
