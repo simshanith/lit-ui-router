@@ -104,8 +104,8 @@ describe('OtelPlugin on headless ui-router-runtime', () => {
       ['b', 'success'],
       ['a', 'success'],
       ['held', 'superseded'],
-      // Without onInvalidPlugin the runtime's state service has no onInvalid to observe.
       ['boom', 'error'],
+      // No invalid-target span: without onInvalidPlugin the runtime's state service has no onInvalid to observe.
     ]);
 
     const errorSpan = rootSpans.find((span) => span.name === 'boom');
