@@ -241,6 +241,7 @@
     "unicorn/no-typeof-undefined": "error",
     "unicorn/no-unnecessary-slice-end": "error",
     "unicorn/prefer-array-some": "error",
+    "unicorn/prefer-node-protocol": "error",
     "unicorn/prefer-optional-catch-binding": "error",
     "unicorn/prefer-set-size": "error",
     "anti-slop/no-array-filter-map": "error",
