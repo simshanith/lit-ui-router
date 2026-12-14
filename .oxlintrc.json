@@ -97,6 +97,7 @@
     "no-unused-labels": "error",
     "no-unused-private-class-members": "error",
     "no-unused-vars": "error",
+    "prefer-const": "error",
     "no-useless-backreference": "error",
     "no-useless-catch": "error",
     "no-useless-escape": "error",
@@ -295,7 +296,6 @@
         "no-unreachable": "off",
         "no-unsafe-negation": "off",
         "no-with": "off",
-        "prefer-const": "error",
         "prefer-rest-params": "error",
         "prefer-spread": "error"
       }
