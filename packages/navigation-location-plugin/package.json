@@ -38,7 +38,11 @@
       "default": "./dist/index.js"
     },
     "./dist/*": "./dist/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./rollback": {
+      "types": "./dist/rollback.d.ts",
+      "default": "./dist/rollback.js"
+    }
   },
   "scripts": {
     "build:js": "oxc-emit-js",
@@ -47,7 +51,7 @@
     "check:bundle": "floor-guard && check-bundle-inputs",
     "codecov:bundle": "upload-entry-bundles navigation-location-plugin",
     "crap": "crap-report",
-    "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-navigation-location-plugin && typedoc",
+    "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-navigation-location-plugin && typedoc && typedoc --options typedoc.rollback.json",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",

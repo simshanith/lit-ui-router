@@ -22,6 +22,15 @@ const browserOnlySpecs = [
   'src/specs/index.spec.ts',
   'src/specs/intercept-traverse.spec.ts',
   'src/specs/url-shape.spec.ts',
+  'src/specs/rollback-app-state.spec.ts',
+  'src/specs/rollback-dropped-navigation.spec.ts',
+  'src/specs/rollback-dropped-push-state.spec.ts',
+  'src/specs/rollback-hand-installed.spec.ts',
+  'src/specs/rollback-navigation.spec.ts',
+  'src/specs/rollback-none.spec.ts',
+  'src/specs/rollback-overtaken-navigation.spec.ts',
+  'src/specs/rollback-overtaken-push-state.spec.ts',
+  'src/specs/rollback-push-state.spec.ts',
 ];
 
 // TLA+ model checks; run by test:model only.
