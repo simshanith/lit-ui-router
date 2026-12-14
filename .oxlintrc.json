@@ -823,8 +823,10 @@
       // Core-neutral sources and packages (#2667): they run on @uirouter/core or ui-router-runtime and ship core-free declarations.
       "files": [
         "packages/shared/route-snapshot/src/*.ts",
+        "packages/shared/router-events/src/*.ts",
         "packages/shared/router-types/src/*.ts",
-        "packages/shared/transition-status/src/*.ts"
+        "packages/shared/transition-status/src/*.ts",
+        "packages/ui-router-devtools/src/**/*.ts"
       ],
       "excludeFiles": ["**/specs/**"],
       "rules": {
@@ -845,31 +847,6 @@
               {
                 "group": ["@uirouter/core/**"],
                 "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      // Core-neutral sources (#2667): they run on @uirouter/core or ui-router-runtime, so they take only types from core.
-      "files": ["packages/shared/router-events/src/*.ts"],
-      "rules": {
-        "no-restricted-imports": [
-          "error",
-          {
-            "paths": [
-              {
-                "name": "@uirouter/core",
-                "allowTypeImports": true,
-                "message": "this source runs on either core (#2667); use `import type`, and recognise a Rejection or TargetState by where it came from."
-              }
-            ],
-            "patterns": [
-              {
-                "group": ["@uirouter/core/**"],
-                "allowTypeImports": true,
-                "message": "this source runs on either core (#2667); use `import type`."
               }
             ]
           }

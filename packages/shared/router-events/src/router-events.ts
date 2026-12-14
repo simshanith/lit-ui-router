@@ -1,14 +1,17 @@
-import type {
-  HookMatchCriteria,
-  PathNode,
-  RawParams,
-  Rejection,
-  StateDeclaration,
-  StateService,
-  Transition,
-  UIRouter,
-} from '@uirouter/core';
 import * as RejectType from './reject-type.ts';
+import type {
+  RouterDeregisterFn,
+  RouterParams,
+  RouterRejection,
+} from '@repo/router-types';
+import type {
+  ObservableRouter,
+  ObservedStateDeclaration,
+  ObservedTransition,
+  RouterResolveEntry,
+  RouterHookMatchCriteria,
+  RouterPathNode,
+} from './observable-router.ts';
 import {
   errorNameOf,
   messageOf,
@@ -98,7 +101,7 @@ const scalarOf = (value: unknown): Scalar => {
 const paramValueOf = (value: unknown): ParamValue =>
   Array.isArray(value) ? value.map(scalarOf) : scalarOf(value);
 
-const paramsOf = (params: RawParams): Params =>
+const paramsOf = (params: RouterParams): Params =>
   Object.fromEntries(
     Object.entries(params)
       .filter(([key, value]) => !(key === '#' && value == null))
@@ -109,10 +112,14 @@ const paramsOf = (params: RawParams): Params =>
 const tokenName = (token: unknown): string =>
   token instanceof Function ? token.name || '[function]' : String(token);
 
-const resolveTokens = (decl: StateDeclaration): string[] => {
+const isResolveList = (
+  resolve: ObservedStateDeclaration['resolve'],
+): resolve is readonly RouterResolveEntry[] => Array.isArray(resolve);
+
+const resolveTokens = (decl: ObservedStateDeclaration): string[] => {
   const resolve = decl.resolve;
 
-  return Array.isArray(resolve)
+  return isResolveList(resolve)
     ? resolve.map((entry) =>
         tokenName('token' in entry ? entry.token : entry.provide),
       )
@@ -120,7 +127,7 @@ const resolveTokens = (decl: StateDeclaration): string[] => {
 };
 
 interface NamedTarget {
-  state?: string | StateDeclaration;
+  state?: string | ObservedStateDeclaration;
 }
 
 type DsrProp =
@@ -130,14 +137,14 @@ type DsrProp =
   | { default?: string | NamedTarget };
 
 // The @uirouter/dsr and @uirouter/sticky-states declaration properties, which core does not declare.
-interface PluginDeclaration extends StateDeclaration {
+interface PluginDeclaration extends ObservedStateDeclaration {
   dsr?: DsrProp;
   deepStateRedirect?: DsrProp;
   sticky?: boolean;
 }
 
 type DeclaredTarget =
-  | StateDeclaration['redirectTo']
+  | ObservedStateDeclaration['redirectTo']
   | NamedTarget
   | boolean
   | ((...args: never[]) => void);
@@ -157,7 +164,8 @@ const isTargetData = (target: DeclaredTarget): target is TargetData =>
 
 const isDeclaration = (
   state: NamedTarget['state'],
-): state is StateDeclaration => typeof state === 'object' && state !== null;
+): state is ObservedStateDeclaration =>
+  typeof state === 'object' && state !== null;
 
 // A target literal declares no name() method, so an object with one is the TargetState member (core's TargetState.isDef, turned around).
 const isTargetState = (
@@ -172,6 +180,8 @@ const staticTarget = (target: DeclaredTarget): string | null => {
   if (!isTargetData(target)) return null;
 
   if (isTargetState(target)) return target.name();
+
+  if (!('state' in target)) return null;
 
   // A TargetState's state is its state() method, which the name() check took.
   const { state } = target;
@@ -195,7 +205,7 @@ const dsrOf = (decl: PluginDeclaration): StateInfo['dsr'] => {
 };
 
 const describeState = (
-  router: UIRouter,
+  router: ObservableRouter,
   decl: PluginDeclaration,
 ): StateInfo => {
   const name = decl.name ?? '';
@@ -262,7 +272,7 @@ const readOr = <T>(read: () => T | undefined, fallback: T): T => {
   }
 };
 
-const readConfig = (router: UIRouter): Draft<ConfigEvent> => {
+const readConfig = (router: ObservableRouter): Draft<ConfigEvent> => {
   const config = router.urlService?.config;
   const installed = router.getPlugin();
   const plugins = installed.map((plugin) => plugin.name);
@@ -287,7 +297,7 @@ const readConfig = (router: UIRouter): Draft<ConfigEvent> => {
   };
 };
 
-const optionsOf = (trans: Transition): TransitionOptionsInfo => {
+const optionsOf = (trans: ObservedTransition): TransitionOptionsInfo => {
   const options = trans.options();
   const reload = options.reload;
 
@@ -305,9 +315,9 @@ const optionsOf = (trans: Transition): TransitionOptionsInfo => {
 };
 
 // Core's enum widened to its number, to compare with the mirrored constants.
-const typeOf = (rejection: Rejection): number => rejection.type;
+const typeOf = (rejection: RouterRejection): number => rejection.type;
 
-const outcomeOf = (error: Rejection): Outcome => {
+const outcomeOf = (error: RouterRejection): Outcome => {
   switch (typeOf(error)) {
     case RejectType.SUPERSEDED:
       return error.redirected ? 'redirected' : 'superseded';
@@ -323,11 +333,13 @@ const outcomeOf = (error: Rejection): Outcome => {
 };
 
 // Core's invalid-transition hook throws `trans.error()` as a plain Error's message, so the rejection arrives as an error.
-const invalidOf = (trans: Transition, error: Rejection): Rejection | null => {
+const invalidOf = (
+  trans: ObservedTransition,
+  error: RouterRejection,
+): RouterRejection | null => {
   if (typeOf(error) !== RejectType.ERROR) return null;
 
-  // SAFETY: `error()` is undefined until the transition fails; core types it as `Rejection`.
-  const invalid = trans.error() as Rejection | undefined;
+  const invalid = trans.error();
 
   if (!invalid || typeOf(invalid) !== RejectType.INVALID) return null;
 
@@ -339,7 +351,7 @@ const invalidOf = (trans: Transition, error: Rejection): Rejection | null => {
     : null;
 };
 
-const invalidParamsOf = (trans: Transition): string[] => {
+const invalidParamsOf = (trans: ObservedTransition): string[] => {
   const values = trans.params();
 
   // The target's params with its ancestors', as core's $to().parameters(), read from the path both cores build.
@@ -360,7 +372,7 @@ const paramChanged = (
 /* oxlint-enable anti-slop/no-unknown-parameters */
 
 // Core's Transition.dynamic(), from the tree changes both cores build: no state enters or exits and a dynamic param changed.
-const dynamicOf = (trans: Transition): boolean => {
+const dynamicOf = (trans: ObservedTransition): boolean => {
   const { to, from, entering, exiting } = trans.treeChanges();
 
   if (trans.options().reload || entering.length > 0 || exiting.length > 0)
@@ -382,7 +394,10 @@ const dynamicOf = (trans: Transition): boolean => {
 type Settled = Omit<Draft<ResultEvent>, 'type' | 'id'>;
 
 // What a rejection says, read from core's own objects rather than its printed form.
-const settledOf = (trans: Transition, error: Rejection): Settled => {
+const settledOf = (
+  trans: ObservedTransition,
+  error: RouterRejection,
+): Settled => {
   const invalid = invalidOf(trans, error);
 
   if (invalid) {
@@ -416,7 +431,7 @@ const settledOf = (trans: Transition, error: Rejection): Settled => {
 
 // Core normalises a hook's errors, but a match criterion that throws rejects the promise with the raw value.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
-const failedOf = (trans: Transition, reason: unknown): Settled => {
+const failedOf = (trans: ObservedTransition, reason: unknown): Settled => {
   const rejection = rejectionOf(reason);
 
   if (rejection) return settledOf(trans, rejection);
@@ -431,12 +446,12 @@ const failedOf = (trans: Transition, reason: unknown): Settled => {
   };
 };
 
-const names = (nodes: PathNode[]): string[] =>
+const names = (nodes: readonly RouterPathNode[]): string[] =>
   nodes.flatMap((node) => (node.state.name ? [node.state.name] : []));
 
 // Observes one router through public hooks and calls `listener` with JSON-safe events; returns the disposer.
 export const observe = (
-  router: UIRouter,
+  router: ObservableRouter,
   listener: (event: RouterEvent) => void,
   { timeResolves = false, views = false }: ObserveOptions = {},
 ): (() => void) => {
@@ -497,7 +512,7 @@ export const observe = (
     return index === -1 ? undefined : began[index + 1];
   };
 
-  const settle = (trans: Transition, settled: Settled) => {
+  const settle = (trans: ObservedTransition, settled: Settled) => {
     const id = trans.$id;
 
     const send = () => {
@@ -527,12 +542,11 @@ export const observe = (
   const deregister: (() => void)[] = [];
 
   // SAFETY: core types every hook deregistration as Function; each takes no arguments
-  const add = (fn: ReturnType<typeof service.onStart>) =>
-    deregister.push(fn as () => void);
+  const add = (fn: RouterDeregisterFn) => deregister.push(fn as () => void);
 
   const mark =
     (phase: KnownPhase, edge: 'start' | 'end') =>
-    (trans: Transition, state?: StateDeclaration) => {
+    (trans: ObservedTransition, state?: ObservedStateDeclaration) => {
       // State hooks also fire for the unnamed root state; it is not a row anywhere.
       if (state && !state.name) return;
 
@@ -553,9 +567,9 @@ export const observe = (
     };
 
   const bracket = (
-    register: typeof service.onStart,
+    register: typeof service.onStart | typeof service.onEnter,
     phase: KnownPhase,
-    criteria: HookMatchCriteria = {},
+    criteria: RouterHookMatchCriteria = {},
   ) => {
     add(
       register.call(service, criteria, mark(phase, 'start'), {
@@ -626,8 +640,8 @@ export const observe = (
 
   add(service.onSuccess({}, emitCurrent, { priority: LOW }));
   add(router.stateRegistry.onStatesChanged(emitStates));
-  // ui-router-runtime keeps onInvalid on its onInvalidPlugin, so a headless router may lack it.
-  const states: Partial<Pick<StateService, 'onInvalid'>> = router.stateService;
+  // ui-router-runtime keeps onInvalid on its onInvalidPlugin, so a headless router may lack it; read once, so install the plugin first.
+  const states = router.stateService;
 
   // Returning undefined leaves core's onInvalid chain unchanged.
   if (states.onInvalid)

@@ -2000,6 +2000,9 @@ importers:
 
   packages/shared/router-events:
     devDependencies:
+      '@repo/router-types':
+        specifier: catalog:workspace
+        version: link:../router-types
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -2130,6 +2133,9 @@ importers:
       '@repo/router-events':
         specifier: catalog:workspace
         version: link:../shared/router-events
+      '@repo/router-types':
+        specifier: catalog:workspace
+        version: link:../shared/router-types
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -2424,6 +2430,9 @@ importers:
       '@repo/router-events':
         specifier: catalog:workspace
         version: link:../shared/router-events
+      '@repo/router-types':
+        specifier: catalog:workspace
+        version: link:../shared/router-types
       '@tools/bundle-probe':
         specifier: catalog:workspace
         version: link:../../tools/bundle-probe

@@ -55,6 +55,7 @@
     "@opentelemetry/sdk-trace": "catalog:",
     "@release-it/conventional-changelog": "catalog:",
     "@repo/router-events": "catalog:workspace",
+    "@repo/router-types": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",
     "@tools/oxc-emit": "catalog:workspace",
