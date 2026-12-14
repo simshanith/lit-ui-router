@@ -544,24 +544,33 @@ const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
   const open = servedPair(view);
 
   if (!open) {
-    if (!hasServedMarkers(view)) return report(view, reporter, 'none');
+    if (!hasServedMarkers(view)) {
+      report(view, reporter, 'none');
+
+      return;
+    }
+
     const error = 'the served part pair is gone';
     warnMismatch(view, error, policy);
     dropServedRender(view);
+    report(view, reporter, 'fell-back', error);
 
-    return report(view, reporter, 'fell-back', error);
+    return;
   }
 
   // The address no state routed: nothing between the pair to adopt, and the element renders after it.
   if (isPart(open.nextSibling, '/lit-part')) {
-    return report(view, reporter, 'none');
+    report(view, reporter, 'none');
+
+    return;
   }
 
   // Lit's hydrate takes the client's values as committed without writing them, so drawn text would stay.
   if (policy.drawn && !policy.drawn(view)) {
     clearInterior(open);
+    report(view, reporter, 'fell-back', notDrawn);
 
-    return report(view, reporter, 'fell-back', notDrawn);
+    return;
   }
 
   try {
@@ -571,8 +580,9 @@ const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
   } catch (error) {
     warnMismatch(view, error, policy);
     clearInterior(open);
+    report(view, reporter, 'fell-back', error);
 
-    return report(view, reporter, 'fell-back', error);
+    return;
   }
 
   report(view, reporter, 'adopted');
@@ -638,12 +648,21 @@ const pinAdopter = (view: Element, policy: AdoptPolicy | undefined): void => {
     // A descendant's request passes through this element and is answered; only this view's own spends the pin.
     if (woken === view) release();
 
-    if (policy) return adopt(woken, policy);
+    if (policy) {
+      adopt(woken, policy);
+
+      return;
+    }
 
     // SAFETY: a served view requests the adopter only on an attached update, and a descendant only under it.
     const above = requestContext(view.parentNode!, adoptUiViewContext);
 
-    if (above) return above(woken);
+    if (above) {
+      above(woken);
+
+      return;
+    }
+
     adopt(woken, {});
   });
 };
@@ -1154,8 +1173,11 @@ const checkSomeAdopted = (tracker: ViewTracker): void => {
 
   if (reports.length === 0 || !noneAdopted(reports)) return;
 
-  if (reports.some(({ outcome }) => outcome !== 'pending'))
-    return warnNoneAdopted(tracker.snapshot());
+  if (reports.some(({ outcome }) => outcome !== 'pending')) {
+    warnNoneAdopted(tracker.snapshot());
+
+    return;
+  }
 
   tracker.whenDrawnReported(() => {
     if (noneAdopted(tracker.drawnReports()))
