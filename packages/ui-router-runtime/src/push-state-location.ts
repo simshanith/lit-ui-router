@@ -69,7 +69,7 @@ export class PushStateLocationService implements LocationServices {
   readonly #listeners: ((event: UrlChangeEvent) => void)[] = [];
 
   readonly #onPopState = (event: UrlChangeEvent): void => {
-    // Live, as core: a listener removed mid-notify isn't called, and one added is.
+    // As core: a listener removed mid-notify isn't called, and one added waits for the next change.
     this.#listeners.forEach((listener) => listener(event));
   };
 
@@ -96,7 +96,7 @@ export class PushStateLocationService implements LocationServices {
       if (replace) this.#window.history.replaceState(state, '', fullUrl);
       else this.#window.history.pushState(state, '', fullUrl);
 
-      // Live, as core: a listener removed mid-notify isn't called, and one added is.
+      // As core: a listener removed mid-notify isn't called, and one added waits for the next change.
       this.#listeners.forEach((listener) => listener({ url: newUrl }));
     }
 

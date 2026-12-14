@@ -558,7 +558,7 @@ describe('LocationServices.rollback', () => {
   });
 
   it('is offered once per rejection after a second browser location installs', async () => {
-    // Declining makes a double wrap visible: an inner wrapper would offer the rejection again.
+    // Declining shows a second install replaces the dispatch rather than stacking it.
     const { router, fake, rollbacks, browse, RollingBack } = setup(() => false);
     const first = router.locationService;
 
