@@ -6,18 +6,8 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
 
-### ⚠ BREAKING CHANGES
-
-* **ui-router-devtools:** the \<ui-router-devtools> element's router property, observe(), record()
-  and litViewLocator take the structural ObservableRouter, so reading element.router gives
-  that type, not `@uirouter/core`'s UIRouter. An inline viewLocator arrow now gets
-  ObservableRouter as its parameter, so { viewLocator: (r) => myLocator(r) } with
-  myLocator(router: UIRouter) fails to compile (TS2740). Pass the locator by reference,
-  { viewLocator: myLocator }, or cast: (r) => myLocator(r as UIRouter).
-
 ### Features
 
-* **ui-router-devtools:** observe any router that fits the structural ObservableRouter ([#2763](https://github.com/simshanith/lit-ui-router/issues/2763)), closes [#2745](https://github.com/simshanith/lit-ui-router/issues/2745)
 * **ui-router-otel:** trace any router that fits the structural ObservableRouter ([#2764](https://github.com/simshanith/lit-ui-router/issues/2764)) ([11d3e91](https://github.com/simshanith/lit-ui-router/commit/11d3e91f07e5aadd4507e29eb721339d7223dc4b)), closes [#2746](https://github.com/simshanith/lit-ui-router/issues/2746)
 
 ### Bug Fixes
@@ -35,6 +25,13 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 ### Documentation
 
 * pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-devtools:** observe any router that fits the structural ObservableRouter ([#2763](https://github.com/simshanith/lit-ui-router/pull/2763))
+
+</details>
 
 [Release page](https://lit-ui-router.dev/releases/ui-router-otel/0.3.0/) · [Diff from 0.2.0](https://lit-ui-router.dev/releases/ui-router-otel/diff/0.2.0...0.3.0/)
 
