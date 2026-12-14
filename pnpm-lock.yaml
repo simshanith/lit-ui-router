@@ -3265,16 +3265,20 @@ importers:
         version: 7.0.2
 
   tools/eslint:
-    devDependencies:
+    dependencies:
       '@tools/bootstrap':
         specifier: catalog:workspace
         version: link:../bootstrap
-      '@tools/eslint-ts-parser':
-        specifier: catalog:workspace
-        version: link:../eslint-ts-parser
       '@tools/shared':
         specifier: catalog:workspace
         version: link:../shared
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.161.0
+    devDependencies:
+      '@tools/eslint-ts-parser':
+        specifier: catalog:workspace
+        version: link:../eslint-ts-parser
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
