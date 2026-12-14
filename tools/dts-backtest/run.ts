@@ -591,27 +591,32 @@ async function runLeg(leg: string): Promise<boolean> {
   return ok;
 }
 
-type LegResult = { ok: boolean; stdout: string; stderr: string };
+type OutputChunk = { stream: 'stdout' | 'stderr'; chunk: string };
+
+type LegResult = { ok: boolean; output: OutputChunk[] };
 
 const SELF_PATH = fileURLToPath(import.meta.url);
 
 function spawnLeg(leg: string): Promise<LegResult> {
   return new Promise((resolveResult) => {
-    const child = spawn(process.execPath, [SELF_PATH, `--leg=${leg}`], {
-      cwd: here,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    const child = spawn(
+      process.execPath,
+      [...process.execArgv, SELF_PATH, `--leg=${leg}`],
+      {
+        cwd: here,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
 
-    let stdout = '';
-    let stderr = '';
+    const output: OutputChunk[] = [];
 
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
+      output.push({ stream: 'stdout', chunk });
     });
     child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
+      output.push({ stream: 'stderr', chunk });
     });
 
     let settled = false;
@@ -619,20 +624,22 @@ function spawnLeg(leg: string): Promise<LegResult> {
     child.on('error', (error) => {
       if (settled) return;
       settled = true;
-      resolveResult({
-        ok: false,
-        stdout,
-        stderr: `${stderr}${error.message}\n`,
-      });
+      output.push({ stream: 'stderr', chunk: `${error.message}\n` });
+      resolveResult({ ok: false, output });
     });
 
     child.on('close', (code, signal) => {
       if (settled) return;
       settled = true;
 
-      const tail = signal ? `leg ${leg} exited via signal ${signal}\n` : '';
+      if (signal) {
+        output.push({
+          stream: 'stderr',
+          chunk: `leg ${leg} exited via signal ${signal}\n`,
+        });
+      }
 
-      resolveResult({ ok: code === 0, stdout, stderr: `${stderr}${tail}` });
+      resolveResult({ ok: code === 0, output });
     });
   });
 }
@@ -662,13 +669,15 @@ async function runFullParallel(): Promise<boolean> {
     const result = results.get(leg);
 
     if (!result) {
+      console.error(`✖ leg ${leg} produced no result`);
       ok = false;
       continue;
     }
 
-    if (result.stdout) process.stdout.write(result.stdout);
-
-    if (result.stderr) process.stderr.write(result.stderr);
+    for (const entry of result.output) {
+      if (entry.stream === 'stdout') process.stdout.write(entry.chunk);
+      else process.stderr.write(entry.chunk);
+    }
 
     ok = result.ok && ok;
   }
@@ -677,9 +686,23 @@ async function runFullParallel(): Promise<boolean> {
 }
 
 const main = async (): Promise<void> => {
+  // --leg is the internal worker flag used by runFullParallel().
   const legArg = process.argv
     .find((arg) => arg.startsWith('--leg='))
     ?.slice('--leg='.length);
+
+  // --versions=current runs only the repo-current (native TS 7) leg; the
+  // default full matrix fans out all legs across child processes.
+  const versionsArg = process.argv
+    .find((arg) => arg.startsWith('--versions='))
+    ?.slice('--versions='.length);
+
+  if (legArg !== undefined && versionsArg !== undefined) {
+    console.error('--leg cannot be combined with --versions');
+    process.exitCode = 2;
+
+    return;
+  }
 
   if (legArg !== undefined) {
     if (!FULL_LEGS.includes(legArg)) {
@@ -695,12 +718,6 @@ const main = async (): Promise<void> => {
 
     return;
   }
-
-  // --versions=current runs only the repo-current (native TS 7) leg; the
-  // default full matrix fans out all legs across child processes.
-  const versionsArg = process.argv
-    .find((arg) => arg.startsWith('--versions='))
-    ?.slice('--versions='.length);
 
   if (versionsArg !== undefined && !['current', 'full'].includes(versionsArg)) {
     console.error(`unknown --versions=${versionsArg} (expected current|full)`);
