@@ -242,6 +242,7 @@
     "unicorn/no-magic-array-flat-depth": "error",
     "unicorn/no-typeof-undefined": "error",
     "unicorn/no-unnecessary-slice-end": "error",
+    "unicorn/prefer-array-flat-map": "error",
     "unicorn/prefer-array-some": "error",
     "unicorn/prefer-at": "error",
     "unicorn/prefer-import-meta-properties": "error",

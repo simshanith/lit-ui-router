@@ -207,16 +207,18 @@ export function builtProblems(
   const served = (path: string) =>
     servedFiles(outDir, path).some((file) => existsSync(file));
 
-  return rules
-    .filter((rule) => !isDynamic(rule))
-    .flatMap((rule) => [
-      ...(served(rule.to.split(/[?#]/)[0])
-        ? []
-        : [`${redirectsLine(rule)}: no built file at the target`]),
-      ...(served(rule.from)
-        ? [`${redirectsLine(rule)}: a built file still answers the source`]
-        : []),
-    ]);
+  return rules.flatMap((rule) =>
+    isDynamic(rule)
+      ? []
+      : [
+          ...(served(rule.to.split(/[?#]/)[0])
+            ? []
+            : [`${redirectsLine(rule)}: no built file at the target`]),
+          ...(served(rule.from)
+            ? [`${redirectsLine(rule)}: a built file still answers the source`]
+            : []),
+        ],
+  );
 }
 
 /** Moved URLs no rule catches, that land on no built file, or that a built file still answers. */
