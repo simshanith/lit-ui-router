@@ -376,7 +376,7 @@ const firstOf = (transition: NavigationTransition): NavigationTransition => {
 const isAbortError = (error: unknown): boolean =>
   error instanceof Error && error.name === 'AbortError';
 
-// How long an overtaken rollback traversal may stay unsettled: Chromium and WebKit settle one within a few ms, a busy test run's Firefox commits any traversal within 200 ms, and Firefox never settles an overtaken one (#2741).
+// How long a rollback traversal overtaken by a push before its navigate event may stay unsettled before treating it as dropped by Firefox (#2741).
 const WATCHDOG_MS = 500;
 
 // One rollback traversal; it travels as the traversal's navigate `info`, so only it can claim its landing.
@@ -384,8 +384,10 @@ interface Attempt {
   readonly key: string;
   // A newer navigation committed before the traversal landed.
   overtaken: boolean;
-  // Armed when a newer navigation overtakes the traversal; firing means the browser dropped it.
+  // Armed when a push arrives before the traversal's navigate event; firing treats it as dropped.
   watchdog?: TimerHandle;
+  // True until this attempt's own navigate event fires; Firefox drops an overtaken traversal when pushed before then.
+  fresh: boolean;
 }
 
 /**
@@ -424,6 +426,8 @@ export class NavigationLocationService<
   #disposed = false;
   // The entry of the last successful transition: where a rollback returns.
   #committed: string | undefined;
+  // That entry's url: moving between entries with the same url starts no transition.
+  #committedUrl: string | null | undefined;
   // The rollback traversal no newer navigation has committed over yet.
   #pending: Attempt | undefined;
   // The rollback traversal now navigating, and the entry the user is on as it leaves.
@@ -434,6 +438,14 @@ export class NavigationLocationService<
   readonly #onCurrentEntryChange = (
     event: BrowserNavigationCurrentEntryChangeEvent,
   ): void => {
+    try {
+      this.#entryChange(event);
+    } finally {
+      this.#syncCommitted();
+    }
+  };
+
+  #entryChange(event: BrowserNavigationCurrentEntryChangeEvent): void {
     const current = this.#navigation.currentEntry;
 
     if (isRepeat(event, current) || this.#quiet) return;
@@ -471,7 +483,7 @@ export class NavigationLocationService<
     } finally {
       this.#inEntryChangeListener = outer;
     }
-  };
+  }
 
   // Keeps this service's own navigations same-document; another router's are not ours.
   readonly #intercept = (event: BrowserNavigateEvent): void => {
@@ -483,9 +495,11 @@ export class NavigationLocationService<
       ? { attempt, from: this.#navigation.currentEntry?.key }
       : undefined;
 
-    for (const other of this.#inFlight.values())
-      if (other !== attempt)
-        other.watchdog ??= setTimeout(() => this.#expire(other), WATCHDOG_MS);
+    if (ours) attempt.fresh = false;
+    else if (event.navigationType === 'push')
+      for (const other of this.#inFlight.values())
+        if (other.fresh)
+          other.watchdog ??= setTimeout(() => this.#expire(other), WATCHDOG_MS);
 
     // intercept() throws on an event an earlier listener cancelled.
     if (!event.canIntercept || event.defaultPrevented) return;
@@ -538,6 +552,7 @@ export class NavigationLocationService<
     brandLocation(this, () => this.#flight() !== undefined);
 
     this.#committed = navigation.currentEntry?.key;
+    this.#committedUrl = navigation.currentEntry?.url;
 
     // Runs right after the url-writing hook (9999), once the new entry has committed.
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
@@ -548,9 +563,7 @@ export class NavigationLocationService<
         const flight = this.#flight();
 
         this.#stale = flight !== undefined;
-        this.#committed = flight
-          ? flight.key
-          : this.#navigation.currentEntry?.key;
+        this.#commit(flight?.key);
       },
       { priority: 9998 },
     ) as () => void;
@@ -694,14 +707,39 @@ export class NavigationLocationService<
     const flight = this.#flight();
 
     if (flight) {
-      this.#committed = flight.key;
+      this.#commit(flight.key);
 
       return;
     }
 
     this.#stale = false;
     this.#update(true);
-    this.#committed = this.#navigation.currentEntry?.key;
+    this.#commit();
+  }
+
+  // Records the entry a rollback returns to: `key`'s, or the current one.
+  #commit(key?: string): void {
+    const navigation = this.#navigation;
+    const entry =
+      key === undefined
+        ? navigation.currentEntry
+        : navigation.entries().find((each) => each.key === key);
+
+    this.#committed = key ?? entry?.key;
+    this.#committedUrl = entry?.url;
+  }
+
+  // Moving between entries with the same url starts no transition, so no success updates the committed entry.
+  #syncCommitted(): void {
+    const entry = this.#navigation.currentEntry;
+
+    if (
+      !this.#pending &&
+      !this.#landing &&
+      entry &&
+      entry.url === this.#committedUrl
+    )
+      this.#committed = entry.key;
   }
 
   #retire(attempt: Attempt): void {
@@ -735,7 +773,7 @@ export class NavigationLocationService<
     this.#read();
   }
 
-  // Firefox drops a traversal a push overtakes, then hands its info to the next history traversal to that entry.
+  // Firefox drops a traversal a push before its navigate event overtakes, then hands its info to the next history traversal to that entry.
   #expire(attempt: Attempt): void {
     this.#retire(attempt);
     this.#attempts.delete(attempt);
@@ -746,9 +784,14 @@ export class NavigationLocationService<
   // Starts a traversal to `key`, or joins the one queued there; `false` when the entry is gone or its traversal was dropped.
   #rollBack(key: string): boolean {
     const navigation = this.#navigation;
-    const attempt = this.#inFlight.get(key) ?? { key, overtaken: false };
+    const attempt: Attempt = this.#inFlight.get(key) ?? {
+      key,
+      overtaken: false,
+      fresh: true,
+    };
 
     attempt.overtaken = false;
+    attempt.fresh = true;
     this.#inFlight.set(key, attempt);
     // Set before traversing: a navigation started from inside traverseTo() must overtake it.
     this.#pending = attempt;
