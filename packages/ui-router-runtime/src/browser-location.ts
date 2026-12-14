@@ -50,10 +50,15 @@ export interface BrowserBaseElement {
   readonly href: string;
 }
 
-/** The `document` member read for `<base href>`. */
+/** The `document` member read for `<base href>` and layout flushes. */
 export interface BrowserDocument {
   /** Returns `<base>` elements in document order. */
   getElementsByTagName(qualifiedName: 'base'): ArrayLike<BrowserBaseElement>;
+  /** The root element, read to flush layout before scroll restoration when present. */
+  readonly documentElement?: {
+    /** Current layout scroll height in pixels. */
+    readonly scrollHeight: number;
+  } | null;
 }
 
 /** The `window` members the push-state location uses. */
@@ -149,18 +154,35 @@ export const buildUrl = (service: {
   return path + (query ? `?${query}` : '') + (hash ? `#${hash}` : '');
 };
 
-// The runtime's own browser location services, subclasses included: rollback dispatch asks only these.
-const own = new WeakSet<LocationServices>();
+// The runtime's own browser location services, subclasses included, each with whether its rollback is in flight: rollback dispatch asks only these.
+const own = new WeakMap<LocationServices, (() => boolean) | undefined>();
 
-/** Brands a service as one of the runtime's browser location services; their constructors call it. */
-export const brandLocation = (service: LocationServices): void => {
-  own.add(service);
+/**
+ * Brands a service as one of the runtime's browser location services; their
+ * constructors call it. `rollingBack` holds the url service's read while a
+ * rollback the service started is in flight; the service reads again once it
+ * lands.
+ */
+export const brandLocation = (
+  service: LocationServices,
+  rollingBack?: () => boolean,
+): void => {
+  own.set(service, rollingBack);
 };
 
 // Offers the latest IGNORED or ABORTED transition to the location's rollback before the url rules' replace.
 const installRollback = (router: UIRouter): void => {
   // SAFETY: installLocation installed the url service just before.
-  router.urlService!._rollback = (last, transition) => {
+  const urlService = router.urlService!;
+
+  // The url is the rejected one a rollback traversal is leaving.
+  urlService._rollingBack = () => {
+    const services = router.locationService;
+
+    return services !== undefined && own.get(services)?.() === true;
+  };
+
+  urlService._rollback = (last, transition) => {
     const services = router.locationService;
 
     return (

@@ -29,3 +29,16 @@ export const compatPushState: compat.UIRouterPlugin = router.plugin(
   compat.pushStateLocationPlugin,
   { baseHref: '/app/' },
 );
+
+const navigationOptions: compat.NavigationLocationPluginOptions = {
+  baseHref: '/app/',
+  interceptTraverse: true,
+  fallback: compat.pushStateLocationPlugin,
+  service: compat.NavigationLocationService,
+};
+
+export const compatNavigation: compat.UIRouterPlugin =
+  new compat.UIRouter().plugin(
+    compat.navigationLocationPlugin,
+    navigationOptions,
+  );

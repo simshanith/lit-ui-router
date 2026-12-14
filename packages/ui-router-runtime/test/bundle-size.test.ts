@@ -62,14 +62,25 @@ const PUSH_STATE_LOCATION = [
   'url-service.js',
 ];
 
+// memory-location.js for its query parser alone; push-state stays out unless the caller passes it as the fallback.
+const NAVIGATION_LOCATION = [
+  'location-navigation.js',
+  'navigation-location.js',
+  'browser-location.js',
+  'memory-location.js',
+  'url-parts.js',
+  'url-service.js',
+];
+
 const VIEWS = ['views.js', 'view-service.js'];
 
-// Compat imports every plugin's module and the push-state entry, but not the location-memory entry; minifying drops what its exports don't reach.
+// Compat imports every plugin's module and the push-state and navigation entries, but not the location-memory entry; minifying drops what its exports don't reach.
 const COMPAT = [
   ...new Set([
     ...HEADLESS,
     ...MEMORY_LOCATION.filter((name) => name !== 'location-memory.js'),
     ...PUSH_STATE_LOCATION,
+    ...NAVIGATION_LOCATION,
     ...URL_RULES,
     'on-invalid.js',
     'invalid-target.js',
@@ -163,7 +174,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'location-push-state'],
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION],
-    ceiling: { min: 26.25, gzip: 9.75 },
+    ceiling: { min: 26.5, gzip: 9.75 },
   },
   {
     label: 'headless + push-state location + url rules',
@@ -174,6 +185,25 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
     ceiling: { min: 39.25, gzip: 14.5 },
+  },
+  {
+    label: 'headless + navigation location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['navigationLocationPlugin', 'location-navigation'],
+    ],
+    modules: [...HEADLESS, ...NAVIGATION_LOCATION],
+    ceiling: { min: 30.25, gzip: 11 },
+  },
+  {
+    label: 'headless + navigation location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['navigationLocationPlugin', 'location-navigation'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
+    ceiling: { min: 43.25, gzip: 16 },
   },
   {
     label: 'compat',
@@ -198,7 +228,16 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 43, gzip: 16 },
+    ceiling: { min: 43.25, gzip: 16 },
+  },
+  {
+    label: 'compat + navigation location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['navigationLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 47.25, gzip: 17.25 },
   },
   {
     label: 'url-matcher',

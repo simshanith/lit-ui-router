@@ -1,11 +1,11 @@
 /**
  * The runtime under `@uirouter/core`'s names, with every plugin the runtime
- * ships: the headless router, the memory and push-state locations, the url
- * rules, on-invalid and the views plugin. Importing it puts back the core
- * members the runtime's own classes leave out, on those same classes, so each
- * class serves both entries. The package README lists the members. Its
- * location plugins install `urlRulesPlugin` too, as core builds url rules into
- * every router, so core's recipe compiles state urls.
+ * ships: the headless router, the memory, push-state and navigation
+ * locations, the url rules, on-invalid and the views plugin. Importing it puts
+ * back the core members the runtime's own classes leave out, on those same
+ * classes, so each class serves both entries. The package README lists the
+ * members. Its location plugins install `urlRulesPlugin` too, as core builds
+ * url rules into every router, so core's recipe compiles state urls.
  *
  * @experimental
  * @module compat
@@ -16,6 +16,8 @@ import {
   pushStateLocationPlugin as runtimePushStateLocationPlugin,
 } from './location-push-state.ts';
 import type { PushStateLocationOptions } from './location-push-state.ts';
+import { navigationLocationPlugin as runtimeNavigationLocationPlugin } from './location-navigation.ts';
+import type { NavigationLocationPluginOptions } from './location-navigation.ts';
 import type { UrlChangeEvent } from './url-service.ts';
 import { Queue } from './globals.ts';
 import { handleInvalid, onInvalid } from './invalid-target.ts';
@@ -350,6 +352,23 @@ export type {
   PushStateLocationServiceClass,
 } from './location-push-state.ts';
 
+export {
+  isUIRouterNavigateEvent,
+  NavigationLocationService,
+} from './location-navigation.ts';
+
+export type {
+  BrowserNavigateEvent,
+  BrowserNavigation,
+  BrowserNavigationWindow,
+  NavigationLocationFallback,
+  NavigationLocationPluginOptions,
+  NavigationLocationServiceOptions,
+  NavigationTraverseInterceptOptions,
+  UIRouterNavigateEvent,
+  UIRouterNavigateInfo,
+} from './location-navigation.ts';
+
 /** Core's `BrowserLocationConfig`, with core's constructor: the router, unread, then html5 mode. */
 export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- core's constructor takes the router and never reads it
@@ -369,9 +388,16 @@ const removeFrom = (list: Listener[], item: Listener): Listener[] => {
   return list;
 };
 
+// Services already wrapped, such as a compat fallback the compat navigation plugin installed.
+const wrapped = new WeakSet<LocationPlugin['service']>();
+
 // Core's deregAll on dispose: each url change listener is called once, with no event, then dropped.
 const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
   const { service } = plugin;
+
+  if (wrapped.has(service)) return plugin;
+
+  wrapped.add(service);
   const { onChange, dispose } = service;
   const listeners: Listener[] = [];
 
@@ -435,6 +461,21 @@ export function pushStateLocationPlugin(
   router.plugin(urlRulesPlugin);
 
   return withCoreDispose(runtimePushStateLocationPlugin(router, options));
+}
+
+/**
+ * Core 6's `navigationLocationPlugin`, with `urlRulesPlugin` installed too, as
+ * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
+ * with no event, as core 6's does.
+ */
+// A `function` declaration, not an arrow: `plugin()` calls it with `new`.
+export function navigationLocationPlugin(
+  router: UIRouter,
+  options?: NavigationLocationPluginOptions,
+): LocationPlugin {
+  router.plugin(urlRulesPlugin);
+
+  return withCoreDispose(runtimeNavigationLocationPlugin(router, options));
 }
 
 export { urlRulesPlugin } from './url-rules.ts';
