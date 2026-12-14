@@ -454,7 +454,7 @@ const containerOf = (host: DevtoolsPanel, width: number, margin: number) =>
  * while their column stays free, else as near it as keeps the column free, so selecting one moves nothing.
  */
 const layoutOf = (host: DevtoolsPanel, drawing: Drawing): Layout => {
-  const margin = parseFloat(
+  const margin = Number.parseFloat(
     getComputedStyle(host).getPropertyValue('--uird-margin'),
   );
 

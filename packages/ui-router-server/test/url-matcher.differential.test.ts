@@ -1215,7 +1215,7 @@ const typeDefinitions = {
     is: (value: unknown) =>
       typeof value === 'number' && Number.isInteger(value) && value >= 0,
     encode: (value: unknown) => Number(value).toString(16),
-    decode: (value: string) => parseInt(value, 16),
+    decode: (value: string) => Number.parseInt(value, 16),
     equals: (a: unknown, b: unknown) => a === b,
   },
   slug: {
