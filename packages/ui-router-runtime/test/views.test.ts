@@ -7,6 +7,7 @@ import { memoryLocationPlugin } from '../src/location-memory.ts';
 import type { PathNode } from '../src/path.ts';
 import { UIRouter } from '../src/router.ts';
 import type { StateDeclaration, StateObject } from '../src/state-tree.ts';
+import { urlRulesPlugin } from '../src/url-rules.ts';
 
 import { ViewService, viewsPlugin } from '../src/views.ts';
 import type {
@@ -148,7 +149,7 @@ describe('viewsPlugin installation', () => {
     const router = new UIRouter();
     router.plugin(viewsPlugin);
     router.stateRegistry.decorator('tag', (state) => state.name.toUpperCase());
-    router.plugin(memoryLocationPlugin);
+    router.plugin(urlRulesPlugin);
     router.stateRegistry.register({ name: 'alpha', url: '/alpha' });
 
     const alpha = router.stateRegistry.matcher.find('alpha')!;
@@ -511,7 +512,8 @@ describe('viewsPlugin with a location', () => {
     );
 
     await router.stateService.go('home');
-    assert.equal(router.urlService!.url(), '/home');
+    assert.equal(router.urlService!.url(), '');
+    assert.equal(router.stateService.href('home'), null);
     assert.equal(lastComponent, 'Home');
 
     router.dispose();

@@ -52,6 +52,8 @@ const URL_RULES = [
   'url-matcher.js',
 ];
 
+const VIEWS = ['views.js', 'view-service.js'];
+
 // Compat imports every plugin's module, but not the location-memory entry; minifying drops what its exports don't reach.
 const COMPAT = [
   ...new Set([
@@ -60,11 +62,10 @@ const COMPAT = [
     ...URL_RULES,
     'on-invalid.js',
     'invalid-target.js',
+    ...VIEWS,
     'compat.js',
   ]),
 ];
-
-const VIEWS = ['views.js', 'view-service.js'];
 
 interface Combination {
   readonly label: string;
@@ -130,8 +131,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
-    // Raised 0.25 KiB for the Rejection brand #2695 added.
-    ceiling: { min: 37, gzip: 13.75 },
+    // The memory location no longer bundles url compilation (#2706).
+    ceiling: { min: 29.5, gzip: 10.75 },
   },
   {
     label: 'headless + memory location + url rules',
