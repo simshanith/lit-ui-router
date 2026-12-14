@@ -442,6 +442,7 @@ export function couplingBenchSection({ caption = '' } = {}) {
   <div class="sheet-head"><span class="proj">${PROJECT_MARK} — INTERACTIVE PLATE</span><span class="shno">SHEET 2B · REV ${REV}</span></div>
   <h1 class="sheet-title">${articleTitle('THE COUPLING BENCH')}</h1>
   <p class="sheet-sub">every edge is a published contract · ${C.totals.nodes} nodes · ${C.totals.drawnContracts} drawn contracts of ${C.totals.contracts} · ${C.totals.peers} peers / ${C.totals.deps} dependencies · ${C.totals.optional} optional</p>
+  <div class="cb-lane fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
   <div class="cb-bar">
     <div class="cb-legend">
     ${legend}
@@ -451,9 +452,10 @@ export function couplingBenchSection({ caption = '' } = {}) {
       <button type="button" id="cb-fit">${glyph('scan')}FIT</button>
     </div>
   </div>
-  <div class="cb-stage fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
+  <div class="cb-stage">
     <div class="cb-cy" id="cb-cy" role="application" tabindex="0" aria-label="Interactive coupling graph: the ${C.totals.published} published packages, @uirouter/core and lit, with one edge per declared dependency or peer dependency, each labelled with its published range. ${TWO_TIES.map(([k, to]) => `${k} ties two siblings, ${to.join(' and ')}`).join('; ')}. With the graph focused, the arrow keys step the pin through the buildings and Escape clears it."></div>
     <aside class="cb-info" id="cb-info"></aside>
+  </div>
   </div>
   ${basisStrip('cb', `${C.totals.contracts} contracts read from <code>packages/*/package.json</code> at ${C.ref} @ ${C.sha} · commit <span class="nw">${C.commitDate.slice(0, 10)}</span> · every <code>catalog:</code> spec resolved through the archive's own <code>pnpm-workspace.yaml</code> to the range that ships, and <code>@uirouter/core</code> and <code>lit</code> versions taken from <code>pnpm-lock.yaml</code>, by <code>generator/census-couplings.mjs</code> · massing and storeys from <code>census-bricks.json</code> · layout is sheet 2A's arrangement in ${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][COLUMNS.size]} columns — the lit companions, the core-only column of ${['no', 'one', 'two', 'three', 'four', 'five'][CORE_ONLY.length]}, the two externals, effect, ssr and ui-router-signals, the eslint bay — computed at build and drawn with cytoscape <code>preset</code> — no physics, and no bowed ties.`)}
   ${caption ? `<figure><figcaption><span class="figno">FIG. 2B</span>${caption}</figcaption></figure>` : ''}

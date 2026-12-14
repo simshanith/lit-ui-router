@@ -449,6 +449,7 @@ export function pipelineSection() {
   <div class="sheet-head"><span class="proj">${PROJECT_MARK} — INTERACTIVE PLATE</span><span class="shno">APPENDIX ${sheetA2i.num} · META · REV ${REV}</span></div>
   <h1 class="sheet-title">${articleTitle('THE SURVEY OFFICE')} — INTERACTIVE</h1>
   <p class="sheet-sub">${SUB}</p>
+  <div class="pg-lane fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
   <div class="pg-bar">
     <div class="pg-legend">
     ${legend}
@@ -460,9 +461,10 @@ export function pipelineSection() {
       <button type="button" id="pg-fit">${glyph('scan')}FIT</button>
     </div>
   </div>
-  <div class="pg-stage fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
+  <div class="pg-stage">
     <div class="pg-cy" id="pg-cy" role="application" tabindex="0" aria-label="Interactive flow graph of the census pipeline: archive basis, ${A.stats.probes} probe stations, ${A.stats.plates} filed plates, and ${A.stats.drawings} drawings. With the graph focused, arrow keys step the pin through the buildings and Escape clears it."></div>
     <aside class="pg-info" id="pg-info"></aside>
+  </div>
   </div>
   ${basisStrip('pg', `all ${A.stats.plates} plates pinned to ${A.ref} @ ${A.sha} · commit <span class="nw">${A.commitDate}</span> · ${A.stats.nodes} nodes and ${A.stats.edges} edges introspected from <code>www/atlas.lit-ui-router.dev/generator/</code> and <code>www/atlas.lit-ui-router.dev/data/</code> by <code>generator/census-atlas.mjs</code> and embedded verbatim; layout ranked from those edges and drawn with Cytoscape <code>preset</code>—no physics; RINGS arranges the same nodes in Cytoscape's <code>concentric</code> layout by degree, matching the cover card. The archive basis is the one node outside the census, drawn from the plates' shared pin.`)}
 </section>

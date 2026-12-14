@@ -588,6 +588,7 @@ export function registerLane() {
     ].map(([rel, col, st]) => `<span class="lg"><i style="border-top-color:${col};border-top-style:${st}"></i>${rel}</span>`).join('\n    ');
 
   return `<style>${CSS}</style>
+<div class="rg-lane fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
 <div class="rg-bar">
   <div class="rg-legend">
     ${legend}
@@ -598,9 +599,10 @@ export function registerLane() {
     <button type="button" id="rg-fit">${glyph('scan')}FIT</button>
   </div>
 </div>
-<div class="rg-stage fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
+<div class="rg-stage">
   <div class="rg-cy" id="rg-cy" role="application" tabindex="0" aria-label="An interactive register of the pull-request CI task graph: ${PKGS.length} packages as rows against ${COLS.length} task names as columns, ordered by dependency depth. By default only the ${REAL_N} command-bearing tasks and the ${REAL_E} edges joining them are drawn; toggling the phantom shroud floods in the remaining ${fmt(NODES.length - REAL_N)} placeholder nodes and ${fmt(EDGES.length - REAL_E)} edges. With the graph focused, arrow keys step the pin through buildings and Escape clears it."></div>
   <aside class="rg-info" id="rg-info"></aside>
+</div>
 </div>
 ${basisStrip('rg', `<code>turbo run ${PIPE} --dry=json</code> against a materialized, installed archive of ${PLATE.ref} @ ${PLATE.sha} (commit <span class="nw">${PLATE.commitDate.slice(0, 10)}</span>) · ${TURBO} · all ${fmt(NODES.length)} nodes and ${fmt(EDGES.length)} edges read verbatim from <code>www/atlas.lit-ui-router.dev/data/census-plate.json</code>'s <code>graphNodes</code> / <code>graphEdges</code> and embedded unaggregated; columns ranked from those edges at build time and rendered with Cytoscape <code>preset</code>—no physics, so the layout is identical on every load.`)}
 <script type="application/json" id="rg-graph">${json({ nodes: NODES, edges: EDGES })}</script>

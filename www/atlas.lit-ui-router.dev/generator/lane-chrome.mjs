@@ -2,7 +2,9 @@ import { chipBreaks } from './chrome.mjs';
 
 // The chrome every cytoscape lane shares — key bar, stage with its rail, basis strip — under the lane's class prefix.
 // `wrap` is how the rail breaks its names: package names break at words, file and task ids anywhere.
-export const laneCss = (p, wrap = 'break-word') => `
+export const laneCss = (p, wrap = 'break-word') => {
+  const on = (s = '') => `.${p}-lane:fullscreen${s}, .${p}-lane.is-filled${s}`;
+  return `
 .${p} { --lane-measure: 750px; }
 .${p} .nw { white-space: nowrap; }
 .${p}-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between;
@@ -40,8 +42,17 @@ export const laneCss = (p, wrap = 'break-word') => `
   background: var(--paper); }
 .${p}-stage:focus-visible, .${p}-cy:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: -2px; }
 .${p}-cy { height: clamp(560px, 70vh, 960px); min-width: 0; touch-action: pan-y; }
-.${p}-stage:fullscreen .${p}-cy, .${p}-stage.is-filled .${p}-cy { height: 100vh; }
-.${p}-stage:fullscreen .${p}-info, .${p}-stage.is-filled .${p}-info { max-height: 100vh; }
+.${p}-lane { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "stage"; }
+.${p}-lane > .${p}-bar { grid-area: bar; }
+.${p}-lane > .${p}-stage { grid-area: stage; }
+/* positioned inside its grid area, the button takes the bar's end, clear of the rail's title; filled, the app's CLOSE joins it */
+.${p}-lane > .fill { grid-area: bar; }
+.${p}-lane > .${p}-bar { padding-inline-end: 124px; }
+${on()} { grid-template-rows: auto minmax(0, 1fr); }
+${on(` .${p}-bar`)} { padding-inline-end: 270px; }
+${on(` .${p}-stage`)} { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+${on(` .${p}-cy`)} { height: auto; }
+${on(` .${p}-info`)} { min-height: 0; max-height: none; }
 .${p}-info { border-inline-start: 1.5px solid var(--ink); background: var(--paper-2); padding-block: 20px 22px; padding-inline: 22px;
   font-family: var(--data); font-size: 12.5px; letter-spacing: 0.04em; line-height: 1.5; color: var(--ink);
   overflow-y: auto; max-height: clamp(560px, 70vh, 960px); }
@@ -64,7 +75,12 @@ export const laneCss = (p, wrap = 'break-word') => `
   .${p}-stage { grid-template-columns: 1fr; }
   .${p}-info { border-inline-start: none; border-block-start: 1.5px solid var(--ink); max-height: 50vh;
     mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+  ${on(` .${p}-bar`)} { padding-block-start: 48px; padding-inline-end: 22px; }
+  ${on(` .${p}-legend`)} { display: none; }
+  ${on(` .${p}-stage`)} { grid-template-rows: minmax(0, 1fr) auto; }
+  ${on(` .${p}-info`)} { max-height: 40vh; }
 }`;
+};
 
 // The hint pair a lane's bar shows: the mouse's and the keys' under a fine pointer, the finger's under a coarse one.
 export const laneHints = (mouse) => `<span class="mouse">${mouse} <span class="nw">← → STEP THE PIN</span> <span class="nw">ESC CLEARS</span></span><span class="nw touch">PINCH TO ZOOM · ZOOMED, A FINGER PANS · DOUBLE-TAP FITS</span>`;

@@ -36,8 +36,17 @@
   background: var(--paper); }
 .bk-stage:focus-visible, .bk-cy:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: -2px; }
 .bk-cy { height: clamp(560px, 70vh, 960px); min-width: 0; touch-action: pan-y; }
-.bk-stage:fullscreen .bk-cy, .bk-stage.is-filled .bk-cy { height: 100vh; }
-.bk-stage:fullscreen .bk-info, .bk-stage.is-filled .bk-info { max-height: 100vh; }
+.bk-lane { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "stage"; }
+.bk-lane > .bk-bar { grid-area: bar; }
+.bk-lane > .bk-stage { grid-area: stage; }
+/* positioned inside its grid area, the button takes the bar's end, clear of the rail's title; filled, the app's CLOSE joins it */
+.bk-lane > .fill { grid-area: bar; }
+.bk-lane > .bk-bar { padding-inline-end: 124px; }
+.bk-lane:fullscreen, .bk-lane.is-filled { grid-template-rows: auto minmax(0, 1fr); }
+.bk-lane:fullscreen .bk-bar, .bk-lane.is-filled .bk-bar { padding-inline-end: 270px; }
+.bk-lane:fullscreen .bk-stage, .bk-lane.is-filled .bk-stage { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.bk-lane:fullscreen .bk-cy, .bk-lane.is-filled .bk-cy { height: auto; }
+.bk-lane:fullscreen .bk-info, .bk-lane.is-filled .bk-info { min-height: 0; max-height: none; }
 .bk-info { border-inline-start: 1.5px solid var(--ink); background: var(--paper-2); padding-block: 20px 22px; padding-inline: 22px;
   font-family: var(--data); font-size: 12.5px; letter-spacing: 0.04em; line-height: 1.5; color: var(--ink);
   overflow-y: auto; max-height: clamp(560px, 70vh, 960px); }
@@ -60,6 +69,10 @@
   .bk-stage { grid-template-columns: 1fr; }
   .bk-info { border-inline-start: none; border-block-start: 1.5px solid var(--ink); max-height: 50vh;
     mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+  .bk-lane:fullscreen .bk-bar, .bk-lane.is-filled .bk-bar { padding-block-start: 48px; padding-inline-end: 22px; }
+  .bk-lane:fullscreen .bk-legend, .bk-lane.is-filled .bk-legend { display: none; }
+  .bk-lane:fullscreen .bk-stage, .bk-lane.is-filled .bk-stage { grid-template-rows: minmax(0, 1fr) auto; }
+  .bk-lane:fullscreen .bk-info, .bk-lane.is-filled .bk-info { max-height: 40vh; }
 }
 
 .bk-frame { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "bar" "read"; }

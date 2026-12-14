@@ -36,8 +36,17 @@
   background: var(--paper); }
 .cb-stage:focus-visible, .cb-cy:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: -2px; }
 .cb-cy { height: clamp(560px, 70vh, 960px); min-width: 0; touch-action: pan-y; }
-.cb-stage:fullscreen .cb-cy, .cb-stage.is-filled .cb-cy { height: 100vh; }
-.cb-stage:fullscreen .cb-info, .cb-stage.is-filled .cb-info { max-height: 100vh; }
+.cb-lane { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "stage"; }
+.cb-lane > .cb-bar { grid-area: bar; }
+.cb-lane > .cb-stage { grid-area: stage; }
+/* positioned inside its grid area, the button takes the bar's end, clear of the rail's title; filled, the app's CLOSE joins it */
+.cb-lane > .fill { grid-area: bar; }
+.cb-lane > .cb-bar { padding-inline-end: 124px; }
+.cb-lane:fullscreen, .cb-lane.is-filled { grid-template-rows: auto minmax(0, 1fr); }
+.cb-lane:fullscreen .cb-bar, .cb-lane.is-filled .cb-bar { padding-inline-end: 270px; }
+.cb-lane:fullscreen .cb-stage, .cb-lane.is-filled .cb-stage { min-height: 0; grid-template-rows: minmax(0, 1fr); }
+.cb-lane:fullscreen .cb-cy, .cb-lane.is-filled .cb-cy { height: auto; }
+.cb-lane:fullscreen .cb-info, .cb-lane.is-filled .cb-info { min-height: 0; max-height: none; }
 .cb-info { border-inline-start: 1.5px solid var(--ink); background: var(--paper-2); padding-block: 20px 22px; padding-inline: 22px;
   font-family: var(--data); font-size: 12.5px; letter-spacing: 0.04em; line-height: 1.5; color: var(--ink);
   overflow-y: auto; max-height: clamp(560px, 70vh, 960px); }
@@ -60,6 +69,10 @@
   .cb-stage { grid-template-columns: 1fr; }
   .cb-info { border-inline-start: none; border-block-start: 1.5px solid var(--ink); max-height: 50vh;
     mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+  .cb-lane:fullscreen .cb-bar, .cb-lane.is-filled .cb-bar { padding-block-start: 48px; padding-inline-end: 22px; }
+  .cb-lane:fullscreen .cb-legend, .cb-lane.is-filled .cb-legend { display: none; }
+  .cb-lane:fullscreen .cb-stage, .cb-lane.is-filled .cb-stage { grid-template-rows: minmax(0, 1fr) auto; }
+  .cb-lane:fullscreen .cb-info, .cb-lane.is-filled .cb-info { max-height: 40vh; }
 }
 .cb-info .rng { color: var(--accent); font-size: 13.5px; letter-spacing: 0.02em; word-break: break-word; }
 .cb-info .opt { color: var(--red); }
@@ -68,6 +81,7 @@
   <div class="sheet-head"><span class="proj"><span class="project-mark">THE ALTITUDE ATLAS</span> — INTERACTIVE PLATE</span><span class="shno">SHEET 2B · REV K</span></div>
   <h1 class="sheet-title"><sup class="art">the&nbsp;</sup>COUPLING BENCH</h1>
   <p class="sheet-sub">every edge is a published contract · 17 nodes · 30 drawn contracts of 47 · 40 peers / 7 dependencies · 7 optional</p>
+  <div class="cb-lane fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
   <div class="cb-bar">
     <div class="cb-legend">
     <span class="lg"><span class="sw sw-light"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><line x1="5" y1="43.5" x2="43" y2="43.5" stroke="#9AA091" stroke-width="1.2"/><line x1="15.5" y1="18" x2="15.5" y2="43" stroke="#5C6259" stroke-width="1"/><line x1="24" y1="18" x2="24" y2="43" stroke="#5C6259" stroke-width="1"/><line x1="32.5" y1="18" x2="32.5" y2="43" stroke="#5C6259" stroke-width="1"/><line x1="7" y1="26.3" x2="41" y2="26.3" stroke="#5C6259" stroke-width="1"/><line x1="7" y1="34.7" x2="41" y2="34.7" stroke="#5C6259" stroke-width="1"/><rect x="7" y="18" width="34" height="25" fill="rgba(43,48,44,0.13)" stroke="none" stroke-width="1.4"/><rect x="7" y="18" width="34" height="25" fill="none" stroke="#2B302C" stroke-width="1.4"/><polygon points="5,18 24,7 43,18" fill="rgba(46,80,119,0.20)" stroke="#2B302C" stroke-width="1.5" stroke-linejoin="round"/><line x1="5" y1="18" x2="43" y2="18" stroke="#2B302C" stroke-width="1.5"/><rect x="19" y="29" width="10" height="14" fill="rgba(46,80,119,0.28)" stroke="#2B302C" stroke-width="1.3"/><rect x="22.4" y="34.5" width="3.2" height="3.2" fill="#2E5077" stroke="none" stroke-width="1.4"/><rect x="21" y="11.5" width="6" height="4" fill="rgba(43,48,44,0.13)" stroke="#2B302C" stroke-width="1.2"/></svg></span><span class="sw sw-dark"><svg viewBox="0 0 48 48" width="26" height="26" aria-hidden="true"><line x1="5" y1="43.5" x2="43" y2="43.5" stroke="#5F7899" stroke-width="1.2"/><line x1="15.5" y1="18" x2="15.5" y2="43" stroke="#93A9C6" stroke-width="1"/><line x1="24" y1="18" x2="24" y2="43" stroke="#93A9C6" stroke-width="1"/><line x1="32.5" y1="18" x2="32.5" y2="43" stroke="#93A9C6" stroke-width="1"/><line x1="7" y1="26.3" x2="41" y2="26.3" stroke="#93A9C6" stroke-width="1"/><line x1="7" y1="34.7" x2="41" y2="34.7" stroke="#93A9C6" stroke-width="1"/><rect x="7" y="18" width="34" height="25" fill="rgba(217,230,243,0.14)" stroke="none" stroke-width="1.4"/><rect x="7" y="18" width="34" height="25" fill="none" stroke="#D9E6F3" stroke-width="1.4"/><polygon points="5,18 24,7 43,18" fill="rgba(143,188,233,0.22)" stroke="#D9E6F3" stroke-width="1.5" stroke-linejoin="round"/><line x1="5" y1="18" x2="43" y2="18" stroke="#D9E6F3" stroke-width="1.5"/><rect x="19" y="29" width="10" height="14" fill="rgba(143,188,233,0.30)" stroke="#D9E6F3" stroke-width="1.3"/><rect x="22.4" y="34.5" width="3.2" height="3.2" fill="#8FBCE9" stroke="none" stroke-width="1.4"/><rect x="21" y="11.5" width="6" height="4" fill="rgba(217,230,243,0.14)" stroke="#D9E6F3" stroke-width="1.2"/></svg></span>@uirouter/core — the socket wall</span>
@@ -82,9 +96,10 @@
       <button type="button" id="cb-fit"><svg class="gl lane" aria-hidden="true" focusable="false"><use href="#gl-scan"/></svg>FIT</button>
     </div>
   </div>
-  <div class="cb-stage fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
+  <div class="cb-stage">
     <div class="cb-cy" id="cb-cy" role="application" tabindex="0" aria-label="Interactive coupling graph: the 15 published packages, @uirouter/core and lit, with one edge per declared dependency or peer dependency, each labelled with its published range. lit-ui-router-effect ties two siblings, lit-ui-router and ui-router-effect; lit-ui-router-mobx ties two siblings, lit-ui-router and ui-router-mobx; lit-ui-router-signals ties two siblings, lit-ui-router and ui-router-signals; lit-ui-router-ssr ties two siblings, lit-ui-router and ui-router-server; ui-router-registry ties two siblings, ui-router-effect and ui-router-mobx and ui-router-signals. With the graph focused, the arrow keys step the pin through the buildings and Escape clears it."></div>
     <aside class="cb-info" id="cb-info"></aside>
+  </div>
   </div>
   <p class="cb-basis"><span><b class="k">BASIS</b>47 contracts read from <code>packages/<wbr>*/<wbr>package.json</code> at origin/main @ 5fea3244 · commit <span class="nw">2026-12-12</span> · every <code>catalog:</code> spec resolved through the archive's own <code>pnpm-workspace.yaml</code> to the range that ships, and <code>@uirouter/<wbr>core</code> and <code>lit</code> versions taken from <code>pnpm-lock.yaml</code>, by <code>generator/<wbr>census-couplings.mjs</code> · massing and storeys from <code>census-bricks.json</code> · layout is <a class="xref" data-sheet="2A" href="/sheet/2A/">sheet 2A</a>'s arrangement in seven columns — the lit companions, the core-only column of four, the two externals, effect, ssr and ui-router-signals, the eslint bay — computed at build and drawn with cytoscape <code>preset</code> — no physics, and no bowed ties.</span></p>
   <figure><figcaption><span class="figno">FIG. 2B</span><a class="xref" data-sheet="2" href="/sheet/2/">Sheets 2 and 2A</a> as live package contracts: 17 nodes and 30 edges in 7 straight-run columns, with 40 peers and only 7 shipped dependencies. Hover an edge for its packed range and manifest section, or a building for its version and inbound or outbound declarations.</figcaption></figure>
@@ -139,7 +154,7 @@
       holding = false;
     });
     cy.on('dbltap', function (e) { if (e.target === cy) fit(); });
-    stage.parentElement.addEventListener('atlas-fill', function () { setTimeout(function () { cy.resize(); fit(); }, 80); });
+    stage.closest('.fillable').addEventListener('atlas-fill', function () { setTimeout(function () { cy.resize(); fit(); }, 80); });
     if (!window.matchMedia('(pointer: coarse)').matches) return;
     stage.addEventListener('touchstart', function (e) {
       if (!overflow && e.touches.length === 1) e.stopImmediatePropagation();

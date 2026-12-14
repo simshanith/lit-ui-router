@@ -522,6 +522,7 @@ export function loopWalkLane() {
   const [cmd, paths, tail] = PLATE.used.split(/ — | read line by line; /);
   const used = tail ? `<code>${esc(cmd)}</code> — <code>${esc(paths)}</code> read line by line; ${esc(tail)}` : `<code>${esc(PLATE.used)}</code>`;
   return `<style>${CSS}</style>
+<div class="lw-lane fillable"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
 <div class="lw-bar">
   <div class="lw-legend">
     ${legend}
@@ -533,9 +534,10 @@ export function loopWalkLane() {
     <button type="button" id="lw-reset">${glyph('rotate-ccw')}RESET</button>
   </div>
 </div>
-<div class="lw-stage fillable" id="lw-stage" tabindex="0" aria-label="the render loop, walkable — arrow keys step the walk while this lane has focus"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
+<div class="lw-stage" id="lw-stage" tabindex="0" aria-label="the render loop, walkable — arrow keys step the walk while this lane has focus">
   <div class="lw-cy" id="lw-cy" role="img" aria-label="An interactive circuit of the lit-ui-router render loop: ${T.stations} stations — ${esc(STATIONS.map((s) => s.label).join(', '))} — joined by ${T.legs} legs, with one navigation (${esc(PLATE.walkOf)}) walked in ${T.steps} steps."></div>
   <aside class="lw-info" id="lw-info" tabindex="0" aria-label="The step in words"></aside>
+</div>
 </div>
 ${basisStrip('lw', `${used} by <code>generator/census-loop.mjs</code> · commit <span class="nw">${PLATE.commitDate.slice(0, 10)}</span> · ${T.stations} stations, ${T.legs} legs, ${T.steps} steps and ${T.evidence} evidence lines read verbatim from <code>www/atlas.lit-ui-router.dev/data/census-loop.json</code>; the ring is sheet 1's own order, computed at build time and drawn with cytoscape <code>preset</code> — no physics, so the picture is the same on every load.`)}
 <script type="application/json" id="lw-plate">${json({ ref: PLATE.ref, sha: PLATE.sha, walkOf: PLATE.walkOf, walk: WALK })}</script>
