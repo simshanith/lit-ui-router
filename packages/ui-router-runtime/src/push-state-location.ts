@@ -70,7 +70,6 @@ export class PushStateLocationService implements LocationServices {
 
   readonly #onPopState = (event: UrlChangeEvent): void => {
     // Live, as core: a listener removed mid-notify isn't called, and one added is.
-    // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
     this.#listeners.forEach((listener) => listener(event));
   };
 
@@ -98,7 +97,6 @@ export class PushStateLocationService implements LocationServices {
       else this.#window.history.pushState(state, '', fullUrl);
 
       // Live, as core: a listener removed mid-notify isn't called, and one added is.
-      // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
       this.#listeners.forEach((listener) => listener({ url: newUrl }));
     }
 

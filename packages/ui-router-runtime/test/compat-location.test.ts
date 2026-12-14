@@ -96,7 +96,10 @@ describe('./compat pushStateLocationPlugin', () => {
     router.stateRegistry.register({ name: 'user', url: '/user/:id?q' });
 
     assert.ok(router.getPlugin('runtime.urlRules'));
-    assert.equal(router.stateService.href('user', { id: '5', q: 'x' }), '/user/5?q=x');
+    assert.equal(
+      router.stateService.href('user', { id: '5', q: 'x' }),
+      '/user/5?q=x',
+    );
     router.dispose();
   });
 });

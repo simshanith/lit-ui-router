@@ -369,42 +369,36 @@ const removeFrom = (list: Listener[], item: Listener): Listener[] => {
   return list;
 };
 
-// Installs url rules with the location, as core's router builds them in; on dispose, core's deregAll calls each url change listener once, with no event, then drops it.
-const asCoreLocation = <O>(
-  install: (router: UIRouter, options?: O) => LocationPlugin,
-) =>
-  // A `function`, not an arrow: `plugin()` calls it with `new`.
-  function (router: UIRouter, options?: O): LocationPlugin {
-    router.plugin(urlRulesPlugin);
-    const plugin = install(router, options);
-    const { service } = plugin;
-    const { onChange, dispose } = service;
-    const listeners: Listener[] = [];
+// Core's deregAll on dispose: each url change listener is called once, with no event, then dropped.
+const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
+  const { service } = plugin;
+  const { onChange, dispose } = service;
+  const listeners: Listener[] = [];
 
-    service.onChange = (callback) => {
-      const off = onChange.call(service, callback);
-      // SAFETY: core calls a listener with no event on dispose, and types it to allow that.
-      const listener = callback as Listener;
-      listeners.push(listener);
+  service.onChange = (callback) => {
+    const off = onChange.call(service, callback);
+    // SAFETY: core calls a listener with no event on dispose, and types it to allow that.
+    const listener = callback as Listener;
+    listeners.push(listener);
 
-      return () => {
-        removeFrom(listeners, listener);
-        off();
-      };
+    return () => {
+      removeFrom(listeners, listener);
+      off();
     };
-
-    service.dispose = (owner) => {
-      for (const listener of [...listeners]) {
-        // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped callers can register a non-function, which core skips
-        if (typeof listener === 'function') listener();
-        removeFrom(listeners, listener);
-      }
-
-      dispose.call(service, owner);
-    };
-
-    return plugin;
   };
+
+  service.dispose = (owner) => {
+    for (const listener of [...listeners]) {
+      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- untyped callers can register a non-function, which core skips
+      if (typeof listener === 'function') listener();
+      removeFrom(listeners, listener);
+    }
+
+    dispose.call(service, owner);
+  };
+
+  return plugin;
+};
 
 /**
  * Core's `memoryLocationPlugin`: the memory location, with `urlRulesPlugin`
@@ -418,20 +412,30 @@ const asCoreLocation = <O>(
  * router.stateService.href('home');
  * ```
  */
-export const memoryLocationPlugin: (
+// A `function` declaration, not an arrow: `plugin()` calls it with `new`, and a bundle that never calls it drops url rules.
+export function memoryLocationPlugin(
   router: UIRouter,
   options?: MemoryLocationOptions,
-) => LocationPlugin = asCoreLocation(runtimeMemoryLocationPlugin);
+): LocationPlugin {
+  router.plugin(urlRulesPlugin);
+
+  return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
+}
 
 /**
  * Core's `pushStateLocationPlugin`, with `urlRulesPlugin` installed too, as
  * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
  * with no event, as core's does.
  */
-export const pushStateLocationPlugin: (
+// A `function` declaration, not an arrow: `plugin()` calls it with `new`.
+export function pushStateLocationPlugin(
   router: UIRouter,
   options?: PushStateLocationOptions,
-) => LocationPlugin = asCoreLocation(runtimePushStateLocationPlugin);
+): LocationPlugin {
+  router.plugin(urlRulesPlugin);
+
+  return withCoreDispose(runtimePushStateLocationPlugin(router, options));
+}
 
 export { urlRulesPlugin } from './url-rules.ts';
 

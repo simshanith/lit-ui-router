@@ -380,15 +380,18 @@ describe('pushStateLocationPlugin', () => {
     assert.equal(fake.popStateListeners.size, 0);
   });
 
-  it('removes the popstate listener if state backfill throws during install', () => {
+  it('installs without compiling state urls, which url rules then compile', () => {
     const fake = createFakeBrowser('https://example.test/');
     const router = new UIRouter();
     router.stateRegistry.register({ name: 'bad', url: '/bad/:dup/:dup' });
+    router.plugin(pushStateLocationPlugin, { window: fake.window });
 
-    assert.throws(
-      () => router.plugin(pushStateLocationPlugin, { window: fake.window }),
-      { message: /Duplicate parameter name 'dup'/ },
-    );
+    assert.equal(router.stateService.href('bad', {}), null);
+    assert.throws(() => router.plugin(urlRulesPlugin), {
+      message: /Duplicate parameter name 'dup'/,
+    });
+
+    router.dispose();
     assert.equal(fake.popStateListeners.size, 0);
   });
 
@@ -539,13 +542,13 @@ describe('LocationServices.rollback', () => {
     const { router, fake, rollbacks, browse } = setup(() => true);
 
     await router.stateService.go('a');
-    router.urlService!._update(true);
+    router.urlService!._update!(true);
 
     router.transitionService.onBefore({ to: 'b' }, () => false);
     await assert.rejects(router.stateService.go('b'));
 
     browse('/b');
-    router.urlService!._update();
+    router.urlService!._update!();
 
     assert.equal(rollbacks.length, 0);
     assert.deepEqual(
@@ -754,6 +757,7 @@ describe('differential: pushStateLocationPlugin vs @uirouter/core', () => {
       const runtimeGlobalResult = withBrowserGlobals(runtimeFake, () => {
         const runtime = new UIRouter();
         runtime.plugin(pushStateLocationPlugin);
+        runtime.plugin(urlRulesPlugin);
         runtime.stateRegistry.register({ name: 'a', url: '/a/:id?q' });
 
         const initial = snapshot(runtime);

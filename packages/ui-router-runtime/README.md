@@ -9,15 +9,15 @@ It is a 0.x package, so a minor release can break. A differential suite checks e
 
 ## Entries
 
-| Entry                                     | Exports                                                                                                                                                                              |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                             |
-| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                               |
-| `ui-router-runtime/location/push-state` | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig` |
-| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                     |
-| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                         |
-| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher `ui-router-server/url-matcher` exports                                                                                               |
-| `ui-router-runtime/views`                 | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                           |
+| Entry                                     | Exports                                                                                                                                                                                       |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                                      |
+| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                                        |
+| `ui-router-runtime/location/push-state`   | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                             |
+| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                              |
+| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                  |
+| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher `ui-router-server/url-matcher` exports                                                                                                        |
+| `ui-router-runtime/views`                 | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                                    |
 | `ui-router-runtime/compat` (experimental) | the root, memory and push-state location, url rules, on-invalid and views entries under core's names, with `onInvalid()` installed on every router and url rules installed with each location |
 
 ## Usage

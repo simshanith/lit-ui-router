@@ -64,12 +64,12 @@ const PUSH_STATE_LOCATION = [
 
 const VIEWS = ['views.js', 'view-service.js'];
 
-// Compat imports every plugin's module, but not the location entries; minifying drops what its exports don't reach.
+// Compat imports every plugin's module and the push-state entry, but not the location-memory entry; minifying drops what its exports don't reach.
 const COMPAT = [
   ...new Set([
     ...HEADLESS,
     ...MEMORY_LOCATION.filter((name) => name !== 'location-memory.js'),
-    ...PUSH_STATE_LOCATION.filter((name) => name !== 'location-push-state.js'),
+    ...PUSH_STATE_LOCATION,
     ...URL_RULES,
     'on-invalid.js',
     'invalid-target.js',
@@ -163,7 +163,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'location-push-state'],
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION],
-    ceiling: { min: 34, gzip: 12.75 },
+    ceiling: { min: 26.25, gzip: 9.75 },
   },
   {
     label: 'headless + push-state location + url rules',
@@ -189,7 +189,16 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 41.25, gzip: 15.25 },
+    ceiling: { min: 41.5, gzip: 15.5 },
+  },
+  {
+    label: 'compat + push-state location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['pushStateLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 43, gzip: 16 },
   },
   {
     label: 'url-matcher',
