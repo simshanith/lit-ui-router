@@ -6,10 +6,6 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
 
-### Features
-
-* **ui-router-runtime:** throw short error codes in production builds ([#2724](https://github.com/simshanith/lit-ui-router/issues/2724)) ([d284b22](https://github.com/simshanith/lit-ui-router/commit/d284b228f349fb4c59ff0173b8991dd50f0cfef1))
-
 ### Code Refactoring
 
 * return nothing from void functions on early exits ([#2780](https://github.com/simshanith/lit-ui-router/issues/2780)) ([cd42182](https://github.com/simshanith/lit-ui-router/commit/cd42182a98f86c9b537eba64c673c8d250ae4ab6))
@@ -17,6 +13,13 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 ### Performance Improvements
 
 * **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-runtime:** throw short error codes in production builds ([#2724](https://github.com/simshanith/lit-ui-router/pull/2724))
+
+</details>
 
 [Release page](https://lit-ui-router.dev/releases/ui-router-server/0.15.2/) · [Diff from 0.15.1](https://lit-ui-router.dev/releases/ui-router-server/diff/0.15.1...0.15.2/)
 
