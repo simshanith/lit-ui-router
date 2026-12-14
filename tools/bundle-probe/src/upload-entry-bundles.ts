@@ -8,58 +8,77 @@
 // package name (series continuity). CODECOV_TOKEN unset stays the uploader's
 // clean skip.
 // Usage (from the package dir): upload-entry-bundles [prefix]
-import { execFileSync } from 'node:child_process';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+
+import { uploadBundleStats } from '@tools/build_and_test/src/upload-bundle-stats.ts';
 
 import { bundleEntry, PRODUCTION_DEFINE } from './bundle.ts';
 import { readPackageProbe } from './entries.ts';
 
-const packageDir = process.cwd();
+const CONCURRENCY = 4;
 
-const { name, declared, entries } = readPackageProbe(packageDir);
+const main = async (): Promise<void> => {
+  const packageDir = process.cwd();
 
-const prefix = process.argv[2] ?? name;
+  const { name, declared, entries } = readPackageProbe(packageDir);
 
-const uploader = fileURLToPath(
-  import.meta.resolve('@tools/build_and_test/src/upload-bundle-stats.ts'),
-);
+  const prefix = process.argv[2] ?? name;
 
-const statsRoot = path.join(packageDir, '.cache', 'bundle-stats');
+  const statsRoot = path.join(packageDir, '.cache', 'bundle-stats');
 
-await rm(statsRoot, { recursive: true, force: true });
+  await rm(statsRoot, { recursive: true, force: true });
 
-console.log(
-  `[bundle-probe] ${name}: uploading exported entries [${entries
-    .map((entry) => entry.label)
-    .join(', ')}] as ${prefix}-<label>-esm.`,
-);
-
-for (const { label, file } of entries) {
-  // annotations:false keeps registration side-effect modules in the measured
-  // bytes, the same graph check-bundle-inputs probes.
-  const { chunks } = await bundleEntry(file, 'rolldown', {
-    minify: true,
-    external: declared,
-    annotations: false,
-    // Production define: the series tracks the bytes consumers ship. A package
-    // with a `development` export condition emits a second, larger build; it is
-    // deliberately not a separate series — nobody ships it, so a size budget on
-    // it would be noise.
-    define: PRODUCTION_DEFINE,
-  });
-
-  const dir = path.join(statsRoot, label);
-  await mkdir(dir, { recursive: true });
-
-  for (const chunk of chunks) {
-    await writeFile(path.join(dir, chunk.name), chunk.code);
-  }
-
-  execFileSync(
-    process.execPath,
-    [uploader, `${prefix}-${label}-esm`, dir, '--no-manifest'],
-    { stdio: 'inherit' },
+  console.log(
+    `[bundle-probe] ${name}: uploading exported entries [${entries
+      .map((entry) => entry.label)
+      .join(', ')}] as ${prefix}-<label>-esm.`,
   );
-}
+
+  const queue = [...entries];
+  let ok = true;
+
+  const worker = async (): Promise<void> => {
+    for (let entry = queue.shift(); entry; entry = queue.shift()) {
+      const { label, file } = entry;
+
+      // annotations:false keeps registration side-effect modules in the measured
+      // bytes, the same graph check-bundle-inputs probes.
+      const { chunks } = await bundleEntry(file, 'rolldown', {
+        minify: true,
+        external: declared,
+        annotations: false,
+        // Production define: the series tracks the bytes consumers ship. A package
+        // with a `development` export condition emits a second, larger build; it is
+        // deliberately not a separate series — nobody ships it, so a size budget on
+        // it would be noise.
+        define: PRODUCTION_DEFINE,
+      });
+
+      const dir = path.join(statsRoot, label);
+      await mkdir(dir, { recursive: true });
+
+      for (const chunk of chunks) {
+        await writeFile(path.join(dir, chunk.name), chunk.code);
+      }
+
+      const uploaded = await uploadBundleStats({
+        bundleName: `${prefix}-${label}-esm`,
+        buildDir: dir,
+        noManifest: true,
+      });
+
+      if (!uploaded) ok = false;
+    }
+  };
+
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, entries.length) }, () =>
+      worker(),
+    ),
+  );
+
+  if (!ok) process.exitCode = 1;
+};
+
+if (import.meta.main) await main();
