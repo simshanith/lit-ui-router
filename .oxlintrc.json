@@ -879,6 +879,7 @@
     {
       // Core-neutral mirrors (#2667): keep both the framework-agnostic lit ban and the core-free declaration ban on non-spec sources.
       "files": [
+        "packages/ui-router-effect/src/*.ts",
         "packages/ui-router-mobx/src/*.ts",
         "packages/ui-router-signals/src/*.ts"
       ],
