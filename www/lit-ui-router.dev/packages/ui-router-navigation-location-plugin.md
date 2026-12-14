@@ -410,11 +410,14 @@ router.plugin(locationRollbackPlugin);
   left you on, so a replace to C during the rollback ends `[A, C]`.
 - Firefox never lands or settles a rollback traversal overtaken by a push before
   its `navigate` event fires
-  ([#2741](https://github.com/simshanith/lit-ui-router/issues/2741)). Half a
-  second after the overtake, the plugin treats it as dropped: if no newer
-  navigation took over, core's replace puts the last good URL back, and
-  rollbacks to that entry use core's replace until a history traversal lands
-  there. Firefox hands the dropped traversal's `info` to the next traversal to
+  ([#2741](https://github.com/simshanith/lit-ui-router/issues/2741)). In every
+  engine, half a second after such an overtake, the plugin treats the traversal
+  as dropped: if no newer navigation took over, core's replace puts the last
+  good URL back, and rollbacks to that entry use core's replace until a history
+  traversal lands there. Chromium and WebKit fire the traversal's own `navigate`
+  event before that timer, even across a long main-thread stall; if the timer
+  ran first, the late landing would count as a plain traversal and leave you on
+  the rolled-back entry. Firefox hands the dropped traversal's `info` to the next traversal to
   that entry, so in Firefox a back or forward there within that half second is
   taken for the late landing and bounced to the entry the newer navigation left
   you on. Separately, Firefox fires a traversal's `navigate` event a task before

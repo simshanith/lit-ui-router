@@ -82,7 +82,7 @@ interface Attempt {
   key: string;
   // A newer navigation synced before the traversal landed.
   overtaken: boolean;
-  // Armed when a push arrives before the traversal's navigate event; firing means Firefox dropped it.
+  // Armed when a push arrives before the traversal's navigate event; firing treats it as dropped.
   watchdog?: ReturnType<typeof setTimeout>;
   // True until this attempt's own navigate event fires; Firefox drops an overtaken traversal when pushed before then.
   fresh: boolean;
@@ -257,6 +257,7 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
     };
 
     attempt.overtaken = false;
+    attempt.fresh = true;
     inFlight.set(key, attempt);
     // Set before traversing: a navigation started from inside traverseTo() must overtake it.
     pending = attempt;
@@ -377,13 +378,17 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
  * good URL back.
  *
  * Firefox never lands or settles a rollback traversal overtaken by a push
- * before its `navigate` event fires. Half a second after the overtake,
- * the plugin treats it as dropped: if no newer navigation took over, core's
- * replace puts the last good URL back, and rollbacks to that entry use core's
- * replace until a history traversal lands there. Firefox hands the dropped
- * traversal's `info` to the next traversal to that entry, so a back or forward
- * there within that half second is taken for the late landing and bounced to
- * the entry the newer navigation left you on.
+ * before its `navigate` event fires. In every engine, half a second after such
+ * an overtake, the plugin treats the traversal as dropped: if no newer
+ * navigation took over, core's replace puts the last good URL back, and
+ * rollbacks to that entry use core's replace until a history traversal lands
+ * there. Chromium and WebKit fire the traversal's own `navigate` event before
+ * that timer, even across a long main-thread stall; if the timer ran first, the
+ * late landing would count as a plain traversal and leave you on the
+ * rolled-back entry. Firefox hands the dropped traversal's `info` to the next
+ * traversal to that entry, so a back or forward there within that half second
+ * is taken for the late landing and bounced to the entry the newer navigation
+ * left you on.
  *
  * The traversal's navigate `info` is the plugin's own, not a
  * `UIRouterNavigateInfo`, so under `navigationLocationPlugin`'s
