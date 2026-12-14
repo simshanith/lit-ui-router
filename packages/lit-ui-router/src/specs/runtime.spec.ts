@@ -291,13 +291,13 @@ describe('lit-ui-router/runtime', () => {
       track(router, container);
 
       router.start();
-      expect(router.stateService.href('home')).toBe('#/home');
+      expect(router.stateService.href('home')).toBeNull();
 
       const promise = router.stateService.go('home');
       await viewRendered(router, promise.transition);
 
       expect(router.globals.current.name).toBe('home');
-      expect(router.urlService!.url()).toBe('/home');
+      expect(router.urlService!.url()).toBe('');
       expect(view.querySelector('.mem-only')?.textContent).toBe('Memory Only');
     });
   });

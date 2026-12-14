@@ -113,6 +113,7 @@ beside it; `@uirouter/core` stays a peer of the package for the root entry.
 ```ts check
 import { html } from 'lit';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import { UIRouterLit, type LitStateDeclaration } from 'lit-ui-router/runtime';
 
 const home: LitStateDeclaration = {
@@ -123,12 +124,14 @@ const home: LitStateDeclaration = {
 
 const router = new UIRouterLit();
 router.plugin(memoryLocationPlugin);
+router.plugin(urlRulesPlugin);
 router.stateRegistry.register(home);
 router.start();
 ```
 
 - `UIRouterLit` from this entry installs `ui-router-runtime`'s `viewsPlugin`.
-  Add a location plugin, or call `start()` with none to run headless.
+  Add a location plugin, plus `urlRulesPlugin` for state urls, or call
+  `start()` with neither to run headless.
 - A state declares no `resolve` or `lazyLoad`, and a view's `resolves` holds
   only `$transition$`.
 - The entry declares no `HTMLElementTagNameMap` entries: they would clash with
