@@ -6,7 +6,6 @@ import {
   TracerProvider,
   type ReadableSpan,
 } from '@opentelemetry/sdk-trace';
-import type { UIRouter as CoreUIRouter } from '@uirouter/core';
 import { UIRouter } from 'ui-router-runtime';
 import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 
@@ -30,13 +29,8 @@ const setup = () => {
   routers.push(router);
   router.stateService.defaultErrorHandler(() => {});
 
-  // SAFETY: the runtime mirrors core's object model; OtelPlugin reads only that surface.
-  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's router and core's share no declared type
-  const core = router as unknown as CoreUIRouter;
-
   return {
     router,
-    core,
     tracer,
     flush: () => provider.forceFlush(),
     spans: (): ReadableSpan[] => exporter.getFinishedSpans(),
@@ -45,7 +39,7 @@ const setup = () => {
 
 describe('OtelPlugin on headless ui-router-runtime', () => {
   it('traces transitions, rejections and invalid targets without viewService or urlService', async () => {
-    const { router, core, tracer, flush: flushSpans, spans } = setup();
+    const { router, tracer, flush: flushSpans, spans } = setup();
 
     for (const name of ['a', 'b', 'held', 'abort', 'redirect', 'boom'])
       router.stateRegistry.register({ name });
@@ -64,7 +58,7 @@ describe('OtelPlugin on headless ui-router-runtime', () => {
       throw new RangeError('hook boom');
     });
 
-    const plugin = core.plugin(OtelPlugin, {
+    const plugin = router.plugin(OtelPlugin, {
       tracer,
       includeIgnored: true,
       timeResolves: true,
@@ -116,11 +110,11 @@ describe('OtelPlugin on headless ui-router-runtime', () => {
   });
 
   it('traces an invalid target when onInvalidPlugin is installed first', async () => {
-    const { router, core, tracer, flush: flushSpans, spans } = setup();
+    const { router, tracer, flush: flushSpans, spans } = setup();
     router.plugin(onInvalidPlugin);
     router.stateRegistry.register({ name: 'a' });
 
-    const plugin = core.plugin(OtelPlugin, { tracer });
+    const plugin = router.plugin(OtelPlugin, { tracer });
 
     await router.stateService.go('a');
     await router.stateService.go('missing').catch(() => {});
