@@ -55,9 +55,9 @@ Install `urlRulesPlugin` with a location, in either order before the router's fi
 
 ## Browser locations
 
-`pushStateLocationPlugin` is core's HTML5 History location. It takes `baseHref`, `window` and `document` overrides, and `service`: a service class it builds with the router and window, such as a subclass of `PushStateLocationService`, or a service you built yourself.
+`pushStateLocationPlugin` is core's HTML5 History location. Like `memoryLocationPlugin`, it installs only the location; install `urlRulesPlugin` with it. It takes `baseHref`, `window` and `document` overrides, and `service`: a service class it builds with the router and window, such as a subclass of `PushStateLocationService`, or a service you built yourself.
 
-A location service can roll back a rejected url itself through the optional `LocationServices.rollback(url, transition)` hook, in place of core's replace. The browser location plugins install the call, and it reaches instances of the runtime's browser location classes and their subclasses, however they are installed; any other service, even one handed to a plugin, keeps core's replace. The push-state service implements none, so a rejected Back still turns history `[A, B]` into `[B, B]`, as in core.
+A location service can roll back a rejected url itself through the optional `LocationServices.rollback(url, transition)` hook, in place of core's replace. The browser location plugins install the call, and it reaches instances of the runtime's browser location classes and their subclasses, however they are installed; any other service, even one handed to a plugin, keeps core's replace. `urlRulesPlugin` makes the call where it would replace, so without url rules a rejected transition leaves the url as it is, as with any location. The push-state service implements none, so a rejected Back still turns history `[A, B]` into `[B, B]`, as in core.
 
 ## Location services and core
 
