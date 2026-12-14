@@ -56,13 +56,11 @@ const equalKeys = (left: object, right: object): boolean => {
   const two = right as Record<string, unknown>;
   const keys = new Set<string>();
 
-  // oxlint-disable-next-line guard-for-in -- core compares inherited enumerable keys too
   for (const key in one) {
     if (!deepEquals(one[key], two[key])) return false;
     keys.add(key);
   }
 
-  // oxlint-disable-next-line guard-for-in -- as above
   for (const key in two) if (!keys.has(key)) return false;
 
   return true;

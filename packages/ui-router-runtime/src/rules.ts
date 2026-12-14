@@ -129,9 +129,7 @@ const baseRule = (
 
 const isFunction = <T>(
   value: T,
-): value is T & ((...args: never[]) => unknown) =>
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a rule's `what` or handler may be a function
-  typeof value === 'function';
+): value is T & ((...args: never[]) => unknown) => typeof value === 'function';
 
 const isStateDeclaration = (value: UrlRuleWhat): value is StateDeclaration =>
   // SAFETY: core's test: a declaration is any object whose `$$state` is a function.

@@ -83,7 +83,6 @@ export function isUIRouterNavigateEvent(
     (typeof info === 'object' || typeof info === 'function') &&
     info !== null &&
     'uiRouter' in info &&
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- WeakSet.has needs an object
     typeof info.uiRouter === 'object' &&
     info.uiRouter !== null &&
     served.has(info.uiRouter)
@@ -227,7 +226,6 @@ export class NavigationLocationService implements LocationServices {
   /** Calls every url change listener with the event, a {@link UrlChangeEvent}. */
   // oxlint-disable-next-line typescript/no-explicit-any -- core's BaseLocationServices types the event any
   _listener = (event: any): void => {
-    // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
     // SAFETY: the service calls _listener only with a UrlChangeEvent; core types it any.
     this._listeners.forEach((listener) => listener(event as UrlChangeEvent));
   };
@@ -517,7 +515,6 @@ export class NavigationLocationService implements LocationServices {
       this._set(null, null, url, replace);
 
       if (this.fireAfterUpdate) {
-        // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
         this._listeners.forEach((listener) => listener({ url }));
       }
     }

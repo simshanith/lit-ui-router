@@ -68,7 +68,6 @@ const delegate = (
   for (const key of keys)
     dest[key] = (...args: unknown[]) => {
       // SAFETY: `get()` returns the target object whose methods `keys` lists.
-      // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic method dispatch on forwarded target
       const receiver = get() as Record<string, (...a: unknown[]) => unknown>;
 
       return receiver[key](...args);

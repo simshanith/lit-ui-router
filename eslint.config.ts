@@ -39,6 +39,7 @@ export default defineConfig(
     // would otherwise drop out of //#lint:package-json unannounced
     'examples/lint-eslint/**',
   ]),
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {
     extends: [packageJson.configs.recommended],
     files: ['**/package.json'],

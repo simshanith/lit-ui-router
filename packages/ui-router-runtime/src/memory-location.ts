@@ -59,7 +59,6 @@ export class MemoryLocationService implements LocationServices {
       this.#url = newUrl;
 
       // Live, as core: a listener removed mid-notify isn't called, and one added is.
-      // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
       this.#listeners.forEach((listener) => listener({ url: newUrl }));
     }
 

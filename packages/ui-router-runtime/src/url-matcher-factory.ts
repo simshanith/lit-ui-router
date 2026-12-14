@@ -7,7 +7,7 @@
  * @internal
  * @module
  */
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are core's untyped (`any`) values */
+/* oxlint-disable anti-slop/no-unknown-parameters -- param values are core's untyped (`any`) values */
 
 import {
   configParam,

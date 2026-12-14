@@ -141,7 +141,6 @@ const paramsMatch = (
 // oxlint-disable-next-line anti-slop/no-object-parameters -- generic method binder for StateService
 const bindMethods = (target: object, keys: readonly string[]) => {
   // SAFETY: every key in `keys` is a prototype method on `target`.
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic self-binding of declared methods
   const record = target as Record<string, (...args: unknown[]) => unknown>;
 
   for (const key of keys) record[key] = record[key].bind(target);
@@ -547,7 +546,6 @@ export class UIRouter {
   readonly #disposables: Disposable[] = [...this.#services];
   // Null-prototype, as a plugin name like `constructor` is a key.
   // SAFETY: an empty object; only plugin() adds to it.
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- plugins by name, as core's _plugins
   readonly #plugins: Record<string, UIRouterPlugin> = Object.create(
     null,
   ) as Record<string, UIRouterPlugin>;
