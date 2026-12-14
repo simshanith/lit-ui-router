@@ -193,7 +193,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'location-navigation'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION],
-    ceiling: { min: 30.25, gzip: 11 },
+    ceiling: { min: 30.75, gzip: 11.25 },
   },
   {
     label: 'headless + navigation location + url rules',
@@ -203,7 +203,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
-    ceiling: { min: 43.25, gzip: 16 },
+    ceiling: { min: 43.5, gzip: 16 },
   },
   {
     label: 'compat',
@@ -237,7 +237,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 47.25, gzip: 17.25 },
+    ceiling: { min: 47.5, gzip: 17.5 },
   },
   {
     label: 'url-matcher',

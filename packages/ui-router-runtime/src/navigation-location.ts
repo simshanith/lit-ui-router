@@ -720,6 +720,7 @@ export class NavigationLocationService<
   // Records the entry a rollback returns to: `key`'s, or the current one.
   #commit(key?: string): void {
     const navigation = this.#navigation;
+
     const entry =
       key === undefined
         ? navigation.currentEntry
@@ -784,6 +785,7 @@ export class NavigationLocationService<
   // Starts a traversal to `key`, or joins the one queued there; `false` when the entry is gone or its traversal was dropped.
   #rollBack(key: string): boolean {
     const navigation = this.#navigation;
+
     const attempt: Attempt = this.#inFlight.get(key) ?? {
       key,
       overtaken: false,

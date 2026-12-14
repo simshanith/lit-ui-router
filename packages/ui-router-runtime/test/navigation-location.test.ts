@@ -1745,7 +1745,7 @@ describe('native LocationServices.rollback (#2505)', () => {
     router.dispose();
   });
 
-  it('expires an overtaken traversal the browser drops (Firefox): puts the url back once, unsynced, and replaces until a traversal lands there', async (t) => {
+  it('expires an overtaken traversal the browser drops (Firefox): puts the url back once, unsynced, and skips its entry until a traversal lands there', async (t) => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const deferred = deferredTraversals();
 
@@ -1780,14 +1780,15 @@ describe('native LocationServices.rollback (#2505)', () => {
     assert.equal(syncEvents.length, 0);
     assert.equal(router.globals.current.name, 'a');
 
-    // Its entry's traversal is dropped, so a rollback there replaces.
+    // The put-back entry shows the last good url, so a rollback returns there rather than to the dropped entry.
+    const putBack = fake.navigation.currentEntry!.key;
+    assert.notEqual(putBack, keyA);
     fake.externalPush('https://example.test/b');
     await flush();
-    assert.equal(deferred.calls.length, 2);
-    assert.equal(fake.navigateCalls.at(-1)?.url, '/a');
-    assert.equal(router.urlService!.url(), '/a');
+    assert.equal(deferred.calls.length, 3);
+    assert.equal(deferred.calls[2].key, putBack);
 
-    // The next traversal there gets the dropped one's info, and syncs as any other.
+    // The next traversal to the dropped entry gets the dropped one's info, and syncs as any other.
     fake.externalPush('https://example.test/a?n=1');
     await flush();
     syncEvents.length = 0;
@@ -1799,8 +1800,8 @@ describe('native LocationServices.rollback (#2505)', () => {
     // Settled, it is no longer dropped: a rollback there traverses again.
     fake.externalPush('https://example.test/b');
     await flush();
-    assert.equal(deferred.calls.length, 3);
-    assert.equal(deferred.calls[2].key, keyA);
+    assert.equal(deferred.calls.length, 4);
+    assert.equal(deferred.calls[3].key, keyA);
 
     router.dispose();
   });
