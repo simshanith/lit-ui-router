@@ -244,6 +244,7 @@
     "unicorn/prefer-node-protocol": "error",
     "unicorn/prefer-optional-catch-binding": "error",
     "unicorn/prefer-set-size": "error",
+    "unicorn/text-encoding-identifier-case": "error",
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",

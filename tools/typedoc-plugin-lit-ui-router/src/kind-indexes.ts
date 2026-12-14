@@ -113,7 +113,7 @@ function retitleRootModule(outDir: string, app: Application): void {
   if (!fs.existsSync(modulePage) || !fs.existsSync(rootPage)) return;
 
   const entry = `- [index](index/index.md)\n`;
-  const root = fs.readFileSync(rootPage, 'utf-8');
+  const root = fs.readFileSync(rootPage, 'utf8');
 
   if (root.includes(entry)) {
     fs.writeFileSync(
@@ -127,7 +127,7 @@ function retitleRootModule(outDir: string, app: Application): void {
     );
   }
 
-  const page = fs.readFileSync(modulePage, 'utf-8');
+  const page = fs.readFileSync(modulePage, 'utf8');
   fs.writeFileSync(
     modulePage,
     page
@@ -143,7 +143,7 @@ function retitleRootModule(outDir: string, app: Application): void {
     for (const file of fs.readdirSync(kindDir)) {
       if (!file.endsWith('.md')) continue;
       const memberPage = path.join(kindDir, file);
-      const content = fs.readFileSync(memberPage, 'utf-8');
+      const content = fs.readFileSync(memberPage, 'utf8');
       fs.writeFileSync(
         memberPage,
         content.replace(
@@ -178,7 +178,7 @@ function linkSidebarGroups(
 
   // SAFETY: typedoc-plugin-markdown writes the sidebar as a SidebarItem array
   const sidebar = JSON.parse(
-    fs.readFileSync(sidebarPath, 'utf-8'),
+    fs.readFileSync(sidebarPath, 'utf8'),
   ) as SidebarItem[];
 
   for (const item of sidebar) {
