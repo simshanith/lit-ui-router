@@ -19,6 +19,8 @@ export type {
 
 export { Param, stateParameter, stateParameters } from './params.ts';
 
+export type { ParamsFn, Path, PathNode, TreeChanges } from './path.ts';
+
 export { isRejectionPromise, Rejection, RejectType } from './rejection.ts';
 
 export { StateService, UIRouter } from './router.ts';

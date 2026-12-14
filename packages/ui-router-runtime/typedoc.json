@@ -6,6 +6,7 @@
     "src/url-rules.ts",
     "src/on-invalid.ts",
     "src/url-matcher.ts",
+    "src/views.ts",
     "src/compat.ts"
   ],
   "tsconfig": "tsconfig.src.json",

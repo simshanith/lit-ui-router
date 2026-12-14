@@ -3,20 +3,21 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=ui-router-runtime)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=ui-router-runtime)
 
-A modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation and url rules arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin` installs only the in-memory location and lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`) requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order, before the router's first transition. Installing it again returns the installed plugin until that one is disposed.
+A modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation, url rules and views arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin` installs only the in-memory location and lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`) requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order, before the router's first transition. Installing it again returns the installed plugin until that one is disposed. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks.
 
-It is a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks what's still missing: views, resolves, browser locations and `listen()`. These throw today: array params, `replace` configs, function (injected) param defaults and future states (`name.**`) when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs).
+It is a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks what's still missing: resolves, browser locations and `listen()`. These throw today: array params, `replace` configs, function (injected) param defaults and future states (`name.**`) when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs).
 
 ## Entries
 
-| Entry                                     | Exports                                                                                                                                                                                                                             |
-| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                                                                            |
-| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                                                                              |
-| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                                                                    |
-| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                                        |
-| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher `ui-router-server/url-matcher` exports                                                                                                                                              |
-| `ui-router-runtime/compat` (experimental) | the root, memory location, url rules and on-invalid entries under core's names, with `onInvalid()` installed on every router and url rules installed with the memory location; a headless router only, until the views plugin lands |
+| Entry                                     | Exports                                                                                                                                                                              |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                             |
+| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                               |
+| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                     |
+| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                         |
+| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher `ui-router-server/url-matcher` exports                                                                                               |
+| `ui-router-runtime/views`                 | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                           |
+| `ui-router-runtime/compat` (experimental) | the root, memory location, url rules, on-invalid and views entries under core's names, with `onInvalid()` installed on every router and url rules installed with the memory location |
 
 ## Usage
 
@@ -50,6 +51,27 @@ router.stateService.onInvalid(() => router.stateService.target('home'));
 ```
 
 `ui-router-runtime/compat` installs it on every router.
+
+## Views
+
+`viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and `Transition#views()`, and the hooks that create, load and activate views. A headless router has none of them, so its bundle holds no view code:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { viewsPlugin } from 'ui-router-runtime/views';
+
+const router = new UIRouter();
+const { viewService } = router.plugin(viewsPlugin);
+
+router.stateRegistry.decorator('views', (state) => state.views);
+viewService._pluginapi._onSync((tuples) => console.log(tuples.length));
+```
+
+Views activate before any `onSuccess` hook of the same priority, as core's built-in hook does, even one the app registered before installing the plugin. Where the plugin differs from core:
+
+- A builder reads the declaration's properties off the state, as core's state inherits its declaration, but the runtime copies them when the state registers, so a later change to the declaration doesn't reach the state.
+- The function `decorator()` returns removes the builder it registered. Core's removes the last one registered when it is called for the first.
+- `ViewService#active()` returns the `fqn` of each `ui-view` holding a config.
 
 ## Core members on compat
 
