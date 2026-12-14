@@ -145,10 +145,10 @@ export default function googleAnalyticsHook(transitionService) {
     const err = trans.error();
 
     const type =
-      err && Object.prototype.hasOwnProperty.call(err, 'type') ? err.type : '_';
+      err && Object.hasOwn(err, 'type') ? err.type : '_';
 
     const message =
-      err && Object.prototype.hasOwnProperty.call(err, 'message')
+      err && Object.hasOwn(err, 'message')
         ? err.message
         : '_';
 
