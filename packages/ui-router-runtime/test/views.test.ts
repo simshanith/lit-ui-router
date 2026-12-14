@@ -495,6 +495,29 @@ describe('view hook order', () => {
 });
 
 describe('viewsPlugin with a location', () => {
+  it('writes the url with memoryLocationPlugin and urlRulesPlugin', async () => {
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin, { html5Mode: true });
+    router.plugin(urlRulesPlugin);
+    const { viewService } = router.plugin(viewsPlugin);
+    wireTestViews(router);
+
+    register(router, { name: 'home', url: '/home', component: 'Home' });
+
+    let lastComponent: MiniComponent | undefined;
+
+    viewService.registerUIView(
+      rootView(router, (config) => {
+        lastComponent = componentOf(config?.viewDecl);
+      }),
+    );
+
+    await router.stateService.go('home');
+    assert.equal(router.urlService!.url(), '/home');
+    assert.equal(router.stateService.href('home'), '/home');
+    assert.equal(lastComponent, 'Home');
+  });
+
   it('works with memoryLocationPlugin without urlRulesPlugin and cleans up on dispose()', async () => {
     const router = new UIRouter();
     router.plugin(memoryLocationPlugin, { html5Mode: true });

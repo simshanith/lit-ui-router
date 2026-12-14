@@ -390,7 +390,6 @@ export class ViewService {
     const allTuples: ViewTuple[] = [...uiViewTuples, ...unmatchedTuples];
 
     // Live forEach, as core's: a listener removed mid-dispatch is skipped.
-    // oxlint-disable-next-line unicorn/no-array-for-each -- core's live-array dispatch
     this.#listeners.forEach((listener) => listener(allTuples));
   }
 
