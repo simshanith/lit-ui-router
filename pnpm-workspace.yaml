@@ -174,7 +174,7 @@ catalogs:
     effect-floor: npm:effect@3.22.0
     hono-floor: npm:hono@4.0.0
     mobx-floor: npm:mobx@6.0.0
-    signal-polyfill-floor: npm:signal-polyfill@0.2.0
+    signal-polyfill-floor: npm:signal-polyfill@0.2.2
   peerFloorEffect:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
     ui-router-effect-floor: npm:ui-router-effect@0.3.0
@@ -206,7 +206,7 @@ catalogs:
     hono: '^4.0.0 || ^5.0.0'
     lit: '^2.0.0 || ^3.0.0'
     mobx: '^6.0.0 || ^7.0.0'
-    signal-polyfill: ^0.2.0
+    signal-polyfill: ^0.2.2
     vite: '^7.0.0 || ^8.0.0'
   publishedPeerEffect:
     lit-ui-router: ^1.16.0

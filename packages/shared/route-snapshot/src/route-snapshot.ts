@@ -1,15 +1,35 @@
-import {
-  Glob,
-  Param,
-  RawParams,
-  StateDeclaration,
-  StateOrName,
-  Transition,
-  UIRouter,
-} from '@uirouter/core';
+import type {
+  RouterParam,
+  RouterParams,
+  RouterStateDeclaration,
+  RouterStateObject,
+  RouterStateOrName,
+  RouterTransition,
+} from '@repo/router-types';
 
-// Core's isString, kept local so the snapshot takes no value import of core for it (#2667).
-const isString = (value: StateOrName): value is string =>
+/** The router surface `snapshotRoute` reads; both cores' `UIRouter` satisfies it. */
+export interface SnapshotRouter {
+  /** The router's current state, params and transition history. */
+  readonly globals: {
+    readonly $current: RouterStateObject;
+    readonly current: RouterStateDeclaration | undefined;
+    readonly params: RouterParams;
+    readonly successfulTransitions: {
+      peekTail(): RouterTransition | undefined;
+    };
+  };
+  /** The router's state registry, to look a state up by name. */
+  readonly stateRegistry: {
+    readonly matcher: {
+      find(
+        stateOrName: RouterStateOrName,
+        base?: RouterStateOrName,
+      ): RouterStateObject | undefined;
+    };
+  };
+}
+
+const isString = (value: RouterStateOrName): value is string =>
   typeof value === 'string';
 
 /**
@@ -21,32 +41,62 @@ const isString = (value: StateOrName): value is string =>
  */
 export interface RouteSnapshot {
   /** The current state declaration (`globals.current`). */
-  readonly current: StateDeclaration | undefined;
+  readonly current: RouterStateDeclaration | undefined;
 
   /** The current parameter values (`globals.params`), replaced per transition. */
-  readonly params: RawParams;
+  readonly params: RouterParams;
 
   /** The transition that produced this snapshot; `undefined` before the first. */
-  readonly transition: Transition | undefined;
+  readonly transition: RouterTransition | undefined;
 
   /**
    * `StateService.includes` evaluated against this snapshot: is the state (or
    * glob pattern, e.g. `'admin.**'`) included in the snapshot's active state,
    * with these parameter values?
    */
-  includes(stateOrName: StateOrName, params?: RawParams): boolean;
+  includes(stateOrName: RouterStateOrName, params?: RouterParams): boolean;
 }
+
+const GLOB_LIKE = /[!,*]+/;
+
+// Matches @uirouter/core's Glob: `*` is one segment, `**` zero or more, literals keep regex meaning.
+const segmentSource = (segment: string): string => {
+  if (segment === '**') return String.raw`(?:|(?:\.[^.]*)*)`;
+
+  if (segment === '*') return String.raw`\.[^.]*`;
+
+  return String.raw`\.` + segment;
+};
+
+const matchesGlob = (pattern: string, name: string): boolean =>
+  new RegExp(`^${pattern.split('.').map(segmentSource).join('')}$`).test(
+    `.${name}`,
+  );
+
+/* oxlint-disable anti-slop/no-unknown-parameters -- param values are untyped across both cores */
+const paramEquals = (
+  param: RouterParam,
+  left: unknown,
+  right: unknown,
+): boolean => {
+  if (param.equals) return param.equals(left, right);
+
+  if (param.type.equals) return param.type.equals(left, right);
+
+  // Core's ParamType.prototype.equals defaults to loose equality.
+  return left == right;
+};
+/* oxlint-enable anti-slop/no-unknown-parameters */
 
 /** The snapshot of a router right now; `StateService.includes` minus the live reads. */
 export function snapshotRoute(
-  router: UIRouter,
+  router: SnapshotRouter,
   transition:
-    | Transition
+    | RouterTransition
     | undefined = router.globals.successfulTransitions.peekTail(),
 ): RouteSnapshot {
   const { $current, current } = router.globals;
-  // eslint-disable-next-line typescript/no-misused-spread -- snapshot StateParams' own props as a fresh plain object per transition
-  const params: RawParams = { ...router.globals.params };
+  const params: RouterParams = { ...router.globals.params };
   const { matcher } = router.stateRegistry;
 
   return {
@@ -56,23 +106,26 @@ export function snapshotRoute(
     includes(stateOrName, values) {
       let target = stateOrName;
 
-      if (isString(stateOrName) && Glob.is(stateOrName)) {
-        if (!Glob.fromString(stateOrName).matches($current.name)) return false;
+      if (isString(stateOrName) && GLOB_LIKE.test(stateOrName)) {
+        if (!matchesGlob(stateOrName, $current.name)) return false;
         target = $current.name;
       }
 
-      // SAFETY: `find` returns undefined for an unregistered state, which its signature omits.
-      const state = matcher.find(target, $current) as
-        | ReturnType<typeof matcher.find>
-        | undefined;
+      const state = matcher.find(target, $current);
 
       if (!state || !$current.includes[state.name]) return false;
 
       if (!values) return true;
-      const schema = state.parameters({ inherit: true, matchingKeys: values });
+
+      // Core's parameters({ inherit: true, matchingKeys }), from the path both cores keep.
+      const schema = state.path
+        .flatMap((node) => Object.values(node.params))
+        .filter(({ id }) => Object.hasOwn(values, id));
 
       // Core's Param.equals(schema, Param.values(schema, values), params): type the supplied side.
-      return Param.equals(schema, Param.values(schema, values), params);
+      return schema.every((param) =>
+        paramEquals(param, param.value(values[param.id]), params[param.id]),
+      );
     },
   };
 }

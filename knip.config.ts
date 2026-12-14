@@ -124,10 +124,6 @@ const workspaces = {
     // the inlined @repo/transition-status declarations import it
     ignoreDependencies: ['@repo/router-types'],
   },
-  'packages/ui-router-signals': {
-    // the inlined @repo/transition-status declarations import it
-    ignoreDependencies: ['@repo/router-types'],
-  },
   'packages/eslint-plugin-lit-ui-router': {
     // oxlint fixture inputs, never imported
     ignore: ['test/oxlint/**/*.js'],

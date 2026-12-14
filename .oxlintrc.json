@@ -821,7 +821,11 @@
     },
     {
       // Core-neutral sources and packages (#2667): they run on @uirouter/core or ui-router-runtime and ship core-free declarations.
-      "files": ["packages/shared/router-types/src/*.ts"],
+      "files": [
+        "packages/shared/route-snapshot/src/*.ts",
+        "packages/shared/router-types/src/*.ts",
+        "packages/shared/transition-status/src/*.ts"
+      ],
       "excludeFiles": ["**/specs/**"],
       "rules": {
         "typescript/consistent-type-imports": [
@@ -849,10 +853,7 @@
     },
     {
       // Core-neutral sources (#2667): they run on @uirouter/core or ui-router-runtime, so they take only types from core.
-      "files": [
-        "packages/shared/router-events/src/*.ts",
-        "packages/shared/transition-status/src/*.ts"
-      ],
+      "files": ["packages/shared/router-events/src/*.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -877,7 +878,10 @@
     },
     {
       // Core-neutral mirrors (#2667): keep both the framework-agnostic lit ban and the core-free declaration ban on non-spec sources.
-      "files": ["packages/ui-router-mobx/src/*.ts"],
+      "files": [
+        "packages/ui-router-mobx/src/*.ts",
+        "packages/ui-router-signals/src/*.ts"
+      ],
       "rules": {
         "typescript/consistent-type-imports": [
           "error",

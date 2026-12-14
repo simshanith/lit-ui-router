@@ -12,11 +12,14 @@ type: package
 </p>
 
 [`ui-router-signals`](https://npmx.dev/package/ui-router-signals) mirrors a
-`@uirouter/core` router's current state into
+UI-Router router's current state into
 [TC39 Signals](https://github.com/tc39/proposal-signals), through
 [`signal-polyfill`](https://github.com/proposal-signals/signal-polyfill). It
 imports neither Lit nor `lit-ui-router`, so any signal consumer can track
-route state. [`lit-ui-router-signals`](/packages/lit-ui-router-signals) builds Lit
+route state. Its router types are structural, so `@uirouter/core`'s
+`UIRouter`, `UIRouterLit` and the headless `UIRouter` from `ui-router-runtime`
+all fit without casts.
+[`lit-ui-router-signals`](/packages/lit-ui-router-signals) builds Lit
 controllers on it.
 
 ## Installation
@@ -65,7 +68,7 @@ since every snapshot is a settled route. One `onStart` hook feeds both.
   whether it succeeds, errors or is aborted. A superseded transition never
   clears its successor, and a transition already running on first use counts
   as pending.
-- `error` holds the newest transition's failure as core's `Rejection`, and
+- `error` holds the newest transition's failure as the router's rejection, and
   `undefined` otherwise. Only a `RejectType.ERROR` rejection, such as a
   resolve that throws, sets it; superseded, redirected, aborted and ignored
   transitions leave it `undefined`. The next transition clears it as it
@@ -81,6 +84,26 @@ const stop = watchSelection(
   (status) => (document.body.dataset.routeStatus = status),
 );
 ```
+
+## Router types
+
+`RouterSignals.for(router)` infers the router's own transition and rejection
+types, so on a `@uirouter/core` router `transition` and `pending` hold core's
+`Transition` and `error` holds core's `Rejection`. A bare `RouterSignals`
+annotation, or a `new RouterSignals()`, types those three signals as the
+structural `RouterTransition` and `RouterRejection`. Pass core's types to keep
+their members:
+
+```ts
+import type { Rejection, Transition } from '@uirouter/core';
+import { RouterSignals } from 'ui-router-signals';
+
+const signals: RouterSignals<Transition, Rejection> = RouterSignals.for(router);
+```
+
+`current` is the structural `RouterStateDeclaration` on every instance, with
+`data` typed `unknown`. Cast it to reach a member of core's `StateDeclaration`:
+`(signals.current.get() as StateDeclaration | undefined)?.url`.
 
 ## Typed snapshots
 

@@ -473,8 +473,8 @@ catalogs:
       specifier: npm:mobx@6.0.0
       version: 6.0.0
     signal-polyfill-floor:
-      specifier: npm:signal-polyfill@0.2.0
-      version: 0.2.0
+      specifier: npm:signal-polyfill@0.2.2
+      version: 0.2.2
   peerFloorEffect:
     lit-ui-router-floor:
       specifier: npm:lit-ui-router@1.16.0
@@ -1967,6 +1967,9 @@ importers:
 
   packages/shared/route-snapshot:
     devDependencies:
+      '@repo/router-types':
+        specifier: catalog:workspace
+        version: link:../router-types
       '@tools/lit-test-env':
         specifier: catalog:workspace
         version: link:../../../tools/lit-test-env
@@ -1988,6 +1991,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
+      ui-router-runtime:
+        specifier: catalog:workspace
+        version: link:../../ui-router-runtime
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2808,7 +2814,7 @@ importers:
         version: 0.2.3
       signal-polyfill-floor:
         specifier: catalog:peerFloor
-        version: signal-polyfill@0.2.0
+        version: signal-polyfill@0.2.2
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -10194,8 +10200,8 @@ packages:
     resolution: {integrity: sha512-bzyZ1e88w9O1iNJbKnOlvYTrWPDl46O1bG0D3XInv+9tkPrxrN8jUUTiFlDkkmKWgn1M6CfIA13SuGqOa9Korw==}
     engines: {node: '>=14'}
 
-  signal-polyfill@0.2.0:
-    resolution: {integrity: sha512-EbZ5L6pm0LPVZECfzfDLQ+2tWd2xQ+iG+HfuvqWjF+pl0yvdT1rsL/YgfeBakubLbnwAd1zRvap1rYqPBG8prA==}
+  signal-polyfill@0.2.2:
+    resolution: {integrity: sha512-p63Y4Er5/eMQ9RHg0M0Y64NlsQKpiu6MDdhBXpyywRuWiPywhJTpKJ1iB5K2hJEbFZ0BnDS7ZkJ+0AfTuL37Rg==}
 
   signal-polyfill@0.2.3:
     resolution: {integrity: sha512-9lnybFqkhtuH5xJ0IoRMs+k0HhiNEHAqcedRL2gKGI9bLyPWqlhrNSXTi8PRTwx5XiMktQh954gR5q3dBimwXA==}
@@ -17141,7 +17147,7 @@ snapshots:
 
   signal-exit@4.1.0: {}
 
-  signal-polyfill@0.2.0: {}
+  signal-polyfill@0.2.2: {}
 
   signal-polyfill@0.2.3: {}
 

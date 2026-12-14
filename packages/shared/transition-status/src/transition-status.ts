@@ -3,7 +3,6 @@ import type {
   RouterRejection,
   RouterTransition,
 } from '@repo/router-types';
-import type { Rejection, Transition } from '@uirouter/core';
 import * as RejectType from './transition-reject-type.ts';
 
 /** The router surface `trackTransitionStatus` reads; both cores' `UIRouter` satisfies it. */
@@ -45,8 +44,8 @@ export type RejectionOf<T extends RouterTransition> = [
 
 /** The router's newest transition: in flight, or how it last failed. */
 export interface TransitionStatus<
-  TTransition extends RouterTransition = Transition,
-  TRejection extends RouterRejection = Rejection,
+  TTransition extends RouterTransition = RouterTransition,
+  TRejection extends RouterRejection = RouterRejection,
 > {
   /** The newest transition still in flight; `undefined` when none is. */
   readonly pending: TTransition | undefined;
@@ -84,9 +83,7 @@ export function trackTransitionStatus<R extends TransitionStatusRouter>(
   ) => void,
 ): () => void {
   // SAFETY: the router's own onStart and globals deliver its transitions, and their error() its rejections.
-  const emit = set as (
-    status: TransitionStatus<RouterTransition, RouterRejection>,
-  ) => void;
+  const emit = set as (status: TransitionStatus) => void;
 
   let newest: RouterTransition | undefined;
 
