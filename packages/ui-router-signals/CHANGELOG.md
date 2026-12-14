@@ -13,11 +13,8 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
   as the structural RouterTransition and RouterRejection, not `@uirouter/core`'s Transition
   and Rejection. Annotate RouterSignals\<Transition, Rejection> (or write
   new RouterSignals\<Transition, Rejection>()) to keep core's members on those three
-  signals, as the hellogalaxy-signals example must when it moves to this release. On
-  signal-polyfill 0.2.0 and 0.2.1, Signal.Computed is invariant in its value type, so a
-  RouterSignals.for(coreRouter) result cannot be passed where a bare RouterSignals is
-  expected; from 0.2.2 it can. The current
-  signal and RouteSnapshot's current, params and transition are the structural
+  signals, as the hellogalaxy-signals example must when it moves to this release. The
+  current signal and RouteSnapshot's current, params and transition are the structural
   RouterStateDeclaration (with data typed unknown), RouterParams and RouterTransition for
   every RouterSignals, and that annotation leaves them unchanged. To reach a member of core's
   StateDeclaration or Transition, annotate it:
