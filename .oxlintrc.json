@@ -904,7 +904,7 @@
       "rules": {
         "typescript/consistent-type-imports": [
           "error",
-          { "disallowTypeAnnotations": true }
+          { "disallowTypeAnnotations": true, "fixStyle": "inline-type-imports" }
         ],
         "no-restricted-imports": [
           "error",
@@ -935,7 +935,7 @@
       "rules": {
         "typescript/consistent-type-imports": [
           "error",
-          { "disallowTypeAnnotations": true }
+          { "disallowTypeAnnotations": true, "fixStyle": "inline-type-imports" }
         ],
         "no-restricted-imports": [
           "error",
