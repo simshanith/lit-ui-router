@@ -479,7 +479,7 @@ const probeDiagnostic = (fileName: string | undefined) =>
 
 function selftest() {
   const floor = API_VERSIONS[0];
-  const current = API_VERSIONS[API_VERSIONS.length - 1];
+  const current = API_VERSIONS.at(-1)!;
 
   return withProbeFile(PROBE, (probePath) => {
     const floorRun = check(floor, BASE_CONFIG, [probePath]);

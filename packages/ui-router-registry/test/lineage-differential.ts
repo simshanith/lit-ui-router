@@ -384,7 +384,7 @@ const ownMode = (code: Code): string | undefined => {
 
 // A pass-through reads the nearest query declaration's decoding, or an array a path one below it took when that query takes an array.
 const nearestMode = (chain: readonly Code[]): string | undefined => {
-  const own = ownMode(chain[chain.length - 1]);
+  const own = ownMode(chain.at(-1)!);
 
   if (own) return own;
 
@@ -518,7 +518,7 @@ const acceptsDefault = (code: Code, kind: Kind): boolean =>
 // Only the nearest declaration's default fills the key, and every declaration checks each value it can return.
 const optional = (chain: readonly Code[]): boolean => {
   const levels = declaring(chain);
-  const nearest = levels[levels.length - 1];
+  const nearest = levels.at(-1)!;
 
   if (levels.length === 1) return optionalAlone(nearest);
 
@@ -559,7 +559,7 @@ const rejecting = ({ lineage, input }: GoCase): Code[] => {
   if (input.kind !== 'absent') return failing(lineage.chain, input.kind);
 
   const levels = declaring(lineage.chain);
-  const nearest = levels[levels.length - 1];
+  const nearest = levels.at(-1)!;
 
   if (levels.length === 1) return optionalAlone(nearest) ? [] : [nearest];
 

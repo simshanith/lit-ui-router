@@ -294,7 +294,7 @@ const pathMatches = (target: TargetState): Predicate<PathNode[]> => {
   const targetParamVals = target.params();
 
   return (path: PathNode[] = []) => {
-    const tailNode = path[path.length - 1];
+    const tailNode = path.at(-1);
 
     if (!tailNode || tailNode.state !== state) return false;
 

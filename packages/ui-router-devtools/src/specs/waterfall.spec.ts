@@ -289,7 +289,7 @@ describe('a session the recorder did not write whole', () => {
       start(2, 2, 'a', { redirectedFrom: 3 }),
     ]);
 
-    const last = txs[txs.length - 1];
+    const last = txs.at(-1)!;
 
     expect(chainOf(txs, last).map((tx) => tx.id)).toEqual([2, 3]);
   });
