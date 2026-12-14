@@ -26,7 +26,6 @@ import {
 import { createRequire } from 'node:module';
 import { availableParallelism } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { createFileSystemLayer } from 'typescript-7.1/fs';
 
@@ -56,7 +55,7 @@ type NativeSession = {
 
 type NativeDiagnostic = Diagnostic70 | Diagnostic71;
 
-const here = dirname(fileURLToPath(import.meta.url));
+const here = import.meta.dirname;
 
 const require = createRequire(import.meta.url);
 
@@ -595,7 +594,7 @@ type OutputChunk = { stream: 'stdout' | 'stderr'; chunk: string };
 
 type LegResult = { ok: boolean; output: OutputChunk[] };
 
-const SELF_PATH = fileURLToPath(import.meta.url);
+const SELF_PATH = import.meta.filename;
 
 function spawnLeg(leg: string): Promise<LegResult> {
   return new Promise((resolveResult) => {
