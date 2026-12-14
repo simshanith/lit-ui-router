@@ -59,8 +59,8 @@ export function toWorkerDeployCheckRun(result: CliResult): CheckRunPayload {
       conclusion: 'action_required',
       title: `a deploy is owed: production does not serve the ${PRODUCTION_BRANCH} head`,
       summary: [
-        `The message of the \`${WORKER}\` Worker's active deployment names`,
-        `another commit than the head of \`${PRODUCTION_BRANCH}\`, or no commit.`,
+        `The \`${WORKER}\` Worker's active deployment does not show that it`,
+        `serves the head of \`${PRODUCTION_BRANCH}\`; the report below says why.`,
         '',
         `To resolve: ship from a checkout of \`${PRODUCTION_BRANCH}\` as the atlas`,
         "tree's `docs/SHIPPING.md` describes, then run the release-signals",

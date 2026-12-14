@@ -563,7 +563,8 @@ the build recipe.
   [`release-signals.yml`](../.github/workflows/release-signals.yml) posts on the branch head. The
   deploy records the first eight characters of the commit it ships as the deployment message, and
   the check compares the message of the Worker's active deployment with the head: green when the
-  head starts with it, orange (`action_required`) when it names another commit or none, gray
+  head starts with it, orange (`action_required`) when it names another commit or none, or when the deployment splits
+  traffic across versions, gray
   (`neutral`) when the check could not run. It reads with the
   [same two secrets](#cd-pipeline-verification-signal) as the trigger check, through the token's
   **Workers Scripts: Read**.

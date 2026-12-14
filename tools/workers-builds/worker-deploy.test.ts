@@ -162,6 +162,27 @@ describe('deployVerdict', () => {
     }
   });
 
+  it('owes a deploy, and says why, when the active deployment splits traffic', () => {
+    const active = activeDeployment(deployments);
+    assert.ok(active);
+
+    const [version] = active.versions;
+    assert.ok(version);
+
+    for (const versions of [
+      [
+        { ...version, percentage: 10 },
+        { versionId: 'other-version', percentage: 90 },
+      ],
+      [{ ...version, percentage: 50 }],
+      [],
+    ]) {
+      const report = deployVerdict([{ ...active, versions }], liveCommit);
+      assert.equal(report.ok, false);
+      assert.match(report.text, /splits traffic across versions/);
+    }
+  });
+
   // A prefix under eight characters would match the head too easily.
   it('owes a deploy, and says why, when the message is not a sha prefix', () => {
     for (const message of [

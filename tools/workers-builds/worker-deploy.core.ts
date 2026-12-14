@@ -139,6 +139,15 @@ export function deployVerdict(
     return { ok: false, text: lines.join('\n') };
   }
 
+  // The message names one commit; versions sharing traffic may serve another.
+  if (active.versions.length !== 1 || active.versions[0]?.percentage !== 100) {
+    lines.push(
+      '✗ the active deployment splits traffic across versions, so the commit it serves is unknown; a deploy through ship.mjs is owed.',
+    );
+
+    return { ok: false, text: lines.join('\n') };
+  }
+
   const ok = branchHead.startsWith(message);
   lines.push(
     ok

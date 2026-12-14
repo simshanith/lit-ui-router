@@ -76,7 +76,7 @@ describe('toWorkerDeployCheckRun', () => {
     });
 
     assert.equal(payload.conclusion, 'action_required');
-    assert.match(payload.summary, /or no commit/);
+    assert.match(payload.summary, /does not show that it\s+serves the head/);
     assert.match(payload.summary, /records no message/);
   });
 
