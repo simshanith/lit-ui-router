@@ -2667,6 +2667,7 @@ _No REV clauses, historical paragraphs or rev-bearing callouts: this plate has o
 
 **Record notes**
 
+- 2026-12-13, no rev clause (the drawing is unchanged): the lane is lightened after the owner found it "getting too heavy." The placeholders join the graph only while the shroud is on, the 7,340 shroud wires are stroked on one canvas under the graph, a lit cell strings its own shroud wires for as long as it is lit, a hover restyles only the cells entering or leaving the lit neighborhood, and the 120 ms fades are gone. Turning the shroud off clears a pinned placeholder.
 - 2026-12-08, no rev clause (rev stays A): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
 - 2026-11-14, no rev clause: the subtitle's tallies (nodes, edges and the two counts of real tasks) read in lower case, with the rest of the line.
 - 2026-10-11: links — the notes link turbo flags, the cytoscape preset layout and Lucide to docs.

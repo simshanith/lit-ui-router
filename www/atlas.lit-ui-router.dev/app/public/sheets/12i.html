@@ -192,21 +192,22 @@
 
   // the url names a cell as pkg#task, never by its index
   var pinIds = {};
-  var els = [];
+  // the placeholders stay out of the graph until the shroud is on, and their wires are painted, never elements
+  var els = [], ghosts = [], ghostWires = [], wiresOf = N.map(function () { return []; });
   N.forEach(function (n, i) {
     var key = n.real ? 'task-real' : 'task-phantom';
     pinIds[nid(i)] = 'n' + i;
-    els.push({ data: { id: 'n' + i, i: i, key: nid(i), kind: n.real ? 'real' : 'phantom', sprite: skins()[key], skey: key },
+    (n.real ? els : ghosts).push({ data: { id: 'n' + i, i: i, key: nid(i), kind: n.real ? 'real' : 'phantom', sprite: skins()[key], skey: key },
       position: { x: L.xy[i * 2], y: L.xy[i * 2 + 1] },
       classes: n.real ? 'cell real' : 'cell phantom' });
   });
   E.forEach(function (e, k) {
     var both = N[e[0]].real && N[e[1]].real;
-    els.push({ data: { id: 'e' + k, source: 'n' + e[0], target: 'n' + e[1] },
-      classes: both ? 'wire real' : 'wire phantom' });
+    if (both) els.push({ data: { id: 'e' + k, source: 'n' + e[0], target: 'n' + e[1] }, classes: 'wire real' });
+    else { ghostWires.push(e); wiresOf[e[0]].push(k); wiresOf[e[1]].push(k); }
   });
   L.cols.forEach(function (c, i) {
-    els.push({ data: { id: 'c' + i, label: c.name, real: c.real }, position: { x: c.x, y: c.y },
+    (c.real ? els : ghosts).push({ data: { id: 'c' + i, label: c.name, real: c.real }, position: { x: c.x, y: c.y },
       classes: 'head' + (c.real ? '' : ' phantom') });
   });
   L.rows.forEach(function (r, i) {
@@ -221,8 +222,7 @@
     return [
       { selector: 'node.cell', style: { 'background-color': c.paper, 'background-image': 'data(sprite)',
         'background-fit': 'contain', 'background-clip': 'none', 'border-width': 1, 'border-color': c.line,
-        shape: 'round-rectangle', width: L.node, height: L.node, label: '', 'overlay-opacity': 0,
-        'transition-property': 'opacity', 'transition-duration': '120ms' } },
+        shape: 'round-rectangle', width: L.node, height: L.node, label: '', 'overlay-opacity': 0 } },
       { selector: 'node.cell.phantom', style: { 'background-color': c.paper2, 'border-color': c.faint, opacity: 0.4 } },
       { selector: 'node.head', style: { 'background-opacity': 0, 'border-width': 0, label: 'data(label)',
         'text-valign': 'center', 'text-halign': 'center', 'text-rotation': -Math.PI / 2, 'text-margin-y': 0,
@@ -243,8 +243,7 @@
         'text-background-color': c.paper, 'text-background-opacity': 0.92, 'text-background-padding': 2,
         width: 1, height: 1, events: 'no' } },
       { selector: 'edge', style: { 'curve-style': 'straight', 'target-arrow-shape': 'triangle',
-        'arrow-scale': 0.5, width: 1, 'line-color': c.soft, 'target-arrow-color': c.soft, opacity: 0.55,
-        'transition-property': 'opacity', 'transition-duration': '120ms' } },
+        'arrow-scale': 0.5, width: 1, 'line-color': c.soft, 'target-arrow-color': c.soft, opacity: 0.55 } },
       { selector: 'edge.phantom', style: { width: 0.6, 'line-color': c.faint, 'target-arrow-shape': 'none',
         opacity: 0.18 } },
       { selector: '.dim', style: { opacity: 0.15 } },
@@ -275,11 +274,40 @@
   cy.on('zoom', function () { if (!sizing) sizing = requestAnimationFrame(floorLabels); });
   floorLabels();
 
-  var shroud = false;
+  var shroud = false, ghost = null, dimmed = false;
+  // the shroud's wires never move, so one canvas under the graph strokes them all each frame
+  var under = document.createElement('canvas'), ink = under.getContext('2d'), faint = pal().faint;
+  under.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative';
+  stage.insertBefore(under, stage.firstChild);
+  function paintWires() {
+    var r = window.devicePixelRatio || 1, w = Math.round(cy.width() * r), h = Math.round(cy.height() * r);
+    if (under.width !== w || under.height !== h) { under.width = w; under.height = h; }
+    ink.setTransform(1, 0, 0, 1, 0, 0);
+    ink.clearRect(0, 0, w, h);
+    if (!shroud) return;
+    var z = cy.zoom(), pan = cy.pan(), xy = L.xy;
+    ink.setTransform(r * z, 0, 0, r * z, r * pan.x, r * pan.y);
+    ink.strokeStyle = faint;
+    ink.lineWidth = 0.6;
+    ink.globalAlpha = dimmed ? 0.15 : 0.18;
+    for (var k = 0; k < ghostWires.length; k++) {
+      var a = ghostWires[k][0] * 2, b = ghostWires[k][1] * 2;
+      ink.beginPath();
+      ink.moveTo(xy[a], xy[a + 1]);
+      ink.lineTo(xy[b], xy[b + 1]);
+      ink.stroke();
+    }
+  }
+  cy.on('render resize', paintWires);
   function applyShroud() {
     cy.batch(function () {
-      cy.elements('.phantom').style('display', shroud ? 'element' : 'none');
+      if (!shroud) { if (ghost) ghost.remove(); }
+      else if (ghost) ghost.restore();
+      else ghost = cy.add(ghosts);
     });
+    paintWires();
+    floorLabels();
     cy.fit(cy.elements(':visible').not('.rowtag'), 26);
   }
   applyShroud();
@@ -312,16 +340,37 @@
     return h;
   }
 
-  function clear() { cy.elements().removeClass('dim lit pick'); info.innerHTML = IDLE; }
+  // the lettering never dims; the painted wires dim with the cells
+  var DIMS = 'node.cell, edge.real';
+  var lit = cy.collection(), strung = cy.collection();
+  function undim() {
+    if (!dimmed) return;
+    cy.batch(function () { cy.elements('.dim').removeClass('dim'); lit.removeClass('lit pick'); strung.remove(); });
+    dimmed = false;
+    lit = strung = cy.collection();
+  }
+  // a cell's own shroud wires join the graph only while it is lit
+  function string(i) {
+    return shroud ? wiresOf[i].map(function (k) {
+      return { data: { id: 'e' + k, source: 'n' + E[k][0], target: 'n' + E[k][1] }, classes: 'wire phantom' };
+    }) : [];
+  }
+  function clear() { undim(); info.innerHTML = IDLE; }
   function focus(node) {
     if (!node.hasClass('cell')) return;
-    var hood = node.closedNeighborhood().filter(':visible');
-    // the lettering never dims: with 600-odd cells you must still be able to read
-    // which package and which task column the lit neighbourhood is standing in
-    cy.elements().removeClass('lit pick').not('.head, .rowlabel, .band, .rowtag').addClass('dim');
-    hood.removeClass('dim');
-    hood.addClass('lit');
-    node.removeClass('lit').addClass('pick');
+    var hood;
+    // only the cells and wires entering or leaving the lit neighbourhood are restyled
+    cy.batch(function () {
+      strung.remove();
+      strung = cy.add(string(node.data('i')));
+      hood = node.closedNeighborhood();
+      if (dimmed) lit.difference(hood).removeClass('lit pick').filter(DIMS).addClass('dim');
+      else cy.elements(DIMS).difference(hood).addClass('dim');
+      hood.removeClass('dim pick').addClass('lit');
+      node.removeClass('lit').addClass('pick');
+    });
+    dimmed = true;
+    lit = hood;
     info.innerHTML = describe(node.data('i'));
   }
   // hover previews over the pin; a tap pins, and the pinned cell or the ground clears it
@@ -385,16 +434,25 @@
   }
   function apply(key) {
     var id = key ? pinIds[key] : null;
+    // a pinned placeholder floods the shroud in
+    if (id && !shroud && !N[+id.slice(1)].real) setShroud(true);
     var node = id ? cy.getElementById(id) : null;
     if (node === pinned || (node && pinned && node.same(pinned))) return;
     pinned = node;
-    // a pinned placeholder floods the shroud in
-    if (pinned && pinned.hasClass('phantom') && !shroud) setShroud(true);
-    else show(pinned);
+    show(pinned);
     frame(pinned);
   }
-  cy.on('mouseover', 'node', function (e) { if (e.target.hasClass('cell')) focus(e.target); });
-  cy.on('mouseout', 'node', function () { show(pinned); });
+  // a pointer crossing from one cell to the next restyles once, not twice
+  var leaving = 0;
+  cy.on('mouseover', 'node', function (e) {
+    if (!e.target.hasClass('cell')) return;
+    cancelAnimationFrame(leaving);
+    focus(e.target);
+  });
+  cy.on('mouseout', 'node', function () {
+    cancelAnimationFrame(leaving);
+    leaving = requestAnimationFrame(function () { show(pinned); });
+  });
   cy.on('tap', function (e) {
     if (e.target === cy) { if (pinned) steer(null); }
     else if (e.target.hasClass('cell')) tap(e.target);
@@ -405,6 +463,8 @@
   var box = document.getElementById('rg-shroud');
   function setShroud(on) {
     shroud = box.checked = on;
+    undim();
+    if (!on && pinned && pinned.hasClass('phantom')) { pinned = null; atlasFocusPush(stage, null); }
     applyShroud();
     show(pinned);
     box.parentNode.classList.toggle('on', shroud);
@@ -420,7 +480,10 @@
     var s = skins();
     cy.batch(function () {
       cy.nodes('.cell').forEach(function (n) { n.data('sprite', s[n.data('skey')]); });
+      if (ghost) ghost.nodes('.cell').forEach(function (n) { n.data('sprite', s[n.data('skey')]); });
+      else ghosts.forEach(function (g) { if (g.data.skey) g.data.sprite = s[g.data.skey]; });
     });
+    faint = pal().faint;
     cy.style(style(pal()));
   }
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint);
