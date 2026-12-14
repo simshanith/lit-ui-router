@@ -1221,7 +1221,7 @@ const typeDefinitions = {
   slug: {
     pattern: /[a-z0-9-]+/,
     is: (value: unknown) => isText(value) && /^[a-z0-9-]*$/.test(value),
-    encode: (value: unknown) => String(value),
+    encode: String,
     decode: (value: string) => value,
     equals: (a: unknown, b: unknown) => a === b,
   },
@@ -1229,7 +1229,7 @@ const typeDefinitions = {
     pattern: /[^/]*/,
     raw: true,
     is: isText,
-    encode: (value: unknown) => String(value),
+    encode: String,
     decode: (value: string) => value,
     equals: (a: unknown, b: unknown) => a === b,
   },
