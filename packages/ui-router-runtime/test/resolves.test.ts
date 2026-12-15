@@ -3,7 +3,6 @@ import { describe, it } from 'node:test';
 
 import { ResolveContext, resolvesPlugin, services } from '../src/resolves.ts';
 import { UIRouter } from '../src/router.ts';
-import type { StateDeclaration } from '../src/state-tree.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
 import { viewsPlugin } from '../src/views.ts';
 
@@ -209,21 +208,18 @@ describe('resolvesPlugin', () => {
     );
   });
 
-  it('enters a state whose resolvables decorator returns nothing', async () => {
+  it('throws entering a state whose resolvables decorator returns nothing, as core does', () => {
     const router = new UIRouter();
     router.plugin(viewsPlugin);
     router.plugin(resolvesPlugin);
     router.stateRegistry.decorator('resolvables', () => undefined);
     router.stateRegistry.register({ name: 'app', resolve: { own: () => 1 } });
 
-    await router.stateService.go('app');
-
-    const injector = router.globals.successfulTransitions
-      .peekTail()!
-      .injector();
-
-    assert.equal(injector.get('own'), undefined);
-    assert.equal(injector.get<StateDeclaration>('$state$').name, 'app');
+    // Core's PathNode throws the TypeError itself; here core's onCreate hook handling wraps it in a Rejection.
+    assert.throws(
+      () => router.stateService.go('app'),
+      (error: { detail?: unknown }) => error.detail instanceof TypeError,
+    );
   });
 
   it('puts the no-plugin throw and the resolve hooks back when disposed', async () => {

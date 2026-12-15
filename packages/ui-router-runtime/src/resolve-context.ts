@@ -705,10 +705,9 @@ const addCoreResolvables = (trans: Transition): HookResult => {
     node.resolvables = resolvablesOf(retained[index]).slice();
   });
 
+  // SAFETY: every state has resolvables once the plugin installs; core's PathNode maps them unguarded, so a decorator returning none throws as there.
   for (const node of entering)
-    node.resolvables = (node.state.resolvables ?? []).map((each) =>
-      each.clone(),
-    );
+    node.resolvables = node.state.resolvables!.map((each) => each.clone());
 
   // SAFETY: a transition's prototype is its class's, a Transition.
   const proto = Reflect.getPrototypeOf(trans) as Transition;
