@@ -1,7 +1,5 @@
 {
-  // Typechecks src and the type specs against the published floors of the
-  // @uirouter/core and ui-router-mobx peer ranges (the <peer>-floor aliases).
-  // Never emits.
+  // src and the type specs against the @uirouter/core and ui-router-mobx floor aliases; never emits.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
