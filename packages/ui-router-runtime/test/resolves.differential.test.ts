@@ -147,6 +147,7 @@ const coreEngine = (): Engine => {
               if (
                 strictDi &&
                 typeof fn === 'function' &&
+                fn.length &&
                 !('$inject' in fn && fn.$inject)
               )
                 throw new Error(
@@ -388,7 +389,7 @@ describe('resolves (differential)', () => {
             router.stateRegistry.register({
               name: 'explicit',
               resolve: {
-                one: [() => 1],
+                one: () => 1,
                 two: annotated,
                 three: ['two', (two: number) => two + 1],
               },

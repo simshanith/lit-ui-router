@@ -118,12 +118,19 @@ const $injector: InjectorLike = {
 
     if (isArray(fn)) return fn.slice(0, -1);
 
-    if (strictDi)
-      throw new Error(
-        DEV
-          ? `${fn.name || 'function'} is not using explicit annotation and cannot be invoked in strict mode`
-          : `UIR29 ${fn.name}`,
-      );
+    // Angular's strictDi: only a function that takes parameters must name them.
+    if (strictDi) {
+      const name = fn.name || 'function';
+
+      if (fn.length)
+        throw new Error(
+          DEV
+            ? `${name} is not using explicit annotation and cannot be invoked in strict mode`
+            : `UIR29 ${name}`,
+        );
+
+      return [];
+    }
 
     const source = fn.toString().replace(STRIP_COMMENTS, '');
 
@@ -556,7 +563,7 @@ const buildResolvables = (state: StateObject): Resolvable[] => {
       policy,
     }: { token?: any; val?: unknown; policy?: ResolvePolicy } = item;
 
-    if (isString(val))
+    if (val && isString(val))
       return new Resolvable(token, (value: any) => value, [val], policy);
 
     if (isArray(val))
@@ -738,7 +745,7 @@ const settled = (): undefined => undefined;
 
 /** Options for {@link resolvesPlugin}. */
 export interface ResolvesPluginOptions {
-  /** Sets `services.$injector.strictDi`: resolve functions must name their dependencies. */
+  /** Sets the global `services.$injector.strictDi`, shared by every router and kept after `dispose()`. */
   strictDi?: boolean;
 }
 
@@ -801,7 +808,9 @@ export function resolvesPlugin(
     state.resolvables = buildResolvables(state);
   };
 
-  for (const state of stateRegistry._states()) build(state);
+  // States registered earlier can't declare resolve, so keep what a 'resolvables' decorator built.
+  for (const state of stateRegistry._states())
+    state.resolvables ??= buildResolvables(state);
 
   const withoutPlugin = router._buildResolvables;
   router._buildResolvables = build;
@@ -871,6 +880,7 @@ export function resolvesPlugin(
 
   // Core registers it first of all: ahead of updateGlobals and any onCreate hook the app registered earlier.
   const deregisterCore = transitionService.onCreate({}, addCoreResolvables);
+  Object.assign(deregisterFns, { addCoreResolves: deregisterCore });
   const creating = transitionService.getHooks('onCreate');
   creating.unshift(creating.pop()!);
 

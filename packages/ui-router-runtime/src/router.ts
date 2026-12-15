@@ -520,7 +520,9 @@ export class UIRouter {
    * `resolvesPlugin` sets it. Without the plugin, a declared `resolve` throws.
    */
   _buildResolvables: (state: StateObject) => void = ({ self, name }) => {
-    if (self.resolve)
+    // Throws for a resolve with any entry; core builds nothing for an empty one.
+    // oxlint-disable-next-line typescript/no-for-in-array -- any own key of an object or array means a declared resolve
+    for (const _ in self.resolve)
       throw new Error(
         DEV
           ? `State '${name}' declares resolve, but the resolves plugin is not installed: install resolvesPlugin from ui-router-runtime/resolves`

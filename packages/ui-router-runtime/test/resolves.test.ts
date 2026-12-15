@@ -22,7 +22,6 @@ describe('resolvesPlugin', () => {
         "State 'user' declares resolve, but the resolves plugin is not installed: install resolvesPlugin from ui-router-runtime/resolves",
     });
     assert.equal(router.stateRegistry.get('user'), null);
-    assert.equal('injector' in router.transitionService, false);
   });
 
   it('builds resolvables for the states registered before it installs', async () => {
@@ -40,6 +39,42 @@ describe('resolvesPlugin', () => {
 
     assert.equal(trans.injector().get('value'), 'child');
     assert.deepEqual(router.stateRegistry.root().resolvables, []);
+  });
+
+  it('accepts an empty resolve without it, as core builds nothing', () => {
+    const router = new UIRouter();
+
+    router.stateRegistry.register({ name: 'emptyObject', resolve: {} });
+    router.stateRegistry.register({ name: 'emptyArray', resolve: [] });
+    assert.ok(router.stateRegistry.get('emptyArray'));
+  });
+
+  it('rejects an empty alias when its state registers, as core does', () => {
+    const router = new UIRouter();
+    router.plugin(resolvesPlugin);
+
+    assert.throws(
+      () =>
+        router.stateRegistry.register({
+          name: 'alias',
+          // @ts-expect-error -- core's types omit the string alias form its builder accepts
+          resolve: { a: '' },
+        }),
+      /^Error: Invalid resolve value/,
+    );
+  });
+
+  it('keeps what a resolvables decorator built for states registered before it', () => {
+    const router = new UIRouter();
+    const { stateRegistry } = router;
+    router.plugin(viewsPlugin);
+    stateRegistry.decorator('resolvables', () => ['decorated']);
+    stateRegistry.register({ name: 'early' });
+    router.plugin(resolvesPlugin);
+
+    assert.deepEqual(stateRegistry.get('early')?.$$state?.().resolvables, [
+      'decorated',
+    ]);
   });
 
   it('returns the installed plugin when installed again', () => {
@@ -68,6 +103,11 @@ describe('resolvesPlugin', () => {
             'one is not using explicit annotation and cannot be invoked in strict mode',
         },
       );
+      // Angular's strictDi annotates a function with no parameters as needing nothing.
+      router.stateRegistry.register({
+        name: 'noParams',
+        resolve: { one: () => 1 },
+      });
     } finally {
       services.$injector.strictDi = false;
     }

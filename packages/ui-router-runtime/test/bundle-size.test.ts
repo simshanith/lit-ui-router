@@ -125,7 +125,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    // Under the 25 KiB target #2636 sets for a headless router with a location. Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
+    // At the 25 KiB target #2636 sets for a headless router with a location. Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
     ceiling: { min: 25, gzip: 9.25 },
   },
   {
@@ -156,8 +156,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
-    // The memory location no longer bundles url compilation (#2706). Raised 0.25 KiB gzip for the throw when a state declares resolve without resolvesPlugin.
-    ceiling: { min: 29.5, gzip: 11 },
+    // The memory location no longer bundles url compilation (#2706). Raised 0.25 KiB gzip for the throw when a state declares resolve without resolvesPlugin. Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    ceiling: { min: 29.75, gzip: 11 },
   },
   {
     label: 'headless + resolves',
@@ -177,7 +177,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['resolvesPlugin', 'resolves'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS, ...RESOLVES],
-    ceiling: { min: 37, gzip: 13.25 },
+    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    ceiling: { min: 37, gzip: 13.5 },
   },
   {
     label: 'headless + memory location + url rules + views + resolves',
@@ -197,7 +198,8 @@ const COMBINATIONS: readonly Combination[] = [
         ...RESOLVES,
       ]),
     ],
-    ceiling: { min: 49.75, gzip: 18.25 },
+    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    ceiling: { min: 50, gzip: 18.25 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -227,7 +229,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
-    ceiling: { min: 39.25, gzip: 14.5 },
+    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    ceiling: { min: 39.5, gzip: 14.5 },
   },
   {
     label: 'headless + navigation location',

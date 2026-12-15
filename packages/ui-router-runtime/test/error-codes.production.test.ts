@@ -226,7 +226,7 @@ describe('short codes (production DEV)', () => {
     const bare = routerWith();
 
     assert.throws(
-      () => bare.stateRegistry.register({ name: 'r', resolve: {} }),
+      () => bare.stateRegistry.register({ name: 'r', resolve: { a: () => 1 } }),
       { message: 'UIR27 r' },
     );
 
