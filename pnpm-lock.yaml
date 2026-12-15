@@ -2574,6 +2574,9 @@ importers:
       ui-router-mobx:
         specifier: catalog:workspace
         version: link:../ui-router-mobx
+      ui-router-mobx-floor:
+        specifier: catalog:peerFloorMobx
+        version: ui-router-mobx@0.3.0(@uirouter/core@6.1.2)(mobx@7.1.8)
       ui-router-server:
         specifier: catalog:workspace
         version: link:../ui-router-server
