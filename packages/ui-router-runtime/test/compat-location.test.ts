@@ -2,17 +2,22 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  BrowserLocationConfig as CoreBrowserLocationConfig,
   memoryLocationPlugin as coreMemoryLocationPlugin,
+  pushStateLocationPlugin as corePushStateLocationPlugin,
   servicesPlugin,
   UIRouter as CoreRouter,
 } from '@uirouter/core';
 
 import {
+  BrowserLocationConfig,
   memoryLocationPlugin,
+  pushStateLocationPlugin,
   UIRouter,
   urlRulesPlugin,
 } from '../src/compat.ts';
 import { urlRulesPlugin as rootUrlRulesPlugin } from '../src/url-rules.ts';
+import { createFakeBrowser, withBrowserGlobals } from './fake-browser.ts';
 
 // Core builds url rules into every router; compat's memoryLocationPlugin installs them, so core's recipe works unchanged.
 
@@ -81,4 +86,144 @@ describe('./compat memoryLocationPlugin', () => {
     assert.equal(router.urlService!.rules, installed.rules);
     router.dispose();
   });
+});
+
+describe('./compat pushStateLocationPlugin', () => {
+  it('installs url rules too, so state urls compile and hrefs format', () => {
+    const fake = createFakeBrowser('https://example.test/');
+    const router = new UIRouter();
+    router.plugin(pushStateLocationPlugin, { window: fake.window });
+    router.stateRegistry.register({ name: 'user', url: '/user/:id?q' });
+
+    assert.ok(router.getPlugin('runtime.urlRules'));
+    assert.equal(
+      router.stateService.href('user', { id: '5', q: 'x' }),
+      '/user/5?q=x',
+    );
+    router.dispose();
+  });
+});
+
+type Router = CoreRouter | UIRouter;
+
+// Each listener records what it is called with; `disposer` disposes the router on its first url change.
+const listen = (router: Router, log: string[], disposer = false) => {
+  // SAFETY: both routers install a url service with these members.
+  const urlService = router.urlService as {
+    onChange(callback: (event?: { url?: string }) => void): () => void;
+    url(newUrl?: string): string;
+  };
+
+  let disposed = false;
+
+  urlService.onChange((event) => {
+    log.push(`first ${event?.url ?? 'no event'}`);
+
+    if (disposer && event && !disposed) {
+      disposed = true;
+      router.dispose();
+    }
+  });
+
+  urlService.onChange((event) =>
+    log.push(`second ${event?.url ?? 'no event'}`),
+  );
+  const off = urlService.onChange(() => log.push('removed'));
+  off();
+
+  return urlService;
+};
+
+describe('compat BrowserLocationConfig', () => {
+  it("takes core's constructor: the router, unread, then html5 mode defaulting to false", () => {
+    const fake = createFakeBrowser('https://example.test/app/page');
+
+    withBrowserGlobals(fake, () => {
+      const router = new UIRouter();
+
+      for (const [config, core] of [
+        [new BrowserLocationConfig(router), new CoreBrowserLocationConfig()],
+        [
+          new BrowserLocationConfig(router, true),
+          new CoreBrowserLocationConfig(undefined, true),
+        ],
+      ] as const) {
+        assert.equal(config.html5Mode(), core.html5Mode());
+        assert.equal(config.baseHref(), core.baseHref());
+        assert.equal(
+          config.baseHref('http://x.test/b/'),
+          core.baseHref('http://x.test/b/'),
+        );
+        assert.equal(config.host(), core.host());
+      }
+
+      assert.equal(new BrowserLocationConfig(router).html5Mode(), false);
+    });
+  });
+});
+
+describe("differential: compat location dispose vs @uirouter/core's", () => {
+  const cases = [
+    {
+      label: 'memory location',
+      core: (router: CoreRouter) => router.plugin(coreMemoryLocationPlugin),
+      compat: (router: UIRouter) => router.plugin(memoryLocationPlugin),
+    },
+    {
+      label: 'push-state location',
+      core: (router: CoreRouter) => router.plugin(corePushStateLocationPlugin),
+      compat: (router: UIRouter) => router.plugin(pushStateLocationPlugin),
+    },
+  ];
+
+  const run = <R extends Router>(
+    create: () => R,
+    install: (router: R) => void,
+    disposer: boolean,
+  ): string[] => {
+    const fake = createFakeBrowser('https://example.test/');
+
+    return withBrowserGlobals(fake, () => {
+      const router = create();
+      install(router);
+      const log: string[] = [];
+      const urlService = listen(router, log, disposer);
+
+      if (disposer) urlService.url('/b');
+      else router.dispose();
+
+      // Past dispose, nothing is listening.
+      urlService.url('/c');
+
+      return log;
+    });
+  };
+
+  const coreRouter = () => {
+    const router = new CoreRouter();
+    router.plugin(servicesPlugin);
+
+    return router;
+  };
+
+  for (const { label, core, compat } of cases) {
+    it(`calls each listener once with no event on dispose, as core does: ${label}`, () => {
+      const expected = run(coreRouter, core, false);
+
+      assert.deepEqual(expected, ['first no event', 'second no event']);
+      assert.deepEqual(
+        run(() => new UIRouter(), compat, false),
+        expected,
+      );
+    });
+
+    it(`notifies no later listener of the change once a listener disposes, as core: ${label}`, () => {
+      const expected = run(coreRouter, core, true);
+
+      assert.deepEqual(
+        run(() => new UIRouter(), compat, true),
+        expected,
+      );
+    });
+  }
 });

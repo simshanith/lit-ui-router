@@ -51,6 +51,14 @@
       "node": "./dist/development/location-memory.js",
       "default": "./dist/location-memory.js"
     },
+    "./location/push-state": {
+      "types": "./dist/location-push-state.d.ts",
+      "development": "./dist/development/location-push-state.js",
+      "production": "./dist/location-push-state.js",
+      "deno": "./dist/location-push-state.js",
+      "node": "./dist/development/location-push-state.js",
+      "default": "./dist/location-push-state.js"
+    },
     "./on-invalid": {
       "types": "./dist/on-invalid.d.ts",
       "development": "./dist/development/on-invalid.js",
@@ -137,6 +145,11 @@
       ]
     },
     "./location/memory": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/push-state": {
       "free": [
         "@uirouter/core"
       ]

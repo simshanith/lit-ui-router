@@ -19,8 +19,8 @@ import type {
 } from './url-service.ts';
 import { splitUrl } from '@repo/router-url/url-parts';
 
-// Core's getParams: `a=1&a=2&b` to { a: ['1', '2'], b: '' }, values left encoded.
-const searchValues = (query: string): RawParams => {
+// Core's getParams: `a=1&a=2&b` to { a: ['1', '2'], b: '' }, values left encoded. Here so the memory location keeps its module set.
+export const searchValues = (query: string): RawParams => {
   const values: RawParams = {};
 
   for (const pair of query.split('&')) {
@@ -51,14 +51,14 @@ const searchValues = (query: string): RawParams => {
 /** Core's `MemoryLocationService`: the url lives in memory, and setting it notifies listeners. */
 export class MemoryLocationService implements LocationServices {
   #url: string | undefined;
-  #listeners: ((event: UrlChangeEvent) => void)[] = [];
+  readonly #listeners: ((event: UrlChangeEvent) => void)[] = [];
 
   /** Gets, or sets and then gets, the url; in memory, replacing and pushing are the same. */
   url(newUrl?: string): string {
     if (newUrl !== undefined && newUrl !== this.#url) {
       this.#url = newUrl;
 
-      // Live, as core: a listener removed mid-notify isn't called, and one added is.
+      // As core: a listener removed mid-notify isn't called, and one added waits for the next change.
       this.#listeners.forEach((listener) => listener({ url: newUrl }));
     }
 
@@ -92,9 +92,9 @@ export class MemoryLocationService implements LocationServices {
     return addListener(this.#listeners, callback);
   }
 
-  // Core also calls each listener once, with no event; the runtime doesn't port that.
+  // Drops the listeners without calling them, unlike core; emptied in place, so a notify in progress stops.
   dispose(): void {
-    this.#listeners = [];
+    this.#listeners.length = 0;
   }
 }
 

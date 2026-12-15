@@ -29,6 +29,17 @@ describe('package exports', () => {
 
       for (const condition of ['production', 'deno', 'default'] as const)
         assert.equal(target[condition], production);
+
+      assert.equal(target.types, production.replace(/\.js$/, '.d.ts'));
+      // Condition order decides resolution: types first, default last.
+      assert.deepEqual(Object.keys(target), [
+        'types',
+        'development',
+        'production',
+        'deno',
+        'node',
+        'default',
+      ]);
     });
   }
 });

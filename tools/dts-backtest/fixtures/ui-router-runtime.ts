@@ -2,6 +2,7 @@ import {
   isRejectionPromise,
   Rejection,
   UIRouter,
+  type LocationServices,
   type PathNode,
   type RawParams,
   type StateDeclaration,
@@ -9,6 +10,13 @@ import {
   type UIRouterPlugin,
 } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import {
+  BrowserLocationConfig,
+  PushStateLocationService,
+  pushStateLocationPlugin,
+  type BrowserWindow,
+  type PushStateLocationOptions,
+} from 'ui-router-runtime/location/push-state';
 import {
   exec,
   urlMatcherFactory,
@@ -152,3 +160,27 @@ export const unSync: () => void = viewService._pluginapi._onSync(
     void tuples.length;
   },
 );
+
+const pushStateOptions: PushStateLocationOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+  service: PushStateLocationService,
+};
+
+export const domWindow: BrowserWindow = window;
+
+export const pushStatePlugin: UIRouterPlugin = router.plugin(
+  pushStateLocationPlugin,
+  pushStateOptions,
+);
+
+export const browserConfig: BrowserLocationConfig = new BrowserLocationConfig(
+  true,
+  { location: window.location, document },
+);
+
+export const rollbackHook: NonNullable<LocationServices['rollback']> = (
+  url: string,
+  transition: Transition,
+) => Boolean(url && transition.to().name);
