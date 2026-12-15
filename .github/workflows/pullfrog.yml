@@ -75,7 +75,7 @@ jobs:
           echo "::add-mask::$token"
           echo "token=$token" >> "$GITHUB_OUTPUT"
       - name: Run agent
-        uses: pullfrog/pullfrog@99482fd784212885cae65f325e4288e29d845ab3 # v0.1.177
+        uses: pullfrog/pullfrog@c5d178173c3512afc3c55ced9ef2868f8205976b # v0.1.183
         with:
           prompt: ${{ inputs.prompt }}
           push: disabled
