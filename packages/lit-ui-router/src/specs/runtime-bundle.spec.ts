@@ -18,6 +18,8 @@ const packageDir = path.resolve(
 
 const runtimeEntry = path.join(packageDir, 'dist/runtime.js');
 
+const defaultEntry = path.join(packageDir, 'dist/index.js');
+
 const scratchRoot = path.join(packageDir, 'node_modules/.runtime-probe');
 
 const bundleFixture = async (
@@ -103,8 +105,33 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
 
       expect(coreInputs).toEqual([]);
       expect(coreExternals).toEqual([]);
+      expect(
+        result.inputs.filter((id) => id.endsWith('dist/deep-equals.js')),
+      ).toHaveLength(1);
       expect(result.warnings).toEqual([]);
       expect(result.entry.bytes).toBeGreaterThan(0);
+    },
+  );
+
+  it.each(bundlers)(
+    "bundles lit-ui-router without the runtime entry's local equals (%s)",
+    async (bundler) => {
+      const result = await bundleFixture(
+        `
+          import { UIRouterLit, uiSref, uiSrefActive } from ${JSON.stringify(defaultEntry)};
+
+          export const router = new UIRouterLit();
+          export { uiSref, uiSrefActive };
+        `,
+        bundler,
+      );
+
+      const runtimeOnly = result.inputs.filter((id) =>
+        id.endsWith('dist/deep-equals.js'),
+      );
+
+      expect(runtimeOnly).toEqual([]);
+      expect(result.warnings).toEqual([]);
     },
   );
 

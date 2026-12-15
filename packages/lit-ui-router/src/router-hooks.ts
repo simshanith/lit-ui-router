@@ -1,5 +1,5 @@
 // Internal seams linking core/runtime router entries to `<ui-router>` and `<ui-view>` without pulling `@uirouter/core` into shared rendering code.
-import type { PathNode, ResolveContext } from '@uirouter/core';
+import type { PathNode, RawParams, ResolveContext } from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
 import { isFunction } from './predicates.js';
@@ -31,6 +31,29 @@ export const resolveContextOf = (
   path[0] && 'resolvables' in path[0]
     ? resolveContextFactory?.(path)
     : undefined;
+
+type ParamsEqual = (left: RawParams, right: RawParams) => boolean;
+
+let paramsEqualImpl: ParamsEqual | undefined;
+
+/**
+ * Registers the deep compare `sameTarget` runs over two targets' params:
+ * `core.js` sets `@uirouter/core`'s `equals`, `runtime-core.js` a local copy.
+ *
+ * @internal
+ */
+export const setParamsEqual = (compare: ParamsEqual): void => {
+  paramsEqualImpl ??= compare;
+};
+
+/**
+ * Deep structural compare of two params records (arrays, Date by `getTime`,
+ * RegExp by source, NaN), through the compare a router entry registered.
+ *
+ * @internal
+ */
+export const paramsEqual: ParamsEqual = (left, right) =>
+  paramsEqualImpl!(left, right);
 
 let defaultRouterFactory: (() => UIRouterLit) | undefined;
 

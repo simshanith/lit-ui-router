@@ -8,9 +8,10 @@ import {
   type _ViewDeclaration,
 } from 'ui-router-runtime/views';
 
+import { deepEquals } from './deep-equals.js';
 import { LitViewConfig as BaseLitViewConfig } from './lit-view-config.js';
 import { isRoutedLitElement as baseIsRoutedLitElement } from './routed-element.js';
-import { setDefaultRouterFactory } from './router-hooks.js';
+import { setDefaultRouterFactory, setParamsEqual } from './router-hooks.js';
 import type { RoutedLitElement } from './runtime-interface.js';
 import { litViewsBuilderFor } from './view-builder.js';
 
@@ -115,3 +116,5 @@ export class UIRouterLit extends UIRouter {
 
 // SAFETY: `<ui-router>` uses the registered placeholder router opaquely across both engines
 setDefaultRouterFactory(() => new UIRouterLit() as never);
+
+setParamsEqual(deepEquals);

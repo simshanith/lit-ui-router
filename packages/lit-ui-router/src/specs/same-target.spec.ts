@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { equals, UIRouter, type RawParams } from '@uirouter/core';
 
+import '../core.js';
+import { deepEquals } from '../deep-equals.js';
 import { sameTarget } from '../sref-internals.js';
 
-// sameTarget's param compare must agree with @uirouter/core's `equals` on every value arm.
+// The runtime entry's deepEquals must agree with @uirouter/core's `equals` on every value arm.
 
 const router = new UIRouter();
 
@@ -55,5 +57,13 @@ describe('sameTarget', () => {
 
   it('is false for another state', () => {
     expect(sameTarget(target({}), target({}, 'b'))).toBe(false);
+  });
+});
+
+describe('deepEquals', () => {
+  it.each(cases)('compares %s as core does', (_name, left, right) => {
+    const expected: boolean = equals({ v: left }, { v: right });
+
+    expect(deepEquals({ v: left }, { v: right })).toBe(expected);
   });
 });

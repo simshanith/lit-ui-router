@@ -1,5 +1,7 @@
 import {
+  equals,
   PathNode,
+  type RawParams,
   ResolveContext,
   servicesPlugin,
   ServicesPlugin,
@@ -11,6 +13,7 @@ import {
 import { LitViewConfig } from './lit-view-config.js';
 import {
   setDefaultRouterFactory,
+  setParamsEqual,
   setResolveContextFactory,
 } from './router-hooks.js';
 import { litViewsBuilderFor, type LitViewsBuilder } from './view-builder.js';
@@ -144,5 +147,8 @@ export class UIRouterLit extends UIRouter {
 }
 
 setResolveContextFactory((path) => new ResolveContext(path));
+
+// SAFETY: core types `equals` as `any`; it deep-compares two values and returns a boolean
+setParamsEqual(equals as (left: RawParams, right: RawParams) => boolean);
 
 setDefaultRouterFactory(() => new UIRouterLit());
