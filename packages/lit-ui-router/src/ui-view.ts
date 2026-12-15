@@ -358,7 +358,7 @@ export class UiView extends LitElement {
       };
     }
 
-    this.resolveContext = resolveContextOf(config.path);
+    this.resolveContext = resolveContextOf(config.path, this.uiRouter);
     // Past the identity gate, so the config genuinely changed: a fresh renderer
     // here is what drops the old element.
     // SAFETY: `litViewsBuilder` normalizes every view declaration of a lit state
@@ -1135,7 +1135,7 @@ export class UiView extends LitElement {
 
     const viewState = this.state;
     const path = this._uiViewData.config.path;
-    const resolveContext = resolveContextOf(path);
+    const resolveContext = resolveContextOf(path, this.uiRouter);
 
     const viewCreationTrans: unknown = resolveContext
       ? resolveContext.getResolvable('$transition$').data

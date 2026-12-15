@@ -5,6 +5,12 @@ import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { NavigationLocationService } from '../src/navigation-location.ts';
 import type { BrowserNavigationWindow } from '../src/navigation-location.ts';
 import { Rejection } from '../src/rejection.ts';
+import {
+  Resolvable,
+  ResolveContext,
+  resolvesPlugin,
+  services,
+} from '../src/resolves.ts';
 import { UIRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
@@ -214,6 +220,80 @@ describe('short codes (production DEV)', () => {
       detail: `UIR17 ${disposed.$id}`,
     });
     assert.equal(Rejection.superseded().message, 'SUPERSEDED');
+  });
+
+  it('throws the resolve codes', async () => {
+    const bare = routerWith();
+
+    assert.throws(
+      () => bare.stateRegistry.register({ name: 'r', resolve: {} }),
+      { message: 'UIR27 r' },
+    );
+
+    const router = routerWith();
+    router.plugin(resolvesPlugin);
+    const { stateRegistry, stateService } = router;
+    const { $injector } = services;
+
+    assert.throws(
+      () =>
+        stateRegistry.register({
+          name: 'bad',
+          // SAFETY: an invalid value on purpose.
+          // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a number is no injectable
+          resolve: { bad: 5 as unknown as () => number },
+        }),
+      {
+        message:
+          'UIR28 {"token":"bad","val":5,"deps":"undefined","policy":"undefined"}',
+      },
+    );
+
+    $injector.strictDi = true;
+
+    try {
+      const inferred = (one: number) => one;
+
+      assert.throws(() => void $injector.annotate(inferred, true), {
+        message: 'UIR29 inferred',
+      });
+    } finally {
+      $injector.strictDi = false;
+    }
+
+    stateRegistry.register({
+      name: 'needs',
+      resolve: { needs: ['nowhere', (value: string) => value] },
+    });
+
+    await assert.rejects(stateService.go('needs'), (rejection: Rejection) => {
+      assert.ok(rejection.detail instanceof Error);
+      assert.equal(rejection.detail.message, 'UIR43 "nowhere"');
+
+      return true;
+    });
+
+    const unresolved = new Resolvable('x', () => 1);
+    const context = new ResolveContext([]);
+
+    // SAFETY: a context whose path holds the resolvable, as a transition's would.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a stand-in path node
+    const path = [
+      { resolvables: [unresolved] },
+    ] as unknown as ConstructorParameters<typeof ResolveContext>[0];
+
+    assert.throws(() => new ResolveContext(path).injector().get('x'), {
+      message: 'UIR44 "x"',
+    });
+    assert.equal(context.getTokens().length, 0);
+    assert.throws(() => new Resolvable(null, () => 1), { message: 'UIR45' });
+    // SAFETY: an uninjectable value on purpose.
+    assert.throws(() => void $injector.annotate([1] as never), {
+      message: 'UIR46 1',
+    });
+    assert.throws(() => $injector.invoke((missing: string) => missing), {
+      message: 'UIR47 missing',
+    });
   });
 
   it('prints a rejection without its detail', () => {

@@ -38,6 +38,16 @@ import {
   onInvalidPlugin,
   type OnInvalidCallback,
 } from 'ui-router-runtime/on-invalid';
+import {
+  defaultResolvePolicy,
+  Resolvable,
+  ResolveContext,
+  resolvesPlugin,
+  services,
+  type ResolvableLiteral,
+  type ResolvePolicy,
+  type UIInjector,
+} from 'ui-router-runtime/resolves';
 import { urlRulesPlugin, type UrlRules } from 'ui-router-runtime/url-rules';
 import {
   ViewService,
@@ -92,6 +102,45 @@ router.stateRegistry.register({
 });
 
 rules.otherwise('/home');
+
+router.plugin(resolvesPlugin, { strictDi: false });
+
+const eager: ResolvePolicy = { when: 'EAGER', async: 'NOWAIT' };
+
+const literal: ResolvableLiteral = {
+  token: 'user',
+  deps: ['$stateParams'],
+  resolveFn: (params: RawParams) => params,
+  policy: eager,
+};
+
+router.stateRegistry.register({
+  name: 'resolving',
+  resolve: [literal, Resolvable.fromData('ready', true)],
+  resolvePolicy: { async: 'WAIT' },
+});
+
+router.stateRegistry.register({
+  name: 'resolvingObject',
+  resolve: { one: () => 1, two: ['one', (one: number) => one + 1] },
+});
+
+export const policyDefault: ResolvePolicy = defaultResolvePolicy;
+
+export const strictDi: boolean | undefined = services.$injector.strictDi;
+
+export const onResolved: () => void = router.transitionService.onSuccess(
+  {},
+  (transition: Transition) => {
+    const injector: UIInjector = transition.injector();
+    const user: RawParams = injector.get<RawParams>('user');
+    void user;
+    void injector.getAsync('one');
+    void transition.getResolveTokens();
+    transition.addResolvable({ token: 'added', resolveFn: () => 1 });
+    void new ResolveContext(transition.treeChanges('to')).getTokens();
+  },
+);
 
 export const onSuccess: () => void = router.transitionService.onSuccess(
   {},

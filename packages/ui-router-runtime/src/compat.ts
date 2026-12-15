@@ -1,7 +1,7 @@
 /**
  * The runtime under `@uirouter/core`'s names, with every plugin the runtime
  * ships: the headless router, the memory, push-state and navigation
- * locations, the url rules, on-invalid and the views plugin. Importing it puts
+ * locations, the url rules, on-invalid, resolves and the views plugin. Importing it puts
  * back the core members the runtime's own classes leave out, on those same
  * classes, so each class serves both entries. The package README lists the
  * members. Its location plugins install `urlRulesPlugin` too, as core builds
@@ -477,6 +477,33 @@ export function navigationLocationPlugin(
 
   return withCoreDispose(runtimeNavigationLocationPlugin(router, options));
 }
+
+export {
+  defaultResolvePolicy,
+  NATIVE_INJECTOR_TOKEN,
+  Resolvable,
+  ResolveContext,
+  resolvePolicies,
+  resolvesPlugin,
+  services,
+} from './resolves.ts';
+
+export type {
+  CustomAsyncPolicy,
+  IInjectable,
+  InjectorLike,
+  PolicyAsync,
+  PolicyWhen,
+  ProviderLike,
+  ResolvableLiteral,
+  ResolvePolicy,
+  ResolvesPlugin,
+  ResolvesPluginOptions,
+  ResolveTypes,
+  Services,
+  StateResolve,
+  UIInjector,
+} from './resolves.ts';
 
 export { urlRulesPlugin } from './url-rules.ts';
 

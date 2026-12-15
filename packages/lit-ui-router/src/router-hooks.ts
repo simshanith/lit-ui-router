@@ -19,18 +19,28 @@ export const setResolveContextFactory = (
   resolveContextFactory ??= factory;
 };
 
+/** A router that builds resolve contexts itself: `ui-router-runtime`'s, with its resolves plugin. */
+interface ResolveContextSource {
+  readonly _resolveContext?: (path: PathNode[]) => ResolveContext;
+}
+
 /**
- * The resolve context over a view config's path, when its nodes are
- * `@uirouter/core`'s; `ui-router-runtime`'s nodes carry no resolvables.
+ * The resolve context over a view config's path, when its nodes carry
+ * resolvables: built by the router when it builds its own, as a
+ * `ui-router-runtime` router with `resolvesPlugin` does, else by the
+ * registered `@uirouter/core` factory. A runtime router without the plugin
+ * has none.
  *
  * @internal
  */
 export const resolveContextOf = (
   path: PathNode[],
-): ResolveContext | undefined =>
-  path[0] && 'resolvables' in path[0]
-    ? resolveContextFactory?.(path)
-    : undefined;
+  router?: UIRouterLit & ResolveContextSource,
+): ResolveContext | undefined => {
+  if (!path[0] || !('resolvables' in path[0])) return undefined;
+
+  return (router?._resolveContext ?? resolveContextFactory)?.(path);
+};
 
 type ParamsEqual = (left: RawParams, right: RawParams) => boolean;
 
