@@ -7,26 +7,30 @@ import type {
 } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import type { DirectiveResult } from 'lit/directive.js';
-import {
+import type {
   ActiveUIView,
   ResolveContext,
   ViewConfig,
-  trace,
-  isFunction,
   ViewContext,
   StateObject,
-  type UIRouter,
+  UIRouter,
 } from '@uirouter/core';
 
-import { RoutedLitTemplate } from './interface.js';
+import type { RoutedLitTemplate } from './interface.js';
 import { keyedView } from './keyed-view.js';
-import { LitViewConfig, UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
+import { LitViewConfig } from './lit-view-config.js';
 import {
   isRoutedClassRenderer,
   releaseElement,
   routedElementOf,
 } from './routed-element.js';
-import { routedViewTemplate } from './routed-view.js';
+import {
+  routedViewTemplate,
+  runtimeRoutedViewTemplate,
+} from './routed-view.js';
+import { resolveContextOf } from './router-hooks.js';
+import { isFunction } from './predicates.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { UIRouterLitElement } from './ui-router.js';
 import type {
@@ -296,7 +300,7 @@ export class UiView extends LitElement {
     return this._uiViewData;
   }
 
-  private resolveContext!: ResolveContext;
+  private resolveContext: ResolveContext | undefined;
 
   // Outlives the per-connect registration, so a re-attached view keeps its routed element.
   private appliedConfig?: LitViewConfig;
@@ -325,7 +329,10 @@ export class UiView extends LitElement {
       return;
     }
 
-    trace.traceUIViewConfigUpdated(this._uiViewData, config.viewDecl.$context!);
+    this.uiRouter?.trace?.traceUIViewConfigUpdated(
+      this._uiViewData,
+      config.viewDecl.$context!,
+    );
     this._applyUpdatedConfig(config);
   }
 
@@ -341,7 +348,7 @@ export class UiView extends LitElement {
       };
     }
 
-    this.resolveContext = new ResolveContext(config.path);
+    this.resolveContext = resolveContextOf(config.path);
     // Past the identity gate, so the config genuinely changed: a fresh renderer here is what drops the old element.
     this.component = routedComponentOf(config);
 
@@ -1109,12 +1116,19 @@ export class UiView extends LitElement {
     // An adopter that fell back dropped the served element with the rest of the render.
     const served = handed?.parentNode === this ? handed : undefined;
 
-    const result = routedViewTemplate(
-      this.component!,
-      this.uiRouter,
-      this.resolveContext,
-      served,
-    );
+    const result = this.resolveContext
+      ? routedViewTemplate(
+          this.component!,
+          this.uiRouter,
+          this.resolveContext,
+          served,
+        )
+      : runtimeRoutedViewTemplate(
+          this.component!,
+          this.uiRouter,
+          this._uiViewData.config.path,
+          served,
+        );
 
     const element = routedElementOf(result);
 

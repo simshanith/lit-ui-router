@@ -12,9 +12,11 @@ type: package
 </p>
 
 [`ui-router-mobx`](https://npmx.dev/package/ui-router-mobx) provides
-[MobX](https://mobx.js.org) bindings for a `@uirouter/core` router: an
-observable store of its current state. It imports only `mobx` and
-`@uirouter/core`, so any MobX reaction can follow route state without Lit.
+[MobX](https://mobx.js.org) bindings for a UI-Router router: an observable
+store of its current state. At runtime it imports only `mobx`, so any MobX
+reaction can follow route state without Lit. Its router types are structural,
+so `@uirouter/core`'s `UIRouter`, `UIRouterLit` and the headless `UIRouter`
+from `ui-router-runtime` all fit without casts.
 [`lit-ui-router-mobx`](/packages/lit-ui-router-mobx) builds its Lit
 controllers on it and re-exports `RouterStore`.
 
@@ -68,7 +70,7 @@ superseded transition never clears its successor, and a transition already
 running on first use counts as pending. `transition` still means the most
 recent successful one.
 
-`error` holds the newest transition's failure as core's `Rejection`. Only a
+`error` holds the newest transition's failure as the router's rejection. Only a
 `RejectType.ERROR` rejection, such as a resolve that throws, sets it;
 superseded, redirected, aborted and ignored transitions leave it `undefined`.
 The next transition clears it as it starts, so a retry clears the error as it
@@ -89,11 +91,32 @@ To manage a store yourself, call
 `new RouterStore()`. It returns the hooks' deregistration function, and it
 throws if the store already mirrors a different router.
 
+## Router types
+
+`RouterStore.for(router)` infers the router's own transition and rejection
+types, so on a `@uirouter/core` router `transition` and `pending` are core's
+`Transition` and `error` is core's `Rejection`. A bare `RouterStore`
+annotation, or a `new RouterStore()`, types those three fields as the
+structural `RouterTransition` and `RouterRejection`. Pass core's types to keep
+their members:
+
+```ts
+import type { Rejection, Transition } from '@uirouter/core';
+import { RouterStore } from 'ui-router-mobx';
+
+const store = new RouterStore<Transition, Rejection>();
+```
+
+`current` is the structural `RouterStateDeclaration` on every store, with
+`data` typed `unknown` until [`RouteTypes`](#typed-stores) is filled in. Cast
+it to reach a member of core's `StateDeclaration`:
+`(store.current as StateDeclaration | undefined)?.url`.
+
 ## Typed stores
 
 [`RouteTypes`](/reference/ui-router-mobx/interfaces/RouteTypes) is empty, and the
-store's `current` is a `StateDeclaration`, its `params` are `RawParams`,
-and `includes` takes any `StateOrName`. Filling it in by module augmentation
+store's `current` is a `RouterStateDeclaration`, its `params` are
+`RouterParams`, and `includes` takes any `RouterStateOrName`. Filling it in by module augmentation
 types the store:
 
 - `snapshot`: a route snapshot type. Its `current` and `params` type the

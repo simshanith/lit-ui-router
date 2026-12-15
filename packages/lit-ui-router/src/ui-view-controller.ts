@@ -13,17 +13,15 @@ import {
   type PartInfo,
   PartType,
 } from 'lit/directive.js';
-import {
-  type ActiveUIView,
-  isFunction,
+import type {
+  ActiveUIView,
   ResolveContext,
-  trace,
-  type ViewConfig,
-  type ViewContext,
+  ViewConfig,
+  ViewContext,
 } from '@uirouter/core';
 
 import { contextRequestEventName } from './context.js';
-import { LitViewConfig, type UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import type { UiViewContextEvent } from './events.js';
 import {
@@ -34,7 +32,13 @@ import {
 import type { RoutedLitTemplate } from './interface.js';
 import { keyedView } from './keyed-view.js';
 import { routedElementOf } from './routed-element.js';
-import { routedViewTemplate } from './routed-view.js';
+import { LitViewConfig } from './lit-view-config.js';
+import { isFunction } from './predicates.js';
+import {
+  routedViewTemplate,
+  runtimeRoutedViewTemplate,
+} from './routed-view.js';
+import { resolveContextOf } from './router-hooks.js';
 import { RouterSubscribers, subscribeRouter } from './router-subscription.js';
 import { setViewHost } from './view-rendered.js';
 import {
@@ -286,13 +290,17 @@ export class UiViewController implements ReactiveController {
   outlet(): DirectiveResult {
     const { component, router, resolveContext, appliedConfig } = this;
 
-    if (!component || !router || !resolveContext || !appliedConfig) {
+    if (!component || !router || !appliedConfig) {
       this.classElement = undefined;
 
       return outletDirective(this.onOutletPart, nothing);
     }
 
-    const result = routedViewTemplate(component, router, resolveContext);
+    // `ui-router-runtime`'s path nodes carry no resolvables, so there is no resolve context to read.
+    const result = resolveContext
+      ? routedViewTemplate(component, router, resolveContext)
+      : runtimeRoutedViewTemplate(component, router, appliedConfig.path);
+
     this.classElement = routedElementOf(result);
 
     return outletDirective(
@@ -532,11 +540,14 @@ export class UiViewController implements ReactiveController {
       return;
     }
 
-    trace.traceUIViewConfigUpdated(registration, config.viewDecl.$context!);
+    this.router?.trace?.traceUIViewConfigUpdated(
+      registration,
+      config.viewDecl.$context!,
+    );
     this.appliedConfig = config;
     markParamsSeen(this.router, this);
     registration.config = config;
-    this.resolveContext = new ResolveContext(config.path);
+    this.resolveContext = resolveContextOf(config.path);
     this.component = routedComponentOf(config);
     this.host.requestUpdate();
   };

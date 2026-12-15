@@ -37,8 +37,7 @@ The root `turbo.json` defines shared task configurations inherited by all worksp
 ```text
 ci:pull_request
 ├── build
-├── test
-├── test:coverage
+├── test:ci                               (umbrella: `test`, or `test:coverage` where defined)
 ├── test:lit2-compat
 ├── test:mobx6-compat
 ├── test:effect3-compat
@@ -140,21 +139,24 @@ That host-dependence is also why the task is uncached: the Chromium build and th
 
 ### Umbrella and Leaf Tasks
 
-`lint`, `typecheck`, `format` and `format:check` are umbrellas: no package
+`test:ci`, `lint`, `typecheck`, `format` and `format:check` are umbrellas: no package
 defines a script by those names, so turbo runs nothing for them and only
 schedules their `dependsOn`. The scripts live on leaves, each with its own cache
 key and its own upstream edges (`^build:types` sits on `lint:oxlint` and
 `typecheck:tsc`, not on the umbrella). Siblings under one umbrella run in
 parallel, and a leaf's failure fails the run.
 
-| Umbrella       | Per-package leaf     | Other leaves                                                                                                      |
-| -------------- | -------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `lint`         | `lint:oxlint`        | the `//#lint:*` lanes, `@tools/repo-checks#check:*`, `@tools/release#check:release-closure`                       |
-| `typecheck`    | `typecheck:tsc`      | `//#typecheck:root`, `typecheck:src`, `typecheck:lit2`, `typecheck:mobx6`, `typecheck:effect3`, `typecheck:vite7` |
-| `format`       | `format:oxfmt`       | `//#format:root`, `//#format:toml`                                                                                |
-| `format:check` | `format:check:oxfmt` | `//#format:check:root`, `//#format:check:toml`                                                                    |
+| Umbrella       | Per-package leaf          | Other leaves                                                                                                      |
+| -------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `test:ci`      | `test` or `test:coverage` | —                                                                                                                 |
+| `lint`         | `lint:oxlint`             | the `//#lint:*` lanes, `@tools/repo-checks#check:*`, `@tools/release#check:release-closure`                       |
+| `typecheck`    | `typecheck:tsc`           | `//#typecheck:root`, `typecheck:src`, `typecheck:lit2`, `typecheck:mobx6`, `typecheck:effect3`, `typecheck:vite7` |
+| `format`       | `format:oxfmt`            | `//#format:root`, `//#format:toml`                                                                                |
+| `format:check` | `format:check:oxfmt`      | `//#format:check:root`, `//#format:check:toml`                                                                    |
 
-Packages add their own leaves by overriding the umbrella: eslint-plugin-lit-ui-router
+Packages add their own leaves by overriding the umbrella: every package with a
+`test:coverage` script overrides `test:ci` to depend on `test:coverage` instead
+of plain `test` (enforced by `check:graph-edges`), and eslint-plugin-lit-ui-router
 (`lint:docs`, `lint:rules`; its `test` umbrella over `test:unit`, `test:oxlint`,
 `test:peer-floor`), `examples` (`lint:examples`), `ui-router-server`
 (`typecheck:tests`, `typecheck:runtime-globals`), `ui-router-runtime`
@@ -179,7 +181,8 @@ Workspaces extend the root configuration using `"extends": ["//"]`:
 
 | Workspace                                                                        | Custom Configuration                                                                                                                                                                                                                                                                   |
 | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/lit-ui-router`                                                         | Runs `build:custom-elements` with build, configures `docs:api` outputs                                                                                                                                                                                                                 |
+| `packages/*` with `test:coverage` (including `packages/shared/*`)                | Overrides `test:ci` to depend on `test:coverage` instead of plain `test`; `check:graph-edges` enforces it                                                                                                                                                                              |
+| `packages/lit-ui-router`                                                         | Runs `build:custom-elements` with build; `test` and `test:coverage` add the own `build:js` and `build:types` (the runtime bundle spec reads `dist/`); configures `docs:api` outputs                                                                                                    |
 | `packages/lit-ui-router-mobx`                                                    | Configures `docs:api` outputs                                                                                                                                                                                                                                                          |
 | `packages/navigation-location-plugin`                                            | Configures `docs:api` outputs                                                                                                                                                                                                                                                          |
 | `packages/ui-router-server`                                                      | `test` and `test:coverage` ride the `transit` chain plus the own `build:js` (specs read `dist/`); adds `typecheck:tests`, `typecheck:runtime-globals`                                                                                                                                  |
@@ -275,7 +278,7 @@ The GitHub Actions workflow (`.github/workflows/build-test.yml`) runs the CI pip
 1. **Checkout** - Clone repository
 2. **Setup** - mise installs Node.js (version pinned in `.nvmrc`) and pnpm (held equal to the `packageManager` pin); `mise run setup` installs dependencies
 3. **Install browsers** - Playwright's browsers for the vitest browser specs (`run` job) and the e2e suites (`e2e` jobs), restored from one `actions/cache` entry keyed on the installed package version
-4. **Build and Test** - the `run` job runs the turbo graph: PRs and branch pushes run `mise run ci_graph` (turbo `ci:pull_request`); main pushes, `mainGraph` dispatches and `ci-main/` branches run `mise run ci_main_graph` (turbo `ci:main`, adding the main-only guards). In parallel, a `plan` job groups the default e2e suites (`mise run e2e_plan`) and one `e2e (<suites>)` job per group runs `mise run test_e2e <suites>`. The `suitesPerJob` input sets the group size: PRs and main use 1, so each suite reports as `e2e (<suite>)`; the branch lane uses the `E2E_SUITES_PER_JOB_BRANCH` repo variable, or 3 when it is unset. On every lane, the `e2e result` job is green only when the plan and every group are. Locally, `mise run ci` and `mise run ci_main` run the graph and then every suite
+4. **Build and Test** - the `run` job runs the turbo graph: PRs and branch pushes run `mise run ci_graph` (turbo `ci:pull_request`); main pushes, `mainGraph` dispatches and `ci-main/` branches run `mise run ci_main_graph` (turbo `ci:main`, adding the main-only guards). In parallel, a `plan` job groups the default e2e suites (`mise run e2e_plan`) and one `e2e (<suites>)` job per group runs `mise run test_e2e <suites>`. The `suitesPerJob` input sets the group size: PRs and main use the `E2E_SUITES_PER_JOB` repo variable, or 2 when it is unset (4 legs instead of 7, reducing runner-cap contention); the branch lane uses `E2E_SUITES_PER_JOB_BRANCH`, or 3 when it is unset. On every lane, the `e2e result` job is green only when the plan and every group are. Locally, `mise run ci` and `mise run ci_main` run the graph and then every suite
 5. **Coverage reports** - Vitest coverage for PR comments, Codecov upload
 6. **Tag** (main pushes only) - a green run calls the Tag & push workflow, so release tags fire only after green main CI
 
@@ -301,27 +304,26 @@ TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }
 
 ### Task-to-CI Mapping
 
-| Turbo Task                                           | CI Placement                                                                                                                                                                                    |
-| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `build`                                              | `ci:pull_request` (every PR and push)                                                                                                                                                           |
-| `test`                                               | `ci:pull_request`                                                                                                                                                                               |
-| `test:coverage`                                      | `ci:pull_request`, feeds coverage reports                                                                                                                                                       |
-| `lint`                                               | `ci:pull_request`                                                                                                                                                                               |
-| `typecheck`                                          | `ci:pull_request`                                                                                                                                                                               |
-| `test:lit2-compat`, `typecheck:lit2`                 | `ci:pull_request` — unit suites and types against the lit-2 alias, separate tasks so a runtime failure never masks the typecheck; `typecheck:lit2` is a leaf of the `typecheck` umbrella        |
-| `test:mobx6-compat`, `typecheck:mobx6`               | `ci:pull_request` — same split against the mobx-6 alias (lit-ui-router-mobx and ui-router-mobx); `typecheck:mobx6` is likewise a leaf of `typecheck`                                            |
-| `test:effect3-compat`, `typecheck:effect3`           | `ci:pull_request` — same split against the effect-3 alias (lit-ui-router-effect only); `typecheck:effect3` is likewise a leaf of `typecheck`                                                    |
-| `test:vite7-compat`, `typecheck:vite7`               | `ci:pull_request` — the node suites and the vite seam types against the vite-7 alias (ui-router-server only), redirected by a resolve hook; `typecheck:vite7` is likewise a leaf of `typecheck` |
-| `format:check`                                       | `ci:pull_request`                                                                                                                                                                               |
-| `check:bundle`, `codecov:bundle`                     | `ci:pull_request`                                                                                                                                                                               |
-| `test:engines`                                       | `ci:main` only — Firefox + WebKit vitest pass (every package with a vitest browser project)                                                                                                     |
-| `@tools/release#check:pack`                          | `ci:main` only                                                                                                                                                                                  |
-| `@tools/dts-backtest#test:matrix`                    | `ci:main` only; PRs run the current-TS `#test` leg                                                                                                                                              |
-| `@www/lit-ui-router.dev#check:embeds`                | Neither ci graph — manual and uncached: measures the examples' embed heights (host-dependent font metrics)                                                                                      |
-| `typecheck:peer-floor`                               | Neither ci graph — Release signals check runs + bump gate                                                                                                                                       |
-| `bench`                                              | Neither ci graph — the advisory `acceptance (bench)` job (Acceptance workflow): `mise run bench_pulse`, uncached; its job summary is the ui-router-server bench pulse                           |
-| `@www/release-diffs.lit-ui-router.dev#test:npm-diff` | Neither ci graph — the advisory `acceptance (npm-diff)` job: `mise run npm_diff_parity`, uncached; reads the npm registry                                                                       |
-| `test:peer-floor`                                    | `ci:pull_request` — eslint-plugin-lit-ui-router's rule suite on the eslint-floor alias, a leaf of that package's `test` umbrella                                                                |
+| Turbo Task                                           | CI Placement                                                                                                                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `build`                                              | `ci:pull_request` (every PR and push)                                                                                                                                                                         |
+| `test:ci`                                            | `ci:pull_request` — umbrella: runs `test:coverage` (feeding coverage reports) for packages that define it, and `test` for the rest                                                                            |
+| `lint`                                               | `ci:pull_request`                                                                                                                                                                                             |
+| `typecheck`                                          | `ci:pull_request`                                                                                                                                                                                             |
+| `test:lit2-compat`, `typecheck:lit2`                 | `ci:pull_request` — unit suites and types against the lit-2 alias, separate tasks so a runtime failure never masks the typecheck; `typecheck:lit2` is a leaf of the `typecheck` umbrella                      |
+| `test:mobx6-compat`, `typecheck:mobx6`               | `ci:pull_request` — same split against the mobx-6 alias (lit-ui-router-mobx and ui-router-mobx); `typecheck:mobx6` is likewise a leaf of `typecheck`                                                          |
+| `test:effect3-compat`, `typecheck:effect3`           | `ci:pull_request` — same split against the effect-3 alias (lit-ui-router-effect only); `typecheck:effect3` is likewise a leaf of `typecheck`                                                                  |
+| `test:vite7-compat`, `typecheck:vite7`               | `ci:pull_request` — the Vite-touching node suites and the vite seam types against the vite-7 alias (ui-router-server only), redirected by a resolve hook; `typecheck:vite7` is likewise a leaf of `typecheck` |
+| `format:check`                                       | `ci:pull_request`                                                                                                                                                                                             |
+| `check:bundle`, `codecov:bundle`                     | `ci:pull_request`                                                                                                                                                                                             |
+| `test:engines`                                       | `ci:main` only — Firefox + WebKit vitest pass (every package with a vitest browser project)                                                                                                                   |
+| `@tools/release#check:pack`                          | `ci:main` only                                                                                                                                                                                                |
+| `@tools/dts-backtest#test:matrix`                    | `ci:main` only; PRs run the current-TS `#test` leg                                                                                                                                                            |
+| `@www/lit-ui-router.dev#check:embeds`                | Neither ci graph — manual and uncached: measures the examples' embed heights (host-dependent font metrics)                                                                                                    |
+| `typecheck:peer-floor`                               | Neither ci graph — Release signals check runs + bump gate                                                                                                                                                     |
+| `bench`                                              | Neither ci graph — the advisory `acceptance (bench)` job (Acceptance workflow): `mise run bench_pulse`, uncached; its job summary is the ui-router-server bench pulse                                         |
+| `@www/release-diffs.lit-ui-router.dev#test:npm-diff` | Neither ci graph — the advisory `acceptance (npm-diff)` job: `mise run npm_diff_parity`, uncached; reads the npm registry                                                                                     |
+| `test:peer-floor`                                    | `ci:pull_request` — eslint-plugin-lit-ui-router's rule suite on the eslint-floor alias, a leaf of that package's `test` umbrella                                                                              |
 
 ## Remote Caching
 

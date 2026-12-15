@@ -25,7 +25,6 @@
   "validation": { "notDocumented": true },
   "externalSymbolLinkMappings": {
     "@uirouter/core": {
-      "BaseLocationServices": "https://ui-router.github.io/core/docs/latest/classes/_vanilla_baselocationservice_.baselocationservices.html",
       "UIRouter": "https://ui-router.github.io/core/docs/latest/classes/_router_.uirouter.html",
       "LocationPlugin": "https://ui-router.github.io/core/docs/latest/interfaces/_vanilla_interface_.locationplugin.html",
       "LocationServices": "https://ui-router.github.io/core/docs/latest/interfaces/_common_coreservices_.locationservices.html",

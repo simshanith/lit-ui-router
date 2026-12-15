@@ -118,6 +118,12 @@ const workspaces = {
   'packages/ui-router-registry': {
     entry: ['src/specs/*.test-d.ts', 'test-d/**/*.test-d.ts'],
   },
+  'packages/shared/router-events': { entry: ['src/specs/*.test-d.ts'] },
+  'packages/ui-router-devtools': {
+    // the inlined @repo/router-events/observable-router declarations import it
+    ignoreDependencies: ['@repo/router-types'],
+  },
+  'packages/shared/transition-status': { entry: ['src/specs/*.test-d.ts'] },
   'packages/eslint-plugin-lit-ui-router': {
     // oxlint fixture inputs, never imported
     ignore: ['test/oxlint/**/*.js'],
@@ -131,7 +137,12 @@ const workspaces = {
     entry: ['fixtures/*.ts'],
   },
   'tools/dts-backtest': {
-    entry: ['fixtures/*.ts', 'registered/*.ts', 'routed/**/*.ts'],
+    entry: [
+      'fixtures/*.ts',
+      'registered/*.ts',
+      'compat/*.ts',
+      'routed/**/*.ts',
+    ],
     // the TS version matrix is imported by computed specifier
     ignoreDependencies: ['typescript-5.0', 'typescript-6'],
   },

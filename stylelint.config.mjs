@@ -10,6 +10,7 @@ export default {
     '**/dist/**',
     '**/tmp/**',
     '**/node_modules/**',
+    '**/client_modules/**',
     '**/coverage/**',
     '**/coverage-effect3/**',
     '**/.turbo/**',

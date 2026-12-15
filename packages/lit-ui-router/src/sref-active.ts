@@ -1,4 +1,4 @@
-import { RawParams, Transition, TransitionOptions } from '@uirouter/core';
+import type { RawParams, Transition, TransitionOptions } from '@uirouter/core';
 import { noChange, nothing, AttributePart } from 'lit';
 import {
   AttributePartInfo,
@@ -11,7 +11,7 @@ import type { ClassInfo } from 'lit/directives/class-map.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 
 import { getScopedRouter } from './context.js';
-import { UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';

@@ -17,6 +17,19 @@ import type { StateDeclaration, StateObject } from './state-tree.ts';
 import type { TargetState } from './target-state.ts';
 import type { Transition } from './transition.ts';
 
+// The phase and scope numbers the pipeline compares. Rolldown inlines them; esbuild doesn't, as this module has imports. Either way the enum objects below, which only the oracle reads, drop out of bundles.
+export const CREATE = 0;
+
+export const BEFORE = 1;
+
+export const RUN = 2;
+
+export const SUCCESS = 3;
+
+export const ERROR = 4;
+
+export const STATE = 1;
+
 /** Core's `TransitionHookPhase` enum: names to numbers and numbers back to names. */
 export const TransitionHookPhase = {
   CREATE: 0,
@@ -50,16 +63,22 @@ export interface PathType {
   readonly scope: TransitionHookScope;
 }
 
-const { TRANSITION, STATE } = TransitionHookScope;
+const PATH_NAMES: readonly PathTypeName[] = [
+  'to',
+  'from',
+  'exiting',
+  'retained',
+  'entering',
+];
 
-/** The tree-change paths a criteria object names: core's `_criteriaPaths`. */
-const PATH_TYPES: Readonly<Record<PathTypeName, PathType>> = {
-  to: { name: 'to', scope: TRANSITION },
-  from: { name: 'from', scope: TRANSITION },
-  exiting: { name: 'exiting', scope: STATE },
-  retained: { name: 'retained', scope: STATE },
-  entering: { name: 'entering', scope: STATE },
-};
+/** The tree-change paths a criteria object names, `to` and `from` transition-scoped: core's `_criteriaPaths`. */
+// SAFETY: one entry per PathTypeName.
+const PATH_TYPES = Object.fromEntries(
+  PATH_NAMES.map((name, index) => [
+    name,
+    { name, scope: index > 1 ? STATE : 0 },
+  ]),
+) as Readonly<Record<PathTypeName, PathType>>;
 
 export type HookEventName =
   | 'onCreate'
@@ -141,52 +160,35 @@ export interface TransitionEventType {
   readonly getErrorHandler: GetErrorHandler;
 }
 
-const { CREATE, BEFORE, RUN, SUCCESS, ERROR } = TransitionHookPhase;
-
+// A logged event's result is only checked for rejection, and its errors go to `logged`.
 const event = (
   name: HookEventName,
   hookPhase: TransitionHookPhase,
-  hookOrder: number,
-  path: PathTypeName,
-  {
-    reverseSort = false,
-    synchronous = false,
-    getResultHandler = HANDLE_RESULT,
-    getErrorHandler = REJECT_ERROR,
-  }: Partial<
-    Pick<
-      TransitionEventType,
-      'reverseSort' | 'synchronous' | 'getResultHandler' | 'getErrorHandler'
-    >
-  > = {},
+  hookOrder = 0,
+  path: PathTypeName = 'to',
+  logged?: GetErrorHandler,
 ): TransitionEventType => ({
   name,
   hookPhase,
   hookOrder,
   criteriaMatchPath: PATH_TYPES[path],
-  reverseSort,
-  synchronous,
-  getResultHandler,
-  getErrorHandler,
-});
-
-const logged = (getErrorHandler: GetErrorHandler) => ({
-  synchronous: true,
-  getResultHandler: LOG_REJECTED_RESULT,
-  getErrorHandler,
+  reverseSort: name === 'onExit',
+  synchronous: Boolean(logged),
+  getResultHandler: logged ? LOG_REJECTED_RESULT : HANDLE_RESULT,
+  getErrorHandler: logged ?? REJECT_ERROR,
 });
 
 // Core's _defineCoreEvents, in its definition order.
 const EVENT_TYPES: readonly TransitionEventType[] = [
-  event('onCreate', CREATE, 0, 'to', logged(THROW_ERROR)),
-  event('onBefore', BEFORE, 0, 'to'),
-  event('onStart', RUN, 0, 'to'),
-  event('onExit', RUN, 100, 'exiting', { reverseSort: true }),
+  event('onCreate', CREATE, 0, 'to', THROW_ERROR),
+  event('onBefore', BEFORE),
+  event('onStart', RUN),
+  event('onExit', RUN, 100, 'exiting'),
   event('onRetain', RUN, 200, 'retained'),
   event('onEnter', RUN, 300, 'entering'),
-  event('onFinish', RUN, 400, 'to'),
-  event('onSuccess', SUCCESS, 0, 'to', logged(LOG_ERROR)),
-  event('onError', ERROR, 0, 'to', logged(LOG_ERROR)),
+  event('onFinish', RUN, 400),
+  event('onSuccess', SUCCESS, 0, 'to', LOG_ERROR),
+  event('onError', ERROR, 0, 'to', LOG_ERROR),
 ];
 
 /** The event types of one phase, or all of them, by phase and then order within it. */

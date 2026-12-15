@@ -237,7 +237,12 @@ export const withServedRender = (
               return;
             const pending = requestContext(this, bootPendingContext);
 
-            if (pending) return pending(check);
+            if (pending) {
+              pending(check);
+
+              return;
+            }
+
             warnDeferredNeverWoken(this);
           }, 0);
         };
@@ -300,7 +305,9 @@ export const withServedRender = (
 
         if (served) adoptServedElement(this, served);
 
-        return adopt(this);
+        adopt(this);
+
+        return;
       }
 
       // Rendering over a render's nodes doubles the markup; what the author wrote ahead of them is the capture's.

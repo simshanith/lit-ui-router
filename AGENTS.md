@@ -56,7 +56,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - Keep `pnpm-workspace.yaml` bare: no comments, no YAML anchors. Rationale goes in the commit or PR.
 - Overrides name their parent (`parent>child`), never a blanket range. Exact override pins can turn from floors into vulnerable ceilings; test one by deleting it.
 - Peer floors live in the `peerFloor*` and `publishedPeer*` catalogs. A released package's peer ranges admit no prerelease line.
-- A peer range on a 0.x workspace package keeps two `||` legs; `floor-guard` warns past that ([RELEASE](docs/RELEASE.md)).
+- A peer range on a 0.x workspace package narrows to the dep's new minor alone, in a minor of the dependent released the same round; `floor-guard` warns on an older leg ([RELEASE](docs/RELEASE.md)).
 - Dependabot edits to reject: narrowing the `@oxc-project/runtime` floor in `publishedDependencies`, and `oxlint` without `eslint-plugin-oxlint`. Pins that must move together are in the `ignore` list in `.github/dependabot.yml`.
 - Accepted audit advisories go under `audit:` ([CONTRIBUTING: Dependency audit](docs/CONTRIBUTING.md#dependency-audit)).
 
@@ -71,7 +71,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - stylelint (`//#lint:css`, `stylelint.config.mjs`) owns CSS validity in `.css`, `.vue` and lit `css` blocks, and in `<style>` elements of lit `html` templates through the `@tools/postcss-lit-html` syntax in `tools/`. Suppress with `/* stylelint-disable-next-line <rule> -- <reason> */`; a disable without a reason, or one that suppresses nothing, fails the lane.
 - oxfmt formats `.md`, YAML and `package.json` too, and owns top-level key order. rumdl lints Markdown (`mise run lint_markdown`); taplo owns TOML.
 - In Markdown, never put a Vue tag's closing `>` on its own line: CommonMark parses it as a blockquote and `oxfmt` inserts a blank line before it, breaking VitePress compilation. Keep `>` on the last attribute line or keep the opening tag single-line.
-- Suppressions are fine when justified; prefer clean code when possible.
+- Suppressions are fine when justified; prefer clean code when possible. oxlint and the ESLint lanes that read disable comments fail one that suppresses nothing. oxlint also reads `eslint-disable` comments, so it fails one naming an ESLint-only rule in a file it lints.
 - Complexity has two levels. oxlint's `complexity` (max 15) gates every workspace package, `examples/` and `.vue` included; by convention a waiver is `eslint-disable-next-line complexity -- <reason>` where a split would read worse, and a split lands well under 15. `//#lint:complexity` (`tools/eslint/complexity-ceiling.ts`, max 25; vendored code gets a per-file limit there) ignores disable comments and covers JS/TS outside gitignored paths; `.vue` files are outside it.
 
 ## Testing and e2e
@@ -104,6 +104,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 
 - Squash-only: the PR title is the commit subject, so one PR is one changelog entry. Split changes of different types ([CONTRIBUTING: Commit conventions](docs/CONTRIBUTING.md#commit-conventions)).
 - Once the local gate passes, take your PR through Pullfrog review: request it on a draft, wait for the `pullfrog` check, then address or answer each finding. An "out of credit" failure reruns itself; keep waiting instead of requesting again ([CONTRIBUTING: Automated review](docs/CONTRIBUTING.md#automated-review)).
+- Pullfrog is paused: don't request a review or wait on the `pullfrog` check. Finish the local gate and your own review, and note in the PR that the Pullfrog review is pending. Re-enabling it is the maintainer's call.
 - After a stack's base squash-merges, check siblings for silent reverts before merging.
 - The `release` label belongs to bump-version PRs only.
 - Releases: [docs/RELEASE.md](docs/RELEASE.md).

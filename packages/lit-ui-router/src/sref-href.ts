@@ -1,11 +1,11 @@
-import { RawParams, TargetState, TransitionOptions } from '@uirouter/core';
+import type { RawParams, TargetState, TransitionOptions } from '@uirouter/core';
 import { noChange, nothing, AttributePart } from 'lit';
 import { directive, PartInfo, PartType } from 'lit/directive.js';
 import type { DirectiveResult } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 
 import { getScopedRouter } from './context.js';
-import { UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import { servedViewContext } from './scoped-view-context.js';

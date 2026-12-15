@@ -1,5 +1,12 @@
 import type { Span } from '@opentelemetry/api';
-import type { StateObject, UIRouter } from '@uirouter/core';
+import type {
+  ObservableRouter,
+  ObservedTransition,
+} from '@repo/router-events/observable-router';
+import type {
+  RouterStateDeclaration,
+  RouterStateObject,
+} from '@repo/router-types';
 
 import { runActive, type SpanEnds } from './active-span.ts';
 
@@ -8,7 +15,11 @@ export interface LazyLoadSpans extends SpanEnds {
   startLazyLoad(id: number, state: string): Span | undefined;
 }
 
-type LazyLoad = StateObject['lazyLoad'];
+type LazyLoadFn = (
+  transition: ObservedTransition,
+  declaration: RouterStateDeclaration,
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- core's lazyLoad returns Promise<LazyLoadResult>
+) => unknown;
 
 // Before core's own lazy-load hook, which runs at priority 0.
 const FIRST = Number.MAX_SAFE_INTEGER;
@@ -19,12 +30,12 @@ const FIRST = Number.MAX_SAFE_INTEGER;
  * Returns the disposer.
  */
 export const activateLazyLoadSpans = (
-  router: UIRouter,
+  router: ObservableRouter,
   spans: LazyLoadSpans,
 ): (() => void) => {
   const wrapped = new Map<
-    StateObject,
-    [wrapper: LazyLoad, original: LazyLoad]
+    RouterStateObject,
+    [wrapper: LazyLoadFn, original: LazyLoadFn]
   >();
 
   // Opt-in monkey-patch: core calls `state.$$state().lazyLoad`, so the state object's own property is shadowed.
@@ -32,11 +43,12 @@ export const activateLazyLoadSpans = (
     { entering: (state) => Boolean(state?.lazyLoad) },
     (trans) => {
       for (const { state } of trans.treeChanges('entering')) {
-        const original = state.lazyLoad;
+        // SAFETY: core's lazyLoad takes (transition, stateDeclaration) and returns a promise.
+        const original = state.lazyLoad as LazyLoadFn | undefined;
 
         if (!original || wrapped.get(state)?.[0] === original) continue;
 
-        const wrapper: LazyLoad = (transition, declaration) => {
+        const wrapper: LazyLoadFn = (transition, declaration) => {
           const span = spans.startLazyLoad(transition.$id, state.name);
 
           return span

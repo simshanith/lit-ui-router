@@ -2,6 +2,8 @@
 interface ImportMetaEnv {
   /** `true` in dist/development, `false` in dist — see check:dev-split. */
   readonly DEV: boolean;
+  /** `false` in every emit, so the inlined @repo/router-url keeps its full messages. */
+  readonly ERROR_CODES: boolean;
 }
 
 interface ImportMeta {

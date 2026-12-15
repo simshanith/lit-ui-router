@@ -10,6 +10,10 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are core's untyped (`any`) values; this port keeps them unknown */
 // Derived from @uirouter/core (MIT, Copyright (c) 2013-2015 The AngularUI Team, Karsten Sperling) — UrlMatcher/Param/ParamTypes, https://github.com/ui-router/core
 
+// Full messages, except in ui-router-runtime's production emit (oxc-emit --error-codes), which throws short codes its README lists.
+// shared-source-allow -- a build-time constant: oxc-emit folds it in each consumer's emit, and nothing writes it
+const MESSAGES = !import.meta.env?.ERROR_CODES;
+
 /**
  * The pieces of a ui-router ParamType that path matching and url formatting
  * exercise, with core's member signatures. Relaxation vs core: a plain
@@ -131,7 +135,6 @@ export const typeEncode = (
 /** @internal Core's ParamType class default equals: loose equality when omitted. */
 export const typeEquals = (type: ParamType, a: unknown, b: unknown): boolean =>
   // core's default equals coerces (null/undefined/'' and string/number pairs compare loosely)
-  // oxlint-disable-next-line eqeqeq -- core's default equals coerces null, undefined and ''
   type.equals ? type.equals(a, b) : a == b;
 
 /** @internal Core's ParamType.$normalize: a value the type accepts as-is, else its decoding. */
@@ -164,7 +167,9 @@ export const getSquashPolicy = (
   if (declared === true || isString(declared)) return declared;
 
   throw new Error(
-    `Invalid squash policy: '${JSON.stringify(declared)}'. Valid policies: false, true, or arbitrary string`,
+    MESSAGES
+      ? `Invalid squash policy: '${JSON.stringify(declared)}'. Valid policies: false, true, or arbitrary string`
+      : 'UIR30',
   );
 };
 
@@ -208,7 +213,9 @@ export const paramValue = (param: CompiledParam, input: unknown): unknown => {
 
     if (value != null && !param.type.is(value))
       throw new Error(
-        `Default value (${JSON.stringify(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`,
+        MESSAGES
+          ? `Default value (${JSON.stringify(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`
+          : `UIR31 ${param.id}`,
       );
 
     return value;

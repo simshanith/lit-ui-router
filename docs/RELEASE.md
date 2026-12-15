@@ -103,8 +103,9 @@ neither event can instantiate the other's jobs:
 
 `run` is the turbo graph. `plan` groups the default e2e suites
 `suitesPerJob` at a time, and each `e2e (<suites>)` job runs one group on its own
-runner. PRs and `main` use one suite per job; the branch lane uses three, or the
-`E2E_SUITES_PER_JOB_BRANCH` repo variable. `e2e result` fails unless every suite succeeded, so the rulesets
+runner. PRs and `main` use two suites per job, or the `E2E_SUITES_PER_JOB` repo
+variable; the branch lane uses three, or `E2E_SUITES_PER_JOB_BRANCH`. `e2e result`
+fails unless every suite succeeded, so the rulesets
 require one e2e check however many suites there are.
 
 Branch-head pushes are gated: `build_and_test (signal gate)` asks whether a
@@ -217,7 +218,7 @@ effect, `publishedPeerSignals` and `peerFloorSignals` for signals, and
 `ui-router-server` peer the same way.
 
 These run in the `release signals (npm)` job. A separate `release signals (cloudflare)`
-job posts the `workers-builds (triggers)` and `pages-deploy (altitude-atlas)` check runs
+job posts the `workers-builds (triggers)` and `worker-deploy (altitude-atlas)` check runs
 ([`www/DEPLOY.md`](../www/DEPLOY.md)), so a failure in one job never skips the other.
 
 On the post-publish dispatch, Publish to NPM passes the new release as the
@@ -277,12 +278,11 @@ in `bumpArgs`, `tools/release/src/steps/release-it.core.ts`), which fetches the
 alias from the registry. On a bump made by hand, `floor-guard` names a
 still-linked alias and that command.
 
-A peer range on a 0.x workspace package keeps two legs: the dep's current minor
-and the one before it. When the dep ships a new minor, the dependent's next
-release adds the new leg and drops the oldest, which narrows the range and so
-ships as a minor. A leg goes early when keeping it needs a shim or version
-branch in the dependent, or blocks a new API of the dep. `floor-guard` warns,
-without failing, on each leg outside the window.
+A peer range on a 0.x workspace package covers the dep's current minor alone.
+When the dep ships a new minor, the dependent narrows its range to that minor,
+which ships as a minor of the dependent in the same release round, so the
+`latest` of each package agrees. `floor-guard` still accepts the minor before,
+and warns, without failing, on any leg older than that.
 
 `published-diff` picks that tag from the workspace version by the same rule
 release-it publishes under: a prerelease answers to its own channel tag,

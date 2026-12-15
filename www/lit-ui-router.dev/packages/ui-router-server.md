@@ -918,8 +918,9 @@ so `delegates: { ledger: ledger.fetch }` works behind the middleware too, and
 A request of any method and any `Accept` that matches a delegating state goes
 to its handler. The handler gets the original Request object, body unread and
 url unchanged, which is what keeps `delegateContext` working; its `Response`
-goes out untouched. Unlike Hono's `app.mount()`, nothing strips the mount
-base, so route on the context's `subpath`, give the delegate the mount base
+goes out untouched. Unlike Hono's `mount()` (`app.mount()` in Hono 4), nothing
+strips the mount base, so route on the context's `subpath`, give the delegate
+the mount base
 (`basePath('/app')` above), or put delegating states on the `/` mount.
 Requests that match no delegating state keep the navigation contract above.
 

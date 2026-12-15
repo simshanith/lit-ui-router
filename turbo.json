@@ -143,9 +143,9 @@
       "passThroughEnv": ["CI", "GITHUB_ACTIONS"],
       "outputs": ["coverage-effect3/**"]
     },
-    // The node --test suites resolved against the vite-7 alias (the 7.x line
-    // the vite peer range covers) through a module resolve hook; mirrors
-    // test:mobx6-compat. The vite-7 types ride typecheck:vite7.
+    // The Vite-touching node --test suites resolved against the vite-7 alias
+    // (the 7.x line the vite peer range covers) through a module resolve hook;
+    // mirrors test:mobx6-compat. The vite-7 types ride typecheck:vite7.
     "test:vite7-compat": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/pnpm-workspace.yaml"],
@@ -219,7 +219,7 @@
     // (tools/eslint/complexity-ceiling.ts mirrors the ignores).
     "//#lint:complexity": {
       "inputs": ["$TURBO_DEFAULT$"],
-      // turns on github-formatter annotations, which the turbo_summary step re-emits
+      // turns on GitHub Actions annotations, which the turbo_summary step re-emits
       "passThroughEnv": ["GITHUB_ACTIONS"]
     },
     // @tools/lit-template-lint over every tracked src .ts, each in its own tsconfig project.
@@ -531,11 +531,14 @@
     "//#typecheck:root": {
       "inputs": ["$TURBO_DEFAULT$"]
     },
+    // coverage packages override to test:coverage so CI runs each suite once
+    "test:ci": {
+      "dependsOn": ["test"]
+    },
     "ci:pull_request": {
       "dependsOn": [
         "build",
-        "test",
-        "test:coverage",
+        "test:ci",
         "test:lit2-compat",
         "test:mobx6-compat",
         "test:effect3-compat",

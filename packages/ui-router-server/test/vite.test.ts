@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import type {
@@ -668,4 +676,128 @@ describe('serverRouterPlugin prerender build step', () => {
         links: [`<${base}>; rel="canonical"`],
       });
     });
+});
+
+describe('test:vite7-compat coverage', () => {
+  it('lists every test file that reaches vite or src/vite.ts', async () => {
+    const testDir = path.dirname(fileURLToPath(import.meta.url));
+    const pkgDir = path.dirname(testDir);
+
+    const viteEntries = new Set([
+      path.join(pkgDir, 'src', 'vite.ts'),
+      path.join(pkgDir, 'src', 'prerender-thread.ts'),
+      path.join(pkgDir, 'dist', 'vite.js'),
+      path.join(pkgDir, 'dist', 'development', 'vite.js'),
+    ]);
+
+    // SAFETY: ui-router-server/package.json declares scripts as a string map.
+    const manifest = JSON.parse(
+      await readFile(path.join(pkgDir, 'package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> };
+
+    const script = manifest.scripts['test:vite7-compat'] ?? '';
+    const listed = script.match(/\btest\/[\w./-]+\.test\.ts\b/g) ?? [];
+
+    const stripComments = (source: string): string =>
+      source.replace(
+        /`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+        (match) =>
+          match.startsWith('//') || match.startsWith('/*') ? '' : match,
+      );
+
+    const specifiersOf = (source: string): string[] => {
+      const code = stripComments(source);
+
+      return [
+        ...[...code.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)].map((m) => m[1]),
+        ...[...code.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm)].map(
+          (m) => m[1],
+        ),
+        ...[...code.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map(
+          (m) => m[1],
+        ),
+        ...[...code.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)].map(
+          (m) => m[1],
+        ),
+        ...[
+          ...code.matchAll(
+            /\bcreateRequire\([^)]*\)\(\s*['"]([^'"]+)['"]\s*\)/g,
+          ),
+        ].map((m) => m[1]),
+      ];
+    };
+
+    const sourceCache = new Map<string, string>();
+
+    const readCached = async (file: string): Promise<string> => {
+      const hit = sourceCache.get(file);
+
+      if (hit !== undefined) return hit;
+
+      const text = await readFile(file, 'utf8');
+      sourceCache.set(file, text);
+
+      return text;
+    };
+
+    const isViteSpecifier = (spec: string): boolean =>
+      spec === 'vite' ||
+      spec.startsWith('vite/') ||
+      spec === 'ui-router-server/vite';
+
+    const reachesVite = async (
+      file: string,
+      seen: Set<string>,
+    ): Promise<boolean> => {
+      if (viteEntries.has(file)) return true;
+
+      if (seen.has(file)) return false;
+
+      seen.add(file);
+
+      let source: string;
+
+      try {
+        source = await readCached(file);
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          'code' in error &&
+          error.code === 'ENOENT' &&
+          file.startsWith(`${path.join(pkgDir, 'dist')}${path.sep}`)
+        ) {
+          return false;
+        }
+
+        throw error;
+      }
+
+      for (const spec of specifiersOf(source)) {
+        if (isViteSpecifier(spec)) return true;
+
+        if (!spec.startsWith('.')) continue;
+
+        const resolved = path.resolve(path.dirname(file), spec);
+
+        if (await reachesVite(resolved, seen)) return true;
+      }
+
+      return false;
+    };
+
+    const testFiles = (await readdir(testDir, { recursive: true }))
+      .map((name) => (path.sep === '/' ? name : name.replaceAll(path.sep, '/')))
+      .filter((name) => name.endsWith('.test.ts'))
+      .sort();
+
+    const expected: string[] = [];
+
+    for (const name of testFiles) {
+      if (await reachesVite(path.join(testDir, name), new Set())) {
+        expected.push(`test/${name}`);
+      }
+    }
+
+    assert.deepEqual([...listed].sort(), expected);
+  });
 });

@@ -4,6 +4,7 @@
     "module": "es2022",
     "moduleResolution": "bundler",
     "declaration": true,
+    "allowImportingTsExtensions": true,
     // conformance guard for oxc-emit-dts, which never typechecks
     "isolatedDeclarations": true
   },

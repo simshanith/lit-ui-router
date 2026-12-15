@@ -10,6 +10,8 @@ import type {
   PipelineRouter,
 } from '@tools/router-oracle/pipeline';
 
+// The suites compare core's surface, so the runtime runs with ./compat's members in place.
+import '../src/compat.ts';
 import { Glob } from '../src/glob.ts';
 import {
   HookRegistry,
@@ -25,6 +27,7 @@ import { StateRegistry } from '../src/state-tree.ts';
 import type { StateObject } from '../src/state-tree.ts';
 import { TargetState } from '../src/target-state.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
+import { urlRulesOnFirstUse } from './engine-router.ts';
 
 // The modular runtime's engines (#2636) for @tools/router-oracle's harness.
 
@@ -132,9 +135,41 @@ export const runtime = {
   pipeline: runtimePipeline,
 } satisfies RouterEngine;
 
+/** The runtime with `urlRulesPlugin` installed before the location. */
+export const runtimeUrlRulesFirst = {
+  ...runtime,
+  name: 'runtime (url rules first)',
+  create() {
+    const router = new UIRouter();
+    router.plugin(urlRulesPlugin);
+    router.plugin(memoryLocationPlugin, { html5Mode: true });
+
+    // SAFETY: as runtime's.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- as runtime's
+    return router as unknown as EngineRouter;
+  },
+} satisfies RouterEngine;
+
+/** The runtime with `urlRulesPlugin` installed after the suite registers its states. */
+export const runtimeUrlRulesLate = {
+  ...runtime,
+  name: 'runtime (url rules after states)',
+  create() {
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin, { html5Mode: true });
+    urlRulesOnFirstUse(router);
+
+    // SAFETY: as runtime's; the first read past the state registry installs url rules.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- as runtime's
+    return router as unknown as EngineRouter;
+  },
+} satisfies RouterEngine;
+
 /** Every engine under test; the oracle is the first. */
 export const ENGINES: readonly RouterEngine[] = [
   oracle,
   runtimeStateTree,
   runtime,
+  runtimeUrlRulesFirst,
+  runtimeUrlRulesLate,
 ];

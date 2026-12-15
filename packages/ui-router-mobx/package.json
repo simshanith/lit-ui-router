@@ -1,6 +1,6 @@
 {
   "name": "ui-router-mobx",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "MobX bindings for UI-Router: a framework-agnostic observable store of the router's current state",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-mobx",
   "bugs": {
@@ -51,6 +51,7 @@
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
+    "@repo/router-types": "catalog:workspace",
     "@repo/transition-status": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",
@@ -74,6 +75,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "vitest": "catalog:"
   },
   "peerDependencies": {

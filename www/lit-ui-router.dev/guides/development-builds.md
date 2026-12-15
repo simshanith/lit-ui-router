@@ -14,11 +14,13 @@ condition: a dev server or a development build resolves
 There is nothing to install, configure, or opt into. Server runtimes that run
 without a bundler choose differently; see [Server runtimes](#server-runtimes).
 
-The two builds behave identically except for one thing: the development build
-carries console warnings that the production build does not. Those warnings are
-not merely disabled in production — `import.meta.env.DEV` is substituted with a
-literal at emit time, so the guarded bodies fold out of `dist/*.js` entirely,
-message strings included. A production bundle cannot be made to print them.
+The two builds behave identically except for their messages: the development
+build carries console warnings that the production build does not, and
+`ui-router-runtime`'s development build throws full error messages where its
+production build throws short codes. Neither is merely disabled in production —
+`import.meta.env.DEV` is substituted with a literal at emit time, so the guarded
+bodies fold out of `dist/*.js` entirely, message strings included. A production
+bundle cannot be made to print them.
 
 ## Which packages ship it
 
@@ -30,6 +32,7 @@ message strings included. A production bundle cannot be made to print them.
 | `lit-ui-router-signals`                | yes        | one development warning                              |
 | `lit-ui-router-ssr`                    | yes        | twelve development warnings; also gated under `node` |
 | `ui-router-server`                     | yes        | four development warnings; also gated under `node`   |
+| `ui-router-runtime`                    | yes        | full error messages; production throws short codes   |
 | `ui-router-effect`                     | no         | no runtime warnings to fold out                      |
 | `ui-router-mobx`                       | no         | no runtime warnings to fold out                      |
 | `ui-router-signals`                    | no         | no runtime warnings to fold out                      |
@@ -38,7 +41,6 @@ message strings included. A production bundle cannot be made to print them.
 | `ui-router-devtools`                   | no         | no runtime warnings to fold out                      |
 | `eslint-plugin-lit-ui-router`          | no         | a lint plugin — it never runs in your app bundle     |
 | `ui-router-otel`                       | no         | no runtime warnings to fold out                      |
-| `ui-router-runtime`                    | no         | no runtime warnings to fold out                      |
 
 The split exists where there is something to strip. A package with a single
 build is not missing a feature.
@@ -178,6 +180,13 @@ base, as Express and React warn in the same case.
 
 Only the `node` side of `#dev-gate` mentions `process`, so a Worker or browser
 bundle never contains it.
+
+`ui-router-runtime` has no warnings, but the same column decides its error text:
+wherever the table resolves the production build, such as Workers, browsers,
+and Deno, it throws short codes, which
+[its page](/packages/ui-router-runtime#development-and-production-builds) lists
+with their messages. `ui-router-server` throws its full messages in both
+builds.
 
 ### What to set
 

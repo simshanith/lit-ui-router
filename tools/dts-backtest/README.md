@@ -22,7 +22,9 @@ matrix of:
 A module augmentation reaches the whole program, so the [registered
 consumer](./registered), which registers states and loads the
 `ui-router-registry` adapter entry points, is a second program with its own
-`tsconfig.fixture*.json` pair. The [routed consumers](./routed), whose
+`tsconfig.fixture*.json` pair. So is the [compat consumer](./compat): importing
+`ui-router-runtime/compat` types its members on the root entry's classes, so
+the base program checks the root surface alone. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 
@@ -57,10 +59,11 @@ turbo run test --filter=@tools/dts-backtest          # current-TS leg (PR CI)
 turbo run test:matrix --filter=@tools/dts-backtest   # full version matrix (main-push CI)
 ```
 
-Both build the packages first. `node run.ts` defaults to the full matrix;
-`--versions=current` restricts it to the repo-current (native TS 7.0) leg.
-The old-TS legs only guard shipped packages, so the full matrix runs on
-main pushes — still ahead of any release — while PRs get fast current-TS
+Both build the packages first. `node run.ts` defaults to the full matrix,
+running each leg in a parallel child process and replaying output in leg order;
+`--versions=current` restricts it to the repo-current (native TS 7.0) leg in
+process. The old-TS legs only guard shipped packages, so the full matrix runs
+on main pushes — still ahead of any release — while PRs get fast current-TS
 feedback.
 
 ## Authoring rule for the published packages

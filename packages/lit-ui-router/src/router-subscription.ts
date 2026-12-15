@@ -1,12 +1,11 @@
 // The subscribe half of the router context: a provider's provisional router, and the one upgrade it may make.
-import { isFunction } from '@uirouter/core';
-
 import { isContextRequest, requestRouter, routerContext } from './context.js';
 import type { ContextType, RouterContext, UnknownContext } from './context.js';
 import type { UIRouterLit } from './core.js';
 import { uiRouterContextEventName } from './events.js';
 import type { UiRouterContextEvent } from './events.js';
 import { noUnsubscribe } from './no-unsubscribe.js';
+import { isFunction } from './predicates.js';
 
 export { noUnsubscribe };
 
@@ -49,11 +48,15 @@ export class ContextSubscribers<T extends UnknownContext> {
     const { callback, subscribe } = event;
 
     if (!subscribe) {
-      return callback(value);
+      callback(value);
+
+      return;
     }
 
     if (!provisional) {
-      return callback(value, noUnsubscribe);
+      callback(value, noUnsubscribe);
+
+      return;
     }
 
     const subscriber: ContextSubscriber<ContextType<T>> = {
@@ -183,7 +186,9 @@ export const subscribeRouter = (
   const callback = (value: UIRouterLit | undefined, next?: () => void) => {
     if (!live) {
       // A provider that mounted late, or ignores unsubscribe, reaching a dropped subscription.
-      return next?.();
+      next?.();
+
+      return;
     }
 
     const previous = offered;

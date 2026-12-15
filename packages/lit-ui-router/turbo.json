@@ -23,6 +23,16 @@
     },
     "docs:api": {
       "outputs": ["../../www/lit-ui-router.dev/reference/lit-ui-router/**"]
+    },
+    // runtime-bundle.spec.ts reads this package's own dist JS and d.ts
+    "test": {
+      "dependsOn": ["^build", "build:js", "build:types"]
+    },
+    "test:coverage": {
+      "dependsOn": ["^build", "build:js", "build:types"]
+    },
+    "test:ci": {
+      "dependsOn": ["test:coverage"]
     }
   }
 }

@@ -6,7 +6,7 @@ import {
   declaredLanes,
   nonPersistentWith,
   planFailure,
-  plannedLanes,
+  plannedTaskIds,
   plannedTasks,
   resolvedTaskDeps,
   splitTaskId,
@@ -296,8 +296,8 @@ describe('nonPersistentWith', () => {
   });
 });
 
-describe('plannedLanes', () => {
-  it('returns the unqualified names turbo plans for the run', async () => {
+describe('plannedTaskIds', () => {
+  it('returns the task ids turbo plans for the run', async () => {
     const argv: unknown[] = [];
 
     const exec: Exec = (command, args) => {
@@ -318,8 +318,8 @@ describe('plannedLanes', () => {
     };
 
     assert.deepEqual(
-      [...(await plannedLanes(['ci', 'ci:main'], exec))].sort(),
-      ['build', 'lint:templates'],
+      [...(await plannedTaskIds(['ci', 'ci:main'], exec))].sort(),
+      ['//#lint:templates', 'docs#build', 'lit-ui-router#build'],
     );
     assert.deepEqual(argv, [
       ['turbo', ['run', 'ci', 'ci:main', '--dry-run=json']],

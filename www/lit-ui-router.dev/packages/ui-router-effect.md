@@ -12,10 +12,12 @@ type: package
 </p>
 
 [`ui-router-effect`](https://npmx.dev/package/ui-router-effect) provides
-[Effect](https://effect.website) bindings for a `@uirouter/core` router: a
+[Effect](https://effect.website) bindings for a UI-Router router: a
 [`SubscriptionRef`](https://effect.website/docs/state-management/subscriptionref/)
-of its current state. It imports only `effect` and `@uirouter/core`, so any
-Effect program can follow route state without Lit.
+of its current state. At runtime it imports only `effect`, so any Effect
+program can follow route state without Lit. Its router types are structural,
+so `@uirouter/core`'s `UIRouter`, `UIRouterLit` and the headless `UIRouter`
+from `ui-router-runtime` all fit without casts.
 [`lit-ui-router-effect`](/packages/lit-ui-router-effect) builds its Lit
 controllers on it and re-exports `routeRef`.
 
@@ -108,12 +110,18 @@ the same refs.
   succeeds, errors or is aborted. A superseded transition never clears its
   successor, and a transition already running on first use counts as pending.
 - [`errorRef(router)`](/reference/ui-router-effect/functions/errorRef) holds the
-  newest transition's failure as core's `Rejection`, and `undefined`
+  newest transition's failure as the router's rejection, and `undefined`
   otherwise. Only a `RejectType.ERROR` rejection, such as a resolve that
   throws, sets it; superseded, redirected, aborted and ignored transitions
   leave it `undefined`. The next transition clears it as it starts, so a retry
   clears the error as it begins, and a superseded transition that fails late
   never sets it.
+
+Both refs are typed by the router you pass: on a `@uirouter/core` router,
+`pendingRef` holds core's `Transition` and `errorRef` core's `Rejection`. A
+`SubscriptionRef` is invariant in its value type, so a variable annotated with
+the structural `SubscriptionRef<RouterTransition | undefined>` does not accept
+a core router's ref; annotate it with core's types, or let it infer.
 
 On a failure, `error` is set before `pending` clears; on a start, `pending` is
 set before `error` clears. A stream combining the two never reads idle in
@@ -147,13 +155,19 @@ for the moment it was taken:
 
 | Field                            | Value                                                                      |
 | -------------------------------- | -------------------------------------------------------------------------- |
-| `current`                        | the current state declaration                                              |
+| `current`                        | the current state declaration, a structural `RouterStateDeclaration`       |
 | `params`                         | the current parameter values, a fresh object per transition                |
 | `transition`                     | the transition that produced the snapshot; `undefined` before the first    |
 | `includes(stateOrName, params?)` | `StateService.includes` against the snapshot, globs like `'a.**'` included |
 
 `includes()` evaluates against the snapshot, not the live router, so a
 selector asking during a later transition gets the settled answer.
+
+`current`, `params` and `transition` are the structural
+`RouterStateDeclaration` (with `data` typed `unknown`), `RouterParams` and
+`RouterTransition` for every router. Cast to reach a member of core's types:
+`(route.current as StateDeclaration | undefined)?.url`, or
+`route.transition as Transition | undefined`.
 
 ## Typed snapshots
 

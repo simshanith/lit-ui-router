@@ -1,8 +1,12 @@
-import type { RawParams, StateDeclaration, StateOrName } from '@uirouter/core';
+import type {
+  RouterParams,
+  RouterStateDeclaration,
+  RouterStateOrName,
+} from '@repo/router-types';
 
 /**
  * Typed store fields, filled in by module augmentation. Empty, the store's
- * `current` is a `StateDeclaration` and its `params` are `RawParams`, and
+ * `current` is a `RouterStateDeclaration` and its `params` are `RouterParams`, and
  * nothing here emits JavaScript.
  *
  * An app or a registry such as `ui-router-registry` fills it in. Its members:
@@ -30,7 +34,7 @@ export interface RouteTypes {}
 
 /**
  * The store's `current` and `params` as {@link RouteTypes} types them: its
- * `snapshot` member's, or `StateDeclaration` and `RawParams` until it is
+ * `snapshot` member's, or `RouterStateDeclaration` and `RouterParams` until it is
  * filled in.
  *
  * @category types
@@ -47,14 +51,14 @@ export type TypedStoreState = RouteTypes extends {
   ? Pick<S, 'current' | 'params'>
   : {
       /** The current state declaration. */
-      current: StateDeclaration | undefined;
+      current: RouterStateDeclaration | undefined;
       /** The current parameter values. */
-      params: RawParams;
+      params: RouterParams;
     };
 
 /**
  * The other targets `RouterStore.includes` takes: the parameter of
- * {@link RouteTypes}' `snapshot.includes`, or any `StateOrName` until it is
+ * {@link RouteTypes}' `snapshot.includes`, or any `RouterStateOrName` until it is
  * filled in.
  *
  * @category types
@@ -63,11 +67,11 @@ export type TypedStoreTarget = RouteTypes extends {
   /** The filled-in snapshot type. */
   snapshot: {
     /** The snapshot's non-predicate `includes` overload. */
-    includes(stateOrName: infer T, params?: RawParams): boolean;
+    includes(stateOrName: infer T, params?: RouterParams): boolean;
   };
 }
   ? T
-  : StateOrName;
+  : RouterStateOrName;
 
 /**
  * The state names `RouterStore.includes` narrows the store by: the keys

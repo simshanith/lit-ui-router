@@ -1091,7 +1091,6 @@ export const renderNested = (
   // The tree is laid out at the room's inline start, so the view is taken from there.
   const from = layout.rtl ? room.width - placed.width : 0;
 
-  /* oxlint-disable lit-a11y/click-events-have-key-events -- the tree's keydown handler moves focus and selects for every treeitem */
   return html`<div
       class="nested ${STEP.get(options.metrics) ?? ''}"
       role="tree"
@@ -1122,5 +1121,4 @@ export const renderNested = (
       </svg>
     </div>
     ${renderMinimap(host, layout, at, room)}`;
-  /* oxlint-enable lit-a11y/click-events-have-key-events */
 };

@@ -60,12 +60,9 @@ type Scalar = string | number | boolean;
 const SCALARS: ReadonlySet<string> = new Set(['string', 'number', 'boolean']);
 
 // The api types an attribute as AnyValue, which is unknown: scalars pass, and anything else is kept as text.
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- AnyValue is unknown by the api's own contract
-const isScalar = (value: unknown): value is Scalar =>
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the record holds JSON scalars, told apart by their type
-  SCALARS.has(typeof value);
+const isScalar = (value: unknown): value is Scalar => SCALARS.has(typeof value);
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- as above
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- AnyValue is unknown by the api's own contract
 const textOf = (value: unknown): string => {
   try {
     return JSON.stringify(value) ?? String(value);
@@ -74,14 +71,14 @@ const textOf = (value: unknown): string => {
   }
 };
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- as above
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- AnyValue is unknown by the api's own contract
 const itemOf = (item: unknown): Scalar | null => {
   if (item === null || item === undefined) return null;
 
   return isScalar(item) ? item : textOf(item);
 };
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- as above
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- AnyValue is unknown by the api's own contract
 const valueOf = (value: unknown): SpanAttributeValue[] => {
   if (value === null || value === undefined) return [];
 

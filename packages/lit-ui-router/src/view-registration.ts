@@ -1,21 +1,16 @@
 // The view registration `<ui-view>` and `UiViewController` share: the ActiveUIView, its hooks, and the component a config routes.
-import {
-  type ActiveUIView,
-  filter,
-  isFunction,
-  type Param,
-  type PathNode,
-  type RawParams,
-  ResolveContext,
-  type StateDeclaration,
-  type StateObject,
-  type Transition,
-  type UIRouter,
-  unnestR,
-  type ViewConfig,
+import type {
+  ActiveUIView,
+  Param,
+  PathNode,
+  RawParams,
+  StateDeclaration,
+  StateObject,
+  Transition,
+  UIRouter,
+  ViewConfig,
 } from '@uirouter/core';
 
-import { isRoutedLitElement } from './core.js';
 import { warnForeignClass } from './dev-warn.js';
 import type { ParentView } from './events.js';
 import type {
@@ -24,7 +19,13 @@ import type {
   UiOnExit,
   UiOnParamsChanged,
 } from './interface.js';
-import { routedLitElementRenderer } from './routed-element.js';
+import { isFunction } from './predicates.js';
+import {
+  isRoutedLitElement,
+  routedLitElementRenderer,
+} from './routed-element.js';
+import { runtimeCreationTransition } from './routed-view.js';
+import { paramEquals, resolveContextOf } from './router-hooks.js';
 
 /** @internal */
 export type DeregisterFn = () => void;
@@ -90,6 +91,10 @@ export const createViewRegistration = ({
   return registration as ActiveUIView;
 };
 
+/** Whether `trans` exits `state`. */
+const exits = (trans: Transition, state: StateDeclaration): boolean =>
+  trans.treeChanges('exiting').some((node) => node.state.self === state);
+
 /** The state that declared the view `registration` holds. */
 const viewState = (registration: ActiveUIView): StateDeclaration =>
   // SAFETY: a lit view's `$context` is the StateObject that declared it
@@ -107,10 +112,7 @@ const invokeUiCanExit = (
   const instance: (Partial<UiOnExit> & Element) | null = target.routedElement;
   const uiCanExitFn = instance?.uiCanExit;
 
-  if (
-    isFunction(uiCanExitFn) &&
-    trans.exiting().includes(viewState(registration))
-  ) {
+  if (isFunction(uiCanExitFn) && exits(trans, viewState(registration))) {
     trans.onStart({}, function () {
       return uiCanExitFn.call(instance, trans);
     });
@@ -135,33 +137,33 @@ const changedParams = (
 
   const toSchema: Param[] = $transition$
     .treeChanges('to')
-    .map(getNodeSchema)
-    .reduce<Param[]>(unnestR, []);
+    .flatMap(getNodeSchema);
 
   const fromSchema: Param[] = (since ?? $transition$)
     .treeChanges(since ? 'to' : 'from')
-    .map(getNodeSchema)
-    .reduce<Param[]>(unnestR, []);
+    .flatMap(getNodeSchema);
 
-  const changedKeys: string[] = [];
+  const changedKeys = new Set<string>();
 
   for (const param of toSchema) {
     const idx = fromSchema.indexOf(param);
 
     if (
       idx === -1 ||
-      !fromSchema[idx].type.equals(toParams[param.id], fromParams[param.id])
+      !paramEquals(fromSchema[idx], toParams[param.id], fromParams[param.id])
     ) {
-      changedKeys.push(param.id);
+      changedKeys.add(param.id);
     }
   }
 
-  if (!changedKeys.length) {
+  if (!changedKeys.size) {
     return undefined;
   }
 
   // `$transition$.params()` still has every param.
-  return filter(toParams, (_, key) => changedKeys.includes(key!));
+  return Object.fromEntries(
+    Object.entries(toParams).filter(([key]) => changedKeys.has(key)),
+  );
 };
 
 /** The last transition each target's params hook saw, so a re-attach can diff against it. */
@@ -210,13 +212,16 @@ const invokeUiOnParamsChanged = (
     return;
   }
 
-  const viewCreationTrans: unknown = new ResolveContext(
-    registration.config.path,
-  ).getResolvable('$transition$').data;
+  const path = registration.config.path;
+  const resolveContext = resolveContextOf(path);
+
+  const viewCreationTrans: unknown = resolveContext
+    ? resolveContext.getResolvable('$transition$').data
+    : runtimeCreationTransition(path);
 
   if (
     $transition$ === viewCreationTrans ||
-    $transition$.exiting().includes(viewState(registration))
+    exits($transition$, viewState(registration))
   ) {
     return;
   }
