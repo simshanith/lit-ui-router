@@ -143,9 +143,9 @@
       "passThroughEnv": ["CI", "GITHUB_ACTIONS"],
       "outputs": ["coverage-effect3/**"]
     },
-    // The node --test suites resolved against the vite-7 alias (the 7.x line
-    // the vite peer range covers) through a module resolve hook; mirrors
-    // test:mobx6-compat. The vite-7 types ride typecheck:vite7.
+    // The Vite-touching node --test suites resolved against the vite-7 alias
+    // (the 7.x line the vite peer range covers) through a module resolve hook;
+    // mirrors test:mobx6-compat. The vite-7 types ride typecheck:vite7.
     "test:vite7-compat": {
       "dependsOn": ["^build"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/pnpm-workspace.yaml"],
