@@ -76,6 +76,14 @@ updates:
       distilled:
         patterns:
           - '@distilled.cloud/*'
+      # @effect/tsgo supports exact oxlint and oxlint-tsgolint versions, and @oxlint/plugins and eslint-plugin-oxlint track oxlint, so all five move together
+      oxlint:
+        patterns:
+          - 'oxlint'
+          - 'oxlint-tsgolint'
+          - '@oxlint/plugins'
+          - 'eslint-plugin-oxlint'
+          - '@effect/tsgo'
       # majors excluded — breaking changes get individual PRs
       minor-and-patch:
         patterns:
@@ -84,6 +92,11 @@ updates:
           - 'vitest'
           - '@vitest/*'
           - '@distilled.cloud/*'
+          - 'oxlint'
+          - 'oxlint-tsgolint'
+          - '@oxlint/plugins'
+          - 'eslint-plugin-oxlint'
+          - '@effect/tsgo'
         update-types:
           - 'minor'
           - 'patch'

@@ -8,7 +8,7 @@
     "enqueue": "node src/enqueue.ts",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,json,jsonc,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,json,jsonc,md}\"",
-    "lint:oxlint": "oxlint .",
+    "lint:oxlint": "effect-tsgo oxlint -c ../../.oxlintrc.effect.json .",
     "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"src/**/*.test.ts\"",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit",
     "typecheck:worker": "tsc -p worker/tsconfig.json --noEmit",
@@ -28,7 +28,6 @@
     "@types/node": "catalog:",
     "jsonc-parser": "catalog:",
     "oxfmt": "catalog:",
-    "oxlint": "catalog:",
     "typescript": "catalog:",
     "wrangler": "catalog:"
   }

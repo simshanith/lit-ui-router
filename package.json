@@ -49,6 +49,7 @@
     "@commitlint/cli": "catalog:",
     "@commitlint/config-conventional": "catalog:",
     "@commitlint/types": "catalog:",
+    "@effect/tsgo": "catalog:",
     "@playwright/cli": "catalog:",
     "@tools/bootstrap": "catalog:workspace",
     "@tools/doc-example-check": "catalog:workspace",

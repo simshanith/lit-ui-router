@@ -1,7 +1,7 @@
 // Pure logic for resolve-published.ts: which versions to wait for, and the wait itself over an injected registry read.
 
 import { messageOf } from '@tools/shared/errors.ts';
-import { Duration, Effect, Schedule } from 'effect';
+import { Data, Duration, Effect, Schedule } from 'effect';
 import * as v from 'valibot';
 
 import type { PublishedVersions } from './published-versions.core.ts';
@@ -71,6 +71,12 @@ export class NotReady extends Error {
     this.unserved = unserved;
   }
 }
+
+/** A registry read that rejected; `cause` is what the read threw. */
+export class RegistryReadFailed extends Data.TaggedError('RegistryReadFailed')<{
+  message: string;
+  cause: unknown;
+}> {}
 
 export const specsOf = (targets: readonly Target[]): string =>
   targets.map(({ name, version }) => `${name}@${version}`).join(', ');
@@ -143,7 +149,10 @@ export function listingSchedule(onRetry: (retry: Retry) => void) {
     ),
     Schedule.jittered,
     Schedule.modifyDelay(({ input, elapsed, duration }) => {
-      const after = retryAfterMs(input);
+      const after =
+        input instanceof RegistryReadFailed
+          ? retryAfterMs(input.cause)
+          : undefined;
 
       return Effect.succeed(
         after === undefined
@@ -181,7 +190,11 @@ export type Registry = {
 };
 
 const attempt = <A>(io: () => Promise<A>) =>
-  Effect.tryPromise({ try: io, catch: (cause) => cause });
+  Effect.tryPromise({
+    try: io,
+    catch: (cause) =>
+      new RegistryReadFailed({ message: messageOf(cause), cause }),
+  });
 
 /**
  * Re-reads the awaited packages until npm lists each one and serves its
@@ -194,7 +207,7 @@ export function waitForListings(
   awaited: readonly Target[],
   first: PublishedVersions,
   onRetry: (retry: Retry) => void = () => {},
-): Effect.Effect<Listings, unknown> {
+): Effect.Effect<Listings, RegistryReadFailed> {
   const versions = { ...first };
 
   const listed = ({ name, version }: Target) =>

@@ -22,10 +22,10 @@ class Unavailable extends Schema.TaggedError<Unavailable>()('Unavailable', {
   cause: Schema.Unknown,
 }) {}
 
-const respond = (
+const respond = <E>(
   request: Request,
   env: ReadEnv,
-  snapshot: Effect.Effect<LedgerSnapshot, unknown>,
+  snapshot: Effect.Effect<LedgerSnapshot, E>,
   keys?: JWTVerifyGetKey,
 ) =>
   Effect.gen(function* () {
@@ -68,10 +68,10 @@ const respond = (
   });
 
 /** Answers GET /ledger; `snapshot` reads D1, and `keys` replaces GitHub's JWKS in tests. */
-export const readLedger = (
+export const readLedger = <E>(
   request: Request,
   env: ReadEnv,
-  snapshot: Effect.Effect<LedgerSnapshot, unknown>,
+  snapshot: Effect.Effect<LedgerSnapshot, E>,
   keys?: JWTVerifyGetKey,
 ): Effect.Effect<Response> => {
   if (request.method !== 'GET') {

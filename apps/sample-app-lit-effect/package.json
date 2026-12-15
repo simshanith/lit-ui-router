@@ -9,7 +9,7 @@
     "dev": "vite",
     "format:check:oxfmt": "oxfmt --check \"**/*.{js,ts,json,md,html}\"",
     "format:oxfmt": "oxfmt \"**/*.{js,ts,json,md,html}\"",
-    "lint:oxlint": "oxlint .",
+    "lint:oxlint": "effect-tsgo oxlint -c ../../.oxlintrc.effect.json .",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -27,7 +27,6 @@
     "@types/lodash-es": "catalog:",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
-    "oxlint": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
     "ui-router-registry": "catalog:workspace",
