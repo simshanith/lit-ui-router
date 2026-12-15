@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm';
+
 import { describe, it, expect } from 'vitest';
 import { equals, UIRouter, type RawParams } from '@uirouter/core';
 
@@ -29,7 +31,19 @@ const cases: [string, unknown, unknown][] = [
   ['a date and its time', when, when.getTime()],
   ['a number and a date', when.getTime(), when],
   ['an object and a date', {}, when],
+  ['a date from another realm', runInNewContext('new Date(0)'), new Date(0)],
   ['equal regexps', /a/g, /a/g],
+  ['a regexp from another realm', runInNewContext('/a/g'), /a/g],
+  [
+    'different dates from another realm',
+    runInNewContext('new Date(0)'),
+    runInNewContext('new Date(1)'),
+  ],
+  [
+    'different regexps from another realm',
+    runInNewContext('/a/'),
+    runInNewContext('/b/'),
+  ],
   ['different regexps', /a/g, /a/i],
   ['an object and a regexp', {}, /a/],
   ['NaN and NaN', Number.NaN, Number.NaN],
@@ -40,6 +54,7 @@ const cases: [string, unknown, unknown][] = [
     { a: { b: [new Date(when.getTime())] } },
   ],
   ['objects with an extra key', { a: 1 }, { a: 1, b: 2 }],
+  ['an extra key named for an Object.prototype member', {}, { toString: 'x' }],
 ];
 
 describe('sameTarget', () => {

@@ -46,14 +46,28 @@ export const setParamsEqual = (compare: ParamsEqual): void => {
   paramsEqualImpl ??= compare;
 };
 
+let warnedNoParamsEqual = false;
+
 /**
  * Deep structural compare of two params records (arrays, Date by `getTime`,
- * RegExp by source, NaN), through the compare a router entry registered.
+ * RegExp by source and flags, NaN), through the compare a router entry
+ * registered; `false` while none has.
  *
  * @internal
  */
-export const paramsEqual: ParamsEqual = (left, right) =>
-  paramsEqualImpl!(left, right);
+export const paramsEqual: ParamsEqual = (left, right) => {
+  if (paramsEqualImpl) return paramsEqualImpl(left, right);
+
+  if (import.meta.env.DEV && !warnedNoParamsEqual) {
+    warnedNoParamsEqual = true;
+    console.warn(
+      'lit-ui-router: no router entry registered a params compare, so every uiSref target reads as changed. ' +
+        'Import lit-ui-router, lit-ui-router/pure or lit-ui-router/runtime rather than a dist/ module.',
+    );
+  }
+
+  return false;
+};
 
 let defaultRouterFactory: (() => UIRouterLit) | undefined;
 

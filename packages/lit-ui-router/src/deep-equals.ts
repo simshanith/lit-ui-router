@@ -7,19 +7,23 @@ const equalKeys = (left: object, right: object): boolean => {
   // SAFETY: two non-null objects compared key by key
   // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic param record comparison
   const two = right as Record<string, unknown>;
-  const keys = new Set<string>();
+  // A plain object, as core's: a key `Object.prototype` carries (`toString`) reads as seen.
+  const keys: Record<string, boolean> = {};
 
   for (const key in one) {
     if (!deepEquals(one[key], two[key])) return false;
-    keys.add(key);
+    keys[key] = true;
   }
 
   for (const key in two) {
-    if (!keys.has(key)) return false;
+    if (!keys[key]) return false;
   }
 
   return true;
 };
+
+// oxlint-disable-next-line anti-slop/no-object-parameters -- structural equality compares arbitrary param objects
+const tagOf = (value: object): string => Object.prototype.toString.call(value);
 
 // oxlint-disable-next-line anti-slop/no-object-parameters -- structural equality compares arbitrary param objects
 const equalObjects = (left: object, right: object): boolean => {
@@ -33,24 +37,31 @@ const equalObjects = (left: object, right: object): boolean => {
 
   if (Array.isArray(right)) return false;
 
-  if (left instanceof Date) {
-    return right instanceof Date && left.getTime() === right.getTime();
+  const leftTag = tagOf(left);
+  const rightTag = tagOf(right);
+
+  if (leftTag === '[object Date]' || rightTag === '[object Date]') {
+    return (
+      leftTag === rightTag &&
+      // SAFETY: both tagged `[object Date]`, as core's `isDate` checks
+      (left as Date).getTime() === (right as Date).getTime()
+    );
   }
 
-  if (right instanceof Date) return false;
-
-  if (left instanceof RegExp) {
-    return right instanceof RegExp && String(left) === String(right);
+  if (leftTag === '[object RegExp]' || rightTag === '[object RegExp]') {
+    return (
+      leftTag === rightTag &&
+      RegExp.prototype.toString.call(left) ===
+        RegExp.prototype.toString.call(right)
+    );
   }
-
-  if (right instanceof RegExp) return false;
 
   return equalKeys(left, right);
 };
 
 /**
- * Deep structural compare matching `@uirouter/core`'s `equals` (arrays, Date,
- * RegExp, NaN, plain objects).
+ * Deep structural compare matching `@uirouter/core`'s `equals`: arrays, Date by
+ * `getTime`, RegExp by source and flags, NaN, and plain objects key by key.
  *
  * @internal
  */

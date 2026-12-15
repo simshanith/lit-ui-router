@@ -6,10 +6,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { describe, it, expect } from 'vitest';
 import { bundleEntry, bundlers, PRODUCTION_DEFINE } from '@tools/bundle-probe';
+import type { RawParams } from '@uirouter/core';
 
 const packageDir = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -134,6 +135,40 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
       expect(result.warnings).toEqual([]);
     },
   );
+
+  describe.each(bundlers)('a uiSref-only import (%s)', (bundler) => {
+    it.each(['dist/pure.js', 'dist/runtime-pure.js'])(
+      'from %s keeps the params compare its router entry registers',
+      async (entry) => {
+        const result = await bundleFixture(
+          `
+            export { uiSref } from ${JSON.stringify(path.join(packageDir, entry))};
+            export { paramsEqual } from ${JSON.stringify(path.join(packageDir, 'dist/router-hooks.js'))};
+          `,
+          bundler,
+        );
+
+        expect(result.chunks).toHaveLength(1);
+
+        mkdirSync(scratchRoot, { recursive: true });
+        const dir = mkdtempSync(path.join(scratchRoot, 'runtime-run-'));
+        const out = path.join(dir, 'out.mjs');
+
+        try {
+          writeFileSync(out, result.entry.code, 'utf8');
+
+          // SAFETY: the fixture re-exports router-hooks' `paramsEqual`
+          const { paramsEqual } = (await import(pathToFileURL(out).href)) as {
+            paramsEqual: (left: RawParams, right: RawParams) => boolean;
+          };
+
+          expect(paramsEqual({ v: [1] }, { v: [1] })).toBe(true);
+        } finally {
+          rmSync(dir, { recursive: true, force: true });
+        }
+      },
+    );
+  });
 
   it('emits dist/runtime*.d.ts transitively free of @uirouter/core imports', () => {
     for (const entry of ['dist/runtime.d.ts', 'dist/runtime-pure.d.ts']) {

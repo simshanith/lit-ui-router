@@ -8,7 +8,7 @@ import { equals, forEach } from '@uirouter/core';
 // its .d.ts declares them `any`. Each of our uses therefore binds a narrowed
 // signature at module scope, with the reason alongside it:
 //
-//   equals  -> packages/lit-ui-router/src/ui-sref.ts       (paramsEqual)
+//   equals  -> packages/lit-ui-router/src/core.ts          (setParamsEqual)
 //   forEach -> packages/lit-ui-router/src/core.ts          (forEachValue)
 //
 // Note `x satisfies SomeSignature` would be worthless here: `any` is
