@@ -177,7 +177,7 @@ catalogs:
     signal-polyfill-floor: npm:signal-polyfill@0.2.2
   peerFloorEffect:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
-    ui-router-effect-floor: npm:ui-router-effect@0.3.0
+    ui-router-effect-floor: npm:ui-router-effect@0.4.0
   peerFloorEslintPlugin:
     eslint-floor: npm:eslint@9.0.0
   peerFloorMobx:
@@ -210,7 +210,7 @@ catalogs:
     vite: '^7.0.0 || ^8.0.0'
   publishedPeerEffect:
     lit-ui-router: ^1.16.0
-    ui-router-effect: ^0.3.0
+    ui-router-effect: ^0.4.0
   publishedPeerMobx:
     lit-ui-router: ^1.16.0
     ui-router-mobx: ^0.3.0
