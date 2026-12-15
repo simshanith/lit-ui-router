@@ -2,7 +2,7 @@ import { html, LitElement, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { render } from 'lit';
 import { computed, signal, SignalWatcher, watch } from '@lit-labs/signals';
-import { hashLocationPlugin, Transition } from '@uirouter/core';
+import { hashLocationPlugin, Rejection, Transition } from '@uirouter/core';
 import {
   UIRouterLit,
   uiSref,
@@ -177,7 +177,7 @@ const sectionLabels = new Map([
 
 // One crumb per ancestor of the active state. The star's own crumb takes its
 // label from the value its state resolved, not from a second lookup.
-const routeCrumbs = (route: RouterSignals): Crumb[] => {
+const routeCrumbs = (route: RouterSignals<Transition, Rejection>): Crumb[] => {
   const name = route.current.get()?.name ?? '';
   const segments = name.split('.');
 
