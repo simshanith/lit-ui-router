@@ -1940,6 +1940,142 @@ describe('native LocationServices.rollback (#2505)', () => {
 
     router.dispose();
   });
+
+  it('a URL-less state opened during the rollback traversal keeps the entry it lands on, and reads its url', async () => {
+    const deferred = deferredTraversals();
+
+    const { fake, router, syncEvents } = setupRollbackRouter({
+      traverseOverride: deferred.traverseOverride,
+    });
+
+    router.stateRegistry.register({ name: 'overlay' });
+    await router.stateService.go('a');
+    const keyA = fake.navigation.currentEntry!.key;
+    const stop = router.transitionService.onBefore({ to: 'b' }, () => false);
+    fake.externalPush('https://example.test/b');
+    await flush();
+    assert.equal(deferred.calls.length, 1);
+
+    const writes = fake.navigateCalls.length;
+    await router.stateService.go('overlay');
+    assert.equal(fake.navigateCalls.length, writes);
+    assert.equal(router.urlService!.url(), '/b');
+
+    syncEvents.length = 0;
+    land(fake, keyA, deferred.calls[0].info);
+    deferred.calls[0].resolve(fake.navigation.currentEntry!);
+    await flush();
+    assert.equal(syncEvents.length, 0);
+    assert.equal(router.globals.current.name, 'overlay');
+    assert.equal(router.urlService!.url(), '/a');
+
+    // The url read on landing is /a, not the rejected /b, so an aborted go() leaves it alone.
+    router.transitionService.onBefore({ to: 'c' }, () => false);
+    await assert.rejects(router.stateService.go('c'));
+    assert.equal(fake.navigateCalls.length, writes);
+
+    // The entry it landed on is where the next rollback returns.
+    stop();
+    router.transitionService.onBefore({ to: 'b' }, () => false);
+    fake.externalPush('https://example.test/b');
+    await flush();
+    assert.equal(deferred.calls.length, 2);
+    assert.equal(deferred.calls[1].key, keyA);
+
+    router.dispose();
+  });
+
+  it('a URL-less state opened during a rollback traversal the browser refuses survives the put-back', async () => {
+    const deferred = deferredTraversals();
+
+    const { fake, router, syncEvents } = setupRollbackRouter({
+      traverseOverride: deferred.traverseOverride,
+    });
+
+    const reported: unknown[] = [];
+    router.stateService.defaultErrorHandler((error) => reported.push(error));
+    router.stateRegistry.register({ name: 'overlay' });
+    await router.stateService.go('a');
+    router.transitionService.onBefore({ to: 'b' }, () => false);
+    fake.externalPush('https://example.test/b');
+    await flush();
+    const writes = fake.navigateCalls.length;
+
+    await router.stateService.go('overlay');
+    syncEvents.length = 0;
+    const refused = new Error('entry gone');
+    refused.name = 'InvalidStateError';
+    deferred.calls[0].reject(refused);
+    await flush();
+
+    assert.deepEqual(reported, [refused]);
+    assert.equal(fake.navigateCalls.length, writes + 1);
+    assert.equal(fake.navigateCalls.at(-1)?.url, '/a');
+    assert.equal(fake.navigateCalls.at(-1)?.options?.history, 'replace');
+    assert.equal(syncEvents.length, 0);
+    assert.equal(router.globals.current.name, 'overlay');
+    assert.equal(router.urlService!.url(), '/a');
+
+    // The put-back entry is where the next rollback returns.
+    const putBack = fake.navigation.currentEntry!.key;
+    fake.externalPush('https://example.test/b');
+    await flush();
+    assert.equal(deferred.calls.length, 2);
+    assert.equal(deferred.calls[1].key, putBack);
+
+    router.dispose();
+  });
+
+  it('a go() to the rejected url’s own state as the rollback traversal lands keeps that url', async () => {
+    const deferred = deferredTraversals();
+
+    const { fake, router, syncEvents } = setupRollbackRouter({
+      traverseOverride: deferred.traverseOverride,
+    });
+
+    await router.stateService.go('a');
+    const keyA = fake.navigation.currentEntry!.key;
+    const stop = router.transitionService.onBefore({ to: 'b' }, () => false);
+    fake.externalPush('https://example.test/b');
+    await flush();
+    const keyB = fake.navigation.currentEntry!.key;
+    stop();
+
+    // Microtasks run between the traversal's navigate event and its entry change.
+    const { event } = createFakeNavigateEvent({
+      navigationType: 'traverse',
+      info: deferred.calls[0].info,
+    });
+
+    fake.dispatchNavigate(event);
+    const writes = fake.navigateCalls.length;
+    await router.stateService.go('b');
+    assert.equal(fake.navigateCalls.length, writes);
+
+    syncEvents.length = 0;
+    fake.currentIndex = fake.entries.findIndex((entry) => entry.key === keyA);
+    fake.dispatchEntryChange({
+      navigationType: 'traverse',
+      from: fake.entries.find((entry) => entry.key === keyB)!,
+    });
+    deferred.calls[0].resolve(fake.navigation.currentEntry!);
+    assert.equal(deferred.calls.length, 2);
+    assert.equal(deferred.calls[1].key, keyB);
+
+    land(fake, keyB, deferred.calls[1].info);
+    deferred.calls[1].resolve(fake.navigation.currentEntry!);
+    await flush();
+    assert.equal(syncEvents.length, 0);
+    assert.equal(router.globals.current.name, 'b');
+    assert.equal(router.urlService!.url(), '/b');
+
+    // The url read on the bounce's landing is /b, so an aborted go() leaves it alone.
+    router.transitionService.onBefore({ to: 'c' }, () => false);
+    await assert.rejects(router.stateService.go('c'));
+    assert.equal(fake.navigateCalls.length, writes);
+
+    router.dispose();
+  });
 });
 
 describe('url() write errors and layout flush', () => {
