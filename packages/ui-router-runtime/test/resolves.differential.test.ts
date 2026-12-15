@@ -16,6 +16,7 @@ import type { $InjectorLike } from '@uirouter/core';
 
 import {
   defaultResolvePolicy,
+  NATIVE_INJECTOR_TOKEN,
   Resolvable,
   ResolveContext,
   resolvesPlugin,
@@ -64,7 +65,11 @@ interface Declaration extends Omit<StateDeclaration, 'onEnter' | 'resolve'> {
 }
 
 interface Router {
-  readonly stateRegistry: { register(state: Declaration): unknown };
+  readonly stateRegistry: {
+    register(state: Declaration): {
+      readonly resolvables?: readonly { readonly deps: unknown }[];
+    };
+  };
   readonly stateService: {
     go(
       to: string,
@@ -101,6 +106,9 @@ interface Engine {
     injector(): UIInjector;
   };
   strict(on: boolean): void;
+  /** The engine's global `services`, whose `$injector` a test may swap. */
+  readonly services: { $injector: $InjectorLike | undefined };
+  decorate(name: string, builder: (state: unknown) => unknown): void;
 }
 
 const vanillaAnnotate = (): $InjectorLike => {
@@ -161,6 +169,10 @@ const coreEngine = (): Engine => {
           }
         : base;
     },
+    services: coreServices,
+    decorate(name, builder) {
+      router.stateRegistry.decorator(name, builder);
+    },
   };
 };
 
@@ -185,6 +197,11 @@ const runtimeEngine = (): Engine => {
       new ResolveContext((trans as unknown as Transition).treeChanges('to')),
     strict(on) {
       services.$injector.strictDi = on;
+    },
+    services,
+    decorate(name, builder) {
+      router.plugin(viewsPlugin);
+      router.stateRegistry.decorator(name, builder);
     },
   };
 };
@@ -752,6 +769,259 @@ describe('resolves (differential)', () => {
 
     assert.deepEqual(log, ['now:"value" later:Promise', 'ok app']);
   });
+
+  it('invokes and annotates with the vanilla $injector', async () => {
+    await differential(({ services: { $injector: injector } }, log) => {
+      assert.ok(injector);
+
+      const annotated = (first: string, second: string) => first + second;
+      annotated.$inject = ['b', 'a'];
+      const locals = { a: 'A', b: 'B' };
+
+      log(
+        `inferred ${show(injector.invoke((a: string, b: string) => a + b, null, locals))}`,
+      );
+      log(
+        `array ${show(
+          injector.invoke(
+            [
+              'a',
+              function (this: { prefix: string }, value: string) {
+                return this.prefix + value;
+              },
+            ],
+            { prefix: '>' },
+            locals,
+          ),
+        )}`,
+      );
+      log(`$inject ${show(injector.invoke(annotated, null, locals))}`);
+      log(
+        `annotate array ${show(injector.annotate(['a', 'b', () => undefined]))}`,
+      );
+      log(
+        describeError(() =>
+          injector.invoke(['missing', (value: unknown) => value]),
+        ),
+      );
+      log(
+        describeError(() => {
+          // SAFETY: a number on purpose, which annotate rejects.
+          // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a number is no injectable
+          injector.annotate(5 as unknown as () => void);
+        }),
+      );
+      log(
+        `has ${String(injector.has('missing'))} get ${show(injector.get('missing'))}`,
+      );
+    });
+  });
+
+  it('prints a resolvable with its token and dependencies', () => {
+    const print = (Class: typeof Resolvable | typeof CoreResolvable) =>
+      String(new Class('token', () => undefined, ['first', 'second']));
+
+    assert.equal(print(Resolvable), print(CoreResolvable));
+    assert.equal(
+      print(Resolvable),
+      'Resolvable(token: "token", requires: ["first","second"])',
+    );
+  });
+
+  it('reads tokens from a native injector the path provides, as dependencies and with getAsync', async () => {
+    assert.equal(NATIVE_INJECTOR_TOKEN, 'Native Injector');
+
+    const log = await differential(async (engine, log) => {
+      const { router } = engine;
+
+      const native = {
+        get: (token: unknown) => (token === 'nat' ? 'native value' : undefined),
+      };
+
+      router.stateRegistry.register({
+        name: 'app',
+        resolve: [
+          // SAFETY: each engine's own Resolvable class.
+          engine.makeResolvable(NATIVE_INJECTOR_TOKEN, native) as ResolveTypes,
+          {
+            token: 'uses',
+            deps: ['nat'],
+            resolveFn: (value: string) => `uses ${value}`,
+          },
+        ],
+      });
+
+      router.transitionService.onSuccess({}, (trans) => {
+        const injector = trans.injector();
+        log(`uses=${show(injector.get('uses'))}`);
+        log(`nat=${show(injector.get('nat'))}`);
+
+        return injector.getAsync('nat').then((value) => {
+          log(`getAsync nat=${show(value)}`);
+        });
+      });
+
+      log(await settle(router.stateService.go('app')));
+    });
+
+    assert.deepEqual(log, [
+      'uses="uses native value"',
+      'nat="native value"',
+      'getAsync nat="native value"',
+      'ok app',
+    ]);
+  });
+
+  it('runs a custom async policy on the resolved value', async () => {
+    const log = await differential(async ({ router }, log) => {
+      router.stateRegistry.register({
+        name: 'app',
+        resolve: [
+          {
+            token: 'data',
+            deps: [],
+            resolveFn: () => 'raw',
+            policy: {
+              async: (value: string) => Promise.resolve(`${value}!`),
+            },
+          },
+        ],
+      });
+
+      router.transitionService.onSuccess({}, (trans) => {
+        log(`data=${show(trans.injector().get('data'))}`);
+      });
+
+      log(await settle(router.stateService.go('app')));
+    });
+
+    assert.deepEqual(log, ['data="raw!"', 'ok app']);
+  });
+
+  it('reads a factory provider’s dependencies from `dependencies`', async () => {
+    await differential(async ({ router }, log) => {
+      router.stateRegistry.register({
+        name: 'app',
+        resolve: [
+          { provide: 'value', useValue: 2 },
+          // SAFETY: core's builder reads `dependencies`, which its ProviderLike type leaves out.
+          {
+            provide: 'doubled',
+            useFactory: (value: number) => value * 2,
+            dependencies: ['value'],
+          } as ResolveTypes,
+        ],
+      });
+
+      router.transitionService.onSuccess({}, (trans) => {
+        log(`doubled=${show(trans.injector().get('doubled'))}`);
+      });
+
+      log(await settle(router.stateService.go('app')));
+    });
+  });
+
+  it('prints the functions of a resolve literal it cannot read', async () => {
+    const log = await differential(({ router }, log) => {
+      log(
+        describeError(() =>
+          router.stateRegistry.register({
+            name: 'bad',
+            resolve: [
+              // SAFETY: an invalid literal on purpose.
+              // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- an unknown shape is no resolve literal
+              { token: 'bad', other: () => 1 } as unknown as ResolveTypes,
+            ],
+          }),
+        ),
+      );
+    });
+
+    assert.deepEqual(log, [
+      'Invalid resolve value: {"token":"bad","other":"() => 1"}',
+    ]);
+  });
+
+  it('defers a function’s dependencies when no injector is set', async () => {
+    await differential(({ router, services: engineServices }, log) => {
+      const saved = engineServices.$injector;
+      const annotated = (one: number) => one;
+      annotated.$inject = ['one'];
+
+      try {
+        engineServices.$injector = undefined;
+
+        const state = router.stateRegistry.register({
+          name: 'app',
+          resolve: { one: () => 1, inferred: (one: number) => one, annotated },
+        });
+
+        log(show(state.resolvables?.map(({ deps }) => deps)));
+      } finally {
+        engineServices.$injector = saved;
+      }
+    });
+  });
+
+  it('reads a decorated resolvePolicy over the declared one', async () => {
+    await differential(async (engine, log) => {
+      const { router } = engine;
+      engine.decorate('resolvePolicy', () => ({ async: 'NOWAIT' }));
+
+      router.stateRegistry.register({
+        name: 'app',
+        resolvePolicy: { async: 'WAIT' },
+        resolve: { data: () => 'value' },
+      });
+
+      router.transitionService.onSuccess({}, (trans) => {
+        log(`data=${show(trans.injector().get('data'))}`);
+      });
+
+      log(await settle(router.stateService.go('app')));
+    });
+  });
+
+  for (const reload of [false, true])
+    it(`refetches across a redirect only for the states a reload ${reload ? 'covers' : 'leaves'}`, async () => {
+      await differential(async ({ router }, log) => {
+        let fetches = 0;
+
+        router.stateRegistry.register({
+          name: 'parent',
+          resolve: {
+            data: () => {
+              fetches += 1;
+
+              return fetches;
+            },
+          },
+        });
+        router.stateRegistry.register({
+          name: 'parent.child',
+          redirectTo: 'parent.child.grandchild',
+        });
+        router.stateRegistry.register({ name: 'parent.child.grandchild' });
+
+        router.transitionService.onSuccess({}, (trans) => {
+          log(
+            `${String(trans.to().name)} data=${show(trans.injector().get('data'))}`,
+          );
+        });
+
+        log(await settle(router.stateService.go('parent')));
+        log(
+          await settle(
+            router.stateService.go(
+              'parent.child',
+              {},
+              reload ? { reload: 'parent' } : {},
+            ),
+          ),
+        );
+        log(`fetches=${fetches}`);
+      });
+    });
 });
 
 describe('resolves with views', () => {

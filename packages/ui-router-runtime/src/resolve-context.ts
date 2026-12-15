@@ -512,7 +512,7 @@ const buildResolvables = (state: StateObject): Resolvable[] => {
     return fn.$inject || injector?.annotate(fn, injector.strictDi) || DEFERRED;
   };
 
-  const fromLiteral = (p: any): Resolvable | undefined => {
+  const fromLiteral = (p: any): Resolvable => {
     if (p.resolveFn)
       return new Resolvable(tokenOf(p), p.resolveFn, p.deps, p.policy);
 
@@ -536,18 +536,16 @@ const buildResolvables = (state: StateObject): Resolvable[] => {
         p.useValue,
       );
 
-    if (p.useExisting)
-      return new Resolvable(
-        tokenOf(p),
-        (value: any) => value,
-        [p.useExisting],
-        p.policy,
-      );
-
-    return undefined;
+    // fromItem calls it only for a literal of one of these shapes: here, useExisting.
+    return new Resolvable(
+      tokenOf(p),
+      (value: any) => value,
+      [p.useExisting],
+      p.policy,
+    );
   };
 
-  const fromItem = (item: any): Resolvable | undefined => {
+  const fromItem = (item: any): Resolvable => {
     if (item instanceof Resolvable) return item;
 
     if (
@@ -595,8 +593,7 @@ const buildResolvables = (state: StateObject): Resolvable[] => {
         policy: policies[token],
       }));
 
-  // SAFETY: as core's, a literal that matches no provider shape maps to undefined.
-  return items.map(fromItem) as Resolvable[];
+  return items.map(fromItem);
 };
 
 declare module './path.js' {
