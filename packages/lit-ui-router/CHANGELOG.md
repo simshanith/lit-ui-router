@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.21.1 (2026-12-15)
+
+<!-- notes-through: 493a356b69040bba21e17626bcf6a09f6d727f95 -->
+
+### Bug Fixes
+
+* **lit-ui-router:** accept ui-router-runtime 0.4 alongside 0.3 ([#2807](https://github.com/simshanith/lit-ui-router/issues/2807)) ([b484b1b](https://github.com/simshanith/lit-ui-router/commit/b484b1b6b3bb52be5dd204db2debdcb6525a35c5))
+
+### Peer Dependencies
+
+* **lit-ui-router:** the ui-router-runtime peer widens from ^0.3.0 to ^0.3.0 || ^0.4.0.
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.21.1/) · [Diff from 1.21.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.21.0...1.21.1/)
+
 ## 1.21.0 (2026-12-15)
 
 <!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
