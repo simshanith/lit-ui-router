@@ -219,7 +219,7 @@
     // (tools/eslint/complexity-ceiling.ts mirrors the ignores).
     "//#lint:complexity": {
       "inputs": ["$TURBO_DEFAULT$"],
-      // turns on github-formatter annotations, which the turbo_summary step re-emits
+      // turns on GitHub Actions annotations, which the turbo_summary step re-emits
       "passThroughEnv": ["GITHUB_ACTIONS"]
     },
     // @tools/lit-template-lint over every tracked src .ts, each in its own tsconfig project.
