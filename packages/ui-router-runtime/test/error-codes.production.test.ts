@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { memoryLocationPlugin } from '../src/memory-location.ts';
+import { NavigationLocationService } from '../src/navigation-location.ts';
+import type { BrowserNavigationWindow } from '../src/navigation-location.ts';
 import { Rejection } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
@@ -116,6 +118,17 @@ describe('short codes (production DEV)', () => {
       assert.throws(() => routerWith({ name: 's', params }), {
         message,
       });
+  });
+
+  it('throws the navigation location code without the Navigation API', () => {
+    assert.throws(
+      () =>
+        // SAFETY: a window without the Navigation API; the constructor throws before reading the rest.
+        new NavigationLocationService(new UIRouter(), {
+          window: { location: {} } as BrowserNavigationWindow,
+        }),
+      { message: 'UIR26' },
+    );
   });
 
   it('throws the shared matcher codes', () => {

@@ -45,9 +45,10 @@ export interface LocationServices {
    * anything else falls back to the replace.
    *
    * - The url rules call it only for the latest transition rejected as
-   *   IGNORED or ABORTED, and only while the url differs from `url`, the url
-   *   of the last successful transition. The service decides which of those
-   *   it rolls back, by `transition.error()` and the transition's source.
+   *   IGNORED or ABORTED, with `url`, the url of the last successful
+   *   transition, even when the url already equals it: a rollback in flight
+   *   may still be about to change it. The service decides which of those it
+   *   rolls back, by `transition.error()` and the transition's source.
    * - Only the runtime's own location services are asked, by brand: the
    *   browser location plugins install the call, and it reaches instances of
    *   the runtime's browser location classes and their subclasses, however
@@ -194,6 +195,11 @@ export class UrlService {
    * transition to the location's `rollback`; `true` when it handled it.
    */
   _rollback?: (last: string, transition: Transition) => boolean;
+  /**
+   * @internal Set by a browser location plugin: whether the location's
+   * rollback is in flight, so the url rules skip reading the rejected url.
+   */
+  _rollingBack?: () => boolean;
   /** @internal Set by the url rules plugin: sets the url to the matcher's for the params. */
   _push?: (
     matcher: UrlMatcher,

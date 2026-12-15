@@ -2619,18 +2619,27 @@ importers:
       '@tools/typedoc-plugin-lit-ui-router':
         specifier: catalog:workspace
         version: link:../../tools/typedoc-plugin-lit-ui-router
+      '@types/dom-navigation':
+        specifier: 'catalog:'
+        version: 1.0.7
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
       '@uirouter/core':
         specifier: 'catalog:'
         version: 6.1.2
+      '@vitest/browser-playwright':
+        specifier: 'catalog:'
+        version: 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
       oxlint:
         specifier: 'catalog:'
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
+      playwright:
+        specifier: 'catalog:'
+        version: 1.65.2
       release-it:
         specifier: 'catalog:'
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@11.0.0)
@@ -2652,6 +2661,9 @@ importers:
       typescript-7:
         specifier: 'catalog:'
         version: typescript@7.0.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
 
   packages/ui-router-server:
     dependencies:

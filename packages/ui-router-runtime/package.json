@@ -51,6 +51,14 @@
       "node": "./dist/development/location-memory.js",
       "default": "./dist/location-memory.js"
     },
+    "./location/navigation": {
+      "types": "./dist/location-navigation.d.ts",
+      "development": "./dist/development/location-navigation.js",
+      "production": "./dist/location-navigation.js",
+      "deno": "./dist/location-navigation.js",
+      "node": "./dist/development/location-navigation.js",
+      "default": "./dist/location-navigation.js"
+    },
     "./location/push-state": {
       "types": "./dist/location-push-state.d.ts",
       "development": "./dist/development/location-push-state.js",
@@ -104,10 +112,11 @@
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",
-    "test": "node --import ./test/production-env.ts --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
+    "test": "node --import ./test/production-env.ts --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\" && VITEST_BROWSER_API_PORT=63390 vitest run --project=chrome",
     "test:coverage": "mkdir -p coverage && node --import ./test/production-env.ts --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=@tools/shared/test-reporter.ts --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && rebase-lcov coverage/lcov.info",
+    "test:engines": "VITEST_BROWSER_API_PORT=63391 vitest run --project=firefox --project=safari",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit",
+    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit && tsc -p test/browser/tsconfig.json --noEmit",
     "typecheck:tsc": "tsc -p tsconfig.root.json --noEmit"
   },
   "devDependencies": {
@@ -121,17 +130,21 @@
     "@tools/router-oracle": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@tools/typedoc-plugin-lit-ui-router": "catalog:workspace",
+    "@types/dom-navigation": "catalog:",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "playwright": "catalog:",
     "release-it": "catalog:",
     "rimraf": "catalog:",
     "typedoc": "catalog:",
     "typedoc-plugin-markdown": "catalog:",
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
-    "typescript-7": "catalog:"
+    "typescript-7": "catalog:",
+    "vitest": "catalog:"
   },
   "bundleProbe": {
     ".": {
@@ -145,6 +158,11 @@
       ]
     },
     "./location/memory": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/navigation": {
       "free": [
         "@uirouter/core"
       ]

@@ -538,19 +538,22 @@ describe('LocationServices.rollback', () => {
     assert.equal(firstOf(transition).options().source, 'url');
   });
 
-  it('is not offered on a read, an unchanged url, or a put-back with no transition', async () => {
+  it('is not offered on a read or a put-back with no transition, and is offered an unchanged url', async () => {
     const { router, fake, rollbacks, browse } = setup(() => true);
 
     await router.stateService.go('a');
     router.urlService!._update!(true);
 
     router.transitionService.onBefore({ to: 'b' }, () => false);
+    // A rollback in flight may still be about to change an unchanged url.
     await assert.rejects(router.stateService.go('b'));
+    assert.equal(rollbacks.length, 1);
+    assert.equal(rollbacks[0].url, '/a');
 
     browse('/b');
     router.urlService!._update!();
 
-    assert.equal(rollbacks.length, 0);
+    assert.equal(rollbacks.length, 1);
     assert.deepEqual(
       fake.calls.map(({ method, url }) => [method, url]),
       [['replaceState', '/a']],

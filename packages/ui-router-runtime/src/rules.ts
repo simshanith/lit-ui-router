@@ -515,14 +515,15 @@ const attachUrlHooks = (router: UIRouter, urlService: UrlService): void => {
     if (!services) return;
 
     if (read === true) {
+      // The url is the rejected one a rollback traversal is leaving.
+      if (urlService._rollingBack?.()) return;
+
       lastLocation = services.url();
 
       return;
     }
 
-    if (services.url() === lastLocation) return;
-
-    // A browser location may roll the rejected transition back itself.
+    // A browser location may roll the rejected transition back itself, even at the last url: a rollback in flight may still move it.
     if (
       read &&
       lastLocation !== undefined &&
@@ -530,7 +531,7 @@ const attachUrlHooks = (router: UIRouter, urlService: UrlService): void => {
     )
       return;
 
-    services.url(lastLocation, true);
+    if (services.url() !== lastLocation) services.url(lastLocation, true);
   };
 
   const push = (
