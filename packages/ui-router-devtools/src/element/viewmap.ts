@@ -454,7 +454,7 @@ const containerOf = (host: DevtoolsPanel, width: number, margin: number) =>
  * while their column stays free, else as near it as keeps the column free, so selecting one moves nothing.
  */
 const layoutOf = (host: DevtoolsPanel, drawing: Drawing): Layout => {
-  const margin = parseFloat(
+  const margin = Number.parseFloat(
     getComputedStyle(host).getPropertyValue('--uird-margin'),
   );
 
@@ -564,7 +564,8 @@ const onPathKey = (host: DevtoolsPanel, event: KeyboardEvent) => {
     ...host.renderRoot.querySelectorAll<HTMLElement>('.vp button'),
   ];
 
-  const at = items.findIndex((item) => item === event.target);
+  // SAFETY: indexOf compares by identity, so any other target finds -1
+  const at = items.indexOf(event.target as HTMLElement);
   const rtl = getComputedStyle(host).direction === 'rtl';
   const key = (rtl && MIRRORED.get(event.key)) || event.key;
   const step = STEPS.get(key);

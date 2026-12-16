@@ -420,7 +420,7 @@ export class UiView extends LitElement {
 
     return (
       !!(nodes[0].compareDocumentPosition(child) & FOLLOWING) &&
-      !!(child.compareDocumentPosition(nodes[nodes.length - 1]) & FOLLOWING)
+      !!(child.compareDocumentPosition(nodes.at(-1)!) & FOLLOWING)
     );
   }
 
@@ -1057,7 +1057,7 @@ export class UiView extends LitElement {
       if (
         trans.treeChanges('exiting').some((node) => node.state.self === state)
       ) {
-        trans.onStart({}, function () {
+        trans.onStart({}, () => {
           return uiCanExitFn.call(instance, trans);
         });
       }

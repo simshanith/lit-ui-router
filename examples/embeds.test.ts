@@ -5,13 +5,12 @@
 // it rots silently, so fail the build instead.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { EXAMPLE_NAMES, RESERVED_NAMES } from './embeds.ts';
 
-const root = dirname(fileURLToPath(import.meta.url));
+const root = import.meta.dirname;
 
 /** Directories under examples/ that are examples: the tutorials, not the workspace member. */
 function exampleDirs(): string[] {

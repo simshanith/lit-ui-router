@@ -6,16 +6,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 
 import { describe, it, expect } from 'vitest';
 import { bundleEntry, bundlers, PRODUCTION_DEFINE } from '@tools/bundle-probe';
 import type { RawParams } from '@uirouter/core';
 
-const packageDir = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../..',
-);
+const packageDir = path.resolve(import.meta.dirname, '../..');
 
 const runtimeEntry = path.join(packageDir, 'dist/runtime.js');
 

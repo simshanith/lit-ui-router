@@ -78,7 +78,7 @@ const classify = (route: CompiledRoute): InexpressibleRoute | null => {
 
 const appendText = (spelling: Segment[], text: string): Segment[] => {
   const [head, ...rest] = text.split('/');
-  const last = spelling[spelling.length - 1];
+  const last = spelling.at(-1);
 
   return [
     ...spelling.slice(0, -1),

@@ -73,7 +73,7 @@ export const redirects: StateDeclaration['redirectTo'][] = [
   'other',
   { state: 'other', params: { id: 1 } },
   (transition) => transition.router.stateService.target('other'),
-  async () => Promise.resolve(undefined),
+  () => Promise.resolve(undefined),
   () => new TargetState(router.stateRegistry, 'other'),
 ];
 

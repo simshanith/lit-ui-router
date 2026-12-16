@@ -169,7 +169,7 @@ describe('runtime params', () => {
 
     const pairs: [unknown, unknown][] = [
       [1, 1],
-      [NaN, NaN],
+      [Number.NaN, Number.NaN],
       [null, {}],
       [{}, null],
       ['1', 1],

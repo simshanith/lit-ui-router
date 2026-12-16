@@ -6,7 +6,7 @@ export function orderBy(predicate: string) {
 
   if (predicate.startsWith('+') || predicate.startsWith('-')) {
     descending = predicate.startsWith('-') ? -1 : 1;
-    predicate = predicate.substring(1);
+    predicate = predicate.slice(1);
   }
 
   return (a: Message, b: Message) => {

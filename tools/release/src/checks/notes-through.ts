@@ -45,7 +45,7 @@ function logCommits(
   paths: readonly string[],
 ): LoggedCommit[] {
   return git(cwd, ['log', '--format=%H%x00%B%x1e', range, '--', ...paths])
-    .split('\x1e')
+    .split('\u001e')
     .flatMap((record) => {
       const [hash = '', message = ''] = record.replace(/^\n/, '').split('\0');
 

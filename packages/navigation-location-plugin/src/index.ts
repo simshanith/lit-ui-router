@@ -454,7 +454,7 @@ export class NavigationLocationService implements LocationServices {
     pathname = exactBaseHrefMatch
       ? '/'
       : startsWithBase
-        ? pathname.substring(basePrefix.length)
+        ? pathname.slice(basePrefix.length)
         : pathname;
 
     return pathname + (search ? '?' + search : '') + (hash ? '#' + hash : '');

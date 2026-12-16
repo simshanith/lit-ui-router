@@ -1,5 +1,5 @@
 import type { Application } from 'typedoc';
-import * as path from 'path';
+import * as path from 'node:path';
 
 /** `docsRoot` is another plugin's option, so typedoc hands it over untyped. */
 const isDocsRoot = (value: unknown): value is string =>

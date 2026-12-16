@@ -1081,10 +1081,11 @@ describe('the nested Map', () => {
       .getBoundingClientRect();
 
     return {
-      left: rect.left - outer.left - parseFloat(style.paddingLeft),
-      right: outer.right - parseFloat(style.paddingRight) - rect.right,
-      top: rect.top - outer.top - parseFloat(style.paddingTop),
-      bottom: outer.bottom - parseFloat(style.paddingBottom) - rect.bottom,
+      left: rect.left - outer.left - Number.parseFloat(style.paddingLeft),
+      right: outer.right - Number.parseFloat(style.paddingRight) - rect.right,
+      top: rect.top - outer.top - Number.parseFloat(style.paddingTop),
+      bottom:
+        outer.bottom - Number.parseFloat(style.paddingBottom) - rect.bottom,
     };
   };
 
@@ -1575,7 +1576,9 @@ describe('the nested Map', () => {
     await waitInShadow(element, () =>
       expect(getComputedStyle(head).outlineStyle).toBe('solid'),
     );
-    expect(parseFloat(getComputedStyle(head).outlineOffset)).toBeLessThan(-2);
+    expect(
+      Number.parseFloat(getComputedStyle(head).outlineOffset),
+    ).toBeLessThan(-2);
     expect(getComputedStyle(head).outlineWidth).toBe('2px');
   });
 
@@ -2242,7 +2245,7 @@ describe('the nested Map', () => {
       // How far the top of the diagram is above the top of the room.
       const above = () =>
         scroller.getBoundingClientRect().top +
-        parseFloat(getComputedStyle(scroller).paddingTop) -
+        Number.parseFloat(getComputedStyle(scroller).paddingTop) -
         nestedRoot(element).getBoundingClientRect().top;
 
       // A press at the top of the minimap brings the top of the diagram into view.
@@ -2305,7 +2308,7 @@ describe('the nested Map', () => {
 
     const above = () =>
       scroller.getBoundingClientRect().top +
-      parseFloat(getComputedStyle(scroller).paddingTop) -
+      Number.parseFloat(getComputedStyle(scroller).paddingTop) -
       nestedRoot(element).getBoundingClientRect().top;
 
     // A drag across the minimap follows the pointer only while the button is down.

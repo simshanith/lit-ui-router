@@ -339,7 +339,7 @@ describe('format', () => {
           pattern: /[^/]*/,
           raw: true,
           is: () => true,
-          encode: (value) => String(value),
+          encode: String,
           decode: (value) => value,
           equals: (a, b) => a === b,
         },

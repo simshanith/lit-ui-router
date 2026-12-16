@@ -22,7 +22,7 @@ export interface SitemapEntry {
 /** When a version reached npm, or else GitHub, as a W3C datetime. */
 const publishedAt = (row: LedgerVersion): string | undefined => {
   const stamp = row.npm_published_at ?? row.gh_published_at;
-  const time = stamp === null ? NaN : Date.parse(stamp);
+  const time = stamp === null ? Number.NaN : Date.parse(stamp);
 
   return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 };

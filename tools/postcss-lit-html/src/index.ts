@@ -95,7 +95,7 @@ function adopt(doc: Document, roots: Placed[], source: string): void {
   }
 
   doc.nodes = roots.map(({ root }) => root);
-  doc.nodes[doc.nodes.length - 1].raws.codeAfter = source.slice(cursor);
+  doc.nodes.at(-1)!.raws.codeAfter = source.slice(cursor);
 }
 
 /** Adds a root for each `<style>` element to postcss-lit's `doc`, in source order; returns every root's span. */

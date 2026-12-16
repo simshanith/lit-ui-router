@@ -11,7 +11,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import type {
@@ -680,7 +679,7 @@ describe('serverRouterPlugin prerender build step', () => {
 
 describe('test:vite7-compat coverage', () => {
   it('lists every test file that reaches vite or src/vite.ts', async () => {
-    const testDir = path.dirname(fileURLToPath(import.meta.url));
+    const testDir = import.meta.dirname;
     const pkgDir = path.dirname(testDir);
 
     const viteEntries = new Set([

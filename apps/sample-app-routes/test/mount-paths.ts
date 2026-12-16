@@ -13,7 +13,8 @@ export const routeUrls = (routes: readonly RouteDeclaration[]): string[] => {
   for (const route of routes) {
     if (route.url === undefined) continue;
 
-    const parent = route.name.substring(0, route.name.lastIndexOf('.'));
+    const dot = route.name.lastIndexOf('.');
+    const parent = dot === -1 ? '' : route.name.slice(0, dot);
     const url = urlPatternOf(route.url)?.pathname ?? route.url;
 
     urlOf.set(route.name, `${urlOf.get(parent) ?? ''}${url}`);
