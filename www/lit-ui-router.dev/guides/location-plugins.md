@@ -29,7 +29,9 @@ picks the plugin and
 registers it. Both plugins need the host to serve `index.html` for deep links
 (see [server rewrites](#html5-pushstate)). Hash URLs need no host
 configuration, which is why the [tutorial](/tutorial/helloworld) and its
-StackBlitz examples use them.
+StackBlitz examples use them. The one exception is the experimental
+`helloworld-runtime` variant, which uses `pushStateLocationPlugin` because the
+modular runtime has no hash location yet.
 
 ## Hash URLs
 
