@@ -7,6 +7,7 @@
     "src/location-push-state.ts",
     "src/url-rules.ts",
     "src/on-invalid.ts",
+    "src/resolves.ts",
     "src/url-matcher.ts",
     "src/views.ts",
     "src/compat.ts"

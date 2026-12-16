@@ -74,6 +74,8 @@ const NAVIGATION_LOCATION = [
 
 const VIEWS = ['views.js', 'view-service.js'];
 
+const RESOLVES = ['resolves.js', 'resolve-context.js'];
+
 // Compat imports every plugin's module and the push-state and navigation entries, but not the location-memory entry; minifying drops what its exports don't reach.
 const COMPAT = [
   ...new Set([
@@ -85,6 +87,7 @@ const COMPAT = [
     'on-invalid.js',
     'invalid-target.js',
     ...VIEWS,
+    ...RESOLVES,
     'compat.js',
   ]),
 ];
@@ -122,8 +125,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    // Under the 25 KiB target #2636 sets for a headless router with a location.
-    ceiling: { min: 24.75, gzip: 9.25 },
+    // At the 25 KiB target #2636 sets for a headless router with a location. Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
+    ceiling: { min: 25, gzip: 9.25 },
   },
   {
     label: 'headless + url rules',
@@ -132,8 +135,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    // Raised 0.25 KiB for core's updateUrl transition hook, which only the location plugin reached before.
-    ceiling: { min: 36.25, gzip: 13.5 },
+    // Raised 0.25 KiB for core's updateUrl transition hook, which only the location plugin reached before, and 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
+    ceiling: { min: 36.5, gzip: 13.75 },
   },
   {
     label: 'headless + views',
@@ -153,8 +156,50 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
-    // The memory location no longer bundles url compilation (#2706).
-    ceiling: { min: 29.5, gzip: 10.75 },
+    // The memory location no longer bundles url compilation (#2706). Raised 0.25 KiB gzip for the throw when a state declares resolve without resolvesPlugin. Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    ceiling: { min: 29.75, gzip: 11 },
+  },
+  {
+    label: 'headless + resolves',
+    imports: [
+      ['UIRouter', 'index'],
+      ['resolvesPlugin', 'resolves'],
+    ],
+    modules: [...HEADLESS, ...RESOLVES],
+    ceiling: { min: 30, gzip: 11 },
+  },
+  {
+    label: 'headless + memory location + views + resolves',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['viewsPlugin', 'views'],
+      ['resolvesPlugin', 'resolves'],
+    ],
+    modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS, ...RESOLVES],
+    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    ceiling: { min: 37, gzip: 13.5 },
+  },
+  {
+    label: 'headless + memory location + url rules + views + resolves',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['viewsPlugin', 'views'],
+      ['resolvesPlugin', 'resolves'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        ...URL_RULES,
+        ...VIEWS,
+        ...RESOLVES,
+      ]),
+    ],
+    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    ceiling: { min: 50, gzip: 18.25 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -184,7 +229,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
-    ceiling: { min: 39.25, gzip: 14.5 },
+    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    ceiling: { min: 39.5, gzip: 14.5 },
   },
   {
     label: 'headless + navigation location',
@@ -203,7 +249,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
-    ceiling: { min: 43.5, gzip: 16 },
+    // Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
+    ceiling: { min: 43.75, gzip: 16 },
   },
   {
     label: 'compat',
@@ -219,7 +266,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 41.5, gzip: 15.5 },
+    // Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
+    ceiling: { min: 41.75, gzip: 15.5 },
   },
   {
     label: 'compat + push-state location',

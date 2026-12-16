@@ -76,6 +76,14 @@
       "default": "./dist/on-invalid.js"
     },
     "./package.json": "./package.json",
+    "./resolves": {
+      "types": "./dist/resolves.d.ts",
+      "development": "./dist/development/resolves.js",
+      "production": "./dist/resolves.js",
+      "deno": "./dist/resolves.js",
+      "node": "./dist/development/resolves.js",
+      "default": "./dist/resolves.js"
+    },
     "./url-matcher": {
       "types": "./dist/url-matcher.d.ts",
       "development": "./dist/development/url-matcher.js",
@@ -173,6 +181,11 @@
       ]
     },
     "./on-invalid": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./resolves": {
       "free": [
         "@uirouter/core"
       ]

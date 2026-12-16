@@ -11,9 +11,9 @@ type: package
 <a href="https://lit-ui-router.dev/gh/releases/ui-router-runtime/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=ui-router-runtime@*&color=blue" /></a>
 </p>
 
-[`ui-router-runtime`](https://npmx.dev/package/ui-router-runtime) is a modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation, url rules and views arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin`, `pushStateLocationPlugin` and `navigationLocationPlugin` install only their location and the lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`) requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order, before the router's first transition. Installing it again returns the installed plugin until that one is disposed. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks.
+[`ui-router-runtime`](https://npmx.dev/package/ui-router-runtime) is a modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation, url rules and views arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin`, `pushStateLocationPlugin` and `navigationLocationPlugin` install only their location and the lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`) requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order, before the router's first transition. Installing it again returns the installed plugin until that one is disposed. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks, and `resolvesPlugin` installs core's resolves.
 
-It's a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [issue 2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks what's still missing: resolves, the hash location and `listen()`. These throw today: array params, `replace` configs, function (injected) param defaults and future states (`name.**`) when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs).
+It's a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [issue 2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks what's still missing: the hash location and `listen()`. These throw today: array params, `replace` configs, function (injected) param defaults and future states (`name.**`) when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs). Without `resolvesPlugin`, a state that declares `resolve` throws when it registers.
 
 ## Installation
 
@@ -25,17 +25,18 @@ It has no dependencies and no peers.
 
 ## Entries
 
-| Entry                                     | Exports                                                                                                                                                                                                   |
-| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                                                  |
-| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                                                    |
-| `ui-router-runtime/location/navigation`   | `navigationLocationPlugin`, `NavigationLocationService`, `isUIRouterNavigateEvent` and `BrowserLocationConfig`                                                                                            |
-| `ui-router-runtime/location/push-state`   | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                                         |
-| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                                          |
-| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                              |
-| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher [`ui-router-server/url-matcher`](/packages/ui-router-server) exports                                                                                      |
-| `ui-router-runtime/views`                 | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                                                |
-| `ui-router-runtime/compat` (experimental) | the root, memory, push-state and navigation location, url rules, on-invalid and views entries under core's names, with `onInvalid()` installed on every router and url rules installed with each location |
+| Entry                                     | Exports                                                                                                                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                                                            |
+| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                                                              |
+| `ui-router-runtime/location/navigation`   | `navigationLocationPlugin`, `NavigationLocationService`, `isUIRouterNavigateEvent` and `BrowserLocationConfig`                                                                                                      |
+| `ui-router-runtime/location/push-state`   | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                                                   |
+| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                                                    |
+| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                        |
+| `ui-router-runtime/resolves`              | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                           |
+| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher [`ui-router-server/url-matcher`](/packages/ui-router-server) exports                                                                                                |
+| `ui-router-runtime/views`                 | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                                                          |
+| `ui-router-runtime/compat` (experimental) | the root, memory, push-state and navigation location, url rules, on-invalid, resolves and views entries under core's names, with `onInvalid()` installed on every router and url rules installed with each location |
 
 ## Usage
 
@@ -125,6 +126,43 @@ Views activate before any `onSuccess` hook of the same priority, as core's built
 - The function `decorator()` returns removes the builder it registered. Core's removes the last one registered when it is called for the first.
 - `ViewService#active()` returns the `fqn` of each `ui-view` holding a config.
 
+## Resolves
+
+`resolvesPlugin` installs core's resolve system: a state's `resolve` and `resolvePolicy`, `Resolvable` and `ResolveContext`, `Transition#injector()`, `getResolveTokens()` and `addResolvable()`, and the hooks that fetch resolvables as a transition starts, as it enters each state and before it finishes. Without it, a state that declares `resolve` throws when it registers.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
+
+const router = new UIRouter();
+router.plugin(resolvesPlugin);
+
+router.stateRegistry.register({
+  name: 'user',
+  params: { id: null },
+  resolve: [
+    {
+      token: 'user',
+      deps: ['$stateParams'],
+      resolveFn: ({ id }: { id: string }) => ({ id }),
+    },
+  ],
+});
+
+router.transitionService.onSuccess({ to: 'user' }, (transition) => {
+  console.log(transition.injector().get('user'));
+});
+```
+
+It takes both of core's forms: an array of resolvables (`{ token, deps, resolveFn, policy, data }` literals, Angular-style providers and `Resolvable`s), or an object of injectables by token. In the object form a function's dependencies come from array notation (`['dep', fn]`), from `fn.$inject`, or else from its parameter names, which core's vanilla `$injector.annotate` reads from `fn.toString()`. A minifier renames parameters, so in code you minify, name each dependency with `deps`, array notation or `$inject`. To turn inference off, set `services.$injector.strictDi` or pass `{ strictDi: true }` to the plugin, which sets that global for every router: a function that takes parameters without naming them then throws when its state registers, as in Angular. The default is core's, non-strict.
+
+As on core, every transition provides the `$transition$`, `$state$` and `$stateParams` tokens, and the `UIRouter` and `Transition` classes as tokens. A resolvable's policy is its own, then its state's `resolvePolicy`, then `defaultResolvePolicy`: `EAGER` resolvables are fetched as the transition starts, `LAZY` ones (the default) as their state is entered, and the transition waits for neither when the policy's `async` is `NOWAIT`. A retained state keeps its resolved values, and a redirect keeps the values of the states it enters again.
+
+Where the plugin differs from core:
+
+- Strict DI throws with Angular's wording. Core passes `strictDi` to its injector's `annotate()`, but its vanilla injector ignores it, so on core only an Angular injector turns inference off.
+- `services` holds `$injector` alone. Core's also holds `$q`, which the runtime has no use for: it uses native promises, as core's vanilla `$q` does.
+
 ## Core members on compat
 
 The runtime's classes leave out some of `@uirouter/core`'s members to keep client bundles small. Importing `ui-router-runtime/compat` puts each back, with core's behaviour, on the same classes the root entry exports:
@@ -160,7 +198,7 @@ In the production build:
 - a rejection's `message` is its type's name, such as `SUPERSEDED` or `ABORTED`;
 - a thrown error's `message`, and a string rejection `detail`, is a code from the table below, followed by the names its message carries, where there are any: `UIR3 home`.
 
-Each code's message is the one the development build throws, in core's wording where core raises the same error. The runtime's limits (`UIR18` to `UIR21`), the navigation location's missing Navigation API (`UIR26`), where core 6 falls back to push-state instead, and some of the url matcher's checks have no core counterpart.
+Each code's message is the one the development build throws, in core's wording where core raises the same error. The runtime's limits (`UIR18` to `UIR21`), a `resolve` without its plugin (`UIR27`), strict DI's Angular wording (`UIR29`), the navigation location's missing Navigation API (`UIR26`), where core 6 falls back to push-state instead, and some of the url matcher's checks have no core counterpart.
 
 | Code    | Development message                                                                                                                                                                                                     |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -190,6 +228,9 @@ Each code's message is the one the development build throws, in core's wording w
 | `UIR24` | No location plugin is installed                                                                                                                                                                                         |
 | `UIR25` | No url rules plugin is installed                                                                                                                                                                                        |
 | `UIR26` | NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable                                                                                      |
+| `UIR27` | State '…' declares resolve, but the resolves plugin is not installed: install resolvesPlugin from ui-router-runtime/resolves                                                                                            |
+| `UIR28` | Invalid resolve value: …                                                                                                                                                                                                |
+| `UIR29` | … is not using explicit annotation and cannot be invoked in strict mode                                                                                                                                                 |
 | `UIR30` | Invalid squash policy: '…'. Valid policies: false, true, or arbitrary string                                                                                                                                            |
 | `UIR31` | Default value (…) for parameter '…' is not an instance of ParamType (…)                                                                                                                                                 |
 | `UIR32` | Param type '…' is not supported by the standalone matcher                                                                                                                                                               |
@@ -203,8 +244,13 @@ Each code's message is the one the development build throws, in core's wording w
 | `UIR40` | Unbalanced capture group in route '…'                                                                                                                                                                                   |
 | `UIR41` | Param type '…' is registered with name '…'; a type's name must be its key                                                                                                                                               |
 | `UIR42` | Invalid squash policy: …. Valid policies: false, true, arbitrary-string                                                                                                                                                 |
+| `UIR43` | Could not find Dependency Injection token: …                                                                                                                                                                            |
+| `UIR44` | Resolvable async .get() not complete:…                                                                                                                                                                                  |
+| `UIR45` | new Resolvable(): token argument is required                                                                                                                                                                            |
+| `UIR46` | Not an injectable function: …                                                                                                                                                                                           |
+| `UIR47` | DI can't find injectable: '…'                                                                                                                                                                                           |
 
-`UIR27` to `UIR29` are unassigned. `UIR30` to `UIR42` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. Apart from the missing-plugin codes `UIR24` and `UIR25`, the url service, url rules and the runtime's url matcher factory still throw their own errors with full messages in both builds; a pattern that fails to compile, through `compile()` or a state's `url`, throws the shared matcher's code.
+`UIR30` to `UIR42` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. Apart from the missing-plugin codes `UIR24` and `UIR25`, the url service, url rules and the runtime's url matcher factory still throw their own errors with full messages in both builds; a pattern that fails to compile, through `compile()` or a state's `url`, throws the shared matcher's code.
 
 ## Bundle size
 
