@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Deferred, Effect, Exit, Scope, SubscriptionRef } from 'effect';
 import { RejectType, UIRouter } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import {
@@ -17,6 +18,7 @@ import {
   onSuccess,
   pendingRef,
   redirect,
+  resolve,
   routeRef,
   snapshotRoute,
 } from '../index.js';
@@ -173,6 +175,39 @@ describe('ui-router-effect on ui-router-runtime', () => {
       `error:${RejectType.ABORTED}`,
     ]);
 
+    await Effect.runPromise(Scope.close(scope, Exit.void));
+  });
+
+  it('runs Effect resolves directly on bare headless ui-router-runtime + resolvesPlugin without casts', async () => {
+    const router = new UIRouter();
+    routers.push(router);
+    router.plugin(resolvesPlugin);
+    router.stateService.defaultErrorHandler(() => {});
+    router.stateRegistry.register({
+      name: 'item',
+      params: { id: { value: undefined } },
+    });
+
+    const scope = Effect.runSync(Scope.make());
+
+    await Effect.runPromise(
+      Effect.provideService(
+        resolve(router, 'item', 'loaded', (t) =>
+          Effect.succeed(`runtime:${String(t.params().id)}`),
+        ),
+        Scope.Scope,
+        scope,
+      ),
+    );
+
+    await router.stateService.go('item', { id: '99' });
+
+    const value = router.globals.successfulTransitions
+      .peekTail()!
+      .injector('item')
+      .get<string>('loaded');
+
+    expect(value).toBe('runtime:99');
     await Effect.runPromise(Scope.close(scope, Exit.void));
   });
 });

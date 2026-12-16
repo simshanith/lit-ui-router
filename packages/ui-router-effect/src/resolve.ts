@@ -84,9 +84,9 @@ function neutralizeDroppedNowaitThen(
  * runtime.
  *
  * Requires a router whose transitions provide UI-Router's resolve subsystem
- * (`injector` and `addResolvable` — `@uirouter/core`'s `UIRouter` satisfies
- * {@link ResolveRouter}; headless `ui-router-runtime` requires a resolves
- * plugin).
+ * (`injector` and `addResolvable`): `@uirouter/core`'s `UIRouter` and
+ * `ui-router-runtime`'s `UIRouter` with `resolvesPlugin`
+ * (`ui-router-runtime/resolves`) both satisfy {@link ResolveRouter}.
  *
  * Registration lives in the caller's `Scope` and captures the caller's context
  * (services, logger, tracer) without any registration-time parent span.

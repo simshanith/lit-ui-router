@@ -287,8 +287,9 @@ export interface ResolveTransition extends HookTransition {
 /**
  * The router surface {@link resolve} requires: a {@link HookRouter} whose
  * transitions provide UI-Router's resolve subsystem (`injector` and
- * `addResolvable`). `@uirouter/core`'s `UIRouter` satisfies it; headless
- * `ui-router-runtime` requires a resolves plugin.
+ * `addResolvable`). `@uirouter/core`'s `UIRouter` and `ui-router-runtime`'s
+ * `UIRouter` with `resolvesPlugin` (`ui-router-runtime/resolves`) both satisfy
+ * it.
  */
 export interface ResolveRouter extends HookRouter {
   /** The router's in-flight transition, carrying resolve methods. */

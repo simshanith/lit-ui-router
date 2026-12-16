@@ -229,8 +229,9 @@ registers a scoped state resolve whose callback `(transition, injector)` runs as
 an Effect on the caller's runtime. It requires a
 [`ResolveRouter`](/reference/ui-router-effect/interfaces/ResolveRouter) whose
 transitions provide UI-Router's resolve subsystem (`injector` and
-`addResolvable`): `@uirouter/core` satisfies it, while headless
-`ui-router-runtime` requires a resolves plugin. Whenever a transition enters
+`addResolvable`): `@uirouter/core` satisfies it, and `ui-router-runtime`
+satisfies it once `resolvesPlugin` from `ui-router-runtime/resolves` is
+installed. Whenever a transition enters
 `state` (a non-empty exact state name, not a glob or `''`), an `onCreate` hook
 attaches a resolvable for `token` onto `state`'s path node — before `onBefore`,
 `onStart`, `ui-router-otel`'s resolve span wrapper, and the router's resolve

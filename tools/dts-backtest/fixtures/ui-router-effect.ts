@@ -1,6 +1,7 @@
 import { Effect, SubscriptionRef } from 'effect';
 import { UIRouter } from '@uirouter/core';
 import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import {
   abort,
   errorRef,
@@ -26,6 +27,8 @@ import {
 const router = new UIRouter();
 
 const runtimeRouter = new RuntimeRouter();
+
+runtimeRouter.plugin(resolvesPlugin);
 
 const ref: SubscriptionRef.SubscriptionRef<RouteSnapshot> = routeRef(router);
 
@@ -83,4 +86,11 @@ export const runtimeHooks = Effect.all([
   onFinish(runtimeRouter, {}, () => Effect.void),
   onSuccess(runtimeRouter, {}, (t) => Effect.log(t.to().name)),
   onError(runtimeRouter, {}, (t) => Effect.log(t.error()?.message)),
+  resolve(
+    runtimeRouter,
+    'inbox',
+    'messages',
+    (_t, injector) => Effect.sync(() => injector.get<string>('other')),
+    { deps: ['other'], policy: { when: 'EAGER', async: 'NOWAIT' } },
+  ),
 ]);

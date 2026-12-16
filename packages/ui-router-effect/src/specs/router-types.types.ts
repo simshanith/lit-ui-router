@@ -13,6 +13,7 @@ import type {
   Transition as RuntimeTransition,
   UIRouter as RuntimeRouter,
 } from 'ui-router-runtime';
+import type { UIInjector as RuntimeUIInjector } from 'ui-router-runtime/resolves';
 
 import {
   abort,
@@ -78,11 +79,11 @@ export const coreResolveAssignable: Assignable<CoreRouter, ResolveRouter> =
 export const floorResolveAssignable: Assignable<FloorRouter, ResolveRouter> =
   true;
 
-// Headless ui-router-runtime has no resolves subsystem yet, so ResolveRouter rejects it.
+// With `ui-router-runtime/resolves` imported, `Transition` carries `injector` and `addResolvable`.
 export const runtimeResolveAssignable: Assignable<
   RuntimeRouter,
   ResolveRouter
-> = false;
+> = true;
 
 export const coreTransitionAssignable: Assignable<
   CoreTransition,
@@ -102,7 +103,7 @@ export const coreResolveTransitionAssignable: Assignable<
 export const runtimeResolveTransitionAssignable: Assignable<
   RuntimeTransition,
   ResolveTransition
-> = false;
+> = true;
 
 export const coreTargetAssignable: Assignable<
   CoreTargetState,
@@ -306,7 +307,17 @@ export const runtimeOnError: Effect.Effect<void, never, Scope.Scope> = onError(
   },
 );
 
-export const rejectHeadlessResolve = (): void => {
-  // @ts-expect-error -- headless ui-router-runtime has no resolves subsystem
-  void resolve(runtimeRouter, 'a', 'data', () => Effect.succeed('ok'));
-};
+export const runtimeResolve: Effect.Effect<void, never, Scope.Scope> = resolve(
+  runtimeRouter,
+  'a',
+  'data',
+  (t, injector) => {
+    const exactT: RuntimeTransition = t;
+    const exactI: RuntimeUIInjector = injector;
+    void exactT;
+    void exactI;
+
+    return Effect.succeed('ok');
+  },
+  { deps: ['other'], policy: { when: 'EAGER', async: 'NOWAIT' } },
+);
