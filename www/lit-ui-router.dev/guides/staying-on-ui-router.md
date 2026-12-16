@@ -123,7 +123,7 @@ export function Home(): ReactElement {
 Because `watchSelection` subscribes to a derived selection without framework bindings, a small hook bridges it into React state. A component outside `<UIView>` can then follow both the pending transition and the settled route. Importing `ui-router-registry/signals` carries the registered state types into `signals.route.get()`, so `route.includes('planet')` narrows `route.params.planetId` to `string`.
 
 ```tsx
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useReducer, useRef, type ReactElement } from 'react';
 import { useRouter } from '@uirouter/react';
 // Carries the registry into ui-router-signals' route snapshot.
 import type {} from 'ui-router-registry/signals';
@@ -132,19 +132,20 @@ import { RouterSignals, watchSelection } from 'ui-router-signals';
 /** A value selected from the router's signals, re-rendered when it changes. */
 function useRouterSignal<T>(select: (signals: RouterSignals) => T): T {
   const signals = RouterSignals.for(useRouter());
-  const [value, setValue] = useState(() => select(signals));
+  const latest = useRef(select);
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
+
+  // The watcher outlives a render, so it reads the newest selector.
+  useEffect(() => {
+    latest.current = select;
+  });
 
   useEffect(
-    () =>
-      watchSelection(
-        () => select(signals),
-        undefined,
-        (next) => setValue(() => next),
-      ),
+    () => watchSelection(() => latest.current(signals), undefined, rerender),
     [signals],
   );
 
-  return value;
+  return select(signals);
 }
 
 /** Outside every `<UIView>`: it follows the route through ui-router-signals. */

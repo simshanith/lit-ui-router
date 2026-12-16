@@ -1,4 +1,10 @@
-import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useReducer,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { useIsActive, useRouter, useSref } from '@uirouter/react';
 import type {
   ParamsOf,
@@ -14,19 +20,20 @@ import { PLANETS, type Planet } from './planets';
 /** A value selected from the router's signals, re-rendered when it changes. */
 function useRouterSignal<T>(select: (signals: RouterSignals) => T): T {
   const signals = RouterSignals.for(useRouter());
-  const [value, setValue] = useState(() => select(signals));
+  const latest = useRef(select);
+  const [, rerender] = useReducer((count: number) => count + 1, 0);
+
+  // The watcher outlives a render, so it reads the newest selector.
+  useEffect(() => {
+    latest.current = select;
+  });
 
   useEffect(
-    () =>
-      watchSelection(
-        () => select(signals),
-        undefined,
-        (next) => setValue(() => next),
-      ),
+    () => watchSelection(() => latest.current(signals), undefined, rerender),
     [signals],
   );
 
-  return value;
+  return select(signals);
 }
 
 /** A link whose state name and params the registry checks. */
