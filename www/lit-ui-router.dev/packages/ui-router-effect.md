@@ -147,7 +147,8 @@ Effect.runFork(
 ## Navigation
 
 [`go(router, to, params?, options?)`](/reference/ui-router-effect/functions/go)
-runs `router.stateService.go` as a lazy, interruptible `Effect`. Nothing starts
+runs `router.stateService.go` as a lazy, interruptible `Effect` on either a
+`@uirouter/core` or `ui-router-runtime` router without casts. Nothing starts
 until the Effect runs; each execution starts one navigation and succeeds with
 the settled route snapshot (typed by `RouteTypes`).
 
@@ -159,15 +160,18 @@ the settled route snapshot (typed by `RouteTypes`).
   - When the target matches an already in-flight transition
     (`'SameAsPending'`), `go` follows that pending transition and settles with
     its snapshot or failure, without aborting it on interruption. If that
-    pending transition is replaced before core reports the ignore, `go`
+    pending transition is replaced before the router reports the ignore, `go`
     succeeds with the current snapshot.
 - **Rejections** map to a tagged
   [`NavigationError`](/reference/ui-router-effect/type-aliases/NavigationError)
-  carrying `rejection`:
+  carrying the structural `RouterRejection` on `rejection`:
   `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid` (missing
   target state), `TransitionIgnored` (e.g. `{ supercede: false }` during an
   in-flight transition), and `TransitionError` (hook/resolve failures, invalid
-  parameter values, and normalized non-`Rejection` errors). Core's
+  parameter values, and normalized non-rejection errors). Each error's
+  `message` comes from `rejection.message` (falling back to the tag name when
+  absent, never `rejection.toString()`), and `TransitionError` also exposes
+  `rejection.detail` on `cause` when defined. The router's
   `defaultErrorHandler` is left untouched.
 - **Interruption** calls `abort()` on the in-flight transition that run started
   (including any transition-hook redirect it triggered) without affecting a

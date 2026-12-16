@@ -7,6 +7,10 @@ export {
   TransitionIgnored,
   TransitionInvalid,
   TransitionSuperseded,
+  type GoRouter,
+  type GoTransition,
+  type GoTransitionOptions,
+  type GoTransitionPromise,
   type NavigationError,
 } from './navigation.js';
 
