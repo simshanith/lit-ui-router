@@ -114,6 +114,73 @@ const contextRequester = (event: Event): EventTarget | undefined =>
   (event as Event & { contextTarget?: EventTarget }).contextTarget ??
   event.composedPath()[0];
 
+/**
+ * Builds a parking fragment that bridges context requests from parked fallback
+ * directives through `host`. Kept outside `UiView` so CEM does not record
+ * internal context-forwarding dispatches as public custom-element events.
+ */
+const makeFallbackFragment = (
+  host: UiView,
+  viewContextEventName: string,
+  answerRouter: (event: Event) => boolean,
+): DocumentFragment => {
+  const fragment = document.createDocumentFragment();
+
+  fragment.addEventListener(contextRequestEventName, (event) => {
+    if (!host.isConnected || !('context' in event) || !('callback' in event)) {
+      return;
+    }
+
+    if (answerRouter(event)) {
+      return;
+    }
+
+    // SAFETY: `context` and `callback` are checked above, matching the community context-request protocol
+    const request = event as Event & ContextRequest<UnknownContext>;
+
+    // Dispatched from `host`, so `passesOn()` forwards enclosing-view and view-state requests to the view above.
+    host.dispatchEvent(
+      new ContextRequestEvent(
+        request.context,
+        request.callback,
+        request.subscribe,
+      ),
+    );
+  });
+
+  fragment.addEventListener(viewContextEventName, (event) => {
+    if (!host.isConnected) return;
+
+    // SAFETY: only `UiViewContextEvent`s are dispatched under this name
+    const viewEvent = event as UiViewContextEvent;
+
+    host.dispatchEvent(
+      new CustomEvent(viewContextEventName, {
+        bubbles: true,
+        composed: true,
+        detail: viewEvent.detail,
+      }),
+    );
+  });
+
+  fragment.addEventListener(
+    // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+    UIRouterLitElement.uiRouterContextEventName,
+    (event) => {
+      if (!host.isConnected) return;
+
+      // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+      const routerEvent = event as UiRouterContextEvent;
+
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+      UIRouterLitElement.onUiRouterContextEvent(host.uiRouter)(routerEvent);
+    },
+  );
+
+  return fragment;
+};
+
 /** The attribute marking a view's routed element. */
 const ROUTED_ATTRIBUTE = 'routed';
 
@@ -1033,74 +1100,23 @@ export class UiView extends LitElement {
 
   /** Builds a parking fragment that bridges context requests from parked fallback directives up through this view. */
   private makeFallbackFragment(): DocumentFragment {
-    const fragment = document.createDocumentFragment();
+    return makeFallbackFragment(
+      this,
+      this.constructor.uiViewContextEventName,
+      (event) => {
+        if (!isContextRequest(event, routerContext) || !this.uiRouter) {
+          return false;
+        }
 
-    fragment.addEventListener(contextRequestEventName, (event) => {
-      if (
-        !this.isConnected ||
-        !('context' in event) ||
-        !('callback' in event)
-      ) {
-        return;
-      }
-
-      if (isContextRequest(event, routerContext) && this.uiRouter) {
         this.routerSubscribers.answer(
           event,
           this.uiRouter,
           this.followsProvider || !this.attached,
         );
 
-        return;
-      }
-
-      // SAFETY: `context` and `callback` are checked above, matching the community context-request protocol
-      const request = event as Event & ContextRequest<UnknownContext>;
-
-      // Dispatched from `this`, so `passesOn()` forwards enclosing-view and view-state requests to the view above.
-      this.dispatchEvent(
-        new ContextRequestEvent(
-          request.context,
-          request.callback,
-          request.subscribe,
-        ),
-      );
-    });
-
-    fragment.addEventListener(
-      this.constructor.uiViewContextEventName,
-      (event) => {
-        if (!this.isConnected) return;
-
-        // SAFETY: only `UiViewContextEvent`s are dispatched under this name
-        const viewEvent = event as UiViewContextEvent;
-
-        this.dispatchEvent(
-          new CustomEvent(this.constructor.uiViewContextEventName, {
-            bubbles: true,
-            composed: true,
-            detail: viewEvent.detail,
-          }),
-        );
+        return true;
       },
     );
-
-    fragment.addEventListener(
-      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
-      UIRouterLitElement.uiRouterContextEventName,
-      (event) => {
-        if (!this.isConnected) return;
-
-        // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
-        // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
-        const routerEvent = event as UiRouterContextEvent;
-
-        // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
-        UIRouterLitElement.onUiRouterContextEvent(this.uiRouter)(routerEvent);
-      },
-    );
-
-    return fragment;
   }
 
   /** Whether this render shows the fallback set rather than a routed component. */
