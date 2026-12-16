@@ -120,7 +120,7 @@ export function Home(): ReactElement {
 
 [`ui-router-signals`](/packages/ui-router-signals) exposes `RouterSignals.for(router)`, a read-only set of TC39 Signals tracking the settled `route` snapshot alongside in-flight `pending` transitions and transition `error`s.
 
-Because `watchSelection` subscribes to a derived selection without framework bindings, a small hook bridges it into React state. A component outside `<UIView>` can then follow both the pending transition and the settled route. Importing `ui-router-registry/signals` carries the registered state types into `signals.route.get()`, so `route.includes('planet')` narrows `route.params.planetId` to `string`.
+Because `watchSelection` subscribes to a derived selection without framework bindings, a small hook re-renders a React component when it changes. A component outside `<UIView>` can then follow both the pending transition and the settled route. Importing `ui-router-registry/signals` carries the registered state types into `signals.route.get()`, so `route.includes('planet')` narrows `route.params.planetId` to `string`.
 
 ```tsx
 import { useEffect, useReducer, useRef, type ReactElement } from 'react';
