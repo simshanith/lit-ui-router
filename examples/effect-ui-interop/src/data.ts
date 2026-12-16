@@ -64,8 +64,7 @@ export const readStationId = (params: RouterParams): string | null =>
     onSuccess: ({ stationId }) => stationId,
   });
 
-const stationByTransition = new WeakMap<Transition, Station>();
-
+// Stands in for a fetch: holds the transition 240 ms so `pendingRef` has something to show, and rejects an unknown station.
 export const loadStationForTransition = (
   transition: Transition,
 ): Promise<void> => {
@@ -77,10 +76,7 @@ export const loadStationForTransition = (
 
   return new Promise((resolve, reject) => {
     setTimeout(() => {
-      const station = findStation(stationId);
-
-      if (station) {
-        stationByTransition.set(transition, station);
+      if (findStation(stationId)) {
         resolve();
       } else {
         reject(new Error(`Unknown station: ${stationId}`));
@@ -93,10 +89,6 @@ export const readLoadedStation = (
   transition: Transition | undefined,
 ): Station | undefined => {
   if (!transition) return undefined;
-
-  const cached = stationByTransition.get(transition);
-
-  if (cached) return cached;
 
   const id = readStationId(transition.params());
 

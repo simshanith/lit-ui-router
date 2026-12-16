@@ -78,7 +78,7 @@ const toLocalNavigationError = (cause: unknown): LocalNavigationError => {
   }
 };
 
-// Local stand-in for `go` until `ui-router-effect` exports it (PR #2503); swapping later is an import change.
+// Local stand-in for `go` until `ui-router-effect` exports it; swapping later is an import change.
 export function go(
   router: UIRouter,
   to: StateOrName,
