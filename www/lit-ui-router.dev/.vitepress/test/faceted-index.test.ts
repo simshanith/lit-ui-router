@@ -87,7 +87,7 @@ describe('faceted-index pure logic', () => {
       { value: 'none', count: 13 },
       { value: 'mobx', count: 1 },
       { value: 'signals', count: 2 },
-      { value: 'effect', count: 1 },
+      { value: 'effect', count: 2 },
     ]);
   });
 
