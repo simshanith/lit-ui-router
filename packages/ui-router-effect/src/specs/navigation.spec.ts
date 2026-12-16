@@ -512,6 +512,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(error.rejection.type).toBe(harness.rejectType.ERROR);
     expect(error.rejection.detail).toBe(pendingBoom);
     expect(error.cause).toBe(pendingBoom);
+    expect(error.message).toBe('pending boom');
     expect(router.transitionService.getHooks('onCreate').length).toBe(
       hooksBefore,
     );
@@ -589,6 +590,92 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(router.globals.params.id).toBe('4');
   });
 
+  it('follows a same-as-pending transition that fails or aborts before the ignore onError runs', async () => {
+    const router = harness.createRouter();
+    await router.stateService.go('a');
+    let rejectEnter!: (reason: Error) => void;
+
+    const heldEnter = new Promise<void>((_resolve, reject) => {
+      rejectEnter = reject;
+    });
+
+    router.transitionService.onEnter({ entering: 'b' }, () => heldEnter);
+    const pendingPromise = router.stateService.go('b', { id: '1' });
+    await tick();
+
+    let globalsAtIgnoredError: AnyTransition | null | undefined = undefined;
+    let goPromise: Promise<NavigationError> | undefined;
+
+    router.transitionService.onError({ to: 'b' }, (transition) => {
+      if (transition === pendingPromise.transition) {
+        // Pending just rejected its deferred (queuing globals.transition = null) while still active.
+        expect(router.globals.transition).toBe(pendingPromise.transition);
+        goPromise = Effect.runPromise(
+          Effect.flip(go(router, 'b', { id: '1' })),
+        );
+      } else {
+        globalsAtIgnoredError = router.globals.transition;
+      }
+    });
+
+    const windowBoom = new Error('settled in window');
+    rejectEnter(windowBoom);
+    await pendingPromise.catch(() => undefined);
+
+    if (!goPromise) throw new Error('Expected go() to start during onError');
+
+    const error = asTransitionError(await goPromise);
+
+    expect(globalsAtIgnoredError).toBeNull();
+    expect(error._tag).toBe('TransitionError');
+    expect(error.rejection.detail).toBe(windowBoom);
+    expect(error.cause).toBe(windowBoom);
+    expect(error.message).toBe('settled in window');
+    expect(router.globals.current.name).toBe('a');
+
+    // Aborted inside the same window also fails with TransitionAborted rather than false success.
+    const router2 = harness.createRouter();
+    await router2.stateService.go('a');
+    let abortEnter!: () => void;
+
+    const heldAbort = new Promise<boolean>((resolve) => {
+      abortEnter = () => resolve(false);
+    });
+
+    router2.transitionService.onEnter({ entering: 'b' }, () => heldAbort);
+    const pendingAbort = router2.stateService.go('b', { id: '2' });
+    await tick();
+
+    let globalsAtAbortError: AnyTransition | null | undefined = undefined;
+    let abortGoPromise: Promise<NavigationError> | undefined;
+
+    router2.transitionService.onError({ to: 'b' }, (transition) => {
+      if (transition === pendingAbort.transition) {
+        expect(router2.globals.transition).toBe(pendingAbort.transition);
+        abortGoPromise = Effect.runPromise(
+          Effect.flip(go(router2, 'b', { id: '2' })),
+        );
+      } else {
+        globalsAtAbortError = router2.globals.transition;
+      }
+    });
+
+    abortEnter();
+    await pendingAbort.catch(() => undefined);
+
+    if (!abortGoPromise) {
+      throw new Error('Expected go() to start during abort onError');
+    }
+
+    const abortedErr = await abortGoPromise;
+
+    expect(globalsAtAbortError).toBeNull();
+    expect(abortedErr).toBeInstanceOf(TransitionAborted);
+    expect(abortedErr._tag).toBe('TransitionAborted');
+    expect(abortedErr.rejection.type).toBe(harness.rejectType.ABORTED);
+    expect(router2.globals.current.name).toBe('a');
+  });
+
   it('fails with TransitionSuperseded when superseded by a later navigation', async () => {
     const router = harness.createRouter();
     const releaseA = holdOn(router, 'a');
@@ -637,7 +724,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(error).toBeInstanceOf(Error);
     expect(error._tag).toBe('TransitionAborted');
     expect(error.rejection.type).toBe(harness.rejectType.ABORTED);
-    expect(error.message).toBe(error.rejection.message);
+    expect(error.message).toBe(error.rejection.detail);
     expect(router.transitionService.getHooks('onCreate').length).toBe(
       hooksBefore,
     );
@@ -653,7 +740,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(missing._tag).toBe('TransitionInvalid');
     expect(missing.rejection.type).toBe(harness.rejectType.INVALID);
     expect(String(missing.rejection.detail)).toContain('nope');
-    expect(missing.message).toBe(missing.rejection.message);
+    expect(missing.message).toBe(missing.rejection.detail);
     expect(router.transitionService.getHooks('onCreate').length).toBe(
       hooksBefore,
     );
@@ -690,7 +777,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(error).toBeInstanceOf(TransitionIgnored);
     expect(error._tag).toBe('TransitionIgnored');
     expect(error.rejection.type).toBe(harness.rejectType.IGNORED);
-    expect(error.message).toBe(error.rejection.message);
+    expect(error.message).toBe(error.rejection.detail);
   });
 
   it('fails with TransitionError when a hook or abstract transition errors', async () => {
@@ -709,7 +796,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(hookErr.rejection.type).toBe(harness.rejectType.ERROR);
     expect(hookErr.rejection.detail).toBe(hookBoom);
     expect(hookErr.cause).toBe(hookBoom);
-    expect(hookErr.message).toBe(hookErr.rejection.message);
+    expect(hookErr.message).toBe('hook boom');
 
     // Built-in invalid hook throws an Error for abstract targets.
     const abstractErr = asTransitionError(
@@ -719,6 +806,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(abstractErr._tag).toBe('TransitionError');
     expect(abstractErr.rejection.type).toBe(harness.rejectType.ERROR);
     expect(abstractErr.cause).toBeInstanceOf(Error);
+    expect(abstractErr.message).toContain('abstractParent');
   });
 
   it('fails with TransitionError on too many consecutive redirects', async () => {
@@ -753,7 +841,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(asyncErr.rejection.type).toBe(RejectType.ERROR);
     expect(asyncErr.rejection.detail).toBe(boom);
     expect(asyncErr.cause).toBe(boom);
-    expect(asyncErr.message).toBe('The transition errored');
+    expect(asyncErr.message).toBe('loader failed');
     expect(asyncErr.rejection.toString()).toContain('The transition errored');
 
     const syncErr = asTransitionError(
@@ -766,6 +854,11 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(syncErr.rejection.type).toBe(RejectType.ERROR);
     expect(syncErr.rejection.detail).toBeInstanceOf(Error);
     expect(syncErr.cause).toBe(syncErr.rejection.detail);
+    expect(syncErr.message).toContain('no-such-state');
+
+    if (syncErr.rejection.detail instanceof Error) {
+      expect(syncErr.message).toBe(syncErr.rejection.detail.message);
+    }
 
     // Non-object rejections (primitives/null) normalize cleanly as well.
     const router2 = harness.createRouter();
@@ -781,9 +874,10 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(primitiveErr.rejection.type).toBe(RejectType.ERROR);
     expect(primitiveErr.rejection.detail).toBe('bare string');
     expect(primitiveErr.cause).toBe('bare string');
+    expect(primitiveErr.message).toBe('bare string');
   });
 
-  it('builds message from rejection.message without calling rejection.toString()', async () => {
+  it('builds message from Error or string detail, else rejection.message, without calling rejection.toString()', async () => {
     const router = harness.createRouter();
 
     const effectCause = Cause.fail(new Error('effect hook failure'));
@@ -801,6 +895,35 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(causeErr.message).toBe(causeErr.rejection.message);
     expect(causeErr.message).not.toContain('effect hook failure');
     expect(Cause.pretty(Cause.fail(causeErr))).toContain('TransitionError');
+
+    const routerStr = harness.createRouter();
+    routerStr.transitionService.onEnter({ entering: 'a' }, () => {
+      // oxlint-disable-next-line typescript/only-throw-error -- testing string detail message extraction
+      throw 'string hook failure';
+    });
+
+    const strErr = asTransitionError(
+      await Effect.runPromise(Effect.flip(go(routerStr, 'a'))),
+    );
+
+    expect(strErr.rejection.detail).toBe('string hook failure');
+    expect(strErr.cause).toBe('string hook failure');
+    expect(strErr.message).toBe('string hook failure');
+
+    const routerObj = harness.createRouter();
+    const structuredDetail = { code: 'E_CUSTOM' };
+    routerObj.transitionService.onEnter({ entering: 'a' }, () => {
+      // oxlint-disable-next-line typescript/only-throw-error -- testing non-Error object detail fallback
+      throw structuredDetail;
+    });
+
+    const objErr = asTransitionError(
+      await Effect.runPromise(Effect.flip(go(routerObj, 'a'))),
+    );
+
+    expect(objErr.rejection.detail).toBe(structuredDetail);
+    expect(objErr.cause).toBe(structuredDetail);
+    expect(objErr.message).toBe(objErr.rejection.message);
 
     const toStringSpy = vi.fn(() => {
       throw new Error('toString must not be called');
@@ -832,10 +955,17 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(fallbackErr.message).toBe('TransitionAborted');
     expect(toStringSpy).not.toHaveBeenCalled();
 
+    const emptyDetailErr = new TransitionError({
+      rejection: harness.createErrorRejection(''),
+    });
+
+    expect(emptyDetailErr.message).toBe('TransitionError');
+
     const noDetailRejection = harness.createErrorRejection(undefined);
     const noDetailErr = new TransitionError({ rejection: noDetailRejection });
     expect(noDetailErr.cause).toBeUndefined();
     expect('cause' in noDetailErr).toBe(false);
+    expect(noDetailErr.message).toBe(noDetailRejection.message);
 
     const explicitCause = new Error('override');
 
@@ -1073,6 +1203,7 @@ describe('go core-specific and headless runtime checks', () => {
     expect(resolveErr.rejection.type).toBe(CoreRejectType.ERROR);
     expect(resolveErr.rejection.detail).toBe(resolveBoom);
     expect(resolveErr.cause).toBe(resolveBoom);
+    expect(resolveErr.message).toBe('resolve boom');
   });
 
   it('runs on a bare headless ui-router-runtime router without plugins or casts', async () => {

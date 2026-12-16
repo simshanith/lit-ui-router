@@ -159,9 +159,9 @@ the settled route snapshot (typed by `RouteTypes`).
     snapshot.
   - When the target matches an already in-flight transition
     (`'SameAsPending'`), `go` follows that pending transition and settles with
-    its snapshot or failure, without aborting it on interruption. If that
-    pending transition is replaced before the router reports the ignore, `go`
-    succeeds with the current snapshot.
+    its snapshot or failure, without aborting it on interruption — even if that
+    pending transition settles or is superseded before the router reports the
+    ignore.
 - **Rejections** map to a tagged
   [`NavigationError`](/reference/ui-router-effect/type-aliases/NavigationError)
   carrying the structural `RouterRejection` on `rejection`:
@@ -169,9 +169,11 @@ the settled route snapshot (typed by `RouteTypes`).
   target state), `TransitionIgnored` (e.g. `{ supercede: false }` during an
   in-flight transition), and `TransitionError` (hook/resolve failures, invalid
   parameter values, and normalized non-rejection errors). Each error's
-  `message` comes from `rejection.message` (falling back to the tag name when
-  absent, never `rejection.toString()`), and `TransitionError` also exposes
-  `rejection.detail` on `cause` when defined. The router's
+  `message` comes from `rejection.detail` when the detail is an `Error`
+  (`detail.message`) or a `string`, otherwise from `rejection.message`, falling
+  back to the tag name when empty (never `rejection.toString()`, so structured
+  details such as an Effect `Cause` do not flood the message). `TransitionError`
+  also exposes `rejection.detail` on `cause` when defined. The router's
   `defaultErrorHandler` is left untouched.
 - **Interruption** calls `abort()` on the in-flight transition that run started
   (including any transition-hook redirect it triggered) without affecting a

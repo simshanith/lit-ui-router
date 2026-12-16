@@ -5,6 +5,7 @@ import {
   type SnapshotRouter,
   snapshotRoute,
 } from '@repo/route-snapshot';
+import { rejectionMessageOf, rejectionOf } from '@repo/router-events/thrown';
 import type {
   RouterDeregisterFn,
   RouterParams,
@@ -35,8 +36,9 @@ export interface GoTransition extends RouterTransition {
   /** The transition this one was redirected from, or `null` when not a redirect. */
   redirectedFrom(): GoTransition | null;
   /**
-   * @internal
    * Why the router ignored this transition, if it was ignored.
+   *
+   * @internal
    */
   _ignoredReason(): 'SameAsCurrent' | 'SameAsPending' | undefined;
 }
@@ -102,37 +104,6 @@ export interface GoRouter extends SnapshotRouter {
   };
 }
 
-// The Symbol.for key of the brand ui-router-runtime sets on its Rejection.prototype (#2667).
-const REJECTION_BRAND = '@uirouter/rejection';
-
-const isRejectionField = (key: string): boolean =>
-  key === '$id' ||
-  key === 'type' ||
-  key === 'message' ||
-  key === 'detail' ||
-  key === 'redirected';
-
-// Matches @repo/router-events' thrown rejection check without instanceof or a core import.
-const isRouterRejection = (value: unknown): value is RouterRejection => {
-  if (typeof value !== 'object' || value === null) return false;
-
-  if (Symbol.for(REJECTION_BRAND) in value) return true;
-
-  const keys = Object.keys(value);
-
-  return (
-    keys.every(isRejectionField) &&
-    keys.includes('message') &&
-    keys.includes('detail') &&
-    '$id' in value &&
-    typeof value.$id === 'number' &&
-    'type' in value &&
-    typeof value.type === 'number' &&
-    value.type >= RejectType.SUPERSEDED &&
-    value.type <= RejectType.ERROR
-  );
-};
-
 let syntheticRejectionId = 0;
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- non-Rejection thrown value is unknown
@@ -153,7 +124,7 @@ function createErrorRejection(detail: unknown): RouterRejection {
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- promise rejection value is unknown
 function normalizeRejection(value: unknown): RouterRejection {
-  return isRouterRejection(value) ? value : createErrorRejection(value);
+  return rejectionOf(value) ?? createErrorRejection(value);
 }
 
 interface TransitionRejectionFields {
@@ -170,7 +141,7 @@ function rejectionMessage(
   rejection: RouterRejection,
   fallback: string,
 ): string {
-  return rejection.message || fallback;
+  return rejectionMessageOf(rejection) || fallback;
 }
 
 function taggedTransitionError<Tag extends string>(
@@ -296,11 +267,12 @@ const TransitionErrorBase: new (args: {
  * `type: 6` (`RejectType.ERROR`) so every navigation failure lands in the error
  * channel with the same shape.
  *
- * `message` comes from `rejection.message` (falling back to
- * `'TransitionError'` when absent) rather than `rejection.toString()`, so
- * structured details such as an Effect `Cause` do not flood the message.
- * `cause` carries `rejection.detail` when defined (or an explicit `cause`
- * passed to the constructor).
+ * `message` comes from `rejection.detail` when the detail is an `Error`
+ * (`detail.message`) or a `string`, otherwise from `rejection.message`,
+ * falling back to `'TransitionError'` when empty — never calling
+ * `rejection.toString()`, so structured details such as an Effect `Cause` do
+ * not flood the message. `cause` carries `rejection.detail` when defined (or
+ * an explicit `cause` passed to the constructor).
  */
 export class TransitionError extends TransitionErrorBase {}
 
@@ -353,18 +325,30 @@ function runTrackedTransition(
     });
   };
 
+  const matchingPending = (
+    transition: GoTransition,
+  ): GoTransition | undefined => {
+    const pending = router.globals.transition;
+
+    return pending &&
+      pending !== transition &&
+      transition._ignoredReason() === 'SameAsPending'
+      ? pending
+      : undefined;
+  };
+
   const trackOwned = (transition: GoTransition): void => {
     active = transition;
+    // Capture a matching pending transition synchronously so it can still be followed if it settles before `onError`.
+    const capturedPending = matchingPending(transition);
+
     trackSuccess(transition);
     transition.onError({}, () => {
-      const pending = router.globals.transition;
+      if (transition.error()?.type !== RejectType.IGNORED) return;
 
-      if (
-        pending &&
-        pending !== transition &&
-        transition.error()?.type === RejectType.IGNORED &&
-        transition._ignoredReason() === 'SameAsPending'
-      ) {
+      const pending = matchingPending(transition) ?? capturedPending;
+
+      if (pending) {
         owned = false;
         sameAsPending = pending;
         active = pending;
@@ -445,15 +429,16 @@ function runTrackedTransition(
  * immediately with the current settled snapshot; when it matches an already
  * in-flight transition (`'SameAsPending'`), `go` follows that pending
  * transition and settles with its snapshot or failure without aborting it on
- * interruption. If that pending transition is replaced before the router
- * reports the ignore, `go` succeeds with the current snapshot.
+ * interruption (even if that pending transition settles or is superseded
+ * before the router reports the ignore).
  *
  * Rejections map to a tagged {@link NavigationError} per `RejectType` carrying
  * the structural {@link RouterRejection}, with each error's `message` taken
- * from `rejection.message` (falling back to the tag name when absent, never
- * `rejection.toString()`). Non-rejection errors are normalized to
- * {@link TransitionError}, which also sets `cause` from `rejection.detail`
- * when defined. Interrupting the fiber calls `abort()` on the in-flight
+ * from `rejection.detail` when it is an `Error` (`detail.message`) or a
+ * `string`, otherwise from `rejection.message`, falling back to the tag name
+ * when empty (never `rejection.toString()`). Non-rejection errors are
+ * normalized to {@link TransitionError}, which also sets `cause` from
+ * `rejection.detail` when defined. Interrupting the fiber calls `abort()` on the in-flight
  * transition this run started (including any transition-hook redirect it
  * triggered) without affecting a newer transition that superseded it; because
  * `Transition.abort()` only flags the transition, the router rejects it at the
