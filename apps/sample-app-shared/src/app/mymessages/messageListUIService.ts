@@ -1,5 +1,5 @@
 import { AppConfig } from '../global/appModules.js';
-import { Message } from './interface.js';
+import type { Message } from './interface.js';
 
 export function orderBy(predicate: string) {
   let descending = 1;

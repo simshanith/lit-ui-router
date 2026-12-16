@@ -7,7 +7,7 @@ import { urlPattern } from 'ui-router-server/url-pattern';
 import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
 import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { LitStateDeclaration } from '../interface.js';
 import { uiSref } from '../ui-sref.js';
 import { uiSrefActive } from '../ui-sref-active.js';
 import { tick, waitForUpdate } from './test-utils.js';

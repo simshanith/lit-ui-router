@@ -6,7 +6,7 @@ import { customElement } from 'lit/decorators.js';
 import { UIRouterLitElement } from '../ui-router.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
-import { UIRouterLit } from '../core.js';
+import type { UIRouterLit } from '../core.js';
 import { createTestRouter, waitForUpdate, tick } from './test-utils.js';
 
 /**

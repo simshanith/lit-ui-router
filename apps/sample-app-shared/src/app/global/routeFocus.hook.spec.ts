@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   memoryLocationPlugin,
   servicesPlugin,
-  Transition,
+  type Transition,
   UIRouter,
 } from '@uirouter/core';
 

@@ -1,4 +1,4 @@
-import { Transition } from '@uirouter/core';
+import type { Transition } from '@uirouter/core';
 
 import { App } from '../global/appModules.js';
 import { MessagesStorage } from '../global/dataSources.js';

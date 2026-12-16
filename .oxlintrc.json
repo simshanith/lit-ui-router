@@ -151,6 +151,14 @@
     "typescript/await-thenable": "error",
     "typescript/consistent-return": "error",
     "typescript/consistent-type-exports": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        // `typeof import()` types a lazily loaded module without loading it
+        "disallowTypeAnnotations": false,
+        "fixStyle": "inline-type-imports"
+      }
+    ],
     "typescript/dot-notation": [
       "error",
       {
@@ -690,7 +698,10 @@
         // no-restricted-imports can't see import() type queries; this bans them outright.
         "typescript/consistent-type-imports": [
           "error",
-          { "disallowTypeAnnotations": true }
+          {
+            "disallowTypeAnnotations": true,
+            "fixStyle": "inline-type-imports"
+          }
         ],
         "no-restricted-imports": [
           "error",
@@ -893,7 +904,7 @@
       "rules": {
         "typescript/consistent-type-imports": [
           "error",
-          { "disallowTypeAnnotations": true }
+          { "disallowTypeAnnotations": true, "fixStyle": "inline-type-imports" }
         ],
         "no-restricted-imports": [
           "error",
@@ -924,7 +935,7 @@
       "rules": {
         "typescript/consistent-type-imports": [
           "error",
-          { "disallowTypeAnnotations": true }
+          { "disallowTypeAnnotations": true, "fixStyle": "inline-type-imports" }
         ],
         "no-restricted-imports": [
           "error",

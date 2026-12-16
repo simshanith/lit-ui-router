@@ -6,7 +6,7 @@ import { ResolveContext } from '@uirouter/core';
 
 import '../ui-view.register.js';
 import { UiView } from '../ui-view.js';
-import { UIRouterLit } from '../core.js';
+import type { UIRouterLit } from '../core.js';
 import type { LitStateDeclaration, UIViewInjectedProps } from '../interface.js';
 import { routedLitElementRenderer } from '../routed-element.js';
 import {

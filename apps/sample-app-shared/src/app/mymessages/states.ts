@@ -1,7 +1,7 @@
-import { Transition } from '@uirouter/core';
+import type { Transition } from '@uirouter/core';
 import { FoldersStorage, MessagesStorage } from '../global/dataSources.js';
 import MessageListUI from './messageListUIService.js';
-import { Folder, Message } from './interface.js';
+import type { Folder, Message } from './interface.js';
 
 import { Compose, MessageList } from '../global/appModules.js';
 import { mymessagesTable } from 'sample-app-routes/state-table/mymessages';

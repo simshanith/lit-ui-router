@@ -5,8 +5,8 @@ import { customElement } from 'lit/decorators.js';
 import { SrefStatusController } from '../sref-status-controller.js';
 import { srefHref } from '../sref-href.js';
 import '../ui-router.register.js';
-import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   routerGo,

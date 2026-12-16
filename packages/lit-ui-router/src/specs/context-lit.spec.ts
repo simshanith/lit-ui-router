@@ -13,7 +13,7 @@ import { getByRole } from '@testing-library/dom';
 import type { Transition } from '@uirouter/core';
 import {
   consume,
-  Context,
+  type Context,
   ContextConsumer,
   ContextProvider,
   ContextRoot,
@@ -26,7 +26,7 @@ import {
   routerContext,
   type RouterContextKey,
 } from '../context.js';
-import { UIRouterLit } from '../core.js';
+import type { UIRouterLit } from '../core.js';
 import { uiRouterContextEventName } from '../events.js';
 import type { UiRouterContextEvent } from '../events.js';
 import { noUnsubscribe } from '../no-unsubscribe.js';
@@ -37,7 +37,7 @@ import { uiSref } from '../ui-sref.js';
 import { uiSrefActive } from '../ui-sref-active.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   routerGo,

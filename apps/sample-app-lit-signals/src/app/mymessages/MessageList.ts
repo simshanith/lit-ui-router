@@ -1,10 +1,10 @@
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { computed, SignalWatcher, watch } from '@lit-labs/signals';
-import { UIViewInjectedProps } from 'lit-ui-router';
+import type { UIViewInjectedProps } from 'lit-ui-router';
 
 import MessagesStore from './messagesStore.js';
-import { MessageListResolves } from 'sample-app-shared/app/mymessages/interface.js';
+import type { MessageListResolves } from 'sample-app-shared/app/mymessages/interface.js';
 import 'sample-app-shared/app/mymessages/MessageTable.js';
 
 @customElement('sample-message-list')

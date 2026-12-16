@@ -1,23 +1,23 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { html, render, TemplateResult } from 'lit';
-import { RejectType, TargetState, type RawParams } from '@uirouter/core';
-import { PartInfo, PartType } from 'lit/directive.js';
+import { html, render, type TemplateResult } from 'lit';
+import { RejectType, type TargetState, type RawParams } from '@uirouter/core';
+import { type PartInfo, PartType } from 'lit/directive.js';
 import { getByRole } from '@testing-library/dom';
 
 import { uiSref, UiSrefDirective } from '../ui-sref.js';
 import { srefHref } from '../sref-href.js';
 import { srefActiveClass } from '../sref-active.js';
 import {
-  UiSrefElement,
+  type UiSrefElement,
   UI_SREF_TARGET_EVENT,
-  UiSrefTargetEvent,
+  type UiSrefTargetEvent,
   uiSrefTargetEvent,
 } from '../sref-internals.js';
 import { UIRouterLitElement } from '../ui-router.js';
 import '../ui-view.register.js';
 import type { UiView } from '../ui-view.js';
-import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   tick,
@@ -28,7 +28,7 @@ import {
 import {
   clickLocatedElement,
   suppressNativeClickNavigation,
-  NativeClickSuppression,
+  type NativeClickSuppression,
 } from './browser-test-utils.js';
 
 describe('uiSref directive', () => {

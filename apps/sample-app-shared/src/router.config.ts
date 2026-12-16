@@ -2,9 +2,9 @@ import {
   pushStateLocationPlugin,
   trace,
   Category,
-  LocationPlugin,
+  type LocationPlugin,
   Rejection,
-  UIRouter,
+  type UIRouter,
 } from '@uirouter/core';
 import { StickyStatesPlugin } from '@uirouter/sticky-states';
 import { DSRPlugin } from '@uirouter/dsr';
@@ -30,7 +30,7 @@ import {
   featureFlags,
   describeLocationPlugin,
   setBootedLocationPlugin,
-  LocationPluginFeatureSymbol,
+  type LocationPluginFeatureSymbol,
 } from './app/util/featureDetection.js';
 import { replaceAwareHashLocationPlugin } from './app/util/replaceAwareHashLocation.js';
 

@@ -1,15 +1,22 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { html, nothing, render, TemplateResult } from 'lit';
+import { html, nothing, render, type TemplateResult } from 'lit';
 import { cache } from 'lit/directives/cache.js';
-import { AttributePartInfo, PartInfo, PartType } from 'lit/directive.js';
+import {
+  type AttributePartInfo,
+  type PartInfo,
+  PartType,
+} from 'lit/directive.js';
 
 import { getScopedRouter } from '../context.js';
 import { srefHref, SrefHrefDirective } from '../sref-href.js';
 import { uiSrefActive } from '../ui-sref-active.js';
-import { UI_SREF_TARGET_EVENT, UiSrefTargetEvent } from '../sref-internals.js';
+import {
+  UI_SREF_TARGET_EVENT,
+  type UiSrefTargetEvent,
+} from '../sref-internals.js';
 import '../ui-view.register.js';
-import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   tick,

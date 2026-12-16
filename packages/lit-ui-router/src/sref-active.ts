@@ -1,9 +1,9 @@
 import type { RawParams, Transition, TransitionOptions } from '@uirouter/core';
-import { noChange, nothing, AttributePart } from 'lit';
+import { noChange, nothing, type AttributePart } from 'lit';
 import {
-  AttributePartInfo,
+  type AttributePartInfo,
   directive,
-  PartInfo,
+  type PartInfo,
   PartType,
 } from 'lit/directive.js';
 import type { DirectiveResult } from 'lit/directive.js';
@@ -16,12 +16,12 @@ import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
-  TransEvt,
+  type TransEvt,
   UI_SREF_TARGET_EVENT,
   UI_SREF_TARGET_REMOVED_EVENT,
-  UiSrefTargetEvent,
+  type UiSrefTargetEvent,
 } from './sref-internals.js';
-import {
+import type {
   AriaCurrentValue,
   AriaCurrentValues,
   SrefStatus,

@@ -2,14 +2,14 @@ import { html, LitElement } from 'lit';
 import { customElement, state, property } from 'lit/decorators.js';
 import { compareStructural } from 'mobx';
 import { isEqual } from 'lodash-es';
-import { UIViewInjectedProps } from 'lit-ui-router';
+import type { UIViewInjectedProps } from 'lit-ui-router';
 import { RouterReactionController } from 'lit-ui-router-mobx';
 
 import { MessagesStorage } from 'sample-app-shared/app/global/dataSources.js';
 import AppConfig from '../global/appConfig.js';
 import DialogService from 'sample-app-shared/app/global/dialogService.js';
 import { dsrForgetFinishedState } from 'sample-app-shared/app/util/dsr-forget-finished-state.js';
-import { Message } from 'sample-app-shared/app/mymessages/interface.js';
+import type { Message } from 'sample-app-shared/app/mymessages/interface.js';
 import { outgoingMessage } from 'sample-app-shared/app/mymessages/outgoing.js';
 
 interface ComposeResolves {

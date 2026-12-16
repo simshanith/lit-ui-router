@@ -1,12 +1,12 @@
-import { html, LitElement, TemplateResult } from 'lit';
+import { html, LitElement, type TemplateResult } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { memoryLocationPlugin, pushStateLocationPlugin } from '@uirouter/core';
 import { appendParentFirst } from '@tools/happy-dom/append.ts';
 import { waitForUpdate } from '@tools/lit-test-env/router.ts';
 import { UIRouterLit } from '../core.js';
-import { UIRouterLitElement } from '../ui-router.js';
+import type { UIRouterLitElement } from '../ui-router.js';
 import '../ui-router.register.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { LitStateDeclaration } from '../interface.js';
 
 export { routerGo, tick, waitForUpdate } from '@tools/lit-test-env/router.ts';
 

@@ -3,9 +3,9 @@ import { html } from 'lit';
 
 import '../ui-view.register.js';
 import '../ui-router.register.js';
-import { UIRouterLit } from '../core.js';
-import { UIRouterLitElement } from '../ui-router.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { UIRouterLitElement } from '../ui-router.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   routerGo,

@@ -1,9 +1,9 @@
 import { LitElement, html } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
-import { UIViewInjectedProps } from 'lit-ui-router';
+import type { UIViewInjectedProps } from 'lit-ui-router';
 
 import './ContactList.js';
-import { Contact } from './interface.js';
+import type { Contact } from './interface.js';
 
 export interface ContactsResolves {
   contacts: Contact[];

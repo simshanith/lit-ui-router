@@ -10,7 +10,7 @@ import {
   Exit,
   Fiber,
   FiberSet,
-  ManagedRuntime,
+  type ManagedRuntime,
   Scope,
   SubscriptionRef,
 } from 'effect';
@@ -21,15 +21,15 @@ import {
   type HookResult,
   isFunction,
   isString,
-  PathNode,
+  type PathNode,
   type RawParams,
   Resolvable,
   type ResolvePolicy,
   type ResolvableLiteral,
-  StateObject,
-  Transition,
+  type StateObject,
+  type Transition,
   type UIInjector,
-  UIRouter,
+  type UIRouter,
   type UIRouterPlugin,
 } from '@uirouter/core';
 import type { DefaultResolvesType, LitStateDeclaration } from 'lit-ui-router';

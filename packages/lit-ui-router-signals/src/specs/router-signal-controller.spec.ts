@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { UIRouterLit, UIRouterLitElement } from 'lit-ui-router';
+import type { UIRouterLit, UIRouterLitElement } from 'lit-ui-router';
 import { isRouterContextRequest, withRouterSync } from 'lit-ui-router/context';
 import { RouterSignals } from 'ui-router-signals';
 

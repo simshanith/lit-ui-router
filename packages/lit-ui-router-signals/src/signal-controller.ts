@@ -1,4 +1,4 @@
-import { ReactiveController, ReactiveControllerHost } from 'lit';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
 import { watchSelection } from 'ui-router-signals';
 
 /** Options for {@link SignalController}. */

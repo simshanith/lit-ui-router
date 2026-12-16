@@ -1,11 +1,11 @@
-import { SubscriptionRef } from 'effect';
-import { ReactiveControllerHost } from 'lit';
-import { isFunction, UIRouter } from '@uirouter/core';
+import type { SubscriptionRef } from 'effect';
+import type { ReactiveControllerHost } from 'lit';
+import { isFunction, type UIRouter } from '@uirouter/core';
 import { getScopedRouter, requestRouter } from 'lit-ui-router/context';
 import { routeRef, type TypedRouteSnapshot } from 'ui-router-effect';
 
 import { warnMissingRouter } from './dev-warn.js';
-import { RefController, RefControllerOptions } from './ref-controller.js';
+import { RefController, type RefControllerOptions } from './ref-controller.js';
 
 /** Options for {@link RouterRefController}. */
 export interface RouterRefControllerOptions<T> extends RefControllerOptions<T> {

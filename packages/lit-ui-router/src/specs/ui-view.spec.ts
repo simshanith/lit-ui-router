@@ -4,7 +4,7 @@ import type { PropertyValues } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
 import { until } from 'lit/directives/until.js';
-import { ActiveUIView, Transition, type RawParams } from '@uirouter/core';
+import { type ActiveUIView, Transition, type RawParams } from '@uirouter/core';
 
 import { UiView } from '../ui-view.js';
 import {
@@ -18,8 +18,8 @@ import type { ParentUiView } from '../context.js';
 import '../ui-view.register.js';
 import { UIRouterLitElement } from '../ui-router.js';
 import type { UiViewContextEvent } from '../events.js';
-import { UIRouterLit } from '../core.js';
-import {
+import type { UIRouterLit } from '../core.js';
+import type {
   UIViewInjectedProps,
   LitStateDeclaration,
   UiOnParamsChanged,

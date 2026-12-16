@@ -7,7 +7,7 @@ import {
   isRouterContextRequest,
   requestRouter,
 } from '../context.js';
-import { UIRouterLit } from '../core.js';
+import type { UIRouterLit } from '../core.js';
 import { UIRouterLitElement } from '../ui-router.js';
 import '../ui-router.register.js';
 import { createTestRouter, waitForUpdate } from './test-utils.js';

@@ -1,20 +1,20 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { getByRole } from '@testing-library/dom';
-import { html, nothing, render, TemplateResult } from 'lit';
+import { html, nothing, render, type TemplateResult } from 'lit';
 import { cache } from 'lit/directives/cache.js';
-import { PartInfo, PartType } from 'lit/directive.js';
+import { type PartInfo, PartType } from 'lit/directive.js';
 import {
   RejectType,
-  TargetState,
-  Transition,
-  TreeChanges,
+  type TargetState,
+  type Transition,
+  type TreeChanges,
 } from '@uirouter/core';
 
 import {
   uiSrefActive,
   UiSrefActiveDirective,
-  UiSrefActiveParams,
-  SrefStatus,
+  type UiSrefActiveParams,
+  type SrefStatus,
 } from '../ui-sref-active.js';
 import {
   mergeSrefStatus,
@@ -25,8 +25,8 @@ import {
 import { uiSref } from '../ui-sref.js';
 import { UIRouterLitElement } from '../ui-router.js';
 import '../ui-view.register.js';
-import { UIRouterLit } from '../core.js';
-import { LitStateDeclaration } from '../interface.js';
+import type { UIRouterLit } from '../core.js';
+import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
   defer,

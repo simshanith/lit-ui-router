@@ -6,8 +6,8 @@ import { uiSref, uiSrefActive } from 'lit-ui-router';
 import { orderBy } from './messageListUIService.js';
 
 import { AppConfig } from '../global/appModules.js';
-import { SortMessages, ChangeEvent } from './SortMessages.js';
-import { Message } from './interface.js';
+import { SortMessages, type ChangeEvent } from './SortMessages.js';
+import type { Message } from './interface.js';
 
 export { SortMessages };
 

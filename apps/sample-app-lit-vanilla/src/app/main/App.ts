@@ -3,8 +3,8 @@ import { styleMap } from 'lit/directives/style-map.js';
 import { customElement, property } from 'lit/decorators.js';
 import {
   TransitionController,
-  UIViewInjectedProps,
-  RoutedLitElement,
+  type UIViewInjectedProps,
+  type RoutedLitElement,
 } from 'lit-ui-router';
 import type { TypedStateService } from 'ui-router-registry';
 

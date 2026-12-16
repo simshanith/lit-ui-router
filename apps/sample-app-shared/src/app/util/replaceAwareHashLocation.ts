@@ -2,9 +2,9 @@ import {
   BrowserLocationConfig,
   HashLocationService,
   isFunction,
-  LocationPlugin,
+  type LocationPlugin,
   locationPluginFactory,
-  UIRouter,
+  type UIRouter,
 } from '@uirouter/core';
 
 /**

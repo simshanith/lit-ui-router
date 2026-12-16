@@ -1,5 +1,9 @@
 import type { TargetState, Transition, UIRouter } from '@uirouter/core';
-import { nothing, ReactiveController, ReactiveControllerHost } from 'lit';
+import {
+  nothing,
+  type ReactiveController,
+  type ReactiveControllerHost,
+} from 'lit';
 
 import { getScopedRouter } from './context.js';
 import { warnMissingRouter } from './dev-warn.js';
@@ -8,12 +12,12 @@ import { subscribeRouter } from './router-subscription.js';
 import type { SrefTargetParams } from './sref-active.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
-  TransEvt,
+  type TransEvt,
   UI_SREF_TARGET_EVENT,
   UI_SREF_TARGET_REMOVED_EVENT,
-  UiSrefTargetEvent,
+  type UiSrefTargetEvent,
 } from './sref-internals.js';
-import {
+import type {
   AriaCurrentValue,
   AriaCurrentValues,
   SrefStatus,

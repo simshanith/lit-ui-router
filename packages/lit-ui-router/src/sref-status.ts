@@ -16,11 +16,11 @@ import {
   srefEventLink,
   srefStatus,
   toAriaCurrentValues,
-  TransEvt,
-  UiSrefTargetEvent,
+  type TransEvt,
+  type UiSrefTargetEvent,
   unresolvableRelative,
 } from './sref-internals.js';
-import {
+import type {
   AriaCurrentValue,
   AriaCurrentValues,
   SrefStatus,

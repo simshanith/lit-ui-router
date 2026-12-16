@@ -2,7 +2,7 @@ import { html, LitElement } from 'lit';
 import { styleMap } from 'lit/directives/style-map.js';
 import { customElement, property } from 'lit/decorators.js';
 import { Equal } from 'effect';
-import { UIViewInjectedProps, RoutedLitElement } from 'lit-ui-router';
+import type { UIViewInjectedProps, RoutedLitElement } from 'lit-ui-router';
 
 import { RouterRefController } from 'lit-ui-router-effect';
 import AuthService from '../global/authService.js';

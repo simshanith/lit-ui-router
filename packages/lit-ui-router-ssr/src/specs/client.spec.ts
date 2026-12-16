@@ -10,7 +10,7 @@ import {
   vi,
 } from 'vitest';
 import { requestContext } from 'lit-ui-router/context';
-import { UiView } from 'lit-ui-router/pure';
+import type { UiView } from 'lit-ui-router/pure';
 import { settle } from 'ui-router-server/ssr';
 import { adoptUiViewContext } from '../adopt-context.js';
 import '../register.js';

@@ -1,7 +1,7 @@
 import {
   memoryLocationPlugin,
   servicesPlugin,
-  StateDeclaration,
+  type StateDeclaration,
   UIRouter,
 } from '@uirouter/core';
 

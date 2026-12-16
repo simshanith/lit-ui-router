@@ -1,10 +1,15 @@
-import { ReactiveController, ReactiveControllerHost } from 'lit';
-import { isFunction, Rejection, Transition, UIRouter } from '@uirouter/core';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import {
+  isFunction,
+  type Rejection,
+  type Transition,
+  type UIRouter,
+} from '@uirouter/core';
 import { getScopedRouter, requestRouter } from 'lit-ui-router/context';
 import { RouterSignals, watchSelection } from 'ui-router-signals';
 
 import { warnMissingRouter } from './dev-warn.js';
-import { SignalControllerOptions } from './signal-controller.js';
+import type { SignalControllerOptions } from './signal-controller.js';
 
 /** Options for {@link RouterSignalController}. */
 export interface RouterSignalControllerOptions<

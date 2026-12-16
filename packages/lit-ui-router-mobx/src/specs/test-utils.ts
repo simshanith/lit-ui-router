@@ -1,6 +1,6 @@
 import * as mobx from 'mobx';
 import { memoryLocationPlugin } from '@uirouter/core';
-import { UIRouterLit, LitStateDeclaration } from 'lit-ui-router';
+import { UIRouterLit, type LitStateDeclaration } from 'lit-ui-router';
 
 export {
   routerGo,

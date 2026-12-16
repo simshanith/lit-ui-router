@@ -2,7 +2,7 @@ import type { DefaultTheme } from 'vitepress';
 
 import { SIDEBAR } from '../catalog/navigation.ts';
 import type { PackageName } from '../catalog/packages.ts';
-import { API_REFERENCES } from '../catalog/references.ts';
+import type { API_REFERENCES } from '../catalog/references.ts';
 import { withPackageLabels } from './package-label.ts';
 import {
   entrySidebar,

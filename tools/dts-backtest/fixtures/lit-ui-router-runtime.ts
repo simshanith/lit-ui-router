@@ -7,7 +7,7 @@ import {
   TransitionController,
   UIRouterLit,
   UIRouterLitElement,
-  UiView,
+  type UiView,
   isRoutedLitElement,
   srefActiveClass,
   srefAriaCurrent,

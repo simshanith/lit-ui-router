@@ -1,13 +1,13 @@
 import {
   equals,
-  PathNode,
+  type PathNode,
   type RawParams,
   ResolveContext,
   servicesPlugin,
-  ServicesPlugin,
+  type ServicesPlugin,
   UIRouter,
   ViewService,
-  _ViewDeclaration,
+  type _ViewDeclaration,
 } from '@uirouter/core';
 
 import { LitViewConfig } from './lit-view-config.js';

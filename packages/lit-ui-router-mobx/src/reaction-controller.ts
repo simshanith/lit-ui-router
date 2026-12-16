@@ -1,5 +1,5 @@
-import { ReactiveController, ReactiveControllerHost } from 'lit';
-import { IEqualsComparer, IReactionDisposer, reaction } from 'mobx';
+import type { ReactiveController, ReactiveControllerHost } from 'lit';
+import { type IEqualsComparer, type IReactionDisposer, reaction } from 'mobx';
 
 /** Options for {@link ReactionController}. */
 export interface ReactionControllerOptions<T> {

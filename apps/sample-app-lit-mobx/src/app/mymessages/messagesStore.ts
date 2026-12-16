@@ -3,7 +3,7 @@ import { makeAutoObservable, observableRef, runInAction } from 'mobx';
 import { appModulesRegistered } from 'sample-app-shared/app/global/appModules.js';
 import { MessagesStorage } from 'sample-app-shared/app/global/dataSources.js';
 import AppConfig from '../global/appConfig.js';
-import { Message } from 'sample-app-shared/app/mymessages/interface.js';
+import type { Message } from 'sample-app-shared/app/mymessages/interface.js';
 import { snapshot } from 'sample-app-shared/app/mymessages/snapshot.js';
 
 /**

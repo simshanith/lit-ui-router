@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 
 import {
   defineConfig,
-  HeadConfig,
+  type HeadConfig,
   type MarkdownRenderer,
   type SiteConfig,
   type UserConfig,

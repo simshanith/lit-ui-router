@@ -12,7 +12,7 @@ import {
 import type { UIRouterLit } from '../core.js';
 import { uiSref } from '../ui-sref.js';
 import { uiSrefActive } from '../ui-sref-active.js';
-import { UiView } from '../ui-view.js';
+import type { UiView } from '../ui-view.js';
 import '../ui-router.register.js';
 import '../ui-view.register.js';
 import {
