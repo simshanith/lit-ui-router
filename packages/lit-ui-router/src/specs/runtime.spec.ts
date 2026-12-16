@@ -4,6 +4,7 @@ import { customElement, property } from 'lit/decorators.js';
 import { memoryLocationPlugin as coreMemoryLocationPlugin } from '@uirouter/core';
 import type { RawParams, Transition } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { UIRouterLit as CoreUIRouterLit } from '../core.js';
@@ -364,6 +365,57 @@ describe('lit-ui-router/runtime', () => {
       expect(seenProps?.router).toBe(router);
       expect(seenProps?.transition).toBe(promise.transition);
       expect(seenProps?.resolves.$transition$).toBe(promise.transition);
+    });
+
+    it('hands a view its resolves, as on core, once resolvesPlugin is installed', async () => {
+      const seen: UIViewInjectedProps[] = [];
+      const router = new UIRouterLit();
+      router.plugin(memoryLocationPlugin);
+      router.plugin(urlRulesPlugin);
+      router.plugin(resolvesPlugin);
+
+      const pending = new Promise<string>(() => undefined);
+
+      const user: LitStateDeclaration = {
+        name: 'user',
+        url: '/user/:id',
+        resolve: [
+          {
+            token: 'user',
+            deps: ['$stateParams'],
+            resolveFn: ({ id }: RawParams) =>
+              Promise.resolve({ name: `user ${String(id)}` }),
+          },
+          {
+            token: 'later',
+            deps: [],
+            resolveFn: () => pending,
+            policy: { async: 'NOWAIT' },
+          },
+        ],
+        component: (props: UIViewInjectedProps) => {
+          seen.push(props);
+
+          return html`<p class="user">${String(props.resolves.user?.name)}</p>`;
+        },
+      };
+
+      router.stateRegistry.register(user);
+
+      const { container, view } = mountRouter(router);
+      track(router, container);
+
+      router.start();
+      const promise = router.stateService.go('user', { id: 7 });
+      await viewRendered(router, promise.transition);
+
+      const props = seen.at(-1);
+
+      expect(view.querySelector('.user')?.textContent).toBe('user 7');
+      expect(props?.transition).toBe(promise.transition);
+      expect(props?.resolves.$transition$).toBe(promise.transition);
+      expect(props?.resolves.$stateParams).toEqual({ '#': null, id: '7' });
+      expect(props?.resolves.later).toBeInstanceOf(Promise);
     });
 
     it('renders LitElement classes and reuses sticky instances across exits', async () => {
