@@ -15,7 +15,8 @@ import {
   warnDeferredNeverWoken,
   warnDeferredWithoutClient,
 } from '../dev-warn.js';
-import { heldElement } from '../served-view.js';
+import { recordSlotPart } from '../served-slot.js';
+import { dropHeldRender, heldElement } from '../served-view.js';
 import type { ServedUiView } from '../served-view.js';
 import '../register.js';
 
@@ -929,5 +930,30 @@ describe('heldElement', () => {
     expect(
       heldElement(holding('<!--lit-part--><!--/lit-part-->')),
     ).toBeUndefined();
+  });
+
+  it('reads the element inside the recorded slot pair, past a preceding parent part', () => {
+    const host = holding(
+      '<!--lit-part--><a class="fallback">go</a><!--/lit-part-->' +
+        '<!--lit-part BRUAAAUVAAA--><routed-card></routed-card><!--/lit-part-->' +
+        '<p class="after">after</p>',
+    );
+
+    const comments = [...host.childNodes].filter(
+      (node): node is Comment => node.nodeType === Node.COMMENT_NODE,
+    );
+
+    // SAFETY: minimal ChildPart shape (`startNode`, `endNode`) for slot lookup.
+    recordSlotPart(host, {
+      startNode: comments[2],
+      endNode: comments[3],
+    } as never);
+
+    expect(heldElement(host)?.localName).toBe('routed-card');
+
+    dropHeldRender(host);
+    expect(host.querySelector('routed-card')).toBeNull();
+    expect(host.querySelector('a.fallback')?.textContent).toBe('go');
+    expect(host.querySelector('p.after')?.textContent).toBe('after');
   });
 });

@@ -16,7 +16,7 @@ import {
   trace,
 } from '@uirouter/core';
 import type { StateObject, Trace, Transition } from '@uirouter/core';
-import { noChange, render } from 'lit';
+import { noChange, nothing, render } from 'lit';
 import type { ChildPart, RenderOptions } from 'lit';
 import { directive } from 'lit/directive.js';
 import type { PartInfo } from 'lit/directive.js';
@@ -40,6 +40,16 @@ import type { AdoptableView } from './adopt-context.js';
 import { bootPendingContext } from './boot-pending.js';
 import { isLightDomElement } from './light-dom-brand.js';
 import { servedMarkerPrefix } from './served-markers.js';
+import {
+  findSlotPair,
+  hasSlotPart,
+  isSlotless,
+  markSlotless,
+  partStep,
+  recordSlotPart,
+  servedPair,
+  setServedSlot,
+} from './served-slot.js';
 import {
   packageVersion,
   routeOf,
@@ -168,12 +178,18 @@ class UiViewSlotDirective extends RenderLightDirective {
     super(part);
     // The marker lit's walk wakes a custom element on is emitted only under a host-stack entry `@lit-labs/ssr` leaks for light-DOM renderers, so the wake is owned here instead.
     // SAFETY: the directive renders only in child position, where lit passes the `ChildPart` itself.
-    const view = (part as ChildPart).parentNode;
+    const childPart = part as ChildPart;
+    const view = childPart.parentNode;
 
     if (!(view instanceof Element)) return;
 
     // The pin keys off the served pair, not the wake below: where that marker is there, lit's own walk cleared the attribute before this part was reached.
-    if (servedPair(view)) pinAdopter(view, walkPolicy);
+    if (isPart(childPart.startNode, 'lit-part')) {
+      recordSlotPart(view, childPart);
+      pinAdopter(view, walkPolicy);
+    } else if (servedPair(view)) {
+      pinAdopter(view, walkPolicy);
+    }
 
     if (view.hasAttribute(DEFER)) view.removeAttribute(DEFER);
   }
@@ -386,72 +402,67 @@ const isComment = (node: Node | null | undefined): node is Comment =>
 const isPart = (node: Node | null | undefined, data: string): node is Comment =>
   isComment(node) && node.data.startsWith(data);
 
-/**
- * The opening marker of the pair the server wrote around a view's routed
- * markup: the first plain `lit-part` comment among the element's children.
- *
- * Whitespace the parser kept, a foreign comment and an element an extension
- * injected all stand in front of it without hiding it, and a marker the server
- * prefixed is not one — a view's interior is its own until its wake.
- */
-const servedPair = (view: Element): Comment | undefined => {
-  for (const child of view.childNodes) {
-    if (isPart(child, 'lit-part')) return child;
-  }
+/** Matches any Lit marker carrying one or more {@link servedMarkerPrefix} layers. */
+const SERVED_LIT_MARKER = new RegExp(
+  `^(?:${servedMarkerPrefix})+\\/?lit-(?:part|node)`,
+);
 
-  return undefined;
-};
+const isServedMarker = (node: Node | null | undefined): node is Comment =>
+  isComment(node) && SERVED_LIT_MARKER.test(node.data);
 
 /** Whether anything under `node` still carries {@link servedMarkerPrefix}. */
 const hasServedMarkers = (node: Node): boolean => {
   for (const child of node.childNodes) {
-    if (isPart(child, servedMarkerPrefix)) return true;
+    if (isServedMarker(child)) return true;
 
-    if (child instanceof Element && hasServedMarkers(child)) return true;
+    if (child instanceof Element) {
+      if (child.shadowRoot && hasServedMarkers(child.shadowRoot)) return true;
+
+      if (hasServedMarkers(child)) return true;
+    }
   }
 
   return false;
 };
 
-/** Strips {@link servedMarkerPrefix} from one marker comment, leaving anything else alone. */
+/** Strips one {@link servedMarkerPrefix} layer from a served marker comment, leaving anything else alone. */
 const revealMarker = (node: Node | null | undefined): void => {
-  if (!isPart(node, servedMarkerPrefix)) return;
+  if (!isServedMarker(node)) return;
   node.data = node.data.slice(servedMarkerPrefix.length);
 };
 
-/** Whether `element` keeps its own served interior until its own wake: a `<ui-view>` or a light-DOM hydrating element. */
-const isServedBoundary = (element: Element): boolean =>
-  element instanceof UiView || isLightDomElement(element);
-
-/** The outer pair of a nested view or light element, whatever stands in front of it. */
-const revealNestedPair = (view: Element): void => {
-  const markers = [...view.childNodes].filter((node) =>
-    isPart(node, servedMarkerPrefix),
-  );
-
-  revealMarker(markers[0]);
-  revealMarker(markers.at(-1));
-};
-
 /**
- * Renames one view's served markers back to the ones `hydrate()` reads.
+ * Peels one {@link servedMarkerPrefix} layer from every served marker under
+ * `node`, shadow roots and nested boundaries included.
  *
- * A nested `<ui-view>` or light-DOM hydrating element is left closed: only the
- * outer pair this view's template wrote around it is renamed, because
- * everything inside is that element's own served content and stays hidden
- * until its own wake. A declarative shadow root
- * is not closed that way — the same render prefixed its markers, and the
- * element's own hydrate reads them at this wake.
+ * Each enclosing served render added one layer on the server, so peeling one
+ * layer reveals this render's own markers (including parent-authored fallback
+ * inside a nested `<ui-view>`) while nested served interiors drop from N to
+ * N-1 layers and stay hidden until their own boundary wakes.
  */
-const revealServedMarkers = (node: Node): void => {
+const revealSubtree = (node: Node): void => {
   for (const child of node.childNodes) {
     if (child.nodeType === Node.COMMENT_NODE) {
       revealMarker(child);
-    } else if (child instanceof Element && isServedBoundary(child)) {
-      revealNestedPair(child);
     } else if (child instanceof Element) {
-      if (child.shadowRoot) revealServedMarkers(child.shadowRoot);
-      revealServedMarkers(child);
+      if (child.shadowRoot) revealSubtree(child.shadowRoot);
+      revealSubtree(child);
+    }
+  }
+};
+
+/** Peels one {@link servedMarkerPrefix} layer from every served marker between `open` and `close`. */
+const revealInterior = (open: Comment, close: Comment | undefined): void => {
+  for (
+    let node = open.nextSibling;
+    node && node !== close;
+    node = node.nextSibling
+  ) {
+    if (node.nodeType === Node.COMMENT_NODE) {
+      revealMarker(node);
+    } else if (node instanceof Element) {
+      if (node.shadowRoot) revealSubtree(node.shadowRoot);
+      revealSubtree(node);
     }
   }
 };
@@ -468,7 +479,7 @@ const dropServedRender = (view: Element): void => {
 
   const from = children.findIndex(
     (child) =>
-      isPart(child, servedMarkerPrefix) ||
+      isServedMarker(child) ||
       (child instanceof Element && hasServedMarkers(child)),
   );
 
@@ -477,27 +488,74 @@ const dropServedRender = (view: Element): void => {
   for (const child of children.slice(from)) child.remove();
 };
 
-/** How far `node` moves the part depth: 1 opens, -1 closes, 0 is anything else. */
-const partStep = (node: Node): number => {
-  if (isPart(node, 'lit-part')) return 1;
-
-  return isPart(node, '/lit-part') ? -1 : 0;
-};
-
 /**
  * Drops the server's nodes from between the pair, which the element renders
- * after: everything up to the close matching `open`, nested parts included.
- * The reveal ran before the hydrate threw, so every marker here is plain.
+ * after: everything up to `close` (or the close matching `open`), nested parts
+ * included.
  */
-const clearInterior = (open: Comment): void => {
+const clearInterior = (open: Comment, close?: Comment): void => {
   let depth = 0;
 
   for (let node = open.nextSibling; node; node = open.nextSibling) {
+    if (node === close) return;
     const step = partStep(node);
 
     if (step < 0 && depth === 0) return;
     depth += step;
     node.remove();
+  }
+};
+
+/** The comment core's `<ui-view>` inserts behind a render to separate trailing fallback. */
+const UI_VIEW_END = 'ui-view-end';
+
+/**
+ * Runs `run` while temporarily detaching any sibling nodes outside `[open .. close]`
+ * on a `<ui-view>` (fallback not yet parked, e.g. on a mismatch or older core),
+ * so `hydrate()` walks only the served pair.
+ */
+const withSlotIsolated = (
+  view: Element,
+  open: Comment,
+  close: Comment,
+  run: () => void,
+): void => {
+  const before: ChildNode[] = [];
+
+  for (
+    let node = view.firstChild;
+    node && node !== open;
+    node = node.nextSibling
+  ) {
+    before.push(node);
+  }
+
+  const after: ChildNode[] = [];
+
+  for (let node = close.nextSibling; node; node = node.nextSibling) {
+    after.push(node);
+  }
+
+  const onlyRenderEnd =
+    after.length === 1 && isComment(after[0]) && after[0].data === UI_VIEW_END;
+
+  if (!before.length && (!after.length || onlyRenderEnd)) {
+    run();
+
+    return;
+  }
+
+  for (const node of before) node.remove();
+
+  for (const node of after) node.remove();
+
+  try {
+    run();
+  } finally {
+    for (const node of before) view.insertBefore(node, open);
+    const anchor = close.nextSibling;
+
+    for (const node of after) view.insertBefore(node, anchor);
   }
 };
 
@@ -541,7 +599,16 @@ const clearInterior = (open: Comment): void => {
  */
 const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
   const { reporter } = policy;
-  const open = servedPair(view);
+
+  if (isSlotless(view)) {
+    report(view, reporter, 'none');
+
+    return;
+  }
+
+  const slot = findSlotPair(view);
+  const open = slot?.open ?? servedPair(view);
+  const close = slot?.close;
 
   if (!open) {
     if (!hasServedMarkers(view)) {
@@ -567,19 +634,39 @@ const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
 
   // Lit's hydrate takes the client's values as committed without writing them, so drawn text would stay.
   if (policy.drawn && !policy.drawn(view)) {
-    clearInterior(open);
+    clearInterior(open, close);
     report(view, reporter, 'fell-back', notDrawn);
 
     return;
   }
 
-  try {
-    revealServedMarkers(view);
-    walkWith(policy, () => hydrate(view.render(), view, view.renderOptions));
+  const runHydrate = (): void => {
+    revealInterior(open, close);
+    const rendered = view.render();
+
+    // A `<ui-view>` with fallback renders `nothing` when unrouted, which `hydrate()` accepts as a primitive without clearing the stale served child.
+    if (
+      rendered === nothing &&
+      view instanceof UiView &&
+      !view.viewContext &&
+      view.render === UiView.prototype.render
+    ) {
+      throw new Error('the view has no routed component to adopt against');
+    }
+
+    walkWith(policy, () => hydrate(rendered, view, view.renderOptions));
     wakeUnmarked(view);
+  };
+
+  try {
+    if (view instanceof UiView && close) {
+      withSlotIsolated(view, open, close, runHydrate);
+    } else {
+      runHydrate();
+    }
   } catch (error) {
     warnMismatch(view, error, policy);
-    clearInterior(open);
+    clearInterior(open, close);
     report(view, reporter, 'fell-back', error);
 
     return;
@@ -588,14 +675,43 @@ const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
   report(view, reporter, 'adopted');
 };
 
-/** Whether `element` sits inside a `<ui-view>` or a light-DOM hydrating element below `root`. */
+/** Whether `child` (a direct child of `boundary`) sits inside `boundary`'s served interior rather than its fallback. */
+const isInServedInterior = (child: ChildNode, boundary: Element): boolean => {
+  if (isLightDomElement(boundary)) return true;
+
+  if (isSlotless(boundary)) return false;
+
+  const slot = findSlotPair(boundary);
+
+  if (!slot) return true;
+
+  return (
+    !!(
+      slot.open.compareDocumentPosition(child) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+    ) &&
+    !!(
+      child.compareDocumentPosition(slot.close) &
+      Node.DOCUMENT_POSITION_FOLLOWING
+    )
+  );
+};
+
+/** Whether `element` sits inside the served interior of a nested `<ui-view>` or `LightDomHydrating` element below `root`. */
 const isInNestedView = (element: Element, root: Element): boolean => {
+  let child: ChildNode = element;
+
   for (
     let parent = element.parentElement;
     parent && parent !== root;
-    parent = parent.parentElement
+    child = parent, parent = parent.parentElement
   ) {
-    if (isServedBoundary(parent)) return true;
+    if (
+      (parent instanceof UiView || isLightDomElement(parent)) &&
+      isInServedInterior(child, parent)
+    ) {
+      return true;
+    }
   }
 
   return false;
@@ -603,13 +719,29 @@ const isInNestedView = (element: Element, root: Element): boolean => {
 
 /**
  * Wakes what `@lit-labs/ssr` deferred under `root` and wrote no marker for, so
- * no walk reaches it: every deferred element but a `<ui-view>`, and nothing a
- * view or a light-DOM hydrating element holds, since each one's interior wakes
- * with its own adoption.
+ * no walk reaches it: every deferred element outside a nested served interior,
+ * plus any slotless `<ui-view>` whose entire child list is authored fallback.
+ * Also publishes the resolved slot pair onto each nested `<ui-view>` so
+ * `UiView.passesOn()` knows its fallback bounds before its wake runs.
  */
 const wakeUnmarked = (root: Element): void => {
-  for (const element of root.querySelectorAll(`[${DEFER}]`)) {
-    if (!(element instanceof UiView) && !isInNestedView(element, root)) {
+  for (const element of root.querySelectorAll('*')) {
+    if (isInNestedView(element, root)) continue;
+
+    if (element instanceof UiView) {
+      if (hasSlotPart(element)) {
+        const slot = findSlotPair(element);
+
+        if (slot) setServedSlot(element, slot);
+      } else if (!hasServedMarkers(element)) {
+        markSlotless(element);
+        element.removeAttribute(DEFER);
+      }
+
+      continue;
+    }
+
+    if (element.hasAttribute(DEFER)) {
       element.removeAttribute(DEFER);
     }
   }

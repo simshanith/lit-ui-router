@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { html, LitElement, render } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import { cache } from 'lit/directives/cache.js';
 import { repeat } from 'lit/directives/repeat.js';
 
 import '../ui-view.register.js';
+import { uiSref } from '../ui-sref.js';
 import type { LitStateDeclaration } from '../interface.js';
 import {
   createTestRouter,
@@ -395,3 +396,63 @@ describe.each([
     });
   },
 );
+
+describe('<ui-view> whose fallback link parks on first mount', () => {
+  let cleanup = () => {};
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
+
+  it('resolves a relative uiSref while parked without warning and navigates once restored', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const linkStates: LitStateDeclaration[] = [
+      {
+        name: 'parent',
+        url: '/parent',
+        component: () =>
+          html`<ui-view
+            ><a class="fb" ${uiSref('.child')}>Go child</a></ui-view
+          >`,
+      },
+      {
+        name: 'parent.child',
+        url: '/child',
+        component: () => html`<p class="child">Child</p>`,
+      },
+    ];
+
+    const router = createTestRouter(linkStates);
+
+    const mounted = await mountElementInRouter(
+      document.createElement('ui-view'),
+      router,
+    );
+
+    cleanup = mounted.cleanup;
+
+    await routerGo(router, 'parent.child');
+    await tick(50);
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(mounted.container.querySelector('p.child')?.textContent).toBe(
+      'Child',
+    );
+    expect(mounted.container.querySelector('a.fb')).toBeNull();
+
+    await routerGo(router, 'parent');
+    await tick(50);
+
+    const link = mounted.container.querySelector<HTMLAnchorElement>('a.fb')!;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toBe('#/parent/child');
+
+    link.click();
+    await tick(50);
+
+    expect(router.globals.current.name).toBe('parent.child');
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
