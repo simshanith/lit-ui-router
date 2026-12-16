@@ -1,10 +1,25 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Effect, SubscriptionRef } from 'effect';
+import { Deferred, Effect, Exit, Scope, SubscriptionRef } from 'effect';
 import { RejectType, UIRouter } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
-import { errorRef, pendingRef, routeRef, snapshotRoute } from '../index.js';
+import {
+  abort,
+  errorRef,
+  onBefore,
+  onEnter,
+  onError,
+  onExit,
+  onFinish,
+  onRetain,
+  onStart,
+  onSuccess,
+  pendingRef,
+  redirect,
+  routeRef,
+  snapshotRoute,
+} from '../index.js';
 import { testStates, tick } from './test-utils.js';
 
 const routers: UIRouter[] = [];
@@ -63,5 +78,101 @@ describe('ui-router-effect on ui-router-runtime', () => {
     await tick();
     expect(get(error)?.type).toBe(RejectType.ERROR);
     expect(get(error)?.detail).toEqual(new Error('effect boom'));
+  });
+
+  it('runs all Effect hooks directly on a bare headless ui-router-runtime without plugins or casts', async () => {
+    const router = new UIRouter();
+    routers.push(router);
+    router.stateService.defaultErrorHandler(() => {});
+    router.stateRegistry.register({ name: 'home' });
+    router.stateRegistry.register({
+      name: 'item',
+      params: { id: { value: undefined } },
+    });
+    router.stateRegistry.register({ name: 'item.detail' });
+    router.stateRegistry.register({ name: 'blocked' });
+    router.stateRegistry.register({ name: 'login' });
+
+    const events: string[] = [];
+    const scope = Effect.runSync(Scope.make());
+
+    const runInScope = <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
+      Effect.runPromise(Effect.provideService(effect, Scope.Scope, scope));
+
+    const errorSeen = Effect.runSync(Deferred.make<void>());
+
+    await runInScope(
+      Effect.all([
+        onBefore(router, { to: 'blocked' }, () => Effect.succeed(abort())),
+        onBefore(router, { to: 'item' }, (t) =>
+          t.params().id === 'redir'
+            ? Effect.succeed(redirect('login'))
+            : Effect.sync(() => {
+                events.push(`before:${t.to().name}`);
+              }),
+        ),
+        onStart(router, { to: 'item' }, (t) =>
+          Effect.sync(() => {
+            events.push(`start:${t.to().name}`);
+          }),
+        ),
+        onEnter(router, { entering: 'item' }, (_t, s) =>
+          Effect.sync(() => {
+            events.push(`enter:${s.name}`);
+          }),
+        ),
+        onRetain(router, { retained: 'item' }, (_t, s) =>
+          Effect.sync(() => {
+            events.push(`retain:${s.name}`);
+          }),
+        ),
+        onExit(router, { exiting: 'item.detail' }, (_t, s) =>
+          Effect.sync(() => {
+            events.push(`exit:${s.name}`);
+          }),
+        ),
+        onFinish(router, { to: 'item' }, (t) =>
+          Effect.sync(() => {
+            events.push(`finish:${t.to().name}`);
+          }),
+        ),
+        onSuccess(router, { to: 'login' }, (t) =>
+          Effect.sync(() => {
+            events.push(`success:${t.to().name}`);
+          }),
+        ),
+        onError(router, { to: 'blocked' }, (t) =>
+          Effect.gen(function* () {
+            events.push(`error:${t.error()?.type}`);
+            yield* Deferred.succeed(errorSeen, undefined);
+          }),
+        ),
+      ]),
+    );
+
+    await router.stateService.go('item', { id: '1' });
+    await router.stateService.go('item.detail', { id: '1' });
+    await router.stateService.go('home');
+
+    await router.stateService.go('item', { id: 'redir' });
+    expect(router.globals.current.name).toBe('login');
+
+    await expect(router.stateService.go('blocked')).rejects.toMatchObject({
+      type: RejectType.ABORTED,
+    });
+    await Effect.runPromise(Deferred.await(errorSeen));
+
+    expect(events).toEqual([
+      'before:item',
+      'start:item',
+      'enter:item',
+      'finish:item',
+      'retain:item',
+      'exit:item.detail',
+      'success:login',
+      `error:${RejectType.ABORTED}`,
+    ]);
+
+    await Effect.runPromise(Scope.close(scope, Exit.void));
   });
 });

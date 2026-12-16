@@ -1,47 +1,66 @@
-import { Effect, Scope } from 'effect';
-import {
-  Resolvable,
-  ResolvePolicy,
-  Transition,
-  UIInjector,
-  UIRouter,
-} from '@uirouter/core';
+import { Effect } from 'effect';
+import type { Scope } from 'effect';
 
+import type { RouterTransition } from '@repo/router-types';
+
+import type {
+  InjectorOf,
+  ResolveRouter,
+  ResolveTransition,
+  ResolveTransitionOf,
+  RouterInjector,
+  RouterResolvable,
+  RouterResolvePolicy,
+} from './hook-types.js';
 import { registerScoped } from './transition-runner.js';
 
 /** Options for {@link resolve}. */
 export interface ResolveOptions {
   /**
-   * Resolve tokens that core resolves before invoking the callback.
-   * Declare dependencies on sibling or ancestor resolves here so core orders
-   * them and skips this resolve when a dependency fails; read their resolved
-   * values via `injector.get<T>(token)`.
+   * Resolve tokens that the router resolves before invoking the callback.
+   * Declare dependencies on sibling or ancestor resolves here so the router
+   * orders them and skips this resolve when a dependency fails; read their
+   * resolved values via `injector.get<T>(token)`.
    */
   readonly deps?: readonly string[];
   /**
-   * Core resolve policy (`when: 'LAZY' | 'EAGER'`, `async: 'WAIT' | 'NOWAIT'`,
-   * or a custom async policy function).
+   * Resolve policy (`when: 'LAZY' | 'EAGER'`, `async: 'WAIT' | 'NOWAIT'`, or a
+   * custom async policy function).
    */
-  readonly policy?: ResolvePolicy;
+  readonly policy?: RouterResolvePolicy;
 }
 
 /**
  * Callback for {@link resolve}. Receives the current `Transition` and a
  * `UIInjector` scoped to the resolve's state and its ancestors.
  */
-export type EffectResolveFn<A, E, R> = (
-  transition: Transition,
-  injector: UIInjector,
-) => Effect.Effect<A, E, R>;
+export type EffectResolveFn<
+  A,
+  E,
+  R,
+  TTransition extends RouterTransition = ResolveTransition,
+  TInjector extends RouterInjector = RouterInjector,
+> = (transition: TTransition, injector: TInjector) => Effect.Effect<A, E, R>;
+
+interface ResolvableSlot {
+  current: RouterResolvable | undefined;
+}
 
 // Core's `nowait.forEach(getResult)` drops `r.get(subContext, trans).then(...)` without a rejection handler.
-function neutralizeDroppedNowaitThen(resolvable: Resolvable): void {
+function neutralizeDroppedNowaitThen(
+  resolvable: RouterResolvable,
+  onNowait: () => void,
+): void {
   const origGet = resolvable.get.bind(resolvable);
 
   resolvable.get = (resolveContext, trans) => {
+    const isNowait = resolveContext.getPolicy(resolvable).async === 'NOWAIT';
+
+    if (isNowait) onNowait();
+
     const promise = origGet(resolveContext, trans);
 
-    if (!trans || resolveContext.getPolicy(resolvable).async !== 'NOWAIT') {
+    if (!trans || !isNowait) {
       return promise;
     }
 
@@ -64,12 +83,17 @@ function neutralizeDroppedNowaitThen(resolvable: Resolvable): void {
  * Register a state resolve whose `resolveFn` runs as an Effect on the caller's
  * runtime.
  *
+ * Requires a router whose transitions provide UI-Router's resolve subsystem
+ * (`injector` and `addResolvable` — `@uirouter/core`'s `UIRouter` satisfies
+ * {@link ResolveRouter}; headless `ui-router-runtime` requires a resolves
+ * plugin).
+ *
  * Registration lives in the caller's `Scope` and captures the caller's context
  * (services, logger, tracer) without any registration-time parent span.
  * Whenever a transition enters `state` (a non-empty exact state name, not a
- * glob or the root state `''`), an `onCreate` hook attaches a core `Resolvable`
- * for `token` to `state`'s path node — before `onBefore`, `onStart`,
- * `ui-router-otel`'s resolve span wrapper, and core's resolve hooks run.
+ * glob or the root state `''`), an `onCreate` hook attaches a resolvable for
+ * `token` to `state`'s path node — before `onBefore`, `onStart`,
+ * `ui-router-otel`'s resolve span wrapper, and the router's resolve hooks run.
  * Retained states keep their previously resolved value without re-running,
  * reloads and parameter changes that re-enter `state` re-run fresh, and
  * redirects reuse resolved values on matching entering nodes.
@@ -87,7 +111,7 @@ function neutralizeDroppedNowaitThen(resolvable: Resolvable): void {
  * When an in-flight transition is superseded, aborted (`transition.abort()` or
  * a hook returning `false`), redirected away, fails on a sibling resolve, or
  * when `router.dispose()` or caller `Scope.close` runs while the resolve is in
- * flight, interruption starts and the resolve rejects promptly; finalizers run
+ * flight, interruption starts and the resolve settles promptly; finalizers run
  * in the background and may still be finishing as the next transition proceeds
  * (closing the caller's `Scope` still awaits its in-flight fibers and
  * finalizers). A committed `NOWAIT` resolve stays alive across later
@@ -104,10 +128,9 @@ function neutralizeDroppedNowaitThen(resolvable: Resolvable): void {
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { resolve } from 'ui-router-effect';
+ * import { resolve, type ResolveRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: ResolveRouter;
  * declare const loadMessages: (folder: string) => Effect.Effect<readonly string[]>;
  *
  * const resolvesLayer = Layer.effectDiscard(
@@ -131,38 +154,75 @@ function neutralizeDroppedNowaitThen(resolvable: Resolvable): void {
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function resolve<A, E, R, S extends string = string>(
-  router: UIRouter,
+export function resolve<
+  TRouter extends ResolveRouter,
+  A,
+  E,
+  R,
+  S extends string = string,
+>(
+  router: TRouter,
   state: S extends '' ? never : S,
   token: string,
-  resolveFn: EffectResolveFn<A, E, R>,
+  resolveFn: EffectResolveFn<
+    A,
+    E,
+    R,
+    ResolveTransitionOf<TRouter>,
+    InjectorOf<ResolveTransitionOf<TRouter>>
+  >,
   options?: ResolveOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
+  // SAFETY: the router delivers its own concrete transition and injector instances.
+  const runResolve = resolveFn as EffectResolveFn<A, E, R>;
+
   return registerScoped<R>(router, 'Resolve scope closed', (runner) => {
     const deps = ['$transition$', ...(options?.deps ?? [])];
 
     // SAFETY: core hook registrations return their deregister fn, typed `Function`.
     return router.transitionService.onCreate(
       { entering: (enteringState) => enteringState?.name === state },
-      (transition: Transition) => {
-        const resolvable = new Resolvable(
-          token,
-          (trans: Transition) => {
-            const injector = trans.injector(state);
+      (transition) => {
+        // SAFETY: `TRouter extends ResolveRouter` guarantees its transitions satisfy `ResolveTransition`.
+        const resolveTransition = transition as ResolveTransition;
 
-            return runner.run(
-              trans,
-              Effect.suspend(() => resolveFn(trans, injector)),
-              (value) => value,
-              resolvable,
-            );
+        const resolvableSlot: ResolvableSlot = {
+          current: undefined,
+        };
+
+        let isNowait = false;
+
+        resolveTransition.addResolvable(
+          {
+            token,
+            resolveFn: (trans: ResolveTransition) => {
+              const injector = trans.injector(state);
+
+              return runner.run(
+                trans,
+                isNowait ? 'nowait-resolve' : 'wait-resolve',
+                Effect.suspend(() => runResolve(trans, injector)),
+                (value) => value,
+                resolvableSlot.current,
+              );
+            },
+            deps,
+            policy: options?.policy,
           },
-          deps,
-          options?.policy,
+          state,
         );
 
-        neutralizeDroppedNowaitThen(resolvable);
-        transition.addResolvable(resolvable, state);
+        const node = resolveTransition
+          .treeChanges('to')
+          .find((each) => each.state.name === state)!;
+
+        resolvableSlot.current = node.resolvables!.find(
+          (each) => each.token === token,
+        )!;
+
+        neutralizeDroppedNowaitThen(resolvableSlot.current, () => {
+          isNowait = true;
+        });
       },
     ) as () => void;
   });

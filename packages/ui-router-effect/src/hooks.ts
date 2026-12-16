@@ -1,17 +1,23 @@
-import { Data, Effect, Scope } from 'effect';
-import {
-  HookMatchCriteria,
-  HookRegOptions,
-  HookResult,
-  RawParams,
-  StateDeclaration,
-  StateOrName,
-  TargetState,
-  Transition,
-  TransitionOptions,
-  UIRouter,
-} from '@uirouter/core';
+import { Data, Effect } from 'effect';
+import type { Scope } from 'effect';
 
+import type {
+  RouterParams,
+  RouterStateDeclaration,
+  RouterStateOrName,
+  RouterTransition,
+} from '@repo/router-types';
+
+import type {
+  HookRouter,
+  HookTransition,
+  HookTransitionOf,
+  RouterHookMatchCriteria,
+  RouterHookRegOptions,
+  RouterHookResult,
+  RouterTargetState,
+  RouterTransitionOptions,
+} from './hook-types.js';
 import { registerScoped, registerSettledHook } from './transition-runner.js';
 
 /**
@@ -44,11 +50,11 @@ export interface TransitionRedirect {
   /** Discriminant tag for pattern matching (`Match.tag`). */
   readonly _tag: 'TransitionRedirect';
   /** A pre-built `TargetState`, or a state name / declaration to target. */
-  readonly target: TargetState | StateOrName;
-  /** Parameters forwarded to `stateService.target` when `target` is a `StateOrName`. */
-  readonly params?: RawParams | undefined;
-  /** Options forwarded to `stateService.target` when `target` is a `StateOrName`. */
-  readonly options?: TransitionOptions | undefined;
+  readonly target: RouterTargetState | RouterStateOrName;
+  /** Parameters forwarded to `stateService.target` when `target` is a state name or declaration. */
+  readonly params?: RouterParams | undefined;
+  /** Options forwarded to `stateService.target` when `target` is a state name or declaration. */
+  readonly options?: RouterTransitionOptions | undefined;
 }
 
 /**
@@ -67,16 +73,22 @@ export type HookOutcome = void | TransitionAbort | TransitionRedirect;
  * Callback for transition-level lifecycle hooks (`onBefore`, `onStart`,
  * `onFinish`).
  */
-export type TransitionEffectHook<E, R> = (
-  transition: Transition,
-) => Effect.Effect<HookOutcome, E, R>;
+export type TransitionEffectHook<
+  E,
+  R,
+  TTransition extends RouterTransition = HookTransition,
+> = (transition: TTransition) => Effect.Effect<HookOutcome, E, R>;
 
 /**
  * Callback for state-level lifecycle hooks (`onExit`, `onRetain`, `onEnter`).
  */
-export type StateEffectHook<E, R> = (
-  transition: Transition,
-  state: StateDeclaration,
+export type StateEffectHook<
+  E,
+  R,
+  TTransition extends RouterTransition = HookTransition,
+> = (
+  transition: TTransition,
+  state: RouterStateDeclaration,
 ) => Effect.Effect<HookOutcome, E, R>;
 
 /**
@@ -84,68 +96,97 @@ export type StateEffectHook<E, R> = (
  * cannot abort or redirect a transition, so {@link TransitionAbort} and
  * {@link TransitionRedirect} outcomes are rejected at compile time.
  */
-export type SettledEffectHook<A, E, R> = (
-  transition: Transition,
+export type SettledEffectHook<
+  A,
+  E,
+  R,
+  TTransition extends RouterTransition = HookTransition,
+> = (
+  transition: TTransition,
 ) => Effect.Effect<Exclude<A, TransitionAbort | TransitionRedirect>, E, R>;
 
 type HookControl = TransitionAbort | TransitionRedirect;
 
 const HookControl = Data.taggedEnum<HookControl>();
 
+function isTargetState(
+  value: RouterTargetState | RouterStateOrName,
+): value is RouterTargetState {
+  return typeof value === 'object' && typeof value.name === 'function';
+}
+
 function toHookResult(
-  transition: Transition,
+  transition: HookTransition,
   outcome: HookOutcome,
-): void | boolean | TargetState {
+): void | boolean | RouterTargetState {
   if (outcome === undefined) return undefined;
 
   return HookControl.$match(outcome, {
     TransitionAbort: () => false,
     TransitionRedirect: ({ target, params, options }) =>
-      target instanceof TargetState
+      isTargetState(target)
         ? target
         : transition.router.stateService.target(target, params, options),
   });
 }
 
-function registerTransitionLifecycleHook<E, R>(
-  router: UIRouter,
+function registerTransitionLifecycleHook<TRouter extends HookRouter, E, R>(
+  router: TRouter,
   kind: 'onBefore' | 'onStart' | 'onFinish',
-  criteria: HookMatchCriteria,
-  callback: TransitionEffectHook<E, R>,
-  options?: HookRegOptions,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: TransitionEffectHook<E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
+  // SAFETY: the router delivers its own concrete transition instances to criteria and callbacks.
+  const structuralCriteria = criteria as RouterHookMatchCriteria;
+  // SAFETY: same router-delivered concrete transition guarantee as above.
+  const runCallback = callback as TransitionEffectHook<E, R>;
+  const mode = kind === 'onBefore' ? 'before' : 'run';
+
   return registerScoped<R>(router, 'Hook scope closed', (runner) => {
-    // SAFETY: core hook registrations return their deregister fn, typed `Function`.
+    // SAFETY: both cores' hook registrations return their deregister fn (typed `Function` in core).
     return router.transitionService[kind](
-      criteria,
-      (transition: Transition): HookResult =>
+      structuralCriteria,
+      (transition: HookTransition): RouterHookResult =>
+        // SAFETY: `toHookResult` returns `void`, `false`, or a `TargetState` created by `router.stateService.target`.
         runner.run(
           transition,
-          Effect.suspend(() => callback(transition)),
+          mode,
+          Effect.suspend(() => runCallback(transition)),
           (outcome) => toHookResult(transition, outcome),
-        ),
+        ) as RouterHookResult,
       options,
     ) as () => void;
   });
 }
 
-function registerStateLifecycleHook<E, R>(
-  router: UIRouter,
+function registerStateLifecycleHook<TRouter extends HookRouter, E, R>(
+  router: TRouter,
   kind: 'onExit' | 'onRetain' | 'onEnter',
-  criteria: HookMatchCriteria,
-  callback: StateEffectHook<E, R>,
-  options?: HookRegOptions,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: StateEffectHook<E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
+  // SAFETY: the router delivers its own concrete transition instances to criteria and callbacks.
+  const structuralCriteria = criteria as RouterHookMatchCriteria;
+  // SAFETY: same router-delivered concrete transition guarantee as above.
+  const runCallback = callback as StateEffectHook<E, R>;
+
   return registerScoped<R>(router, 'Hook scope closed', (runner) => {
-    // SAFETY: core hook registrations return their deregister fn, typed `Function`.
+    // SAFETY: both cores' hook registrations return their deregister fn (typed `Function` in core).
     return router.transitionService[kind](
-      criteria,
-      (transition: Transition, state: StateDeclaration): HookResult =>
+      structuralCriteria,
+      (
+        transition: HookTransition,
+        state: RouterStateDeclaration,
+      ): RouterHookResult =>
+        // SAFETY: `toHookResult` returns `void`, `false`, or a `TargetState` created by `router.stateService.target`.
         runner.run(
           transition,
-          Effect.suspend(() => callback(transition, state)),
+          'run',
+          Effect.suspend(() => runCallback(transition, state)),
           (outcome) => toHookResult(transition, outcome),
-        ),
+        ) as RouterHookResult,
       options,
     ) as () => void;
   });
@@ -158,10 +199,9 @@ function registerStateLifecycleHook<E, R>(
  * @example
  * ```ts
  * import { Effect } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { abort, onBefore } from 'ui-router-effect';
+ * import { abort, onBefore, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  * declare const canLeave: () => Effect.Effect<boolean>;
  *
  * const guard = onBefore(router, { from: 'editor' }, () =>
@@ -182,10 +222,9 @@ export function abort(): TransitionAbort {
  * @example
  * ```ts
  * import { Effect } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { onBefore, redirect } from 'ui-router-effect';
+ * import { onBefore, redirect, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  * declare const isSignedIn: () => Effect.Effect<boolean>;
  *
  * const authGuard = onBefore(router, { to: 'admin.**' }, () =>
@@ -195,38 +234,40 @@ export function abort(): TransitionAbort {
  * );
  * ```
  */
-export function redirect(target: TargetState): TransitionRedirect;
+export function redirect(target: RouterTargetState): TransitionRedirect;
 /**
  * Create a {@link TransitionRedirect} hook outcome that redirects the
  * transition to `to` with optional `params` and `options`, resolved through
  * `transition.router.stateService.target(to, params, options)`.
  */
 export function redirect(
-  to: StateOrName,
-  params?: RawParams,
-  options?: TransitionOptions,
+  to: RouterStateOrName,
+  params?: RouterParams,
+  options?: RouterTransitionOptions,
 ): TransitionRedirect;
 export function redirect(
-  target: TargetState | StateOrName,
-  params?: RawParams,
-  options?: TransitionOptions,
+  target: RouterTargetState | RouterStateOrName,
+  params?: RouterParams,
+  options?: RouterTransitionOptions,
 ): TransitionRedirect {
   return HookControl.TransitionRedirect({ target, params, options });
 }
 
 /**
  * Register a scoped `onBefore` transition hook whose callback returns an
- * Effect.
+ * Effect. Works on both `@uirouter/core` and `ui-router-runtime`.
  *
  * Registration lives in the caller's `Scope` and captures the caller's context
  * (services, logger, tracer) without any registration-time parent span.
  * Closing the caller's `Scope` deregisters the hook, aborts any affected
  * transition promptly, and awaits interruption (including finalizers) of its
- * in-flight fibers. If a transition is superseded, aborted
- * (`transition.abort()`), redirected away, or `router.dispose()` runs while
- * the hook is in flight, interruption starts and the transition settles
- * promptly; hook finalizers run in the background and may still be finishing
- * when the next transition proceeds.
+ * in-flight fibers. If a newer transition starts, `transition.abort()` is
+ * called, or `router.dispose()` runs while the hook is in flight, interruption
+ * starts and the transition settles promptly (cancelling an in-flight
+ * `onBefore` hook when a newer transition starts rejects it with
+ * `RejectType.ABORTED`, whereas `RUN`-phase hooks reject with
+ * `RejectType.SUPERSEDED`); hook finalizers run in the background and may still
+ * be finishing when the next transition proceeds.
  *
  * Return `void` to proceed, {@link abort} to abort (`RejectType.ABORTED`), or
  * {@link redirect} to redirect. Failures in `E` and defects reject the
@@ -238,10 +279,9 @@ export function redirect(
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { onBefore, redirect } from 'ui-router-effect';
+ * import { onBefore, redirect, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  * declare const checkSession: Effect.Effect<boolean>;
  *
  * const guardLayer = Layer.effectDiscard(
@@ -258,11 +298,11 @@ export function redirect(
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function onBefore<E, R>(
-  router: UIRouter,
-  criteria: HookMatchCriteria,
-  callback: TransitionEffectHook<E, R>,
-  options?: HookRegOptions,
+export function onBefore<TRouter extends HookRouter, E, R>(
+  router: TRouter,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: TransitionEffectHook<E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return registerTransitionLifecycleHook(
     router,
@@ -275,19 +315,19 @@ export function onBefore<E, R>(
 
 /**
  * Register a scoped `onStart` transition hook whose callback returns an
- * Effect.
+ * Effect. Works on both `@uirouter/core` and `ui-router-runtime`.
  *
  * Runs as a matching transition starts, with the same scoped deregistration,
  * prompt interruption and settlement, {@link HookOutcome} control flow, and
- * `Cause`-preserving error semantics as {@link onBefore}.
+ * `Cause`-preserving error semantics as {@link onBefore}. Superseded in-flight
+ * `onStart` hooks reject with `RejectType.SUPERSEDED`.
  *
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { onStart } from 'ui-router-effect';
+ * import { onStart, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  *
  * const hookLayer = Layer.effectDiscard(
  *   onStart(router, { to: 'inbox.**' }, (transition) =>
@@ -299,11 +339,11 @@ export function onBefore<E, R>(
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function onStart<E, R>(
-  router: UIRouter,
-  criteria: HookMatchCriteria,
-  callback: TransitionEffectHook<E, R>,
-  options?: HookRegOptions,
+export function onStart<TRouter extends HookRouter, E, R>(
+  router: TRouter,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: TransitionEffectHook<E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return registerTransitionLifecycleHook(
     router,
@@ -316,19 +356,20 @@ export function onStart<E, R>(
 
 /**
  * Register a scoped `onExit` state hook whose callback returns an Effect.
+ * Works on both `@uirouter/core` and `ui-router-runtime`.
  *
  * Runs for each matching state being exited during a transition, receiving
  * `(transition, state)`. Supports {@link abort}, {@link redirect}, scoped
- * deregistration, and prompt interruption and settlement on supersede, abort,
- * dispose, or scope close (see {@link onBefore}).
+ * deregistration, and prompt interruption and settlement on supersede
+ * (`RejectType.SUPERSEDED`), abort, dispose, or scope close (see
+ * {@link onBefore}).
  *
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { abort, onExit } from 'ui-router-effect';
+ * import { abort, onExit, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  * declare const hasUnsavedChanges: Effect.Effect<boolean>;
  *
  * const hookLayer = Layer.effectDiscard(
@@ -343,11 +384,11 @@ export function onStart<E, R>(
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function onExit<E, R>(
-  router: UIRouter,
-  criteria: HookMatchCriteria,
-  callback: StateEffectHook<E, R>,
-  options?: HookRegOptions,
+export function onExit<TRouter extends HookRouter, E, R>(
+  router: TRouter,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: StateEffectHook<E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return registerStateLifecycleHook(
     router,
@@ -360,19 +401,20 @@ export function onExit<E, R>(
 
 /**
  * Register a scoped `onRetain` state hook whose callback returns an Effect.
+ * Works on both `@uirouter/core` and `ui-router-runtime`.
  *
  * Runs for each matching state retained across a transition, receiving
  * `(transition, state)`. Supports {@link abort}, {@link redirect}, scoped
- * deregistration, and prompt interruption and settlement on supersede, abort,
- * dispose, or scope close (see {@link onBefore}).
+ * deregistration, and prompt interruption and settlement on supersede
+ * (`RejectType.SUPERSEDED`), abort, dispose, or scope close (see
+ * {@link onBefore}).
  *
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { onRetain } from 'ui-router-effect';
+ * import { onRetain, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  *
  * const hookLayer = Layer.effectDiscard(
  *   onRetain(router, { retained: 'inbox' }, (_transition, state) =>
@@ -384,11 +426,11 @@ export function onExit<E, R>(
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function onRetain<E, R>(
-  router: UIRouter,
-  criteria: HookMatchCriteria,
-  callback: StateEffectHook<E, R>,
-  options?: HookRegOptions,
+export function onRetain<TRouter extends HookRouter, E, R>(
+  router: TRouter,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: StateEffectHook<E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return registerStateLifecycleHook(
     router,
@@ -401,19 +443,20 @@ export function onRetain<E, R>(
 
 /**
  * Register a scoped `onEnter` state hook whose callback returns an Effect.
+ * Works on both `@uirouter/core` and `ui-router-runtime`.
  *
  * Runs for each matching state being entered during a transition, receiving
  * `(transition, state)`. Supports {@link abort}, {@link redirect}, scoped
- * deregistration, and prompt interruption and settlement on supersede, abort,
- * dispose, or scope close (see {@link onBefore}).
+ * deregistration, and prompt interruption and settlement on supersede
+ * (`RejectType.SUPERSEDED`), abort, dispose, or scope close (see
+ * {@link onBefore}).
  *
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { onEnter } from 'ui-router-effect';
+ * import { onEnter, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  *
  * const hookLayer = Layer.effectDiscard(
  *   onEnter(router, { entering: 'inbox.**' }, (transition, state) =>
@@ -425,11 +468,11 @@ export function onRetain<E, R>(
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function onEnter<E, R>(
-  router: UIRouter,
-  criteria: HookMatchCriteria,
-  callback: StateEffectHook<E, R>,
-  options?: HookRegOptions,
+export function onEnter<TRouter extends HookRouter, E, R>(
+  router: TRouter,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: StateEffectHook<E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return registerStateLifecycleHook(
     router,
@@ -442,20 +485,20 @@ export function onEnter<E, R>(
 
 /**
  * Register a scoped `onFinish` transition hook whose callback returns an
- * Effect.
+ * Effect. Works on both `@uirouter/core` and `ui-router-runtime`.
  *
  * Runs just before a matching transition completes, after entering states and
  * resolves have settled. Supports {@link abort}, {@link redirect}, scoped
- * deregistration, and prompt interruption and settlement on supersede, abort,
- * dispose, or scope close (see {@link onBefore}).
+ * deregistration, and prompt interruption and settlement on supersede
+ * (`RejectType.SUPERSEDED`), abort, dispose, or scope close (see
+ * {@link onBefore}).
  *
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { onFinish } from 'ui-router-effect';
+ * import { onFinish, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  *
  * const hookLayer = Layer.effectDiscard(
  *   onFinish(router, { to: 'checkout' }, (transition) =>
@@ -467,11 +510,11 @@ export function onEnter<E, R>(
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function onFinish<E, R>(
-  router: UIRouter,
-  criteria: HookMatchCriteria,
-  callback: TransitionEffectHook<E, R>,
-  options?: HookRegOptions,
+export function onFinish<TRouter extends HookRouter, E, R>(
+  router: TRouter,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: TransitionEffectHook<E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return registerTransitionLifecycleHook(
     router,
@@ -484,7 +527,7 @@ export function onFinish<E, R>(
 
 /**
  * Register a scoped `onSuccess` post-settle hook whose callback returns an
- * Effect.
+ * Effect. Works on both `@uirouter/core` and `ui-router-runtime`.
  *
  * Runs after a matching transition succeeds. Because the transition has
  * already settled, `onSuccess` cannot abort or redirect (`TransitionAbort` and
@@ -498,10 +541,9 @@ export function onFinish<E, R>(
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { onSuccess } from 'ui-router-effect';
+ * import { onSuccess, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  *
  * const hookLayer = Layer.effectDiscard(
  *   onSuccess(router, {}, (transition) =>
@@ -513,36 +555,49 @@ export function onFinish<E, R>(
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function onSuccess<A, E, R>(
-  router: UIRouter,
-  criteria: HookMatchCriteria,
-  callback: SettledEffectHook<A, E, R>,
-  options?: HookRegOptions,
+export function onSuccess<TRouter extends HookRouter, A, E, R>(
+  router: TRouter,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: SettledEffectHook<A, E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
-  return registerSettledHook(router, 'onSuccess', criteria, callback, options);
+  // SAFETY: the router delivers its own concrete transition instances to criteria and callbacks.
+  const structuralCriteria = criteria as RouterHookMatchCriteria;
+
+  // SAFETY: same router-delivered concrete transition guarantee as above.
+  const runCallback = callback as (
+    transition: HookTransition,
+  ) => Effect.Effect<unknown, E, R>;
+
+  return registerSettledHook(
+    router,
+    'onSuccess',
+    structuralCriteria,
+    runCallback,
+    options,
+  );
 }
 
 /**
  * Register a scoped `onError` post-settle hook whose callback returns an
- * Effect.
+ * Effect. Works on both `@uirouter/core` and `ui-router-runtime`.
  *
- * Runs after a matching transition rejects (`transition.error()` holds core's
- * `Rejection`). Because the transition has already settled, `onError` cannot
- * abort or redirect (`TransitionAbort` and `TransitionRedirect` return values
- * are rejected at compile time) and is not interrupted by later transitions.
- * Failures and defects in the callback are logged with `Effect.logError`
- * through the caller's logger rather than throwing into the router; closing
- * the caller's `Scope` or calling `router.dispose()` deregisters the hook and
- * interrupts any still-running fibers. Strips any registration-time parent
- * span.
+ * Runs after a matching transition rejects (`transition.error()` holds the
+ * router's `Rejection`). Because the transition has already settled, `onError`
+ * cannot abort or redirect (`TransitionAbort` and `TransitionRedirect` return
+ * values are rejected at compile time) and is not interrupted by later
+ * transitions. Failures and defects in the callback are logged with
+ * `Effect.logError` through the caller's logger rather than throwing into the
+ * router; closing the caller's `Scope` or calling `router.dispose()`
+ * deregisters the hook and interrupts any still-running fibers. Strips any
+ * registration-time parent span.
  *
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { onError } from 'ui-router-effect';
+ * import { onError, type HookRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: HookRouter;
  *
  * const hookLayer = Layer.effectDiscard(
  *   onError(router, {}, (transition) =>
@@ -554,11 +609,25 @@ export function onSuccess<A, E, R>(
  * void runtime.runPromise(Effect.void);
  * ```
  */
-export function onError<A, E, R>(
-  router: UIRouter,
-  criteria: HookMatchCriteria,
-  callback: SettledEffectHook<A, E, R>,
-  options?: HookRegOptions,
+export function onError<TRouter extends HookRouter, A, E, R>(
+  router: TRouter,
+  criteria: RouterHookMatchCriteria<HookTransitionOf<TRouter>>,
+  callback: SettledEffectHook<A, E, R, HookTransitionOf<TRouter>>,
+  options?: RouterHookRegOptions,
 ): Effect.Effect<void, never, Scope.Scope | R> {
-  return registerSettledHook(router, 'onError', criteria, callback, options);
+  // SAFETY: the router delivers its own concrete transition instances to criteria and callbacks.
+  const structuralCriteria = criteria as RouterHookMatchCriteria;
+
+  // SAFETY: same router-delivered concrete transition guarantee as above.
+  const runCallback = callback as (
+    transition: HookTransition,
+  ) => Effect.Effect<unknown, E, R>;
+
+  return registerSettledHook(
+    router,
+    'onError',
+    structuralCriteria,
+    runCallback,
+    options,
+  );
 }

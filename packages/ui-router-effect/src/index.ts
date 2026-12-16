@@ -17,6 +17,32 @@ export {
   type TransitionRedirect,
 } from './hooks.js';
 
+export type {
+  HookRouter,
+  HookTransition,
+  HookTransitionOf,
+  InjectorOf,
+  ResolveRouter,
+  ResolveTransition,
+  ResolveTransitionOf,
+  RouterCustomAsyncPolicy,
+  RouterHookMatchCriteria,
+  RouterHookMatchCriterion,
+  RouterHookMatchStateFn,
+  RouterHookRegOptions,
+  RouterHookResult,
+  RouterInjector,
+  RouterPathNode,
+  RouterPolicyAsync,
+  RouterPolicyWhen,
+  RouterResolvable,
+  RouterResolvableLiteral,
+  RouterResolveContext,
+  RouterResolvePolicy,
+  RouterTargetState,
+  RouterTransitionOptions,
+} from './hook-types.js';
+
 export {
   type EffectResolveFn,
   resolve,

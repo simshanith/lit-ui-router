@@ -156,10 +156,13 @@ Effect.runFork(
 [`onFinish`](/reference/ui-router-effect/functions/onFinish),
 [`onSuccess`](/reference/ui-router-effect/functions/onSuccess) and
 [`onError`](/reference/ui-router-effect/functions/onError) register transition
-hooks whose callbacks return an Effect. Every registration returns a scoped
-`Effect<void, never, Scope.Scope | R>` that captures the caller's context
-(services, logger, tracer) without any registration-time parent span, and
-deregisters the hook when the caller's `Scope` closes.
+hooks whose callbacks return an Effect. All eight take a structural
+[`HookRouter`](/reference/ui-router-effect/interfaces/HookRouter), so
+`@uirouter/core` and headless `ui-router-runtime` both fit without casts and
+callbacks infer the router's concrete transition type. Every registration
+returns a scoped `Effect<void, never, Scope.Scope | R>` that captures the
+caller's context (services, logger, tracer) without any registration-time
+parent span, and deregisters the hook when the caller's `Scope` closes.
 
 - **Control flow vs failure**: lifecycle hooks (`onBefore` through `onFinish`)
   return [`HookOutcome`](/reference/ui-router-effect/type-aliases/HookOutcome)
@@ -179,15 +182,18 @@ deregisters the hook when the caller's `Scope` closes.
 - **Post-settle hooks**: `onSuccess` and `onError` run after a transition has
   settled, cannot abort or redirect (the type system rejects `TransitionAbort`
   and `TransitionRedirect`), are not interrupted by later transitions, and log
-  failures or defects with `Effect.logError` rather than throwing into core.
+  failures or defects with `Effect.logError` rather than throwing into the
+  router.
 - **Prompt interruption and settlement**: if a transition is superseded by a
   newer transition, aborted via `transition.abort()` (including navigating back
   to the active state), or `router.dispose()` runs while a lifecycle hook is in
-  flight, interruption starts and the transition settles promptly; hook
-  finalizers run in the background and may still be finishing when the next
-  transition proceeds. Closing the caller's `Scope` mid-hook deregisters the
-  hook, aborts affected transitions promptly, and awaits interruption
-  (including finalizers) of its in-flight fibers.
+  flight, interruption starts and the transition settles promptly (cancelling
+  an in-flight `onBefore` hook when a newer transition starts rejects it with
+  `RejectType.ABORTED`, while `RUN`-phase hooks reject with
+  `RejectType.SUPERSEDED`); hook finalizers run in the background and may still
+  be finishing when the next transition proceeds. Closing the caller's `Scope`
+  mid-hook deregisters the hook, aborts affected transitions promptly, and
+  awaits interruption (including finalizers) of its in-flight fibers.
 
 `ManagedRuntime.make` builds its layer lazily on first use, so run once (for
 example `await runtime.runPromise(Effect.void)`) to attach the hooks
@@ -220,22 +226,26 @@ await runtime.runPromise(Effect.void);
 
 [`resolve(router, state, token, resolveFn, options?)`](/reference/ui-router-effect/functions/resolve)
 registers a scoped state resolve whose callback `(transition, injector)` runs as
-an Effect on the caller's runtime. Whenever a transition enters `state` (a
-non-empty exact state name, not a glob or `''`), an `onCreate` hook attaches a
-core `Resolvable` for `token` onto `state`'s path node — before `onBefore`,
-`onStart`, `ui-router-otel`'s resolve span wrapper, and core's resolve hooks
-run.
+an Effect on the caller's runtime. It requires a
+[`ResolveRouter`](/reference/ui-router-effect/interfaces/ResolveRouter) whose
+transitions provide UI-Router's resolve subsystem (`injector` and
+`addResolvable`): `@uirouter/core` satisfies it, while headless
+`ui-router-runtime` requires a resolves plugin. Whenever a transition enters
+`state` (a non-empty exact state name, not a glob or `''`), an `onCreate` hook
+attaches a resolvable for `token` onto `state`'s path node — before `onBefore`,
+`onStart`, `ui-router-otel`'s resolve span wrapper, and the router's resolve
+hooks run.
 
 - **Precedence and timing**: if `state` already declares a resolve for `token`,
   the Effect resolve replaces that declared resolve for matching transitions.
   Because the resolvable attaches in `onCreate`, a registration made while a
   transition is already in flight does not apply to that transition.
-- **Dependencies and interop**: list resolve tokens that core must resolve first
-  in `options.deps`, then read them from `injector.get<T>(token)` (scoped to
-  `state` and its ancestors) or look up resolves dynamically with
-  `injector.getAsync<T>(token)`. Plain core resolves and Effect resolves can
-  depend on each other in either direction.
-- **Policies and retention**: `options.policy` forwards core's `when`
+- **Dependencies and interop**: list resolve tokens that the router must
+  resolve first in `options.deps`, then read them from
+  `injector.get<T>(token)` (scoped to `state` and its ancestors) or look up
+  resolves dynamically with `injector.getAsync<T>(token)`. Plain resolves and
+  Effect resolves can depend on each other in either direction.
+- **Policies and retention**: `options.policy` forwards the router's `when`
   (`'LAZY'` / `'EAGER'`) and `async` (`'WAIT'` / `'NOWAIT'`) policies. Retained
   states keep their resolved value across child transitions; reloads and
   parameter changes that re-enter `state` re-run fresh; redirects reuse resolved

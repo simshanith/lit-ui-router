@@ -1277,4 +1277,211 @@ describe('resolve', () => {
 
     await reg2.close();
   });
+
+  it('rejects NOWAIT resolves on transition.abort(), supersede, self-interrupt, and preflight scope close, and skips superseded WAIT dependents', async () => {
+    // 1. In-flight EAGER NOWAIT cancelled by transition.abort() and supersede.
+    const router1 = createRouter();
+    const abortStarted = makeSignal();
+    const superStarted = makeSignal();
+    let abortTrans: Transition | undefined;
+    let abortViewP: Promise<unknown> | undefined;
+    let superViewP: Promise<unknown> | undefined;
+    const reg1 = openScope();
+
+    await reg1.run(
+      Effect.all([
+        resolve(
+          router1,
+          'a',
+          'bgAbort',
+          (t) =>
+            Effect.gen(function* () {
+              abortTrans = t;
+              yield* abortStarted.trigger;
+              yield* Effect.never;
+            }),
+          { policy: { when: 'EAGER', async: 'NOWAIT' } },
+        ),
+        onEnter(router1, { entering: 'a' }, (t) =>
+          Effect.gen(function* () {
+            yield* Effect.promise(() => abortStarted.wait());
+            abortViewP = t.injector('a').get<Promise<unknown>>('bgAbort');
+            yield* Effect.never;
+          }),
+        ),
+        resolve(
+          router1,
+          'b',
+          'bgSuper',
+          () =>
+            Effect.gen(function* () {
+              yield* superStarted.trigger;
+              yield* Effect.never;
+            }),
+          { policy: { when: 'EAGER', async: 'NOWAIT' } },
+        ),
+        onEnter(router1, { entering: 'b' }, (t) =>
+          Effect.gen(function* () {
+            yield* Effect.promise(() => superStarted.wait());
+            superViewP = t.injector('b').get<Promise<unknown>>('bgSuper');
+            yield* Effect.never;
+          }),
+        ),
+      ]),
+    );
+
+    const catchAny = async (p: Promise<unknown>): Promise<any> => {
+      try {
+        await p;
+      } catch (err) {
+        return err;
+      }
+
+      throw new Error('Expected rejection');
+    };
+
+    const navAbort = router1.stateService.go('a');
+    await abortStarted.wait();
+    await tick();
+    abortTrans!.abort();
+    await expect(navAbort).rejects.toMatchObject({ type: RejectType.ABORTED });
+    const abortErr = await catchAny(abortViewP!);
+    expect(abortErr).toMatchObject({ type: RejectType.ABORTED });
+    expect(String(abortErr)).toContain('Transition Rejection(');
+
+    const navSuper = router1.stateService.go('b', { id: '1' });
+    await superStarted.wait();
+    await tick();
+    await reg1.close();
+    const superErr = await catchAny(superViewP!);
+    expect(superErr).toMatchObject({ type: RejectType.ABORTED });
+    await expect(navSuper).rejects.toMatchObject({ type: RejectType.ABORTED });
+
+    // Separate router for EAGER NOWAIT supersede (reg stays open while superseded).
+    const router2 = createRouter([{ name: 'c', url: '/c' }]);
+    const supStarted = makeSignal();
+    let supViewP: Promise<unknown> | undefined;
+    const reg2 = openScope();
+
+    await reg2.run(
+      Effect.all([
+        resolve(
+          router2,
+          'a',
+          'bgSup',
+          () =>
+            Effect.gen(function* () {
+              yield* supStarted.trigger;
+              yield* Effect.never;
+            }),
+          { policy: { when: 'EAGER', async: 'NOWAIT' } },
+        ),
+        onEnter(router2, { entering: 'a' }, (t) =>
+          Effect.gen(function* () {
+            yield* Effect.promise(() => supStarted.wait());
+            supViewP = t.injector('a').get<Promise<unknown>>('bgSup');
+            yield* Effect.never;
+          }),
+        ),
+      ]),
+    );
+
+    const navSup = router2.stateService.go('a');
+    await supStarted.wait();
+    await tick();
+    await routerGo(router2, 'c');
+    await expect(navSup).rejects.toMatchObject({ type: RejectType.SUPERSEDED });
+    const supErr = await catchAny(supViewP!);
+    expect(supErr).toMatchObject({ type: RejectType.SUPERSEDED });
+    expect(String(supErr)).toContain('Transition#');
+    await reg2.close();
+
+    // 2. NOWAIT self-interrupt and preflight scope close.
+    const router3 = createRouter([{ name: 'c', url: '/c' }]);
+    const reg3 = openScope();
+
+    await reg3.run(
+      Effect.all([
+        resolve(router3, 'a', 'selfInt', () => Effect.interrupt, {
+          policy: { async: 'NOWAIT' },
+        }),
+        resolve(router3, 'c', 'preflightClosed', () => Effect.succeed('nope'), {
+          policy: { async: 'NOWAIT' },
+        }),
+      ]),
+    );
+
+    await routerGo(router3, 'a');
+
+    const selfIntP = router3.globals.successfulTransitions
+      .peekTail()
+      .injector('a')
+      .get<Promise<unknown>>('selfInt');
+
+    await expect(selfIntP).rejects.toMatchObject({ type: RejectType.ABORTED });
+
+    router3.transitionService.onBefore({ to: 'c' }, async () => {
+      await reg3.close();
+    });
+
+    await routerGo(router3, 'c');
+
+    const preflightP = router3.globals.successfulTransitions
+      .peekTail()
+      .injector('c')
+      .get<Promise<unknown>>('preflightClosed');
+
+    await expect(preflightP).rejects.toMatchObject({
+      type: RejectType.ABORTED,
+    });
+
+    // 3. Dependent Effect WAIT resolve skipped in preflight when transition is already superseded.
+    const router4 = createRouter();
+    let dependentRan = false;
+    const depStarted = makeSignal();
+    const depGate = makeSignal();
+    const reg4 = openScope();
+
+    router4.stateRegistry.register({
+      name: 'supDep',
+      url: '/sup-dep',
+      resolve: [
+        {
+          token: 'plainUpstream',
+          resolveFn: async () => {
+            await Effect.runPromise(depStarted.trigger);
+            await depGate.wait();
+
+            return 'ok';
+          },
+        },
+      ],
+    });
+
+    await reg4.run(
+      resolve(
+        router4,
+        'supDep',
+        'effectDownstream',
+        () =>
+          Effect.sync(() => {
+            dependentRan = true;
+
+            return 'never';
+          }),
+        { deps: ['plainUpstream'] },
+      ),
+    );
+
+    const navSupDep = router4.stateService.go('supDep');
+    await depStarted.wait();
+    await routerGo(router4, 'a');
+    await Effect.runPromise(depGate.trigger);
+
+    await expect(navSupDep).rejects.toMatchObject({
+      type: RejectType.SUPERSEDED,
+    });
+    expect(dependentRan).toBe(false);
+    await reg4.close();
+  });
 });
