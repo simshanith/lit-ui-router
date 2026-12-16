@@ -1,11 +1,11 @@
 import { Command, Subscription, UiSchema } from '@effect/ui';
 import { Html } from '@effect/ui/html';
 import { Effect, Schema, Stream, SubscriptionRef } from 'effect';
-import { UIRouterLit } from 'lit-ui-router';
+import { UIRouterLit } from 'lit-ui-router/runtime';
 import { pendingRef, routeRef, snapshotRoute } from 'ui-router-effect';
 
-import { STATIONS } from './data.js';
-import { go, readStationId, RouterService } from './router.js';
+import { readStationId, STATIONS } from './data.js';
+import { asEffectRouter, go, RouterService } from './router.js';
 
 const isRouter = (value: unknown): value is UIRouterLit =>
   value instanceof UIRouterLit;
@@ -84,7 +84,7 @@ const routeSubscription = Subscription.make(
     Effect.gen(function* () {
       const router = yield* RouterService;
 
-      return SubscriptionRef.changes(routeRef(router));
+      return SubscriptionRef.changes(routeRef(asEffectRouter(router)));
     }),
   ).pipe(
     Stream.map((snapshot) =>
@@ -102,7 +102,7 @@ const pendingSubscription = Subscription.make(
     Effect.gen(function* () {
       const router = yield* RouterService;
 
-      return SubscriptionRef.changes(pendingRef(router));
+      return SubscriptionRef.changes(pendingRef(asEffectRouter(router)));
     }),
   ).pipe(
     Stream.map((transition) =>
@@ -160,7 +160,7 @@ export const AppShell = Html.component({
   message: AppShellMessage,
 }).make({
   init: ($) => {
-    const initial = snapshotRoute($.props.router);
+    const initial = snapshotRoute(asEffectRouter($.props.router));
 
     return {
       routeName: initial.current?.name ?? '',
@@ -195,7 +195,7 @@ export const AppShell = Html.component({
       h.p
         .class('subtitle')
         .children(
-          'One @uirouter/core router owns the state tree and hash URL; @effect/ui subscribes via ui-router-effect and drives navigation with a Command.',
+          'One ui-router-runtime router owns the state tree and browser URL; @effect/ui subscribes via ui-router-effect and drives navigation with a Command.',
         ),
       h.section.class('shell-card').children(
         h.p
@@ -248,7 +248,7 @@ export const AppShell = Html.component({
       h.p
         .class('footnote')
         .children(
-          'Station routes simulate a 240 ms async resolve so pendingRef lights up in the @effect/ui shell while the transition is in flight.',
+          'Station routes simulate a 240 ms async onEnter hook so pendingRef lights up in the @effect/ui shell while the transition is in flight.',
         ),
     ),
 });

@@ -10,15 +10,15 @@
   },
   "dependencies": {
     "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@6679263b0b1ee6560c71656d39a2ae559b06a27c",
-    "@uirouter/core": "^6.1.2",
     "effect": "^4.1.4",
     "lit": "^3.3.3",
-    "lit-ui-router": "^1.20.1",
-    "ui-router-effect": "^0.3.0"
+    "lit-ui-router": "^1.21.1",
+    "ui-router-effect": "^0.4.0",
+    "ui-router-runtime": "^0.4.0"
   },
   "devDependencies": {
     "typescript": "^7.0.2",
-    "vite": "^8.3.5"
+    "vite": "^8.4.1"
   },
   "devEngines": {
     "packageManager": {

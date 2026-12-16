@@ -2,12 +2,14 @@ import { css, html, LitElement, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import {
   type UIRouterLit,
+  type UIRouterLitElement,
   uiSref,
   uiSrefActive,
+  type UiView,
   type UIViewInjectedProps,
-} from 'lit-ui-router';
+} from 'lit-ui-router/runtime';
 
-import { ALERTS, STATIONS, type Station } from './data.js';
+import { ALERTS, readLoadedStation, STATIONS } from './data.js';
 
 const islandStyles = css`
   :host {
@@ -139,10 +141,10 @@ export class StationViewElement extends LitElement {
   static styles = viewLinkStyles;
 
   @property({ attribute: false })
-  uiViewProps?: UIViewInjectedProps<{ station: Station }>;
+  uiViewProps?: UIViewInjectedProps;
 
   render() {
-    const station = this.uiViewProps?.resolves.station;
+    const station = readLoadedStation(this.uiViewProps?.transition);
 
     if (!station) return nothing;
 
@@ -236,5 +238,16 @@ export class LitRouterIslandElement extends LitElement {
         </ui-router>
       </section>
     `;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'alerts-view': AlertsViewElement;
+    'lit-router-island': LitRouterIslandElement;
+    'overview-view': OverviewViewElement;
+    'station-view': StationViewElement;
+    'ui-router': UIRouterLitElement;
+    'ui-view': UiView;
   }
 }

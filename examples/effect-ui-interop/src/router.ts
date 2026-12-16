@@ -1,53 +1,44 @@
+import { Context, Data, Effect } from 'effect';
 import {
-  hashLocationPlugin,
+  type LitStateDeclaration,
+  type StateOrName,
+  UIRouterLit,
+} from 'lit-ui-router/runtime';
+import {
+  type RouteRefRouter,
+  type RouteSnapshot,
+  snapshotRoute,
+  type TransitionStatusRouter,
+} from 'ui-router-effect';
+import {
   type RawParams,
   Rejection,
   RejectType,
-  type StateOrName,
-  type Transition,
   type TransitionOptions,
   type UIRouter,
-} from '@uirouter/core';
-import { Context, Data, Effect, Exit, Schema } from 'effect';
-import { type LitStateDeclaration, UIRouterLit } from 'lit-ui-router';
-import { type RouteSnapshot, snapshotRoute } from 'ui-router-effect';
+} from 'ui-router-runtime';
+import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
-import { findStation, type Station } from './data.js';
+import { loadStationForTransition } from './data.js';
 import {
   AlertsViewElement,
   OverviewViewElement,
   StationViewElement,
 } from './lit-island.js';
 
-const resolveStation = (id: string): Promise<Station> =>
-  new Promise((resolve, reject) => {
-    setTimeout(() => {
-      const station = findStation(id);
-
-      if (station) {
-        resolve(station);
-      } else {
-        reject(new Error(`Unknown station: ${id}`));
-      }
-    }, 240);
-  });
-
-const StationParamsSchema = Schema.Struct({
-  stationId: Schema.String,
-});
-
-const decodeStationParams = Schema.decodeUnknownExit(StationParamsSchema);
-
-export const readStationId = (params: RawParams): string | null =>
-  Exit.match(decodeStationParams(params), {
-    onFailure: () => null,
-    onSuccess: ({ stationId }) => stationId,
-  });
-
 export class RouterService extends Context.Service<
   RouterService,
   UIRouterLit
 >()('RouterService') {}
+
+type EffectRouter = RouteRefRouter & TransitionStatusRouter;
+
+// ui-router-effect 0.4 omits `| undefined` on `RouterTransition.success` and `globals.transition`,
+// which trips `exactOptionalPropertyTypes: true` (required by `@effect/ui`) against `ui-router-runtime` 0.4.
+export const asEffectRouter = (router: UIRouter): EffectRouter =>
+  // SAFETY: `ui-router-runtime`'s `UIRouter` satisfies `RouteRefRouter` and `TransitionStatusRouter` at runtime.
+  router as EffectRouter;
 
 class TransitionSuperseded extends Data.TaggedError('TransitionSuperseded')<{
   readonly rejection: Rejection;
@@ -71,7 +62,11 @@ type LocalNavigationError =
 
 const toLocalNavigationError = (cause: unknown): LocalNavigationError => {
   const rejection = Rejection.normalize(cause);
-  const fields = { rejection, message: rejection.message };
+
+  const fields = {
+    rejection,
+    message: rejection.message ?? RejectType[rejection.type],
+  };
 
   switch (rejection.type) {
     case RejectType.SUPERSEDED:
@@ -83,7 +78,7 @@ const toLocalNavigationError = (cause: unknown): LocalNavigationError => {
   }
 };
 
-// Local stand-in for `go` until `ui-router-effect` exports it (PR #2503).
+// Local stand-in for `go` until `ui-router-effect` exports it (PR #2503); swapping later is an import change.
 export function go(
   router: UIRouter,
   to: StateOrName,
@@ -93,11 +88,10 @@ export function go(
   return Effect.tryPromise({
     try: (signal) => {
       const promise = router.stateService.go(to, params, options);
-      // SAFETY: core omits `transition` on early rejections (invalid target, `supercede: false`).
-      const transition = promise.transition as Transition | undefined;
+      const { transition } = promise;
 
       if (!transition) {
-        return promise.then(() => snapshotRoute(router));
+        return promise.then(() => snapshotRoute(asEffectRouter(router)));
       }
 
       const onAbort = (): void => {
@@ -107,7 +101,7 @@ export function go(
       signal.addEventListener('abort', onAbort, { once: true });
 
       return promise
-        .then(() => snapshotRoute(router))
+        .then(() => snapshotRoute(asEffectRouter(router)))
         .finally(() => {
           signal.removeEventListener('abort', onAbort);
         });
@@ -119,28 +113,14 @@ export function go(
 const states: readonly LitStateDeclaration[] = [
   {
     name: 'overview',
-    url: '/overview',
+    url: '/',
     component: OverviewViewElement,
   },
   {
     name: 'station',
     url: '/stations/:stationId',
     component: StationViewElement,
-    resolve: [
-      {
-        token: 'station',
-        deps: ['$transition$'],
-        resolveFn: (trans: Transition) => {
-          const stationId = readStationId(trans.params());
-
-          if (!stationId) {
-            return Promise.reject(new Error('Missing stationId parameter'));
-          }
-
-          return resolveStation(stationId);
-        },
-      },
-    ],
+    onEnter: (trans) => loadStationForTransition(trans),
   },
   {
     name: 'alerts',
@@ -152,15 +132,32 @@ const states: readonly LitStateDeclaration[] = [
 export function createAppRouter(): UIRouterLit {
   const router = new UIRouterLit();
 
-  router.plugin(hashLocationPlugin);
-  router.trace.enable('TRANSITION');
+  router.plugin(pushStateLocationPlugin);
+  router.plugin(urlRulesPlugin);
+
+  // Superseded and aborted navigations are expected under switch-mode Commands and rapid cross-framework clicks.
+  router.stateService.defaultErrorHandler((error) => {
+    if (
+      error instanceof Rejection &&
+      (error.type === RejectType.SUPERSEDED ||
+        error.type === RejectType.ABORTED)
+    ) {
+      return;
+    }
+
+    console.error(error);
+  });
 
   for (const state of states) {
     router.stateRegistry.register(state);
   }
 
-  router.urlService.rules.initial({ state: 'overview' });
-  router.urlService.rules.otherwise({ state: 'overview' });
+  router.urlService?.rules?.initial({ state: 'overview' });
+  router.urlService?.rules?.otherwise({ state: 'overview' });
+  // ui-router-runtime 0.4 has no urlService.listen() yet; sync on popstate so Back/Forward stays wired.
+  router.urlService?.onChange((event) => {
+    router.urlService?.sync(event);
+  });
 
   router.start();
 
