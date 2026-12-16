@@ -418,6 +418,13 @@ pushes to `main` run the full TypeScript version matrix down to 5.0.4
 of the public surface — or raise the floor, which is a semver-major
 discussion (see the tool README).
 
+Type-only imports follow `typescript/consistent-type-imports` in
+[`.oxlintrc.json`](../.oxlintrc.json): a mixed import marks its types inline
+(`import { html, type TemplateResult }`), and an import of types alone is
+`import type { … }`. `oxlint --fix` writes the inline form in both cases, which
+then fails `typescript/no-import-type-side-effects`, and that rule has no
+fixer, so hoist an all-type import to `import type` by hand.
+
 ## Pull Requests
 
 - Fork PRs won't run CI automatically (secrets aren't available to forks)
