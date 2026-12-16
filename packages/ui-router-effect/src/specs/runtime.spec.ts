@@ -1,10 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Effect, SubscriptionRef } from 'effect';
+import { Effect, Exit, Scope, SubscriptionRef } from 'effect';
 import { RejectType, UIRouter } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
-import { errorRef, pendingRef, routeRef, snapshotRoute } from '../index.js';
+import {
+  errorRef,
+  pendingRef,
+  routeRef,
+  snapshotRoute,
+  stateScope,
+} from '../index.js';
 import { testStates, tick } from './test-utils.js';
 
 const routers: UIRouter[] = [];
@@ -63,5 +69,50 @@ describe('ui-router-effect on ui-router-runtime', () => {
     await tick();
     expect(get(error)?.type).toBe(RejectType.ERROR);
     expect(get(error)?.detail).toEqual(new Error('effect boom'));
+  });
+
+  it('runs stateScope on a bare headless ui-router-runtime router without type casts', async () => {
+    const router = new UIRouter();
+    routers.push(router);
+    router.stateRegistry.register({ name: 'a' });
+    router.stateRegistry.register({ name: 'b', params: { id: '' } });
+    router.stateRegistry.register({ name: 'b.child' });
+
+    const events: string[] = [];
+    const callerScope = Effect.runSync(Scope.make());
+
+    await Effect.runPromise(
+      Effect.provideService(
+        stateScope(
+          router,
+          'b',
+          Effect.gen(function* () {
+            const id = String(router.globals.params.id);
+            events.push(`open:${id}`);
+            yield* Effect.addFinalizer(() =>
+              Effect.sync(() => {
+                events.push(`close:${id}`);
+              }),
+            );
+          }),
+        ),
+        Scope.Scope,
+        callerScope,
+      ),
+    );
+
+    await router.stateService.go('b.child', { id: '1' });
+    await tick();
+    expect(events).toEqual(['open:1']);
+
+    await router.stateService.go('b', { id: '2' });
+    await tick();
+    expect(events).toEqual(['open:1', 'close:1', 'open:2']);
+
+    router.dispose();
+    await tick();
+    expect(events).toEqual(['open:1', 'close:1', 'open:2', 'close:2']);
+
+    await Effect.runPromise(Scope.close(callerScope, Exit.void));
   });
 });

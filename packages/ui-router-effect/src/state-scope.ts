@@ -1,5 +1,43 @@
 import { Deferred, Effect, Exit, FiberSet, Scope } from 'effect';
-import { UIRouter } from '@uirouter/core';
+
+import type {
+  RouterDeregisterFn,
+  RouterStateDeclaration,
+  RouterStateOrName,
+} from '@repo/router-types';
+
+/** The router surface {@link stateScope} reads; both cores' `UIRouter` satisfies it. */
+export interface StateScopeRouter {
+  /** Registers an object whose `dispose` runs when the router is disposed. */
+  disposable(disposable: { dispose(): void }): void;
+  /** The router's state registry, to look up an exact state declaration by name. */
+  readonly stateRegistry: {
+    /** Returns the registered state declaration for an exact state name, or `null` if unregistered. */
+    get(stateOrName: string): RouterStateDeclaration | null | undefined;
+  };
+  /** The router's state service, to check whether a state is active. */
+  readonly stateService: {
+    /** Returns whether `stateOrName` is the current state or an ancestor of it. */
+    includes(stateOrName: RouterStateOrName): boolean | undefined;
+  };
+  /** The router's transition service, to hook each successful transition. */
+  readonly transitionService: {
+    /** Registers a hook that runs after each transition succeeds. */
+    onSuccess(
+      criteria: Record<string, never>,
+      callback: (transition: {
+        treeChanges(): {
+          readonly exiting: readonly {
+            readonly state: { readonly name: string };
+          }[];
+          readonly entering: readonly {
+            readonly state: { readonly name: string };
+          }[];
+        };
+      }) => void,
+    ): RouterDeregisterFn;
+  };
+}
 
 const makeScope = () => Effect.runSync(Scope.make());
 
@@ -15,9 +53,12 @@ interface Activation {
 
 const deferTurn: Effect.Effect<void> = Effect.promise(() => Promise.resolve());
 
-const routerDisposers = new WeakMap<UIRouter, Set<() => void>>();
+const routerDisposers = new WeakMap<StateScopeRouter, Set<() => void>>();
 
-function onRouterDispose(router: UIRouter, cleanup: () => void): () => void {
+function onRouterDispose(
+  router: StateScopeRouter,
+  cleanup: () => void,
+): () => void {
   let set = routerDisposers.get(router);
 
   if (!set) {
@@ -44,10 +85,10 @@ function onRouterDispose(router: UIRouter, cleanup: () => void): () => void {
   };
 }
 
-function isActive(router: UIRouter, state: string): boolean {
+function isActive(router: StateScopeRouter, state: string): boolean {
   const decl = router.stateRegistry.get(state);
 
-  return !!decl && router.stateService.includes(decl);
+  return !!decl && Boolean(router.stateService.includes(decl));
 }
 
 function logIfFailure<A, E, R>(
@@ -123,10 +164,9 @@ function closeActivation(
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import type { UIRouter } from '@uirouter/core';
- * import { stateScope } from 'ui-router-effect';
+ * import { stateScope, type StateScopeRouter } from 'ui-router-effect';
  *
- * declare const router: UIRouter;
+ * declare const router: StateScopeRouter;
  *
  * const inboxScope = Layer.effectDiscard(
  *   stateScope(
@@ -144,7 +184,7 @@ function closeActivation(
  * ```
  */
 export function stateScope<A, E, R>(
-  router: UIRouter,
+  router: StateScopeRouter,
   state: string,
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<void, never, Scope.Scope | Exclude<R, Scope.Scope>> {
@@ -203,13 +243,16 @@ export function stateScope<A, E, R>(
       runFork(closeActivation(state, entry));
     };
 
-    // SAFETY: `onSuccess` returns its deregistration function, typed only as `Function`.
+    // SAFETY: `onSuccess` returns its deregistration function, typed only as `Function` in core.
     const deregisterHook = router.transitionService.onSuccess(
       {},
       (transition) => {
-        if (transition.exiting().some((node) => node.name === state)) close();
+        // Headless `ui-router-runtime` omits `entering()`/`exiting()` (they live in `./compat`); both cores expose `treeChanges()`.
+        const changes = transition.treeChanges();
 
-        if (transition.entering().some((node) => node.name === state)) open();
+        if (changes.exiting.some((node) => node.state.name === state)) close();
+
+        if (changes.entering.some((node) => node.state.name === state)) open();
       },
     ) as () => void;
 
