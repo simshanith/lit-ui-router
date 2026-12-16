@@ -1,4 +1,4 @@
-import type { SubscriptionRef } from 'effect';
+import type { Effect, Scope, SubscriptionRef } from 'effect';
 import type {
   Rejection as CoreRejection,
   Transition as CoreTransition,
@@ -16,8 +16,10 @@ import {
   pendingRef,
   routeRef,
   snapshotRoute,
+  stateScope,
   type RouteRefRouter,
   type RouteSnapshot,
+  type StateScopeRouter,
   type TransitionStatusRouter,
 } from '../index.js';
 
@@ -46,9 +48,32 @@ export const runtimeStatusAssignable: Assignable<
   TransitionStatusRouter
 > = true;
 
+export const coreStateScopeAssignable: Assignable<
+  CoreRouter,
+  StateScopeRouter
+> = true;
+
+export const floorStateScopeAssignable: Assignable<
+  FloorRouter,
+  StateScopeRouter
+> = true;
+
+export const runtimeStateScopeAssignable: Assignable<
+  RuntimeRouter,
+  StateScopeRouter
+> = true;
+
 declare const coreRouter: CoreRouter;
 
+declare const floorRouter: FloorRouter;
+
 declare const runtimeRouter: RuntimeRouter;
+
+declare const scopedEffect: Effect.Effect<
+  void,
+  never,
+  Scope.Scope | { readonly service: string }
+>;
 
 export const coreRoute: SubscriptionRef.SubscriptionRef<RouteSnapshot> =
   routeRef(coreRouter);
@@ -75,3 +100,21 @@ export const runtimeError: SubscriptionRef.SubscriptionRef<
 > = errorRef(runtimeRouter);
 
 export const runtimeSnapshot: RouteSnapshot = snapshotRoute(runtimeRouter);
+
+export const coreStateScope: Effect.Effect<
+  void,
+  never,
+  Scope.Scope | { readonly service: string }
+> = stateScope(coreRouter, 'a', scopedEffect);
+
+export const floorStateScope: Effect.Effect<
+  void,
+  never,
+  Scope.Scope | { readonly service: string }
+> = stateScope(floorRouter, 'a', scopedEffect);
+
+export const runtimeStateScope: Effect.Effect<
+  void,
+  never,
+  Scope.Scope | { readonly service: string }
+> = stateScope(runtimeRouter, 'a', scopedEffect);

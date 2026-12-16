@@ -26,4 +26,4 @@ export {
 
 export { type RouteTypes, type TypedRouteSnapshot } from './route-types.js';
 
-export { stateScope } from './state-scope.js';
+export { stateScope, type StateScopeRouter } from './state-scope.js';
