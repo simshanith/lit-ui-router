@@ -156,6 +156,15 @@ const REGISTERED_DIRS = [
 // the root fixture checks the root surface alone and compat gets its own program.
 const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
 
+// lit-ui-router/runtime/tag-map fills the program-wide tag map, so it gets its own
+// program, and so does the consumer that also loads the root entry's tag map.
+const TAG_MAP_DIRS = ['lit-ui-router', 'ui-router-runtime'].map(distDir);
+
+const TAG_MAP_PROGRAMS = ['runtime', 'conflict'].flatMap((dir) => [
+  `tag-map/${dir}/tsconfig.fixture.json`,
+  `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+]);
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -180,13 +189,20 @@ const CONFIGS = new Map([
   ['compat/tsconfig.fixture.json', COMPAT_DIRS],
   ['compat/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
+  ...TAG_MAP_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    TAG_MAP_DIRS,
+  ]),
 ]);
 
 // Programs that must fail, by the codes their own fixture must report: the
-// legacy routed consumer proves LitStateDeclaration still infers render().
+// legacy routed consumer proves LitStateDeclaration still infers render(), and the
+// tag-map conflict consumer that two tag maps type <ui-view> as the conflict.
 const EXPECTED_CODES = new Map([
   ['routed/legacy/tsconfig.fixture.json', [2502, 7022, 7023]],
   ['routed/legacy/tsconfig.fixture.nodenext.json', [2502, 7022, 7023]],
+  ['tag-map/conflict/tsconfig.fixture.json', [2339]],
+  ['tag-map/conflict/tsconfig.fixture.nodenext.json', [2339]],
 ]);
 
 // undefined for a program that must check clean

@@ -24,7 +24,10 @@ consumer](./registered), which registers states and loads the
 `ui-router-registry` adapter entry points, is a second program with its own
 `tsconfig.fixture*.json` pair. So is the [compat consumer](./compat): importing
 `ui-router-runtime/compat` types its members on the root entry's classes, so
-the base program checks the root surface alone. The [routed consumers](./routed), whose
+the base program checks the root surface alone. So are the [tag-map
+consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
+`conflict`, which also loads the root entry's tag map, must fail with the
+codes `EXPECTED_CODES` in `run.ts` names. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 

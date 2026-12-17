@@ -74,6 +74,11 @@
       "development": "./dist/development/runtime-pure.js",
       "default": "./dist/runtime-pure.js"
     },
+    "./runtime/tag-map": {
+      "types": "./dist/runtime-tag-map.d.ts",
+      "development": "./dist/development/runtime-tag-map.js",
+      "default": "./dist/runtime-tag-map.js"
+    },
     "./ui-router.register": {
       "types": "./dist/ui-router.register.d.ts",
       "development": "./dist/development/ui-router.register.js",
@@ -104,7 +109,7 @@
     "test:lit2-compat": "lit2-compat-guard && VITE_EXPECT_LIT_MAJOR=2 VITEST_BROWSER_API_PORT=63322 vitest run --project=happy-dom --project=chrome",
     "typecheck:lit2": "lit2-compat-guard && tsc -p tsconfig.lit2-compat.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-conflict/tsconfig.json --noEmit"
   },
   "dependencies": {
     "@oxc-project/runtime": "catalog:publishedDependencies"
@@ -199,6 +204,15 @@
     "./runtime/pure": {
       "free": [
         "@uirouter/core",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./runtime/tag-map": {
+      "free": [
+        "lit",
+        "@uirouter/core",
+        "ui-router-runtime",
         "ui-router-server",
         "@lit-labs/ssr"
       ]
