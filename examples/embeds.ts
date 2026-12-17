@@ -235,6 +235,26 @@ export const EXAMPLES = {
     height: '410px',
     file: 'src/main.ts',
   },
+  'uirouter-react': {
+    title: 'UI-Router for React',
+    summary:
+      '[`@uirouter/react`] with no Lit: [`ui-router-navigation-location-plugin`], [`ui-router-signals`], and [`ui-router-registry`] on a React router',
+    links: [
+      {
+        label: '`@uirouter/react`',
+        href: 'https://ui-router.github.io/react/',
+      },
+      {
+        label: '`ui-router-navigation-location-plugin`',
+        package: 'ui-router-navigation-location-plugin',
+      },
+      { label: '`ui-router-signals`', package: 'ui-router-signals' },
+      { label: '`ui-router-registry`', package: 'ui-router-registry' },
+    ],
+    // check:embeds walks hash links only, so it measures the list; a planet view is no taller.
+    height: '300px',
+    file: 'src/main.tsx',
+  },
 } as const satisfies Record<string, ExampleEntry>;
 
 export type ExampleName = keyof typeof EXAMPLES;

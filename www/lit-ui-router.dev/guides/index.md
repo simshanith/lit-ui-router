@@ -105,6 +105,10 @@ choices to the pages below.
 - [Coming from UI-Router](./coming-from-ui-router) — side-by-side mapping from
   `@uirouter/angular` and `@uirouter/react` to `lit-ui-router`, what stays
   identical in `@uirouter/core`, and what changes in Lit
+- [Staying on UI-Router](./staying-on-ui-router) — the framework-agnostic
+  companion packages in an app that keeps `@uirouter/react`: typed state names,
+  Signals, and the Navigation API location plugin without Lit, then server-side
+  routing, devtools, OpenTelemetry spans, MobX, Effect, and Angular
 
 ## Companion Packages
 
