@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { Deferred, Effect, Exit, Scope, SubscriptionRef } from 'effect';
+import { Cause, Deferred, Effect, Exit, Scope, SubscriptionRef } from 'effect';
 import { RejectType, UIRouter } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
@@ -234,5 +234,57 @@ describe('ui-router-effect on ui-router-runtime', () => {
     expect(router.transitionService.getHooks('onStart')).toHaveLength(
       onStartBefore,
     );
+  });
+
+  it('fails with a defect when resolve() is registered before resolvesPlugin is installed', async () => {
+    const router = new UIRouter();
+    routers.push(router);
+    router.stateService.defaultErrorHandler(() => {});
+    router.stateRegistry.register({ name: 'item' });
+
+    let sawTypedError = false;
+    let sawDefect = false;
+    let installedAfter = false;
+
+    const exit = await Effect.runPromise(
+      Effect.exit(
+        Effect.scoped(
+          Effect.gen(function* () {
+            yield* resolve(router, 'item', 'loaded', () =>
+              Effect.succeed('ok'),
+            ).pipe(
+              Effect.tapError(() =>
+                Effect.sync(() => {
+                  sawTypedError = true;
+                }),
+              ),
+              Effect.tapDefect(() =>
+                Effect.sync(() => {
+                  sawDefect = true;
+                }),
+              ),
+            );
+            router.plugin(resolvesPlugin);
+            installedAfter = true;
+          }),
+        ),
+      ),
+    );
+
+    expect(Exit.isFailure(exit)).toBe(true);
+    expect(sawTypedError).toBe(false);
+    expect(sawDefect).toBe(true);
+    expect(installedAfter).toBe(false);
+
+    if (Exit.isFailure(exit)) {
+      const defect = Cause.squash(exit.cause);
+      expect(defect).toBeInstanceOf(Error);
+
+      if (defect instanceof Error) {
+        expect(defect.message).toMatch(
+          /resolvesPlugin[\s\S]*ui-router-runtime\/resolves/,
+        );
+      }
+    }
   });
 });

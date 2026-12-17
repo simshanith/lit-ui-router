@@ -46,6 +46,7 @@ import {
   type TransitionRedirect,
 } from '../hooks.js';
 import type {
+  HookRegistrationOptions,
   HookRouter,
   HookTransition,
   HookTransitionOptions,
@@ -86,6 +87,7 @@ interface CoreAdapter<
     router: TRouter,
     criteria: { to?: string },
     fn: () => Promise<void>,
+    options?: HookRegistrationOptions,
   ) => void;
 }
 
@@ -108,8 +110,8 @@ const coreAdapter: CoreAdapter<CoreRouter> = {
   onCreateRaw: (router, fn) => {
     router.transitionService.onCreate({}, fn);
   },
-  onBeforeRaw: (router, criteria, fn) => {
-    router.transitionService.onBefore(criteria, fn);
+  onBeforeRaw: (router, criteria, fn, options) => {
+    router.transitionService.onBefore(criteria, fn, options);
   },
 };
 
@@ -138,8 +140,8 @@ const runtimeAdapter: CoreAdapter<RuntimeRouter> = {
   onCreateRaw: (router, fn) => {
     router.transitionService.onCreate({}, fn);
   },
-  onBeforeRaw: (router, criteria, fn) => {
-    router.transitionService.onBefore(criteria, fn);
+  onBeforeRaw: (router, criteria, fn, options) => {
+    router.transitionService.onBefore(criteria, fn, options);
   },
 };
 
@@ -1312,6 +1314,46 @@ function defineHookSuite<
       });
       await older;
       expect(adapter.currentName(router)).toBe('a');
+
+      await reg.close();
+    });
+
+    it('pins that an older navigation paused in an earlier plain onBefore before its Effect onBefore starts still wins', async () => {
+      const router = adapter.createRouter([{ name: 'd', url: '/d' }]);
+      const plainBeforeStarted = makeSignal();
+      const plainBeforeGate = makeSignal();
+      let effectBeforeRan = false;
+      const reg = openScope();
+
+      adapter.onBeforeRaw(
+        router,
+        { to: 'd' },
+        async () => {
+          await Effect.runPromise(plainBeforeStarted.trigger);
+          await plainBeforeGate.wait();
+        },
+        { priority: 10 },
+      );
+
+      await reg.run(
+        onBefore(router, { to: 'd' }, () =>
+          Effect.sync(() => {
+            effectBeforeRan = true;
+          }),
+        ),
+      );
+
+      const navD = adapter.go(router, 'd');
+      await plainBeforeStarted.wait();
+
+      const navB = adapter.go(router, 'b', { id: '1' });
+      await expect(navB).resolves.toMatchObject({ name: 'b' });
+      expect(adapter.currentName(router)).toBe('b');
+
+      await Effect.runPromise(plainBeforeGate.trigger);
+      await expect(navD).resolves.toMatchObject({ name: 'd' });
+      expect(effectBeforeRan).toBe(true);
+      expect(adapter.currentName(router)).toBe('d');
 
       await reg.close();
     });

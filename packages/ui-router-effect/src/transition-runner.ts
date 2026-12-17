@@ -114,6 +114,11 @@ function makeDetachedRuntime<R>(): Effect.Effect<
 const REJECTION_BRAND = Symbol.for('@uirouter/rejection');
 
 class CancellationRejection implements RouterRejection {
+  static {
+    // @repo/router-events' brand (#2667), set once on the prototype like ui-router-runtime's Rejection.
+    Reflect.set(CancellationRejection.prototype, REJECTION_BRAND, true);
+  }
+
   readonly $id: number;
   readonly type: typeof RejectType.SUPERSEDED | typeof RejectType.ABORTED;
   readonly message: string;
@@ -126,8 +131,6 @@ class CancellationRejection implements RouterRejection {
     detail?: string | HookTransition,
     detailText = 'undefined',
   ) {
-    // @repo/router-events' brand (#2667), set on the prototype like ui-router-runtime's Rejection.
-    Reflect.set(CancellationRejection.prototype, REJECTION_BRAND, true);
     this.$id = nextRejectionId++;
     this.type = type;
     this.message = message;

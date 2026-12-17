@@ -51,7 +51,6 @@
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
     "@repo/route-snapshot": "catalog:workspace",
-    "@repo/router-events": "catalog:workspace",
     "@repo/router-types": "catalog:workspace",
     "@repo/transition-status": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",

@@ -9,7 +9,7 @@ import { Rejection as FloorRejection } from '@uirouter/core-floor';
 
 import type { ResolveEvent, ResultEvent } from '../event-schema.ts';
 import { observe } from '../router-events.ts';
-import { errorNameOf, messageOf } from '../thrown.ts';
+import { errorNameOf, messageOf, rejectionOf } from '../thrown.ts';
 
 // How each origin of a rejection is recognised without instanceof (#2667).
 
@@ -178,6 +178,36 @@ describe('a thrown value', () => {
 
     expect(messageOf(branded)).toBe('branded');
     expect(errorNameOf(branded)).toBe('SyntaxError');
+  });
+
+  // Mirrors ui-router-effect's CancellationRejection shape without adding a workspace dependency.
+  it('recognises a CancellationRejection-shaped rejection with brand and toString on the prototype', () => {
+    const brand = Symbol.for('@uirouter/rejection');
+
+    class CancellationRejectionFixture {
+      static {
+        Reflect.set(CancellationRejectionFixture.prototype, brand, true);
+      }
+
+      readonly $id = 0;
+      readonly type = 3;
+      readonly message = 'The transition has been aborted';
+      readonly detail = "State 'a' exited";
+      readonly redirected: boolean | undefined = undefined;
+
+      toString(): string {
+        return `Transition Rejection($id: ${this.$id} type: ${this.type}, message: ${this.message}, detail: ${this.detail})`;
+      }
+    }
+
+    const fixture = new CancellationRejectionFixture();
+
+    expect(Object.hasOwn(fixture, brand)).toBe(false);
+    expect(Object.hasOwn(fixture, 'toString')).toBe(false);
+    expect(brand in fixture).toBe(true);
+    expect(rejectionOf(fixture)).toBe(fixture);
+    expect(messageOf(fixture)).toBe("State 'a' exited");
+    expect(errorNameOf(fixture)).toBeUndefined();
   });
 
   it("leaves an object without exactly a core Rejection's fields alone", () => {

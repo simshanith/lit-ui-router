@@ -194,7 +194,11 @@ parent span, and deregisters the hook when the caller's `Scope` closes.
   `defaultErrorHandler` and is logged while `ABORTED` is not, so the older
   navigation fails silently, and callers mapping rejection types see an
   aborted error rather than superseded — while `RUN`-phase hooks reject with
-  `RejectType.SUPERSEDED`); hook finalizers run in the background and may still
+  `RejectType.SUPERSEDED`). The newer navigation wins over an unstarted older
+  transition only once that older transition's Effect hook or resolve is already
+  in flight; if the older transition is still paused in an earlier non-Effect
+  `onBefore` hook when the newer transition starts, it is not yet tracked and
+  can still finish and win. Hook finalizers run in the background and may still
   be finishing when the next transition proceeds. Closing the caller's `Scope`
   mid-hook deregisters the hook, aborts affected transitions promptly, and
   awaits interruption (including finalizers) of its in-flight fibers.
@@ -235,8 +239,10 @@ an Effect on the caller's runtime. It requires a
 transitions provide UI-Router's resolve subsystem (`injector` and
 `addResolvable`): `@uirouter/core` satisfies it, and `ui-router-runtime`
 satisfies it once `resolvesPlugin` from `ui-router-runtime/resolves` is
-installed (registering `resolve(...)` on a `ui-router-runtime` router without
-`resolvesPlugin` fails at registration with an error naming it). Whenever a
+installed. On `ui-router-runtime`, `resolvesPlugin` must be installed before
+`resolve(...)` is registered: registering first fails at registration time with
+a defect (an `Error` naming `resolvesPlugin`, not a typed error in `E`), even if
+the plugin is installed before the first navigation. Whenever a
 transition enters
 `state` (a non-empty exact state name, not a glob or `''`), an `onCreate` hook
 attaches a resolvable for `token` onto `state`'s path node — before `onBefore`,

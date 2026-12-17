@@ -23,7 +23,6 @@ import { memoryLocationPlugin as runtimeMemoryLocationPlugin } from 'ui-router-r
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin as runtimeUrlRulesPlugin } from 'ui-router-runtime/url-rules';
 
-import { rejectionOf } from '@repo/router-events/thrown';
 import type {
   RouterRejection,
   RouterStateDeclaration,
@@ -1708,7 +1707,7 @@ function defineResolveSuite<TRouter extends ResolveRouter & GoRouter>(
       await reg.close();
     });
 
-    it('brands cancelled NOWAIT rejections with toString on the prototype so shared rejectionOf recognises them', async () => {
+    it('brands cancelled NOWAIT rejections on the prototype with toString not an own key', async () => {
       const router = adapter.createRouter([{ name: 'c', url: '/c' }]);
       const started = makeSignal();
       const reg = openScope();
@@ -1737,14 +1736,29 @@ function defineResolveSuite<TRouter extends ResolveRouter & GoRouter>(
 
       await routerGo(router, 'c');
 
+      const brand = Symbol.for('@uirouter/rejection');
+
       const rejection = await catchRejection(
         viewP,
-        (err): err is RouterRejection => rejectionOf(err) !== undefined,
+        (err): err is RouterRejection =>
+          err !== null && typeof err === 'object' && brand in err,
       );
 
-      expect(rejectionOf(rejection)).toBe(rejection);
-      expect(Symbol.for('@uirouter/rejection') in rejection).toBe(true);
+      const proto = Reflect.getPrototypeOf(rejection);
+      expect(proto).not.toBeNull();
+
+      if (proto !== null) {
+        expect(Object.hasOwn(proto, brand)).toBe(true);
+      }
+
+      expect(Object.hasOwn(rejection, brand)).toBe(false);
+      expect(brand in rejection).toBe(true);
       expect(Object.hasOwn(rejection, 'toString')).toBe(false);
+      expect(rejection).toMatchObject({
+        type: RejectType.ABORTED,
+        message: 'The transition has been aborted',
+        detail: "State 'a' exited",
+      });
       expect(String(rejection)).toContain("State 'a' exited");
       await reg.close();
     });

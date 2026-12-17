@@ -51,7 +51,7 @@ interface RuntimeResolveCapability {
   readonly _resolveContext?: unknown;
 }
 
-// `ui-router-runtime` defines `_buildResolvables` on every router and sets `_resolveContext` only while `resolvesPlugin` is installed.
+// Coupled to `ui-router-runtime`'s private `_buildResolvables` / `_resolveContext` fields (`_resolveContext` is set only while `resolvesPlugin` is installed).
 function assertResolvesAvailable(router: ResolveRouter): void {
   // SAFETY: probing optional internal fields that `ui-router-runtime` attaches to its `UIRouter` instances.
   const runtimeRouter = router as ResolveRouter & RuntimeResolveCapability;
@@ -104,9 +104,11 @@ function neutralizeDroppedNowaitThen(
  * (`injector` and `addResolvable`): `@uirouter/core`'s `UIRouter` and
  * `ui-router-runtime`'s `UIRouter` with `resolvesPlugin`
  * (`ui-router-runtime/resolves`) both satisfy {@link ResolveRouter}. On
- * `ui-router-runtime`, registering `resolve(...)` on a router without
- * `resolvesPlugin` installed fails at registration with an error naming
- * `resolvesPlugin` from `ui-router-runtime/resolves`.
+ * `ui-router-runtime`, `resolvesPlugin` must be installed before `resolve(...)`
+ * is registered: registering first fails at registration time with a defect
+ * (an `Error` naming `resolvesPlugin` from `ui-router-runtime/resolves`, not a
+ * typed error in `E`), even if the plugin is installed before the first
+ * navigation.
  *
  * Registration lives in the caller's `Scope` and captures the caller's context
  * (services, logger, tracer) without any registration-time parent span.
@@ -131,11 +133,13 @@ function neutralizeDroppedNowaitThen(
  * `injector.getAsync<T>(token)` for dynamic lookups). Both plain core resolves
  * and other Effect resolves interoperate in either direction.
  *
- * When an in-flight transition is superseded, aborted (`transition.abort()` or
- * a hook returning `false`), redirected away, fails on a sibling resolve, or
- * when `router.dispose()` or caller `Scope.close` runs while the resolve is in
- * flight, interruption starts and the resolve settles promptly; finalizers run
- * in the background and may still be finishing as the next transition proceeds
+ * When an in-flight transition is superseded (for an unstarted `BEFORE`-phase
+ * transition, only once its Effect hook or resolve is already in flight),
+ * aborted (`transition.abort()` or a hook returning `false`), redirected away,
+ * fails on a sibling resolve, or when `router.dispose()` or caller
+ * `Scope.close` runs while the resolve is in flight, interruption starts and
+ * the resolve settles promptly; finalizers run in the background and may still
+ * be finishing as the next transition proceeds
  * (closing the caller's `Scope` still awaits its in-flight fibers and
  * finalizers). A committed `NOWAIT` resolve stays alive across later
  * transitions that retain `state` and is cancelled — rejecting its promise so
