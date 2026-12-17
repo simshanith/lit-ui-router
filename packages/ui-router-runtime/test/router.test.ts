@@ -14,8 +14,8 @@ import {
   MemoryLocationService,
   memoryLocationPlugin,
 } from '../src/memory-location.ts';
-// Puts core's StateObject.parameters()/parameter() back, for the params differential.
-import '../src/compat.ts';
+// Also puts core's StateObject.parameters()/parameter() back, for the params differential.
+import { memoryLocationPlugin as compatMemoryLocationPlugin } from '../src/compat.ts';
 import { UIRouter } from '../src/router.ts';
 import type { UIRouterPlugin } from '../src/router.ts';
 import { installLocation } from '../src/url-service.ts';
@@ -150,9 +150,28 @@ describe('runtime router', () => {
     // Without urlRulesPlugin, sync has no rules to apply.
     urlService.url('/a');
     router.dispose();
-    urlService.listen(false);
-
     assert.deepEqual(log, ['onChange', 'sync /a', 'off']);
+
+    urlService.listen(false);
+    assert.deepEqual(log, ['onChange', 'sync /a', 'off']);
+  });
+
+  it("stops listening before compat's location calls its listeners on dispose", () => {
+    const router = new UIRouter();
+    router.plugin(compatMemoryLocationPlugin);
+    const urlService = router.urlService!;
+    const synced: (string | undefined)[] = [];
+    const { sync } = urlService;
+    urlService.sync = (event) => {
+      synced.push(event?.url);
+      sync.call(urlService, event);
+    };
+
+    urlService.listen();
+    urlService.url('/a');
+    router.dispose();
+
+    assert.deepEqual(synced, ['/a']);
   });
 
   it('drops params declared only in the url with memoryLocationPlugin alone', async () => {

@@ -84,7 +84,7 @@ router.urlService?.listen();
 router.urlService?.sync();
 ```
 
-A browser location reports Back, Forward and link changes to its `onChange` listeners. `urlService.listen()` registers the one that syncs each change, as core's does, and returns its stop function; `listen(false)` stops it, and `dispose()` does too. `urlService.sync()` applies the url the page loaded with. `lit-ui-router/runtime`'s `UIRouterLit.start()` calls both.
+The push-state location reports Back, Forward and in-page `#` links (`popstate`) to its `onChange` listeners; the navigation location reports link navigations only with `intercept`. `urlService.listen()` registers the one that syncs each change, as core's does, and returns its stop function; `listen(false)` stops it, and `dispose()` does too. `urlService.sync()` applies the url the page loaded with. `lit-ui-router/runtime`'s `UIRouterLit.start()` calls both.
 
 `NavigationLocationService` keeps its state private, and types the router, transition and navigate `info` it reads structurally, so an adapter for `@uirouter/core` 6 wraps it with core's router without a cast.
 

@@ -68,8 +68,8 @@ const location: UIRouterPlugin = router.plugin(memoryLocationPlugin, {
 
 const rules: UrlRules = router.plugin(urlRulesPlugin).rules;
 
-export const stopListening: (() => void) | undefined =
-  router.urlService?.listen();
+// SAFETY: the location plugin above installs urlService.
+export const stopListening: () => void = router.urlService!.listen();
 
 export const stopped: undefined = router.urlService?.listen(false);
 

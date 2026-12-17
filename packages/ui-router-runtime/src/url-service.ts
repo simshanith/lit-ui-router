@@ -212,7 +212,7 @@ export class UrlService {
     params: RawParams,
     options: { absolute: boolean },
   ) => string | null;
-  /** Set by `deferIntercept()`; an adapter reads it before it listens. */
+  /** Set by `deferIntercept()`; `listen()` ignores it, as core's does. */
   interceptDeferred = false;
   /** Gets, or sets and then gets, the url. */
   declare url: (newUrl?: string, replace?: boolean, state?: unknown) => string;
@@ -241,7 +241,7 @@ export class UrlService {
     return { path: this.path(), search: this.search(), hash: this.hash() };
   }
 
-  /** Flags that the app starts listening itself: an adapter reads it before it calls {@link listen}. */
+  /** Flags that the app starts listening itself; {@link listen} ignores the flag, as core's does. */
   deferIntercept(defer = true): void {
     this.interceptDeferred = defer;
   }
