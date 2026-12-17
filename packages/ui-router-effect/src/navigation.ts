@@ -175,7 +175,8 @@ const TransitionSupersededBase: new (args: {
  *
  * Redirects do not produce this error: the router chains the redirected
  * transition onto the navigation promise, so a redirect settles with the
- * redirected transition's outcome.
+ * redirected transition's outcome (or {@link TransitionError} if creating the
+ * redirect transition fails).
  */
 export class TransitionSuperseded extends TransitionSupersededBase {}
 
@@ -258,8 +259,9 @@ const TransitionErrorBase: new (args: {
 };
 
 /**
- * A resolve, transition hook, or `onInvalid` handler threw or rejected, or the
- * router rejected synchronously (`RejectType.ERROR`).
+ * A resolve, transition hook, or `onInvalid` handler threw or rejected,
+ * creating a redirect transition failed (for example past the router's redirect
+ * limit), or the router rejected synchronously (`RejectType.ERROR`).
  *
  * Invalid parameter values also fail as `TransitionError` (the router throws
  * from its `invalidTransition` hook or rejects with an error), whereas a
@@ -289,13 +291,33 @@ export type NavigationError =
   | TransitionIgnored
   | TransitionError;
 
+const ownedPromises = new WeakMap<GoTransition, GoTransitionPromise>();
+
+function findOwnedPromise(
+  transition: GoTransition,
+): GoTransitionPromise | undefined {
+  for (
+    let current: GoTransition | null = transition;
+    current !== null;
+    current = current.redirectedFrom()
+  ) {
+    const owned = ownedPromises.get(current);
+
+    if (owned) return owned;
+  }
+
+  return undefined;
+}
+
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Effect.tryPromise catch receives unknown
 function toNavigationError(error: unknown): NavigationError {
   const rejection = normalizeRejection(error);
 
   switch (rejection.type) {
     case RejectType.SUPERSEDED:
-      return new TransitionSuperseded({ rejection });
+      return rejection.redirected
+        ? new TransitionError({ rejection })
+        : new TransitionSuperseded({ rejection });
     case RejectType.ABORTED:
       return new TransitionAborted({ rejection });
     case RejectType.INVALID:
@@ -321,6 +343,7 @@ function runTrackedTransition(
   let redirectedTo: GoTransition | undefined;
   let pendingHead: GoTransition | undefined;
   const pendingSnapshots = new WeakMap<GoTransition, RouteSnapshot>();
+  ownedPromises.set(initial, promise);
 
   const trackSuccess = (transition: GoTransition): void => {
     transition.onSuccess({}, (settled) => {
@@ -363,6 +386,7 @@ function runTrackedTransition(
 
       if (pending) {
         owned = false;
+        ownedPromises.delete(initial);
         sameAsPending = pending;
         active = pending;
         settledSnapshot = pendingSnapshots.get(pending);
@@ -417,17 +441,22 @@ function runTrackedTransition(
         return;
       }
 
-      if (
-        rejection.type === RejectType.SUPERSEDED &&
-        rejection.redirected &&
-        redirectedTo
-      ) {
-        const next = redirectedTo;
-        redirectedTo = undefined;
+      if (rejection.type === RejectType.SUPERSEDED && rejection.redirected) {
+        if (redirectedTo) {
+          const next = redirectedTo;
+          redirectedTo = undefined;
 
-        await awaitFollowed(next);
+          await awaitFollowed(next);
 
-        return;
+          return;
+        }
+
+        // Surface the owner's redirect-creation failure when go() started the followed chain.
+        const ownerPromise = findOwnedPromise(target);
+
+        if (ownerPromise) {
+          await ownerPromise;
+        }
       }
 
       throw error;
