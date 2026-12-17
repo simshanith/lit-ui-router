@@ -233,6 +233,9 @@ const TransitionIgnoredBase: new (args: {
  */
 export class TransitionIgnored extends TransitionIgnoredBase {}
 
+const REDIRECT_NOT_CREATED_MESSAGE =
+  'The transition redirected, but the router could not create the redirect transition';
+
 const TransitionErrorBase: new (args: {
   readonly rejection: RouterRejection;
   readonly cause?: unknown;
@@ -248,7 +251,12 @@ const TransitionErrorBase: new (args: {
 > {
   constructor(args: TransitionErrorFields) {
     const cause = 'cause' in args ? args.cause : args.rejection.detail;
-    const message = rejectionMessage(args.rejection, 'TransitionError');
+
+    // A redirected SUPERSEDED rejection only lands here when the redirect was never created.
+    const message =
+      args.rejection.type === RejectType.SUPERSEDED
+        ? REDIRECT_NOT_CREATED_MESSAGE
+        : rejectionMessage(args.rejection, 'TransitionError');
 
     super(
       cause !== undefined
@@ -276,6 +284,12 @@ const TransitionErrorBase: new (args: {
  * `rejection.toString()`, so structured details such as an Effect `Cause` do
  * not flood the message. `cause` carries `rejection.detail` when defined (or
  * an explicit `cause` passed to the constructor).
+ *
+ * When {@link go} follows a transition it did not start and the router could
+ * not create that transition's redirect (past the redirect limit, or an
+ * unresolvable redirect target), `rejection` is the followed transition's
+ * redirected `RejectType.SUPERSEDED` rejection, `message` says the redirect
+ * could not be created, and `cause` is the redirect target.
  */
 export class TransitionError extends TransitionErrorBase {}
 

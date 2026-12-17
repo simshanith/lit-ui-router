@@ -713,6 +713,9 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(rawFollowerErr._tag).toBe('TransitionError');
     expect(rawFollowerErr.rejection.type).toBe(harness.rejectType.SUPERSEDED);
     expect(rawFollowerErr.rejection.redirected).toBe(true);
+    expect(rawFollowerErr.message).toBe(
+      'The transition redirected, but the router could not create the redirect transition',
+    );
     expect(rawRouter.globals.current.name).toBe('a');
     expect(rawRouter.transitionService.getHooks('onCreate').length).toBe(
       rawHooksBefore,

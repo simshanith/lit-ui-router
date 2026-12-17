@@ -169,7 +169,9 @@ the settled route snapshot (typed by `RouteTypes`).
   `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid` (missing
   target state), `TransitionIgnored` (e.g. `{ supercede: false }` during an
   in-flight transition), and `TransitionError` (hook/resolve failures, invalid
-  parameter values, and normalized non-rejection errors). Each error's
+  parameter values, a redirect the router could not create, for example past
+  its redirect limit or to an unresolvable target, and normalized
+  non-rejection errors). Each error's
   `message` comes from `rejection.detail` when the detail is an `Error`
   (`detail.message`) or a `string`, otherwise from `rejection.message`, falling
   back to the tag name when empty (never `rejection.toString()`, so structured
