@@ -210,4 +210,29 @@ describe('ui-router-effect on ui-router-runtime', () => {
     expect(value).toBe('runtime:99');
     await Effect.runPromise(Scope.close(scope, Exit.void));
   });
+
+  it('fails clearly when resolve() is registered on bare ui-router-runtime without resolvesPlugin', async () => {
+    const router = new UIRouter();
+    routers.push(router);
+    router.stateService.defaultErrorHandler(() => {});
+    router.stateRegistry.register({ name: 'item' });
+
+    const onCreateBefore = router.transitionService.getHooks('onCreate').length;
+    const onStartBefore = router.transitionService.getHooks('onStart').length;
+
+    await expect(
+      Effect.runPromise(
+        Effect.scoped(
+          resolve(router, 'item', 'loaded', () => Effect.succeed('ok')),
+        ),
+      ),
+    ).rejects.toThrow(/resolvesPlugin[\s\S]*ui-router-runtime\/resolves/);
+
+    expect(router.transitionService.getHooks('onCreate')).toHaveLength(
+      onCreateBefore,
+    );
+    expect(router.transitionService.getHooks('onStart')).toHaveLength(
+      onStartBefore,
+    );
+  });
 });

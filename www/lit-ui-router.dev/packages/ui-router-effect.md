@@ -189,7 +189,11 @@ parent span, and deregisters the hook when the caller's `Scope` closes.
   to the active state), or `router.dispose()` runs while a lifecycle hook is in
   flight, interruption starts and the transition settles promptly (cancelling
   an in-flight `onBefore` hook when a newer transition starts rejects it with
-  `RejectType.ABORTED`, while `RUN`-phase hooks reject with
+  `RejectType.ABORTED` rather than `RejectType.SUPERSEDED` — on
+  `@uirouter/core` and `ui-router-runtime` a non-redirect `SUPERSEDED` reaches
+  `defaultErrorHandler` and is logged while `ABORTED` is not, so the older
+  navigation fails silently, and callers mapping rejection types see an
+  aborted error rather than superseded — while `RUN`-phase hooks reject with
   `RejectType.SUPERSEDED`); hook finalizers run in the background and may still
   be finishing when the next transition proceeds. Closing the caller's `Scope`
   mid-hook deregisters the hook, aborts affected transitions promptly, and
@@ -231,7 +235,9 @@ an Effect on the caller's runtime. It requires a
 transitions provide UI-Router's resolve subsystem (`injector` and
 `addResolvable`): `@uirouter/core` satisfies it, and `ui-router-runtime`
 satisfies it once `resolvesPlugin` from `ui-router-runtime/resolves` is
-installed. Whenever a transition enters
+installed (registering `resolve(...)` on a `ui-router-runtime` router without
+`resolvesPlugin` fails at registration with an error naming it). Whenever a
+transition enters
 `state` (a non-empty exact state name, not a glob or `''`), an `onCreate` hook
 attaches a resolvable for `token` onto `state`'s path node — before `onBefore`,
 `onStart`, `ui-router-otel`'s resolve span wrapper, and the router's resolve
@@ -239,8 +245,11 @@ hooks run.
 
 - **Precedence and timing**: if `state` already declares a resolve for `token`,
   the Effect resolve replaces that declared resolve for matching transitions.
-  Because the resolvable attaches in `onCreate`, a registration made while a
-  transition is already in flight does not apply to that transition.
+  If multiple Effect `resolve(...)` registrations target the same `state` and
+  `token`, the last registration wins (closing the later registration's `Scope`
+  restores an earlier active registration for subsequent transitions). Because
+  the resolvable attaches in `onCreate`, a registration made while a transition
+  is already in flight does not apply to that transition.
 - **Dependencies and interop**: list resolve tokens that the router must
   resolve first in `options.deps`, then read them from
   `injector.get<T>(token)` (scoped to `state` and its ancestors) or look up

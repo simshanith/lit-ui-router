@@ -23,6 +23,7 @@ import { memoryLocationPlugin as runtimeMemoryLocationPlugin } from 'ui-router-r
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin as runtimeUrlRulesPlugin } from 'ui-router-runtime/url-rules';
 
+import { rejectionOf } from '@repo/router-events/thrown';
 import type {
   RouterRejection,
   RouterStateDeclaration,
@@ -34,9 +35,9 @@ import type {
   HookTransitionOf,
   ResolveRouter,
   ResolveTransition,
-  RouterInjector,
-  RouterResolvableLiteral,
-  RouterTransitionOptions,
+  ResolveInjector,
+  ResolveLiteral,
+  HookTransitionOptions,
 } from '../hook-types.js';
 import { resolve } from '../resolve.js';
 import { createTestRouter, routerGo, testStates, tick } from './test-utils.js';
@@ -44,7 +45,7 @@ import { createTestRouter, routerGo, testStates, tick } from './test-utils.js';
 interface ExtraResolveState {
   readonly name: string;
   readonly url?: string;
-  readonly resolve?: RouterResolvableLiteral[];
+  readonly resolve?: ResolveLiteral[];
 }
 
 interface ResolveCoreAdapter<TRouter extends ResolveRouter & GoRouter> {
@@ -55,13 +56,13 @@ interface ResolveCoreAdapter<TRouter extends ResolveRouter & GoRouter> {
     router: TRouter,
     state: string,
     params?: Record<string, string>,
-    options?: RouterTransitionOptions,
+    options?: HookTransitionOptions,
   ) => Promise<RouterStateDeclaration>;
   readonly currentName: (router: TRouter) => string | undefined;
   readonly injectorOf: (
     transition: HookTransitionOf<TRouter>,
     state: string,
-  ) => RouterInjector;
+  ) => ResolveInjector;
   readonly lastSuccessful: (router: TRouter) => ResolveTransition;
   readonly hookCount: (router: TRouter, name: 'onCreate' | 'onStart') => number;
   readonly dispose: (router: TRouter) => void;
@@ -74,7 +75,11 @@ interface ResolveCoreAdapter<TRouter extends ResolveRouter & GoRouter> {
   readonly onBeforeRaw: (
     router: TRouter,
     criteria: { to?: string },
-    fn: () => Promise<void>,
+    fn: (t: ResolveTransition) => Promise<void>,
+  ) => void;
+  readonly onDefaultError: (
+    router: TRouter,
+    handler: (err: any) => void,
   ) => void;
   readonly onExitFalseOnce: (
     router: TRouter,
@@ -106,6 +111,9 @@ const coreAdapter: ResolveCoreAdapter<CoreRouter> = {
   },
   onBeforeRaw: (router, criteria, fn) => {
     router.transitionService.onBefore(criteria, fn);
+  },
+  onDefaultError: (router, handler) => {
+    router.stateService.defaultErrorHandler(handler);
   },
   onExitFalseOnce: (router, criteria) => {
     router.transitionService.onExit(criteria, () => false, { invokeLimit: 1 });
@@ -143,6 +151,9 @@ const runtimeAdapter: ResolveCoreAdapter<RuntimeRouter> = {
   },
   onBeforeRaw: (router, criteria, fn) => {
     router.transitionService.onBefore(criteria, fn);
+  },
+  onDefaultError: (router, handler) => {
+    router.stateService.defaultErrorHandler(handler);
   },
   onExitFalseOnce: (router, criteria) => {
     router.transitionService.onExit(criteria, () => false, { invokeLimit: 1 });
@@ -1606,6 +1617,191 @@ function defineResolveSuite<TRouter extends ResolveRouter & GoRouter>(
       });
       expect(dependentRan).toBe(false);
       await reg4.close();
+    });
+
+    it('aborts an unstarted transition whose WAIT resolve is awaited in a plain onBefore when a newer transition starts', async () => {
+      const router = adapter.createRouter([
+        { name: 'd', url: '/d' },
+        { name: 'e', url: '/e' },
+      ]);
+
+      const started = makeSignal();
+      const interrupted = makeSignal();
+      const reg = openScope();
+
+      await reg.run(
+        resolve(router, 'd', 'user', () =>
+          Effect.gen(function* () {
+            yield* started.trigger;
+            yield* Effect.never;
+          }).pipe(Effect.onInterrupt(() => interrupted.trigger)),
+        ),
+      );
+
+      adapter.onBeforeRaw(router, { to: 'd' }, async (t) => {
+        await t.injector().getAsync('user');
+      });
+
+      const navD = adapter.go(router, 'd');
+      await started.wait();
+      await tick();
+
+      const navE = adapter.go(router, 'e');
+
+      await expect(navE).resolves.toMatchObject({ name: 'e' });
+      await expect(navD).rejects.toMatchObject({ type: RejectType.ABORTED });
+      await interrupted.wait();
+      expect(adapter.currentName(router)).toBe('e');
+      await reg.close();
+    });
+
+    it('pins current behaviour for a plain dependent resolve on a cancelled WAIT Effect resolve', async () => {
+      const router = adapter.createRouter([{ name: 'e', url: '/e' }]);
+      const errors: any[] = [];
+      adapter.onDefaultError(router, (err) => {
+        errors.push(err);
+      });
+
+      const received: ({ readonly id: string } | undefined)[] = [];
+
+      adapter.registerState(router, {
+        name: 'c',
+        url: '/c',
+        resolve: [
+          {
+            token: 'profile',
+            deps: ['user'],
+            resolveFn: (u: { readonly id: string }) => {
+              received.push(u);
+
+              return u.id;
+            },
+          },
+        ],
+      });
+
+      const started = makeSignal();
+      const reg = openScope();
+
+      await reg.run(
+        resolve(router, 'c', 'user', () =>
+          Effect.gen(function* () {
+            yield* started.trigger;
+            yield* Effect.never;
+          }),
+        ),
+      );
+
+      const navC = adapter.go(router, 'c');
+      await started.wait();
+      await tick();
+
+      await routerGo(router, 'e');
+
+      const rejection = await catchRejection(navC, adapter.isRejection);
+      expect(received).toEqual([undefined]);
+      expect(rejection).toMatchObject({ type: RejectType.ERROR });
+      expect(rejection.detail).toBeInstanceOf(TypeError);
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toBe(rejection);
+      expect(adapter.currentName(router)).toBe('e');
+      await reg.close();
+    });
+
+    it('brands cancelled NOWAIT rejections with toString on the prototype so shared rejectionOf recognises them', async () => {
+      const router = adapter.createRouter([{ name: 'c', url: '/c' }]);
+      const started = makeSignal();
+      const reg = openScope();
+
+      await reg.run(
+        resolve(
+          router,
+          'a',
+          'bg',
+          () =>
+            Effect.gen(function* () {
+              yield* started.trigger;
+              yield* Effect.never;
+            }),
+          { policy: { async: 'NOWAIT' } },
+        ),
+      );
+
+      await routerGo(router, 'a');
+      await started.wait();
+
+      const viewP = adapter
+        .lastSuccessful(router)
+        .injector('a')
+        .get<Promise<unknown>>('bg');
+
+      await routerGo(router, 'c');
+
+      const rejection = await catchRejection(
+        viewP,
+        (err): err is RouterRejection => rejectionOf(err) !== undefined,
+      );
+
+      expect(rejectionOf(rejection)).toBe(rejection);
+      expect(Symbol.for('@uirouter/rejection') in rejection).toBe(true);
+      expect(Object.hasOwn(rejection, 'toString')).toBe(false);
+      expect(String(rejection)).toContain("State 'a' exited");
+      await reg.close();
+    });
+
+    it('lets the last resolve registration win for the same state and token with clean tracker bookkeeping', async () => {
+      const router = adapter.createRouter([{ name: 'c', url: '/c' }]);
+      const calls: string[] = [];
+      const secondStarted = makeSignal();
+      const secondInterrupted = makeSignal();
+      const reg1 = openScope();
+      const reg2 = openScope();
+
+      await reg1.run(
+        resolve(router, 'a', 'dup', () =>
+          Effect.sync(() => {
+            calls.push('first');
+
+            return 'v1';
+          }),
+        ),
+      );
+
+      await reg2.run(
+        resolve(
+          router,
+          'a',
+          'dup',
+          () =>
+            Effect.gen(function* () {
+              calls.push('second');
+              yield* secondStarted.trigger;
+              yield* Effect.never;
+            }).pipe(Effect.onInterrupt(() => secondInterrupted.trigger)),
+          { policy: { async: 'NOWAIT' } },
+        ),
+      );
+
+      await routerGo(router, 'a');
+      await secondStarted.wait();
+      expect(calls).toEqual(['second']);
+
+      const secondP = adapter
+        .lastSuccessful(router)
+        .injector('a')
+        .get<Promise<unknown>>('dup');
+
+      await routerGo(router, 'c');
+      await secondInterrupted.wait();
+      await expect(secondP).rejects.toMatchObject({ type: RejectType.ABORTED });
+
+      await reg2.close();
+      await routerGo(router, 'a');
+      expect(calls).toEqual(['second', 'first']);
+      expect(
+        adapter.lastSuccessful(router).injector('a').get<string>('dup'),
+      ).toBe('v1');
+      await reg1.close();
     });
   });
 }

@@ -4,13 +4,13 @@ import type { Scope } from 'effect';
 import type { RouterTransition } from '@repo/router-types';
 
 import type {
+  EffectResolvePolicy,
   InjectorOf,
+  ResolveInjector,
+  ResolveResolvable,
   ResolveRouter,
   ResolveTransition,
   ResolveTransitionOf,
-  RouterInjector,
-  RouterResolvable,
-  RouterResolvePolicy,
 } from './hook-types.js';
 import { registerScoped } from './transition-runner.js';
 
@@ -27,7 +27,7 @@ export interface ResolveOptions {
    * Resolve policy (`when: 'LAZY' | 'EAGER'`, `async: 'WAIT' | 'NOWAIT'`, or a
    * custom async policy function).
    */
-  readonly policy?: RouterResolvePolicy;
+  readonly policy?: EffectResolvePolicy;
 }
 
 /**
@@ -39,16 +39,33 @@ export type EffectResolveFn<
   E,
   R,
   TTransition extends RouterTransition = ResolveTransition,
-  TInjector extends RouterInjector = RouterInjector,
+  TInjector extends ResolveInjector = ResolveInjector,
 > = (transition: TTransition, injector: TInjector) => Effect.Effect<A, E, R>;
 
 interface ResolvableSlot {
-  current: RouterResolvable | undefined;
+  current: ResolveResolvable | undefined;
+}
+
+interface RuntimeResolveCapability {
+  readonly _buildResolvables?: unknown;
+  readonly _resolveContext?: unknown;
+}
+
+// `ui-router-runtime` defines `_buildResolvables` on every router and sets `_resolveContext` only while `resolvesPlugin` is installed.
+function assertResolvesAvailable(router: ResolveRouter): void {
+  // SAFETY: probing optional internal fields that `ui-router-runtime` attaches to its `UIRouter` instances.
+  const runtimeRouter = router as ResolveRouter & RuntimeResolveCapability;
+
+  if ('_buildResolvables' in runtimeRouter && !runtimeRouter._resolveContext) {
+    throw new Error(
+      "ui-router-effect's `resolve()` requires UI-Router's resolve subsystem. On `ui-router-runtime`, install `resolvesPlugin` from `ui-router-runtime/resolves`.",
+    );
+  }
 }
 
 // Core's `nowait.forEach(getResult)` drops `r.get(subContext, trans).then(...)` without a rejection handler.
 function neutralizeDroppedNowaitThen(
-  resolvable: RouterResolvable,
+  resolvable: ResolveResolvable,
   onNowait: () => void,
 ): void {
   const origGet = resolvable.get.bind(resolvable);
@@ -86,7 +103,10 @@ function neutralizeDroppedNowaitThen(
  * Requires a router whose transitions provide UI-Router's resolve subsystem
  * (`injector` and `addResolvable`): `@uirouter/core`'s `UIRouter` and
  * `ui-router-runtime`'s `UIRouter` with `resolvesPlugin`
- * (`ui-router-runtime/resolves`) both satisfy {@link ResolveRouter}.
+ * (`ui-router-runtime/resolves`) both satisfy {@link ResolveRouter}. On
+ * `ui-router-runtime`, registering `resolve(...)` on a router without
+ * `resolvesPlugin` installed fails at registration with an error naming
+ * `resolvesPlugin` from `ui-router-runtime/resolves`.
  *
  * Registration lives in the caller's `Scope` and captures the caller's context
  * (services, logger, tracer) without any registration-time parent span.
@@ -99,9 +119,12 @@ function neutralizeDroppedNowaitThen(
  * redirects reuse resolved values on matching entering nodes.
  *
  * If `state` already declares a resolve with the same `token`, the Effect
- * resolve replaces that declared resolve for matching transitions. Because the
- * resolvable attaches in `onCreate`, a registration made while a transition is
- * already in flight does not apply to that transition.
+ * resolve replaces that declared resolve for matching transitions. If multiple
+ * Effect `resolve(...)` registrations target the same `state` and `token`, the
+ * last registration wins; closing the later registration's `Scope` lets an
+ * earlier still-active registration take effect on subsequent transitions.
+ * Because the resolvable attaches in `onCreate`, a registration made while a
+ * transition is already in flight does not apply to that transition.
  *
  * Declare other resolve tokens this resolve depends on in `options.deps` and
  * read them from the `injector` argument via `injector.get<T>(token)` (or
@@ -176,54 +199,57 @@ export function resolve<
   // SAFETY: the router delivers its own concrete transition and injector instances.
   const runResolve = resolveFn as EffectResolveFn<A, E, R>;
 
-  return registerScoped<R>(router, 'Resolve scope closed', (runner) => {
-    const deps = ['$transition$', ...(options?.deps ?? [])];
+  return Effect.suspend(() => {
+    assertResolvesAvailable(router);
 
-    // SAFETY: core hook registrations return their deregister fn, typed `Function`.
-    return router.transitionService.onCreate(
-      { entering: (enteringState) => enteringState?.name === state },
-      (transition) => {
-        // SAFETY: `TRouter extends ResolveRouter` guarantees its transitions satisfy `ResolveTransition`.
-        const resolveTransition = transition as ResolveTransition;
+    return registerScoped<R>(router, 'Resolve scope closed', (runner) => {
+      const deps = ['$transition$', ...(options?.deps ?? [])];
 
-        const resolvableSlot: ResolvableSlot = {
-          current: undefined,
-        };
+      // SAFETY: core hook registrations return their deregister fn, typed `Function`.
+      return router.transitionService.onCreate(
+        { entering: (enteringState) => enteringState?.name === state },
+        (transition) => {
+          // SAFETY: `TRouter extends ResolveRouter` guarantees its transitions satisfy `ResolveTransition`.
+          const resolveTransition = transition as ResolveTransition;
 
-        let isNowait = false;
+          const resolvableSlot: ResolvableSlot = {
+            current: undefined,
+          };
 
-        resolveTransition.addResolvable(
-          {
-            token,
-            resolveFn: (trans: ResolveTransition) => {
-              const injector = trans.injector(state);
+          let isNowait = false;
 
-              return runner.run(
-                trans,
-                isNowait ? 'nowait-resolve' : 'wait-resolve',
-                Effect.suspend(() => runResolve(trans, injector)),
-                (value) => value,
-                resolvableSlot.current,
-              );
+          resolveTransition.addResolvable(
+            {
+              token,
+              resolveFn: (trans: ResolveTransition) => {
+                const injector = trans.injector(state);
+
+                return runner.run(
+                  trans,
+                  isNowait ? 'nowait-resolve' : 'wait-resolve',
+                  Effect.suspend(() => runResolve(trans, injector)),
+                  (value) => value,
+                  resolvableSlot.current,
+                );
+              },
+              deps,
+              policy: options?.policy,
             },
-            deps,
-            policy: options?.policy,
-          },
-          state,
-        );
+            state,
+          );
 
-        const node = resolveTransition
-          .treeChanges('to')
-          .find((each) => each.state.name === state)!;
+          const node = resolveTransition
+            .treeChanges('to')
+            .find((each) => each.state.name === state)!;
 
-        resolvableSlot.current = node.resolvables!.find(
-          (each) => each.token === token,
-        )!;
+          // `addResolvable` replaces same-token entries on `node` and appends the new resolvable last.
+          resolvableSlot.current = node.resolvables!.at(-1)!;
 
-        neutralizeDroppedNowaitThen(resolvableSlot.current, () => {
-          isNowait = true;
-        });
-      },
-    ) as () => void;
+          neutralizeDroppedNowaitThen(resolvableSlot.current, () => {
+            isNowait = true;
+          });
+        },
+      ) as () => void;
+    });
   });
 }

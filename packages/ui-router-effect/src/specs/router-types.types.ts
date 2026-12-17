@@ -6,7 +6,10 @@ import type {
   UIInjector as CoreUIInjector,
   UIRouter as CoreRouter,
 } from '@uirouter/core';
-import type { UIRouter as FloorRouter } from '@uirouter/core-floor';
+import type {
+  Transition as FloorTransition,
+  UIRouter as FloorRouter,
+} from '@uirouter/core-floor';
 import type {
   Rejection as RuntimeRejection,
   TargetState as RuntimeTargetState,
@@ -32,12 +35,12 @@ import {
   routeRef,
   snapshotRoute,
   type HookRouter,
+  type HookTargetState,
   type HookTransition,
   type ResolveRouter,
   type ResolveTransition,
   type RouteRefRouter,
   type RouteSnapshot,
-  type RouterTargetState,
   type TransitionStatusRouter,
 } from '../index.js';
 
@@ -90,6 +93,11 @@ export const coreTransitionAssignable: Assignable<
   HookTransition
 > = true;
 
+export const floorTransitionAssignable: Assignable<
+  FloorTransition,
+  HookTransition
+> = true;
+
 export const runtimeTransitionAssignable: Assignable<
   RuntimeTransition,
   HookTransition
@@ -100,6 +108,11 @@ export const coreResolveTransitionAssignable: Assignable<
   ResolveTransition
 > = true;
 
+export const floorResolveTransitionAssignable: Assignable<
+  FloorTransition,
+  ResolveTransition
+> = true;
+
 export const runtimeResolveTransitionAssignable: Assignable<
   RuntimeTransition,
   ResolveTransition
@@ -107,12 +120,12 @@ export const runtimeResolveTransitionAssignable: Assignable<
 
 export const coreTargetAssignable: Assignable<
   CoreTargetState,
-  RouterTargetState
+  HookTargetState
 > = true;
 
 export const runtimeTargetAssignable: Assignable<
   RuntimeTargetState,
-  RouterTargetState
+  HookTargetState
 > = true;
 
 declare const coreRouter: CoreRouter;

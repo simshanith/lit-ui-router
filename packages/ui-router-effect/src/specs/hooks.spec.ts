@@ -48,7 +48,7 @@ import {
 import type {
   HookRouter,
   HookTransition,
-  RouterTransitionOptions,
+  HookTransitionOptions,
 } from '../hook-types.js';
 import { errorRef } from '../transition-refs.js';
 import { createTestRouter, routerGo, testStates, tick } from './test-utils.js';
@@ -67,7 +67,7 @@ interface CoreAdapter<
     router: TRouter,
     state: string,
     params?: Record<string, string>,
-    options?: RouterTransitionOptions,
+    options?: HookTransitionOptions,
   ) => Promise<unknown> & { readonly transition?: HookTransition };
   readonly currentName: (router: TRouter) => string | undefined;
   readonly currentParam: (router: TRouter, key: string) => any;

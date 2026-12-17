@@ -8,7 +8,7 @@ import type {
 } from '@repo/router-types';
 
 /** A pre-built transition target: the members core's and the runtime's `TargetState` share. */
-export interface RouterTargetState {
+export interface HookTargetState {
   /** The name of the state this target points to. */
   name(): string;
   /** The state identifier this target was created with. */
@@ -22,7 +22,7 @@ export interface RouterTargetState {
 }
 
 /** Options passed when creating a redirect target: the fields core's and the runtime's `TransitionOptions` share. */
-export interface RouterTransitionOptions {
+export interface HookTransitionOptions {
   /** Whether to update the URL (`'replace'` replaces the history entry). */
   location?: boolean | 'replace';
   /** The state a relative target name resolves against. */
@@ -40,7 +40,7 @@ export interface RouterTransitionOptions {
 }
 
 /** Registration options for transition hooks: the fields core's and the runtime's `HookRegOptions` share. */
-export interface RouterHookRegOptions {
+export interface HookRegistrationOptions {
   /** Higher runs first among hooks on the same state; defaults to `0`. */
   priority?: number;
   /** Value bound as `this` when invoking the hook. */
@@ -49,76 +49,70 @@ export interface RouterHookRegOptions {
   invokeLimit?: number;
 }
 
-/** Predicate matching a state in {@link RouterHookMatchCriteria}. */
-export type RouterHookMatchStateFn<
+/** Predicate matching a state in {@link HookCriteria}. */
+export type HookMatchStateFn<
   TTransition extends RouterTransition = HookTransition,
 > = (state?: RouterStateObject, transition?: TTransition) => boolean;
 
 /** A single path criterion: glob string, boolean, or state predicate. */
-export type RouterHookMatchCriterion<
+export type HookCriterion<
   TTransition extends RouterTransition = HookTransition,
-> = string | boolean | RouterHookMatchStateFn<TTransition>;
+> = string | boolean | HookMatchStateFn<TTransition>;
 
 /** Criteria selecting which transitions a hook runs for. */
-export type RouterHookMatchCriteria<
+export type HookCriteria<
   TTransition extends RouterTransition = HookTransition,
 > = {
   /** Matches the transition's destination state. */
-  to?: RouterHookMatchCriterion<TTransition>;
+  to?: HookCriterion<TTransition>;
   /** Matches the transition's source state. */
-  from?: RouterHookMatchCriterion<TTransition>;
+  from?: HookCriterion<TTransition>;
   /** Matches each state being exited. */
-  exiting?: RouterHookMatchCriterion<TTransition>;
+  exiting?: HookCriterion<TTransition>;
   /** Matches each state being retained. */
-  retained?: RouterHookMatchCriterion<TTransition>;
+  retained?: HookCriterion<TTransition>;
   /** Matches each state being entered. */
-  entering?: RouterHookMatchCriterion<TTransition>;
+  entering?: HookCriterion<TTransition>;
 };
 
-/** Return value accepted by both cores' lifecycle transition hooks. */
-export type RouterHookResult = boolean | void | Promise<boolean | void>;
-
 /** When a resolvable is fetched: as its state is entered (`'LAZY'`), or as the transition starts (`'EAGER'`). */
-export type RouterPolicyWhen = 'LAZY' | 'EAGER';
+export type ResolvePolicyWhen = 'LAZY' | 'EAGER';
 
 /** Custom async policy function: receives the resolve value and returns a promise the transition awaits. */
 // oxlint-disable-next-line typescript/no-explicit-any -- core's CustomAsyncPolicy takes and returns untyped resolve values
-export type RouterCustomAsyncPolicy = (data: any) => Promise<any>;
+export type ResolveCustomAsyncPolicy = (data: any) => Promise<any>;
 
 /** Whether the transition waits for a resolvable's promise (`'WAIT'`), passes it through (`'NOWAIT'`), or runs a custom policy. */
-export type RouterPolicyAsync = 'WAIT' | 'NOWAIT' | RouterCustomAsyncPolicy;
+export type ResolvePolicyAsync = 'WAIT' | 'NOWAIT' | ResolveCustomAsyncPolicy;
 
 /** Resolve policy controlling when and how a resolve runs: core's `ResolvePolicy`. */
-export interface RouterResolvePolicy {
+export interface EffectResolvePolicy {
   /** `'LAZY'` (default) fetches on state entry; `'EAGER'` fetches as the transition starts. */
-  readonly when?: RouterPolicyWhen;
+  readonly when?: ResolvePolicyWhen;
   /** `'WAIT'` (default) awaits and unwraps the promise; `'NOWAIT'` passes the promise through. */
-  readonly async?: RouterPolicyAsync;
-}
-
-/** Structural shape of a resolve context passed to `Resolvable.get`. */
-export interface RouterResolveContext {
-  /** Returns the effective policy for `resolvable`. */
-  getPolicy(resolvable: RouterResolvable): {
-    /** The effective async policy (`'WAIT'`, `'NOWAIT'`, or a custom function). */
-    readonly async?: unknown;
-  };
+  readonly async?: ResolvePolicyAsync;
 }
 
 /** Structural shape of a core `Resolvable` attached to a transition's path node. */
-export interface RouterResolvable {
+export interface ResolveResolvable {
   /** The dependency injection token for the resolve. */
   readonly token: unknown;
   /** Fetches or returns the promise for this resolvable's value. */
   get(
-    resolveContext: RouterResolveContext,
+    resolveContext: {
+      /** Returns the effective policy for `resolvable`. */
+      getPolicy(resolvable: ResolveResolvable): {
+        /** The effective async policy (`'WAIT'`, `'NOWAIT'`, or a custom function). */
+        readonly async?: unknown;
+      };
+    },
     trans?: HookTransition,
     // oxlint-disable-next-line anti-slop/no-unknown-returns -- resolve values are untyped across both cores
   ): Promise<unknown>;
 }
 
 /** Plain resolvable descriptor accepted by `transition.addResolvable`. */
-export interface RouterResolvableLiteral {
+export interface ResolveLiteral {
   /** The dependency injection token for the resolve. */
   // oxlint-disable-next-line typescript/no-explicit-any -- core's ResolvableLiteral tokens are untyped
   token: any;
@@ -126,14 +120,14 @@ export interface RouterResolvableLiteral {
   // oxlint-disable-next-line typescript/no-unsafe-function-type -- core types ResolvableLiteral.resolveFn as Function
   resolveFn: Function;
   /** Optional resolve policy overriding state and global defaults. */
-  policy?: RouterResolvePolicy;
+  policy?: EffectResolvePolicy;
   /** Dependency tokens resolved before invoking `resolveFn`. */
   // oxlint-disable-next-line typescript/no-explicit-any -- core's ResolvableLiteral deps are untyped tokens
   deps?: any[];
 }
 
 /** Structural shape of a resolve injector: core's `UIInjector`. */
-export interface RouterInjector {
+export interface ResolveInjector {
   /** Synchronously gets a resolved value by token. */
   // oxlint-disable-next-line typescript/no-explicit-any, typescript/no-unnecessary-type-parameters -- core's UIInjector.get takes an untyped token and uses a caller-chosen cast
   get<T = any>(token: any): T;
@@ -146,19 +140,27 @@ export interface RouterInjector {
 }
 
 /** One node on a transition's tree-change path. */
-export interface RouterPathNode {
+export interface HookPathNode {
   /** The node's registered state. */
   readonly state: {
     /** The state's name. */
     readonly name: string;
   };
   /** The node's resolvables, when the core has a resolve subsystem. */
-  readonly resolvables?: readonly RouterResolvable[];
+  readonly resolvables?: readonly ResolveResolvable[];
 }
 
-/** The transition surface Effect hooks read; both cores' `Transition` satisfies it. */
+/**
+ * The transition surface Effect hooks read; both `@uirouter/core`'s and
+ * `ui-router-runtime`'s `Transition` satisfy it.
+ *
+ * Reads the optional `_aborted` member that `@uirouter/core` marks
+ * `@internal` (and `ui-router-runtime` exposes), pinned against
+ * `@uirouter/core`, `@uirouter/core-floor`, and `ui-router-runtime` in the
+ * type test.
+ */
 export interface HookTransition extends RouterTransition {
-  /** Whether `abort()` has been called on this transition. */
+  /** Whether `abort()` has been called on this transition (marked `@internal` in `@uirouter/core`). */
   readonly _aborted?: boolean;
   /** Whether this transition is the router's currently active transition. */
   isActive(): boolean;
@@ -172,22 +174,27 @@ export interface HookTransition extends RouterTransition {
       target(
         identifier: RouterStateOrName,
         params?: RouterParams,
-        options?: RouterTransitionOptions,
-      ): RouterTargetState;
+        options?: HookTransitionOptions,
+      ): HookTargetState;
     };
   };
   /** One tree-change path of nodes along this transition. */
-  treeChanges(pathname: 'to' | 'exiting'): readonly RouterPathNode[];
+  treeChanges(pathname: 'to' | 'exiting'): readonly HookPathNode[];
 }
 
 /**
  * The router surface Effect transition hooks require; both `@uirouter/core`'s
  * `UIRouter` and `ui-router-runtime`'s headless `UIRouter` satisfy it.
+ *
+ * Requires `_disposed` and `transitionService.onCreate` (both marked
+ * `@internal` in `@uirouter/core` and exposed on `ui-router-runtime`), pinned
+ * against `@uirouter/core`, `@uirouter/core-floor`, and `ui-router-runtime`
+ * in the type test.
  */
 export interface HookRouter {
   /** The router's unique sequence id. */
   readonly $id: number;
-  /** Whether the router has been disposed. */
+  /** Whether the router has been disposed (marked `@internal` in `@uirouter/core`). */
   readonly _disposed: boolean;
   /** The router's in-flight transition, used to infer the concrete transition type. */
   readonly globals: {
@@ -202,73 +209,79 @@ export interface HookRouter {
     target(
       identifier: RouterStateOrName,
       params?: RouterParams,
-      options?: RouterTransitionOptions,
-    ): RouterTargetState;
+      options?: HookTransitionOptions,
+    ): HookTargetState;
   };
   /** The router's transition service, to register lifecycle and settled hooks. */
   readonly transitionService: {
-    /** Registers an `onCreate` hook. */
+    /** Registers an `onCreate` hook (marked `@internal` in `@uirouter/core`). */
     onCreate(
-      criteria: RouterHookMatchCriteria,
+      criteria: HookCriteria,
       callback: (transition: HookTransition) => void,
-      options?: RouterHookRegOptions,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
     /** Registers an `onBefore` hook. */
     onBefore(
-      criteria: RouterHookMatchCriteria,
-      callback: (transition: HookTransition) => RouterHookResult,
-      options?: RouterHookRegOptions,
+      criteria: HookCriteria,
+      callback: (
+        transition: HookTransition,
+      ) => boolean | void | Promise<boolean | void>,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
     /** Registers an `onStart` hook. */
     onStart(
-      criteria: RouterHookMatchCriteria,
-      callback: (transition: HookTransition) => RouterHookResult,
-      options?: RouterHookRegOptions,
+      criteria: HookCriteria,
+      callback: (
+        transition: HookTransition,
+      ) => boolean | void | Promise<boolean | void>,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
     /** Registers an `onExit` hook. */
     onExit(
-      criteria: RouterHookMatchCriteria,
+      criteria: HookCriteria,
       callback: (
         transition: HookTransition,
         state: RouterStateDeclaration,
-      ) => RouterHookResult,
-      options?: RouterHookRegOptions,
+      ) => boolean | void | Promise<boolean | void>,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
     /** Registers an `onRetain` hook. */
     onRetain(
-      criteria: RouterHookMatchCriteria,
+      criteria: HookCriteria,
       callback: (
         transition: HookTransition,
         state: RouterStateDeclaration,
-      ) => RouterHookResult,
-      options?: RouterHookRegOptions,
+      ) => boolean | void | Promise<boolean | void>,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
     /** Registers an `onEnter` hook. */
     onEnter(
-      criteria: RouterHookMatchCriteria,
+      criteria: HookCriteria,
       callback: (
         transition: HookTransition,
         state: RouterStateDeclaration,
-      ) => RouterHookResult,
-      options?: RouterHookRegOptions,
+      ) => boolean | void | Promise<boolean | void>,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
     /** Registers an `onFinish` hook. */
     onFinish(
-      criteria: RouterHookMatchCriteria,
-      callback: (transition: HookTransition) => RouterHookResult,
-      options?: RouterHookRegOptions,
+      criteria: HookCriteria,
+      callback: (
+        transition: HookTransition,
+      ) => boolean | void | Promise<boolean | void>,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
     /** Registers an `onSuccess` hook. */
     onSuccess(
-      criteria: RouterHookMatchCriteria,
+      criteria: HookCriteria,
       callback: (transition: HookTransition) => void,
-      options?: RouterHookRegOptions,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
     /** Registers an `onError` hook. */
     onError(
-      criteria: RouterHookMatchCriteria,
+      criteria: HookCriteria,
       callback: (transition: HookTransition) => void,
-      options?: RouterHookRegOptions,
+      options?: HookRegistrationOptions,
     ): RouterDeregisterFn;
   };
 }
@@ -276,12 +289,9 @@ export interface HookRouter {
 /** A transition carrying UI-Router's resolve subsystem (`injector` and `addResolvable`). */
 export interface ResolveTransition extends HookTransition {
   /** Returns a dependency injector scoped to `state` (or the full `to` path). */
-  injector(state?: RouterStateOrName, pathName?: string): RouterInjector;
+  injector(state?: RouterStateOrName, pathName?: string): ResolveInjector;
   /** Attaches a resolvable to `state`'s node on this transition's `to` path. */
-  addResolvable(
-    resolvable: RouterResolvableLiteral,
-    state?: RouterStateOrName,
-  ): void;
+  addResolvable(resolvable: ResolveLiteral, state?: RouterStateOrName): void;
 }
 
 /**
@@ -332,6 +342,6 @@ export type ResolveTransitionOf<TRouter extends ResolveRouter> =
 
 /** Infers the concrete injector type returned by `transition.injector()`. */
 export type InjectorOf<TTransition extends ResolveTransition> =
-  ReturnType<TTransition['injector']> extends RouterInjector
+  ReturnType<TTransition['injector']> extends ResolveInjector
     ? ReturnType<TTransition['injector']>
-    : RouterInjector;
+    : ResolveInjector;
