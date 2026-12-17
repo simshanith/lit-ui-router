@@ -285,16 +285,22 @@ error naming the path, and `vite build` fails.
 **Loading the script.** The plugin runs after every other plugin has finished
 the client build. It starts one
 [`worker_thread`](https://nodejs.org/api/worker_threads.html) per build,
-which loads the preloads and then the prerender script through a Vite module
-runner of its own, with the project's root and mode but without the app's
-plugins. The app's own modules go through Vite; every dependency loads from
+which loads the preloads and then the prerender script through a Vite
+`ModuleRunner` bridged over a `MessagePort` to a server `DevEnvironment` in
+Vite's process. That environment carries the build's root, mode, `base`,
+`resolve.alias`, `define`, and the active user plugins' `resolveId`, `load`,
+and `transform` hooks (including `virtual:*` modules, stateful plugin
+closures, and `apply: 'build'` plugins) without re-running plugin lifecycle
+hooks (`configResolved`, `buildStart`, `closeBundle`). The app's own modules
+and virtual modules go through Vite; every dependency loads from
 `node_modules` as it would under `node src/prerender.ts`, with the same
 `--conditions`. The result comes back to the plugin, and the thread ends with
 whatever the script and its preloads installed: the DOM shim's globals, the
-elements they defined, any loader hooks. Vite's own process never sees them,
-so a second build in the same process, as under `vite build --watch` or a
-test runner, loads the app fresh. An error the script or a preload throws
-fails the build with its own message.
+elements they defined, any loader hooks. Vite's own process never evaluates
+app code or sees those globals, so a second build in the same process, as
+under `vite build --watch` or a test runner, loads the app fresh. An error
+the script, a preload, or a plugin throws fails the build with its own
+message.
 
 **`vite preview`.** The plugin's middleware still answers redirects and paths
 with no route, so `/legacy` answers 302. Every other path gets the file the

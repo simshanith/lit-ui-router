@@ -3,9 +3,16 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { element, outline, parseMarkup } from '@tools/lit-test-env/ssr-tree.ts';
+import {
+  element,
+  outline,
+  parseMarkup,
+  shadowRoot,
+  text,
+} from '@tools/lit-test-env/ssr-tree.ts';
 import type { Element } from '@tools/lit-test-env/ssr-tree.ts';
 import { build } from 'vite';
+import type { Plugin } from 'vite';
 import { createServerRouter } from 'ui-router-server';
 
 import { serverRouterPlugin } from '../vite.js';
@@ -19,7 +26,10 @@ afterAll(() =>
   Promise.all(outDirs.map((dir) => rm(dir, { recursive: true, force: true }))),
 );
 
-const buildSite = async (entry: string): Promise<string> => {
+const buildSite = async (
+  entry: string,
+  extraPlugins: Plugin[] = [],
+): Promise<string> => {
   const outDir = await mkdtemp(path.join(tmpdir(), 'lit-ui-router-ssr-vite-'));
   outDirs.push(outDir);
 
@@ -29,6 +39,7 @@ const buildSite = async (entry: string): Promise<string> => {
     logLevel: 'silent',
     build: { outDir, emptyOutDir: true },
     plugins: [
+      ...extraPlugins,
       serverRouterPlugin(createServerRouter({ mounts }), {
         prerender: entry,
       }),
@@ -115,5 +126,37 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     const outDir = await buildSite('./prerender-slotless.ts');
 
     expect(outline(await routedView(outDir, 'index.html'))).toEqual([]);
+  });
+
+  it('prerenders a Lit component that imports a virtual:* module from another Vite plugin', async () => {
+    const virtualId = 'virtual:highlighted-code';
+    const resolvedId = `\0${virtualId}`;
+
+    let highlighted = '';
+
+    const highlightPlugin: Plugin = {
+      name: 'fixture-highlighted-code',
+      buildStart() {
+        highlighted = 'const greeting = "hello from virtual";';
+      },
+      resolveId(id) {
+        if (id === virtualId) return resolvedId;
+
+        return undefined;
+      },
+      load(id) {
+        if (id === resolvedId)
+          return `export const snippet = ${JSON.stringify(highlighted)};`;
+
+        return undefined;
+      },
+    };
+
+    const outDir = await buildSite('./prerender-virtual.ts', [highlightPlugin]);
+    const home = await routedView(outDir, 'index.html');
+    const plate = element(home, 'code-plate');
+    const code = element(shadowRoot(plate), 'code');
+
+    expect(text(code)).toBe('const greeting = "hello from virtual";');
   });
 });
