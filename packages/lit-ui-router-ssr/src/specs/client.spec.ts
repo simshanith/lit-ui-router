@@ -1,4 +1,4 @@
-import { html, nothing, render } from 'lit';
+import { html, LitElement, nothing, render } from 'lit';
 import type { TemplateResult } from 'lit';
 import {
   afterEach,
@@ -10,7 +10,9 @@ import {
   vi,
 } from 'vitest';
 import { requestContext } from 'lit-ui-router/context';
-import { UiView } from 'lit-ui-router/pure';
+import { UIRouterLit, uiSref, UiView } from 'lit-ui-router/pure';
+import type { LitStateDeclaration } from 'lit-ui-router/pure';
+import { installServerLocation } from 'ui-router-server/location';
 import { settle } from 'ui-router-server/ssr';
 import { adoptUiViewContext } from '../adopt-context.js';
 import '../register.js';
@@ -19,9 +21,13 @@ import { RejectType } from '@uirouter/core';
 import {
   bootstrap,
   hydrateRoot,
+  LightDomHydrating,
+  lightSlot,
   readHydrationSignature,
   uiViewAdoptEventName,
+  uiViewSlot,
 } from '../client.js';
+import { LightElementRenderer } from '../light-element-renderer.js';
 import type {
   AdoptOutcome,
   BootstrapResult,
@@ -804,17 +810,17 @@ describe('bootstrap', () => {
 
 /**
  * The markers `UiViewRenderer` writes around and inside one view, as strings:
- * the outer pair plain, everything the view owns prefixed, and a nested view
- * whose own interior the parent's prefixing left alone.
+ * the outer pair plain, everything the view owns carrying one `served:` layer,
+ * and a nested view's own interior carrying two layers until the parent peels one.
  */
 const SERVED_SHELL = [
   '<!--lit-part SHELL-->',
   '<h1>shell <!--served:lit-part-->hello<!--served:/lit-part--></h1>',
   '<ui-view defer-hydration>',
   '<!--served:lit-part DETAIL-->',
-  '<!--served:lit-part-->',
+  '<!--served:served:lit-part-->',
   '<p class="detail">leaf</p>',
-  '<!--served:/lit-part-->',
+  '<!--served:served:/lit-part-->',
   '<!--served:/lit-part-->',
   '</ui-view>',
   '<!--/lit-part-->',
@@ -1180,17 +1186,19 @@ describe('a view this cannot adopt', () => {
   });
 });
 
-/** One served view's markup with its outer pair plain: what the walk passes at the top level. */
+/** One served view's markup peeled by one layer: what the walk passes at the top level. */
 const servedDetail = async (): Promise<string> => {
   const { container } = serve(await drawShell('/shell/detail'));
   const nested = [...container.querySelectorAll('ui-view')].at(-1)!;
+  const walker = document.createTreeWalker(nested, NodeFilter.SHOW_COMMENT);
 
-  const markers = [...nested.childNodes].filter(
-    (node): node is Comment => node.nodeType === Node.COMMENT_NODE,
-  );
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    // SAFETY: a `SHOW_COMMENT` walker yields only comments.
+    const marker = node as Comment;
 
-  for (const marker of [markers[0], markers.at(-1)!]) {
-    marker.data = marker.data.slice('served:'.length);
+    if (marker.data.startsWith('served:')) {
+      marker.data = marker.data.slice('served:'.length);
+    }
   }
 
   const markup = nested.innerHTML;
@@ -1850,5 +1858,489 @@ describe('the hydration signature', () => {
     expect(hydrateRoot(container, rootTemplate(makeRouter()))).toBe(false);
 
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+/** Reactive parent element for testing live `${expr}` updates inside a nested `<ui-view>` fallback (#2428). */
+class InteractiveFallbackParent extends LightDomHydrating(LitElement) {
+  static override properties = {
+    mode: { type: String },
+    hint: { state: true },
+    ready: { state: true },
+  };
+
+  mode: 'after' | 'before' | 'both' | 'slotless' = 'after';
+  hint = 'initial';
+  ready = false;
+  clicks = 0;
+
+  private readonly onClick = (): void => {
+    this.clicks += 1;
+  };
+
+  private renderFallbackBody(): TemplateResult {
+    return html`<div class="fb-wrap">
+      <a class="fb-link" ${uiSref('.child')} @click=${this.onClick}>Go child</a>
+    </div>`;
+  }
+
+  private renderDynamicPart(): TemplateResult {
+    return this.ready
+      ? html`<em class="fb-part">ready:${this.hint}</em>`
+      : html`<span class="fb-part">wait:${this.hint}</span>`;
+  }
+
+  override render(): TemplateResult {
+    if (this.mode === 'after') {
+      return html`<ui-view
+        >${uiViewSlot()}${this.renderFallbackBody()}${this.renderDynamicPart()}</ui-view
+      >`;
+    }
+
+    if (this.mode === 'before') {
+      return html`<ui-view
+        >${this.renderDynamicPart()}${this.renderFallbackBody()}${uiViewSlot()}</ui-view
+      >`;
+    }
+
+    if (this.mode === 'both') {
+      return html`<ui-view
+        >${this.renderDynamicPart()}${uiViewSlot()}${this.renderFallbackBody()}</ui-view
+      >`;
+    }
+
+    return html`<ui-view
+      >${this.renderDynamicPart()}${this.renderFallbackBody()}</ui-view
+    >`;
+  }
+}
+
+customElements.define('interactive-fallback-parent', InteractiveFallbackParent);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'interactive-fallback-parent': InteractiveFallbackParent;
+  }
+}
+
+const makeFallbackRouter = (
+  mode: InteractiveFallbackParent['mode'],
+): UIRouterLit => {
+  const router = installServerLocation(new UIRouterLit(), {
+    urlConfig: { strict: false },
+  });
+
+  const states: LitStateDeclaration[] = [
+    {
+      name: 'parent',
+      url: '/parent',
+      component: () =>
+        html`<interactive-fallback-parent mode=${mode}
+          >${lightSlot()}</interactive-fallback-parent
+        >`,
+    },
+    {
+      name: 'parent.child',
+      url: '/child',
+      component: () => html`<p class="child-leaf">child leaf</p>`,
+    },
+  ];
+
+  for (const state of states) router.stateRegistry.register(state);
+
+  return router;
+};
+
+const drawWithRouter = async (
+  routerFactory: () => UIRouterLit,
+  path: string,
+): Promise<string> => {
+  const router = routerFactory();
+  await settle(router, path);
+
+  const { renderPage } = await import('../render.js');
+
+  return renderPage(rootTemplate(router), router, new EventTarget(), [
+    UiViewRenderer,
+    LightElementRenderer,
+  ]);
+};
+
+describe('interactive fallback inside a nested <ui-view>', () => {
+  describe.each(['after', 'before', 'both'] as const)(
+    'with fallback placed %s uiViewSlot()',
+    (mode) => {
+      const factory = (): UIRouterLit => makeFallbackRouter(mode);
+
+      it('hydrates uiSref, @click, and reactive parts on the parent route and keeps them live across child navigation', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { container } = serve(await drawWithRouter(factory, '/parent'));
+
+        const initialLink =
+          container.querySelector<HTMLAnchorElement>('.fb-link')!;
+
+        expect(initialLink).not.toBeNull();
+
+        const result = await bootAt(
+          container,
+          rootTemplate,
+          '/parent',
+          {},
+          factory(),
+        );
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(warn).not.toHaveBeenCalled();
+        expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
+        expect(
+          comments(container).filter((data) => data.startsWith('served:')),
+        ).toEqual([]);
+
+        const host = container.querySelector<InteractiveFallbackParent>(
+          'interactive-fallback-parent',
+        )!;
+
+        // Same hydrated DOM node, with uiSref href and @click bound.
+        const link = container.querySelector<HTMLAnchorElement>('.fb-link')!;
+        expect(link).toBe(initialLink);
+        expect(link.getAttribute('href')).toBe('/parent/child');
+        expect(container.querySelector('.fb-part')?.textContent).toBe(
+          'wait:initial',
+        );
+
+        // Reactive parent part updates in place (#2428) before parking.
+        host.ready = true;
+        host.hint = 'updated';
+        await host.updateComplete;
+        expect(container.querySelector('em.fb-part')?.textContent).toBe(
+          'ready:updated',
+        );
+
+        // Clicking the hydrated fallback link fires @click and navigates via uiSref.
+        link.click();
+        await vi.waitFor(() => {
+          expect(result.router.globals.current.name).toBe('parent.child');
+        });
+        await drain(container);
+
+        expect(host.clicks).toBe(1);
+        expect(container.querySelector('.child-leaf')?.textContent).toBe(
+          'child leaf',
+        );
+        // No leftover fallback nodes (including the swapped `em.fb-part`).
+        expect(container.querySelector('.fb-link')).toBeNull();
+        expect(container.querySelector('.fb-part')).toBeNull();
+
+        // Update parent reactive part while parked, then navigate back to parent.
+        host.hint = 'parked-edit';
+        await host.updateComplete;
+        await result.router.stateService.go('parent');
+        await drain(container);
+
+        expect(container.querySelector('.child-leaf')).toBeNull();
+        expect(container.querySelector('.fb-link')).toBe(initialLink);
+        expect(container.querySelector('em.fb-part')?.textContent).toBe(
+          'ready:parked-edit',
+        );
+
+        // Restored fallback link is still interactive.
+        initialLink.click();
+        await vi.waitFor(() => {
+          expect(result.router.globals.current.name).toBe('parent.child');
+        });
+        expect(host.clicks).toBe(2);
+      });
+
+      it('adopts the child route without warning and restores live interactive fallback on parent navigation', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const { container } = serve(
+          await drawWithRouter(factory, '/parent/child'),
+        );
+
+        const servedChild = container.querySelector('.child-leaf');
+
+        const servedLink =
+          container.querySelector<HTMLAnchorElement>('.fb-link');
+
+        expect(servedChild).not.toBeNull();
+        expect(servedLink).not.toBeNull();
+
+        const result = await bootAt(
+          container,
+          rootTemplate,
+          '/parent/child',
+          {},
+          factory(),
+        );
+
+        expect(warn).not.toHaveBeenCalled();
+        expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
+        expect(container.querySelector('.child-leaf')).toBe(servedChild);
+        expect(container.querySelector('.fb-link')).toBeNull();
+        expect(container.querySelector('.fb-part')).toBeNull();
+        expect(
+          comments(container).filter((data) => data.startsWith('served:')),
+        ).toEqual([]);
+
+        await result.router.stateService.go('parent');
+        await drain(container);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const host = container.querySelector<InteractiveFallbackParent>(
+          'interactive-fallback-parent',
+        )!;
+
+        const restoredLink =
+          container.querySelector<HTMLAnchorElement>('.fb-link')!;
+
+        expect(restoredLink).toBe(servedLink);
+        expect(restoredLink.getAttribute('href')).toBe('/parent/child');
+        expect(container.querySelector('.fb-part')?.textContent).toBe(
+          'wait:initial',
+        );
+
+        restoredLink.click();
+        await vi.waitFor(() => {
+          expect(result.router.globals.current.name).toBe('parent.child');
+        });
+        expect(host.clicks).toBe(1);
+      });
+
+      it('preserves interactive fallback when a document drawn for the child boots at the parent', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const { container } = serve(
+          await drawWithRouter(factory, '/parent/child'),
+        );
+
+        const servedLink =
+          container.querySelector<HTMLAnchorElement>('.fb-link')!;
+
+        const result = await bootAt(
+          container,
+          rootTemplate,
+          '/parent',
+          {},
+          factory(),
+        );
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(result.signature).toBe('elsewhere');
+        expect(container.querySelector('.child-leaf')).toBeNull();
+        expect(container.querySelector('.fb-link')).toBe(servedLink);
+        expect(servedLink.getAttribute('href')).toBe('/parent/child');
+
+        const host = container.querySelector<InteractiveFallbackParent>(
+          'interactive-fallback-parent',
+        )!;
+
+        servedLink.click();
+        await vi.waitFor(() => {
+          expect(result.router.globals.current.name).toBe('parent.child');
+        });
+        expect(host.clicks).toBe(1);
+      });
+    },
+  );
+
+  it('hydrates interactive fallback in a nested <ui-view> with no uiViewSlot()', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const factory = (): UIRouterLit => makeFallbackRouter('slotless');
+    const { container } = serve(await drawWithRouter(factory, '/parent'));
+
+    const servedLink = container.querySelector<HTMLAnchorElement>('.fb-link')!;
+
+    const result = await bootAt(
+      container,
+      rootTemplate,
+      '/parent',
+      {},
+      factory(),
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
+    expect(
+      comments(container).filter((data) => data.startsWith('served:')),
+    ).toEqual([]);
+    expect(container.querySelector('.fb-link')).toBe(servedLink);
+    expect(servedLink.getAttribute('href')).toBe('/parent/child');
+
+    const host = container.querySelector<InteractiveFallbackParent>(
+      'interactive-fallback-parent',
+    )!;
+
+    host.ready = true;
+    await host.updateComplete;
+    expect(container.querySelector('em.fb-part')?.textContent).toBe(
+      'ready:initial',
+    );
+
+    servedLink.click();
+    await vi.waitFor(() => {
+      expect(result.router.globals.current.name).toBe('parent.child');
+    });
+    await drain(container);
+
+    expect(host.clicks).toBe(1);
+    expect(container.querySelector('.child-leaf')?.textContent).toBe(
+      'child leaf',
+    );
+    expect(container.querySelector('.fb-link')).toBeNull();
+    expect(container.querySelector('.fb-part')).toBeNull();
+
+    await result.router.stateService.go('parent');
+    await drain(container);
+    expect(container.querySelector('.fb-link')).toBe(servedLink);
+    expect(container.querySelector('em.fb-part')?.textContent).toBe(
+      'ready:initial',
+    );
+  });
+
+  it('hydrates interactive fallback directly inside a routed template parent with UiViewRenderer alone', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const clicks = vi.fn();
+
+    const makeTemplateRouter = (): UIRouterLit => {
+      const router = installServerLocation(new UIRouterLit(), {
+        urlConfig: { strict: false },
+      });
+
+      const states: LitStateDeclaration[] = [
+        {
+          name: 'gaps',
+          url: '/gaps',
+          component: () =>
+            html`<ui-view
+              >${uiViewSlot()}
+              <a
+                class="btn primary"
+                ${uiSref('gaps.e2eHandoff')}
+                @click=${clicks}
+                >Open E2E handoff contract</a
+              >
+            </ui-view>`,
+        },
+        {
+          name: 'gaps.e2eHandoff',
+          url: '/e2e-handoff',
+          component: () => html`<p class="handoff">handoff</p>`,
+        },
+      ];
+
+      for (const state of states) router.stateRegistry.register(state);
+
+      return router;
+    };
+
+    const drawTemplate = async (path: string): Promise<string> => {
+      const router = makeTemplateRouter();
+      await settle(router, path);
+
+      const { renderPage } = await import('../render.js');
+
+      return renderPage(rootTemplate(router), router, new EventTarget(), [
+        UiViewRenderer,
+      ]);
+    };
+
+    const { container } = serve(await drawTemplate('/gaps'));
+    const servedLink = container.querySelector<HTMLAnchorElement>('a.btn')!;
+
+    const result = await bootAt(
+      container,
+      rootTemplate,
+      '/gaps',
+      {},
+      makeTemplateRouter(),
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(container.querySelector('a.btn')).toBe(servedLink);
+    expect(servedLink.getAttribute('href')).toBe('/gaps/e2e-handoff');
+
+    servedLink.click();
+    await vi.waitFor(() => {
+      expect(result.router.globals.current.name).toBe('gaps.e2eHandoff');
+    });
+    await drain(container);
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(container.querySelector('.handoff')?.textContent).toBe('handoff');
+    expect(container.querySelector('a.btn')).toBeNull();
+
+    await result.router.stateService.go('gaps');
+    await drain(container);
+    expect(container.querySelector('a.btn')).toBe(servedLink);
+  });
+
+  it('adopts 3-level nested <ui-view>s by peeling one served: layer per boundary', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const makeDeepRouter = (): UIRouterLit => {
+      const router = installServerLocation(new UIRouterLit(), {
+        urlConfig: { strict: false },
+      });
+
+      const states: LitStateDeclaration[] = [
+        {
+          name: 'g',
+          url: '/g',
+          component: () =>
+            html`<h1>${'grand'}</h1>
+              ${uiView()}`,
+        },
+        {
+          name: 'g.p',
+          url: '/p',
+          component: () =>
+            html`<h2>${'parent'}</h2>
+              ${uiView()}`,
+        },
+        {
+          name: 'g.p.c',
+          url: '/c',
+          component: () => html`<p class="deep-leaf">${'leaf'}</p>`,
+        },
+      ];
+
+      for (const state of states) router.stateRegistry.register(state);
+
+      return router;
+    };
+
+    const { container, stamp } = serve(
+      await drawWithRouter(makeDeepRouter, '/g/p/c'),
+    );
+
+    const deepLeaf = container.querySelector('.deep-leaf');
+
+    const result = await bootAt(
+      container,
+      rootTemplate,
+      '/g/p/c',
+      {},
+      makeDeepRouter(),
+    );
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(result.outcome).toBe('adopted');
+    expect([...result.views.values()].map((v) => v.outcome)).toEqual([
+      'adopted',
+      'adopted',
+      'adopted',
+    ]);
+    expect(countRetained(stamp)).toMatchObject({ removed: 0 });
+    expect(container.querySelector('.deep-leaf')).toBe(deepLeaf);
+    expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
+    expect(
+      comments(container).filter((data) => data.startsWith('served:')),
+    ).toEqual([]);
   });
 });

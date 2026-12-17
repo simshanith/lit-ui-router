@@ -12,6 +12,12 @@ import {
   warnDeferredNeverWoken,
   warnDeferredWithoutClient,
 } from './dev-warn.js';
+import {
+  findSlotPair,
+  hasSlotPart,
+  resolveServedSlot,
+  setServedSlot,
+} from './served-slot.js';
 
 /** The attribute `@lit-labs/ssr` writes on a server-rendered custom element. */
 const DEFER = 'defer-hydration';
@@ -84,14 +90,33 @@ export const sleepsThrough = (
   element.deferHydration || (deferredAtConnect && !element.isConnected);
 
 /**
- * Drops the held render: every child from the first render marker down,
- * leaving what the author wrote ahead of it.
+ * Drops the held render: the recorded slot pair when one is known, otherwise
+ * every child from the first render marker down, leaving what the author wrote
+ * outside it.
  *
  * @param element - the element holding the render
  *
  * @internal
  */
 export const dropHeldRender = (element: Element): void => {
+  if (hasSlotPart(element)) {
+    const slot = findSlotPair(element);
+
+    if (slot) {
+      let node: ChildNode | null = slot.open;
+
+      while (node) {
+        const next: ChildNode | null = node.nextSibling;
+        node.remove?.();
+
+        if (node === slot.close) break;
+        node = next;
+      }
+
+      return;
+    }
+  }
+
   const children = [...element.childNodes];
   const from = children.findIndex((child) => isRenderMarker(child));
 
@@ -110,6 +135,23 @@ export const dropHeldRender = (element: Element): void => {
  * @internal
  */
 export const heldElement = (element: Element): Element | undefined => {
+  const slot = hasSlotPart(element) ? findSlotPair(element) : undefined;
+
+  if (slot) {
+    for (
+      let node = slot.open.nextSibling;
+      node && node !== slot.close;
+      node = node.nextSibling
+    ) {
+      if (node.nodeType === ELEMENT_NODE) {
+        // SAFETY: `nodeType` is `ELEMENT_NODE`, checked above.
+        return node as Element;
+      }
+    }
+
+    return undefined;
+  }
+
   const children = [...element.childNodes];
   const from = children.findIndex((child) => isRenderMarker(child));
 
@@ -300,6 +342,15 @@ export const withServedRender = (
       const adopt = requestContext(this, adoptUiViewContext);
 
       if (adopt) {
+        const boundary = resolveServedSlot(this);
+
+        if (boundary !== undefined) {
+          setServedSlot(this, boundary);
+        }
+
+        // Capture (and park when a routed component is active) before `hydrate()` walks this view's children.
+        this.captureContentInPlace();
+
         // Core places the element only when it is an instance of the routed class, so a template view's first element is ignored.
         const served = heldElement(this);
 

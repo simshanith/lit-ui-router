@@ -112,6 +112,80 @@ export class SiblingCard extends RoutedCard {
   }
 }
 
+/** `gaps`: nested `<ui-view>` with interactive fallback placed AFTER `uiViewSlot()` (reported repro). */
+export class GapsCard extends RoutedCard {
+  clicks = 0;
+
+  private readonly onFallbackClick = (): void => {
+    this.clicks += 1;
+  };
+
+  override render(): TemplateResult {
+    return html`<article>
+      <h2>Gaps</h2>
+      <ui-view
+        >${uiViewSlot()}
+        <div class="fallback-wrap">
+          <a
+            class="btn primary"
+            ${uiSref('gaps.e2eHandoff')}
+            @click=${this.onFallbackClick}
+            >Open E2E handoff contract</a
+          >
+        </div>
+      </ui-view>
+    </article>`;
+  }
+}
+
+/** `gaps.e2eHandoff`: leaf child for `gaps`. */
+export class E2eHandoffCard extends RoutedCard {
+  override render(): TemplateResult {
+    return html`<article>
+      <h3>E2E handoff</h3>
+      <a ${uiSref('^')}>back to gaps</a>
+    </article>`;
+  }
+}
+
+/** `before`: nested `<ui-view>` with interactive fallback and reactive part placed BEFORE `uiViewSlot()`. */
+export class BeforeCard extends RoutedCard {
+  static override properties = {
+    ...RoutedCard.properties,
+    hint: { state: true },
+  };
+
+  hint = 'initial hint';
+  clicks = 0;
+
+  private readonly onFallbackClick = (): void => {
+    this.clicks += 1;
+  };
+
+  override render(): TemplateResult {
+    return html`<article>
+      <h2>Before</h2>
+      <ui-view
+        >${html`<span class="hint">${this.hint}</span>`}
+        <a ${uiSref('.detail')} @click=${this.onFallbackClick}
+          >Open before detail</a
+        >
+        ${uiViewSlot()}</ui-view
+      >
+    </article>`;
+  }
+}
+
+/** `before.detail`: leaf child for `before`. */
+export class BeforeDetailCard extends RoutedCard {
+  override render(): TemplateResult {
+    return html`<article>
+      <h3>Before detail</h3>
+      <a ${uiSref('^')}>back to before</a>
+    </article>`;
+  }
+}
+
 /** The shell: top-level links and the root view, in its own shadow root as hellosolarsystem lays it out. */
 export class HydrateApp extends LitElement {
   override render(): TemplateResult {
@@ -133,6 +207,10 @@ for (const [tag, element] of [
   ['parent-card', ParentCard],
   ['child-card', ChildCard],
   ['sibling-card', SiblingCard],
+  ['gaps-card', GapsCard],
+  ['e2e-handoff-card', E2eHandoffCard],
+  ['before-card', BeforeCard],
+  ['before-detail-card', BeforeDetailCard],
   ['hydrate-app', HydrateApp],
 ] as const) {
   customElements.define(tag, element);
@@ -143,6 +221,10 @@ declare global {
     'parent-card': ParentCard;
     'child-card': ChildCard;
     'sibling-card': SiblingCard;
+    'gaps-card': GapsCard;
+    'e2e-handoff-card': E2eHandoffCard;
+    'before-card': BeforeCard;
+    'before-detail-card': BeforeDetailCard;
     'hydrate-app': HydrateApp;
   }
 }
@@ -152,6 +234,18 @@ const states: LitStateDeclaration[] = [
   { name: 'parent', url: '/parent', component: ParentCard },
   { name: 'parent.child', url: '/child', component: ChildCard },
   { name: 'parent.sibling', url: '/sibling', component: SiblingCard },
+  { name: 'gaps', url: '/gaps', component: GapsCard },
+  {
+    name: 'gaps.e2eHandoff',
+    url: '/e2e-handoff',
+    component: E2eHandoffCard,
+  },
+  { name: 'before', url: '/before', component: BeforeCard },
+  {
+    name: 'before.detail',
+    url: '/detail',
+    component: BeforeDetailCard,
+  },
 ];
 
 /** A router serving the fixture's states. Both halves use the in-memory server location, so the client never moves the tester's own url. */

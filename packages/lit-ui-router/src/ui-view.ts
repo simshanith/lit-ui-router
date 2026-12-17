@@ -52,10 +52,13 @@ import type {
   UiViewContextEvent,
 } from './events.js';
 import {
+  ContextRequestEvent,
   contextRequestEventName,
   isContextRequest,
   parentUiViewContext,
+  routerContext,
 } from './context.js';
+import type { ContextRequest, UnknownContext } from './context.js';
 import {
   ContextSubscribers,
   RouterSubscribers,
@@ -111,6 +114,73 @@ const contextRequester = (event: Event): EventTarget | undefined =>
   (event as Event & { contextTarget?: EventTarget }).contextTarget ??
   event.composedPath()[0];
 
+/**
+ * Builds a parking fragment that bridges context requests from parked fallback
+ * directives through `host`. Kept outside `UiView` so CEM does not record
+ * internal context-forwarding dispatches as public custom-element events.
+ */
+const makeFallbackFragment = (
+  host: UiView,
+  viewContextEventName: string,
+  answerRouter: (event: Event) => boolean,
+): DocumentFragment => {
+  const fragment = document.createDocumentFragment();
+
+  fragment.addEventListener(contextRequestEventName, (event) => {
+    if (!host.isConnected || !('context' in event) || !('callback' in event)) {
+      return;
+    }
+
+    if (answerRouter(event)) {
+      return;
+    }
+
+    // SAFETY: `context` and `callback` are checked above, matching the community context-request protocol
+    const request = event as Event & ContextRequest<UnknownContext>;
+
+    // Dispatched from `host`, so `passesOn()` forwards enclosing-view and view-state requests to the view above.
+    host.dispatchEvent(
+      new ContextRequestEvent(
+        request.context,
+        request.callback,
+        request.subscribe,
+      ),
+    );
+  });
+
+  fragment.addEventListener(viewContextEventName, (event) => {
+    if (!host.isConnected) return;
+
+    // SAFETY: only `UiViewContextEvent`s are dispatched under this name
+    const viewEvent = event as UiViewContextEvent;
+
+    host.dispatchEvent(
+      new CustomEvent(viewContextEventName, {
+        bubbles: true,
+        composed: true,
+        detail: viewEvent.detail,
+      }),
+    );
+  });
+
+  fragment.addEventListener(
+    // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+    UIRouterLitElement.uiRouterContextEventName,
+    (event) => {
+      if (!host.isConnected) return;
+
+      // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+      const routerEvent = event as UiRouterContextEvent;
+
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+      UIRouterLitElement.onUiRouterContextEvent(host.uiRouter)(routerEvent);
+    },
+  );
+
+  return fragment;
+};
+
 /** The attribute marking a view's routed element. */
 const ROUTED_ATTRIBUTE = 'routed';
 
@@ -122,6 +192,25 @@ type MaybeReactive = Element &
 interface PendingSwap {
   element: Element;
   cancel: () => void;
+}
+
+/**
+ * Holds, on a served view, the `[open, close]` marker pair of its `uiViewSlot()`
+ * part, or `null` when the enclosing hydrate walk saw the view with no slot at
+ * all. A `Symbol.for` key so `lit-ui-router-ssr` coordinates across copies
+ * without bumping its peer floor.
+ */
+const servedSlot: unique symbol = Symbol.for('lit-ui-router#served-slot');
+
+/** The served `uiViewSlot()` boundary, or `null` for a slotless served view. */
+type ServedSlotBoundary = {
+  readonly open: Comment;
+  readonly close: Comment;
+} | null;
+
+/** A view as `lit-ui-router-ssr` marks its served slot; `UiView` declares no such member. */
+interface ServedSlotRangeHost {
+  [servedSlot]?: ServedSlotBoundary;
 }
 
 /**
@@ -263,6 +352,18 @@ export class UiView extends LitElement {
   private fallbackParked = true;
 
   /**
+   * Opens a served view's render behind a prefix fallback set, so parent parts
+   * updating inside the prefix still park and restore with it.
+   */
+  private renderStart?: Comment;
+
+  /**
+   * Parks fallback authored after a served slot when fallback also stands ahead
+   * of it, keeping both halves in their authored positions.
+   */
+  private trailingFallback?: DocumentFragment;
+
+  /**
    * Ends this view's render ahead of the fallback set, so a part of the
    * parent's template trailing in the view clears up to the element's end
    * without reaching the render. Made by the connect-time capture.
@@ -399,12 +500,46 @@ export class UiView extends LitElement {
     // SAFETY: a path entry that is not a node never matches a fallback node
     const child = path[path.indexOf(this) - 1] as ChildNode;
 
-    // a served view asleep has not captured yet, but its fallback set already stands ahead of the render it holds
-    const fallbackNodes = this.captured
-      ? this.fallbackNodes
-      : this.authoredPrefix();
+    return this.isFallbackChild(child);
+  }
 
-    return fallbackNodes.includes(child) || this.amidFallback(child);
+  /** Whether `child` belongs to this view's fallback set rather than its routed content. */
+  private isFallbackChild(child: ChildNode): boolean {
+    if (this.captured) {
+      return this.fallbackNodes.includes(child) || this.amidFallback(child);
+    }
+
+    const boundary = this.servedSlotBoundary();
+
+    if (boundary === null) {
+      return child.parentNode === this;
+    }
+
+    if (boundary) {
+      return (
+        child.parentNode === this &&
+        (!!(child.compareDocumentPosition(boundary.open) & FOLLOWING) ||
+          !!(boundary.close.compareDocumentPosition(child) & FOLLOWING))
+      );
+    }
+
+    // a served view asleep has not captured yet, but its fallback set already stands ahead of the render it holds
+    return this.authoredPrefix().includes(child);
+  }
+
+  /** The served `uiViewSlot()` boundary when `lit-ui-router-ssr` marked one and both ends still stand in this view. */
+  private servedSlotBoundary(): ServedSlotBoundary | undefined {
+    // SAFETY: the slot is a symbol-keyed expando no `UiView` member declares
+    const boundary = (this as UiView & ServedSlotRangeHost)[servedSlot];
+
+    if (!boundary) {
+      return boundary;
+    }
+
+    return boundary.open.parentNode === this &&
+      boundary.close.parentNode === this
+      ? boundary
+      : undefined;
   }
 
   /** Whether `child` stands between two fallback nodes, where a part of the parent's template renders after capture. */
@@ -831,7 +966,7 @@ export class UiView extends LitElement {
     }
 
     this.captured = true;
-    this.fallback ??= document.createDocumentFragment();
+    this.fallback ??= this.makeFallbackFragment();
     this.fallbackNodes = cloned ? this.nodesAfter(end) : this.authoredPrefix();
     this.fallback.append(...this.fallbackNodes);
     this.renderEnd = end;
@@ -869,19 +1004,29 @@ export class UiView extends LitElement {
   }
 
   /**
-   * Takes the authored children standing ahead of any render as this view's
-   * fallback set, leaving them where they are.
-   *
-   * The nodes are not parked: they already stand in the document, and the
-   * update that follows parks them only if a component occupies the view, like
-   * any other fallback set. A view whose children are a render's from the first
-   * one down captures nothing.
+   * Takes the authored children standing outside a served render as this view's
+   * fallback set, leaving them where they are while fallback shows and parking
+   * them immediately when a routed component is already active.
    *
    * This is the capture for a subclass that fills the element before its first
    * render, where {@link captureContent} at connect would be too early.
    */
   protected captureContentInPlace(): void {
     if (this.captured) {
+      return;
+    }
+
+    const boundary = this.servedSlotBoundary();
+
+    if (boundary === null) {
+      this.captureSlotlessFallback();
+
+      return;
+    }
+
+    if (boundary) {
+      this.captureAroundSlot(boundary.open, boundary.close);
+
       return;
     }
 
@@ -892,9 +1037,86 @@ export class UiView extends LitElement {
     }
 
     this.captured = true;
-    this.fallback ??= document.createDocumentFragment();
+    this.fallback ??= this.makeFallbackFragment();
     this.fallbackNodes = authored;
     this.fallbackParked = false;
+  }
+
+  /** Captures every child of a slotless served view behind a render end. */
+  private captureSlotlessFallback(): void {
+    const authored = [...this.childNodes];
+
+    if (!authored.length) {
+      return;
+    }
+
+    const end = document.createComment(RENDER_END);
+    this.prepend(end);
+    this.captured = true;
+    this.fallback ??= this.makeFallbackFragment();
+    this.fallbackNodes = authored;
+    this.fallbackParked = false;
+    this.renderEnd = end;
+    this.renderOptions.renderBefore = end;
+
+    if (!this.showsFallback) {
+      this.placeFallback();
+    }
+  }
+
+  /** Captures fallback standing before `open`, after `close`, or both, around a served slot pair. */
+  private captureAroundSlot(open: Comment, close: Comment): void {
+    const before = this.nodesBefore(open);
+    const after = this.nodesAfter(close);
+
+    if (!before.length && !after.length) {
+      return;
+    }
+
+    this.captured = true;
+    this.fallback ??= this.makeFallbackFragment();
+    this.fallbackNodes = [...before, ...after];
+    this.fallbackParked = false;
+
+    if (before.length) {
+      this.renderStart = open;
+    }
+
+    if (after.length) {
+      const end = document.createComment(RENDER_END);
+      this.insertBefore(end, close.nextSibling);
+      this.renderEnd = end;
+      this.renderOptions.renderBefore = end;
+
+      if (before.length) {
+        this.trailingFallback = this.makeFallbackFragment();
+      }
+    }
+
+    if (!this.showsFallback) {
+      this.placeFallback();
+    }
+  }
+
+  /** Builds a parking fragment that bridges context requests from parked fallback directives up through this view. */
+  private makeFallbackFragment(): DocumentFragment {
+    return makeFallbackFragment(
+      this,
+      this.constructor.uiViewContextEventName,
+      (event) => {
+        if (!isContextRequest(event, routerContext) || !this.uiRouter) {
+          return false;
+        }
+
+        this.routerSubscribers.answer(
+          event,
+          this.uiRouter,
+          this.followsProvider || !this.attached,
+        );
+
+        return true;
+      },
+    );
   }
 
   /** Whether this render shows the fallback set rather than a routed component. */
@@ -905,11 +1127,11 @@ export class UiView extends LitElement {
   /**
    * Moves the fallback set between the light DOM and the fragment.
    *
-   * Captured at connect, it goes in past the render's end, and parking takes
-   * every node there, including any the parent's template rendered since the
-   * capture. Captured in place, it goes in ahead of everything else, and lit
-   * appends its own render marker at the end of the element. Either way the two
-   * never interleave and the component's nodes stay the only ones lit owns.
+   * Captured at connect or trailing a served slot, it stands past `renderEnd`,
+   * and parking takes every node there, including any the parent's template
+   * rendered since the capture. Captured ahead of a served slot, it stands
+   * before `renderStart` and parks every node ahead of it. Either way the
+   * fallback never interleaves with the routed component's render.
    */
   private placeFallback(): void {
     const fallback = this.fallback;
@@ -921,13 +1143,57 @@ export class UiView extends LitElement {
 
     this.fallbackParked = park;
 
-    const end = this.renderEnd;
-
     if (park) {
-      fallback.append(...(end ? this.nodesAfter(end) : this.fallbackNodes));
+      this.parkFallback(fallback);
     } else {
-      this.insertBefore(fallback, end ? end.nextSibling : this.firstChild);
+      this.restoreFallback(fallback);
     }
+  }
+
+  private parkFallback(fallback: DocumentFragment): void {
+    const { renderStart: start, renderEnd: end } = this;
+
+    if (start) {
+      fallback.append(...this.nodesBefore(start));
+
+      if (end) {
+        this.trailingFallback!.append(...this.nodesAfter(end));
+      }
+
+      return;
+    }
+
+    fallback.append(...(end ? this.nodesAfter(end) : this.fallbackNodes));
+  }
+
+  private restoreFallback(fallback: DocumentFragment): void {
+    const { renderStart: start, renderEnd: end } = this;
+
+    if (start) {
+      this.insertBefore(fallback, start);
+
+      if (end) {
+        this.insertBefore(this.trailingFallback!, end.nextSibling);
+      }
+
+      return;
+    }
+
+    this.insertBefore(fallback, end ? end.nextSibling : this.firstChild);
+  }
+
+  private nodesBefore(node: ChildNode): ChildNode[] {
+    const nodes: ChildNode[] = [];
+
+    for (
+      let child = this.firstChild;
+      child && child !== node;
+      child = child.nextSibling
+    ) {
+      nodes.push(child);
+    }
+
+    return nodes;
   }
 
   private nodesAfter(node: ChildNode): ChildNode[] {
