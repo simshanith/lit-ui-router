@@ -5,7 +5,7 @@
 
 A modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation, url rules and views arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin`, `pushStateLocationPlugin` and `navigationLocationPlugin` install only their location and the lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`) requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order, before the router's first transition. Installing it again returns the installed plugin until that one is disposed. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks, and `resolvesPlugin` installs core's resolves.
 
-It is a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks what's still missing: the hash location and `listen()`. These throw today: array params, `replace` configs, function (injected) param defaults and future states (`name.**`) when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs). Without `resolvesPlugin`, a state that declares `resolve` throws when it registers.
+It is a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks what's still missing: the hash location. These throw today: array params, `replace` configs, function (injected) param defaults and future states (`name.**`) when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs). Without `resolvesPlugin`, a state that declares `resolve` throws when it registers.
 
 ## Entries
 
@@ -63,7 +63,12 @@ router.plugin(navigationLocationPlugin, {
   fallback: pushStateLocationPlugin,
 });
 router.plugin(urlRulesPlugin);
+
+router.urlService?.listen();
+router.urlService?.sync();
 ```
+
+A browser location reports Back, Forward and link changes to its `onChange` listeners. `urlService.listen()` registers the one that syncs each change, as core's does, and returns its stop function; `listen(false)` stops it, and `dispose()` does too. `urlService.sync()` applies the url the page loaded with. `lit-ui-router/runtime`'s `UIRouterLit.start()` calls both.
 
 `NavigationLocationService` keeps its state private, and types the router, transition and navigate `info` it reads structurally, so an adapter for `@uirouter/core` 6 wraps it with core's router without a cast.
 

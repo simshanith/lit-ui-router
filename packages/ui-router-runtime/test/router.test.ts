@@ -122,6 +122,39 @@ describe('runtime router', () => {
     router.dispose();
   });
 
+  it('listens through the location, and stops on dispose before the location disposes', () => {
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin);
+    const urlService = router.urlService!;
+    const location = router.locationService!;
+    const { onChange } = location;
+    const log: string[] = [];
+    location.onChange = (callback) => {
+      log.push('onChange');
+      const off = onChange.call(location, callback);
+
+      return () => {
+        log.push('off');
+        off();
+      };
+    };
+
+    const { sync } = urlService;
+    urlService.sync = (event) => {
+      log.push(`sync ${event?.url}`);
+      sync.call(urlService, event);
+    };
+
+    const stop = urlService.listen();
+    assert.equal(urlService.listen(), stop);
+    // Without urlRulesPlugin, sync has no rules to apply.
+    urlService.url('/a');
+    router.dispose();
+    urlService.listen(false);
+
+    assert.deepEqual(log, ['onChange', 'sync /a', 'off']);
+  });
+
   it('drops params declared only in the url with memoryLocationPlugin alone', async () => {
     const router = new UIRouter();
     router.plugin(memoryLocationPlugin);
