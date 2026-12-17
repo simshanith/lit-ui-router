@@ -51,6 +51,12 @@ interface CoreHarness {
   createAbortedRejection(detail?: string): RouterRejection;
   createErrorRejection(detail?: string): RouterRejection;
   isTransition(value: RouterRejection['detail']): value is AnyTransition;
+  holdRedirectOnEnter(
+    router: AnyRouter,
+    entering: string,
+    target: string,
+    params?: RouterParams,
+  ): () => void;
   redirectOnBefore(
     router: AnyRouter,
     fromTo: string,
@@ -95,6 +101,11 @@ const abstractState: TestState = {
   name: 'abstractParent',
   abstract: true,
 };
+
+const extraRedirectStates: readonly TestState[] = [
+  { name: 'c', url: '/c' },
+  { name: 'd', url: '/d' },
+];
 
 function holdOn(router: AnyRouter, state: string): () => void {
   let release!: () => void;
@@ -162,6 +173,20 @@ const coreHarness: CoreHarness = {
   createErrorRejection: (detail) => CoreRejection.errored(detail),
   isTransition: (value): value is AnyTransition =>
     value instanceof CoreTransition,
+  holdRedirectOnEnter(router, entering, target, params) {
+    const core = asCoreRouter(router);
+    let release!: () => void;
+
+    const held = new Promise<ReturnType<CoreRouter['stateService']['target']>>(
+      (resolve) => {
+        release = () => resolve(core.stateService.target(target, params));
+      },
+    );
+
+    core.transitionService.onEnter({ entering }, () => held);
+
+    return release;
+  },
   redirectOnBefore(router, fromTo, target, params, when) {
     const core = asCoreRouter(router);
     core.transitionService.onBefore({ to: fromTo }, (transition) =>
@@ -225,6 +250,20 @@ const runtimeHarness: CoreHarness = {
   createErrorRejection: (detail) => RuntimeRejection.errored(detail),
   isTransition: (value): value is AnyTransition =>
     value instanceof RuntimeTransition,
+  holdRedirectOnEnter(router, entering, target, params) {
+    const runtime = asRuntimeRouter(router);
+    let release!: () => void;
+
+    const held = new Promise<
+      ReturnType<RuntimeRouter['stateService']['target']>
+    >((resolve) => {
+      release = () => resolve(runtime.stateService.target(target, params));
+    });
+
+    runtime.transitionService.onEnter({ entering }, () => held);
+
+    return release;
+  },
   redirectOnBefore(router, fromTo, target, params, when) {
     const runtime = asRuntimeRouter(router);
     runtime.transitionService.onBefore({ to: fromTo }, (transition) =>
@@ -288,6 +327,53 @@ function isInterruptedOnly(exit: Exit.Exit<unknown, unknown>): boolean {
   }
 
   return check(exit.cause);
+}
+
+interface RedirectWindowRun<T> {
+  readonly getStarted: () => T | undefined;
+  readonly sawRedirectBeforeIgnoreError: () => boolean;
+  readonly getGlobalsAtIgnoreError: () => AnyTransition | null | undefined;
+}
+
+function triggerInRedirectWindow<T>(
+  harness: CoreHarness,
+  router: AnyRouter,
+  pendingTransition: AnyTransition | undefined,
+  releaseRedirect: () => void,
+  start: () => T,
+): RedirectWindowRun<T> {
+  let started: T | undefined;
+  let redirectCreated = false;
+  let redirectBeforeIgnoreError = false;
+  let globalsAtIgnoreError: AnyTransition | null | undefined = undefined;
+
+  // SAFETY: `onCreate` returns its deregistration function, typed only as `Function` in core.
+  const deregisterCreate = router.transitionService.onCreate({}, (created) => {
+    if (created.redirectedFrom() === pendingTransition) {
+      redirectCreated = true;
+      deregisterCreate();
+    }
+  }) as () => void;
+
+  router.transitionService.onError({ to: 'b' }, (transition) => {
+    if (transition === pendingTransition) {
+      expect(router.globals.transition).toBe(pendingTransition);
+      started = start();
+    } else if (
+      Number(transition.error()?.type) === harness.rejectType.IGNORED
+    ) {
+      redirectBeforeIgnoreError = redirectCreated;
+      globalsAtIgnoreError = router.globals.transition;
+    }
+  });
+
+  releaseRedirect();
+
+  return {
+    getStarted: () => started,
+    sawRedirectBeforeIgnoreError: () => redirectBeforeIgnoreError,
+    getGlobalsAtIgnoreError: () => globalsAtIgnoreError,
+  };
 }
 
 describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
@@ -483,6 +569,90 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(router.transitionService.getHooks('onCreate').length).toBe(
       hooksBefore,
     );
+
+    // Redirecting back to the already-active state settles with the current snapshot, matching an owned transition.
+    const routerBack = harness.createRouter();
+    await routerBack.stateService.go('a');
+    const releaseBack = harness.holdRedirectOnEnter(routerBack, 'b', 'a');
+
+    const pendingBack = routerBack.stateService.go('b', { id: '2' });
+    await tick();
+
+    const backFiber = Effect.runFork(go(routerBack, 'b', { id: '2' }));
+    await tick();
+
+    releaseBack();
+    const backSnapshot = await Effect.runPromise(Fiber.join(backFiber));
+    await pendingBack;
+
+    expect(backSnapshot.current?.name).toBe('a');
+    expect(routerBack.globals.current.name).toBe('a');
+  });
+
+  it('fails with the redirected transition error when a followed same-as-pending transition redirects and fails', async () => {
+    const router = harness.createRouter(extraRedirectStates);
+    await router.stateService.go('a');
+    const releaseRedirect = harness.holdRedirectOnEnter(router, 'b', 'c');
+    const redirectBoom = new Error('followed redirect boom');
+    router.transitionService.onEnter({ entering: 'c' }, () => {
+      throw redirectBoom;
+    });
+    const hooksBefore = router.transitionService.getHooks('onCreate').length;
+
+    const pendingPromise = router.stateService.go('b', { id: '8' });
+    await tick();
+
+    const fiber = Effect.runFork(Effect.flip(go(router, 'b', { id: '8' })));
+    await tick();
+
+    releaseRedirect();
+    const error = asTransitionError(await Effect.runPromise(Fiber.join(fiber)));
+    await pendingPromise.catch(() => undefined);
+
+    expect(error._tag).toBe('TransitionError');
+    expect(error.rejection.type).toBe(harness.rejectType.ERROR);
+    expect(error.rejection.detail).toBe(redirectBoom);
+    expect(error.cause).toBe(redirectBoom);
+    expect(error.message).toBe('followed redirect boom');
+    expect(router.globals.current.name).toBe('a');
+    expect(router.transitionService.getHooks('onCreate').length).toBe(
+      hooksBefore,
+    );
+  });
+
+  it('leaves a followed same-as-pending redirect chain unaborted when the fiber is interrupted', async () => {
+    const router = harness.createRouter(extraRedirectStates);
+    await router.stateService.go('a');
+    const releaseRedirect = harness.holdRedirectOnEnter(router, 'b', 'c');
+    const releaseC = holdOn(router, 'c');
+    const hooksBefore = router.transitionService.getHooks('onCreate').length;
+
+    let redirectedC: AnyTransition | undefined;
+    router.transitionService.onStart({ to: 'c' }, (transition) => {
+      redirectedC = transition;
+    });
+
+    const pendingPromise = router.stateService.go('b', { id: '8' });
+    await tick();
+
+    const fiber = Effect.runFork(go(router, 'b', { id: '8' }));
+    await tick();
+
+    releaseRedirect();
+    await tick();
+    expect(redirectedC?.to().name).toBe('c');
+
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const exit = await Effect.runPromiseExit(Fiber.join(fiber));
+    expect(isInterruptedOnly(exit)).toBe(true);
+    expect(redirectedC?._aborted).toBeFalsy();
+    expect(router.transitionService.getHooks('onCreate').length).toBe(
+      hooksBefore,
+    );
+
+    releaseC();
+    await pendingPromise;
+    expect(router.globals.current.name).toBe('c');
   });
 
   it('fails with the matching tagged error when a followed same-as-pending transition errors, aborts, or is superseded', async () => {
@@ -674,6 +844,183 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(abortedErr._tag).toBe('TransitionAborted');
     expect(abortedErr.rejection.type).toBe(harness.rejectType.ABORTED);
     expect(router2.globals.current.name).toBe('a');
+  });
+
+  it('follows a same-as-pending transition that redirects before the ignore onError runs', async () => {
+    // Single redirect in window: P (b) -> P' (c).
+    const router = harness.createRouter(extraRedirectStates);
+    await router.stateService.go('a');
+    const releaseToC = harness.holdRedirectOnEnter(router, 'b', 'c');
+    const hooksBefore = router.transitionService.getHooks('onCreate').length;
+
+    const pendingPromise = router.stateService.go('b', { id: '1' });
+    await tick();
+
+    const run = triggerInRedirectWindow(
+      harness,
+      router,
+      pendingPromise.transition,
+      releaseToC,
+      () => Effect.runPromise(go(router, 'b', { id: '1' })),
+    );
+
+    await pendingPromise;
+    const goPromise = run.getStarted();
+
+    if (!goPromise) {
+      throw new Error('Expected go() to start in the redirect window');
+    }
+
+    const snapshot = await goPromise;
+
+    expect(run.sawRedirectBeforeIgnoreError()).toBe(true);
+    expect(run.getGlobalsAtIgnoreError()).not.toBe(pendingPromise.transition);
+    expect(router.globals.current.name).toBe('c');
+    expect(snapshot.current?.name).toBe('c');
+    expect(snapshot.transition?.to().name).toBe('c');
+    expect(asEngineTransition(snapshot.transition)?.redirectedFrom()).toBe(
+      pendingPromise.transition,
+    );
+    expect(router.transitionService.getHooks('onCreate').length).toBe(
+      hooksBefore,
+    );
+
+    // Chained redirect in window: P (b) -> P' (c) -> P'' (d).
+    const routerChain = harness.createRouter(extraRedirectStates);
+    await routerChain.stateService.go('a');
+    const releaseChain = harness.holdRedirectOnEnter(routerChain, 'b', 'c');
+    harness.redirectOnBefore(routerChain, 'c', 'd');
+
+    const hooksBeforeChain =
+      routerChain.transitionService.getHooks('onCreate').length;
+
+    const pendingChain = routerChain.stateService.go('b', { id: '1' });
+    await tick();
+
+    const chainRun = triggerInRedirectWindow(
+      harness,
+      routerChain,
+      pendingChain.transition,
+      releaseChain,
+      () => Effect.runPromise(go(routerChain, 'b', { id: '1' })),
+    );
+
+    await pendingChain;
+    const chainGo = chainRun.getStarted();
+
+    if (!chainGo) {
+      throw new Error('Expected go() to start in the chained redirect window');
+    }
+
+    const chainSnapshot = await chainGo;
+
+    expect(chainRun.sawRedirectBeforeIgnoreError()).toBe(true);
+    expect(chainSnapshot.current?.name).toBe('d');
+    expect(chainSnapshot.transition?.to().name).toBe('d');
+    expect(
+      asEngineTransition(chainSnapshot.transition)?.redirectedFrom()?.to().name,
+    ).toBe('c');
+    expect(routerChain.transitionService.getHooks('onCreate').length).toBe(
+      hooksBeforeChain,
+    );
+  });
+
+  it('fails with the redirected transition error when a followed same-as-pending transition redirects in the ignore window and fails', async () => {
+    const routerFail = harness.createRouter(extraRedirectStates);
+    await routerFail.stateService.go('a');
+    const releaseFail = harness.holdRedirectOnEnter(routerFail, 'b', 'c');
+    const targetBoom = new Error('redirect target boom');
+    routerFail.transitionService.onEnter({ entering: 'c' }, () => {
+      throw targetBoom;
+    });
+
+    const hooksBefore =
+      routerFail.transitionService.getHooks('onCreate').length;
+
+    const pendingFail = routerFail.stateService.go('b', { id: '1' });
+    await tick();
+
+    const failRun = triggerInRedirectWindow(
+      harness,
+      routerFail,
+      pendingFail.transition,
+      releaseFail,
+      () => Effect.runPromise(Effect.flip(go(routerFail, 'b', { id: '1' }))),
+    );
+
+    await pendingFail.catch(() => undefined);
+    const failGo = failRun.getStarted();
+
+    if (!failGo) {
+      throw new Error('Expected go() to start in the failing redirect window');
+    }
+
+    const failErr = asTransitionError(await failGo);
+
+    expect(failRun.sawRedirectBeforeIgnoreError()).toBe(true);
+    expect(failErr._tag).toBe('TransitionError');
+    expect(failErr.rejection.type).toBe(harness.rejectType.ERROR);
+    expect(failErr.rejection.detail).toBe(targetBoom);
+    expect(failErr.cause).toBe(targetBoom);
+    expect(failErr.message).toBe('redirect target boom');
+    expect(routerFail.globals.current.name).toBe('a');
+    expect(routerFail.transitionService.getHooks('onCreate').length).toBe(
+      hooksBefore,
+    );
+  });
+
+  it('leaves a followed redirect created before the ignore onError unaborted when the fiber is interrupted', async () => {
+    const routerInterrupt = harness.createRouter(extraRedirectStates);
+    await routerInterrupt.stateService.go('a');
+
+    const releaseToHeldC = harness.holdRedirectOnEnter(
+      routerInterrupt,
+      'b',
+      'c',
+    );
+
+    const releaseC = holdOn(routerInterrupt, 'c');
+
+    const hooksBefore =
+      routerInterrupt.transitionService.getHooks('onCreate').length;
+
+    let redirectedC: AnyTransition | undefined;
+    routerInterrupt.transitionService.onStart({ to: 'c' }, (transition) => {
+      redirectedC = transition;
+    });
+
+    const pendingInterrupt = routerInterrupt.stateService.go('b', { id: '1' });
+    await tick();
+
+    const interruptRun = triggerInRedirectWindow(
+      harness,
+      routerInterrupt,
+      pendingInterrupt.transition,
+      releaseToHeldC,
+      () => Effect.runFork(go(routerInterrupt, 'b', { id: '1' })),
+    );
+
+    await tick();
+    const fiber = interruptRun.getStarted();
+
+    if (!fiber) {
+      throw new Error('Expected go() fiber to start in the redirect window');
+    }
+
+    expect(interruptRun.sawRedirectBeforeIgnoreError()).toBe(true);
+    expect(redirectedC?.to().name).toBe('c');
+
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    const exit = await Effect.runPromiseExit(Fiber.join(fiber));
+    expect(isInterruptedOnly(exit)).toBe(true);
+    expect(redirectedC?._aborted).toBeFalsy();
+    expect(routerInterrupt.transitionService.getHooks('onCreate').length).toBe(
+      hooksBefore,
+    );
+
+    releaseC();
+    await pendingInterrupt;
+    expect(routerInterrupt.globals.current.name).toBe('c');
   });
 
   it('fails with TransitionSuperseded when superseded by a later navigation', async () => {

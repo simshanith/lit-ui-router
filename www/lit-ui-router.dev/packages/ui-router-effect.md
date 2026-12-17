@@ -158,10 +158,11 @@ the settled route snapshot (typed by `RouteTypes`).
     (`'SameAsCurrent'`), `go` succeeds immediately with the current settled
     snapshot.
   - When the target matches an already in-flight transition
-    (`'SameAsPending'`), `go` follows that pending transition and settles with
-    its snapshot or failure, without aborting it on interruption — even if that
-    pending transition settles or is superseded before the router reports the
-    ignore.
+    (`'SameAsPending'`), `go` follows that pending transition and any
+    transition-hook redirects it triggers, settling with the final snapshot or
+    failure without aborting the followed transition or its redirects on
+    interruption — even if that pending transition settles, redirects, or is
+    superseded before the router reports the ignore.
 - **Rejections** map to a tagged
   [`NavigationError`](/reference/ui-router-effect/type-aliases/NavigationError)
   carrying the structural `RouterRejection` on `rejection`:

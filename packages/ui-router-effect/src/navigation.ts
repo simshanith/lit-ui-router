@@ -227,7 +227,8 @@ const TransitionIgnoredBase: new (args: {
  * resolved by the router instead of rejected, so {@link go} succeeds
  * immediately with the current snapshot. Targeting the same state and
  * parameters as an already in-flight transition (`'SameAsPending'`) follows
- * that pending transition and settles with its outcome.
+ * that pending transition and any transition-hook redirects it triggers,
+ * settling with the final outcome.
  */
 export class TransitionIgnored extends TransitionIgnoredBase {}
 
@@ -318,10 +319,18 @@ function runTrackedTransition(
   let settledSnapshot: RouteSnapshot | undefined;
   let sameAsPending: GoTransition | undefined;
   let redirectedTo: GoTransition | undefined;
+  let pendingHead: GoTransition | undefined;
+  const pendingSnapshots = new WeakMap<GoTransition, RouteSnapshot>();
 
   const trackSuccess = (transition: GoTransition): void => {
     transition.onSuccess({}, (settled) => {
       settledSnapshot = snapshotRoute(router, settled);
+    });
+  };
+
+  const trackPendingSuccess = (transition: GoTransition): void => {
+    transition.onSuccess({}, (settled) => {
+      pendingSnapshots.set(transition, snapshotRoute(router, settled));
     });
   };
 
@@ -339,19 +348,25 @@ function runTrackedTransition(
 
   const trackOwned = (transition: GoTransition): void => {
     active = transition;
-    // Capture a matching pending transition synchronously so it can still be followed if it settles before `onError`.
-    const capturedPending = matchingPending(transition);
+    // Capture a matching pending transition synchronously so it can still be followed if it settles or redirects before `onError`.
+    pendingHead = matchingPending(transition);
+
+    if (pendingHead) {
+      trackPendingSuccess(pendingHead);
+    }
 
     trackSuccess(transition);
     transition.onError({}, () => {
       if (transition.error()?.type !== RejectType.IGNORED) return;
 
-      const pending = matchingPending(transition) ?? capturedPending;
+      const pending = matchingPending(transition) ?? pendingHead;
 
       if (pending) {
         owned = false;
         sameAsPending = pending;
         active = pending;
+        settledSnapshot = pendingSnapshots.get(pending);
+        pendingHead = undefined;
         trackSuccess(pending);
       }
     });
@@ -361,7 +376,9 @@ function runTrackedTransition(
 
   // SAFETY: `onCreate` returns its deregistration function, typed only as `Function` in core.
   const deregisterCreate = router.transitionService.onCreate({}, (created) => {
-    if (created.redirectedFrom() === active) {
+    const from = created.redirectedFrom();
+
+    if (from === active) {
       if (owned) {
         trackOwned(created);
       } else {
@@ -369,6 +386,9 @@ function runTrackedTransition(
         redirectedTo = created;
         trackSuccess(created);
       }
+    } else if (from === pendingHead) {
+      pendingHead = created;
+      trackPendingSuccess(created);
     }
   }) as () => void;
 
@@ -392,6 +412,10 @@ function runTrackedTransition(
       await target.promise;
     } catch (error) {
       const rejection = normalizeRejection(error);
+
+      if (rejection.type === RejectType.IGNORED) {
+        return;
+      }
 
       if (
         rejection.type === RejectType.SUPERSEDED &&
@@ -428,9 +452,10 @@ function runTrackedTransition(
  * the target state and parameters (`'SameAsCurrent'`), `go` succeeds
  * immediately with the current settled snapshot; when it matches an already
  * in-flight transition (`'SameAsPending'`), `go` follows that pending
- * transition and settles with its snapshot or failure without aborting it on
- * interruption (even if that pending transition settles or is superseded
- * before the router reports the ignore).
+ * transition and any transition-hook redirects it triggers — even if that
+ * pending transition settles, redirects, or is superseded before the router
+ * reports the ignore — settling with the final snapshot or failure without
+ * aborting the followed transition or its redirects on interruption.
  *
  * Rejections map to a tagged {@link NavigationError} per `RejectType` carrying
  * the structural {@link RouterRejection}, with each error's `message` taken
