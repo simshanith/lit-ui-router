@@ -8,8 +8,11 @@
  *
  * With {@link ServerRouterPluginOptions.prerender | prerender}, `vite build`
  * also emits the static site: after the client build it starts a
- * `worker_thread`, which loads the app's prerender script through a Vite
- * module runner of its own and hands it the output directory, the built
+ * `worker_thread` whose Vite `ModuleRunner` bridges back to a server
+ * `DevEnvironment` in Vite's process over a `MessagePort` — forwarding the
+ * build's active user plugins (`resolveId`, `load`, `transform`), `resolve.alias`,
+ * `define`, and `base` while keeping all module evaluation isolated in the
+ * worker — and hands the prerender script the output directory, the built
  * `index.html` and a writer over `node:fs`.
  *
  * Dependency-free like the tiers it fronts: the structural types below
@@ -39,7 +42,14 @@ import type {
 } from './connect.ts';
 import type { ServerRouter, Verdict } from './server-router.ts';
 import type { FileWriter, PrerenderResult } from './prerender.ts';
-import type { PrerenderJob } from './prerender-thread.ts';
+import type {
+  InvokePayload,
+  InvokeResult,
+  PrerenderJob,
+  RunnerInvokeRequest,
+  RunnerInvokeResponse,
+  RunnerPort,
+} from './prerender-thread.ts';
 import { fileFor, pageSubpath } from './site-paths.ts';
 
 /** The sliver of Vite's dev/preview server the plugin uses: the Connect stack. */
@@ -55,6 +65,28 @@ export interface ViteMiddlewareServer {
 export interface ViteUserConfig {
   /** The public base path, as configured or passed with `--base`. */
   base?: string;
+}
+
+/** One normalized entry from Vite's `resolve.alias`, carried over to the prerender environment. */
+export interface ViteAlias {
+  /** The prefix or pattern matched against an import specifier. */
+  find: string | RegExp;
+  /** The replacement path or specifier. */
+  replacement: string;
+}
+
+/** The sliver of a resolved Vite plugin forwarded to the prerender environment. */
+export interface ViteResolvedPlugin {
+  /** The plugin name; Vite internal plugins and `ui-router-server` itself are skipped. */
+  name: string;
+  /** Ordering relative to Vite's core plugins. */
+  enforce?: 'pre' | 'post';
+  /** Module resolution hook (function or object form). */
+  resolveId?: object;
+  /** Module loading hook (function or object form). */
+  load?: object;
+  /** Module transform hook (function or object form). */
+  transform?: object;
 }
 
 /** The sliver of Vite's resolved config the plugin reads. */
@@ -79,6 +111,15 @@ export interface ViteResolvedConfig {
     /** Logs one line at info level. */
     info(message: string): void;
   };
+  /** The resolved plugins active for this build; user `resolveId`, `load` and `transform` hooks run in the prerender environment. */
+  plugins?: readonly ViteResolvedPlugin[];
+  /** Resolve options carried over to the prerender environment, such as `alias`. */
+  resolve?: {
+    /** Normalized alias entries. */
+    alias?: readonly ViteAlias[];
+  };
+  /** Global constant replacements carried over to the prerender environment. */
+  define?: object;
 }
 
 /** The sliver of Vite's plugin context the build step reads. */
@@ -142,9 +183,13 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
    * {@link PrerenderEntry}; a string is shorthand for `{ entry }`. The script
    * runs in a `worker_thread` of its own, after any
    * {@link PrerenderOptions.preload | preload} modules, so nothing it installs
-   * reaches Vite's process. It is loaded through a Vite module runner with
-   * the root and mode, without the app's plugins, and its dependencies load
-   * from node.
+   * reaches Vite's process. Its Vite `ModuleRunner` fetches modules over a
+   * `MessagePort` from a server `DevEnvironment` in Vite's process carrying
+   * the build's root, mode, `base`, `resolve.alias`, `define`, and active user
+   * plugins' `resolveId`, `load`, and `transform` hooks — so `virtual:*`
+   * modules, stateful build-time plugins, and `apply: 'build'` plugins work
+   * without re-running plugin lifecycle hooks (`configResolved`, `buildStart`,
+   * `closeBundle`) — while `node_modules` dependencies still load from node.
    *
    * `vite preview` then serves each page the build wrote, `404.html` for
    * a path the `otherwise` rule sends to a 404 state, and the shell for any
@@ -214,6 +259,19 @@ const PRERENDER_THREAD = '#prerender-thread';
 
 const VITE = 'vite';
 
+const VITE_MODULE_RUNNER = 'vite/module-runner';
+
+// Vite's default `resolve.externalConditions`.
+const EXTERNAL_CONDITIONS = ['node', 'module-sync'];
+
+const RUNNER = 'ui_router_server_prerender';
+
+const INTERNAL_PLUGIN_NAMES = new Set([
+  'alias',
+  'commonjs',
+  'ui-router-server',
+]);
+
 // Typed structurally so src never pulls in @types/node or vite.
 interface NodeFsPromises {
   readFile(path: string, encoding: string): Promise<string>;
@@ -230,6 +288,17 @@ interface NodeStreamPromises {
   finished(stream: unknown): Promise<void>;
 }
 
+interface ParentRunnerPort {
+  on(event: 'message', listener: (message: RunnerInvokeRequest) => void): void;
+  postMessage(message: RunnerInvokeResponse): void;
+  close(): void;
+}
+
+interface NodeMessageChannel {
+  port1: ParentRunnerPort;
+  port2: RunnerPort;
+}
+
 interface PrerenderWorker {
   stdout: unknown;
   stderr: unknown;
@@ -240,9 +309,10 @@ interface PrerenderWorker {
 }
 
 interface NodeWorkerThreads {
+  MessageChannel: new () => NodeMessageChannel;
   Worker: new (
     filename: string,
-    options: { workerData: PrerenderJob },
+    options: { workerData: PrerenderJob; transferList: readonly RunnerPort[] },
   ) => PrerenderWorker;
 }
 
@@ -252,6 +322,55 @@ interface NodeUrl {
 
 interface NodeImportMeta {
   resolve(specifier: string): string;
+}
+
+interface RunnerConfig {
+  root: string;
+  mode: string;
+  base: string;
+  configFile: false;
+  logLevel: 'warn';
+  plugins: ViteResolvedPlugin[];
+  resolve?: { alias: readonly ViteAlias[] };
+  define?: object;
+  environments: Record<
+    string,
+    {
+      consumer: 'server';
+      dev: { moduleRunnerTransform: true };
+      resolve: {
+        external: true;
+        mainFields: string[];
+        conditions: string[];
+        externalConditions: string[];
+      };
+    }
+  >;
+}
+
+interface ResolvedRunnerConfig {
+  root: string;
+}
+
+interface PrerenderDevEnvironment {
+  init(): Promise<void>;
+  close(): Promise<void>;
+  hot: {
+    handleInvoke(payload: InvokePayload): Promise<InvokeResult>;
+  };
+}
+
+interface ViteEnvironmentApi {
+  resolveConfig(
+    inlineConfig: RunnerConfig,
+    command: 'serve',
+  ): Promise<ResolvedRunnerConfig>;
+  createServerHotChannel(): object;
+  DevEnvironment: new (
+    name: string,
+    config: ResolvedRunnerConfig,
+    context: { hot: false; transport: object },
+  ) => PrerenderDevEnvironment;
 }
 
 // SAFETY: the build step runs under node, whose `import.meta` has `resolve`.
@@ -345,13 +464,157 @@ const nodeWorker = async () =>
     import(NODE_STREAM_PROMISES),
   ])) as [NodeWorkerThreads, NodeUrl, NodeStreamPromises];
 
+const isInternalPlugin = (name: string): boolean =>
+  INTERNAL_PLUGIN_NAMES.has(name) ||
+  name.startsWith('vite:') ||
+  name.startsWith('builtin:') ||
+  name.startsWith('native:');
+
+// Forward only module-pipeline hooks from active user plugins: `apply: 'build'` plugins were already selected into
+// `config.plugins`, and omitting lifecycle hooks (`configResolved`, `buildStart`, `closeBundle`) keeps their build-time
+// state intact and avoids re-running side effects or recursing on `environment.close()`.
+const forwardPlugins = (
+  plugins: readonly ViteResolvedPlugin[] | undefined,
+): ViteResolvedPlugin[] => {
+  if (!plugins) return [];
+
+  const forwarded: ViteResolvedPlugin[] = [];
+
+  for (const plugin of plugins) {
+    if (isInternalPlugin(plugin.name)) continue;
+
+    if (
+      plugin.resolveId === undefined &&
+      plugin.load === undefined &&
+      plugin.transform === undefined
+    )
+      continue;
+
+    const entry: ViteResolvedPlugin = { name: plugin.name };
+
+    if (plugin.enforce !== undefined) entry.enforce = plugin.enforce;
+
+    if (plugin.resolveId !== undefined) entry.resolveId = plugin.resolveId;
+
+    if (plugin.load !== undefined) entry.load = plugin.load;
+
+    if (plugin.transform !== undefined) entry.transform = plugin.transform;
+
+    forwarded.push(entry);
+  }
+
+  return forwarded;
+};
+
+// Runs resolve/load/transform in the parent Vite process without evaluating app code there.
+const createPrerenderEnvironment = async (
+  config: ViteResolvedConfig,
+  base: string,
+): Promise<PrerenderDevEnvironment> => {
+  // SAFETY: `VITE` resolves to the peer `vite`, whose Environment API takes these shapes on the peer range.
+  const vite = (await import(resolveHere(VITE))) as ViteEnvironmentApi;
+  const conditions = nodeConditions();
+  const alias = config.resolve?.alias;
+
+  const inlineConfig: RunnerConfig = {
+    root: config.root,
+    mode: config.mode,
+    base,
+    configFile: false,
+    logLevel: 'warn',
+    plugins: forwardPlugins(config.plugins),
+    environments: {
+      [RUNNER]: {
+        consumer: 'server',
+        dev: { moduleRunnerTransform: true },
+        // Externals resolve with node's own `--conditions`, so node's imports and the runner's share one copy of each dependency.
+        resolve: {
+          external: true,
+          mainFields: [],
+          conditions: ['node', ...conditions],
+          externalConditions: [...EXTERNAL_CONDITIONS, ...conditions],
+        },
+      },
+    },
+  };
+
+  if (alias && alias.length > 0) inlineConfig.resolve = { alias };
+
+  if (config.define !== undefined) inlineConfig.define = config.define;
+
+  const resolved = await vite.resolveConfig(inlineConfig, 'serve');
+
+  // `createServerHotChannel()` sets `skipFsCheck: true`, matching `createRunnableDevEnvironment`.
+  const environment = new vite.DevEnvironment(RUNNER, resolved, {
+    hot: false,
+    transport: vite.createServerHotChannel(),
+  });
+
+  await environment.init();
+
+  return environment;
+};
+
+// Bridges `vite:invoke` messages from the worker's `ModuleRunner` into the parent's `DevEnvironment`.
+const bridgePort = (
+  port: ParentRunnerPort,
+  environment: PrerenderDevEnvironment,
+): (() => void) => {
+  let closed = false;
+
+  const reply = (id: number, response: InvokeResult): void => {
+    if (closed) return;
+
+    try {
+      port.postMessage({ id, response });
+    } catch {
+      const error = 'error' in response ? response.error : undefined;
+
+      port.postMessage({
+        id,
+        response: {
+          error: {
+            name: error?.name ?? 'Error',
+            message: error?.message ?? 'Non-cloneable invoke error',
+            stack: error?.stack,
+          },
+        },
+      });
+    }
+  };
+
+  port.on('message', ({ id, payload }) => {
+    void (async () => {
+      try {
+        reply(id, await environment.hot.handleInvoke(payload));
+      } catch (error) {
+        reply(id, {
+          error:
+            error instanceof Error
+              ? { name: error.name, message: error.message, stack: error.stack }
+              : { name: 'Error', message: String(error) },
+        });
+      }
+    })();
+  });
+
+  return () => {
+    closed = true;
+    port.close();
+  };
+};
+
 // One thread per build: globals, registries and loader hooks the entry installs die with it.
-const runInWorker = async (job: PrerenderJob): Promise<PrerenderResult> => {
+const runInWorker = async (
+  job: PrerenderJob,
+  workerPort: RunnerPort,
+): Promise<PrerenderResult> => {
   const [{ Worker }, { fileURLToPath }, { finished }] = await nodeWorker();
 
   // A path, not a URL: under happy-dom the global URL is not node's.
   const worker = new Worker(fileURLToPath(resolveHere(PRERENDER_THREAD)), {
     workerData: job,
+    transferList: [workerPort],
   });
 
   // A failed build can exit the process before its own pipes take the worker's last output.
@@ -404,7 +667,13 @@ const runPrerender = async (
   config: ViteResolvedConfig,
 ): Promise<void> => {
   const base = normalizeBase(config.base, 'serverRouterPlugin: prerender');
-  const [fs, path] = await Promise.all([nodeFs(), nodePath()]);
+
+  const [fs, path, [{ MessageChannel }]] = await Promise.all([
+    nodeFs(),
+    nodePath(),
+    nodeWorker(),
+  ]);
+
   const outDir = path.resolve(config.root, config.build.outDir);
 
   const shellHtml = await fs.readFile(
@@ -412,17 +681,31 @@ const runPrerender = async (
     'utf8',
   );
 
-  const result = await runInWorker({
-    vite: resolveHere(VITE),
-    root: config.root,
-    mode: config.mode,
-    conditions: nodeConditions(),
-    entry: path.resolve(config.root, entry),
-    preload,
-    outDir,
-    base,
-    shellHtml,
-  });
+  const environment = await createPrerenderEnvironment(config, base);
+  let closeBridge: (() => void) | undefined;
+  let result: PrerenderResult;
+
+  try {
+    const { port1, port2 } = new MessageChannel();
+
+    closeBridge = bridgePort(port1, environment);
+    result = await runInWorker(
+      {
+        moduleRunner: resolveHere(VITE_MODULE_RUNNER),
+        port: port2,
+        root: config.root,
+        entry: path.resolve(config.root, entry),
+        preload,
+        outDir,
+        base,
+        shellHtml,
+      },
+      port2,
+    );
+  } finally {
+    closeBridge?.();
+    await environment.close();
+  }
 
   if (result.warnings.length > 0)
     throw new Error(

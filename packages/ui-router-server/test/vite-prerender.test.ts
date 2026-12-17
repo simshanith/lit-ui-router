@@ -11,7 +11,7 @@ import { promisify } from 'node:util';
 import { getByText } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
 import { build, createBuilder, preview } from 'vite';
-import type { PreviewServer } from 'vite';
+import type { Plugin, PreviewServer } from 'vite';
 
 import { serverRouterPlugin } from '../src/vite.ts';
 import { LOG_LINES } from './fixtures/vite-prerender/src/prerender-logs.ts';
@@ -555,5 +555,226 @@ describe("serverRouterPlugin prerender, the worker's output", () => {
       stdout: new RegExp(expected('stdout').join('\n')),
       stderr: new RegExp(expected('stderr').join('\n')),
     });
+  });
+});
+
+describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
+  const virtualId = 'virtual:highlighted-code';
+  const resolvedVirtualId = `\0${virtualId}`;
+  const buildOnlyId = 'virtual:build-only';
+  const resolvedBuildOnlyId = `\0${buildOnlyId}`;
+
+  const createFixturePlugins = (label: string) => {
+    let isBuild = false;
+    let computed = '';
+    const lifecycleCalls = { configResolved: 0, buildStart: 0, closeBundle: 0 };
+
+    const highlightedPlugin: Plugin = {
+      name: 'fixture-highlighted-code',
+      configResolved(config) {
+        lifecycleCalls.configResolved += 1;
+        isBuild = config.command === 'build';
+      },
+      buildStart() {
+        lifecycleCalls.buildStart += 1;
+        computed = `code:${label}`;
+      },
+      resolveId(id) {
+        if (id === virtualId) return resolvedVirtualId;
+
+        return undefined;
+      },
+      load(id) {
+        if (id === resolvedVirtualId)
+          return `export const snippet = ${JSON.stringify(computed)}; export const isBuild = ${String(isBuild)};`;
+
+        return undefined;
+      },
+      closeBundle() {
+        lifecycleCalls.closeBundle += 1;
+      },
+    };
+
+    const buildOnlyPlugin: Plugin = {
+      name: 'fixture-build-only',
+      apply: 'build',
+      resolveId(id) {
+        if (id === buildOnlyId) return resolvedBuildOnlyId;
+
+        return undefined;
+      },
+      load(id) {
+        if (id === resolvedBuildOnlyId)
+          return `export const marker = 'from-build-only';`;
+
+        return undefined;
+      },
+    };
+
+    // Must NOT run during `vite build` prerender.
+    const serveOnlyPlugin: Plugin = {
+      name: 'fixture-serve-only',
+      apply: 'serve',
+      resolveId(id) {
+        if (id === buildOnlyId) return resolvedBuildOnlyId;
+
+        return undefined;
+      },
+      load(id) {
+        if (id === resolvedBuildOnlyId)
+          return `export const marker = 'wrong-serve-only';`;
+
+        return undefined;
+      },
+    };
+
+    const transformPlugin: Plugin = {
+      name: 'fixture-transform',
+      transform(code, id) {
+        if (!id.endsWith('virtual-consumer.ts')) return undefined;
+
+        return code.replace('__TRANSFORM_TOKEN__', 'from-transform');
+      },
+    };
+
+    return {
+      lifecycleCalls,
+      plugins: [
+        highlightedPlugin,
+        buildOnlyPlugin,
+        serveOnlyPlugin,
+        transformPlugin,
+      ],
+    };
+  };
+
+  it('resolves virtual modules, stateful plugins, apply: build, transform, alias, and define without re-running lifecycle hooks', async (t) => {
+    const outDir = await tempDir(t);
+    const { lifecycleCalls, plugins } = createFixturePlugins('first');
+
+    await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      define: { __PRERENDER_DEFINE__: JSON.stringify('from-define') },
+      resolve: {
+        alias: { '@fixture-alias': path.join(root, 'src') },
+      },
+      build: { outDir, emptyOutDir: true },
+      plugins: [
+        ...plugins,
+        serverRouterPlugin(createServerRouter({ mounts }), {
+          prerender: './src/prerender-plugins.ts',
+        }),
+      ],
+    });
+
+    const html = await readFile(path.join(outDir, 'index.html'), 'utf8');
+
+    assert.ok(
+      paragraph(
+        html,
+        'code:first|build:true|from-build-only|from-alias|from-define|from-transform',
+      ),
+    );
+    assert.deepEqual(lifecycleCalls, {
+      configResolved: 1,
+      buildStart: 1,
+      closeBundle: 1,
+    });
+  });
+
+  it('preserves worker isolation and closes cleanly across repeated builds with plugins', async (t) => {
+    const [firstDir, secondDir] = await Promise.all([tempDir(t), tempDir(t)]);
+
+    const runBuild = async (outDir: string, label: string) => {
+      const { plugins } = createFixturePlugins(label);
+
+      await build({
+        root,
+        configFile: false,
+        logLevel: 'silent',
+        define: { __PRERENDER_DEFINE__: JSON.stringify(label) },
+        resolve: {
+          alias: { '@fixture-alias': path.join(root, 'src') },
+        },
+        build: { outDir, emptyOutDir: true },
+        plugins: [
+          ...plugins,
+          serverRouterPlugin(createServerRouter({ mounts }), {
+            prerender: './src/prerender-plugins.ts',
+          }),
+        ],
+      });
+
+      return readFile(path.join(outDir, 'index.html'), 'utf8');
+    };
+
+    const firstHtml = await runBuild(firstDir, 'run-1');
+    const secondHtml = await runBuild(secondDir, 'run-2');
+
+    assert.ok(
+      paragraph(
+        firstHtml,
+        'code:run-1|build:true|from-build-only|from-alias|run-1|from-transform',
+      ),
+    );
+    assert.ok(
+      paragraph(
+        secondHtml,
+        'code:run-2|build:true|from-build-only|from-alias|run-2|from-transform',
+      ),
+    );
+  });
+
+  it('propagates plugin load errors with cause and cleans up the environment', async (t) => {
+    const outDir = await tempDir(t);
+
+    const failingPlugin: Plugin = {
+      name: 'fixture-failing-virtual',
+      resolveId(id) {
+        if (id === virtualId) return resolvedVirtualId;
+
+        if (id === buildOnlyId) return resolvedBuildOnlyId;
+
+        return undefined;
+      },
+      load(id) {
+        if (id === resolvedBuildOnlyId) return `export const marker = 'ok';`;
+
+        if (id === resolvedVirtualId)
+          throw new Error('virtual snippet failed to highlight');
+
+        return undefined;
+      },
+    };
+
+    await assert.rejects(
+      build({
+        root,
+        configFile: false,
+        logLevel: 'silent',
+        define: { __PRERENDER_DEFINE__: JSON.stringify('ignored') },
+        resolve: {
+          alias: { '@fixture-alias': path.join(root, 'src') },
+        },
+        build: { outDir, emptyOutDir: true },
+        plugins: [
+          failingPlugin,
+          serverRouterPlugin(createServerRouter({ mounts }), {
+            prerender: './src/prerender-plugins.ts',
+          }),
+        ],
+      }),
+      (error: Error) => {
+        assert.match(
+          error.message,
+          /serverRouterPlugin: prerender failed:.*virtual snippet failed to highlight/,
+        );
+        assert.ok(error.cause instanceof Error);
+
+        return true;
+      },
+    );
   });
 });
