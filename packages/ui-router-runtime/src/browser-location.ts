@@ -83,6 +83,34 @@ export interface BrowserWindow {
   ): void;
 }
 
+/** The `window.location` members the hash location reads and writes. */
+export interface HashLocation extends BrowserLocation {
+  /** The location's fragment, including leading `#` when non-empty; setting it adds a history entry. */
+  hash: string;
+  /** Navigates to `url` in place of the current history entry. */
+  replace(url: string): void;
+}
+
+/** The `window` members the hash location uses. */
+export interface HashWindow {
+  /** The window's location object. */
+  readonly location: HashLocation;
+  /** The window's document, when present. */
+  readonly document?: BrowserDocument;
+  /** Subscribes to `hashchange` events. */
+  addEventListener(
+    type: 'hashchange',
+    listener: (event: UrlChangeEvent) => void,
+    options?: boolean,
+  ): void;
+  /** Unsubscribes from `hashchange` events. */
+  removeEventListener(
+    type: 'hashchange',
+    listener: (event: UrlChangeEvent) => void,
+    options?: boolean,
+  ): void;
+}
+
 /** Options for {@link BrowserLocationConfig}. */
 export interface BrowserLocationConfigOptions {
   /** The base href, in place of the document's `<base href>`. */
@@ -95,7 +123,8 @@ export interface BrowserLocationConfigOptions {
 
 /** The browser's globals, when there are any: in a browser, globalThis is a Window. */
 // SAFETY: every member is optional, so nothing is claimed outside a browser.
-export const browserGlobals = globalThis as Partial<BrowserWindow>;
+export const browserGlobals = globalThis as Partial<BrowserWindow> &
+  Partial<HashWindow>;
 
 /** Core's `stripLastPathElement`: drops a trailing slash or filename from a base href. */
 export const stripLastPathElement = (path: string): string =>

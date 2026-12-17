@@ -2634,6 +2634,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0

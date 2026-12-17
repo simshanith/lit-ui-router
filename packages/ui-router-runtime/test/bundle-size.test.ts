@@ -53,6 +53,16 @@ const URL_RULES = [
 ];
 
 // memory-location.js for its query parser alone; the memory service shakes out.
+const HASH_LOCATION = [
+  'location-hash.js',
+  'hash-location.js',
+  'browser-location.js',
+  'memory-location.js',
+  'url-parts.js',
+  'url-service.js',
+];
+
+// memory-location.js for its query parser alone; the memory service shakes out.
 const PUSH_STATE_LOCATION = [
   'location-push-state.js',
   'push-state-location.js',
@@ -76,11 +86,12 @@ const VIEWS = ['views.js', 'view-service.js'];
 
 const RESOLVES = ['resolves.js', 'resolve-context.js'];
 
-// Compat imports every plugin's module and the push-state and navigation entries, but not the location-memory entry; minifying drops what its exports don't reach.
+// Compat imports every plugin's module and the hash, push-state and navigation entries, but not the location-memory entry; minifying drops what its exports don't reach.
 const COMPAT = [
   ...new Set([
     ...HEADLESS,
     ...MEMORY_LOCATION.filter((name) => name !== 'location-memory.js'),
+    ...HASH_LOCATION,
     ...PUSH_STATE_LOCATION,
     ...NAVIGATION_LOCATION,
     ...URL_RULES,
@@ -213,6 +224,25 @@ const COMBINATIONS: readonly Combination[] = [
     ceiling: { min: 37.75, gzip: 14 },
   },
   {
+    label: 'headless + hash location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashLocationPlugin', 'location-hash'],
+    ],
+    modules: [...HEADLESS, ...HASH_LOCATION],
+    ceiling: { min: 26.25, gzip: 9.5 },
+  },
+  {
+    label: 'headless + hash location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashLocationPlugin', 'location-hash'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...HASH_LOCATION, ...URL_RULES],
+    ceiling: { min: 39, gzip: 14.5 },
+  },
+  {
     label: 'headless + push-state location',
     imports: [
       ['UIRouter', 'index'],
@@ -268,6 +298,15 @@ const COMBINATIONS: readonly Combination[] = [
     modules: COMPAT,
     // Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
     ceiling: { min: 41.75, gzip: 15.5 },
+  },
+  {
+    label: 'compat + hash location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['hashLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 43, gzip: 16 },
   },
   {
     label: 'compat + push-state location',

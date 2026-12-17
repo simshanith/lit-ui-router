@@ -43,6 +43,14 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
+    "./location/hash": {
+      "types": "./dist/location-hash.d.ts",
+      "development": "./dist/development/location-hash.js",
+      "production": "./dist/location-hash.js",
+      "deno": "./dist/location-hash.js",
+      "node": "./dist/development/location-hash.js",
+      "default": "./dist/location-hash.js"
+    },
     "./location/memory": {
       "types": "./dist/location-memory.d.ts",
       "development": "./dist/development/location-memory.js",
@@ -142,6 +150,7 @@
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "@vitest/browser-playwright": "catalog:",
+    "happy-dom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "playwright": "catalog:",
@@ -161,6 +170,11 @@
       ]
     },
     "./compat": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/hash": {
       "free": [
         "@uirouter/core"
       ]
