@@ -124,8 +124,27 @@ router.start();
 - A state declares no `resolve` or `lazyLoad`, and a view's `resolves` holds
   only `$transition$`.
 - The entry declares no `HTMLElementTagNameMap` entries: they would clash with
-  the root entry's in a program that loads both.
+  the root entry's in a program that loads both. Opt in with
+  `lit-ui-router/runtime/tag-map`, below.
 - Its surface may change in a minor release while it is experimental.
+
+Import `lit-ui-router/runtime/tag-map` once for typed `<ui-router>` and
+`<ui-view>` elements: it adds both tags to `HTMLElementTagNameMap` with this
+entry's element classes, so templates and DOM queries see the runtime
+`uiRouter`. It carries types only; its JS is an empty module.
+
+```ts
+import 'lit-ui-router/runtime/tag-map';
+import { UIRouterLit } from 'lit-ui-router/runtime';
+
+const view = document.createElement('ui-view');
+view.uiRouter = new UIRouterLit();
+```
+
+A program that also loads the root entry's tag map, from `lit-ui-router`,
+`lit-ui-router/register` or a `*.register` entry, types both tags as
+`LitUiRouterTagMapConflict`, so every use of them fails to check, even under
+`skipLibCheck`. Keep the two in separate programs.
 
 ## Development and Production Builds
 

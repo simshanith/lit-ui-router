@@ -1,0 +1,9 @@
+{
+  // lit-ui-router/runtime/tag-map against the built dist; tsconfig.json loads the `.` entry's tag map
+  "extends": "../../../tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}

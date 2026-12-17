@@ -16,5 +16,12 @@
     "vitest.setup.ts",
     "vitest.setup.node.ts"
   ],
-  "exclude": ["node_modules", "dist"]
+  // runtime-tag-map.ts would type the tags as the conflict; its specs run as their own programs
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/runtime-tag-map.ts",
+    "src/specs/runtime-tag-map",
+    "src/specs/runtime-tag-map-conflict"
+  ]
 }

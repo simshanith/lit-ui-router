@@ -1,0 +1,9 @@
+{
+  // the built `.` entry's tag map and lit-ui-router/runtime/tag-map in one program
+  "extends": "../../../tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}
