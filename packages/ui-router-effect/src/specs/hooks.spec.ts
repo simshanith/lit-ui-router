@@ -1358,6 +1358,46 @@ function defineHookSuite<
       await reg.close();
     });
 
+    it('pins that an older navigation paused in a later plain onBefore after its Effect onBefore finished still wins', async () => {
+      const router = adapter.createRouter([{ name: 'd', url: '/d' }]);
+      const plainBeforeStarted = makeSignal();
+      const plainBeforeGate = makeSignal();
+      let effectBeforeRan = false;
+      const reg = openScope();
+
+      adapter.onBeforeRaw(
+        router,
+        { to: 'd' },
+        async () => {
+          await Effect.runPromise(plainBeforeStarted.trigger);
+          await plainBeforeGate.wait();
+        },
+        { priority: -10 },
+      );
+
+      await reg.run(
+        onBefore(router, { to: 'd' }, () =>
+          Effect.sync(() => {
+            effectBeforeRan = true;
+          }),
+        ),
+      );
+
+      const navD = adapter.go(router, 'd');
+      await plainBeforeStarted.wait();
+
+      const navB = adapter.go(router, 'b', { id: '1' });
+      await expect(navB).resolves.toMatchObject({ name: 'b' });
+      expect(adapter.currentName(router)).toBe('b');
+
+      await Effect.runPromise(plainBeforeGate.trigger);
+      await expect(navD).resolves.toMatchObject({ name: 'd' });
+      expect(effectBeforeRan).toBe(true);
+      expect(adapter.currentName(router)).toBe('d');
+
+      await reg.close();
+    });
+
     it('settles promptly on supersede, onBefore cancel, and transition.abort() without waiting for hook finalizers', async () => {
       // RUN-phase supersede settles promptly as SUPERSEDED without waiting for finalizers.
       const runRouter = adapter.createRouter();

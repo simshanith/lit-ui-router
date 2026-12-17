@@ -134,7 +134,7 @@ function neutralizeDroppedNowaitThen(
  * and other Effect resolves interoperate in either direction.
  *
  * When an in-flight transition is superseded (for an unstarted `BEFORE`-phase
- * transition, only once its Effect hook or resolve is already in flight),
+ * transition, only while its Effect hook or resolve is in flight),
  * aborted (`transition.abort()` or a hook returning `false`), redirected away,
  * fails on a sibling resolve, or when `router.dispose()` or caller
  * `Scope.close` runs while the resolve is in flight, interruption starts and

@@ -271,10 +271,10 @@ export function redirect(
  * navigation fails silently, and callers mapping rejection types see an aborted
  * error rather than superseded — whereas `RUN`-phase hooks reject with
  * `RejectType.SUPERSEDED`. The newer navigation wins over an unstarted older
- * transition only once that older transition's Effect hook or resolve is
- * already in flight; if the older transition is still paused in an earlier
- * non-Effect `onBefore` hook when the newer transition starts, it is not yet
- * tracked and can still finish and win. Hook finalizers run in the background
+ * transition only while that older transition's Effect hook or resolve is in
+ * flight; if the older transition is paused in a non-Effect `onBefore` hook,
+ * before or after its Effect hooks, when the newer transition starts, it is
+ * not tracked and can still finish and win. Hook finalizers run in the background
  * and may still be finishing when the next transition proceeds.
  *
  * Return `void` to proceed, {@link abort} to abort (`RejectType.ABORTED`), or
