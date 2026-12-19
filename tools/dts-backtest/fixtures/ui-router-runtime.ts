@@ -9,6 +9,12 @@ import {
   type Transition,
   type UIRouterPlugin,
 } from 'ui-router-runtime';
+import {
+  HashLocationService,
+  hashLocationPlugin,
+  type HashLocationOptions,
+  type HashWindow,
+} from 'ui-router-runtime/location/hash';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import {
   isUIRouterNavigateEvent,
@@ -238,6 +244,20 @@ export const domWindow: BrowserWindow = window;
 export const pushStatePlugin: UIRouterPlugin = router.plugin(
   pushStateLocationPlugin,
   pushStateOptions,
+);
+
+const hashOptions: HashLocationOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+  service: HashLocationService,
+};
+
+export const hashWindow: HashWindow = window;
+
+export const hashPlugin: UIRouterPlugin = new UIRouter().plugin(
+  hashLocationPlugin,
+  hashOptions,
 );
 
 export const browserConfig: BrowserLocationConfig = new BrowserLocationConfig(

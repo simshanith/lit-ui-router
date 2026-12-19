@@ -1,6 +1,6 @@
 /**
  * The runtime under `@uirouter/core`'s names, with every plugin the runtime
- * ships: the headless router, the memory, push-state and navigation
+ * ships: the headless router, the memory, hash, push-state and navigation
  * locations, the url rules, on-invalid, resolves and the views plugin. Importing it puts
  * back the core members the runtime's own classes leave out, on those same
  * classes, so each class serves both entries. The package README lists the
@@ -16,6 +16,8 @@ import {
   pushStateLocationPlugin as runtimePushStateLocationPlugin,
 } from './location-push-state.ts';
 import type { PushStateLocationOptions } from './location-push-state.ts';
+import { hashLocationPlugin as runtimeHashLocationPlugin } from './location-hash.ts';
+import type { HashLocationOptions } from './location-hash.ts';
 import { navigationLocationPlugin as runtimeNavigationLocationPlugin } from './location-navigation.ts';
 import type { NavigationLocationPluginOptions } from './location-navigation.ts';
 import type { UrlChangeEvent } from './url-service.ts';
@@ -338,6 +340,16 @@ export { onInvalidPlugin } from './on-invalid.ts';
 
 export type { OnInvalidCallback } from './on-invalid.ts';
 
+export { HashLocationService } from './location-hash.ts';
+
+export type {
+  HashLocation,
+  HashLocationOptions,
+  HashLocationRouter,
+  HashLocationServiceClass,
+  HashWindow,
+} from './location-hash.ts';
+
 export { PushStateLocationService } from './location-push-state.ts';
 
 export type {
@@ -446,6 +458,21 @@ export function memoryLocationPlugin(
   router.plugin(urlRulesPlugin);
 
   return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
+}
+
+/**
+ * Core's `hashLocationPlugin`, with `urlRulesPlugin` installed too, as
+ * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
+ * with no event, as core's does.
+ */
+// A `function` declaration, not an arrow: `plugin()` calls it with `new`.
+export function hashLocationPlugin(
+  router: UIRouter,
+  options?: HashLocationOptions,
+): LocationPlugin {
+  router.plugin(urlRulesPlugin);
+
+  return withCoreDispose(runtimeHashLocationPlugin(router, options));
 }
 
 /**
