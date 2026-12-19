@@ -9,13 +9,7 @@
 // `src/` — the same depth as `tools/shared/src`, so moving a module between the
 // two packages is a file move and nothing else.
 
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 /** Absolute path to the workspace root. */
-export const workspaceRoot = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  '..',
-);
+export const workspaceRoot = join(import.meta.dirname, '..', '..', '..');

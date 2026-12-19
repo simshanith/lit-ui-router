@@ -419,7 +419,7 @@ const joinOf = (
   if (traced) return { tx: traced.tx, relation: 'trace' };
 
   const first = chain[0];
-  const last = chain[chain.length - 1];
+  const last = chain.at(-1)!;
 
   return overlaps(window, first.t, endOf(last, placing.clock))
     ? { tx: startedBefore(chain, window.start), relation: 'during' }

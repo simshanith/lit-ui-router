@@ -5,12 +5,11 @@
 // Each example's node_modules comes from this package's postinstall hook —
 // npm (not pnpm) on purpose, matching the StackBlitz consumption path.
 import { execSync } from 'node:child_process';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 
 import { EXAMPLE_NAMES } from './embeds.ts';
 
-const root = dirname(fileURLToPath(import.meta.url));
+const root = import.meta.dirname;
 
 for (const name of EXAMPLE_NAMES) {
   const cwd = join(root, name);

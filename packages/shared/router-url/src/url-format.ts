@@ -73,7 +73,7 @@ const stringBase = {
 const stringType = (name: string, pattern: RegExp): ParamType =>
   freeze({ ...stringBase, name, pattern });
 
-const decodeInt = (val: string) => parseInt(val, 10);
+const decodeInt = (val: string) => Number.parseInt(val, 10);
 
 const datePattern = /[0-9]{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[1-2][0-9]|3[0-1])/;
 
@@ -528,7 +528,7 @@ export const compilePattern = <M>(
   let match: RegExpExecArray | null;
 
   while ((match = placeholder.exec(pattern)) !== null) {
-    const segment = pattern.substring(last, match.index);
+    const segment = pattern.slice(last, match.index);
 
     if (segment.includes('?')) break; // we're into the search part
     params.push(paramFromMatch(match, false));
@@ -536,15 +536,15 @@ export const compilePattern = <M>(
     last = placeholder.lastIndex;
   }
 
-  let segment = pattern.substring(last);
+  let segment = pattern.slice(last);
 
   // Search params live after '?'; they parse (and must be valid) but never
   // affect whether a path matches.
   const searchIndex = segment.indexOf('?');
 
   if (searchIndex >= 0) {
-    const search = segment.substring(searchIndex + 1);
-    segment = segment.substring(0, searchIndex);
+    const search = segment.slice(searchIndex + 1);
+    segment = segment.slice(0, searchIndex);
 
     while ((match = searchPlaceholder.exec(search)) !== null)
       params.push(paramFromMatch(match, true));

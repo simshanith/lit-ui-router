@@ -64,7 +64,7 @@ const sitemap = async (ledger = fixtureLedger) => {
 };
 
 const PUBLISHED = new Date(
-  FIXTURE_ROWS[0]?.npm_published_at ?? NaN,
+  FIXTURE_ROWS[0]?.npm_published_at ?? Number.NaN,
 ).toISOString();
 
 describe('the /releases sitemap', () => {

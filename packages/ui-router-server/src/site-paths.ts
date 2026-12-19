@@ -6,7 +6,7 @@ export const subpathIn = (mount: string, path: string): string | null => {
 
   if (path === mount) return '';
 
-  if (path.startsWith(`${mount}/`)) return path.substring(mount.length);
+  if (path.startsWith(`${mount}/`)) return path.slice(mount.length);
 
   return null;
 };
@@ -43,7 +43,7 @@ export const fileName = (path: string): string =>
 
 /** The path as a rules line spells it: whitespace, control and non-ASCII characters percent-encoded, escapes kept. */
 export const rulePath = (path: string): string =>
-  path.replace(/[^\x21-\x7e]+/g, (run) =>
+  path.replace(/[^\u0021-\u007e]+/g, (run) =>
     encodeURIComponent(run.replace(/\p{Cs}/gu, '\uFFFD')),
   );
 

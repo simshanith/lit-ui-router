@@ -352,12 +352,12 @@ describe('the Views', () => {
       const room = () => ({
         width:
           main.clientWidth -
-          parseFloat(style.paddingInlineStart) -
-          parseFloat(style.paddingInlineEnd),
+          Number.parseFloat(style.paddingInlineStart) -
+          Number.parseFloat(style.paddingInlineEnd),
         height:
           main.clientHeight -
-          parseFloat(style.paddingBlockStart) -
-          parseFloat(style.paddingBlockEnd),
+          Number.parseFloat(style.paddingBlockStart) -
+          Number.parseFloat(style.paddingBlockEnd),
       });
 
       // The packing is made for that room, and the drawing stays inside it.
@@ -390,13 +390,15 @@ describe('the Views', () => {
     const room = main.getBoundingClientRect();
     const drawn = tree.getBoundingClientRect();
     const list = within(main).getByRole('region', { name: 'No view took' });
-    const left = room.left + parseFloat(style.paddingLeft);
-    const right = room.left + main.clientWidth - parseFloat(style.paddingRight);
+    const left = room.left + Number.parseFloat(style.paddingLeft);
+
+    const right =
+      room.left + main.clientWidth - Number.parseFloat(style.paddingRight);
 
     return {
       start: drawn.left - left,
       end: right - drawn.right,
-      top: drawn.top - room.top - parseFloat(style.paddingTop),
+      top: drawn.top - room.top - Number.parseFloat(style.paddingTop),
       bottom: list.getBoundingClientRect().top - drawn.bottom,
     };
   };

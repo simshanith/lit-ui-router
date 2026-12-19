@@ -686,12 +686,12 @@ export const toTarget = (to: string | RedirectTarget): RedirectTarget =>
  * ahead of the fragment.
  */
 export function mergeSearch(location: string, incoming: string): string {
-  const query = incoming.startsWith('?') ? incoming.substring(1) : incoming;
+  const query = incoming.startsWith('?') ? incoming.slice(1) : incoming;
 
   if (!query) return location;
   // The fragment ends the url, so the merged query goes before it.
   const { path: pathname, search, hash: fragment } = splitUrl(location);
-  const target = new URLSearchParams(search.substring(1));
+  const target = new URLSearchParams(search.slice(1));
   const request = new URLSearchParams(query);
   const keys = new Set<string>();
   request.forEach((_value, key) => keys.add(key));

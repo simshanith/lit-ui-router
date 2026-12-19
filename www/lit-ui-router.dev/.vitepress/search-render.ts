@@ -99,8 +99,8 @@ function rowsOf(tokens: Token[], start: number, end: number) {
 
     if (type === 'tr_open') rows.push({ open: i, close: i, cells: [] });
     else if (type === 'th_open' || type === 'td_open')
-      rows[rows.length - 1].cells.push(i);
-    else if (type === 'tr_close') rows[rows.length - 1].close = i;
+      rows.at(-1)!.cells.push(i);
+    else if (type === 'tr_close') rows.at(-1)!.close = i;
   }
 
   return rows;
@@ -205,7 +205,7 @@ function sectionsOf(
   const ancestors: { level: number; section?: Section }[] = [];
 
   for (const [n, h] of headings.entries()) {
-    while (ancestors.length && ancestors[ancestors.length - 1].level >= h.level)
+    while (ancestors.length && ancestors.at(-1)!.level >= h.level)
       ancestors.pop();
 
     if (drop.has(h.open)) continue;
