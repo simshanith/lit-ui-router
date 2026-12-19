@@ -275,6 +275,37 @@ describe('lit-ui-router/runtime', () => {
       expect(view.querySelector('.home')?.textContent).toBe('Home');
     });
 
+    it('syncs the view to each location change after start()', async () => {
+      const router = createRuntimeRouter([
+        {
+          name: 'home',
+          url: '/home',
+          component: () => html`<div class="home">Home</div>`,
+        },
+        {
+          name: 'about',
+          url: '/about',
+          component: () => html`<div class="about">About</div>`,
+        },
+      ]);
+
+      router.urlService!.rules!.initial({ state: 'home' });
+      const { container, view } = mountRouter(router);
+      track(router, container);
+
+      router.start();
+      await tick(20);
+      await viewRendered(router);
+
+      // A location change, as Back or Forward makes, outside the router.
+      router.locationService!.url('/about');
+      await tick(20);
+      await viewRendered(router);
+
+      expect(router.globals.current.name).toBe('about');
+      expect(view.querySelector('.about')?.textContent).toBe('About');
+    });
+
     it('starts cleanly with memoryLocationPlugin alone (without urlRulesPlugin)', async () => {
       const router = createRuntimeRouter(
         [

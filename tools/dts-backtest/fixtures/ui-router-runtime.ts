@@ -68,6 +68,11 @@ const location: UIRouterPlugin = router.plugin(memoryLocationPlugin, {
 
 const rules: UrlRules = router.plugin(urlRulesPlugin).rules;
 
+// SAFETY: the location plugin above installs urlService.
+export const stopListening: () => void = router.urlService!.listen();
+
+export const stopped: undefined = router.urlService?.listen(false);
+
 router.plugin(onInvalidPlugin);
 
 const toHome: OnInvalidCallback = () => router.stateService.target('home');
