@@ -11,7 +11,8 @@ Routed components can participate in the routing lifecycle by implementing
 two optional interfaces. Unlike
 [transition hooks](./route-guards) registered on the `TransitionService`,
 these are declared on the component itself and only fire while that
-component is active inside a `<ui-view>`.
+component is active inside a `<ui-view>` or a
+[`UiViewController`](./ui-view-controller) outlet.
 
 | Interface                                                               | Method                                 | Called when…                                                     |
 | ----------------------------------------------------------------------- | -------------------------------------- | ---------------------------------------------------------------- |
@@ -100,7 +101,8 @@ needs the new DOM — a View Transition, a scroll restore, a focus move, a
 measurement — and reads it on the promise alone finds the outgoing view.
 
 [`viewRendered(router, transition)`](/reference/lit-ui-router/core/viewRendered)
-resolves once the views have rendered the transition: every `<ui-view>` the
+resolves once the views have rendered the transition: every `<ui-view>` and
+[`UiViewController`](./ui-view-controller) the
 router knows (nested views each swap in their own update), then each view's
 [`routedElement`](./routed-components#the-routed-element), whose own update
 lands one step later, then the view update that drops an element the routed

@@ -10,46 +10,39 @@ import type { DirectiveResult } from 'lit/directive.js';
 import type {
   ActiveUIView,
   ResolveContext,
-  Transition,
   ViewConfig,
-  StateDeclaration,
-  PathNode,
-  Param,
-  RawParams,
   ViewContext,
   StateObject,
   UIRouter,
 } from '@uirouter/core';
 
-import type {
-  RoutedLitTemplate,
-  UiOnExit,
-  UiOnParamsChanged,
-  NormalizedLitViewDeclaration,
-} from './interface.js';
+import type { RoutedLitTemplate } from './interface.js';
 import { keyedView } from './keyed-view.js';
 import type { UIRouterLit } from './core.js';
 import { LitViewConfig } from './lit-view-config.js';
 import {
   isRoutedClassRenderer,
-  isRoutedLitElement,
   releaseElement,
   routedElementOf,
-  routedLitElementRenderer,
 } from './routed-element.js';
 import {
   routedViewTemplate,
-  runtimeCreationTransition,
   runtimeRoutedViewTemplate,
 } from './routed-view.js';
-import { paramEquals, resolveContextOf } from './router-hooks.js';
+import { resolveContextOf } from './router-hooks.js';
 import { isFunction } from './predicates.js';
-import { warnForeignClass, warnMissingRouter } from './dev-warn.js';
+import { warnMissingRouter } from './dev-warn.js';
 import { UIRouterLitElement } from './ui-router.js';
 import type {
   ParentView,
   UiRouterContextEvent,
   UiViewContextEvent,
+} from './events.js';
+import {
+  contextRequester,
+  isRegistrationSeek,
+  seekParentView,
+  seekRegistrationParent,
 } from './events.js';
 import {
   contextRequestEventName,
@@ -63,9 +56,15 @@ import {
 } from './router-subscription.js';
 import { viewStateContext } from './view-state.js';
 import { setViewHost } from './view-rendered.js';
-
-/** @internal */
-let viewIdCounter = 0;
+import {
+  createViewRegistration,
+  type DeregisterFn,
+  markParamsSeen,
+  nextViewId,
+  registerView,
+  replayMissedParams,
+  routedComponentOf,
+} from './view-registration.js';
 
 /**
  * Spelled out because the @lit-labs/ssr DOM shim has no `Node`. The type keeps
@@ -104,12 +103,6 @@ const composedContains = (host: Node, node: Node): boolean => {
 
   return current === host;
 };
-
-/** The element a `context-request` was made for; `@lit/context` names it on a request it dispatches again. */
-const contextRequester = (event: Event): EventTarget | undefined =>
-  // SAFETY: `contextTarget` is the optional field `@lit/context` adds to its own request event
-  (event as Event & { contextTarget?: EventTarget }).contextTarget ??
-  event.composedPath()[0];
 
 /** The attribute marking a view's routed element. */
 const ROUTED_ATTRIBUTE = 'routed';
@@ -171,8 +164,6 @@ export type {
    */
   ViewAddress as UiViewAddress,
 };
-
-type deregisterFn = () => void;
 
 /** A view is its descendants' parent for its whole connected life. */
 const noParentViewUnsubscribe = () => {};
@@ -295,7 +286,7 @@ export class UiView extends LitElement {
     return this;
   }
 
-  private readonly viewId = viewIdCounter++;
+  private readonly viewId = nextViewId();
 
   private _uiViewData!: ActiveUIView;
 
@@ -332,7 +323,7 @@ export class UiView extends LitElement {
       // A new registration after a re-attach: the kept element missed the transitions that ran while detached.
       if (this._uiViewData.config !== config) {
         this._uiViewData.config = config;
-        this._replayMissedParams();
+        replayMissedParams(this.uiRouter, this._uiViewData, this);
       }
 
       return;
@@ -347,8 +338,7 @@ export class UiView extends LitElement {
 
   private _applyUpdatedConfig(config: LitViewConfig) {
     this.appliedConfig = config;
-    // Core's globals hook runs ahead of view activation, so the tail is the transition this element is built in.
-    this.paramsSeenBy = this.uiRouter?.globals.successfulTransitions.peekTail();
+    markParamsSeen(this.uiRouter, this);
     this._uiViewData.config = config;
 
     if (!this.viewAddress && config?.viewDecl?.$context) {
@@ -359,17 +349,8 @@ export class UiView extends LitElement {
     }
 
     this.resolveContext = resolveContextOf(config.path);
-    // Past the identity gate, so the config genuinely changed: a fresh renderer
-    // here is what drops the old element.
-    // SAFETY: `litViewsBuilder` normalizes every view declaration of a lit state
-    const { component } = config.viewDecl as NormalizedLitViewDeclaration;
-
-    if (isRoutedLitElement(component)) {
-      this.component = routedLitElementRenderer(component);
-    } else {
-      warnForeignClass(component);
-      this.component = component;
-    }
+    // Past the identity gate, so the config genuinely changed: a fresh renderer here is what drops the old element.
+    this.component = routedComponentOf(config);
 
     this.requestUpdate();
     this.pushViewState();
@@ -392,7 +373,7 @@ export class UiView extends LitElement {
     }
 
     // a view's registration keeps its parent, even from a fallback set
-    if (path[0] === UiView.registering) {
+    if (isRegistrationSeek(path[0])) {
       return false;
     }
 
@@ -509,41 +490,19 @@ export class UiView extends LitElement {
   private static readonly uiViewContextEventName =
     UIRouterLitElement.uiViewContextEventName;
 
-  private static uiViewContextEvent(): UiViewContextEvent {
-    return new CustomEvent(this.uiViewContextEventName, {
-      bubbles: true,
-      composed: true,
-      detail: {
-        parentView: null,
-      },
-    });
-  }
-
   /** @internal */
   static seekParentView(
     candidate: Element,
     router?: UIRouter,
   ): ParentView | null {
-    const uiViewContextEvent = this.uiViewContextEvent();
-    candidate.dispatchEvent(uiViewContextEvent);
-
-    const parentView = uiViewContextEvent.detail.parentView;
-
-    return router && parentView?.uiRouter !== router ? null : parentView;
+    return seekParentView(candidate, router);
   }
-
-  /** The view seeking its own parent to register; the seek dispatches synchronously. */
-  private static registering?: UiView;
 
   /** The view enclosing this one now, which may differ from the one it registered under. */
   private findParentView(router?: UIRouter): ParentView | null {
-    UiView.registering = this;
-
-    try {
-      return this.constructor.seekParentView(this, router);
-    } finally {
-      UiView.registering = undefined;
-    }
+    return seekRegistrationParent(this, router, (candidate, seekRouter) =>
+      this.constructor.seekParentView(candidate, seekRouter),
+    );
   }
 
   // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
@@ -940,7 +899,7 @@ export class UiView extends LitElement {
     return nodes;
   }
 
-  private readonly disconnectedHandlers: deregisterFn[] = [];
+  private readonly disconnectedHandlers: DeregisterFn[] = [];
 
   /** Counts registrations and disconnects, so a registration overtaken while it synced can tell. */
   private setupCount = 0;
@@ -949,7 +908,7 @@ export class UiView extends LitElement {
   private setupUiView(): boolean {
     const setup = ++this.setupCount;
     this.seekRouter();
-    const { viewId, uiRouter: router } = this;
+    const { viewId: id, uiRouter: router, name } = this;
     const parentView = this.findParentView(router);
 
     // The seeks ran app code that registered this view again or detached it; a newer registration owns `_uiViewData` and `parentView`.
@@ -958,28 +917,13 @@ export class UiView extends LitElement {
     }
 
     this.parentView = parentView;
-    const name = this.name || '$default';
-
-    const parentFqn = parentView?.fqn;
-
-    const creationContext =
-      parentView?.viewContext || router?.stateRegistry.root();
-
-    const fqn = parentFqn ? parentFqn + '.' + name : name;
-
-    const registration: Omit<ActiveUIView, 'config'> & { config?: ViewConfig } =
-      {
-        $type: 'lit',
-        id: viewId,
-        name,
-        fqn,
-        creationContext,
-        configUpdated: this._viewConfigUpdated.bind(this),
-        config: undefined,
-      };
-
-    // SAFETY: ui-router calls `configUpdated` with a config before anything reads `config`
-    this._uiViewData = registration as ActiveUIView;
+    this._uiViewData = createViewRegistration({
+      id,
+      name,
+      parentView,
+      router,
+      configUpdated: this._viewConfigUpdated.bind(this),
+    });
     setViewHost(this._uiViewData, this);
 
     // No router, or a detach before the seeks began (a controller's `hostConnected`); a detach during them returned above.
@@ -987,30 +931,16 @@ export class UiView extends LitElement {
       return false;
     }
 
-    // SAFETY: hook registration returns its deregistration function
-    this.disconnectedHandlers.push(
-      router.transitionService.onBefore({}, (trans) => {
-        return this._invokeUiCanExitHook(trans);
-      }) as deregisterFn,
-    );
-
-    // SAFETY: hook registration returns its deregistration function
-    this.disconnectedHandlers.push(
-      router.transitionService.onSuccess({}, (trans) =>
-        this._invokeUiOnParamsChangedHook(trans),
-      ) as deregisterFn,
-    );
-
-    const deregister = router.viewService.registerUIView(this._uiViewData);
+    const deregisters = registerView(router, this._uiViewData, this);
 
     // The sync above ran app code that moved this view to another router, or detached it.
     if (setup !== this.setupCount || !this.isConnected) {
-      deregister();
+      for (const deregister of deregisters) deregister();
 
       return false;
     }
 
-    this.disconnectedHandlers.push(deregister);
+    this.disconnectedHandlers.push(...deregisters);
     this.registeredRouter = router;
 
     return true;
@@ -1036,32 +966,6 @@ export class UiView extends LitElement {
     this.providerSubscription = undefined;
     this.deregisterAll();
     this.templateObserver?.disconnect();
-  }
-
-  /**
-   * For each transition, checks the component loaded in the ui-view for:
-   *
-   * - has a uiCanExit() component hook
-   * - is being exited
-   *
-   * If both are true, adds the uiCanExit component function as a hook to that singular Transition.
-   */
-  private _invokeUiCanExitHook(trans: Transition) {
-    const instance: (Partial<UiOnExit> & Element) | null = this.routedElement;
-
-    const uiCanExitFn = instance?.uiCanExit;
-
-    if (isFunction(uiCanExitFn)) {
-      const state: StateDeclaration = this.state;
-
-      if (
-        trans.treeChanges('exiting').some((node) => node.state.self === state)
-      ) {
-        trans.onStart({}, function () {
-          return uiCanExitFn.call(instance, trans);
-        });
-      }
-    }
   }
 
   /**
@@ -1096,99 +1000,6 @@ export class UiView extends LitElement {
     }
   }
 
-  /** The last transition the params hook saw, so a re-attach can diff against it. */
-  private paramsSeenBy?: Transition;
-
-  /** Hands a re-attached element the latest transition, with params diffed against the last one it saw. */
-  private _replayMissedParams() {
-    const latest = this.uiRouter?.globals.successfulTransitions.peekTail();
-    const since = this.paramsSeenBy;
-
-    if (!latest || !since || latest === since) {
-      this.requestUpdate();
-
-      return;
-    }
-
-    this._invokeUiOnParamsChangedHook(latest, since);
-  }
-
-  /**
-   * For each transition, checks if any param values changed and notify component
-   *
-   * @param since - the transition the element last saw, when it missed the ones in between
-   */
-  private _invokeUiOnParamsChangedHook(
-    $transition$: Transition,
-    since?: Transition,
-  ) {
-    // Fresh resolves need a re-render; `render` reuses the element rather than rebuilding it.
-    this.requestUpdate();
-    this.paramsSeenBy = $transition$;
-
-    const instance: (Partial<UiOnParamsChanged> & Element) | null =
-      this.routedElement;
-
-    if (!isFunction(instance?.uiOnParamsChanged)) {
-      return;
-    }
-
-    const viewState = this.state;
-    const path = this._uiViewData.config.path;
-    const resolveContext = resolveContextOf(path);
-
-    const viewCreationTrans: unknown = resolveContext
-      ? resolveContext.getResolvable('$transition$').data
-      : runtimeCreationTransition(path);
-
-    // Exit early if the $transition$ is the same as the view was created within.
-    // Exit early if the $transition$ will exit the state the view is for.
-    if (
-      $transition$ === viewCreationTrans ||
-      $transition$
-        .treeChanges('exiting')
-        .some((node) => node.state.self === viewState)
-    )
-      return;
-
-    const toParams: RawParams = $transition$.params('to');
-    const getNodeSchema = (node: PathNode) => node.paramSchema;
-
-    const toSchema: Param[] = $transition$
-      .treeChanges('to')
-      .flatMap(getNodeSchema);
-
-    const fromParams: RawParams = since
-      ? since.params('to')
-      : $transition$.params('from');
-
-    const fromSchema: Param[] = (since ?? $transition$)
-      .treeChanges(since ? 'to' : 'from')
-      .flatMap(getNodeSchema);
-
-    // Find the to params that have different values than the from params
-    const changedToParams = toSchema.filter((param: Param) => {
-      const idx = fromSchema.indexOf(param);
-
-      return (
-        idx === -1 ||
-        !paramEquals(fromSchema[idx], toParams[param.id], fromParams[param.id])
-      );
-    });
-
-    // Only trigger callback if a to param has changed or is new
-    if (changedToParams.length) {
-      const changedKeys = new Set(changedToParams.map((x) => x.id));
-
-      // Filter the params to only changed/new to params.  `$transition$.params()` may be used to get all params.
-      const newValues: RawParams = Object.fromEntries(
-        Object.entries(toParams).filter(([key]) => changedKeys.has(key)),
-      );
-
-      instance.uiOnParamsChanged(newValues, $transition$);
-    }
-  }
-
   /** @internal */
   public get fqn(): string | undefined {
     return this._uiViewData?.fqn;
@@ -1197,12 +1008,6 @@ export class UiView extends LitElement {
   /** @internal */
   public get viewContext(): ViewContext | undefined {
     return this?._uiViewData?.config?.viewDecl.$context;
-  }
-
-  /** @internal */
-  public get state(): StateDeclaration {
-    // SAFETY: a lit view's `$context` is the StateObject that declared it
-    return (this.viewContext as StateObject).self;
   }
 
   /**

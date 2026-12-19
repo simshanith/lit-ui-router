@@ -69,15 +69,15 @@ resolves lit's production build, so its warnings would never fire.
 
 ### `lit-ui-router`
 
-| Warning                                           | Fires when                                                                                              | Fix                                                                                                    |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| `uiSref` wrote an inert `href`                    | `assignHref: true` (the default) writes `href` to an element with no `href` in HTML                     | Pass `assignHref: 'auto'` to scope it to real links — see [Design System Links](./design-system-links) |
-| `uiSrefActive` took over an `aria-current`        | the directive finds an `aria-current` it did not set, and will remove it when the state goes inactive   | Pass `ariaCurrentValue: false` to keep the attribute yours                                             |
-| no `<ui-router>` ancestor                         | a `<ui-view>`, `uiSref`, or `uiSrefActive` finds no router after its seek has actually run              | Wrap the subtree in `<ui-router>`, or pass a router explicitly                                         |
-| `<ui-router>` given a different `uiRouter`        | `uiRouter` is replaced on `<ui-router>` after its first update, leaving existing views on the old one   | Set `uiRouter` before the element first updates, or replace the `<ui-router>` element                  |
-| view component class does not extend `LitElement` | a routed component class fails `instanceof LitElement`, usually because two copies of `lit` are bundled | Deduplicate `lit` so the app and `lit-ui-router` share one copy                                        |
+| Warning                                           | Fires when                                                                                                                      | Fix                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `uiSref` wrote an inert `href`                    | `assignHref: true` (the default) writes `href` to an element with no `href` in HTML                                             | Pass `assignHref: 'auto'` to scope it to real links — see [Design System Links](./design-system-links) |
+| `uiSrefActive` took over an `aria-current`        | the directive finds an `aria-current` it did not set, and will remove it when the state goes inactive                           | Pass `ariaCurrentValue: false` to keep the attribute yours                                             |
+| no `<ui-router>` ancestor                         | a `<ui-view>`, `UiViewController`, `uiSref`, `uiSrefActive`, or `sref*` binding finds no router after its seek has actually run | Wrap the subtree in `<ui-router>`, or pass a router explicitly                                         |
+| `<ui-router>` given a different `uiRouter`        | `uiRouter` is replaced on `<ui-router>` after its first update, leaving existing views on the old one                           | Set `uiRouter` before the element first updates, or replace the `<ui-router>` element                  |
+| view component class does not extend `LitElement` | a routed component class fails `instanceof LitElement`, usually because two copies of `lit` are bundled                         | Deduplicate `lit` so the app and `lit-ui-router` share one copy                                        |
 
-The missing-router warning fires once per element across all three sites, not
+The missing-router warning fires once per element across all of those sites, not
 once per binding: a single missing provider trips `uiSref`'s render and its
 click on the same element, and a wall of near-identical messages obscures the
 one fix.

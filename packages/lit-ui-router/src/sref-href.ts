@@ -17,8 +17,8 @@ import {
   unresolvableRelative,
   uiSrefTargetRemovedEvent,
 } from './sref-internals.js';
+import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
-import { UiView } from './ui-view.js';
 import { ViewBase } from './view-state.js';
 
 /**
@@ -211,7 +211,7 @@ export class SrefHrefDirective extends AsyncDirective {
     this.uiRouter = router;
     this._unsubscribeRouter = unsubscribe;
     this._seekedRouter = true;
-    this.parentView = UiView.seekParentView(element, router);
+    this.parentView = seekParentView(element, router);
     this.base.view = this.parentView;
     // SAFETY: a 'click' event is a MouseEvent
     element.addEventListener('click', this.onClick as EventListener);
