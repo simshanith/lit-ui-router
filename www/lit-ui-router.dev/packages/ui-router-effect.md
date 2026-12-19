@@ -144,6 +144,61 @@ Effect.runFork(
 );
 ```
 
+## Navigation
+
+[`go(router, to, params?, options?)`](/reference/ui-router-effect/functions/go)
+runs `router.stateService.go` as a lazy, interruptible `Effect` on either a
+`@uirouter/core` or `ui-router-runtime` router without casts. Nothing starts
+until the Effect runs; each execution starts one navigation and succeeds with
+the settled route snapshot (typed by `RouteTypes`).
+
+- **Redirects** settle with the redirected transition's snapshot.
+- **Ignored transitions**:
+  - When the router is already at the target state and parameters
+    (`'SameAsCurrent'`), `go` succeeds immediately with the current settled
+    snapshot.
+  - When the target matches an already in-flight transition
+    (`'SameAsPending'`), `go` follows that pending transition and any
+    transition-hook redirects it triggers, settling with the final snapshot or
+    failure without aborting the followed transition or its redirects on
+    interruption — even if that pending transition settles, redirects, or is
+    superseded before the router reports the ignore.
+- **Rejections** map to a tagged
+  [`NavigationError`](/reference/ui-router-effect/type-aliases/NavigationError)
+  carrying the structural `RouterRejection` on `rejection`:
+  `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid` (missing
+  target state), `TransitionIgnored` (e.g. `{ supercede: false }` during an
+  in-flight transition), and `TransitionError` (hook/resolve failures, invalid
+  parameter values, a redirect the router could not create, for example past
+  its redirect limit or to an unresolvable target, and normalized
+  non-rejection errors). Each error's
+  `message` comes from `rejection.detail` when the detail is an `Error`
+  (`detail.message`) or a `string`, otherwise from `rejection.message`, falling
+  back to the tag name when empty (never `rejection.toString()`, so structured
+  details such as an Effect `Cause` do not flood the message). `TransitionError`
+  also exposes `rejection.detail` on `cause` when defined. The router's
+  `defaultErrorHandler` is left untouched.
+- **Interruption** calls `abort()` on the in-flight transition that run started
+  (including any transition-hook redirect it triggered) without affecting a
+  newer transition that superseded it. Because `Transition.abort()` only flags
+  the transition, the abort takes effect at the transition's next hook boundary
+  (`pendingRef` and `router.globals.transition` keep it until the running hook
+  or resolve settles), while the interrupted fiber exits immediately. Redirects
+  returned by `onInvalid` handlers are not aborted on interruption, and their
+  success snapshot is read from the router when the redirect settles.
+
+```ts
+import { Effect } from 'effect';
+import { go } from 'ui-router-effect';
+
+const navigate = go(router, 'inbox.message', { id: '42' }).pipe(
+  Effect.catchTag('TransitionSuperseded', () => Effect.void),
+  Effect.catchTag('TransitionAborted', () => Effect.void),
+);
+
+Effect.runFork(navigate);
+```
+
 ## RouteSnapshot
 
 The ref holds a
@@ -172,8 +227,8 @@ selector asking during a later transition gets the settled answer.
 ## Typed snapshots
 
 [`RouteTypes`](/reference/ui-router-effect/interfaces/RouteTypes) is empty, and
-`routeRef` holds a `RouteSnapshot`. Filling in its `snapshot` member by module
-augmentation types the ref's value: a snapshot whose `includes(name)` is a
+`routeRef` and `go` yield a `RouteSnapshot`. Filling in its `snapshot` member by module
+augmentation types both: a snapshot whose `includes(name)` is a
 type predicate narrows `current` and `params` to that state.
 `snapshotRoute(router, transition?)` keeps returning the untyped
 `RouteSnapshot`.

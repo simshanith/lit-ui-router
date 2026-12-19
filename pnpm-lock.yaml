@@ -2247,6 +2247,9 @@ importers:
       '@repo/route-snapshot':
         specifier: catalog:workspace
         version: link:../shared/route-snapshot
+      '@repo/router-events':
+        specifier: catalog:workspace
+        version: link:../shared/router-events
       '@repo/router-types':
         specifier: catalog:workspace
         version: link:../shared/router-types
