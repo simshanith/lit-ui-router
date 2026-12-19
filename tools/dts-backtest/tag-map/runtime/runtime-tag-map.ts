@@ -1,4 +1,4 @@
-import 'lit-ui-router/runtime/tag-map';
+import type {} from 'lit-ui-router/runtime/tag-map';
 import {
   UIRouterLit,
   type UIRouterLitElement,

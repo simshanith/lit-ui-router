@@ -16,7 +16,7 @@
     "vitest.setup.ts",
     "vitest.setup.node.ts"
   ],
-  // runtime-tag-map.ts would type the tags as the conflict; its specs run as their own programs
+  // runtime-tag-map.ts redeclares the register modules' tags; typecheck:tag-map runs its specs
   "exclude": [
     "node_modules",
     "dist",

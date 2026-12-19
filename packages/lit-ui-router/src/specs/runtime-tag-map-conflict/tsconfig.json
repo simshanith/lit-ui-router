@@ -1,8 +1,9 @@
 {
-  // the built `.` entry's tag map and lit-ui-router/runtime/tag-map in one program
+  // the built `.` entry's tag map and lit-ui-router/runtime/tag-map in one program; must fail TS2717
   "extends": "../../../tsconfig.src.json",
   "compilerOptions": {
-    "noEmit": true
+    "noEmit": true,
+    "skipLibCheck": false
   },
   "include": ["*.ts"],
   "exclude": []
