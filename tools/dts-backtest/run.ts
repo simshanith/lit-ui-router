@@ -156,6 +156,20 @@ const REGISTERED_DIRS = [
 // the root fixture checks the root surface alone and compat gets its own program.
 const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
 
+// lit-ui-router/runtime/tag-map redeclares the root entry's tags, so its consumer gets its
+// own program, and so does each consumer that loads both tag maps.
+const TAG_MAP_DIRS = ['lit-ui-router', 'ui-router-runtime'].map(distDir);
+
+const TAG_MAP_PROGRAMS = [
+  'runtime',
+  'conflict',
+  'root-first',
+  'runtime-first',
+].flatMap((dir) => [
+  `tag-map/${dir}/tsconfig.fixture.json`,
+  `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+]);
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -180,13 +194,32 @@ const CONFIGS = new Map([
   ['compat/tsconfig.fixture.json', COMPAT_DIRS],
   ['compat/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
+  ...TAG_MAP_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    TAG_MAP_DIRS,
+  ]),
 ]);
 
-// Programs that must fail, by the codes their own fixture must report: the
-// legacy routed consumer proves LitStateDeclaration still infers render().
-const EXPECTED_CODES = new Map([
-  ['routed/legacy/tsconfig.fixture.json', [2502, 7022, 7023]],
-  ['routed/legacy/tsconfig.fixture.nodenext.json', [2502, 7022, 7023]],
+// Programs that must fail, by the codes they must report and where: the legacy
+// routed consumer's own fixture proves LitStateDeclaration still infers render(),
+// loading both tag maps makes lit-ui-router's built .d.ts redeclare each tag, and
+// under skipLibCheck the root-first consumer's RuntimeTagMapCheck fails in its own file.
+const LEGACY_CODES = { codes: [2502, 7022, 7023] };
+
+const TAG_MAP_CONFLICT_CODES = { codes: [2717], in: distDir('lit-ui-router') };
+
+const TAG_MAP_ROOT_FIRST_CODES = { codes: [1360] };
+
+const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
+  ['routed/legacy/tsconfig.fixture.json', LEGACY_CODES],
+  ['routed/legacy/tsconfig.fixture.nodenext.json', LEGACY_CODES],
+  ['tag-map/conflict/tsconfig.fixture.json', TAG_MAP_CONFLICT_CODES],
+  ['tag-map/conflict/tsconfig.fixture.nodenext.json', TAG_MAP_CONFLICT_CODES],
+  ['tag-map/root-first/tsconfig.fixture.json', TAG_MAP_ROOT_FIRST_CODES],
+  [
+    'tag-map/root-first/tsconfig.fixture.nodenext.json',
+    TAG_MAP_ROOT_FIRST_CODES,
+  ],
 ]);
 
 // undefined for a program that must check clean
@@ -197,15 +230,15 @@ function reportsExpected(
   const expected = EXPECTED_CODES.get(configFile);
 
   if (!expected) return undefined;
-  const fixtureDir = resolve(here, dirname(configFile)) + sep;
+  const reportDir = expected.in ?? resolve(here, dirname(configFile)) + sep;
 
   const codes = new Set<number>();
 
   for (const { code, fileName } of diagnostics) {
-    if (fileName?.startsWith(fixtureDir)) codes.add(code);
+    if (fileName && realPath(fileName)?.startsWith(reportDir)) codes.add(code);
   }
 
-  return expected.every((code) => codes.has(code));
+  return expected.codes.every((code) => codes.has(code));
 }
 
 function belowFloor(version: string, configFile: string): boolean {
@@ -220,16 +253,21 @@ function belowFloor(version: string, configFile: string): boolean {
 const programDirs = (configFile: string) =>
   CONFIGS.get(configFile) ?? PACKAGE_DIRS;
 
+// undefined for a path that does not resolve
+function realPath(fileName: string): string | undefined {
+  try {
+    return resolve(realpathSync(fileName));
+  } catch {
+    return undefined;
+  }
+}
+
 // A file we cannot resolve is treated as ours: it means the compiler reported
 // against something we planted or mangled, which must never be tolerated.
 function ownsPath(fileName: string): boolean {
-  let normalized;
+  const normalized = realPath(fileName);
 
-  try {
-    normalized = resolve(realpathSync(fileName));
-  } catch {
-    return true;
-  }
+  if (normalized === undefined) return true;
 
   if (normalized.startsWith(here + sep)) return true;
 

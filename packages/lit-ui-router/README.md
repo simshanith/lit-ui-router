@@ -124,8 +124,47 @@ router.start();
 - A state declares no `resolve` or `lazyLoad`, and a view's `resolves` holds
   only `$transition$`.
 - The entry declares no `HTMLElementTagNameMap` entries: they would clash with
-  the root entry's in a program that loads both.
+  the root entry's in a program that loads both. Opt in with
+  `lit-ui-router/runtime/tag-map`, below.
 - Its surface may change in a minor release while it is experimental.
+
+Import `lit-ui-router/runtime/tag-map` once for typed `<ui-router>` and
+`<ui-view>` elements: it adds both tags to `HTMLElementTagNameMap` with this
+entry's element classes, so templates and DOM queries see the runtime
+`uiRouter`. Its module is empty at runtime.
+
+```ts
+import 'lit-ui-router/runtime/tag-map';
+import { UIRouterLit } from 'lit-ui-router/runtime';
+
+const view = document.createElement('ui-view');
+view.uiRouter = new UIRouterLit();
+```
+
+Don't load it in a program that also loads the root entry's tag map, from
+`lit-ui-router`, `lit-ui-router/register`, a `*.register` entry or
+`lit-ui-router-ssr`. Both declare the same tags with different types: with
+`skipLibCheck: false`, TypeScript reports TS2717; with `skipLibCheck: true`, it
+reports nothing and the first declaration it reads wins.
+
+To check that you're not loading both, assert `RuntimeTagMapCheck` once in
+your app:
+
+```ts
+import type { RuntimeTagMapCheck } from 'lit-ui-router/runtime/tag-map';
+
+true satisfies RuntimeTagMapCheck;
+```
+
+When the root entry's tag map is read first, from your code or a dependency's,
+that line fails with TS1360, even under `skipLibCheck: true`. When the runtime
+tag map is read first, the check passes: only code typed against the root
+entry, such as a dependency, sees the wrong types there, and only
+`skipLibCheck: false` reports it, as TS2717.
+
+To keep your own imports off the root entry, ban it with `no-restricted-imports`;
+the [docs page](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry)
+has the config.
 
 ## Development and Production Builds
 

@@ -1,0 +1,5 @@
+{
+  // Loads the root entry's tag map and lit-ui-router/runtime/tag-map together; must fail.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}
