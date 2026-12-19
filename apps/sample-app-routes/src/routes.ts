@@ -1,8 +1,10 @@
 /**
  * The sample apps' server-routing projection: route table, redirect table,
- * and the mount config feeding ui-router-server's createServerRouter. Pure
- * data — every matching and redirect decision lives in the package.
+ * and the mount config feeding ui-router-server's createServerRouter. Data,
+ * plus the one guard /full-stack-app's setup registers — every matching and
+ * redirect decision lives in the package.
  */
+import { locals } from 'ui-router-server';
 import type {
   MountConfig,
   RedirectRule,
@@ -10,7 +12,15 @@ import type {
 } from 'ui-router-server';
 import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 
+import { requiresAuth } from './requiresAuth.ts';
 import { stateTable } from './stateTable/index.ts';
+
+declare module 'ui-router-server' {
+  interface Locals {
+    /** The /full-stack-app build's auth cookie, as the worker read it. */
+    authenticated: boolean;
+  }
+}
 
 type Row = (typeof stateTable)[number];
 
@@ -36,8 +46,8 @@ export const redirects: (RedirectRule & { to: StateName })[] = [
 // 'matcher': the tables above are pure data, so the dependency-free tier
 // suffices. Routing the client decides conditionally (mymessages' DSR
 // default, requiresAuth) is deliberately absent — the server must not pick a
-// winner. A rule that needs hooks moves to a 'simulate' mount's setup, with
-// the simulate loader where the router is built; resolves don't run there yet.
+// winner. A rule that needs hooks moves to a 'simulate' mount's setup, as
+// /full-stack-app's requiresAuth does; resolves don't run there yet.
 const app: MountConfig = {
   routes,
   redirects,
@@ -74,6 +84,28 @@ const simulatedRoutingDemo: MountConfig = {
   prewarm: 1,
 };
 
+// The full-stack-app exhibit: the simulated-routing mount plus the client's
+// own requiresAuth hook, reading the request's auth cookie through locals
+// instead of sessionStorage. A signed-out request for a protected state lands
+// on login with the url unmoved, so `denied` answers the shell at 403 there;
+// the client's hook then shows the login view at that url.
+const fullStackAppDemo: MountConfig = {
+  ...simulatedRoutingDemo,
+  denied: { state: 'login' } satisfies { state: StateName },
+  setup(router) {
+    router.transitionService.onBefore(
+      requiresAuth,
+      (transition) =>
+        locals(transition)?.authenticated
+          ? undefined
+          : transition.router.stateService.target('login', undefined, {
+              location: false,
+            }),
+      { priority: 10 },
+    );
+  },
+};
+
 // The hash-location demo: a hash client keeps the whole route in the fragment,
 // so the server only ever sees the bare mount — and it MUST serve the shell at
 // 200 there. A redirect at the root (the flagship's `/` -> welcome rule) would
@@ -90,8 +122,8 @@ const hashDemo: MountConfig = {
 
 /**
  * All four sample apps run the same route tree, each under its own mount
- * (not-found-static); the demo mounts exhibit the not-found-spa and
- * simulated-routing rungs (not-found-naive lives worker-side — it is the
+ * (not-found-static); the demo mounts exhibit the not-found-spa,
+ * simulated-routing and full-stack-app rungs (not-found-naive lives worker-side — it is the
  * absence of routing config), and /app-hash the hash-location shape (shell at
  * the root, no redirect, so the fragment survives entry).
  */
@@ -103,6 +135,7 @@ export const mounts = {
   '/app-hash': hashDemo,
   '/not-found-spa': notFoundSpaDemo,
   '/simulated-routing': simulatedRoutingDemo,
+  '/full-stack-app': fullStackAppDemo,
 } satisfies Record<string, MountConfig>;
 
 // The prefixes the mount-agnostic shell derives its base from live in

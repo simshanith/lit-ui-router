@@ -129,16 +129,17 @@ boot rather than having one baked in, so one build deep-links correctly under
 every mount. Assets emit at absolute `/assets/…`, so nothing else varies by
 prefix.
 
-Four builds stay separate, because they differ in more than a base prefix —
+Five builds stay separate, because they differ in more than a base prefix —
 but they recover their base the same way, so none bakes one either:
 
-| Build                                   | Serves                                                             | Location  |
-| --------------------------------------- | ------------------------------------------------------------------ | --------- |
-| `sample-app-lit-vanilla` `dist/vanilla` | `/app`, `/not-found-naive`, `/not-found-spa`, `/simulated-routing` | pushState |
-| `sample-app-lit-mobx` `dist`            | `/app-mobx`                                                        | pushState |
-| `sample-app-lit-effect` `dist`          | `/app-effect`                                                      | pushState |
-| `sample-app-lit-signals` `dist`         | `/app-signals`                                                     | pushState |
-| `sample-app-lit-vanilla` `dist/hash`    | `/app-hash`                                                        | hash      |
+| Build                                          | Serves                                                              | Location  |
+| ---------------------------------------------- | ------------------------------------------------------------------- | --------- |
+| `sample-app-lit-vanilla` `dist/vanilla`        | `/app`, `/not-found-naive`, `/not-found-spa`, `/simulated-routing`  | pushState |
+| `sample-app-lit-mobx` `dist`                   | `/app-mobx`                                                         | pushState |
+| `sample-app-lit-effect` `dist`                 | `/app-effect`                                                       | pushState |
+| `sample-app-lit-signals` `dist`                | `/app-signals`                                                      | pushState |
+| `sample-app-lit-vanilla` `dist/hash`           | `/app-hash`                                                         | hash      |
+| `sample-app-lit-vanilla` `dist/full-stack-app` | `/full-stack-app` (its `AuthService` mirrors sign-in into a cookie) | pushState |
 
 **Recovering the base.** `@uirouter/core`'s pushState location reads its base
 from the `<base href>` tag at plugin-install time

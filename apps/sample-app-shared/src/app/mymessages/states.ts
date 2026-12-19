@@ -121,8 +121,6 @@ export const states = bindStates(mymessagesTable, {
     views: {
       mymessages: MyMessages,
     },
-    // Mark this state as requiring authentication.  See ../routerhooks/requiresAuth.js.
-    data: { requiresAuth: true },
     // If mymessages state is directly activated, redirect the transition to the most recent
     // child state that was previously activated, or 'mymessages.messagelist' (by default)
     dsr: {

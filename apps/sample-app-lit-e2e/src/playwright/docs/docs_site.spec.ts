@@ -494,3 +494,91 @@ test.describe('site footer', () => {
     expect(await page.evaluate(() => window.hydrationProbe)).toBeUndefined();
   });
 });
+
+test.describe('/full-stack-app (the auth-tier exhibit)', () => {
+  test('answers a protected deep link at 403 signed out and 200 after sign-in', async ({
+    page,
+  }) => {
+    const signedOut = await page.goto('/full-stack-app/contacts');
+
+    expect(signedOut?.status()).toBe(403);
+    // The client's own requiresAuth hook shows login in place, at the requested url.
+    await expect(page.getByRole('heading', { name: 'Log In' })).toBeVisible();
+    await expect(page).toHaveURL(
+      (url) => url.pathname === '/full-stack-app/contacts',
+    );
+
+    await page.getByLabel('Username').selectOption('myself@angular.dev');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Select a contact' }),
+    ).toBeVisible();
+
+    const signedIn = await page.reload();
+
+    expect(signedIn?.status()).toBe(200);
+    await expect(
+      page.getByRole('heading', { name: 'Select a contact' }),
+    ).toBeVisible();
+
+    // Signing out clears the cookie, so the server stops vouching for the url.
+    await page.getByRole('button', { name: 'myself@angular.dev' }).click();
+    await page.getByRole('button', { name: 'Log Out' }).click();
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeHidden();
+
+    const afterLogout = await page.goto('/full-stack-app/contacts');
+
+    expect(afterLogout?.status()).toBe(403);
+  });
+
+  test('signs the client out when the cookie is gone at boot', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/full-stack-app/login');
+    await page.getByLabel('Username').selectOption('myself@angular.dev');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeVisible();
+
+    // sessionStorage still holds the sign-in; only the server's view of it goes.
+    await context.clearCookies();
+    const denied = await page.goto('/full-stack-app/prefs');
+
+    expect(denied?.status()).toBe(403);
+    await expect(page.getByRole('heading', { name: 'Log In' })).toBeVisible();
+    expect(await context.cookies()).toEqual([]);
+  });
+
+  test('keeps the first tab signed in when a second tab opens', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/full-stack-app/login');
+    await page.getByLabel('Username').selectOption('myself@angular.dev');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeVisible();
+
+    // The second tab shares the cookie but has its own, empty sessionStorage.
+    const second = await context.newPage();
+    await second.goto('/full-stack-app/welcome');
+    await expect(
+      second.getByRole('heading', { name: 'UI-Router Sample App' }),
+    ).toBeVisible();
+    await expect(
+      second.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeHidden();
+
+    const reloaded = await page.goto('/full-stack-app/prefs');
+
+    expect(reloaded?.status()).toBe(200);
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeVisible();
+  });
+});

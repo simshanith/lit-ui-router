@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:full-stack-app": "vite build --mode full-stack-app --outDir dist/full-stack-app",
     "build:hash": "vite build --mode hash --outDir dist/hash",
     "build:vanilla": "vite build --outDir dist/vanilla",
     "codecov:bundle": "upload-bundle-stats sample-app-lit-vanilla-esm dist/vanilla",
@@ -18,6 +19,7 @@
     "lit": "catalog:",
     "lit-ui-router": "catalog:workspace",
     "lodash-es": "catalog:",
+    "sample-app-routes": "catalog:workspace",
     "sample-app-shared": "catalog:workspace"
   },
   "devDependencies": {

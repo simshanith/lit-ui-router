@@ -36,7 +36,7 @@ export const states = bindStates(contactsTable, {
       // Resolve all the contacts. The resolved contacts are injected as props into the Contacts component.
       contacts: { resolveFn: () => ContactsStorage.all() },
     },
-    data: { requiresAuth: true, title: 'Contacts' },
+    data: { title: 'Contacts' },
     dsr: {
       default: 'contacts',
       fn: dsrRedirectToDefaultFromWithin,

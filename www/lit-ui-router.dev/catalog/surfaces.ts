@@ -138,6 +138,8 @@ export const SURFACES = [
       '/not-found-spa/*',
       '/simulated-routing',
       '/simulated-routing/*',
+      '/full-stack-app',
+      '/full-stack-app/*',
     ],
     renderer: 'worker',
     sitemap: false,
