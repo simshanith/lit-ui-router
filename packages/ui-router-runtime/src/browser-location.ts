@@ -87,6 +87,8 @@ export interface BrowserWindow {
 export interface HashLocation extends BrowserLocation {
   /** The location's fragment, including leading `#` when non-empty; setting it adds a history entry. */
   hash: string;
+  /** The location's full url. */
+  readonly href: string;
   /** Navigates to `url` in place of the current history entry. */
   replace(url: string): void;
 }

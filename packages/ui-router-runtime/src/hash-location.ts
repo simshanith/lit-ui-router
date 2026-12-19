@@ -64,8 +64,15 @@ export class HashLocationService implements LocationServices {
   readonly #router: HashLocationRouter;
   readonly #window: HashWindow;
   readonly #listeners: ((event: UrlChangeEvent) => void)[] = [];
+  // The `location.hash` a rollback wrote, until its `hashchange` arrives.
+  #rolledBack: string | undefined;
 
   readonly #onHashChange = (event: UrlChangeEvent): void => {
+    const rolledBack = this.#rolledBack;
+    this.#rolledBack = undefined;
+
+    if (rolledBack === this.#window.location.hash) return;
+
     // As core: a listener removed mid-notify isn't called, and one added waits for the next change.
     this.#listeners.forEach((listener) => listener(event));
   };
@@ -86,16 +93,37 @@ export class HashLocationService implements LocationServices {
    * listener: `hashchange` does. Unlike core, a write puts the hash prefix
    * back, and a `replace` write replaces the history entry rather than
    * adding one, so a redirect leaves no entry that redirects again on Back.
+   * A rejected url is put back by {@link HashLocationService.rollback}.
    */
   url(newUrl?: string, replace = true): string {
     if (newUrl !== undefined && newUrl !== this.#get()) {
-      const hash = this.#prefix() + newUrl;
+      // The setter drops one leading `#`; the replace does the same.
+      const hash = (this.#prefix() + newUrl).replace(/^#/, '');
+      const location = this.#window.location;
 
-      if (replace) this.#window.location.replace(`#${hash}`);
-      else this.#window.location.hash = hash;
+      // The page's own url, not a relative `#`, which resolves against `<base href>`.
+      if (replace) location.replace(`${location.href.split('#')[0]}#${hash}`);
+      else location.hash = hash;
     }
 
     return buildUrl(this);
+  }
+
+  /**
+   * Core's rollback: sets `location.hash`, which adds an entry, so a rejected
+   * Back keeps the entry it left. Swallows the `hashchange` it causes.
+   */
+  rollback(url: string): true {
+    const location = this.#window.location;
+
+    if (url !== this.#get()) {
+      const before = location.hash;
+      location.hash = this.#prefix() + url;
+
+      if (location.hash !== before) this.#rolledBack = location.hash;
+    }
+
+    return true;
   }
 
   /** The url's path, without the query or hash. */

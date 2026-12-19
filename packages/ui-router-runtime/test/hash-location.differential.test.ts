@@ -49,6 +49,18 @@ const CASES: readonly {
     startHref: 'https://example.test/sub/dir#/a/1?q=x',
     baseTag: '',
   },
+  {
+    label: 'a page query before the hash',
+    startHref: 'https://example.test/app/?x=1#/a/2?q=y',
+  },
+  {
+    label: 'a percent-encoded hash',
+    startHref: 'https://example.test/#/a/x%20y?q=%26%3D#s%20t',
+  },
+  {
+    label: 'a non-ASCII hash',
+    startHref: 'https://example.test/#/a/café?q=日本',
+  },
 ];
 
 const snapshot = (router: Router) => {
@@ -152,18 +164,27 @@ describe('differential: hashLocationPlugin vs @uirouter/core', () => {
     });
   }
 
-  it('formats prefixed hrefs as core, but reads them back where core does not', async () => {
+  it('formats prefixed hrefs as core, but reads and writes them where core does not', async () => {
     const read = async (router: Router, window: Window) => {
       router.urlService!.config.hashPrefix('!');
       router.stateRegistry.register({ name: 'a', url: '/a/:id' });
       const href = router.stateService.href('a', { id: '1' });
 
+      const absolute = router.stateService.href(
+        'a',
+        { id: '1' },
+        { absolute: true },
+      );
+
       window.location.hash = href!;
       await settle(window);
       const path = router.urlService!.path();
+
+      router.urlService!.url('/a/2', false);
+      const written = window.location.hash;
       router.dispose();
 
-      return { href, path };
+      return { href, absolute, path, written };
     };
 
     const coreWindow = open('https://example.test/');
@@ -179,7 +200,78 @@ describe('differential: hashLocationPlugin vs @uirouter/core', () => {
     const runtimeWindow = open('https://example.test/');
     const runtime = await read(runtimeRouter(runtimeWindow), runtimeWindow);
 
-    assert.deepEqual(core, { href: '#!/a/1', path: '!/a/1' });
-    assert.deepEqual(runtime, { href: '#!/a/1', path: '/a/1' });
+    // Core's service neither strips the prefix on read nor adds it on write, so its own links match no state.
+    assert.deepEqual(core, {
+      href: '#!/a/1',
+      absolute: 'https://example.test/#!/a/1',
+      path: '!/a/1',
+      written: '#/a/2',
+    });
+    assert.deepEqual(runtime, {
+      href: '#!/a/1',
+      absolute: 'https://example.test/#!/a/1',
+      path: '/a/1',
+      written: '#!/a/2',
+    });
   });
+
+  for (const [label, rule] of [
+    ['otherwise()', 'otherwise'],
+    ['a redirect', 'redirect'],
+  ] as const) {
+    it(`syncs the url on load with ${label} to the same state and url as core`, async () => {
+      const load = async (router: Router, window: Window) => {
+        router.stateRegistry.register({ name: 'home', url: '/home' });
+        router.stateRegistry.register({
+          name: 'old',
+          url: '/old',
+          redirectTo: 'home',
+        });
+
+        if (rule === 'otherwise') router.urlService!.rules!.otherwise('/home');
+        // Core's listen(), by hand: otherwise() writes the url, and its hashchange syncs.
+        router.urlService!.onChange((event) => router.urlService!.sync(event));
+
+        const success = new Promise<void>((resolve) => {
+          router.transitionService.onSuccess({}, () => resolve());
+        });
+
+        router.urlService!.sync();
+        await success;
+        await settle(window);
+
+        const result = {
+          state: router.globals.current.name,
+          url: router.urlService!.url(),
+          hash: window.location.hash,
+        };
+
+        router.dispose();
+
+        return result;
+      };
+
+      const start = rule === 'otherwise' ? '#/nowhere' : '#/old';
+      const coreWindow = open(`https://example.test/app/${start}`, '/');
+
+      const core = await withWindowGlobals(coreWindow, () => {
+        const router = new CoreRouter();
+        router.plugin(servicesPlugin);
+        router.plugin(coreHashLocationPlugin);
+
+        return load(router, coreWindow);
+      });
+
+      const runtimeWindow = open(`https://example.test/app/${start}`, '/');
+      const runtime = await load(runtimeRouter(runtimeWindow), runtimeWindow);
+
+      // Core adds an entry where the runtime replaces one; happy-dom's replace() adds one too, so the unit tests cover that.
+      assert.deepEqual(runtime, core);
+      assert.deepEqual(runtime, {
+        state: 'home',
+        url: '/home',
+        hash: '#/home',
+      });
+    });
+  }
 });

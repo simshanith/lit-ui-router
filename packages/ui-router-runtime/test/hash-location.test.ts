@@ -34,15 +34,34 @@ interface HashCall {
   readonly value: string;
 }
 
-// A window that records how the service writes, for what happy-dom can't show: its replace() adds an entry.
+const PAGE = 'https://example.test/app/page';
+
+// A window that records how the service writes, for what happy-dom can't show: its replace() adds an entry, and resolves against the page, not <base href>.
 const createRecordingWindow = (initialHash = '') => {
   let hash = initialHash;
   const calls: HashCall[] = [];
+  // Entries as a browser keeps them: a hash write drops the forward entries and adds one; a replace swaps the current one.
+  const entries = [hash];
+  let index = 0;
+
+  const write = (value: string, push: boolean) => {
+    hash = value;
+
+    if (push) {
+      entries.splice(++index, Infinity, hash);
+    } else {
+      entries[index] = hash;
+    }
+  };
+
   const listeners = new Set<(event: UrlChangeEvent) => void>();
 
   const location: HashLocation = {
-    pathname: '/',
+    pathname: '/app/page',
     search: '',
+    get href() {
+      return PAGE + hash;
+    },
     protocol: 'https:',
     hostname: 'example.test',
     port: '',
@@ -51,12 +70,21 @@ const createRecordingWindow = (initialHash = '') => {
     },
     set hash(value) {
       calls.push({ method: 'hash', value });
-      hash = value ? `#${value.replace(/^#/, '')}` : '';
+      write(value ? `#${value.replace(/^#/, '')}` : '', true);
     },
     replace(url) {
       calls.push({ method: 'replace', value: url });
-      hash = url.slice(url.indexOf('#'));
+      // Only a same-page url is a fragment navigation; anything else would reload.
+      assert.equal(url.slice(0, url.indexOf('#')), PAGE);
+      write(url.slice(url.indexOf('#')), false);
     },
+  };
+
+  // A Back, then its hashchange.
+  const back = () => {
+    hash = entries[--index]!;
+
+    for (const listener of [...listeners]) listener({});
   };
 
   const window: HashWindow = {
@@ -69,7 +97,7 @@ const createRecordingWindow = (initialHash = '') => {
     },
   };
 
-  return { window, calls, listeners };
+  return { window, calls, listeners, entries: () => [...entries], back };
 };
 
 const routerWithPrefix = (prefix = ''): HashLocationRouter => ({
@@ -105,10 +133,72 @@ describe('HashLocationService', () => {
 
     assert.deepEqual(calls, [
       { method: 'hash', value: '/b' },
-      { method: 'replace', value: '#/c' },
-      { method: 'replace', value: '#/d' },
-      { method: 'replace', value: '#' },
+      { method: 'replace', value: `${PAGE}#/c` },
+      { method: 'replace', value: `${PAGE}#/d` },
+      { method: 'replace', value: `${PAGE}#` },
     ]);
+  });
+
+  it('drops one leading # from a url, for a push as for a replace', () => {
+    const { window } = createRecordingWindow('#/a');
+    const service = new HashLocationService(routerWithPrefix(), window);
+
+    assert.equal(service.url('#/b', false), '/b');
+    assert.equal(service.url('#/c'), '/c');
+
+    const real = open('https://example.test/app/page#/a', '/');
+    const browser = new HashLocationService(routerWithPrefix(), real);
+    assert.equal(browser.url('#/b', false), '/b');
+    assert.equal(browser.url('#/c'), '/c');
+    assert.equal(real.location.href, 'https://example.test/app/page#/c');
+    browser.dispose();
+  });
+
+  it('rolls back with a hash write, as core, and swallows the hashchange it causes', () => {
+    const { window, calls, listeners } = createRecordingWindow('#!/b');
+    const service = new HashLocationService(routerWithPrefix('!'), window);
+    const seen: string[] = [];
+    service.onChange(() => seen.push(service.url()));
+
+    const fire = () => {
+      for (const listener of [...listeners]) listener({});
+    };
+
+    // Already at the url: nothing to write.
+    assert.equal(service.rollback('/b'), true);
+    assert.deepEqual(calls, []);
+
+    assert.equal(service.rollback('/a'), true);
+    assert.deepEqual(calls, [{ method: 'hash', value: '!/a' }]);
+    fire();
+    assert.deepEqual(seen, []);
+
+    // The next hashchange is the user's.
+    fire();
+    assert.deepEqual(seen, ['/a']);
+
+    // A hashchange for another url than the rollback's is not swallowed.
+    service.rollback('/c');
+    window.location.hash = '!/d';
+    fire();
+    assert.deepEqual(seen, ['/a', '/d']);
+    service.dispose();
+  });
+
+  it('swallows nothing when its rollback leaves the hash as it was', async () => {
+    const window = open('https://example.test/#/a%20b');
+    const service = new HashLocationService(routerWithPrefix(), window);
+    const seen: string[] = [];
+    service.onChange(() => seen.push(service.url()));
+
+    // The unencoded url differs from the read, but encodes to the same hash.
+    assert.equal(service.rollback('/a b'), true);
+    assert.equal(window.location.hash, '#/a%20b');
+
+    window.location.hash = '/c';
+    await settle(window);
+    assert.deepEqual(seen, ['/c']);
+    service.dispose();
   });
 
   it('writes and strips the hash prefix, unlike core', () => {
@@ -128,7 +218,7 @@ describe('HashLocationService', () => {
 
     assert.deepEqual(calls, [
       { method: 'hash', value: '!/b' },
-      { method: 'replace', value: '#!/c' },
+      { method: 'replace', value: `${PAGE}#!/c` },
       { method: 'hash', value: '/plain' },
     ]);
   });
@@ -310,11 +400,45 @@ describe('hashLocationPlugin', () => {
     await success;
 
     assert.equal(router.globals.current.name, 'new');
-    assert.deepEqual(calls, [{ method: 'replace', value: '#/new' }]);
+    assert.deepEqual(calls, [{ method: 'replace', value: `${PAGE}#/new` }]);
     router.dispose();
   });
 
-  it('puts the last good url back with a replace when a guard rejects a hashchange', async () => {
+  it('keeps the entry a guard-rejected Back leaves, as core, so a second Back stays in the app', async () => {
+    const { window, calls, entries, back } = createRecordingWindow('#/a');
+    const router = new UIRouter();
+    router.plugin(hashLocationPlugin, { window });
+    router.plugin(urlRulesPlugin);
+    router.stateRegistry.register({ name: 'a', url: '/a' });
+    router.stateRegistry.register({ name: 'b', url: '/b' });
+    const synced: string[] = [];
+    router.locationService!.onChange((event) => {
+      synced.push(router.urlService!.url());
+      router.urlService!.sync(event);
+    });
+
+    await router.stateService.go('a');
+    await router.stateService.go('b');
+    router.transitionService.onBefore({ from: 'b' }, () => false);
+    assert.deepEqual(entries(), ['#/a', '#/b']);
+
+    back();
+    await router.globals.transition?.promise.catch(() => undefined);
+
+    assert.equal(router.globals.current.name, 'b');
+    assert.deepEqual(entries(), ['#/a', '#/b']);
+    assert.deepEqual(calls.at(-1), { method: 'hash', value: '/b' });
+    // The rollback's own hashchange syncs nothing.
+    assert.deepEqual(synced, ['/a']);
+
+    back();
+    await router.globals.transition?.promise.catch(() => undefined);
+    assert.equal(router.globals.current.name, 'b');
+    assert.deepEqual(entries(), ['#/a', '#/b']);
+    router.dispose();
+  });
+
+  it('puts the last good url back when a guard rejects a hashchange', async () => {
     const window = open('https://example.test/#/a');
     const router = new UIRouter();
     router.plugin(hashLocationPlugin, { window });
