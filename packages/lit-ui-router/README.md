@@ -134,20 +134,23 @@ router.start();
 Import `lit-ui-router/runtime/tag-map` once for typed `<ui-router>` and
 `<ui-view>` elements: it adds both tags to `HTMLElementTagNameMap` with this
 entry's element classes, so templates and DOM queries see the runtime
-`uiRouter`. It carries types only; its JS is an empty module.
+`uiRouter`. It carries types only, so import it with `import type`. lit-analyzer's
+`no-missing-import` rule follows runtime imports only; with it on, import the
+module bare instead.
 
 ```ts
-import 'lit-ui-router/runtime/tag-map';
+import type {} from 'lit-ui-router/runtime/tag-map';
 import { UIRouterLit } from 'lit-ui-router/runtime';
 
 const view = document.createElement('ui-view');
 view.uiRouter = new UIRouterLit();
 ```
 
-A program that also loads the root entry's tag map, from `lit-ui-router`,
-`lit-ui-router/register` or a `*.register` entry, types both tags as
-`LitUiRouterTagMapConflict`, so every use of them fails to check, even under
-`skipLibCheck`. Keep the two in separate programs.
+Don't load it in a program that also loads the root entry's tag map, from
+`lit-ui-router`, `lit-ui-router/register` or a `*.register` entry. Both
+declare the same tags with different types: with `skipLibCheck: false`,
+TypeScript reports TS2717; with `skipLibCheck: true`, it reports nothing and
+the first declaration it reads wins.
 
 ## Development and Production Builds
 

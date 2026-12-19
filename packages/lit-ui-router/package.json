@@ -109,7 +109,8 @@
     "test:lit2-compat": "lit2-compat-guard && VITE_EXPECT_LIT_MAJOR=2 VITEST_BROWSER_API_PORT=63322 vitest run --project=happy-dom --project=chrome",
     "typecheck:lit2": "lit2-compat-guard && tsc -p tsconfig.lit2-compat.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tsc": "tsc -p tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-conflict/tsconfig.json --noEmit"
+    "typecheck:tag-map": "tsc -p src/specs/runtime-tag-map/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-conflict/tsconfig.json --noEmit --pretty false | grep -q \"error TS2717\"",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@oxc-project/runtime": "catalog:publishedDependencies"
