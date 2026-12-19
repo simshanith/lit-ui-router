@@ -157,10 +157,15 @@ const REGISTERED_DIRS = [
 const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
 
 // lit-ui-router/runtime/tag-map redeclares the root entry's tags, so its consumer gets its
-// own program, and so does the consumer that loads both tag maps.
+// own program, and so does each consumer that loads both tag maps.
 const TAG_MAP_DIRS = ['lit-ui-router', 'ui-router-runtime'].map(distDir);
 
-const TAG_MAP_PROGRAMS = ['runtime', 'conflict'].flatMap((dir) => [
+const TAG_MAP_PROGRAMS = [
+  'runtime',
+  'conflict',
+  'root-first',
+  'runtime-first',
+].flatMap((dir) => [
   `tag-map/${dir}/tsconfig.fixture.json`,
   `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
@@ -197,16 +202,24 @@ const CONFIGS = new Map([
 
 // Programs that must fail, by the codes they must report and where: the legacy
 // routed consumer's own fixture proves LitStateDeclaration still infers render(),
-// and loading both tag maps makes lit-ui-router's built .d.ts redeclare each tag.
+// loading both tag maps makes lit-ui-router's built .d.ts redeclare each tag, and
+// under skipLibCheck the root-first consumer's RuntimeTagMapCheck fails in its own file.
 const LEGACY_CODES = { codes: [2502, 7022, 7023] };
 
 const TAG_MAP_CONFLICT_CODES = { codes: [2717], in: distDir('lit-ui-router') };
+
+const TAG_MAP_ROOT_FIRST_CODES = { codes: [1360] };
 
 const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ['routed/legacy/tsconfig.fixture.json', LEGACY_CODES],
   ['routed/legacy/tsconfig.fixture.nodenext.json', LEGACY_CODES],
   ['tag-map/conflict/tsconfig.fixture.json', TAG_MAP_CONFLICT_CODES],
   ['tag-map/conflict/tsconfig.fixture.nodenext.json', TAG_MAP_CONFLICT_CODES],
+  ['tag-map/root-first/tsconfig.fixture.json', TAG_MAP_ROOT_FIRST_CODES],
+  [
+    'tag-map/root-first/tsconfig.fixture.nodenext.json',
+    TAG_MAP_ROOT_FIRST_CODES,
+  ],
 ]);
 
 // undefined for a program that must check clean

@@ -1,7 +1,7 @@
 import { html, type TemplateResult } from 'lit';
 
-// bare, not `import type`: lit-analyzer's no-missing-import, which //#lint:templates mirrors, follows runtime imports
 import 'lit-ui-router/runtime/tag-map';
+import type { RuntimeTagMapCheck } from 'lit-ui-router/runtime/tag-map';
 import {
   type UIRouterLit,
   type UIRouterLitElement,
@@ -28,6 +28,8 @@ accepts<
     ? true
     : false
 >(true);
+
+true satisfies RuntimeTagMapCheck;
 
 export const shell = (router: UIRouterLit): TemplateResult =>
   html`<ui-router .uiRouter=${router}>
