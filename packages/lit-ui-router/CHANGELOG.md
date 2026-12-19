@@ -2,6 +2,29 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.22.0 (2026-12-19)
+
+<!-- notes-through: 7237ae57aff04db978a726aab5b7e6ff790f6245 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.3.0 || ^0.4.0 to ^0.4.0 || ^0.5.0.
+
+### Features
+
+* **lit-ui-router:** add a runtime tag-map types subpath with plain entries ([#2821](https://github.com/simshanith/lit-ui-router/issues/2821)) ([7237ae5](https://github.com/simshanith/lit-ui-router/commit/7237ae57aff04db978a726aab5b7e6ff790f6245))
+* **lit-ui-router:** pass ui-router-runtime resolves to runtime views ([#2817](https://github.com/simshanith/lit-ui-router/issues/2817)) ([74ebb57](https://github.com/simshanith/lit-ui-router/commit/74ebb575689b3bd7252a3faa763034c50e1b09e8))
+
+<details>
+<summary>Also touched this package (2)</summary>
+
+* **ui-router-runtime:** add urlService.listen() ([#2819](https://github.com/simshanith/lit-ui-router/pull/2819))
+* **ui-router-runtime:** add a resolves plugin ([#2811](https://github.com/simshanith/lit-ui-router/pull/2811))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.22.0/) · [Diff from 1.21.1](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.21.1...1.22.0/)
+
 ## 1.21.1 (2026-12-15)
 
 <!-- notes-through: 493a356b69040bba21e17626bcf6a09f6d727f95 -->
