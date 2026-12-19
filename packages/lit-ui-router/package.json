@@ -24,6 +24,7 @@
     "./dist/register.js",
     "./dist/runtime-core.js",
     "./dist/runtime-pure.js",
+    "./dist/runtime-tag-map.js",
     "./dist/runtime.js",
     "./dist/ui-router.register.js",
     "./dist/ui-view.register.js",
@@ -33,6 +34,7 @@
     "./dist/development/register.js",
     "./dist/development/runtime-core.js",
     "./dist/development/runtime-pure.js",
+    "./dist/development/runtime-tag-map.js",
     "./dist/development/runtime.js",
     "./dist/development/ui-router.register.js",
     "./dist/development/ui-view.register.js"
@@ -109,7 +111,7 @@
     "test:lit2-compat": "lit2-compat-guard && VITE_EXPECT_LIT_MAJOR=2 VITEST_BROWSER_API_PORT=63322 vitest run --project=happy-dom --project=chrome",
     "typecheck:lit2": "lit2-compat-guard && tsc -p tsconfig.lit2-compat.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tag-map": "tsc -p src/specs/runtime-tag-map/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-conflict/tsconfig.json --noEmit --pretty false | grep -q \"error TS2717\"",
+    "typecheck:tag-map": "tsc -p src/specs/runtime-tag-map/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-root-first/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-runtime-first/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-conflict/tsconfig.json --noEmit --pretty false | grep -q \"error TS2717\"",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {

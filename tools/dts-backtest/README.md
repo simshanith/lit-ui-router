@@ -27,7 +27,9 @@ consumer](./registered), which registers states and loads the
 the base program checks the root surface alone. So are the [tag-map
 consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
 `conflict`, which also loads the root entry's tag map, must fail with the
-TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. The [routed consumers](./routed), whose
+TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
+`runtime-first` load both under `skipLibCheck: true`: `RuntimeTagMapCheck`
+must fail in the first and pass in the second. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 

@@ -1,9 +1,12 @@
-import type {} from 'lit-ui-router/runtime/tag-map';
+import 'lit-ui-router/runtime/tag-map';
+import type { RuntimeTagMapCheck } from 'lit-ui-router/runtime/tag-map';
 import {
   UIRouterLit,
   type UIRouterLitElement,
   type UiView,
 } from 'lit-ui-router/runtime';
+
+true satisfies RuntimeTagMapCheck;
 
 const router = new UIRouterLit();
 

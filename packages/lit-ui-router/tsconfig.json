@@ -22,6 +22,8 @@
     "dist",
     "src/runtime-tag-map.ts",
     "src/specs/runtime-tag-map",
-    "src/specs/runtime-tag-map-conflict"
+    "src/specs/runtime-tag-map-conflict",
+    "src/specs/runtime-tag-map-root-first",
+    "src/specs/runtime-tag-map-runtime-first"
   ]
 }
