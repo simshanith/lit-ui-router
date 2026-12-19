@@ -240,7 +240,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...HASH_LOCATION, ...URL_RULES],
-    ceiling: { min: 39.25, gzip: 14.5 },
+    // Raised 0.25 KiB on both for urlService.listen() (#2819), so either PR can land first.
+    ceiling: { min: 39.5, gzip: 14.75 },
   },
   {
     label: 'headless + push-state location',
