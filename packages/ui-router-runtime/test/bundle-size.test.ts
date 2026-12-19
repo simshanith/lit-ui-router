@@ -10,7 +10,8 @@ import { bundleEntry, bundlers, PRODUCTION_DEFINE } from '@tools/bundle-probe';
 
 // Client tree-shaking is the runtime's goal (#2636): a plugin's modules enter
 // a bundle only when its entry is imported, and each combination stays under
-// its byte ceiling. A trim that earns a lower ceiling lowers it here.
+// its byte ceiling. A trim that earns a lower ceiling lowers it here; a raise
+// gives its reason in the commit, not in a comment.
 
 const distDir = fileURLToPath(new URL('../dist/', import.meta.url));
 
@@ -136,7 +137,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    // At the 25 KiB target #2636 sets for a headless router with a location. Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
+    // At the 25 KiB target #2636 sets for a headless router with a location.
     ceiling: { min: 25, gzip: 9.25 },
   },
   {
@@ -146,7 +147,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    // Raised 0.25 KiB for core's updateUrl transition hook, which only the location plugin reached before, and 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
     ceiling: { min: 36.5, gzip: 13.75 },
   },
   {
@@ -156,7 +156,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...VIEWS],
-    // Raised 0.25 KiB for core's decorator() and double-install guards.
     ceiling: { min: 27.25, gzip: 10 },
   },
   {
@@ -167,7 +166,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
-    // The memory location no longer bundles url compilation (#2706). Raised 0.25 KiB gzip for the throw when a state declares resolve without resolvesPlugin. Raised 0.25 KiB to match core on an empty resolve (#2811 review).
+    // The memory location bundles no url compilation (#2706).
     ceiling: { min: 29.75, gzip: 11 },
   },
   {
@@ -188,7 +187,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['resolvesPlugin', 'resolves'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS, ...RESOLVES],
-    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
     ceiling: { min: 37, gzip: 13.5 },
   },
   {
@@ -209,7 +207,6 @@ const COMBINATIONS: readonly Combination[] = [
         ...RESOLVES,
       ]),
     ],
-    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
     ceiling: { min: 50, gzip: 18.25 },
   },
   {
@@ -220,7 +217,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB for the guard that makes a second install return the installed plugin. Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
     ceiling: { min: 38, gzip: 14.25 },
   },
   {
@@ -240,7 +236,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...HASH_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB on both for urlService.listen() (#2819), so either PR can land first.
     ceiling: { min: 39.5, gzip: 14.75 },
   },
   {
@@ -260,7 +255,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB to match core on an empty resolve (#2811 review). Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
     ceiling: { min: 39.5, gzip: 14.75 },
   },
   {
@@ -270,7 +264,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'location-navigation'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION],
-    // Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
     ceiling: { min: 31, gzip: 11.25 },
   },
   {
@@ -281,7 +274,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin. Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
     ceiling: { min: 43.75, gzip: 16.25 },
   },
   {
@@ -298,7 +290,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    // Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
     ceiling: { min: 41.75, gzip: 15.5 },
   },
   {
@@ -317,7 +308,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    // Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
     ceiling: { min: 43.5, gzip: 16 },
   },
   {
@@ -327,7 +317,6 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    // Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
     ceiling: { min: 47.75, gzip: 17.5 },
   },
   {
