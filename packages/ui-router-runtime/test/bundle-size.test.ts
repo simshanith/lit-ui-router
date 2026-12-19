@@ -220,8 +220,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB for the guard that makes a second install return the installed plugin.
-    ceiling: { min: 37.75, gzip: 14 },
+    // Raised 0.25 KiB for the guard that makes a second install return the installed plugin. Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
+    ceiling: { min: 38, gzip: 14.25 },
   },
   {
     label: 'headless + hash location',
@@ -260,8 +260,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB to match core on an empty resolve (#2811 review).
-    ceiling: { min: 39.5, gzip: 14.5 },
+    // Raised 0.25 KiB to match core on an empty resolve (#2811 review). Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
+    ceiling: { min: 39.5, gzip: 14.75 },
   },
   {
     label: 'headless + navigation location',
@@ -270,7 +270,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'location-navigation'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION],
-    ceiling: { min: 30.75, gzip: 11.25 },
+    // Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
+    ceiling: { min: 31, gzip: 11.25 },
   },
   {
     label: 'headless + navigation location + url rules',
@@ -280,8 +281,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
-    // Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin.
-    ceiling: { min: 43.75, gzip: 16 },
+    // Raised 0.25 KiB for the throw when a state declares resolve without resolvesPlugin. Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
+    ceiling: { min: 43.75, gzip: 16.25 },
   },
   {
     label: 'compat',
@@ -316,7 +317,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 43.25, gzip: 16 },
+    // Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
+    ceiling: { min: 43.5, gzip: 16 },
   },
   {
     label: 'compat + navigation location',
@@ -325,7 +327,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 47.5, gzip: 17.5 },
+    // Raised 0.25 KiB for urlService.listen(), which every location and url rules install.
+    ceiling: { min: 47.75, gzip: 17.5 },
   },
   {
     label: 'url-matcher',
