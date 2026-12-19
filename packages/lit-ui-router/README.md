@@ -94,8 +94,8 @@ into registration explicitly.
 ### The experimental runtime entry
 
 `lit-ui-router/runtime` runs the same elements, directives and controllers on
-[`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) instead of `@uirouter/core`, so an app that
-needs none of core's resolve, lazy loading or URL machinery bundles none of it.
+[`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) instead of `@uirouter/core`, so an app
+bundles only the resolve and URL machinery it installs, and none of core's lazy loading.
 Its JS and `.d.ts` import no `@uirouter/core`. Install `ui-router-runtime`
 beside it; `@uirouter/core` stays a peer of the package for the root entry.
 
@@ -121,8 +121,11 @@ router.start();
 - `UIRouterLit` from this entry installs `ui-router-runtime`'s `viewsPlugin`.
   Add a location plugin, plus `urlRulesPlugin` for state urls, or call
   `start()` with neither to run headless.
-- A state declares no `resolve` or `lazyLoad`, and a view's `resolves` holds
-  only `$transition$`.
+- A state declares `resolve` once the router installs `resolvesPlugin` from
+  `ui-router-runtime/resolves`, and a view's `resolves` then holds its
+  resolved values, as on core. Without the plugin, a state that declares
+  `resolve` throws when it registers, and a view's `resolves` holds only
+  `$transition$`. `lazyLoad` isn't supported.
 - The entry declares no `HTMLElementTagNameMap` entries: they would clash with
   the root entry's in a program that loads both.
 - Its surface may change in a minor release while it is experimental.
