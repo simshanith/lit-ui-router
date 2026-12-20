@@ -380,8 +380,8 @@ catalogs:
       specifier: ^1.1.4
       version: 1.1.4
     typescript:
-      specifier: ^7.0.2
-      version: 7.0.2
+      specifier: ^7.1.2
+      version: 7.1.2
     typescript-5.0:
       specifier: npm:typescript@5.0.4
       version: 5.0.4
@@ -389,11 +389,14 @@ catalogs:
       specifier: npm:typescript@^5.9.3
       version: 5.9.3
     typescript-7:
-      specifier: npm:typescript@^7.0.2
+      specifier: npm:typescript@^7.1.2
+      version: 7.1.2
+    typescript-7.0:
+      specifier: npm:typescript@~7.0.2
       version: 7.0.2
     typescript-7.1:
-      specifier: npm:typescript@7.1.1-rc
-      version: 7.1.1-rc
+      specifier: npm:typescript@^7.1.2
+      version: 7.1.2
     urlpattern-polyfill:
       specifier: ^10.1.0
       version: 10.1.0
@@ -769,7 +772,7 @@ importers:
     devDependencies:
       '@commitlint/cli':
         specifier: 'catalog:'
-        version: 21.3.0(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.2)(typescript@7.0.2)
+        version: 21.3.0(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.2)(typescript@7.1.2)
       '@commitlint/config-conventional':
         specifier: 'catalog:'
         version: 21.3.0
@@ -859,7 +862,7 @@ importers:
         version: 2.11.14
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -899,7 +902,7 @@ importers:
         version: 3.0.13(supports-color@10.2.2)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   apps/sample-app-lit-effect:
     dependencies:
@@ -948,7 +951,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-registry:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-registry
@@ -1003,7 +1006,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-registry:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-registry
@@ -1049,7 +1052,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -1104,7 +1107,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-registry:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-registry
@@ -1153,7 +1156,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-registry:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-registry
@@ -1187,7 +1190,7 @@ importers:
         version: 6.2.5
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   apps/sample-app-shared:
     dependencies:
@@ -1284,7 +1287,7 @@ importers:
         version: 1.65.2
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       ui-router-registry:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-registry
@@ -1293,7 +1296,7 @@ importers:
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vite-plugin-checker:
         specifier: 'catalog:'
-        version: 1.1.0(eslint@10.17.0)(optionator@0.9.4)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(stylelint@18.2.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue-tsc@3.4.1(typescript@7.0.2))
+        version: 1.1.0(eslint@10.17.0)(optionator@0.9.4)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(stylelint@18.2.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue-tsc@3.4.1(typescript@7.1.2))
       vite-plugin-static-copy:
         specifier: 'catalog:'
         version: 4.1.1(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1317,7 +1320,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   packages/eslint-plugin-lit-ui-router:
     dependencies:
@@ -1372,7 +1375,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   packages/lit-ui-router:
     dependencies:
@@ -1481,7 +1484,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
@@ -1583,7 +1586,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-effect:
         specifier: catalog:workspace
         version: link:../ui-router-effect
@@ -1685,7 +1688,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-mobx:
         specifier: catalog:workspace
         version: link:../ui-router-mobx
@@ -1778,7 +1781,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-signals:
         specifier: catalog:workspace
         version: link:../ui-router-signals
@@ -1899,7 +1902,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-server:
         specifier: catalog:workspace
         version: link:../ui-router-server
@@ -1992,7 +1995,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
@@ -2016,7 +2019,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2046,7 +2049,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../../ui-router-runtime
@@ -2079,7 +2082,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../../ui-router-runtime
@@ -2106,7 +2109,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../../ui-router-runtime
@@ -2130,7 +2133,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2160,7 +2163,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../../ui-router-runtime
@@ -2278,7 +2281,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
@@ -2371,7 +2374,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
@@ -2455,7 +2458,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
@@ -2542,7 +2545,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
@@ -2623,7 +2626,7 @@ importers:
         version: typescript@5.9.3
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-effect:
         specifier: catalog:workspace
         version: link:../ui-router-effect
@@ -2722,7 +2725,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2828,7 +2831,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       urlpattern-polyfill:
         specifier: 'catalog:'
         version: 10.1.0
@@ -2918,7 +2921,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
@@ -2958,10 +2961,10 @@ importers:
         version: 1.65.2
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
 
   tools/bootstrap:
     devDependencies:
@@ -2976,7 +2979,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/build_and_test:
     devDependencies:
@@ -3000,7 +3003,7 @@ importers:
         version: 1.65.2
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       typescript-6:
         specifier: catalog:typescript6
         version: typescript@6.0.3
@@ -3036,7 +3039,7 @@ importers:
         version: 1.3.4
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/changelog:
     dependencies:
@@ -3054,7 +3057,7 @@ importers:
         version: 7.8.6
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -3070,7 +3073,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/ci-logs:
     dependencies:
@@ -3079,7 +3082,7 @@ importers:
         version: link:../shared
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -3092,7 +3095,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/cli:
     devDependencies:
@@ -3107,7 +3110,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/cloudflare-api:
     dependencies:
@@ -3135,7 +3138,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/compat-guards:
     devDependencies:
@@ -3162,10 +3165,10 @@ importers:
         version: 7.8.6
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
 
   tools/crap:
     dependencies:
@@ -3174,7 +3177,7 @@ importers:
         version: 2.0.0-rc.5
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
     devDependencies:
       '@tools/bootstrap':
         specifier: catalog:workspace
@@ -3193,7 +3196,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/doc-example-check:
     dependencies:
@@ -3202,7 +3205,7 @@ importers:
         version: link:../bootstrap
       typescript-7.1:
         specifier: 'catalog:'
-        version: typescript@7.1.1-rc
+        version: typescript@7.1.2
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -3218,7 +3221,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/dts-backtest:
     devDependencies:
@@ -3279,12 +3282,12 @@ importers:
       typescript-6:
         specifier: catalog:typescript6
         version: typescript@6.0.3
-      typescript-7:
+      typescript-7.0:
         specifier: 'catalog:'
         version: typescript@7.0.2
       typescript-7.1:
         specifier: 'catalog:'
-        version: typescript@7.1.1-rc
+        version: typescript@7.1.2
       ui-router-devtools:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-devtools
@@ -3339,7 +3342,7 @@ importers:
         version: 1.65.2
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/eslint:
     dependencies:
@@ -3370,7 +3373,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/eslint-ts-parser:
     devDependencies:
@@ -3409,7 +3412,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -3433,7 +3436,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/lint-elements:
     devDependencies:
@@ -3466,7 +3469,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/lit-template-lint:
     devDependencies:
@@ -3505,10 +3508,10 @@ importers:
         version: 8.1.1
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       typescript-7.1:
         specifier: 'catalog:'
-        version: typescript@7.1.1-rc
+        version: typescript@7.1.2
       webidl2:
         specifier: 'catalog:'
         version: 24.5.0
@@ -3539,7 +3542,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -3554,10 +3557,10 @@ importers:
         version: 14.3.3
       typescript-7.1:
         specifier: 'catalog:'
-        version: typescript@7.1.1-rc
+        version: typescript@7.1.2
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -3576,7 +3579,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/oxc-emit:
     dependencies:
@@ -3610,7 +3613,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/oxlint-anti-slop:
     dependencies:
@@ -3620,7 +3623,7 @@ importers:
     devDependencies:
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/postcss-lit-html:
     dependencies:
@@ -3654,7 +3657,7 @@ importers:
         version: 18.2.0
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -3720,10 +3723,10 @@ importers:
         version: 7.8.6
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
 
   tools/release-config:
     dependencies:
@@ -3754,7 +3757,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/release-ledger:
     dependencies:
@@ -3776,7 +3779,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/repo-checks:
     devDependencies:
@@ -3815,13 +3818,13 @@ importers:
         version: 7.8.6
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       typescript-6:
         specifier: catalog:typescript6
         version: typescript@6.0.3
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -3843,7 +3846,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/shared:
     devDependencies:
@@ -3876,10 +3879,10 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
 
   tools/turbo-summary:
     devDependencies:
@@ -3897,10 +3900,10 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
 
   tools/typedoc-plugin-lit-ui-router:
     devDependencies:
@@ -3924,7 +3927,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       typescript-7:
         specifier: 'catalog:'
-        version: typescript@7.0.2
+        version: typescript@7.1.2
 
   tools/vue-check:
     dependencies:
@@ -3955,7 +3958,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
 
   tools/workers-builds:
     devDependencies:
@@ -3991,10 +3994,10 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
 
   www/lit-ui-router.dev:
     dependencies:
@@ -4060,7 +4063,7 @@ importers:
         version: link:../../packages/ui-router-server
       vue:
         specifier: 'catalog:'
-        version: 3.5.47(typescript@7.0.2)
+        version: 3.5.47(typescript@7.1.2)
     devDependencies:
       '@11ty/gray-matter':
         specifier: 'catalog:'
@@ -4145,10 +4148,10 @@ importers:
         version: 10.0.0
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -4157,7 +4160,7 @@ importers:
         version: 4.1.1(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vitepress:
         specifier: 'catalog:'
-        version: 2.0.0-alpha.21(@types/node@24.19.5)(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.35)(typescript@7.0.2)(yaml@2.9.1)
+        version: 2.0.0-alpha.21(@types/node@24.19.5)(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.35)(typescript@7.1.2)(yaml@2.9.1)
       vitepress-plugin-llms:
         specifier: 'catalog:'
         version: 1.15.0(supports-color@10.2.2)
@@ -4178,7 +4181,7 @@ importers:
         version: 7.8.6
       valibot:
         specifier: 'catalog:'
-        version: 1.6.0(typescript@7.0.2)
+        version: 1.6.0(typescript@7.1.2)
     devDependencies:
       '@cloudflare/config':
         specifier: 'catalog:'
@@ -4203,7 +4206,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       wrangler:
         specifier: 'catalog:'
         version: 4.173.1(@types/node@24.19.5)(vitest@5.1.2)
@@ -4249,7 +4252,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       wrangler:
         specifier: 'catalog:'
         version: 4.173.1(@types/node@24.19.5)(vitest@5.1.2)
@@ -4270,7 +4273,7 @@ importers:
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
       typescript:
         specifier: 'catalog:'
-        version: 7.0.2
+        version: 7.1.2
       wrangler:
         specifier: 'catalog:'
         version: 4.173.1(@types/node@24.19.5)(vitest@5.1.2)
@@ -7142,14 +7145,14 @@ packages:
     cpu: [ppc64]
     os: [aix]
 
-  '@typescript/typescript-aix-ppc64@7.1.1-rc':
-    resolution: {integrity: sha512-A4w6SXmeiCvQ634pXF0uOkSy71F+sox5D/gLaZSkvVi7bhaV8DF+lygrYx4VqFZCnK1mlK2VPUJsLAjix3MhIA==}
+  '@typescript/typescript-aix-ppc64@7.1.2':
+    resolution: {integrity: sha512-YsNgZa+GznqU44qLeZgixR7cwSCJO9WHuI0bf7CtPV8Z1knfzy5kIU/I+P5b4BLtNNLyz6OAbDHLzCFN+jJLpg==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [aix]
 
-  '@typescript/typescript-android-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-4ApWgFCkpkxVg5LSJqR0DUvstN71Cx2nkdkREougUsycuURmfmDvgQD5zcEzBHAJKAHWuP1hhDak6Sz6ga7rVQ==}
+  '@typescript/typescript-android-arm64@7.1.2':
+    resolution: {integrity: sha512-n2PyVOnlJtU4vqVxi2U3DknIcKjuGwGgXBiOjo3UOmF2isK3a14iZGTeNBjUZSGcmaU2t8OBuEXOtq3oPv5Iqw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [android]
@@ -7160,8 +7163,8 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-tDIUuPQ93gwgsbuihcx9P+at7hERjA2GzD6UTDcWr866htKfXPlsNP1ZFk5gupy7VqV2NOgRU9ySLkYUoV12Zw==}
+  '@typescript/typescript-darwin-arm64@7.1.2':
+    resolution: {integrity: sha512-ROVgh8dtipoZEPF/9iT0KXjmSYYqEvJkE0lZ04hCOXuJM7aaZk/cqorkjTTxTg5flNNmgTkinIMKLso7xsqQAA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
@@ -7172,8 +7175,8 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-x64@7.1.1-rc':
-    resolution: {integrity: sha512-AvI90uGM3PU/N/dRiMxx4ptQB22p0/GNFzKRhGqj1hKB4bSFghaFbiWbYYQwD/PW7iWsenrAiivAu0/TWpgYcA==}
+  '@typescript/typescript-darwin-x64@7.1.2':
+    resolution: {integrity: sha512-M6lYqP/RRk/R7qhC1/1w529Ta9j+xPmPC07VVqJffPRDcSeV6gapFu3z6kpjv8pt5D3ukjjonG7OZ+6laa4A9Q==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [darwin]
@@ -7184,8 +7187,8 @@ packages:
     cpu: [arm64]
     os: [freebsd]
 
-  '@typescript/typescript-freebsd-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-jMSdYpmNcSZXowveJgfbwvW2b9QTfi3Ceb4M2Yej9KKc2iJSK2Wrn/5juBA7xmYXFSEaWtxazXV2Pw+BCwjbYQ==}
+  '@typescript/typescript-freebsd-arm64@7.1.2':
+    resolution: {integrity: sha512-HwXqnoIqGZw5Tqkg6rErOfs2LSsvQDJ1+QwoPVVVlS5UI9mUIc0/h+yAO6guvSn4gg9RqfcvxP2kcIIV4CxGGw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [freebsd]
@@ -7196,8 +7199,8 @@ packages:
     cpu: [x64]
     os: [freebsd]
 
-  '@typescript/typescript-freebsd-x64@7.1.1-rc':
-    resolution: {integrity: sha512-SfIXX+6hwJ63gU7Vv27lwNKOsshaXd4+pcv7UQzC4ztdDnYwKZI7P4NziiJ/ltibJ0fohL01ElhieggC0mYvLg==}
+  '@typescript/typescript-freebsd-x64@7.1.2':
+    resolution: {integrity: sha512-rrb0b6dPAgqvLCu6/dz7+urwmnikpWlbo7f75GjZTL1yZzM0KTiDH3o+2uKorWW0U2+EoUHnzDxMKKWOFXB/0A==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [freebsd]
@@ -7208,8 +7211,8 @@ packages:
     cpu: [arm64]
     os: [linux]
 
-  '@typescript/typescript-linux-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-ErmrZiVDmcGamESqbZlT5LzazOY7BGrgb11pwFOdB03fkb8bAAsodxSqvGhzHvVy1J2egPU1ioGLSFgIwm3TBQ==}
+  '@typescript/typescript-linux-arm64@7.1.2':
+    resolution: {integrity: sha512-zq0kYEeJC23DfgGqh8muxOJEAhNxbWpsHpjz1iSex7sO7mX5tGZsLPmIGQO7IkJPQYNLxSQRX4FHpvH094uT1w==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [linux]
@@ -7220,8 +7223,8 @@ packages:
     cpu: [arm]
     os: [linux]
 
-  '@typescript/typescript-linux-arm@7.1.1-rc':
-    resolution: {integrity: sha512-dz1xJhzb1PW1JDxUh8FTfZx866dimt+hmgVS/3MuWhDEjGN/6SwbW7LGXaMzh6fYbwmzetoFtMqb4Szi/KvUfw==}
+  '@typescript/typescript-linux-arm@7.1.2':
+    resolution: {integrity: sha512-FyanH4+/SarhqHEKDgTEObfKxoIWAlyMCwU37gAoZY9S3Fz6IOttqXQzL4QWac2hGZglbLw8RWyNiDcU9gGO0Q==}
     engines: {node: '>=16.20.0'}
     cpu: [arm]
     os: [linux]
@@ -7232,8 +7235,8 @@ packages:
     cpu: [loong64]
     os: [linux]
 
-  '@typescript/typescript-linux-loong64@7.1.1-rc':
-    resolution: {integrity: sha512-HG6dsMWtAKJGuGE7paSIHaPr86ZgVxqvmsphpXhaSlayjmfYykZajUOxc1WTGLN2aVqOtgFu6+gOqszlYj0pyg==}
+  '@typescript/typescript-linux-loong64@7.1.2':
+    resolution: {integrity: sha512-0KSGwfqibTsLMvWZ7Y7jqZNeGYLpi8ckcbW9Ucm9/nuyIrbo305TcQcpDw0Cr+Mq5+LNnCLyYBjAsqtOb9q13w==}
     engines: {node: '>=16.20.0'}
     cpu: [loong64]
     os: [linux]
@@ -7244,8 +7247,8 @@ packages:
     cpu: [mips64el]
     os: [linux]
 
-  '@typescript/typescript-linux-mips64el@7.1.1-rc':
-    resolution: {integrity: sha512-+p0bdIkkO5ZbMOf6miW5qMYf4+TnFqubl3g0NGcW0mzqe4S9uh0MeeeWo6pFVD3wnHr9YSGsuHUaJ+CBDoMdYQ==}
+  '@typescript/typescript-linux-mips64el@7.1.2':
+    resolution: {integrity: sha512-XOOBsphHfdsTli6N7YE7NjkEVimdEABnlM1uebgI7nkmPJfJNjWcx9+y90UnKL/vY6w84XriVtClZySTb4VUTQ==}
     engines: {node: '>=16.20.0'}
     cpu: [mips64el]
     os: [linux]
@@ -7256,8 +7259,8 @@ packages:
     cpu: [ppc64]
     os: [linux]
 
-  '@typescript/typescript-linux-ppc64@7.1.1-rc':
-    resolution: {integrity: sha512-QX6q4gS0+rUkLecprR6IgifQJWfqlD1ykEEoPFDVxxR+EwyWeg3zAujSAYXpZvqdqcVVkFYkwELpQCHfPZvEug==}
+  '@typescript/typescript-linux-ppc64@7.1.2':
+    resolution: {integrity: sha512-39qp4v0NxL4XMmTpFks6IMSgsDmJnXKXCF7X/QQav3saRdETDIqd2CVN+z3zr/h9xywlwSt3/d+Wf7lmcn3Yow==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [linux]
@@ -7268,8 +7271,8 @@ packages:
     cpu: [riscv64]
     os: [linux]
 
-  '@typescript/typescript-linux-riscv64@7.1.1-rc':
-    resolution: {integrity: sha512-PEFoeMgDQNQJ3h8H8b87VGoPv7d4Ui24nZlkSkhNkiofrmm/Cych1w+EFHU75fIuEpB17pfnwT5PnNRX+halZA==}
+  '@typescript/typescript-linux-riscv64@7.1.2':
+    resolution: {integrity: sha512-DLoZiLLG20x0PijSJ6dNzxrrzyTNRSzxg5tJQitP1kUp7noNuaZgVR2LGBnv0/wZQzvTNJZZ1JY5Accsu5GLXQ==}
     engines: {node: '>=16.20.0'}
     cpu: [riscv64]
     os: [linux]
@@ -7280,8 +7283,8 @@ packages:
     cpu: [s390x]
     os: [linux]
 
-  '@typescript/typescript-linux-s390x@7.1.1-rc':
-    resolution: {integrity: sha512-lPgkut29s/0qf4pMgEMhmMZUtDd/tEgLGTaj9UT7LN+/OmEXuyOmFhcvdPRETvMGE9eN6Ta0pIrqg+V4Jreq6w==}
+  '@typescript/typescript-linux-s390x@7.1.2':
+    resolution: {integrity: sha512-QM2qw0r6ipAknjGP+MAudLz8A6AWOy+Omy0MI7sFGRfP4XqcHOStZLS4IQa24wyfB6IilEo0jBnEcBpmIcRwyQ==}
     engines: {node: '>=16.20.0'}
     cpu: [s390x]
     os: [linux]
@@ -7292,8 +7295,8 @@ packages:
     cpu: [x64]
     os: [linux]
 
-  '@typescript/typescript-linux-x64@7.1.1-rc':
-    resolution: {integrity: sha512-LNBMfa46T4ENnklipKrmutbPK+oUaU0f9zf35z+9xNy3eT9OGUyNP0ggDk2pEvBXxn/JkH3GsxPL0BPHarhuXg==}
+  '@typescript/typescript-linux-x64@7.1.2':
+    resolution: {integrity: sha512-LSv/JtN5OWFCbptROBUlqgGaYF1f7oF8jDCvrZiGIUQJZZEfCWI6QPVzV3L/o8at0PavPSzrjVhfUPdpJvg0cg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [linux]
@@ -7304,8 +7307,8 @@ packages:
     cpu: [arm64]
     os: [netbsd]
 
-  '@typescript/typescript-netbsd-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-gtOtQe0F5ZmKrGK8fM0SIl+LB/Au2ERlRK5iUOH8dUW2+TvkMpJvy+7Jc3r0sPNc9v6ESL6TUQsEorGVFD3lIA==}
+  '@typescript/typescript-netbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-SIdelBM3Ez7gnKRKX7E+G3amRZxOfFOXNBG1+ctQ2o1WwXu1xv9vFUJZMNtEphmAA+X/kn1qMICra3Ere6xnBw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [netbsd]
@@ -7316,8 +7319,8 @@ packages:
     cpu: [x64]
     os: [netbsd]
 
-  '@typescript/typescript-netbsd-x64@7.1.1-rc':
-    resolution: {integrity: sha512-6Y0jfH6JBr4aPajy2tj+XaEUmpAFICa5yiFIgWOXKaGI75LzOAtr2Zi3XsMYHT7hfQ1SHP3SxmBxQN6lCxtoQw==}
+  '@typescript/typescript-netbsd-x64@7.1.2':
+    resolution: {integrity: sha512-2ARc0RcV2C4ZMk5IGY2F7CwxQG109haDqKhW/ipjcqwcpirBA6Hsco80Fd1BEmEsEZZxRCNRsOTYDmry4hmvjg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [netbsd]
@@ -7328,8 +7331,8 @@ packages:
     cpu: [arm64]
     os: [openbsd]
 
-  '@typescript/typescript-openbsd-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-BL5QTLuMuFbfcQAOfICnceIre/LM9w0eHzUVWifgfvAYucBoXHxD/lmHXl0Qw45JlDR6sacafiwwRTBVOGsHuw==}
+  '@typescript/typescript-openbsd-arm64@7.1.2':
+    resolution: {integrity: sha512-7jGJg4ONS55EDZ1XM9NjAh8KMzs12d8Z5D9fNmXZCENUV9w9DsbTi6+tuJkZz+duv/2qwG4DN/uAjl/Hjld/mw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [openbsd]
@@ -7340,8 +7343,8 @@ packages:
     cpu: [x64]
     os: [openbsd]
 
-  '@typescript/typescript-openbsd-x64@7.1.1-rc':
-    resolution: {integrity: sha512-OruZLHTYZZ5hZMnVvt5YtI1CXybAMBgLjLKhBXm/xZIiF+84BvTvgg+ev5Qzb9ZDTJFqR6xx2PXeBycZixTgqg==}
+  '@typescript/typescript-openbsd-x64@7.1.2':
+    resolution: {integrity: sha512-9eVxgWWbFYKitj1QdWooGuGtkRi9/G0voRkavzDSofnCeKk66fGTRnpl77JoeQvrQURQu2NdbE6W+1giO6Mpnw==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [openbsd]
@@ -7352,8 +7355,8 @@ packages:
     cpu: [x64]
     os: [sunos]
 
-  '@typescript/typescript-sunos-x64@7.1.1-rc':
-    resolution: {integrity: sha512-75crwI/S0hLmu3IXKosIm05tlWfKtkekE5O96b/fiRzATg5o7pFGJtbR2U28vAaBFcKk61M5JVs+e77iNI55ig==}
+  '@typescript/typescript-sunos-x64@7.1.2':
+    resolution: {integrity: sha512-o38jupUDH8Q+JE1i8CKZU4Qo54LTmpwXec0zajQ9L/hxSR/C/9NRYWa1oTM5KOBIAiPKThx5zCWNs0UNEfIeLg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [sunos]
@@ -7364,8 +7367,8 @@ packages:
     cpu: [arm64]
     os: [win32]
 
-  '@typescript/typescript-win32-arm64@7.1.1-rc':
-    resolution: {integrity: sha512-5eXVf7hOBk2irt5TEXkGP5FZ4utPgyNo8MVXNroByNp2DyzQbs5YvgONR6N5rvIrgovtsV8iXm6be3kKPlfdmg==}
+  '@typescript/typescript-win32-arm64@7.1.2':
+    resolution: {integrity: sha512-rX04yghyJ/j+MHeTZ4tF+UEGxJd5ou3vN8/MhEP1HyiGwxDx+di6AWv7jfQppBW5L31d9eIraIgkI64SDwYiFA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [win32]
@@ -7376,8 +7379,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@typescript/typescript-win32-x64@7.1.1-rc':
-    resolution: {integrity: sha512-iahyJSETEqURiPK5066Y3oruzTRMvnwvr0mFB/AiJoaPJ1SE2lop2dtHWxUzJ1JaAdmow0fdSV1AzDWFxfKPCw==}
+  '@typescript/typescript-win32-x64@7.1.2':
+    resolution: {integrity: sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
@@ -10643,8 +10646,8 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
-  typescript@7.1.1-rc:
-    resolution: {integrity: sha512-8GBeyPI2xalJAR8T1dyYUyU026yDCUXBxPzApVh4lihpeeNZ2Co5IXx3Wzx8PTwzscvKs/w6akFPJHOXAqjVjA==}
+  typescript@7.1.2:
+    resolution: {integrity: sha512-cdQgy9zeZD9/O33DgeCRmRCC2Krndfwy28I/iE3smiIe94nXIxVHOHTWDa/uVFOXVjsUlc6IWAgtn7cGAVIEog==}
     engines: {node: '>=16.20.0'}
     hasBin: true
 
@@ -11456,12 +11459,12 @@ snapshots:
       unplugin: 1.16.1
       zod: 4.6.7
 
-  '@commitlint/cli@21.3.0(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.2)(typescript@7.0.2)':
+  '@commitlint/cli@21.3.0(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.2)(typescript@7.1.2)':
     dependencies:
       '@commitlint/config-conventional': 21.3.0
       '@commitlint/format': 21.3.0
       '@commitlint/lint': 21.3.0
-      '@commitlint/load': 21.3.0(typescript@7.0.2)
+      '@commitlint/load': 21.3.0(typescript@7.1.2)
       '@commitlint/read': 21.3.0(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.2)
       '@commitlint/types': 21.3.0
       tinyexec: 1.3.1
@@ -11505,13 +11508,13 @@ snapshots:
       '@commitlint/rules': 21.3.0
       '@commitlint/types': 21.3.0
 
-  '@commitlint/load@21.3.0(typescript@7.0.2)':
+  '@commitlint/load@21.3.0(typescript@7.1.2)':
     dependencies:
       '@commitlint/config-validator': 21.3.0
       '@commitlint/execute-rule': 21.0.1
       '@commitlint/resolve-extends': 21.3.0
       '@commitlint/types': 21.3.0
-      cosmiconfig: 9.0.2(typescript@7.0.2)
+      cosmiconfig: 9.0.2(typescript@7.1.2)
       es-toolkit: 1.49.0
       is-plain-obj: 4.1.0
       jiti: 2.7.0
@@ -13688,124 +13691,124 @@ snapshots:
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
 
-  '@typescript/typescript-aix-ppc64@7.1.1-rc':
+  '@typescript/typescript-aix-ppc64@7.1.2':
     optional: true
 
-  '@typescript/typescript-android-arm64@7.1.1-rc':
+  '@typescript/typescript-android-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-darwin-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-darwin-arm64@7.1.1-rc':
+  '@typescript/typescript-darwin-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-darwin-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-darwin-x64@7.1.1-rc':
+  '@typescript/typescript-darwin-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-freebsd-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-freebsd-arm64@7.1.1-rc':
+  '@typescript/typescript-freebsd-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-freebsd-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-freebsd-x64@7.1.1-rc':
+  '@typescript/typescript-freebsd-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-arm64@7.1.1-rc':
+  '@typescript/typescript-linux-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-arm@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-arm@7.1.1-rc':
+  '@typescript/typescript-linux-arm@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-loong64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-loong64@7.1.1-rc':
+  '@typescript/typescript-linux-loong64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-mips64el@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-mips64el@7.1.1-rc':
+  '@typescript/typescript-linux-mips64el@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-ppc64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-ppc64@7.1.1-rc':
+  '@typescript/typescript-linux-ppc64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-riscv64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-riscv64@7.1.1-rc':
+  '@typescript/typescript-linux-riscv64@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-s390x@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-s390x@7.1.1-rc':
+  '@typescript/typescript-linux-s390x@7.1.2':
     optional: true
 
   '@typescript/typescript-linux-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-x64@7.1.1-rc':
+  '@typescript/typescript-linux-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-netbsd-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-netbsd-arm64@7.1.1-rc':
+  '@typescript/typescript-netbsd-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-netbsd-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-netbsd-x64@7.1.1-rc':
+  '@typescript/typescript-netbsd-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-openbsd-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-openbsd-arm64@7.1.1-rc':
+  '@typescript/typescript-openbsd-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-openbsd-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-openbsd-x64@7.1.1-rc':
+  '@typescript/typescript-openbsd-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-sunos-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-sunos-x64@7.1.1-rc':
+  '@typescript/typescript-sunos-x64@7.1.2':
     optional: true
 
   '@typescript/typescript-win32-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-win32-arm64@7.1.1-rc':
+  '@typescript/typescript-win32-arm64@7.1.2':
     optional: true
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-win32-x64@7.1.1-rc':
+  '@typescript/typescript-win32-x64@7.1.2':
     optional: true
 
   '@typescript/typescript6@6.0.2':
@@ -13837,11 +13840,11 @@ snapshots:
     dependencies:
       valibot: 1.6.0(@typescript/typescript6@6.0.2)
 
-  '@vitejs/plugin-vue@6.0.10(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.47(typescript@7.0.2))':
+  '@vitejs/plugin-vue@6.0.10(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.47(typescript@7.1.2))':
     dependencies:
       '@rolldown/pluginutils': 1.0.1
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
-      vue: 3.5.47(typescript@7.0.2)
+      vue: 3.5.47(typescript@7.1.2)
 
   '@vitest/browser-playwright@5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
@@ -13938,14 +13941,14 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  '@volar/language-service@2.4.33(typescript@7.0.2)':
+  '@volar/language-service@2.4.33(typescript@7.1.2)':
     dependencies:
       '@volar/language-core': 2.4.33
       vscode-languageserver-protocol: 3.18.5
       vscode-languageserver-textdocument: 1.0.12
       vscode-uri: 3.1.0
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
     optional: true
 
   '@volar/source-map@2.4.33': {}
@@ -13959,14 +13962,14 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
-  '@volar/typescript@2.4.33(typescript@7.0.2)':
+  '@volar/typescript@2.4.33(typescript@7.1.2)':
     dependencies:
       '@volar/language-core': 2.4.33
-      '@volar/language-service': 2.4.33(typescript@7.0.2)
+      '@volar/language-service': 2.4.33(typescript@7.1.2)
       path-browserify: 1.0.1
       vscode-uri: 3.1.0
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
     optional: true
 
   '@vscode/web-custom-data@0.6.4': {}
@@ -14048,18 +14051,18 @@ snapshots:
 
   '@vue/shared@3.5.47': {}
 
-  '@vueuse/core@15.0.0(vue@3.5.47(typescript@7.0.2))':
+  '@vueuse/core@15.0.0(vue@3.5.47(typescript@7.1.2))':
     dependencies:
       '@types/web-bluetooth': 0.0.21
       '@vueuse/metadata': 15.0.0
-      '@vueuse/shared': 15.0.0(vue@3.5.47(typescript@7.0.2))
-      vue: 3.5.47(typescript@7.0.2)
+      '@vueuse/shared': 15.0.0(vue@3.5.47(typescript@7.1.2))
+      vue: 3.5.47(typescript@7.1.2)
 
-  '@vueuse/integrations@15.0.0(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(focus-trap@8.2.3)(vue@3.5.47(typescript@7.0.2))':
+  '@vueuse/integrations@15.0.0(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(focus-trap@8.2.3)(vue@3.5.47(typescript@7.1.2))':
     dependencies:
-      '@vueuse/core': 15.0.0(vue@3.5.47(typescript@7.0.2))
-      '@vueuse/shared': 15.0.0(vue@3.5.47(typescript@7.0.2))
-      vue: 3.5.47(typescript@7.0.2)
+      '@vueuse/core': 15.0.0(vue@3.5.47(typescript@7.1.2))
+      '@vueuse/shared': 15.0.0(vue@3.5.47(typescript@7.1.2))
+      vue: 3.5.47(typescript@7.1.2)
     optionalDependencies:
       axios: 1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       change-case: 5.4.4
@@ -14067,9 +14070,9 @@ snapshots:
 
   '@vueuse/metadata@15.0.0': {}
 
-  '@vueuse/shared@15.0.0(vue@3.5.47(typescript@7.0.2))':
+  '@vueuse/shared@15.0.0(vue@3.5.47(typescript@7.1.2))':
     dependencies:
-      vue: 3.5.47(typescript@7.0.2)
+      vue: 3.5.47(typescript@7.1.2)
 
   '@web/config-loader@0.1.3':
     dependencies:
@@ -14550,14 +14553,14 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  cosmiconfig@9.0.2(typescript@7.0.2):
+  cosmiconfig@9.0.2(typescript@7.1.2):
     dependencies:
       env-paths: 2.2.1
       import-fresh: 3.3.1
       js-yaml: 4.3.2
       parse-json: 5.2.0
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   crap4ts@2.0.0-rc.5: {}
 
@@ -17643,29 +17646,29 @@ snapshots:
       '@typescript/typescript-win32-arm64': 7.0.2
       '@typescript/typescript-win32-x64': 7.0.2
 
-  typescript@7.1.1-rc:
+  typescript@7.1.2:
     optionalDependencies:
-      '@typescript/typescript-aix-ppc64': 7.1.1-rc
-      '@typescript/typescript-android-arm64': 7.1.1-rc
-      '@typescript/typescript-darwin-arm64': 7.1.1-rc
-      '@typescript/typescript-darwin-x64': 7.1.1-rc
-      '@typescript/typescript-freebsd-arm64': 7.1.1-rc
-      '@typescript/typescript-freebsd-x64': 7.1.1-rc
-      '@typescript/typescript-linux-arm': 7.1.1-rc
-      '@typescript/typescript-linux-arm64': 7.1.1-rc
-      '@typescript/typescript-linux-loong64': 7.1.1-rc
-      '@typescript/typescript-linux-mips64el': 7.1.1-rc
-      '@typescript/typescript-linux-ppc64': 7.1.1-rc
-      '@typescript/typescript-linux-riscv64': 7.1.1-rc
-      '@typescript/typescript-linux-s390x': 7.1.1-rc
-      '@typescript/typescript-linux-x64': 7.1.1-rc
-      '@typescript/typescript-netbsd-arm64': 7.1.1-rc
-      '@typescript/typescript-netbsd-x64': 7.1.1-rc
-      '@typescript/typescript-openbsd-arm64': 7.1.1-rc
-      '@typescript/typescript-openbsd-x64': 7.1.1-rc
-      '@typescript/typescript-sunos-x64': 7.1.1-rc
-      '@typescript/typescript-win32-arm64': 7.1.1-rc
-      '@typescript/typescript-win32-x64': 7.1.1-rc
+      '@typescript/typescript-aix-ppc64': 7.1.2
+      '@typescript/typescript-android-arm64': 7.1.2
+      '@typescript/typescript-darwin-arm64': 7.1.2
+      '@typescript/typescript-darwin-x64': 7.1.2
+      '@typescript/typescript-freebsd-arm64': 7.1.2
+      '@typescript/typescript-freebsd-x64': 7.1.2
+      '@typescript/typescript-linux-arm': 7.1.2
+      '@typescript/typescript-linux-arm64': 7.1.2
+      '@typescript/typescript-linux-loong64': 7.1.2
+      '@typescript/typescript-linux-mips64el': 7.1.2
+      '@typescript/typescript-linux-ppc64': 7.1.2
+      '@typescript/typescript-linux-riscv64': 7.1.2
+      '@typescript/typescript-linux-s390x': 7.1.2
+      '@typescript/typescript-linux-x64': 7.1.2
+      '@typescript/typescript-netbsd-arm64': 7.1.2
+      '@typescript/typescript-netbsd-x64': 7.1.2
+      '@typescript/typescript-openbsd-arm64': 7.1.2
+      '@typescript/typescript-openbsd-x64': 7.1.2
+      '@typescript/typescript-sunos-x64': 7.1.2
+      '@typescript/typescript-win32-arm64': 7.1.2
+      '@typescript/typescript-win32-x64': 7.1.2
 
   typical@4.0.0: {}
 
@@ -17791,9 +17794,9 @@ snapshots:
     optionalDependencies:
       typescript: '@typescript/typescript6@6.0.2'
 
-  valibot@1.6.0(typescript@7.0.2):
+  valibot@1.6.0(typescript@7.1.2):
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   validate-npm-package-license@3.0.4:
     dependencies:
@@ -17820,7 +17823,7 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite-plugin-checker@1.1.0(eslint@10.17.0)(optionator@0.9.4)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(stylelint@18.2.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue-tsc@3.4.1(typescript@7.0.2)):
+  vite-plugin-checker@1.1.0(eslint@10.17.0)(optionator@0.9.4)(oxlint@1.96.0(oxlint-tsgolint@7.0.2009))(stylelint@18.2.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue-tsc@3.4.1(typescript@7.1.2)):
     dependencies:
       '@babel/code-frame': 8.0.6
       chokidar: 6.0.0
@@ -17833,8 +17836,8 @@ snapshots:
       optionator: 0.9.4
       oxlint: 1.96.0(oxlint-tsgolint@7.0.2009)
       stylelint: 18.2.0
-      typescript: 7.0.2
-      vue-tsc: 3.4.1(typescript@7.0.2)
+      typescript: 7.1.2
+      vue-tsc: 3.4.1(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
 
@@ -17895,7 +17898,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  vitepress@2.0.0-alpha.21(@types/node@24.19.5)(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.35)(typescript@7.0.2)(yaml@2.9.1):
+  vitepress@2.0.0-alpha.21(@types/node@24.19.5)(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(esbuild@0.28.2)(jiti@2.7.0)(postcss@8.5.35)(typescript@7.1.2)(yaml@2.9.1):
     dependencies:
       '@docsearch/css': 4.7.1
       '@docsearch/js': 4.7.1
@@ -17903,17 +17906,17 @@ snapshots:
       '@iconify-json/simple-icons': 1.2.101
       '@shikijs/transformers': 4.5.0
       '@types/markdown-it': 14.2.0
-      '@vitejs/plugin-vue': 6.0.10(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.47(typescript@7.0.2))
+      '@vitejs/plugin-vue': 6.0.10(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue@3.5.47(typescript@7.1.2))
       '@vue/devtools-api': 8.2.1
       '@vue/shared': 3.5.47
-      '@vueuse/core': 15.0.0(vue@3.5.47(typescript@7.0.2))
-      '@vueuse/integrations': 15.0.0(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(focus-trap@8.2.3)(vue@3.5.47(typescript@7.0.2))
+      '@vueuse/core': 15.0.0(vue@3.5.47(typescript@7.1.2))
+      '@vueuse/integrations': 15.0.0(axios@1.20.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(focus-trap@8.2.3)(vue@3.5.47(typescript@7.1.2))
       focus-trap: 8.2.3
       mark.js: 8.11.1
       minisearch: 7.2.0
       shiki: 4.5.0
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
-      vue: 3.5.47(typescript@7.0.2)
+      vue: 3.5.47(typescript@7.1.2)
     optionalDependencies:
       postcss: 8.5.35
     transitivePeerDependencies:
@@ -17987,14 +17990,14 @@ snapshots:
       '@vue/language-core': 3.4.1
       typescript: 6.0.3
 
-  vue-tsc@3.4.1(typescript@7.0.2):
+  vue-tsc@3.4.1(typescript@7.1.2):
     dependencies:
-      '@volar/typescript': 2.4.33(typescript@7.0.2)
+      '@volar/typescript': 2.4.33(typescript@7.1.2)
       '@vue/language-core': 3.4.1
-      typescript: 7.0.2
+      typescript: 7.1.2
     optional: true
 
-  vue@3.5.47(typescript@7.0.2):
+  vue@3.5.47(typescript@7.1.2):
     dependencies:
       '@vue/compiler-dom': 3.5.47
       '@vue/compiler-sfc': 3.5.47
@@ -18002,7 +18005,7 @@ snapshots:
       '@vue/server-renderer': 3.5.47
       '@vue/shared': 3.5.47
     optionalDependencies:
-      typescript: 7.0.2
+      typescript: 7.1.2
 
   wait-on@9.5.1(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
