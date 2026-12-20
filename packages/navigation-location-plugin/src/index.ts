@@ -341,8 +341,12 @@ export class NavigationLocationService implements LocationServices {
     // The precommitHandler ran this commit's transition; core's read again records the committed entry.
     if (this._precommitted && event.navigationType !== 'traverse') {
       this._precommitted = undefined;
+
+      // SAFETY: a ui-router-runtime router has no urlRouter; ./rollback, the read's only consumer, runs on core 6.
+      const router = this._router as Partial<Pick<UIRouter, 'urlRouter'>>;
+
       // oxlint-disable-next-line typescript/no-deprecated -- update(true) is core's read, which ./rollback wraps to record the entry's key
-      this._router.urlRouter.update(true);
+      router.urlRouter?.update(true);
 
       return;
     }
@@ -498,23 +502,43 @@ export class NavigationLocationService implements LocationServices {
       },
     ) as () => void;
 
-    try {
-      // A string url rule rewrites the url without a transition; sync the rewritten url, as its commit would.
-      for (
-        let synced: string | undefined, rewrites = 0;
-        !precommit.transition && synced !== precommit.url;
-        rewrites++
-      ) {
-        if (rewrites > MAX_URL_REWRITES) return false;
+    let watching = true;
 
-        synced = precommit.url;
-        this._sync(event.navigationType, { url: synced });
+    const release = (): void => {
+      if (watching) stopWatching();
+
+      watching = false;
+    };
+
+    // An aborted navigation lets go of the chain at once, as the traverse watcher does.
+    const aborted = new Promise<void>((resolve) =>
+      event.signal.addEventListener(
+        'abort',
+        () => {
+          release();
+          resolve();
+        },
+        { once: true },
+      ),
+    );
+
+    try {
+      try {
+        // A string url rule rewrites the url without a transition; sync the rewritten url, as its commit would.
+        for (
+          let synced: string | undefined, rewrites = 0;
+          !precommit.transition && synced !== precommit.url;
+          rewrites++
+        ) {
+          if (rewrites > MAX_URL_REWRITES) return false;
+
+          synced = precommit.url;
+          this._sync(event.navigationType, { url: synced });
+        }
+      } finally {
+        syncing = false;
       }
-    } finally {
-      syncing = false;
-    }
 
-    try {
       // A redirect replaces the awaited transition before its promise settles.
       for (
         let awaited = precommit.transition;
@@ -522,10 +546,10 @@ export class NavigationLocationService implements LocationServices {
         awaited =
           awaited === precommit.transition ? undefined : precommit.transition
       ) {
-        await awaited.promise.catch(() => undefined);
+        await Promise.race([awaited.promise.catch(() => undefined), aborted]);
       }
     } finally {
-      stopWatching();
+      release();
     }
 
     return precommit.transition?.success ?? true;
@@ -803,6 +827,9 @@ export class NavigationLocationService implements LocationServices {
   public dispose(_router: UIRouter): void {
     // A listener that disposes again would recurse in core's deregAll.
     if (disposing.has(this)) return;
+
+    this._precommit = undefined;
+    this._precommitted = undefined;
 
     disposing.add(this);
 

@@ -280,6 +280,104 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
     expect(window.location.pathname).toBe('/precommit-a');
   });
 
+  it('releases its transition watcher when a url rule throws during the sync', async () => {
+    await startRouter();
+    const hooks = router.transitionService.getHooks('onCreate').length;
+    router.urlService.rules.when('/precommit-throws', () => {
+      throw new Error('rule failed');
+    });
+    const at = index();
+
+    const { committed } = window.navigation.navigate('/precommit-throws');
+
+    await expect(committed).rejects.toThrow('rule failed');
+    await settle();
+
+    expect(router.transitionService.getHooks('onCreate')).toHaveLength(hooks);
+    expect(commits).toEqual([]);
+    expect(index()).toBe(at);
+  });
+
+  it('releases its transition watcher as soon as the navigation is aborted', async () => {
+    await startRouter();
+    cleanups.push(interceptNavigations());
+    router.stateRegistry.register({ name: 'slow', url: '/precommit-slow' });
+    router.transitionService.onStart(
+      { to: 'slow' },
+      () => new Promise((resolve) => setTimeout(resolve, 200)),
+    );
+    let slowSettled = false;
+    const markSettled = () => void (slowSettled = true);
+    router.transitionService.onSuccess({ to: 'slow' }, markSettled);
+    router.transitionService.onError({ to: 'slow' }, markSettled);
+    const hooks = router.transitionService.getHooks('onCreate').length;
+
+    const slow = window.navigation.navigate('/precommit-slow');
+    await vi.waitFor(() => expect(started).toEqual(['slow']));
+    expect(router.transitionService.getHooks('onCreate')).toHaveLength(
+      hooks + 1,
+    );
+    // A URL no rule matches is left to the browser; its navigate() aborts the precommitted navigation synchronously.
+    const elsewhere = window.navigation.navigate('/precommit-elsewhere');
+
+    expect(router.transitionService.getHooks('onCreate')).toHaveLength(hooks);
+    expect(slowSettled).toBe(false);
+    await expect(slow.committed).rejects.toMatchObject({ name: 'AbortError' });
+    await elsewhere.finished;
+    // The router's own transition runs on; let it settle before the router is disposed.
+    await vi.waitFor(() => expect(slowSettled).toBe(true));
+    await settle();
+  });
+
+  it('commits a redirect target with its query and hash as the single entry', async () => {
+    await startRouter();
+    router.stateRegistry.register({ name: 'p', url: '/precommit-p?x' });
+    router.stateRegistry.register({
+      name: 'redir-p',
+      url: '/precommit-redir-p',
+      redirectTo: { state: 'p', params: { x: '1', '#': 'frag' } },
+    });
+    const at = index();
+
+    await window.navigation.navigate('/precommit-redir-p').finished;
+    await settle();
+
+    expect(commits).toEqual(['/precommit-p']);
+    expect(index()).toBe(at + 1);
+    expect(window.location.search).toBe('?x=1');
+    expect(window.location.hash).toBe('#frag');
+    expect(router.globals.params.x).toBe('1');
+  });
+
+  it('commits a redirect target below a base href as the single entry', async () => {
+    await startRouter({}, undefined, '/precommit-base/');
+    const at = index();
+
+    await window.navigation.navigate('/precommit-base/precommit-redir')
+      .finished;
+    await settle();
+
+    expect(started).toEqual(['redir', 'c']);
+    expect(commits).toEqual(['/precommit-base/precommit-c']);
+    expect(index()).toBe(at + 1);
+    expect(router.globals.current.name).toBe('c');
+  });
+
+  it('cancels a rejected push with the rollback plugin installed, leaving history alone', async () => {
+    await startRouter({}, (router) => router.plugin(locationRollbackPlugin));
+    const [at, length] = [index(), entries()];
+
+    const { committed } = window.navigation.navigate('/precommit-locked');
+
+    await expect(committed).rejects.toMatchObject({ name: 'AbortError' });
+    await settle();
+
+    expect(commits).toEqual([]);
+    expect([index(), entries()]).toEqual([at, length]);
+    expect(window.location.pathname).toBe('/precommit-a');
+    expect(router.globals.current.name).toBe('a');
+  });
+
   it("leaves the router's own navigations to commit as before", async () => {
     await startRouter();
     const at = index();

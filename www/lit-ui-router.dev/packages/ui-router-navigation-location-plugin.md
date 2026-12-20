@@ -492,10 +492,10 @@ router.plugin(locationRollbackPlugin);
   `router.plugin(...)`, with `NavigationLocationPluginOptions` as the second
   argument
 - **`NavigationLocationPluginOptions`** — `intercept`, which returns the
-  `NavigationInterceptOptions` for each navigation the plugin starts, and
+  `NavigationInterceptOptions` for each navigation the plugin starts;
   `interceptTraverse`, which opts back/forward traversals into interception
   that waits for the router transition they start and hands it to the
-  returned `handler`, and `precommit`, which runs the router transition of a
+  returned `handler`; and `precommit`, which runs the router transition of a
   link or `navigation.navigate()` the plugin didn't start before its URL
   commits
 - **`NavigationLocationService`** — the location service class (implements
