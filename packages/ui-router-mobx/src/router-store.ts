@@ -30,7 +30,7 @@ export interface RouterStoreRouter extends TransitionStatusRouter {
     /** The current param values. */
     readonly params: RouterParams;
     /** The transition in flight, if any. */
-    readonly transition?: RouterTransition | null;
+    readonly transition?: RouterTransition | null | undefined;
     /** The router's recent successful transitions. */
     readonly successfulTransitions: {
       /** The newest successful transition. */
