@@ -187,11 +187,22 @@ describe('layoutNested', () => {
       ['root', 1],
     ]);
   });
+
+  it('lays out no states as an empty figure', () => {
+    const empty = layoutNested({ states: [], size: ROOMY, measure });
+
+    expect(empty.rects.size).toBe(0);
+    expect(empty.rows).toEqual([]);
+  });
 });
 
 describe('monoWidth', () => {
   it('estimates six tenths of the font size a character', () => {
     expect(monoWidth('abcd', '400 10px monospace')).toBe(24);
     expect(monoWidth('abcd', `700 20px ${FONT_MONO}`)).toBe(48);
+  });
+
+  it('takes twelve pixels for a font that names no pixel size', () => {
+    expect(monoWidth('abcd', '1em monospace')).toBeCloseTo(28.8);
   });
 });

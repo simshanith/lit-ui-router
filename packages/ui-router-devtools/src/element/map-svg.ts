@@ -431,7 +431,7 @@ const routeEdges = (
 };
 
 // A line is 1px, 2px when selected or a redirect, 3px for heavy traffic; its caps are 2px or 1px.
-const renderEdge = ({ style, width, kind, d, head, tail, caps }: Drawn) => {
+const renderEdge = ({ style, width, kind, d, head, caps }: Drawn) => {
   const cap = width === 2 || style === 'redirect' ? 2 : 1;
   const line = width === 3 ? 3 : cap;
 
@@ -448,12 +448,7 @@ const renderEdge = ({ style, width, kind, d, head, tail, caps }: Drawn) => {
       ? 'd="M-6.5 -3.5L0 0L-6.5 3.5" fill="none" stroke="currentColor" stroke-width="1.5"'
       : 'd="M0 0L-7 -3.5V3.5z" fill="currentColor"';
 
-  const heads = [head, ...(tail ? [tail] : [])]
-    .map(
-      (at) =>
-        `<path class="head" transform="translate(${at.x} ${at.y}) rotate(${at.angle})" ${tip} />`,
-    )
-    .join('');
+  const heads = `<path class="head" transform="translate(${head.x} ${head.y}) rotate(${head.angle})" ${tip} />`;
 
   const capped = caps
     .map(
@@ -482,7 +477,8 @@ const describe = (layout: NestedLayout, edges: readonly Drawn[]): string => {
     const label = nameOf(byName.get(name)!.state, layout.options);
 
     if (layout.open.has(name))
-      return `${label} (${(children.get(name) ?? [])
+      return `${label} (${children
+        .get(name)!
         .filter((child) => byName.has(child.name))
         .map((child) => words(child.name))
         .join(', ')})`;

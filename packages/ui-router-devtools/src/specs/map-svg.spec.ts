@@ -53,6 +53,15 @@ const figure = (edges: MapSvgEdge[] = EDGES, options = {}) => {
   return getByRole(doc.body, 'img', { name: 'State map' });
 };
 
+const draw = (at: typeof layout, edges: MapSvgEdge[] = []) =>
+  getByRole(
+    parseHtml(
+      `<!doctype html><body>${renderMapSvg(at, edges, { measure })}</body>`,
+    ).body,
+    'img',
+    { name: 'State map' },
+  );
+
 // A role="img" figure's parts are presentational, so they are found by element and class.
 const parts = (root: Element, selector: string) => [
   ...root.querySelectorAll(selector),
@@ -171,6 +180,121 @@ describe('renderMapSvg', () => {
     expect(
       svg.querySelector('g.box[data-name="app.home"]')?.getAttribute('style'),
     ).toBe('--map-id: var(--map-depth-2)');
+  });
+
+  it('mirrors a right-to-left figure: text anchors, the closed fold, the lead and the tag', () => {
+    const rtl = layoutNested({
+      states: STATES,
+      size: { width: 960, height: 480 },
+      measure,
+      current: 'app.mail.inbox',
+      folds: new Map([['app.prefs', false]]),
+      rtl: true,
+    });
+
+    const svg = draw(rtl);
+
+    const box = (name: string) =>
+      svg.querySelector(`g.box[data-name="${name}"]`)!;
+
+    expect(
+      box('app.home').querySelector('.name')?.getAttribute('text-anchor'),
+    ).toBe('end');
+    expect(
+      box('app.prefs').querySelector('g.fold polyline')?.getAttribute('points'),
+    ).toBe('7.5,2.5 4,6 7.5,9.5');
+    expect(
+      box('app.mail.inbox')
+        .querySelector('g.initial')
+        ?.getAttribute('transform'),
+    ).toMatch(/scale\(-1 1\)$/);
+    expect(
+      box('app.reports.**').querySelector('.tag')?.getAttribute('text-anchor'),
+    ).toBe('start');
+  });
+
+  it('draws a single-child chain as merged headers led by a chevron', () => {
+    const chain = layoutNested({
+      states: ['a', 'a.b', 'a.b.c', 'a.b.c.d', 'a.b.c.e'].map((name) =>
+        of(name),
+      ),
+      size: { width: 200, height: 120 },
+      measure,
+      current: 'a.b.c.d',
+    });
+
+    const svg = draw(chain);
+
+    const box = (name: string) =>
+      svg.querySelector(`g.box[data-name="${name}"]`)!;
+
+    expect(chain.rung).toBe('merged');
+    expect(box('a').classList.contains('merging')).toBe(true);
+    expect(box('a').querySelector('.chevron')?.textContent).toBe('›');
+    // A merged header shares the frame of the box it leads into.
+    expect(box('a.b').classList.contains('merged')).toBe(true);
+    expect(box('a.b').querySelector('rect.frame')).toBeNull();
+  });
+
+  it("sets a lazy state's tag clear of its marks", () => {
+    const lazy = layoutNested({
+      states: [
+        of('app'),
+        of('app.admin.**', { parent: 'app', future: true, sticky: true }),
+      ],
+      size: { width: 960, height: 480 },
+      measure,
+    });
+
+    const box = draw(lazy).querySelector('g.box[data-name="app.admin.**"]')!;
+
+    expect(box.querySelector('g.mark-sticky')).not.toBeNull();
+    expect(box.querySelector('.tag')?.textContent).toBe('LAZY');
+  });
+
+  it('caps an end drawn to a closed compound across the line it enters on', () => {
+    const side = layoutNested({
+      states: [of('x'), of('y'), of('y.z')],
+      size: { width: 600, height: 60 },
+      measure,
+      folds: new Map([['y', false]]),
+    });
+
+    const cap = draw(side, [{ from: 'x', to: 'y.z' }]).querySelector(
+      'path.cap',
+    );
+
+    expect(cap?.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+v8$/);
+  });
+
+  it('draws a dotted straight line when no route gets through', () => {
+    const names = ['s', 't', 'n', 'e', 'so', 'w'];
+
+    const open = layoutNested({
+      states: names.map((name) => of(name)),
+      size: { width: 600, height: 300 },
+      measure,
+    });
+
+    // Four thin boxes wall `t` in, as the router's own fallback case does.
+    const walled = {
+      ...open,
+      rects: new Map([
+        ['s', { x: 0, y: 0, width: 40, height: 24 }],
+        ['t', { x: 200, y: 100, width: 60, height: 24 }],
+        ['n', { x: 190, y: 92, width: 80, height: 4 }],
+        ['e', { x: 264, y: 92, width: 4, height: 40 }],
+        ['so', { x: 190, y: 128, width: 80, height: 4 }],
+        ['w', { x: 192, y: 92, width: 4, height: 40 }],
+      ]),
+    };
+
+    const edge = draw(walled, [{ from: 's', to: 't' }]).querySelector('g.edge');
+
+    expect([...edge!.classList]).toEqual(['edge', 'edge-ok', 'w2', 'fallback']);
+    expect(
+      edge?.querySelector('path.line')?.getAttribute('stroke-dasharray'),
+    ).toBe('1 3');
   });
 
   it('escapes names and text', () => {
