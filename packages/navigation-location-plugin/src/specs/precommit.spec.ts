@@ -227,6 +227,58 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
     expect(router.globals.current.name).toBe('b');
   });
 
+  it('lets a newer transition that settles first take over, navigating to its URL', async () => {
+    await startRouter();
+    router.stateRegistry.register({ name: 'slow', url: '/precommit-slow' });
+    router.transitionService.onStart(
+      { to: 'slow' },
+      () => new Promise((resolve) => setTimeout(resolve, 200)),
+    );
+    const at = index();
+
+    const slow = window.navigation.navigate('/precommit-slow');
+    await vi.waitFor(() => expect(started).toEqual(['slow']));
+    const newer = router.stateService.go('b');
+
+    await expect(slow.committed).rejects.toMatchObject({ name: 'AbortError' });
+    await newer;
+    await settle();
+
+    expect(commits).toEqual(['/precommit-b']);
+    expect(index()).toBe(at + 1);
+    expect(router.globals.current.name).toBe('b');
+  });
+
+  it('commits a URL whose url rule starts no transition, leaving the router where it is', async () => {
+    await startRouter();
+    router.urlService.rules.when('/precommit-noop', () => undefined);
+    const at = index();
+
+    await window.navigation.navigate('/precommit-noop').finished;
+    await settle();
+
+    expect(started).toEqual([]);
+    expect(commits).toEqual(['/precommit-noop']);
+    expect(index()).toBe(at + 1);
+    expect(router.globals.current.name).toBe('a');
+  });
+
+  it('cancels a navigation whose url rules keep rewriting its URL', async () => {
+    await startRouter();
+    router.urlService.rules.when('/precommit-ping', '/precommit-pong');
+    router.urlService.rules.when('/precommit-pong', '/precommit-ping');
+    const [at, length] = [index(), entries()];
+
+    const { committed } = window.navigation.navigate('/precommit-ping');
+
+    await expect(committed).rejects.toMatchObject({ name: 'AbortError' });
+    await settle();
+
+    expect(commits).toEqual([]);
+    expect([index(), entries()]).toEqual([at, length]);
+    expect(window.location.pathname).toBe('/precommit-a');
+  });
+
   it("leaves the router's own navigations to commit as before", async () => {
     await startRouter();
     const at = index();

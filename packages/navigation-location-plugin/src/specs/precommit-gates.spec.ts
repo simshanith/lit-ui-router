@@ -3,6 +3,7 @@
 
 import { servicesPlugin, UIRouter } from '@uirouter/core';
 import type { Mock } from 'vitest';
+import { BrowserLocationConfig } from '../browser-location-config.js';
 import {
   NavigationLocationService,
   type NavigationLocationPluginOptions,
@@ -12,19 +13,33 @@ import {
 
 let navigateListener: ((event: NavigateEvent) => void) | undefined;
 
-const stub: Pick<Navigation, 'addEventListener' | 'removeEventListener'> = {
-  addEventListener(type: string, listener: EventListener) {
-    if (type !== 'navigate') return;
+let entryChangeListener:
+  | ((event: NavigationCurrentEntryChangeEvent) => void)
+  | undefined;
 
-    // SAFETY: the service registers a NavigateEvent listener for 'navigate'.
-    navigateListener = listener as typeof navigateListener;
+const stub: Pick<
+  Navigation,
+  'addEventListener' | 'removeEventListener' | 'currentEntry'
+> = {
+  addEventListener(type: string, listener: EventListener) {
+    if (type === 'navigate') {
+      // SAFETY: the service registers a NavigateEvent listener for 'navigate'.
+      navigateListener = listener as typeof navigateListener;
+    } else if (type === 'currententrychange') {
+      // SAFETY: the service registers a NavigationCurrentEntryChangeEvent listener for 'currententrychange'.
+      entryChangeListener = listener as typeof entryChangeListener;
+    }
   },
   removeEventListener: () => {},
+  // SAFETY: the service reads only the current entry's url.
+  currentEntry: {
+    url: 'http://localhost/precommit-b',
+  } as NavigationHistoryEntry,
 };
 
 class StubbedService extends NavigationLocationService {
   protected override _navigation(): Navigation {
-    // SAFETY: the gates touch only addEventListener and removeEventListener.
+    // SAFETY: the service touches only addEventListener, removeEventListener and currentEntry here.
     return stub as Navigation;
   }
 }
@@ -74,6 +89,7 @@ describe('precommit option gates', () => {
     router.plugin(servicesPlugin);
     router.urlService.config.baseHref = () => '/';
     router.locationService = new StubbedService(router, options);
+    router.locationConfig = new BrowserLocationConfig(router, true);
     router.stateRegistry.register({ name: 'b', url: '/precommit-b' });
 
     if (listen) router.urlService.listen();
@@ -92,6 +108,7 @@ describe('precommit option gates', () => {
   afterEach(() => {
     router.dispose();
     navigateListener = undefined;
+    entryChangeListener = undefined;
     vi.unstubAllGlobals();
   });
 
@@ -163,5 +180,37 @@ describe('precommit option gates', () => {
     dispatch(event);
 
     expect(event.intercept).not.toHaveBeenCalled();
+  });
+
+  it('syncs the next entry change when a precommitted navigation is aborted before it commits', async () => {
+    start();
+    const synced = vi.fn();
+    router.locationService.onChange(synced);
+    const abort = new AbortController();
+    const event = navigateEvent({ signal: abort.signal });
+    dispatch(event);
+
+    const precommitHandler =
+      event.intercept.mock.calls[0]?.[0]?.precommitHandler;
+
+    if (!precommitHandler || !entryChangeListener) {
+      throw new Error('no precommitHandler or currententrychange listener');
+    }
+
+    const controller: NavigationPrecommitController = {
+      addHandler: vi.fn(),
+      redirect: vi.fn(),
+    };
+
+    await precommitHandler(controller);
+    synced.mockClear();
+    abort.abort();
+    // SAFETY: the service reads only navigationType and from off the event.
+    entryChangeListener({
+      navigationType: 'push',
+      from: { url: 'http://localhost/precommit-a' },
+    } as NavigationCurrentEntryChangeEvent);
+
+    expect(synced).toHaveBeenCalledOnce();
   });
 });
