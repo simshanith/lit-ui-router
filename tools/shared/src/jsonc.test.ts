@@ -22,9 +22,12 @@ const write = (name: string, text: string): string => {
 
 describe('parseJsonc', () => {
   it('reads comments and trailing commas', () => {
-    assert.deepEqual(parseJsonc('{\n  // note\n  "a": [1, 2,],\n}'), {
-      a: [1, 2],
-    });
+    assert.deepEqual(
+      parseJsonc('{\n  // note\n  "a": [1, 2,],\n}', 'x.jsonc'),
+      {
+        a: [1, 2],
+      },
+    );
   });
 
   it('names the file, line and column of a parse error', () => {
@@ -58,7 +61,7 @@ describe('readJsonc', () => {
 
     assert.throws(
       () => readJsonc(path, Schema),
-      new RegExp(`^Error: ${path}:1:`),
+      (error: Error) => error.message.startsWith(`${path}:1:`),
     );
   });
 });

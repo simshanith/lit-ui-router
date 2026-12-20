@@ -19,12 +19,12 @@
     "@effect/sql-d1": "catalog:",
     "@tools/cloudflare-api": "catalog:workspace",
     "@tools/release-ledger": "catalog:workspace",
+    "@tools/shared": "catalog:workspace",
     "cloudflare-effect-tracer": "catalog:",
     "effect": "catalog:",
     "jose": "catalog:"
   },
   "devDependencies": {
-    "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

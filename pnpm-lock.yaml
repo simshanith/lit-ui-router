@@ -3828,6 +3828,13 @@ importers:
         version: 7.1.2
 
   tools/shared:
+    dependencies:
+      jsonc-parser:
+        specifier: 'catalog:'
+        version: 3.3.1
+      valibot:
+        specifier: 'catalog:'
+        version: 1.6.0(typescript@7.1.2)
     devDependencies:
       '@pnpm/logger':
         specifier: 'catalog:'
@@ -3850,9 +3857,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
@@ -3862,9 +3866,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
-      valibot:
-        specifier: 'catalog:'
-        version: 1.6.0(typescript@7.1.2)
 
   tools/turbo-summary:
     devDependencies:
@@ -4201,6 +4202,9 @@ importers:
       '@tools/release-ledger':
         specifier: catalog:workspace
         version: link:../../tools/release-ledger
+      '@tools/shared':
+        specifier: catalog:workspace
+        version: link:../../tools/shared
       cloudflare-effect-tracer:
         specifier: 'catalog:'
         version: 0.3.0(effect@4.1.7)
@@ -4211,9 +4215,6 @@ importers:
         specifier: 'catalog:'
         version: 6.3.1
     devDependencies:
-      '@tools/shared':
-        specifier: catalog:workspace
-        version: link:../../tools/shared
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5

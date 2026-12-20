@@ -27,6 +27,10 @@
     "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"src/**/*.test.ts\"",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
+  "dependencies": {
+    "jsonc-parser": "catalog:",
+    "valibot": "catalog:"
+  },
   "devDependencies": {
     "@pnpm/logger": "catalog:",
     "@pnpm/types": "catalog:",
@@ -35,10 +39,8 @@
     "@tools/bootstrap": "catalog:workspace",
     "@tools/cli": "catalog:workspace",
     "@types/node": "catalog:",
-    "jsonc-parser": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "typescript": "catalog:",
-    "valibot": "catalog:"
+    "typescript": "catalog:"
   }
 }

@@ -78,13 +78,13 @@ const { triggers, driftScenario } = JSON.parse(
 
 // The diff tests run against the real source-of-truth config, so they also
 // prove it parses and validates. The flagship is the entry they diff against.
+const DESIRED_CONFIG = join(
+  import.meta.dirname,
+  'workers-builds-triggers.config.jsonc',
+);
+
 const workers = desiredWorkersFromConfig(
-  parseJsonc(
-    await readFile(
-      join(import.meta.dirname, 'workers-builds-triggers.config.jsonc'),
-      'utf8',
-    ),
-  ),
+  parseJsonc(await readFile(DESIRED_CONFIG, 'utf8'), DESIRED_CONFIG),
 );
 
 const flagship = workers.find((worker) => worker.site === 'lit-ui-router.dev');
@@ -286,9 +286,8 @@ describe('desiredStateFromConfig', () => {
 
         // wrangler preview refuses a config without a previews block
         if (mode === 'preview') {
-          const wrangler = parseJsonc(
-            await readFile(join(workspaceRoot, worker.workerConfig), 'utf8'),
-          );
+          const path = join(workspaceRoot, worker.workerConfig);
+          const wrangler = parseJsonc(await readFile(path, 'utf8'), path);
 
           assert.ok(
             v.is(v.looseObject({ previews: v.looseObject({}) }), wrangler),

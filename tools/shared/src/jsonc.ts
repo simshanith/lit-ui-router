@@ -16,7 +16,7 @@ function locate(text: string, offset: number): string {
 }
 
 /** Parse JSONC; throws `<file>:<line>:<column>: <error>` on the first parse error. */
-export function parseJsonc(text: string, file = '<jsonc>'): Json {
+export function parseJsonc(text: string, file: string): Json {
   const errors: ParseError[] = [];
   // SAFETY: jsonc-parser's parse builds only JSON values
   const result = parse(text, errors, { allowTrailingComma: true }) as Json;
