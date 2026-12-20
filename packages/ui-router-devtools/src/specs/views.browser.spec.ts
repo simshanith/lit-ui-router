@@ -198,6 +198,54 @@ describe('the Views', () => {
     );
   });
 
+  it('gives a state the session does not list the glyph of its place on the active path', async () => {
+    const { element } = await mailApp();
+    const session = element.session({ params: 'all' })!;
+
+    // A hand-made session: `mail` is no longer listed, and the empty content view is filled by a state it never had.
+    element.importSession({
+      ...session,
+      events: session.events.map((event) => {
+        if (event.type === 'states')
+          return {
+            ...event,
+            states: event.states.filter((state) => state.name !== 'mail'),
+          };
+
+        if (event.type !== 'views') return event;
+
+        return {
+          ...event,
+          views: event.views.map((view) =>
+            view.name === 'content'
+              ? {
+                  ...view,
+                  fill: {
+                    state: 'gone',
+                    view: '$default',
+                    target: { name: 'content', anchor: 'mail' },
+                  },
+                }
+              : view,
+          ),
+        };
+      }),
+    });
+
+    const tree = await drawn(element, [
+      /^\$default view, filled by mail$/,
+      /^content view, filled by gone, inactive$/,
+    ]);
+
+    const glyphOf = (name: RegExp) =>
+      within(getByRole(tree, 'treeitem', { name }))
+        .getByText(/^(mail|gone)$/)
+        .previousElementSibling?.getAttribute('class');
+
+    expect(glyphOf(/^\$default view/)).toBe('glyph role-ancestor');
+    expect(glyphOf(/^content view/)).toBe('glyph role-inactive');
+  });
+
   it('moves with the tree keys, shows a view’s details, and opens its state in the Outline', async () => {
     const { element, tree } = await mailApp();
     const items = () => getAllByRole(tree, 'treeitem');
