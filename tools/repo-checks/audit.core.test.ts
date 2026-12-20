@@ -26,6 +26,10 @@ catalogs:
     hono-floor:
       specifier: npm:hono@4.0.0
       version: 4.0.0
+  peerFloorShared:
+    lit-floor:
+      specifier: npm:lit@2.0.0
+      version: 2.0.0
   peerFloorPlugin:
     eslint-floor:
       specifier: npm:eslint@9.0.0
@@ -48,6 +52,18 @@ importers:
       hono-floor:
         specifier: catalog:peerFloor
         version: hono@4.0.0
+
+  packages/shared:
+    devDependencies:
+      hono-floor:
+        specifier: catalog:peerFloor
+        version: hono@4.0.0
+      lit-floor:
+        specifier: catalog:peerFloorShared
+        version: lit@2.0.0
+      zod-floor:
+        specifier: catalog:panel-floor
+        version: zod@3.0.0
 
   packages/plugin:
     devDependencies:
@@ -72,6 +88,8 @@ const catalogs = {
 
 const manifests = new Map<string, PublishedRanges>([
   ['packages/server', { peerDependencies: { hono: 'catalog:publishedPeer' } }],
+  // private source inlined elsewhere: its floors count only through a published importer's
+  ['packages/shared', { private: true }],
   ['packages/plugin', { peerDependencies: { eslint: '^9.0.0' } }],
   // zod is no published dependency, so zod-floor floors nothing
   ['packages/panel', { dependencies: { valibot: '^1.0.0' } }],
@@ -164,6 +182,13 @@ describe('floorAliases', () => {
       /hono-floor \(catalogs\.peerFloor\) floors hono/,
     );
   });
+
+  it('throws when an importer has no manifest, rather than treating it as private', () => {
+    assert.throws(
+      () => floorAliases(lock, catalogs, () => undefined),
+      /hono-floor \(catalogs\.peerFloor\) floors hono/,
+    );
+  });
 });
 
 describe('partition', () => {
@@ -184,6 +209,26 @@ describe('partition', () => {
       ['eslint-floor (eslint@9.0.0)'],
     );
     assert.ok(!real.has('espree@9.0.0'));
+  });
+
+  it("counts a private importer's alias as a floor only when a published importer floors it", () => {
+    const split = partition(
+      [
+        ...projects,
+        {
+          devDependencies: {
+            'hono-floor': dep('hono', '4.0.0', {}, true),
+            'lit-floor': dep('lit', '2.0.0'),
+            'zod-floor': dep('zod', '3.0.0'),
+          },
+        },
+      ],
+      floors,
+    );
+
+    assert.ok(!split.real.has('hono@4.0.0'));
+    assert.ok(split.real.has('lit@2.0.0'));
+    assert.ok(split.real.has('zod@3.0.0'));
   });
 
   it('counts a package reached both ways as real', () => {
