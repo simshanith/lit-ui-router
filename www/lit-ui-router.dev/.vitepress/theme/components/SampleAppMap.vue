@@ -198,9 +198,8 @@ async function removeView() {
   if (index > 0) views.splice(index, 1);
 }
 
+// A colour held for a moment, not motion, so reduced motion keeps it.
 function flash(set: Set<string>, name: string, ms: number) {
-  if (reduced) return;
-
   set.add(name);
   later(ms, () => set.delete(name));
 }
@@ -432,9 +431,11 @@ async function redirect(from: string, to: string) {
     later(500, () => (bounce.value = false));
   }
 
+  // Already at login: nothing to enter, so sign in from here and carry on.
   if (from === 'login') {
     drawEdges(from, to);
     settle();
+    await signIn();
 
     return;
   }
