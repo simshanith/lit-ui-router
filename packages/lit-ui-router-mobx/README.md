@@ -45,13 +45,16 @@ namespaced comparers with named exports, so the `equals` option in the examples
 below is spelled `compareStructural` on 7 and `comparer.structural` on 6 —
 `equals` accepts any `(a, b) => boolean`, so either works.
 
-### lit-ui-router 1.x
+### Peer ranges
 
-The peer range is `lit-ui-router@^1.16.0`, the first release where `<ui-view>` answers the
-`context-request` protocol as `<ui-router>` does, and it excludes 2.x. `RouterReactionController`
-finds its router through `context-request` alone, the one discovery protocol `lit-ui-router@2.0`
-keeps ([#874](https://github.com/simshanith/lit-ui-router/issues/874)). A `lit-ui-router` 2.0
-still carries a `lit-ui-router-mobx` 2.0.
+The peers are `lit-ui-router@^1.16.0` and `ui-router-mobx@^0.5.0`. `lit-ui-router` 1.16.0 is the
+first release where `<ui-view>` answers the `context-request` protocol as `<ui-router>` does, and
+the range excludes 2.x. `RouterReactionController` finds its router through `context-request`
+alone, the one discovery protocol `lit-ui-router@2.0` keeps
+([#874](https://github.com/simshanith/lit-ui-router/issues/874)).
+
+This package's major is independent of `lit-ui-router`'s. The `lit-ui-router` peer moves to
+`^2.0.0` in a 2.x minor of this package once `lit-ui-router` 2.0 ships.
 
 ## Quick Start
 
@@ -81,16 +84,16 @@ No router configuration is required: on `hostConnected` the controller requests 
 
 An observable mirror of a router's current state, updated by its router's `onSuccess` and `onStart` hooks. It is `ui-router-mobx`'s `RouterStore`, re-exported.
 
-| Member                      | Description                                                                                                |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `RouterStore.for(router)`   | The store for a router — memoized, one per router instance                                                 |
-| `current`                   | The current `StateDeclaration` (`globals.current`)                                                         |
-| `params`                    | The current `RawParams` (`globals.params`), replaced per transition                                        |
-| `transition`                | The most recent successful `Transition`                                                                    |
-| `pending`                   | The newest transition still in flight, `undefined` when none is                                            |
-| `error`                     | The newest transition's `RejectType.ERROR` rejection, or `undefined`                                       |
-| `includes(stateOrName, p?)` | Observable version of `StateService.includes` (supports globs like `'a.**'`)                               |
-| `attach(router)`            | Manual attachment, for self-managed store instances — idempotent per router, and returns a detach function |
+| Member                      | Description                                                                                                                        |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `RouterStore.for(router)`   | The store for a router — memoized, one per router instance                                                                         |
+| `current`                   | The current state (`globals.current`), a structural `RouterStateDeclaration`; `data` is `unknown` unless `RouteTypes` is filled in |
+| `params`                    | The current `RouterParams` (`globals.params`), replaced per transition                                                             |
+| `transition`                | The most recent successful `Transition`                                                                                            |
+| `pending`                   | The newest transition still in flight, `undefined` when none is                                                                    |
+| `error`                     | The newest transition's `RejectType.ERROR` rejection, or `undefined`                                                               |
+| `includes(stateOrName, p?)` | Observable version of `StateService.includes` (supports globs like `'a.**'`)                                                       |
+| `attach(router)`            | Manual attachment, for self-managed store instances — idempotent per router, and returns a detach function                         |
 
 ### `RouterReactionController`
 
@@ -100,7 +103,7 @@ A ReactiveController that observes the `RouterStore` of the router the host's ne
 new RouterReactionController(host, selector, options?)
 ```
 
-- `selector: (store: RouterStore) => T` — the observed expression; the result is exposed as `.value`
+- `selector: (store: RouterStore<Transition, Rejection>) => T` — the observed expression; the result is exposed as `.value`
 - `options.router` — explicit router instance, skipping context discovery
 - `options.onChange` — effect invoked when the selected value changes (and once on every (re)connect); useful for resetting component state from route params
 - `options.equals` — MobX comparer (e.g. `compareStructural`) for precise, value-based change detection

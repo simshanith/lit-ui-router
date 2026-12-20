@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.15.1 (2026-12-20)
+
+<!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->
+
+### Code Refactoring
+
+* return nothing from void functions on early exits ([#2780](https://github.com/simshanith/lit-ui-router/issues/2780)) ([cd42182](https://github.com/simshanith/lit-ui-router/commit/cd42182a98f86c9b537eba64c673c8d250ae4ab6))
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.15.1/) · [Diff from 0.15.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.15.0...0.15.1/)
+
 ## 0.15.0 (2026-12-13)
 
 <!-- notes-through: 7f3c1f27cfa89fd82fe3899829f289fd0bd5f404 -->
