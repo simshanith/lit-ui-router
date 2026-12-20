@@ -31,7 +31,7 @@
     "typescript-5.0": "catalog:",
     "typescript-5.9": "catalog:",
     "typescript-6": "catalog:typescript6",
-    "typescript-7": "catalog:",
+    "typescript-7.0": "catalog:",
     "typescript-7.1": "catalog:",
     "ui-router-devtools": "catalog:workspace",
     "ui-router-effect": "catalog:workspace",

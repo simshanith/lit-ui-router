@@ -37,7 +37,7 @@ import type * as TS from 'typescript-5.9';
 import type {
   Diagnostic as Diagnostic70,
   Program as Program70,
-} from 'typescript-7/unstable/sync';
+} from 'typescript-7.0/unstable/sync';
 import type { RequestFileSystem } from 'typescript-7.1/proto';
 import type {
   Diagnostic as Diagnostic71,
@@ -67,8 +67,8 @@ const API_VERSIONS = ['typescript-5.0', 'typescript-5.9', 'typescript-6'];
 // 7.0 serves the API under unstable/; 7.1 renamed updateSnapshot and getProject.
 async function open70(configPath: string): Promise<NativeSession> {
   const [{ API, DiagnosticCategory }, { version }] = await Promise.all([
-    import('typescript-7/unstable/sync'),
-    import('typescript-7'),
+    import('typescript-7.0/unstable/sync'),
+    import('typescript-7.0'),
   ]);
 
   const api = new API({ cwd: here });
@@ -112,9 +112,9 @@ async function open71(
   };
 }
 
-// open70 is the repo-current leg; open71 tracks the rc alias.
+// open71 is the repo-current leg; open70 keeps the 7.0 line covered.
 const NATIVE_LEGS = [
-  { name: 'typescript-7', open: open70 },
+  { name: 'typescript-7.0', open: open70 },
   { name: 'typescript-7.1', open: open71 },
 ] as const;
 
@@ -729,7 +729,7 @@ const main = async (): Promise<void> => {
     .find((arg) => arg.startsWith('--leg='))
     ?.slice('--leg='.length);
 
-  // --versions=current runs only the repo-current (native TS 7) leg; the
+  // --versions=current runs only the repo-current (native TS 7.1) leg; the
   // default full matrix fans out all legs across child processes.
   const versionsArg = process.argv
     .find((arg) => arg.startsWith('--versions='))
@@ -768,7 +768,7 @@ const main = async (): Promise<void> => {
     let ok = await selftestNative();
 
     for (const configFile of CONFIGS.keys()) {
-      ok = (await runNative(open70, configFile)) && ok;
+      ok = (await runNative(open71, configFile)) && ok;
     }
 
     if (!ok) process.exitCode = 1;
