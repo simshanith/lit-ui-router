@@ -22,7 +22,8 @@
   "type": "module",
   "sideEffects": [
     "./dist/define.js",
-    "./dist/plugin.js"
+    "./dist/plugin.js",
+    "./dist/tokens.css"
   ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",

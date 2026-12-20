@@ -19,6 +19,7 @@ import {
   createPackageFromTarballData,
 } from '@arethetypeswrong/core';
 import { publint } from 'publint';
+import * as v from 'valibot';
 import { formatMessage } from 'publint/utils';
 
 import { packTarballPath } from './cache-paths.ts';
@@ -27,6 +28,8 @@ import {
   formatExportsReport,
   type PackageExportsCheck,
   publintGatingMessages,
+  shakenStylesheets,
+  SideEffectsManifest,
 } from './check-exports.core.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import { isPublishable, loadWorkspace } from '@tools/pnpm/workspace.ts';
@@ -64,6 +67,7 @@ async function checkExports(
     dir,
     attw: attwGatingProblems(analysis),
     publint: gating.map((m) => formatMessage(m, pkg) ?? m.code),
+    shaken: shakenStylesheets(v.parse(SideEffectsManifest, pkg)),
     suggestions: suggestions.map((m) => formatMessage(m, pkg) ?? m.code),
   };
 }

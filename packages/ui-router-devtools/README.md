@@ -108,13 +108,13 @@ const svg = renderMapSvg(
 console.log(svg);
 ```
 
-A state needs only its `name` and `parent`; a recorded `StateInfo` fits as it is, and `future`, `abstract`, `redirectTo`, `dsr` and `sticky` add the marks the Outline shows. Labels are measured with `measure(text, font)`, which defaults to `monoWidth`, an estimate for a monospace face; pass a real measure, such as a canvas's, for exact widths, and pass the same one to `renderMapSvg`. `folds` opens or closes compounds by hand, `zoom` picks a type step from `ZOOMS`, and `rtl` mirrors the layout. An edge to a state inside a closed compound is drawn to the compound. The figure is `role="img"` with a `<title>` (or the `label` option as its `aria-label`) and a `<desc>` that states the tree and its edges in words. It sets its colours in `style` attributes, with no `<style>` element, so it can sit in a Vue template.
+A state needs only its `name` and `parent`; a recorded `StateInfo` fits as it is, and `future`, `abstract`, `redirectTo`, `dsr` and `sticky` add the marks the Outline shows. Labels are measured with `measure(text, font)`, which defaults to `monoWidth`, an estimate for a monospace face; pass a real measure, such as a canvas's, for exact widths, and pass the same one to `renderMapSvg`. `folds` opens or closes compounds by hand, `zoom` picks a type step from `ZOOMS`, and `rtl` mirrors the layout. An edge to a state inside a closed compound is drawn to the compound. The figure is `role="img"` with a `<title>` (the `label` option, when given, is its `aria-label` and its title) and a `<desc>` that states the tree and its edges in words. It sets its colours in `style` attributes, with no `<style>` element, so it can sit in a Vue template.
 
 The entry also exports the pieces underneath: `pack` and `chooseRung` from the packer, `route` and `visibleEnd` from the edge router, `mapBoxes(layout)` to hand a layout to `route`, the spacing steps (`METRICS`, `SMALL_METRICS`, `ROOMY_METRICS`, `LARGE_METRICS`) with `RADIUS` and `scaleOf`, `observedEdges` and `edgeWeight` to turn a recorded session into weighted edges, and their types.
 
 ## Colour tokens
 
-The panel's colours are `--uird-*` custom properties: `surface`, `surface-raised`, `ink`, `muted`, `rule`, `rule-strong`, `red`, `on-red`, `active`, `exit`, `active-wash`, `depth-1` to `depth-4` and `select`. `ui-router-devtools/tokens.css` declares them on `:root`, so a page can draw in the panel's colours:
+The panel's colours are `--uird-*` custom properties: `surface`, `surface-raised`, `ink`, `muted`, `rule`, `rule-strong`, `red`, `on-red`, `active`, `exit`, `active-wash`, `depth-1` to `depth-4` and `select`. `ui-router-devtools/tokens.css` declares them on `:root`, with the panel's system colours for the identity and selection tokens under `forced-colors: active`, so a page can draw in the panel's colours:
 
 ```css
 @import 'ui-router-devtools/tokens.css';

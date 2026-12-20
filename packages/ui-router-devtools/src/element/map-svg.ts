@@ -42,7 +42,7 @@ export interface MapSvgEdge {
 
 /** How {@link renderMapSvg} names and frames the figure. */
 export interface MapSvgOptions {
-  /** The figure's `<title>`, its accessible name. Defaults to `State map`. */
+  /** The figure's `<title>`, its accessible name and tooltip. Defaults to `label`, then `State map`. */
   title?: string;
   /** The figure's `<desc>`. Defaults to the drawn tree and its edges in words. */
   description?: string;
@@ -245,7 +245,8 @@ const renderHeader = (header: Header): string => {
     end -= 8 * s;
   }
 
-  const marks = stateMarks(state, layout.states);
+  // A merging header is sized for its glyph, name and chevron alone, so its marks have no room.
+  const marks = drawing.box.merge ? [] : stateMarks(state, layout.states);
 
   for (const mark of [...marks].reverse()) {
     end -= 12 * s;
@@ -489,7 +490,10 @@ const describe = (layout: NestedLayout, edges: readonly Drawn[]): string => {
   };
 
   const tops = layout.rows.filter((row) => row.depth === 1);
-  const tree = `States: ${tops.map((row) => words(row.state.name)).join(', ')}.`;
+
+  const tree = tops.length
+    ? `States: ${tops.map((row) => words(row.state.name)).join(', ')}.`
+    : 'No states.';
 
   const lines = edges.map((edge) => {
     const { from, to } = edge;
@@ -588,7 +592,7 @@ export const renderMapSvg = (
   const label = options.label ? ` aria-label="${escape(options.label)}"` : '';
 
   return `<svg xmlns="http://www.w3.org/2000/svg" class="uird-map" role="img"${label} viewBox="${x} ${y} ${width} ${height}" width="${width}" height="${height}" font-family="${escape(layout.family)}" style="${rootStyle()}"><title>${escape(
-    options.title ?? 'State map',
+    options.title ?? options.label ?? 'State map',
   )}</title><desc>${escape(options.description ?? describe(layout, routed))}</desc><g class="boxes">${boxes.join('')}</g><g class="edges">${routed
     .map(renderEdge)
     .join('')}</g></svg>`;

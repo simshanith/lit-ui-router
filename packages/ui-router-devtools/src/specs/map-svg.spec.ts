@@ -78,12 +78,24 @@ describe('renderMapSvg', () => {
     );
   });
 
-  it('takes an aria-label in place of its title', () => {
+  it('takes an aria-label in place of its title, and titles itself the same', () => {
     const doc = parseHtml(
       `<!doctype html><body>${renderMapSvg(layout, [], { label: 'The mail app' })}</body>`,
     );
 
-    expect(getByRole(doc.body, 'img', { name: 'The mail app' })).toBeTruthy();
+    const svg = getByRole(doc.body, 'img', { name: 'The mail app' });
+
+    expect(svg.querySelector('title')?.textContent).toBe('The mail app');
+  });
+
+  it('says so when it has no states', () => {
+    const empty = layoutNested({
+      states: [],
+      size: { width: 200, height: 100 },
+      measure,
+    });
+
+    expect(draw(empty).querySelector('desc')?.textContent).toBe('No states.');
   });
 
   it('draws a box per drawn state with its depth, kind and role', () => {
@@ -234,6 +246,23 @@ describe('renderMapSvg', () => {
     // A merged header shares the frame of the box it leads into.
     expect(box('a.b').classList.contains('merged')).toBe(true);
     expect(box('a.b').querySelector('rect.frame')).toBeNull();
+  });
+
+  it('leaves the marks off a merging header, which has room only for its name and chevron', () => {
+    const chain = layoutNested({
+      states: [
+        of('a', { sticky: true, dsr: { default: null } }),
+        ...['a.b', 'a.b.c', 'a.b.c.d', 'a.b.c.e'].map((name) => of(name)),
+      ],
+      size: { width: 200, height: 120 },
+      measure,
+      current: 'a.b.c.d',
+    });
+
+    const a = draw(chain).querySelector('g.box[data-name="a"]')!;
+
+    expect(a.classList.contains('merging')).toBe(true);
+    expect(a.querySelector('g.mark')).toBeNull();
   });
 
   it("sets a lazy state's tag clear of its marks", () => {

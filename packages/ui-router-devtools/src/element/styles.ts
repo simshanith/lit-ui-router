@@ -1,5 +1,5 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
-import { tokenDeclarations } from '../tokens.ts';
+import { forcedTokenDeclarations, tokenDeclarations } from '../tokens.ts';
 
 export const styles: CSSResult = css`
   :host {
@@ -1979,14 +1979,7 @@ export const styles: CSSResult = css`
 
   @media (forced-colors: active) {
     :host {
-      --uird-active: CanvasText;
-      --uird-exit: CanvasText;
-      --uird-active-wash: Canvas;
-      --uird-depth-1: CanvasText;
-      --uird-depth-2: CanvasText;
-      --uird-depth-3: CanvasText;
-      --uird-depth-4: CanvasText;
-      --uird-select: Highlight;
+      ${unsafeCSS(forcedTokenDeclarations())}
     }
 
     .nedge :is(.line, .cap),
