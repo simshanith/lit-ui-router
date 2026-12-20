@@ -4,9 +4,19 @@
   "tasks": {
     "build": {
       // the session JSON Schema is a published output: `build` is not done without it
-      "dependsOn": ["^build", "build:js", "build:types", "build:schema"],
+      "dependsOn": [
+        "^build",
+        "build:js",
+        "build:types",
+        "build:schema",
+        "build:tokens"
+      ],
       // but it belongs to the task that writes it, not to both archives
-      "outputs": ["dist/**", "!dist/session.schema.json"]
+      "outputs": [
+        "dist/**",
+        "!dist/session.schema.json",
+        "!dist/tokens.css"
+      ]
     },
     "build:schema": {
       "inputs": [
@@ -15,6 +25,10 @@
         "scripts/json-schema.ts"
       ],
       "outputs": ["dist/session.schema.json"]
+    },
+    "build:tokens": {
+      "inputs": ["$TURBO_DEFAULT$", "src/tokens.ts", "scripts/tokens-css.ts"],
+      "outputs": ["dist/tokens.css"]
     },
     "docs:api": {
       "outputs": ["../../www/lit-ui-router.dev/reference/ui-router-devtools/**"]

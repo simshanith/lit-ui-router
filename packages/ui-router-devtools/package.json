@@ -49,6 +49,10 @@
       "types": "./dist/lit-ui-router.d.ts",
       "default": "./dist/lit-ui-router.js"
     },
+    "./map": {
+      "types": "./dist/map.d.ts",
+      "default": "./dist/map.js"
+    },
     "./package.json": "./package.json",
     "./performance": {
       "types": "./dist/performance.d.ts",
@@ -62,11 +66,17 @@
     "./testing": {
       "types": "./dist/testing.d.ts",
       "default": "./dist/testing.js"
-    }
+    },
+    "./tokens": {
+      "types": "./dist/tokens.d.ts",
+      "default": "./dist/tokens.js"
+    },
+    "./tokens.css": "./dist/tokens.css"
   },
   "scripts": {
     "build:js": "oxc-emit-js",
     "build:schema": "node scripts/json-schema.ts",
+    "build:tokens": "node scripts/tokens-css.ts",
     "build:types": "oxc-emit-dts",
     "changelog": "release-it --changelog --git.tagMatch=\"ui-router-devtools@[0-9]*.[0-9]*.[0-9]*\"",
     "check:bundle": "floor-guard && check-bundle-inputs",
@@ -116,6 +126,7 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "playwright": "catalog:",
+    "postcss": "catalog:",
     "release-it": "catalog:",
     "rimraf": "catalog:",
     "rolldown": "catalog:",
@@ -168,6 +179,13 @@
         "lit-ui-router"
       ]
     },
+    "./map": {
+      "free": [
+        "lit",
+        "d3-hierarchy",
+        "valibot"
+      ]
+    },
     "./performance": {
       "free": [
         "lit",
@@ -182,6 +200,13 @@
       ]
     },
     "./testing": {
+      "free": [
+        "lit",
+        "d3-hierarchy",
+        "valibot"
+      ]
+    },
+    "./tokens": {
       "free": [
         "lit",
         "d3-hierarchy",

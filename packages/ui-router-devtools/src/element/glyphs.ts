@@ -1,9 +1,18 @@
 import { html, svg, type SVGTemplateResult, type TemplateResult } from 'lit';
 import { ms, type Status } from '../notation.ts';
 import type { StateInfo } from '../schema.ts';
-import { bareName } from '../fold.ts';
+import { markLabel, type Mark, type StateMark } from './marks.ts';
 
 export type { Status };
+
+export {
+  DEPTHS,
+  depthClass,
+  markLabel,
+  stateMarks,
+  type Mark,
+  type StateMark,
+} from './marks.ts';
 
 export type Role =
   | 'current'
@@ -45,8 +54,6 @@ const concreteBodies = roleBodies(ring);
 const abstractBodies = roleBodies(box);
 
 const plainAbstractBodies = roleBodies(plainBox);
-
-export type Mark = 'initial' | 'history' | 'sticky';
 
 const markBodies: Record<Mark, SVGTemplateResult> = {
   initial: svg`<circle class="solid" cx="2.5" cy="6" r="2" /><path d="M4.5 6h5.5" /><polyline points="7.5,3.5 10,6 7.5,8.5" />`,
@@ -126,13 +133,6 @@ export const foldGlyph = (open: boolean): SVGTemplateResult =>
     open ? 'fold-open' : 'fold-closed',
   );
 
-/** How many identity colours there are; deeper states cycle through them again. */
-export const DEPTHS = 4;
-
-// A state's identity colour follows its depth in the declared tree, so it is the same on every surface and in every layout.
-export const depthClass = (depth: number): string =>
-  `d${((Math.max(1, depth) - 1) % DEPTHS) + 1}`;
-
 export const roleLabel: Record<Role, string> = {
   current: 'active, current',
   ancestor: 'active',
@@ -143,51 +143,6 @@ export const roleLabel: Record<Role, string> = {
   retained: 'retained',
   errored: 'errored',
 };
-
-export interface StateMark {
-  mark: Mark;
-  term: string;
-  text: string;
-}
-
-// What a state's declaration says beyond its place in the tree; a redirect to a direct child is its default child.
-export const stateMarks = (
-  state: StateInfo,
-  states: readonly StateInfo[],
-): StateMark[] => {
-  const marks: StateMark[] = [];
-
-  if (state.redirects) {
-    const target = states.find((s) => bareName(s.name) === state.redirectTo);
-
-    marks.push({
-      mark: 'initial',
-      term: target?.parent === state.name ? 'Default child' : 'Redirects to',
-      text: state.redirectTo ?? 'a target computed when it runs',
-    });
-  }
-
-  if (state.dsr)
-    marks.push({
-      mark: 'history',
-      term: 'History',
-      text: state.dsr.default
-        ? `deep state redirect, default ${state.dsr.default}`
-        : 'deep state redirect',
-    });
-
-  if (state.sticky)
-    marks.push({
-      mark: 'sticky',
-      term: 'Sticky',
-      text: 'kept alive while a sibling is active',
-    });
-
-  return marks;
-};
-
-export const markLabel = ({ term, text }: StateMark): string =>
-  `${term.toLowerCase()}: ${text}`;
 
 // The words a treeitem or map node carries after its name.
 export const describeState = (

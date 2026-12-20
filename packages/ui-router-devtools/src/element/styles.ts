@@ -1,28 +1,10 @@
-import { css, type CSSResult } from 'lit';
+import { css, unsafeCSS, type CSSResult } from 'lit';
+import { tokenDeclarations } from '../tokens.ts';
 
 export const styles: CSSResult = css`
   :host {
     color-scheme: light dark;
-    --uird-surface: light-dark(oklch(99% 0 none), oklch(19% 0 none));
-    --uird-surface-raised: light-dark(oklch(96% 0 none), oklch(24% 0 none));
-    --uird-ink: light-dark(oklch(18% 0 none), oklch(95% 0 none));
-    --uird-muted: light-dark(oklch(47% 0 none), oklch(74% 0 none));
-    --uird-rule: light-dark(oklch(88% 0 none), oklch(33% 0 none));
-    --uird-rule-strong: light-dark(oklch(58% 0 none), oklch(60% 0 none));
-    --uird-red: light-dark(oklch(53% 0.2 28), oklch(72% 0.17 28));
-    --uird-on-red: var(--uird-surface);
-    --uird-active: light-dark(oklch(50% 0.15 255), oklch(76% 0.11 250));
-    --uird-exit: light-dark(oklch(62% 0.12 80), oklch(83% 0.13 85));
-    --uird-active-wash: color-mix(
-      in oklch,
-      var(--uird-active) 12%,
-      var(--uird-surface)
-    );
-    --uird-depth-1: light-dark(oklch(46% 0.19 275), oklch(70% 0.15 275));
-    --uird-depth-2: light-dark(oklch(57% 0.1 185), oklch(86% 0.12 185));
-    --uird-depth-3: light-dark(oklch(64% 0.125 85), oklch(82% 0.13 85));
-    --uird-depth-4: light-dark(oklch(46% 0.17 345), oklch(68% 0.13 345));
-    --uird-select: var(--uird-ink);
+    ${unsafeCSS(tokenDeclarations())}
     --uird-unit: 4px;
     --uird-font:
       'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans',

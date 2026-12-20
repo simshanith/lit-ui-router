@@ -16,6 +16,7 @@ import {
   ancestorsOf,
   apply,
   bareName,
+  childrenOf,
   durationOf,
   emptyModel,
   fold,
@@ -55,6 +56,7 @@ import {
 import { styles } from './styles.ts';
 import { renderOutline } from './tree.ts';
 import type { NestedLayout } from './nested.ts';
+import type { MapRow } from './layout.ts';
 import type * as MapChunk from './map.ts';
 import type { Metrics, Rung, Size } from './pack.ts';
 import type { Rect } from './route.ts';
@@ -70,13 +72,7 @@ import {
   renderTxInspector,
 } from './inspector.ts';
 
-export interface Row {
-  state: StateInfo;
-  depth: number;
-  hasChildren: boolean;
-  setsize: number;
-  posinset: number;
-}
+export type Row = MapRow<StateInfo>;
 
 type Inspect = 'none' | 'router' | 'state' | 'tx' | 'view';
 
@@ -1872,17 +1868,7 @@ export class DevtoolsPanel extends LitElement {
   }
 
   _children(): Map<string | null, StateInfo[]> {
-    const known = new Set(this._model.states.map((s) => s.name));
-    const children = new Map<string | null, StateInfo[]>();
-
-    for (const state of this._model.states) {
-      const parent =
-        state.parent && known.has(state.parent) ? state.parent : null;
-
-      children.set(parent, [...(children.get(parent) ?? []), state]);
-    }
-
-    return children;
+    return childrenOf(this._model.states);
   }
 
   _rows(): Row[] {
