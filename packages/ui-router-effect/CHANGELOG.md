@@ -6,7 +6,9 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: 3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10 -->
 
-No commits to list for this package in this release.
+### Bug Fixes
+
+* **shared:** accept undefined on optional structural router members ([#2838](https://github.com/simshanith/lit-ui-router/issues/2838)) ([3a14c8e](https://github.com/simshanith/lit-ui-router/commit/3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10)), closes [#2818](https://github.com/simshanith/lit-ui-router/issues/2818)
 
 [Release page](https://lit-ui-router.dev/releases/ui-router-effect/0.5.0/) · [Diff from 0.4.0](https://lit-ui-router.dev/releases/ui-router-effect/diff/0.4.0...0.5.0/)
 
