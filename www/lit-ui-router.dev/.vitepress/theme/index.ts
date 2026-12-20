@@ -13,7 +13,9 @@ import LiveExample from './components/LiveExample.vue';
 import LintExample from './components/LintExample.vue';
 import FrameworkSpectrum from './components/FrameworkSpectrum.vue';
 import FrameworkCards from './components/FrameworkCards.vue';
+import HeroImage from './components/HeroImage.vue';
 import HeroInstall from './components/HeroInstall.vue';
+import HomeMap from './components/HomeMap.vue';
 import HomePositioning from './components/HomePositioning.vue';
 import HomeSeeItRun from './components/HomeSeeItRun.vue';
 import ReleaseDiffPicker from './components/ReleaseDiffPicker.vue';
@@ -28,7 +30,9 @@ export default {
     h(DefaultTheme.Layout, null, {
       'layout-top': () => h(VersionBanner),
       'not-found': () => h('main', h(NotFound)),
+      'home-hero-image': () => h(HeroImage),
       'home-hero-actions-before-actions': () => h(HeroInstall),
+      'home-hero-after': () => h(HomeMap),
       'home-features-before': () => h(HomePositioning),
       'home-features-after': () => h(HomeSeeItRun),
     }),

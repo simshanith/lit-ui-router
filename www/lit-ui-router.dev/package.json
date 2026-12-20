@@ -48,6 +48,7 @@
     "sample-app-lit-vanilla": "catalog:workspace",
     "sample-app-routes": "catalog:workspace",
     "semver": "catalog:",
+    "ui-router-devtools": "catalog:workspace",
     "ui-router-server": "catalog:workspace",
     "vue": "catalog:"
   },
