@@ -26,20 +26,35 @@ const NAVIGATE_EVENT = 'navigate';
 
 const globalRoot = globalThis;
 
+// Core's limit on consecutive redirects, applied to url rules that rewrite a precommitted navigation's url.
+const MAX_URL_REWRITES = 20;
+
 // Routers a NavigationLocationService serves, so the plugin knows its own navigations without a core class (#2667).
 const served = new WeakSet();
 
 // Services mid-dispose, so a listener that disposes again returns; module-private so subclasses keep the names.
 const disposing = new WeakSet<NavigationLocationService>();
 
-/** What a url change listener receives: the entry change, the url {@link NavigationLocationService.url} set, or nothing on dispose. */
+/**
+ * What a url change listener receives: the entry change, the url
+ * {@link NavigationLocationService.url} set or a
+ * {@link NavigationLocationPluginOptions.precommit | precommitted} navigation
+ * is about to commit, or nothing on dispose.
+ */
 export type UrlChangeEvent =
   | NavigationCurrentEntryChangeEvent
   | {
-      /** The url {@link NavigationLocationService.url} set. */
+      /** The url {@link NavigationLocationService.url} set, or the url a precommitted navigation is about to commit. */
       url: string;
     }
   | undefined;
+
+// A precommitted navigation's router url while its transition runs; a redirect rewrites it.
+interface Precommit {
+  url: string;
+  redirected: boolean;
+  transition?: Transition;
+}
 
 export type { QueryValues } from './url-parts.js';
 
@@ -195,6 +210,47 @@ export interface NavigationLocationPluginOptions {
   interceptTraverse?:
     | true
     | ((event: NavigateEvent) => NavigationTraverseInterceptOptions);
+
+  /**
+   * Runs the router transition of a push or replace navigation this plugin
+   * did not start, such as a link or `navigation.navigate()`, before the
+   * browser commits its URL.
+   *
+   * Absent, the browser commits the URL first and the router transition starts
+   * at `currententrychange`, so a guard that rejects it runs after the URL has
+   * changed, and core puts the last good URL back by replacing the entry.
+   * Passed, the service intercepts each such navigation whose URL a url rule
+   * matches with a `precommitHandler` that runs the transition, including its
+   * redirects:
+   *
+   * - A rejected or ignored transition cancels the navigation, so the URL and
+   *   history never change.
+   * - A redirect commits the redirect target's URL as the navigation's single
+   *   entry, through `NavigationPrecommitController.redirect()`.
+   *
+   * The navigation commits same-document, with `focusReset: 'manual'`.
+   * Navigations the browser won't let the service cancel or intercept, form
+   * submissions, downloads, traversals and reloads keep the commit-first
+   * behaviour, as does every navigation in a browser without
+   * `NavigationPrecommitController`, and every navigation while the router is
+   * not listening to the URL.
+   *
+   * @example
+   * ```ts
+   * import type { UIRouter } from '@uirouter/core';
+   * import {
+   *   navigationLocationPlugin,
+   *   type NavigationLocationPluginOptions,
+   * } from 'ui-router-navigation-location-plugin';
+   *
+   * declare const router: UIRouter;
+   *
+   * router.plugin(navigationLocationPlugin, {
+   *   precommit: true,
+   * } satisfies NavigationLocationPluginOptions);
+   * ```
+   */
+  precommit?: boolean;
 }
 
 /**
@@ -239,6 +295,12 @@ export class NavigationLocationService implements LocationServices {
 
   private _inEntryChangeListener = false;
 
+  // The precommitted navigation whose transition is running.
+  private _precommit: Precommit | undefined;
+
+  // The precommitted navigation about to commit, whose transition already ran.
+  private _precommitted: Precommit | undefined;
+
   /**
    * Creates a new NavigationLocationService instance.
    * @param router - The UIRouter instance (required despite optional type signature)
@@ -276,6 +338,15 @@ export class NavigationLocationService implements LocationServices {
   private readonly _onCurrentEntryChange = (
     event: NavigationCurrentEntryChangeEvent,
   ): void => {
+    // The precommitHandler ran this commit's transition; core's read again records the committed entry.
+    if (this._precommitted && event.navigationType !== 'traverse') {
+      this._precommitted = undefined;
+      // oxlint-disable-next-line typescript/no-deprecated -- update(true) is core's read, which ./rollback wraps to record the entry's key
+      this._router.urlRouter.update(true);
+
+      return;
+    }
+
     const current = this._navigation().currentEntry;
 
     // Firefox repeats currententrychange, from the entry it is already on, after an intercepted traversal in an iframe (#1192).
@@ -287,16 +358,21 @@ export class NavigationLocationService implements LocationServices {
       return;
     }
 
+    this._sync(event.navigationType, event);
+  };
+
+  // Runs the url sync of a navigation; interceptTraverse adopts only a traversal's (#2495).
+  private _sync(type: NavigationType | null, event: UrlChangeEvent): void {
     // A listener can cause a nested entry change; restore, so the outer sync still reads its own.
     const outer = this._inEntryChangeListener;
-    this._inEntryChangeListener = event.navigationType === 'traverse';
+    this._inEntryChangeListener = type === 'traverse';
 
     try {
       this._listener(event);
     } finally {
       this._inEntryChangeListener = outer;
     }
-  };
+  }
 
   // Keeps this service's own navigations same-document; another router's are not ours.
   private readonly _intercept = (event: NavigateEvent): void => {
@@ -306,6 +382,7 @@ export class NavigationLocationService implements LocationServices {
     }
 
     if (!isUIRouterNavigateEvent(event)) {
+      this._interceptPrecommit(event);
       this._interceptTraverse(event);
 
       return;
@@ -323,6 +400,129 @@ export class NavigationLocationService implements LocationServices {
       }),
     });
   };
+
+  private _interceptPrecommit(event: NavigateEvent): void {
+    if (
+      !this._options.precommit ||
+      (event.navigationType !== 'push' && event.navigationType !== 'replace') ||
+      !event.cancelable ||
+      event.formData ||
+      event.downloadRequest !== null ||
+      !this._listeners.length ||
+      !('NavigationPrecommitController' in globalRoot)
+    ) {
+      return;
+    }
+
+    const url = this._routerUrl(new URL(event.destination.url));
+    const { path, search, hash } = parseUrl(url);
+
+    // A URL no rule matches isn't the router's, so the browser keeps it.
+    if (
+      !this._router.urlService.match({ path, search: getParams(search), hash })
+    ) {
+      return;
+    }
+
+    event.intercept({
+      focusReset: 'manual',
+      precommitHandler: (controller) =>
+        this._beforeCommit(event, { url, redirected: false }, controller),
+    });
+  }
+
+  private async _beforeCommit(
+    event: NavigateEvent,
+    precommit: Precommit,
+    controller: NavigationPrecommitController,
+  ): Promise<void> {
+    const release = (): void => {
+      if (this._precommit === precommit) this._precommit = undefined;
+
+      if (this._precommitted === precommit) this._precommitted = undefined;
+    };
+
+    event.signal.addEventListener('abort', release, { once: true });
+    this._precommit = precommit;
+
+    try {
+      const allowed = await this._runTransition(event, precommit);
+
+      // Throwing cancels the navigation before its URL commits, so core's put-back finds nothing to undo.
+      if (!allowed || event.signal.aborted || this._precommit !== precommit) {
+        throw new DOMException(
+          'The router did not take the navigation',
+          'AbortError',
+        );
+      }
+
+      if (precommit.redirected) {
+        controller.redirect(
+          composeNavigateUrl(precommit.url, this._config.baseHref()),
+        );
+      }
+
+      this._precommitted = precommit;
+    } finally {
+      if (this._precommit === precommit) this._precommit = undefined;
+    }
+  }
+
+  // Whether the url sync's transition, including its redirects, succeeded; a sync that starts none is allowed.
+  private async _runTransition(
+    event: NavigateEvent,
+    precommit: Precommit,
+  ): Promise<boolean> {
+    let syncing = true;
+
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const stopWatching = this._router.transitionService.onCreate(
+      {},
+      (created) => {
+        const { transition } = precommit;
+
+        if (
+          transition
+            ? firstTransition(created) === firstTransition(transition)
+            : syncing
+        ) {
+          precommit.transition = created;
+        }
+      },
+    ) as () => void;
+
+    try {
+      // A string url rule rewrites the url without a transition; sync the rewritten url, as its commit would.
+      for (
+        let synced: string | undefined, rewrites = 0;
+        !precommit.transition && synced !== precommit.url;
+        rewrites++
+      ) {
+        if (rewrites > MAX_URL_REWRITES) return false;
+
+        synced = precommit.url;
+        this._sync(event.navigationType, { url: synced });
+      }
+    } finally {
+      syncing = false;
+    }
+
+    try {
+      // A redirect replaces the awaited transition before its promise settles.
+      for (
+        let awaited = precommit.transition;
+        awaited && !event.signal.aborted;
+        awaited =
+          awaited === precommit.transition ? undefined : precommit.transition
+      ) {
+        await awaited.promise.catch(() => undefined);
+      }
+    } finally {
+      stopWatching();
+    }
+
+    return precommit.transition?.success ?? true;
+  }
 
   private _interceptTraverse(event: NavigateEvent): void {
     const option = this._options.interceptTraverse;
@@ -444,18 +644,26 @@ export class NavigationLocationService implements LocationServices {
    * @internal
    */
   protected _get(): string {
-    let { pathname, hash, search } = this._location;
-    search = splitQuery(search)[1]; // strip ? if found
-    hash = splitHash(hash)[1]; // strip # if found
+    // A precommitted navigation's url is the router's while its transition runs.
+    return this._precommit?.url ?? this._routerUrl(this._location);
+  }
+
+  // A browser url's path, query, and hash, relative to the base href.
+  private _routerUrl(
+    location: Pick<LocationLike, 'pathname' | 'search' | 'hash'>,
+  ): string {
+    const search = splitQuery(location.search)[1]; // strip ? if found
+    const hash = splitHash(location.hash)[1]; // strip # if found
 
     const basePrefix = this._getBasePrefix();
-    const exactBaseHrefMatch = pathname === this._config.baseHref();
-    const startsWithBase = pathname.startsWith(basePrefix);
-    pathname = exactBaseHrefMatch
+    const exactBaseHrefMatch = location.pathname === this._config.baseHref();
+    const startsWithBase = location.pathname.startsWith(basePrefix);
+
+    const pathname = exactBaseHrefMatch
       ? '/'
       : startsWithBase
-        ? pathname.substring(basePrefix.length)
-        : pathname;
+        ? location.pathname.substring(basePrefix.length)
+        : location.pathname;
 
     return pathname + (search ? '?' + search : '') + (hash ? '#' + hash : '');
   }
@@ -475,6 +683,24 @@ export class NavigationLocationService implements LocationServices {
     url: string,
     replace: boolean,
   ): void {
+    const precommit = this._precommit;
+
+    if (precommit) {
+      // A redirect, or core's put-back, during the transition decides the url the navigation commits.
+      if (
+        !precommit.transition ||
+        this._router.globals.lastStartedTransitionId <= precommit.transition.$id
+      ) {
+        precommit.url = url;
+        precommit.redirected = true;
+
+        return;
+      }
+
+      // A newer transition took over; its url navigates, which cancels the precommitted navigation.
+      this._precommit = undefined;
+    }
+
     const fullUrl = composeNavigateUrl(url, this._config.baseHref());
 
     const { committed } = this._navigation().navigate(fullUrl, {

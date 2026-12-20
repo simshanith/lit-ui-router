@@ -1,0 +1,167 @@
+/// <reference types="vitest/globals" />
+/// <reference types="@types/dom-navigation" />
+
+import { servicesPlugin, UIRouter } from '@uirouter/core';
+import type { Mock } from 'vitest';
+import {
+  NavigationLocationService,
+  type NavigationLocationPluginOptions,
+} from '../index.js';
+
+// Which navigations the precommit option takes, against a stubbed Navigation seam; real commits are in precommit.spec.ts.
+
+let navigateListener: ((event: NavigateEvent) => void) | undefined;
+
+const stub: Pick<Navigation, 'addEventListener' | 'removeEventListener'> = {
+  addEventListener(type: string, listener: EventListener) {
+    if (type !== 'navigate') return;
+
+    // SAFETY: the service registers a NavigateEvent listener for 'navigate'.
+    navigateListener = listener as typeof navigateListener;
+  },
+  removeEventListener: () => {},
+};
+
+class StubbedService extends NavigationLocationService {
+  protected override _navigation(): Navigation {
+    // SAFETY: the gates touch only addEventListener and removeEventListener.
+    return stub as Navigation;
+  }
+}
+
+interface FakeNavigateEvent {
+  canIntercept: boolean;
+  cancelable: boolean;
+  defaultPrevented: boolean;
+  destination: { url: string };
+  downloadRequest: string | null;
+  formData: FormData | null;
+  info: unknown;
+  intercept: Mock<NavigateEvent['intercept']>;
+  navigationType: NavigationType;
+  signal: AbortSignal;
+}
+
+function navigateEvent(
+  overrides: Partial<FakeNavigateEvent> = {},
+): NavigateEvent & FakeNavigateEvent {
+  const fake: FakeNavigateEvent = {
+    canIntercept: true,
+    cancelable: true,
+    defaultPrevented: false,
+    destination: { url: 'http://localhost/precommit-b' },
+    downloadRequest: null,
+    formData: null,
+    info: undefined,
+    intercept: vi.fn<NavigateEvent['intercept']>(),
+    navigationType: 'push',
+    signal: new AbortController().signal,
+    ...overrides,
+  };
+
+  // SAFETY: the service reads only these members off a navigate event.
+  return fake as NavigateEvent & FakeNavigateEvent;
+}
+
+describe('precommit option gates', () => {
+  let router: UIRouter;
+
+  function start(
+    options: NavigationLocationPluginOptions = { precommit: true },
+    listen = true,
+  ): void {
+    router = new UIRouter();
+    router.plugin(servicesPlugin);
+    router.urlService.config.baseHref = () => '/';
+    router.locationService = new StubbedService(router, options);
+    router.stateRegistry.register({ name: 'b', url: '/precommit-b' });
+
+    if (listen) router.urlService.listen();
+  }
+
+  function dispatch(event: NavigateEvent): void {
+    if (!navigateListener) throw new Error('no navigate listener registered');
+
+    navigateListener(event);
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal('NavigationPrecommitController', class {});
+  });
+
+  afterEach(() => {
+    router.dispose();
+    navigateListener = undefined;
+    vi.unstubAllGlobals();
+  });
+
+  it('intercepts a push to a routed URL with a precommitHandler and focus left in place', () => {
+    start();
+    const event = navigateEvent();
+
+    dispatch(event);
+
+    expect(event.intercept).toHaveBeenCalledWith({
+      focusReset: 'manual',
+      precommitHandler: expect.any(Function),
+    });
+  });
+
+  it('intercepts a replace to a routed URL', () => {
+    start();
+    const event = navigateEvent({ navigationType: 'replace' });
+
+    dispatch(event);
+
+    expect(event.intercept).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, Partial<FakeNavigateEvent>]>([
+    ['a traversal', { navigationType: 'traverse' }],
+    ['a reload', { navigationType: 'reload' }],
+    ['a navigation it cannot cancel', { cancelable: false }],
+    ['a navigation it cannot intercept', { canIntercept: false }],
+    ['a navigation an earlier listener cancelled', { defaultPrevented: true }],
+    ['a form submission', { formData: new FormData() }],
+    ['a download', { downloadRequest: '' }],
+    [
+      'a URL no url rule matches',
+      { destination: { url: 'http://localhost/elsewhere' } },
+    ],
+  ])('leaves %s alone', (_name, overrides) => {
+    start();
+    const event = navigateEvent(overrides);
+
+    dispatch(event);
+
+    expect(event.intercept).not.toHaveBeenCalled();
+  });
+
+  it('leaves navigations alone without the option', () => {
+    start({});
+    const event = navigateEvent();
+
+    dispatch(event);
+
+    expect(event.intercept).not.toHaveBeenCalled();
+  });
+
+  it('leaves navigations alone without NavigationPrecommitController', () => {
+    vi.unstubAllGlobals();
+    start();
+    const event = navigateEvent();
+
+    dispatch(event);
+
+    expect(event.intercept).not.toHaveBeenCalled();
+  });
+
+  it('leaves navigations alone while the router is not listening to the URL', () => {
+    start({ precommit: true }, false);
+    const event = navigateEvent();
+
+    dispatch(event);
+
+    expect(event.intercept).not.toHaveBeenCalled();
+  });
+});

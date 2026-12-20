@@ -357,6 +357,53 @@ faster than the prefetch finishes to see the superseded one abort. Its log is a
 
 <LiveExample name="navigation-api" />
 
+## Cancelling rejected navigations before they commit
+
+A link or `navigation.navigate()` that the plugin didn't start commits its URL
+before the router hears of it. The router transition starts at
+`currententrychange`, so a guard that rejects it runs after the URL has
+changed, and `@uirouter/core` puts the last good URL back by replacing the
+entry. The `precommit` option runs that transition first, inside the
+navigation's [`precommitHandler`](https://developer.mozilla.org/en-US/docs/Web/API/NavigateEvent/intercept#precommithandler),
+so the URL commits only once the router has taken it:
+
+```ts check
+import { UIRouter, servicesPlugin } from '@uirouter/core';
+import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+router.plugin(navigationLocationPlugin, { precommit: true });
+```
+
+- A rejected or ignored transition cancels the navigation. The URL and history
+  never change, and the `committed` and `finished` promises of
+  `navigation.navigate()` reject with an `AbortError`.
+- A redirect, from a state's `redirectTo`, a hook or a string url rule, commits
+  the redirect target's URL as the navigation's single entry, through
+  `NavigationPrecommitController.redirect()`.
+- It takes push and replace navigations whose URL a url rule matches, and
+  commits them as same-document navigations with `focusReset: 'manual'`, so a
+  plain link to a routed URL stays in the app without a `navigate` listener of
+  your own. A URL no rule matches, a form submission, a download, a reload, a
+  navigation an earlier listener cancelled, and any navigation while the router
+  isn't listening to the URL are left to the browser.
+- While the transition runs, the router reads the destination as the current
+  URL, though `location` still shows the URL being left. `onChange` listeners
+  receive `{ url }` with the destination before the commit, and nothing at the
+  commit itself.
+- Where `NavigationPrecommitController` is missing
+  (`'NavigationPrecommitController' in window`), or the browser won't let the
+  plugin cancel the navigation, the navigation commits first, as without the
+  option. Precommit handlers are
+  [Baseline newly available](https://web-platform-dx.github.io/web-features-explorer/features/navigation-precommit-handlers/)
+  since 2026-12-14, in Chrome and Edge 146, Firefox 148 and Safari 27.3; the
+  plugin's own floor, Firefox 147 and Safari 26.2, predates them.
+- Back and forward traversals keep committing first: browsers refuse a
+  `precommitHandler` on a traversal. [`interceptTraverse`](#back-and-forward)
+  and [`locationRollbackPlugin`](#rolling-back-rejected-url-changes) cover
+  those.
+
 ## Rolling back rejected URL changes
 
 When a guard rejects a transition that came from a same-document URL change (a
@@ -393,7 +440,9 @@ router.plugin(locationRollbackPlugin);
 - Only an aborted transition rolls back, including a URL change redirected into
   a rejection. An ignored one keeps core's replace, which canonicalizes an
   equivalent URL.
-- A rejected push still leaves the rejected URL as a forward entry.
+- A rejected push still leaves the rejected URL as a forward entry;
+  [`precommit`](#cancelling-rejected-navigations-before-they-commit) cancels a
+  link or `navigation.navigate()` before it pushes one.
 - A rejected move between two entries with the same URL (such as from a URL-less
   child state, or after a `location: false` transition) is not rolled back; the
   router state and URL stay right, and only the history position stays on the
@@ -443,7 +492,9 @@ router.plugin(locationRollbackPlugin);
   `NavigationInterceptOptions` for each navigation the plugin starts, and
   `interceptTraverse`, which opts back/forward traversals into interception
   that waits for the router transition they start and hands it to the
-  returned `handler`
+  returned `handler`, and `precommit`, which runs the router transition of a
+  link or `navigation.navigate()` the plugin didn't start before its URL
+  commits
 - **`NavigationLocationService`** — the location service class (implements
   `LocationServices` from `@uirouter/core` itself, with no runtime import of
   core); handles URL reads/writes via
