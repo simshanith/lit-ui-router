@@ -61,10 +61,11 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
   async function startRouter(
     options: NavigationLocationPluginOptions = {},
     install?: (router: UIRouter) => void,
+    baseHref = '/',
   ): Promise<void> {
     router = new UIRouter();
     router.plugin(servicesPlugin);
-    router.urlService.config.baseHref = () => '/';
+    router.urlService.config.baseHref = () => baseHref;
     router.plugin(navigationLocationPlugin, { precommit: true, ...options });
     install?.(router);
     router.stateService.defaultErrorHandler(() => undefined);
@@ -288,6 +289,59 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
 
     expect(commits).toEqual(['/precommit-b']);
     expect(index()).toBe(at + 1);
+  });
+
+  describe('on a URL that is not the router’s', () => {
+    // The plugin leaves the navigation alone, so the app's own listener keeps it same-document.
+    beforeEach(() => {
+      cleanups.push(interceptNavigations());
+    });
+
+    it('leaves a URL only the otherwise rule matches to the browser', async () => {
+      await startRouter();
+      router.urlService.rules.otherwise({ state: 'c' });
+
+      await window.navigation.navigate('/precommit-elsewhere').finished;
+      await settle();
+
+      expect(guarded[0]).toBe('/precommit-elsewhere');
+      expect(commits[0]).toBe('/precommit-elsewhere');
+    });
+
+    it('leaves a URL outside the base href to the browser', async () => {
+      await startRouter({}, undefined, '/precommit-base/');
+      expect(window.location.pathname).toBe('/precommit-base/precommit-a');
+
+      await window.navigation.navigate('/precommit-b').finished;
+      await settle();
+
+      expect(guarded[0]).toBe('/precommit-b');
+      expect(commits[0]).toBe('/precommit-b');
+    });
+  });
+
+  it('takes a URL the otherwise rule matches when another rule matches it too', async () => {
+    await startRouter();
+    router.urlService.rules.otherwise({ state: 'c' });
+    const at = index();
+
+    await window.navigation.navigate('/precommit-b').finished;
+    await settle();
+
+    expect(guarded).toEqual(['/precommit-a']);
+    expect(commits).toEqual(['/precommit-b']);
+    expect(index()).toBe(at + 1);
+  });
+
+  it('takes a URL inside a base href', async () => {
+    await startRouter({}, undefined, '/precommit-base/');
+
+    await window.navigation.navigate('/precommit-base/precommit-b').finished;
+    await settle();
+
+    expect(guarded).toEqual(['/precommit-base/precommit-a']);
+    expect(commits).toEqual(['/precommit-base/precommit-b']);
+    expect(router.globals.current.name).toBe('b');
   });
 
   describe('without NavigationPrecommitController', () => {

@@ -219,9 +219,9 @@ export interface NavigationLocationPluginOptions {
    * Absent, the browser commits the URL first and the router transition starts
    * at `currententrychange`, so a guard that rejects it runs after the URL has
    * changed, and core puts the last good URL back by replacing the entry.
-   * Passed, the service intercepts each such navigation whose URL a url rule
-   * matches with a `precommitHandler` that runs the transition, including its
-   * redirects:
+   * Passed, the service intercepts each such navigation to a URL below the
+   * base href that a url rule other than `otherwise` matches, with a
+   * `precommitHandler` that runs the transition, including its redirects:
    *
    * - A rejected or ignored transition cancels the navigation, so the URL and
    *   history never change.
@@ -414,15 +414,22 @@ export class NavigationLocationService implements LocationServices {
       return;
     }
 
-    const url = this._routerUrl(new URL(event.destination.url));
+    const destination = new URL(event.destination.url);
+
+    // A URL outside the base href belongs to whatever else the origin serves.
+    if (!this._insideBase(destination.pathname)) return;
+
+    const url = this._routerUrl(destination);
     const { path, search, hash } = parseUrl(url);
 
-    // A URL no rule matches isn't the router's, so the browser keeps it.
-    if (
-      !this._router.urlService.match({ path, search: getParams(search), hash })
-    ) {
-      return;
-    }
+    const best = this._router.urlService.match({
+      path,
+      search: getParams(search),
+      hash,
+    });
+
+    // otherwise() matches every URL, so only a rule of the app's own makes one the router's.
+    if (!best || isOtherwiseRule(best.rule)) return;
 
     event.intercept({
       focusReset: 'manual',
@@ -648,6 +655,17 @@ export class NavigationLocationService implements LocationServices {
     return this._precommit?.url ?? this._routerUrl(this._location);
   }
 
+  // Whether a browser pathname is the base href or below it.
+  private _insideBase(pathname: string): boolean {
+    const basePrefix = this._getBasePrefix();
+
+    return (
+      pathname === this._config.baseHref() ||
+      pathname === basePrefix ||
+      pathname.startsWith(`${basePrefix}/`)
+    );
+  }
+
   // A browser url's path, query, and hash, relative to the base href.
   private _routerUrl(
     location: Pick<LocationLike, 'pathname' | 'search' | 'hash'>,
@@ -805,6 +823,15 @@ export class NavigationLocationService implements LocationServices {
     );
     this._navigation().removeEventListener(NAVIGATE_EVENT, this._intercept);
   }
+}
+
+/**
+ * Whether a matched url rule is the `otherwise` rule: both cores sort and
+ * group the rules they register, and append the `otherwise` rule, ungrouped,
+ * after them.
+ */
+function isOtherwiseRule(rule: { _group?: number }): boolean {
+  return rule._group === undefined;
 }
 
 // Core's removeFrom: drops the listener and returns what remains.

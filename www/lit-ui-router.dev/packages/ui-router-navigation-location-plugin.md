@@ -382,12 +382,15 @@ router.plugin(navigationLocationPlugin, { precommit: true });
 - A redirect, from a state's `redirectTo`, a hook or a string url rule, commits
   the redirect target's URL as the navigation's single entry, through
   `NavigationPrecommitController.redirect()`.
-- It takes push and replace navigations whose URL a url rule matches, and
+- It takes push and replace navigations to a URL below the `<base href>` that
+  a state's URL, a `when()` rule or another rule of the app's own matches, and
   commits them as same-document navigations with `focusReset: 'manual'`, so a
   plain link to a routed URL stays in the app without a `navigate` listener of
-  your own. A URL no rule matches, a form submission, a download, a reload, a
-  navigation an earlier listener cancelled, and any navigation while the router
-  isn't listening to the URL are left to the browser.
+  your own. An `otherwise` rule alone doesn't make a URL the router's: a URL
+  only it matches, such as a file download or another app on the same origin,
+  is left to the browser, as are a URL outside the `<base href>`, a form
+  submission, a download, a reload, a navigation an earlier listener
+  cancelled, and any navigation while the router isn't listening to the URL.
 - While the transition runs, the router reads the destination as the current
   URL, though `location` still shows the URL being left. `onChange` listeners
   receive `{ url }` with the destination before the commit, and nothing at the

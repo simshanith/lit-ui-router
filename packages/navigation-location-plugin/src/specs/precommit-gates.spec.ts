@@ -84,10 +84,11 @@ describe('precommit option gates', () => {
   function start(
     options: NavigationLocationPluginOptions = { precommit: true },
     listen = true,
+    baseHref = '/',
   ): void {
     router = new UIRouter();
     router.plugin(servicesPlugin);
-    router.urlService.config.baseHref = () => '/';
+    router.urlService.config.baseHref = () => baseHref;
     router.locationService = new StubbedService(router, options);
     router.locationConfig = new BrowserLocationConfig(router, true);
     router.stateRegistry.register({ name: 'b', url: '/precommit-b' });
@@ -152,6 +153,79 @@ describe('precommit option gates', () => {
     dispatch(event);
 
     expect(event.intercept).not.toHaveBeenCalled();
+  });
+
+  describe('url rules', () => {
+    const to = (path: string) =>
+      navigateEvent({ destination: { url: `http://localhost${path}` } });
+
+    beforeEach(() => {
+      start();
+      router.urlService.rules.otherwise({ state: 'b' });
+    });
+
+    it('leaves a URL only the otherwise rule matches alone', () => {
+      const event = to('/elsewhere');
+
+      dispatch(event);
+
+      expect(event.intercept).not.toHaveBeenCalled();
+    });
+
+    it('takes a URL a state matches though an otherwise rule is set', () => {
+      const event = to('/precommit-b');
+
+      dispatch(event);
+
+      expect(event.intercept).toHaveBeenCalledOnce();
+    });
+
+    it('takes a URL a when() rule redirects', () => {
+      router.urlService.rules.when('/precommit-old', '/precommit-b');
+      const event = to('/precommit-old');
+
+      dispatch(event);
+
+      expect(event.intercept).toHaveBeenCalledOnce();
+    });
+
+    it('takes the root URL an initial() rule matches before the first transition', () => {
+      router.urlService.rules.initial({ state: 'b' });
+      const event = to('/');
+
+      dispatch(event);
+
+      expect(event.intercept).toHaveBeenCalledOnce();
+    });
+  });
+
+  describe('base href', () => {
+    beforeEach(() => {
+      start({ precommit: true }, true, '/app/');
+    });
+
+    it('takes a routed URL below the base href', () => {
+      const event = navigateEvent({
+        destination: { url: 'http://localhost/app/precommit-b' },
+      });
+
+      dispatch(event);
+
+      expect(event.intercept).toHaveBeenCalledOnce();
+    });
+
+    it.each(['/precommit-b', '/apple/precommit-b'])(
+      'leaves %s, outside the base href, alone',
+      (path) => {
+        const event = navigateEvent({
+          destination: { url: `http://localhost${path}` },
+        });
+
+        dispatch(event);
+
+        expect(event.intercept).not.toHaveBeenCalled();
+      },
+    );
   });
 
   it('leaves navigations alone without the option', () => {
