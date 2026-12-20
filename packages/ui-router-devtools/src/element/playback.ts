@@ -23,8 +23,8 @@ export const replaySpan = (session: Session): ReplaySpan => {
 const currentAt = (
   events: readonly RouterEvent[],
   at: number,
-  snapshot: CurrentEvent | undefined,
-): CurrentEvent | undefined => {
+  snapshot: CurrentEvent,
+): CurrentEvent => {
   const succeeded = new Set(
     events.flatMap((event) =>
       event.type === 'result' && event.outcome === 'success' && event.t <= at
@@ -40,7 +40,7 @@ const currentAt = (
   const last = transitions.findLast((tx) => succeeded.has(tx.id));
   const first = transitions[0];
 
-  if (!snapshot || (!last && !first)) return snapshot;
+  if (!first) return snapshot;
 
   return last
     ? { ...snapshot, t: at, name: last.to, params: last.toParams }
@@ -49,14 +49,8 @@ const currentAt = (
 
 /** The session as it stood at `at` on its event clock: what had happened by then, with spans cut where they had got to. */
 export const sessionAt = (session: Session, at: number): Session => {
-  const snapshot = session.events.find(
-    (event): event is CurrentEvent => event.type === 'current',
-  );
-
-  const current = currentAt(session.events, at, snapshot);
-
   const events = session.events.flatMap((event): RouterEvent[] => {
-    if (event.type === 'current') return current ? [current] : [];
+    if (event.type === 'current') return [currentAt(session.events, at, event)];
 
     return STRUCTURE.has(event.type) || event.t <= at ? [event] : [];
   });

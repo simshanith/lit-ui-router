@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import {
   configure,
@@ -18,6 +18,7 @@ import '../define.ts';
 import type { Session } from '../schema.ts';
 import type { UIRouterDevtools } from '../ui-router-devtools.ts';
 import { tierOf } from '../element/embed.ts';
+import { replaySpan } from '../element/playback.ts';
 import { laidOut } from './laid-out.ts';
 
 const { getElementError } = getConfig();
@@ -297,6 +298,81 @@ describe('inline', () => {
       ),
     );
     expect(getByRole(shadow(second), 'status').textContent?.trim()).toBe('');
+
+    first.remove();
+    await router.stateService.go('card', { cardId: 'c1' });
+
+    await waitFor(() =>
+      expect(getByRole(shadow(second), 'status').textContent).toContain(
+        'succeeded: card',
+      ),
+    );
+  });
+
+  it('stays quiet about the live router while it shows an imported session', async () => {
+    const router = makeRouter();
+    const element = await mount({ width: 720, height: 420, router });
+
+    await router.stateService.go('home');
+    element.importSession(element.session()!);
+    await element.updateComplete;
+
+    const said = getByRole(shadow(element), 'status').textContent;
+
+    await router.stateService.go('card', { cardId: 'c1' });
+    await element.updateComplete;
+
+    expect(said).toContain('Imported session');
+    expect(getByRole(shadow(element), 'status').textContent).toBe(said);
+  });
+
+  it('keeps its section headings at level 2 for a heading-level that is not a whole number', async () => {
+    const element = await mount({
+      width: 720,
+      height: 420,
+      router: makeRouter(),
+      attributes: { 'heading-level': '2.5' },
+    });
+
+    expect(
+      getAllByRole(shadow(element), 'heading', { level: 2 }).length,
+    ).toBeGreaterThan(0);
+    expect(
+      queryByRole(shadow(element), 'heading', { level: 3, name: /States/ }),
+    ).toBeNull();
+  });
+
+  it('opens the file picker from Import', async () => {
+    const element = await mount({
+      width: 960,
+      height: 420,
+      router: makeRouter(),
+    });
+
+    const picked = new Promise<Event>((resolve) =>
+      element.renderRoot
+        .querySelector('input[type="file"]')
+        ?.addEventListener('click', resolve, { once: true }),
+    );
+
+    getByRole(shadow(element), 'button', { name: /Import session/ }).click();
+
+    expect((await picked).type).toBe('click');
+  });
+
+  it('names an invalid target in the inspector of a transition that never ran', async () => {
+    const router = makeRouter();
+    const element = await mount({ width: 960, height: 680, router });
+
+    await router.stateService.go('nowhere').catch(() => {});
+    await element.updateComplete;
+
+    getByRole(shadow(element), 'button', { name: /nowhere/ }).click();
+    await element.updateComplete;
+
+    expect(
+      getByRole(shadow(element), 'heading', { name: /Inspector/ }).textContent,
+    ).toContain('Invalid target');
   });
 });
 
@@ -486,6 +562,185 @@ describe('options', () => {
   });
 });
 
+// The view the State view switch has pressed.
+const pressedView = (element: UIRouterDevtools) =>
+  within(getByRole(shadow(element), 'group', { name: 'State view' }))
+    .getAllByRole('button')
+    .find((button) => button.ariaPressed === 'true')
+    ?.textContent?.trim();
+
+describe('options changed after the first render', () => {
+  it('ignores a view, a layout and views it does not know', async () => {
+    const element = await mount({
+      width: 720,
+      height: 420,
+      router: makeRouter(),
+      attributes: { view: 'graph', layout: 'radial', views: 'graph radial' },
+    });
+
+    await drawn(element, 'tree');
+
+    expect(pressedView(element)).toBe('map');
+    expect(
+      within(getByRole(shadow(element), 'group', { name: 'State view' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(['outline', 'map', 'timeline', 'views']);
+  });
+
+  it('follows view and layout, and keeps the panel’s choice when either is removed', async () => {
+    const element = await mount({
+      width: 720,
+      height: 420,
+      router: makeRouter(),
+    });
+
+    element.setAttribute('view', 'timeline');
+    await element.updateComplete;
+    expect(pressedView(element)).toBe('timeline');
+
+    element.removeAttribute('view');
+    await element.updateComplete;
+    expect(pressedView(element)).toBe('timeline');
+
+    element.setAttribute('view', 'map');
+    element.setAttribute('layout', 'tree');
+    await drawn(element, 'group');
+
+    element.removeAttribute('layout');
+    await element.updateComplete;
+
+    expect(
+      getByRole(shadow(element), 'button', { name: 'Tree' }).ariaPressed,
+    ).toBe('true');
+  });
+
+  it('moves to the first view offered when views drops the one shown, and offers all four once views is removed', async () => {
+    const element = await mount({
+      width: 720,
+      height: 420,
+      router: makeRouter(),
+      attributes: { views: 'map' },
+    });
+
+    element.setAttribute('views', 'timeline outline');
+    await element.updateComplete;
+    expect(pressedView(element)).toBe('timeline');
+
+    element.removeAttribute('views');
+    await element.updateComplete;
+
+    expect(
+      within(getByRole(shadow(element), 'group', { name: 'State view' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(['outline', 'map', 'timeline', 'views']);
+  });
+
+  it('leaves the Transitions tab for States when the log is hidden', async () => {
+    const element = await mount({
+      width: 360,
+      height: 520,
+      router: makeRouter(),
+    });
+
+    getByRole(shadow(element), 'tab', { name: /Transitions/ }).click();
+    await element.updateComplete;
+
+    element.setAttribute('hide', 'log');
+    await element.updateComplete;
+
+    expect(
+      queryByRole(shadow(element), 'tab', { name: /Transitions/ }),
+    ).toBeNull();
+    expect(
+      getByRole(shadow(element), 'tab', { name: /States/ }).ariaSelected,
+    ).toBe('true');
+  });
+
+  it('closes the Router card when the inspector is hidden', async () => {
+    const element = await mount({
+      width: 720,
+      height: 420,
+      router: makeRouter(),
+    });
+
+    getByRole(shadow(element), 'button', { name: 'Router' }).click();
+    await element.updateComplete;
+
+    element.setAttribute('hide', 'inspector');
+    await element.updateComplete;
+    element.removeAttribute('hide');
+    await element.updateComplete;
+
+    expect(
+      getByRole(shadow(element), 'button', { name: 'Router' }).ariaPressed,
+    ).toBe('false');
+  });
+
+  it('clears the selection when it is set to null', async () => {
+    const router = makeRouter();
+
+    const element = await mount({
+      height: 420,
+      router,
+      attributes: { view: 'outline' },
+    });
+
+    expect(element.selection).toBeNull();
+
+    await router.stateService.go('home');
+    element.selection = { state: 'home' };
+
+    await waitInShadow(element, () =>
+      expect(
+        getByRole(shadow(element), 'treeitem', { name: /^home/ }).ariaSelected,
+      ).toBe('true'),
+    );
+
+    element.selection = null;
+    await element.updateComplete;
+
+    expect(element.selection).toBeNull();
+    expect(
+      getByRole(shadow(element), 'treeitem', { name: /^home/ }).ariaSelected,
+    ).toBe('false');
+  });
+
+  it('keeps the view path choice out of localStorage', async () => {
+    const recorded = (
+      await mount({ width: 480, router: makeRouter() })
+    ).session()!;
+
+    const view = {
+      id: 1,
+      name: '$default',
+      fqn: '$default',
+      type: 'lit',
+      context: '',
+      fill: null,
+    };
+
+    const element = await mount({ width: 720, height: 420 });
+
+    element.importSession({
+      ...recorded,
+      events: recorded.events.map((event) =>
+        event.type === 'views' ? { ...event, views: [view] } : event,
+      ),
+    });
+    await element.updateComplete;
+
+    getByRole(shadow(element), 'button', { name: 'View path' }).click();
+    await element.updateComplete;
+
+    expect(
+      getByRole(shadow(element), 'button', { name: 'View path' }).ariaPressed,
+    ).toBe('false');
+    expect(localStorage.getItem('ui-router-devtools:map-views')).toBeNull();
+  });
+});
+
 describe('play()', () => {
   // A session of `count` card transitions, recorded live.
   const recordCards = async (count: number): Promise<Session> => {
@@ -550,6 +805,61 @@ describe('play()', () => {
     await element.updateComplete;
 
     expect(ticks(element)).toHaveLength(3);
+  });
+
+  it('refuses a speed that is not above 0', async () => {
+    const session = await recordCards(1);
+    const element = await mount({ width: 720, height: 420 });
+
+    expect(() => element.play(session, { speed: 0 })).toThrow(RangeError);
+  });
+
+  it('tags the fixed panel’s pill as a replay', async () => {
+    const session = await recordCards(1);
+    const element = document.createElement('ui-router-devtools');
+
+    document.body.append(element);
+    await element.updateComplete;
+
+    void element.play(session, { speed: 1000 });
+    await element.updateComplete;
+
+    expect(
+      getByRole(shadow(element), 'button', { name: /Replay/ }),
+    ).toBeTruthy();
+    element.stop();
+  });
+
+  it('starts again after a pause at the end with loop, until stop()', async () => {
+    const session = await recordCards(3);
+    const element = await mount({ width: 720, height: 420 });
+    const { start, end } = replaySpan(session);
+    const speed = 0.001;
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+
+    try {
+      let settled = false;
+
+      const done = element
+        .play(session, { speed, loop: true })
+        .then(() => (settled = true));
+
+      vi.advanceTimersByTime((end - start) / speed + 200);
+      await element.updateComplete;
+      expect(ticks(element)).toHaveLength(3);
+
+      vi.advanceTimersByTime(1500);
+      await element.updateComplete;
+      expect(ticks(element).length).toBeLessThan(3);
+      expect(settled).toBe(false);
+
+      element.stop();
+      await done;
+      expect(settled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps a selection set from outside across a replay', async () => {

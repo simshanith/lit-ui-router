@@ -515,6 +515,8 @@ export class DevtoolsPanel extends LitElement {
   #owned = false;
   #givenChanged = false;
   #attached: ObservableRouter | undefined;
+  // The panels on this panel's router, shared with them; the first announces.
+  #followed: DevtoolsPanel[] = [];
   #unsubscribe: (() => void) | undefined;
   #ticker: ReturnType<typeof setInterval> | undefined;
   // The scrubber and newest tick last scrolled to, so a render that adds no transition leaves the strip be.
@@ -1398,7 +1400,12 @@ export class DevtoolsPanel extends LitElement {
 
   #attach(router: ObservableRouter) {
     this.#attached = router;
-    followers.set(router, [...(followers.get(router) ?? []), this]);
+
+    const followed = followers.get(router) ?? [];
+
+    followers.set(router, followed);
+    followed.push(this);
+    this.#followed = followed;
 
     const recorder =
       this.#given ??
@@ -1428,11 +1435,8 @@ export class DevtoolsPanel extends LitElement {
   #detach() {
     const router = this.#attached;
 
-    if (router)
-      followers.set(
-        router,
-        (followers.get(router) ?? []).filter((panel) => panel !== this),
-      );
+    if (router) this.#followed.splice(this.#followed.indexOf(this), 1);
+    this.#followed = [];
 
     this.#unsubscribe?.();
 
@@ -1458,9 +1462,7 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #announce(id: number) {
-    if (this._imported || !this.#attached) return;
-
-    if (followers.get(this.#attached)?.[0] !== this) return;
+    if (this._imported || this.#followed[0] !== this) return;
     const tx = this._live.txs.find((t) => t.id === id);
     const outcome = tx?.result?.outcome;
 
@@ -1952,18 +1954,19 @@ export class DevtoolsPanel extends LitElement {
 
     return new Promise((done) => {
       let began = performance.now();
-      let shown = -1;
+      let folded: { count: number; model: Model } | undefined;
 
       const frame = () => {
         const at = Math.min(end, start + (performance.now() - began) * speed);
         const now = sessionAt(session, at);
 
-        // A frame that adds no event moves the clock alone, so running transitions tick without a new model.
-        this._imported =
-          now.events.length === shown && this._imported
-            ? { ...this._imported, session: now }
-            : { session: now, model: fold(now.events), replay: true };
-        shown = now.events.length;
+        const count = now.events.length;
+
+        // A frame that adds no event moves the clock alone, so running transitions tick without a new fold.
+        const model = folded?.count === count ? folded.model : fold(now.events);
+
+        folded = { count, model };
+        this._imported = { session: now, model, replay: true };
 
         const next =
           at < end
@@ -1971,7 +1974,6 @@ export class DevtoolsPanel extends LitElement {
             : loop
               ? () => {
                   began = performance.now();
-                  shown = -1;
                   frame();
                 }
               : undefined;
