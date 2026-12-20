@@ -9,7 +9,7 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a rule's match and handler result are core's untyped (`any`) values */
 
 import { removeFrom } from './globals.ts';
-import { isString } from './params.ts';
+import { isString, parametersOf } from './params.ts';
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import { StateObject } from './state-tree.ts';
 import type { StateDeclaration } from './state-tree.ts';
@@ -500,6 +500,19 @@ const installUrlCompilation = (router: UIRouter): void => {
 
   router.urlMatcherFactory = factory;
   router._compileState = compile;
+
+  // The active path gains the url-declared params, as a fresh transition would build it.
+  const latest = router.globals.successfulTransitions.peekTail();
+
+  if (!latest) return;
+
+  for (const node of latest.treeChanges().to) {
+    node.paramSchema = parametersOf(node.state, { inherit: false });
+    node.applyRawParams(node.paramValues);
+  }
+
+  // Compilation only adds params, so no key of the current ones goes stale.
+  Object.assign(router.globals.params, latest.params());
 };
 
 // Wires url formatting, push, sync rollback, and core's updateUrl hook onto urlService.

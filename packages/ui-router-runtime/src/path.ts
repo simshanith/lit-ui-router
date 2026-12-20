@@ -16,7 +16,7 @@ export class PathNode {
   /** The state this path node represents. */
   readonly state: StateObject;
   /** The parameter definitions owned by `state`. */
-  readonly paramSchema: readonly Param[];
+  paramSchema: readonly Param[];
   /** Values for `state`'s own parameters. */
   paramValues: RawParams;
 
