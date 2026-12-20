@@ -490,6 +490,9 @@ catalogs:
     lit-ui-router-floor:
       specifier: npm:lit-ui-router@1.16.0
       version: 1.16.0
+    ui-router-mobx-0.4-floor:
+      specifier: npm:ui-router-mobx@0.4.0
+      version: npm:ui-router-mobx@0.4.0
     ui-router-mobx-floor:
       specifier: npm:ui-router-mobx@0.3.0
       version: 0.3.0
@@ -2576,6 +2579,9 @@ importers:
         version: link:../ui-router-effect
       ui-router-mobx:
         specifier: catalog:workspace
+        version: link:../ui-router-mobx
+      ui-router-mobx-0.4-floor:
+        specifier: catalog:peerFloorMobx
         version: link:../ui-router-mobx
       ui-router-mobx-floor:
         specifier: catalog:peerFloorMobx
