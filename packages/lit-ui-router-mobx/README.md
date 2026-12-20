@@ -45,13 +45,16 @@ namespaced comparers with named exports, so the `equals` option in the examples
 below is spelled `compareStructural` on 7 and `comparer.structural` on 6 —
 `equals` accepts any `(a, b) => boolean`, so either works.
 
-### lit-ui-router 1.x
+### Peer ranges
 
-The peer range is `lit-ui-router@^1.16.0`, the first release where `<ui-view>` answers the
-`context-request` protocol as `<ui-router>` does, and it excludes 2.x. `RouterReactionController`
-finds its router through `context-request` alone, the one discovery protocol `lit-ui-router@2.0`
-keeps ([#874](https://github.com/simshanith/lit-ui-router/issues/874)). A `lit-ui-router` 2.0
-still carries a `lit-ui-router-mobx` 2.0.
+The peers are `lit-ui-router@^1.16.0` and `ui-router-mobx@^0.5.0`. `lit-ui-router` 1.16.0 is the
+first release where `<ui-view>` answers the `context-request` protocol as `<ui-router>` does, and
+the range excludes 2.x. `RouterReactionController` finds its router through `context-request`
+alone, the one discovery protocol `lit-ui-router@2.0` keeps
+([#874](https://github.com/simshanith/lit-ui-router/issues/874)).
+
+This package's major is independent of `lit-ui-router`'s. The `lit-ui-router` peer moves to
+`^2.0.0` in a 2.x minor of this package once `lit-ui-router` 2.0 ships.
 
 ## Quick Start
 

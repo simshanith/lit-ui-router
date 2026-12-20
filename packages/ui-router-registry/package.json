@@ -86,7 +86,7 @@
     "ui-router-effect": "catalog:workspace",
     "ui-router-mobx": "catalog:workspace",
     "ui-router-mobx-0.4-floor": "catalog:peerFloorMobx",
-    "ui-router-mobx-floor": "catalog:peerFloorMobx",
+    "ui-router-mobx-floor": "catalog:peerFloorRegistry",
     "ui-router-server": "catalog:workspace",
     "ui-router-server-floor": "catalog:registry-floor",
     "ui-router-signals": "catalog:workspace"
