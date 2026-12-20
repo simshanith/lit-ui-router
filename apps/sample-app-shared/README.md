@@ -17,6 +17,9 @@ keeps just the handful of modules that express that idiom:
 - `src/app/mymessages/Compose.ts` and `MessageList.ts` — plus each app's
   store helper (`storeCommitController.ts` / `messagesStore.ts`)
 
+`sample-app-lit-runtime` is no fifth idiom: it registers vanilla's modules and
+swaps the router underneath (see [Two routers](#two-routers)).
+
 ## How the inversion works
 
 `src/app/global/appModules.ts` is the contract: it declares the types of the

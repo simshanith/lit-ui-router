@@ -5,7 +5,8 @@ The [vanilla sample app](../sample-app-lit-vanilla/) on
 `@uirouter/core` and the root `lit-ui-router` entry. It is an alpha that covers part of the full app; #2846 tracks
 it, and the issues named below grow it.
 
-It keeps no modules of its own. `src/main.ts` registers vanilla's `App`, `Compose` and `MessageList`, then boots the
+It has no app modules of its own, only the import shims in `src/compat/`. `src/main.ts` registers vanilla's `AppConfig`,
+`AuthService`, `App`, `Compose` and `MessageList`, then boots the
 shared shell with `sample-app-shared/router.config.runtime.ts` in place of `router.config.ts`.
 
 ## How it swaps the router

@@ -117,7 +117,7 @@ pnpm --filter sample-app-lit-vanilla dev --port 5273
 
 ## End-to-end tests
 
-`sample-app-lit-e2e` runs one Playwright suite against all four apps, the docs site,
+`sample-app-lit-e2e` runs one Playwright suite against the sample apps, the docs site,
 and every published location strategy. See the
 [`sample-app-lit-e2e` README](./sample-app-lit-e2e/README.md).
 
