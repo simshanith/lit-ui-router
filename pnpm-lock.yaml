@@ -494,6 +494,10 @@ catalogs:
       specifier: npm:ui-router-mobx@0.4.0
       version: 0.4.0
     ui-router-mobx-floor:
+      specifier: npm:ui-router-mobx@0.5.0
+      version: npm:ui-router-mobx@0.5.0
+  peerFloorRegistry:
+    ui-router-mobx-floor:
       specifier: npm:ui-router-mobx@0.3.0
       version: 0.3.0
   peerFloorSignals:
@@ -1687,7 +1691,7 @@ importers:
         version: link:../ui-router-mobx
       ui-router-mobx-floor:
         specifier: catalog:peerFloorMobx
-        version: ui-router-mobx@0.3.0(@uirouter/core@6.1.2)(mobx@7.1.8)
+        version: link:../ui-router-mobx
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2630,7 +2634,7 @@ importers:
         specifier: catalog:peerFloorMobx
         version: ui-router-mobx@0.4.0(@uirouter/core@6.1.2)(mobx@7.1.8)
       ui-router-mobx-floor:
-        specifier: catalog:peerFloorMobx
+        specifier: catalog:peerFloorRegistry
         version: ui-router-mobx@0.3.0(@uirouter/core@6.1.2)(mobx@7.1.8)
       ui-router-server:
         specifier: catalog:workspace

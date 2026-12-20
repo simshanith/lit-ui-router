@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.5.1 (2026-12-20)
+
+<!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->
+
+### Bug Fixes
+
+* **ui-router-runtime:** refresh the active path's params when url rules install late ([#2837](https://github.com/simshanith/lit-ui-router/issues/2837)) ([be9cb78](https://github.com/simshanith/lit-ui-router/commit/be9cb787d7bbe1ea6e07001a4290a0e48a936230))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.5.1/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.5.0...0.5.1/)
+
 ## 0.5.0 (2026-12-19)
 
 <!-- notes-through: a4ad19d6c4a71aa97d5982e2fec857461ec7d278 -->
