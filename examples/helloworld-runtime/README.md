@@ -16,13 +16,13 @@ The built JavaScript of each example's production build, in bytes:
 
 | Example                | Raw     | Gzip    |
 | ---------------------- | ------- | ------- |
-| **helloworld**         | 141,235 | 42,179  |
+| **helloworld**         | 141,293 | 42,195  |
 | **helloworld-runtime** | 95,450  | 31,972  |
-| Difference             | −45,785 | −10,207 |
+| Difference             | −45,843 | −10,223 |
 
 That is 32.4% less raw and 24.2% less gzipped. Both bundles include `lit` and each app's own code.
 
-Measured on 2026-12-19 with `lit-ui-router` 1.21.1 in `helloworld` and 1.22.0 in `helloworld-runtime`, `ui-router-runtime` 0.5.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` on the one file in `dist/assets/`.
+Measured on 2026-12-19 with `lit-ui-router` 1.22.0, `ui-router-runtime` 0.5.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` on the one file in `dist/assets/`.
 
 ## Running
 
