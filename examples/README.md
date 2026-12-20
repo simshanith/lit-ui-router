@@ -268,6 +268,8 @@ turbo run check:embeds --filter=@www/lit-ui-router.dev
 
 It drives every state each built example's own links reach, in headless Chromium at the docs content column, and reports the tallest against the declared height — with the value to use when one no longer fits. Text wraps at engine-specific metrics, so the numbers are host-dependent by a percent or so; that is why the reservations carry slack and why this is a local check rather than a CI gate.
 
+An entry with `devtools: true` in `examples/embeds.ts` is an example that mounts the panel on `?devtools`. Only such an entry takes `<LiveExample name="<example-name>" devtools />` on a docs page, which opens the embed and its new-tab link with that query; `embeds.test.ts` holds the flag to each example's `src/main.ts`.
+
 ## Project Structure
 
 Every example follows the same structure (the lint example adds `eslint.config.js`; **helloworld-buildless** has `public/index.html` and `public/main.js` in place of `index.html`, `src/main.ts` and `vite.config.ts`; **hellosolarsystem-eleventy** has `build.js`, `eleventy.config.js`, `render.js` and Eleventy's input in `site/` in place of `index.html`, with `src/prerender.ts` and `src/client.ts` as its two entries; **hellosolarsystem-ssr** has the same two entries, with `src/client.ts` loaded from `index.html`):

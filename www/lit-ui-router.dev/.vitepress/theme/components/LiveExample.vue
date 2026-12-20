@@ -9,19 +9,28 @@ import {
   staticSrc,
   stackblitzEmbedSrc,
   stackblitzOpenSrc,
+  type DevtoolsExampleName,
   type ExampleName,
   type StackBlitzView,
 } from './examples';
 import { webContainersSupported } from './webcontainers';
 
 const props = withDefaults(
-  defineProps<{
-    name: ExampleName;
-    height?: string;
-    file?: string;
-    /** Pass 'default' to hand the choice back to StackBlitz. */
-    view?: StackBlitzView;
-  }>(),
+  defineProps<
+    {
+      height?: string;
+      file?: string;
+      /** Pass 'default' to hand the choice back to StackBlitz. */
+      view?: StackBlitzView;
+    } & (
+      | {
+          name: DevtoolsExampleName;
+          /** Opens the preview, and its new-tab link, with the example's `ui-router-devtools` panel mounted. */
+          devtools?: boolean;
+        }
+      | { name: ExampleName; devtools?: false }
+    )
+  >(),
   { view: 'editor' },
 );
 
@@ -29,7 +38,11 @@ type Mode = 'preview' | 'stackblitz';
 
 const example = computed(() => EXAMPLES[props.name]);
 
-const previewSrc = computed(() => staticSrc(props.name));
+const previewSrc = computed(() =>
+  props.devtools
+    ? staticSrc(props.name, { devtools: true })
+    : staticSrc(props.name),
+);
 
 const embedSrc = computed(() =>
   stackblitzEmbedSrc(props.name, props.file, props.view),
