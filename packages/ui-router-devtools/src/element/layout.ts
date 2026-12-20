@@ -33,7 +33,10 @@ export interface MapState {
   /** The redirect's target, when it names one; a direct child is drawn as the default child. */
   redirectTo?: string;
   /** A deep state redirect from `@uirouter/dsr`. */
-  dsr?: { default: string | null };
+  dsr?: {
+    /** The state the redirect falls back to, if one is declared. */
+    default: string | null;
+  };
   /** A sticky state from `@uirouter/sticky-states`. */
   sticky?: boolean;
 }
@@ -46,8 +49,9 @@ export interface MapRow<S extends MapState = MapState> {
   depth: number;
   /** It has child states, drawn or not. */
   hasChildren: boolean;
-  /** How many siblings it has, itself included, and its place among them from 1. */
+  /** How many siblings it has, itself included. */
   setsize: number;
+  /** Its place among its siblings, from 1. */
   posinset: number;
 }
 
@@ -66,6 +70,7 @@ export interface RungOptions {
   metrics: Metrics;
 }
 
+/** What {@link layoutNested} lays out, and the room and options it lays it out for. */
 export interface LayoutInput<S extends MapState = MapState> {
   /** Every state, parents before their children as a router registers them. */
   states: readonly S[];
@@ -91,6 +96,7 @@ export interface LayoutInput<S extends MapState = MapState> {
   previous?: Rung;
 }
 
+/** A packed Map: where each drawn box is, at which rung of the fit ladder, ready to draw or route edges over. */
 export interface NestedLayout<S extends MapState = MapState> {
   /** The states the layout was given, drawn or not. */
   states: readonly S[];
@@ -98,8 +104,11 @@ export interface NestedLayout<S extends MapState = MapState> {
   current: string | undefined;
   /** The fit ladder's rung the layout took; `pan` fits nothing. */
   rung: Rung;
+  /** What the rung did to the tree. */
   options: RungOptions;
+  /** The type size and spacing the boxes are drawn at. */
   metrics: Metrics;
+  /** The packed tree, each box offset from its container. */
   placed: Placed;
   /** Every drawn box, relative to the diagram's origin; the edge router and the popover read these. */
   rects: ReadonlyMap<string, Rect>;
@@ -109,6 +118,7 @@ export interface NestedLayout<S extends MapState = MapState> {
   open: ReadonlySet<string>;
   /** The monospace face the labels were measured in. */
   family: string;
+  /** The boxes are mirrored for a right-to-left page. */
   rtl: boolean;
   /** The layout's place in `ZOOMS`. */
   step: number;

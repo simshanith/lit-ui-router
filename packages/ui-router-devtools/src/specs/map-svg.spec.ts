@@ -99,6 +99,7 @@ describe('renderMapSvg', () => {
 
   it('gives each box a frame and a glyph, a closed one its count and stack, a lazy one its tag', () => {
     const svg = figure();
+
     const box = (name: string) =>
       svg.querySelector(`g.box[data-name="${name}"]`)!;
 

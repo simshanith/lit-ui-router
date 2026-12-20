@@ -1,56 +1,86 @@
 // The nested Map's orthogonal edge router: rects in, paths out. It reads no DOM.
 
+/** A box in physical CSS pixels, from the diagram's origin. */
 export interface Rect {
+  /** The left edge. */
   x: number;
+  /** The top edge. */
   y: number;
+  /** The width. */
   width: number;
+  /** The height. */
   height: number;
 }
 
+/** A drawn box the router routes round, or into when it holds an end. */
 export interface RouteBox {
+  /** The state's full name. */
   id: string;
+  /** The parent's full name; a box whose parent is drawn sits inside it. */
   parent: string | null;
+  /** Where the box is. */
   rect: Rect;
   /** The header row's block size; a leaf's is its whole height. */
   head: number;
 }
 
+/** An edge to route between two drawn boxes. */
 export interface RouteEdge {
+  /** Names the edge in the router's output. */
   id: string;
+  /** The box the edge leaves. */
   from: string;
+  /** The box the edge enters; the same as `from` routes a loop. */
   to: string;
   /** Stroke width in CSS pixels, for snapping. */
   width?: number;
   /** The end stands for a state inside a collapsed box. */
   fromStub?: boolean;
+  /** The same for the end. */
   toStub?: boolean;
   /** The line carries traffic both ways, so its start has a head too. */
   both?: boolean;
 }
 
+/** A point in physical CSS pixels, from the diagram's origin. */
 export interface Point {
+  /** From the left. */
   x: number;
+  /** From the top. */
   y: number;
 }
 
+/** A short bar across a line where it meets a box that stands for a hidden state. */
 export interface Cap extends Point {
   /** The cap is a short bar; `true` when it runs along the block axis. */
   upright: boolean;
 }
 
+/** A routed edge, ready to draw. */
 export interface Routed {
+  /** The edge's `id`. */
   id: string;
   /** `fallback` is a straight line drawn when no orthogonal route exists. */
   kind: 'route' | 'loop' | 'fallback';
+  /** The route's corners, from start to end. */
   points: Point[];
+  /** The route as an SVG path, its corners rounded. */
   d: string;
   /** The arrowhead's tip and its rotation in degrees, 0 pointing along +x. */
-  head: Point & { angle: number };
+  head: Point & {
+    /** Degrees, 0 pointing along +x. */
+    angle: number;
+  };
   /** The head at the start of a line that runs both ways. */
-  tail?: Point & { angle: number };
+  tail?: Point & {
+    /** Degrees, 0 pointing along +x. */
+    angle: number;
+  };
+  /** Bars where an end stands for a hidden state. */
   caps: Cap[];
 }
 
+/** Tunes the router; the defaults are the panel's. */
 export interface RouteOptions {
   /** The least clearance between a route and a box edge it runs alongside. */
   margin?: number;
@@ -135,7 +165,14 @@ export const visibleEnd = (
   name: string,
   parentOf: (name: string) => string | null | undefined,
   drawn: (name: string) => boolean,
-): { id: string; stub: boolean } | undefined => {
+):
+  | {
+      /** The drawn box. */
+      id: string;
+      /** The state is hidden inside it. */
+      stub: boolean;
+    }
+  | undefined => {
   const seen = new Set<string>();
 
   for (

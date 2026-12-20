@@ -30,7 +30,9 @@ export type MapEdgeStyle = 'ok' | 'redirect' | 'fault';
 
 /** An edge to draw between two states; an end hidden in a closed compound is drawn to that compound. */
 export interface MapSvgEdge {
+  /** The state the edge leaves. */
   from: string;
+  /** The state the edge enters; the same as `from` draws a loop. */
   to: string;
   /** Defaults to `ok`. */
   style?: MapEdgeStyle;
@@ -38,6 +40,7 @@ export interface MapSvgEdge {
   count?: number;
 }
 
+/** How {@link renderMapSvg} names and frames the figure. */
 export interface MapSvgOptions {
   /** The figure's `<title>`, its accessible name. Defaults to `State map`. */
   title?: string;
@@ -103,6 +106,8 @@ const INITIAL =
 
 type Role = 'current' | 'ancestor' | 'inactive' | 'future';
 
+type Kind = 'open' | 'collapsed' | 'leaf';
+
 const glyphBody = (role: Role, abstract: boolean): string => {
   const outline = abstract ? SQUARE : RING;
 
@@ -144,7 +149,7 @@ interface Header {
   state: MapState;
   rect: Rect;
   drawing: Drawing;
-  kind: 'open' | 'collapsed' | 'leaf';
+  kind: Kind;
   role: Role;
   hidden: number;
   measure: Measure;
@@ -160,6 +165,7 @@ const renderHeader = (header: Header): string => {
   const x = (at: number, width = 0) => (rtl ? rect.width - at - width : at);
   const anchor = rtl ? 'end' : 'start';
   const start = drawing.placed.indent || 8 * s;
+
   const glyph = (at: number, body: string, cls: string, color: string) =>
     `<g class="${cls}" transform="translate(${x(at, 12 * s)} ${mid - 6 * s}) scale(${s})" fill="none" stroke="currentColor" stroke-width="1.5" style="color: ${color}">${body}</g>`;
 
@@ -175,6 +181,7 @@ const renderHeader = (header: Header): string => {
   const name = nameOf(state, layout.options);
   const weight = role === 'current' ? 700 : 400;
   const nameAt = start + 20 * s;
+
   const parts = [
     glyph(
       start,
@@ -219,12 +226,14 @@ const renderHeader = (header: Header): string => {
 
   if (kind !== 'leaf' && !drawing.box.merge) {
     end = rect.width - 20 * s;
+
     const points =
       kind === 'open'
         ? '2.5,4.5 6,8 9.5,4.5'
         : rtl
           ? '7.5,2.5 4,6 7.5,9.5'
           : '4.5,2.5 8,6 4.5,9.5';
+
     parts.push(
       glyph(
         end + 2 * s,
@@ -268,27 +277,28 @@ interface Figure {
   measure: Measure;
 }
 
-const renderBox = (
-  { layout, children, path, found, measure }: Figure,
-  { state, depth }: MapRow,
-): string => {
+const kindOf = ({ layout, children }: Figure, name: string): Kind => {
+  if (layout.open.has(name)) return 'open';
+
+  return (children.get(name) ?? []).length ? 'collapsed' : 'leaf';
+};
+
+// At rest only the active path has a role; a lazy state off it is drawn as future.
+const roleOf = ({ layout, path }: Figure, state: MapState): Role => {
+  if (state.name === layout.current) return 'current';
+
+  if (path.has(state.name)) return 'ancestor';
+
+  return state.future ? 'future' : 'inactive';
+};
+
+const renderBox = (figure: Figure, { state, depth }: MapRow): string => {
+  const { layout, children, found, measure } = figure;
   const { name } = state;
   const rect = layout.rects.get(name)!;
   const drawing = found.get(name)!;
-  const kind = layout.open.has(name)
-    ? 'open'
-    : (children.get(name) ?? []).length
-      ? 'collapsed'
-      : 'leaf';
-
-  const role: Role =
-    name === layout.current
-      ? 'current'
-      : path.has(name)
-        ? 'ancestor'
-        : state.future
-          ? 'future'
-          : 'inactive';
+  const kind = kindOf(figure, name);
+  const role = roleOf(figure, state);
 
   const s = scaleOf(layout.metrics);
   const merged = drawing.placed.indent > 0;
@@ -348,7 +358,12 @@ export const mapBoxes = (layout: NestedLayout): RouteBox[] => {
   }));
 };
 
-type Drawn = Routed & { style: MapEdgeStyle; width: number };
+type Drawn = Routed & {
+  from: string;
+  to: string;
+  style: MapEdgeStyle;
+  width: number;
+};
 
 // Ends hidden in a closed compound move to it, and edges that then share a pair and a style merge.
 const routeEdges = (
@@ -404,7 +419,13 @@ const routeEdges = (
     .map((routed) => {
       const edge = byId.get(routed.id)!;
 
-      return { ...routed, style: edge.style, width: edge.width };
+      return {
+        ...routed,
+        from: edge.from,
+        to: edge.to,
+        style: edge.style,
+        width: edge.width,
+      };
     })
     .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 };
@@ -475,7 +496,7 @@ const describe = (layout: NestedLayout, edges: readonly Drawn[]): string => {
   const tree = `States: ${tops.map((row) => words(row.state.name)).join(', ')}.`;
 
   const lines = edges.map((edge) => {
-    const [from, to] = JSON.parse(edge.id) as [string, string];
+    const { from, to } = edge;
 
     return `${from === to ? `${from} to itself` : `${from} to ${to}`}${edge.style === 'ok' ? '' : `, ${edge.style}`}`;
   });

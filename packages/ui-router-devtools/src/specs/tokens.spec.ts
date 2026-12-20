@@ -4,7 +4,10 @@ import { describe, expect, it } from 'vitest';
 import { styles } from '../element/styles.ts';
 import { TOKENS, tokensCss, tokenValue, type TokenName } from '../tokens.ts';
 
-const NAMES = Object.keys(TOKENS);
+// SAFETY: the keys of an `as const` literal are its names
+const NAMES = Object.keys(TOKENS) as TokenName[];
+
+const KNOWN = new Set<string>(NAMES);
 
 // The `--uird-` colour declarations of the first rule with this selector.
 const colours = (css: string, selector: string): Map<string, string> => {
@@ -21,15 +24,13 @@ const colours = (css: string, selector: string): Map<string, string> => {
   rule.walkDecls((decl) => {
     const name = decl.prop.replace(/^--uird-/, '');
 
-    if (NAMES.includes(name)) found.set(name, decl.value);
+    if (KNOWN.has(name)) found.set(name, decl.value);
   });
 
   return found;
 };
 
-const expected = new Map(
-  NAMES.map((name) => [name, tokenValue(name as TokenName)]),
-);
+const expected = new Map(NAMES.map((name) => [name, tokenValue(name)]));
 
 describe('the token sheet', () => {
   it('declares every token on :root from the source', () => {

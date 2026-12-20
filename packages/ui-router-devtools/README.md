@@ -72,6 +72,56 @@ router.plugin(DevtoolsPlugin, { viewLocator: litViewLocator });
 
 `viewTree(views)` nests a views snapshot by path, for exporters as well as the panel.
 
+## Drawing a Map outside the panel
+
+`ui-router-devtools/map` lays a state tree out and draws it the way the Map tab does, without the panel, lit or the DOM, so a build step can draw a Map in Node. `layoutNested(input)` packs the states for a room of `size`, stepping down the same fit ladder, and `renderMapSvg(layout, edges, options)` returns a static SVG string: a box per state with its depth colour, glyph and name, child states inside their parent, and the edges routed between them, a redirect dashed with an open chevron and a self-transition as a loop.
+
+```ts check
+import { layoutNested, renderMapSvg } from 'ui-router-devtools/map';
+
+const layout = layoutNested({
+  states: [
+    { name: 'app' },
+    { name: 'app.home', parent: 'app' },
+    {
+      name: 'app.mail',
+      parent: 'app',
+      redirects: true,
+      redirectTo: 'app.mail.inbox',
+    },
+    { name: 'app.mail.inbox', parent: 'app.mail' },
+    { name: 'app.mail.compose', parent: 'app.mail' },
+  ],
+  size: { width: 640, height: 320 },
+  current: 'app.mail.inbox',
+});
+
+const svg = renderMapSvg(
+  layout,
+  [
+    { from: 'app.home', to: 'app.mail' },
+    { from: 'app.mail', to: 'app.mail.inbox', style: 'redirect' },
+  ],
+  { title: 'Opening the mail app lands in the inbox' },
+);
+
+console.log(svg);
+```
+
+A state needs only its `name` and `parent`; a recorded `StateInfo` fits as it is, and `future`, `abstract`, `redirectTo`, `dsr` and `sticky` add the marks the Outline shows. Labels are measured with `measure(text, font)`, which defaults to `monoWidth`, an estimate for a monospace face; pass a real measure, such as a canvas's, for exact widths, and pass the same one to `renderMapSvg`. `folds` opens or closes compounds by hand, `zoom` picks a type step from `ZOOMS`, and `rtl` mirrors the layout. An edge to a state inside a closed compound is drawn to the compound. The figure is `role="img"` with a `<title>` (or the `label` option as its `aria-label`) and a `<desc>` that states the tree and its edges in words. It sets its colours in `style` attributes, with no `<style>` element, so it can sit in a Vue template.
+
+The entry also exports the pieces underneath: `pack` and `chooseRung` from the packer, `route` and `visibleEnd` from the edge router, `mapBoxes(layout)` to hand a layout to `route`, the spacing steps (`METRICS`, `SMALL_METRICS`, `ROOMY_METRICS`, `LARGE_METRICS`) with `RADIUS` and `scaleOf`, `observedEdges` and `edgeWeight` to turn a recorded session into weighted edges, and their types.
+
+## Colour tokens
+
+The panel's colours are `--uird-*` custom properties: `surface`, `surface-raised`, `ink`, `muted`, `rule`, `rule-strong`, `red`, `on-red`, `active`, `exit`, `active-wash`, `depth-1` to `depth-4` and `select`. `ui-router-devtools/tokens.css` declares them on `:root`, so a page can draw in the panel's colours:
+
+```css
+@import 'ui-router-devtools/tokens.css';
+```
+
+Each pair is a `light-dark()` value, so it follows the `color-scheme` of the element that uses it. A site that switches schemes with a class sets `color-scheme` with it, as VitePress does on `html.dark`. `ui-router-devtools/tokens` exports the same values as data, `TOKENS`, with `tokenValue(name)` and `tokensCss()`; the element's own `:host` block is generated from it too. `renderMapSvg` falls back to these values where a page sets none.
+
 ## Entry points
 
 | Subpath                 | Contents                                                                                                                                                          |
@@ -83,7 +133,10 @@ router.plugin(DevtoolsPlugin, { viewLocator: litViewLocator });
 | `./performance`         | `reportToPerformance(events \| recorder)`: User Timing track entries for the Performance panel                                                                    |
 | `./console`             | `reportToConsole(events \| recorder)`: one collapsed group per settled transition                                                                                 |
 | `./testing`             | `transitions(session \| recorder)`, a snapshot-stable log, and `settled(recorder)`                                                                                |
+| `./tokens`              | `TOKENS`, the panel's colour tokens as light and dark values, with `tokenValue` and `tokensCss`                                                                   |
+| `./tokens.css`          | The colour tokens as `--uird-*` custom properties on `:root`                                                                                                      |
 | `./lit-ui-router`       | `litViewLocator(router)`: finds and outlines a `<ui-view>` for the Views                                                                                          |
+| `./map`                 | `layoutNested`, `renderMapSvg`, the packer and the edge router: the nested Map without lit or the DOM                                                             |
 | `./session.schema.json` | The session file's JSON Schema                                                                                                                                    |
 
 `lit`, `valibot` and `d3-hierarchy` are dependencies and `@uirouter/core` the only peer; `valibot` reads an imported session file, in a chunk the panel loads on first import. The adapter and its event schema live in private shared source, [`@repo/router-events`](../shared/router-events/), which the build inlines into `dist/shared/`; [`ui-router-otel`](../ui-router-otel/README.md) carries its own copy. The adapter reads only public hooks, with three exceptions, each isolated in its own module: `options().source`, typed `@internal` in core, tells a URL sync from a `go()` (`transition-source.ts`); the opt-in `timeResolves` option wraps each transition's `resolveFn` copies to time resolves (`resolve-timing.ts`); and the `views` option, which `record` turns on, reads the registered `ui-view`s through `viewService._pluginapi`, also typed `@internal`, after each sync (`views.ts`). `timeResolves` is off by default, because core has no resolve notification and the wrapper patches core objects.

@@ -10,6 +10,7 @@ import type {
   TransitionEvent,
   ViewsEvent,
 } from './schema.ts';
+import type { MapState } from './element/layout.ts';
 
 export type TxResult = Omit<ResultEvent, 'v' | 'seq' | 'type' | 'id'>;
 
@@ -127,7 +128,7 @@ export const bareName = (name: string): string =>
   name.endsWith('.**') ? name.slice(0, -3) : name;
 
 /** The states under each parent, in registration order; `null` holds the top-level ones. */
-export const childrenOf = <S extends { name: string; parent?: string | null }>(
+export const childrenOf = <S extends MapState>(
   states: readonly S[],
 ): Map<string | null, S[]> => {
   const known = new Set(states.map((s) => s.name));
