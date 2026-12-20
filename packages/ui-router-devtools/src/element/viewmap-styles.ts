@@ -45,10 +45,6 @@ export const viewMapStyles: CSSResult = css`
     flex: 0 1 auto;
   }
 
-  .vm-fill {
-    color: var(--uird-line, var(--uird-muted));
-  }
-
   .vm-boxes .head > .tag {
     margin-inline-start: 0;
   }
@@ -172,6 +168,10 @@ export const viewMapStyles: CSSResult = css`
 
   .vp-chip > .name:not(.vm-fill) {
     flex: none;
+  }
+
+  .vp-chip > .glyph {
+    align-self: center;
   }
 
   /* Names and the count are read left to right in either direction, so a leading $ or + stays at the start. */

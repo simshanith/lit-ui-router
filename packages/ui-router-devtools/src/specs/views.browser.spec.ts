@@ -180,6 +180,24 @@ describe('the Views', () => {
     expect(unmatched.textContent).toMatch(/views\.side → side@/);
   });
 
+  it('names the state that fills a view in ink, its identity colour on the glyph before it', async () => {
+    const { tree } = await mailApp();
+    const head = await item(tree, /^list view, filled by mail\.list$/);
+    const name = within(head).getByText('mail.list');
+    // SAFETY: a filled view's head draws the state's glyph before its name, and sits in its box
+    const glyph = name.previousElementSibling!;
+    const box = head.closest<HTMLElement>('.box')!;
+
+    expect(glyph.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(name).color).toBe(getComputedStyle(head).color);
+    expect(getComputedStyle(glyph).color).toBe(
+      getComputedStyle(box, '::before').borderTopColor,
+    );
+    expect(getComputedStyle(glyph).color).not.toBe(
+      getComputedStyle(name).color,
+    );
+  });
+
   it('moves with the tree keys, shows a view’s details, and opens its state in the Outline', async () => {
     const { element, tree } = await mailApp();
     const items = () => getAllByRole(tree, 'treeitem');
