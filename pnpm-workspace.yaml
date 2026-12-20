@@ -175,6 +175,7 @@ catalogs:
     hono-floor: npm:hono@4.0.0
     mobx-floor: npm:mobx@6.0.0
     signal-polyfill-floor: npm:signal-polyfill@0.2.2
+    ui-router-mobx-floor: npm:ui-router-mobx@0.5.0
   peerFloorEffect:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
     ui-router-effect-floor: npm:ui-router-effect@0.5.0
@@ -182,7 +183,6 @@ catalogs:
     eslint-floor: npm:eslint@9.0.0
   peerFloorMobx:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
-    ui-router-mobx-0.4-floor: npm:ui-router-mobx@0.4.0
     ui-router-mobx-floor: npm:ui-router-mobx@0.3.0
   peerFloorSignals:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
@@ -217,7 +217,7 @@ catalogs:
     lit-ui-router: ^1.16.0
     ui-router-mobx: ^0.3.0
   publishedPeerRegistry:
-    ui-router-mobx: '^0.3.0 || ^0.4.0'
+    ui-router-mobx: ^0.5.0
   publishedPeerSignals:
     lit-ui-router: ^1.16.0
     ui-router-signals: ^0.5.0
