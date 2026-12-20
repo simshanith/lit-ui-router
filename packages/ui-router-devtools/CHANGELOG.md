@@ -2,6 +2,14 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-devtools/).
 
+## 0.4.0 (2026-12-20)
+
+<!-- notes-through: 3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10 -->
+
+No commits to list for this package in this release.
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.4.0/) · [Diff from 0.3.0](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.3.0...0.4.0/)
+
 ## 0.3.0 (2026-12-14)
 
 <!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
