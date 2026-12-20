@@ -475,9 +475,6 @@ catalogs:
     signal-polyfill-floor:
       specifier: npm:signal-polyfill@0.2.2
       version: 0.2.2
-    ui-router-mobx-floor:
-      specifier: npm:ui-router-mobx@0.5.0
-      version: npm:ui-router-mobx@0.5.0
   peerFloorEffect:
     lit-ui-router-floor:
       specifier: npm:lit-ui-router@1.16.0
@@ -496,6 +493,10 @@ catalogs:
     ui-router-mobx-floor:
       specifier: npm:ui-router-mobx@0.3.0
       version: 0.3.0
+  peerFloorRegistry:
+    ui-router-mobx-floor:
+      specifier: npm:ui-router-mobx@0.5.0
+      version: npm:ui-router-mobx@0.5.0
   peerFloorSignals:
     lit-ui-router-floor:
       specifier: npm:lit-ui-router@1.16.0
@@ -2627,7 +2628,7 @@ importers:
         specifier: catalog:workspace
         version: link:../ui-router-mobx
       ui-router-mobx-floor:
-        specifier: catalog:peerFloor
+        specifier: catalog:peerFloorRegistry
         version: link:../ui-router-mobx
       ui-router-server:
         specifier: catalog:workspace
