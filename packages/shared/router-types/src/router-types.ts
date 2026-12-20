@@ -21,7 +21,7 @@ export interface RouterRejection {
   /** Core's `RejectType`: 2 superseded, 3 aborted, 4 invalid, 5 ignored, 6 error. */
   readonly type: 2 | 3 | 4 | 5 | 6;
   /** A short description of the rejection. */
-  readonly message?: string;
+  readonly message?: string | undefined;
   /** What the transition was rejected with, such as a thrown error. */
   readonly detail?: unknown;
   /** Whether a redirect superseded the transition. */
@@ -102,7 +102,7 @@ export interface RouterTransition {
   /** Settles when the transition does. */
   readonly promise: Promise<unknown>;
   /** Whether the transition succeeded; `undefined` while it runs. */
-  readonly success?: boolean;
+  readonly success?: boolean | undefined;
   /** The state the transition leaves. */
   from(): RouterStateDeclaration;
   /** The state the transition enters. */
