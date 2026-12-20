@@ -104,19 +104,19 @@ const runPending = async ({
 
   const gate = new Promise<void>((resolve) => (open = resolve));
   transitionService.onStart({ to: 'users' }, () => gate);
-  const pending = stateService.go('users');
+  const pending = stateService.go('users', { sort: 'name' });
 
   install(router);
   open();
   await trace.outcome('go users', pending);
-  trace.log('params', router.globals.params);
+  trace.where();
 
   await trace.outcome(
     'go users sort',
-    stateService.go('users', { sort: 'name' }),
+    stateService.go('users', { sort: 'age' }),
   );
   trace.where();
-  trace.log('is sort', stateService.is('users', { sort: 'name' }));
+  trace.log('is sort', stateService.is('users', { sort: 'age' }));
   await settle();
 
   return trace.lines;
@@ -144,9 +144,9 @@ const runOrder = async ({ engine, install }: LateEngine): Promise<string[]> => {
 const EXPECTED_PENDING = [
   'go home resolved "home"',
   'go users resolved "users"',
-  'params {"#":null}',
-  'go users sort resolved "users"',
   'at users {"#":null,"sort":"name"} /users?sort=name',
+  'go users sort resolved "users"',
+  'at users {"#":null,"sort":"age"} /users?sort=age',
   'is sort true',
 ];
 

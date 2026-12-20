@@ -506,9 +506,12 @@ const installUrlCompilation = (router: UIRouter): void => {
   const latest = globals.successfulTransitions.peekTail();
 
   for (const trans of [latest, globals.transition]) {
+    // The target's raw params supply the url-declared values the old schema dropped.
+    const target = trans?.targetState().params();
+
     for (const node of trans?.treeChanges().to ?? []) {
       node.paramSchema = parametersOf(node.state, { inherit: false });
-      node.applyRawParams(node.paramValues);
+      node.applyRawParams({ ...target, ...node.paramValues });
     }
   }
 

@@ -290,7 +290,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 42, gzip: 15.5 },
+    ceiling: { min: 42.25, gzip: 15.75 },
   },
   {
     label: 'compat + hash location',
