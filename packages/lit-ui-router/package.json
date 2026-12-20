@@ -1,6 +1,6 @@
 {
   "name": "lit-ui-router",
-  "version": "1.20.6",
+  "version": "1.22.0",
   "description": "State-based routing for Lit",
   "homepage": "https://lit-ui-router.dev",
   "license": "MIT",
@@ -24,6 +24,7 @@
     "./dist/register.js",
     "./dist/runtime-core.js",
     "./dist/runtime-pure.js",
+    "./dist/runtime-tag-map.js",
     "./dist/runtime.js",
     "./dist/ui-router.register.js",
     "./dist/ui-view.register.js",
@@ -33,6 +34,7 @@
     "./dist/development/register.js",
     "./dist/development/runtime-core.js",
     "./dist/development/runtime-pure.js",
+    "./dist/development/runtime-tag-map.js",
     "./dist/development/runtime.js",
     "./dist/development/ui-router.register.js",
     "./dist/development/ui-view.register.js"
@@ -74,6 +76,11 @@
       "development": "./dist/development/runtime-pure.js",
       "default": "./dist/runtime-pure.js"
     },
+    "./runtime/tag-map": {
+      "types": "./dist/runtime-tag-map.d.ts",
+      "development": "./dist/development/runtime-tag-map.js",
+      "default": "./dist/runtime-tag-map.js"
+    },
     "./ui-router.register": {
       "types": "./dist/ui-router.register.d.ts",
       "development": "./dist/development/ui-router.register.js",
@@ -104,6 +111,7 @@
     "test:lit2-compat": "lit2-compat-guard && VITE_EXPECT_LIT_MAJOR=2 VITEST_BROWSER_API_PORT=63322 vitest run --project=happy-dom --project=chrome",
     "typecheck:lit2": "lit2-compat-guard && tsc -p tsconfig.lit2-compat.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
+    "typecheck:tag-map": "tsc -p src/specs/runtime-tag-map/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-root-first/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-runtime-first/tsconfig.json --noEmit && tsc -p src/specs/runtime-tag-map-conflict/tsconfig.json --noEmit --pretty false | grep -q \"error TS2717\"",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
@@ -199,6 +207,15 @@
     "./runtime/pure": {
       "free": [
         "@uirouter/core",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./runtime/tag-map": {
+      "free": [
+        "lit",
+        "@uirouter/core",
+        "ui-router-runtime",
         "ui-router-server",
         "@lit-labs/ssr"
       ]

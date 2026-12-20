@@ -59,8 +59,8 @@ catalogs:
       specifier: ~4.1.7
       version: 4.1.7
     '@iconify-json/lucide':
-      specifier: ^1.2.165
-      version: 1.2.165
+      specifier: ^1.2.166
+      version: 1.2.166
     '@lit-labs/signals':
       specifier: ^0.3.0
       version: 0.3.0
@@ -248,8 +248,8 @@ catalogs:
       specifier: ^3.1.1
       version: 3.1.1
     everystate:
-      specifier: ^0.4.9
-      version: 0.4.9
+      specifier: ^0.4.12
+      version: 0.4.12
     fast-check:
       specifier: ^4.11.0
       version: 4.11.0
@@ -263,8 +263,8 @@ catalogs:
       specifier: ^21.0.4
       version: 21.0.4
     hono:
-      specifier: ^5.0.1
-      version: 5.0.1
+      specifier: ^5.0.3
+      version: 5.0.3
     husky:
       specifier: ^9.1.7
       version: 9.1.7
@@ -275,8 +275,8 @@ catalogs:
       specifier: ^3.3.1
       version: 3.3.1
     knip:
-      specifier: ^6.53.0
-      version: 6.55.0
+      specifier: ^6.56.0
+      version: 6.56.0
     lit:
       specifier: ^3.3.3
       version: 3.3.3
@@ -341,8 +341,8 @@ catalogs:
       specifier: ^21.2.0
       version: 21.2.0
     rimraf:
-      specifier: ^6.1.4
-      version: 6.1.4
+      specifier: ^6.1.5
+      version: 6.1.5
     rolldown:
       specifier: ~1.3.4
       version: 1.3.4
@@ -828,7 +828,7 @@ importers:
         version: 9.1.7
       knip:
         specifier: 'catalog:'
-        version: 6.55.0
+        version: 6.56.0
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
@@ -1413,7 +1413,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -1515,7 +1515,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -1617,7 +1617,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -1707,7 +1707,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       signal-polyfill:
         specifier: 'catalog:'
         version: 0.2.3
@@ -1831,7 +1831,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -1906,7 +1906,7 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       everystate:
         specifier: 'catalog:'
-        version: 0.4.9
+        version: 0.4.12
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
@@ -1924,7 +1924,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -2207,7 +2207,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       rolldown:
         specifier: 'catalog:'
         version: 1.3.4
@@ -2303,7 +2303,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -2387,7 +2387,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -2474,7 +2474,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -2546,7 +2546,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       tinybench:
         specifier: 'catalog:'
         version: 6.2.5
@@ -2634,6 +2634,9 @@ importers:
       '@vitest/browser-playwright':
         specifier: 'catalog:'
         version: 5.1.2(playwright@1.65.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vitest@5.1.2)
+      happy-dom:
+        specifier: 'catalog:'
+        version: 21.0.4
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
@@ -2648,7 +2651,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@11.0.0)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -2736,7 +2739,7 @@ importers:
         version: 21.0.4
       hono:
         specifier: 'catalog:'
-        version: 5.0.1
+        version: 5.0.3
       hono-floor:
         specifier: catalog:peerFloor
         version: hono@4.0.0
@@ -2751,7 +2754,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       tinybench:
         specifier: 'catalog:'
         version: 6.2.5
@@ -2838,7 +2841,7 @@ importers:
         version: 21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
       rimraf:
         specifier: 'catalog:'
-        version: 6.1.4
+        version: 6.1.5
       signal-polyfill:
         specifier: 'catalog:'
         version: 0.2.3
@@ -3177,7 +3180,7 @@ importers:
         version: 4.1.7
       hono:
         specifier: 'catalog:'
-        version: 5.0.1
+        version: 5.0.3
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -3744,7 +3747,7 @@ importers:
         version: 3.3.1
       knip:
         specifier: 'catalog:'
-        version: 6.55.0
+        version: 6.56.0
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
@@ -3968,7 +3971,7 @@ importers:
         version: link:../../examples
       hono:
         specifier: 'catalog:'
-        version: 5.0.1
+        version: 5.0.3
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -4008,7 +4011,7 @@ importers:
         version: 3.0.0
       '@iconify-json/lucide':
         specifier: 'catalog:'
-        version: 1.2.165
+        version: 1.2.166
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -4877,8 +4880,8 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@iconify-json/lucide@1.2.165':
-    resolution: {integrity: sha512-S0nKm59gQlAkDFmda2PTUMWJG+QytmeEUULwhlGKTCxdm4Q8S9/bnNN9GF26GR253h/u5RUEWaYkR0WclW3AcA==}
+  '@iconify-json/lucide@1.2.166':
+    resolution: {integrity: sha512-PTGV6/FqmU+9aNHZJpsSnoNqFgOa65B3q2M4zdjWMyoVKi0FhxPev268OeK2jpWDLYM2cfdxIEsAVBYRDIt6Qg==}
 
   '@iconify-json/simple-icons@1.2.101':
     resolution: {integrity: sha512-MXJkMZDancJ/9I+Bgdthi9kXvn3AwWStxoTHwEPwAFQ9kMLBASO1BSstg52fNtjXeizm1Wi91R+QnWxNGkWHPQ==}
@@ -8489,8 +8492,8 @@ packages:
     resolution: {integrity: sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ==}
     engines: {node: '>=6'}
 
-  everystate@0.4.9:
-    resolution: {integrity: sha512-L0qtdtT3mAu94x6BoMWHFsdwdEcomVu50xlbEG44Z0yQ05Jjty4PEGhRmKRmPL0xg+GyTScE0S2hBYwKdB8jCw==}
+  everystate@0.4.12:
+    resolution: {integrity: sha512-pSEiVA+wsjFAudguKuQEFHoGlp4LdK7BUBX+HJvuedIL2FVIFJKUIVm7tCCgwRBvT3I6vWcammxlhxLKretbwg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -8695,8 +8698,8 @@ packages:
     resolution: {integrity: sha512-kVCxPF3vQM/N0B1PmoqVUqgHP+EeVjmZSQn+1oCRPxd2P21P2F19lIgbR3HBosbB1PUhOAoctJnfEn2GbN2eZA==}
     engines: {node: '>=18'}
 
-  get-tsconfig@4.14.6:
-    resolution: {integrity: sha512-rAoS+bjL3OtXp9TsB5FQZc3qPh01/82Ymqn1/VQUvtp5f+rKIfxyKLm9ZcT5/lj5j1VAndqJUzMdxjjXe7GC+A==}
+  get-tsconfig@4.14.7:
+    resolution: {integrity: sha512-uT5DTS9DxGH3MRSl+tqgUAeHHOG9eiJQQS6U3fWoP3W2o3qeo8EZTGXVy97+/0RGZTykasxCr2coaVs/vGsujA==}
 
   get-uri@8.0.2:
     resolution: {integrity: sha512-H1sU7ppM+Hdb+FJgOTaQ7SHiV7ogUgnb+VgZ55Dz3YzLqZ4bMAClcdveHYt56npM9M7eclEg1j92ZnmSOP9uhA==}
@@ -8726,6 +8729,10 @@ packages:
   glob@14.0.6:
     resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
     engines: {node: 18 || 20 || >=22}
+
+  glob@15.0.3:
+    resolution: {integrity: sha512-jS0UFLp3y/7+mmgtCmiEx/MVMXZFkDZrXXBOKwRD12dDrFCH6LAu0m1Px+irJN2ZMkS6GDpl+SWNNbujFicajg==}
+    engines: {node: 20 || >=22}
 
   global-directory@5.0.0:
     resolution: {integrity: sha512-1pgFdhK3J2LeM+dVf2Pd424yHx2ou338lC0ErNP2hPx4j8eW1Sp0XqSjNxtk6Tc4Kr5wlWtSvz8cn2yb7/SG/w==}
@@ -8787,8 +8794,8 @@ packages:
     resolution: {integrity: sha512-8dKhuBBpRZEodUttQhrSFJ6PQqHRjXHyeeegfxOf132pvgbf0tOb9qqb7q7eYwAWpOcYrsUOsWdJ0sQIIovhZg==}
     engines: {node: '>=16.0.0'}
 
-  hono@5.0.1:
-    resolution: {integrity: sha512-siurwv4W+0FS3eK2HSrvq01HB3HPC4dQCKtjiKVArZfCFgZldKjAqjrSJwjGTFY3oDjOrholT29hcV/VzMiiWw==}
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
     engines: {node: '>=22.12.0'}
 
   hookable@5.5.3:
@@ -9084,8 +9091,8 @@ packages:
     resolution: {integrity: sha512-o+NO+8WrRiQEE4/7nwRJhN1HWpVmJm511pBHUxPLtp0BUISzlBplORYSmTclCnJvQq2tKu/sgl3xVpkc7ZWuQQ==}
     engines: {node: '>=6'}
 
-  knip@6.55.0:
-    resolution: {integrity: sha512-in9W70/o85y4Ogy060DARmwvzVkvqfurrVX0yOyOFyMV2qlqVXIAt9GumiG5pIH1WfK5ZjUZllLNQ253N5HxXQ==}
+  knip@6.56.0:
+    resolution: {integrity: sha512-G4J4elDW07P/LHRQosNL2UZghTN+0sjYYaY0dg8e6+gbqhoddguY0oLv0gz4Eb3oUhX0cHTs2N51AInFqD0Ehg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
 
@@ -9485,8 +9492,8 @@ packages:
     resolution: {integrity: sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==}
     engines: {node: 18 || 20 || >=22}
 
-  minimatch@11.0.10:
-    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+  minimatch@11.0.13:
+    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
     engines: {node: 20 || >=22}
 
   minimatch@3.1.5:
@@ -9869,6 +9876,10 @@ packages:
     resolution: {integrity: sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg==}
     engines: {node: 18 || 20 || >=22}
 
+  path-scurry@4.1.2:
+    resolution: {integrity: sha512-oq4e9nNEdqaaFQVKfx2agcXj8kQbUq0R3dHXYuI5vOUfDKgCamsNKqvpeEaCTJa2MkYSvsfH9s2RH0CSIzoBug==}
+    engines: {node: 20 || >=22}
+
   path-to-regexp@6.3.0:
     resolution: {integrity: sha512-Yhpw4T9C6hPpgPeA28us07OJeqZ5EzQTkbfwuhsUg0c237RomFoETJgmp2sa3F/41gfLE6G5cqcYwznmeEeOlQ==}
 
@@ -10143,8 +10154,8 @@ packages:
     resolution: {integrity: sha512-g6QUff04oZpHs0eG5p83rFLhHeV00ug/Yf9nZM6fLeUrPguBTkTQOdpAWWspMh55TZfVQDPaN3NQJfbVRAxdIw==}
     engines: {iojs: '>=1.0.0', node: '>=0.10.0'}
 
-  rimraf@6.1.4:
-    resolution: {integrity: sha512-Fk3reQDVPZUMbEm7Zwxz03BWQMW3V5buSk9aU8OckTrO8A1nQtbqvYsAantGNermwsIsXcuOBqcoJ3HuMELctw==}
+  rimraf@6.1.5:
+    resolution: {integrity: sha512-gcNfGUwu0LdM82sEP6J43BqBEtmPXbUEFRqLx44N5QuWI/juZWh78V6op/0LAO0oEZF11+4niWgJqpzKdmpQVw==}
     engines: {node: 20 || >=22}
     hasBin: true
 
@@ -10388,9 +10399,9 @@ packages:
     resolution: {integrity: sha512-6fPc+R4ihwqP6N/aIv2f1gMH8lOVtWQHoqC4yK6oSDVVocumAsfCqjkXnqiYMhmMwS/mEHLp7Vehlt3ql6lEig==}
     engines: {node: '>=8'}
 
-  strip-json-comments@5.0.3:
-    resolution: {integrity: sha512-1tB5mhVo7U+ETBKNf92xT4hrQa3pm0MZ0PQvuDnWgAAGHDsfp4lPSpiS6psrSiet87wyGPh9ft6wmhOMQ0hDiw==}
-    engines: {node: '>=14.16'}
+  strip-json-comments@5.1.0:
+    resolution: {integrity: sha512-ErcwpJBYr8EfX/Br7JauOIGXoRE92w0hVtuS9j92UFgbATxA+WRSIZksSUDzEeItfWB/0QCEprTZT55RSINUHQ==}
+    engines: {node: '>=22'}
 
   strnum@2.5.1:
     resolution: {integrity: sha512-UM4nTLWzQiDBseVxUGxN0wJzIk0UU89Qi7pKXz9qISo+lhviJikTuikBsK/oFRlpvYHvSdz0TVoLyQ+sEpYwxA==}
@@ -10626,6 +10637,10 @@ packages:
 
   unbash@6.0.5:
     resolution: {integrity: sha512-5P8o+nYRueKpHxmemofYqZRZCSWAi+Tqy31MQS8l/sT54Z+Axn55N9CnWPo19BxxJD4wYYf6RqlcURhWkrFXew==}
+    engines: {node: '>=14'}
+
+  unbash@6.0.6:
+    resolution: {integrity: sha512-1PnNuUgmJofwJNBuwpzV2EbopxyF+Y2lx25oQQ/PnVHGXLrWKUOQKrZXK7es5eg1vPjprbpu7NBDSegtfryHdw==}
     engines: {node: '>=14'}
 
   undici-types@7.24.6:
@@ -11686,7 +11701,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.10
+      minimatch: 11.0.13
     transitivePeerDependencies:
       - supports-color
 
@@ -11694,7 +11709,7 @@ snapshots:
     dependencies:
       '@eslint/object-schema': 3.0.5
       debug: 4.4.3(supports-color@11.0.0)
-      minimatch: 11.0.10
+      minimatch: 11.0.13
     transitivePeerDependencies:
       - supports-color
 
@@ -11783,7 +11798,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@iconify-json/lucide@1.2.165':
+  '@iconify-json/lucide@1.2.166':
     dependencies:
       '@iconify/types': 2.0.0
 
@@ -13567,7 +13582,7 @@ snapshots:
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/visitor-keys': 8.75.0
       debug: 4.4.3(supports-color@10.2.2)
-      minimatch: 11.0.10
+      minimatch: 11.0.13
       semver: 7.8.6
       tinyglobby: 0.2.17
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
@@ -14913,7 +14928,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.10
+      minimatch: 11.0.13
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -14950,7 +14965,7 @@ snapshots:
       imurmurhash: 0.1.4
       is-glob: 4.0.3
       json-stable-stringify-without-jsonify: 1.0.1
-      minimatch: 11.0.10
+      minimatch: 11.0.13
       natural-compare: 1.4.0
       optionator: 0.9.4
     optionalDependencies:
@@ -15034,7 +15049,7 @@ snapshots:
 
   event-target-shim@5.0.1: {}
 
-  everystate@0.4.9: {}
+  everystate@0.4.12: {}
 
   execa@5.1.1:
     dependencies:
@@ -15269,7 +15284,7 @@ snapshots:
       '@sec-ant/readable-stream': 0.4.1
       is-stream: 4.0.1
 
-  get-tsconfig@4.14.6:
+  get-tsconfig@4.14.7:
     dependencies:
       resolve-pkg-maps: 1.0.0
 
@@ -15312,9 +15327,14 @@ snapshots:
 
   glob@14.0.6:
     dependencies:
-      minimatch: 11.0.10
+      minimatch: 11.0.13
       minipass: 7.1.3
       path-scurry: 3.0.0
+
+  glob@15.0.3:
+    dependencies:
+      minimatch: 11.0.13
+      path-scurry: 4.1.2
 
   global-directory@5.0.0:
     dependencies:
@@ -15390,7 +15410,7 @@ snapshots:
 
   hono@4.0.0: {}
 
-  hono@5.0.1: {}
+  hono@5.0.3: {}
 
   hookable@5.5.3: {}
 
@@ -15476,7 +15496,7 @@ snapshots:
 
   ignore-walk@9.0.1:
     dependencies:
-      minimatch: 11.0.10
+      minimatch: 11.0.13
 
   ignore@5.3.2: {}
 
@@ -15650,18 +15670,18 @@ snapshots:
 
   kleur@4.1.5: {}
 
-  knip@6.55.0:
+  knip@6.56.0:
     dependencies:
       formatly: 0.12.3
-      get-tsconfig: 4.14.6
+      get-tsconfig: 4.14.7
       globster: 1.0.1
       jiti: 2.7.0
       oxc-parser: 0.161.0
       oxc-resolver: 11.25.0
       picomatch: 4.0.7
       smol-toml: 1.9.1
-      strip-json-comments: 5.0.3
-      unbash: 6.0.5
+      strip-json-comments: 5.1.0
+      unbash: 6.0.6
       yaml: 2.9.1
     transitivePeerDependencies:
       - '@clack/prompts'
@@ -16165,7 +16185,7 @@ snapshots:
     dependencies:
       brace-expansion: 5.0.12
 
-  minimatch@11.0.10:
+  minimatch@11.0.13:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
@@ -16701,6 +16721,8 @@ snapshots:
       lru-cache: 11.5.1
       minipass: 7.1.3
 
+  path-scurry@4.1.2: {}
+
   path-to-regexp@6.3.0: {}
 
   path-type@4.0.0: {}
@@ -17024,9 +17046,9 @@ snapshots:
 
   reusify@1.1.0: {}
 
-  rimraf@6.1.4:
+  rimraf@6.1.5:
     dependencies:
-      glob: 14.0.6
+      glob: 15.0.3
       package-json-from-dist: 1.0.1
 
   rolldown@1.3.4:
@@ -17364,7 +17386,7 @@ snapshots:
 
   strip-json-comments@3.1.1: {}
 
-  strip-json-comments@5.0.3: {}
+  strip-json-comments@5.1.0: {}
 
   strnum@2.5.1:
     dependencies:
@@ -17598,6 +17620,8 @@ snapshots:
 
   unbash@6.0.5: {}
 
+  unbash@6.0.6: {}
+
   undici-types@7.24.6: {}
 
   undici@6.29.1: {}
@@ -17770,7 +17794,7 @@ snapshots:
       markdown-title: 1.0.2
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
       millify: 6.1.0
-      minimatch: 11.0.10
+      minimatch: 11.0.13
       path-to-regexp: 6.3.0
       picocolors: 1.1.1
       pretty-bytes: 7.2.0

@@ -24,6 +24,28 @@
     "docs:api": {
       "outputs": ["../../www/lit-ui-router.dev/reference/lit-ui-router/**"]
     },
+    // restates the root umbrella's list, plus this package's own leaf
+    "typecheck": {
+      "dependsOn": [
+        "typecheck:tsc",
+        "//#typecheck:root",
+        "typecheck:src",
+        "typecheck:lit2",
+        "typecheck:mobx6",
+        "typecheck:effect3",
+        "typecheck:vite7",
+        "typecheck:tag-map"
+      ]
+    },
+    // the runtime-tag-map spec programs import this package's own dist d.ts by name
+    "typecheck:tag-map": {
+      "dependsOn": ["^build:types", "build:types"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
+    },
+    // type-aware oxlint resolves the runtime-tag-map specs' self-imports to this package's dist d.ts
+    "lint:oxlint": {
+      "dependsOn": ["^build:types", "build:types", "@tools/lint-elements#test"]
+    },
     // runtime-bundle.spec.ts reads this package's own dist JS and d.ts
     "test": {
       "dependsOn": ["^build", "build:js", "build:types"]

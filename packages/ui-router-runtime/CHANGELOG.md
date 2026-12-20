@@ -2,6 +2,29 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.5.0 (2026-12-19)
+
+<!-- notes-through: a4ad19d6c4a71aa97d5982e2fec857461ec7d278 -->
+
+### Features
+
+* **ui-router-runtime:** add a hash location plugin ([#2820](https://github.com/simshanith/lit-ui-router/issues/2820)) ([f7e448d](https://github.com/simshanith/lit-ui-router/commit/f7e448d22fc94e348b285a41e61388b4c2431882))
+* **ui-router-runtime:** add a resolves plugin ([#2811](https://github.com/simshanith/lit-ui-router/issues/2811)) ([4388a12](https://github.com/simshanith/lit-ui-router/commit/4388a12483d7b4c02856c72d8a4072b0a584b5c4))
+* **ui-router-runtime:** add urlService.listen() ([#2819](https://github.com/simshanith/lit-ui-router/issues/2819)) ([76b1bbf](https://github.com/simshanith/lit-ui-router/commit/76b1bbf5629e34c606b9703df6edda9d30e8bb96))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.5.0/) · [Diff from 0.4.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.4.0...0.5.0/)
+
+## 0.4.0 (2026-12-15)
+
+<!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
+
+### Features
+
+* **ui-router-runtime:** add navigation location plugin with native rollback hook ([#2713](https://github.com/simshanith/lit-ui-router/issues/2713)) ([ac838ff](https://github.com/simshanith/lit-ui-router/commit/ac838ff6f461c7811d7a3e326174b159548799dd))
+* **ui-router-runtime:** add push-state location plugin and LocationServices.rollback hook ([#2712](https://github.com/simshanith/lit-ui-router/issues/2712)) ([86a6baa](https://github.com/simshanith/lit-ui-router/commit/86a6baaed719de8070b4f8ff21f0db28696a3586))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.4.0/) · [Diff from 0.3.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.3.0...0.4.0/)
+
 ## 0.3.0 (2026-12-14)
 
 <!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->

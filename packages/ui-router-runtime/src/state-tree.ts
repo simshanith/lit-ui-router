@@ -13,6 +13,7 @@ import { addListener } from './globals.ts';
 import type { TransitionStateHookFn } from './hook-registry.ts';
 import { isString } from './params.ts';
 import type { Param } from './params.ts';
+import type { ResolvePolicy, StateResolve } from './resolve-types.ts';
 import type { RawParams } from './target-state.ts';
 import type { RedirectToResult } from './transition-service.ts';
 import type { Transition } from './transition.ts';
@@ -46,6 +47,14 @@ export interface StateDeclaration {
     | RedirectToResult
     | ((transition: Transition) => RedirectToResult)
     | ((transition: Transition) => Promise<RedirectToResult>);
+  /**
+   * Values the state and its descendants inject, fetched during a transition
+   * into it: an array of resolvables, or injectables by token. Needs
+   * `resolvesPlugin`; without it, registering the state throws.
+   */
+  resolve?: StateResolve;
+  /** The state's resolve policy; in the object form, a policy per token too. */
+  resolvePolicy?: ResolvePolicy;
   /** Runs as a transition enters this state. */
   onEnter?: TransitionStateHookFn;
   /** Runs as a transition exits this state. */

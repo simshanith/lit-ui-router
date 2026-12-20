@@ -34,6 +34,7 @@
 /packages/eslint-plugin eslint-plugin-lit-ui-router
 /packages/eslint-plugin-lit-ui-router eslint-plugin-lit-ui-router
 /packages/lit-ui-router#attribute-part-forms lit-ui-router
+/packages/lit-ui-router#the-experimental-runtime-entry lit-ui-router
 /packages/lit-ui-router-effect lit-ui-router-effect
 /packages/lit-ui-router-mobx lit-ui-router-mobx
 /packages/lit-ui-router-signals lit-ui-router-signals

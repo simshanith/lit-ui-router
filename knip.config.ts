@@ -142,6 +142,7 @@ const workspaces = {
       'registered/*.ts',
       'compat/*.ts',
       'routed/**/*.ts',
+      'tag-map/**/*.ts',
     ],
     // the TS version matrix is imported by computed specifier
     ignoreDependencies: ['typescript-5.0', 'typescript-6'],

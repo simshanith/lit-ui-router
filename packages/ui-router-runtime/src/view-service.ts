@@ -452,6 +452,7 @@ const BUILT_INS = [
   'views',
   'path',
   'includes',
+  'resolvables',
 ];
 
 const STATE_HOOKS = [

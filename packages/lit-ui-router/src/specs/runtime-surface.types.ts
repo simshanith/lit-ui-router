@@ -70,7 +70,7 @@ accepts<
     : false
 >(true);
 
-// ui-router-runtime has no resolve or lazyLoad, so its declarations leave those out.
+// ui-router-runtime has no lazyLoad, so its declarations leave it out.
 accepts<
   [
     Equal<
@@ -78,7 +78,7 @@ accepts<
         keyof Root.LitStateDeclaration,
         keyof Runtime.LitStateDeclaration
       >,
-      'lazyLoad' | 'resolve' | 'resolvePolicy'
+      'lazyLoad'
     >,
     Equal<
       Exclude<

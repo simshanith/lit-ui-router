@@ -11,6 +11,7 @@ import type {
   ViewConfig,
 } from '@uirouter/core';
 
+import type { UIRouterLit } from './core.js';
 import { warnForeignClass } from './dev-warn.js';
 import type { ParentView } from './events.js';
 import type {
@@ -196,6 +197,7 @@ export const markParamsSeen = (
  * @param since - the transition the element last saw, when it missed the ones in between
  */
 const invokeUiOnParamsChanged = (
+  router: UIRouterLit | undefined,
   registration: ActiveUIView,
   target: ViewTarget,
   $transition$: Transition,
@@ -213,7 +215,7 @@ const invokeUiOnParamsChanged = (
   }
 
   const path = registration.config.path;
-  const resolveContext = resolveContextOf(path);
+  const resolveContext = resolveContextOf(path, router);
 
   const viewCreationTrans: unknown = resolveContext
     ? resolveContext.getResolvable('$transition$').data
@@ -240,7 +242,7 @@ const invokeUiOnParamsChanged = (
  * @internal
  */
 export const replayMissedParams = (
-  router: UIRouter | undefined,
+  router: UIRouterLit | undefined,
   registration: ActiveUIView,
   target: ViewTarget,
 ): void => {
@@ -253,7 +255,7 @@ export const replayMissedParams = (
     return;
   }
 
-  invokeUiOnParamsChanged(registration, target, latest, since);
+  invokeUiOnParamsChanged(router, registration, target, latest, since);
 };
 
 /**
@@ -265,7 +267,7 @@ export const replayMissedParams = (
  * @internal
  */
 export const registerView = (
-  router: UIRouter,
+  router: UIRouterLit,
   registration: ActiveUIView,
   target: ViewTarget,
 ): DeregisterFn[] => {
@@ -276,7 +278,7 @@ export const registerView = (
     }) as DeregisterFn,
     // SAFETY: hook registration returns its deregistration function
     router.transitionService.onSuccess({}, (trans) => {
-      invokeUiOnParamsChanged(registration, target, trans);
+      invokeUiOnParamsChanged(router, registration, target, trans);
     }) as DeregisterFn,
   ];
 

@@ -547,7 +547,7 @@ export class UiViewController implements ReactiveController {
     this.appliedConfig = config;
     markParamsSeen(this.router, this);
     registration.config = config;
-    this.resolveContext = resolveContextOf(config.path);
+    this.resolveContext = resolveContextOf(config.path, this.router);
     this.component = routedComponentOf(config);
     this.host.requestUpdate();
   };

@@ -348,7 +348,7 @@ export class UiView extends LitElement {
       };
     }
 
-    this.resolveContext = resolveContextOf(config.path);
+    this.resolveContext = resolveContextOf(config.path, this.uiRouter);
     // Past the identity gate, so the config genuinely changed: a fresh renderer here is what drops the old element.
     this.component = routedComponentOf(config);
 

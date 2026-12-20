@@ -1,0 +1,5 @@
+{
+  // A runtime consumer of lit-ui-router/runtime/tag-map. The tag map is program-wide, so is its program.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

@@ -88,6 +88,7 @@ state that reads the query needs the function form — see
 | `import { ... } from 'lit-ui-router/pure'`         | The same API — element classes included — with no registration and no `HTMLElementTagNameMap` globals.                                                                                                             |
 | `import { ... } from 'lit-ui-router/runtime'`      | Experimental entry backed by `ui-router-runtime` instead of `@uirouter/core`, registering `<ui-router>`/`<ui-view>`. See [below](#the-experimental-runtime-entry).                                                 |
 | `import { ... } from 'lit-ui-router/runtime/pure'` | The `lit-ui-router/runtime` API with no registration.                                                                                                                                                              |
+| `import 'lit-ui-router/runtime/tag-map'`           | An empty module carrying `HTMLElementTagNameMap` entries for `<ui-router>`/`<ui-view>` typed for `lit-ui-router/runtime`. See [below](#the-experimental-runtime-entry).                                            |
 | `import 'lit-ui-router/register'`                  | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                            |
 | `import 'lit-ui-router/ui-view.register'`          | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                        |
 | `import { ... } from 'lit-ui-router/context'`      | The only home of the `context-request` key, event and request helper, and of the tree-less router hand-off — nothing from `lit` — see [Reactive Components](/guides/reactive-components#router-discovery).         |
@@ -108,8 +109,8 @@ omit both custom elements.
 ### The experimental runtime entry
 
 `lit-ui-router/runtime` runs the same elements, directives and controllers on
-[`ui-router-runtime`](/packages/ui-router-runtime) instead of `@uirouter/core`, so an app that
-needs none of core's resolve, lazy loading or URL machinery bundles none of it.
+[`ui-router-runtime`](/packages/ui-router-runtime) instead of `@uirouter/core`, so an app
+bundles only the resolve and URL machinery it installs, and none of core's lazy loading.
 Its JS and `.d.ts` import no `@uirouter/core`. Install `ui-router-runtime`
 beside it; `@uirouter/core` stays a peer of the package for the root entry.
 
@@ -135,11 +136,84 @@ router.start();
 - `UIRouterLit` from this entry installs `ui-router-runtime`'s `viewsPlugin`.
   Add a location plugin, plus `urlRulesPlugin` for state urls, or call
   `start()` with neither to run headless.
-- A state declares no `resolve` or `lazyLoad`, and a view's `resolves` holds
-  only `$transition$`.
+- A state declares `resolve` once the router installs `resolvesPlugin` from
+  `ui-router-runtime/resolves`, and a view's `resolves` then holds its
+  resolved values, as on core. Without the plugin, a state that declares
+  `resolve` throws when it registers, and a view's `resolves` holds only
+  `$transition$`. `lazyLoad` isn't supported.
 - The entry declares no `HTMLElementTagNameMap` entries: they would clash with
-  the root entry's in a program that loads both.
+  the root entry's in a program that loads both. Opt in with
+  `lit-ui-router/runtime/tag-map`, below.
 - Its surface may change in a minor release while it is experimental.
+
+Import `lit-ui-router/runtime/tag-map` once for typed `<ui-router>` and
+`<ui-view>` elements: it adds both tags to `HTMLElementTagNameMap` with this
+entry's element classes, so templates and DOM queries see the runtime
+`uiRouter`. Its module is empty at runtime.
+
+```ts
+import 'lit-ui-router/runtime/tag-map';
+import { UIRouterLit } from 'lit-ui-router/runtime';
+
+const view = document.createElement('ui-view');
+view.uiRouter = new UIRouterLit();
+```
+
+Don't load it in a program that also loads the root entry's tag map, from
+`lit-ui-router`, `lit-ui-router/register`, a `*.register` entry or
+`lit-ui-router-ssr`. Both declare the same tags with different types: with
+`skipLibCheck: false`, TypeScript reports TS2717; with `skipLibCheck: true`, it
+reports nothing and the first declaration it reads wins.
+
+To check that you're not loading both, assert `RuntimeTagMapCheck` once in
+your app:
+
+```ts
+import type { RuntimeTagMapCheck } from 'lit-ui-router/runtime/tag-map';
+
+true satisfies RuntimeTagMapCheck;
+```
+
+When the root entry's tag map is read first, from your code or a dependency's,
+that line fails with TS1360, even under `skipLibCheck: true`. When the runtime
+tag map is read first, the check passes: only code typed against the root
+entry, such as a dependency, sees the wrong types there, and only
+`skipLibCheck: false` reports it, as TS2717.
+
+To keep your own imports off the root entry, ban it with
+`no-restricted-imports`. The rule catches direct imports only;
+`RuntimeTagMapCheck` also catches one a dependency brings in. In ESLint's
+`eslint.config.js`:
+
+```ts check
+const message = 'Runtime apps use lit-ui-router/runtime and its tag map.';
+
+export default [
+  {
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            { name: 'lit-ui-router', message },
+            { name: 'lit-ui-router/register', message },
+            { name: 'lit-ui-router-ssr', message },
+          ],
+          patterns: [
+            {
+              group: ['lit-ui-router/*.register', 'lit-ui-router-ssr/*'],
+              message,
+            },
+          ],
+        },
+      ],
+    },
+  },
+];
+```
+
+oxlint takes the same `no-restricted-imports` options under `rules` in
+`.oxlintrc.json`.
 
 ## Development and Production Builds
 
