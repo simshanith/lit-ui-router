@@ -44,14 +44,14 @@ export type FloorAlias = {
   /** The real package and version the alias installs. */
   name: string;
   version: string;
-  /** The importer's published peer or dependency range for `name`. */
-  range: string;
+  /** The importer's published peer or dependency range for `name`; a private importer has none. */
+  range?: string;
 };
 
 /** The published ranges in one importer's manifest. */
 export type PublishedRanges = Partial<
   Record<'peerDependencies' | 'dependencies', Record<string, string>>
->;
+> & { private?: boolean };
 
 /** A dependency edge in `pnpm list --json` output, keyed there by alias. */
 export type ListedDep = {
@@ -90,8 +90,10 @@ function rangeOf(
  * Every importer's floor alias, with the published range its manifest declares
  * for the real package, as floor-guard reads them: a peerFloor* catalog alias
  * floors a peer, and a `<dep>-floor` alias in any other catalog floors a
- * dependency. Throws when a peerFloor* alias has no peer range: there is
- * nothing to judge the floor against.
+ * dependency. A private importer's floors carry no range: the published
+ * packages that inline it judge their own floors. Throws when a published
+ * importer's peerFloor* alias has no peer range: there is nothing to judge
+ * the floor against.
  */
 export function floorAliases(
   lock: Lock,
@@ -115,9 +117,16 @@ export function floorAliases(
       }
 
       for (const importer of importersOf(lock, alias, catalog)) {
+        const manifest = published(importer);
+
+        if (manifest?.private) {
+          floors.push({ importer, alias, catalog, ...target });
+          continue;
+        }
+
         const range = rangeOf(
           catalogs,
-          published(importer)?.[peer ? 'peerDependencies' : 'dependencies'],
+          manifest?.[peer ? 'peerDependencies' : 'dependencies'],
           target.name,
         );
 
@@ -321,6 +330,7 @@ export function classify(
         if (
           target.name === advisory.module_name &&
           target.version === version &&
+          target.range !== undefined &&
           (advisory.patched_versions === null ||
             !semver.intersects(advisory.patched_versions, target.range))
         ) {

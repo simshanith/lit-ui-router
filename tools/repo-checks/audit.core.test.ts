@@ -49,6 +49,12 @@ importers:
         specifier: catalog:peerFloor
         version: hono@4.0.0
 
+  packages/shared:
+    devDependencies:
+      hono-floor:
+        specifier: catalog:peerFloor
+        version: hono@4.0.0
+
   packages/plugin:
     devDependencies:
       eslint-floor:
@@ -72,6 +78,8 @@ const catalogs = {
 
 const manifests = new Map<string, PublishedRanges>([
   ['packages/server', { peerDependencies: { hono: 'catalog:publishedPeer' } }],
+  // private source inlined elsewhere publishes no range of its own
+  ['packages/shared', { private: true }],
   ['packages/plugin', { peerDependencies: { eslint: '^9.0.0' } }],
   // zod is no published dependency, so zod-floor floors nothing
   ['packages/panel', { dependencies: { valibot: '^1.0.0' } }],
@@ -140,6 +148,7 @@ describe('floorAliases', () => {
       ]),
       [
         ['packages/server', 'hono-floor', 'peerFloor', 'hono@4.0.0', '^4.0.0'],
+        ['packages/shared', 'hono-floor', 'peerFloor', 'hono@4.0.0', undefined],
         [
           'packages/plugin',
           'eslint-floor',
@@ -158,7 +167,7 @@ describe('floorAliases', () => {
     );
   });
 
-  it('throws when an importer declares no peer range for its floor', () => {
+  it('throws when a published importer declares no peer range for its floor', () => {
     assert.throws(
       () => floorAliases(lock, catalogs, () => ({})),
       /hono-floor \(catalogs\.peerFloor\) floors hono/,
@@ -220,7 +229,7 @@ describe('classify', () => {
     assert.equal(verdict.unfixedInRange.length, 0);
   });
 
-  it('flags a floor-only finding with no patched version in the published range', () => {
+  it('flags a floor-only finding with no patched version in the published range, never on a private importer', () => {
     const verdict = run(
       advisory('hono', '4.0.0', '>=5.0.0'),
       advisory('hono', '4.0.0', '<0.0.0', 'low'),
