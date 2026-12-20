@@ -94,6 +94,12 @@ const visible = (element: Element | null) =>
 const waitInShadow = <T>(element: UIRouterDevtools, callback: () => T) =>
   waitFor(callback, { container: shadow(element), timeout: 3000 });
 
+// The layout switch presses the layout drawn, so a spec reads it once the lazy Map draws: nested boxes are a tree, the node-link tree a group.
+const drawn = (element: UIRouterDevtools, role: 'tree' | 'group') =>
+  waitInShadow(element, () =>
+    getByRole(shadow(element), role, { name: 'State map' }),
+  );
+
 beforeAll(async () => {
   await page.viewport(1280, 800);
 });
@@ -414,6 +420,8 @@ describe('options', () => {
       router: makeRouter(),
     });
 
+    await drawn(quiet, 'tree');
+
     expect(
       getByRole(shadow(quiet), 'button', { name: 'Nested' }).getAttribute(
         'aria-pressed',
@@ -446,6 +454,8 @@ describe('options', () => {
       router: makeRouter(),
       attributes: { layout: 'tree' },
     });
+
+    await drawn(element, 'group');
 
     expect(
       getByRole(shadow(element), 'button', { name: 'Tree' }).getAttribute(

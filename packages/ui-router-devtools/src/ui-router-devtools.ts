@@ -13,7 +13,15 @@ export type DevtoolsView = 'outline' | 'map' | 'timeline' | 'views';
 export type DevtoolsChrome = 'log' | 'inspector' | 'path' | 'controls';
 
 /** What the inspector shows: a state by name, or a transition by its number in the log. */
-export type DevtoolsSelection = { state: string } | { tx: number };
+export type DevtoolsSelection =
+  | {
+      /** The state's full name, as `go()` takes it. */
+      state: string;
+    }
+  | {
+      /** The transition's number, as the log shows it. */
+      tx: number;
+    };
 
 /** How {@link UIRouterDevtools.play} replays a session. */
 export interface PlayOptions {
