@@ -144,12 +144,6 @@ export const ROLES = [
     on: ['surface', 'surface-soft'],
   },
   {
-    property: '--site-color-map-depth-4',
-    kind: 'mark',
-    use: "the Sample App Map's fourth-level state frames",
-    on: ['surface', 'surface-soft'],
-  },
-  {
     property: '--site-color-map-exit',
     kind: 'mark',
     use: "the Sample App Map's exiting state frames and a refused entry at the requiresAuth frame",

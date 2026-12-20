@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import { stateTable } from 'sample-app-routes/state-table';
 
 import {
@@ -19,10 +20,15 @@ interface Row {
   resolves?: readonly string[];
 }
 
-const SHARED_APP = join(
-  import.meta.dirname,
-  '../../../../apps/sample-app-shared/src/app',
-);
+const APPS = join(workspaceRoot, 'apps');
+
+const SHARED_APP = join(APPS, 'sample-app-shared/src/app');
+
+// The components with a uiCanExit hook, by the state that renders them.
+const EXIT_GUARDS = {
+  'mymessages.compose': 'sample-app-lit-vanilla/src/app/mymessages/Compose.ts',
+  'contacts.contact.edit': 'sample-app-shared/src/app/contacts/EditContact.ts',
+};
 
 const rows = new Map<string, Row>(stateTable.map((row) => [row.name, row]));
 
@@ -56,6 +62,21 @@ describe('Sample App Map', () => {
 
       assert.match(source, /requiresAuth: true/, name);
     }
+  });
+
+  it('guards the exit of the states whose components define uiCanExit', () => {
+    const guarded = BOXES.map(({ name }) => name).filter(
+      (name) => STATES[name].canExit,
+    );
+
+    assert.deepEqual(guarded.sort(), Object.keys(EXIT_GUARDS).sort());
+
+    for (const file of Object.values(EXIT_GUARDS))
+      assert.match(
+        readFileSync(join(APPS, file), 'utf8'),
+        /uiCanExit = /,
+        file,
+      );
   });
 
   it('draws a view in the <ui-view> it targets, replacing a shallower state there', () => {

@@ -814,7 +814,6 @@ onBeforeUnmount(() => {
   --uird-depth-1: var(--site-color-identity-sweep-start);
   --uird-depth-2: var(--site-color-map-depth-2);
   --uird-depth-3: var(--site-color-map-depth-3);
-  --uird-depth-4: var(--site-color-map-depth-4);
   --uird-exit: var(--site-color-map-exit);
 
   margin: var(--site-space-6) 0;
@@ -939,10 +938,6 @@ figcaption {
 
 .box.depth-3 {
   --depth: var(--uird-depth-3);
-}
-
-.box.depth-4 {
-  --depth: var(--uird-depth-4);
 }
 
 /* The frame is inset half a pixel for a crisp stroke; the target is the whole box. */
@@ -1078,7 +1073,11 @@ figcaption {
   stroke-width: 2;
 }
 
-/* Edges: the devtools' .nedge, a halo under an ink line, revealed through a mask. */
+/* Edges: the devtools' .nedge, a halo under an ink line, revealed through a mask. They cross the boxes without taking their clicks. */
+.tree :deep(.nedge) {
+  pointer-events: none;
+}
+
 .tree :deep(.nedge) :is(.line, .halo, .cap) {
   fill: none;
   stroke: var(--uird-ink);

@@ -52,8 +52,9 @@ The Map draws three rows of the table below:
   inside the `<ui-view>` it targets. `message` fills `messagecontent` beside
   `messagelist`, `compose` takes over `mymessages`, and `edit` replaces
   `contact`.
-- **Unsaved-changes guard (`uiCanExit`).** Leaving `edit` is refused once, as
-  when you decline the app's confirmation, and its frame turns red.
+- **Unsaved-changes guard (`uiCanExit`).** Leaving `compose` or `edit` is
+  refused once, as when you decline the app's confirmation, and its frame turns
+  red.
 
 The Map leaves out `welcome`, `contacts.new`, the message permalink, and the 404
 state, and it doesn't model lazy loading, sticky states, or deep state redirect.

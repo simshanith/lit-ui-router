@@ -167,6 +167,8 @@
         "$TURBO_ROOT$/apps/sample-app-lit-*/package.json",
         "$TURBO_ROOT$/apps/sample-app-routes/src/stateTable/*.ts",
         "$TURBO_ROOT$/apps/sample-app-shared/src/app/*/states.ts",
+        "$TURBO_ROOT$/apps/sample-app-shared/src/app/contacts/EditContact.ts",
+        "$TURBO_ROOT$/apps/sample-app-lit-vanilla/src/app/mymessages/Compose.ts",
         "$TURBO_ROOT$/examples/embeds.ts",
         "$TURBO_ROOT$/examples/*/package.json",
         "$TURBO_ROOT$/examples/*/*.js",

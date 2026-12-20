@@ -98,7 +98,6 @@
   /* The Sample App Map's marks: the devtools' depth and exit roles in this site's hues, and its log's caution lines. */
   --site-color-map-depth-2: #00838c;
   --site-color-map-depth-3: #9a6a00;
-  --site-color-map-depth-4: #324fff;
   --site-color-map-exit: #c2410c;
   --site-color-map-caution: #9a6a00;
 
@@ -153,7 +152,6 @@
   --site-color-diagram-wash: rgb(0 152 220 / 0.16);
   --site-color-map-depth-2: #41d1c6;
   --site-color-map-depth-3: #ffe0a3;
-  --site-color-map-depth-4: #8b9bff;
   --site-color-map-exit: #ff9f6e;
   --site-color-map-caution: #ffe0a3;
   --site-see-it-run-gradient: linear-gradient(

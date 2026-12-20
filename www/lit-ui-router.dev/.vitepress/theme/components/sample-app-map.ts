@@ -56,6 +56,7 @@ export const STATES: StateTable = {
     url: '/compose',
     comp: '<sample-compose>',
     view: { name: 'mymessages', in: '' },
+    canExit: true,
   },
   contacts: {
     url: '/contacts',
@@ -235,7 +236,7 @@ export const BOXES = Object.keys(STATES)
   .map((name) => ({
     name,
     rect: RECTS[name],
-    depth: Math.min(4, name.split('.').length),
+    depth: Math.min(3, name.split('.').length),
   }));
 
 /** A state's view in the views panel; `phase` drives its enter and leave transitions. */
