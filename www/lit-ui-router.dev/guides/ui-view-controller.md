@@ -30,6 +30,9 @@ or want an elements-free bundle, and move views to `<ui-view>` if you later need
 multiple named viewports on one host, built-in fallback content, class-swap
 holds, or server rendering.
 
+`lit-ui-router/runtime` and `lit-ui-router/runtime/pure` export `UiViewController`
+too, typed for a `ui-router-runtime` router.
+
 ## Basic usage
 
 Construct `UiViewController` on a `LitElement` (or any

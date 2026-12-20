@@ -35,6 +35,7 @@ import { UIRouterLitElement as _UIRouterLitElement } from './ui-router.js';
 import { uiSref as _uiSref } from './ui-sref.js';
 import { uiSrefActive as _uiSrefActive } from './ui-sref-active.js';
 import { UiView as _UiView } from './ui-view.js';
+import { UiViewController as _UiViewController } from './ui-view-controller.js';
 import { viewRendered as _viewRendered } from './view-rendered.js';
 import type { UIRouterLit } from './runtime-core.js';
 
@@ -195,6 +196,35 @@ export interface UiViewConstructor {
 // SAFETY: shared custom element class renders views from `ui-router-runtime/views`
 export const UiView: UiViewConstructor =
   _UiView as unknown as UiViewConstructor;
+
+/** Options for {@link UiViewController}. */
+export interface UiViewControllerOptions {
+  /** The view name the outlet fills; omitted or empty selects the `$default` view, as on `<ui-view>`. */
+  name?: string;
+  /** The router to render for; when omitted, the controller discovers it from an ancestor `<ui-router>` or `<ui-view>`. */
+  router?: UIRouterLit;
+}
+
+/** Reactive controller rendering a routed view through its {@link UiViewController.outlet | outlet}, without a `<ui-view>`. */
+export interface UiViewController extends ReactiveController {
+  /** The routed element the outlet rendered, or `null` for a template component. */
+  readonly routedElement: Element | null;
+  /** The directive to place, in child position, where the host renders its view. */
+  outlet(): DirectiveResult;
+}
+
+/** Constructor type of {@link UiViewController}. */
+export interface UiViewControllerConstructor {
+  readonly prototype: UiViewController;
+  new (
+    host: ReactiveControllerHost & HTMLElement,
+    options?: UiViewControllerOptions,
+  ): UiViewController;
+}
+
+// SAFETY: shared controller renders views from `ui-router-runtime/views`
+export const UiViewController: UiViewControllerConstructor =
+  _UiViewController as unknown as UiViewControllerConstructor;
 
 /** Reactive controller exposing a target state's {@link SrefStatus}. */
 export interface SrefStatusController extends ReactiveController {

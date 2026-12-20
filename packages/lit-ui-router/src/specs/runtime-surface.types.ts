@@ -22,7 +22,6 @@ type RootOnly =
   | 'UI_SREF_TARGET_REMOVED_EVENT'
   | 'UiSrefActiveDirective'
   | 'UiSrefDirective'
-  | 'UiViewController'
   | 'adoptServedElement'
   | 'clickBelongsToBrowser'
   | 'inLitDevMode'
