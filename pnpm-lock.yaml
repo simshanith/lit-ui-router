@@ -492,7 +492,7 @@ catalogs:
       version: 1.16.0
     ui-router-mobx-0.4-floor:
       specifier: npm:ui-router-mobx@0.4.0
-      version: npm:ui-router-mobx@0.4.0
+      version: 0.4.0
     ui-router-mobx-floor:
       specifier: npm:ui-router-mobx@0.3.0
       version: 0.3.0
@@ -2582,7 +2582,7 @@ importers:
         version: link:../ui-router-mobx
       ui-router-mobx-0.4-floor:
         specifier: catalog:peerFloorMobx
-        version: link:../ui-router-mobx
+        version: ui-router-mobx@0.4.0(@uirouter/core@6.1.2)(mobx@7.1.8)
       ui-router-mobx-floor:
         specifier: catalog:peerFloorMobx
         version: ui-router-mobx@0.3.0(@uirouter/core@6.1.2)(mobx@7.1.8)
@@ -10617,6 +10617,12 @@ packages:
       '@uirouter/core': ^6.0.8
       mobx: ^6.0.0 || ^7.0.0
 
+  ui-router-mobx@0.4.0:
+    resolution: {integrity: sha512-gc0zsHk7u3/9BbyOsFnoIvZX0t5LAaJZ/15kOIjR+Ed82VhELa/vpu9DXaH5t3Nr2alb9Y/y4hTViIJe+DktrA==}
+    peerDependencies:
+      '@uirouter/core': ^6.0.8
+      mobx: ^6.0.0 || ^7.0.0
+
   ui-router-server@0.12.0:
     resolution: {integrity: sha512-5EiU7UKxE4C6feSYzn0ExzFD7P7OauO4Ofg+80OIdhubfJOfD6Vo2Pi+GZuqxJMXuym16ymvQ36cA4T8Ad7ssA==}
     engines: {node: '>=22.12'}
@@ -17621,6 +17627,11 @@ snapshots:
       effect: 4.1.7
 
   ui-router-mobx@0.3.0(@uirouter/core@6.1.2)(mobx@7.1.8):
+    dependencies:
+      '@uirouter/core': 6.1.2
+      mobx: 7.1.8
+
+  ui-router-mobx@0.4.0(@uirouter/core@6.1.2)(mobx@7.1.8):
     dependencies:
       '@uirouter/core': 6.1.2
       mobx: 7.1.8
