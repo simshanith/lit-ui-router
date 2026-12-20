@@ -11,7 +11,7 @@ import { configureRouter } from './router.config.js';
 import { featureFlags } from './app/util/featureDetection.js';
 
 // Typical usage provides uiRouter as a property;
-// router = configureRouter();
+// router = await configureRouter();
 // html`<ui-router .uiRouter=${router}>...`
 
 // However, here we are demonstrating creation of its own instance,
@@ -63,4 +63,4 @@ console.info('obtained ui-router from element');
 // configureRouter registers a urlPattern() state; only a browser without URLPattern fetches the polyfill.
 if (!('URLPattern' in globalThis)) await import('urlpattern-polyfill');
 
-configureRouter(router);
+await configureRouter(router);

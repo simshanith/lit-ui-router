@@ -1,5 +1,4 @@
 import {
-  pushStateLocationPlugin,
   trace,
   Category,
   LocationPlugin,
@@ -32,7 +31,6 @@ import {
   setBootedLocationPlugin,
   LocationPluginFeatureSymbol,
 } from './app/util/featureDetection.js';
-import { replaceAwareHashLocationPlugin } from './app/util/replaceAwareHashLocation.js';
 
 export const HOME = 'home';
 
@@ -40,18 +38,21 @@ export const NESTED_HOME = 'home.nested';
 
 export const UNLISTED_NESTED_HOME = 'home.unlisted';
 
+type LocationPluginFactory = (
+  router: UIRouter,
+  options?: NavigationLocationPluginOptions,
+) => LocationPlugin;
+
 interface LocationPluginEntry {
-  plugin: (
-    router: UIRouter,
-    options?: NavigationLocationPluginOptions,
-  ) => LocationPlugin;
+  // Only the Baseline plugin is bundled; fallbacks load when chosen.
+  load: () => LocationPluginFactory | Promise<LocationPluginFactory>;
   options?: NavigationLocationPluginOptions;
   message: string;
 }
 
 const locationPluginConfig = {
   navigation: {
-    plugin: navigationLocationPlugin,
+    load: () => navigationLocationPlugin,
     message: 'navigationLocationPlugin enabled',
     options: {
       interceptTraverse: true,
@@ -82,16 +83,19 @@ const locationPluginConfig = {
     },
   },
   pushState: {
-    plugin: pushStateLocationPlugin,
+    load: async () =>
+      (await import('./app/util/pushStateLocation.js')).pushStateLocationPlugin,
     message: 'pushStateLocationPlugin enabled',
   },
   hash: {
-    plugin: replaceAwareHashLocationPlugin,
+    load: async () =>
+      (await import('./app/util/replaceAwareHashLocation.js'))
+        .replaceAwareHashLocationPlugin,
     message: 'hashLocationPlugin enabled',
   },
 } satisfies Record<LocationPluginFeatureSymbol, LocationPluginEntry>;
 
-export function configureRouter(router = new UIRouterLit()) {
+export async function configureRouter(router = new UIRouterLit()) {
   // Mount-agnostic shell: recover the base from where we were served — the
   // longest known mount prefix location.pathname sits under (the `+ '/'`
   // boundary stops `/app` from swallowing `/app-hash` or `/app-mobx`). One
@@ -117,13 +121,10 @@ export function configureRouter(router = new UIRouterLit()) {
   const booted = describeLocationPlugin();
   setBootedLocationPlugin(booted);
 
-  const {
-    plugin: locationPlugin,
-    options,
-    message,
-  }: LocationPluginEntry = locationPluginConfig[booted.plugin];
+  const { load, options, message }: LocationPluginEntry =
+    locationPluginConfig[booted.plugin];
 
-  router.plugin(locationPlugin, options);
+  router.plugin(await load(), options);
   console.info(message);
 
   if (featureFlags.get('enable-visualizer')) {

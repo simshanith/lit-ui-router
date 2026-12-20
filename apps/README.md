@@ -87,6 +87,10 @@ shared `router.config.ts`:
    [navigation plugin](../packages/navigation-location-plugin/)
 2. Push State as fallback for unsupported browsers
 
+Only the navigation plugin is bundled into the entry. The pushState and hash
+plugins load with `await import()` before the router starts, and only when
+chosen.
+
 **Override options** (in priority order):
 
 1. URL parameter: `?feature-location-plugin=hash`
