@@ -394,9 +394,6 @@ catalogs:
     typescript-7.0:
       specifier: npm:typescript@~7.0.2
       version: 7.0.2
-    typescript-7.1:
-      specifier: npm:typescript@^7.1.2
-      version: 7.1.2
     urlpattern-polyfill:
       specifier: ^10.1.0
       version: 10.1.0
@@ -3199,9 +3196,9 @@ importers:
       '@tools/bootstrap':
         specifier: catalog:workspace
         version: link:../bootstrap
-      typescript-7.1:
+      typescript:
         specifier: 'catalog:'
-        version: typescript@7.1.2
+        version: 7.1.2
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -3215,9 +3212,6 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
 
   tools/dts-backtest:
     devDependencies:
@@ -3269,6 +3263,9 @@ importers:
       signal-polyfill:
         specifier: 'catalog:'
         version: 0.2.3
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
       typescript-5.0:
         specifier: 'catalog:'
         version: typescript@5.0.4
@@ -3281,9 +3278,6 @@ importers:
       typescript-7.0:
         specifier: 'catalog:'
         version: typescript@7.0.2
-      typescript-7.1:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
       ui-router-devtools:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-devtools
@@ -3505,9 +3499,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
-      typescript-7.1:
-        specifier: 'catalog:'
-        version: typescript@7.1.2
       webidl2:
         specifier: 'catalog:'
         version: 24.5.0
@@ -3551,9 +3542,9 @@ importers:
       markdown-it:
         specifier: 'catalog:'
         version: 14.3.3
-      typescript-7.1:
+      typescript:
         specifier: 'catalog:'
-        version: typescript@7.1.2
+        version: 7.1.2
       valibot:
         specifier: 'catalog:'
         version: 1.6.0(typescript@7.1.2)
@@ -3573,9 +3564,6 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
-      typescript:
-        specifier: 'catalog:'
-        version: 7.1.2
 
   tools/oxc-emit:
     dependencies:
