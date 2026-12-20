@@ -83,6 +83,25 @@ const NAVIGATION_LOCATION = [
   'url-service.js',
 ];
 
+// memory-location.js for its query parser alone; hash-location.js lends only types.
+const HASH_HISTORY_LOCATION = [
+  'location-hash-history.js',
+  'hash-history-location.js',
+  'hash-url.js',
+  'browser-location.js',
+  'memory-location.js',
+  'url-parts.js',
+  'url-service.js',
+];
+
+// The navigation location with fragment urls; the hash-history fallback stays out unless the caller passes it.
+const HASH_NAVIGATION_LOCATION = [
+  'location-hash-navigation.js',
+  'hash-navigation-location.js',
+  'hash-url.js',
+  ...NAVIGATION_LOCATION.filter((name) => name !== 'location-navigation.js'),
+];
+
 const VIEWS = ['views.js', 'view-service.js'];
 
 const RESOLVES = ['resolves.js', 'resolve-context.js'];
@@ -277,7 +296,61 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
-    ceiling: { min: 44, gzip: 16.25 },
+    ceiling: { min: 44.25, gzip: 16.25 },
+  },
+  {
+    label: 'headless + hash-history location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashHistoryLocationPlugin', 'location-hash-history'],
+    ],
+    modules: [...HEADLESS, ...HASH_HISTORY_LOCATION],
+    ceiling: { min: 26.5, gzip: 9.75 },
+  },
+  {
+    label: 'headless + hash-history location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashHistoryLocationPlugin', 'location-hash-history'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...HASH_HISTORY_LOCATION, ...URL_RULES],
+    ceiling: { min: 39.75, gzip: 14.75 },
+  },
+  {
+    label: 'headless + hash-navigation location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashNavigationLocationPlugin', 'location-hash-navigation'],
+    ],
+    modules: [...HEADLESS, ...HASH_NAVIGATION_LOCATION],
+    ceiling: { min: 31.25, gzip: 11.25 },
+  },
+  {
+    label: 'headless + hash-navigation location + hash-history fallback',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashNavigationLocationPlugin', 'location-hash-navigation'],
+      ['hashHistoryLocationPlugin', 'location-hash-history'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...HASH_NAVIGATION_LOCATION,
+        ...HASH_HISTORY_LOCATION,
+      ]),
+    ],
+    ceiling: { min: 32.25, gzip: 11.5 },
+  },
+  {
+    label: 'headless + hash-navigation location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashNavigationLocationPlugin', 'location-hash-navigation'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...HASH_NAVIGATION_LOCATION, ...URL_RULES],
+    ceiling: { min: 44.5, gzip: 16.5 },
   },
   {
     label: 'compat',

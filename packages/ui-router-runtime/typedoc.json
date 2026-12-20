@@ -3,6 +3,8 @@
   "entryPoints": [
     "src/index.ts",
     "src/location-hash.ts",
+    "src/location-hash-history.ts",
+    "src/location-hash-navigation.ts",
     "src/location-memory.ts",
     "src/location-navigation.ts",
     "src/location-push-state.ts",

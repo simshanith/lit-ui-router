@@ -29,6 +29,8 @@ import type {
   BrowserNavigationWindow,
   NavigationTransition,
 } from '../src/location-navigation.ts';
+import { hashHistoryLocationPlugin } from '../src/location-hash-history.ts';
+import { hashNavigationLocationPlugin } from '../src/location-hash-navigation.ts';
 import { pushStateLocationPlugin } from '../src/location-push-state.ts';
 import {
   navigationLocationPlugin as compatNavigationLocationPlugin,
@@ -1228,6 +1230,125 @@ describe('fallback, service option, dispose, and backfill-throw cleanup', () => 
 
     router.dispose();
     assert.deepEqual(calls, ['first']);
+  });
+});
+
+describe('hashNavigationLocationPlugin', () => {
+  const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  const setup = (href: string, baseHref?: string) => {
+    const fake = createFakeNavigationHost(href, baseHref);
+    const router = new UIRouter();
+
+    const plugin = router.plugin(hashNavigationLocationPlugin, {
+      window: fake.window,
+    });
+
+    router.plugin(urlRulesPlugin);
+    router.stateRegistry.register({ name: 'a', url: '/a' });
+    router.stateRegistry.register({ name: 'b', url: '/b' });
+    router.stateRegistry.register({ name: 'c', url: '/c' });
+
+    return { fake, router, plugin };
+  };
+
+  it('reads the fragment, and navigates to it on the page path with state, whatever <base href> says', () => {
+    const { fake, router, plugin } = setup(
+      'https://example.test/app/page?x=1#/users/42?q=a&q=b#top',
+      'https://example.test/',
+    );
+
+    assert.equal(plugin.name, 'vanilla.navigationLocation');
+    assert.ok(plugin.service instanceof NavigationLocationService);
+    assert.equal(router.urlService!.config.html5Mode(), false);
+    assert.equal(router.urlService!.path(), '/users/42');
+    assert.deepEqual(router.urlService!.search(), { q: ['a', 'b'] });
+    assert.equal(router.urlService!.hash(), 'top');
+    assert.equal(router.stateService.href('a'), '#/a');
+
+    const state = { scroll: 20 };
+    router.urlService!.url('/a', false, state);
+    router.urlService!.url('/b?k=1');
+
+    assert.deepEqual(
+      fake.navigateCalls.map(({ url, options }) => [
+        url,
+        options?.history,
+        options?.state,
+      ]),
+      [
+        ['/app/page?x=1#/a', 'push', state],
+        ['/app/page?x=1#/b?k=1', 'replace', null],
+      ],
+    );
+    assert.equal(router.urlService!.url(), '/b?k=1');
+
+    router.urlService!.config.hashPrefix('!');
+    router.urlService!.url('/c', false);
+    assert.equal(fake.navigateCalls.at(-1)?.url, '/app/page?x=1#!/c');
+    assert.equal(router.urlService!.path(), '/c');
+
+    router.dispose();
+  });
+
+  it('reports a #/x link click, and traverses back on a guard-rejected Back', async () => {
+    const { fake, router } = setup('https://example.test/#/');
+    router.urlService!.onChange((event) => router.urlService!.sync(event));
+
+    await router.stateService.go('a');
+    await router.stateService.go('b');
+
+    const c = fake.externalPush('#/c');
+    await flush();
+    assert.equal(router.globals.current.name, 'c');
+
+    router.transitionService.onBefore({ from: 'c' }, () => false);
+    const writes = fake.navigateCalls.length;
+    fake.externalTraverse(fake.currentIndex - 1);
+    await flush();
+
+    // The rejected Back traverses forward again: no write, and the entry it left stays.
+    assert.equal(fake.navigateCalls.length, writes);
+    assert.equal(fake.traverseCalls.at(-1)?.key, c.key);
+    assert.equal(fake.navigation.currentEntry?.key, c.key);
+    assert.equal(fake.entries.length, 4);
+    assert.equal(router.urlService!.url(), '/c');
+    assert.equal(router.globals.current.name, 'c');
+
+    router.dispose();
+  });
+
+  it('falls back to the hash-history location where the Navigation API is missing', () => {
+    const fake = createFakeNavigationHost(
+      'https://example.test/app/page#/a',
+      'https://example.test/',
+    );
+
+    const router = new UIRouter();
+
+    const plugin = withGlobals({ navigation: undefined }, () =>
+      router.plugin(hashNavigationLocationPlugin, {
+        window: withoutNavigation(fake),
+        fallback: (r, options) =>
+          hashHistoryLocationPlugin(r, {
+            ...options,
+            window: withoutNavigation(fake),
+          }),
+      }),
+    );
+
+    assert.equal(plugin.name, 'vanilla.hashHistoryLocation');
+    assert.equal(router.urlService!.config.html5Mode(), false);
+    assert.equal(router.urlService!.path(), '/a');
+
+    router.urlService!.url('/b', false);
+    assert.deepEqual(fake.historyCalls, [
+      { method: 'pushState', url: '/app/page#/b' },
+    ]);
+    assert.equal(fake.navigateCalls.length, 0);
+
+    router.dispose();
+    assert.equal(fake.popStateListeners.size, 0);
   });
 });
 
