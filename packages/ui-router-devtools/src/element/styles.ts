@@ -408,7 +408,7 @@ export const styles: CSSResult = css`
   }
 
   @media (width < 480px) {
-    .panel {
+    :host(:not([inline])) .panel {
       inset-inline: 0;
       inset-block-end: 0;
       inline-size: 100%;
@@ -419,7 +419,7 @@ export const styles: CSSResult = css`
   }
 
   @media (480px <= width <= 880px) {
-    .panel {
+    :host(:not([inline])) .panel {
       inset-block: var(--uird-margin);
       inset-inline-end: var(--uird-margin);
       inline-size: var(--uird-sheet-width);
@@ -428,14 +428,14 @@ export const styles: CSSResult = css`
   }
 
   @media (width > 880px) {
-    .panel {
+    :host(:not([inline])) .panel {
       inset-inline: var(--uird-margin);
       inset-block-end: var(--uird-margin);
       inline-size: auto;
       block-size: var(--uird-dock-height);
     }
 
-    .panel[data-maximised] {
+    :host(:not([inline])) .panel[data-maximised] {
       inset-block-start: var(--uird-margin);
       block-size: auto;
     }
@@ -2088,12 +2088,11 @@ export const styles: CSSResult = css`
   /* A strip says where the router is and how the latest transition went. */
   @container uird (height < 72px) {
     .body,
-    .titlestrip > :not(.summary, .imported, .spacer, .counts) {
+    .titlestrip > :not(.summary, .imported, .spacer, .counts, .close) {
       display: none;
     }
 
     .titlestrip {
-      padding-inline-end: var(--uird-margin);
       border-block-end: 0;
     }
 
@@ -2104,11 +2103,7 @@ export const styles: CSSResult = css`
 
   /* A small box shows the one view it opens on, under the strip. */
   @container uird (height >= 72px) and ((height < 240px) or ((width < 640px) and (height < 400px))) {
-    .titlestrip {
-      padding-inline-end: var(--uird-margin);
-    }
-
-    .titlestrip > :not(.summary, .imported, .spacer, .counts) {
+    .titlestrip > :not(.summary, .imported, .spacer, .counts, .close) {
       display: none;
     }
 

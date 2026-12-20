@@ -873,3 +873,217 @@ describe('play()', () => {
     expect(element.selection).toEqual({ tx: 1 });
   });
 });
+
+describe('review fixes', () => {
+  // A fixed panel in the page, attached to `router`, its pill shown.
+  const fixed = async (router = makeRouter()) => {
+    const element = document.createElement('ui-router-devtools');
+
+    element.router = router;
+    document.body.append(element);
+    await element.updateComplete;
+
+    return element;
+  };
+
+  const pill = (element: UIRouterDevtools) =>
+    getByRole(shadow(element), 'button', { name: /^Router / });
+
+  it('keeps the close button on a fixed panel too short for more than a line', async () => {
+    await page.viewport(390, 360);
+
+    try {
+      const element = await fixed();
+
+      pill(element).click();
+      await element.updateComplete;
+
+      const close = getByRole(shadow(element), 'button', {
+        name: 'Collapse devtools',
+      });
+
+      expect(visible(close)).toBe(true);
+      await waitFor(() =>
+        expect(element.shadowRoot?.activeElement).toBe(close),
+      );
+
+      close.click();
+      await element.updateComplete;
+
+      expect(pill(element).matches(':popover-open')).toBe(true);
+    } finally {
+      await page.viewport(1280, 800);
+    }
+  });
+
+  it('shows the pill again when a panel leaves page flow', async () => {
+    const element = await fixed();
+
+    element.inline = true;
+    await element.updateComplete;
+    element.inline = false;
+    await element.updateComplete;
+
+    expect(pill(element).matches(':popover-open')).toBe(true);
+  });
+
+  it('drops the maximised layout when a fixed panel goes inline', async () => {
+    const router = makeRouter();
+    const element = await fixed(router);
+
+    pill(element).click();
+    await element.updateComplete;
+    within(getByRole(shadow(element), 'group', { name: 'State view' }))
+      .getByRole('button', { name: 'map' })
+      .click();
+    await element.updateComplete;
+    getByRole(shadow(element), 'button', { name: 'Maximise devtools' }).click();
+    await element.updateComplete;
+
+    const wrapper = document.createElement('div');
+
+    wrapper.style.inlineSize = '720px';
+    wrapper.style.blockSize = '420px';
+    wrapper.append(element);
+    document.body.append(wrapper);
+    element.inline = true;
+    await laidOut(element);
+    await router.stateService.go('home');
+    await element.updateComplete;
+
+    // The dock's map shows the scrubber, which a maximised drawing covers with the full log.
+    expect(
+      visible(getByRole(shadow(element), 'listbox', { name: /Transitions/ })),
+    ).toBe(true);
+  });
+
+  it('offers every view when views is empty', async () => {
+    const element = await mount({ height: 420, router: makeRouter() });
+
+    element.views = [];
+    await element.updateComplete;
+
+    expect(pressedView(element)).toBe('map');
+    expect(
+      within(getByRole(shadow(element), 'group', { name: 'State view' }))
+        .getAllByRole('button')
+        .map((button) => button.textContent?.trim()),
+    ).toEqual(['outline', 'map', 'timeline', 'views']);
+  });
+
+  it('keeps an inline panel’s borders on a narrow viewport', async () => {
+    await page.viewport(390, 800);
+
+    try {
+      const element = await mount({
+        width: 360,
+        height: 520,
+        router: makeRouter(),
+      });
+
+      const style = getComputedStyle(region(element));
+
+      expect(style.borderInlineStartWidth).not.toBe('0px');
+      expect(style.borderInlineEndWidth).not.toBe('0px');
+      expect(style.borderBlockEndWidth).not.toBe('0px');
+    } finally {
+      await page.viewport(1280, 800);
+    }
+  });
+
+  it('applies a selection set before the element upgrades', async () => {
+    const router = makeRouter();
+    const tag = `uird-upgrade-${Math.random().toString(36).slice(2)}`;
+    // SAFETY: the tag is defined below as a subclass of the devtools element, which upgrades this one
+    const element = document.createElement(tag) as UIRouterDevtools;
+
+    element.selection = { state: 'home' };
+    element.setAttribute('inline', '');
+    element.setAttribute('view', 'outline');
+    element.style.blockSize = '420px';
+    document.body.append(element);
+
+    const Devtools = customElements.get('ui-router-devtools');
+
+    if (!Devtools) throw new Error('ui-router-devtools is not defined');
+
+    customElements.define(tag, class extends Devtools {});
+    element.router = router;
+
+    await waitInShadow(element, () =>
+      expect(
+        getByRole(shadow(element), 'treeitem', { name: /^home/ }).ariaSelected,
+      ).toBe('true'),
+    );
+    expect(element.selection).toEqual({ state: 'home' });
+  });
+
+  it('offers Live on the Router tab during a replay over a live router', async () => {
+    const router = makeRouter();
+    const recorder = await mount({ width: 480, router });
+
+    await router.stateService.go('home');
+
+    const session = recorder.session();
+
+    if (!session) throw new Error('the panel recorded no session');
+
+    const element = await mount({
+      width: 360,
+      height: 520,
+      router: makeRouter(),
+    });
+
+    void element.play(session, { speed: 0.001 });
+    await element.updateComplete;
+    getByRole(shadow(element), 'tab', { name: /Router/ }).click();
+    await element.updateComplete;
+
+    const live = getByRole(shadow(element), 'button', { name: /Live/ });
+
+    expect(visible(live)).toBe(true);
+    live.click();
+    await element.updateComplete;
+
+    expect(queryByText(shadow(element), 'Replay')).toBeNull();
+  });
+
+  it('refuses a speed that is not finite', async () => {
+    const router = makeRouter();
+    const recorder = await mount({ width: 480, router });
+
+    await router.stateService.go('home');
+
+    const session = recorder.session();
+
+    if (!session) throw new Error('the panel recorded no session');
+
+    expect(() => recorder.play(session, { speed: Infinity })).toThrow(
+      RangeError,
+    );
+    expect(() => recorder.play(session, { speed: Number.NaN })).toThrow(
+      RangeError,
+    );
+  });
+
+  it('follows its size again after a move to another parent', async () => {
+    // No router, and the Map drawn: attaching a router or the Map's arrival would update the panel anyway.
+    const element = await mount({ width: 720, height: 420 });
+
+    const log = () =>
+      queryByRole(shadow(element), 'tabpanel', { name: /Transitions/ });
+
+    await drawn(element, 'tree');
+    expect(log()).toBeNull();
+
+    const wrapper = document.createElement('div');
+
+    wrapper.style.inlineSize = '960px';
+    wrapper.style.blockSize = '680px';
+    wrapper.append(element);
+    document.body.append(wrapper);
+
+    // Only the panel's measured size lays the drawing over the full log.
+    await waitInShadow(element, () => expect(log()).not.toBeNull());
+  });
+});

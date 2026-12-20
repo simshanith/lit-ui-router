@@ -341,6 +341,8 @@ export class DevtoolsPanel extends LitElement {
     views: { converter: { fromAttribute: viewsOf } },
     hide: { converter: { fromAttribute: hiddenOf } },
     headingLevel: { type: Number, attribute: 'heading-level' },
+    // Its own accessor reads and sets it; declared so a value set before upgrade replays through that setter.
+    selection: { attribute: false, noAccessor: true },
     _label: { attribute: 'aria-label' },
     _panelSize: { state: true },
     _live: { state: true },
@@ -636,6 +638,9 @@ export class DevtoolsPanel extends LitElement {
 
     // Removal from the document closes every popover; a reconnected element shows its pill again.
     if (this.hasUpdated && !this.inline) this.#pill?.showPopover();
+
+    // Disconnecting dropped the size observers, which an update attaches again.
+    if (this.hasUpdated) this.requestUpdate();
   }
 
   disconnectedCallback(): void {
@@ -655,7 +660,7 @@ export class DevtoolsPanel extends LitElement {
 
   // The views offered, in order.
   get #offered(): readonly StateView[] {
-    return this.views ?? STATE_VIEWS;
+    return this.views?.length ? this.views : STATE_VIEWS;
   }
 
   _hides(chrome: Chrome): boolean {
@@ -678,6 +683,8 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #applyOptions(changed: PropertyValues<this>) {
+    if (this.inline) this._max = false;
+
     if (!this.hasUpdated) this.#start();
     else {
       if (changed.has('view') && this.view) this._view = this.view;
@@ -1055,7 +1062,11 @@ export class DevtoolsPanel extends LitElement {
     if (this.isConnected && !this.inline) this.#pill?.showPopover();
   }
 
-  protected updated(): void {
+  protected updated(changed: PropertyValues<this>): void {
+    // A panel leaving page flow shows its pill, as a fixed one does on its first update.
+    if (changed.get('inline') && this.isConnected && !this.inline)
+      this.#pill?.showPopover();
+
     this.#observePanel();
     this.#observeMap();
     this.#markPointed();
@@ -1941,8 +1952,8 @@ export class DevtoolsPanel extends LitElement {
   ): Promise<void> {
     checkVersion(session);
 
-    if (!(speed > 0))
-      throw new RangeError(`speed must be above 0, not ${speed}`);
+    if (!(Number.isFinite(speed) && speed > 0))
+      throw new RangeError(`speed must be finite and above 0, not ${speed}`);
 
     this.stop();
     this.#resetSelection();
@@ -2637,7 +2648,7 @@ export class DevtoolsPanel extends LitElement {
   }
 
   // A replay offers only Live, and only with a live router to return to.
-  #sessionShown(): boolean {
+  _sessionShown(): boolean {
     return (
       this._exports() ||
       (Boolean(this._imported?.replay && this.router) &&
@@ -2720,7 +2731,7 @@ export class DevtoolsPanel extends LitElement {
             >`,
         )}
       </span>
-      ${this.#sessionShown() ? html`<span class="session">${this._sessionButtons()}</span>` : nothing}
+      ${this._sessionShown() ? html`<span class="session">${this._sessionButtons()}</span>` : nothing}
       ${this._hides('controls') ? nothing : this.#renderMax()}
       <button
         class="icon close"

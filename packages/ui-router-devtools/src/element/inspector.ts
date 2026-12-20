@@ -314,9 +314,9 @@ export const renderRouterCard = (
     </ul>
     ${
       host._exports()
-        ? html`${sub(host, '3.2', 'Export')} ${host._exportToggles()}
-          ${actions ? html`<p class="session card-actions">${host._sessionButtons()}</p>` : nothing}`
+        ? html`${sub(host, '3.2', 'Export')} ${host._exportToggles()}`
         : nothing
     }
+    ${actions && host._sessionShown() ? html`<p class="session card-actions">${host._sessionButtons()}</p>` : nothing}
   </div>`;
 };
