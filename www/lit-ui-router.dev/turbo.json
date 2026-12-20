@@ -165,6 +165,7 @@
         "$TURBO_ROOT$/packages/*/src/*.ts",
         "$TURBO_ROOT$/packages/*/docs/**",
         "$TURBO_ROOT$/apps/sample-app-lit-*/package.json",
+        "$TURBO_ROOT$/apps/sample-app-routes/src/stateTable/*.ts",
         "$TURBO_ROOT$/apps/sample-app-shared/src/app/*/states.ts",
         "$TURBO_ROOT$/examples/embeds.ts",
         "$TURBO_ROOT$/examples/*/package.json",

@@ -45,8 +45,7 @@ describe('Sample App Map', () => {
       // A parameter segment is drawn with an example value.
       if (!declared.includes(':')) assert.equal(url, declared);
 
-      for (const token of resolve?.split(', ') ?? [])
-        assert.ok(row.resolves?.includes(token), `${name} resolves ${token}`);
+      assert.deepEqual(resolve?.split(', ') ?? [], row.resolves ?? []);
     });
   }
 

@@ -50,7 +50,7 @@ export const STATES: StateTable = {
     url: '/5648b50c',
     comp: '<sample-message>',
     view: { name: 'messagecontent', in: 'mymessages' },
-    resolve: 'message',
+    resolve: 'message, nextMessageGetter',
   },
   'mymessages.compose': {
     url: '/compose',

@@ -394,8 +394,6 @@ let pending: string | undefined;
 
 let busy = false;
 
-let returnTo: string | undefined;
-
 const dirty = new Set<string>();
 
 function request(to: string) {
@@ -419,7 +417,6 @@ async function pump() {
 // The sample app's requiresAuth hook: a signed-out entry into the gate redirects to login, keeping the URL (location: false).
 async function redirect(from: string, to: string) {
   const id = ++transitionId;
-  returnTo = to;
   log(
     `#${id} onBefore requiresAuth(${shortName(to)}) → redirect login`,
     'warn',
@@ -435,7 +432,7 @@ async function redirect(from: string, to: string) {
   if (from === 'login') {
     drawEdges(from, to);
     settle();
-    await signIn();
+    await signIn(to);
 
     return;
   }
@@ -479,7 +476,8 @@ async function resolveAll(id: number, entering: string[]) {
 
     if (pending !== undefined) {
       log(`#${id} superseded by #${transitionId + 1}`, 'warn');
-      running.value = undefined;
+      settle();
+      withdrawEdges();
 
       return false;
     }
@@ -519,15 +517,44 @@ async function enterAll(id: number, entering: string[]) {
     log(`#${id} onEnter  ${entering.map(shortName).join(', ')}`);
 }
 
-async function signIn() {
+// After sign-in the app returns to the state the redirect kept.
+async function signIn(returnTo: string) {
   await wait(1100);
 
   if (pending !== undefined) return;
 
   authed.value = true;
   log('   login: signed in ✓', 'ok');
-  pending = returnTo ?? INITIAL_STATE;
-  returnTo = undefined;
+  pending = returnTo;
+}
+
+// Exiting leaf first, entering root first, as the router orders them.
+function treeChanges(from: string, to: string) {
+  const fromPath = pathOf(from);
+  const toPath = pathOf(to);
+  let common = 0;
+
+  while (fromPath[common] !== undefined && fromPath[common] === toPath[common])
+    common++;
+
+  return {
+    exiting: fromPath.slice(common).reverse(),
+    entering: toPath.slice(common),
+    retained: fromPath.slice(1, common),
+  };
+}
+
+// A redirected transition keeps the URL that was asked for.
+function succeed(id: number, to: string, redirected: boolean) {
+  if (redirected) {
+    log(`#${id} onSuccess ${url.value} (url kept)`, 'ok');
+
+    return;
+  }
+
+  url.value = urlOf(to);
+  log(`#${id} onSuccess ${url.value}`, 'ok');
+  announce(`Now at ${to}, ${url.value}.`);
 }
 
 async function run(to: string, origin?: { from: string; to: string }) {
@@ -538,16 +565,7 @@ async function run(to: string, origin?: { from: string; to: string }) {
   if (!authed.value && isGuarded(to)) return redirect(from, to);
 
   const id = ++transitionId;
-  const fromPath = pathOf(from);
-  const toPath = pathOf(to);
-  let common = 0;
-
-  while (fromPath[common] !== undefined && fromPath[common] === toPath[common])
-    common++;
-
-  const exiting = fromPath.slice(common).reverse();
-  const entering = toPath.slice(common);
-  const retained = fromPath.slice(1, common);
+  const { exiting, entering, retained } = treeChanges(from, to);
 
   // Reduced motion skips the entering, exiting and retained roles: the boxes change once, at the end.
   if (!reduced)
@@ -574,15 +592,10 @@ async function run(to: string, origin?: { from: string; to: string }) {
   current.value = to;
   settle();
 
-  if (!origin) url.value = urlOf(to);
-  log(
-    `#${id} onSuccess ${origin ? `${url.value} (url kept)` : urlOf(to)}`,
-    'ok',
-  );
+  succeed(id, to, origin !== undefined);
 
-  if (!origin) announce(`Now at ${to}, ${urlOf(to)}.`);
-
-  if (to === 'login' && !authed.value) await signIn();
+  if (to === 'login' && !authed.value)
+    await signIn(origin?.to ?? INITIAL_STATE);
 }
 
 // Autoplay: a random state now and then, sometimes the one uiCanExit guards, and an occasional sign-out.
