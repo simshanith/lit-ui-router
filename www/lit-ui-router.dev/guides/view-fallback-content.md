@@ -177,6 +177,7 @@ of [Server-Side Routing](./server-route-matching) for where that axis stands.
 ## Related
 
 - [Hello Galaxy: nested ui-view with fallback content](/tutorial/hellogalaxy#nested-ui-view-with-fallback-content)
+- [UiViewController Outlet](./ui-view-controller) — controller-style outlet without built-in fallback content, and naming an outlet placed inside a `<ui-view>`'s fallback content
 - [Component Lifecycle Hooks](./component-lifecycle)
 - [Server-Side Routing](./server-route-matching)
 - [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr)

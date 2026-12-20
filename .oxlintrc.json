@@ -943,6 +943,43 @@
       }
     },
     {
+      // An app that renders through UiViewController and the link directives bundles without <ui-view>.
+      "files": [
+        "packages/lit-ui-router/src/sref-active.ts",
+        "packages/lit-ui-router/src/sref-href.ts",
+        "packages/lit-ui-router/src/sref-status-controller.ts",
+        "packages/lit-ui-router/src/ui-sref-active.ts",
+        "packages/lit-ui-router/src/ui-sref.ts",
+        "packages/lit-ui-router/src/ui-view-controller.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "./ui-view.js",
+                "allowTypeImports": true,
+                "message": "keeps the UiView class out of bundles that leave <ui-view> out; take the shared helper from events.ts or view-registration.ts, or use `import type`."
+              },
+              {
+                "name": "@lit-labs/ssr",
+                "allowTypeImports": true,
+                "message": "the root entry claims to bundle without @lit-labs/ssr (bundleProbe[\".\"].free); it is a devDependency for the specs only."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@lit-labs/ssr/**"],
+                "allowTypeImports": true,
+                "message": "the root entry claims to bundle without @lit-labs/ssr (bundleProbe[\".\"].free); it is a devDependency for the specs only."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["tools/release/**/*.ts"],
       "rules": {
         "turbo/no-undeclared-env-vars": [
