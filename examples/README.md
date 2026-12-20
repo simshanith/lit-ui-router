@@ -68,8 +68,8 @@ The smallest possible lit-ui-router app.
 
 **helloworld** on the experimental modular runtime. Its [README](helloworld-runtime/README.md) lists what differs and compares the two bundles; [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks the runtime.
 
-- **A router assembled from plugins.** `UIRouterLit` from `lit-ui-router/runtime` starts with views only; `pushStateLocationPlugin` and `urlRulesPlugin` from `ui-router-runtime` add the location and the urls
-- **One path, one state.** The runtime has no hash location yet, so the two pages are one state with a `page` query parameter, which a static host serves from a single path
+- **A router assembled from plugins.** `UIRouterLit` from `lit-ui-router/runtime` starts with views only; `hashLocationPlugin` and `urlRulesPlugin` from `ui-router-runtime` add the location and the urls, and `router.start()` listens for Back and Forward
+- **The tag map by import.** `lit-ui-router/runtime/tag-map` types `<ui-router>` and `<ui-view>` for the runtime entry
 - **Smaller bundle.** No `@uirouter/core` code is bundled, though it stays installed as `lit-ui-router`'s peer
 
 ### features-tour
