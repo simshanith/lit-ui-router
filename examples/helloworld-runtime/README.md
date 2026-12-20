@@ -4,10 +4,8 @@
 
 The elements, `uiSref` and `uiSrefActive` are the same ones, imported from `lit-ui-router/runtime`. What differs from `helloworld` is the router setup in `src/main.ts`:
 
-- **The router starts headless.** `UIRouterLit` from the runtime entry installs only the views plugin. The app adds `pushStateLocationPlugin` for a location and `urlRulesPlugin` so states compile their urls, links get an `href` and the url follows each transition.
-- **Push-state urls, on one path.** The runtime has no hash location yet, so the app uses the HTML5 History location, with `<base href>` in `index.html` telling it where the app is mounted. A static host serves only that one path, so the two pages are one state with a `page` query parameter (`?page=about`) where `helloworld` has two states at `#/hello` and `#/about`.
-- **Back and forward sync by hand.** The runtime has no `urlService.listen()` yet, so `main.ts` subscribes `urlService.sync` to the location's changes itself.
-- **The app declares the tag map.** The runtime entry carries no `HTMLElementTagNameMap` entries for `<ui-router>` and `<ui-view>`, because they would clash with the root entry's in a program that loads both. `main.ts` declares them, so template type checkers know the two elements.
+- **The router starts headless.** `UIRouterLit` from the runtime entry installs only the views plugin. The app adds `hashLocationPlugin` from `ui-router-runtime/location/hash` for a location and `urlRulesPlugin` so states compile their urls, links get an `href` and the url follows each transition. `router.start()` listens to the location, so Back and Forward work as in `helloworld`.
+- **The app imports the tag map.** The runtime entry carries no `HTMLElementTagNameMap` entries for `<ui-router>` and `<ui-view>`, because they would clash with the root entry's in a program that loads both. `main.ts` imports `lit-ui-router/runtime/tag-map`, an empty module that declares them, so template type checkers know the two elements.
 - **No transition trace.** The runtime has no `router.trace`, so the `trace.enable('TRANSITION')` line is gone.
 
 `@uirouter/core` stays in `package.json` because `lit-ui-router` declares it as a required peer for the root entry. Nothing in this app imports it, and none of it is in the bundle.
@@ -19,12 +17,12 @@ The built JavaScript of each example's production build, in bytes:
 | Example                | Raw     | Gzip    |
 | ---------------------- | ------- | ------- |
 | **helloworld**         | 141,235 | 42,179  |
-| **helloworld-runtime** | 95,317  | 31,959  |
-| Difference             | −45,918 | −10,220 |
+| **helloworld-runtime** | 95,450  | 31,972  |
+| Difference             | −45,785 | −10,207 |
 
-That is 32.5% less raw and 24.2% less gzipped. Both bundles include `lit` and each app's own code.
+That is 32.4% less raw and 24.2% less gzipped. Both bundles include `lit` and each app's own code.
 
-Measured on 2026-12-15 with `lit-ui-router` 1.21.1, `ui-router-runtime` 0.4.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` on the one file in `dist/assets/`.
+Measured on 2026-12-19 with `lit-ui-router` 1.21.1 in `helloworld` and 1.22.0 in `helloworld-runtime`, `ui-router-runtime` 0.5.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` on the one file in `dist/assets/`.
 
 ## Running
 

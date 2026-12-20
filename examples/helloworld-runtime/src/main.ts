@@ -1,24 +1,15 @@
 import { html, LitElement, css } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { render } from 'lit';
-import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
+import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import {
   UIRouterLit,
   uiSref,
   uiSrefActive,
   type LitStateDeclaration,
-  type UIRouterLitElement,
-  type UiView,
 } from 'lit-ui-router/runtime';
-
-// The runtime entry declares no tag-map entries, so templates learn the elements here.
-declare global {
-  interface HTMLElementTagNameMap {
-    'ui-router': UIRouterLitElement;
-    'ui-view': UiView;
-  }
-}
+import 'lit-ui-router/runtime/tag-map';
 
 @customElement('app-root')
 export class AppRoot extends LitElement {
@@ -43,45 +34,42 @@ export class AppRoot extends LitElement {
   render() {
     return html`
       <nav aria-label="Hello World">
-        <a ${uiSrefActive({})} ${uiSref('page', { page: 'hello' })}>Hello</a>
-        <a ${uiSrefActive({})} ${uiSref('page', { page: 'about' })}>About</a>
+        <a ${uiSrefActive({})} ${uiSref('hello')}>Hello</a>
+        <a ${uiSrefActive({})} ${uiSref('about')}>About</a>
       </nav>
       <ui-view></ui-view>
     `;
   }
 }
 
-// State definition
-const PAGES = {
-  hello: html`<h3>Hello World!</h3>`,
-  about: html`<h3>About</h3>
-    <p>This is a simple lit-ui-router application.</p>`,
+// State definitions
+const helloState: LitStateDeclaration = {
+  name: 'hello',
+  url: '/hello',
+  component: () => html`<h3>Hello World!</h3>`,
 };
 
-// A query parameter keeps every router URL on the one path a static host serves.
-const pageState: LitStateDeclaration = {
-  name: 'page',
-  url: '/?page',
-  params: { page: { type: 'string', value: 'hello' } },
-  component: ({ transition }) =>
-    transition?.params().page === 'about' ? PAGES.about : PAGES.hello,
+const aboutState: LitStateDeclaration = {
+  name: 'about',
+  url: '/about',
+  component: () =>
+    html`<h3>About</h3>
+      <p>This is a simple lit-ui-router application.</p>`,
 };
 
 // Router setup
 const router = new UIRouterLit();
 
-// The runtime has no hash location yet; the push-state location reads <base href>.
-router.plugin(pushStateLocationPlugin);
+router.plugin(hashLocationPlugin);
 
 // Compiles state urls and syncs them with the location.
 router.plugin(urlRulesPlugin);
 
-router.stateRegistry.register(pageState);
+router.stateRegistry.register(helloState);
 
-// The runtime has no listen() yet, so back and forward sync by hand.
-const urlService = router.urlService;
+router.stateRegistry.register(aboutState);
 
-urlService?.onChange((event) => urlService.sync(event));
+router.urlService?.rules?.initial({ state: 'hello' });
 
 router.start();
 
