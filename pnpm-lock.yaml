@@ -491,10 +491,6 @@ catalogs:
       specifier: npm:lit-ui-router@1.16.0
       version: 1.16.0
     ui-router-mobx-floor:
-      specifier: npm:ui-router-mobx@0.3.0
-      version: 0.3.0
-  peerFloorRegistry:
-    ui-router-mobx-floor:
       specifier: npm:ui-router-mobx@0.5.0
       version: npm:ui-router-mobx@0.5.0
   peerFloorSignals:
@@ -1688,7 +1684,7 @@ importers:
         version: link:../ui-router-mobx
       ui-router-mobx-floor:
         specifier: catalog:peerFloorMobx
-        version: ui-router-mobx@0.3.0(@uirouter/core@6.1.2)(mobx@7.1.8)
+        version: link:../ui-router-mobx
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2628,7 +2624,7 @@ importers:
         specifier: catalog:workspace
         version: link:../ui-router-mobx
       ui-router-mobx-floor:
-        specifier: catalog:peerFloorRegistry
+        specifier: catalog:peerFloorMobx
         version: link:../ui-router-mobx
       ui-router-server:
         specifier: catalog:workspace
@@ -10649,12 +10645,6 @@ packages:
   uc.micro@2.1.0:
     resolution: {integrity: sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==}
 
-  ui-router-mobx@0.3.0:
-    resolution: {integrity: sha512-L3EAEESq3GCsHJZu/bKtG8t+LIBMuxTkADJlbZtwsaVxO4ARJ7zWTejkt1iOp4Gozp6vS2s2v0agEiPyt6ztcg==}
-    peerDependencies:
-      '@uirouter/core': ^6.0.8
-      mobx: ^6.0.0 || ^7.0.0
-
   ui-router-server@0.12.0:
     resolution: {integrity: sha512-5EiU7UKxE4C6feSYzn0ExzFD7P7OauO4Ofg+80OIdhubfJOfD6Vo2Pi+GZuqxJMXuym16ymvQ36cA4T8Ad7ssA==}
     engines: {node: '>=22.12'}
@@ -17646,11 +17636,6 @@ snapshots:
   typical@4.0.0: {}
 
   uc.micro@2.1.0: {}
-
-  ui-router-mobx@0.3.0(@uirouter/core@6.1.2)(mobx@7.1.8):
-    dependencies:
-      '@uirouter/core': 6.1.2
-      mobx: 7.1.8
 
   ui-router-server@0.12.0(@uirouter/core@6.1.2)(hono@4.0.0)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:

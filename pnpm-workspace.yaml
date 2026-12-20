@@ -182,8 +182,6 @@ catalogs:
     eslint-floor: npm:eslint@9.0.0
   peerFloorMobx:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
-    ui-router-mobx-floor: npm:ui-router-mobx@0.3.0
-  peerFloorRegistry:
     ui-router-mobx-floor: npm:ui-router-mobx@0.5.0
   peerFloorSignals:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
@@ -216,8 +214,6 @@ catalogs:
     ui-router-effect: ^0.5.0
   publishedPeerMobx:
     lit-ui-router: ^1.16.0
-    ui-router-mobx: ^0.3.0
-  publishedPeerRegistry:
     ui-router-mobx: ^0.5.0
   publishedPeerSignals:
     lit-ui-router: ^1.16.0
