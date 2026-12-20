@@ -558,7 +558,7 @@ export class NavigationLocationService<
     if (!navigation)
       throw new Error(
         DEV
-          ? 'NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable'
+          ? `NavigationLocationService requires the Navigation API (globalThis.navigation); use ${options._urls ? 'hashHistoryLocationPlugin' : 'pushStateLocationPlugin'} where it is unavailable`
           : 'UIR26',
       );
 

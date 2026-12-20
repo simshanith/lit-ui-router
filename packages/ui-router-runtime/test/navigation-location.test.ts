@@ -1318,6 +1318,58 @@ describe('hashNavigationLocationPlugin', () => {
     router.dispose();
   });
 
+  it('keeps a write on this origin when the page path starts with //', () => {
+    const { fake, router } = setup('https://example.test//evil.test/#/a');
+
+    router.urlService!.url('/b', false);
+    assert.equal(fake.navigateCalls.at(-1)?.url, '/evil.test/#/b');
+    assert.equal(router.urlService!.path(), '/b');
+
+    router.dispose();
+  });
+
+  it('leaves a navigation it did not start, such as to another page, un-intercepted', () => {
+    const { fake, router } = setup('https://example.test/#/a');
+
+    const { event, interceptCalls } = createFakeNavigateEvent({
+      navigationType: 'push',
+    });
+
+    fake.dispatchNavigate({
+      ...event,
+      destination: { url: 'https://example.test/other' },
+    });
+    assert.deepEqual(interceptCalls, []);
+
+    router.dispose();
+  });
+
+  it('names hashHistoryLocationPlugin when the Navigation API is missing and no fallback is given', () => {
+    const fake = createFakeNavigationHost('https://example.test/#/a');
+
+    const noNavWindow: BrowserNavigationWindow = {
+      location: fake.window.location,
+      document: fake.document,
+    };
+
+    withGlobals({ navigation: undefined }, () => {
+      assert.throws(
+        () =>
+          new UIRouter().plugin(hashNavigationLocationPlugin, {
+            window: noNavWindow,
+          }),
+        /use hashHistoryLocationPlugin where it is unavailable/,
+      );
+      assert.throws(
+        () =>
+          new UIRouter().plugin(navigationLocationPlugin, {
+            window: noNavWindow,
+          }),
+        /use pushStateLocationPlugin where it is unavailable/,
+      );
+    });
+  });
+
   it('falls back to the hash-history location where the Navigation API is missing', () => {
     const fake = createFakeNavigationHost(
       'https://example.test/app/page#/a',
