@@ -62,6 +62,7 @@ accepts<
       Runtime.TransitionControllerOptions,
       Root.TransitionControllerOptions
     >,
+    SameKeys<Runtime.UiViewControllerOptions, Root.UiViewControllerOptions>,
     Equal<Runtime.AriaCurrentValue, Root.AriaCurrentValue>,
     Equal<Runtime.TransitionEventType, Root.TransitionEventType>,
   ] extends true[]
