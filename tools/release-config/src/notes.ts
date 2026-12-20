@@ -156,7 +156,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 /** Everything the notes read about the package release-it runs in (its cwd). */
-function packageState(cwd: string): PackageState {
+async function packageState(cwd: string): Promise<PackageState> {
   const root = git(cwd, 'rev-parse', '--show-toplevel');
 
   // SAFETY: a package.json is a JSON object and every declared field is optional
@@ -173,7 +173,7 @@ function packageState(cwd: string): PackageState {
     root,
     name: manifest.name,
     manifest,
-    words: workspaceScopes(root),
+    words: await workspaceScopes(root),
   };
 }
 
@@ -380,14 +380,14 @@ function addPeerStatements(
  * `previousVersion` (empty on a first release) feeds the peer statement and
  * defaults to the latest stable tag; `releaseVersion` adds the docs-site links.
  */
-export function finalizeContext(
+export async function finalizeContext(
   context: NotesContext,
   _options: WriterOptions,
   _filtered: readonly WriterCommit[],
   _key: WriterCommit | null,
   commits: readonly WriterCommit[],
-): NotesContext {
-  const state = packageState(process.cwd());
+): Promise<NotesContext> {
+  const state = await packageState(process.cwd());
   const parts = partition(state, commits);
   const previousVersion = context.previousVersion ?? latestStableVersion(state);
 

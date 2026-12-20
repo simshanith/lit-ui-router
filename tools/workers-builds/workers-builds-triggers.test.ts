@@ -17,6 +17,7 @@ import { describe, it } from 'node:test';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { Json } from '@tools/bootstrap/types.ts';
 import type { CloudflareApi } from '@tools/cloudflare-api/call.ts';
+import { parseJsonc, readJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 
 import {
@@ -40,7 +41,6 @@ import {
   desiredStateFromConfig,
   desiredWorkersFromConfig,
   diffTriggers,
-  parseJsonc,
   previewsBaseTrigger,
   selectWorkers,
   workerNameFromConfig,
@@ -122,7 +122,7 @@ const DEPLOY_SCRIPT = './tools/workers-builds/cloudflare-deploy.ts';
 const workerNameAt = async (config: string): Promise<string> =>
   workerName(join(workspaceRoot, config));
 
-describe('parseJsonc', () => {
+describe('worker configs', () => {
   // Every entry's workerConfig has to name a real file with a real name: the
   // shell reads the worker name out of it rather than restating it in config.
   it('resolves every configured workerConfig to a worker name', async () => {
@@ -141,40 +141,23 @@ describe('parseJsonc', () => {
   });
 
   // The check must evaluate a cloudflare.config.ts with the loader cf deploys with.
-  it('loads cf configs with the @cloudflare/config that cf pins', async () => {
-    const cf = v.parse(
+  it('loads cf configs with the @cloudflare/config that cf pins', () => {
+    const cf = readJsonc(
+      join(
+        workspaceRoot,
+        'www/release-diffs.lit-ui-router.dev/node_modules/cf/package.json',
+      ),
       v.looseObject({
         dependencies: v.looseObject({ '@cloudflare/config': v.string() }),
       }),
-      parseJsonc(
-        await readFile(
-          join(
-            workspaceRoot,
-            'www/release-diffs.lit-ui-router.dev/node_modules/cf/package.json',
-          ),
-          'utf8',
-        ),
-      ),
     );
 
-    const loader = v.parse(
+    const loader = readJsonc(
+      join(import.meta.dirname, 'node_modules/@cloudflare/config/package.json'),
       v.looseObject({ version: v.string() }),
-      parseJsonc(
-        await readFile(
-          join(
-            import.meta.dirname,
-            'node_modules/@cloudflare/config/package.json',
-          ),
-          'utf8',
-        ),
-      ),
     );
 
     assert.equal(loader.version, cf.dependencies['@cloudflare/config']);
-  });
-
-  it('throws a clear error on malformed input', () => {
-    assert.throws(() => parseJsonc('{"a": }'), /invalid JSONC at offset/);
   });
 });
 

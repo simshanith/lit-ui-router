@@ -2944,9 +2944,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
@@ -3434,9 +3431,6 @@ importers:
 
   tools/lint-elements:
     devDependencies:
-      '@tools/bootstrap':
-        specifier: catalog:workspace
-        version: link:../bootstrap
       '@tools/shared':
         specifier: catalog:workspace
         version: link:../shared
@@ -3452,9 +3446,6 @@ importers:
       eslint-plugin-wc:
         specifier: 'catalog:'
         version: 3.1.1(eslint@10.17.0)(supports-color@10.2.2)
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
@@ -3464,6 +3455,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
+      valibot:
+        specifier: 'catalog:'
+        version: 1.6.0(typescript@7.1.2)
 
   tools/lit-template-lint:
     devDependencies:
@@ -3718,6 +3712,9 @@ importers:
 
   tools/release-config:
     dependencies:
+      '@tools/shared':
+        specifier: catalog:workspace
+        version: link:../shared
       semver:
         specifier: 'catalog:'
         version: 7.8.6
@@ -3725,9 +3722,6 @@ importers:
         specifier: 'catalog:'
         version: 2.9.1
     devDependencies:
-      '@tools/shared':
-        specifier: catalog:workspace
-        version: link:../shared
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -3789,9 +3783,6 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.17.0(jiti@2.7.0)(supports-color@11.0.0)
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       knip:
         specifier: 'catalog:'
         version: 6.56.0
@@ -3859,6 +3850,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
+      jsonc-parser:
+        specifier: 'catalog:'
+        version: 3.3.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
@@ -3971,9 +3965,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0
@@ -4107,9 +4098,6 @@ importers:
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       markdown-it:
         specifier: 'catalog:'
         version: 14.3.3
@@ -4229,9 +4217,6 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
-      jsonc-parser:
-        specifier: 'catalog:'
-        version: 3.3.1
       oxfmt:
         specifier: 'catalog:'
         version: 0.82.0

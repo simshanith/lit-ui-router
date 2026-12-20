@@ -4,12 +4,10 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
 
 import { workerObservability } from './worker-observability.ts';
-import {
-  desiredWorkersFromConfig,
-  parseJsonc,
-} from './workers-builds-triggers.core.ts';
+import { desiredWorkersFromConfig } from './workers-builds-triggers.core.ts';
 
 const workers = desiredWorkersFromConfig(
   parseJsonc(

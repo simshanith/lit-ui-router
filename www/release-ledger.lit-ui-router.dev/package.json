@@ -26,7 +26,6 @@
   "devDependencies": {
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
-    "jsonc-parser": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",

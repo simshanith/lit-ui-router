@@ -223,7 +223,7 @@ describe('declaredLanes', () => {
   it('throws on malformed JSONC rather than reading no lanes', () => {
     assert.throws(
       () => declaredLanes(['{ "tasks": { ']),
-      /invalid turbo\.json/,
+      /turbo\.json:\d+:\d+: invalid JSONC/,
     );
   });
 

@@ -130,6 +130,7 @@ Agents never:
 - Docs describe the present state and point at config files and schemas rather than restating them.
 - Match existing conventions and their vocabulary. Check `git log`/`git blame` before reversing a pattern.
 - No `isRecord`-style shape guards: validate with valibot, or cast honestly and fail loudly.
+- Tooling reads JSONC through `@tools/shared/jsonc.ts` and `pnpm-workspace.yaml` through `@tools/shared/workspace.ts`; only code that runs before install (the Workers Builds build command) reads its own.
 - Reproduce a CI failure locally before speculating about it ([CONTRIBUTING: Reproducing a CI failure](docs/CONTRIBUTING.md#reproducing-a-ci-failure)).
 - Upstream issues, PRs and comments written by an agent carry a footer naming the agent and model.
 - Save long command output to a file, check the exit code, and search the file. Never re-run a command to `head` or `tail` it differently, and never truncate a state-changing command such as `git push`.
