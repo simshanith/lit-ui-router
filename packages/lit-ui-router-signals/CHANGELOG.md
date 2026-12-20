@@ -2,6 +2,35 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-signals/).
 
+## 0.5.0 (2026-12-15)
+
+<!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-signals:** the ui-router-signals peer narrows from ^0.3.0 to ^0.4.0.
+* **lit-ui-router-signals:** lit-ui-router-signals takes ui-router-signals 0.4's structural snapshot,
+  so a RouterSignalController selector reads the current signal and the route snapshot's
+  current, params and transition as the structural RouterStateDeclaration (with data typed
+  unknown), RouterParams and RouterTransition, not `@uirouter/core`'s StateDeclaration,
+  RawParams and Transition. A selector reading a core-only member annotates it:
+  (signals.current.get() as StateDeclaration | undefined)?.url, or
+  signals.route.get().transition as Transition | undefined. The transition signal keeps
+  core's Transition. A selector declared on its own as (route: RouterSignals) => T, passed
+  to the controller, compiles only where signal-polyfill is 0.2.2 or later: on 0.2.0 and
+  0.2.1, Signal.Computed is invariant in its value type. Annotate it
+  (route: RouterSignals\<Transition, Rejection>) => T.
+
+### Features
+
+* **lit-ui-router-signals:** keep core's Transition and Rejection on RouterSignalController ([#2765](https://github.com/simshanith/lit-ui-router/issues/2765)) ([63a8969](https://github.com/simshanith/lit-ui-router/commit/63a8969680940467e6280ad2b6bd5944c4b732cd)), closes [#2748](https://github.com/simshanith/lit-ui-router/issues/2748)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-signals/0.5.0/) · [Diff from 0.4.1](https://lit-ui-router.dev/releases/lit-ui-router-signals/diff/0.4.1...0.5.0/)
+
 ## 0.4.1 (2026-11-13)
 
 ### Features

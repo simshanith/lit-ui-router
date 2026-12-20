@@ -257,3 +257,7 @@ still finds the old element.
 
 The attribute is set when the view renders in the browser, so a prerendered
 page carries it once its views have hydrated.
+
+The controller-style [`UiViewController`](./ui-view-controller) outlet exposes
+the same `routedElement` getter, without the `routed` attribute or the
+outgoing-element hold during class-to-class swaps.

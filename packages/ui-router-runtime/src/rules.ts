@@ -9,7 +9,7 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a rule's match and handler result are core's untyped (`any`) values */
 
 import { removeFrom } from './globals.ts';
-import { isString } from './params.ts';
+import { isString, parametersOf } from './params.ts';
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import { StateObject } from './state-tree.ts';
 import type { StateDeclaration } from './state-tree.ts';
@@ -500,6 +500,26 @@ const installUrlCompilation = (router: UIRouter): void => {
 
   router.urlMatcherFactory = factory;
   router._compileState = compile;
+
+  // The active and pending paths gain the url-declared params, as a fresh transition would build them.
+  const { globals } = router;
+  const latest = globals.successfulTransitions.peekTail();
+
+  for (const trans of [latest, globals.transition]) {
+    // The target's raw params supply the url-declared values the old schema dropped.
+    const target = trans?.targetState().params();
+
+    for (const node of trans?.treeChanges().to ?? []) {
+      node.paramSchema = parametersOf(node.state, { inherit: false });
+      node.applyRawParams({ ...target, ...node.paramValues });
+    }
+  }
+
+  if (!latest) return;
+
+  // Re-keyed in place, as updateGlobals does, so key order follows the compiled schema.
+  for (const key of Object.keys(globals.params)) delete globals.params[key];
+  Object.assign(globals.params, latest.params());
 };
 
 // Wires url formatting, push, sync rollback, and core's updateUrl hook onto urlService.

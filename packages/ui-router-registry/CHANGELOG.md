@@ -2,6 +2,34 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.7.0 (2026-12-15)
+
+<!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** the ui-router-effect peer narrows from ^0.3.0 to ^0.4.0.
+* **ui-router-registry:** the ui-router-signals peer narrows from ^0.3.0 to ^0.4.0.
+
+### Bug Fixes
+
+* **ui-router-registry:** accept ui-router-mobx 0.4 alongside 0.3 ([#2801](https://github.com/simshanith/lit-ui-router/issues/2801)) ([704e24d](https://github.com/simshanith/lit-ui-router/commit/704e24d9d614487e3e5743c08dc8520daebea2e7))
+
+### Peer Dependencies
+
+* **ui-router-registry:** the ui-router-mobx peer widens from ^0.3.0 to ^0.3.0 || ^0.4.0.
+
+<details>
+<summary>Also touched this package (3)</summary>
+
+* **lit-ui-router-effect:** take ui-router-effect 0.4's structural RouteSnapshot ([#2766](https://github.com/simshanith/lit-ui-router/pull/2766))
+* **lit-ui-router-signals:** keep core's Transition and Rejection on RouterSignalController ([#2765](https://github.com/simshanith/lit-ui-router/pull/2765))
+* **ui-router-mobx:** type RouterStore against structural router shapes ([#2760](https://github.com/simshanith/lit-ui-router/pull/2760))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.7.0/) · [Diff from 0.6.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.6.0...0.7.0/)
+
 ## 0.6.0 (2026-12-06)
 
 <!-- notes-through: 872ab9a1fc7cb470a36130c8274f99c243285dad -->

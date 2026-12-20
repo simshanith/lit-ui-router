@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-devtools/).
 
+## 0.4.0 (2026-12-20)
+
+<!-- notes-through: 3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10 -->
+
+### Bug Fixes
+
+* **shared:** accept undefined on optional structural router members ([#2838](https://github.com/simshanith/lit-ui-router/issues/2838)) ([3a14c8e](https://github.com/simshanith/lit-ui-router/commit/3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10)), closes [#2818](https://github.com/simshanith/lit-ui-router/issues/2818)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.4.0/) · [Diff from 0.3.0](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.3.0...0.4.0/)
+
 ## 0.3.0 (2026-12-14)
 
 <!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->

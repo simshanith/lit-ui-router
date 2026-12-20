@@ -39,9 +39,9 @@ import {
 
 export interface ObserveOptions {
   /** Time each resolve by wrapping its `resolveFn`; off by default because it patches core objects. */
-  timeResolves?: boolean;
+  timeResolves?: boolean | undefined;
   /** Send a `views` snapshot of the router's `ui-view`s whenever core syncs them; off by default. */
-  views?: boolean;
+  views?: boolean | undefined;
 }
 
 type Draft<E> = E extends RouterEvent ? Omit<E, 'v' | 'seq' | 't'> : never;

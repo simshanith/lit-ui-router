@@ -7,8 +7,8 @@ import { AsyncDirective } from 'lit/async-directive.js';
 import type { UIRouterLit } from './core.js';
 import { inLitDevMode, warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
+import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
-import { UiView } from './ui-view.js';
 
 import {
   clickBelongsToBrowser,
@@ -361,7 +361,7 @@ export class UiSrefDirective extends AsyncDirective {
 
   /** @internal */
   seekParentView(): void {
-    this.parentView = UiView.seekParentView(this.element!, this.uiRouter);
+    this.parentView = seekParentView(this.element!, this.uiRouter);
     this.base.view = this.parentView;
   }
 

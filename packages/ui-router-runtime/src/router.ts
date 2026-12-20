@@ -515,8 +515,24 @@ export class UIRouter {
   urlMatcherFactory?: UrlMatcherFactory;
   /** @internal Compiles a state's params (and url once `urlRulesPlugin` installs). */
   _compileState: (state: StateObject) => void = buildConfigParams;
+  /**
+   * @internal Builds a state's resolvables, ahead of its decorators;
+   * `resolvesPlugin` sets it. Without the plugin, a declared `resolve` throws.
+   */
+  _buildResolvables: (state: StateObject) => void = ({ self, name }) => {
+    // Throws for a resolve with any entry; core builds nothing for an empty one.
+    // oxlint-disable-next-line typescript/no-for-in-array -- any own key of an object or array means a declared resolve
+    for (const _ in self.resolve)
+      throw new Error(
+        DEV
+          ? `State '${name}' declares resolve, but the resolves plugin is not installed: install resolvesPlugin from ui-router-runtime/resolves`
+          : `UIR27 ${name}`,
+      );
+  };
+
   /** Registers and looks up states. */
   readonly stateRegistry: StateRegistry = new StateRegistry((state) => {
+    this._buildResolvables(state);
     this._compileState(state);
   });
 

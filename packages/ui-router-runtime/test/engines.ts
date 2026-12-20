@@ -115,6 +115,7 @@ export const runtime = {
     'transitions',
     'href',
     'urlRules',
+    'urlListen',
     'urlRuleFunctions',
   ]),
   create() {
@@ -122,7 +123,7 @@ export const runtime = {
     router.plugin(memoryLocationPlugin, { html5Mode: true });
     router.plugin(urlRulesPlugin);
 
-    // SAFETY: the plugins set urlService and its rules; listen() is Milestone 2, which gate() skips.
+    // SAFETY: the plugins set urlService and its rules.
     // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's optional urlService and the slice share no declared type
     return router as unknown as EngineRouter;
   },

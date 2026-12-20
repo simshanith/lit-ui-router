@@ -89,6 +89,8 @@ const workspaces = {
   'apps/sample-app-lit-signals': { entry: ['src/**/*.test-d.ts'] },
   'apps/sample-app-lit-effect': { entry: ['src/**/*.test-d.ts'] },
   'apps/sample-app-lit-mobx': { entry: ['src/**/*.test-d.ts'] },
+  // vite.config.ts and tsconfig.json alias @uirouter/core and lit-ui-router to these
+  'apps/sample-app-lit-runtime': { entry: ['src/compat/*.ts'] },
   'apps/sample-app-lit-e2e': {
     // reached from root mise tasks
     entry: ['scripts/*.ts'],
@@ -142,6 +144,7 @@ const workspaces = {
       'registered/*.ts',
       'compat/*.ts',
       'routed/**/*.ts',
+      'tag-map/**/*.ts',
     ],
     // the TS version matrix is imported by computed specifier
     ignoreDependencies: ['typescript-5.0', 'typescript-6'],

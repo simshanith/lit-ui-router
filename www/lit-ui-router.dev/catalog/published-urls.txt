@@ -27,12 +27,14 @@
 /guides/reactive-components lit-ui-router-effect,lit-ui-router-mobx
 /guides/reactive-components#router-discovery lit-ui-router-mobx
 /guides/server-route-matching#real-404s-per-mount ui-router-server
+/guides/ui-view-controller lit-ui-router
 /guides/url-pattern ui-router-server
 /images/lit-ui-router.svg lit-ui-router
 /packages/effect lit-ui-router-effect
 /packages/eslint-plugin eslint-plugin-lit-ui-router
 /packages/eslint-plugin-lit-ui-router eslint-plugin-lit-ui-router
 /packages/lit-ui-router#attribute-part-forms lit-ui-router
+/packages/lit-ui-router#the-experimental-runtime-entry lit-ui-router
 /packages/lit-ui-router-effect lit-ui-router-effect
 /packages/lit-ui-router-mobx lit-ui-router-mobx
 /packages/lit-ui-router-signals lit-ui-router-signals

@@ -1,6 +1,6 @@
 {
   "name": "ui-router-runtime",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "A modular, dependency-free UI-Router runtime with @uirouter/core's object model: a headless router, with location and url rules as opt-in plugins",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-runtime",
   "bugs": {
@@ -43,6 +43,14 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
+    "./location/hash": {
+      "types": "./dist/location-hash.d.ts",
+      "development": "./dist/development/location-hash.js",
+      "production": "./dist/location-hash.js",
+      "deno": "./dist/location-hash.js",
+      "node": "./dist/development/location-hash.js",
+      "default": "./dist/location-hash.js"
+    },
     "./location/memory": {
       "types": "./dist/location-memory.d.ts",
       "development": "./dist/development/location-memory.js",
@@ -76,6 +84,14 @@
       "default": "./dist/on-invalid.js"
     },
     "./package.json": "./package.json",
+    "./resolves": {
+      "types": "./dist/resolves.d.ts",
+      "development": "./dist/development/resolves.js",
+      "production": "./dist/resolves.js",
+      "deno": "./dist/resolves.js",
+      "node": "./dist/development/resolves.js",
+      "default": "./dist/resolves.js"
+    },
     "./url-matcher": {
       "types": "./dist/url-matcher.d.ts",
       "development": "./dist/development/url-matcher.js",
@@ -134,6 +150,7 @@
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "@vitest/browser-playwright": "catalog:",
+    "happy-dom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "playwright": "catalog:",
@@ -157,6 +174,11 @@
         "@uirouter/core"
       ]
     },
+    "./location/hash": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
     "./location/memory": {
       "free": [
         "@uirouter/core"
@@ -173,6 +195,11 @@
       ]
     },
     "./on-invalid": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./resolves": {
       "free": [
         "@uirouter/core"
       ]

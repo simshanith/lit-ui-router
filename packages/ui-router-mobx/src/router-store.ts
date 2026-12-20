@@ -30,7 +30,7 @@ export interface RouterStoreRouter extends TransitionStatusRouter {
     /** The current param values. */
     readonly params: RouterParams;
     /** The transition in flight, if any. */
-    readonly transition?: RouterTransition | null;
+    readonly transition?: RouterTransition | null | undefined;
     /** The router's recent successful transitions. */
     readonly successfulTransitions: {
       /** The newest successful transition. */
@@ -86,14 +86,14 @@ export class RouterStore<
   params: TypedStoreState['params'] = {};
 
   /** The most recent successful transition. */
-  transition?: TTransition = undefined;
+  transition?: TTransition | undefined = undefined;
 
   /**
    * The newest transition still in flight; `undefined` when none is. A
    * superseded transition never clears its successor, and an error or abort
    * clears it like a success does.
    */
-  pending?: TTransition = undefined;
+  pending?: TTransition | undefined = undefined;
 
   /**
    * The newest transition's failure, as a transition rejection: set only for a
@@ -103,11 +103,11 @@ export class RouterStore<
    * writes it with {@link RouterStore.pending | pending}, so a failure
    * changes both together.
    */
-  error?: TRejection = undefined;
+  error?: TRejection | undefined = undefined;
 
-  private router?: RouterStoreRouter = undefined;
+  private router?: RouterStoreRouter | undefined = undefined;
 
-  private deregister?: () => void = undefined;
+  private deregister?: (() => void) | undefined = undefined;
 
   private static readonly stores = new WeakMap<
     RouterStoreRouter,

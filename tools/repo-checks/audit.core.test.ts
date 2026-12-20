@@ -26,6 +26,10 @@ catalogs:
     hono-floor:
       specifier: npm:hono@4.0.0
       version: 4.0.0
+  peerFloorShared:
+    lit-floor:
+      specifier: npm:lit@2.0.0
+      version: 2.0.0
   peerFloorPlugin:
     eslint-floor:
       specifier: npm:eslint@9.0.0
@@ -48,6 +52,18 @@ importers:
       hono-floor:
         specifier: catalog:peerFloor
         version: hono@4.0.0
+
+  packages/shared:
+    devDependencies:
+      hono-floor:
+        specifier: catalog:peerFloor
+        version: hono@4.0.0
+      lit-floor:
+        specifier: catalog:peerFloorShared
+        version: lit@2.0.0
+      zod-floor:
+        specifier: catalog:panel-floor
+        version: zod@3.0.0
 
   packages/plugin:
     devDependencies:
@@ -72,8 +88,10 @@ const catalogs = {
 
 const manifests = new Map<string, PublishedRanges>([
   ['packages/server', { peerDependencies: { hono: 'catalog:publishedPeer' } }],
+  // private source inlined elsewhere: its floors count only through a published importer's
+  ['packages/shared', { private: true }],
   ['packages/plugin', { peerDependencies: { eslint: '^9.0.0' } }],
-  // zod is no published dependency, so zod-floor floors nothing
+  // zod is no published dependency, so no range judges zod-floor
   ['packages/panel', { dependencies: { valibot: '^1.0.0' } }],
 ]);
 
@@ -108,6 +126,10 @@ const projects: ListedProject[] = [
     devDependencies: {
       'eslint-floor': dep('eslint', '9.0.0', {
         espree: dep('espree', '9.0.0'),
+      }),
+      // a type test's pin whose optional peer resolves to another floor's copy
+      'zod-floor': dep('zod', '3.0.0', {
+        hono: dep('hono', '4.0.0', {}, true),
       }),
     },
   },
@@ -154,6 +176,7 @@ describe('floorAliases', () => {
           'valibot@1.0.0',
           '^1.0.0',
         ],
+        ['packages/panel', 'zod-floor', 'panel-floor', 'zod@3.0.0', undefined],
       ],
     );
   });
@@ -161,6 +184,79 @@ describe('floorAliases', () => {
   it('throws when an importer declares no peer range for its floor', () => {
     assert.throws(
       () => floorAliases(lock, catalogs, () => ({})),
+      /hono-floor \(catalogs\.peerFloor\) floors hono/,
+    );
+  });
+
+  const withPanel = (panel: PublishedRanges) => (importer: string) =>
+    importer === 'packages/panel' ? panel : manifests.get(importer);
+
+  it('throws when a <dep>-floor alias outside a peerFloor* catalog floors a declared peer', () => {
+    assert.throws(
+      () =>
+        floorAliases(
+          lock,
+          catalogs,
+          withPanel({
+            dependencies: { valibot: '^1.0.0' },
+            peerDependencies: { zod: '^3.0.0' },
+          }),
+        ),
+      /zod-floor \(catalogs\.panel-floor\) floors zod, which it declares/,
+    );
+  });
+
+  it('throws when a <dep>-floor alias floors a declared dependency whose range does not resolve', () => {
+    assert.throws(
+      () =>
+        floorAliases(
+          lock,
+          catalogs,
+          withPanel({
+            dependencies: { valibot: '^1.0.0', zod: 'catalog:missing' },
+          }),
+        ),
+      /zod-floor \(catalogs\.panel-floor\) floors zod, which it declares/,
+    );
+  });
+
+  it('counts only devDependencies aliases as floors', () => {
+    const shipped = parseLock(`lockfileVersion: '9.0'
+
+catalogs:
+  panel-floor:
+    zod-floor:
+      specifier: npm:zod@3.0.0
+      version: 3.0.0
+
+importers:
+
+  packages/panel:
+    dependencies:
+      zod-floor:
+        specifier: catalog:panel-floor
+        version: zod@3.0.0
+`);
+
+    assert.deepEqual(
+      floorAliases(shipped, catalogs, (importer) => manifests.get(importer)),
+      [],
+    );
+  });
+
+  it('throws when a <dep>-floor importer has no manifest, rather than leaving its floor unranged', () => {
+    assert.throws(
+      () =>
+        floorAliases(lock, catalogs, (importer) =>
+          importer === 'packages/panel' ? undefined : manifests.get(importer),
+        ),
+      /valibot-floor \(catalogs\.panel-floor\) floors valibot, but packages\/panel has no manifest/,
+    );
+  });
+
+  it('throws when an importer has no manifest, rather than treating it as private', () => {
+    assert.throws(
+      () => floorAliases(lock, catalogs, () => undefined),
       /hono-floor \(catalogs\.peerFloor\) floors hono/,
     );
   });
@@ -172,10 +268,10 @@ describe('partition', () => {
   it('keeps floor alias targets and their own subtrees out of the real set', () => {
     assert.ok(real.has('hono@4.13.13'));
     assert.ok(!real.has('hono@4.0.0'));
-    assert.deepEqual(
-      [...(floor.get('hono@4.0.0') ?? [])],
-      ['hono-floor (hono@4.0.0)'],
-    );
+    assert.deepEqual([...(floor.get('hono@4.0.0') ?? [])].sort(), [
+      'hono-floor (hono@4.0.0)',
+      'zod-floor (zod@3.0.0)',
+    ]);
   });
 
   it('follows a deduped floor edge into the subtree printed elsewhere', () => {
@@ -184,6 +280,27 @@ describe('partition', () => {
       ['eslint-floor (eslint@9.0.0)'],
     );
     assert.ok(!real.has('espree@9.0.0'));
+  });
+
+  it("counts a private importer's alias as a floor only when a published importer floors it", () => {
+    const split = partition(
+      [
+        ...projects,
+        {
+          devDependencies: {
+            'hono-floor': dep('hono', '4.0.0', {}, true),
+            'lit-floor': dep('lit', '2.0.0'),
+            'zod-floor': dep('zod', '3.0.0'),
+          },
+        },
+      ],
+      floors,
+    );
+
+    assert.ok(!split.real.has('hono@4.0.0'));
+    assert.ok(split.real.has('lit@2.0.0'));
+    // packages/panel floors zod-floor without a range
+    assert.ok(!split.real.has('zod@3.0.0'));
   });
 
   it('counts a package reached both ways as real', () => {
@@ -215,7 +332,7 @@ describe('classify', () => {
     assert.equal(verdict.real.length, 0);
     assert.deepEqual(
       verdict.floorOnly.map(({ id, floors: labels }) => [id, labels]),
-      [['hono@4.0.0', ['hono-floor (hono@4.0.0)']]],
+      [['hono@4.0.0', ['hono-floor (hono@4.0.0)', 'zod-floor (zod@3.0.0)']]],
     );
     assert.equal(verdict.unfixedInRange.length, 0);
   });
@@ -241,6 +358,16 @@ describe('classify', () => {
         [null, 'packages/server', '^4.0.0'],
       ],
     );
+  });
+
+  it('accepts a floor-only finding on a floor no published range judges', () => {
+    const verdict = run(advisory('zod', '3.0.0', null));
+
+    assert.deepEqual(
+      verdict.floorOnly.map(({ id, floors: labels }) => [id, labels]),
+      [['zod@3.0.0', ['zod-floor (zod@3.0.0)']]],
+    );
+    assert.equal(verdict.unfixedInRange.length, 0);
   });
 
   it('does not range-check transitive floor-only findings', () => {
@@ -287,6 +414,7 @@ describe('floorSummary', () => {
 
     assert.deepEqual(floorSummary(floorOnly), [
       'hono-floor (hono@4.0.0): 3 accepted (1 high, 2 moderate)',
+      'zod-floor (zod@3.0.0): 3 accepted (1 high, 2 moderate)',
     ]);
   });
 });

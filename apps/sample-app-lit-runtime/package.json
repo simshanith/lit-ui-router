@@ -1,0 +1,32 @@
+{
+  "name": "sample-app-lit-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "codecov:bundle": "upload-bundle-stats sample-app-lit-runtime-esm",
+    "dev": "vite",
+    "format:check:oxfmt": "oxfmt --check \"**/*.{js,ts,json,md,html}\"",
+    "format:oxfmt": "oxfmt \"**/*.{js,ts,json,md,html}\"",
+    "lint:oxlint": "oxlint .",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "lit": "catalog:",
+    "lit-ui-router": "catalog:workspace",
+    "sample-app-lit-vanilla": "catalog:workspace",
+    "sample-app-shared": "catalog:workspace",
+    "ui-router-runtime": "catalog:workspace"
+  },
+  "devDependencies": {
+    "@tools/build_and_test": "catalog:workspace",
+    "@types/dom-navigation": "catalog:",
+    "@types/node": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:typescript6-compat",
+    "typescript-7": "catalog:",
+    "vite": "catalog:"
+  }
+}

@@ -28,7 +28,7 @@ catalog:
   '@distilled.cloud/cloudflare': 1.0.0-rc.23
   '@distilled.cloud/core': 1.0.0-rc.23
   '@effect/sql-d1': ~4.1.7
-  '@iconify-json/lucide': ^1.2.165
+  '@iconify-json/lucide': ^1.2.166
   '@lit-labs/signals': ^0.3.0
   '@lit-labs/ssr': ^4.1.0
   '@lit-labs/ssr-client': ^1.1.8
@@ -91,16 +91,16 @@ catalog:
   eslint-plugin-pnpm: ^1.9.1
   eslint-plugin-turbo: ^2.11.14
   eslint-plugin-wc: ^3.1.1
-  everystate: ^0.4.9
+  everystate: ^0.4.12
   fast-check: ^4.11.0
   fast-xml-parser: ^5.12.1
   fast-xml-validator: ^1.4.4
   happy-dom: ^21.0.4
-  hono: ^5.0.1
+  hono: ^5.0.3
   husky: ^9.1.7
   jose: ^6.3.0
   jsonc-parser: ^3.3.1
-  knip: ^6.53.0
+  knip: ^6.56.0
   lit: ^3.3.3
   lit-dialog: ^2.0.1
   lodash-es: ^4.18.1
@@ -122,7 +122,7 @@ catalog:
   postcss-lit: ^1.4.1
   publint: ^0.3.25
   release-it: ^21.2.0
-  rimraf: ^6.1.4
+  rimraf: ^6.1.5
   rolldown: ~1.3.4
   semver: ^7.8.6
   signal-polyfill: ^0.2.3
@@ -182,6 +182,7 @@ catalogs:
     eslint-floor: npm:eslint@9.0.0
   peerFloorMobx:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
+    ui-router-mobx-0.4-floor: npm:ui-router-mobx@0.4.0
     ui-router-mobx-floor: npm:ui-router-mobx@0.3.0
   peerFloorSignals:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
@@ -207,7 +208,7 @@ catalogs:
     lit: '^2.0.0 || ^3.0.0'
     mobx: '^6.0.0 || ^7.0.0'
     signal-polyfill: ^0.2.2
-    ui-router-runtime: ^0.3.0
+    ui-router-runtime: ^0.5.0
     vite: '^7.0.0 || ^8.0.0'
   publishedPeerEffect:
     lit-ui-router: ^1.16.0
@@ -215,6 +216,8 @@ catalogs:
   publishedPeerMobx:
     lit-ui-router: ^1.16.0
     ui-router-mobx: ^0.3.0
+  publishedPeerRegistry:
+    ui-router-mobx: '^0.3.0 || ^0.4.0'
   publishedPeerSignals:
     lit-ui-router: ^1.16.0
     ui-router-signals: ^0.4.0
@@ -227,7 +230,7 @@ catalogs:
   registry-floor:
     ui-router-server-floor: npm:ui-router-server@0.12.0
   vite7-compat:
-    vite-7: npm:vite@^7.3.7
+    vite-7: npm:vite@^7.3.8
   typescript6-compat:
     typescript: npm:@typescript/typescript6@^6.0.2
   typescript6:
@@ -304,8 +307,10 @@ allowBuilds:
 audit:
   ignore:
     - GHSA-25mm-r35j-6hgm
+    - GHSA-343g-5v7x-x325
     - GHSA-3wwj-8j6r-q339
     - GHSA-4pf9-5fpx-xmr6
+    - GHSA-5qxq-cgm8-6j7r
     - GHSA-6wwr-g865-f46r
     - GHSA-72fp-85cc-g945
     - GHSA-7c32-79xj-j3jp

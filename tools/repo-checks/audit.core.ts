@@ -44,14 +44,14 @@ export type FloorAlias = {
   /** The real package and version the alias installs. */
   name: string;
   version: string;
-  /** The importer's published peer or dependency range for `name`. */
-  range: string;
+  /** The importer's published peer or dependency range for `name`; absent when it publishes none. */
+  range?: string;
 };
 
 /** The published ranges in one importer's manifest. */
 export type PublishedRanges = Partial<
   Record<'peerDependencies' | 'dependencies', Record<string, string>>
->;
+> & { private?: boolean };
 
 /** A dependency edge in `pnpm list --json` output, keyed there by alias. */
 export type ListedDep = {
@@ -90,8 +90,14 @@ function rangeOf(
  * Every importer's floor alias, with the published range its manifest declares
  * for the real package, as floor-guard reads them: a peerFloor* catalog alias
  * floors a peer, and a `<dep>-floor` alias in any other catalog floors a
- * dependency. Throws when a peerFloor* alias has no peer range: there is
- * nothing to judge the floor against.
+ * dependency. A private importer publishes no range and adds no floor; its
+ * install counts as a floor copy only through a published importer's same
+ * alias. A `<dep>-floor` alias of a package the importer neither depends on
+ * nor peers, such as a type test's pin, is a floor with no range. Throws when
+ * a published importer's peerFloor* alias has no peer range, or a
+ * `<dep>-floor` alias names a package the importer declares but no range
+ * resolves, or an importer has no manifest: there is nothing to judge the
+ * floor against.
  */
 export function floorAliases(
   lock: Lock,
@@ -115,22 +121,24 @@ export function floorAliases(
       }
 
       for (const importer of importersOf(lock, alias, catalog)) {
-        const range = rangeOf(
-          catalogs,
-          published(importer)?.[peer ? 'peerDependencies' : 'dependencies'],
-          target.name,
-        );
+        const manifest = published(importer);
+        const where = `${importer}: ${alias} (catalogs.${catalog})`;
 
-        // a non-peer floor of no published dependency stays outside the floors
-        if (!range && !peer) continue;
-
-        if (!range) {
+        if (!manifest) {
           throw new Error(
-            `${importer}: ${alias} (catalogs.${catalog}) floors ${target.name}, but no peerDependencies range for ${target.name} resolves`,
+            `${where} floors ${target.name}, but ${importer} has no manifest to judge it against`,
           );
         }
 
-        floors.push({ importer, alias, catalog, ...target, range });
+        if (manifest.private) continue;
+
+        floors.push({
+          importer,
+          alias,
+          catalog,
+          ...target,
+          ...publishedRange(catalogs, manifest, peer, target.name, where),
+        });
       }
     }
   }
@@ -138,14 +146,51 @@ export function floorAliases(
   return floors;
 }
 
+/** The range one published importer judges its floor against, or none for a type test's pin. */
+function publishedRange(
+  catalogs: Readonly<Record<string, Record<string, string>>>,
+  manifest: PublishedRanges,
+  peer: boolean,
+  name: string,
+  where: string,
+): Pick<FloorAlias, 'range'> {
+  const range = rangeOf(
+    catalogs,
+    manifest[peer ? 'peerDependencies' : 'dependencies'],
+    name,
+  );
+
+  if (range) return { range };
+
+  if (peer) {
+    throw new Error(
+      `${where} floors ${name}, but no peerDependencies range for ${name} resolves`,
+    );
+  }
+
+  if (
+    manifest.dependencies?.[name] !== undefined ||
+    manifest.peerDependencies?.[name] !== undefined
+  ) {
+    throw new Error(
+      `${where} floors ${name}, which it declares, but no dependencies range for ${name} resolves; a peer floor belongs in a peerFloor* catalog`,
+    );
+  }
+
+  return {};
+}
+
 function* importersOf(
   lock: Lock,
   alias: string,
   catalog: string,
 ): Generator<string> {
-  for (const [importer, groups] of Object.entries(lock.importers ?? {})) {
-    for (const deps of Object.values(groups)) {
-      if (deps?.[alias]?.specifier === `catalog:${catalog}`) yield importer;
+  // a floor alias in a shipped dependency group stays in the real tree
+  for (const [importer, { devDependencies }] of Object.entries(
+    lock.importers ?? {},
+  )) {
+    if (devDependencies?.[alias]?.specifier === `catalog:${catalog}`) {
+      yield importer;
     }
   }
 }
@@ -282,7 +327,9 @@ export type Finding = {
 export type FloorFinding = Finding & { floors: string[] };
 
 /** A floor-copy advisory with no patched version inside a published range. */
-export type UnfixedFinding = Finding & { floor: FloorAlias };
+export type UnfixedFinding = Finding & {
+  floor: FloorAlias & { range: string };
+};
 
 export type Verdict = {
   real: Finding[];
@@ -317,14 +364,18 @@ export function classify(
 
       verdict.floorOnly.push({ ...finding, floors: [...labels].sort() });
 
-      for (const target of floors) {
+      for (const { range, ...target } of floors) {
         if (
+          range !== undefined &&
           target.name === advisory.module_name &&
           target.version === version &&
           (advisory.patched_versions === null ||
-            !semver.intersects(advisory.patched_versions, target.range))
+            !semver.intersects(advisory.patched_versions, range))
         ) {
-          verdict.unfixedInRange.push({ ...finding, floor: target });
+          verdict.unfixedInRange.push({
+            ...finding,
+            floor: { ...target, range },
+          });
         }
       }
     }

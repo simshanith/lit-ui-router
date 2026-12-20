@@ -212,7 +212,7 @@ export class UrlService {
     params: RawParams,
     options: { absolute: boolean },
   ) => string | null;
-  /** Set by `deferIntercept()`; an adapter reads it before it listens. */
+  /** Set by `deferIntercept()`; `listen()` ignores it, as core's does. */
   interceptDeferred = false;
   /** Gets, or sets and then gets, the url. */
   declare url: (newUrl?: string, replace?: boolean, state?: unknown) => string;
@@ -241,7 +241,7 @@ export class UrlService {
     return { path: this.path(), search: this.search(), hash: this.hash() };
   }
 
-  /** Flags that the app starts listening itself; `listen()` is Milestone 2. */
+  /** Flags that the app starts listening itself; {@link listen} ignores the flag, as core's does. */
   deferIntercept(defer = true): void {
     this.interceptDeferred = defer;
   }
@@ -256,11 +256,33 @@ export class UrlService {
     this.rules?._sync(event);
   }
 
+  #stopListening?: () => void;
+
+  /**
+   * Starts syncing each url change, as core's `listen()`: returns the stop
+   * function, the same one until `listen(false)` calls and clears it.
+   */
+  listen(enabled?: true): () => void;
+  /** Stops syncing url changes. */
+  listen(enabled: false): undefined;
+  listen(enabled?: boolean): (() => void) | undefined;
+  listen(enabled?: boolean): (() => void) | undefined {
+    if (enabled === false) {
+      this.#stopListening?.();
+      this.#stopListening = undefined;
+
+      return undefined;
+    }
+
+    return (this.#stopListening ??= this.onChange((event) => this.sync(event)));
+  }
+
   /** @internal Disposed with the url rules, before any other plugin. */
   readonly _disposeRank = 1;
 
-  /** Disposes the url rules. */
+  /** Stops listening, and disposes the url rules. */
   dispose(): void {
+    this.listen(false);
     this.rules?.dispose();
   }
 }

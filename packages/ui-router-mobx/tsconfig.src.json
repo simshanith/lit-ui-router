@@ -6,7 +6,9 @@
     "declaration": true,
     "allowImportingTsExtensions": true,
     // conformance guard for oxc-emit-dts, which never typechecks
-    "isolatedDeclarations": true
+    "isolatedDeclarations": true,
+    // Consumers may enable it, so a ui-router-runtime router must still fit RouterStoreRouter under it.
+    "exactOptionalPropertyTypes": true
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules", "dist", "**/*.spec.ts", "src/specs"]

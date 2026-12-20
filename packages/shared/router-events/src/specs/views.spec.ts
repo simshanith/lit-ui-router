@@ -107,7 +107,8 @@ const recording = (router: UIRouter, views = true) => {
 const component = class MessageList {};
 
 // SAFETY: the fake renderer's views hold a component, which core's view declaration does not declare
-const views = (declared: Declared) => declared as StateDeclaration['views'];
+const views = (declared: Declared) =>
+  declared as NonNullable<StateDeclaration['views']>;
 
 const STATES: StateDeclaration[] = [
   { name: 'home', views: views({ $default: { component: 'home-page' } }) },

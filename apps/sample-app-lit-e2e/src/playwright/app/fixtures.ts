@@ -10,6 +10,9 @@ export { expect };
 /** The suite-wide location plugin a project seeds; empty runs the app's own resolution. */
 export type LocationPlugin = '' | 'hash' | 'pushState';
 
+/** A feature an app can leave out; a spec that needs one carries it as a tag. */
+export type AppFeature = '@sticky-states';
+
 export type Visit = (
   path: string,
   features?: Record<string, string>,
@@ -24,10 +27,27 @@ interface UIRouterElement extends HTMLElement {
 
 export const test = base.extend<{
   locationPlugin: LocationPlugin;
+  omits: Partial<Record<AppFeature, string>>;
+  skipOmitted: void;
   visit: Visit;
   visitRoot: (features?: Record<string, string>) => Promise<Response | null>;
 }>({
   locationPlugin: ['', { option: true }],
+
+  // A project's app leaves these out, each with its reason; a spec tagged with one skips, never runs.
+  omits: [{}, { option: true }],
+
+  skipOmitted: [
+    async ({ omits }, use, testInfo) => {
+      const reasons = Object.entries(omits)
+        .filter(([feature]) => testInfo.tags.includes(feature))
+        .map(([feature, reason]) => `${feature}: ${reason}`);
+
+      testInfo.skip(reasons.length > 0, reasons.join('; '));
+      await use();
+    },
+    { auto: true },
+  ],
 
   // hash routing never rewrites location.search, so a query param would pin the flag as URL-overridden
   page: async ({ page, locationPlugin }, use) => {
