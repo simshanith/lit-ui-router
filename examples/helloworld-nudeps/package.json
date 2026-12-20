@@ -14,7 +14,7 @@
   "dependencies": {
     "@uirouter/core": "6.1.2",
     "lit": "^3.3.3",
-    "lit-ui-router": "^1.21.1"
+    "lit-ui-router": "^1.22.0"
   },
   "devDependencies": {
     "nudeps": "^0.4.4",
