@@ -501,18 +501,22 @@ const installUrlCompilation = (router: UIRouter): void => {
   router.urlMatcherFactory = factory;
   router._compileState = compile;
 
-  // The active path gains the url-declared params, as a fresh transition would build it.
-  const latest = router.globals.successfulTransitions.peekTail();
+  // The active and pending paths gain the url-declared params, as a fresh transition would build them.
+  const { globals } = router;
+  const latest = globals.successfulTransitions.peekTail();
+
+  for (const trans of [latest, globals.transition]) {
+    for (const node of trans?.treeChanges().to ?? []) {
+      node.paramSchema = parametersOf(node.state, { inherit: false });
+      node.applyRawParams(node.paramValues);
+    }
+  }
 
   if (!latest) return;
 
-  for (const node of latest.treeChanges().to) {
-    node.paramSchema = parametersOf(node.state, { inherit: false });
-    node.applyRawParams(node.paramValues);
-  }
-
-  // Compilation only adds params, so no key of the current ones goes stale.
-  Object.assign(router.globals.params, latest.params());
+  // Re-keyed in place, as updateGlobals does, so key order follows the compiled schema.
+  for (const key of Object.keys(globals.params)) delete globals.params[key];
+  Object.assign(globals.params, latest.params());
 };
 
 // Wires url formatting, push, sync rollback, and core's updateUrl hook onto urlService.

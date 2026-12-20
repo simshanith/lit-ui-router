@@ -87,10 +87,84 @@ const EXPECTED = [
   'at users {"#":null,"sort":"name"} /users?sort=name',
 ];
 
+// The install lands while a transition to users is still in flight.
+const runPending = async ({
+  engine,
+  install,
+}: LateEngine): Promise<string[]> => {
+  const router = engine.create(true);
+  router.stateRegistry.register({ name: 'home', url: '/home' });
+  router.stateRegistry.register({ name: 'users', url: '/users?sort' });
+
+  const { stateService, transitionService } = router;
+  const trace = caseTrace(engine, router);
+  await trace.outcome('go home', stateService.go('home'));
+
+  let open = () => {};
+
+  const gate = new Promise<void>((resolve) => (open = resolve));
+  transitionService.onStart({ to: 'users' }, () => gate);
+  const pending = stateService.go('users');
+
+  install(router);
+  open();
+  await trace.outcome('go users', pending);
+  trace.log('params', router.globals.params);
+
+  await trace.outcome(
+    'go users sort',
+    stateService.go('users', { sort: 'name' }),
+  );
+  trace.where();
+  trace.log('is sort', stateService.is('users', { sort: 'name' }));
+  await settle();
+
+  return trace.lines;
+};
+
+// A config param ahead of the url's: the refreshed params keep the compiled order.
+const runOrder = async ({ engine, install }: LateEngine): Promise<string[]> => {
+  const router = engine.create(true);
+  router.stateRegistry.register({
+    name: 'a',
+    url: '/a?id',
+    params: { flag: { value: 'on' } },
+  });
+
+  const trace = caseTrace(engine, router);
+  await trace.outcome('go a', router.stateService.go('a', { id: '7' }));
+  install(router);
+  trace.log('keys', Object.keys(router.globals.params));
+  await settle();
+
+  return trace.lines;
+};
+
+// Recorded from @uirouter/core 6.1.2.
+const EXPECTED_PENDING = [
+  'go home resolved "home"',
+  'go users resolved "users"',
+  'params {"#":null}',
+  'go users sort resolved "users"',
+  'at users {"#":null,"sort":"name"} /users?sort=name',
+  'is sort true',
+];
+
+// Recorded from @uirouter/core 6.1.2.
+const EXPECTED_ORDER = ['go a resolved "a"', 'keys ["#","id","flag"]'];
+
 for (const late of ENGINES) {
   describe(`differential: url rules installed late on ${late.engine.name}`, () => {
     it('refreshes the active path params', async () => {
       assert.deepEqual(await run(late), EXPECTED);
+    });
+
+    it('refreshes a transition in flight at install', async () => {
+      assert.deepEqual(await runPending(late), EXPECTED_PENDING);
+    });
+
+    it('keeps the compiled param order', async () => {
+      assert.deepEqual(await runOrder(late), EXPECTED_ORDER);
     });
   });
 }
