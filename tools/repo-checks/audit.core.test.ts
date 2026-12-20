@@ -244,6 +244,16 @@ importers:
     );
   });
 
+  it('throws when a <dep>-floor importer has no manifest, rather than leaving its floor unranged', () => {
+    assert.throws(
+      () =>
+        floorAliases(lock, catalogs, (importer) =>
+          importer === 'packages/panel' ? undefined : manifests.get(importer),
+        ),
+      /valibot-floor \(catalogs\.panel-floor\) floors valibot, but packages\/panel has no manifest/,
+    );
+  });
+
   it('throws when an importer has no manifest, rather than treating it as private', () => {
     assert.throws(
       () => floorAliases(lock, catalogs, () => undefined),

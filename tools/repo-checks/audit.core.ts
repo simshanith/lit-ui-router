@@ -96,7 +96,8 @@ function rangeOf(
  * nor peers, such as a type test's pin, is a floor with no range. Throws when
  * a published importer's peerFloor* alias has no peer range, or a
  * `<dep>-floor` alias names a package the importer declares but no range
- * resolves: there is nothing to judge the floor against.
+ * resolves, or an importer has no manifest: there is nothing to judge the
+ * floor against.
  */
 export function floorAliases(
   lock: Lock,
@@ -121,21 +122,22 @@ export function floorAliases(
 
       for (const importer of importersOf(lock, alias, catalog)) {
         const manifest = published(importer);
+        const where = `${importer}: ${alias} (catalogs.${catalog})`;
 
-        if (manifest?.private) continue;
+        if (!manifest) {
+          throw new Error(
+            `${where} floors ${target.name}, but ${importer} has no manifest to judge it against`,
+          );
+        }
+
+        if (manifest.private) continue;
 
         floors.push({
           importer,
           alias,
           catalog,
           ...target,
-          ...publishedRange(
-            catalogs,
-            manifest,
-            peer,
-            target.name,
-            `${importer}: ${alias} (catalogs.${catalog})`,
-          ),
+          ...publishedRange(catalogs, manifest, peer, target.name, where),
         });
       }
     }
@@ -147,14 +149,14 @@ export function floorAliases(
 /** The range one published importer judges its floor against, or none for a type test's pin. */
 function publishedRange(
   catalogs: Readonly<Record<string, Record<string, string>>>,
-  manifest: PublishedRanges | undefined,
+  manifest: PublishedRanges,
   peer: boolean,
   name: string,
   where: string,
 ): Pick<FloorAlias, 'range'> {
   const range = rangeOf(
     catalogs,
-    manifest?.[peer ? 'peerDependencies' : 'dependencies'],
+    manifest[peer ? 'peerDependencies' : 'dependencies'],
     name,
   );
 
@@ -167,8 +169,8 @@ function publishedRange(
   }
 
   if (
-    manifest?.dependencies?.[name] !== undefined ||
-    manifest?.peerDependencies?.[name] !== undefined
+    manifest.dependencies?.[name] !== undefined ||
+    manifest.peerDependencies?.[name] !== undefined
   ) {
     throw new Error(
       `${where} floors ${name}, which it declares, but no dependencies range for ${name} resolves; a peer floor belongs in a peerFloor* catalog`,
