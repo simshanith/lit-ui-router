@@ -430,8 +430,6 @@ async function redirect(from: string, to: string) {
 
   // Already at login: nothing to enter, so sign in from here and carry on.
   if (from === 'login') {
-    drawEdges(from, to);
-    settle();
     await signIn(to);
 
     return;
@@ -1247,7 +1245,9 @@ figcaption {
   flex-direction: column;
   justify-content: flex-end;
   min-inline-size: 0;
-  min-block-size: 112px;
+
+  /* Room for all seven rows where the views panel doesn't set the height. */
+  min-block-size: calc(7lh + 12px + 2 * var(--site-border-width));
   overflow: hidden;
   padding: 6px var(--site-space-2);
   font: var(--site-text-caption) / 1.55 var(--uird-font-mono);
