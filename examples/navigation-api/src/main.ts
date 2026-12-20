@@ -374,9 +374,7 @@ export class AppRoot extends LitElement {
             this.draft = (event.currentTarget as HTMLTextAreaElement).value;
           }}
         ></textarea>
-        ${this.renderGuard()}
-
-        ${this.renderLog()}
+        ${this.renderGuard()} ${this.renderLog()}
       </ui-router>
     `;
   }
