@@ -205,7 +205,7 @@ export const viewMapStyles: CSSResult = css`
   }
 
   /* In the dock the path is one row; a path longer than the room scrolls, and a focused item scrolls into view. */
-  @media (width > 880px) {
+  @container uird (width >= 640px) and (height >= 240px) {
     .vp {
       flex-direction: row;
       align-items: center;
@@ -261,7 +261,7 @@ export const viewMapStyles: CSSResult = css`
     }
   }
 
-  @media (width > 880px) {
+  @container uird (width >= 640px) and (height >= 240px) {
     .panel[data-view='map']:not([data-max])[data-inspect='view']
       .inspector-pane {
       display: grid;

@@ -127,6 +127,8 @@ const workspaces = {
   },
   'packages/shared/router-events': { entry: ['src/specs/*.test-d.ts'] },
   'packages/ui-router-devtools': {
+    // the vite plugin reads demo/index.html alone; inline.html loads this
+    entry: ['demo/inline.ts'],
     // the inlined @repo/router-events/observable-router declarations import it
     ignoreDependencies: ['@repo/router-types'],
   },

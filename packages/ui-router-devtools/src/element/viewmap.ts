@@ -349,7 +349,7 @@ const renderDetail = (host: DevtoolsPanel, view: ViewInfo | undefined) => {
     tabindex="0"
     aria-labelledby="h-vm-detail"
   >
-    <h3 class="insp-title" id="h-vm-detail">
+    <h3 class="insp-title" id="h-vm-detail" aria-level=${host._ariaLevel(1)}>
       <span class="name">${view.name}</span>
     </h3>
     <dl class="facts">
@@ -366,7 +366,11 @@ const renderDetail = (host: DevtoolsPanel, view: ViewInfo | undefined) => {
 const renderUnmatched = (host: DevtoolsPanel, unmatched: readonly ViewFill[]) =>
   unmatched.length
     ? html`<section class="vm-unmatched" aria-labelledby="h-vm-unmatched">
-        <h3 class="section sub" id="h-vm-unmatched">
+        <h3
+          class="section sub"
+          id="h-vm-unmatched"
+          aria-level=${host._ariaLevel(1)}
+        >
           <span class="title">No view took</span>
         </h3>
         <ul class="plain">
@@ -565,9 +569,6 @@ export const renderViewMap = (host: DevtoolsPanel): TemplateResult => {
 
 // The view path under the Map
 
-/** The width past which the path is one row; below it the panel is a sheet or tabs, and the path stacks. */
-const WIDE = '(width > 880px)';
-
 const OTHERS = 'others';
 
 const keyOf = (id: number): string => `view-${id}`;
@@ -725,7 +726,7 @@ export const renderPath = (host: DevtoolsPanel): TemplateResult => {
     class="vp"
     role="toolbar"
     aria-label="Views of ${path.state || 'the root'}"
-    aria-orientation=${matchMedia(WIDE).matches ? 'horizontal' : 'vertical'}
+    aria-orientation=${host._tier === 'dock' || host._tier === 'full' ? 'horizontal' : 'vertical'}
     @keydown=${(event: KeyboardEvent) => onPathKey(host, event)}
   >
     <span class="vp-caption" aria-hidden="true"

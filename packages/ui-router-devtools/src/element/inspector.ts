@@ -21,8 +21,8 @@ import {
   statusLabel,
 } from './glyphs.ts';
 
-const sub = (n: string, title: string) =>
-  html`<h3 class="section sub">
+const sub = (host: DevtoolsPanel, n: string, title: string) =>
+  html`<h3 class="section sub" aria-level=${host._ariaLevel(1)}>
     <span class="num">${n}</span><span class="title">${title}</span>
   </h3>`;
 
@@ -173,7 +173,7 @@ export const renderTxInspector = (
       ><span class="visually-hidden">${statusLabel[status]}</span>
     </p>
     ${reasonLine(tx, status)} ${renderTxPath(host, tx)}
-    ${renderParams(host, tx, '3.1', true)}${renderOptions(tx, '3.2')}${renderTiming(host, tx, '3.3')}
+    ${renderParams(host, tx, '3.1', true)}${renderOptions(host, tx, '3.2')}${renderTiming(host, tx, '3.3')}
   </div>`;
 };
 
@@ -222,7 +222,7 @@ export const renderStateInspector = (host: DevtoolsPanel): TemplateResult => {
       )}
       ${renderTraffic(host, state.name)}
     </dl>
-    ${sub('3.1', 'Params')}
+    ${sub(host, '3.1', 'Params')}
     ${
       state.params.length
         ? html`<dl class="params">
@@ -243,7 +243,7 @@ export const renderStateInspector = (host: DevtoolsPanel): TemplateResult => {
           </dl>`
         : html`<p class="empty">None</p>`
     }
-    ${sub('3.2', 'Resolves')}
+    ${sub(host, '3.2', 'Resolves')}
     ${
       state.resolves.length
         ? html`<ul class="plain">
@@ -303,13 +303,20 @@ export const renderRouterCard = (
       <dt>Session</dt>
       <dd class="literal">${facts.routerId || '—'}</dd>
       <dt>Schema</dt>
-      <dd>v${SCHEMA_VERSION}, ${host._imported ? 'imported' : 'live'}</dd>
+      <dd>
+        v${SCHEMA_VERSION},
+        ${host._imported ? (host._imported.replay ? 'replay' : 'imported') : 'live'}
+      </dd>
     </dl>
-    ${sub('3.1', 'Plugins')}
+    ${sub(host, '3.1', 'Plugins')}
     <ul class="plain literal">
       ${config.plugins.map((name) => html`<li>${name}</li>`)}
     </ul>
-    ${sub('3.2', 'Export')} ${host._exportToggles()}
-    ${actions ? html`<p class="session card-actions">${host._sessionButtons()}</p>` : nothing}
+    ${
+      host._exports()
+        ? html`${sub(host, '3.2', 'Export')} ${host._exportToggles()}
+          ${actions ? html`<p class="session card-actions">${host._sessionButtons()}</p>` : nothing}`
+        : nothing
+    }
   </div>`;
 };

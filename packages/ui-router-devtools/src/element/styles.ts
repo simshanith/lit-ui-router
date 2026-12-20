@@ -361,6 +361,8 @@ export const styles: CSSResult = css`
   /* Panel */
 
   .panel {
+    /* The size tiers below query the panel's own box, fixed or in page flow; embed.ts holds the same bounds. */
+    container: uird / size;
     position: fixed;
     inset: auto;
     margin: 0;
@@ -373,7 +375,33 @@ export const styles: CSSResult = css`
     overflow: clip;
   }
 
-  .panel:popover-open {
+  /* In page flow the panel fills the host, which the page sizes; with no size given it is one strip. Its colours follow the page's scheme. */
+  :host([inline]) {
+    display: block;
+    block-size: 100%;
+    color-scheme: inherit;
+  }
+
+  :host([inline]) .panel {
+    position: relative;
+    inset: auto;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: calc(var(--uird-row) + 4px);
+    box-shadow: none;
+  }
+
+  :host([inline]) .titlestrip {
+    padding-inline-end: var(--uird-margin);
+  }
+
+  :host([inline]) .titlestrip .close,
+  :host([inline]) .icon.max {
+    display: none;
+  }
+
+  .panel:popover-open,
+  :host([inline]) .panel {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
@@ -405,6 +433,11 @@ export const styles: CSSResult = css`
       inset-block-end: var(--uird-margin);
       inline-size: auto;
       block-size: var(--uird-dock-height);
+    }
+
+    .panel[data-maximised] {
+      inset-block-start: var(--uird-margin);
+      block-size: auto;
     }
   }
 
@@ -795,7 +828,7 @@ export const styles: CSSResult = css`
   }
 
   /* Narrow: one pane at a time */
-  @media (width < 480px) {
+  @container uird (width < 480px) and (400px <= height < 560px) {
     .tabs {
       display: flex;
     }
@@ -834,7 +867,7 @@ export const styles: CSSResult = css`
   }
 
   /* Side sheet: outline above log */
-  @media (480px <= width <= 880px) {
+  @container uird ((width < 480px) and (height >= 560px)) or ((480px <= width < 640px) and (height >= 400px)) {
     .body {
       grid-template-rows: auto minmax(0, 1fr);
     }
@@ -844,13 +877,22 @@ export const styles: CSSResult = css`
     }
 
     .tree-pane {
-      max-block-size: 40svh;
+      max-block-size: 40cqb;
       border-block-end: 1px solid var(--uird-rule);
+    }
+
+    .body:not(:has(> .log-pane)) {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .body:not(:has(> .log-pane)) > .tree-pane {
+      max-block-size: none;
+      border-block-end: 0;
     }
 
     /* A previewed transition redraws the Timeline, and a sync the Views; a fixed height keeps the log from moving under the pointer. */
     .panel:is([data-view='timeline'], [data-view='views']) .tree-pane {
-      block-size: 40svh;
+      block-size: 40cqb;
     }
 
     .panel[data-inspect='router'] .body {
@@ -868,7 +910,7 @@ export const styles: CSSResult = css`
   }
 
   /* Dock: three columns, rules centred in 24px gutters */
-  @media (width > 880px) {
+  @container uird (width >= 640px) and (height >= 240px) {
     .strip-switch {
       display: flex;
     }
@@ -888,13 +930,19 @@ export const styles: CSSResult = css`
       border-inline: 1px solid var(--uird-rule);
     }
 
-    .panel[data-max] {
-      inset-block-start: var(--uird-margin);
-      block-size: auto;
-    }
-
     .body {
       grid-template-columns: 240px minmax(264px, 1fr) minmax(312px, 1fr);
+    }
+
+    /* A pane that hide took away leaves no empty column. */
+    .panel[data-view='outline'] .body:not(:has(> .log-pane)),
+    .panel[data-view='outline'] .body:not(:has(> .inspector-pane)) {
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
+
+    .panel[data-view='outline']
+      .body:not(:has(> .log-pane, > .inspector-pane)) {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .inspector-pane {
@@ -965,7 +1013,7 @@ export const styles: CSSResult = css`
       display: none;
       inline-size: 296px;
       min-block-size: 136px;
-      max-block-size: calc(var(--uird-dock-height) - 76px);
+      max-block-size: calc(100cqb - 76px);
       border: 1px solid var(--uird-rule-strong);
       border-radius: 2px;
       background: var(--uird-surface);
@@ -1026,6 +1074,32 @@ export const styles: CSSResult = css`
       )[data-max]
       .log-pane {
       border-inline-start: 0;
+    }
+
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .body:not(:has(> .log-pane, > .inspector-pane)) {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .body:not(:has(> .log-pane))
+      > .inspector-pane,
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .body:not(:has(> .inspector-pane))
+      > .log-pane {
+      grid-column: 1 / -1;
     }
   }
 
@@ -1977,6 +2051,85 @@ export const styles: CSSResult = css`
     list-style: none;
     margin-block-start: 8px;
     padding-inline-start: 24px;
+  }
+
+  /* A narrow dock keeps three columns by letting them shrink. */
+  @container uird (640px <= width < 840px) and (height >= 240px) {
+    .panel[data-view='outline'] .body {
+      grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    /* A narrow dock drops Export and Import, keeping Live, and tightens the strip, so the switches keep one line. */
+    .titlestrip {
+      gap: 12px;
+    }
+
+    .titlestrip > .session:not(:has(.live)),
+    .titlestrip > .session > :not(.live) {
+      display: none;
+    }
+
+    .strip-switch {
+      gap: 16px;
+    }
+
+    .switch button {
+      white-space: nowrap;
+    }
+  }
+
+  .summary {
+    display: none;
+    align-items: center;
+    gap: var(--uird-gap);
+    min-inline-size: 0;
+  }
+
+  /* A strip says where the router is and how the latest transition went. */
+  @container uird (height < 72px) {
+    .body,
+    .titlestrip > :not(.summary, .imported, .spacer, .counts) {
+      display: none;
+    }
+
+    .titlestrip {
+      padding-inline-end: var(--uird-margin);
+      border-block-end: 0;
+    }
+
+    .summary {
+      display: flex;
+    }
+  }
+
+  /* A small box shows the one view it opens on, under the strip. */
+  @container uird (height >= 72px) and ((height < 240px) or ((width < 640px) and (height < 400px))) {
+    .titlestrip {
+      padding-inline-end: var(--uird-margin);
+    }
+
+    .titlestrip > :not(.summary, .imported, .spacer, .counts) {
+      display: none;
+    }
+
+    .summary {
+      display: flex;
+    }
+
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .body > :not(.tree-pane),
+    .tree-pane > .section,
+    .tree-pane > .pane-switch {
+      display: none;
+    }
+
+    .tree-pane {
+      grid-template-rows: minmax(0, 1fr);
+    }
   }
 
   @media (forced-colors: active) {

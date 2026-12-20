@@ -304,7 +304,11 @@ const facts = (bar: Bar, axis: Waterfall): Fact[] => {
 const attributeText = (value: SpanAttributeValue): string =>
   Array.isArray(value) ? value.map(String).join(', ') : String(value);
 
-const renderDetail = (bar: Bar | undefined, axis: Waterfall) => {
+const renderDetail = (
+  host: DevtoolsPanel,
+  bar: Bar | undefined,
+  axis: Waterfall,
+) => {
   if (!bar) return nothing;
 
   const attributes = Object.entries(bar.span?.attributes ?? {});
@@ -314,7 +318,7 @@ const renderDetail = (bar: Bar | undefined, axis: Waterfall) => {
     tabindex="0"
     aria-labelledby="h-tl-detail"
   >
-    <h3 class="insp-title" id="h-tl-detail">
+    <h3 class="insp-title" id="h-tl-detail" aria-level=${host._ariaLevel(1)}>
       <span class="name">${bar.name}</span>
     </h3>
     <dl class="facts">
@@ -384,6 +388,6 @@ export const renderTimeline = (host: DevtoolsPanel): TemplateResult => {
         ${rows.map((row) => renderRow(host, row, axis, focus))}
       </div>
     </div>
-    ${renderDetail(selected, axis)}
+    ${renderDetail(host, selected, axis)}
   </div>`;
 };

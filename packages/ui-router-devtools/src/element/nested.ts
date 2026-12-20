@@ -128,7 +128,7 @@ export const layoutNested = (host: DevtoolsPanel): NestedLayout => {
     [...host._mapOpen],
     family,
     rtl,
-    host._max,
+    host._maxed,
     host._mapZoom,
   ]);
 
@@ -150,7 +150,7 @@ export const layoutNested = (host: DevtoolsPanel): NestedLayout => {
     keep,
     family,
     rtl,
-    enlarge: host._max,
+    enlarge: host._maxed,
     zoom: host._mapZoom ?? undefined,
     previous: same && host._rung,
   };
