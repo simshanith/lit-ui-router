@@ -21,10 +21,12 @@ import NotFound from '../main/NotFound.js';
  * return the main "app" state.
  */
 function returnTo($transition$: Transition) {
-  if ($transition$.redirectedFrom()) {
+  const redirectedFrom = $transition$.redirectedFrom();
+
+  if (redirectedFrom) {
     // The user was redirected to the login state (e.g., via the requiresAuth hook when trying to activate contacts)
     // Return to the original attempted target state (e.g., contacts)
-    return $transition$.redirectedFrom().targetState();
+    return redirectedFrom.targetState();
   }
 
   const $state = $transition$.router.stateService;
@@ -52,7 +54,7 @@ async function messageByPermalink($transition$: Transition) {
 
   if (!message?.folder)
     return $state.target('notFound', {
-      attemptedPath: $transition$.router.urlService.path(),
+      attemptedPath: $transition$.router.urlService?.path() ?? null,
     });
 
   return $state.target('mymessages.messagelist.message', {
