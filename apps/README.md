@@ -14,8 +14,9 @@ Portions are derived from the ui-router sample apps (MIT); see
 | [`sample-app-lit-mobx`](./sample-app-lit-mobx/)       | The [MobX](https://mobx.js.org) idiom: `lit-ui-router-mobx`'s reaction controllers. Served at `/app-mobx/`.                                                               |
 | [`sample-app-lit-effect`](./sample-app-lit-effect/)   | The [Effect](https://effect.website) idiom: `SubscriptionRef`s and the app-local ref controllers in `src/app/effect/`. Served at `/app-effect/`.                          |
 | [`sample-app-lit-signals`](./sample-app-lit-signals/) | The [TC39 Signals](https://github.com/tc39/proposal-signals) idiom: `@lit-labs/signals` and `lit-ui-router-signals`' `RouterSignalController`. Served at `/app-signals/`. |
+| [`sample-app-lit-runtime`](./sample-app-lit-runtime/) | The vanilla app on `ui-router-runtime` and `lit-ui-router/runtime`, an alpha that covers part of the app. No docs mount yet.                                              |
 | [`sample-app-shared`](./sample-app-shared/)           | Private, source-only package with everything the apps have in common: feature modules, router config, styles, fixtures.                                                   |
-| [`sample-app-lit-e2e`](./sample-app-lit-e2e/)         | One Playwright suite, run against all four apps — this is what enforces the behavioral identity.                                                                          |
+| [`sample-app-lit-e2e`](./sample-app-lit-e2e/)         | One Playwright suite, run against all the apps — this is what enforces the behavioral identity.                                                                           |
 
 ## How an app is assembled
 
@@ -104,7 +105,8 @@ option.
 
 `turbo dev` starts every app's Vite dev server on a pinned port —
 `sample-app-lit-vanilla` on `:5173`, `sample-app-lit-mobx` on `:5174`,
-`sample-app-lit-effect` on `:5175`, `sample-app-lit-signals` on `:5176` — with
+`sample-app-lit-effect` on `:5175`, `sample-app-lit-signals` on `:5176`,
+`sample-app-lit-runtime` on `:5177` — with
 `strictPort` set, so a taken port fails loudly instead of silently drifting to the next free one. No server
 auto-opens a browser. To run one app on a different port, override it on the
 CLI:

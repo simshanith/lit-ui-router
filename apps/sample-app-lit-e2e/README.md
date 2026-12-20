@@ -1,6 +1,6 @@
 # sample-app-lit-e2e
 
-One Playwright Test suite and an axe pass, run against all four sample apps and the docs site —
+One Playwright Test suite and an axe pass, run against the sample apps and the docs site —
 this is what enforces the apps' behavioral identity and keeps every
 published location strategy exercised.
 
@@ -20,6 +20,7 @@ parallel. `a11y` runs only when named; on CI it is the `acceptance (a11y)` job (
 | `mobx`      | `/app-mobx/`    | MobX app, default routing — the Navigation API plugin                                                                                      |
 | `effect`    | `/app-effect/`  | Effect app, default routing — the Navigation API plugin                                                                                    |
 | `signals`   | `/app-signals/` | Signals app, default routing — the Navigation API plugin                                                                                   |
+| `runtime`   | `/app-runtime/` | runtime app on each location plugin, served by `vite preview` rather than the docs worker; see [The runtime suite](#the-runtime-suite)     |
 | `docs`      | site + mounts   | docs pages plus the mount matrix — flagships, hash demo, and the server-support exhibits                                                   |
 | `hash`      | `/app-hash/`    | vanilla app under the `hash` location plugin                                                                                               |
 | `a11y`      | site + mounts   | axe-core (`@tools/a11y`) over the docs pages (one API reference page per kind) in light and dark, and a walk through each sample-app mount |
@@ -167,6 +168,28 @@ To run a single mode with its own server:
 ```bash
 mise run test_e2e hash
 mise run test_e2e pushstate
+```
+
+## The runtime suite
+
+`sample-app-lit-runtime` has no docs mount yet, so `runtime` is the one suite the docs worker doesn't serve. It runs on
+its own config, `playwright.runtime.config.ts`, whose `webServer` serves the app's build with `vite preview` on port
+4177 (`RUNTIME_E2E_PORT` moves it) and stops it after the run. Its task depends on `sample-app-lit-runtime#build`.
+Under the umbrella the docs worker still starts beside it, and `--base-url` doesn't move it.
+
+It runs every app spec on three projects, one per location plugin: `runtime` (the app's own resolution),
+`runtime-pushstate` and `runtime-hash`. The alpha leaves features out, and a spec that needs one carries its tag
+(`AppFeature` in `src/playwright/app/fixtures.ts`). The config's `omits` names each left-out feature with its reason,
+and the `skipOmitted` fixture skips a tagged spec there with that reason, so the report lists it as skipped:
+
+```ts
+test(
+  'retains an unsent draft …',
+  { tag: '@sticky-states' },
+  async ({ page, visit }) => {
+    // …
+  },
+);
 ```
 
 ## The wrangler dev server, and its crash history
