@@ -1,13 +1,20 @@
-import { reactive } from 'vue';
 import type { Rect } from 'ui-router-devtools/dist/element/route.js';
 
-// The home Map's simulated router: the sample app's states, their layout as the devtools' nested Map, and the signal the hero glints read.
+// The Sample App Map's simulated router: the sample app's main states and their layout as the devtools' nested Map.
+
+/** The `<ui-view>` a state's view fills: its name (`$default` when unnamed) and the state whose component declares it. */
+export interface ViewTarget {
+  name: string;
+  in: string;
+}
 
 export interface MapState {
   url?: string;
+  /** What the state's view renders: a custom element tag, or a template function. */
   comp: string;
+  view?: ViewTarget;
   resolve?: string;
-  /** Leaving with a dirty draft is blocked once by `uiCanExit`. */
+  /** Leaving with unsaved edits is blocked once by `uiCanExit`. */
   canExit?: boolean;
 }
 
@@ -16,38 +23,59 @@ export interface StateTable {
   readonly [name: string]: MapState;
 }
 
+const IN_APP = { name: '$default', in: '' };
+
 export const STATES: StateTable = {
-  '': { comp: 'app-root' },
-  home: { url: '/home', comp: 'app-home' },
-  login: { url: '/login', comp: 'login-form' },
-  mymessages: { url: '/mymessages', comp: 'my-messages', resolve: 'folders' },
+  '': { comp: '<sample-app>' },
+  home: { url: '/home', comp: 'home()', view: IN_APP },
+  login: {
+    url: '/login',
+    comp: '<sample-login>',
+    view: IN_APP,
+    resolve: 'returnTo',
+  },
+  mymessages: {
+    url: '/mymessages',
+    comp: '<sample-my-messages>',
+    view: { name: 'mymessages', in: '' },
+    resolve: 'folders',
+  },
   'mymessages.messagelist': {
     url: '/inbox',
-    comp: 'message-list',
-    resolve: 'messages',
+    comp: '<sample-message-list>',
+    view: { name: 'messagelist', in: 'mymessages' },
+    resolve: 'folder, messages',
   },
   'mymessages.messagelist.message': {
     url: '/5648b50c',
-    comp: 'message-view',
+    comp: '<sample-message>',
+    view: { name: 'messagecontent', in: 'mymessages' },
     resolve: 'message',
   },
   'mymessages.compose': {
     url: '/compose',
-    comp: 'compose-message',
-    canExit: true,
+    comp: '<sample-compose>',
+    view: { name: 'mymessages', in: '' },
   },
-  contacts: { url: '/contacts', comp: 'contact-list', resolve: 'contacts' },
+  contacts: {
+    url: '/contacts',
+    comp: '<sample-contacts>',
+    view: { name: 'contacts', in: '' },
+    resolve: 'contacts',
+  },
   'contacts.contact': {
-    url: '/hpiggy',
-    comp: 'contact-view',
+    url: '/fruiz',
+    comp: '<sample-contact-view>',
+    view: { name: '$default', in: 'contacts' },
     resolve: 'contact',
   },
   'contacts.contact.edit': {
     url: '/edit',
-    comp: 'edit-contact',
+    comp: '<sample-edit-contact>',
+    view: { name: '$default', in: 'contacts' },
     canExit: true,
   },
-  prefs: { url: '/prefs', comp: 'user-prefs' },
+  prefs: { url: '/prefs', comp: '<sample-preferences>', view: IN_APP },
 };
 
 /** The top-level states marked `data.requiresAuth`; `login` stands beside their frame. */
@@ -86,14 +114,10 @@ export const urlOf = (name: string): string =>
     .map((state) => STATES[state].url ?? '')
     .join('') || '/';
 
-/** The state whose path is longest: the views panel reserves its height. */
-export const DEEPEST = Object.keys(STATES).reduce((deepest, name) =>
-  pathOf(name).length > pathOf(deepest).length ? name : deepest,
-);
-
 // Layout: top-level states in one row in declaration order, children stacked inside their parent at its full inner width, the spare room shared out as even gutters.
 
-export const VIEW_WIDTH = 680;
+// Fits the docs column at its narrowest beside the sidebar, so the Map only scales up and scrolls only on a phone.
+export const VIEW_WIDTH = 552;
 
 export const HEAD = 24;
 
@@ -214,33 +238,26 @@ export const BOXES = Object.keys(STATES)
     depth: Math.min(4, name.split('.').length),
   }));
 
-/** A `<ui-view>` box in the views panel; `phase` drives its enter and leave transitions. */
-export interface NestedView {
+/** A state's view in the views panel; `phase` drives its enter and leave transitions. */
+export interface LiveView {
   key: number;
   name: string;
   phase: 'enter' | 'in' | 'leave';
 }
 
-// The signal shared by the Map and the hero glints: the Map writes it, the glints read it.
+const addressOf = (name: string) => {
+  const view = STATES[name].view;
 
-type FlareListener = (name: string, amount: number) => void;
+  return view ? `${view.name}@${view.in}` : '';
+};
 
-const flareListeners = new Set<FlareListener>();
-
-export const mapSignal = reactive({
-  current: INITIAL_STATE,
-  paused: false,
-  mapVisible: false,
-  heroVisible: false,
-});
-
-/** A state just entered lights its flame for a moment. */
-export function flare(name: string, amount = 1) {
-  for (const listener of flareListeners) listener(name, amount);
-}
-
-export function onFlare(listener: FlareListener): () => void {
-  flareListeners.add(listener);
-
-  return () => flareListeners.delete(listener);
-}
+/** The views drawn: a state deeper on the path that targets the same `<ui-view>` replaces the shallower one's. */
+export const drawnViews = <View extends { name: string }>(
+  views: readonly View[],
+): View[] =>
+  views.filter(
+    (view, index) =>
+      !views
+        .slice(index + 1)
+        .some((deeper) => addressOf(deeper.name) === addressOf(view.name)),
+  );

@@ -2,7 +2,9 @@
 // The sample app's states drawn as the ui-router-devtools Map, driven by a simulated router in ui-router's lifecycle order.
 import { route } from 'ui-router-devtools/dist/element/route.js';
 import type { Routed } from 'ui-router-devtools/dist/element/route.js';
+import { withBase } from 'vitepress';
 import {
+  computed,
   onBeforeUnmount,
   onMounted,
   reactive,
@@ -10,10 +12,9 @@ import {
   shallowRef,
   useTemplateRef,
 } from 'vue';
-import HomeMapView from './HomeMapView.vue';
+import SampleAppMapViews from './SampleAppMapViews.vue';
 import {
   BOXES,
-  DEEPEST,
   GATE,
   HEAD,
   INITIAL_STATE,
@@ -21,21 +22,24 @@ import {
   STATES,
   VIEW_HEIGHT,
   VIEW_WIDTH,
-  flare,
+  drawnViews,
   isGuarded,
-  mapSignal,
   parentOf,
   pathOf,
   shortName,
   urlOf,
-  type NestedView,
-} from './home-map';
+  type LiveView,
+} from './sample-app-map';
 
-const section = useTemplateRef('section');
+const figure = useTemplateRef('figure');
 
 const edgeLayer = useTemplateRef('edgeLayer');
 
-mapSignal.current = INITIAL_STATE;
+const current = ref(INITIAL_STATE);
+
+const paused = ref(false);
+
+let visible = false;
 
 const onPath = reactive(new Set(pathOf(INITIAL_STATE)));
 
@@ -59,23 +63,22 @@ const url = ref(urlOf(INITIAL_STATE));
 
 let viewKey = 0;
 
-const asView = (name: string): NestedView => ({
+const asView = (name: string): LiveView => ({
   key: viewKey++,
   name,
   phase: 'in',
 });
 
-// The deepest path's views, laid under the live ones so a transition never changes the panel's height.
-const RESERVE = pathOf(DEEPEST).map(asView);
+// Every state's views, laid under the live ones so a transition never changes the panel's height.
+const RESERVE = BOXES.map(({ name }) => drawnViews(pathOf(name).map(asView)));
 
-const views = reactive<NestedView[]>(pathOf(INITIAL_STATE).map(asView));
+const views = reactive<LiveView[]>(pathOf(INITIAL_STATE).map(asView));
 
-function solid() {
-  for (let index = views.length - 1; index >= 0; index--)
-    if (views[index].phase !== 'leave') return index;
+const drawn = computed(() => drawnViews(views));
 
-  return -1;
-}
+const solid = computed(
+  () => views.filter((view) => view.phase !== 'leave').at(-1)?.name,
+);
 
 interface LogLine {
   text: string;
@@ -97,6 +100,13 @@ function log(text: string, tone: LogLine['tone'] = '') {
   logLines.value = [...logLines.value.slice(1), { text, tone }];
 }
 
+const announcement = ref('');
+
+// Only a transition the reader asked for is announced; autoplay stays silent.
+function announce(text: string) {
+  if (performance.now() < manualUntil) announcement.value = text;
+}
+
 type Role =
   | 'current'
   | 'ancestor'
@@ -116,13 +126,7 @@ function roleOf(name: string): Role {
 
   if (!onPath.has(name)) return 'inactive';
 
-  return name === mapSignal.current ? 'current' : 'ancestor';
-}
-
-const paused = () => mapSignal.paused;
-
-function togglePause() {
-  mapSignal.paused = !mapSignal.paused;
+  return name === current.value ? 'current' : 'ancestor';
 }
 
 const LOCK_BODY = `M${GATE.x + 9} ${GATE.y + 9}h9v7h-9z`;
@@ -164,7 +168,7 @@ const frames = () =>
 // Views
 
 async function addView(name: string) {
-  const view: NestedView = {
+  const view: LiveView = {
     key: viewKey++,
     name,
     phase: reduced ? 'in' : 'enter',
@@ -226,7 +230,7 @@ let edges: Element[] = [];
 
 let edgeSeq = 0;
 
-const edgeId = `home-map-edge-${Math.random().toString(36).slice(2, 8)}`;
+const edgeId = `sample-app-map-edge-${Math.random().toString(36).slice(2, 8)}`;
 
 function withdrawEdges() {
   for (const edge of edges) {
@@ -421,6 +425,7 @@ async function redirect(from: string, to: string) {
     `#${id} onBefore requiresAuth(${shortName(to)}) → redirect login`,
     'warn',
   );
+  announce(`${to} requires sign-in: redirected to login, with the URL kept.`);
 
   if (!reduced) {
     bounce.value = true;
@@ -437,7 +442,7 @@ async function redirect(from: string, to: string) {
   await run('login', { from, to });
 }
 
-// uiCanExit on a dirty draft blocks the transition once, then saves the draft.
+// uiCanExit on unsaved edits blocks the transition once, then the edits are saved.
 async function blocked(id: number, exiting: string[]) {
   const name = exiting.find(
     (state) => STATES[state].canExit && dirty.has(state),
@@ -446,13 +451,15 @@ async function blocked(id: number, exiting: string[]) {
   if (!name) return false;
 
   flash(rejected, name, 500);
-  flare(name, 0.4);
   log(`#${id} uiCanExit(${shortName(name)}) → false: aborted`, 'err');
+  announce(
+    `uiCanExit blocked leaving ${name}. Its edits are now saved, so the next attempt goes through.`,
+  );
   settle();
   await wait(700);
   withdrawEdges();
   dirty.delete(name);
-  log(`   ${shortName(name)}: draft saved`, 'warn');
+  log(`   ${shortName(name)}: edits saved`, 'warn');
 
   return true;
 }
@@ -466,8 +473,7 @@ async function resolveAll(id: number, entering: string[]) {
 
     if (!reduced) resolving.add(name);
 
-    const ms = Math.round(160 + Math.random() * 380);
-    await wait(ms);
+    await wait(Math.round(160 + Math.random() * 380));
     resolving.delete(name);
 
     if (pending !== undefined) {
@@ -477,7 +483,7 @@ async function resolveAll(id: number, entering: string[]) {
       return false;
     }
 
-    log(`#${id} resolve ${resolve} ✓ ${ms}ms`);
+    log(`#${id} resolve ${resolve} ✓`);
   }
 
   return true;
@@ -486,7 +492,7 @@ async function resolveAll(id: number, entering: string[]) {
 async function exitAll(id: number, exiting: string[], retained: string[]) {
   for (const name of exiting) {
     await wait(140);
-    mapSignal.current = parentOf(name) ?? '';
+    current.value = parentOf(name) ?? '';
     onPath.delete(name);
     await removeView();
   }
@@ -501,10 +507,9 @@ async function exitAll(id: number, exiting: string[], retained: string[]) {
 async function enterAll(id: number, entering: string[]) {
   for (const name of entering) {
     await wait(140);
-    mapSignal.current = name;
+    current.value = name;
     onPath.add(name);
     void addView(name);
-    flare(name);
 
     if (STATES[name].canExit) dirty.add(name);
   }
@@ -519,14 +524,13 @@ async function signIn() {
   if (pending !== undefined) return;
 
   authed.value = true;
-  flare('login', 0.6);
   log('   login: signed in ✓', 'ok');
   pending = returnTo ?? INITIAL_STATE;
   returnTo = undefined;
 }
 
 async function run(to: string, origin?: { from: string; to: string }) {
-  const from = mapSignal.current;
+  const from = current.value;
 
   if (to === from) return;
 
@@ -566,7 +570,7 @@ async function run(to: string, origin?: { from: string; to: string }) {
 
   await exitAll(id, exiting, retained);
   await enterAll(id, entering);
-  mapSignal.current = to;
+  current.value = to;
   settle();
 
   if (!origin) url.value = urlOf(to);
@@ -575,10 +579,12 @@ async function run(to: string, origin?: { from: string; to: string }) {
     'ok',
   );
 
+  if (!origin) announce(`Now at ${to}, ${urlOf(to)}.`);
+
   if (to === 'login' && !authed.value) await signIn();
 }
 
-// Autoplay: a random state now and then, some compose or edit to show uiCanExit, and an occasional sign-out.
+// Autoplay: a random state now and then, sometimes the one uiCanExit guards, and an occasional sign-out.
 
 const AUTOPLAY_MS = 2700;
 
@@ -592,10 +598,10 @@ function autoplay() {
   later(AUTOPLAY_MS, autoplay);
 
   const idle =
-    mapSignal.paused ||
+    paused.value ||
     reduced ||
     document.hidden ||
-    !(mapSignal.mapVisible || mapSignal.heroVisible) ||
+    !visible ||
     busy ||
     performance.now() < manualUntil;
 
@@ -605,12 +611,12 @@ function autoplay() {
     authed.value = false;
     log('   signed out', 'warn');
 
-    if (isGuarded(mapSignal.current)) request(INITIAL_STATE);
+    if (isGuarded(current.value)) request(INITIAL_STATE);
 
     return;
   }
 
-  const pool = TARGETS.filter((name) => name !== mapSignal.current);
+  const pool = TARGETS.filter((name) => name !== current.value);
   const draft = pool.find((name) => STATES[name].canExit);
 
   request(
@@ -637,10 +643,10 @@ onMounted(() => {
   motion.addEventListener('change', onMotion);
 
   observer = new IntersectionObserver(([entry]) => {
-    mapSignal.mapVisible = entry.isIntersecting;
+    visible = entry.isIntersecting;
   });
 
-  if (section.value) observer.observe(section.value);
+  if (figure.value) observer.observe(figure.value);
   later(1800, autoplay);
 });
 
@@ -648,7 +654,6 @@ onBeforeUnmount(() => {
   disposed = true;
   motion?.removeEventListener('change', onMotion);
   observer?.disconnect();
-  mapSignal.mapVisible = false;
 
   for (const timer of timers) clearTimeout(timer);
   timers.clear();
@@ -656,140 +661,135 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section
-    ref="section"
-    class="home-map"
-    :class="{ tx: running }"
-    aria-labelledby="home-map-title"
-  >
-    <div class="container">
-      <div class="card">
-        <p class="label">
-          A simulated router, drawn as ui-router-devtools' Map
-        </p>
-        <h2 id="home-map-title" class="heading">
-          <span class="name">Lit UI Router</span>
-          <span class="text"
-            >Hierarchical states, nested views, guarded transitions</span
-          >
-        </h2>
-        <div class="stage">
-          <div class="bar">
-            <div class="url" aria-hidden="true">
-              <span class="dots">●●●</span
-              ><span class="host">lit-ui-router.dev/app</span><b>{{ url }}</b>
-            </div>
-            <button
-              class="pause"
-              type="button"
-              :aria-pressed="paused()"
-              @click="togglePause"
+  <figure ref="figure" class="sample-app-map" :class="{ tx: running }">
+    <div class="stage">
+      <div class="bar">
+        <div class="url" aria-hidden="true">
+          <span class="dots">●●●</span
+          ><span class="host">lit-ui-router.dev/app</span><b>{{ url }}</b>
+        </div>
+        <button
+          class="pause"
+          type="button"
+          :aria-pressed="paused"
+          @click="paused = !paused"
+        >
+          Pause motion
+        </button>
+      </div>
+      <div class="scroller">
+        <svg
+          class="tree"
+          :viewBox="`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`"
+          :style="{ minInlineSize: `${VIEW_WIDTH}px` }"
+          role="group"
+          aria-label="Sample app states. Activate a state to transition to it."
+        >
+          <g class="gate" :class="{ open: authed, bounce }">
+            <rect
+              :x="GATE.x + 0.5"
+              :y="GATE.y + 0.5"
+              :width="GATE.width - 1"
+              :height="GATE.height - 1"
+              rx="6"
+            />
+            <path class="lock" :d="lockPath()" />
+            <text :x="GATE.x + 24" :y="GATE.y + 12.5">data.requiresAuth</text>
+            <text
+              :x="GATE.x + GATE.width - 10"
+              :y="GATE.y + 12.5"
+              text-anchor="end"
             >
-              Pause motion
-            </button>
+              {{ authed ? 'signed in' : 'signed out' }}
+            </text>
+          </g>
+          <g
+            v-for="box in BOXES"
+            :key="box.name"
+            class="box"
+            :class="[
+              `depth-${box.depth}`,
+              `role-${roleOf(box.name)}`,
+              {
+                gatekeeper: box.name === 'login',
+                resolving: resolving.has(box.name),
+                rejected: rejected.has(box.name),
+              },
+            ]"
+            tabindex="0"
+            role="button"
+            :aria-label="`Go to ${box.name}`"
+            :aria-current="roleOf(box.name) === 'current' ? 'true' : undefined"
+            @click="activate(box.name)"
+            @keydown.enter.space.prevent="activate(box.name)"
+          >
+            <rect
+              class="hit"
+              :x="box.rect.x"
+              :y="box.rect.y"
+              :width="box.rect.width"
+              :height="box.rect.height"
+            />
+            <rect
+              class="frame"
+              :x="box.rect.x + 0.5"
+              :y="box.rect.y + 0.5"
+              :width="box.rect.width - 1"
+              :height="box.rect.height - 1"
+              rx="4"
+            />
+            <circle
+              class="glyph"
+              :cx="box.rect.x + 13"
+              :cy="box.rect.y + 12"
+              r="4.5"
+            />
+            <text class="name" :x="box.rect.x + 24" :y="box.rect.y + 12.5">
+              {{ shortName(box.name) }}
+            </text>
+          </g>
+          <g ref="edgeLayer" />
+        </svg>
+      </div>
+      <div class="views">
+        <div class="stack" role="group" aria-label="Active views">
+          <div
+            v-for="(reserved, index) in RESERVE"
+            :key="index"
+            class="reserve"
+            aria-hidden="true"
+          >
+            <SampleAppMapViews :views="reserved" name="" />
           </div>
-          <svg
-            class="tree"
-            :viewBox="`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`"
-            role="group"
-            aria-label="Sample app states. Activate a state to transition to it."
+          <SampleAppMapViews :views="drawn" name="" :solid />
+        </div>
+        <div class="log" aria-hidden="true">
+          <div
+            v-for="(line, index) in logLines"
+            :key="index"
+            :class="line.tone"
           >
-            <g class="gate" :class="{ open: authed, bounce }">
-              <rect
-                :x="GATE.x + 0.5"
-                :y="GATE.y + 0.5"
-                :width="GATE.width - 1"
-                :height="GATE.height - 1"
-                rx="6"
-              />
-              <path class="lock" :d="lockPath()" />
-              <text :x="GATE.x + 24" :y="GATE.y + 12.5">data.requiresAuth</text>
-              <text
-                :x="GATE.x + GATE.width - 10"
-                :y="GATE.y + 12.5"
-                text-anchor="end"
-              >
-                {{ authed ? 'signed in' : 'signed out' }}
-              </text>
-            </g>
-            <g
-              v-for="box in BOXES"
-              :key="box.name"
-              class="box"
-              :class="[
-                `depth-${box.depth}`,
-                `role-${roleOf(box.name)}`,
-                {
-                  gatekeeper: box.name === 'login',
-                  resolving: resolving.has(box.name),
-                  rejected: rejected.has(box.name),
-                },
-              ]"
-              tabindex="0"
-              role="button"
-              :aria-label="`Go to ${box.name}`"
-              :aria-current="
-                roleOf(box.name) === 'current' ? 'true' : undefined
-              "
-              @click="activate(box.name)"
-              @keydown.enter.space.prevent="activate(box.name)"
-            >
-              <rect
-                class="frame"
-                :x="box.rect.x + 0.5"
-                :y="box.rect.y + 0.5"
-                :width="box.rect.width - 1"
-                :height="box.rect.height - 1"
-                rx="4"
-              />
-              <circle
-                class="glyph"
-                :cx="box.rect.x + 13"
-                :cy="box.rect.y + 12"
-                r="4.5"
-              />
-              <text class="name" :x="box.rect.x + 24" :y="box.rect.y + 12.5">
-                {{ shortName(box.name) }}
-              </text>
-            </g>
-            <g ref="edgeLayer" />
-          </svg>
-          <div class="views">
-            <div class="stack">
-              <div class="reserve" aria-hidden="true">
-                <HomeMapView :views="RESERVE" :at="0" :solid="-1" />
-              </div>
-              <HomeMapView :views :at="0" :solid="solid()" />
-            </div>
-            <div class="log" aria-hidden="true">
-              <div
-                v-for="(line, index) in logLines"
-                :key="index"
-                :class="line.tone"
-              >
-                {{ line.text }}
-              </div>
-            </div>
+            {{ line.text }}
           </div>
         </div>
-        <p class="hint">
-          Click or Tab to a state and press Enter. Leaving
-          <code>compose</code> or <code>edit</code> with a dirty draft is
-          blocked once by <code>uiCanExit</code>. <code>login</code> gates the
-          states marked <code>requiresAuth</code>: entering one while signed out
-          redirects to <code>login</code> (the dashed edge), and signing in
-          carries on to where you were headed. Each transition's edge is routed
-          by the devtools' <code>route()</code>, marches while it runs and stays
-          until the next; a pair travelled again shows its count.
-        </p>
       </div>
+      <p class="visually-hidden" role="status">{{ announcement }}</p>
     </div>
-  </section>
+    <figcaption>
+      The sample app's main states, drawn in the style of the
+      <a :href="withBase('/packages/ui-router-devtools')"
+        ><code>ui-router-devtools</code></a
+      >
+      Map. The router here is simulated: it steps through the lifecycle the app
+      runs, with no real transitions and no measured timings. Select a state to
+      go to it.
+    </figcaption>
+  </figure>
 </template>
 
 <style scoped>
-/* The devtools' --uird-* tokens, mapped to the site's. */
-.home-map {
+/* The devtools' --uird-* tokens, mapped to the site's colour roles. */
+.sample-app-map {
   --uird-ink: var(--site-color-text);
   --uird-muted: var(--site-color-text-muted);
   --uird-surface: var(--site-color-surface);
@@ -800,87 +800,30 @@ onBeforeUnmount(() => {
   --uird-font-mono: var(--vp-font-family-mono);
   --uird-ease-out: var(--ease-out);
   --uird-depth-1: var(--site-color-identity-sweep-start);
-  --uird-depth-2: #00838c;
-  --uird-depth-3: #9a6a00;
-  --uird-depth-4: #324fff;
-  --uird-exit: #c2410c;
-  --home-map-warn: #9a6a00;
+  --uird-depth-2: var(--site-color-map-depth-2);
+  --uird-depth-3: var(--site-color-map-depth-3);
+  --uird-depth-4: var(--site-color-map-depth-4);
+  --uird-exit: var(--site-color-map-exit);
 
-  padding-inline: 1.5rem;
-  margin-block-end: var(--site-space-8);
-}
-
-:global(.dark) .home-map {
-  --uird-depth-2: #41d1c6;
-  --uird-depth-3: #ffe0a3;
-  --uird-depth-4: #8b9bff;
-  --uird-exit: #ff9f6e;
-  --home-map-warn: #ffe0a3;
-}
-
-@media (min-width: 40rem) {
-  .home-map {
-    padding-inline: 3rem;
-  }
-}
-
-@media (min-width: 60rem) {
-  .home-map {
-    padding-inline: 4rem;
-  }
-}
-
-.container {
-  margin-inline: auto;
-  max-inline-size: 72rem;
-}
-
-.card {
-  display: grid;
-  gap: var(--site-space-3);
-  padding: var(--site-space-4);
-  background: color-mix(in oklab, var(--vp-c-bg-soft) 88%, transparent);
-  border: var(--site-border-width) solid var(--uird-rule);
-  border-radius: var(--site-radius-card);
-}
-
-.label {
-  margin: 0;
-  font: 600 var(--site-text-caption) / 1 var(--uird-font-mono);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--uird-muted);
-}
-
-.heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--site-space-1) var(--site-space-3);
-  margin: 0;
-  letter-spacing: -0.02em;
-}
-
-.heading .name {
-  font-size: 30px;
-  font-weight: 700;
-  line-height: 1.15;
-  background: var(--vp-home-hero-name-background);
-  background-clip: text;
-  color: transparent;
-}
-
-.heading .text {
-  font-size: 20px;
-  font-weight: 700;
-  line-height: 1.3;
-  color: var(--uird-muted);
+  margin: var(--site-space-6) 0;
 }
 
 .stage {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--site-space-3);
+  padding: var(--site-space-2);
+  background: var(--site-color-surface-soft);
+  border: var(--site-border-width) solid var(--uird-rule);
+  border-radius: var(--site-radius-card);
+  container-type: inline-size;
+}
+
+figcaption {
+  margin-block-start: var(--site-space-2);
+  font-size: var(--site-text-sm);
+  line-height: 1.5;
+  color: var(--uird-muted);
 }
 
 .bar {
@@ -918,7 +861,7 @@ onBeforeUnmount(() => {
   color: var(--uird-ink);
 }
 
-@media (max-width: 40rem) {
+@container (max-width: 30rem) {
   .url .host {
     display: none;
   }
@@ -957,12 +900,16 @@ onBeforeUnmount(() => {
   }
 }
 
+/* The Map never draws under its own size, so a state stays a 24px target: a narrow page scrolls it sideways. */
+.scroller {
+  overflow-x: auto;
+}
+
 /* The Map: the devtools' nested boxes, coloured by depth. */
 .tree {
   display: block;
   inline-size: 100%;
   block-size: auto;
-  overflow: visible;
 }
 
 .box {
@@ -984,6 +931,12 @@ onBeforeUnmount(() => {
 
 .box.depth-4 {
   --depth: var(--uird-depth-4);
+}
+
+/* The frame is inset half a pixel for a crisp stroke; the target is the whole box. */
+.box > .hit {
+  fill: none;
+  pointer-events: all;
 }
 
 .box > .frame {
@@ -1018,9 +971,13 @@ onBeforeUnmount(() => {
   font-weight: 700;
 }
 
-/* While a transition runs, identity colours recede and the transition's roles take over. */
-.tx .box.role-inactive {
+/* While a transition runs, identity colours recede and the transition's roles take over; a name keeps its text contrast. */
+.tx .box.role-inactive > :is(.frame, .glyph) {
   opacity: 0.4;
+}
+
+.tx .box.role-inactive > .name {
+  fill: var(--uird-muted);
 }
 
 .tx .box.role-entering > .frame {
@@ -1158,20 +1115,22 @@ onBeforeUnmount(() => {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .box {
-    transition: opacity var(--site-duration-base) var(--ease-out);
-  }
-
   .box > .frame {
     transition:
+      opacity var(--site-duration-base) var(--ease-out),
       stroke var(--site-duration-base) var(--ease-out),
       fill var(--site-duration-base) var(--ease-out);
   }
 
   .box > .glyph {
     transition:
+      opacity var(--site-duration-base) var(--ease-out),
       fill var(--site-duration-base) var(--ease-out),
       stroke var(--site-duration-base) var(--ease-out);
+  }
+
+  .box > .name {
+    transition: fill var(--site-duration-base) var(--ease-out);
   }
 
   .box.resolving > .glyph {
@@ -1239,12 +1198,19 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Views beside the log: the views reserve the deepest path's height, and the log takes its height from the row. */
+/* Views beside the log: the views reserve the tallest state's height, and the log takes its height from the row. */
 .views {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--site-space-3);
   align-items: stretch;
+}
+
+/* Side by side only where a column holds the longest view label. */
+@container (max-width: 41rem) {
+  .views {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .stack {
@@ -1299,19 +1265,6 @@ onBeforeUnmount(() => {
 }
 
 .log .warn {
-  color: var(--home-map-warn);
-}
-
-.hint {
-  margin: 0;
-  font-size: var(--site-text-xs);
-  line-height: 1.6;
-  color: var(--uird-muted);
-}
-
-.hint code {
-  font-family: var(--uird-font-mono);
-  font-size: 0.95em;
-  color: var(--uird-ink);
+  color: var(--site-color-map-caution);
 }
 </style>
