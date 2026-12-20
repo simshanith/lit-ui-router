@@ -70,16 +70,25 @@ const stateText = (state: string): string =>
 const inactive = (fill: ViewFill | null, scene: Pick<Scene, 'active'>) =>
   Boolean(fill && !scene.active.has(fill.state));
 
-/** What a view's item says: its name, what fills it, and whether that is on the active path. */
-export const describeView = (
+/** A view's item as it reads on screen: its name, the state that fills it or Empty, and Inactive off the active path. */
+export const viewLabel = (
   view: ViewInfo,
   scene: Pick<Scene, 'repeated' | 'active'>,
+): string =>
+  [
+    viewName(view, scene),
+    view.fill ? stateText(view.fill.state) : 'Empty',
+    ...(inactive(view.fill, scene) ? ['Inactive'] : []),
+  ].join(' ');
+
+/** What a view's item shows only by its place and colour: that it is a view, and the full name of the state that fills it. */
+export const describeView = (
+  view: ViewInfo,
+  scene: Pick<Scene, 'active'>,
 ): string => {
-  const name = `${viewName(view, scene)} view`;
+  if (!view.fill) return 'view, empty';
 
-  if (!view.fill) return `${name}, empty`;
-
-  return `${name}, filled by ${view.fill.state || 'the root'}${inactive(view.fill, scene) ? ', inactive' : ''}`;
+  return `view, filled by ${view.fill.state || 'the root'}${inactive(view.fill, scene) ? ', inactive' : ''}`;
 };
 
 interface Fonts {
@@ -191,16 +200,16 @@ const onKey = (
 const renderFill = (view: ViewInfo, scene: Pick<Scene, 'host' | 'active'>) => {
   const { fill } = view;
 
-  if (!fill) return html`<span class="tag">Empty</span>`;
+  if (!fill) return html` <span class="tag">Empty</span>`;
 
-  return html`<span
+  return html` <span
       class="name vm-fill ${scene.host._depthClass(fill.state)}"
       title=${fill.state || '(root)'}
       >${stateText(fill.state)}</span
-    >${inactive(fill, scene) ? html`<span class="tag">Inactive</span>` : nothing}`;
+    >${inactive(fill, scene) ? html` <span class="tag">Inactive</span>` : nothing}`;
 };
 
-/* oxlint-disable lit-a11y/click-events-have-key-events -- the tree's keydown handler moves focus and selects for every treeitem */
+/* oxlint-disable lit-a11y/click-events-have-key-events, lit-a11y/role-supports-aria-attr -- the tree's keydown handler moves focus and selects for every treeitem; aria-description is a global attribute in ARIA 1.3 */
 const renderHead = (scene: Scene, node: ViewNode) => {
   const { host } = scene;
   const { view } = node;
@@ -212,7 +221,8 @@ const renderHead = (scene: Scene, node: ViewNode) => {
     role="treeitem"
     title=${view.fqn}
     tabindex=${view.id === scene.focus ? 0 : -1}
-    aria-label=${describeView(view, scene)}
+    aria-label=${viewLabel(view, scene)}
+    aria-description=${describeView(view, scene)}
     aria-level=${node.depth}
     aria-setsize=${row?.setsize ?? 1}
     aria-posinset=${row?.posinset ?? 1}
@@ -227,7 +237,7 @@ const renderHead = (scene: Scene, node: ViewNode) => {
     <span class="name">${viewName(view, scene)}</span>${renderFill(view, scene)}
   </div>`;
 };
-/* oxlint-enable lit-a11y/click-events-have-key-events */
+/* oxlint-enable lit-a11y/click-events-have-key-events, lit-a11y/role-supports-aria-attr */
 
 const boxClasses = (scene: Scene, view: ViewInfo, compound: boolean) =>
   [
@@ -610,7 +620,8 @@ const renderItem = (
       class="vp-chip"
       tabindex=${key === scene.focus ? 0 : -1}
       aria-pressed=${host._inspect === 'view' && host._viewSelected === view.id}
-      aria-label=${describeView(view, scene)}
+      aria-label=${viewLabel(view, scene)}
+      aria-description=${describeView(view, scene)}
       title=${view.fqn}
       @click=${() => host._selectView(view.id)}
       @focus=${() => (host._pathFocus = key)}

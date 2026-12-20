@@ -1440,8 +1440,12 @@ describe('the nested Map', () => {
       getByRole(shadow(element), 'group', { name: 'State map' }),
     );
 
-    const contacts = () =>
-      getByRole(group, 'button', { name: /^app\.contacts,/ });
+    // A node is named by the segment it shows; its description gives the full name first.
+    const contacts = () => getByRole(group, 'button', { name: 'contacts' });
+
+    expect(contacts().getAttribute('aria-description')).toMatch(
+      /^app\.contacts, /,
+    );
 
     await doubleClick(element, contacts, () =>
       expect(contacts().getAttribute('aria-pressed')).toBe('true'),
@@ -2648,26 +2652,50 @@ describe('the Timeline', () => {
   const details = (element: UIRouterDevtools, name: string | RegExp) =>
     queryByRole(shadow(element), 'region', { name });
 
-  it('shows the latest transition as a tree of bars, each named with when it ran and how long it took', async () => {
+  it('shows the latest transition as a tree of bars, each named with its visible text, then when it ran and how long it took', async () => {
     const { tree } = await open();
-    const top = getByRole(tree, 'treeitem', { name: /^000 succeeded: users/ });
+
+    const top = getByRole(tree, 'treeitem', {
+      name: /^000 users ?, succeeded ?, at \+0 ms ?, took \d/,
+    });
 
     expect(top.getAttribute('aria-level')).toBe('1');
     expect(top.getAttribute('aria-expanded')).toBe('true');
-    expect(top.getAttribute('aria-label')).toMatch(/at 0 ms, took \d/);
 
     const resolve = getByRole(tree, 'treeitem', {
-      name: /^resolve users, at /,
+      name: /^resolve users ?, at \+[\d.]+ ms ?, took [\d.]+ ms$/,
     });
 
     expect(resolve.getAttribute('aria-level')).toBe('2');
     // the duration is text in the row, not only a bar's length
     expect(resolve.textContent).toMatch(/\d+ ms/);
-    expect(
-      getAllByRole(tree, 'treeitem').map(
-        (item) => item.getAttribute('aria-label')?.split(',')[0],
-      ),
-    ).toEqual(
+
+    // Each name starts with what its row shows before the bar, word for word, so speech input can say it.
+    const named = new Map<Element, string>();
+
+    const rows = getAllByRole(tree, 'treeitem', {
+      name: (name, item) => Boolean(named.set(item, name)),
+    });
+
+    const names = rows.map((item) => {
+      // SAFETY: every Timeline row draws its name cell
+      const label = item.querySelector('.tl-name')!.cloneNode(true) as Element;
+
+      for (const unseen of label.querySelectorAll(
+        '.visually-hidden, [aria-hidden="true"]',
+      ))
+        unseen.remove();
+
+      const shown = label.textContent.replace(/\s+/g, ' ').trim();
+      // SAFETY: the query above computed every row's name
+      const name = named.get(item)!;
+
+      expect(name.slice(0, shown.length)).toBe(shown);
+
+      return name;
+    });
+
+    expect(names.map((name) => name.split(/ ?,/)[0])).toEqual(
       expect.arrayContaining(['before', 'start', 'enter users', 'success']),
     );
     // With no spans given, nothing about spans is drawn.
@@ -2727,11 +2755,11 @@ describe('the Timeline', () => {
       attributes: { 'url.full': 'https://example.test/users?token=x' },
     });
 
-    const fetch = await waitFor(() =>
-      getByRole(tree, 'treeitem', { name: /^GET \/api\/users, .*during$/ }),
+    await waitFor(() =>
+      getByRole(tree, 'treeitem', {
+        name: /^GET \/api\/users during running ?, at .* ?, running for /,
+      }),
     );
-
-    expect(fetch.getAttribute('aria-label')).toMatch(/running for/);
 
     element.addSpan({
       ...element.spans[0],
@@ -2740,7 +2768,9 @@ describe('the Timeline', () => {
     });
     await waitFor(() =>
       expect(
-        getByRole(tree, 'treeitem', { name: /^GET \/api\/users, .* took / }),
+        getByRole(tree, 'treeitem', {
+          name: /^GET \/api\/users during ?, at .* ?, took /,
+        }),
       ).toBeTruthy(),
     );
     expect(element.spans).toHaveLength(1);
@@ -2814,7 +2844,7 @@ describe('the Timeline', () => {
 
   it('selects a bar with a click and shows its details, and a second click hides them', async () => {
     const { element, tree } = await open();
-    const resolve = getByRole(tree, 'treeitem', { name: /^resolve users, / });
+    const resolve = getByRole(tree, 'treeitem', { name: /^resolve users ?, / });
 
     resolve.click();
     await waitFor(() =>
@@ -2913,7 +2943,9 @@ describe('the Timeline', () => {
     });
 
     const fetch = await waitFor(() =>
-      getByRole(tree, 'treeitem', { name: /^GET \/api\/roles, / }),
+      getByRole(tree, 'treeitem', {
+        name: /^GET \/api\/roles during running ?, /,
+      }),
     );
 
     fetch.click();
@@ -2943,7 +2975,7 @@ describe('the Timeline', () => {
     const { element, tree } = await open({ timeResolves: false });
 
     const resolve = getByRole(tree, 'treeitem', {
-      name: 'resolve users, untimed',
+      name: 'resolve users untimed',
     });
 
     expect(resolve.textContent).toContain('—');
@@ -3014,9 +3046,11 @@ describe('the Timeline', () => {
 
     // The latest transition is ignored, so the latest one that ran is shown.
     await waitFor(() =>
-      expect(
-        getAllByRole(tree(), 'treeitem')[0].getAttribute('aria-label'),
-      ).toMatch(/^000 succeeded: users, at 0 ms, took 1\.50 s/),
+      expect(getAllByRole(tree(), 'treeitem')[0]).toBe(
+        getByRole(tree(), 'treeitem', {
+          name: /^000 users ?, succeeded ?, at \+0 ms ?, took 1\.50 s/,
+        }),
+      ),
     );
 
     // A file whose ring buffer kept only the ignored transition still draws it.
@@ -3027,9 +3061,9 @@ describe('the Timeline', () => {
       ),
     });
     await waitFor(() =>
-      expect(
-        getAllByRole(tree(), 'treeitem')[0].getAttribute('aria-label'),
-      ).toMatch(/^001 ignored: users/),
+      expect(getAllByRole(tree(), 'treeitem')[0]).toBe(
+        getByRole(tree(), 'treeitem', { name: /^001 users ignored ?, at / }),
+      ),
     );
   });
 
@@ -3050,7 +3084,7 @@ describe('the Timeline', () => {
     const item = (took: string) =>
       getByRole(tree, 'treeitem', {
         name: new RegExp(
-          `^GET /api/users, at [\\d.]+ ms, took ${took}, during$`,
+          `^GET /api/users during ?, at \\+[\\d.]+ ms ?, took ${took}$`,
         ),
       });
 
