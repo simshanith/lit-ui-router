@@ -1,6 +1,6 @@
 import { fileURLToPath } from 'node:url';
 
-/** The 7.1 rc's tsc; the content mapper protocol isn't in the repo-wide `typescript`. */
+/** The `typescript` tsc, whose content mapper protocol arrived in 7.1. */
 export const tsc: string = fileURLToPath(
-  new URL('bin/tsc', import.meta.resolve('typescript-7.1/package.json')),
+  new URL('bin/tsc', import.meta.resolve('typescript/package.json')),
 );

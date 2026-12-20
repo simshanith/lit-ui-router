@@ -27,7 +27,6 @@
     "oxlint": "catalog:",
     "parse5": "catalog:",
     "typescript": "catalog:",
-    "typescript-7.1": "catalog:",
     "webidl2": "catalog:"
   }
 }

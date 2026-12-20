@@ -13,7 +13,8 @@
 //
 // Legs through 6.x drive the classic `ts.createProgram` API. TypeScript 7
 // dropped that API, so its legs drive the native compiler: 7.0 through
-// `typescript/unstable/sync`, 7.1 through its successor `typescript/sync`.
+// `typescript/unstable/sync`, 7.1 (the repo's own `typescript`) through its
+// successor `typescript/sync`.
 
 import { spawn } from 'node:child_process';
 import {
@@ -28,7 +29,7 @@ import { availableParallelism } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createFileSystemLayer } from 'typescript-7.1/fs';
+import { createFileSystemLayer } from 'typescript/fs';
 
 // The classic (6.x-and-earlier) compiler API. Every API leg is a `typescript`
 // aliased to a fixed version, all sharing this surface, so one namespace types
@@ -38,11 +39,11 @@ import type {
   Diagnostic as Diagnostic70,
   Program as Program70,
 } from 'typescript-7.0/unstable/sync';
-import type { RequestFileSystem } from 'typescript-7.1/proto';
+import type { RequestFileSystem } from 'typescript/proto';
 import type {
   Diagnostic as Diagnostic71,
   Program as Program71,
-} from 'typescript-7.1/sync';
+} from 'typescript/sync';
 
 type ClassicApi = typeof import('typescript-5.9');
 
@@ -90,8 +91,8 @@ async function open71(
   fileSystem?: RequestFileSystem,
 ): Promise<NativeSession> {
   const [{ API, DiagnosticCategory }, { version }] = await Promise.all([
-    import('typescript-7.1/sync'),
-    import('typescript-7.1'),
+    import('typescript/sync'),
+    import('typescript'),
   ]);
 
   const api = new API({ cwd: here });
@@ -112,10 +113,10 @@ async function open71(
   };
 }
 
-// open71 is the repo-current leg; open70 keeps the 7.0 line covered.
+// open71 runs the repo's own `typescript`; open70 keeps the 7.0 line covered.
 const NATIVE_LEGS = [
   { name: 'typescript-7.0', open: open70 },
-  { name: 'typescript-7.1', open: open71 },
+  { name: 'typescript', open: open71 },
 ] as const;
 
 type NativeOpen = (typeof NATIVE_LEGS)[number]['open'];
@@ -729,7 +730,7 @@ const main = async (): Promise<void> => {
     .find((arg) => arg.startsWith('--leg='))
     ?.slice('--leg='.length);
 
-  // --versions=current runs only the repo-current (native TS 7.1) leg; the
+  // --versions=current runs only the repo-current (native `typescript`) leg; the
   // default full matrix fans out all legs across child processes.
   const versionsArg = process.argv
     .find((arg) => arg.startsWith('--versions='))
