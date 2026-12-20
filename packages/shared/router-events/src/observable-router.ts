@@ -198,7 +198,7 @@ export interface RouterActiveUIView {
 /** A view-sync pairing, as `viewService._pluginapi._onSync` passes it. */
 export interface RouterViewTuple {
   /** The `ui-view`, when one is paired. */
-  readonly uiView?: RouterActiveUIView;
+  readonly uiView?: RouterActiveUIView | undefined;
   /** The view config; core passes none for a `ui-view` that nothing fills. */
   readonly viewConfig: RouterViewConfig | undefined;
 }

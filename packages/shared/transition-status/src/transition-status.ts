@@ -9,7 +9,7 @@ import * as RejectType from './transition-reject-type.ts';
 export interface TransitionStatusRouter {
   /** The router's in-flight transition. */
   readonly globals: {
-    readonly transition?: RouterTransition | null;
+    readonly transition?: RouterTransition | null | undefined;
   };
   /** The router's transition service, to hook each transition's start. */
   readonly transitionService: {
