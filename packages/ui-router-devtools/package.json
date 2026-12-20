@@ -71,7 +71,10 @@
       "types": "./dist/tokens.d.ts",
       "default": "./dist/tokens.js"
     },
-    "./tokens.css": "./dist/tokens.css"
+    "./tokens.css": {
+      "types": "./dist/tokens.css.d.ts",
+      "default": "./dist/tokens.css"
+    }
   },
   "scripts": {
     "build:js": "oxc-emit-js",

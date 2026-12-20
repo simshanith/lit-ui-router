@@ -12,7 +12,12 @@
         "build:tokens"
       ],
       // but it belongs to the task that writes it, not to both archives
-      "outputs": ["dist/**", "!dist/session.schema.json", "!dist/tokens.css"]
+      "outputs": [
+        "dist/**",
+        "!dist/session.schema.json",
+        "!dist/tokens.css",
+        "!dist/tokens.css.d.ts"
+      ]
     },
     "build:schema": {
       "inputs": [
@@ -24,7 +29,7 @@
     },
     "build:tokens": {
       "inputs": ["$TURBO_DEFAULT$", "src/tokens.ts", "scripts/tokens-css.ts"],
-      "outputs": ["dist/tokens.css"]
+      "outputs": ["dist/tokens.css", "dist/tokens.css.d.ts"]
     },
     "docs:api": {
       "outputs": ["../../www/lit-ui-router.dev/reference/ui-router-devtools/**"]

@@ -33,6 +33,7 @@ import {
   transitions,
 } from 'ui-router-devtools/testing';
 import { TOKENS, tokensCss, type TokenName } from 'ui-router-devtools/tokens';
+import 'ui-router-devtools/tokens.css';
 
 const router = new UIRouter();
 
