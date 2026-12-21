@@ -380,7 +380,7 @@ export const hasBooleanAriaCurrent = (element: Parse5Element): boolean =>
  * Where `head`, the analyzer's text of an attribute up to its first
  * placeholder, starts in the raw source, given the raw `${` that ends it.
  */
-const rawStart = (text: string, head: string, open: number): number => {
+export const rawStart = (text: string, head: string, open: number): number => {
   let start = open;
   let prefix = head;
 
@@ -403,6 +403,42 @@ const rawStart = (text: string, head: string, open: number): number => {
 };
 
 /**
+ * The raw source start offset of an attribute whose value holds at least one
+ * expression, or `undefined` when static or unlocatable.
+ */
+export const boundAttributeStart = (
+  text: string,
+  html: string,
+  element: Parse5Element,
+  attribute: string,
+  quasis: readonly Node[],
+): number | undefined => {
+  // SAFETY: the analyzer parses with sourceCodeLocationInfo, which records attrs
+  const tag = element.sourceCodeLocation as
+    | AttributeLocation
+    | null
+    | undefined;
+
+  const location = tag?.attrs[attribute];
+  const value = element.attribs[attribute] ?? '';
+  const first = [...value.matchAll(ATTRIBUTE_PART)][0];
+
+  if (location == null || first === undefined) return undefined;
+
+  // The quasi before the expression closes on its `${`.
+  const open = quasis[Number(first[1])]?.range?.[1];
+  const placeholder = html.indexOf(first[0], location.startOffset);
+
+  if (open === undefined || placeholder === -1) return undefined;
+
+  return rawStart(
+    text,
+    html.slice(location.startOffset, placeholder),
+    open - 2,
+  );
+};
+
+/**
  * The raw source range of a bound `?aria-current` attribute, name to closing
  * quote, for a fix to replace; `undefined` when its value holds no expression.
  */
@@ -414,30 +450,17 @@ const booleanAriaCurrentRange = (
 ): [number, number] | undefined => {
   const end = attributeEnd(text, html, element, BOOLEAN_ARIA_CURRENT, quasis);
 
-  // SAFETY: the analyzer parses with sourceCodeLocationInfo, which records attrs
-  const tag = element.sourceCodeLocation as
-    | AttributeLocation
-    | null
-    | undefined;
+  const start = boundAttributeStart(
+    text,
+    html,
+    element,
+    BOOLEAN_ARIA_CURRENT,
+    quasis,
+  );
 
-  const location = tag?.attrs[BOOLEAN_ARIA_CURRENT];
-  const value = element.attribs[BOOLEAN_ARIA_CURRENT] ?? '';
-  const first = [...value.matchAll(ATTRIBUTE_PART)][0];
+  if (end === undefined || start === undefined) return undefined;
 
-  if (end === undefined || location == null || first === undefined) {
-    return undefined;
-  }
-
-  // The quasi before the expression closes on its `${`.
-  const open = quasis[Number(first[1])]?.range?.[1];
-  const placeholder = html.indexOf(first[0], location.startOffset);
-
-  if (open === undefined || placeholder === -1) return undefined;
-
-  return [
-    rawStart(text, html.slice(location.startOffset, placeholder), open - 2),
-    end,
-  ];
+  return [start, end];
 };
 
 /** Own (non-computed) `Property` nodes of an object literal, keyed by name. */

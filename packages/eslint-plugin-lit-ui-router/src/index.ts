@@ -15,6 +15,11 @@ export interface LitUiRouterPlugin {
 const recommended: Record<`lit-ui-router/${RuleName}`, Linter.RuleEntry> = {
   'lit-ui-router/anchor-is-valid': 'error',
   'lit-ui-router/directive-position': 'error',
+  // Warn by default: hybrid/SSR apps can have legitimate server-routed `/...` links.
+  'lit-ui-router/no-internal-anchor-href': 'warn',
+  'lit-ui-router/no-router-property': 'error',
+  'lit-ui-router/no-sref-href-with-ui-sref': 'error',
+  'lit-ui-router/no-this-transition': 'error',
   'lit-ui-router/sref-active-aria-current': 'error',
   'lit-ui-router/sref-active-class-aria-current': 'error',
   'lit-ui-router/sref-assign-href': 'error',

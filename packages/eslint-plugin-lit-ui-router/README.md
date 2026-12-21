@@ -93,6 +93,7 @@ export default [
 ```
 
 - [`anchor-is-valid`](./docs/rules/anchor-is-valid.md) checks a declared element the way it checks `<a>`: it wants a navigable `href`, static or assigned by a `uiSref` element part.
+- [`no-internal-anchor-href`](./docs/rules/no-internal-anchor-href.md) checks a declared element the way it checks `<a>`: it flags raw root-relative `/...` `href` values that bypass `srefHref` or `uiSref`.
 - [`sref-assign-href`](./docs/rules/sref-assign-href.md) goes quiet on a declared element, the way it does on `<a>` — it honours the `href` that the `assignHref: true` default writes.
 - [`sref-active-class-aria-current`](./docs/rules/sref-active-class-aria-current.md) asks a declared element for the `aria-current` it asks an `<a>` for.
 - [`sref-status-aria-current`](./docs/rules/sref-status-aria-current.md) asks the same of a declared element whose classes read a `SrefStatusController`.
@@ -159,6 +160,10 @@ The rules also load into [oxlint](https://oxc.rs) as JS plugins — every one is
   "rules": {
     "lit-ui-router/anchor-is-valid": "error",
     "lit-ui-router/directive-position": "error",
+    "lit-ui-router/no-internal-anchor-href": "warn",
+    "lit-ui-router/no-router-property": "error",
+    "lit-ui-router/no-sref-href-with-ui-sref": "error",
+    "lit-ui-router/no-this-transition": "error",
     "lit-ui-router/sref-active-aria-current": "error",
     "lit-ui-router/sref-active-class-aria-current": "error",
     "lit-ui-router/sref-assign-href": "error",
@@ -183,6 +188,10 @@ ESLint-only, oxlint-only and both-at-once are all supported. If you run both, th
   "rules": {
     "lit-ui-router/anchor-is-valid": "error",
     "lit-ui-router/directive-position": "error",
+    "lit-ui-router/no-internal-anchor-href": "warn",
+    "lit-ui-router/no-router-property": "error",
+    "lit-ui-router/no-sref-href-with-ui-sref": "error",
+    "lit-ui-router/no-this-transition": "error",
     "lit-ui-router/sref-active-aria-current": "error",
     "lit-ui-router/sref-active-class-aria-current": "error",
     "lit-ui-router/sref-assign-href": "error",
@@ -232,17 +241,22 @@ Optionally, exempt test fixtures, whose elements exist to be driven rather than 
 <!-- begin auto-generated rules list -->
 
 💼 Configurations enabled in.\
+⚠️ Configurations set to warn in.\
 ✅ Set in the `recommended` configuration.\
 🔧 Automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/user-guide/command-line-interface#--fix).
 
-| Name                                                                           | Description                                                                                                                                             | 💼 | 🔧 |
-| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :- | :- |
-| [anchor-is-valid](docs/rules/anchor-is-valid.md)                               | anchor-is-valid for lit templates, where a uiSref element part counts as its runtime href unless allowElementParts is false, which fixes it to srefHref | ✅  | 🔧 |
-| [directive-position](docs/rules/directive-position.md)                         | require each lit-ui-router directive to sit in the template position its part type allows                                                               | ✅  |    |
-| [sref-active-aria-current](docs/rules/sref-active-aria-current.md)             | disallow an authored aria-current on an element a uiSrefActive element part manages                                                                     | ✅  | 🔧 |
-| [sref-active-class-aria-current](docs/rules/sref-active-class-aria-current.md) | require an aria-current binding beside a srefActiveClass binding on a link element, or a uiSrefActive element part when allowElementParts is false      | ✅  | 🔧 |
-| [sref-assign-href](docs/rules/sref-assign-href.md)                             | require assignHref: 'auto' when a uiSref element part rides a native element with no href                                                               | ✅  | 🔧 |
-| [sref-status-aria-current](docs/rules/sref-status-aria-current.md)             | require an aria-current binding on a link element whose classes read a SrefStatusController                                                             | ✅  | 🔧 |
+| Name                                                                           | Description                                                                                                                                             | 💼 | ⚠️ | 🔧 |
+| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :- | :- | :- |
+| [anchor-is-valid](docs/rules/anchor-is-valid.md)                               | anchor-is-valid for lit templates, where a uiSref element part counts as its runtime href unless allowElementParts is false, which fixes it to srefHref | ✅  |    | 🔧 |
+| [directive-position](docs/rules/directive-position.md)                         | require each lit-ui-router directive to sit in the template position its part type allows                                                               | ✅  |    |    |
+| [no-internal-anchor-href](docs/rules/no-internal-anchor-href.md)               | disallow raw internal `<a href="/...">` links in Lit templates without `srefHref` or `uiSref`                                                           |    | ✅  |    |
+| [no-router-property](docs/rules/no-router-property.md)                         | disallow binding `.router` instead of `.uiRouter` on `<ui-router>` and `<ui-view>`                                                                      | ✅  |    | 🔧 |
+| [no-sref-href-with-ui-sref](docs/rules/no-sref-href-with-ui-sref.md)           | disallow pairing `href=${srefHref(...)}` and `${uiSref(...)}` on the same element                                                                       | ✅  |    |    |
+| [no-this-transition](docs/rules/no-this-transition.md)                         | disallow reading `this.transition` on routed `LitElement` components instead of `this.uiViewProps?.transition`                                          | ✅  |    |    |
+| [sref-active-aria-current](docs/rules/sref-active-aria-current.md)             | disallow an authored aria-current on an element a uiSrefActive element part manages                                                                     | ✅  |    | 🔧 |
+| [sref-active-class-aria-current](docs/rules/sref-active-class-aria-current.md) | require an aria-current binding beside a srefActiveClass binding on a link element, or a uiSrefActive element part when allowElementParts is false      | ✅  |    | 🔧 |
+| [sref-assign-href](docs/rules/sref-assign-href.md)                             | require assignHref: 'auto' when a uiSref element part rides a native element with no href                                                               | ✅  |    | 🔧 |
+| [sref-status-aria-current](docs/rules/sref-status-aria-current.md)             | require an aria-current binding on a link element whose classes read a SrefStatusController                                                             | ✅  |    | 🔧 |
 
 <!-- end auto-generated rules list -->
 

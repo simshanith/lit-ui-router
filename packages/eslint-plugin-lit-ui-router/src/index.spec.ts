@@ -74,12 +74,54 @@ void describe('plugin', () => {
 
   void it('recommended reports an aria-current takeover', () => {
     const messages = lint(
-      `${IMPORTS}html\`<a href="/home" aria-current="page" \${uiSrefActive({})}>Home</a>\`;`,
+      `${IMPORTS}html\`<a href=\${srefHref('home')} aria-current="page" \${uiSrefActive({})}>Home</a>\`;`,
     );
 
     assert.deepEqual(
       messages.map((message) => message.ruleId),
       ['lit-ui-router/sref-active-aria-current'],
+    );
+  });
+
+  void it('recommended reports .router on <ui-router> and <ui-view>', () => {
+    const messages = lint(
+      `${IMPORTS}html\`<ui-router .router=\${router}><ui-view .router=\${router}></ui-view></ui-router>\`;`,
+    );
+
+    assert.deepEqual(
+      messages.map((message) => message.ruleId),
+      ['lit-ui-router/no-router-property', 'lit-ui-router/no-router-property'],
+    );
+  });
+
+  void it('recommended reports pairing srefHref and uiSref on the same element', () => {
+    const messages = lint(
+      `${IMPORTS}html\`<a href=\${srefHref('home')} \${uiSref('home')}>Home</a>\`;`,
+    );
+
+    assert.deepEqual(
+      messages.map((message) => message.ruleId),
+      ['lit-ui-router/no-sref-href-with-ui-sref'],
+    );
+  });
+
+  void it('recommended warns on a raw internal anchor href', () => {
+    const messages = lint(`${IMPORTS}html\`<a href="/users">Users</a>\`;`);
+
+    assert.deepEqual(
+      messages.map((message) => [message.ruleId, message.severity]),
+      [['lit-ui-router/no-internal-anchor-href', 1]],
+    );
+  });
+
+  void it('recommended reports this.transition on a routed LitElement', () => {
+    const messages = lint(
+      `import { html, LitElement } from 'lit';\nclass Profile extends LitElement {\n  uiViewProps;\n  render() { return html\`\${this.transition}\`; }\n}`,
+    );
+
+    assert.deepEqual(
+      messages.map((message) => message.ruleId),
+      ['lit-ui-router/no-this-transition'],
     );
   });
 

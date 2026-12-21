@@ -1,5 +1,9 @@
 import { anchorIsValid } from './anchor-is-valid.ts';
 import { directivePosition } from './directive-position.ts';
+import { noInternalAnchorHref } from './no-internal-anchor-href.ts';
+import { noRouterProperty } from './no-router-property.ts';
+import { noSrefHrefWithUiSref } from './no-sref-href-with-ui-sref.ts';
+import { noThisTransition } from './no-this-transition.ts';
 import type { RegisteredRule, RuleFor } from './rule-shape.ts';
 import { ruleUrl } from './rule-url.ts';
 import { srefActiveAriaCurrent } from './sref-active-aria-current.ts';
@@ -17,6 +21,10 @@ import { srefStatusAriaCurrent } from './sref-status-aria-current.ts';
 export const RULE_NAMES = [
   'anchor-is-valid',
   'directive-position',
+  'no-internal-anchor-href',
+  'no-router-property',
+  'no-sref-href-with-ui-sref',
+  'no-this-transition',
   'sref-active-aria-current',
   'sref-active-class-aria-current',
   'sref-assign-href',
@@ -64,6 +72,10 @@ const registerAll = <Rules extends Roster>(
 export const RULES: Registry = registerAll({
   'anchor-is-valid': anchorIsValid,
   'directive-position': directivePosition,
+  'no-internal-anchor-href': noInternalAnchorHref,
+  'no-router-property': noRouterProperty,
+  'no-sref-href-with-ui-sref': noSrefHrefWithUiSref,
+  'no-this-transition': noThisTransition,
   'sref-active-aria-current': srefActiveAriaCurrent,
   'sref-active-class-aria-current': srefActiveClassAriaCurrent,
   'sref-assign-href': srefAssignHref,

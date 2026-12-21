@@ -89,6 +89,7 @@
 /reference/lit-ui-router/core/requestRouter lit-ui-router-effect,lit-ui-router-mobx,lit-ui-router-signals
 /reference/lit-ui-router/core/withRouterSync lit-ui-router-effect,lit-ui-router-signals
 /reference/lit-ui-router/directives/srefActiveClass eslint-plugin-lit-ui-router
+/reference/lit-ui-router/directives/srefHref eslint-plugin-lit-ui-router
 /reference/lit-ui-router/directives/uiSref eslint-plugin-lit-ui-router
 /reference/lit-ui-router/directives/uiSrefActive eslint-plugin-lit-ui-router
 /reference/ui-router-server/ssr/functions/dehydrate ui-router-server

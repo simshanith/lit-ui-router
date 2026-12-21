@@ -163,3 +163,28 @@ void describe('oxlint jsPlugins: the option-aware rules', () => {
     assert.deepEqual(lines, [13, 17, 20, 40, 42, 63, 80]);
   });
 });
+
+void describe('oxlint jsPlugins: the silent-failure rules', () => {
+  const diagnostics = run('silent-failures.js');
+
+  void it('reports all four silent-failure rules under our rule ids', () => {
+    assert.deepEqual(
+      diagnostics.map((diagnostic) => diagnostic.code),
+      [
+        'lit-ui-router(no-router-property)',
+        'lit-ui-router(no-sref-href-with-ui-sref)',
+        'lit-ui-router(no-internal-anchor-href)',
+        'lit-ui-router(no-this-transition)',
+      ],
+    );
+  });
+
+  void it('leaves the corrected and exempt forms alone', () => {
+    const lines = diagnostics.map(
+      (diagnostic) =>
+        (diagnostic as unknown as { labels: { span: { line: number } }[] })
+          .labels[0]?.span.line,
+    );
+    assert.deepEqual(lines, [7, 11, 17, 29]);
+  });
+});
