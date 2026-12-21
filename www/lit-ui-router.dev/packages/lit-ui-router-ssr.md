@@ -642,9 +642,9 @@ renders as its bare tag, empty, and the views inside it are missing with it.
 Under `shadowElementRenderers`, the `<ui-view>` in its shadow root renders,
 hydrates and adopts. A list of your own keeps `LitElementRenderer` after
 the package's own renderers, `UiViewRenderer` and `LightElementRenderer`: the first renderer that matches a class wins. In development, `prerender()` and
-`renderToString()` warn once per tag when a shadow-DOM `LitElement` reaches no
-renderer that draws it; `<ui-router>`, whose shadow root is a bare slot, is left
-out.
+`renderToString()` warn once per tag when a shadow-DOM `LitElement` or an
+unbranded light-DOM `LitElement` reaches no renderer that draws it;
+`<ui-router>`, whose shadow root is a bare slot, is left out.
 
 ## Development and production builds
 
@@ -653,18 +653,20 @@ them through the `development` export condition — see
 [Development and Production Builds](/guides/development-builds) for the
 mechanism.
 
-Four warnings can fire during `prerender()`. Two come from the
+Five warnings can fire during `prerender()`. Two come from the
 `ui-router-server/prerender` loop, prefixed `ui-router-server: prerender:`, and
 follow that package's build: a path that verdicts `notFound` with no
 `otherwise` projection logs a console warning naming that path (`result.warnings`
 carries the same list in both builds), and a mount that refuses the first page's
 trailing-slash spelling logs one warning naming that page — see
-[Static hosts add a trailing slash](#static-hosts-add-a-trailing-slash). Two
+[Static hosts add a trailing slash](#static-hosts-add-a-trailing-slash). Three
 more come from `lit-ui-router-ssr`: a registry that holds no `<ui-view>` when
 the call starts logs one warning (every view on those pages would render empty),
-and a shadow-DOM `LitElement` that reaches no renderer logs once per tag. This
-package's other ten fire in the browser, during hydration and adoption (twelve
-`lit-ui-router-ssr` development warnings in total). Plain `node` resolves the development build through the `node` export condition and
+a shadow-DOM `LitElement` that reaches no renderer logs once per tag, and an
+unbranded light-DOM `LitElement` that overrides `createRenderRoot()` and reaches
+no renderer logs once per tag. This package's other ten fire in the browser,
+during hydration and adoption (thirteen `lit-ui-router-ssr` development warnings
+in total). Plain `node` resolves the development build through the `node` export condition and
 warns unless `NODE_ENV=production`; pass `node -C production` or set
 `NODE_ENV=production` to silence them.
 
@@ -983,8 +985,8 @@ export const card = (label: string) =>
 ```
 
 The mixin brands the class it returns, so a subclass stays opted in and the
-base class does not; an element that did not opt in is served empty and renders
-cold. The renderer builds the element as `LitElementRenderer` does, then writes
+base class does not; an element that did not opt in is served empty, warns once
+per tag in development, and renders cold. The renderer builds the element as `LitElementRenderer` does, then writes
 its `render()` where a shadow root would go, with custom elements inside it,
 `<ui-view>` included, drawn too. An explicit `elementRenderers` replaces the
 default, so keep it in that list, ahead of any `LitElementRenderer`.

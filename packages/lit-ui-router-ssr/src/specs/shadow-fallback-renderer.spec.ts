@@ -1,9 +1,11 @@
-import { LitElementRenderer } from '@lit-labs/ssr';
+import { ElementRenderer, LitElementRenderer } from '@lit-labs/ssr';
+import type { ThunkedRenderResult } from '@lit-labs/ssr/lib/render-result.js';
 import {
   element,
   elements,
   parseMarkup,
   shadowRoot,
+  text,
 } from '@tools/lit-test-env/ssr-tree.ts';
 import { html, LitElement } from 'lit';
 import type { TemplateResult } from 'lit';
@@ -59,7 +61,7 @@ class BrandedCard extends LightDomHydrating(LitElement) {
 
 customElements.define('branded-card', BrandedCard);
 
-/** An unbranded element that renders into itself. */
+/** An unbranded element that renders into itself. Each spec draws its own tag, since the warning is once per tag. */
 class SelfCard extends LitElement {
   override createRenderRoot(): this {
     return this;
@@ -71,6 +73,32 @@ class SelfCard extends LitElement {
 }
 
 customElements.define('self-card', SelfCard);
+
+class BareLight extends SelfCard {}
+
+customElements.define('bare-light', BareLight);
+
+class StringLight extends SelfCard {}
+
+customElements.define('string-light', StringLight);
+
+class ProdLight extends SelfCard {}
+
+customElements.define('prod-light', ProdLight);
+
+class CustomLight extends SelfCard {}
+
+customElements.define('custom-light', CustomLight);
+
+class CustomLightRenderer extends ElementRenderer {
+  static override matchesClass(ceClass: typeof HTMLElement): boolean {
+    return ceClass === CustomLight;
+  }
+
+  override renderLight(): ThunkedRenderResult {
+    return ['<p>custom</p>'];
+  }
+}
 
 const fallbackWarnings = (warn: { mock: { calls: unknown[][] } }): string[] =>
   warn.mock.calls
@@ -199,16 +227,85 @@ describe('a shadow-DOM element no listed renderer draws', () => {
     ]);
   });
 
-  it('is quiet for light-DOM elements, <ui-view> and <ui-router>', async () => {
+  it('is quiet for branded light-DOM elements, <ui-view> and <ui-router>', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     await page(
       () =>
-        html`<branded-card>${lightSlot()}</branded-card><self-card></self-card
+        html`<branded-card>${lightSlot()}</branded-card
           ><ui-router><ui-view></ui-view></ui-router>`,
     );
-    await page(() => html`<self-card></self-card><ui-view></ui-view>`, []);
+    await page(
+      () => html`<branded-card></branded-card><ui-view></ui-view>`,
+      [],
+    );
 
     expect(fallbackWarnings(warn)).toEqual([]);
+  });
+});
+
+describe('an unbranded light-DOM element no listed renderer draws', () => {
+  it('warns once per tag, naming it and the fix', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await page(() => html`<self-card></self-card>`);
+    await page(() => html`<self-card></self-card><self-card></self-card>`);
+
+    const warnings = fallbackWarnings(warn);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('<self-card>');
+    expect(warnings[0]).toContain('LightDomHydrating');
+    expect(warnings[0]).toContain('lightSlot()');
+    expect(warnings[0]).toContain('LightElementRenderer');
+  });
+
+  it('still renders the bare tag, as the fallback does', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const body = () => html`<bare-light class="root"></bare-light>`;
+
+    const warned = await page(body);
+    // NODE_ENV=production closes #dev-gate under node, so the list goes to @lit-labs/ssr unchanged.
+    vi.stubEnv('NODE_ENV', 'production');
+    const unwarned = await page(body);
+
+    expect(warned).toBe(unwarned);
+    const card = element(parseMarkup(warned), 'bare-light');
+    expect(elements(card, 'template')).toEqual([]);
+    expect(elements(card, 'p')).toEqual([]);
+  });
+
+  it('warns from renderToString too, which draws through the same render', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const router = new UIRouterLit();
+    installServerLocation(router);
+    router.stateRegistry.register({ name: 'home', url: '/' });
+    await settle(router, '/');
+
+    renderToString(html`<string-light></string-light>`, { router });
+
+    const warnings = fallbackWarnings(warn);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('<string-light>');
+  });
+
+  it('is quiet in production', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('NODE_ENV', 'production');
+
+    await page(() => html`<prod-light></prod-light>`);
+
+    expect(fallbackWarnings(warn)).toEqual([]);
+  });
+
+  it('is quiet when a custom ElementRenderer handles it ahead of fallback', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const markup = await page(
+      () => html`<custom-light>${lightSlot()}</custom-light>`,
+      [UiViewRenderer, LightElementRenderer, CustomLightRenderer],
+    );
+
+    expect(fallbackWarnings(warn)).toEqual([]);
+    expect(text(element(parseMarkup(markup), 'custom-light'))).toBe('custom');
   });
 });
