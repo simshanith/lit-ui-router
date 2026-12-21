@@ -2,6 +2,32 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-signals/).
 
+## 0.6.0 (2026-12-21)
+
+<!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-signals:** the ui-router-signals peer narrows from ^0.4.0 to ^0.5.0.
+* **lit-ui-router-mobx:** the RouterStore class re-exported from ui-router-mobx is generic over its
+  transition and rejection, so a bare RouterStore annotation types transition, pending and
+  error as the structural RouterTransition and RouterRejection. Annotate
+  RouterStore\<Transition, Rejection> to keep core's members on those three fields, as
+  RouterReactionController does. The store's current is the structural
+  RouterStateDeclaration, with data typed unknown, under either annotation, so a
+  RouterReactionController selector reading a core-only member annotates it:
+  (store.current as StateDeclaration | undefined)?.url.
+
+### Features
+
+* **lit-ui-router-mobx:** keep core's Transition and Rejection on RouterReactionController ([#2767](https://github.com/simshanith/lit-ui-router/issues/2767)), closes [#2747](https://github.com/simshanith/lit-ui-router/issues/2747)
+
+### Build System
+
+* **lit-ui-router-signals:** narrow the ui-router-signals peer to ^0.5.0 ([#2877](https://github.com/simshanith/lit-ui-router/issues/2877)) ([a012878](https://github.com/simshanith/lit-ui-router/commit/a012878b4c3126b8f42e6fe150fe0ccdbe1897b5))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-signals/0.6.0/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/lit-ui-router-signals/diff/0.5.0...0.6.0/)
+
 ## 0.5.0 (2026-12-15)
 
 <!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
