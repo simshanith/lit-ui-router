@@ -5,7 +5,7 @@
 // can be proven against its published floor. The IO (install, turbo) lives in
 // ./release-dependent-floor-gate.ts.
 
-import { isPublishable, type Member } from '@tools/shared/workspace.ts';
+import { isPublishable, type Member } from '@tools/pnpm/workspace.ts';
 
 import { PEER_FLOOR_SCRIPT } from '../checks/peer-floor-check-runs.core.ts';
 

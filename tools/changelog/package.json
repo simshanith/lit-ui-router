@@ -21,11 +21,12 @@
   "dependencies": {
     "@tools/bootstrap": "catalog:workspace",
     "@tools/cli": "catalog:workspace",
-    "@tools/shared": "catalog:workspace",
+    "@tools/pnpm": "catalog:workspace",
     "semver": "catalog:",
     "valibot": "catalog:"
   },
   "devDependencies": {
+    "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "@types/semver": "catalog:",
     "oxfmt": "catalog:",

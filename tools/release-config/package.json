@@ -17,11 +17,12 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@tools/shared": "catalog:workspace",
+    "@tools/pnpm": "catalog:workspace",
     "semver": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
+    "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "@types/semver": "catalog:",
     "conventional-changelog": "catalog:",

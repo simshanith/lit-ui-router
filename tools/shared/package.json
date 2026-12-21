@@ -17,8 +17,7 @@
     "./resolution.ts": "./src/resolution.ts",
     "./taplo.ts": "./src/taplo.ts",
     "./test-reporter.ts": "./src/test-reporter.ts",
-    "./turbo-log.ts": "./src/turbo-log.ts",
-    "./workspace.ts": "./src/workspace.ts"
+    "./turbo-log.ts": "./src/turbo-log.ts"
   },
   "scripts": {
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,jsonc,md}\"",
@@ -28,16 +27,12 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@tools/bootstrap": "catalog:workspace",
+    "@tools/cli": "catalog:workspace",
     "jsonc-parser": "catalog:",
     "valibot": "catalog:"
   },
   "devDependencies": {
-    "@pnpm/logger": "catalog:",
-    "@pnpm/types": "catalog:",
-    "@pnpm/workspace.projects-reader": "catalog:",
-    "@pnpm/workspace.workspace-manifest-reader": "catalog:",
-    "@tools/bootstrap": "catalog:workspace",
-    "@tools/cli": "catalog:workspace",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

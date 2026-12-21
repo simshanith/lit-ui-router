@@ -29,7 +29,7 @@ import {
   publintGatingMessages,
 } from './check-exports.core.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { isPublishable, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isPublishable, loadWorkspace } from '@tools/pnpm/workspace.ts';
 import { failMain } from '../lib/fail-main.ts';
 
 /** Run attw + publint over one package's publish-shape tarball. */

@@ -1,5 +1,5 @@
 // Catalog range + installed alias version, the two halves every compat guard
-// compares. The catalog comes from the pnpm SDK (see @tools/shared/workspace.ts
+// compares. The catalog comes from the pnpm SDK (see @tools/pnpm/workspace.ts
 // for why never hand-parsed YAML); the alias is read from the invoking
 // package's node_modules, so guards run from the package dir.
 import { join } from 'node:path';
@@ -10,7 +10,7 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import {
   selectCatalogs,
   loadWorkspaceManifest,
-} from '@tools/shared/workspace.ts';
+} from '@tools/pnpm/workspace.ts';
 
 /** A dependency's range in a named catalog; undefined when either is absent. */
 export async function catalogRange(

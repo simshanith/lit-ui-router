@@ -28,6 +28,7 @@
     "@playwright/test": "catalog:",
     "@tools/a11y": "catalog:workspace",
     "@tools/bootstrap": "catalog:workspace",
+    "@tools/pnpm": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",

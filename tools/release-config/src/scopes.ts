@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { loadWorkspaceManifest } from '@tools/shared/workspace.ts';
+import { loadWorkspaceManifest } from '@tools/pnpm/workspace.ts';
 
 import {
   type Catalogs,

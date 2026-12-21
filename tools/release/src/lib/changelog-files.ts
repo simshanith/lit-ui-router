@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { isPublishable, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isPublishable, loadWorkspace } from '@tools/pnpm/workspace.ts';
 
 /** Each published package's CHANGELOG.md, `undefined` where there is none. */
 export async function changelogFiles() {

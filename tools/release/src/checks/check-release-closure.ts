@@ -17,7 +17,7 @@ import {
   isPublishable,
   loadWorkspace,
   type Member,
-} from '@tools/shared/workspace.ts';
+} from '@tools/pnpm/workspace.ts';
 
 const CHECK = 'check-release-closure';
 

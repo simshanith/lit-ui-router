@@ -62,7 +62,8 @@
         "$TURBO_ROOT$/pnpm-workspace.yaml",
         "$TURBO_ROOT$/**/turbo.json",
         "$TURBO_ROOT$/.config/mise/config.toml",
-        "$TURBO_ROOT$/tools/shared/src/**"
+        "$TURBO_ROOT$/tools/shared/src/**",
+        "$TURBO_ROOT$/tools/pnpm/src/**"
       ]
     },
     "resolve:published": {

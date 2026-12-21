@@ -1,0 +1,29 @@
+{
+  "name": "@tools/pnpm",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Readers for the pnpm workspace: members, catalogs and patches, through pnpm's own SDK",
+  "type": "module",
+  "exports": {
+    "./workspace.ts": "./src/workspace.ts"
+  },
+  "scripts": {
+    "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,jsonc,md}\"",
+    "format:oxfmt": "oxfmt \"**/*.{ts,js,json,jsonc,md}\"",
+    "lint:oxlint": "oxlint .",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@pnpm/logger": "catalog:",
+    "@pnpm/workspace.projects-reader": "catalog:",
+    "@pnpm/workspace.workspace-manifest-reader": "catalog:"
+  },
+  "devDependencies": {
+    "@pnpm/types": "catalog:",
+    "@tools/bootstrap": "catalog:workspace",
+    "@types/node": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}

@@ -16,7 +16,7 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import {
   loadWorkspaceManifest,
   selectCatalogs,
-} from '@tools/shared/workspace.ts';
+} from '@tools/pnpm/workspace.ts';
 
 import {
   AuditSchema,

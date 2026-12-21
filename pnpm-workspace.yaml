@@ -265,6 +265,7 @@ catalogs:
     '@tools/lit-test-env': workspace:*
     '@tools/oxc-emit': workspace:*
     '@tools/oxlint-anti-slop': workspace:*
+    '@tools/pnpm': workspace:*
     '@tools/postcss-lit-html': workspace:*
     '@tools/release-config': workspace:*
     '@tools/release-ledger': workspace:*

@@ -8,7 +8,7 @@ import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { loadWorkspaceManifest } from '@tools/shared/workspace.ts';
+import { loadWorkspaceManifest } from '@tools/pnpm/workspace.ts';
 import { trackedFiles } from './cli-query.ts';
 
 const load = (file: string): string =>
