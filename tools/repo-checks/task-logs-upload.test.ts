@@ -8,13 +8,11 @@ import { describe, it } from 'node:test';
 import { parse } from 'yaml';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import { loadWorkspaceManifest } from '@tools/pnpm/workspace.ts';
 import { trackedFiles } from './cli-query.ts';
 
 const load = (file: string): string =>
   readFileSync(join(workspaceRoot, file), 'utf8');
-
-/** As much of pnpm-workspace.yaml as this check reads. */
-type WorkspaceManifest = { packages?: string[] };
 
 /** As much of a workflow as this check reads. */
 type Workflow = {
@@ -24,9 +22,8 @@ type Workflow = {
   >;
 };
 
-// SAFETY: pnpm rejects a workspace manifest whose packages is not a string list
 const workspaceGlobs =
-  (parse(load('pnpm-workspace.yaml')) as WorkspaceManifest).packages ?? [];
+  (await loadWorkspaceManifest(workspaceRoot))?.packages ?? [];
 
 // Root `//#` tasks log to the root .turbo, beside turbo's own logs.
 const expected = [

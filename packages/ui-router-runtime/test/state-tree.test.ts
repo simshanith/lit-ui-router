@@ -139,10 +139,16 @@ describe('runtime StateRegistry', () => {
     });
   });
 
-  it('rejects future states until they are implemented', () => {
-    for (const name of ['a.**', '**'])
-      assert.throws(() => registry({ name: 'a' }, { name }), {
-        message: `Future state '${name}' is not supported yet`,
+  it('rejects future states and lazyLoad without the lazy load plugin', () => {
+    const lazyLoad = () => Promise.resolve({});
+
+    for (const state of [
+      { name: 'a.**' },
+      { name: '**' },
+      { name: 'b', lazyLoad },
+    ])
+      assert.throws(() => registry({ name: 'a' }, state), {
+        message: `State '${state.name}' is lazy loaded, but the lazy load plugin is not installed: install lazyLoadPlugin from ui-router-runtime/lazy-load`,
       });
   });
 

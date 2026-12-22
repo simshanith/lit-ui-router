@@ -27,6 +27,8 @@ import type {
   ArrayParamType,
   CompiledParam,
   ParamType,
+  RawParamDeclaration,
+  SplitParam,
 } from './compiled-param.ts';
 
 // Full messages, except in ui-router-runtime's production emit (oxc-emit --error-codes), which throws short codes its README lists.
@@ -249,19 +251,36 @@ const resolveInlineType = (
 const arrayWrap = (val: unknown): unknown[] =>
   isArray(val) ? val : val === undefined ? [] : [val];
 
-// Core's arrayHandler in 'auto' mode: an empty array passes through, one item unwraps to scalar.
+// Core's arrayHandler: an empty array passes through, and 'auto' unwraps one item to a scalar.
 const eachValue =
-  (fn: (val: unknown) => unknown) =>
+  (mode: unknown, fn: (val: unknown) => unknown) =>
   (val: unknown): unknown => {
     if (isArray(val) && val.length === 0) return val;
 
     const vals = arrayWrap(val).map(fn);
 
-    return vals.length > 1 ? vals : vals[0];
+    return vals.length > (mode === 'auto' ? 1 : 0) ? vals : vals[0];
   };
 
-/** A search param's type in core's 'auto' array mode (core's ArrayType). */
-const autoArrayType = (type: ParamType): ParamType => {
+/**
+ * Wraps a type to hold an array of its values, as core's `$asArray`. 'auto',
+ * a search param's default mode, keeps a single value unwrapped; a falsy mode
+ * keeps the type.
+ *
+ * @internal
+ */
+export const arrayType = (
+  type: ParamType,
+  mode: unknown,
+  isSearch?: boolean,
+): ParamType => {
+  if (!mode) return type;
+
+  if (mode === 'auto' && !isSearch)
+    throw new Error(
+      MESSAGES ? "'auto' array mode is for query parameters only" : 'UIR49',
+    );
+
   // SAFETY: a router's types may carry core's transition flags; the matcher never reads them.
   const { inherit, dynamic, name, pattern, raw } = type as ParamType & {
     inherit?: boolean;
@@ -275,11 +294,14 @@ const autoArrayType = (type: ParamType): ParamType => {
     name,
     pattern,
     raw,
+    $arrayMode: mode,
     is: (val: unknown) => arrayWrap(val).every((item) => type.is(item)),
     // SAFETY: core's wrapper hands each element to the scalar decode as-is.
-    decode: eachValue((val) => type.decode(val as string)),
+    decode: eachValue(mode, (val) => type.decode(val as string)),
     // SAFETY: core's encode returns the scalar encodings, unwrapped.
-    encode: eachValue((val) => typeEncode(type, val)) as ParamType['encode'],
+    encode: eachValue(mode, (val) =>
+      typeEncode(type, val),
+    ) as ParamType['encode'],
     equals: (a: unknown, b: unknown) => {
       const left = arrayWrap(a);
       const right = arrayWrap(b);
@@ -289,7 +311,7 @@ const autoArrayType = (type: ParamType): ParamType => {
         left.every((item, index) => typeEquals(type, item, right[index]))
       );
     },
-    [ARRAY_NORMALIZE]: eachValue((val) => scalarNormalize(type, val)),
+    [ARRAY_NORMALIZE]: eachValue(mode, (val) => scalarNormalize(type, val)),
   });
 };
 
@@ -353,18 +375,38 @@ export interface ResolvedConfig extends Required<UrlMatcherCompilerConfig> {
   params: NonNullable<UrlMatcherCompileOptions['params']>;
 }
 
+/** @internal The config of a compiler that may accept array params, off the public shape. */
+export interface ArrayConfig extends ResolvedConfig {
+  /** Splits an array path param's captured text; without it, array params are compile errors. */
+  splitArray?: SplitParam['split'];
+}
+
+/**
+ * Core's getArrayMode: an own `array` key outranks the `[]` suffix.
+ *
+ * @internal
+ */
+export const getArrayMode = (
+  id: string,
+  isSearch: boolean,
+  declared: RawParamDeclaration,
+): unknown =>
+  hasOwn(declared, 'array')
+    ? declared.array
+    : id.endsWith('[]') || (isSearch && 'auto');
+
 /**
  * Compiles one param of `pattern` from its declaration in `config.params`.
  *
  * @internal
  */
-export const compileParam = (
+export const compileParam: (
   id: string,
   urlType: ParamType | null,
   isSearch: boolean,
   config: ResolvedConfig,
   pattern: string,
-): CompiledParam => {
+) => CompiledParam = (id, urlType, isSearch, config: ArrayConfig, pattern) => {
   const declared = unwrapShorthand(config.params[id]);
 
   // In the runtime's production emit, `what` is the code.
@@ -375,12 +417,9 @@ export const compileParam = (
         : `${what} ${id}`,
     );
 
-  // As core's getArrayMode: an own `array` key outranks the `[]` suffix.
-  const arrayMode = hasOwn(declared, 'array')
-    ? declared.array
-    : id.endsWith('[]') || (isSearch && 'auto');
+  const arrayMode = getArrayMode(id, isSearch, declared);
 
-  if (arrayMode === 'auto' ? !isSearch : arrayMode)
+  if (!config.splitArray && (arrayMode === 'auto' ? !isSearch : arrayMode))
     throw unsupported(MESSAGES ? 'Array parameters are' : 'UIR35');
 
   if (hasOwn(declared, 'replace'))
@@ -409,17 +448,17 @@ export const compileParam = (
     id,
   );
 
-  const type = arrayMode === 'auto' ? autoArrayType(scalarType) : scalarType;
-
-  return freeze<CompiledParam>({
+  return freeze<SplitParam>({
     id,
-    type,
+    type: arrayType(scalarType, arrayMode, isSearch),
     raw: declared.raw === undefined ? !!scalarType.raw : !!declared.raw,
     isSearch,
     isOptional,
     squash,
-    replace: freeze(getReplace(isOptional, squash)),
+    replace: freeze(getReplace(isOptional || !!arrayMode, squash)),
     defaultValue: declared.value,
+    // As core: any other truthy mode wraps the value without splitting it.
+    split: arrayMode === true && !isSearch ? config.splitArray : undefined,
   });
 };
 
@@ -478,7 +517,7 @@ const makePlaceholder = (prefix: string, chars: string) =>
  */
 export const compilePattern = <M>(
   pattern: string,
-  config: ResolvedConfig,
+  config: ArrayConfig,
   meta: M,
 ): CompiledPattern<M> => {
   const placeholder = makePlaceholder('[:*]', String.raw`\w[\]`);

@@ -12,13 +12,6 @@ import type {
   StateObject as FloorStateObject,
   Transition as FloorTransition,
 } from '@uirouter/core-floor';
-import type {
-  Param as RuntimeParam,
-  Rejection as RuntimeRejection,
-  StateDeclaration as RuntimeStateDeclaration,
-  StateObject as RuntimeStateObject,
-  Transition as RuntimeTransition,
-} from 'ui-router-runtime';
 
 import type {
   RouterParam,
@@ -30,7 +23,7 @@ import type {
 
 type Assignable<From, To> = [From] extends [To] ? true : false;
 
-// Each core's objects fit the shapes, the headless runtime's without its ./compat methods.
+// Core's objects fit the shapes; ui-router-runtime's test/structural holds its own to them, which would be a cycle here.
 export const coreFits: [
   Assignable<CoreParam, RouterParam>,
   Assignable<CoreRejection, RouterRejection>,
@@ -47,21 +40,8 @@ export const floorFits: [
   Assignable<FloorTransition, RouterTransition>,
 ] = [true, true, true, true, true];
 
-export const runtimeFits: [
-  Assignable<RuntimeParam, RouterParam>,
-  Assignable<RuntimeRejection, RouterRejection>,
-  Assignable<RuntimeStateDeclaration, RouterStateDeclaration>,
-  Assignable<RuntimeStateObject, RouterStateObject>,
-  Assignable<RuntimeTransition, RouterTransition>,
-] = [true, true, true, true, true];
-
-// A declaration stands where either core takes one as an argument.
+// A declaration stands where core takes one as an argument.
 export const declarationIntoCore: Assignable<
   RouterStateDeclaration,
   CoreStateDeclaration
-> = true;
-
-export const declarationIntoRuntime: Assignable<
-  RouterStateDeclaration,
-  RuntimeStateDeclaration
 > = true;

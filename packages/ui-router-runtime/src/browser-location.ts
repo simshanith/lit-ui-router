@@ -163,6 +163,26 @@ export const composeBrowserUrl = (url: string, baseHref: string): string => {
   return stripLastPathElement(baseHref) + slash + url;
 };
 
+/** The url config members a {@link BrowserUrls} reads. */
+export interface BrowserUrlConfig {
+  /** The base href path. */
+  baseHref(): string;
+  /** The hash prefix: `!` for `#!/path` urls. */
+  hashPrefix(): string;
+}
+
+/** Where the router's url sits in the browser's: its path, or its fragment. */
+export interface BrowserUrls {
+  /** Reads the router-relative url from the browser's. */
+  read(location: BrowserLocation, config: BrowserUrlConfig): string;
+  /** Composes the browser url a write navigates to. */
+  write(
+    url: string,
+    location: BrowserLocation,
+    config: BrowserUrlConfig,
+  ): string;
+}
+
 /** Core's `buildUrl`: the url rebuilt from the service's own members, so an override agrees with `urlService.parts()`. */
 export const buildUrl = (service: {
   path(): string;

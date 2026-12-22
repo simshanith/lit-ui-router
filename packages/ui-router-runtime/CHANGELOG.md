@@ -2,6 +2,41 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.6.0 (2026-12-22)
+
+<!-- notes-through: 17e888f0d3556e1703becf3772cfd2db731bf8a6 -->
+
+### Features
+
+* **ui-router-runtime:** add a ./transition-status entry ([#2905](https://github.com/simshanith/lit-ui-router/issues/2905)) ([54352a1](https://github.com/simshanith/lit-ui-router/commit/54352a17248baf0004c04bce3518e7e7469934dd))
+* **ui-router-runtime:** add hash-url locations on the History and Navigation APIs ([#2886](https://github.com/simshanith/lit-ui-router/issues/2886)) ([3a2fbae](https://github.com/simshanith/lit-ui-router/commit/3a2fbaefc8d3a4a62132ced22216b31bb5d8e2a8)), closes [#2824](https://github.com/simshanith/lit-ui-router/issues/2824)
+* **ui-router-runtime:** register future states and run lazyLoad ([#2928](https://github.com/simshanith/lit-ui-router/issues/2928)) ([6da4ec5](https://github.com/simshanith/lit-ui-router/commit/6da4ec5b416fdcc40da8b1b7f6cf5d94cb34cf23)), closes [#2840](https://github.com/simshanith/lit-ui-router/issues/2840), references [#2840](https://github.com/simshanith/lit-ui-router/issues/2840)
+* **ui-router-runtime:** support array params ([#2930](https://github.com/simshanith/lit-ui-router/issues/2930)) ([17e888f](https://github.com/simshanith/lit-ui-router/commit/17e888f0d3556e1703becf3772cfd2db731bf8a6))
+
+### Bug Fixes
+
+* **ui-router-runtime:** abort a transition when the router is disposed as it starts ([#2929](https://github.com/simshanith/lit-ui-router/issues/2929)) ([7f1a073](https://github.com/simshanith/lit-ui-router/commit/7f1a073759b9c859a3de858716e89f69759958e5))
+* **ui-router-runtime:** resolve from a ResolveContext built over a hand-made PathNode ([#2931](https://github.com/simshanith/lit-ui-router/issues/2931)) ([d2abfef](https://github.com/simshanith/lit-ui-router/commit/d2abfef03bce6107ce35f44ae84860435f9b78c4))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-server:** add internal array fields to compiled params ([#2944](https://github.com/simshanith/lit-ui-router/pull/2944))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.6.0/) · [Diff from 0.5.1](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.5.1...0.6.0/)
+
+## 0.5.1 (2026-12-20)
+
+<!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->
+
+### Bug Fixes
+
+* **ui-router-runtime:** refresh the active path's params when url rules install late ([#2837](https://github.com/simshanith/lit-ui-router/issues/2837)) ([be9cb78](https://github.com/simshanith/lit-ui-router/commit/be9cb787d7bbe1ea6e07001a4290a0e48a936230))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.5.1/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.5.0...0.5.1/)
+
 ## 0.5.0 (2026-12-19)
 
 <!-- notes-through: a4ad19d6c4a71aa97d5982e2fec857461ec7d278 -->

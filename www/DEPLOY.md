@@ -108,7 +108,7 @@ That resolve-without-`node_modules` constraint is lint-enforced, not just docume
 builtins plus an explicit list of relative paths. Bare specifiers are refused because nothing
 resolves them at that point, and same-package siblings are refused because the rule is
 per-file and cannot see what a sibling imports — `workers-builds-triggers.core.ts` pulls
-`valibot` and `jsonc-parser`. Adding a relative import means adding it to that list, and it
+`valibot`. Adding a relative import means adding it to that list, and it
 has to be a file whose own imports are node builtins all the way down — which for
 `@tools/bootstrap` is its package's own structural guarantee rather than a case-by-case read.
 

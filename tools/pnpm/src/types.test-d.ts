@@ -1,7 +1,6 @@
 // Type-level pin on how @tools/bootstrap/types.ts relates to @pnpm/types. There is no runtime
 // here and nothing to execute — `tsc --noEmit` IS the assertion, so this file
-// rides the package's existing `typecheck` task. The `.test-d.ts` suffix keeps
-// it out of `node --test "src/**/*.test.ts"`.
+// rides the package's `typecheck` task.
 //
 // Why pin it at all: tools/release hands pnpm-SDK manifests to helpers typed
 // with ours (release-pack.core.ts takes a ProjectManifest and imports

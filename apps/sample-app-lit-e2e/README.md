@@ -1,6 +1,6 @@
 # sample-app-lit-e2e
 
-One Playwright Test suite and an axe pass, run against all four sample apps and the docs site —
+One Playwright Test suite and an axe pass, run against the sample apps and the docs site —
 this is what enforces the apps' behavioral identity and keeps every
 published location strategy exercised.
 
@@ -20,12 +20,13 @@ parallel. `a11y` runs only when named; on CI it is the `acceptance (a11y)` job (
 | `mobx`      | `/app-mobx/`    | MobX app, default routing — the Navigation API plugin                                                                                      |
 | `effect`    | `/app-effect/`  | Effect app, default routing — the Navigation API plugin                                                                                    |
 | `signals`   | `/app-signals/` | Signals app, default routing — the Navigation API plugin                                                                                   |
+| `runtime`   | `/app-runtime/` | runtime app on each location plugin, served by `vite preview` rather than the docs worker; see [The runtime suite](#the-runtime-suite)     |
 | `docs`      | site + mounts   | docs pages plus the mount matrix — flagships, hash demo, and the server-support exhibits                                                   |
 | `hash`      | `/app-hash/`    | vanilla app under the `hash` location plugin                                                                                               |
 | `a11y`      | site + mounts   | axe-core (`@tools/a11y`) over the docs pages (one API reference page per kind) in light and dark, and a walk through each sample-app mount |
 | `pushstate` | `/app/`         | vanilla app under the `pushState` fallback                                                                                                 |
 
-Every suite but `a11y` is a project in `playwright.config.ts`, and each suite is its own turbo task (`test:e2e:<suite>`). The Playwright suites have their own cache keys,
+Every suite but `a11y` and `runtime` is a project in `playwright.config.ts` (`runtime` has its own config; see [The runtime suite](#the-runtime-suite)), and each suite is its own turbo task (`test:e2e:<suite>`). The Playwright suites have their own cache keys,
 so rerunning one after a flake costs that suite alone rather than the whole
 set. `a11y` is uncached, because contrast and target size are measured on the host's rendering; a scan that finds violations saves a full-page screenshot to `a11y-screenshots/`. Name the suites you want and the umbrella runs those, around the same
 server, cached and summarized exactly like the full run:
@@ -169,9 +170,31 @@ mise run test_e2e hash
 mise run test_e2e pushstate
 ```
 
+## The runtime suite
+
+`sample-app-lit-runtime` has no docs mount yet, so `runtime` is the one suite the docs worker doesn't serve. It runs on
+its own config, `playwright.runtime.config.ts`, whose `webServer` serves the app's build with `vite preview` on port
+4177 (`RUNTIME_E2E_PORT` moves it) and stops it after the run. Its task depends on `sample-app-lit-runtime#build`.
+Under the umbrella the docs worker still starts beside it, and `--base-url` doesn't move it.
+
+It runs every app spec on three projects, one per location plugin: `runtime` (the app's own resolution),
+`runtime-pushstate` and `runtime-hash`. The alpha leaves features out, and a spec that needs one carries its tag
+(`AppFeature` in `src/playwright/app/fixtures.ts`). The config's `omits` names each left-out feature with its reason,
+and the `skipOmitted` fixture skips a tagged spec there with that reason, so the report lists it as skipped:
+
+```ts
+test(
+  'retains an unsent draft …',
+  { tag: '@sticky-states' },
+  async ({ page, visit }) => {
+    // …
+  },
+);
+```
+
 ## The wrangler dev server, and its crash history
 
-`wrangler dev` serves the docs worker on :8787 for every suite. It has a history
+`wrangler dev` serves the docs worker on :8787 for every suite but `runtime`. It has a history
 of mid-suite fatal crashes on Linux runners (cloudflare/workers-sdk#14926 —
 `wrangler dev` exits instead of recovering when Miniflare auto-restarts
 workerd). The class arrived in wrangler 4.114.0, ran at ~40% of attempts on

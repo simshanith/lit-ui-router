@@ -4,7 +4,6 @@
 // reading the worker config) lives in workers-builds-triggers.ts.
 
 import type { Json } from '@tools/bootstrap/types.ts';
-import { type ParseError, parse, printParseErrorCode } from 'jsonc-parser';
 import * as v from 'valibot';
 
 // What the shell prints and exits on.
@@ -108,23 +107,6 @@ export type DesiredState = v.InferOutput<typeof DesiredStateSchema>;
 export type DesiredWorker = DesiredState & { site: string };
 
 export type TriggerKind = 'production' | 'preview';
-
-// wrangler.jsonc allows comments and trailing commas, so JSON.parse alone
-// won't do; jsonc-parser is the VS Code JSONC implementation.
-export function parseJsonc(text: string): Json {
-  const errors: ParseError[] = [];
-  // SAFETY: jsonc-parser's parse builds only JSON values
-  const result = parse(text, errors, { allowTrailingComma: true }) as Json;
-  const [first] = errors;
-
-  if (first) {
-    throw new Error(
-      `invalid JSONC at offset ${first.offset}: ${printParseErrorCode(first.error)}`,
-    );
-  }
-
-  return result;
-}
 
 // Strict validation; every issue is reported, prefixed with its dot path into
 // the config.

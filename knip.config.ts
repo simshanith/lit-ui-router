@@ -5,7 +5,7 @@ import type { KnipConfiguration, WorkspaceProjectConfig } from 'knip';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { ExportsTarget, PackageManifest } from '@tools/bootstrap/types.ts';
-import { isRootMember, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isRootMember, loadWorkspace } from '@tools/pnpm/workspace.ts';
 
 // oxc-emit compiles src/<stem>.ts to dist/<stem>.js, dist/<stem>.d.ts and,
 // with --development, dist/development/<stem>.js.
@@ -89,6 +89,8 @@ const workspaces = {
   'apps/sample-app-lit-signals': { entry: ['src/**/*.test-d.ts'] },
   'apps/sample-app-lit-effect': { entry: ['src/**/*.test-d.ts'] },
   'apps/sample-app-lit-mobx': { entry: ['src/**/*.test-d.ts'] },
+  // vite.config.ts and tsconfig.json alias @uirouter/core and lit-ui-router to these
+  'apps/sample-app-lit-runtime': { entry: ['src/compat/*.ts'] },
   'apps/sample-app-lit-e2e': {
     // reached from root mise tasks
     entry: ['scripts/*.ts'],
@@ -157,11 +159,11 @@ const workspaces = {
     // reached via createRequire(), which knip does not follow
     ignoreDependencies: ['@ampproject/remapping'],
   },
+  'tools/pnpm': { entry: ['src/**/*.test-d.ts'] },
   'tools/release': {
     // handed to pnpm by path as PNPM_CONFIG_PNPMFILE, never imported
     entry: ['src/steps/*.pnpmfile.mjs'],
   },
-  'tools/shared': { entry: ['src/**/*.test-d.ts'] },
   'tools/workers-builds': {
     // run by path from the member's mise.toml, which knip does not read
     entry: ['preview-deployment.ts'],

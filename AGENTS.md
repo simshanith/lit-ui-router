@@ -11,6 +11,8 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - `mise run ci` is the full local gate: the turbo graph the PR lane's `run` job runs, then every e2e suite, which CI runs as parallel jobs. Locally it, like any e2e run, holds the CPU for minutes; tread lightly, and check in only when you judge it matters. A scoped `turbo run build typecheck lint test` misses `format:check`; add it.
 - Run bare `turbo` in a mise-activated shell and `mise exec -- turbo` in a non-activated one (agent tool shells, unless opted in with `mise run agent_hook`; [CONTRIBUTING: Agent shells](docs/CONTRIBUTING.md#agent-shells)), never `pnpm turbo` or `pnpm exec turbo`. Run it in the foreground; a backgrounded run can die without an error.
 - If a failure lands in a package your diff doesn't touch, rerun that task with `--force` before believing it; an aborted examples `npm ci` leaves `node_modules` half-written.
+- The release workflows install with `mise run setup --release`, a narrowed closure (`release_closure` in `.config/mise/config.toml`) that no PR job uses, so breaking it goes red only on `main`. Moving or removing a root `package.json` dependency, moving a module between `tools/` packages, or adding a mise task to a release workflow can break it.
+- `check:release-closure` proves the packages those workflows call are installed, not that their imports resolve. After such a change, run the affected task on a `--release` install in a fresh worktree ([RELEASE: Testing the release install](docs/RELEASE.md#testing-the-release-install)).
 - `dist/` is never emptied by a build. Clear stale emit before reading `dist/` as shipped output ([CONTRIBUTING: Running Tests](docs/CONTRIBUTING.md#running-tests)).
 
 ## Layout
@@ -23,7 +25,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - The Workers under `www/` send traces to Honeycomb and keep logs in Cloudflare; every config carries the same `observability` block ([www/OBSERVABILITY.md](www/OBSERVABILITY.md)).
 - Cloudflare account changes go through the `cf` CLI: find the command with `cf cli search "<task>"` (no names or IDs in the query) and run it with `--dry-run` first.
 - CLI scripts under `tools/` use a flat `main` with early exits and a one-line `import.meta.main` guard; see `tools/workers-builds/cloudflare-build.ts`. JSON output takes `--json`/`--json-out` through `tools/cli/src/json-output.ts` ([CONTRIBUTING: JSON output from tools scripts](docs/CONTRIBUTING.md#json-output-from-tools-scripts)).
-- A module goes in `@tools/shared` only when two or more packages import it; with one consumer it lives in that package.
+- A module goes in `@tools/shared` only when two or more packages import it; with one consumer it lives in that package. A module whose dependencies would outweigh the rest of `@tools/shared` gets its own package: the pnpm SDK readers live in `@tools/pnpm`.
 - pnpm links a package's `bin` into its dependents only, never its own `.bin`. A package's own task execs the file directly (0755 plus shebang), as `tools/build_and_test/mise.toml` does.
 - `.config/` holds config only for tools that search it natively (mise, rumdl, taplo). Others keep their conventional location.
 
@@ -65,8 +67,8 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - oxlint config is `.oxlintrc.json`. `!` negations in an override's `files` are ignored (use `excludeFiles`), a later override replaces a rule's config instead of merging, and `no-restricted-imports` `regex` has no lookaround. Misconfiguration is silent, so prove a new override fires with a temporary violation.
 - `.js`/`.mjs`/`.cjs` files have type-aware rules off; renaming one to `.ts` turns them on. `lint:root` ignores `tools/`, so run `turbo run lint`.
 - oxlint doesn't count `{@link X}` as a use. Link without a doc-only import: `{@link "@uirouter/core"!StateService | StateService}`.
-- `//#lint:templates` (`tools/lit-template-lint`) lowers lit `html` templates to TypeScript and checks them on the 7.1 API, through the scoped `typescript-7.1` catalog alias. `<!-- @ts-expect-error -->` in a template suppresses the next element's checks, and an unused one fails. Events come from lib.dom's event maps plus the element class's `@fires` tags and literal `dispatchEvent` calls; an event dispatched through a factory needs `@fires`.
-- `//#lint:doc-examples` (`tools/doc-example-check`) type-checks every `ts` block in a published `@example` tag as its own module, on the same alias, against built `dist` types. Write each example self-contained: its imports, plus `declare const router: UIRouterLit;` for names the app supplies. Flag a genuine fragment, such as a bare state literal, with ` ```ts nocheck `.
+- `//#lint:templates` (`tools/lit-template-lint`) lowers lit `html` templates to TypeScript and checks them on the 7.1 API of the catalog's default `typescript`. `<!-- @ts-expect-error -->` in a template suppresses the next element's checks, and an unused one fails. Events come from lib.dom's event maps plus the element class's `@fires` tags and literal `dispatchEvent` calls; an event dispatched through a factory needs `@fires`.
+- `//#lint:doc-examples` (`tools/doc-example-check`) type-checks every `ts` block in a published `@example` tag as its own module, on the same compiler, against built `dist` types. Write each example self-contained: its imports, plus `declare const router: UIRouterLit;` for names the app supplies. Flag a genuine fragment, such as a bare state literal, with ` ```ts nocheck `.
 - `//#lint:md-examples` (`tools/md-content-mapper`) type-checks the Markdown `ts` fences flagged ` ```ts check ` as their own modules, through a 7.1 content mapper run by `tsc --runExternalCode`. It is opt-in because most docs fences are fragments; flag a fence that is complete on its own, imports included. All flagged fences share one program, so leave a fence that augments a module (`declare module`) unflagged.
 - stylelint (`//#lint:css`, `stylelint.config.mjs`) owns CSS validity in `.css`, `.vue` and lit `css` blocks, and in `<style>` elements of lit `html` templates through the `@tools/postcss-lit-html` syntax in `tools/`. Suppress with `/* stylelint-disable-next-line <rule> -- <reason> */`; a disable without a reason, or one that suppresses nothing, fails the lane.
 - oxfmt formats `.md`, YAML and `package.json` too, and owns top-level key order. rumdl lints Markdown (`mise run lint_markdown`); taplo owns TOML.
@@ -96,7 +98,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - Published `.d.ts` must stay valid under TypeScript 5.0 ([CONTRIBUTING: TypeScript authoring](docs/CONTRIBUTING.md#typescript-authoring)).
 - `@tools/oxc-emit` owns the JS and declaration passes. Declaration emit is syntactic: derive exported types from `as const` data, never from objects of imported values.
 - TypeScript 7 has no classic compiler API (`typescript/sync` is a different surface). Members that import the compiler (typedoc, vite-plugin-checker) use the `typescript6-compat` catalog.
-- A package's `tsc` bin is its highest-versioned TypeScript dependency or alias, so a `typescript-7.1` user type-checks on the release candidate.
+- A package's `tsc` bin is its highest-versioned TypeScript dependency or alias, so a package whose `typescript` is the `typescript6-compat` copy type-checks on 7.x through its `typescript-7` alias.
 - TypeScript 6+ defaults `types` to `[]`; list ambient types explicitly in new tsconfigs.
 - Settle an entry's public exports before its first publish; prefer named re-exports over `export *`.
 
@@ -104,6 +106,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 
 - Squash-only: the PR title is the commit subject, so one PR is one changelog entry. Split changes of different types ([CONTRIBUTING: Commit conventions](docs/CONTRIBUTING.md#commit-conventions)).
 - Once the local gate passes, take your PR through Pullfrog review: request it on a draft, wait for the `pullfrog` check, then address or answer each finding. An "out of credit" failure reruns itself; keep waiting instead of requesting again ([CONTRIBUTING: Automated review](docs/CONTRIBUTING.md#automated-review)).
+- Pullfrog is paused: don't request a review or wait on the `pullfrog` check. Finish the local gate and your own review, and note in the PR that the Pullfrog review is pending. Re-enabling it is the maintainer's call.
 - After a stack's base squash-merges, check siblings for silent reverts before merging.
 - The `release` label belongs to bump-version PRs only.
 - Releases: [docs/RELEASE.md](docs/RELEASE.md).
@@ -129,6 +132,7 @@ Agents never:
 - Docs describe the present state and point at config files and schemas rather than restating them.
 - Match existing conventions and their vocabulary. Check `git log`/`git blame` before reversing a pattern.
 - No `isRecord`-style shape guards: validate with valibot, or cast honestly and fail loudly.
+- Tooling reads JSONC through `@tools/shared/jsonc.ts` and `pnpm-workspace.yaml` through `@tools/pnpm/workspace.ts` (text from a past revision through `workspace-yaml.ts`); only code that runs before install (the Workers Builds build command) reads its own.
 - Reproduce a CI failure locally before speculating about it ([CONTRIBUTING: Reproducing a CI failure](docs/CONTRIBUTING.md#reproducing-a-ci-failure)).
 - Upstream issues, PRs and comments written by an agent carry a footer naming the agent and model.
 - Save long command output to a file, check the exit code, and search the file. Never re-run a command to `head` or `tail` it differently, and never truncate a state-changing command such as `git push`.

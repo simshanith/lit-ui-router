@@ -17,8 +17,8 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "semver": "catalog:",
-    "yaml": "catalog:"
+    "@tools/pnpm": "catalog:workspace",
+    "semver": "catalog:"
   },
   "devDependencies": {
     "@tools/shared": "catalog:workspace",
@@ -27,6 +27,7 @@
     "conventional-changelog": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "yaml": "catalog:"
   }
 }

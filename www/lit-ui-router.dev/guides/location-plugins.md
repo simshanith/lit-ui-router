@@ -12,11 +12,13 @@ service**. Exactly one location plugin must be registered before
 `router.start()`; which one you choose determines what your URLs look like
 and what your server must do.
 
-| Plugin       | URL format | Browser support                              | Server requirements          |
-| ------------ | ---------- | -------------------------------------------- | ---------------------------- |
-| `hash`       | `/#/path`  | All browsers                                 | None                         |
-| `pushState`  | `/path`    | Modern browsers                              | Rewrite URLs to `index.html` |
-| `navigation` | `/path`    | Chrome/Edge 102+, Firefox 147+, Safari 26.2+ | Rewrite URLs to `index.html` |
+| Plugin                      | URL format | Browser support                              | Server requirements          |
+| --------------------------- | ---------- | -------------------------------------------- | ---------------------------- |
+| `hash`                      | `/#/path`  | All browsers                                 | None                         |
+| `pushState`                 | `/path`    | Modern browsers                              | Rewrite URLs to `index.html` |
+| `navigation`                | `/path`    | Chrome/Edge 102+, Firefox 147+, Safari 26.2+ | Rewrite URLs to `index.html` |
+| `hash-history` (runtime)    | `/#/path`  | All browsers                                 | None                         |
+| `hash-navigation` (runtime) | `/#/path`  | Chrome/Edge 102+, Firefox 147+, Safari 26.2+ | None                         |
 
 ## Which to choose
 
@@ -96,6 +98,25 @@ The <a href="/app" target="_self">sample app</a> ships all three strategies —
 its Preferences → Feature Flags panel switches between them and shows browser
 compatibility for each. It defaults to the Navigation API, falling back to
 pushState only where the browser lacks it.
+
+## Hash URLs on the History and Navigation APIs
+
+[`ui-router-runtime`](/packages/ui-router-runtime#browser-locations) has two
+more hash locations, which core lacks. `hashHistoryLocationPlugin` keeps
+`#/path` URLs but writes them with `pushState` and `replaceState`, so writes
+carry history `state`, a `<base href>` can't turn a write into a page load,
+and a Back a guard rejects keeps its history entry.
+`hashNavigationLocationPlugin` writes them with the Navigation API and falls
+back to the History form:
+
+```ts
+import { hashHistoryLocationPlugin } from 'ui-router-runtime/location/hash-history';
+import { hashNavigationLocationPlugin } from 'ui-router-runtime/location/hash-navigation';
+
+router.plugin(hashNavigationLocationPlugin, {
+  fallback: hashHistoryLocationPlugin,
+});
+```
 
 ## The initial rule
 

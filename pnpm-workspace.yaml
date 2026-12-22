@@ -44,6 +44,7 @@ catalog:
   '@pierre/trees': ^1.3.0
   '@playwright/cli': 0.1.23
   '@playwright/test': ^1.65.2
+  '@pnpm/catalogs.protocol-parser': 1100.0.1
   '@pnpm/logger': 1100.0.0
   '@pnpm/types': 1102.1.5
   '@pnpm/workspace.projects-reader': 1101.1.9
@@ -135,11 +136,11 @@ catalog:
   typedoc: ^0.28.20
   typedoc-plugin-markdown: ^4.14.1
   typedoc-vitepress-theme: ^1.1.4
-  typescript: ^7.0.2
+  typescript: ^7.1.2
   typescript-5.0: npm:typescript@5.0.4
   typescript-5.9: npm:typescript@^5.9.3
-  typescript-7: npm:typescript@^7.0.2
-  typescript-7.1: npm:typescript@7.1.1-rc
+  typescript-7: npm:typescript@^7.1.2
+  typescript-7.0: npm:typescript@~7.0.2
   urlpattern-polyfill: ^10.1.0
   valibot: ^1.6.0
   vite: ^8.4.1
@@ -177,16 +178,15 @@ catalogs:
     signal-polyfill-floor: npm:signal-polyfill@0.2.2
   peerFloorEffect:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
-    ui-router-effect-floor: npm:ui-router-effect@0.4.0
+    ui-router-effect-floor: npm:ui-router-effect@0.5.0
   peerFloorEslintPlugin:
     eslint-floor: npm:eslint@9.0.0
   peerFloorMobx:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
-    ui-router-mobx-0.4-floor: npm:ui-router-mobx@0.4.0
-    ui-router-mobx-floor: npm:ui-router-mobx@0.3.0
+    ui-router-mobx-floor: npm:ui-router-mobx@0.5.0
   peerFloorSignals:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
-    ui-router-signals-floor: npm:ui-router-signals@0.4.0
+    ui-router-signals-floor: npm:ui-router-signals@0.5.0
   peerFloorSsr:
     '@lit-labs/ssr-client-floor': npm:@lit-labs/ssr-client@1.1.7
     '@lit-labs/ssr-floor': npm:@lit-labs/ssr@4.1.0
@@ -208,19 +208,17 @@ catalogs:
     lit: '^2.0.0 || ^3.0.0'
     mobx: '^6.0.0 || ^7.0.0'
     signal-polyfill: ^0.2.2
-    ui-router-runtime: ^0.5.0
+    ui-router-runtime: ^0.6.0
     vite: '^7.0.0 || ^8.0.0'
   publishedPeerEffect:
     lit-ui-router: ^1.16.0
-    ui-router-effect: ^0.4.0
+    ui-router-effect: ^0.5.0
   publishedPeerMobx:
     lit-ui-router: ^1.16.0
-    ui-router-mobx: ^0.3.0
-  publishedPeerRegistry:
-    ui-router-mobx: '^0.3.0 || ^0.4.0'
+    ui-router-mobx: ^0.5.0
   publishedPeerSignals:
     lit-ui-router: ^1.16.0
-    ui-router-signals: ^0.4.0
+    ui-router-signals: ^0.5.0
   publishedPeerSsr:
     '@lit-labs/ssr': ^4.1.0
     '@lit-labs/ssr-client': ^1.1.7
@@ -230,7 +228,7 @@ catalogs:
   registry-floor:
     ui-router-server-floor: npm:ui-router-server@0.12.0
   vite7-compat:
-    vite-7: npm:vite@^7.3.7
+    vite-7: npm:vite@^7.3.8
   typescript6-compat:
     typescript: npm:@typescript/typescript6@^6.0.2
   typescript6:
@@ -263,6 +261,7 @@ catalogs:
     '@tools/lit-test-env': workspace:*
     '@tools/oxc-emit': workspace:*
     '@tools/oxlint-anti-slop': workspace:*
+    '@tools/pnpm': workspace:*
     '@tools/postcss-lit-html': workspace:*
     '@tools/release-config': workspace:*
     '@tools/release-ledger': workspace:*
@@ -307,8 +306,10 @@ allowBuilds:
 audit:
   ignore:
     - GHSA-25mm-r35j-6hgm
+    - GHSA-343g-5v7x-x325
     - GHSA-3wwj-8j6r-q339
     - GHSA-4pf9-5fpx-xmr6
+    - GHSA-5qxq-cgm8-6j7r
     - GHSA-6wwr-g865-f46r
     - GHSA-72fp-85cc-g945
     - GHSA-7c32-79xj-j3jp

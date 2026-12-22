@@ -284,7 +284,7 @@ export type HookFn<T = unknown> =
 /** A registered hook: core's `RegisteredHook`. */
 export class RegisteredHook<T = unknown> {
   readonly eventType: TransitionEventType;
-  readonly callback: HookFn<T>;
+  callback: HookFn<T>;
   readonly matchCriteria: HookMatchCriteria<T>;
   readonly priority: number;
   readonly bind: unknown;

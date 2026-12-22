@@ -4,20 +4,18 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
 
 import { workerObservability } from './worker-observability.ts';
-import {
-  desiredWorkersFromConfig,
-  parseJsonc,
-} from './workers-builds-triggers.core.ts';
+import { desiredWorkersFromConfig } from './workers-builds-triggers.core.ts';
+
+const DESIRED_CONFIG = join(
+  import.meta.dirname,
+  'workers-builds-triggers.config.jsonc',
+);
 
 const workers = desiredWorkersFromConfig(
-  parseJsonc(
-    await readFile(
-      join(import.meta.dirname, 'workers-builds-triggers.config.jsonc'),
-      'utf8',
-    ),
-  ),
+  parseJsonc(await readFile(DESIRED_CONFIG, 'utf8'), DESIRED_CONFIG),
 );
 
 describe('worker observability', () => {

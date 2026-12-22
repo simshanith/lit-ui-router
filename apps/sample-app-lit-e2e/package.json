@@ -17,6 +17,7 @@
     "test:e2e:hash": "playwright test --project=hash",
     "test:e2e:mobx": "playwright test --project=mobx",
     "test:e2e:pushstate": "playwright test --project=pushstate",
+    "test:e2e:runtime": "playwright test -c playwright.runtime.config.ts",
     "test:e2e:signals": "playwright test --project=signals",
     "test:e2e:vanilla": "playwright test --project=vanilla"
   },
@@ -27,6 +28,7 @@
     "@playwright/test": "catalog:",
     "@tools/a11y": "catalog:workspace",
     "@tools/bootstrap": "catalog:workspace",
+    "@tools/pnpm": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",

@@ -110,7 +110,7 @@ omit both custom elements.
 
 `lit-ui-router/runtime` runs the same elements, directives and controllers on
 [`ui-router-runtime`](/packages/ui-router-runtime) instead of `@uirouter/core`, so an app
-bundles only the resolve and URL machinery it installs, and none of core's lazy loading.
+bundles only the resolve, lazy loading, and URL machinery it installs.
 Its JS and `.d.ts` import no `@uirouter/core`. Install `ui-router-runtime`
 beside it; `@uirouter/core` stays a peer of the package for the root entry.
 
@@ -140,7 +140,8 @@ router.start();
   `ui-router-runtime/resolves`, and a view's `resolves` then holds its
   resolved values, as on core. Without the plugin, a state that declares
   `resolve` throws when it registers, and a view's `resolves` holds only
-  `$transition$`. `lazyLoad` isn't supported.
+  `$transition$`. Future states (`name.**`) and `lazyLoad` need
+  `lazyLoadPlugin` from `ui-router-runtime/lazy-load` in the same way.
 - The entry declares no `HTMLElementTagNameMap` entries: they would clash with
   the root entry's in a program that loads both. Opt in with
   `lit-ui-router/runtime/tag-map`, below.

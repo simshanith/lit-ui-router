@@ -11,10 +11,10 @@ import { D1Client } from '@effect/sql-d1';
 import type { D1ClientConfig } from '@effect/sql-d1/D1Client';
 import { FACT_COLUMNS, type VersionRow } from '@tools/release-ledger';
 import { GH, NPM, ROWS, SHA } from '@tools/release-ledger/fixtures';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
 import { Effect, Layer, Option, Schema } from 'effect';
 import { FetchHttpClient } from 'effect/http';
 import type { SqlClient } from 'effect/sql';
-import { type ParseError, parse, printParseErrorCode } from 'jsonc-parser';
 import { createTestHarness } from 'wrangler';
 
 import type { Claim } from './claim.ts';
@@ -80,21 +80,11 @@ const WranglerConfig = Schema.Struct({
 });
 
 function readConfig() {
-  const errors: ParseError[] = [];
+  const path = join(ROOT, 'wrangler.jsonc');
 
-  const config: unknown = parse(
-    readFileSync(join(ROOT, 'wrangler.jsonc'), 'utf8'),
-    errors,
-    { allowTrailingComma: true },
+  return Schema.decodeUnknownSync(WranglerConfig)(
+    parseJsonc(readFileSync(path, 'utf8'), path),
   );
-
-  if (errors.length > 0) {
-    throw new Error(
-      `wrangler.jsonc: ${errors.map((e) => printParseErrorCode(e.error)).join(', ')}`,
-    );
-  }
-
-  return Schema.decodeUnknownSync(WranglerConfig)(config);
 }
 
 const config = readConfig();

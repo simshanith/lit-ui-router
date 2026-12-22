@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { packDir, packTarballPath } from '../checks/cache-paths.ts';
 import { packPublishTarball } from './pack-publish.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { isPublishable, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isPublishable, loadWorkspace } from '@tools/pnpm/workspace.ts';
 import { failMain } from '../lib/fail-main.ts';
 
 async function main() {

@@ -21,19 +21,36 @@ import {
 import type { ParamLocation, StateParamType } from './params.ts';
 import type { StateObject } from './state-tree.ts';
 import type { RawParams } from './target-state.ts';
-import { paramValidates } from '@repo/router-url/compiled-param';
+import { getReplace, paramValidates } from '@repo/router-url/compiled-param';
 import type { CompiledParam } from '@repo/router-url/compiled-param';
 import { appendUrl } from '@repo/router-url/state-url';
 import {
+  arrayType,
   builtinTypes,
   compilePattern,
   formatPattern,
+  getArrayMode,
 } from '@repo/router-url/url-format';
 import type { CompiledPattern } from '@repo/router-url/url-format';
 import { compileRegExp, exec } from '@repo/router-url/url-matcher';
 import type { CompiledMatcher } from '@repo/router-url/url-matcher';
 
 const identity = (value: unknown) => value;
+
+// Core's decodePathArray: split on '-', where '\-' is a dash inside an item.
+const splitArray = (captured: string): string[] => {
+  const items: string[] = [];
+
+  for (const piece of captured.split('-')) {
+    const last = items.at(-1);
+
+    if (last?.endsWith('\\'))
+      items[items.length - 1] = `${last.slice(0, -1)}-${piece}`;
+    else items.push(piece);
+  }
+
+  return items;
+};
 
 /** What `type(name, definition)` takes: core's `ParamTypeDefinition`, every member optional. */
 export type ParamTypeDefinition = Partial<Omit<StateParamType, 'name'>>;
@@ -229,6 +246,7 @@ export class UrlMatcherFactory {
         defaultSquashPolicy: this.#squash,
         types: this.#types,
         params: (config.state ?? config).params ?? {},
+        splitArray,
       },
       undefined,
     );
@@ -266,15 +284,18 @@ const buildUrlParams = (
   for (const [id, raw] of Object.entries(declared)) {
     if (params.has(id)) continue;
     const config = unwrapShorthand(raw);
-    params.set(
-      id,
-      new Param(
-        configParam(lookupType, defaultSquash, id, config),
-        'config',
-        config,
-        self,
-      ),
-    );
+    const mode = getArrayMode(id, false, config);
+    let compiled = configParam(lookupType, defaultSquash, id, config);
+
+    if (mode)
+      compiled = {
+        ...compiled,
+        type: arrayType(compiled.type, mode),
+        // As core, an array param's empty value is absent.
+        replace: getReplace(true, compiled.squash),
+      };
+
+    params.set(id, new Param(compiled, 'config', config, self));
   }
 
   return Object.fromEntries(params);
@@ -291,24 +312,26 @@ export const compileStateUrl = (
 ): void => {
   const { self, parent } = state;
   const declared = declaredParamsOf(state);
-  const rawUrl = self.url;
-  const ownUrl = parent === null ? '' : (rawUrl ?? '').replace(/^\^/, '');
+  let rawUrl = self.url;
+
+  // As core: a future state's url matches every path it prefixes.
+  if (rawUrl && state.name.endsWith('.**')) rawUrl += '{remainder:any}';
+  // The root's url is '^'.
+  const ownUrl = (rawUrl ?? '').replace(/^\^/, '');
   const level = factory._level(ownUrl, { params: declared });
 
   state.params = buildUrlParams(state, factory, level, declared);
 
-  if (parent !== null && rawUrl == null) {
+  if (rawUrl == null) {
     state.urlPattern = state.url = null;
 
     return;
   }
 
   const base = parent?.navigable ?? state.path[0];
-  const absolute = parent === null || rawUrl!.startsWith('^');
+  const absolute = ownUrl !== rawUrl;
 
-  state.urlPattern = absolute
-    ? rawUrl!.slice(1)
-    : appendUrl(base.urlPattern!, rawUrl!);
+  state.urlPattern = absolute ? ownUrl : appendUrl(base.urlPattern!, ownUrl);
 
   state.url = new UrlMatcher(
     absolute ? [level] : [...base.url!._levels, level],

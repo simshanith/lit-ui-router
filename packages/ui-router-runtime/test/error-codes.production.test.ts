@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { lazyLoadPlugin } from '../src/lazy-load.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { NavigationLocationService } from '../src/navigation-location.ts';
 import type { BrowserNavigationWindow } from '../src/navigation-location.ts';
@@ -66,6 +67,11 @@ describe('short codes (production DEV)', () => {
       [() => registry.register(loose({})), 'UIR2'],
       [() => registry.register({ name: 'a' }), 'UIR3 a'],
       [() => registry.register({ name: 'f.**' }), 'UIR4 f.**'],
+      [
+        () =>
+          registry.register({ name: 'l', lazyLoad: () => Promise.resolve({}) }),
+        'UIR4 l',
+      ],
       [() => registry.register(loose({ name: 'u', url: 5 })), 'UIR5 u'],
       [() => registry.register({ name: 'r', parent: '^.a' }), 'UIR6 ^.a'],
       [() => registry.deregister('nope'), 'UIR7 nope'],
@@ -112,9 +118,19 @@ describe('short codes (production DEV)', () => {
     });
   });
 
+  it('throws the lazy load code', () => {
+    const router = routerWith();
+    router.plugin(lazyLoadPlugin);
+    router.stateRegistry.register({ name: 'f.**' });
+
+    for (const name of ['f', 'nope'])
+      assert.throws(() => router.stateService.lazyLoad(name), {
+        message: `UIR48 ${name}`,
+      });
+  });
+
   it('throws the param codes', () => {
     const cases: [NonNullable<StateDeclaration['params']>, string][] = [
-      [{ 'ids[]': [] }, 'UIR18 ids[]'],
       [{ p: { value: 'x', replace: [] } }, 'UIR19 p'],
       [{ p: { value: () => 'x' } }, 'UIR20 p'],
       [{ p: { value: 'x', type: 'nope' } }, 'UIR21 nope p'],
@@ -124,6 +140,15 @@ describe('short codes (production DEV)', () => {
       assert.throws(() => routerWith({ name: 's', params }), {
         message,
       });
+
+    assert.throws(
+      () =>
+        new UIRouter().stateRegistry.register({
+          name: 's',
+          params: { 'ids[]': [] },
+        }),
+      { message: 'UIR18 ids[]' },
+    );
   });
 
   it('throws the navigation location code without the Navigation API', () => {

@@ -19,7 +19,6 @@
     "@uirouter/core-floor": "catalog:peerFloor",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "typescript": "catalog:",
-    "ui-router-runtime": "catalog:workspace"
+    "typescript": "catalog:"
   }
 }

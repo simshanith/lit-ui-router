@@ -70,7 +70,7 @@ accepts<
     : false
 >(true);
 
-// ui-router-runtime has no lazyLoad, so its declarations leave it out.
+// Both engines' declarations have the same properties.
 accepts<
   [
     Equal<
@@ -78,7 +78,7 @@ accepts<
         keyof Root.LitStateDeclaration,
         keyof Runtime.LitStateDeclaration
       >,
-      'lazyLoad'
+      never
     >,
     Equal<
       Exclude<
