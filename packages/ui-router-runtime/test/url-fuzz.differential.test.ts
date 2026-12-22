@@ -233,10 +233,7 @@ const attempt = (fn: () => unknown): string => {
   try {
     return json(fn()) ?? 'undefined';
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-
-    // url-matcher quotes a bad default as JSON, where core interpolates it.
-    return `threw ${message.replace(/^Default value \("(.*)"\)/, 'Default value ($1)')}`;
+    return `threw ${error instanceof Error ? error.message : String(error)}`;
   }
 };
 
