@@ -11,6 +11,15 @@ type: package
 <a href="https://lit-ui-router.dev/gh/releases/lit-ui-router-mobx/latest" target="_blank" class="badge"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/simshanith/lit-ui-router?filter=lit-ui-router-mobx@*&color=blue" /></a>
 </p>
 
+<llm-exclude>
+
+::: tip Still on 1.x?
+This page covers `lit-ui-router-mobx` 2.x. If you're on 1.x, read the
+[1.x version of this page](/v1/packages/lit-ui-router-mobx){target="_self"}.
+:::
+
+</llm-exclude>
+
 [`lit-ui-router-mobx`](https://npmx.dev/package/lit-ui-router-mobx)
 provides [MobX](https://mobx.js.org) bindings for lit-ui-router: an observable
 mirror of the router's state, from [`ui-router-mobx`](/packages/ui-router-mobx),
