@@ -43,6 +43,8 @@ export interface StateParamType extends ParamType {
   readonly dynamic?: boolean;
 }
 
+const { hasOwn } = Object;
+
 const identity = (value: unknown): unknown => value;
 
 // Core's for-in comparison, inherited enumerable keys included.
@@ -141,8 +143,8 @@ export const extraTypes: Readonly<
 };
 
 const lookupHeadlessType = (name: string): StateParamType | undefined =>
-  Object.hasOwn(extraTypes, name)
-    ? // SAFETY: Object.hasOwn narrowed name to an own key of extraTypes.
+  hasOwn(extraTypes, name)
+    ? // SAFETY: hasOwn narrowed name to an own key of extraTypes.
       extraTypes[name as keyof typeof extraTypes]
     : undefined;
 
@@ -186,7 +188,7 @@ export class Param {
     this.squash = compiled.squash;
 
     // The declaration's own key, even undefined, replaces the owner's default.
-    const dynamic = Object.hasOwn(declaration, 'dynamic')
+    const dynamic = hasOwn(declaration, 'dynamic')
       ? declaration.dynamic
       : owner.dynamic ||
         (owner.reloadOnSearch === false && location === 'search') ||
@@ -264,15 +266,6 @@ export const configParam = (
   id: string,
   config: ParamDeclaration,
 ): CompiledParam => {
-  const array = config.array ?? id.endsWith('[]');
-
-  if (array)
-    throw new Error(
-      DEV
-        ? `Array parameters are not supported by the runtime (param '${id}')`
-        : `UIR18 ${id}`,
-    );
-
   if (config.replace !== undefined)
     throw new Error(
       DEV
@@ -289,19 +282,18 @@ export const configParam = (
     );
 
   const { type: declared = 'any' } = config;
-  let type: StateParamType | undefined;
 
-  if (isString(declared)) {
-    type = lookupType(declared);
+  const type: StateParamType | undefined = isString(declared)
+    ? lookupType(declared)
+    : declared;
 
-    if (!type)
-      throw new Error(
-        DEV
-          ? `Unknown type '${declared}' for '${id}'`
-          : `UIR21 ${declared} ${id}`,
-      );
-  } else {
-    type = declared;
+  if (!type) {
+    // SAFETY: only a name can lack a type.
+    const name = declared as string;
+
+    throw new Error(
+      DEV ? `Unknown type '${name}' for '${id}'` : `UIR21 ${name} ${id}`,
+    );
   }
 
   const isOptional = config.value !== undefined;
@@ -330,6 +322,14 @@ export const buildConfigParams = (state: StateObject): void => {
   state.params = Object.fromEntries(
     Object.entries(declaredParamsOf(state)).map(([id, raw]) => {
       const config = unwrapShorthand(raw);
+
+      // As core's getArrayMode: an own `array` key, even undefined, outranks the `[]` suffix.
+      if (hasOwn(config, 'array') ? config.array : id.endsWith('[]'))
+        throw new Error(
+          DEV
+            ? `Array parameters need the url rules plugin (param '${id}')`
+            : `UIR18 ${id}`,
+        );
 
       return [
         id,
@@ -394,7 +394,7 @@ export const stateParameters = (
   const params = parametersOf(state, { inherit: Boolean(inherit) });
 
   return matchingKeys
-    ? params.filter(({ id }) => Object.hasOwn(matchingKeys, id))
+    ? params.filter(({ id }) => hasOwn(matchingKeys, id))
     : [...params];
 };
 

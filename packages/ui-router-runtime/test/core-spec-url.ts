@@ -410,12 +410,6 @@ const matcherSpec: CoreSpec = {
         'exec "/foo" {"param1":"1"} {"param1":["1"]}',
         'exec "/foo" {"param1":["1","2"]} {"param1":["1","2"]}',
       ],
-      diverges: {
-        why: '#2919',
-        trace: [
-          `threw "Error: Array parameters are not supported by the standalone matcher (param 'param1' in pattern '/foo?param1')"`,
-        ],
-      },
     },
     {
       ...patternCase(
@@ -434,12 +428,6 @@ const matcherSpec: CoreSpec = {
         'exec "/foo" {"param1[]":"1"} {"param1[]":["1"]}',
         'exec "/foo" {"param1[]":["1","2"]} {"param1[]":["1","2"]}',
       ],
-      diverges: {
-        why: '#2919',
-        trace: [
-          `threw "Error: Array parameters are not supported by the standalone matcher (param 'param1[]' in pattern '/foo?param1[]')"`,
-        ],
-      },
     },
     {
       ...patternCase(
@@ -497,12 +485,6 @@ const matcherSpec: CoreSpec = {
         'format {"param1[]":["bar","baz"]} "/foo/bar-baz"',
         'format {"param1[]":["bar-","-baz"]} "/foo/bar%5C%2D-%5C%2Dbaz"',
       ],
-      diverges: {
-        why: '#2919',
-        trace: [
-          `threw "Error: Array parameters are not supported by the standalone matcher (param 'param1[]' in pattern '/foo/:param1[]')"`,
-        ],
-      },
     },
     {
       label:
@@ -971,9 +953,9 @@ const paramSpec: CoreSpec = {
         'register [["a[]","dynamic true","inherit true","raw true"],["b[]","dynamic false","inherit false","raw false"],["c[]","dynamic false","inherit true","raw false"]]',
       ],
       diverges: {
-        why: '#2919',
+        why: '#2924',
         trace: [
-          "register threw Error Array parameters are not supported by the standalone matcher (param 'a[]' in pattern '/{a[]:on}/{b[]:off}/{c[]:unset}')",
+          'register [["a[]","dynamic true","inherit true","raw undefined"],["b[]","dynamic false","inherit false","raw undefined"],["c[]","dynamic false","inherit true","raw undefined"]]',
         ],
       },
     },
