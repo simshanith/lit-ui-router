@@ -35,7 +35,7 @@ const ALLOWED: SplitAllowance[] = [
   },
   {
     name: 'fast-check',
-    why: 'the effect-3 alias pulls fast-check 3; ui-router-server tests take the catalog 4',
+    why: 'the effect-3 alias pulls fast-check 3; ui-router-server tests take the catalog 5',
   },
   {
     name: 'lit',
