@@ -1,6 +1,6 @@
 // Which requests the docs worker answers before the assets binding.
 
-import { type ParseError, parse, printParseErrorCode } from 'jsonc-parser';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 
 const WranglerConfig = v.object({
@@ -9,16 +9,8 @@ const WranglerConfig = v.object({
 
 /** The `assets.run_worker_first` patterns from a wrangler.jsonc source. */
 export function workerFirstPatterns(source: string): string[] {
-  const errors: ParseError[] = [];
-  const config: unknown = parse(source, errors, { allowTrailingComma: true });
-
-  if (errors.length > 0) {
-    throw new Error(
-      `wrangler.jsonc: ${errors.map((e) => printParseErrorCode(e.error)).join(', ')}`,
-    );
-  }
-
-  return v.parse(WranglerConfig, config).assets.run_worker_first;
+  return v.parse(WranglerConfig, parseJsonc(source, 'wrangler.jsonc')).assets
+    .run_worker_first;
 }
 
 /** Cloudflare's pattern semantics: `/x/*` matches below `/x/`, anything else matches exactly. */

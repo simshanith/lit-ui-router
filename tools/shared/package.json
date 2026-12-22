@@ -13,6 +13,7 @@
     "./gha.core.ts": "./src/gha.core.ts",
     "./gha.ts": "./src/gha.ts",
     "./globs.ts": "./src/globs.ts",
+    "./jsonc.ts": "./src/jsonc.ts",
     "./resolution.ts": "./src/resolution.ts",
     "./taplo.ts": "./src/taplo.ts",
     "./test-reporter.ts": "./src/test-reporter.ts",
@@ -26,6 +27,10 @@
     "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"src/**/*.test.ts\"",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
+  "dependencies": {
+    "jsonc-parser": "catalog:",
+    "valibot": "catalog:"
+  },
   "devDependencies": {
     "@pnpm/logger": "catalog:",
     "@pnpm/types": "catalog:",
@@ -36,7 +41,6 @@
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "typescript": "catalog:",
-    "valibot": "catalog:"
+    "typescript": "catalog:"
   }
 }

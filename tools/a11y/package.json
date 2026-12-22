@@ -22,7 +22,6 @@
     "@tools/cli": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
-    "jsonc-parser": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "playwright": "catalog:",

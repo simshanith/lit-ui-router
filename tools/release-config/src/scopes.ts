@@ -2,13 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { parse } from 'yaml';
+import { loadWorkspaceManifest } from '@tools/shared/workspace.ts';
 
 import {
   type Catalogs,
   consumedCatalogEntries,
   parseCatalogs,
-  WORKSPACE_FILE,
   workspaceFileAt,
 } from './catalog-commits.ts';
 import type { PeerManifest } from './peer-changes.ts';
@@ -74,19 +73,8 @@ function showAt(cwd: string, rev: string, path: string): string | undefined {
  * name and directory, every other member by name, directory and top-level
  * folder. `@repo/*` source is inlined into dist, so its scopes stay neutral.
  */
-export function workspaceScopes(root: string): ScopeWords {
-  let source: string | undefined;
-
-  try {
-    source = readFileSync(join(root, WORKSPACE_FILE), 'utf8');
-  } catch {
-    source = undefined;
-  }
-
-  // SAFETY: pnpm-workspace.yaml is a mapping whose `packages` is a glob list
-  const workspace = (source === undefined ? undefined : parse(source)) as
-    | { packages?: string[] }
-    | undefined;
+export async function workspaceScopes(root: string): Promise<ScopeWords> {
+  const workspace = await loadWorkspaceManifest(root);
 
   const packages = new Map<string, string[]>();
   const others = new Set<string>();

@@ -27,7 +27,6 @@
     "@types/semver": "catalog:",
     "diff": "catalog:",
     "eslint": "catalog:",
-    "jsonc-parser": "catalog:",
     "knip": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
