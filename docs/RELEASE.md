@@ -538,6 +538,49 @@ bumped by the old drivers, so its notes are not where the new publish reads
 them. Merge or close open release PRs first, or re-run their bump after the
 change lands.
 
+#### Testing the release install
+
+The release workflows install with `mise run setup --release`: the workspace
+root plus the packages selected by `release_closure` in
+[`.config/mise/config.toml`](../.config/mise/config.toml). PR jobs don't use
+that install, so a change that breaks it passes on the PR and fails on `main`.
+These changes can break it:
+
+- moving or removing a dependency in the root `package.json`: a script in a
+  package without its own `node_modules` resolves through the root's
+- moving a module between `tools/` packages, which changes what their
+  importers have to declare
+- adding a mise task to a release workflow from a package outside the closure
+
+`check:release-closure` runs in the PR lane's `lint`. It fails when a job that
+runs `setup --release` has a `mise run //<dir>:<task>` step whose package is
+outside the closure, or when a selected package declares a workspace dependency
+that is. It doesn't read imports, so it misses one the package never declares,
+and it doesn't follow a root mise task into the tasks that one calls.
+
+To cover those, commit the change and run the job's tasks on the same install.
+Use a fresh worktree: packages linked by an earlier full install hide the
+failure.
+
+```bash
+git worktree add --detach ../release-install HEAD
+cd ../release-install
+mise trust
+mise run setup --release
+mise run //tools/turbo-summary:mark_session # the job's task, with its step's env
+```
+
+Take the task and its `env:` from the workflow step. The bump, tag, tag push and
+publish tasks create commits, tags and releases, so pass them `--dry-run`, and set
+`CI=true` to skip release-it's prompts. A bump dry run prints its `after:bump` hook
+without running it, so the dependent floor gate stays untested. The scripts
+that post the npm job's check runs take `--dry-run` when run directly:
+
+```bash
+CI=true mise run //tools/release:bump --package <package> --increment minor --pr-base main --dry-run
+mise exec -- node tools/release/src/checks/peer-floor-check-runs.ts --dry-run
+```
+
 ## Milestones
 
 A milestone gates one package's release train and is named for it:
