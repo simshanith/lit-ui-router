@@ -3626,6 +3626,12 @@ importers:
       '@pnpm/workspace.workspace-manifest-reader':
         specifier: 'catalog:'
         version: 1100.3.4
+      '@tools/shared':
+        specifier: catalog:workspace
+        version: link:../shared
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
     devDependencies:
       '@pnpm/types':
         specifier: 'catalog:'
@@ -3633,9 +3639,6 @@ importers:
       '@tools/bootstrap':
         specifier: catalog:workspace
         version: link:../bootstrap
-      '@tools/shared':
-        specifier: catalog:workspace
-        version: link:../shared
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -3763,9 +3766,6 @@ importers:
       semver:
         specifier: 'catalog:'
         version: 7.8.6
-      yaml:
-        specifier: 'catalog:'
-        version: 2.9.1
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -3788,6 +3788,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
 
   tools/release-ledger:
     dependencies:

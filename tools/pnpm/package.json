@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     "./catalog.ts": "./src/catalog.ts",
+    "./workspace-yaml.ts": "./src/workspace-yaml.ts",
     "./workspace.ts": "./src/workspace.ts"
   },
   "scripts": {
@@ -19,12 +20,13 @@
     "@pnpm/catalogs.protocol-parser": "catalog:",
     "@pnpm/logger": "catalog:",
     "@pnpm/workspace.projects-reader": "catalog:",
-    "@pnpm/workspace.workspace-manifest-reader": "catalog:"
+    "@pnpm/workspace.workspace-manifest-reader": "catalog:",
+    "@tools/shared": "catalog:workspace",
+    "yaml": "catalog:"
   },
   "devDependencies": {
     "@pnpm/types": "catalog:",
     "@tools/bootstrap": "catalog:workspace",
-    "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
