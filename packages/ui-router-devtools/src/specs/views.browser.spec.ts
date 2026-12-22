@@ -20,8 +20,7 @@ import type { UIRouterDevtools } from '../ui-router-devtools.ts';
 // A routed element with a shadow root, so a nested view is found across it.
 class TestMail extends LitElement {
   render() {
-    return html`<ui-view name="list"></ui-view
-      ><ui-view name="content"></ui-view>`;
+    return html`<ui-view name="list"></ui-view><ui-view name="body"></ui-view>`;
   }
 }
 
@@ -124,10 +123,10 @@ const mailApp = async ({
   getByRole(shadow(element), 'button', { name: 'views' }).click();
 
   const tree = await drawn(element, [
-    /^\$default view, filled by mail$/,
-    /^list view, filled by mail\.list$/,
-    /^content view, empty$/,
-    ...asides.map((name) => `${name} view, empty`),
+    /^\$default mail$/,
+    /^list mail\.list$/,
+    /^body Empty$/,
+    ...asides.map((name) => `${name} Empty`),
   ]);
 
   return { router, element, tree };
@@ -142,7 +141,7 @@ const press = (element: UIRouterDevtools, key: string) =>
   );
 
 describe('the Views', () => {
-  it('draws each ui-view inside the view that holds it, named with what fills it', async () => {
+  it('draws each ui-view inside the view that holds it, named by its visible text and described with what fills it', async () => {
     const { element, tree } = await mailApp();
 
     const items = await waitFor(() => {
@@ -156,13 +155,20 @@ describe('the Views', () => {
     expect(
       items.map((item) => [
         item.getAttribute('aria-label'),
+        item.getAttribute('aria-description'),
         item.getAttribute('aria-level'),
       ]),
     ).toEqual([
-      ['$default view, filled by mail', '1'],
-      ['list view, filled by mail.list', '2'],
-      ['content view, empty', '2'],
+      ['$default mail', 'view, filled by mail', '1'],
+      ['list mail.list', 'view, filled by mail.list', '2'],
+      ['body Empty', 'view, empty', '2'],
     ]);
+
+    // The name is the text the item shows, word for word, so speech input can say it.
+    for (const item of items)
+      expect(item.getAttribute('aria-label')).toBe(
+        item.textContent?.replace(/\s+/g, ' ').trim(),
+      );
     expect(within(items[2]).getByText('Empty')).toBeTruthy();
 
     // The config no view took is listed with the state that declared it.
@@ -171,6 +177,72 @@ describe('the Views', () => {
     });
 
     expect(unmatched.textContent).toMatch(/views\.side → side@/);
+  });
+
+  it('names the state that fills a view in ink, its identity colour on the glyph before it', async () => {
+    const { tree } = await mailApp();
+    const head = await item(tree, /^list mail\.list$/);
+    const name = within(head).getByText('mail.list');
+    // SAFETY: a filled view's head draws the state's glyph before its name, and sits in its box
+    const glyph = name.previousElementSibling!;
+    const box = head.closest<HTMLElement>('.box')!;
+
+    expect(glyph.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(name).color).toBe(getComputedStyle(head).color);
+    expect(getComputedStyle(glyph).color).toBe(
+      getComputedStyle(box, '::before').borderTopColor,
+    );
+    expect(getComputedStyle(glyph).color).not.toBe(
+      getComputedStyle(name).color,
+    );
+  });
+
+  it('gives a state the session does not list the glyph of its place on the active path', async () => {
+    const { element } = await mailApp();
+    const session = element.session({ params: 'all' })!;
+
+    // A hand-made session: `mail` is no longer listed, and the empty body view is filled by a state it never had.
+    element.importSession({
+      ...session,
+      events: session.events.map((event) => {
+        if (event.type === 'states')
+          return {
+            ...event,
+            states: event.states.filter((state) => state.name !== 'mail'),
+          };
+
+        if (event.type !== 'views') return event;
+
+        return {
+          ...event,
+          views: event.views.map((view) =>
+            view.name === 'body'
+              ? {
+                  ...view,
+                  fill: {
+                    state: 'gone',
+                    view: '$default',
+                    target: { name: 'body', anchor: 'mail' },
+                  },
+                }
+              : view,
+          ),
+        };
+      }),
+    });
+
+    const tree = await drawn(element, [
+      /^\$default mail$/,
+      /^body gone Inactive$/,
+    ]);
+
+    const glyphOf = (name: RegExp) =>
+      within(getByRole(tree, 'treeitem', { name }))
+        .getByText(/^(mail|gone)$/)
+        .previousElementSibling?.getAttribute('class');
+
+    expect(glyphOf(/^\$default mail/)).toBe('glyph role-ancestor');
+    expect(glyphOf(/^body gone/)).toBe('glyph role-inactive');
   });
 
   it('moves with the tree keys, shows a view’s details, and opens its state in the Outline', async () => {
@@ -257,7 +329,7 @@ describe('the Views', () => {
   it('drops the outline and the details of a selected view that goes away', async () => {
     const { router, element, tree } = await mailApp();
 
-    const list = await item(tree, /^list view/);
+    const list = await item(tree, /^list /);
 
     list.click();
     await waitFor(() =>
@@ -268,7 +340,7 @@ describe('the Views', () => {
     await router.stateService.go('home');
     await waitFor(() =>
       getByRole(shadow(element), 'treeitem', {
-        name: '$default view, filled by home',
+        name: '$default home',
       }),
     );
 
@@ -280,7 +352,7 @@ describe('the Views', () => {
   it('outlines the view under the pointer, and stops when the panel closes', async () => {
     const { element, tree } = await mailApp();
 
-    const root = await item(tree, /^\$default view/);
+    const root = await item(tree, /^\$default /);
 
     root.dispatchEvent(new PointerEvent('pointerenter'));
     expect(overlay()?.dataset.uiRouterDevtoolsView).toBe('$default');
@@ -304,12 +376,12 @@ describe('the Views', () => {
   it('draws each top-level view, and gives an empty view’s details', async () => {
     const { element, tree } = await mailApp({ asides: ['aside'] });
 
-    const aside = await item(tree, 'aside view, empty');
+    const aside = await item(tree, 'aside Empty');
 
     expect(aside.getAttribute('aria-level')).toBe('1');
-    expect(
-      (await item(tree, /^\$default view/)).getAttribute('aria-level'),
-    ).toBe('1');
+    expect((await item(tree, /^\$default /)).getAttribute('aria-level')).toBe(
+      '1',
+    );
 
     aside.click();
 
@@ -339,7 +411,7 @@ describe('the Views', () => {
     async (where, width, asides) => {
       const { element, tree } = await mailApp({ asides, width });
 
-      (await item(tree, /^\$default view/)).click();
+      (await item(tree, /^\$default /)).click();
 
       const details = await waitFor(() =>
         getByRole(shadow(element), 'region', { name: '$default' }),
@@ -402,7 +474,7 @@ describe('the Views', () => {
   };
 
   const select = async (element: UIRouterDevtools, tree: HTMLElement) => {
-    (await item(tree, /^\$default view/)).click();
+    (await item(tree, /^\$default /)).click();
     await waitFor(() =>
       getByRole(shadow(element), 'region', { name: '$default' }),
     );
@@ -483,7 +555,7 @@ describe('the Views', () => {
   it('draws without a locator, and leaves the page alone', async () => {
     const { element, tree } = await mailApp({ locate: false });
 
-    const root = await item(tree, /^\$default view/);
+    const root = await item(tree, /^\$default /);
 
     root.click();
 
@@ -501,8 +573,8 @@ describe('the Views', () => {
 
     element.importSession(session);
 
-    const imported = await drawn(element, [/^\$default view/]);
-    const root = await item(imported, /^\$default view/);
+    const imported = await drawn(element, [/^\$default /]);
+    const root = await item(imported, /^\$default /);
 
     // The page is not the recorded one, so nothing on it is outlined.
     root.dispatchEvent(new PointerEvent('pointerenter'));

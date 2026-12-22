@@ -92,6 +92,14 @@ describe('the example facets', () => {
     assert.throws(() => locationOf(['router.plugin(myHashLocationPlugin);']));
   });
 
+  it('read the hash-history location plugin as the hash location', () => {
+    assert.equal(
+      locationOf(['router.plugin(hashHistoryLocationPlugin);']),
+      'hash',
+    );
+    assert.equal(exampleFacets('helloworld-runtime').location, 'hash');
+  });
+
   it('refuse sources with no location plugin or with two', () => {
     assert.throws(() => locationOf(['const x = 1;']));
     assert.throws(() =>

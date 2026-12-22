@@ -1,7 +1,7 @@
 import { html, LitElement, css } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { render } from 'lit';
-import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
+import { hashHistoryLocationPlugin } from 'ui-router-runtime/location/hash-history';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import {
   UIRouterLit,
@@ -60,7 +60,7 @@ const aboutState: LitStateDeclaration = {
 // Router setup
 const router = new UIRouterLit();
 
-router.plugin(hashLocationPlugin);
+router.plugin(hashHistoryLocationPlugin);
 
 // Compiles state urls and syncs them with the location.
 router.plugin(urlRulesPlugin);

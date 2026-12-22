@@ -204,7 +204,7 @@ export const label = (
             )}</span
           >`
         : nothing
-    }${state.future ? html`<span class="tag">Lazy</span>` : nothing}`;
+    }${state.future ? html` <span class="tag">Lazy</span>` : nothing}`;
 
 export const facts = (state: StateInfo, current: string): string =>
   `${state.name === current ? 'current' : ''} ${state.future ? 'future' : ''}`;

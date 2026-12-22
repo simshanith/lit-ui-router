@@ -138,7 +138,7 @@
       // inputs would miss worker/**, so over-approximate. The index-page tests
       // read the same files the build does. The published-link test reads the
       // generated API reference and what each package ships. The footer test
-      // reads the root LICENSE.
+      // reads the root LICENSE. The Sample App Map test reads the app's states.
       "dependsOn": [
         "^build",
         "lit-ui-router#docs:api",
@@ -165,6 +165,10 @@
         "$TURBO_ROOT$/packages/*/src/*.ts",
         "$TURBO_ROOT$/packages/*/docs/**",
         "$TURBO_ROOT$/apps/sample-app-lit-*/package.json",
+        "$TURBO_ROOT$/apps/sample-app-routes/src/stateTable/*.ts",
+        "$TURBO_ROOT$/apps/sample-app-shared/src/app/*/states.ts",
+        "$TURBO_ROOT$/apps/sample-app-shared/src/app/contacts/EditContact.ts",
+        "$TURBO_ROOT$/apps/sample-app-lit-vanilla/src/app/mymessages/Compose.ts",
         "$TURBO_ROOT$/examples/embeds.ts",
         "$TURBO_ROOT$/examples/*/package.json",
         "$TURBO_ROOT$/examples/*/*.js",
