@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -85,16 +84,24 @@ describe('overlayPackages', () => {
 });
 
 describe('dropIndexGuard', () => {
-  it("drops the call from this checkout's config", () => {
-    const copy = siteWith({ '.vitepress/config.ts': '' });
-    const path = join(copy, '.vitepress/config.ts');
-
-    cpSync(join(site, '.vitepress/config.ts'), path);
-    assert.match(readFileSync(path, 'utf8'), /await indexProblems\(/);
+  it("drops an older tag's unconditional call", () => {
+    const copy = siteWith({
+      '.vitepress/config.ts': `    const problems = [
+      ...(await indexProblems(BUNDLED_MANIFEST, outDir)),
+      ...others,
+    ];
+`,
+    });
 
     dropIndexGuard(copy);
 
-    assert.doesNotMatch(readFileSync(path, 'utf8'), /await indexProblems\(/);
+    assert.equal(
+      readFileSync(join(copy, '.vitepress/config.ts'), 'utf8'),
+      `    const problems = [
+      ...others,
+    ];
+`,
+    );
   });
 
   it('leaves a config without it alone', () => {

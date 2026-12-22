@@ -52,11 +52,14 @@ const config = {
     ]),
   ),
   // After the sitemap and the llms copies, so the check sees every emitted file.
-  buildEnd: async ({ outDir }: SiteConfig) => {
+  buildEnd: async ({ outDir, site }: SiteConfig) => {
     await writeSitemapIndex(outDir, baseUrl);
 
     const problems = [
-      ...(await indexProblems(BUNDLED_MANIFEST, outDir)),
+      // A build under a version's base lists its own pages.
+      ...(site.base === '/'
+        ? await indexProblems(BUNDLED_MANIFEST, outDir)
+        : []),
       // Each frozen snapshot's canonical links name main-site paths: a later move owes a redirect.
       ...BUNDLED_MANIFEST.others.flatMap(({ id }) =>
         // A version not yet published has no manifest; the snapshot test requires one for each listed version.

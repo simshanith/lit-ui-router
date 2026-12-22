@@ -85,7 +85,7 @@ const run = (cwd: string, command: string, args: readonly string[]): void => {
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 };
 
-/** The main build's index guard, which any build under a version's base fails: its indexes list its own pages. */
+/** The main build's index guard as tags before config.ts's base check carry it; it fails any build under a version's base. */
 const INDEX_GUARD =
   '      ...(await indexProblems(BUNDLED_MANIFEST, outDir)),\n';
 
@@ -228,7 +228,7 @@ const buildAtTag = (
     run(site, 'mise', [
       'exec',
       '--',
-      // Without it, a tag that has the menu bakes a snapshot with none.
+      // Tags before versionMenuPlugin have the menu in the nav only with the switch on.
       'env',
       'WWW_VERSION_MENU=1',
       'pnpm',
