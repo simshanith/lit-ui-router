@@ -46,7 +46,7 @@ const installLocation = {
 };
 
 /** Each lazy module's states, loaded at boot in its own chunk. */
-// Future states throw on the runtime, so no module waits for its url (#2840).
+// The app doesn't install lazyLoadPlugin yet, so no module waits for its url.
 const moduleStates = (): Promise<StateDeclaration[][]> =>
   Promise.all([
     import('./app/contacts/states.js').then((module) => module.states),

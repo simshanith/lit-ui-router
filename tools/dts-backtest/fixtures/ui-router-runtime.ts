@@ -24,6 +24,10 @@ import {
   hashNavigationLocationPlugin,
   type HashNavigationLocationOptions,
 } from 'ui-router-runtime/location/hash-navigation';
+import {
+  lazyLoadPlugin,
+  type LazyLoadResult,
+} from 'ui-router-runtime/lazy-load';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import {
   isUIRouterNavigateEvent,
@@ -129,6 +133,20 @@ router.stateRegistry.register({
 });
 
 rules.otherwise('/home');
+
+router.plugin(lazyLoadPlugin);
+
+router.stateRegistry.register({
+  name: 'lazy.**',
+  url: '/lazy',
+  lazyLoad: (transition: Transition, state: StateDeclaration) =>
+    Promise.resolve({
+      states: [{ name: 'lazy', data: [transition.to().name, state.name] }],
+    }),
+});
+
+export const loaded: Promise<LazyLoadResult> =
+  router.stateService.lazyLoad('lazy');
 
 router.plugin(resolvesPlugin, { strictDi: false });
 

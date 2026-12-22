@@ -30,8 +30,8 @@ mymessages and prefs modules, deep links, the 404 page, Back, route focus and ti
 
 It leaves out, each with what brings it back:
 
-- **Lazy loading.** Future states throw on the runtime, so `router.config.runtime.ts` loads all three modules at boot,
-  each still in its own chunk (#2840).
+- **Lazy loading.** The app doesn't install `lazyLoadPlugin` yet, so `router.config.runtime.ts` loads all three modules
+  at boot, each still in its own chunk.
 - **The `urlPattern()` permalink.** The runtime takes only string urls, so `messagePermalink` gets a plain
   `/messages/:messageId` url (#2844).
 - **Sticky states and DSR.** Both are `@uirouter/core` plugins. A plain `redirectTo` stands in for the `mymessages`

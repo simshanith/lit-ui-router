@@ -2363,6 +2363,8 @@ describe('compat navigationLocationPlugin', () => {
     off();
 
     assert.equal(plugin.name, 'vanilla.navigationLocation');
+    assert.ok(router.getPlugin('runtime.urlRules'));
+    assert.ok(router.getPlugin('runtime.lazyLoad'));
     router.dispose();
     assert.deepEqual(log, ['first no event', 'second']);
     assert.equal(fake.navigateListeners.size, 0);

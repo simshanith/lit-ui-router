@@ -43,6 +43,14 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
+    "./lazy-load": {
+      "types": "./dist/lazy-load.d.ts",
+      "development": "./dist/development/lazy-load.js",
+      "production": "./dist/lazy-load.js",
+      "deno": "./dist/lazy-load.js",
+      "node": "./dist/development/lazy-load.js",
+      "default": "./dist/lazy-load.js"
+    },
     "./location/hash": {
       "types": "./dist/location-hash.d.ts",
       "development": "./dist/development/location-hash.js",
@@ -196,6 +204,11 @@
       ]
     },
     "./compat": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./lazy-load": {
       "free": [
         "@uirouter/core"
       ]

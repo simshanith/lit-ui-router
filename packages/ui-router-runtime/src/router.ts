@@ -146,7 +146,7 @@ const bindMethods = (target: object, keys: readonly string[]) => {
   for (const key of keys) record[key] = record[key].bind(target);
 };
 
-/** Core's `StateService`, without `lazyLoad`. Its methods are bound, as core's. */
+/** Core's `StateService`; `lazyLoadPlugin` adds `lazyLoad`. Its methods are bound, as core's. */
 export class StateService {
   readonly #router: UIRouter;
   #defaultErrorHandler: ErrorHandler = logError;

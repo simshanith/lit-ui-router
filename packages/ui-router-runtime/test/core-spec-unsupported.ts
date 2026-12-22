@@ -5,7 +5,7 @@ import { names } from './core-spec-engine.ts';
 import type { CoreSpec } from './core-spec-engine.ts';
 import { settle } from './engine-router.ts';
 
-// What the runtime leaves out so far: future states and lazyLoad, and trace.
+// Lazy loading, which compat's location plugins install, and what the runtime leaves out so far: trace.
 
 const future = (...states: StateDeclaration[]): StateDeclaration => ({
   name: 'A.**',
@@ -35,10 +35,6 @@ const lazyLoad: CoreSpec = {
         'future.a.b true',
         'futurX false',
       ],
-      diverges: {
-        why: '#2840',
-        trace: [`threw "Error: Future state 'future.**' is not supported yet"`],
-      },
     },
     {
       label:
@@ -49,10 +45,6 @@ const lazyLoad: CoreSpec = {
         trace.log('states', names(stateRegistry.get()));
       },
       expected: ['states "(root) future"'],
-      diverges: {
-        why: '#2840',
-        trace: [`threw "Error: Future state 'future.**' is not supported yet"`],
-      },
     },
     {
       label:
@@ -69,10 +61,6 @@ const lazyLoad: CoreSpec = {
         '/future/foo "STATE"',
         '/futur undefined',
       ],
-      diverges: {
-        why: '#2840',
-        trace: [`threw "Error: Future state 'future.**' is not supported yet"`],
-      },
     },
     {
       label:
@@ -88,10 +76,6 @@ const lazyLoad: CoreSpec = {
         'states "(root) A A.B"',
         'at A.B {"#":null,"id":"abc"} /a/abc/b',
       ],
-      diverges: {
-        why: '#2840',
-        trace: [`threw "Error: Future state 'A.**' is not supported yet"`],
-      },
     },
     {
       label:
@@ -104,10 +88,6 @@ const lazyLoad: CoreSpec = {
         trace.where();
       },
       expected: ['at A {"#":null,"id":"def"} /a/def'],
-      diverges: {
-        why: '#2840',
-        trace: [`threw "Error: Future state 'A.**' is not supported yet"`],
-      },
     },
     {
       label:
@@ -125,10 +105,6 @@ const lazyLoad: CoreSpec = {
         'go rejected ERROR',
         'states "(root) A.**"',
       ],
-      diverges: {
-        why: '#2840',
-        trace: [`threw "Error: Future state 'A.**' is not supported yet"`],
-      },
     },
     {
       label:
@@ -139,10 +115,6 @@ const lazyLoad: CoreSpec = {
         trace.log('lazyLoad', stateService.get('ll').lazyLoad);
       },
       expected: ['result {"states":[]}', 'lazyLoad undefined'],
-      diverges: {
-        why: '#2840',
-        trace: ['threw "Error: stateService.lazyLoad is not a function"'],
-      },
     },
     {
       label: 'a regular state runs its lazyLoad before it is entered',
@@ -159,7 +131,6 @@ const lazyLoad: CoreSpec = {
         await trace.outcome('go', stateService.go('ll'));
       },
       expected: ['loading', 'go resolved "ll"'],
-      diverges: { why: '#2840', trace: ['go resolved "ll"'] },
     },
   ],
 };
