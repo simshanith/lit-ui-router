@@ -246,8 +246,11 @@ export class UrlService {
     this.interceptDeferred = defer;
   }
 
-  /** The best rule for the url, as core picks it; undefined without the url rules plugin. */
-  match(url: Partial<UrlParts>): MatchResult | undefined {
+  /**
+   * The best rule for the url, as core picks it: null when no rule matches,
+   * undefined when there are none, as without the url rules plugin.
+   */
+  match(url: Partial<UrlParts>): MatchResult | null | undefined {
     return this.rules?._match(url);
   }
 

@@ -1237,15 +1237,6 @@ const urlRouter: CoreSpec = {
         '/CCC "URLMATCHER" {} true',
         'none null',
       ],
-      diverges: {
-        why: '#2926',
-        trace: [
-          '/BBB "STATE" {} false',
-          '/EEE "STATE" {"pA":"EEE"} false',
-          '/CCC "URLMATCHER" {} true',
-          'none undefined',
-        ],
-      },
     },
     {
       label:

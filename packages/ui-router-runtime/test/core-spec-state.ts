@@ -285,10 +285,6 @@ const builder: CoreSpec = {
       expected: [
         "register threw Error Invalid url '[object Object]' in state 'foo'",
       ],
-      diverges: {
-        why: '#2926',
-        trace: ["register threw Error Invalid url in state 'foo'"],
-      },
     },
     {
       label:
@@ -307,7 +303,7 @@ const builder: CoreSpec = {
       expected: ['register "/foo/x"'],
       diverges: {
         why: '#2844',
-        trace: ["register threw Error Invalid url in state 'foo'"],
+        trace: ["register threw Error Invalid url '/foo/:id' in state 'foo'"],
       },
     },
     {

@@ -7,7 +7,7 @@
     "but the lazy load plugin is not installed",
     "Can not lazy load",
     "Found multiple matches for ",
-    "Invalid url in state '",
+    "Invalid url '",
     "No reference point given for path '",
     "Can't deregister state; not found: ",
     "' not valid for ",
