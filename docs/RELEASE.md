@@ -638,8 +638,8 @@ The config defaults most options to `false` so workflows can enable them explici
 
 A package's range is the commits that touched its directory, plus commits to
 `pnpm-workspace.yaml` that changed a catalog entry its `dependencies`,
-`peerDependencies` or `optionalDependencies` resolve through `catalog:`
-(`tools/release-config/src/catalog-commits.ts`).
+`peerDependencies` or `optionalDependencies` resolve through `catalog:` in the
+manifest at that commit (`tools/release-config/src/catalog-commits.ts`).
 
 The changelog lists its commit types explicitly, with the `conventionalcommits`
 preset's section names. A package range made only of unlisted types opens
