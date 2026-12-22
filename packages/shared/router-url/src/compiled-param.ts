@@ -75,15 +75,23 @@ export interface CompiledParam {
   readonly defaultValue: unknown;
 }
 
-/** @internal Registry symbol for an 'auto' array wrapper's per-element normalize. */
+/** @internal A compiled param as the matcher reads it, off the public shape. */
+export interface SplitParam extends CompiledParam {
+  /** Splits an array path param's captured text into its items, before percent-decoding. */
+  readonly split?: (captured: string) => string[];
+}
+
+/** @internal Registry symbol for an array wrapper's per-element normalize. */
 // shared-source-allow -- global registry symbol; every inlined copy shares the same symbol
 // SAFETY: Symbol.for returns a stable registry symbol; typed unique symbol so ArrayParamType can key on it.
 export const ARRAY_NORMALIZE: unique symbol = Symbol.for(
   '@repo/router-url/array-normalize',
 ) as never;
 
-/** @internal An 'auto' array wrapper: a ParamType plus its per-element normalize, off the public shape. */
+/** @internal An array wrapper (core's ArrayType): a ParamType plus its per-element normalize, off the public shape. */
 export interface ArrayParamType extends ParamType {
+  /** The declared array mode, under core's name: 'auto' unwraps a single item. */
+  readonly $arrayMode: unknown;
   readonly inherit?: boolean;
   readonly dynamic?: boolean;
   readonly [ARRAY_NORMALIZE]: (val: unknown) => unknown;
@@ -142,9 +150,9 @@ export const scalarNormalize = (type: ParamType, val: unknown): unknown =>
   // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
   type.is(val) ? val : type.decode(val as string);
 
-/** @internal Normalizes a scalar or 'auto' array param value. */
+/** @internal Normalizes a scalar or array param value. */
 export const normalize = (type: ParamType, val: unknown): unknown => {
-  // SAFETY: only autoArrayType's wrappers set the key; any other type reads undefined.
+  // SAFETY: only arrayType's wrappers set the key; any other type reads undefined.
   const arrayNormalize = (type as Partial<ArrayParamType>)[ARRAY_NORMALIZE];
 
   return arrayNormalize ? arrayNormalize(val) : scalarNormalize(type, val);
