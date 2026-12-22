@@ -12,9 +12,10 @@ of `lit-ui-router`, `lit-ui-router-mobx`,
 matrix of:
 
 - **TypeScript versions**: the classic-API legs in `API_VERSIONS` and the
-  native TypeScript 7.0 and 7.1 legs in `NATIVE_LEGS` (`run.ts`), each a pinned
-  `typescript-*` devDependency alias in `package.json`, so no leg tracks the
-  repo's own `typescript`. The first classic leg is the consumer floor. The
+  native TypeScript 7.0 and 7.1 legs in `NATIVE_LEGS` (`run.ts`). The 7.1 leg
+  is the repo's own `typescript`, the current leg; every other leg is a pinned
+  `typescript-*` devDependency alias in `package.json`, so it doesn't track the
+  catalog. The first classic leg is the consumer floor. The
   6.x leg rides the shared `typescript6` catalog (also vue-check's, for
   Volar), so bumping that catalog bumps both consumers deliberately.
 - **module resolution modes**: `bundler` and `NodeNext`
@@ -53,7 +54,7 @@ never touched. The classic legs' probe uses `NoInfer<>`
 version accept it. The native legs share their own ownership filter
 and their own probe, an unresolvable type name the 7.1 leg must report as
 ours. That probe lives in an in-memory file system layer, so it writes
-nothing to disk; `--versions=current` runs it with the 7.0 leg. A green matrix therefore can't be
+nothing to disk; `--versions=current` runs it with the 7.1 leg. A green matrix therefore can't be
 the result of a broken diagnostic filter silently classifying everything as
 third-party. See `selftest` and `selftestNative` in `run.ts`.
 
@@ -66,7 +67,8 @@ turbo run test:matrix --filter=@tools/dts-backtest   # full version matrix (main
 
 Both build the packages first. `node run.ts` defaults to the full matrix,
 running each leg in a parallel child process and replaying output in leg order;
-`--versions=current` restricts it to the repo-current (native TS 7.0) leg in
+`--versions=current` restricts it to the repo-current (native TS 7.1, the repo's
+`typescript`) leg in
 process. The old-TS legs only guard shipped packages, so the full matrix runs
 on main pushes — still ahead of any release — while PRs get fast current-TS
 feedback.

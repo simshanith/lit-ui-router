@@ -279,7 +279,11 @@ function wrapRouter(router: UIRouter, navigation: Navigation): () => void {
   navigation.addEventListener('currententrychange', syncCommitted);
 
   urlRouter.update = function (reading?: boolean) {
-    if (reading) return read();
+    if (reading) {
+      read();
+
+      return;
+    }
 
     const transition = rejected;
     rejected = undefined;

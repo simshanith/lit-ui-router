@@ -8,6 +8,7 @@ import {
   missingFromClosure,
   plannedScriptPackages,
   publishNpmDryRunArgs,
+  releaseInstallTaskDirs,
   selectedNames,
   unselectedWorkspaceEdges,
 } from './check-release-closure.core.ts';
@@ -69,6 +70,34 @@ describe('formatMissing', () => {
       text,
       'release-it devDependencies outside RELEASE_CLOSURE: a-new-pkg: because',
     );
+  });
+});
+
+describe('releaseInstallTaskDirs', () => {
+  it('reads member tasks off the jobs that install the release closure', () => {
+    const workflow = `
+jobs:
+  npm:
+    steps:
+      - uses: actions/checkout@v7
+      - run: mise run setup --release
+      - run: mise run //tools/turbo-summary:mark_session
+      - run: mise run //:build
+      - run: |
+          mise run '//tools/release:tag'
+          mise run //tools/release:tag_push
+  full:
+    steps:
+      - run: mise run setup
+      - run: mise run //tools/build_and_test:gate
+  called:
+    uses: ./.github/workflows/publish-gh.yml
+`;
+
+    assert.deepEqual(releaseInstallTaskDirs(workflow), [
+      'tools/release',
+      'tools/turbo-summary',
+    ]);
   });
 });
 

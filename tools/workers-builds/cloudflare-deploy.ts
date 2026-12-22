@@ -9,12 +9,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
 
 import { type Site, siteFromArgs } from './cloudflare-build.ts';
 import {
   CF_CONFIG,
   migratedDatabasesFromConfig,
-  parseJsonc,
 } from './workers-builds-triggers.core.ts';
 
 // Trigger names, not git refs: `branch` for a legacy preview trigger, `preview`
@@ -63,8 +63,10 @@ export const deployCommands = (
   // `previews` block's, so only production migrates.
   if (mode !== 'main') return { cwd: '.', migrations: [], deploy };
 
+  const wrangler = join(root, site.dir, 'wrangler.jsonc');
+
   const databases = migratedDatabasesFromConfig(
-    parseJsonc(readFileSync(join(root, site.dir, 'wrangler.jsonc'), 'utf8')),
+    parseJsonc(readFileSync(wrangler, 'utf8'), wrangler),
   );
 
   return {

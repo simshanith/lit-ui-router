@@ -12,7 +12,7 @@
 // counts), 2 usage/API error. The token needs "Workers Scripts: Read". All
 // decisions live in worker-deploy.core.ts.
 
-import { listScriptDeployments } from '@distilled.cloud/cloudflare/workers';
+import { listDeployments } from '@distilled.cloud/cloudflare/workers';
 import { type CloudflareApi, call } from '@tools/cloudflare-api/call.ts';
 
 import {
@@ -31,7 +31,7 @@ export const workerDeployments = async (
   const result = await call(
     api,
     `GET /{account_id}/workers/scripts/${WORKER}/deployments`,
-    listScriptDeployments({ accountId: api.accountId, scriptName: WORKER }),
+    listDeployments({ accountId: api.accountId, scriptName: WORKER }),
   );
 
   return deploymentsFromApi(result);

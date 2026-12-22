@@ -158,7 +158,7 @@ export class TransitionService extends HookRegistry<Transition> {
         (trans, state) => state[name]!.call(undefined, trans, state),
       );
 
-    // Core's _registerCoreTransitionHooks order, minus the view and lazyLoad hooks.
+    // Core's _registerCoreTransitionHooks order, minus the view and lazyLoad hooks, which their plugins add.
     this._deregisterHookFns = {
       ignored: this.onBefore({}, ignoredHook, { priority: -9999 }),
       invalid: this.onBefore({}, invalidHook, { priority: -10000 }),

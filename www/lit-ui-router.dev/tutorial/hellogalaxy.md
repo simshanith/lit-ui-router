@@ -316,7 +316,7 @@ Instead of a top-level `import '@google/model-viewer'`, the state's `resolveFn` 
 
 ## Router Setup
 
-As in Hello Solar System, the router logs each transition to the browser console, and the [`ui-router-devtools`](/packages/ui-router-devtools) panel loads only when the page URL has `?devtools`, before the `#`. Try it on the <a href="/examples/hellogalaxy/?devtools" target="_self">running example</a>.
+As in Hello Solar System, the router logs each transition to the browser console, and the [`ui-router-devtools`](/packages/ui-router-devtools) panel loads only when the page URL has `?devtools`, before the `#`.
 
 ```typescript
 const router = new UIRouterLit();
@@ -361,6 +361,8 @@ The four states form a tree, and their components nest `<ui-view>`s in the same 
 </DiagramEmbed>
 
 `galaxy.stars` and `galaxy.astronaut` are siblings, so they take turns in the one `<ui-view>` inside `GalaxyShellComponent`.
+
+You can see both trees in the running app: <llm-exclude>[open Hello Galaxy with the devtools panel](/examples/hellogalaxy/?devtools){target="_blank" rel="noopener"}</llm-exclude><llm-only>[open Hello Galaxy with the devtools panel](/examples/hellogalaxy/?devtools)</llm-only>, select the pill in the corner, and compare the Map and Views tabs with the diagram above.
 
 ### One URL: `/galaxy/stars/sirius`
 

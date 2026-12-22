@@ -22,7 +22,7 @@ import {
 } from './resolve-published.core.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import { logWarning } from '@tools/shared/gha.ts';
-import { isPublishable, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isPublishable, loadWorkspace } from '@tools/pnpm/workspace.ts';
 import { failMain } from '../lib/fail-main.ts';
 
 /** `name`'s dist-tags, or `{}` when never published. */

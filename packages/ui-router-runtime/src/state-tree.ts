@@ -2,8 +2,8 @@
  * A mutable state tree with `@uirouter/core`'s `StateRegistry` surface and no
  * runtime dependencies: the first piece of the modular runtime (#2636).
  * Registration queues a state until its parent is registered, as core's
- * `StateQueueManager`. Future states (`name.**`), decorators and url rules
- * are not implemented yet: registering a future state throws.
+ * `StateQueueManager`. Decorators, url rules and future states (`name.**`)
+ * come from plugins: without `lazyLoadPlugin`, registering a future state throws.
  *
  * @internal
  * @module
@@ -21,6 +21,12 @@ import type { UrlMatcher } from './url-matcher-factory.ts';
 
 // Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
 const DEV = import.meta.env?.DEV !== false;
+
+/** What a state's `lazyLoad` promises: core's `LazyLoadResult`. */
+export interface LazyLoadResult {
+  /** The states to register. */
+  states?: StateDeclaration[];
+}
 
 /** The slice of core's `StateDeclaration` the runtime implements, with core's field types. */
 export interface StateDeclaration {
@@ -61,6 +67,16 @@ export interface StateDeclaration {
   onExit?: TransitionStateHookFn;
   /** Runs when a transition keeps this state active. */
   onRetain?: TransitionStateHookFn;
+  /**
+   * Loads code, and any `states` it promises, before a transition enters this
+   * state; it runs until it succeeds once. Needs `lazyLoadPlugin`, which
+   * `./compat`'s location plugins install; without it, registering the
+   * state throws.
+   */
+  lazyLoad?: (
+    transition: Transition,
+    state: StateDeclaration,
+  ) => Promise<LazyLoadResult>;
 }
 
 /** A state name, its declaration, or its registered state. */
@@ -68,7 +84,7 @@ export type StateOrName = string | StateDeclaration | StateObject;
 
 export type StatesChangedEvent = 'registered' | 'deregistered';
 
-/** @internal What `_onState` runs per state. */
+/** @internal What `_onState` runs per state: `registered` once it is built, just before the registry holds it. */
 export interface StateHooks {
   registered(state: StateObject): void;
   deregistered(state: StateObject): void;
@@ -127,8 +143,12 @@ export interface StateMatcher {
   ): StateObject | undefined;
 }
 
+// A future state's name: `**` as its last segment.
+const FUTURE = /(^|\.)\*\*$/;
+
 const parentNameOf = (state: StateDeclaration, name: string): string => {
-  const dot = name.lastIndexOf('.');
+  // As core: a future state's `**` is no segment of its own.
+  const dot = name.replace(FUTURE, '').lastIndexOf('.');
   const { parent } = state;
 
   if (dot === -1) return (isString(parent) ? parent : parent?.name) ?? '';
@@ -146,8 +166,7 @@ const parentNameOf = (state: StateDeclaration, name: string): string => {
 const nameOf = (stateOrName: StateOrName): string | undefined =>
   isString(stateOrName) ? stateOrName : stateOrName.name;
 
-const isRelative = (name: string) =>
-  name.startsWith('.') || name.startsWith('^');
+const isRelative = (name: string) => /^[.^]/.test(name);
 
 /** A mutable state tree: core's `router.stateRegistry`. */
 export class StateRegistry {
@@ -158,11 +177,13 @@ export class StateRegistry {
     StateObject | undefined
   >;
   readonly #queue: StateObject[] = [];
-  readonly #parents = new Map<StateObject, string>();
+  readonly #parents = new WeakMap<StateObject, string>();
   readonly #listeners: StatesChangedListener[] = [];
   readonly #stateHooks: StateHooks[] = [];
   readonly #root: StateObject;
   readonly #decorate: (state: StateObject) => void;
+  /** @internal Set by `lazyLoadPlugin`: the future state whose glob matches a name no state has. */
+  _future?: (name: string) => StateObject | undefined;
 
   /** Core's `stateRegistry.matcher`. */
   readonly matcher: StateMatcher = {
@@ -204,9 +225,11 @@ export class StateRegistry {
         DEV ? `State '${name}' is already defined` : `UIR3 ${name}`,
       );
 
-    if (name === '**' || name.endsWith('.**'))
+    if (!this._future && (declaration.lazyLoad || FUTURE.test(name)))
       throw new Error(
-        DEV ? `Future state '${name}' is not supported yet` : `UIR4 ${name}`,
+        DEV
+          ? `State '${name}' is lazy loaded, but the lazy load plugin is not installed: install lazyLoadPlugin from ui-router-runtime/lazy-load`
+          : `UIR4 ${name}`,
       );
 
     if (declaration.url != null && !isString(declaration.url))
@@ -243,16 +266,10 @@ export class StateRegistry {
         `${DEV ? "Can't deregister state; not found:" : 'UIR7'} ${String(stateOrName)}`,
       );
 
-    const all = this._states();
-    const removed = [state];
-
-    for (let level = [state]; level.length > 0;) {
-      const parents = level;
-      level = all.filter(({ parent }) => parent && parents.includes(parent));
-      removed.push(...level);
-    }
-
-    removed.reverse();
+    const removed = this._states()
+      .filter(({ path }) => path.includes(state))
+      .sort((a, b) => a.path.length - b.path.length)
+      .reverse();
 
     for (const each of removed) {
       for (const hooks of [...this.#stateHooks]) hooks.deregistered(each);
@@ -307,11 +324,10 @@ export class StateRegistry {
   /** Drops the queue and the listeners, then every state, the root included. */
   dispose(): void {
     this.#queue.length = 0;
-    this.#parents.clear();
     this.#listeners.length = 0;
 
-    for (const declaration of this.get())
-      if (this.get(declaration)) this.deregister(declaration);
+    // Every state descends from the root, which a second dispose no longer finds.
+    if (this.get('')) this.deregister('');
   }
 
   #create(declaration: StateDeclaration, name: string): StateObject {
@@ -325,7 +341,8 @@ export class StateRegistry {
   #flush() {
     const queue = this.#queue;
     const registered: StateObject[] = [];
-    const lengthAtLastTry = new Map<StateObject, number>();
+    // Orphans in a row since the last registration.
+    let orphans = 0;
 
     while (queue.length > 0) {
       // SAFETY: the queue isn't empty.
@@ -333,21 +350,20 @@ export class StateRegistry {
       const parent = this.#states[this.#parents.get(state)!];
 
       if (parent) {
-        this.#parents.delete(state);
         this.#build(state, parent);
         this.#decorate(state);
-        this.#states[state.name] = state;
 
         for (const hooks of [...this.#stateHooks]) hooks.registered(state);
+        this.#states[state.name] = state;
         registered.push(state);
+        orphans = 0;
         continue;
       }
 
-      const previous = lengthAtLastTry.get(state);
-      lengthAtLastTry.set(state, queue.length);
       queue.push(state);
 
-      if (previous === queue.length - 1) break;
+      // One past a full pass, as core stops: the next flush starts from the same orphan.
+      if (++orphans > queue.length) break;
     }
 
     if (registered.length > 0) this.#notify('registered', registered);
@@ -396,13 +412,11 @@ export class StateRegistry {
     if (isRelative(name)) name = this.#resolve(name, base);
     const state = this.#states[name];
 
-    if (
-      state &&
-      (byName || state === stateOrName || state.self === stateOrName)
-    )
-      return state;
+    if (byName) return state ?? this._future?.(name);
 
-    return undefined;
+    return state === stateOrName || state?.self === stateOrName
+      ? state
+      : undefined;
   }
 
   // Core's StateMatcher.resolvePath: leading '.' is the base, each '^' its parent.

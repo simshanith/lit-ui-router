@@ -45,9 +45,13 @@ export class Login extends LitElement {
       (this.errorMessage = errorMessage);
 
     const returnToOriginalState = () =>
-      router.stateService.go(returnTo.state(), returnTo.params(), {
-        reload: true,
-      });
+      router.stateService.go(
+        returnTo.state() ?? returnTo.name(),
+        returnTo.params(),
+        {
+          reload: true,
+        },
+      );
 
     this.authenticating = true;
     AuthService.authenticate(this.username, this.password)

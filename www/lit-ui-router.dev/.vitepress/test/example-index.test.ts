@@ -5,7 +5,12 @@ import { describe, it } from 'node:test';
 
 import { getAllByRole, queryAllByRole } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
-import { EXAMPLE_NAMES, EXAMPLES, RESERVED_NAMES } from 'examples/embeds';
+import {
+  EXAMPLE_NAMES,
+  EXAMPLES,
+  isDevtoolsExample,
+  RESERVED_NAMES,
+} from 'examples/embeds';
 import { createMarkdownRenderer } from 'vitepress';
 
 import { EXAMPLE_FACETS } from '../../catalog/examples.ts';
@@ -26,7 +31,9 @@ import {
   unembeddedExamples,
 } from '../example-index.ts';
 import { linkProblem, ORIGIN } from '../published-links.ts';
+import { staticSrc } from '../theme/components/examples.ts';
 import { splitReferences } from '../theme/components/faceted-index.ts';
+import { pageSources } from './page-sources.ts';
 
 const site = join(import.meta.dirname, '../..');
 
@@ -259,6 +266,54 @@ describe('the example links', () => {
           internal.map(({ href }) => linkProblem(`${ORIGIN}${href}`)),
         )
       ).filter(Boolean),
+      [],
+    );
+  });
+});
+
+describe('the devtools panel', () => {
+  it('is asked for by ?devtools, on an example that mounts it', () => {
+    assert.equal(staticSrc('hellogalaxy'), '/examples/hellogalaxy/');
+    assert.equal(
+      staticSrc('hellogalaxy', { devtools: false }),
+      '/examples/hellogalaxy/',
+    );
+    assert.equal(
+      staticSrc('hellogalaxy', { devtools: true }),
+      '/examples/hellogalaxy/?devtools',
+    );
+
+    // @ts-expect-error -- helloworld has no `devtools: true` in examples/embeds.ts
+    staticSrc('helloworld', { devtools: true });
+  });
+
+  it('leaves the links of the examples index without it', () => {
+    const links = exampleIndexData().entries.flatMap((entry) => entry.links);
+
+    assert.deepEqual(
+      links.filter(({ href }) => href.includes('devtools')),
+      [],
+    );
+  });
+
+  it('is linked from a docs page only on an example that mounts it', () => {
+    const linked = pageSources(site).flatMap((page) =>
+      Array.from(
+        readFileSync(join(site, page), 'utf8').matchAll(
+          /\/examples\/([\w-]+)\/\?devtools\b/g,
+        ),
+        ([, name]) => ({ page, name }),
+      ),
+    );
+
+    assert.notDeepEqual(linked, []);
+    assert.deepEqual(
+      linked.filter(
+        ({ name }) =>
+          !EXAMPLE_NAMES.some(
+            (example) => example === name && isDevtoolsExample(example),
+          ),
+      ),
       [],
     );
   });

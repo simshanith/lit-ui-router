@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.15.3 (2026-12-22)
+
+<!-- notes-through: 17e888f0d3556e1703becf3772cfd2db731bf8a6 -->
+
+### Code Refactoring
+
+* **ui-router-server:** add internal array fields to compiled params ([#2944](https://github.com/simshanith/lit-ui-router/issues/2944)) ([eb4c89e](https://github.com/simshanith/lit-ui-router/commit/eb4c89eb86f064ecadf0d483b763e46f89f196c7))
+
+### Performance Improvements
+
+* **ci:** scope ui-router-server test:vite7-compat to Vite-touching suites ([#2787](https://github.com/simshanith/lit-ui-router/issues/2787)) ([41bc763](https://github.com/simshanith/lit-ui-router/commit/41bc763311f9a0524403a143f9f7a1644ea1dcb4))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.15.3/) · [Diff from 0.15.2](https://lit-ui-router.dev/releases/ui-router-server/diff/0.15.2...0.15.3/)
+
 ## 0.15.2 (2026-12-14)
 
 <!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
