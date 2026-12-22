@@ -4086,6 +4086,9 @@ importers:
       semver:
         specifier: 'catalog:'
         version: 7.8.6
+      ui-router-devtools:
+        specifier: catalog:workspace
+        version: link:../../packages/ui-router-devtools
       ui-router-server:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-server
