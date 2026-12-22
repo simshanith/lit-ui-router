@@ -15,6 +15,7 @@ import { Param } from '../src/params.ts';
 import { isRejectionPromise, Rejection } from '../src/rejection.ts';
 import { resolvesPlugin } from '../src/resolve-context.ts';
 import { StateService, UIRouter } from '../src/router.ts';
+import { urlRulesPlugin } from '../src/rules.ts';
 import { StateMatcher, StateObject } from '../src/state-tree.ts';
 import { isTargetStateDef, TargetState } from '../src/target-state.ts';
 import { Transition } from '../src/transition.ts';
@@ -31,7 +32,14 @@ const TRANSITION_MEMBERS = [
   'retained',
 ];
 
-const STATE_MEMBERS = ['parameters', 'parameter', 'is', 'fqn', 'root'];
+const STATE_MEMBERS = [
+  'parameters',
+  'parameter',
+  'is',
+  'fqn',
+  'root',
+  '$$state',
+];
 
 const MATCHER_MEMBERS = ['isRelative', 'resolvePath'];
 
@@ -324,9 +332,68 @@ describe("differential: compat's StateObject reads its declaration as core's doe
     });
 
     assert.equal(early.redirectTo, undefined);
+    // Queued: its parent isn't registered yet.
+    router.stateRegistry.register({ name: 'p.c', redirectTo: 'home' });
+
     router.plugin(compat.memoryLocationPlugin);
     router.plugin(compat.memoryLocationPlugin);
     assert.equal(early.redirectTo, 'home');
+
+    router.stateRegistry.register({ name: 'p' });
+    const child = router.stateRegistry.get('p.c')?.$$state?.();
+    assert.equal(child?.parent?.name, 'p');
+    assert.equal(child.redirectTo, 'home');
+  });
+
+  it("gives $$state() without one of compat's locations too", async () => {
+    await import('../src/compat.ts');
+    const state = new UIRouter().stateRegistry.register({ name: 'a' });
+
+    assert.equal(state.$$state(), state);
+    assert.ok(!Object.keys(state).includes('$$state'));
+  });
+
+  it("makes a url rule from a state, which isn't a StateObject instance, and from its declaration", async () => {
+    const ruleStates = (router: UIRouter) => {
+      const state = router.stateRegistry.register({ name: 'a', url: '/a' });
+      const { urlRuleFactory } = router.urlService!.rules!;
+
+      return [state, state.self].map((what) => {
+        const rule = urlRuleFactory.create(what);
+
+        return [rule.type, 'state' in rule && rule.state === state];
+      });
+    };
+
+    const expected = [
+      ['STATE', true],
+      ['STATE', true],
+    ];
+
+    const router = await compatRouter();
+
+    assert.deepEqual(ruleStates(core()), expected);
+    assert.deepEqual(ruleStates(router), expected);
+    assert.ok(
+      !(router.stateRegistry.get('a')!.$$state!() instanceof StateObject),
+    );
+  });
+
+  it("gives a state with a truthy 'abstract' no url rule, as core", async () => {
+    const ruleCount = (router: UIRouter) => {
+      const before = router.urlService!.rules!.rules().length;
+      // @ts-expect-error -- not a boolean, which an untyped caller can pass
+      router.stateRegistry.register({ name: 'a', url: '/a', abstract: 'yes' });
+
+      return router.urlService!.rules!.rules().length - before;
+    };
+
+    const plain = new UIRouter();
+    plain.plugin(urlRulesPlugin);
+
+    assert.equal(ruleCount(core()), 0);
+    assert.equal(ruleCount(await compatRouter()), 0);
+    assert.equal(ruleCount(plain), 0);
   });
 
   it('and leaves a root-entry router alone, beside a compat router', async () => {

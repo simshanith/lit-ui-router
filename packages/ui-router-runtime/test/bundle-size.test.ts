@@ -407,7 +407,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 46.25, gzip: 17 },
+    ceiling: { min: 46.25, gzip: 17.25 },
   },
   {
     label: 'compat + navigation location',
@@ -416,7 +416,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 50.75, gzip: 18.5 },
+    ceiling: { min: 50.75, gzip: 18.75 },
   },
   {
     label: 'headless + transition status',

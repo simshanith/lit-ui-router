@@ -175,6 +175,7 @@ export class UrlRuleFactory {
 
   /** A STATE rule: goes to the state, unless its href is already the current one. */
   fromState(stateOrDeclaration: StateObject | StateDeclaration): UrlRule {
+    // Compat's states aren't instances, as core's aren't: their $$state() gives the state itself.
     const state =
       stateOrDeclaration instanceof StateObject
         ? stateOrDeclaration

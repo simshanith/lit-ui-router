@@ -343,6 +343,10 @@ patch(StateObject.prototype, {
   root(this: StateObject): StateObject {
     return this.parent?.root() ?? this;
   },
+  $$state(this: StateObject): StateObject {
+    // SAFETY: the registry sets it on every declaration it builds a state from.
+    return this.self.$$state!();
+  },
 });
 
 const unset = { value: undefined, writable: true, configurable: true };
@@ -356,7 +360,10 @@ const inheritDeclaration = (state: StateObject): StateObject => {
   const chain = Object.create(state.self, {
     ...Object.getOwnPropertyDescriptors(StateObject.prototype),
     ...BUILT,
-  }) as object;
+  }) as Partial<StateObject>;
+
+  // The declaration's own is enumerable, as core's `for…in` shows it.
+  delete chain.$$state;
 
   // Read through too, as core has no builder for it.
   // SAFETY: the declaration's own `abstract` is the value read once this one is gone.
@@ -381,6 +388,14 @@ const installCore = (router: UIRouter): void => {
   stateRegistry._create = (...args) => inheritDeclaration(create(...args));
 
   for (const state of stateRegistry._states()) inheritDeclaration(state);
+
+  // A state queued before this, still an instance of the class, once its parent registers.
+  stateRegistry._onState({
+    registered(state) {
+      if (state instanceof StateObject) inheritDeclaration(state);
+    },
+    deregistered: () => undefined,
+  });
 };
 
 patch(StateMatcher.prototype, {
