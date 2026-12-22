@@ -185,8 +185,8 @@ the kit takes its method and leaves its monochrome. The rules it adds to the one
    drives the built app in headless Chromium. It runs after `build.mjs`, the app build and the
    artifact build, and `--shots <dir>` photographs both themes, all four corners and a phone.
 7. **Reduced motion.**† Under `prefers-reduced-motion: reduce`, each interactive lane (1i, 2B, 12i,
-   A2i, city, plant) must land on its end state at once and still answer the pointer and the
-   keyboard. `check-scenes.mjs` asserts this for the city.
+   A2i, city, plant, the slices) must land on its end state at once and still answer the pointer and the
+   keyboard. `check-scenes.mjs` asserts this for the city and for a slice.
 
 ## What this atlas does not do
 

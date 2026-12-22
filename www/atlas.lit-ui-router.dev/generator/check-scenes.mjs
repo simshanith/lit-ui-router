@@ -22,6 +22,8 @@ import { BUILD_MODELS } from './sheet2c.mjs';
 import { CITY } from './sheet7.mjs';
 import { SURVEY } from './sheet7a.mjs';
 import { FOV } from './mv-kit.mjs';
+import { BUDGET as SLICE_BUDGET, SLICES, SLICE_PLATE, glbOf as sliceGlbOf, sliceGlbs, sliceModel } from './slice-glb.mjs';
+import { PACKAGE_HOMES, sliceMarkup } from './slice-scene.mjs';
 
 const [OUT, ...FLAGS] = process.argv.slice(2);
 if (!OUT) throw new Error('usage: node check-scenes.mjs <outdir> [--shots <dir>] [--no-artifact]   (outdir is the one build.mjs was given)');
@@ -92,6 +94,50 @@ for (const [path, glb] of BUILDS) {
     return [...m.bricks.map((b) => `brick-${b.n}`), ...m.cords.map((t) => `cord-${t.n}-${t.letter}`)].filter((n) => !driven.has(n)).map((n) => `${m.slug}:${n}`);
   });
   check(missing.length === 0, `each build's assemble clip drives every brick and cord of it, the plates still`, missing.join(', '));
+}
+
+// ---- node: the slices ----------------------------------------------------------
+{
+  const n = (v) => v.toLocaleString('en-US');
+  const manifest = JSON.parse(readFileSync(join(PUBLIC, 'manifest.json'), 'utf8'));
+  const slugs = SLICES.map((s) => s.slug);
+  check(JSON.stringify(manifest.slices.map((r) => r.slug)) === JSON.stringify(slugs)
+    && !manifest.extras.some((r) => slugs.includes(r.id) || r.id.startsWith('slice-')) && !manifest.sheets.some((r) => r.id.startsWith('slice-')),
+    `the manifest files ${slugs.length} slices (${slugs.join(', ')}) in their own array, none among the sheets or the extras`);
+  const housed = manifest.slices.flatMap((r) => r.packages.map((p) => p.name)).sort();
+  check(housed.length === SLICE_PLATE.published && new Set(housed).size === housed.length
+    && JSON.stringify(housed) === JSON.stringify(PACKAGE_HOMES.map((h) => h.name).sort()),
+    `every one of the ${SLICE_PLATE.published} published packages is a subject of exactly one slice`);
+  let set = 0;
+  const glbs = new Map(sliceGlbs());
+  for (const slice of SLICES) {
+    const tag = `slices/${slice.slug}.glb`, path = sliceGlbOf(slice.slug);
+    const file = readFileSync(join(PUBLIC, path)), { layout, stats } = sliceModel(slice.slug);
+    set += stats.wire;
+    check(file.equals(glbs.get(path)) && stats.wire <= SLICE_BUDGET.wire, `${tag} is the generator's own ${n(file.length)} bytes, ${n(stats.wire)} at brotli 5 inside ${n(SLICE_BUDGET.wire)}`);
+    const { json } = readGlb(file);
+    const names = new Set(json.nodes.map((nd) => nd.name)), mats = new Set(json.materials.map((m) => m.name));
+    const want = [
+      ...layout.rooms.map((r) => `${r.spec ? 'spec' : 'room'}-${r.frame.slice(1)}`),
+      ...layout.members.map((m) => (m.kind === 'subject' ? `lot-${m.n}` : `mass-${m.n}`)),
+    ];
+    const lost = [...want.filter((w) => !names.has(w)), ...layout.rooms.filter((r) => !mats.has(`frame-${r.frame}`)).map((r) => `frame-${r.frame}`)];
+    const plateRooms = SLICE_PLATE.rooms.filter((r) => slice.subjects.includes(r.pkg)).length;
+    const variants = json.extensions?.KHR_materials_variants?.variants?.map((v) => v.name) ?? [];
+    const rise = json.animations.find((a) => a.name === 'rise');
+    const driven = new Set(rise?.channels.map((c) => json.nodes[c.target.node].name));
+    const still = want.filter((w) => !w.startsWith('lot-') && !driven.has(w));
+    check(lost.length === 0 && layout.rooms.length === plateRooms && JSON.stringify(variants) === '["test-light"]' && still.length === 0,
+      `${tag} a node and a frame per room, ${plateRooms} as the plate files them, a mass per kin and tool, one variant, and the rise clip drives every one`, [...lost, ...still].join(', '));
+    const html = readFileSync(join(PUBLIC, 'sheets', `slice-${slice.slug}.html`), 'utf8');
+    const island = JSON.parse(/<script type="application\/json" id="cs-slice">([\s\S]*?)<\/script>/.exec(html)[1]);
+    const keys = new Set([...island.rows.map((r) => String(r.n)), ...island.rooms.map((r) => r.key)]);
+    const chips = [...sliceMarkup(slice.slug).matchAll(/data-focus="([^"]+)"/g)].map((m) => m[1]);
+    const stray = chips.filter((k) => !keys.has(k));
+    check(chips.length === island.rows.length + island.rooms.length && stray.length === 0,
+      `slice-${slice.slug}.html: ${chips.length} focus keys, a member's number or a room's <number>.<path>, each one drawn`, stray.join(', '));
+  }
+  check(set <= SLICE_BUDGET.set, `the ${SLICES.length} slices weigh ${n(set)} at brotli 5 inside the set's ${n(SLICE_BUDGET.set)}`);
 }
 
 // ---- the built app ------------------------------------------------------------
@@ -487,6 +533,94 @@ try {
     check(s.far && s.scroll <= s.w, `on a phone the pins fold to dots and the page keeps its width (${s.scroll} ≤ ${s.w})`);
     if (shots) await page.locator('#cs-frame').screenshot({ path: join(shots, 'city-phone.png') });
     await page.close();
+  }
+
+  // ---- the slices: its own model alone, a member and a room pinned through the url, the city a link away ----
+  {
+    const sliceSettled = (page) => page.evaluate(async () => {
+      await new Promise((r) => { const t = () => (window.__sliceScene ? r() : setTimeout(t, 50)); t(); });
+      await window.__sliceScene.ready;
+    });
+    for (const slug of ['element', 'stores', 'lint']) {
+      const slice = SLICES.find((s) => s.slug === slug), { layout } = sliceModel(slug);
+      const served = readFileSync(join(DIST, 'slice', slug, 'index.html'), 'utf8');
+      const pins = (served.match(/class="cs-pin[ "]/g) ?? []).length;
+      check(served.includes('<model-viewer id="cs-viewer"') && served.includes('id="cs-slice"') && pins === layout.members.length,
+        `prerendered /slice/${slug} carries the fragment, ${layout.members.length} pins and the island`, String(pins));
+      const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+      page.on('pageerror', (e) => errors.push(`/slice/${slug}: ${e.message}`));
+      const asked = [];
+      page.on('request', (r) => asked.push(r.url()));
+      await page.goto(`${origin}/slice/${slug}/`, { waitUntil: 'load' });
+      await sliceSettled(page);
+      await page.waitForLoadState('networkidle');
+      const glbs = asked.filter((u) => /\.glb$/.test(u));
+      check(glbs.length === 1 && glbs[0].endsWith(`/models/slices/${slug}.glb`), `/slice/${slug} fetches ${slug}.glb once and no other model`, glbs.join(', '));
+      const subject = layout.members.find((m) => m.kind === 'subject');
+      const room = layout.rooms.find((r) => r.n === subject.n && !r.spec);
+      await page.goto(`${origin}/slice/${slug}/?focus=${subject.n}`, { waitUntil: 'load' });
+      await sliceSettled(page);
+      await page.waitForTimeout(1200);
+      const m = await page.evaluate((n) => ({ pinned: window.__sliceScene.pinned(), on: document.querySelector(`[slot="hotspot-${n}"]`).classList.contains('on'), back: document.querySelector('#cs-info a[href^="/city/?focus="]')?.getAttribute('href') }), subject.n);
+      check(m.pinned === String(subject.n) && m.on && m.back === `/city/?focus=${subject.n}`, `/slice/${slug}?focus=${subject.n} opens pinned on the subject, its panel linking back to /city?focus=${subject.n}`, JSON.stringify(m));
+      await page.goto(`${origin}/slice/${slug}/?focus=${encodeURIComponent(room.key)}`, { waitUntil: 'load' });
+      await sliceSettled(page);
+      await page.waitForTimeout(1200);
+      const r = await page.evaluate(() => ({ pinned: window.__sliceScene.pinned(), marker: !document.querySelector('[slot="hotspot-room"]').hidden, panel: window.__sliceScene.panel(), url: decodeURIComponent(location.search) }));
+      check(r.pinned === room.key && r.marker && r.panel.includes(room.path) && r.url === `?focus=${room.key}`, `/slice/${slug}?focus=${room.key} opens pinned on the room and reads its file`, JSON.stringify(r));
+      if (shots) await page.locator('#cs-frame').screenshot({ path: join(shots, `slice-${slug}-room.png`) });
+      await page.close();
+      void slice;
+    }
+    {
+      // down from the city and back: a published member's panel names its slice
+      const home = PACKAGE_HOMES.find((h) => h.slug === 'stores');
+      const page = await open(`/city/?focus=${home.n}`);
+      await settled(page);
+      await page.waitForTimeout(600);
+      const down = await page.evaluate(() => document.querySelector('#cs-info a[href^="/slice/"]')?.getAttribute('href'));
+      check(down === `/slice/stores/?focus=${home.n}`, `/city?focus=${home.n} links down to /slice/stores?focus=${home.n}`, String(down));
+      const tool = CITY.find((b) => b.dist === 'tool');
+      await page.goto(`${origin}/city/?focus=${tool.n}`, { waitUntil: 'load' });
+      await settled(page);
+      await page.waitForTimeout(600);
+      check(await page.evaluate(() => document.querySelector('#cs-info a[href^="/slice/"]')) === null, `/city?focus=${tool.n}, a tool, links to no slice`);
+      await page.close();
+    }
+    {
+      // this server keeps no _redirects, so both answers are the 404 page booting the client: its 404s are the test's own
+      const home = PACKAGE_HOMES.find((h) => h.slug === 'stores');
+      const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+      page.on('pageerror', (e) => errors.push(`/package/${home.name}: ${e.message}`));
+      await page.goto(`${origin}/package/${home.name}/`, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__sliceScene, null, { timeout: 15000 });
+      await sliceSettled(page);
+      const landed = await page.evaluate(() => ({ path: location.pathname, search: location.search, pinned: window.__sliceScene.pinned() }));
+      check(landed.path === '/slice/stores/' && landed.search === `?focus=${home.n}` && landed.pinned === String(home.n), `/package/${home.name} lands on /slice/stores?focus=${home.n}, pinned`, JSON.stringify(landed));
+      await page.goto(`${origin}/slice/nowhere/`, { waitUntil: 'load' });
+      await page.waitForTimeout(600);
+      check(await page.evaluate(() => !window.__sliceScene && document.querySelector('model-viewer') === null), '/slice/nowhere, a slug no slice carries, raises no model');
+      await page.close();
+    }
+    {
+      const page = await open('/slice/element/', { reduce: true });
+      await sliceSettled(page);
+      await page.click('#cs-play');
+      const grounded = await page.evaluate(() => window.__sliceScene.time());
+      await page.click('[data-az="225"]');
+      const theta = await page.evaluate(() => (document.querySelector('#cs-viewer').getCameraOrbit().theta * 180) / Math.PI);
+      check(grounded === 0 && Math.abs(((theta - 225 + 540) % 360) - 180) < 0.05, 'on a slice under reduced motion GROUND and a corner land at once');
+      await page.close();
+    }
+    {
+      const page = await open('/slice/stores/', { viewport: { width: 390, height: 844 }, phone: true });
+      await sliceSettled(page);
+      await page.waitForTimeout(1500);
+      const s = await page.evaluate(() => ({ far: document.querySelector('.cs-stage').classList.contains('far'), scroll: document.documentElement.scrollWidth, w: window.innerWidth }));
+      check(s.far && s.scroll <= s.w, `on a phone a slice's pins fold to dots and the page keeps its width (${s.scroll} ≤ ${s.w})`);
+      if (shots) await page.locator('#cs-frame').screenshot({ path: join(shots, 'slice-stores-phone.png') });
+      await page.close();
+    }
   }
 
   // ---- the builds: one model at a time, picked by name, its parts pinned through the url ----

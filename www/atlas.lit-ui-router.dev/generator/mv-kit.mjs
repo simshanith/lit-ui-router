@@ -115,7 +115,7 @@ const groupCss = (cls) => `
 .${cls} .pg > summary:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: -2px; }
 .${cls} .pg-l { display: grid; gap: 2px; padding-block: 1px 6px; }`;
 
-const chip = (it, pad) => `${pad}<a class="pt" href="${it.href ?? `?focus=${it.n}`}" data-focus="${it.n}"${it.hue ? ` style="--hue:${it.hue}"` : ''}${it.attrs ?? ''}><span class="n">${it.n}</span>${it.name}</a>`;
+const chip = (it, pad) => `${pad}<a class="pt" href="${it.href ?? `?focus=${it.key ?? it.n}`}" data-focus="${it.key ?? it.n}"${it.hue ? ` style="--hue:${it.hue}"` : ''}${it.attrs ?? ''}>${it.n === undefined ? '' : `<span class="n">${it.n}</span>`}${it.name}</a>`;
 
 const groupMarkup = (cls, g, open) => `          <details class="pg" name="${cls}-group" data-group="${g.group}"${open ? ' open' : ''}>
             <summary>${g.label} · ${g.items.length}</summary>

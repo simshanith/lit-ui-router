@@ -12,8 +12,8 @@ import type { TypedStateService } from 'ui-router-registry';
 import { ARTIFACT } from './mode.ts';
 import { applyUrlConfig } from 'ui-router-server/url-config';
 import { BUILD_PARAMS, FILTER_PARAMS, FOCUS_PARAMS, SHEET_ALIASES, URL_CONFIG, urlOf } from './routes.ts';
-import type { ExtraRow, Manifest, SheetRow } from './manifest.ts';
-import { findExtra, findSheet } from './manifest.ts';
+import type { ExtraRow, Manifest, SheetRow, SliceRow } from './manifest.ts';
+import { findExtra, findSheet, findSlice, homeOf } from './manifest.ts';
 import { loadFragment, loadManifest } from './runtime.ts';
 import { titleFor } from './titles.ts';
 import {
@@ -26,6 +26,7 @@ import {
   NotFoundView,
   SheetView,
   ShellView,
+  SliceView,
   SpecimenView,
   ColourView,
 } from './views.ts';
@@ -122,6 +123,34 @@ export const states: LitStateDeclaration[] = ARTIFACT ? [shellState, galleryStat
   } satisfies TypedLitStateDeclaration,
   sceneState('city'),
   sceneState('plant'),
+  {
+    name: 'atlas.slice',
+    url: urlOf('atlas.slice'),
+    params: FOCUS_PARAMS,
+    component: SliceView,
+    // the city's resolves, the row picked by the url's slug; the wiring is a
+    // generated module (src/generated/slice-init.js).
+    resolve: [
+      {
+        token: 'slice',
+        deps: ['manifest', '$transition$'],
+        resolveFn: (manifest: Manifest, transition: Transition): SliceRow => {
+          const row = findSlice(manifest, String(transition.params().slug));
+          // The onBefore guard below has already turned an unknown slug into a miss.
+          if (!row) throw new Error(`no slice ${String(transition.params().slug)}`);
+          return row;
+        },
+      },
+      {
+        token: 'fragment',
+        deps: ['slice'],
+        resolveFn: (slice: SliceRow): Promise<string> => loadFragment(slice),
+      },
+      { token: 'viewer', resolveFn: (): Promise<unknown> => import('@google/model-viewer') },
+    ],
+  } satisfies TypedLitStateDeclaration,
+  // Never entered: the onBefore guard below redirects it into the package's slice.
+  { name: 'atlas.package', url: urlOf('atlas.package') } satisfies TypedLitStateDeclaration,
   {
     name: 'atlas.bricks',
     url: urlOf('atlas.bricks'),
@@ -341,6 +370,20 @@ export function createRouter(): UIRouterLit {
     return true;
   });
 
+  // An unknown slice is a miss, as an unknown sheet is; a published package's
+  // own url is its family's slice, focused on it.
+  router.transitionService.onBefore({ to: 'atlas.slice' }, async (transition) => {
+    const manifest = (await transition.injector().getAsync('manifest')) as Manifest;
+    if (findSlice(manifest, String(transition.params().slug))) return true;
+    return stateService.target('atlas.notFound', undefined, { location: false });
+  });
+  router.transitionService.onBefore({ to: 'atlas.package' }, async (transition) => {
+    const manifest = (await transition.injector().getAsync('manifest')) as Manifest;
+    const home = homeOf(manifest, String(transition.params().name));
+    if (!home) return stateService.target('atlas.notFound', undefined, { location: false });
+    return stateService.target('atlas.slice', { slug: home.slug, focus: String(home.n) }, { location: 'replace' });
+  });
+
   router.transitionService.onSuccess({}, (transition) => {
     // An in-place change stays on the page it re-renders; everything else is a
     // new page and starts at the top.
@@ -354,7 +397,9 @@ export function createRouter(): UIRouterLit {
     const to = transition.to().name;
     const sheet =
       to === 'atlas.sheet' ? (transition.injector().get('sheet') as SheetRow) : undefined;
-    document.title = titleFor(to, sheet);
+    const slice =
+      to === 'atlas.slice' ? (transition.injector().get('slice') as SliceRow) : undefined;
+    document.title = titleFor(to, sheet, slice);
   });
 
   // CONSUMER FINDING: `initial({ state })` matches the path alone and targets

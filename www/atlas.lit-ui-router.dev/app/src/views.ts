@@ -27,6 +27,7 @@ import type {
   Manifest,
   SheetLabels,
   SheetRow,
+  SliceRow,
   Thumb,
 } from './manifest.ts';
 import {
@@ -57,6 +58,8 @@ import { ICON_SPRITE, iconId } from './generated/icons.js';
 import { FLAME_URL, GLOW_DARK_URL, GLOW_URL, LOGO_URL, UIROUTER_URL } from './generated/brand.js';
 import { initCity } from './generated/city-init.js';
 import type { CityScene } from './generated/city-init.js';
+import { initSlice } from './generated/slice-init.js';
+import type { SliceScene } from './generated/slice-init.js';
 import { initBricks } from './generated/bricks-init.js';
 import type { BricksScene } from './generated/bricks-init.js';
 import { initBuilds } from './generated/builds-init.js';
@@ -346,6 +349,22 @@ export class AtlasCity extends AtlasScene<CityScene> {
   }
 }
 customElements.define('atlas-city', AtlasCity);
+
+/** A slice of the city: the same seam, the pin a member's number or a room's `<number>.<path>`. */
+export class AtlasSlice extends AtlasScene<SliceScene> {
+  protected pinOf(route: TypedRouteSnapshot): string | null {
+    return route.includes('atlas.slice') ? route.params.focus : null;
+  }
+
+  protected raise(focus: string | null): Promise<SliceScene | undefined> {
+    return initSlice(this, this.lib, focus);
+  }
+
+  protected apply(scene: SliceScene, pin: string | null): void {
+    scene.select(pin);
+  }
+}
+customElements.define('atlas-slice', AtlasSlice);
 
 /** Sheet 2's model in the round: the same seam, the pin a brick's number or its package name. */
 export class AtlasBricks extends AtlasScene<BricksScene> {
@@ -1500,6 +1519,7 @@ export const LogView: RoutedLitTemplate<ManifestResolves> = (props) => {
 type ManifestResolves = { manifest?: Manifest };
 type SheetResolves = { manifest?: Manifest; sheet?: SheetRow; fragment?: string };
 type SceneResolves = { extra?: ExtraRow; fragment?: string; viewer?: unknown };
+type SliceResolves = { slice?: SliceRow; fragment?: string; viewer?: unknown };
 type SpecimenResolves = { specimen?: unknown };
 type ColourResolves = { colour?: unknown };
 
@@ -1599,6 +1619,27 @@ export const CityView: RoutedLitTemplate<SceneResolves> = (props) => {
     ${verdictLine(extra.verdict)}
     <atlas-city .fragment=${resolves.fragment} .lib=${resolves.viewer} .router=${props?.router}
       >${plate(resolves.fragment, false)}</atlas-city
+    >
+  `;
+};
+
+// --- a slice: sheet 7's city cut to one family, with model-viewer loaded on demand ---
+
+export const SliceView: RoutedLitTemplate<SliceResolves> = (props) => {
+  const resolves = props?.resolves;
+  const slice = resolves?.slice;
+  if (!slice || !resolves.fragment) return html`<p class="loading">CUTTING THE SLICE…</p>`;
+  return html`
+    ${utilBar(html`
+      ${indexCrumb()}
+      <a href=${goHref('atlas.city')} target=${outTarget}>THE CITY</a>
+      <span class="sh">${slice.shno}</span>
+    `,
+      copyLink(props?.router),
+    )}
+    <div class="plate-data">${seeAlso(slice.refs)}</div>
+    <atlas-slice .fragment=${resolves.fragment} .lib=${resolves.viewer} .router=${props?.router}
+      >${plate(resolves.fragment, false)}</atlas-slice
     >
   `;
 };
@@ -1813,7 +1854,7 @@ export const AboutView: RoutedLitTemplate<ManifestResolves> = (props) => {
           DEVTOOLS switch and the span per transition on its Timeline, loaded on demand),
           ${pkg('cytoscape')} (the 4 interactive plates), and
           ${pkg('@google/model-viewer')} with its ${pkg('three')} peer (the 3D plates, imported only by
-          <code>atlas.city</code>, <code>atlas.plant</code>, <code>atlas.bricks</code>, and <code>atlas.builds</code>); at build
+          <code>atlas.city</code>, <code>atlas.plant</code>, <code>atlas.slice</code>, <code>atlas.bricks</code>, and <code>atlas.builds</code>); at build
           time, ${pkg('lit-ui-router-ssr')}, ${pkg('@lit-labs/ssr')}, and
           ${pkg('ui-router-registry')} (types only, registering the route table so misspelled
           state names or missing sheet numbers fail to compile and route snapshots narrow to each state's params). All from
@@ -1858,6 +1899,7 @@ export const NotFoundView: RoutedLitTemplate = () => html`
 declare global {
   interface HTMLElementTagNameMap {
     'atlas-city': AtlasCity;
+    'atlas-slice': AtlasSlice;
     'atlas-bricks': AtlasBricks;
     'atlas-builds': AtlasBuilds;
     'atlas-plate': AtlasPlate;

@@ -88,8 +88,9 @@ are done by hand between the steps.
    call, and only the main session deploys.
 8. **`verify [--page <path> --marker <text>]`** fetches the page twice; both fetches carry
    `typekit` and agree on the change's marker, and `/`, `/sheet/7/`, `/sheet/2a`, a retired
-   `/set/` URL and `/sheet/99` answer with the codes the step lists, and `/models/city.glb`
-   arrives `br`-encoded and decodes to the tracked file. The first fetch after a
+   `/set/` URL, `/sheet/99`, `/slice/element/` and a slug no slice carries answer with the codes
+   the step lists; `/models/city.glb` and a slice's model arrive `br`-encoded and decode to the
+   tracked files, and `/package/lit-ui-router/` redirects into its slice. The first fetch after a
    deploy can read the previous deploy; a stop on disagreement is rerun once. `--site <url>`
    runs the same checks against another origin, such as the Worker's `workers.dev` URL.
 9. **`artifact`** builds `app/dist-artifact/index.html`, the condensed atlas: the gallery and the

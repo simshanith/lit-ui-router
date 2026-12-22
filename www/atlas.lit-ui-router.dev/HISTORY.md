@@ -3210,6 +3210,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-22, the slices' plate, no rev clause (rev stays E): re-introspected over 25 plates, `census-slices.json` joining as a query over the master plate; 100 nodes, 156 edges (was 98 / 153). The plate is read by `slice-glb.mjs` and `city-scene.mjs`, neither of them a sheet, so the schedule counts it unread, 2 plates in all. `WORD` runs to "twenty-one", the master plate's consumers.
 - 2026-12-08, no rev clause (rev stays E): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
 - 2026-10-29, the twenty-fourth cabinet, no rev clause (rev stays E), at origin/main @ 8dfa5311: the counts re-read at the ref; no figure moved shape.
 - 2026-10-28, the design pass, REV E: The user: "let's do the fixes" (the diagram-design review). The plate schedule leaves the drawing for a table under it: # · plate · tier · writer · basis · read by, 22 rows, reader lists whole, the TOTALS line unchanged; the viewBox ends 20 px under the deeper of the station column's foot and the tools ledger, 1160 × 1895 → 1160 × 1365. The ONE BASIS — EVERY STATION RE-MATERIALIZES THIS REF label is set level under the rail's foot instead of rotated along it; the rail stays.
@@ -3543,7 +3544,7 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 ## City — SHEET 7’S CENSUS CITY IN THE ROUND (city-scene.mjs)
 
-- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`) · **id** `city` · **current rev** H
+- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`) · **id** `city` · **current rev** I
 - **basis** (source): `const BASIS = `${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -3589,12 +3590,19 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 > REV H 2026-10-04: the city in the round as one glTF binary in Google's model-viewer, at the maintainer's ask: "i think reworking the 3d working city as model viewer like this would be better than another forced isometric experience"
 
+### REV I — 2026-12-22
+
+**`sub` clause** (the record's own, the `sub` carrying no rev clause):
+
+> REV I 2026-12-22: a published package's panel links down to its family's slice, the city cut to that family with its packages opened into a room per file
+
 ### REV (unattributed) — undated in the copy
 
 Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's basis note under its headline. No drawing revision; carried here because the subhead is part of the record.
 
 **Record notes**
 
+- 2026-12-22, REV I, the slices: the city is cut into 7 slices at `/slice/<slug>/`, one per family of published packages: `element` (lit-ui-router), `server` (lit-ui-router-ssr and ui-router-server), `runtime` (ui-router-runtime), `stores` (the mobx, signals, and effect pairs and ui-router-registry), `observers` (ui-router-devtools and ui-router-otel), `location` (ui-router-navigation-location-plugin), and `lint` (eslint-plugin-lit-ui-router). `generator/census-slices.mjs` queries seven plates into `data/census-slices.json` and measures nothing: a hand table names each family's subjects and a guard holds every published package to exactly one slice, 15 in all; kin are the `packages/` members a subject's workspace dependencies reach, each hop carried by an edge of the CI graph on `census-plate.json`; working tools are the `tools/` members whose files `census-mass3b.json` cites for a subject's own task; the members a subject's pull-request lane reaches beyond those are one panel line pointing at sheet 12. `generator/slice-glb.mjs` writes a model per slice in `city-glb.mjs`'s vocabulary, which that module exports: a subject's lot is its sheet 7 footprint at the slice's own whole magnification, cut into its source files as a squarified plan, a room's floor its sloc and its height its touches, the spec files cut the same way on the annex lot behind it; kin and tools keep the city's footprint at 1× on dashed plates, no taller than the tallest room. A room is framed by its cap's ring and its uprights. The models hold 545 rooms and weigh 117,622 bytes at brotli 5 of the set's 131,072, the heaviest, `server`, 28,976 of 40,960 a slice. `generator/slice-scene.mjs` wires them on `mv-kit.mjs`, whose chip takes a text key, in the city's frame and its TEST LIGHT lane, a file the suite never loads taking sheet 7A's shadow stripe; `?focus=` is a member's number or a room's `<number>.<path>`. `/package/<name>/` redirects into its family's slice focused on the package. A slice has no card, no rail entry and no index row; the manifest files it in `slices`. In this city's panel a published member links to its slice, and the slice's panel links back to `/city?focus=<n>`. `city.glb` is byte-identical (sha256 7dda210715025adb…). check-scenes: 164 checks hold.
 - 2026-12-22, the pin's readout, no rev clause: a pin under the pointer names its own member; the block behind it does not answer.
 - 2026-12-13, no rev clause (rev stays H): the model is guarded by its bytes a member and its bytes on the wire, and each node quantizes at its own steps. The user: "also spawn fable high to investigate glb optimization and tradeoffs". The site sent `city.glb` raw, 350,332 bytes, because `model/gltf-binary` is outside the types the edge compresses, and the 352 KiB budget, an absolute figure on a model that grows 5,229 bytes a member, stopped the build about every three births. The owner: "proceed as recommended that sounds solid". `worker/index.ts` sets `Content-Encoding` to `br` or `gzip` on a whole `.glb` response and the runtime compresses it; `ship.mjs verify` stops unless `/models/city.glb` arrives `br` and decodes to the tracked file. `generator/city-glb.mjs` holds the model to 5,632 raw bytes a member (5,229 across 67 members) and to 40 KiB at brotli quality 5 (36,795 bytes). A node takes 60 steps a unit or as many as its own reach leaves an int16, never under 8, so the ground quad, 545.98 units out of the 546.12 that 60 steps hold, can widen to 4,095. `city.glb` is byte-identical.
 - 2026-12-22, the thirty-third cabinet, no rev clause, at origin/main @ 04eaefe6: `city.glb` is 364,800 bytes, 38,758 brotli of 40,960, at 5,212 bytes a member of 5,632. A bare mass's pin slides west onto the part of its cap that shows when a taller annex shades the center (`pinX`). `check-scenes.mjs` reads its shaded member from the survey: the metered member whose suite lights the least.
@@ -3634,7 +3642,7 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 ## Plant — SHEET 7B'S WORKING CITY IN THE ROUND (city-scene.mjs)
 
-- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`, plan `generator/city-plant.mjs`) · **id** `plant` · **current rev** B
+- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`, plan `generator/city-plant.mjs`) · **id** `plant` · **current rev** C
 - **subject line / lead** (resolved, present-state — not history):
 
 > SHEET 7'S CENSUS CITY IN THE ROUND, AT WORK · 39 MEMBERS · 38 MASSED · EACH CROWNED BY A WORKING PLANT SIZED FROM ITS OWN CENSUS · 27 SPEC ANNEXES · 4 DISTRICTS · ONE GLTF BINARY · ONE CLIP RAISES IT FROM THE GROUND AND CROWNS IT, RAISE ⇄ GROUND · THE CAMERA ORBITS FREE AND TURNS TO THE FOUR TRUE DIAGONALS · A SECOND LANE RELIGHTS THE CITY FROM SHEET 7A'S FILED SHADOW PLATE
@@ -3651,8 +3659,15 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 > REV B 2026-10-04: the working city in the round as one glTF binary in Google's model-viewer, every plant merged per material on its member's roof, at the maintainer's ask: "i think reworking the 3d working city as model viewer like this would be better than another forced isometric experience"
 
+### REV C — 2026-12-22
+
+**`sub` clause** (the record's own, the `sub` carrying no rev clause):
+
+> REV C 2026-12-22: a published package's panel links down to its family's slice, with the city's
+
 **Record notes**
 
+- 2026-12-22, REV C: a published member's panel links to its family's slice (see City), from the same body in `city-scene.mjs`. `plant.glb` is byte-identical (sha256 a72d606ec3b546af…).
 - 2026-12-22, the pin's readout, no rev clause: a pin under the pointer names its own member; the block behind it does not answer.
 - 2026-12-13, no rev clause (rev stays B): the model is guarded by its bytes a member and its bytes on the wire, with the city's. The user: "also spawn fable high to investigate glb optimization and tradeoffs"; the owner: "proceed as recommended that sounds solid". `generator/city-glb.mjs` holds `plant.glb` to 11,264 raw bytes a member (10,345 across 67 members) and to 112 KiB at brotli quality 5 (107,475 bytes); the Worker sends its 693,064 bytes `br`-encoded. Each node quantizes at its own steps, and `plant.glb` is byte-identical.
 - 2026-12-22, the thirty-third cabinet, no rev clause, at origin/main @ 04eaefe6: `plant.glb` is 725,380 bytes, 114,233 brotli of 114,688, at 10,363 bytes a member of 11,264. 455 brotli bytes stand clear under the budget.

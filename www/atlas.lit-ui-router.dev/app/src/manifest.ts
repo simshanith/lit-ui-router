@@ -71,6 +71,25 @@ export interface ExtraRow {
 }
 
 /**
+ * A slice: sheet 7's city cut to one family of published packages. Kept OUT of
+ * `sheets` and `extras` on purpose: a slice has no card, no index row and no
+ * place in the ascent.
+ */
+export interface SliceRow {
+  id: string;
+  /** The url's own word: `/slice/<slug>/`. */
+  slug: string;
+  title: string;
+  sub: string;
+  rev: string;
+  shno: string;
+  file: string;
+  /** The published packages the slice opens, each under its sheet 7 number. */
+  packages: { name: string; n: number }[];
+  refs: string[];
+}
+
+/**
  * The gallery cover, rendered by the generator and carried verbatim. Every
  * field is HTML, inserted with `unsafeHTML`; `css` is the half of the cover's
  * stylesheet these blocks need.
@@ -122,6 +141,8 @@ export interface Manifest {
    */
   appendix: SheetRow[];
   extras: ExtraRow[];
+  /** The slices of sheet 7's city, one per family of published packages. */
+  slices: SliceRow[];
 }
 
 /**
@@ -172,6 +193,20 @@ export const CARD: Thumb = { light: 'brand/card-light.webp', dark: 'brand/card-d
 /** The one extra, by id — `undefined` if an older manifest predates it. */
 export function findExtra(manifest: Manifest, id: string): ExtraRow | undefined {
   return manifest.extras?.find((row) => row.id === id);
+}
+
+/** The one slice, by its url's word. */
+export function findSlice(manifest: Manifest, slug: string): SliceRow | undefined {
+  return manifest.slices?.find((row) => row.slug === slug);
+}
+
+/** The slice that opens a published package, and the package's sheet 7 number on it. */
+export function homeOf(manifest: Manifest, name: string): { slug: string; n: number } | undefined {
+  for (const row of manifest.slices ?? []) {
+    const own = row.packages.find((pkg) => pkg.name === name);
+    if (own) return { slug: row.slug, n: own.n };
+  }
+  return undefined;
 }
 
 /** Every plate a `/sheet/:num` url can reach — the ascent, then the appendix. */

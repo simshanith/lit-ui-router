@@ -1,0 +1,471 @@
+<style>
+.cs { margin-block: 0 40px; margin-inline: 0; }
+.cs-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between;
+  border: 1.5px solid var(--ink); border-block-end: none; background: var(--paper-2); padding: 8px 14px; }
+.cs-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.cs-legend .lg { display: inline-flex; align-items: center; gap: 7px; font-family: var(--data); font-size: 10.5px;
+  letter-spacing: 0.06em; color: var(--ink-soft); }
+.cs-legend .sw { display: block; flex: none; width: 20px; height: 12px; border: 1.2px solid var(--ink); }
+.cs-legend .sw-annex, .cs-legend .sw-lamp { border-color: var(--ink-soft); border-style: dashed; }
+.cs-ctl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; font-family: var(--data); font-size: 10.5px;
+  letter-spacing: 0.1em; color: var(--ink-soft); }
+.cs-ctl .grp { display: inline-flex; gap: 6px; }
+.cs-ctl button { font: inherit; letter-spacing: inherit; color: var(--ink); background: var(--paper);
+  border: 1px solid var(--ink); padding: 4px 9px; cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { .cs-ctl button:hover { background: var(--paper-2); } }
+.cs-ctl button:not(:disabled):active { transform: scale(0.97); }
+@media (prefers-reduced-motion: no-preference) { .cs-ctl button { transition: transform 160ms var(--ease-out, ease-out); } }
+.cs-ctl button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.cs-ctl label { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+.cs-ctl input[type=range] { flex: none; width: 130px; accent-color: var(--accent); }
+/* the button keeps the wider label's width, so the slider after it never shifts under a drag */
+#cs-play::after { content: "GROUND"; display: block; height: 0; overflow: clip; visibility: hidden; }
+.cs-ctl .touch { display: none; }
+@media (pointer: coarse) { .cs-ctl .mouse { display: none; } .cs-ctl .touch { display: inline; } }
+
+.cs-frame { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: "bar" "stage" "read"; }
+.cs-stage { grid-area: stage; min-width: 0; }
+.cs-bar { grid-area: bar; }
+.cs-frame > .cs-info { grid-area: read; }
+/* positioned inside its grid area, the button keeps the stage's corner wherever the stage stands */
+.cs-frame > .fill { grid-area: stage; }
+.cs-frame:fullscreen, .cs-frame.is-filled { box-sizing: border-box; overflow: auto; padding: 8px; grid-template-rows: minmax(min(62vh, 520px), 1fr) auto auto;
+  grid-template-areas: "stage" "bar" "read"; }
+.cs-frame:fullscreen .cs-stage, .cs-frame.is-filled .cs-stage { position: relative; min-height: 0; border: 1.5px solid var(--ink); }
+.cs-frame:fullscreen .cs-view, .cs-frame.is-filled .cs-view { position: absolute; inset: 0; height: 100%; }
+.cs-frame:fullscreen .cs-bar, .cs-frame.is-filled .cs-bar, .cs-frame:fullscreen .cs-info, .cs-frame.is-filled .cs-info { border: 1.5px solid var(--ink); border-block-start: none; }
+/* the reading holds the block size its scene reserves, so a longer one scrolls inside and the stage never reflows */
+.cs-frame:fullscreen .cs-info, .cs-frame.is-filled .cs-info { box-sizing: content-box; block-size: var(--read-reserve); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+@media (min-width: 1100px) {
+  .cs-frame:fullscreen, .cs-frame.is-filled { grid-template-columns: minmax(0, 1fr) clamp(320px, 1rem + 29vw, 460px); grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "stage stage" "bar read"; }
+  .cs-frame:fullscreen .cs-info, .cs-frame.is-filled .cs-info { border-inline-start: none; }
+}
+/* the stage holds the viewer's height so the members panel can query its size; filled, the frame's grid sizes it */
+.cs-stage { position: relative; container: cs-stage / size; block-size: clamp(520px, 80vh, 1400px); border: 1.5px solid var(--ink); background: var(--paper); }
+.cs-frame:fullscreen .cs-stage, .cs-frame.is-filled .cs-stage { block-size: auto; }
+.cs-stage:focus-within { outline: max(2px, 0.08em) solid var(--accent); outline-offset: -2px; }
+.cs-view { display: block; width: auto; height: 100%; margin-inline: var(--parts-start, 0px) var(--parts-end, 0px); background: var(--paper);
+  --poster-color: transparent; --progress-bar-color: var(--accent); }
+.cs-stage.over .cs-view { cursor: pointer; }
+
+.cs-pin { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--hue, var(--ink)); background: var(--paper);
+  color: var(--ink); font-family: var(--data); font-size: 11px; font-weight: 600; padding: 0; cursor: pointer;
+  display: grid; place-items: center; }
+.cs-pin.on { background: var(--hue, var(--accent)); color: oklch(95.3% 0.012 101.5); }
+.cs-pin:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: 0.25em; }
+.cs-pin:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: no-preference) { .cs-pin { transition: opacity 0.3s, transform 160ms var(--ease-out, ease-out); } }
+
+.cs-parts { position: absolute; inset-block-start: 40px; inset-inline-end: 8px; z-index: 3; max-width: calc(100% - 16px);
+  max-height: calc(100% - 48px); display: flex; flex-direction: column; align-items: flex-end; }
+.cs-parts .pt-toggle { display: none; font-family: var(--data); font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; line-height: 1;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--ink); padding: 6px 8px; cursor: pointer; opacity: 0.72; }
+.cs-parts .pt-toggle[aria-expanded="true"] { opacity: 1; background: var(--paper-2); }
+.cs-parts .pt-toggle:focus-visible { opacity: 1; outline: max(2px, 0.08em) solid var(--accent); outline-offset: 0.25em; }
+.cs-parts .pts { display: grid; grid-template-columns: repeat(1, auto); gap: 2px 4px; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  padding: 5px; border: 1px solid var(--line); background: color-mix(in oklab, var(--paper) 70%, transparent);
+  font-family: var(--data); font-size: 10.5px; letter-spacing: 0.1em; }
+.cs-parts .pt { display: inline-flex; align-items: center; gap: 6px; padding-block: 2px; padding-inline: 2px 7px; border: 1px solid transparent;
+  color: var(--ink-soft); text-decoration: none; white-space: nowrap; }
+.cs-parts .pt .n { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid var(--hue, var(--ink-soft)); border-radius: 50%;
+  font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0; color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .cs-parts .pt:hover { border-color: var(--ink); background: var(--paper-2); color: var(--ink); } }
+.cs-parts .pt:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: 0; }
+.cs-parts .pt:active { transform: scale(0.97); }
+@media (prefers-reduced-motion: no-preference) { .cs-parts .pt { transition: transform 160ms var(--ease-out, ease-out); } }
+.cs-parts .pt.on { border-color: var(--hue, var(--accent)); background: var(--hue, var(--accent)); color: oklch(95.3% 0.012 101.5); }
+.cs-parts .pt.on .n { border-color: currentColor; color: inherit; }
+@media (max-width: 719px) {
+  .cs-parts { gap: 4px; }
+  .cs-parts .pt-toggle { display: block; }
+  .cs-parts:not(.open) .pts { display: none; }
+  .cs-parts .pts { grid-template-columns: auto; }
+}
+.cs-parts .pts { grid-template-columns: auto; gap: 0; }
+.cs-parts .pg + .pg { border-block-start: 1px solid var(--line); }
+.cs-parts .pg > summary { display: flex; justify-content: space-between; gap: 12px; list-style: none; cursor: pointer;
+  padding-block: 5px; padding-inline: 4px 3px; font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink-soft); }
+.cs-parts .pg > summary::-webkit-details-marker { display: none; }
+.cs-parts .pg > summary::after { content: "+"; letter-spacing: 0; }
+.cs-parts .pg[open] > summary { color: var(--ink); }
+.cs-parts .pg[open] > summary::after { content: "−"; }
+@media (hover: hover) and (pointer: fine) { .cs-parts .pg > summary:hover { background: var(--paper-2); color: var(--ink); } }
+.cs-parts .pg > summary:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: -2px; }
+.cs-parts .pg-l { display: grid; gap: 2px; padding-block: 1px 6px; }
+.cs-parts[data-corner] { inset: auto; }
+.cs-parts[data-corner="ne"] { inset-block-start: 40px; inset-inline-end: 8px; align-items: flex-end; }
+.cs-parts[data-corner="se"] { inset-block-end: 8px; inset-inline-end: 8px; align-items: flex-end; }
+.cs-parts[data-corner="sw"] { inset-block-end: 8px; inset-inline-start: 8px; align-items: flex-start; }
+.cs-parts[data-corner="nw"] { inset-block-start: 8px; inset-inline-start: 8px; align-items: flex-start; }
+.cs-parts .pt-bar { display: flex; align-items: center; gap: 4px; align-self: stretch; padding-block: 3px; padding-inline: 8px 3px;
+  border: 1px solid var(--line); border-block-end: none; background: color-mix(in oklab, var(--paper-2) 88%, transparent);
+  font-family: var(--data); font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink);
+  cursor: grab; touch-action: none; user-select: none; }
+.cs-parts:not(.open) .pt-bar { border-block-end: 1px solid var(--line); }
+.cs-parts.drag .pt-bar { cursor: grabbing; }
+.cs-parts .pt-bar .t { flex: 1; white-space: nowrap; padding-inline-end: 6px; }
+.cs-parts .pt-bar button { display: grid; place-items: center; inline-size: 20px; block-size: 20px; padding: 0; cursor: pointer;
+  font: inherit; letter-spacing: 0; color: var(--ink); background: transparent; border: 1px solid transparent; opacity: 1; }
+.cs-parts .pt-bar .pt-toggle { display: grid; }
+.cs-parts .pt-bar .pt-toggle::before { content: "−"; }
+.cs-parts:not(.open) .pt-bar .pt-toggle::before { content: "+"; }
+.cs-parts .pt-move i { position: relative; inline-size: 10px; block-size: 10px; border: 1.5px solid currentColor; box-sizing: border-box; }
+.cs-parts .pt-move i::after { content: ""; position: absolute; inline-size: 3px; block-size: 3px; background: currentColor; inset-block-start: 1px; inset-inline-end: 1px; }
+.cs-parts[data-corner^="s"] .pt-move i::after { inset-block: auto 1px; }
+.cs-parts[data-corner$="w"] .pt-move i::after { inset-inline: 1px auto; }
+@media (hover: hover) and (pointer: fine) { .cs-parts .pt-bar button:hover { border-color: var(--ink); background: var(--paper); } }
+.cs-parts .pt-bar button:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: 0; }
+.cs-parts .pt-bar button:active { transform: scale(0.94); }
+.cs-parts:not(.open) .pts { display: none; }
+.cs-parts .pts { resize: both; min-inline-size: 9rem; min-block-size: 5rem; max-inline-size: min(28rem, 100%); }
+.cs-parts .pts::-webkit-resizer { background: linear-gradient(135deg, transparent 50%, var(--ink-soft) 50% 60%, transparent 60% 72%, var(--ink-soft) 72% 82%, transparent 82%); }
+@media (max-width: 719px) { .cs-parts .pt-bar .pt-toggle { display: grid; } }
+@media (prefers-reduced-motion: no-preference) { .cs-parts .pt-bar button { transition: transform 160ms var(--ease-out, ease-out); } }
+.cs-parts .pts { max-block-size: 56cqh; background: color-mix(in oklab, var(--paper) 88%, transparent); scrollbar-width: thin; scrollbar-gutter: stable; scrollbar-color: var(--line) transparent; }
+.cs-parts .pt.on { color: var(--paper); }
+@container cs-stage (min-width: 1400px) and (min-height: 700px) {
+  .cs-parts .pts { max-block-size: none; }
+  .cs-parts .pg-l { grid-template-columns: repeat(2, auto); }
+}
+.cs-pin { --hue: var(--ink-soft); }
+@media (prefers-reduced-motion: no-preference) { .cs-pin { transition: width 0.15s, height 0.15s, transform 160ms var(--ease-out, ease-out); } }
+.cs-pin.on { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+.cs-stage.far .cs-pin:not(.on) { width: 9px; height: 9px; font-size: 0; border-width: 1.5px; }
+.cs-dist { font-family: var(--data); font-size: 11px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink-soft);
+  white-space: nowrap; pointer-events: none; }
+/* THE CAPTION STRIP. Three kinds of text, each in its own role: the member's identity
+   (its pin number as the cards set theirs, its name in the code face — a bare identifier
+   is the one place that face earns its keep), a ledger line in the data face at the key
+   block's size, and sentences in the prose face at the running text's. Two columns once
+   the strip is wide enough to carry them: identity left, sentences right. */
+.cs-info { border: 1.5px solid var(--ink); border-block-start: none; background: var(--paper-2); padding-block: 14px 16px; padding-inline: 18px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 36px; align-items: start; align-content: start;
+  min-height: 92px; color: var(--ink); --rd-head: 16px; --rd-data: 12px; --rd-prose: 16px;
+  /* a name, two ledger lines and four lines of prose in two paragraphs at the sizes below; filled, the frame holds the panel to it */
+  --read-reserve: calc(1.3 * var(--rd-head) + 3px + 2 * 1.5 * var(--rd-data) + 8px + 4 * 1.5 * var(--rd-prose) + 4px); }
+.cs-info h3 { font-family: var(--code); font-size: var(--rd-head); font-weight: 600; letter-spacing: 0.04em;
+  line-height: 1.3; margin: 0; word-break: break-all; }
+.cs-info h3 .n { font-family: var(--data); font-size: 11px; font-weight: 600; letter-spacing: 0.16em;
+  color: var(--accent); margin-inline-end: 10px; vertical-align: 0.12em; white-space: nowrap; }
+.cs-info .ledger { font-family: var(--data); font-size: var(--rd-data); letter-spacing: 0.08em; line-height: 1.5;
+  color: var(--ink-soft); margin-block: 3px 0; margin-inline: 0; word-break: break-word; }
+.cs-info .txt { display: grid; gap: 4px; }
+.cs-info .note, .cs-info .lamp, .cs-info .hint { font-family: var(--prose); font-size: var(--rd-prose); line-height: 1.5;
+  color: var(--ink); max-width: 66ch; margin: 0; }
+.cs-info .lamp, .cs-info .hint { color: var(--ink-soft); }
+@media (min-width: 900px) {
+  .cs-info { grid-template-columns: 300px minmax(0, 1fr); }
+  .cs-info > .hint { grid-column: 1 / -1; }
+}
+/* beside the bar, the panel is one column */
+@media (min-width: 1100px) { .cs-frame:fullscreen .cs-info, .cs-frame.is-filled .cs-info { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .cs-info { padding-block: 12px 14px; padding-inline: 14px; --rd-head: 15px; --rd-prose: 15px; }
+}
+/* the plate's general notes, set to the sheets' notes measure: 18/1.8 prose in columns
+   no narrower than 24em (48ch) and, because the next column lands first, never past 74ch */
+.cs-basis { font-family: var(--prose); font-size: 18px; line-height: 1.8; color: var(--ink);
+  border: 1.5px solid var(--ink); border-block-start: none; background: var(--paper-2);
+  padding-block: 16px 4px; padding-inline: 22px; column-width: 24em; column-gap: 44px; column-rule: 1px solid var(--line); }
+/* a note never splits across columns; the cap only bites in the single-column band */
+.cs-basis p { margin-block: 0 1.1em; margin-inline: 0; max-width: 70ch; break-inside: avoid; }
+/* the label is a key, not a sentence: data face, tracked caps, its own line */
+.cs-basis p > strong:first-child { display: block; font-family: var(--data); font-size: 11.5px;
+  font-weight: 600; letter-spacing: 0.16em; line-height: 1.4; text-transform: uppercase;
+  color: var(--ink-soft); margin-block: 0 4px; margin-inline: 0; }
+/* chip on --paper because the strip is --paper-2; a chip never breaks at desktop */
+.cs-basis code { font-family: var(--code); font-size: 0.88em; color: var(--ink); background: var(--paper);
+  padding: 0 3px; border-radius: 2px; white-space: nowrap; }
+/* nowrap does not hold the <wbr> chipBreaks writes after a slash */
+.cs-basis code wbr { display: none; }
+@media (max-width: 560px) {
+  .cs-basis { font-size: 16px; line-height: 1.65; padding-block: 14px 2px; padding-inline: 14px; }
+  .cs-basis code { white-space: normal; overflow-wrap: anywhere;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .cs-basis code wbr { display: inline; }
+}
+/* below 1100 the legend and the controls each take a row: one bar, two lines */
+@media (max-width: 1100px) {
+  .cs-bar { flex-direction: column; align-items: stretch; gap: 8px; }
+  .cs-ctl { justify-content: flex-start; }
+}
+/* a narrow stage takes the plan's own proportion of the frame's width, so the city fills it without a band of empty paper */
+.cs-frame { container: cs-frame / inline-size; }
+@media (max-width: 860px) { .cs-stage { block-size: clamp(240px, 100cqi / var(--plan-aspect, 1), clamp(420px, 62vh, 620px)); } }
+/* a slice's own marks on the city's frame */
+.cs-pin.kin, .cs-pin.tool { border-style: dashed; }
+.cs-room { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); background: var(--paper); padding: 0; pointer-events: none; }
+.cs-room[hidden] { display: none; }
+.cs-name { font-family: var(--code); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); white-space: nowrap; pointer-events: none;
+  display: block; width: 0; text-indent: 17px; }
+.cs-plate { display: block; width: 0; position: relative; }
+.cs-plate > i { position: absolute; left: 10px; translate: 0 -50%; font-style: normal; }
+.cs-plate.west > i { left: auto; right: 10px; }
+.cs-stage.far .cs-name, .cs-stage.far .cs-dist { display: none; }
+.cs-legend .sw-room { background: var(--paper); }
+.cs-info .hint a + a { margin-inline-start: 0; }
+.cs-legend .sw-pr { background: repeating-linear-gradient(45deg, color-mix(in srgb, var(--red-hatch) 55%, transparent) 0 1px, transparent 1px 6px), color-mix(in srgb, var(--red) 7%, var(--paper)); }
+.cs-legend .sw-report { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--line) 100%, transparent) 0 1px, transparent 1px 6px), color-mix(in srgb, var(--ink-soft) 3%, var(--paper-2)); }
+.cs-legend .sw-line { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--line) 100%, transparent) 0 1px, transparent 1px 6px), color-mix(in srgb, var(--ink) 5%, var(--paper)); }
+.cs-legend .sw-annex { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink-soft) 100%, transparent) 0 1px, transparent 1px 5px), color-mix(in srgb, var(--accent) 4%, var(--paper-2)); }
+.cs-legend .sw-b1 { background: color-mix(in srgb, var(--accent) 46%, var(--paper)); }
+.cs-legend .sw-b2 { background: color-mix(in srgb, var(--accent) 34%, var(--paper)); }
+.cs-legend .sw-b3 { background: color-mix(in srgb, var(--red) 38%, var(--paper)); }
+.cs-legend .sw-sh { background: color-mix(in srgb, #000 38%, var(--paper)); }
+.cs-legend .sw-e2e { background: color-mix(in srgb, var(--accent) 24%, var(--paper)); }
+.cs-legend .sw-lamp { background: color-mix(in srgb, var(--accent) 60%, var(--paper)); }</style>
+<section class="sheet cs" id="slice-stores-scene" aria-label="The stores slice of sheet 7's city in 3 dimensions, its subjects opened into rooms, with a second material lane lighting each room from sheet 7A's shadow survey">
+  <div class="sheet-head"><span class="proj"><span class="project-mark">THE ALTITUDE ATLAS</span> — INTERACTIVE PLATE</span><span class="shno"><a class="xref" data-sheet="7" href="/sheet/7/">SHEET 7</a> · SLICE · REV A</span></div>
+  <h1 class="sheet-title"><sup class="art">the&nbsp;</sup>STORES SLICE</h1>
+  <p class="sheet-sub"><a class="xref" data-sheet="7" href="/sheet/7/">sheet 7</a>'s city cut to one family · 7 subjects opened into 59 rooms · 8 kin · 3 working tools · subjects at 6× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from <a class="xref" data-sheet="7A" href="/sheet/7A/">sheet 7A</a>'s shadow plate</p>
+  <div class="cs-frame fillable" id="cs-frame"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
+    <div class="cs-bar">
+      <div class="cs-legend">
+        <span class="lg"><i class="sw sw-room"></i>room — floor ∝ sloc, height ∝ touches</span>
+        <span class="lg"><i class="sw sw-annex"></i>spec room — on the annex lot</span>
+        <span class="lg"><i class="sw sw-pr"></i>mass — stops the PR line</span>
+        <span class="lg"><i class="sw sw-report"></i>mass — never gates</span>
+        <span class="lg"><i class="sw sw-line"></i>masses — the material</span>
+        <span class="lg">SUBJECTS AT 6× THE CITY'S FOOTPRINT · KIN AND TOOLS AT 1×, NO TALLER THAN THE TALLEST ROOM</span>
+      </div>
+      <div class="cs-ctl">
+        <span class="mouse">DRAG TO ORBIT · HOVER TO READ · TAP TO PIN · ← → STEP · ENTER PINS · ESC CLEARS</span><span class="touch">A FINGER ACROSS ORBITS · PINCH TO ZOOM · TAP TO PIN</span>
+        <span class="grp" role="group" aria-label="Camera corner">
+          <button type="button" data-az="45" aria-pressed="true">45°</button>
+          <button type="button" data-az="135" aria-pressed="false">135°</button>
+          <button type="button" data-az="225" aria-pressed="false">225°</button>
+          <button type="button" data-az="315" aria-pressed="false">315°</button>
+        </span>
+        <label><input type="checkbox" id="cs-lane"> TEST LIGHT</label>
+        <button type="button" id="cs-play" disabled>GROUND</button>
+        <label>GROUND <input type="range" id="cs-t" min="0" max="2.4" step="0.01" value="2.4" disabled aria-label="The rise, from the ground to the raised slice"> RAISED</label>
+        <button type="button" id="cs-reset">RESET</button>
+      </div>
+    </div>
+    <div class="cs-stage" style="--plan-aspect: 1.461">
+      <model-viewer id="cs-viewer" class="cs-view" src="/models/slices/stores.glb" loading="eager" reveal="manual" camera-controls disable-tap touch-action="pan-y" interaction-prompt="none" camera-orbit="45deg 54.736deg auto" camera-target="auto 0m auto" max-camera-orbit="Infinity 88deg 160%" field-of-view="3deg" min-field-of-view="1deg" max-field-of-view="4.5deg" tone-mapping="none" exposure="1" shadow-intensity="0" animation-name="rise" alt="Sheet 7's census city cut to the stores family in 3 dimensions: lit-ui-router-mobx, ui-router-mobx, lit-ui-router-signals, ui-router-signals, lit-ui-router-effect, ui-router-effect, and ui-router-registry opened into 59 rooms, one box per file, each room's floor proportional to its sloc and its height to its touches, source rooms on the lot in front and spec rooms on the dashed annex lot behind it. Beyond them, on 2 dashed plates, stand 8 kin packages and 3 working tools as plain hatched blocks at the city's footprint, none taller than the tallest room. A TEST LIGHT switch lights each source room the suite loads and stripes each one it never loads.">
+        <button type="button" class="cs-pin" slot="hotspot-3" data-position="198.566m 60.734m 358.314m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Subject 3, lit-ui-router-mobx">3</button>
+        <button type="button" class="cs-pin" slot="hotspot-47" data-position="373.244m 38.925m 352.021m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Subject 47, ui-router-mobx">47</button>
+        <button type="button" class="cs-pin" slot="hotspot-41" data-position="-175.887m 26.462m 354.927m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Subject 41, lit-ui-router-signals">41</button>
+        <button type="button" class="cs-pin" slot="hotspot-42" data-position="5.298m 29.578m 355.276m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Subject 42, ui-router-signals">42</button>
+        <button type="button" class="cs-pin" slot="hotspot-37" data-position="56.432m 60.734m 28.083m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Subject 37, lit-ui-router-effect">37</button>
+        <button type="button" class="cs-pin" slot="hotspot-43" data-position="239.157m 29.578m 46.795m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Subject 43, ui-router-effect">43</button>
+        <button type="button" class="cs-pin" slot="hotspot-50" data-position="-225.459m 66.965m -8.895m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Subject 50, ui-router-registry">50</button>
+        <button type="button" class="cs-pin kin" slot="hotspot-44" data-position="-14.941m 16.532m -306.768m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Kin 44, @repo/route-snapshot">44</button>
+        <button type="button" class="cs-pin kin" slot="hotspot-69" data-position="46.329m 16.532m -305.924m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Kin 69, @repo/router-types">69</button>
+        <button type="button" class="cs-pin kin" slot="hotspot-54" data-position="16.116m 17.798m -306.541m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Kin 54, @repo/transition-status">54</button>
+        <button type="button" class="cs-pin kin" slot="hotspot-1" data-position="-77.638m 66.965m -338.182m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Kin 1, lit-ui-router">1</button>
+        <button type="button" class="cs-pin kin" slot="hotspot-66" data-position="-274.408m 66.965m -341.452m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Kin 66, ui-router-runtime">66</button>
+        <button type="button" class="cs-pin kin" slot="hotspot-2" data-position="-174.388m 66.965m -340.82m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Kin 2, ui-router-server">2</button>
+        <button type="button" class="cs-pin kin" slot="hotspot-49" data-position="126.805m 17.798m -305.924m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Kin 49, @repo/dev-gate">49</button>
+        <button type="button" class="cs-pin kin" slot="hotspot-67" data-position="86.567m 23.495m -316.566m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Kin 67, @repo/router-url">67</button>
+        <button type="button" class="cs-pin tool" slot="hotspot-18" data-position="-389.867m 25.395m -225.993m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Working tool 18, @tools/bundle-probe">18</button>
+        <button type="button" class="cs-pin tool" slot="hotspot-19" data-position="-389.36m 34.89m -134.524m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Working tool 19, @tools/compat-guards">19</button>
+        <button type="button" class="cs-pin tool" slot="hotspot-20" data-position="-389.589m 27.294m -180.005m" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Working tool 20, @tools/oxc-emit">20</button>
+        <span class="cs-room" slot="hotspot-room" data-position="0m 0m 0m" data-normal="0m 1m 0m" aria-hidden="true" hidden></span>
+        <span class="cs-name" slot="hotspot-name-3" data-position="198.566m 60.734m 358.314m" data-normal="0m 1m 0m" aria-hidden="true">lit-ui-router-mobx</span>
+        <span class="cs-name" slot="hotspot-name-47" data-position="373.244m 38.925m 352.021m" data-normal="0m 1m 0m" aria-hidden="true">ui-router-mobx</span>
+        <span class="cs-name" slot="hotspot-name-41" data-position="-175.887m 26.462m 354.927m" data-normal="0m 1m 0m" aria-hidden="true">lit-ui-router-signals</span>
+        <span class="cs-name" slot="hotspot-name-42" data-position="5.298m 29.578m 355.276m" data-normal="0m 1m 0m" aria-hidden="true">ui-router-signals</span>
+        <span class="cs-name" slot="hotspot-name-37" data-position="56.432m 60.734m 28.083m" data-normal="0m 1m 0m" aria-hidden="true">lit-ui-router-effect</span>
+        <span class="cs-name" slot="hotspot-name-43" data-position="239.157m 29.578m 46.795m" data-normal="0m 1m 0m" aria-hidden="true">ui-router-effect</span>
+        <span class="cs-name" slot="hotspot-name-50" data-position="-225.459m 66.965m -8.895m" data-normal="0m 1m 0m" aria-hidden="true">ui-router-registry</span>
+        <span class="cs-dist cs-plate" slot="hotspot-plate-kin" data-position="144.603m 0.5m -394.777m" data-normal="0m 1m 0m" aria-hidden="true"><i>KIN</i></span>
+        <span class="cs-dist cs-plate" slot="hotspot-plate-tools" data-position="-363.734m 0.5m -252.126m" data-normal="0m 1m 0m" aria-hidden="true"><i>WORKING TOOLS</i></span>
+      </model-viewer>
+      <nav class="cs-parts open" data-corner="ne" aria-label="Members">
+        <div class="pt-bar"><span class="t">MEMBERS · 18</span><button type="button" class="pt-toggle" aria-expanded="true" aria-controls="cs-parts-list" aria-label="Members"></button><button type="button" class="pt-move" aria-label="Move to the next corner"><i></i></button></div>
+        <div class="pts" id="cs-parts-list">
+          <details class="pg" name="cs-parts-group" data-group="subjects" open>
+            <summary>SUBJECTS · 7</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=3" data-focus="3"><span class="n">3</span>lit-ui-router-mobx</a>
+              <a class="pt" href="?focus=47" data-focus="47"><span class="n">47</span>ui-router-mobx</a>
+              <a class="pt" href="?focus=41" data-focus="41"><span class="n">41</span>lit-ui-router-signals</a>
+              <a class="pt" href="?focus=42" data-focus="42"><span class="n">42</span>ui-router-signals</a>
+              <a class="pt" href="?focus=37" data-focus="37"><span class="n">37</span>lit-ui-router-effect</a>
+              <a class="pt" href="?focus=43" data-focus="43"><span class="n">43</span>ui-router-effect</a>
+              <a class="pt" href="?focus=50" data-focus="50"><span class="n">50</span>ui-router-registry</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="rooms-3">
+            <summary>lit-ui-router-mobx · ROOMS · 5</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=3.src%2Frouter-reaction-controller.ts" data-focus="3.src/router-reaction-controller.ts">src/router-reaction-controller.ts</a>
+              <a class="pt" href="?focus=3.src%2Freaction-controller.ts" data-focus="3.src/reaction-controller.ts">src/reaction-controller.ts</a>
+              <a class="pt" href="?focus=3.src%2Fdev-warn.ts" data-focus="3.src/dev-warn.ts">src/dev-warn.ts</a>
+              <a class="pt" href="?focus=3.src%2Findex.ts" data-focus="3.src/index.ts">src/index.ts</a>
+              <a class="pt" href="?focus=3.src%2Frouter-store.ts" data-focus="3.src/router-store.ts">src/router-store.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="specs-3">
+            <summary>lit-ui-router-mobx · SPEC ROOMS · 4</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=3.src%2Fspecs%2Frouter-reaction-controller.spec.ts" data-focus="3.src/specs/router-reaction-controller.spec.ts">src/specs/router-reaction-controller.spec.ts</a>
+              <a class="pt" href="?focus=3.src%2Fspecs%2Freaction-controller.spec.ts" data-focus="3.src/specs/reaction-controller.spec.ts">src/specs/reaction-controller.spec.ts</a>
+              <a class="pt" href="?focus=3.src%2Fspecs%2Ftest-utils.ts" data-focus="3.src/specs/test-utils.ts">src/specs/test-utils.ts</a>
+              <a class="pt" href="?focus=3.src%2Fspecs%2Fno-registration.spec.ts" data-focus="3.src/specs/no-registration.spec.ts">src/specs/no-registration.spec.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="rooms-47">
+            <summary>ui-router-mobx · ROOMS · 3</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=47.src%2Frouter-store.ts" data-focus="47.src/router-store.ts">src/router-store.ts</a>
+              <a class="pt" href="?focus=47.src%2Froute-types.ts" data-focus="47.src/route-types.ts">src/route-types.ts</a>
+              <a class="pt" href="?focus=47.src%2Findex.ts" data-focus="47.src/index.ts">src/index.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="specs-47">
+            <summary>ui-router-mobx · SPEC ROOMS · 4</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=47.src%2Fspecs%2Frouter-store.spec.ts" data-focus="47.src/specs/router-store.spec.ts">src/specs/router-store.spec.ts</a>
+              <a class="pt" href="?focus=47.src%2Fspecs%2Fruntime.spec.ts" data-focus="47.src/specs/runtime.spec.ts">src/specs/runtime.spec.ts</a>
+              <a class="pt" href="?focus=47.src%2Fspecs%2Frouter-types.types.ts" data-focus="47.src/specs/router-types.types.ts">src/specs/router-types.types.ts</a>
+              <a class="pt" href="?focus=47.src%2Fspecs%2Ftest-utils.ts" data-focus="47.src/specs/test-utils.ts">src/specs/test-utils.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="rooms-41">
+            <summary>lit-ui-router-signals · ROOMS · 4</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=41.src%2Frouter-signal-controller.ts" data-focus="41.src/router-signal-controller.ts">src/router-signal-controller.ts</a>
+              <a class="pt" href="?focus=41.src%2Fsignal-controller.ts" data-focus="41.src/signal-controller.ts">src/signal-controller.ts</a>
+              <a class="pt" href="?focus=41.src%2Fdev-warn.ts" data-focus="41.src/dev-warn.ts">src/dev-warn.ts</a>
+              <a class="pt" href="?focus=41.src%2Findex.ts" data-focus="41.src/index.ts">src/index.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="specs-41">
+            <summary>lit-ui-router-signals · SPEC ROOMS · 4</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=41.src%2Fspecs%2Frouter-signal-controller.spec.ts" data-focus="41.src/specs/router-signal-controller.spec.ts">src/specs/router-signal-controller.spec.ts</a>
+              <a class="pt" href="?focus=41.src%2Fspecs%2Fsignal-controller.spec.ts" data-focus="41.src/specs/signal-controller.spec.ts">src/specs/signal-controller.spec.ts</a>
+              <a class="pt" href="?focus=41.src%2Fspecs%2Ftest-utils.ts" data-focus="41.src/specs/test-utils.ts">src/specs/test-utils.ts</a>
+              <a class="pt" href="?focus=41.src%2Fspecs%2Fno-registration.spec.ts" data-focus="41.src/specs/no-registration.spec.ts">src/specs/no-registration.spec.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="rooms-42">
+            <summary>ui-router-signals · ROOMS · 4</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=42.src%2Frouter-signals.ts" data-focus="42.src/router-signals.ts">src/router-signals.ts</a>
+              <a class="pt" href="?focus=42.src%2Fwatch.ts" data-focus="42.src/watch.ts">src/watch.ts</a>
+              <a class="pt" href="?focus=42.src%2Findex.ts" data-focus="42.src/index.ts">src/index.ts</a>
+              <a class="pt" href="?focus=42.src%2Froute-types.ts" data-focus="42.src/route-types.ts">src/route-types.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="specs-42">
+            <summary>ui-router-signals · SPEC ROOMS · 4</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=42.src%2Fspecs%2Frouter-signals.spec.ts" data-focus="42.src/specs/router-signals.spec.ts">src/specs/router-signals.spec.ts</a>
+              <a class="pt" href="?focus=42.src%2Fspecs%2Fruntime.spec.ts" data-focus="42.src/specs/runtime.spec.ts">src/specs/runtime.spec.ts</a>
+              <a class="pt" href="?focus=42.src%2Fspecs%2Frouter-types.types.ts" data-focus="42.src/specs/router-types.types.ts">src/specs/router-types.types.ts</a>
+              <a class="pt" href="?focus=42.src%2Fspecs%2Ftest-utils.ts" data-focus="42.src/specs/test-utils.ts">src/specs/test-utils.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="rooms-37">
+            <summary>lit-ui-router-effect · ROOMS · 4</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=37.src%2Fref-controller.ts" data-focus="37.src/ref-controller.ts">src/ref-controller.ts</a>
+              <a class="pt" href="?focus=37.src%2Frouter-ref-controller.ts" data-focus="37.src/router-ref-controller.ts">src/router-ref-controller.ts</a>
+              <a class="pt" href="?focus=37.src%2Fdev-warn.ts" data-focus="37.src/dev-warn.ts">src/dev-warn.ts</a>
+              <a class="pt" href="?focus=37.src%2Findex.ts" data-focus="37.src/index.ts">src/index.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="specs-37">
+            <summary>lit-ui-router-effect · SPEC ROOMS · 5</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=37.src%2Fspecs%2Frouter-ref-controller.spec.ts" data-focus="37.src/specs/router-ref-controller.spec.ts">src/specs/router-ref-controller.spec.ts</a>
+              <a class="pt" href="?focus=37.src%2Fspecs%2Fref-controller.spec.ts" data-focus="37.src/specs/ref-controller.spec.ts">src/specs/ref-controller.spec.ts</a>
+              <a class="pt" href="?focus=37.src%2Fspecs%2Ftest-utils.ts" data-focus="37.src/specs/test-utils.ts">src/specs/test-utils.ts</a>
+              <a class="pt" href="?focus=37.src%2Fspecs%2Feffect-compat.ts" data-focus="37.src/specs/effect-compat.ts">src/specs/effect-compat.ts</a>
+              <a class="pt" href="?focus=37.src%2Fspecs%2Fno-registration.spec.ts" data-focus="37.src/specs/no-registration.spec.ts">src/specs/no-registration.spec.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="rooms-43">
+            <summary>ui-router-effect · ROOMS · 4</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=43.src%2Ftransition-refs.ts" data-focus="43.src/transition-refs.ts">src/transition-refs.ts</a>
+              <a class="pt" href="?focus=43.src%2Froute-ref.ts" data-focus="43.src/route-ref.ts">src/route-ref.ts</a>
+              <a class="pt" href="?focus=43.src%2Findex.ts" data-focus="43.src/index.ts">src/index.ts</a>
+              <a class="pt" href="?focus=43.src%2Froute-types.ts" data-focus="43.src/route-types.ts">src/route-types.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="specs-43">
+            <summary>ui-router-effect · SPEC ROOMS · 6</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=43.src%2Fspecs%2Ferror-ref.spec.ts" data-focus="43.src/specs/error-ref.spec.ts">src/specs/error-ref.spec.ts</a>
+              <a class="pt" href="?focus=43.src%2Fspecs%2Fpending-ref.spec.ts" data-focus="43.src/specs/pending-ref.spec.ts">src/specs/pending-ref.spec.ts</a>
+              <a class="pt" href="?focus=43.src%2Fspecs%2Froute-ref.spec.ts" data-focus="43.src/specs/route-ref.spec.ts">src/specs/route-ref.spec.ts</a>
+              <a class="pt" href="?focus=43.src%2Fspecs%2Frouter-types.types.ts" data-focus="43.src/specs/router-types.types.ts">src/specs/router-types.types.ts</a>
+              <a class="pt" href="?focus=43.src%2Fspecs%2Fruntime.spec.ts" data-focus="43.src/specs/runtime.spec.ts">src/specs/runtime.spec.ts</a>
+              <a class="pt" href="?focus=43.src%2Fspecs%2Ftest-utils.ts" data-focus="43.src/specs/test-utils.ts">src/specs/test-utils.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="rooms-50">
+            <summary>ui-router-registry · ROOMS · 5</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=50.src%2Fregistry.ts" data-focus="50.src/registry.ts">src/registry.ts</a>
+              <a class="pt" href="?focus=50.src%2Findex.ts" data-focus="50.src/index.ts">src/index.ts</a>
+              <a class="pt" href="?focus=50.src%2Fmobx.ts" data-focus="50.src/mobx.ts">src/mobx.ts</a>
+              <a class="pt" href="?focus=50.src%2Feffect.ts" data-focus="50.src/effect.ts">src/effect.ts</a>
+              <a class="pt" href="?focus=50.src%2Fsignals.ts" data-focus="50.src/signals.ts">src/signals.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="specs-50">
+            <summary>ui-router-registry · SPEC ROOMS · 3</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=50.src%2Fspecs%2Fstates.ts" data-focus="50.src/specs/states.ts">src/specs/states.ts</a>
+              <a class="pt" href="?focus=50.src%2Fspecs%2Fadmin-states.ts" data-focus="50.src/specs/admin-states.ts">src/specs/admin-states.ts</a>
+              <a class="pt" href="?focus=50.src%2Fspecs%2Fcontact-help-states.ts" data-focus="50.src/specs/contact-help-states.ts">src/specs/contact-help-states.ts</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="kin">
+            <summary>KIN · 8</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=44" data-focus="44" style="--hue:var(--ink-faint)"><span class="n">44</span>@repo/route-snapshot</a>
+              <a class="pt" href="?focus=69" data-focus="69" style="--hue:var(--ink-faint)"><span class="n">69</span>@repo/router-types</a>
+              <a class="pt" href="?focus=54" data-focus="54" style="--hue:var(--ink-faint)"><span class="n">54</span>@repo/transition-status</a>
+              <a class="pt" href="?focus=1" data-focus="1" style="--hue:var(--ink-faint)"><span class="n">1</span>lit-ui-router</a>
+              <a class="pt" href="?focus=66" data-focus="66" style="--hue:var(--ink-faint)"><span class="n">66</span>ui-router-runtime</a>
+              <a class="pt" href="?focus=2" data-focus="2" style="--hue:var(--ink-faint)"><span class="n">2</span>ui-router-server</a>
+              <a class="pt" href="?focus=49" data-focus="49" style="--hue:var(--ink-faint)"><span class="n">49</span>@repo/dev-gate</a>
+              <a class="pt" href="?focus=67" data-focus="67" style="--hue:var(--ink-faint)"><span class="n">67</span>@repo/router-url</a>
+            </div>
+          </details>
+          <details class="pg" name="cs-parts-group" data-group="tools">
+            <summary>WORKING TOOLS · 3</summary>
+            <div class="pg-l">
+              <a class="pt" href="?focus=18" data-focus="18" style="--hue:var(--ink-faint)"><span class="n">18</span>@tools/bundle-probe</a>
+              <a class="pt" href="?focus=19" data-focus="19" style="--hue:var(--ink-faint)"><span class="n">19</span>@tools/compat-guards</a>
+              <a class="pt" href="?focus=20" data-focus="20" style="--hue:var(--ink-faint)"><span class="n">20</span>@tools/oxc-emit</a>
+            </div>
+          </details>
+        </div>
+      </nav>
+    </div>
+    <aside class="cs-info" id="cs-info" aria-live="polite"></aside>
+  </div>
+  <div class="cs-basis">
+    <p><strong>BASIS</strong> The slice is a query. <code>generator/<wbr>census-slices.mjs</code> reads seven of the cabinet's plates into <code>data/<wbr>census-slices.json</code> (origin/main @ 04eaefe6 (2026-12-22)) and measures nothing itself. <code>generator/<wbr>slice-glb.mjs</code> compiles the slice into one glTF binary (<code>models/<wbr>slices/<wbr>stores.glb</code>) with a node per room and per mass, in <a class="xref" data-sheet="7" href="/sheet/7/">sheet 7</a>'s materials. <code>@google/<wbr>model-viewer</code> 4.4.0 and the model load only on this page.</p>
+    <p><strong>SUBJECTS</strong> <code>lit-ui-router-mobx</code>, <code>ui-router-mobx</code>, <code>lit-ui-router-signals</code>, <code>ui-router-signals</code>, <code>lit-ui-router-effect</code>, <code>ui-router-effect</code>, and <code>ui-router-registry</code> are the 7 subjects: every published package is a subject of exactly one of the 7 slices, and a tool is never one. Each of the 21 pairs here is held by evidence on a plate: 6 by a peer contract, 15 by a shared <code>@repo</code> source.</p>
+    <p><strong>ROOMS</strong> A subject's lot is its <a class="xref" data-sheet="7" href="/sheet/7/">sheet 7</a> footprint at 6×, cut into its source files as a squarified plan, so the rooms of a lot sum to the lot. A room's floor is proportional to its file's sloc; its height is proportional to its touches in <code>data/<wbr>census-weather.json</code>, and the tallest room stands 30% as high as the largest source lot is wide. That room is <code>src/<wbr>registry.ts</code> of <code>ui-router-registry</code>, at 17 touches. Spec files are cut the same way on the annex lot behind it, inside its dashed outline. Both rulers are this slice's own, so a room's size compares with the rooms beside it and with no other slice's.</p>
+    <p><strong>KIN</strong> Kin are the <code>packages/<wbr></code> members a subject builds on: each one its workspace dependencies reach, every step carried by an edge of the CI graph in <code>data/<wbr>census-plate.json</code>. 8 stand on the dashed plate behind the subjects, the nearest first. A published kin is the subject of its own slice, and its panel links there.</p>
+    <p><strong>WORKING TOOLS</strong> A working tool is a <code>tools/<wbr></code> member whose file a subject's own task runs, as <code>data/<wbr>census-mass3b.json</code> cites it: <code>@tools/<wbr>bundle-probe</code>, <code>@tools/<wbr>compat-guards</code>, and <code>@tools/<wbr>oxc-emit</code> here. Which task runs which tool is in each tool's panel.</p>
+    <p><strong>RULERS</strong> Kin and working tools keep the city's footprint at 1× and stand as their source block alone, without an annex. Their height is the city's 3 units a file at the same scale, capped at the tallest room: <code>lit-ui-router</code>, <code>ui-router-runtime</code>, and <code>ui-router-server</code> are cut down to it. Gate tier keeps the city's hatch and frame.</p>
+    <p><strong>TEST LIGHT</strong> The model's <code>test-light</code> variant lights each source room from <code>data/<wbr>census-shadow.json</code> (metered at origin/main @ 04eaefe6 (2026-12-22)): a file the package's suite loads takes the package's line-coverage tint, a file it never loads takes <a class="xref" data-sheet="7A" href="/sheet/7A/">sheet 7A</a>'s shadow stripe, and every spec room glows as a lamp. 15 of the 29 source rooms stand in shadow. The plate names shadow files and carries no percentage per file.</p>
+    <p><strong>CAMERA</strong> Perspective at a 3° field of view keeps verticals nearly parallel, as on the city. Four buttons snap to the true diagonals (45°, 135°, 225°, 315° at the 54.736° isometric polar angle). The clip <code>rise</code> (2.4 s) raises the subjects room by room, then the kin and tools; the plate opens raised, and under <code>prefers-reduced-motion</code> every move lands at once.</p>
+  </div>
+  <template id="cs-key-tier"><span class="lg"><i class="sw sw-room"></i>room — floor ∝ sloc, height ∝ touches</span>
+        <span class="lg"><i class="sw sw-annex"></i>spec room — on the annex lot</span>
+        <span class="lg"><i class="sw sw-pr"></i>mass — stops the PR line</span>
+        <span class="lg"><i class="sw sw-report"></i>mass — never gates</span>
+        <span class="lg"><i class="sw sw-line"></i>masses — the material</span>
+        <span class="lg">SUBJECTS AT 6× THE CITY'S FOOTPRINT · KIN AND TOOLS AT 1×, NO TALLER THAN THE TALLEST ROOM</span></template>
+  <template id="cs-key-light"><span class="lg"><i class="sw sw-b1"></i>LIT ≥95</span>
+        <span class="lg"><i class="sw sw-b2"></i>lit 85–95</span>
+        <span class="lg"><i class="sw sw-b3"></i>lit <85</span>
+        <span class="lg"><i class="sw sw-sh"></i>SHADOW — never loaded</span>
+        <span class="lg"><i class="sw sw-lamp"></i>lamp = spec room</span>
+        <span class="lg">SUBJECTS AT 6× THE CITY'S FOOTPRINT · KIN AND TOOLS AT 1×, NO TALLER THAN THE TALLEST ROOM</span></template>
+  <template id="cs-idle"><p class="hint">Hover or tap a room to read its file: sloc, touches, and its first and last touch. A numbered pin is a member's <a class="xref" data-sheet="7" href="/sheet/7/">sheet 7</a> number, solid on a subject and dashed on kin and tools. Tap to pin into the URL; tap again or tap the ground to clear.</p><p class="hint">The pull-request lanes of the subjects reach 27 more members, all through lanes every published package shares; <a class="xref" data-sheet="12" href="/sheet/12/">sheet 12</a> draws them. <a href="/city/">The whole city</a></p></template>
+</section>
+<script type="application/json" id="cs-slice">{"slug":"stores","end":2.4,"lift":14,"plates":[{"id":"kin","rect":[-327.734,-394.777,144.603,-288.126],"kind":"kin"},{"id":"tools","rect":[-416,-252.126,-363.734,-108.898],"kind":"tool"}],"home":{"fov":3,"pin":1.667,"room":1.154,"dots":0.5636,"corners":[45,135,225,315],"span":[661.05,389.95]},"rows":[{"key":"3","n":3,"name":"lit-ui-router-mobx","kind":"subject","tier":"line","h":46.734,"top":46.734,"cap":[198.566,60.734,358.314],"centre":[161.914,23.367,278.2],"boxes":[[161.104,-1,320.852,236.029,1,395.777],[87.799,-1,160.622,236.029,1,308.852]],"rise":[0.05,0.65],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">3\u003c/span>lit-ui-router-mobx\u003c/h3>\u003cp class=\"ledger\">SUBJECT · 144 src sloc in 5 files · spec annex 579 sloc in 4 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">Opened into 5 source rooms on its lot and 4 spec rooms on the annex lot. The tallest is \u003ccode>src/router-reaction-controller.ts\u003c/code> at 15 touches. Its tasks run \u003ccode>@tools/bundle-probe\u003c/code> (\u003ccode>check:bundle\u003c/code>), \u003ccode>@tools/compat-guards\u003c/code> (\u003ccode>check:bundle\u003c/code>, \u003ccode>test:lit2-compat\u003c/code>, \u003ccode>test:mobx6-compat\u003c/code>, \u003ccode>typecheck:lit2\u003c/code>, \u003ccode>typecheck:mobx6\u003c/code>), and \u003ccode>@tools/oxc-emit\u003c/code> (\u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>, \u003ccode>check:dev-split\u003c/code>).\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=3\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"47","n":47,"name":"ui-router-mobx","kind":"subject","tier":"line","h":24.925,"top":24.925,"cap":[373.244,38.925,352.021],"centre":[347.515,12.462,276.535],"boxes":[[329.488,-1,308.265,417,1,395.777],[278.029,-1,157.294,417,1,296.265]],"rise":[0.2,0.8],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">47\u003c/span>ui-router-mobx\u003c/h3>\u003cp class=\"ledger\">SUBJECT · 198 src sloc in 3 files · spec annex 508 sloc in 4 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">Opened into 3 source rooms on its lot and 4 spec rooms on the annex lot. The tallest is \u003ccode>src/router-store.ts\u003c/code> at 8 touches. Its tasks run \u003ccode>@tools/bundle-probe\u003c/code> (\u003ccode>check:bundle\u003c/code>), \u003ccode>@tools/compat-guards\u003c/code> (\u003ccode>check:bundle\u003c/code>, \u003ccode>test:mobx6-compat\u003c/code>, \u003ccode>typecheck:mobx6\u003c/code>), and \u003ccode>@tools/oxc-emit\u003c/code> (\u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>).\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=47\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"41","n":41,"name":"lit-ui-router-signals","kind":"subject","tier":"line","h":12.462,"top":12.462,"cap":[-175.887,26.462,354.927],"centre":[-224.885,6.231,259.078],"boxes":[[-216.737,-1,314.077,-135.037,1,395.777],[-314.734,-1,122.38,-135.037,1,302.077]],"rise":[0.35,0.95],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">41\u003c/span>lit-ui-router-signals\u003c/h3>\u003cp class=\"ledger\">SUBJECT · 172 src sloc in 4 files · spec annex 855 sloc in 4 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">Opened into 4 source rooms on its lot and 4 spec rooms on the annex lot. The tallest is \u003ccode>src/router-signal-controller.ts\u003c/code> at 4 touches. Its tasks run \u003ccode>@tools/bundle-probe\u003c/code> (\u003ccode>check:bundle\u003c/code>), \u003ccode>@tools/compat-guards\u003c/code> (\u003ccode>check:bundle\u003c/code>, \u003ccode>test:lit2-compat\u003c/code>, \u003ccode>typecheck:lit2\u003c/code>), and \u003ccode>@tools/oxc-emit\u003c/code> (\u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>, \u003ccode>check:dev-split\u003c/code>).\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=41\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"42","n":42,"name":"ui-router-signals","kind":"subject","tier":"line","h":15.578,"top":15.578,"cap":[5.298,29.578,355.276],"centre":[-23.619,7.789,279.858],"boxes":[[-35.203,-1,314.775,45.799,1,395.777],[-93.037,-1,163.939,45.799,1,302.775]],"rise":[0.5,1.1],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">42\u003c/span>ui-router-signals\u003c/h3>\u003cp class=\"ledger\">SUBJECT · 169 src sloc in 4 files · spec annex 507 sloc in 4 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">Opened into 4 source rooms on its lot and 4 spec rooms on the annex lot. The tallest is \u003ccode>src/router-signals.ts\u003c/code> at 5 touches. Its tasks run \u003ccode>@tools/bundle-probe\u003c/code> (\u003ccode>check:bundle\u003c/code>), \u003ccode>@tools/compat-guards\u003c/code> (\u003ccode>check:bundle\u003c/code>), and \u003ccode>@tools/oxc-emit\u003c/code> (\u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>).\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=42\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"37","n":37,"name":"lit-ui-router-effect","kind":"subject","tier":"line","h":46.734,"top":46.734,"cap":[56.432,60.734,28.083],"centre":[7.272,23.367,-79.373],"boxes":[[4.135,-1,-24.214,108.729,1,80.38],[-94.184,-1,-239.126,108.729,1,-36.214]],"rise":[0.65,1.25],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">37\u003c/span>lit-ui-router-effect\u003c/h3>\u003cp class=\"ledger\">SUBJECT · 285 src sloc in 4 files · spec annex 1,093 sloc in 5 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">Opened into 4 source rooms on its lot and 5 spec rooms on the annex lot. The tallest is \u003ccode>src/router-ref-controller.ts\u003c/code> at 15 touches. Its tasks run \u003ccode>@tools/bundle-probe\u003c/code> (\u003ccode>check:bundle\u003c/code>), \u003ccode>@tools/compat-guards\u003c/code> (\u003ccode>check:bundle\u003c/code>, \u003ccode>test:effect3-compat\u003c/code>, \u003ccode>test:lit2-compat\u003c/code>, \u003ccode>typecheck:effect3\u003c/code>, \u003ccode>typecheck:lit2\u003c/code>), and \u003ccode>@tools/oxc-emit\u003c/code> (\u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>, \u003ccode>check:dev-split\u003c/code>).\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=37\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"43","n":43,"name":"ui-router-effect","kind":"subject","tier":"line","h":15.578,"top":15.578,"cap":[239.157,29.578,46.795],"centre":[211.735,7.789,-20.212],"boxes":[[205.572,-1,13.21,272.742,1,80.38],[150.729,-1,-120.803,272.742,1,1.21]],"rise":[0.8,1.4],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">43\u003c/span>ui-router-effect\u003c/h3>\u003cp class=\"ledger\">SUBJECT · 115 src sloc in 4 files · spec annex 390 sloc in 6 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">Opened into 4 source rooms on its lot and 6 spec rooms on the annex lot. The tallest is \u003ccode>src/index.ts\u003c/code> at 5 touches. Its tasks run \u003ccode>@tools/bundle-probe\u003c/code> (\u003ccode>check:bundle\u003c/code>), \u003ccode>@tools/compat-guards\u003c/code> (\u003ccode>check:bundle\u003c/code>, \u003ccode>test:effect3-compat\u003c/code>, \u003ccode>typecheck:effect3\u003c/code>), and \u003ccode>@tools/oxc-emit\u003c/code> (\u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>).\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=43\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"50","n":50,"name":"ui-router-registry","kind":"subject","tier":"line","h":52.965,"top":52.965,"cap":[-225.459,66.965,-8.895],"centre":[-225.459,26.483,-42.21],"boxes":[[-314.734,-1,-98.17,-136.184,1,80.38],[-190.813,-1,-164.8,-136.184,1,-110.17]],"rise":[0.95,1.55],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">50\u003c/span>ui-router-registry\u003c/h3>\u003cp class=\"ledger\">SUBJECT · 844 src sloc in 5 files · spec annex 75 sloc in 3 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">Opened into 5 source rooms on its lot and 3 spec rooms on the annex lot. The tallest is \u003ccode>src/registry.ts\u003c/code> at 17 touches. Its tasks run \u003ccode>@tools/oxc-emit\u003c/code> (\u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>).\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=50\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"44","n":44,"name":"@repo/route-snapshot","kind":"kin","tier":"line","h":2.532,"top":2.532,"cap":[-14.941,16.532,-306.768],"centre":[-14.941,1.266,-306.768],"boxes":[[-20.582,-1,-312.409,-9.299,3.532,-301.126]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">44\u003c/span>@repo/route-snapshot\u003c/h3>\u003cp class=\"ledger\">KIN · declared by a subject · 84 src sloc in 1 file · spec annex 179 sloc in 2 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-signals\u003c/code>, \u003ccode>ui-router-signals\u003c/code>, \u003ccode>lit-ui-router-effect\u003c/code>, \u003ccode>ui-router-effect\u003c/code>, and \u003ccode>ui-router-registry\u003c/code> build on it: \u003ccode>@repo/route-snapshot#build:types → ui-router-signals#build:types\u003c/code>.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=44\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"69","n":69,"name":"@repo/router-types","kind":"kin","tier":"line","h":2.532,"top":2.532,"cap":[46.329,16.532,-305.924],"centre":[46.329,1.266,-305.924],"boxes":[[41.53,-1,-310.722,51.127,3.532,-301.126]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">69\u003c/span>@repo/router-types\u003c/h3>\u003cp class=\"ledger\">KIN · declared by a subject · 50 src sloc in 1 file · spec annex 58 sloc in 1 file\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code>, \u003ccode>ui-router-mobx\u003c/code>, \u003ccode>lit-ui-router-signals\u003c/code>, \u003ccode>ui-router-signals\u003c/code>, \u003ccode>lit-ui-router-effect\u003c/code>, \u003ccode>ui-router-effect\u003c/code>, and \u003ccode>ui-router-registry\u003c/code> build on it: \u003ccode>@repo/router-types#build:types → ui-router-mobx#build:types\u003c/code>.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=69\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"54","n":54,"name":"@repo/transition-status","kind":"kin","tier":"line","h":3.798,"top":3.798,"cap":[16.116,17.798,-306.541],"centre":[16.116,1.899,-306.541],"boxes":[[10.701,-1,-311.956,21.53,4.798,-301.126]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">54\u003c/span>@repo/transition-status\u003c/h3>\u003cp class=\"ledger\">KIN · declared by a subject · 76 src sloc in 2 files · spec annex 243 sloc in 2 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code>, \u003ccode>ui-router-mobx\u003c/code>, \u003ccode>lit-ui-router-signals\u003c/code>, \u003ccode>ui-router-signals\u003c/code>, \u003ccode>lit-ui-router-effect\u003c/code>, \u003ccode>ui-router-effect\u003c/code>, and \u003ccode>ui-router-registry\u003c/code> build on it: \u003ccode>@repo/transition-status#build:types → ui-router-mobx#build:types\u003c/code>.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=54\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"1","n":1,"name":"lit-ui-router","kind":"kin","tier":"line","h":52.965,"top":52.965,"cap":[-77.638,66.965,-338.182],"centre":[-77.638,26.483,-338.182],"boxes":[[-114.694,-1,-375.238,-40.582,53.965,-301.126]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">1\u003c/span>lit-ui-router\u003c/h3>\u003cp class=\"ledger\">KIN · declared by a subject · 5,069 src sloc in 41 files · spec annex 17,779 sloc in 65 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code>, \u003ccode>lit-ui-router-signals\u003c/code>, \u003ccode>lit-ui-router-effect\u003c/code>, and \u003ccode>ui-router-registry\u003c/code> build on it: \u003ccode>lit-ui-router#build:types → lit-ui-router-mobx#build:types\u003c/code>. Peer contract: \u003ccode>lit-ui-router-mobx ^1.16.0\u003c/code>; \u003ccode>lit-ui-router-signals ^1.16.0\u003c/code>; \u003ccode>lit-ui-router-effect ^1.16.0\u003c/code>. Its height is capped at the tallest room.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=1\">On the city\u003c/a> · \u003ca href=\"/slice/element/?focus=1\">Open in the element slice\u003c/a>\u003c/p>\u003c/div>"},{"key":"66","n":66,"name":"ui-router-runtime","kind":"kin","tier":"line","h":52.965,"top":52.965,"cap":[-274.408,66.965,-341.452],"centre":[-274.408,26.483,-341.452],"boxes":[[-314.734,-1,-381.777,-234.083,53.965,-301.126]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">66\u003c/span>ui-router-runtime\u003c/h3>\u003cp class=\"ledger\">KIN · declared by a subject · 6,030 src sloc in 36 files · spec annex 16,753 sloc in 47 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code>, \u003ccode>ui-router-mobx\u003c/code>, \u003ccode>lit-ui-router-signals\u003c/code>, \u003ccode>ui-router-signals\u003c/code>, \u003ccode>lit-ui-router-effect\u003c/code>, \u003ccode>ui-router-effect\u003c/code>, and \u003ccode>ui-router-registry\u003c/code> build on it: \u003ccode>ui-router-runtime#build:types → ui-router-mobx#build:types\u003c/code>. Its height is capped at the tallest room.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=66\">On the city\u003c/a> · \u003ca href=\"/slice/runtime/?focus=66\">Open in the runtime slice\u003c/a>\u003c/p>\u003c/div>"},{"key":"2","n":2,"name":"ui-router-server","kind":"kin","tier":"line","h":52.965,"top":52.965,"cap":[-174.388,66.965,-340.82],"centre":[-174.388,26.483,-340.82],"boxes":[[-214.083,-1,-380.515,-134.694,53.965,-301.126]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">2\u003c/span>ui-router-server\u003c/h3>\u003cp class=\"ledger\">KIN · declared by a subject · 5,838 src sloc in 46 files · spec annex 18,377 sloc in 49 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code>, \u003ccode>lit-ui-router-signals\u003c/code>, \u003ccode>lit-ui-router-effect\u003c/code>, and \u003ccode>ui-router-registry\u003c/code> build on it: \u003ccode>ui-router-server#build:types → ui-router-registry#build:types\u003c/code>. Its height is capped at the tallest room.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=2\">On the city\u003c/a> · \u003ca href=\"/slice/server/?focus=2\">Open in the server slice\u003c/a>\u003c/p>\u003c/div>"},{"key":"49","n":49,"name":"@repo/dev-gate","kind":"kin","tier":"line","h":3.798,"top":3.798,"cap":[126.805,17.798,-305.924],"centre":[126.805,1.899,-305.924],"boxes":[[122.006,-1,-310.722,131.603,4.798,-301.126]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">49\u003c/span>@repo/dev-gate\u003c/h3>\u003cp class=\"ledger\">KIN · 2 steps from a subject · 3 src sloc in 2 files · spec annex 24 sloc in 1 file\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code>, \u003ccode>lit-ui-router-signals\u003c/code>, \u003ccode>lit-ui-router-effect\u003c/code>, and \u003ccode>ui-router-registry\u003c/code> build on it: \u003ccode>@repo/dev-gate#build:types → ui-router-server#build:types\u003c/code>.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=49\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"67","n":67,"name":"@repo/router-url","kind":"kin","tier":"line","h":9.495,"top":9.495,"cap":[86.567,23.495,-316.566],"centre":[86.567,4.748,-316.566],"boxes":[[71.127,-1,-332.006,102.006,10.495,-301.126]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">67\u003c/span>@repo/router-url\u003c/h3>\u003cp class=\"ledger\">KIN · 2 steps from a subject · 813 src sloc in 5 files · spec annex 719 sloc in 7 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code>, \u003ccode>ui-router-mobx\u003c/code>, \u003ccode>lit-ui-router-signals\u003c/code>, \u003ccode>ui-router-signals\u003c/code>, \u003ccode>lit-ui-router-effect\u003c/code>, \u003ccode>ui-router-effect\u003c/code>, and \u003ccode>ui-router-registry\u003c/code> build on it: \u003ccode>@repo/router-url#build:types → ui-router-runtime#build:types\u003c/code>.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=67\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"18","n":18,"name":"@tools/bundle-probe","kind":"tool","tier":"report","h":11.395,"top":11.395,"cap":[-389.867,25.395,-225.993],"centre":[-389.867,5.697,-225.993],"boxes":[[-403,-1,-239.126,-376.734,12.395,-212.86]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">18\u003c/span>@tools/bundle-probe\u003c/h3>\u003cp class=\"ledger\">WORKING TOOL · 574 src sloc in 6 files · spec annex 249 sloc in 4 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>; \u003ccode>ui-router-mobx\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>; \u003ccode>lit-ui-router-signals\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>; \u003ccode>ui-router-signals\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>; \u003ccode>lit-ui-router-effect\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>; \u003ccode>ui-router-effect\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>. Cited: \u003ccode>tools/bundle-probe/src/check-bundle-inputs.ts\u003c/code>.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=18\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"19","n":19,"name":"@tools/compat-guards","kind":"tool","tier":"pr","h":20.89,"top":20.89,"cap":[-389.36,34.89,-134.524],"centre":[-389.36,10.445,-134.524],"boxes":[[-401.985,-1,-147.15,-376.734,21.89,-121.898]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">19\u003c/span>@tools/compat-guards\u003c/h3>\u003cp class=\"ledger\">WORKING TOOL · 527 src sloc in 11 files · spec annex 556 sloc in 3 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>, \u003ccode>test:lit2-compat\u003c/code>, \u003ccode>test:mobx6-compat\u003c/code>, \u003ccode>typecheck:lit2\u003c/code>, and \u003ccode>typecheck:mobx6\u003c/code>; \u003ccode>ui-router-mobx\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>, \u003ccode>test:mobx6-compat\u003c/code>, and \u003ccode>typecheck:mobx6\u003c/code>; \u003ccode>lit-ui-router-signals\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>, \u003ccode>test:lit2-compat\u003c/code>, and \u003ccode>typecheck:lit2\u003c/code>; \u003ccode>ui-router-signals\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>; \u003ccode>lit-ui-router-effect\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>, \u003ccode>test:effect3-compat\u003c/code>, \u003ccode>test:lit2-compat\u003c/code>, \u003ccode>typecheck:effect3\u003c/code>, and \u003ccode>typecheck:lit2\u003c/code>; \u003ccode>ui-router-effect\u003c/code> runs it in \u003ccode>check:bundle\u003c/code>, \u003ccode>test:effect3-compat\u003c/code>, and \u003ccode>typecheck:effect3\u003c/code>. Cited: \u003ccode>tools/compat-guards/src/effect3-compat-guard.ts\u003c/code>, \u003ccode>tools/compat-guards/src/floor-guard.ts\u003c/code>, \u003ccode>tools/compat-guards/src/lit2-compat-guard.ts\u003c/code>, \u003ccode>tools/compat-guards/src/mobx6-compat-guard.ts\u003c/code>.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=19\">On the city\u003c/a>\u003c/p>\u003c/div>"},{"key":"20","n":20,"name":"@tools/oxc-emit","kind":"tool","tier":"line","h":13.294,"top":13.294,"cap":[-389.589,27.294,-180.005],"centre":[-389.589,6.647,-180.005],"boxes":[[-402.444,-1,-192.86,-376.734,14.294,-167.15]],"rise":[1.7499999999999998,2.35],"html":"\u003cdiv class=\"id\">\u003ch3>\u003cspan class=\"n\">20\u003c/span>@tools/oxc-emit\u003c/h3>\u003cp class=\"ledger\">WORKING TOOL · 548 src sloc in 7 files · spec annex 360 sloc in 4 files\u003c/p>\u003c/div>\u003cdiv class=\"txt\">\u003cp class=\"note\">\u003ccode>lit-ui-router-mobx\u003c/code> runs it in \u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>, and \u003ccode>check:dev-split\u003c/code>; \u003ccode>ui-router-mobx\u003c/code> runs it in \u003ccode>build:js\u003c/code> and \u003ccode>build:types\u003c/code>; \u003ccode>lit-ui-router-signals\u003c/code> runs it in \u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>, and \u003ccode>check:dev-split\u003c/code>; \u003ccode>ui-router-signals\u003c/code> runs it in \u003ccode>build:js\u003c/code> and \u003ccode>build:types\u003c/code>; \u003ccode>lit-ui-router-effect\u003c/code> runs it in \u003ccode>build:js\u003c/code>, \u003ccode>build:types\u003c/code>, and \u003ccode>check:dev-split\u003c/code>; \u003ccode>ui-router-effect\u003c/code> runs it in \u003ccode>build:js\u003c/code> and \u003ccode>build:types\u003c/code>; \u003ccode>ui-router-registry\u003c/code> runs it in \u003ccode>build:js\u003c/code> and \u003ccode>build:types\u003c/code>. Cited: \u003ccode>tools/oxc-emit/src/check-dev-split.ts\u003c/code>, \u003ccode>tools/oxc-emit/src/emit-dts.ts\u003c/code>, \u003ccode>tools/oxc-emit/src/emit-js.ts\u003c/code>.\u003c/p>\u003cp class=\"hint\">\u003ca href=\"/city/?focus=20\">On the city\u003c/a>\u003c/p>\u003c/div>"}],"rooms":[{"key":"3.src/router-reaction-controller.ts","n":3,"f":"r3-0","spec":false,"path":"src/router-reaction-controller.ts","sl":78,"t":15,"a":"2026-07-04","z":"2026-12-20","lit":true,"h":46.734,"cap":[181.854,46.734,358.314],"box":[161.904,-1,321.652,201.805,47.734,394.977],"rise":[0.05,0.65]},{"key":"3.src/reaction-controller.ts","n":3,"f":"r3-1","spec":false,"path":"src/reaction-controller.ts","sl":34,"t":7,"a":"2026-07-04","z":"2026-10-10","lit":true,"h":21.809,"cap":[218.317,21.809,340.636],"box":[201.405,-1,321.652,235.229,22.809,359.619],"rise":[0.05,0.65]},{"key":"3.src/dev-warn.ts","n":3,"f":"r3-2","spec":false,"path":"src/dev-warn.ts","sl":22,"t":4,"a":"2026-09-04","z":"2026-10-10","lit":true,"h":12.462,"cap":[218.317,12.462,371.574],"box":[201.405,-1,359.219,235.229,13.462,383.928],"rise":[0.05,0.65]},{"key":"3.src/index.ts","n":3,"f":"r3-3","spec":false,"path":"src/index.ts","sl":9,"t":3,"a":"2026-07-04","z":"2026-10-15","lit":false,"h":9.347,"cap":[216.646,9.347,389.252],"box":[201.405,-1,383.528,231.887,10.347,394.977],"rise":[0.05,0.65]},{"key":"3.src/router-store.ts","n":3,"f":"r3-4","spec":false,"path":"src/router-store.ts","sl":1,"t":8,"a":"2026-07-04","z":"2026-10-15","lit":false,"h":24.925,"cap":[233.358,24.925,389.252],"box":[231.487,-1,383.528,235.229,25.925,394.977],"rise":[0.05,0.65]},{"key":"3.src/specs/router-reaction-controller.spec.ts","n":3,"f":"s3-0","spec":true,"path":"src/specs/router-reaction-controller.spec.ts","sl":423,"t":12,"a":"2026-07-04","z":"2026-10-21","h":37.387,"cap":[142.215,37.387,234.737],"box":[88.599,-1,161.422,195.83,38.387,308.052],"rise":[0.4,1]},{"key":"3.src/specs/reaction-controller.spec.ts","n":3,"f":"s3-1","spec":true,"path":"src/specs/reaction-controller.spec.ts","sl":114,"t":5,"a":"2026-07-04","z":"2026-10-10","h":15.578,"cap":[215.33,15.578,215.052],"box":[195.43,-1,161.422,235.229,16.578,268.682],"rise":[0.4,1]},{"key":"3.src/specs/test-utils.ts","n":3,"f":"s3-2","spec":true,"path":"src/specs/test-utils.ts","sl":28,"t":5,"a":"2026-07-04","z":"2026-10-10","h":15.578,"cap":[208.763,15.578,288.167],"box":[195.43,-1,268.282,222.096,16.578,308.052],"rise":[0.4,1]},{"key":"3.src/specs/no-registration.spec.ts","n":3,"f":"s3-3","spec":true,"path":"src/specs/no-registration.spec.ts","sl":14,"t":3,"a":"2026-09-20","z":"2026-10-15","h":9.347,"cap":[228.463,9.347,288.167],"box":[221.696,-1,268.282,235.229,10.347,308.052],"rise":[0.4,1]},{"key":"47.src/router-store.ts","n":47,"f":"r47-0","spec":false,"path":"src/router-store.ts","sl":137,"t":8,"a":"2026-10-15","z":"2026-12-19","lit":true,"h":24.925,"cap":[360.071,24.925,352.021],"box":[330.288,-1,309.065,389.855,25.925,394.977],"rise":[0.2,0.8]},{"key":"47.src/route-types.ts","n":47,"f":"r47-1","spec":false,"path":"src/route-types.ts","sl":41,"t":3,"a":"2026-10-24","z":"2026-12-13","lit":false,"h":9.347,"cap":[402.828,9.347,338.002],"box":[389.455,-1,309.065,416.2,10.347,366.94],"rise":[0.2,0.8]},{"key":"47.src/index.ts","n":47,"f":"r47-2","spec":false,"path":"src/index.ts","sl":20,"t":3,"a":"2026-10-15","z":"2026-12-13","lit":false,"h":9.347,"cap":[402.828,9.347,380.759],"box":[389.455,-1,366.54,416.2,10.347,394.977],"rise":[0.2,0.8]},{"key":"47.src/specs/router-store.spec.ts","n":47,"f":"s47-0","spec":true,"path":"src/specs/router-store.spec.ts","sl":360,"t":3,"a":"2026-10-15","z":"2026-11-01","h":9.347,"cap":[327.562,9.347,226.779],"box":[278.829,-1,158.094,376.295,10.347,295.465],"rise":[0.55,1.15]},{"key":"47.src/specs/runtime.spec.ts","n":47,"f":"s47-1","spec":true,"path":"src/specs/runtime.spec.ts","sl":83,"t":1,"a":"2026-12-13","z":"2026-12-13","h":3.116,"cap":[396.048,3.116,196.701],"box":[375.895,-1,158.094,416.2,4.116,235.308],"rise":[0.55,1.15]},{"key":"47.src/specs/router-types.types.ts","n":47,"f":"s47-2","spec":true,"path":"src/specs/router-types.types.ts","sl":45,"t":1,"a":"2026-12-13","z":"2026-12-13","h":3.116,"cap":[396.048,3.116,255.932],"box":[375.895,-1,234.908,416.2,4.116,276.955],"rise":[0.55,1.15]},{"key":"47.src/specs/test-utils.ts","n":47,"f":"s47-3","spec":true,"path":"src/specs/test-utils.ts","sl":20,"t":2,"a":"2026-10-15","z":"2026-11-01","h":6.231,"cap":[396.048,6.231,286.01],"box":[375.895,-1,276.555,416.2,7.231,295.465],"rise":[0.55,1.15]},{"key":"41.src/router-signal-controller.ts","n":41,"f":"r41-0","spec":false,"path":"src/router-signal-controller.ts","sl":108,"t":4,"a":"2026-10-12","z":"2026-12-14","lit":true,"h":12.462,"cap":[-190.715,12.462,354.927],"box":[-215.937,-1,314.877,-165.493,13.462,394.977],"rise":[0.35,0.95]},{"key":"41.src/signal-controller.ts","n":41,"f":"r41-1","spec":false,"path":"src/signal-controller.ts","sl":34,"t":1,"a":"2026-10-12","z":"2026-10-12","lit":true,"h":3.116,"cap":[-150.865,3.116,336.247],"box":[-165.893,-1,314.877,-135.837,4.116,357.617],"rise":[0.35,0.95]},{"key":"41.src/dev-warn.ts","n":41,"f":"r41-2","spec":false,"path":"src/dev-warn.ts","sl":22,"t":1,"a":"2026-10-12","z":"2026-10-12","lit":true,"h":3.116,"cap":[-150.865,3.116,371.116],"box":[-165.893,-1,357.217,-135.837,4.116,385.014],"rise":[0.35,0.95]},{"key":"41.src/index.ts","n":41,"f":"r41-3","spec":false,"path":"src/index.ts","sl":8,"t":1,"a":"2026-10-12","z":"2026-10-12","lit":false,"h":3.116,"cap":[-150.865,3.116,389.796],"box":[-165.893,-1,384.614,-135.837,4.116,394.977],"rise":[0.35,0.95]},{"key":"41.src/specs/router-signal-controller.spec.ts","n":41,"f":"s41-0","spec":true,"path":"src/specs/router-signal-controller.spec.ts","sl":682,"t":2,"a":"2026-10-12","z":"2026-10-21","h":6.231,"cap":[-242.863,6.231,212.228],"box":[-313.934,-1,123.18,-171.792,7.231,301.277],"rise":[0.7,1.3]},{"key":"41.src/specs/signal-controller.spec.ts","n":41,"f":"s41-1","spec":true,"path":"src/specs/signal-controller.spec.ts","sl":149,"t":1,"a":"2026-10-12","z":"2026-10-12","h":3.116,"cap":[-154.014,3.116,199.902],"box":[-172.192,-1,123.18,-135.837,4.116,276.625],"rise":[0.7,1.3]},{"key":"41.src/specs/test-utils.ts","n":41,"f":"s41-2","spec":true,"path":"src/specs/test-utils.ts","sl":16,"t":1,"a":"2026-10-12","z":"2026-10-12","h":3.116,"cap":[-160.007,3.116,288.751],"box":[-172.192,-1,276.225,-147.822,4.116,301.277],"rise":[0.7,1.3]},{"key":"41.src/specs/no-registration.spec.ts","n":41,"f":"s41-3","spec":true,"path":"src/specs/no-registration.spec.ts","sl":8,"t":1,"a":"2026-10-12","z":"2026-10-12","h":3.116,"cap":[-142.029,3.116,288.751],"box":[-148.222,-1,276.225,-135.837,4.116,301.277],"rise":[0.7,1.3]},{"key":"42.src/router-signals.ts","n":42,"f":"r42-0","spec":false,"path":"src/router-signals.ts","sl":114,"t":5,"a":"2026-10-12","z":"2026-12-13","lit":true,"h":15.578,"cap":[-7.557,15.578,355.276],"box":[-34.403,-1,315.575,19.288,16.578,394.977],"rise":[0.5,1.1]},{"key":"42.src/watch.ts","n":42,"f":"r42-1","spec":false,"path":"src/watch.ts","sl":30,"t":1,"a":"2026-10-12","z":"2026-10-12","lit":true,"h":3.116,"cap":[31.944,3.116,337.321],"box":[18.888,-1,315.575,44.999,4.116,359.067],"rise":[0.5,1.1]},{"key":"42.src/index.ts","n":42,"f":"r42-2","spec":false,"path":"src/index.ts","sl":18,"t":3,"a":"2026-10-12","z":"2026-12-13","lit":false,"h":9.347,"cap":[31.944,9.347,371.795],"box":[18.888,-1,358.667,44.999,10.347,384.922],"rise":[0.5,1.1]},{"key":"42.src/route-types.ts","n":42,"f":"r42-3","spec":false,"path":"src/route-types.ts","sl":7,"t":2,"a":"2026-10-24","z":"2026-11-04","lit":false,"h":6.231,"cap":[31.944,6.231,389.75],"box":[18.888,-1,384.522,44.999,7.231,394.977],"rise":[0.5,1.1]},{"key":"42.src/specs/router-signals.spec.ts","n":42,"f":"s42-0","spec":true,"path":"src/specs/router-signals.spec.ts","sl":398,"t":4,"a":"2026-10-12","z":"2026-12-13","h":12.462,"cap":[-38.328,12.462,233.357],"box":[-92.237,-1,164.739,15.581,13.462,301.975],"rise":[0.85,1.45]},{"key":"42.src/specs/runtime.spec.ts","n":42,"f":"s42-1","spec":true,"path":"src/specs/runtime.spec.ts","sl":53,"t":3,"a":"2026-12-10","z":"2026-12-13","h":9.347,"cap":[30.09,9.347,198.206],"box":[15.181,-1,164.739,44.999,10.347,231.674],"rise":[0.85,1.45]},{"key":"42.src/specs/router-types.types.ts","n":42,"f":"s42-2","spec":true,"path":"src/specs/router-types.types.ts","sl":36,"t":1,"a":"2026-12-13","z":"2026-12-13","h":3.116,"cap":[30.09,3.116,254.07],"box":[15.181,-1,231.274,44.999,4.116,276.867],"rise":[0.85,1.45]},{"key":"42.src/specs/test-utils.ts","n":42,"f":"s42-3","spec":true,"path":"src/specs/test-utils.ts","sl":20,"t":2,"a":"2026-10-12","z":"2026-11-01","h":6.231,"cap":[30.09,6.231,289.221],"box":[15.181,-1,276.467,44.999,7.231,301.975],"rise":[0.85,1.45]},{"key":"37.src/ref-controller.ts","n":37,"f":"r37-0","spec":false,"path":"src/ref-controller.ts","sl":144,"t":12,"a":"2026-09-12","z":"2026-11-04","lit":true,"h":37.387,"cap":[31.054,37.387,28.083],"box":[4.935,-1,-23.414,57.172,38.387,79.58],"rise":[0.65,1.25]},{"key":"37.src/router-ref-controller.ts","n":37,"f":"r37-1","spec":false,"path":"src/router-ref-controller.ts","sl":100,"t":15,"a":"2026-09-12","z":"2026-11-10","lit":true,"h":46.734,"cap":[82.35,46.734,13.167],"box":[56.772,-1,-23.414,107.929,47.734,49.748],"rise":[0.65,1.25]},{"key":"37.src/dev-warn.ts","n":37,"f":"r37-2","spec":false,"path":"src/dev-warn.ts","sl":22,"t":4,"a":"2026-09-12","z":"2026-10-10","lit":true,"h":12.462,"cap":[70.59,12.462,64.464],"box":[56.772,-1,49.348,84.407,13.462,79.58],"rise":[0.65,1.25]},{"key":"37.src/index.ts","n":37,"f":"r37-3","spec":false,"path":"src/index.ts","sl":19,"t":6,"a":"2026-09-12","z":"2026-10-25","lit":false,"h":18.694,"cap":[95.968,18.694,64.464],"box":[84.007,-1,49.348,107.929,19.694,79.58],"rise":[0.65,1.25]},{"key":"37.src/specs/router-ref-controller.spec.ts","n":37,"f":"s37-0","spec":true,"path":"src/specs/router-ref-controller.spec.ts","sl":777,"t":10,"a":"2026-09-12","z":"2026-10-21","h":31.156,"cap":[-21.771,31.156,-137.67],"box":[-93.384,-1,-238.326,49.842,32.156,-37.014],"rise":[1,1.6]},{"key":"37.src/specs/ref-controller.spec.ts","n":37,"f":"s37-1","spec":true,"path":"src/specs/ref-controller.spec.ts","sl":252,"t":4,"a":"2026-09-12","z":"2026-10-12","h":12.462,"cap":[78.686,12.462,-158.015],"box":[49.442,-1,-238.326,107.929,13.462,-77.705],"rise":[1,1.6]},{"key":"37.src/specs/test-utils.ts","n":37,"f":"s37-2","spec":true,"path":"src/specs/test-utils.ts","sl":33,"t":5,"a":"2026-09-12","z":"2026-10-12","h":15.578,"cap":[64.618,15.578,-57.559],"box":[49.442,-1,-78.105,79.793,16.578,-37.014],"rise":[1,1.6]},{"key":"37.src/specs/effect-compat.ts","n":37,"f":"s37-3","spec":true,"path":"src/specs/effect-compat.ts","sl":18,"t":2,"a":"2026-10-12","z":"2026-11-04","h":6.231,"cap":[93.661,6.231,-66.091],"box":[79.393,-1,-78.105,107.929,7.231,-54.078],"rise":[1,1.6]},{"key":"37.src/specs/no-registration.spec.ts","n":37,"f":"s37-4","spec":true,"path":"src/specs/no-registration.spec.ts","sl":13,"t":3,"a":"2026-09-20","z":"2026-10-13","h":9.347,"cap":[93.661,9.347,-45.746],"box":[79.393,-1,-54.478,107.929,10.347,-37.014],"rise":[1,1.6]},{"key":"43.src/transition-refs.ts","n":43,"f":"r43-0","spec":false,"path":"src/transition-refs.ts","sl":58,"t":2,"a":"2026-11-01","z":"2026-12-13","lit":true,"h":6.231,"cap":[223.006,6.231,46.795],"box":[206.372,-1,14.01,239.64,7.231,79.58],"rise":[0.8,1.4]},{"key":"43.src/route-ref.ts","n":43,"f":"r43-1","spec":false,"path":"src/route-ref.ts","sl":28,"t":3,"a":"2026-10-12","z":"2026-12-13","lit":true,"h":9.347,"cap":[255.591,9.347,30.217],"box":[239.24,-1,14.01,271.942,10.347,46.423],"rise":[0.8,1.4]},{"key":"43.src/index.ts","n":43,"f":"r43-2","spec":false,"path":"src/index.ts","sl":22,"t":5,"a":"2026-10-12","z":"2026-12-13","lit":false,"h":15.578,"cap":[255.591,15.578,58.8],"box":[239.24,-1,46.023,271.942,16.578,71.576],"rise":[0.8,1.4]},{"key":"43.src/route-types.ts","n":43,"f":"r43-3","spec":false,"path":"src/route-types.ts","sl":7,"t":2,"a":"2026-10-24","z":"2026-11-04","lit":false,"h":6.231,"cap":[255.591,6.231,75.378],"box":[239.24,-1,71.176,271.942,7.231,79.58],"rise":[0.8,1.4]},{"key":"43.src/specs/error-ref.spec.ts","n":43,"f":"s43-0","spec":true,"path":"src/specs/error-ref.spec.ts","sl":122,"t":1,"a":"2026-11-01","z":"2026-11-01","h":3.116,"cap":[182.04,3.116,-82.642],"box":[151.529,-1,-120.003,212.551,4.116,-45.28],"rise":[1.15,1.75]},{"key":"43.src/specs/pending-ref.spec.ts","n":43,"f":"s43-1","spec":true,"path":"src/specs/pending-ref.spec.ts","sl":75,"t":2,"a":"2026-11-01","z":"2026-11-01","h":6.231,"cap":[182.04,6.231,-22.635],"box":[151.529,-1,-45.68,212.551,7.231,0.41],"rise":[1.15,1.75]},{"key":"43.src/specs/route-ref.spec.ts","n":43,"f":"s43-2","spec":true,"path":"src/specs/route-ref.spec.ts","sl":61,"t":2,"a":"2026-10-12","z":"2026-12-13","h":6.231,"cap":[242.046,6.231,-100.837],"box":[212.151,-1,-120.003,271.942,7.231,-81.672],"rise":[1.15,1.75]},{"key":"43.src/specs/router-types.types.ts","n":43,"f":"s43-3","spec":true,"path":"src/specs/router-types.types.ts","sl":59,"t":1,"a":"2026-12-13","z":"2026-12-13","h":3.116,"cap":[242.046,3.116,-63.528],"box":[212.151,-1,-82.072,271.942,4.116,-44.984],"rise":[1.15,1.75]},{"key":"43.src/specs/runtime.spec.ts","n":43,"f":"s43-4","spec":true,"path":"src/specs/runtime.spec.ts","sl":53,"t":1,"a":"2026-12-13","z":"2026-12-13","h":3.116,"cap":[233.911,3.116,-22.487],"box":[212.151,-1,-45.384,255.67,4.116,0.41],"rise":[1.15,1.75]},{"key":"43.src/specs/test-utils.ts","n":43,"f":"s43-5","spec":true,"path":"src/specs/test-utils.ts","sl":20,"t":2,"a":"2026-10-12","z":"2026-11-01","h":6.231,"cap":[263.606,6.231,-22.487],"box":[255.27,-1,-45.384,271.942,7.231,0.41],"rise":[1.15,1.75]},{"key":"50.src/registry.ts","n":50,"f":"r50-0","spec":false,"path":"src/registry.ts","sl":803,"t":17,"a":"2026-10-23","z":"2026-12-05","lit":false,"h":52.965,"cap":[-229.747,52.965,-8.895],"box":[-313.934,-1,-97.37,-145.56,53.965,79.58],"rise":[0.95,1.55]},{"key":"50.src/index.ts","n":50,"f":"r50-1","spec":false,"path":"src/index.ts","sl":19,"t":4,"a":"2026-10-23","z":"2026-10-28","lit":false,"h":12.462,"cap":[-141.472,12.462,-56.262],"box":[-145.96,-1,-97.37,-136.984,13.462,-15.155],"rise":[0.95,1.55]},{"key":"50.src/mobx.ts","n":50,"f":"r50-2","spec":false,"path":"src/mobx.ts","sl":8,"t":1,"a":"2026-10-25","z":"2026-10-25","lit":false,"h":3.116,"cap":[-141.472,3.116,1.87],"box":[-145.96,-1,-15.555,-136.984,4.116,19.294],"rise":[0.95,1.55]},{"key":"50.src/effect.ts","n":50,"f":"r50-3","spec":false,"path":"src/effect.ts","sl":7,"t":1,"a":"2026-10-25","z":"2026-10-25","lit":false,"h":3.116,"cap":[-141.472,3.116,34.166],"box":[-145.96,-1,18.894,-136.984,4.116,49.437],"rise":[0.95,1.55]},{"key":"50.src/signals.ts","n":50,"f":"r50-4","spec":false,"path":"src/signals.ts","sl":7,"t":1,"a":"2026-10-25","z":"2026-10-25","lit":false,"h":3.116,"cap":[-141.472,3.116,64.308],"box":[-145.96,-1,49.037,-136.984,4.116,79.58],"rise":[0.95,1.55]},{"key":"50.src/specs/states.ts","n":50,"f":"s50-0","spec":true,"path":"src/specs/states.ts","sl":49,"t":3,"a":"2026-10-23","z":"2026-11-27","h":9.347,"cap":[-172.621,9.347,-137.485],"box":[-190.013,-1,-164,-155.229,10.347,-110.97],"rise":[1.3,1.9]},{"key":"50.src/specs/admin-states.ts","n":50,"f":"s50-1","spec":true,"path":"src/specs/admin-states.ts","sl":16,"t":1,"a":"2026-10-28","z":"2026-10-28","h":3.116,"cap":[-146.306,3.116,-147.606],"box":[-155.629,-1,-164,-136.984,4.116,-131.212],"rise":[1.3,1.9]},{"key":"50.src/specs/contact-help-states.ts","n":50,"f":"s50-2","spec":true,"path":"src/specs/contact-help-states.ts","sl":10,"t":1,"a":"2026-10-28","z":"2026-10-28","h":3.116,"cap":[-146.306,3.116,-121.291],"box":[-155.629,-1,-131.612,-136.984,4.116,-110.97],"rise":[1.3,1.9]}],"names":{"1":"lit-ui-router","2":"ui-router-server","3":"lit-ui-router-mobx","18":"@tools/bundle-probe","19":"@tools/compat-guards","20":"@tools/oxc-emit","37":"lit-ui-router-effect","41":"lit-ui-router-signals","42":"ui-router-signals","43":"ui-router-effect","44":"@repo/route-snapshot","47":"ui-router-mobx","49":"@repo/dev-gate","50":"ui-router-registry","54":"@repo/transition-status","66":"ui-router-runtime","67":"@repo/router-url","69":"@repo/router-types"},"dirs":{"3":"packages/lit-ui-router-mobx","37":"packages/lit-ui-router-effect","41":"packages/lit-ui-router-signals","42":"packages/ui-router-signals","43":"packages/ui-router-effect","47":"packages/ui-router-mobx","50":"packages/ui-router-registry"},"repo":"https://github.com/simshanith/lit-ui-router/blob/main/","survey":{"1":{"n":1,"cat":"m","ext":94.3,"line":99.8,"branch":98,"func":99.8},"2":{"n":2,"cat":"m","ext":95.5,"line":100,"branch":99,"func":98.7},"3":{"n":3,"cat":"m","ext":93.1,"line":100,"branch":93.8,"func":100},"18":{"n":18,"cat":"m","ext":78,"line":84.6,"branch":78.8,"func":89.1},"19":{"n":19,"cat":"m","ext":43.8,"line":98,"branch":95.2,"func":100},"20":{"n":20,"cat":"m","ext":63.3,"line":85.8,"branch":100,"func":86.1},"37":{"n":37,"cat":"m","ext":93.3,"line":97.9,"branch":91.4,"func":100},"41":{"n":41,"cat":"m","ext":95.3,"line":100,"branch":96.9,"func":100},"42":{"n":42,"cat":"m","ext":85.2,"line":100,"branch":83.3,"func":100},"43":{"n":43,"cat":"m","ext":74.8,"line":100,"branch":100,"func":100},"44":{"n":44,"cat":"m","ext":100,"line":100,"branch":100,"func":100},"47":{"n":47,"cat":"m","ext":69.2,"line":100,"branch":90,"func":100},"49":{"n":49,"cat":"m","ext":100,"line":100,"branch":null,"func":100},"50":{"n":50,"cat":"m","ext":0,"line":null,"branch":null,"func":null},"54":{"n":54,"cat":"m","ext":100,"line":100,"branch":100,"func":100},"66":{"n":66,"cat":"m","ext":99.3,"line":100,"branch":99.5,"func":99.3},"67":{"n":67,"cat":"m","ext":100,"line":100,"branch":96.3,"func":100},"69":{"n":69,"cat":"n","ext":null,"line":null,"branch":null,"func":null}},"M":{"tiers":{"halt":{"hue":"red","f":0.62,"edge":"red","label":"halts a publish"},"pr":{"hue":"red","f":0.34,"edge":"red","label":"stops the PR line"},"late":{"hue":"accent","f":0.34,"edge":"accent","label":"gates a later stage"},"report":{"hue":"soft","f":0.13,"edge":"line","label":"never gates"},"line":{"hue":"ink","f":0.24,"edge":"ink","label":"the material"},"off":{"hue":"faint","f":0,"edge":"soft","label":"types only — frame, no mass"},"annex":{"hue":"accent","f":0.16,"edge":"soft","label":"spec annex — the test mass"}},"faces":{"halt":{"cap":["red",null],"a":["paper2","hr"],"b":["paper2",null]},"pr":{"cap":["paper","hr"],"a":["paper2","hr"],"b":["paper2",null]},"late":{"cap":["paper","ha"],"a":["paper2","ha"],"b":["paper2",null]},"report":{"cap":["paper2",null],"a":["paper2","hx"],"b":["paper2",null]},"line":{"cap":["paper",null],"a":["paper2","hx"],"b":["paper2",null]},"off":{"cap":["paper2",null],"a":["paper2","hd"],"b":["paper2",null]},"annex":{"cap":["paper2",null],"a":["paper2","hd"],"b":["paper2",null]}},"hatch":{"hx":{"tok":"line","a":1,"sp":6,"rake":1},"hd":{"tok":"soft","a":1,"sp":5,"rake":1},"hr":{"tok":"redHatch","a":0.55,"sp":6,"rake":-1},"ha":{"tok":"accent","a":0.5,"sp":6,"rake":1},"sh":{"tok":"ink","a":0.3,"sp":4,"rake":1}},"lit":{"b1":{"hue":"halo","f":0.46,"label":"LIT ≥95"},"b2":{"hue":"halo","f":0.34,"label":"lit 85–95"},"b3":{"hue":"red","f":0.38,"label":"lit \u003c85"},"b4":{"hue":"red","f":0.58,"label":"lit \u003c85"},"sh":{"hue":"black","f":0.38,"hatch":"sh","label":"SHADOW — never loaded"},"e2e":{"hue":"accent","f":0.24,"label":"e2e light (accent)"},"bare":{"hue":"ink","f":0.05,"label":"no meter attaches"},"lamp":{"hue":"halo","f":0.6,"label":"lamp = spec annex"}},"tint":0.22,"plant":false,"massed":["halt","pr","late","report","line","annex"],"frames":[[3,"ink","ink"],["r3-0","ink","ink"],["r3-1","ink","ink"],["r3-2","ink","ink"],["r3-3","ink","ink"],["r3-4","ink","ink"],["s3-0","soft","soft"],["s3-1","soft","soft"],["s3-2","soft","soft"],["s3-3","soft","soft"],[47,"ink","ink"],["r47-0","ink","ink"],["r47-1","ink","ink"],["r47-2","ink","ink"],["s47-0","soft","soft"],["s47-1","soft","soft"],["s47-2","soft","soft"],["s47-3","soft","soft"],[41,"ink","ink"],["r41-0","ink","ink"],["r41-1","ink","ink"],["r41-2","ink","ink"],["r41-3","ink","ink"],["s41-0","soft","soft"],["s41-1","soft","soft"],["s41-2","soft","soft"],["s41-3","soft","soft"],[42,"ink","ink"],["r42-0","ink","ink"],["r42-1","ink","ink"],["r42-2","ink","ink"],["r42-3","ink","ink"],["s42-0","soft","soft"],["s42-1","soft","soft"],["s42-2","soft","soft"],["s42-3","soft","soft"],[37,"ink","ink"],["r37-0","ink","ink"],["r37-1","ink","ink"],["r37-2","ink","ink"],["r37-3","ink","ink"],["s37-0","soft","soft"],["s37-1","soft","soft"],["s37-2","soft","soft"],["s37-3","soft","soft"],["s37-4","soft","soft"],[43,"ink","ink"],["r43-0","ink","ink"],["r43-1","ink","ink"],["r43-2","ink","ink"],["r43-3","ink","ink"],["s43-0","soft","soft"],["s43-1","soft","soft"],["s43-2","soft","soft"],["s43-3","soft","soft"],["s43-4","soft","soft"],["s43-5","soft","soft"],[50,"ink","ink"],["r50-0","ink","ink"],["r50-1","ink","ink"],["r50-2","ink","ink"],["r50-3","ink","ink"],["r50-4","ink","ink"],["s50-0","soft","soft"],["s50-1","soft","soft"],["s50-2","soft","soft"],[66,"ink","ink"],[2,"ink","ink"],[1,"ink","ink"],[44,"ink","ink"],[54,"ink","ink"],[69,"ink","ink"],[67,"ink","ink"],[49,"ink","ink"],[18,"line","ink"],[20,"ink","ink"],[19,"red","ink"]],"bands":[]}}</script>

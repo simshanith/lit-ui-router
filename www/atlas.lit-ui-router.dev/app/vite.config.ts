@@ -23,7 +23,7 @@ const manifest = JSON.parse(
 // The table is keyed by the base (src/routes.ts) and declares it here; the plugin sets vite's `base` from it.
 const serverRouter = createServerRouter({
   base: BASE,
-  mounts: mountsFor(allSheets(manifest).map((sheet) => sheet.num)),
+  mounts: mountsFor(allSheets(manifest).map((sheet) => sheet.num), undefined, manifest.slices),
 });
 
 /**

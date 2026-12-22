@@ -47,6 +47,8 @@ export const href = {
   specimen: `${BASE}specimen/`,
   colour: `${BASE}colour/`,
   log: `${BASE}log/`,
+  slice: (slug: string): string => `${BASE}slice/${slug}/`,
+  package: (name: string): string => `${BASE}package/${name}/`,
   sheet: (num: string): string => `${BASE}sheet/${num}/`,
   plate: (num: string): string => `${BASE}plate/${num}/`,
 };
@@ -111,6 +113,10 @@ export const routes = [
   // @google/model-viewer on entry, resolved. The twin is the same city with its plants raised.
   { name: 'atlas.city', url: '/city?focus&enlarge', params: FOCUS_PARAMS },
   { name: 'atlas.plant', url: '/plant?focus&enlarge', params: FOCUS_PARAMS },
+  // A slice of the city: one family of published packages opened into rooms, the same on-demand view.
+  { name: 'atlas.slice', url: '/slice/:slug?focus&enlarge', params: FOCUS_PARAMS },
+  // A published package under its own name: a redirect into its family's slice, focused on it.
+  { name: 'atlas.package', url: '/package/:name' },
   // Sheet 2's finished model in the round: its view loads @google/model-viewer
   // on entry, as the city's does.
   { name: 'atlas.bricks', url: '/bricks?focus&enlarge', params: FOCUS_PARAMS },
@@ -194,17 +200,36 @@ const SHEET_STATES: ReadonlyArray<[state: string, segment: string, query: string
  */
 export type MountTier = Pick<MountConfig, 'strategy' | 'prewarm'>;
 
+/** A slice as the mount reads it off the manifest: its url's word and the packages it opens. */
+export interface SliceMount {
+  slug: string;
+  packages: readonly { name: string; n: number }[];
+}
+
 export function mountsFor(
   sheetNums?: readonly string[],
   tier: MountTier = { strategy: 'matcher' },
+  slices: readonly SliceMount[] = [],
 ): Record<string, MountConfig> {
   const nums = [...new Set(sheetNums ?? [])].sort();
-  const narrowed = routes.map((route) => {
+  const table: readonly RouteDeclaration[] = routes;
+  // With the slices known, `/slice/:slug` narrows to the slugs that were cut and
+  // `/package/:name` is all redirects: a name no slice opens answers 404.
+  const narrowed = table.flatMap((route): RouteDeclaration[] => {
+    if (slices.length > 0 && route.name === 'atlas.package') return [];
+    if (slices.length > 0 && route.name === 'atlas.slice')
+      return [{ ...route, url: `/slice/{slug:(?:${slices.map((slice) => slice.slug).join('|')})}?focus&enlarge` }];
     const own = SHEET_STATES.find(([state]) => state === route.name);
-    if (!own || nums.length === 0) return route;
+    if (!own || nums.length === 0) return [route];
     const [, segment, query] = own;
-    return { ...route, url: `/${segment}/{num:(?:${nums.join('|')})}${query}` };
+    return [{ ...route, url: `/${segment}/{num:(?:${nums.join('|')})}${query}` }];
   });
+  const housed: RedirectRule[] = slices.flatMap((slice) =>
+    slice.packages.map((pkg) => ({
+      pattern: `/package/${pkg.name}`,
+      to: { state: 'atlas.slice', params: { slug: slice.slug, focus: String(pkg.n) } },
+    })),
+  );
   const lowercased: RedirectRule[] = SHEET_STATES.flatMap(([state, segment]) =>
     nums
       .filter((num) => num !== num.toLowerCase())
@@ -226,6 +251,7 @@ export function mountsFor(
       redirects: [
         ...lowercased,
         ...aliased,
+        ...housed,
       ],
       otherwise: { state: 'atlas.notFound' },
       ...tier,

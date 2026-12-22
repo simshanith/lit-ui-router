@@ -51,10 +51,10 @@ import type { PrerenderEntry } from 'lit-ui-router-ssr/vite';
 import { createServerRouter, diagnoseMounts } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
 import { withBase } from 'ui-router-server/prerender';
-import type { ExtraRow, Manifest, SheetRow } from './src/manifest.ts';
-import { allSheets, findExtra, findSheet, fragmentPath } from './src/manifest.ts';
+import type { ExtraRow, Manifest, SheetRow, SliceRow } from './src/manifest.ts';
+import { allSheets, findExtra, findSheet, findSlice, fragmentPath } from './src/manifest.ts';
 import { BASE, SHEET_ALIASES, SITE, URL_CONFIG, href, mountsFor, routes } from './src/routes.ts';
-import { TITLES, sheetTitle } from './src/titles.ts';
+import { TITLES, sheetTitle, sliceTitle } from './src/titles.ts';
 import { ICON_SPRITE } from './src/generated/icons.js';
 import { CYTOSCAPE_URL, FILL_SCRIPT, PLATE_END_SCRIPT } from './src/generated/plate-page.js';
 import * as views from './src/views.ts';
@@ -106,6 +106,7 @@ const cityRow = findExtra(manifest, 'city');
 const plantRow = findExtra(manifest, 'plant');
 const bricksRow = findExtra(manifest, 'bricks');
 const buildsRow = findExtra(manifest, 'builds');
+const SLICES: SliceRow[] = manifest.slices ?? [];
 
 const fragmentOf = (row: { file: string }): string => readFileSync(join(PUBLIC, row.file), 'utf8');
 
@@ -130,6 +131,7 @@ const components: Record<string, LitStateDeclaration['component']> = {
   'atlas.sheet': views.SheetView,
   'atlas.city': views.CityView,
   'atlas.plant': views.CityView,
+  'atlas.slice': views.SliceView,
   'atlas.bricks': views.BricksView,
   'atlas.builds': views.BuildsView,
   'atlas.specimen': views.SpecimenView,
@@ -163,6 +165,21 @@ const serverResolves: Record<string, LitStateDeclaration['resolve']> = {
   ],
   'atlas.city': sceneResolves('city', cityRow),
   'atlas.plant': sceneResolves('plant', plantRow),
+  'atlas.slice': [
+    {
+      token: 'slice',
+      deps: ['$transition$'],
+      resolveFn: (transition: Transition): SliceRow => {
+        const slug = String(transition.params().slug);
+        const row = findSlice(manifest, slug);
+        // The mount narrows /slice/{slug} to the slices that were cut, so this is types only.
+        if (!row) throw new Error(`prerender: no slice ${slug}`);
+        return row;
+      },
+    },
+    { token: 'fragment', deps: ['slice'], resolveFn: fragmentOf },
+    { token: 'viewer', resolveFn: (): undefined => undefined },
+  ],
   'atlas.bricks': sceneResolves('bricks', bricksRow),
   'atlas.builds': sceneResolves('builds', buildsRow),
   // The bench's element IS the resolve on the client (src/router.ts). The
@@ -286,6 +303,7 @@ const titles = new Map<string, string>([
   ...(plantRow ? ([[href.plant, TITLES.plant]] as [string, string][]) : []),
   ...(bricksRow ? ([[href.bricks, TITLES.bricks]] as [string, string][]) : []),
   ...(buildsRow ? ([[href.builds, TITLES.builds]] as [string, string][]) : []),
+  ...SLICES.map((row): [string, string] => [href.slice(row.slug), sliceTitle(row)]),
   [href.specimen, TITLES.specimen],
   [href.colour, TITLES.colour],
   ...PLATES.map((row: SheetRow): [string, string] => [href.sheet(row.num), sheetTitle(row)]),
@@ -299,6 +317,7 @@ const fragmentFileOf = new Map<string, string>([
   ...(plantRow ? ([[href.plant, plantRow.file]] as [string, string][]) : []),
   ...(bricksRow ? ([[href.bricks, bricksRow.file]] as [string, string][]) : []),
   ...(buildsRow ? ([[href.builds, buildsRow.file]] as [string, string][]) : []),
+  ...SLICES.map((row): [string, string] => [href.slice(row.slug), row.file]),
 ]);
 
 // Verdict-only: /office is a redirect, and a lowercase or aliased sheet id redirects
@@ -309,6 +328,8 @@ const verdictOnly: string[] = [
   ...Object.keys(SHEET_ALIASES).map((alias) => href.sheet(alias)),
   ...PLATES.filter((row) => row.id !== row.num).map((row) => href.plate(row.id)),
   ...Object.keys(SHEET_ALIASES).map((alias) => href.plate(alias)),
+  // a published package's own url redirects into its family's slice
+  ...SLICES.flatMap((row) => row.packages.map((pkg) => href.package(pkg.name))),
 ];
 
 // The megacanvas is not a state: both spellings of its url go to the index.
@@ -319,7 +340,7 @@ const megacanvas: RedirectLine[] = [
 ];
 
 // The route table's own diagnostics, on the matcher tier: a mount that 404s its bare base fails the build here.
-const findings = diagnoseMounts(createServerRouter({ base: BASE, mounts: mountsFor(PLATES.map((sheet) => sheet.num)) }));
+const findings = diagnoseMounts(createServerRouter({ base: BASE, mounts: mountsFor(PLATES.map((sheet) => sheet.num), undefined, SLICES) }));
 if (findings.length > 0) throw new Error(`prerender: ${findings.map((f) => `${f.mount} — ${f.message}`).join('; ')}`);
 
 const site = definePrerender(({ shellHtml, base }) => {
@@ -335,6 +356,7 @@ const site = definePrerender(({ shellHtml, base }) => {
     mounts: mountsFor(
       PLATES.map((sheet) => sheet.num),
       { strategy: 'simulate', prewarm: 1 },
+      SLICES,
     ),
     simulate: () => import('ui-router-server/strategies/simulate'),
     router,

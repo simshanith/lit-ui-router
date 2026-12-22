@@ -31,11 +31,14 @@ The content is generated, never transcribed. `node generator/build.mjs .` from `
 seam is `generator/emit-app.mjs` — writes `public/sheets/<id>.html` (one chrome-less fragment per
 plate), `public/sheets/atlas.css`, `src/generated/city-init.js`, `src/generated/bricks-init.js`,
 `public/models/bricks.glb`, `city.glb` and `plant.glb` (sheet 2's seated model and sheet 7's city,
-measured and at work, as glTF binaries), and `public/manifest.json`: one row
+measured and at work, as glTF binaries), `public/models/slices/<slug>.glb` with
+`public/sheets/slice-<slug>.html` and `src/generated/slice-init.js` (the city cut to one family of
+published packages a page), and `public/manifest.json`: one row
 per plate (title, rev, ALTITUDE wording, FIT VERDICT line, census plates read, cross-sheet
 references), an `issueLog` array, and a `cover` object carrying the gallery's stat bar, survey,
 prose column, and colophon as rendered HTML. The rows sit in three lists: `sheets`, the `appendix`
 (the plates about the atlas itself, ids letter-first), and the `extras`, one per plate in the round.
+A fourth list, `slices`, carries the slices; nothing that walks the set reads it.
 
 ## The routes
 
@@ -62,6 +65,17 @@ buttons and a numbered pin per member. Both load `@google/model-viewer` on entry
 **Dependencies on demand**). Neither is a sheet: no sheet number, in the manifest's `extras` rather than
 its `sheets`, and so invisible to the ascent order, the ← / → walk and the server's narrowed
 `/sheet/{num:…}` — a rail entry and a cover card, nothing more.
+
+`atlas.slice` is a slice of that city, `/slice/<slug>/`: one family of published packages, its
+packages opened into a room per file, the packages they build on and the tools their tasks run
+standing by as plain masses. `<atlas-slice>` extends the city's element and calls
+`src/generated/slice-init.js`; its `focus` is a member's number or a room's `<number>.<path>`. A slice
+has no card, no rail entry and no index row: the city's and the plant's panels link down to it, and
+its own panels link back. `mountsFor()` takes the manifest's `slices` as its third argument and
+narrows `/slice/{slug:…}` to the slugs that were cut, so another slug answers 404, as the client's
+`onBefore` guard has it. `atlas.package`, `/package/<name>/`, is never entered: the server answers a
+published package's name with a redirect into its family's slice focused on it, and the client's
+guard does the same.
 
 `atlas.bricks` is the third `extras` row, seated after 2B in the rail and the index: sheet 2's finished model in the
 round, a `<model-viewer>` loading `public/models/bricks.glb`, with the sheet's exploded view as its

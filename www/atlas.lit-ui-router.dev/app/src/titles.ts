@@ -3,7 +3,7 @@
  * <title>, and the router sets document.title from the same strings on every
  * client navigation, so the two can never drift.
  */
-import type { SheetRow } from './manifest.ts';
+import type { SheetRow, SliceRow } from './manifest.ts';
 
 const SET = 'The Altitude Atlas';
 
@@ -26,9 +26,15 @@ export const sheetTitle = (row: SheetRow): string =>
     ? `${row.title} — Appendix ${row.num} · ${SET}`
     : `${row.title} — Sheet ${row.num} · ${SET}`;
 
-/** The title for a state, given the resolved sheet when the state is a sheet. */
-export function titleFor(state: string | undefined, sheet?: SheetRow): string {
+/** 'THE ELEMENT SLICE' → 'The Element Slice — The Altitude Atlas' */
+export const sliceTitle = (row: SliceRow): string =>
+  `${row.title.toLowerCase().replace(/\b[a-z]/g, (letter) => letter.toUpperCase())} — ${SET}`;
+
+/** The title for a state, given the resolved sheet or slice when the state is one. */
+export function titleFor(state: string | undefined, sheet?: SheetRow, slice?: SliceRow): string {
   switch (state) {
+    case 'atlas.slice':
+      return slice ? sliceTitle(slice) : TITLES.gallery;
     case 'atlas.sheet':
       return sheet ? sheetTitle(sheet) : TITLES.gallery;
     case 'atlas.about':

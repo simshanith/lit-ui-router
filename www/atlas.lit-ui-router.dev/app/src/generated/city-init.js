@@ -311,6 +311,8 @@ export async function initCity(root, viewer, focus) {
       + (b.sf ? fmt(b.sl) + ' src sloc in ' + b.sf + plural(b.sf) : 'no authored source');
     if (b.pf) line += ' · spec annex ' + fmt(b.pl) + ' sloc in ' + b.pf + plural(b.pf);
     var tail = lane === 'light' ? '<p class="lamp">' + survey(b) + '</p>' : '';
+    // a published package opens into rooms on its family's slice
+    if (D.slices[b.n]) tail += '<p class="hint"><a href="' + D.sliceBase + D.slices[b.n] + '/?focus=' + b.n + '">Open in the ' + D.slices[b.n] + ' slice</a></p>';
     return '<div class="id"><h3><span class="n">' + b.n + '</span>' + b.name + '</h3>'
       + '<p class="ledger">' + line + '</p></div><div class="txt"><p class="note">'
       + (D.notes[b.n] || '') + '</p>' + tail + '</div>';

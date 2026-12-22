@@ -15,8 +15,9 @@
 //                         origin, dist/city/index.html carries typekit and no Google font link
 //   deploy                check, then dist to the Worker in worker/wrangler.jsonc; prints its URL
 //   verify [--page p --marker m --site url]   two live fetches must agree on the marker and on
-//                         typekit; seven status codes must match; /models/city.glb must arrive
-//                         br-encoded and decode to the tracked file; --site names another origin
+//                         typekit; nine status codes must match; /models/city.glb and a slice's model
+//                         must arrive br-encoded and decode to the tracked files; /package/lit-ui-router/
+//                         must redirect into its slice; --site names another origin
 //   artifact              the single-file build for the claude.ai Artifact
 //
 // Run from anywhere: every path is resolved from this file. The hook in
@@ -162,7 +163,7 @@ const STEPS = {
       if (m[0] < 1 || m[0] !== m[1]) stop(`${page}: marker ${JSON.stringify(marker)} seen ${m.join('/')} across two fetches`);
       say(`${page}: marker ×${m[0]} on both fetches`);
     }
-    const EXPECT = { '/': 200, '/sheet/7/': 200, '/sheet/2a': 200, '/plate/7/': 200, '/set/sheet-7-the-measured-city': 200, '/set/gallery.html': 200, '/sheet/99': 404 };
+    const EXPECT = { '/': 200, '/sheet/7/': 200, '/sheet/2a': 200, '/plate/7/': 200, '/set/sheet-7-the-measured-city': 200, '/set/gallery.html': 200, '/sheet/99': 404, '/slice/element/': 200, '/slice/nowhere/': 404 };
     for (const [path, status] of Object.entries(EXPECT)) {
       const r = await fetch(`${site}${path}`, { redirect: 'follow', cache: 'no-store' });
       if (r.status !== status) stop(`${path}: ${r.status}, expected ${status}`);
@@ -172,6 +173,14 @@ const STEPS = {
     if (sent.status !== 200 || sent.coding !== 'br') stop(`${model}: ${sent.status} with content-encoding ${sent.coding ?? 'none'}, expected 200 and br`);
     if (!brotliDecompressSync(sent.body).equals(tracked)) stop(`${model}: the decoded body is not app/public${model}`);
     say(`${model}: br, ${sent.body.length.toLocaleString('en-US')} bytes on the wire for the tracked ${tracked.length.toLocaleString('en-US')}`);
+    // a slice's model takes the same road, and a published package's own url lands on its family's slice
+    const slice = '/models/slices/element.glb', sliced = await wire(`${site}${slice}`);
+    if (sliced.status !== 200 || sliced.coding !== 'br') stop(`${slice}: ${sliced.status} with content-encoding ${sliced.coding ?? 'none'}, expected 200 and br`);
+    if (!brotliDecompressSync(sliced.body).equals(readFileSync(join(APP, 'public', slice)))) stop(`${slice}: the decoded body is not app/public${slice}`);
+    const housed = await fetch(`${site}/package/lit-ui-router/`, { redirect: 'manual', cache: 'no-store' });
+    const to = housed.headers.get('location') ?? '';
+    if (housed.status < 300 || housed.status > 308 || !/\/slice\/element\/\?focus=\d+$/.test(to)) stop(`/package/lit-ui-router/: ${housed.status} to ${to || 'nowhere'}, expected a redirect to /slice/element/?focus=<its number>`);
+    say(`${slice}: br · /package/lit-ui-router/ → ${to}`);
     say(`${site}${page}: typekit ${kit.join('/')} · ${Object.keys(EXPECT).length} status codes as expected`);
   },
 

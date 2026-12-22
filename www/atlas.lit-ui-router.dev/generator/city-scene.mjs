@@ -18,8 +18,8 @@ import {
 import { FOV, ISO_POLAR, fovAttrs, frameCss, mvJs, orbitAt, partsCss, partsMarkup, pinCss } from './mv-kit.mjs';
 import { BASE } from '../app/src/routes.ts';
 
-export const REV = 'H';
-export const PLANT_REV = 'B';
+export const REV = 'I';
+export const PLANT_REV = 'C';
 
 // the members panel's corners, clockwise from ENLARGE's; the top-left is the open-paper probe's
 const PARTS_CORNERS = ['ne', 'se', 'sw'];
@@ -30,6 +30,15 @@ const PARTS_FOLD = [900, 480, 'sw'];
 
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-city.json', import.meta.url), 'utf8'));
 const BASIS = `${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;
+// each published package's slice, by its member number: census-slices.json's subject rows
+const SLICES = JSON.parse(readFileSync(new URL('../data/census-slices.json', import.meta.url), 'utf8'));
+if (SLICES.sha !== PLATE.sha) throw new Error(`city-scene: census-slices.json stands at ${SLICES.sha}, the city at ${PLATE.sha}: run census-slices.mjs`);
+const SLICE_OF = Object.fromEntries(SLICES.rows.filter((r) => r.kind === 'subject').map((r) => {
+  const placed = PLACED.find((p) => p[2] === r.dir);
+  if (!placed) throw new Error(`city-scene: ${r.name} is a slice's subject and stands on no lot of sheet 7`);
+  return [placed[0], r.slice];
+}));
+if (Object.keys(SLICE_OF).length !== SLICES.published) throw new Error(`city-scene: ${Object.keys(SLICE_OF).length} members have a slice, and ${SLICES.published} packages are published`);
 const APP_PKG = JSON.parse(readFileSync(new URL('../app/package.json', import.meta.url), 'utf8'));
 const MV_VERSION = APP_PKG.dependencies['@google/model-viewer'].replace(/^[^\d]*/, '');
 
@@ -101,6 +110,8 @@ const island = (plant) => {
     // the schedule's own note line, keyed by member number: the plate's prose, not new prose
     notes: Object.fromEntries(PLACED.map(([n, , , , , , , note]) => [n, note])),
     survey: SURVEY_BY_N,
+    slices: SLICE_OF,
+    sliceBase: `${BASE}slice/`,
     tierText: TIER_TEXT,
     distText: DIST_TEXT,
     M: materialPlan(plant),
@@ -139,7 +150,7 @@ export const PLANT_META = {
   /** App-only: no bare plate of it. */
 };
 
-const CSS = `
+export const CSS = `
 .cs { margin-block: 0 40px; margin-inline: 0; }
 .cs-bar { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between;
   border: 1.5px solid var(--ink); border-block-end: none; background: var(--paper-2); padding: 8px 14px; }
@@ -321,6 +332,8 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
       + (b.sf ? fmt(b.sl) + ' src sloc in ' + b.sf + plural(b.sf) : 'no authored source');
     if (b.pf) line += ' · spec annex ' + fmt(b.pl) + ' sloc in ' + b.pf + plural(b.pf);
     var tail = lane === 'light' ? '<p class="lamp">' + survey(b) + '</p>' : '';
+    // a published package opens into rooms on its family's slice
+    if (D.slices[b.n]) tail += '<p class="hint"><a href="' + D.sliceBase + D.slices[b.n] + '/?focus=' + b.n + '">Open in the ' + D.slices[b.n] + ' slice</a></p>';
     return '<div class="id"><h3><span class="n">' + b.n + '</span>' + b.name + '</h3>'
       + '<p class="ledger">' + line + '</p></div><div class="txt"><p class="note">'
       + (D.notes[b.n] || '') + '</p>' + tail + '</div>';

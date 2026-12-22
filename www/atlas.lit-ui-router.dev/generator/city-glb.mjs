@@ -742,3 +742,6 @@ function cityLayout(plant, plans, riseAt) {
     }).filter(Boolean),
   };
 }
+
+// slice-glb.mjs writes its rooms, kin and working tools in this module's vocabulary
+export { STROKE, PROUD, DISTRICT_DASH, prim, quad, strip, border, boxFaces, slab, massPrims, annexPrims, wornMaterials, indexPatterns, vertexRuns, packVertices, meshNodes, riseClip };

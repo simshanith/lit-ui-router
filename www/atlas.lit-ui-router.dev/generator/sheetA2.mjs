@@ -38,7 +38,7 @@ for (const r of A.rows) {
 }
 
 const fmt = (v) => v.toLocaleString('en-US');
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one'];
 const word = (n) => { if (!WORD[n]) throw new Error(`appendix A2: no number word for ${n} — extend WORD`); return WORD[n]; };
 const BASIS = `${A.ref} @ ${A.sha} · commit ${A.commitDate}`;
 

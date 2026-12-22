@@ -13,6 +13,8 @@
 //   app/public/models/builds/<slug>.glb  each of sheet 2C's builds, for the builds plate (builds-glb.mjs)
 //   app/public/models/city.glb    sheet 7's city as measured, for the 3D city plate (city-glb.mjs)
 //   app/public/models/plant.glb   the same city crowned by its working plants, for the working twin
+//   app/public/models/slices/<slug>.glb  sheet 7's city cut to one family, its subjects opened into rooms (slice-glb.mjs)
+//   app/public/sheets/slice-<slug>.html  each slice's fragment (slice-scene.mjs)
 //   app/public/sheets/atlas.css   the shared sheet chrome, lifted from chrome.mjs
 //   app/public/manifest.json      one row per sheet + the `extras` rows + the cover
 //   app/public/favicon.svg        the client's logo, the tab's icon (generator/brand.mjs)
@@ -32,6 +34,8 @@ import { CITY_INIT_DTS, CITY_META, PLANT_META, cityInitModule, cityMarkup, plant
 import { BRICKS_GLB, BRICKS_INIT_DTS, BRICKS_META, bricksGlb, bricksInitModule, bricksMarkup } from './brick-scene.mjs';
 import { BUILDS_INIT_DTS, BUILDS_META, buildsGlbs, buildsInitModule, buildsMarkup } from './builds-scene.mjs';
 import { CITY_GLB, PLANT_GLB, cityModel } from './city-glb.mjs';
+import { SLICE_GLB_DIR, sliceGlbs } from './slice-glb.mjs';
+import { PACKAGE_HOMES, SLICE_INIT_DTS, SLICE_METAS, sliceInitModule, sliceMarkup } from './slice-scene.mjs';
 import { ICONS_DTS, iconsModule } from './icons.mjs';
 import { BRAND_DTS, brandModule, faviconSvg } from './brand.mjs';
 import { CYTOSCAPE_URL } from './pipeline-graph.mjs';
@@ -374,6 +378,28 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   for (const [path, glb] of buildsGlbs()) writeFileSync(join(publicDir, path), glb);
   writeFileSync(join(publicDir, CITY_GLB), cityModel({ plant: false }).glb);
   writeFileSync(join(publicDir, PLANT_GLB), cityModel({ plant: true }).glb);
+  // SLICES: sheet 7's city cut to one family of published packages a page. They carry no card,
+  // no index row and no record heading, so they ride their own array, outside `extras`.
+  const slices = SLICE_METAS.map((meta) => {
+    const linked = linkRefs(sliceMarkup(meta.slug), '', byUpper);
+    writeFileSync(join(sheetsDir, `${meta.id}.html`), `${linked.html.trim()}\n`);
+    return {
+      id: meta.id,
+      slug: meta.slug,
+      title: meta.title,
+      sub: meta.sub,
+      rev: meta.rev,
+      shno: meta.head,
+      file: `sheets/${meta.id}.html`,
+      // the published packages the slice opens, each under its sheet 7 number: `/package/<name>` lands on it
+      packages: PACKAGE_HOMES.filter((home) => home.slug === meta.slug).map(({ name, n }) => ({ name, n })),
+      refs: linked.refs,
+    };
+  });
+  writeFileSync(join(generatedDir, 'slice-init.js'), sliceInitModule());
+  writeFileSync(join(generatedDir, 'slice-init.d.ts'), SLICE_INIT_DTS);
+  mkdirSync(join(publicDir, SLICE_GLB_DIR), { recursive: true });
+  for (const [path, glb] of sliceGlbs()) writeFileSync(join(publicDir, path), glb);
   writeFileSync(join(generatedDir, 'icons.js'), iconsModule());
   writeFileSync(join(generatedDir, 'icons.d.ts'), ICONS_DTS);
   writeFileSync(join(generatedDir, 'brand.js'), brandModule());
@@ -443,6 +469,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
         // `sheets`, and an appendix plate stands at no altitude.
         appendix: appManifest,
         extras,
+        slices,
       },
       null,
       2,
