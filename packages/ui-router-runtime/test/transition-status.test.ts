@@ -74,6 +74,21 @@ describe('trackTransitionStatus on the runtime', () => {
     ]);
   });
 
+  it('never reports a transition an onBefore hook fails', async () => {
+    const router = routerWithStates();
+    router.transitionService.onBefore({ to: 'a' }, () => {
+      throw new Error('boom');
+    });
+    const { writes } = track(router);
+
+    await assert.rejects(router.stateService.go('a'), {
+      type: RejectType.ERROR,
+    });
+    await settled();
+
+    assert.deepEqual(writes, []);
+  });
+
   it('reports no error for an abort', async () => {
     const router = routerWithStates();
     router.transitionService.onEnter({ entering: 'a' }, () => false);

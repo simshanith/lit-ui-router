@@ -176,7 +176,7 @@ const stop = trackTransitionStatus(router, ({ pending, error }) => {
 stop();
 ```
 
-`error` is set only when a hook or resolve fails, and clears when the next transition starts; a superseded, redirected, aborted or ignored transition leaves it `undefined`. A target that names no state rejects before it starts, so it is never reported. The function it returns stops the tracking. `ui-router-signals`, `ui-router-mobx` and `ui-router-effect` run the same tracker, so an app that uses one of them doesn't need this entry.
+`error` is set only when a hook or resolve fails, and clears when the next transition starts; a superseded, redirected, aborted or ignored transition leaves it `undefined`. A transition that rejects before it starts, because its target names no state or an `onBefore` hook throws, is never reported. The function it returns stops the tracking. `ui-router-signals`, `ui-router-mobx` and `ui-router-effect` run the same tracker, so an app that uses one of them doesn't need this entry.
 
 ## Core members on compat
 
