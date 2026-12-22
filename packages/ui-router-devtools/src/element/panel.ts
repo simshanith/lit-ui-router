@@ -59,6 +59,18 @@ import type { NestedLayout } from './nested.ts';
 import type { MapRow } from './layout.ts';
 import type * as MapChunk from './map.ts';
 import type { Metrics, Rung, Size } from './pack.ts';
+import {
+  hiddenOf,
+  isStateView,
+  STATE_VIEWS,
+  tierOf,
+  viewsOf,
+  type Chrome,
+  type StateView,
+  type Tier,
+} from './embed.ts';
+import { replaySpan, sessionAt } from './playback.ts';
+import type { DevtoolsSelection, PlayOptions } from '../ui-router-devtools.ts';
 import type { Rect } from './route.ts';
 import { placeBeside } from './popover.ts';
 import type * as TimelineChunk from './timeline.ts';
@@ -83,8 +95,6 @@ type MapModule = typeof MapChunk;
 type TimelineModule = typeof TimelineChunk;
 
 type ViewMapModule = typeof ViewMapChunk;
-
-type StateView = 'outline' | 'map' | 'timeline' | 'views';
 
 type SessionReader = typeof SessionSchema;
 
@@ -140,6 +150,24 @@ const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
 const FLIP = 'uird-flip';
 
 const RESCALE = 'uird-rescale';
+
+// A replay's frame interval, as the live ticker's, and the pause before a loop starts again.
+const FRAME = 100;
+
+const LOOP_PAUSE = 1500;
+
+// The panels following each router, in the order they attached; only the first announces its transitions.
+const followers = new WeakMap<ObservableRouter, DevtoolsPanel[]>();
+
+const checkVersion = (session: Session): void => {
+  if (session.v !== SCHEMA_VERSION)
+    throw new Error(
+      `Unsupported session version ${String(session.v)}; expected ${String(SCHEMA_VERSION)}`,
+    );
+};
+
+const isMapLayout = (value: string | null): value is MapLayout =>
+  value === 'nested' || value === 'tree';
 
 const LAYOUT_KEY = 'ui-router-devtools:map-layout';
 
@@ -297,6 +325,26 @@ export class DevtoolsPanel extends LitElement {
     timeResolves: { type: Boolean, attribute: 'time-resolves' },
     redaction: { attribute: false },
     viewLocator: { attribute: false },
+    inline: { type: Boolean, reflect: true },
+    view: {
+      converter: {
+        fromAttribute: (v: string | null) => (isStateView(v) ? v : undefined),
+      },
+    },
+    layout: {
+      converter: {
+        fromAttribute: (v: string | null) => (isMapLayout(v) ? v : undefined),
+      },
+    },
+    readonly: { type: Boolean },
+    persist: { type: Boolean },
+    views: { converter: { fromAttribute: viewsOf } },
+    hide: { converter: { fromAttribute: hiddenOf } },
+    headingLevel: { type: Number, attribute: 'heading-level' },
+    // Its own accessor reads and sets it; declared so a value set before upgrade replays through that setter.
+    selection: { attribute: false, noAccessor: true },
+    _label: { attribute: 'aria-label' },
+    _panelSize: { state: true },
     _live: { state: true },
     _imported: { state: true },
     _tab: { state: true },
@@ -339,8 +387,37 @@ export class DevtoolsPanel extends LitElement {
   declare redaction: Redaction;
   /** Finds a view's element on the page, for the Views; a renderer's subpath supplies it. */
   declare viewLocator: ViewLocator | undefined;
+  /** In page flow, filling its host, with no pill; the panel's own size picks what it shows. */
+  declare inline: boolean;
+  /** The view shown; a panel opens on the first of `views`, else inline on the Map and fixed on the Outline. */
+  declare view: StateView | undefined;
+  /** The Map's layout: nested boxes or the node-link tree. */
+  declare layout: MapLayout | undefined;
+  /** Leaves the router alone: no Go buttons and no double-click navigation. */
+  declare readonly: boolean;
+  /** Keeps the Map's layout and view-path choices in localStorage; an inline panel keeps them only with this set. */
+  declare persist: boolean;
+  /** The views offered, in order; unset offers all four. */
+  declare views: readonly StateView[] | undefined;
+  /** Chrome taken away: the log, the inspector, the view path, the header's controls. */
+  declare hide: readonly Chrome[];
+  /** The level of the panel's section headings; their subsections go one deeper. */
+  declare headingLevel: number;
+  // The host's `aria-label`, which names the panel's region.
+  declare _label: string | null;
+  // The panel's content box, which its container queries read too.
+  declare _panelSize: Size;
+  // A selection set from outside, held until the model has what it names.
+  #pending: DevtoolsSelection | null | undefined;
+  // The last selection set from outside, which a replay keeps.
+  #chosen: DevtoolsSelection | null = null;
+  #playback:
+    | { timer: ReturnType<typeof setTimeout>; done: () => void }
+    | undefined;
+  #panelResize: ResizeObserver | undefined;
+  #panelObserved: Element | null = null;
   declare _live: Model;
-  declare _imported: { session: Session; model: Model } | null;
+  declare _imported: { session: Session; model: Model; replay: boolean } | null;
   declare _tab: 'tree' | 'log';
   declare _view: StateView;
   declare _layoutPref: MapLayout;
@@ -440,6 +517,8 @@ export class DevtoolsPanel extends LitElement {
   #owned = false;
   #givenChanged = false;
   #attached: ObservableRouter | undefined;
+  // The panels on this panel's router, shared with them; the first announces.
+  #followed: DevtoolsPanel[] = [];
   #unsubscribe: (() => void) | undefined;
   #ticker: ReturnType<typeof setInterval> | undefined;
   // The scrubber and newest tick last scrolled to, so a render that adds no transition leaves the strip be.
@@ -451,6 +530,13 @@ export class DevtoolsPanel extends LitElement {
     super();
     this.history = 500;
     this.timeResolves = false;
+    this.inline = false;
+    this.readonly = false;
+    this.persist = false;
+    this.hide = [];
+    this.headingLevel = 2;
+    this._label = null;
+    this._panelSize = { width: 0, height: 0 };
     this.redaction = defaultRedaction();
     this._live = emptyModel();
     this._imported = null;
@@ -551,7 +637,10 @@ export class DevtoolsPanel extends LitElement {
     if (this.router && !this.#recorder) this.#attach(this.router);
 
     // Removal from the document closes every popover; a reconnected element shows its pill again.
-    if (this.hasUpdated) this.#pill?.showPopover();
+    if (this.hasUpdated && !this.inline) this.#pill?.showPopover();
+
+    // Disconnecting dropped the size observers, which an update attaches again.
+    if (this.hasUpdated) this.requestUpdate();
   }
 
   disconnectedCallback(): void {
@@ -560,9 +649,62 @@ export class DevtoolsPanel extends LitElement {
     this.#detach();
     this.#resize?.disconnect();
     this.#observed = null;
+    this.#panelResize?.disconnect();
+    this.#panelObserved = null;
+    this.stop();
+  }
+
+  get #persists(): boolean {
+    return !this.inline || this.persist;
+  }
+
+  // The views offered, in order.
+  get #offered(): readonly StateView[] {
+    return this.views?.length ? this.views : STATE_VIEWS;
+  }
+
+  _hides(chrome: Chrome): boolean {
+    return this.hide.includes(chrome);
+  }
+
+  // The first update knows the attributes: where the panel opens, and whether stored choices apply.
+  // Attributes are known only now; the constructor's stored choices hold unless the panel keeps none.
+  #start() {
+    if (!this.#persists) {
+      this._layoutPref = 'nested';
+      this._mapViews = true;
+    }
+
+    if (this.layout) this._layoutPref = this.layout;
+
+    const opening = this.view ?? this.views?.[0] ?? (this.inline && 'map');
+
+    if (opening) this._view = opening;
+  }
+
+  #applyOptions(changed: PropertyValues<this>) {
+    if (this.inline) this._max = false;
+
+    if (!this.hasUpdated) this.#start();
+    else {
+      if (changed.has('view') && this.view) this._view = this.view;
+
+      if (changed.has('layout') && this.layout) this._layoutPref = this.layout;
+    }
+
+    const offered = this.#offered;
+
+    if (!offered.includes(this._view)) this._view = offered[0];
+
+    if (this._hides('log') && this._tab === 'log') this._tab = 'tree';
+
+    if (this._hides('inspector') && this._inspect === 'router')
+      this._inspect = 'none';
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
+    this.#applyOptions(changed);
+
     if (changed.has('redaction')) {
       this._keepValues = this.redaction.params === 'all';
       this._keepMessages = this.redaction.messages;
@@ -580,6 +722,7 @@ export class DevtoolsPanel extends LitElement {
     }
 
     this.#followGoneStates();
+    this.#applySelection();
     this.#forgetGoneViews();
     this.#dropStrandedView();
     this.#loadViews(changed);
@@ -805,7 +948,7 @@ export class DevtoolsPanel extends LitElement {
 
     const view = nested && this._viewOf(nested);
 
-    return [nested?.placed ?? this._layoutPref, this._max, view?.x, view?.y];
+    return [nested?.placed ?? this._layoutPref, this._maxed, view?.x, view?.y];
   }
 
   get #movers(): HTMLElement[] {
@@ -916,10 +1059,15 @@ export class DevtoolsPanel extends LitElement {
   }
 
   protected firstUpdated(): void {
-    if (this.isConnected) this.#pill?.showPopover();
+    if (this.isConnected && !this.inline) this.#pill?.showPopover();
   }
 
-  protected updated(): void {
+  protected updated(changed: PropertyValues<this>): void {
+    // A panel leaving page flow shows its pill, as a fixed one does on its first update.
+    if (changed.get('inline') && this.isConnected && !this.inline)
+      this.#pill?.showPopover();
+
+    this.#observePanel();
     this.#observeMap();
     this.#markPointed();
 
@@ -979,12 +1127,39 @@ export class DevtoolsPanel extends LitElement {
     if (scroller) this.#resize.observe(scroller);
   }
 
+  // The size tier follows the panel's content box, as its container queries do.
+  #observePanel() {
+    const panel = this.#panel;
+
+    if (!panel || panel === this.#panelObserved) return;
+
+    this.#panelResize ??= new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+
+      if (width !== this._panelSize.width || height !== this._panelSize.height)
+        this._panelSize = { width, height };
+    });
+    this.#panelResize.disconnect();
+    this.#panelObserved = panel;
+    this.#panelResize.observe(panel);
+  }
+
+  /** What the panel's size makes room for, as its container queries decide it. */
+  get _tier(): Tier {
+    return tierOf(this._panelSize);
+  }
+
+  // The drawing over the full log and inspector: maximised by hand, or a panel tall and wide enough to lay out so.
+  get _maxed(): boolean {
+    return this._max || this._tier === 'full';
+  }
+
   // The popover sits beside the selection, on the side that covers least of the drawn edges and the boxes they end at.
   #placePopover() {
     const panel = this.#panel;
     const popover = this.renderRoot.querySelector('.inspector-pane');
 
-    if (!panel || !popover || this._view !== 'map' || this._max) return;
+    if (!panel || !popover || this._view !== 'map' || this._maxed) return;
 
     const origin = panel.getBoundingClientRect();
 
@@ -1175,6 +1350,43 @@ export class DevtoolsPanel extends LitElement {
     if (selected === null && this._inspect === 'state') this._inspect = 'none';
   }
 
+  /** What the inspector shows; set it to select a state or a transition, which waits until the panel has it. */
+  get selection(): DevtoolsSelection | null {
+    if (this.#pending !== undefined) return this.#pending;
+
+    if (this._inspect === 'state' && this._selectedState !== null)
+      return { state: this._selectedState };
+
+    return this._inspect === 'tx' && this._selectedTx !== null
+      ? { tx: this._selectedTx }
+      : null;
+  }
+
+  set selection(selection: DevtoolsSelection | null) {
+    this.#chosen = selection;
+    this.#pending = selection;
+    this.requestUpdate();
+  }
+
+  // A selection set from outside applies once the model holds the state or transition it names.
+  #applySelection() {
+    const pending = this.#pending;
+
+    if (pending === undefined) return;
+
+    if (pending === null) this._clearSelection();
+    else if ('state' in pending) {
+      if (!this._model.states.some((state) => state.name === pending.state))
+        return;
+      this.#selectState(pending.state);
+    } else {
+      if (!this._tx(pending.tx)) return;
+      this._selectTx(pending.tx);
+    }
+
+    this.#pending = undefined;
+  }
+
   #resetSelection() {
     this._selectedTx = null;
     this._previewTx = null;
@@ -1199,6 +1411,12 @@ export class DevtoolsPanel extends LitElement {
 
   #attach(router: ObservableRouter) {
     this.#attached = router;
+
+    const followed = followers.get(router) ?? [];
+
+    followers.set(router, followed);
+    followed.push(this);
+    this.#followed = followed;
 
     const recorder =
       this.#given ??
@@ -1226,6 +1444,11 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #detach() {
+    const router = this.#attached;
+
+    if (router) this.#followed.splice(this.#followed.indexOf(this), 1);
+    this.#followed = [];
+
     this.#unsubscribe?.();
 
     if (this.#owned) this.#recorder?.stop();
@@ -1250,7 +1473,7 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #announce(id: number) {
-    if (this._imported) return;
+    if (this._imported || this.#followed[0] !== this) return;
     const tx = this._live.txs.find((t) => t.id === id);
     const outcome = tx?.result?.outcome;
 
@@ -1300,6 +1523,7 @@ export class DevtoolsPanel extends LitElement {
   // The Go button and a double-click share this rule.
   _canGo(state: StateInfo): boolean {
     return (
+      !this.readonly &&
       !this._imported &&
       !state.abstract &&
       // A lazy placeholder's params are its own, not those of the state it loads.
@@ -1329,6 +1553,12 @@ export class DevtoolsPanel extends LitElement {
 
   // Selects a state named in the inspector and moves focus to its row or box.
   _revealState(name: string): void {
+    this.#selectState(name);
+    this._moveFocus = true;
+  }
+
+  // Selects a state and opens what hides it, in the Outline and on the Map.
+  #selectState(name: string) {
     const hidden = new Set(ancestorsOf(this._model.states, name));
 
     this.#dropView();
@@ -1341,7 +1571,6 @@ export class DevtoolsPanel extends LitElement {
     this._mapOpen = new Map(
       [...this._mapOpen].filter(([state]) => !hidden.has(state)),
     );
-    this._moveFocus = true;
   }
 
   _selectView(id: number | null): void {
@@ -1371,7 +1600,8 @@ export class DevtoolsPanel extends LitElement {
 
   // Selects a state named in a view's details: on the Map, else in the Outline.
   _showState(name: string): void {
-    if (this._view !== 'map') this._view = 'outline';
+    if (this._view !== 'map' && this.#offered.includes('outline'))
+      this._view = 'outline';
     this._revealState(name);
   }
 
@@ -1383,7 +1613,7 @@ export class DevtoolsPanel extends LitElement {
     const shown =
       (tab || beside) &&
       !this._imported &&
-      Boolean(this.#panel?.matches(':popover-open'));
+      (this.inline || Boolean(this.#panel?.matches(':popover-open')));
 
     const chosen = tab || this._inspect === 'view' ? this._viewSelected : null;
     const id = shown ? (this.#pointedView ?? chosen) : null;
@@ -1531,7 +1761,7 @@ export class DevtoolsPanel extends LitElement {
 
   // Whether the dock has room for the inspector popover beside the diagram. It follows the diagram's size, never the selection.
   _beside(nested: NestedLayout): boolean {
-    return !this._max && this._mapSize.width - nested.placed.width >= ASIDE;
+    return !this._maxed && this._mapSize.width - nested.placed.width >= ASIDE;
   }
 
   // The room kept at the diagram's end so the popover's column is empty before anything is selected, and nothing moves when it is.
@@ -1550,7 +1780,7 @@ export class DevtoolsPanel extends LitElement {
       ...this._mapSize,
       reserve: this._reserve(nested),
       // A dock without the column has the popover over the diagram, which can then be pulled out from under it.
-      slack: this._max || this._beside(nested) ? 0 : ASIDE,
+      slack: this._maxed || this._beside(nested) ? 0 : ASIDE,
       foot: this._map?.MINI_FOOT ?? 0,
       rtl: nested.rtl,
     };
@@ -1648,6 +1878,7 @@ export class DevtoolsPanel extends LitElement {
     return (
       this._view === 'map' &&
       this._mapViews &&
+      !this._hides('path') &&
       Boolean(this._viewMap) &&
       this.#holdsViews()
     );
@@ -1666,12 +1897,14 @@ export class DevtoolsPanel extends LitElement {
 
   #chooseLayout(layout: MapLayout) {
     this._layoutPref = layout;
-    storeLayout(layout);
+
+    if (this.#persists) storeLayout(layout);
   }
 
   #chooseViews(shown: boolean) {
     this._mapViews = shown;
-    storeViews(shown);
+
+    if (this.#persists) storeViews(shown);
   }
 
   // Session export and import
@@ -1702,13 +1935,86 @@ export class DevtoolsPanel extends LitElement {
   }
 
   importSession(session: Session): void {
-    if (session.v !== SCHEMA_VERSION)
-      throw new Error(
-        `Unsupported session version ${String(session.v)}; expected ${String(SCHEMA_VERSION)}`,
-      );
-    this._imported = { session, model: fold(session.events) };
+    checkVersion(session);
+    this.stop();
+    this._imported = { session, model: fold(session.events), replay: false };
     this.#resetSelection();
     this._announcement = `Imported session ${session.routerId}, ${this._imported.model.txs.length} transitions. Live updates paused.`;
+  }
+
+  /**
+   * Replays `session` on its own clock, as it was recorded, in place of the live router; the promise settles at its
+   * end, or when `stop()` is called. The router's states and views show from the start.
+   */
+  play(
+    session: Session,
+    { speed = 1, loop = false }: PlayOptions = {},
+  ): Promise<void> {
+    checkVersion(session);
+
+    if (!(Number.isFinite(speed) && speed > 0))
+      throw new RangeError(`speed must be finite and above 0, not ${speed}`);
+
+    this.stop();
+    this.#resetSelection();
+    this.#pending = this.#chosen ?? undefined;
+    this._notice = null;
+    this._announcement = `Replaying session ${session.routerId}.`;
+
+    const { start, end } = replaySpan(session);
+
+    return new Promise((done) => {
+      let began = performance.now();
+      let folded: { count: number; model: Model } | undefined;
+
+      const frame = () => {
+        const at = Math.min(end, start + (performance.now() - began) * speed);
+        const now = sessionAt(session, at);
+
+        const count = now.events.length;
+
+        // A frame that adds no event moves the clock alone, so running transitions tick without a new fold.
+        const model = folded?.count === count ? folded.model : fold(now.events);
+
+        folded = { count, model };
+        this._imported = { session: now, model, replay: true };
+
+        const next =
+          at < end
+            ? frame
+            : loop
+              ? () => {
+                  began = performance.now();
+                  frame();
+                }
+              : undefined;
+
+        if (!next) {
+          this.#playback = undefined;
+          done();
+
+          return;
+        }
+
+        this.#playback = {
+          timer: setTimeout(next, at < end ? FRAME : LOOP_PAUSE),
+          done,
+        };
+      };
+
+      frame();
+    });
+  }
+
+  /** Stops a replay where it is, and settles the promise `play()` returned. */
+  stop(): void {
+    const playback = this.#playback;
+
+    this.#playback = undefined;
+
+    if (!playback) return;
+    clearTimeout(playback.timer);
+    playback.done();
   }
 
   // What the session holds beyond the folded model: its event count and what it lost.
@@ -1733,6 +2039,7 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #goLive() {
+    this.stop();
     this._imported = null;
     this._notice = null;
     this.#resetSelection();
@@ -1916,17 +2223,18 @@ export class DevtoolsPanel extends LitElement {
     const imported = Boolean(this._imported);
 
     return html`
-      ${this.#renderPill()}
+      ${this.inline ? nothing : this.#renderPill()}
       <div
         class="panel"
-        popover="manual"
+        popover=${this.inline ? nothing : 'manual'}
         role="region"
-        aria-label="Router devtools"
+        aria-label=${this._label ?? 'Router devtools'}
         data-tab=${this._tab}
         data-view=${this._view}
         data-inspect=${this._inspect}
         data-mode=${this.#mode}
-        ?data-max=${this._max}
+        ?data-max=${this._maxed}
+        ?data-maximised=${this._max}
         ?data-imported=${imported}
         @dragover=${(e: DragEvent) => e.preventDefault()}
         @drop=${this.#onDrop}
@@ -1944,54 +2252,9 @@ export class DevtoolsPanel extends LitElement {
             <div class="pane-switch">${this.#renderSwitch()}</div>
             ${this.#renderStates()}
           </section>
-          ${this._view === 'outline' ? nothing : renderScrubber(this)}
-          <section
-            class="pane log-pane"
-            id="pane-log"
-            role="tabpanel"
-            aria-labelledby="h-log"
-          >
-            ${this.#sectionHead('2', 'Transitions', 'h-log')}
-            <div class="scroll">${renderLog(this)}</div>
-          </section>
-          <section class="pane inspector-pane" aria-labelledby="h-insp">
-            ${this.#sectionHead('3', 'Inspector', 'h-insp', inspected ? seq(inspected.id) || 'Invalid target' : this.#inspectorAside())}${
-              this._inspect === 'none'
-                ? nothing
-                : html`<button
-                    class="icon dismiss"
-                    aria-label="Close inspector"
-                    title="Close (Esc)"
-                    @click=${() => this._dismiss()}
-                  >
-                    ${closeGlyph}
-                  </button>`
-            }
-            <div
-              class="scroll"
-              tabindex="0"
-              role="group"
-              aria-labelledby="h-insp"
-            >
-              ${this.#renderInspector(inspected)}
-            </div>
-          </section>
-          <section
-            class="pane router-pane"
-            id="pane-router"
-            role="tabpanel"
-            aria-labelledby="h-router"
-          >
-            ${this.#sectionHead('3', 'Router', 'h-router')}
-            <div
-              class="scroll"
-              tabindex="0"
-              role="group"
-              aria-labelledby="h-router"
-            >
-              ${renderRouterCard(this, true)}
-            </div>
-          </section>
+          ${this._view === 'outline' || this._hides('log') ? nothing : renderScrubber(this)}
+          ${this._hides('log') ? nothing : this.#renderLogPane()}
+          ${this._hides('inspector') ? nothing : this.#renderInspectorPanes(inspected)}
         </div>
       </div>
       <input
@@ -2010,6 +2273,54 @@ export class DevtoolsPanel extends LitElement {
         ${this._announcement}
       </div>
     `;
+  }
+
+  #renderLogPane() {
+    return html`<section
+      class="pane log-pane"
+      id="pane-log"
+      role="tabpanel"
+      aria-labelledby="h-log"
+    >
+      ${this.#sectionHead('2', 'Transitions', 'h-log')}
+      <div class="scroll">${renderLog(this)}</div>
+    </section>`;
+  }
+
+  #renderInspectorPanes(inspected: Tx | undefined) {
+    return html`<section class="pane inspector-pane" aria-labelledby="h-insp">
+        ${this.#sectionHead('3', 'Inspector', 'h-insp', inspected ? seq(inspected.id) || 'Invalid target' : this.#inspectorAside())}${
+          this._inspect === 'none'
+            ? nothing
+            : html`<button
+                class="icon dismiss"
+                aria-label="Close inspector"
+                title="Close (Esc)"
+                @click=${() => this._dismiss()}
+              >
+                ${closeGlyph}
+              </button>`
+        }
+        <div class="scroll" tabindex="0" role="group" aria-labelledby="h-insp">
+          ${this.#renderInspector(inspected)}
+        </div>
+      </section>
+      <section
+        class="pane router-pane"
+        id="pane-router"
+        role="tabpanel"
+        aria-labelledby="h-router"
+      >
+        ${this.#sectionHead('3', 'Router', 'h-router')}
+        <div
+          class="scroll"
+          tabindex="0"
+          role="group"
+          aria-labelledby="h-router"
+        >
+          ${renderRouterCard(this, true)}
+        </div>
+      </section>`;
   }
 
   #renderStates() {
@@ -2067,48 +2378,52 @@ export class DevtoolsPanel extends LitElement {
     return this._mapFailed ? html`<p class="empty">${MAP_FAILED}</p>` : nothing;
   }
 
-  // Outline or Map, and on the Map the nested boxes or the node-link tree.
+  // Outline or Map, and on the Map the nested boxes or the node-link tree; a view offered alone needs no switch.
   #renderSwitch() {
-    const map = this._view === 'map';
+    const offered = this.#offered;
+
+    return html`${
+      offered.length > 1
+        ? html`<div class="switch" role="group" aria-label="State view">
+            ${offered.map(
+              (view) =>
+                html`<button
+                  aria-pressed=${this._view === view}
+                  @click=${() => (this._view = view)}
+                >
+                  ${view}
+                </button>`,
+            )}
+          </div>`
+        : nothing
+    }${this._view === 'map' && !this._hides('controls') ? this.#renderMapControls() : nothing}`;
+  }
+
+  #renderMapControls() {
     const layout = this._nested();
     const nested = Boolean(layout);
     const narrow = this._mapSize.width < NESTED_MIN_WIDTH;
     const why = `Nested boxes need ${NESTED_MIN_WIDTH}px of width`;
 
-    return html`<div class="switch" role="group" aria-label="State view">
-        ${(['outline', 'map', 'timeline', 'views'] as const).map(
-          (view) =>
-            html`<button
-              aria-pressed=${this._view === view}
-              @click=${() => (this._view = view)}
-            >
-              ${view}
-            </button>`,
-        )}
+    return html`<div class="switch" role="group" aria-label="Map layout">
+        <button
+          aria-pressed=${nested}
+          ?disabled=${narrow}
+          title=${narrow ? why : 'Child states inside their parent'}
+          @click=${() => this.#chooseLayout('nested')}
+        >
+          Nested
+        </button>
+        <button
+          aria-pressed=${!nested}
+          title="Node-link tree"
+          @click=${() => this.#chooseLayout('tree')}
+        >
+          Tree
+        </button>
       </div>
-      ${
-        map
-          ? html`<div class="switch" role="group" aria-label="Map layout">
-                <button
-                  aria-pressed=${nested}
-                  ?disabled=${narrow}
-                  title=${narrow ? why : 'Child states inside their parent'}
-                  @click=${() => this.#chooseLayout('nested')}
-                >
-                  Nested
-                </button>
-                <button
-                  aria-pressed=${!nested}
-                  title="Node-link tree"
-                  @click=${() => this.#chooseLayout('tree')}
-                >
-                  Tree
-                </button>
-              </div>
-              ${layout ? this.#renderViewTools(layout) : nothing}
-              ${this.#holdsViews() ? this.#renderViewsToggle() : nothing}`
-          : nothing
-      }`;
+      ${layout ? this.#renderViewTools(layout) : nothing}
+      ${this.#holdsViews() && !this._hides('path') ? this.#renderViewsToggle() : nothing}`;
   }
 
   // Draws the view path under the Map; the viewer's choice is kept, and pressed means wanted, so the press and the click agree while the module loads.
@@ -2192,8 +2507,17 @@ export class DevtoolsPanel extends LitElement {
     return renderRouterCard(this);
   }
 
+  /** A heading's `aria-level`, `depth` below the panel's sections, where `heading-level` moves it from its tag's own. */
+  _ariaLevel(depth: 0 | 1): number | typeof nothing {
+    const base = Number.isInteger(this.headingLevel)
+      ? Math.max(1, this.headingLevel)
+      : 2;
+
+    return base === 2 ? nothing : base + depth;
+  }
+
   #sectionHead(n: string, title: string, id: string, aside?: string) {
-    return html`<h2 class="section" id=${id}>
+    return html`<h2 class="section" id=${id} aria-level=${this._ariaLevel(0)}>
       <span class="num">${n}</span
       ><span class="title">${title}</span
       >${aside ? html`<span class="aside">${aside}</span>` : nothing}
@@ -2238,7 +2562,11 @@ export class DevtoolsPanel extends LitElement {
         >Router ${statusLabel[status]}:</span
       ><span class="pill-name">${elide(name)}</span
       >${took === nothing ? nothing : html`<span class="num">${took}</span>`}${
-        this._imported ? html`<span class="tag">Imported</span>` : nothing
+        this._imported
+          ? html`<span class="tag"
+              >${this._imported.replay ? 'Replay' : 'Imported'}</span
+            >`
+          : nothing
       }
     </button>`;
   }
@@ -2265,11 +2593,19 @@ export class DevtoolsPanel extends LitElement {
   #renderTabs() {
     const router = this._inspect === 'router';
 
-    const tabs = [
-      ['tree', '1', 'States', 'pane-tree', !router && this._tab === 'tree'],
-      ['log', '2', 'Transitions', 'pane-log', !router && this._tab === 'log'],
-      ['router', '3', 'Router', 'pane-router', router],
-    ] as const;
+    const tabs = (
+      [
+        ['tree', '1', 'States', 'pane-tree', !router && this._tab === 'tree'],
+        ['log', '2', 'Transitions', 'pane-log', !router && this._tab === 'log'],
+        ['router', '3', 'Router', 'pane-router', router],
+      ] as const
+    ).filter(
+      ([tab]) =>
+        (tab !== 'log' || !this._hides('log')) &&
+        (tab !== 'router' || !this._hides('inspector')),
+    );
+
+    if (tabs.length < 2) return nothing;
 
     return html`<div class="tabs" role="tablist" aria-label="Devtools views">
       ${tabs.map(
@@ -2306,27 +2642,46 @@ export class DevtoolsPanel extends LitElement {
     </div>`;
   }
 
+  // Export and Import belong to the header's controls, and a replay has neither.
+  _exports(): boolean {
+    return !this._imported?.replay && !this._hides('controls');
+  }
+
+  // A replay offers only Live, and only with a live router to return to.
+  _sessionShown(): boolean {
+    return (
+      this._exports() ||
+      (Boolean(this._imported?.replay && this.router) &&
+        !this._hides('controls'))
+    );
+  }
+
   _sessionButtons(): TemplateResult {
-    return html`<button
-        @click=${this.#export}
-        aria-label="Export session as JSON"
-      >
-        Export</button
-      >${
-        this._imported
-          ? html`<button
-              @click=${this.#goLive}
-              aria-label="Live: return to the live router"
-            >
-              Live
-            </button>`
-          : html`<button
-              @click=${() => this.renderRoot.querySelector<HTMLInputElement>('.file')?.click()}
-              aria-label="Import session from JSON"
-            >
-              Import
-            </button>`
-      }`;
+    return html`${
+      this._imported?.replay
+        ? nothing
+        : html`<button
+            @click=${this.#export}
+            aria-label="Export session as JSON"
+          >
+            Export
+          </button>`
+    }${
+      this._imported
+        ? html`<button
+            class="live"
+            @click=${this.#goLive}
+            aria-label="Live: return to the live router"
+          >
+            Live
+          </button>`
+        : html`<button
+            @click=${() => this.renderRoot.querySelector<HTMLInputElement>('.file')?.click()}
+            aria-label="Import session from JSON"
+          >
+            Import
+          </button>`
+    }`;
   }
 
   #renderTitle() {
@@ -2341,18 +2696,19 @@ export class DevtoolsPanel extends LitElement {
 
     const imported = this._imported;
 
+    const summary = this.#summary();
+
     return html`<div class="titlestrip">
-      <button
-        class="brand ${this._inspect === 'router' || this._inspect === 'tx' ? 'anchor' : ''}"
-        aria-pressed=${this._inspect === 'router'}
-        title="Router configuration"
-        @click=${this.#toggleRouter}
+      <span class="summary status-${summary.status}"
+        >${statusGlyph(summary.status)}<span class="visually-hidden"
+          >Router ${statusLabel[summary.status]}:</span
+        ><span class="pill-name">${elide(summary.name)}</span
+        >${summary.took === nothing ? nothing : html`<span class="num">${summary.took}</span>`}</span
       >
-        Router
-      </button>
+      ${this._hides('inspector') ? nothing : this.#renderBrand()}
       <div class="strip-switch">${this.#renderSwitch()}</div>
       ${this.#renderTabs()}
-      ${imported ? html`<span class="imported tag" title=${imported.session.routerId}>Imported</span>` : nothing}
+      ${imported ? html`<span class="imported tag" title=${imported.session.routerId}>${imported.replay ? 'Replay' : 'Imported'}</span>` : nothing}
       <span class="spacer"
         >${
           this._notice
@@ -2375,19 +2731,8 @@ export class DevtoolsPanel extends LitElement {
             >`,
         )}
       </span>
-      <span class="session">${this._sessionButtons()}</span>
-      <button
-        class="icon max"
-        aria-pressed=${this._max}
-        aria-label="Maximise devtools"
-        title=${this._max ? 'Restore the dock' : 'Maximise'}
-        @click=${() => {
-          this._max = !this._max;
-          this._fit();
-        }}
-      >
-        ${this._max ? minGlyph : maxGlyph}
-      </button>
+      ${this._sessionShown() ? html`<span class="session">${this._sessionButtons()}</span>` : nothing}
+      ${this._hides('controls') ? nothing : this.#renderMax()}
       <button
         class="icon close"
         aria-label="Collapse devtools"
@@ -2396,5 +2741,31 @@ export class DevtoolsPanel extends LitElement {
         ${closeGlyph}
       </button>
     </div>`;
+  }
+
+  #renderBrand() {
+    return html`<button
+      class="brand ${this._inspect === 'router' || this._inspect === 'tx' ? 'anchor' : ''}"
+      aria-pressed=${this._inspect === 'router'}
+      title="Router configuration"
+      @click=${this.#toggleRouter}
+    >
+      Router
+    </button>`;
+  }
+
+  #renderMax() {
+    return html`<button
+      class="icon max"
+      aria-pressed=${this._max}
+      aria-label="Maximise devtools"
+      title=${this._max ? 'Restore the dock' : 'Maximise'}
+      @click=${() => {
+        this._max = !this._max;
+        this._fit();
+      }}
+    >
+      ${this._max ? minGlyph : maxGlyph}
+    </button>`;
   }
 }

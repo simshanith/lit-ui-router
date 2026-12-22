@@ -49,7 +49,7 @@ The Timeline shows one transition and its redirect chain at a time. It has no se
 
 The Views tab draws the router's `ui-view`s as nested boxes, a view inside the view its content sits in, each named with the state that fills it. An empty view is a dashed box tagged `Empty`, and a view a state off the active path still fills, as a sticky state does, is dashed and tagged `Inactive`. View configs no `ui-view` took are listed under the boxes. Selecting a view shows its path, renderer type, creating state, filling state, declaration, target and component; a state there opens the Outline with it selected. Its code and styles load on first use of the view, or of the Map once a views snapshot is recorded.
 
-Under the Map, one row shows the view path of the selected state, else the active one: the views it fills inside the views that hold them, coloured by the state that fills each, then a count of the other views that opens the Views tab. Below 880px of viewport the same items stack as nested boxes. A long path scrolls. `View path` in the panel header hides or shows the row, and the choice is remembered per viewer. The row is one tab stop, stepped through with the arrow keys. A view selected there shows in the panel's own inspector, one selection at a time, and marks the state that fills it and the one whose content created it. The rules, the data and what other renderers would need are in [the view map](../../docs/visualizer-proposal/views.md).
+Under the Map, one row shows the view path of the selected state, else the active one: the views it fills inside the views that hold them, coloured by the state that fills each, then a count of the other views that opens the Views tab. In a panel under 640px wide or 240px tall the same items stack as nested boxes. A long path scrolls. `View path` in the panel header hides or shows the row, and the choice is remembered per viewer. The row is one tab stop, stepped through with the arrow keys. A view selected there shows in the panel's own inspector, one selection at a time, and marks the state that fills it and the one whose content created it. The rules, the data and what other renderers would need are in [the view map](../../docs/visualizer-proposal/views.md).
 
 The view data comes from `@uirouter/core` alone and works for any renderer; finding a view on the page needs the renderer, through an optional `ViewLocator` the panel calls when one is set:
 
@@ -187,6 +187,109 @@ addEventListener('keydown', (event) => {
 
 `mount()` resolves once the element is in the DOM, as `devtools.element`; it shows the pill, which opens the panel when clicked. `unmount()` removes the element and keeps recording, so the next `mount()` replays everything since registration; called while `mount()` is still loading, it cancels the append. `mount()` rejects while the plugin is mounted or mounting, and `unmount()` throws while it is not. Disposing the plugin stops the recorder and unmounts the element. `DevtoolsPlugin` and `LazyDevtoolsPlugin` share the plugin name `devtools`, so register one or the other. The element's `recorder` property takes any recorder of its `router` the same way, and the panel leaves a recorder it was given running when it is removed.
 
+## Embedding
+
+With `inline`, `<ui-router-devtools>` is the panel itself, in page flow: no pill, no popover, no close or maximise button. It fills its host, so the host's size, or its parent's, decides how large it is, and an inline panel without a block size is one line tall.
+
+```html
+<ui-router-devtools
+  inline
+  aria-label="Tour router"
+  style="display: block; inline-size: 720px; block-size: 420px"
+></ui-router-devtools>
+```
+
+```ts check
+import { UIRouter } from '@uirouter/core';
+import 'ui-router-devtools/define';
+import { litViewLocator } from 'ui-router-devtools/lit-ui-router';
+
+declare const router: UIRouter;
+
+const panel = document.querySelector('ui-router-devtools');
+
+if (panel) {
+  panel.viewLocator = litViewLocator(router);
+  panel.router = router;
+}
+```
+
+### Size tiers
+
+The panel lays itself out by its own size, through container queries, inline and fixed alike. The fixed panel's dock, side sheet and bottom sheet are the same tiers at the sizes the viewport gives them.
+
+| Tier        | Panel size                                                                       | Shows                                                                                                               |
+| ----------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Strip       | Under 72px tall                                                                  | One line: the latest transition's outcome, target and duration, and the outcome counts                              |
+| Single view | Under 240px tall, or under 640px wide and under 400px tall                       | The view it opens on under that line, with no switches, log or inspector                                            |
+| Tabs        | Under 480px wide and 400px to 559px tall                                         | States, Transitions and Router as tabs                                                                              |
+| Sheet       | Under 480px wide and 560px or taller, or 480px to 639px wide and 400px or taller | The states over the log                                                                                             |
+| Dock        | 640px or wider and 240px or taller                                               | The drawing over the transition strip, the switches in the header, the inspector beside the Outline or over the Map |
+| Full        | 640px or wider and 640px or taller                                               | The drawing over the full log and the inspector, as the maximised panel lays them out                               |
+
+Between 640px and 839px wide the dock drops Export and Import from its header, keeping Live, and narrows the Outline's columns. Under 640px of width or 240px of height the view path under the Map stacks its items as nested boxes.
+
+### Options
+
+| Attribute       | Property       | Effect                                                                                                                                                 |
+| --------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `inline`        | `inline`       | In page flow, filling its host, with no pill                                                                                                           |
+| `view`          | `view`         | The view shown: `outline`, `map`, `timeline` or `views`. Unset, a panel opens on the first of `views`, else inline on the Map and fixed on the Outline |
+| `views`         | `views`        | The views offered, in order, separated by spaces; unset offers all four. With one, the header has no view switch                                       |
+| `layout`        | `layout`       | The Map's layout, `nested` or `tree`, over the viewer's stored choice                                                                                  |
+| `hide`          | `hide`         | Chrome taken away at every size, separated by spaces: `log`, `inspector`, `path` or `controls`                                                         |
+| `readonly`      | `readonly`     | No Go buttons and no double-click navigation                                                                                                           |
+| `persist`       | `persist`      | Keeps the Map's layout and view-path choices in `localStorage`; a fixed panel always does, an inline one only with this set                            |
+| `aria-label`    |                | The panel region's name, in place of `Router devtools`                                                                                                 |
+| `heading-level` | `headingLevel` | The level of the panel's section headings, 2 by default; their subsections go one deeper                                                               |
+|                 | `selection`    | What the inspector shows, `{ state: name }` or `{ tx: number }`, or `null`; set before the panel holds it, it waits for it                             |
+
+`hide` keeps the vocabulary small on purpose:
+
+- `log` takes away the transition log, its tab and the transition strip.
+- `inspector` takes away the inspector, the Router card and its button.
+- `path` takes away the view path under the Map and its toggle.
+- `controls` takes away the header's layout switch, zoom, view-path toggle, Export, Import and maximise. The close button stays on a fixed panel.
+
+The panes that are left take the room the hidden ones held.
+
+### Playback
+
+`play(session, { speed, loop })` replays a recorded session on its own clock in place of the live router: transitions appear as they were recorded, `speed` times faster, and with `loop` it starts again after a pause at the end until `stop()`. The promise settles at the end, or on `stop()`, which leaves the replay where it is. The header tags it `Replay`; a replay has no Export, and offers Live only when the panel has a router to return to. A selection set from outside holds across the replay. The state tree and the views come from the session's latest snapshots and show from the start. `play()` throws for a session of another schema version, as Import refuses one, and for a `speed` that is not above 0.
+
+```ts check
+import 'ui-router-devtools/define';
+import type { Session } from 'ui-router-devtools';
+import type { UIRouterDevtools } from 'ui-router-devtools/define';
+
+declare const session: Session;
+
+const player = document.querySelector<UIRouterDevtools>('#player');
+void player?.play(session, { loop: true });
+```
+
+### Colour scheme and announcements
+
+A fixed panel follows the system's light or dark setting. An inline panel inherits the page's `color-scheme`, so it follows a page that sets `color-scheme` on a dark-mode class, as VitePress does on `.dark`; a page that sets none gets the light panel.
+
+When several panels follow one router, only the first attached announces each transition through its live region; the others stay quiet, so a screen reader hears each transition once.
+
+### Theming
+
+The panel reads `--uird-*` custom properties, set on the element or inherited from the page. Most colour tokens take `light-dark()` pairs, so a value set for both schemes keeps the panel's scheme switching.
+
+| Tokens                                                                                                       | What they set                                                                              |
+| ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `--uird-surface`, `--uird-surface-raised`, `--uird-ink`, `--uird-muted`, `--uird-rule`, `--uird-rule-strong` | The panel's ground, raised ground, text, secondary text, rules and strong rules            |
+| `--uird-red`, `--uird-on-red`                                                                                | Failures, and text on a failure fill                                                       |
+| `--uird-active`, `--uird-exit`, `--uird-active-wash`                                                         | What a transition enters and retains, what it exits, and the wash behind active rows       |
+| `--uird-depth-1` to `--uird-depth-4`                                                                         | A state's identity colour, by depth                                                        |
+| `--uird-select`                                                                                              | The selection mark                                                                         |
+| `--uird-font`, `--uird-font-mono`, `--uird-size`, `--uird-size-small`, `--uird-line`                         | Type: faces, sizes and line height                                                         |
+| `--uird-unit`, `--uird-row`, `--uird-band`, `--uird-margin`, `--uird-indent`, `--uird-gap`                   | Spacing: the base unit, row and band heights, the pane margin, the tree indent and the gap |
+
+Two tokens size the fixed panel only: `--uird-dock-height`, the dock's height, and `--uird-sheet-width`, the side sheet's width. Other `--uird-*` names, such as `--uird-id`, `--uird-pop-x`, `--uird-edge-delay` and `--uird-ease-out`, are internal and can change in any release. The panel exposes no `::part`s.
+
 ## Session files and redaction
 
 `recorder.session()` and the panel's Export button write a session file: an envelope (`format: 'ui-router-session'`, `v`, a session `id`, the `generator`'s name and version, `routerId`, `timeOrigin`, the event clock `t` at export, the count of `dropped` events, `timeResolves` and the `redaction` applied) around the latest config, states, current and views snapshots and the recorded events. The `id` names the recording, not the file: every export of one recorder carries the same `id`, and `(id, seq)` identifies an event across them. The types are `Session` and `RouterEvent` in [`src/schema.ts`](src/schema.ts); [`./session.schema.json`](src/session-schema.ts) describes the file for other tools.
@@ -230,7 +333,7 @@ The published JSON Schema writes an open enum as `anyOf` of the known values and
 pnpm -C packages/ui-router-devtools dev --port 5391 --strictPort
 ```
 
-Open `http://localhost:5391/?demo=1` to play a fixed sequence: a success, a param change, a redirect, a superseded transition, two ignored, an error, a URL change, `location: 'replace'`, `reload: true`, an invalid target and a transition with an invalid param value. `?perf=1` and `?console=1` turn on the two reporters. The demo opts into `timeResolves`. `?spans` sends the panel spans as an instrumented app would: a router span per transition and a fetch span per resolve, the `stars` fetch under a resolve span as `ui-router-otel`'s `activateResolveSpans` sends it, and the others in traces of their own, for the Timeline. `?views` registers four stub `ui-view`s and gives each state a default view, for the Views and the Map's view path. `?stress=1` registers a 60-state tree instead, six levels deep with 20 top-level siblings and a 40-character segment, to exercise the nested Map's fit ladder.
+Open `http://localhost:5391/inline.html` for inline panels: one per size tier with no options set, then a few with options and one replaying a session. Open `http://localhost:5391/?demo=1` to play a fixed sequence: a success, a param change, a redirect, a superseded transition, two ignored, an error, a URL change, `location: 'replace'`, `reload: true`, an invalid target and a transition with an invalid param value. `?perf=1` and `?console=1` turn on the two reporters. The demo opts into `timeResolves`. `?spans` sends the panel spans as an instrumented app would: a router span per transition and a fetch span per resolve, the `stars` fetch under a resolve span as `ui-router-otel`'s `activateResolveSpans` sends it, and the others in traces of their own, for the Timeline. `?views` registers four stub `ui-view`s and gives each state a default view, for the Views and the Map's view path. `?stress=1` registers a 60-state tree instead, six levels deep with 20 top-level siblings and a 40-character segment, to exercise the nested Map's fit ladder.
 
 The demo fakes what a real app would supply:
 
@@ -239,7 +342,7 @@ The demo fakes what a real app would supply:
 - `galaxy.stars` declares `dsr` and `sticky` to show their marks; neither plugin is loaded, so the properties do nothing.
 - Inspector subsections for hooks and views are not built.
 
-Two scripts work against the running demo: `pnpm shots` writes the proposal screenshots into `docs/visualizer-proposal/screenshots/` and runs axe on the open panel (`--port`, `--out`, `--only <prefix>`, `--scale`), and `pnpm size` reports min and gzip sizes per entry and per chunk with `lit` and `@uirouter/core` external: `with` chunks load with the entry and `lazy` ones on demand.
+Two scripts work against the running demo: `pnpm shots` writes the proposal screenshots into `docs/visualizer-proposal/screenshots/`, and the inline page's figures as `10-inline-*`, and runs axe on the open panel and the inline page (`--port`, `--out`, `--only <prefix>`, `--scale`), and `pnpm size` reports min and gzip sizes per entry and per chunk with `lit` and `@uirouter/core` external: `with` chunks load with the entry and `lazy` ones on demand.
 
 ## Known limits
 
@@ -254,4 +357,5 @@ Two scripts work against the running demo: `pnpm shots` writes the proposal scre
 - The transition strip and the log name states in ink; identity colour is on the Map, the Outline, the tree and the inspector.
 - The Views show the latest views snapshot, not a history, and have no fit ladder, zoom or pan: a tree larger than the panel scrolls.
 - The view path does not take a transition's status colours, since the snapshot holds the latest views only; the configs no view took are listed in the Views tab alone.
+- A replay shows the session's latest views snapshot throughout, since a session holds no views history.
 - `litViewLocator` matches an element by path, since `<ui-view>`'s registration id is not public; of two views with one path it outlines the first.
