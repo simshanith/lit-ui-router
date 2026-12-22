@@ -9,7 +9,7 @@
  */
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type, typescript/no-explicit-any, typescript/no-unsafe-function-type, typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/no-unsafe-return, typescript/no-unnecessary-type-parameters -- core's DI tokens, resolve values and resolve functions are untyped (`any`, `Function`), and its injector's `get<T>` is a caller-chosen cast */
 
-import type { HookResult } from './hook-registry.ts';
+import type { HookFn, HookResult } from './hook-registry.ts';
 import { isString } from './params.ts';
 import type {
   InjectorLike,
@@ -753,8 +753,6 @@ export interface ResolvesPlugin extends UIRouterPlugin {
 
 const RESOLVES_PLUGIN = 'runtime.resolves';
 
-const RESOLVE_PRIORITY = 1000;
-
 declare module './router.js' {
   interface UIRouter {
     /** @internal Set by `resolvesPlugin`: a resolve context over a path of the router's nodes. */
@@ -833,18 +831,12 @@ export function resolvesPlugin(
 
   const deregisterFns = transitionService._deregisterHookFns;
 
-  // Swaps the built-in in the slot core's resolve hook holds; skipped where the app removed it.
+  // Swaps the callback of the built-in in core's resolve slot, so router.dispose() keeps the hook; skipped where the app removed it.
   const swap = (
     name: 'eagerResolve' | 'lazyResolve' | 'resolveAll',
-    register: () => () => void,
+    event: 'onStart' | 'onEnter' | 'onFinish',
+    callback: HookFn<Transition>,
   ) => {
-    const event =
-      name === 'eagerResolve'
-        ? 'onStart'
-        : name === 'lazyResolve'
-          ? 'onEnter'
-          : 'onFinish';
-
     const hooks = transitionService.getHooks(event);
     const before = [...hooks];
     deregisterFns[name]();
@@ -852,24 +844,20 @@ export function resolvesPlugin(
 
     if (index < 0) return;
 
-    Object.assign(deregisterFns, { [name]: register() });
-    hooks.splice(index, 0, hooks.pop()!);
+    const hook = before[index];
+    hook.callback = callback;
+    hook._deregistered = false;
+    hooks.splice(index, 0, hook);
   };
-
-  const priority = { priority: RESOLVE_PRIORITY };
 
   const install = (
     eager: typeof eagerResolvePath,
     lazy: typeof lazyResolveState,
     remaining: typeof resolveRemaining,
   ) => {
-    swap('eagerResolve', () => transitionService.onStart({}, eager, priority));
-    swap('lazyResolve', () =>
-      transitionService.onEnter({ entering: () => true }, lazy, priority),
-    );
-    swap('resolveAll', () =>
-      transitionService.onFinish({}, remaining, priority),
-    );
+    swap('eagerResolve', 'onStart', eager);
+    swap('lazyResolve', 'onEnter', lazy);
+    swap('resolveAll', 'onFinish', remaining);
   };
 
   install(eagerResolvePath, lazyResolveState, resolveRemaining);
