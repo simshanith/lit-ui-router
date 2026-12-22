@@ -85,6 +85,26 @@ describe('./compat', () => {
     assert.equal(Object.hasOwn(StateService.prototype, 'onInvalid'), true);
   });
 
+  it('exports the lazy load plugin', async () => {
+    const compat = await import('../src/compat.ts');
+    const { lazyLoadPlugin } = await import('../src/lazy-load.ts');
+
+    assert.equal(compat.lazyLoadPlugin, lazyLoadPlugin);
+
+    const router = new compat.UIRouter();
+    router.plugin(compat.memoryLocationPlugin);
+    router.plugin(compat.lazyLoadPlugin);
+    router.stateRegistry.register({
+      name: 'a.**',
+      url: '/a',
+      lazyLoad: () => Promise.resolve({ states: [{ name: 'a', url: '/a' }] }),
+    });
+    await router.stateService.go('a');
+
+    assert.equal(router.globals.current.name, 'a');
+    assert.equal(router.urlService?.url(), '/a');
+  });
+
   it('lets onInvalidPlugin install onInvalid() on a compat router', async () => {
     await import('../src/compat.ts');
     const { onInvalidPlugin } = await import('../src/on-invalid.ts');

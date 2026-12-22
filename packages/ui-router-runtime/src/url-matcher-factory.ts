@@ -291,24 +291,26 @@ export const compileStateUrl = (
 ): void => {
   const { self, parent } = state;
   const declared = declaredParamsOf(state);
-  const rawUrl = self.url;
-  const ownUrl = parent === null ? '' : (rawUrl ?? '').replace(/^\^/, '');
+  let rawUrl = self.url;
+
+  // As core: a future state's url matches every path it prefixes.
+  if (rawUrl && state.name.endsWith('.**')) rawUrl += '{remainder:any}';
+  // The root's url is '^'.
+  const ownUrl = (rawUrl ?? '').replace(/^\^/, '');
   const level = factory._level(ownUrl, { params: declared });
 
   state.params = buildUrlParams(state, factory, level, declared);
 
-  if (parent !== null && rawUrl == null) {
+  if (rawUrl == null) {
     state.urlPattern = state.url = null;
 
     return;
   }
 
   const base = parent?.navigable ?? state.path[0];
-  const absolute = parent === null || rawUrl!.startsWith('^');
+  const absolute = ownUrl !== rawUrl;
 
-  state.urlPattern = absolute
-    ? rawUrl!.slice(1)
-    : appendUrl(base.urlPattern!, rawUrl!);
+  state.urlPattern = absolute ? ownUrl : appendUrl(base.urlPattern!, ownUrl);
 
   state.url = new UrlMatcher(
     absolute ? [level] : [...base.url!._levels, level],

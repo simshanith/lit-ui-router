@@ -1,11 +1,12 @@
 /**
  * The runtime under `@uirouter/core`'s names, with every plugin the runtime
  * ships: the headless router, the memory, hash, push-state and navigation
- * locations, the url rules, on-invalid, resolves and the views plugin. Importing it puts
- * back the core members the runtime's own classes leave out, on those same
- * classes, so each class serves both entries. The package README lists the
- * members. Its location plugins install `urlRulesPlugin` too, as core builds
- * url rules into every router, so core's recipe compiles state urls.
+ * locations, and the url rules, on-invalid, lazy load, resolves and views
+ * plugins. Importing it puts back the core members the runtime's own classes
+ * leave out, on those same classes, so each class serves both entries. The
+ * package README lists the members. Its location plugins install
+ * `urlRulesPlugin` too, as core builds url rules into every router, so core's
+ * recipe compiles state urls.
  *
  * @experimental
  * @module compat
@@ -21,7 +22,7 @@ import type { HashLocationOptions } from './location-hash.ts';
 import { navigationLocationPlugin as runtimeNavigationLocationPlugin } from './location-navigation.ts';
 import type { NavigationLocationPluginOptions } from './location-navigation.ts';
 import type { UrlChangeEvent } from './url-service.ts';
-import { Queue } from './globals.ts';
+import { Queue, removeFrom } from './globals.ts';
 import { handleInvalid, onInvalid } from './invalid-target.ts';
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
@@ -340,6 +341,10 @@ export { onInvalidPlugin } from './on-invalid.ts';
 
 export type { OnInvalidCallback } from './on-invalid.ts';
 
+export { lazyLoadPlugin } from './lazy-load.ts';
+
+export type { LazyLoadResult } from './lazy-load.ts';
+
 export { HashLocationService } from './location-hash.ts';
 
 export type {
@@ -390,15 +395,6 @@ export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
 }
 
 type Listener = (event?: UrlChangeEvent) => void;
-
-// Core's removeFrom: drops the item and returns what remains.
-const removeFrom = (list: Listener[], item: Listener): Listener[] => {
-  const index = list.indexOf(item);
-
-  if (index >= 0) list.splice(index, 1);
-
-  return list;
-};
 
 // Services already wrapped, such as a compat fallback the compat navigation plugin installed.
 const wrapped = new WeakSet<LocationPlugin['service']>();

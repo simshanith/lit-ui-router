@@ -102,6 +102,8 @@ const HASH_NAVIGATION_LOCATION = [
   ...NAVIGATION_LOCATION.filter((name) => name !== 'location-navigation.js'),
 ];
 
+const LAZY_LOAD = ['lazy-load.js', 'future-states.js'];
+
 const VIEWS = ['views.js', 'view-service.js'];
 
 const RESOLVES = ['resolves.js', 'resolve-context.js'];
@@ -120,6 +122,7 @@ const COMPAT = [
     ...URL_RULES,
     'on-invalid.js',
     'invalid-target.js',
+    ...LAZY_LOAD,
     ...VIEWS,
     ...RESOLVES,
     'compat.js',
@@ -151,6 +154,36 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, 'on-invalid.js', 'invalid-target.js'],
     ceiling: { min: 23.25, gzip: 8.5 },
+  },
+  {
+    label: 'headless + lazy load',
+    imports: [
+      ['UIRouter', 'index'],
+      ['lazyLoadPlugin', 'lazy-load'],
+    ],
+    modules: [...HEADLESS, ...LAZY_LOAD],
+    ceiling: { min: 24.25, gzip: 9 },
+  },
+  {
+    label: 'headless + memory location + url rules + lazy load',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['lazyLoadPlugin', 'lazy-load'],
+    ],
+    modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES, ...LAZY_LOAD],
+    ceiling: { min: 40, gzip: 15 },
+  },
+  {
+    label: 'compat + memory location + lazy load',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['memoryLocationPlugin', 'compat'],
+      ['lazyLoadPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 44, gzip: 16.5 },
   },
   {
     label: 'headless + memory location',
