@@ -329,18 +329,38 @@ describe("differential: compat's StateObject reads its declaration as core's doe
     assert.equal(early.redirectTo, 'home');
   });
 
-  it('and leaves a root-entry router alone', async () => {
-    await import('../src/compat.ts');
+  it('and leaves a root-entry router alone, beside a compat router', async () => {
+    const declaration = { ...clashing, name: 'target', redirectTo: 'clash' };
+
+    const onCompat = (await compatRouter()).stateRegistry.register({
+      ...declaration,
+    });
+
+    assert.equal(onCompat.redirectTo, 'clash');
+
     const router = new UIRouter();
     router.plugin(resolvesPlugin);
     router.plugin(viewsPlugin);
     router.plugin(memoryLocationPlugin);
-    const state = router.stateRegistry.register({ ...clashing });
-    await router.stateService.go('clash');
+    router.stateRegistry.register({ ...clashing });
+    const state = router.stateRegistry.register({ ...declaration });
+    const matched: string[] = [];
+
+    router.transitionService.onStart(
+      { to: (to) => Boolean(to?.redirectTo) },
+      () => {
+        matched.push('redirectTo');
+      },
+    );
+    await router.stateService.go('target');
 
     assert.equal(router.globals.current.name, 'clash');
+    assert.equal(state.redirectTo, undefined);
+    assert.equal('redirectTo' in state, false);
     assert.equal(state.views, undefined);
     assert.equal('resolve' in state, false);
+    assert.equal(state.self.redirectTo, 'clash');
+    assert.deepEqual(matched, []);
     assert.ok(state instanceof StateObject);
     assert.ok(state instanceof Object);
   });
