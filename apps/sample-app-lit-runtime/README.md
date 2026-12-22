@@ -16,7 +16,7 @@ included:
 
 | Import           | Resolves to                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `@uirouter/core` | `src/compat/uirouter-core.ts`: `ui-router-runtime/compat`, plus the names it lacks (#2845)     |
+| `@uirouter/core` | `src/compat/uirouter-core.ts`: `ui-router-runtime/compat`, plus the `dsr` and `sticky` types   |
 | `lit-ui-router`  | `src/compat/lit-ui-router.ts`: `lit-ui-router/runtime`, plus resolves-typed view types (#2841) |
 
 `tsconfig.json` also types `lit-ui-router/context` from `src/compat/context.d.ts`, so `routerContext` carries the

@@ -344,6 +344,8 @@ export type {
   UrlService,
 } from './index.ts';
 
+export type { StateOrName } from './state-tree.ts';
+
 export { PathNode } from './path.ts';
 
 export type {
@@ -546,6 +548,8 @@ export type {
   StateResolve,
   UIInjector,
 } from './resolves.ts';
+
+export { isFunction } from './resolve-context.ts';
 
 export { urlRulesPlugin } from './url-rules.ts';
 

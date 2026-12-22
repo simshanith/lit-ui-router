@@ -1,17 +1,8 @@
 /**
  * `@uirouter/core` in this app, for vite and tsc alike: `ui-router-runtime`'s
- * compat entry, plus the names the shared code imports that it lacks.
+ * compat entry, with the declaration properties of two core plugins typed.
  */
-import type { StateDeclaration, StateObject } from 'ui-router-runtime/compat';
-
 export * from 'ui-router-runtime/compat';
-
-// isFunction and StateOrName live here until compat exports them (#2845).
-export const isFunction = (
-  value: unknown,
-): value is (...args: never[]) => void => typeof value === 'function';
-
-export type StateOrName = string | StateDeclaration | StateObject;
 
 // The shared states declare these, so they type-check here too; the runtime ignores them.
 declare module 'ui-router-runtime' {

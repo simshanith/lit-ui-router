@@ -63,7 +63,8 @@ export const defaultResolvePolicy: ResolvePolicy = {
   async: 'WAIT',
 };
 
-const isFunction = (value: unknown): value is Function =>
+/** Core's `isFunction`: whether the value is a function. */
+export const isFunction = (value: unknown): value is Function =>
   typeof value === 'function';
 
 const { isArray } = Array;
