@@ -35,6 +35,9 @@ This skill adds only what an unattended run needs.
    checkout with no stale `dist/`, `main`'s newer commits, `CI=true`. A timeout
    can need CI's parallel load; one rerun with `CI=true` under load is enough.
    If it still passes, report a flake with that evidence rather than looping.
+10. A red release workflow, such as `Release signals`, prints no `repro:` line
+    when its install is at fault. Reproduce it on a `setup --release` install:
+    [docs/RELEASE.md](../../../docs/RELEASE.md#testing-the-release-install).
 
 Report the failing task, the commit and command you ran with their result,
 whether it's already fixed on `main`, and the fix or the open question.
