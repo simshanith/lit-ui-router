@@ -182,7 +182,7 @@ describe('the Views', () => {
 
   it('names the state that fills a view in ink, its identity colour on the glyph before it', async () => {
     const { tree } = await mailApp();
-    const head = await item(tree, /^list view, filled by mail\.list$/);
+    const head = await item(tree, /^list mail\.list$/);
     const name = within(head).getByText('mail.list');
     // SAFETY: a filled view's head draws the state's glyph before its name, and sits in its box
     const glyph = name.previousElementSibling!;
@@ -233,8 +233,8 @@ describe('the Views', () => {
     });
 
     const tree = await drawn(element, [
-      /^\$default view, filled by mail$/,
-      /^content view, filled by gone, inactive$/,
+      /^\$default mail$/,
+      /^content gone Inactive$/,
     ]);
 
     const glyphOf = (name: RegExp) =>
@@ -242,8 +242,8 @@ describe('the Views', () => {
         .getByText(/^(mail|gone)$/)
         .previousElementSibling?.getAttribute('class');
 
-    expect(glyphOf(/^\$default view/)).toBe('glyph role-ancestor');
-    expect(glyphOf(/^content view/)).toBe('glyph role-inactive');
+    expect(glyphOf(/^\$default mail/)).toBe('glyph role-ancestor');
+    expect(glyphOf(/^content gone/)).toBe('glyph role-inactive');
   });
 
   it('moves with the tree keys, shows a view’s details, and opens its state in the Outline', async () => {

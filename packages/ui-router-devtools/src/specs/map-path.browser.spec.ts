@@ -271,7 +271,7 @@ describe('the view path under the Map', () => {
   it('names the state that fills each view in ink, its identity colour on the glyph before it', async () => {
     const { element } = await mailMap();
     const path = await pathOf(element, 'Views of mail.list');
-    const chip = item(path, /^list view, filled by mail\.list$/);
+    const chip = item(path, /^list mail\.list$/);
     const name = within(chip).getByText('mail.list');
     // SAFETY: a filled view's item draws the state's glyph before its name
     const glyph = name.previousElementSibling!;
