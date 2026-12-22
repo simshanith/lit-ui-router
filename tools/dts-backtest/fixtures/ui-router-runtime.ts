@@ -15,6 +15,15 @@ import {
   type HashLocationOptions,
   type HashWindow,
 } from 'ui-router-runtime/location/hash';
+import {
+  HashHistoryLocationService,
+  hashHistoryLocationPlugin,
+  type HashHistoryLocationOptions,
+} from 'ui-router-runtime/location/hash-history';
+import {
+  hashNavigationLocationPlugin,
+  type HashNavigationLocationOptions,
+} from 'ui-router-runtime/location/hash-navigation';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import {
   isUIRouterNavigateEvent,
@@ -284,6 +293,29 @@ export const hashWindow: HashWindow = window;
 export const hashPlugin: UIRouterPlugin = new UIRouter().plugin(
   hashLocationPlugin,
   hashOptions,
+);
+
+const hashHistoryOptions: HashHistoryLocationOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+  service: HashHistoryLocationService,
+};
+
+export const hashHistoryPlugin: UIRouterPlugin = new UIRouter().plugin(
+  hashHistoryLocationPlugin,
+  hashHistoryOptions,
+);
+
+const hashNavigationOptions: HashNavigationLocationOptions = {
+  window,
+  interceptTraverse: true,
+  fallback: hashHistoryLocationPlugin,
+};
+
+export const hashNavigationPlugin: UIRouterPlugin = new UIRouter().plugin(
+  hashNavigationLocationPlugin,
+  hashNavigationOptions,
 );
 
 export const browserConfig: BrowserLocationConfig = new BrowserLocationConfig(

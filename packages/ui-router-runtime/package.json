@@ -51,6 +51,22 @@
       "node": "./dist/development/location-hash.js",
       "default": "./dist/location-hash.js"
     },
+    "./location/hash-history": {
+      "types": "./dist/location-hash-history.d.ts",
+      "development": "./dist/development/location-hash-history.js",
+      "production": "./dist/location-hash-history.js",
+      "deno": "./dist/location-hash-history.js",
+      "node": "./dist/development/location-hash-history.js",
+      "default": "./dist/location-hash-history.js"
+    },
+    "./location/hash-navigation": {
+      "types": "./dist/location-hash-navigation.d.ts",
+      "development": "./dist/development/location-hash-navigation.js",
+      "production": "./dist/location-hash-navigation.js",
+      "deno": "./dist/location-hash-navigation.js",
+      "node": "./dist/development/location-hash-navigation.js",
+      "default": "./dist/location-hash-navigation.js"
+    },
     "./location/memory": {
       "types": "./dist/location-memory.d.ts",
       "development": "./dist/development/location-memory.js",
@@ -185,6 +201,16 @@
       ]
     },
     "./location/hash": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/hash-history": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/hash-navigation": {
       "free": [
         "@uirouter/core"
       ]

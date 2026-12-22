@@ -16,7 +16,12 @@ import {
   installBrowserLocation,
   readBrowserUrl,
 } from './browser-location.ts';
-import type { BrowserDocument, BrowserLocation } from './browser-location.ts';
+import type {
+  BrowserDocument,
+  BrowserLocation,
+  BrowserUrlConfig,
+  BrowserUrls,
+} from './browser-location.ts';
 import { addListener } from './globals.ts';
 import { searchValues } from './memory-location.ts';
 import type { BrowserLocationRouter } from './push-state-location.ts';
@@ -221,6 +226,11 @@ export interface NavigationTransition {
 export interface NavigationLocationRouter<
   T extends NavigationTransition = Transition,
 > extends BrowserLocationRouter {
+  /** Installed with the location; read on each url read and write. */
+  readonly urlService?: {
+    /** The url config the location reads: the hash prefix too, for hash urls. */
+    readonly config: BrowserUrlConfig;
+  };
   /** Where the service watches transitions. */
   readonly transitionService: {
     /** Registers a hook for each transition created; returns its deregistration. */
@@ -302,6 +312,8 @@ export interface NavigationLocationServiceOptions<
   document?: BrowserNavigationDocument;
   /** The Navigation API object to drive; defaults to the window's. */
   navigation?: BrowserNavigation;
+  /** @internal Where the url sits in the browser's; the hash-navigation plugin passes the fragment. */
+  _urls?: BrowserUrls;
   /**
    * Called for each navigation this service starts, after the router
    * transition has committed. Its return value is handed to
@@ -351,6 +363,12 @@ const composeNavigateUrl = (url: string, baseHref: string): string =>
         /^(?:[\t\n\r]*[/\\]){2,}[\t\n\r]*/,
         '/',
       );
+
+// The url in the browser's path, under `<base href>`.
+const pathUrls: BrowserUrls = {
+  read: (location, config) => readBrowserUrl(location, config.baseHref()),
+  write: (url, _location, config) => composeNavigateUrl(url, config.baseHref()),
+};
 
 // Firefox repeats currententrychange, from the entry it is already on, after an intercepted traversal in an iframe (#1192); a `null` from is never a repeat.
 const isRepeat = (
@@ -412,6 +430,7 @@ export class NavigationLocationService<
   readonly #navigation: BrowserNavigation;
   readonly #document: BrowserNavigationDocument | undefined;
   readonly #options: NavigationLocationServiceOptions<T, R>;
+  readonly #urls: BrowserUrls;
   readonly #listeners: ((event: UrlChangeEvent) => void)[] = [];
   readonly #stopTracking: () => void;
   // This service's rollback traversals: another router's on the same window are not ours to claim.
@@ -539,7 +558,7 @@ export class NavigationLocationService<
     if (!navigation)
       throw new Error(
         DEV
-          ? 'NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable'
+          ? `NavigationLocationService requires the Navigation API (globalThis.navigation); use ${options._urls ? 'hashHistoryLocationPlugin' : 'pushStateLocationPlugin'} where it is unavailable`
           : 'UIR26',
       );
 
@@ -548,6 +567,7 @@ export class NavigationLocationService<
     this.#navigation = navigation;
     this.#document = options.document ?? host.document;
     this.#options = options;
+    this.#urls = options._urls ?? pathUrls;
     served.add(router);
     brandLocation(this, () => this.#flight() !== undefined);
 
@@ -587,7 +607,7 @@ export class NavigationLocationService<
       this.#pending.overtaken = true;
       this.#pending = undefined;
     } else if (newUrl !== undefined && newUrl !== this.#get()) {
-      const fullUrl = composeNavigateUrl(newUrl, this.#baseHref());
+      const fullUrl = this.#urls.write(newUrl, this.#location, this.#config());
 
       const { committed } = this.#navigation.navigate(fullUrl, {
         state,
@@ -678,13 +698,13 @@ export class NavigationLocationService<
     this.#navigation.removeEventListener('navigate', this.#intercept);
   }
 
-  #baseHref(): string {
+  #config(): BrowserUrlConfig {
     // SAFETY: the plugin installs the url service with this service; core reads its config the same way.
-    return this.#router.urlService!.config.baseHref();
+    return this.#router.urlService!.config;
   }
 
   #get(): string {
-    return readBrowserUrl(this.#location, this.#baseHref());
+    return this.#urls.read(this.#location, this.#config());
   }
 
   // The rollback traversal in flight, if any: committed over by nothing newer, or landing.
@@ -999,7 +1019,8 @@ export function navigationLocationPlugin(
       ? new given(router, options)
       : (given ?? new NavigationLocationService(router, options));
 
-  const config = new BrowserLocationConfig(true, {
+  // Urls outside the path take core's hash-mode hrefs.
+  const config = new BrowserLocationConfig(!options._urls, {
     baseHref: options.baseHref,
     location: host.location,
     document: options.document ?? host.document,
