@@ -195,6 +195,7 @@
     },
     "./map": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
@@ -225,6 +226,7 @@
     },
     "./tokens": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
