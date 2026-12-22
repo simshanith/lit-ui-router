@@ -1,6 +1,6 @@
 ---
 title: ui-router-devtools
-description: Development tooling for a @uirouter/core router with ui-router-devtools, a transition recorder, a Lit panel of the state tree and transition log, and Performance and console reporters
+description: Development tooling for a @uirouter/core or ui-router-runtime router with ui-router-devtools, a transition recorder, a Lit panel of the state tree and transition log, and Performance and console reporters
 type: package
 ---
 
@@ -12,9 +12,10 @@ type: package
 </p>
 
 [`ui-router-devtools`](https://npmx.dev/package/ui-router-devtools) is
-development tooling for any `@uirouter/core` router: a recorder of versioned,
-JSON-safe transition events, a Lit panel that shows the state tree and the
-transition log, and reporters for the browser's Performance panel and console.
+development tooling for any `@uirouter/core` or [`ui-router-runtime`](/packages/ui-router-runtime)
+router: a recorder of versioned, JSON-safe transition events, a Lit panel that
+shows the state tree and the transition log, and reporters for the browser's
+Performance panel and console.
 
 ## Installation
 
@@ -63,7 +64,7 @@ The Views tab draws the router's `ui-view`s as nested boxes, a view inside the v
 
 Under the Map, one row shows the view path of the selected state, else the active one: the views it fills inside the views that hold them, coloured by the state that fills each, then a count of the other views that opens the Views tab. In a panel under 640px wide or 240px tall the same items stack as nested boxes. A long path scrolls. `View path` in the panel header hides or shows the row, and the choice is remembered per viewer. The row is one tab stop, stepped through with the arrow keys. A view selected there shows in the panel's own inspector, one selection at a time, and marks the state that fills it and the one whose content created it. The rules, the data and what other renderers would need are in [the view map](https://github.com/simshanith/lit-ui-router/blob/main/docs/visualizer-proposal/views.md).
 
-The view data comes from `@uirouter/core` alone and works for any renderer; finding a view on the page needs the renderer, through an optional `ViewLocator` the panel calls when one is set:
+The view data comes from the router alone and works for any renderer; finding a view on the page needs the renderer, through an optional `ViewLocator` the panel calls when one is set:
 
 | Member            | Effect                                                                        |
 | ----------------- | ----------------------------------------------------------------------------- |
@@ -151,7 +152,7 @@ Each pair is a `light-dark()` value, so it follows the `color-scheme` of the ele
 | `./map`                 | `layoutNested`, `renderMapSvg`, the packer and the edge router: the nested Map without lit or the DOM                                                             |
 | `./session.schema.json` | The session file's JSON Schema                                                                                                                                    |
 
-`lit`, `valibot` and `d3-hierarchy` are dependencies and `@uirouter/core` the only peer; `valibot` reads an imported session file, in a chunk the panel loads on first import. The adapter and its event schema live in private shared source, [`@repo/router-events`](https://github.com/simshanith/lit-ui-router/tree/main/packages/shared/router-events), which the build inlines into `dist/shared/`; [`ui-router-otel`](/packages/ui-router-otel) carries its own copy: this package is for looking at the router while you develop, and that one reports what the router does for your users. The adapter reads only public hooks, with three exceptions, each isolated in its own module: `options().source`, typed `@internal` in core, tells a URL sync from a `go()` (`transition-source.ts`); the opt-in `timeResolves` option wraps each transition's `resolveFn` copies to time resolves (`resolve-timing.ts`); and the `views` option, which `record` turns on, reads the registered `ui-view`s through `viewService._pluginapi`, also typed `@internal`, after each sync (`views.ts`). `timeResolves` is off by default, because core has no resolve notification and the wrapper patches core objects.
+`lit`, `valibot` and `d3-hierarchy` are dependencies. `@uirouter/core` is the only peer, and an optional one: no entry imports it, in its JS or its types, so an app on `ui-router-runtime` alone installs no core. `valibot` reads an imported session file, in a chunk the panel loads on first import. The adapter and its event schema live in private shared source, [`@repo/router-events`](https://github.com/simshanith/lit-ui-router/tree/main/packages/shared/router-events), which the build inlines into `dist/shared/`; [`ui-router-otel`](/packages/ui-router-otel) carries its own copy: this package is for looking at the router while you develop, and that one reports what the router does for your users. The adapter reads only public hooks, with three exceptions, each isolated in its own module: `options().source`, typed `@internal` in core, tells a URL sync from a `go()` (`transition-source.ts`); the opt-in `timeResolves` option wraps each transition's `resolveFn` copies to time resolves (`resolve-timing.ts`); and the `views` option, which `record` turns on, reads the registered `ui-view`s through `viewService._pluginapi`, also typed `@internal`, after each sync (`views.ts`). `timeResolves` is off by default, because core has no resolve notification and the wrapper patches core objects.
 
 ```ts
 import { UIRouter } from '@uirouter/core';

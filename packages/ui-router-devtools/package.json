@@ -1,7 +1,7 @@
 {
   "name": "ui-router-devtools",
   "version": "0.4.0",
-  "description": "Devtools for any @uirouter/core router: a transition recorder, a Lit panel, a router plugin and Performance and console reporters",
+  "description": "Devtools for any @uirouter/core or ui-router-runtime router: a transition recorder, a Lit panel, a router plugin and Performance and console reporters",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-devtools",
   "bugs": {
     "url": "https://github.com/simshanith/lit-ui-router/issues"
@@ -147,9 +147,15 @@
   "peerDependencies": {
     "@uirouter/core": "catalog:publishedPeer"
   },
+  "peerDependenciesMeta": {
+    "@uirouter/core": {
+      "optional": true
+    }
+  },
   "bundleProbe": {
     ".": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
@@ -157,6 +163,7 @@
     },
     "./console": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
@@ -164,12 +171,14 @@
     },
     "./define": {
       "free": [
+        "@uirouter/core",
         "d3-hierarchy",
         "valibot"
       ]
     },
     "./lazy": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
@@ -177,6 +186,7 @@
     },
     "./lit-ui-router": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot",
@@ -185,6 +195,7 @@
     },
     "./map": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
@@ -192,6 +203,7 @@
     },
     "./performance": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
@@ -199,12 +211,14 @@
     },
     "./plugin": {
       "free": [
+        "@uirouter/core",
         "d3-hierarchy",
         "valibot"
       ]
     },
     "./testing": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
@@ -212,6 +226,7 @@
     },
     "./tokens": {
       "free": [
+        "@uirouter/core",
         "lit",
         "d3-hierarchy",
         "valibot"
