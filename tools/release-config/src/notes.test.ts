@@ -444,6 +444,93 @@ describe('a peer change a breaking note already states', () => {
   });
 });
 
+describe('a breaking note closed by a footer', () => {
+  let repo: string;
+  let hash: string;
+
+  const catalogs = {
+    peerFloorMobx: { 'mobx-floor': 'npm:mobx@0.3.0' },
+    publishedPeerMobx: { mobx: '^0.3.0' },
+  };
+
+  const render = (name: string) =>
+    renderNotes(path.join(repo, 'packages', name), {
+      from: 'base',
+      context: { previousVersion: '' },
+    });
+
+  before(() => {
+    repo = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-footer-'));
+    git(repo, 'init', '-q');
+    commitFiles(
+      repo,
+      {
+        'pnpm-workspace.yaml': stringify({
+          packages: ['packages/*'],
+          catalogs,
+        }),
+        'packages/adapter/package.json': manifest('adapter', {
+          mobx: 'catalog:publishedPeerMobx',
+        }),
+        'packages/registry/package.json': manifest('registry'),
+        'packages/runtime/package.json': manifest('runtime'),
+      },
+      'chore: scaffold',
+    );
+    git(repo, 'tag', 'base');
+    // the shape of #2767: one footer after the note, and a catalog inserted between two others
+    hash = commitFiles(
+      repo,
+      {
+        'pnpm-workspace.yaml': stringify({
+          packages: ['packages/*'],
+          catalogs: {
+            peerFloorMobx: { 'mobx-floor': 'npm:mobx@0.5.0' },
+            peerFloorRegistry: { 'mobx-floor': 'npm:mobx@0.3.0' },
+            publishedPeerMobx: { mobx: '^0.5.0' },
+          },
+        }),
+        'packages/adapter/src/index.ts': 'export {};',
+        'packages/registry/README.md': '# registry',
+      },
+      'feat(adapter)!: keep the store types (#60)\n\nThe peer narrows.\n\n' +
+        'BREAKING CHANGE: the store is generic,\nso annotate it.\n\nCloses #59',
+    );
+  });
+
+  after(() => {
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('is left out of a package the commit changed nothing for', async () => {
+    assert.equal(await render('runtime'), NO_LISTED_COMMITS);
+  });
+
+  it('is dropped from another package the commit touched, which lists the commit at the end', async () => {
+    const notes = await render('registry');
+
+    assert.ok(notes.startsWith(NO_CODE_CHANGES));
+    assert.doesNotMatch(notes, /###|the store is generic/);
+    assert.deepEqual(alsoTouched(notes), [
+      `* **adapter:** keep the store types ([#60](${PULL}/60))`,
+    ]);
+  });
+
+  it("stays in its own package's notes, whose feature line links the commit", async () => {
+    const notes = await render('adapter');
+
+    assert.match(
+      notes,
+      /### ⚠ BREAKING CHANGES\n\n\* \*\*adapter:\*\* the store is generic,\n {2}so annotate it\.\n\n/,
+    );
+    assert.deepEqual(section(notes, 'Features'), [
+      '* **adapter:** keep the store types ([#60](https://github.com/simshanith/lit-ui-router/issues/60)) ' +
+        `([${hash.slice(0, 7)}](https://github.com/simshanith/lit-ui-router/commit/${hash})), ` +
+        'closes [#59](https://github.com/simshanith/lit-ui-router/issues/59)',
+    ]);
+  });
+});
+
 describe('a release with no commits to list', () => {
   let repo: string;
   let packageA: string;
