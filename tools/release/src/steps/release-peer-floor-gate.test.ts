@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { Member } from '@tools/shared/workspace.ts';
+import type { Member } from '@tools/pnpm/workspace.ts';
 
 import { gateDecision } from './release-peer-floor-gate.core.ts';
 

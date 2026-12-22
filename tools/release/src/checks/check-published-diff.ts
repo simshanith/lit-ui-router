@@ -56,7 +56,7 @@ import { readPublishedVersions } from './published-versions.ts';
 import { requireManifest } from '@tools/bootstrap/manifest.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import { jsonOutput, writeJsonOutput } from '@tools/cli/json-output.ts';
-import { isPublishable, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isPublishable, loadWorkspace } from '@tools/pnpm/workspace.ts';
 import { failMain } from '../lib/fail-main.ts';
 
 const run = promisify(execFile);

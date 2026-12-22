@@ -23,6 +23,7 @@
     "@tools/bootstrap": "catalog:workspace",
     "@tools/changelog": "catalog:workspace",
     "@tools/cli": "catalog:workspace",
+    "@tools/pnpm": "catalog:workspace",
     "@tools/release-config": "catalog:workspace",
     "@tools/release-ledger": "catalog:workspace",
     "@tools/shared": "catalog:workspace",

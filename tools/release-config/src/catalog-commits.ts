@@ -55,7 +55,7 @@ export function consumedCatalogEntries(
   );
 }
 
-/** Catalogs keyed by name, matching `selectCatalogs` in @tools/shared. */
+/** Catalogs keyed by name, matching `selectCatalogs` in @tools/pnpm. */
 export function parseCatalogs(source: string | undefined): Catalogs {
   // SAFETY: pnpm-workspace.yaml is a mapping whose catalogs map names to specs
   const manifest = (source === undefined ? undefined : parse(source)) as

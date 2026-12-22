@@ -23,7 +23,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - The Workers under `www/` send traces to Honeycomb and keep logs in Cloudflare; every config carries the same `observability` block ([www/OBSERVABILITY.md](www/OBSERVABILITY.md)).
 - Cloudflare account changes go through the `cf` CLI: find the command with `cf cli search "<task>"` (no names or IDs in the query) and run it with `--dry-run` first.
 - CLI scripts under `tools/` use a flat `main` with early exits and a one-line `import.meta.main` guard; see `tools/workers-builds/cloudflare-build.ts`. JSON output takes `--json`/`--json-out` through `tools/cli/src/json-output.ts` ([CONTRIBUTING: JSON output from tools scripts](docs/CONTRIBUTING.md#json-output-from-tools-scripts)).
-- A module goes in `@tools/shared` only when two or more packages import it; with one consumer it lives in that package.
+- A module goes in `@tools/shared` only when two or more packages import it; with one consumer it lives in that package. A module whose dependencies would outweigh the rest of `@tools/shared` gets its own package: the pnpm SDK readers live in `@tools/pnpm`.
 - pnpm links a package's `bin` into its dependents only, never its own `.bin`. A package's own task execs the file directly (0755 plus shebang), as `tools/build_and_test/mise.toml` does.
 - `.config/` holds config only for tools that search it natively (mise, rumdl, taplo). Others keep their conventional location.
 
@@ -130,7 +130,7 @@ Agents never:
 - Docs describe the present state and point at config files and schemas rather than restating them.
 - Match existing conventions and their vocabulary. Check `git log`/`git blame` before reversing a pattern.
 - No `isRecord`-style shape guards: validate with valibot, or cast honestly and fail loudly.
-- Tooling reads JSONC through `@tools/shared/jsonc.ts` and `pnpm-workspace.yaml` through `@tools/shared/workspace.ts`; only code that runs before install (the Workers Builds build command) reads its own.
+- Tooling reads JSONC through `@tools/shared/jsonc.ts` and `pnpm-workspace.yaml` through `@tools/pnpm/workspace.ts`; only code that runs before install (the Workers Builds build command) reads its own.
 - Reproduce a CI failure locally before speculating about it ([CONTRIBUTING: Reproducing a CI failure](docs/CONTRIBUTING.md#reproducing-a-ci-failure)).
 - Upstream issues, PRs and comments written by an agent carry a footer naming the agent and model.
 - Save long command output to a file, check the exit code, and search the file. Never re-run a command to `head` or `tail` it differently, and never truncate a state-changing command such as `git push`.

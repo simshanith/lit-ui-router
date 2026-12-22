@@ -5,7 +5,7 @@ import type { KnipConfiguration, WorkspaceProjectConfig } from 'knip';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { ExportsTarget, PackageManifest } from '@tools/bootstrap/types.ts';
-import { isRootMember, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isRootMember, loadWorkspace } from '@tools/pnpm/workspace.ts';
 
 // oxc-emit compiles src/<stem>.ts to dist/<stem>.js, dist/<stem>.d.ts and,
 // with --development, dist/development/<stem>.js.
@@ -159,11 +159,11 @@ const workspaces = {
     // reached via createRequire(), which knip does not follow
     ignoreDependencies: ['@ampproject/remapping'],
   },
+  'tools/pnpm': { entry: ['src/**/*.test-d.ts'] },
   'tools/release': {
     // handed to pnpm by path as PNPM_CONFIG_PNPMFILE, never imported
     entry: ['src/steps/*.pnpmfile.mjs'],
   },
-  'tools/shared': { entry: ['src/**/*.test-d.ts'] },
   'tools/workers-builds': {
     // run by path from the member's mise.toml, which knip does not read
     entry: ['preview-deployment.ts'],
