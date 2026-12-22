@@ -192,7 +192,7 @@ const TUNING = {
   ...Object.fromEntries(['element', 'server', 'runtime', 'stores', 'observers', 'location', 'lint'].map((slug) => [`slice-${slug}`, { target: '#cs-viewer', zoom: 1.12, crop: { top: 0.09, bottom: 0.985 } }])),
   // plates whose whole figure reads as grey at card width, enlarged into a detail
   '2g': { zoom: 1.3, x: 0 },
-  '3a': { zoom: 1.3, x: 0.1 },
+  '3a': { zoom: 2.6, x: 0.3 },
   4: { zoom: 1.2, x: 0.45 },
   5: { zoom: 1.5, x: 0.55, focus: 0.05 },
   6: { zoom: 1.5, x: 0 },

@@ -3,7 +3,7 @@
   <h1 class="sheet-title"><sup class="art">the&nbsp;</sup>HANDOFF WORKS</h1>
   <p class="sheet-sub">ALTITUDE 3 · ALTERNATE PLATE — <a class="xref" data-sheet="3" href="/sheet/3/">sheet 3</a>'s task-manager inset at full size · 12 of 18 workflows · 71 mise tasks in 7 homes · turbo ci 1813 nodes (416 real) · 4 seam types · 3 service doors · counted at origin/main @ 04eaefe6 (2026-12-22) (census-handoff.json + census-plate.json)</p>
   <figure>
-    <div class="plate fillable" style="--plate-ar:1.5005"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button><div class="figure-wrap" tabindex="0" role="group" aria-label="Fig. 3A, the drawing; scrolls sideways"><svg viewBox="0 0 1400 933" role="img" aria-label="Flat coupling schematic of the two task managers in the lit-ui-router monorepo, promoted from the inset on sheet 3. On the left, a GitHub Actions panel lists 18 workflows, 12 calling mise across 70 call sites. A trunk crosses a bolted gasket labeled seam A into mise, drawn as a node-free umbrella housing 71 tasks in seven compartments under a tool belt of aqua-pinned binaries: 4 in tools/build_and_test, 4 in tools/turbo-summary, 15 in .config/mise/tasks/*, 22 in tools/release, 2 in tools/workers-builds, 1 in www/lit-ui-router.dev, 23 in config.toml inline. 11 starred tasks shell out to turbo, while 8 tasks marked with return arrows are re-entered from turbo; the two sets are disjoint. A second gasket, seam B, crosses into turbo, drawn as a real core of 416 tasks inside a hatched phantom shroud representing the 1397 nodes that run nothing (inventoried on sheet 12). Six root re-entrant ports at the bottom of the core return through a duct fitted with the cache gasket: turbo caches mise because the lint tasks hash the mise lockfile and task definitions. Circled digits and an accent thread trace the deepest chain—7 hops from workflow YAML to the pinned taplo binary. A red dashed service-door route arcs over the umbrella for the bare-turbo bypass, and a red box catalogues all 3 deliberate bypasses, including the mise-free production docs deploy. A seam schedule below the drawing lists every crossing with counts and citations.">
+    <div class="plate fillable" style="--plate-ar:2.8866"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button><div class="figure-wrap" tabindex="0" role="group" aria-label="Fig. 3A, the drawing; scrolls sideways"><svg viewBox="0 0 1400 485" role="img" aria-label="Flat coupling schematic of the task managers in the lit-ui-router monorepo, promoted from the inset on sheet 3: three machines on one line, read left to right. On the left, a GitHub Actions panel counts 18 workflows, 12 calling mise, and names two: build-test-run, the head of the deepest chain, and deflake-e2e. A trunk crosses a bolted gasket, seam A, with 70 call sites and 41 distinct targets, into mise, the node-free umbrella of 71 tasks in seven homes under a tool belt of aqua-pinned binaries. Inside mise stand three boxes: the 11 starred tasks that shell turbo, the 8 tasks turbo re-enters, and lint_workflows. A second gasket, seam B, with 11 tasks and 13 invocations, crosses into turbo, drawn as a real core of 416 tasks inside a hatched phantom shroud for the 1397 nodes that run nothing (inventoried on sheet 12). From the core's 7 re-entrant ports a duct returns under the machines into mise through the cache gasket: turbo caches mise, because each port hashes the mise lockfile beside its command's file. A dashed accent link ties turbo's lint:workflows umbrella to mise's lint_workflows, the hand-synced twins. Circled digits and an accent thread mark hops of the deepest chain, 7 from workflow YAML to the pinned taplo binary. One red dashed service door leaves deflake-e2e and arcs over the umbrella straight into turbo. Seven schedules below the drawing carry the roll call: the seams, every workflow, every mise task by home, the chain, the ports, the 12 ci lanes, and the 3 service doors.">
 <defs>
   <marker id="s3a-ai" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="9" markerHeight="7" orient="auto-start-reverse">
     <path d="M0,0 L10,4 L0,8 z" class="fi"/>
@@ -33,268 +33,152 @@
 
 <text x="1360" y="34" class="lbls" text-anchor="end" >READ LEFT TO RIGHT — every PR enters at a workflow, crosses two gaskets, and returns through the cache gasket</text>
 
-<rect x="200" y="378" width="8" height="14" rx="0" class="skr fp"/><rect x="200" y="378" width="8" height="14" fill="url(#s3a-hr)"/>
-<path d="M208,385 L236,385 L236,102 L1087,102 L1087,108" class="skr" stroke-dasharray="6 4" marker-end="url(#s3a-ar)"/>
-<text x="661.5" y="94" class="lblr" text-anchor="middle" >DOOR 1 — deflake-e2e.yml · bare `turbo run build --filter=…` — over the umbrella, straight into turbo (PATH still mise)</text>
-<rect x="40" y="110" width="168" height="592" rx="0" class="sk2 fp"/>
-<text x="52" y="130" class="lblb" text-anchor="start" >GITHUB ACTIONS</text>
-<text x="52" y="143" class="lblf" text-anchor="start" >18 workflows · 12 call mise</text>
-<rect x="52" y="162" width="144" height="26" rx="0" class="ska fp"/>
-<text x="60" y="179" class="lbls" text-anchor="start" >build-test-run</text>
-<text x="188" y="179" class="lblf" text-anchor="end" >·17</text>
-<rect x="52" y="192" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="209" class="lbls" text-anchor="start" >acceptance</text>
-<text x="188" y="209" class="lblf" text-anchor="end" >·14</text>
-<rect x="52" y="222" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="239" class="lbls" text-anchor="start" >release-signals</text>
-<text x="188" y="239" class="lblf" text-anchor="end" >·11</text>
-<rect x="52" y="252" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="269" class="lbls" text-anchor="start" >publish-npm</text>
-<text x="188" y="269" class="lblf" text-anchor="end" >·8</text>
-<rect x="52" y="282" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="299" class="lbls" text-anchor="start" >bump-version</text>
-<text x="188" y="299" class="lblf" text-anchor="end" >·4</text>
-<rect x="52" y="312" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="329" class="lbls" text-anchor="start" >preview-deployments</text>
-<text x="188" y="329" class="lblf" text-anchor="end" >·4</text>
-<rect x="52" y="342" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="359" class="lbls" text-anchor="start" >publish-gh</text>
-<text x="188" y="359" class="lblf" text-anchor="end" >·4</text>
-<rect x="52" y="372" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="389" class="lbls" text-anchor="start" >deflake-e2e</text>
-<text x="188" y="389" class="lblf" text-anchor="end" >·3</text>
-<rect x="52" y="402" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="419" class="lbls" text-anchor="start" >release-notes-resync</text>
-<text x="188" y="419" class="lblf" text-anchor="end" >·2</text>
-<rect x="52" y="432" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="449" class="lbls" text-anchor="start" >build-test-branch</text>
-<text x="188" y="449" class="lblf" text-anchor="end" >·1</text>
-<rect x="52" y="462" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="479" class="lbls" text-anchor="start" >lint-workflows</text>
-<text x="188" y="479" class="lblf" text-anchor="end" >·1</text>
-<rect x="52" y="492" width="144" height="26" rx="0" class="sk fp"/>
-<text x="60" y="509" class="lbls" text-anchor="start" >pullfrog</text>
-<text x="188" y="509" class="lblf" text-anchor="end" >·1</text>
-<line x1="52" y1="526" x2="196" y2="526" class="skf"/>
-<text x="52" y="540" class="lblf" text-anchor="start" >no mise: build-test</text>
-<text x="52" y="552" class="lblf" text-anchor="start" >coderabbit-oneshot</text>
-<text x="52" y="564" class="lblf" text-anchor="start" >commitlint</text>
-<text x="52" y="576" class="lblf" text-anchor="start" >dependency-audit</text>
-<text x="52" y="588" class="lblf" text-anchor="start" >pullfrog-retry</text>
-<text x="52" y="600" class="lblf" text-anchor="start" >semantic-pr</text>
-<text x="52" y="616" class="lbls" text-anchor="start" >branch_ci_gate needs</text>
-<text x="52" y="628" class="lbls" text-anchor="start" >NO setup — node builtins</text>
-<text x="52" y="640" class="lblf" text-anchor="start" >(build-test-branch.yml)</text>
-<path d="M208,285 L336,285" class="sk2"  marker-end="url(#s3a-ai)"/>
-<path d="M208,291 L336,291" class="ska" stroke-dasharray="3 3" fill="none"/>
-<text x="222" y="278" class="lbla" text-anchor="start" >①</text>
-<rect x="266" y="240" width="5" height="90" rx="0" class="sk fp2"/><rect x="281" y="240" width="5" height="90" rx="0" class="sk fp2"/><circle cx="268.5" cy="235" r="2.4" class="skf fnone"/><circle cx="283.5" cy="235" r="2.4" class="skf fnone"/><circle cx="268.5" cy="335" r="2.4" class="skf fnone"/><circle cx="283.5" cy="335" r="2.4" class="skf fnone"/>
-<text x="276" y="407" class="lbla" text-anchor="middle" >SEAM A</text>
-<text x="276" y="419.5" class="lbls" text-anchor="middle" >WORKFLOW → MISE</text>
-<text x="276" y="432" class="lblf" text-anchor="middle" >70 call sites</text>
-<text x="276" y="444.5" class="lblf" text-anchor="middle" >41 distinct targets</text>
-<text x="276" y="457" class="lblf" text-anchor="middle" >args cross as env —</text>
-<text x="276" y="469.5" class="lblf" text-anchor="middle" >step env: satisfies</text>
-<text x="276" y="482" class="lblf" text-anchor="middle" >$usage_* flags; no</text>
-<text x="276" y="494.5" class="lblf" text-anchor="middle" >${{ }} in run lines</text>
-<text x="276" y="507" class="lblf" text-anchor="middle" >buys: pinned tools +</text>
-<text x="276" y="519.5" class="lblf" text-anchor="middle" >node-free bootstrap</text>
-<rect x="344" y="110" width="330" height="592" rx="0" class="sk2 fp"/>
-<text x="356" y="130" class="lblb" text-anchor="start" >MISE — THE NODE-FREE UMBRELLA</text>
-<text x="356" y="143" class="lblf" text-anchor="start" >71 tasks · 7 homes · 14 use depends · 42 with $usage_* specs</text>
-<rect x="356" y="155" width="306" height="48" rx="0" class="sk fp2"/>
-<text x="364" y="169" class="lbls" text-anchor="start" >TOOL BELT — aqua pins, mise.lock checksums</text>
-<text x="364" y="183" class="lblf" text-anchor="start" >⑦ taplo 0.10.0 · rumdl · shellcheck · pnpm (bootstrap)</text>
-<text x="364" y="195" class="lblf" text-anchor="start" >actionlint · zizmor — node never installs these</text>
-<rect x="356" y="212" width="149" height="78" rx="0" class="sk fp"/>
-<text x="364" y="226" class="lbls" text-anchor="start" >tools/build_and_test — 4</text>
-<text x="364" y="239" class="lblf" text-anchor="start" >branch_ci_gate</text>
-<text x="364" y="252" class="lblf" text-anchor="start" >playwright_version</text>
-<text x="364" y="265" class="lblf" text-anchor="start" >playwright</text>
-<text x="364" y="278" class="lblf" text-anchor="start" >playwright_deps_engines</text>
-<rect x="356" y="299" width="149" height="78" rx="0" class="sk fp"/>
-<text x="364" y="313" class="lbls" text-anchor="start" >tools/turbo-summary — 4</text>
-<text x="364" y="326" class="lblf" text-anchor="start" >mark_session</text>
-<text x="364" y="339" class="lblf" text-anchor="start" >format_patch</text>
-<text x="364" y="352" class="lblf" text-anchor="start" >turbo_summary</text>
-<text x="364" y="365" class="lblf" text-anchor="start" >bench_summary</text>
-<rect x="356" y="386" width="149" height="195" rx="0" class="sk fp"/>
-<text x="364" y="400" class="lbls" text-anchor="start" >tools/release — 22</text>
-<text x="364" y="413" class="lblf" text-anchor="start" >git_user · package_info</text>
-<text x="364" y="426" class="lblf" text-anchor="start" >pack · check_tarball</text>
-<text x="364" y="439" class="lblf" text-anchor="start" >reconcile · tag · tag_push</text>
-<text x="364" y="452" class="lblf" text-anchor="start" >publish · bump</text>
-<text x="364" y="465" class="lblf" text-anchor="start" >peer_floor_gate</text>
-<text x="364" y="478" class="lblf" text-anchor="start" >dependent_floor_gate</text>
-<text x="364" y="491" class="lblf" text-anchor="start" >6× *_check_runs</text>
-<text x="364" y="504" class="lblf" text-anchor="start" >notes_resync</text>
-<text x="364" y="517" class="lblf" text-anchor="start" >check_notes_through</text>
-<text x="364" y="530" class="lbla" text-anchor="start" >★ check_pack</text>
-<text x="364" y="543" class="lbla" text-anchor="start" >★ published_diff</text>
-<text x="364" y="556" class="lblf" text-anchor="start" >   (runs turbo ×2)</text>
-<text x="364" y="569" class="lblf" text-anchor="start" >↩ check_release_closure</text>
-<rect x="356" y="590" width="149" height="52" rx="0" class="sk fp"/>
-<text x="364" y="604" class="lbls" text-anchor="start" >tools/workers-builds — 2</text>
-<text x="364" y="617" class="lblf" text-anchor="start" >preview_deployment</text>
-<text x="364" y="630" class="lblf" text-anchor="start" >retire_preview_deployments</text>
-<rect x="356" y="651" width="149" height="39" rx="0" class="sk fp"/>
-<text x="364" y="665" class="lbls" text-anchor="start" >www/lit-ui-router.dev — 1</text>
-<text x="364" y="678" class="lblf" text-anchor="start" >serve</text>
-<rect x="511" y="212" width="151" height="208" rx="0" class="sk fp"/>
-<text x="519" y="226" class="lbls" text-anchor="start" >.config/mise/tasks/* — 15</text>
-<text x="519" y="239" class="lblf" text-anchor="start" >⑥ taplo · rumdl</text>
-<text x="519" y="252" class="lblf" text-anchor="start" >shellcheck · read_secret</text>
-<text x="519" y="265" class="lblf" text-anchor="start" >③ pause_commands</text>
-<text x="519" y="278" class="lbla" text-anchor="start" >★ turbo_backfill</text>
-<text x="519" y="291" class="lblf" text-anchor="start" >agent_env · agent_hook</text>
-<text x="519" y="304" class="lblf" text-anchor="start" >turbo_login</text>
-<text x="519" y="317" class="lblf" text-anchor="start" >turbo_pin_worktree</text>
-<text x="519" y="330" class="lblf" text-anchor="start" >turbo_force_guard</text>
-<text x="519" y="343" class="lblf" text-anchor="start" >turbo_cache_probe</text>
-<text x="519" y="356" class="lblf" text-anchor="start" >ledger_claim</text>
-<text x="519" y="369" class="lblf" text-anchor="start" >cloudflare_item_create</text>
-<text x="519" y="382" class="lblf" text-anchor="start" >§ check_workers_builds</text>
-<text x="519" y="395" class="lblf" text-anchor="start" >§ = the one mise→pnpm→</text>
-<text x="519" y="408" class="lblf" text-anchor="start" >   turbo loop (manual)</text>
-<rect x="511" y="429" width="151" height="260" rx="0" class="sk fp"/>
-<text x="519" y="443" class="lbls" text-anchor="start" >config.toml inline — 23</text>
-<text x="519" y="456" class="lbla" text-anchor="start" >② ★ ci_graph</text>
-<text x="519" y="469" class="lbla" text-anchor="start" >★ ci_main_graph</text>
-<text x="519" y="482" class="lbla" text-anchor="start" >★ build · ★ build_www</text>
-<text x="519" y="495" class="lbla" text-anchor="start" >★ codecov_bundle</text>
-<text x="519" y="508" class="lbla" text-anchor="start" >★ bench_pulse</text>
-<text x="519" y="521" class="lbla" text-anchor="start" >★ npm_diff_parity</text>
-<text x="519" y="534" class="lbla" text-anchor="start" >★ dts_backtest_matrix</text>
-<text x="519" y="547" class="lblf" text-anchor="start" >ci · ci_main · test_e2e</text>
-<text x="519" y="560" class="lblf" text-anchor="start" >e2e_plan · check_links</text>
-<text x="519" y="573" class="lblf" text-anchor="start" >⑤ ↩ lint_toml</text>
-<text x="519" y="586" class="lblf" text-anchor="start" >↩ lint_markdown</text>
-<text x="519" y="599" class="lblf" text-anchor="start" >↩ lint_shellcheck</text>
-<text x="519" y="612" class="lblf" text-anchor="start" >↩ lint_actionlint</text>
-<text x="519" y="625" class="lblf" text-anchor="start" >↩ lint_zizmor</text>
-<text x="519" y="638" class="lblf" text-anchor="start" >↩ format_check_toml</text>
-<text x="519" y="651" class="lblf" text-anchor="start" >↩ format_toml (writer)</text>
-<text x="519" y="664" class="lblf" text-anchor="start" >⌂ lint_workflows (dep×4)</text>
-<text x="519" y="677" class="lblf" text-anchor="start" >setup · cloudflare_login</text>
-<text x="344" y="717" class="lblf" text-anchor="start" >★ shells turbo (11) · ↩ turbo re-enters (8)</text>
-<path d="M674,285 L806,285" class="sk2"  marker-end="url(#s3a-ai)"/>
-<path d="M674,291 L806,291" class="ska" stroke-dasharray="3 3" fill="none"/>
-<rect x="734" y="263" width="5" height="46" rx="0" class="sk fp2"/><rect x="749" y="263" width="5" height="46" rx="0" class="sk fp2"/><circle cx="736.5" cy="258" r="2.4" class="skf fnone"/><circle cx="751.5" cy="258" r="2.4" class="skf fnone"/><circle cx="736.5" cy="314" r="2.4" class="skf fnone"/><circle cx="751.5" cy="314" r="2.4" class="skf fnone"/>
-<text x="744" y="122" class="lbla" text-anchor="middle" >SEAM B</text>
-<text x="744" y="135" class="lbls" text-anchor="middle" >MISE → TURBO</text>
-<text x="744" y="148" class="lblf" text-anchor="middle" >11 tasks</text>
-<text x="744" y="161" class="lblf" text-anchor="middle" >13 invocations</text>
-<text x="744" y="174" class="lblf" text-anchor="middle" >TURBO_* credentials</text>
-<text x="744" y="187" class="lblf" text-anchor="middle" >cross as env, never</text>
-<text x="744" y="200" class="lblf" text-anchor="middle" >as flags</text>
-<text x="744" y="213" class="lblf" text-anchor="middle" >buys: remote</text>
-<text x="744" y="226" class="lblf" text-anchor="middle" >cache + summary</text>
-<rect x="814" y="110" width="546" height="592" class="sks fnone" stroke-dasharray="7 5"/>
-<rect x="815" y="111" width="544" height="19" fill="url(#s3a-hd)" opacity="0.45"/><rect x="815" y="683" width="544" height="18" fill="url(#s3a-hd)" opacity="0.45"/><rect x="815" y="130" width="19" height="553" fill="url(#s3a-hd)" opacity="0.45"/><rect x="1340" y="130" width="19" height="553" fill="url(#s3a-hd)" opacity="0.45"/>
-<rect x="834" y="130" width="506" height="552" rx="0" class="sk2 fp"/>
-<text x="848" y="152" class="lblb" text-anchor="start" >TURBO — THE CACHED FAN-OUT</text>
-<text x="848" y="168" class="lblf" text-anchor="start" >ci graph: 1813 nodes · 416 real · 8,164 edges · 458 real→real</text>
-<text x="848" y="181" class="lblf" text-anchor="start" >44 turbo.json files · 204 task definitions (58 root + 146 member)</text>
-<text x="848" y="194" class="lblf" text-anchor="start" >ci:main overlay: 1885 nodes · 424 real (+8 real tasks)</text>
-<text x="848" y="207" class="lblf" text-anchor="start" >16 cache:false tasks repo-wide — ZERO reachable from ci</text>
-<text x="848" y="220" class="lblf" text-anchor="start" >counted from bare `turbo run ci --dry=json` · 2026-12-22</text>
-<rect x="848" y="244" width="140" height="26" rx="0" class="sk fp2"/><text x="918" y="261" class="lbls" text-anchor="middle" >ci → ci:pull_request</text>
-<rect x="1120" y="244" width="206" height="26" rx="0" class="sk fp2"/><text x="1223" y="261" class="lbls" text-anchor="middle" >ci:main = ci:pr + 72 nodes, 8 real</text>
-<text x="848" y="291" class="lblf" text-anchor="start" >ci:pull_request hangs 12 dependsOn lanes, lettered at the core's foot</text>
-<text x="848" y="315" class="lbls" text-anchor="start" >PHANTOM SHROUD — 1397 of 1813 nodes run nothing (77.1%)</text>
-<text x="848" y="328" class="lblf" text-anchor="start" >transit, ^build carriers, umbrellas — punched hole-by-hole on SHEET 12</text>
-<line x1="844" y1="320" x2="828" y2="320" class="skf"/>
-<rect x="848" y="346" width="200" height="26" rx="0" class="ska fp"/><text x="948" y="363" class="lbls" text-anchor="middle" >//#lint:workflows — umbrella ×4</text>
-<text x="1058" y="363" class="lblf" text-anchor="start" >← the turbo twin</text>
-<text x="848" y="400" class="lblf" text-anchor="start" >RE-ENTRANT PORTS — six root //# scripts whose command is `mise run …` + 1 member port ↓</text>
-<rect x="848" y="410" width="142" height="24" rx="0" class="sk fp2"/><text x="919" y="426" class="lbls" text-anchor="middle" >//#lint:actionlint</text>
-<rect x="1016" y="410" width="142" height="24" rx="0" class="sk fp2"/><text x="1087" y="426" class="lbls" text-anchor="middle" >//#lint:zizmor</text>
-<rect x="1184" y="410" width="142" height="24" rx="0" class="sk fp2"/><text x="1255" y="426" class="lbls" text-anchor="middle" >④ //#lint:toml</text>
-<rect x="848" y="444" width="142" height="24" rx="0" class="sk fp2"/><text x="919" y="460" class="lbls" text-anchor="middle" >//#lint:shellcheck</text>
-<rect x="1016" y="444" width="142" height="24" rx="0" class="sk fp2"/><text x="1087" y="460" class="lbls" text-anchor="middle" >//#lint:markdown</text>
-<rect x="1184" y="444" width="142" height="24" rx="0" class="sk fp2"/><text x="1255" y="460" class="lbls" text-anchor="middle" >//#format:check:toml</text>
-<text x="848" y="585" class="lbls" text-anchor="start" >THE 12 LANES UNDER ci:pull_request</text>
-<text x="848" y="603" class="lblf" text-anchor="start" >build</text>
-<text x="848" y="616" class="lblf" text-anchor="start" >test:ci</text>
-<text x="848" y="629" class="lblf" text-anchor="start" >test:lit2-compat</text>
-<text x="848" y="642" class="lblf" text-anchor="start" >test:mobx6-compat</text>
-<text x="848" y="655" class="lblf" text-anchor="start" >test:effect3-compat</text>
-<text x="848" y="668" class="lblf" text-anchor="start" >test:vite7-compat</text>
-<text x="966" y="603" class="lblf" text-anchor="start" >lint</text>
-<text x="966" y="616" class="lblf" text-anchor="start" >typecheck</text>
-<text x="966" y="629" class="lblf" text-anchor="start" >format:check</text>
-<text x="966" y="642" class="lblf" text-anchor="start" >check:bundle</text>
-<text x="966" y="655" class="lblf" text-anchor="start" >check:dev-split</text>
-<text x="966" y="668" class="lblf" text-anchor="start" >release#check:exports</text>
-<text x="1154" y="494" class="lblf" text-anchor="start" >the seven results cache in turbo,</text>
-<text x="1154" y="506" class="lblf" text-anchor="start" >keyed on files mise owns ↓</text>
-<text x="1154" y="518" class="lblf" text-anchor="start" >7th: release#check:release-closure</text>
-<path d="M1087,476 L1087,745 L586.5,745 L586.5,708" class="sk2"  marker-end="url(#s3a-ai)"/>
-<path d="M1081,482 L1081,739 L592.5,739 L592.5,708" class="ska" stroke-dasharray="3 3" fill="none"/>
-<rect x="770" y="725" width="5" height="40" rx="0" class="sk fp2"/><rect x="785" y="725" width="5" height="40" rx="0" class="sk fp2"/><rect x="775" y="729" width="10" height="32" fill="url(#s3a-ha)"/><circle cx="772.5" cy="720" r="2.4" class="skf fnone"/><circle cx="787.5" cy="720" r="2.4" class="skf fnone"/><circle cx="772.5" cy="770" r="2.4" class="skf fnone"/><circle cx="787.5" cy="770" r="2.4" class="skf fnone"/>
-<path d="M848,359 L744,359 L744,452 L680,452" class="ska" stroke-dasharray="5 4" marker-end="url(#s3a-aa)"/>
-<text x="744" y="474" class="lbls" text-anchor="middle" >HAND-SYNCED TWINS</text>
-<text x="744" y="486.5" class="lblf" text-anchor="middle" >⌂ lint_workflows</text>
-<text x="744" y="499" class="lblf" text-anchor="middle" >in config.toml</text>
-<text x="744" y="511.5" class="lblf" text-anchor="middle" >∥ //#lint:workflows</text>
-<text x="744" y="524" class="lblf" text-anchor="middle" >in turbo.json</text>
-<text x="744" y="536.5" class="lblf" text-anchor="middle" >same 4 legs, kept</text>
-<text x="744" y="549" class="lblf" text-anchor="middle" >in sync by hand</text>
-<text x="40" y="777" class="lbla" text-anchor="start" >THE DEEPEST CHAIN — 7 HOPS · runs on every PR, ×4 tool lanes</text>
-<text x="40" y="795" class="lblf" text-anchor="start" >① build-test-run.yml — `mise run ci_graph` (env: TURBO_FORCE · TURBO_TOKEN/API/TEAM)</text>
-<text x="40" y="807" class="lblf" text-anchor="start" >② mise ci_graph — `mise run pause_commands -- turbo run ci …` (config.toml)</text>
-<text x="40" y="819" class="lblf" text-anchor="start" >③ file task pause_commands — holds GitHub's workflow commands, then runs `turbo run ci`</text>
-<text x="40" y="831" class="lblf" text-anchor="start" >④ turbo //#lint:toml — executes the root script `mise run lint_toml` (package.json)</text>
-<text x="40" y="843" class="lblf" text-anchor="start" >⑤ mise lint_toml — `mise run taplo lint` (config.toml)</text>
-<text x="40" y="855" class="lblf" text-anchor="start" >⑥ file task taplo — exec taplo over `git ls-files -- *.toml`</text>
-<text x="40" y="867" class="lblf" text-anchor="start" >⑦ taplo 0.10.0 — pinned in config.toml · terminal: a binary, not a task</text>
-<text x="40" y="885" class="lbls" text-anchor="start" >why it never recurses: the ★ set and the ↩ set are disjoint — mise→turbo→mise is a DAG in a loop costume</text>
-<text x="712" y="785" class="lbla" text-anchor="start" >DETAIL — THE CACHE GASKET: TURBO CACHES MISE</text>
-<text x="712" y="803" class="lblf" text-anchor="start" >every //#lint:* port hashes mise.lock, and beside it</text>
-<text x="712" y="815" class="lblf" text-anchor="start" >the task file or config.toml that holds its command</text>
-<text x="712" y="827" class="lblf" text-anchor="start" >a pin bump moves mise.lock, so each of these lanes reruns</text>
-<text x="712" y="839" class="lblf" text-anchor="start" >turbo holds the cache; mise holds the versions; the gasket</text>
-<text x="712" y="851" class="lblf" text-anchor="start" >hashes one machine against the other</text>
-<line x1="742" y1="775" x2="772" y2="727" class="skf"/>
-<rect x="1120" y="761" width="240" height="152" rx="0" class="skr fp"/>
-<rect x="1300" y="761" width="60" height="20" fill="url(#s3a-hr)"/>
-<rect x="1120" y="761" width="240" height="20" class="skr fnone"/>
-<text x="1130" y="775" class="lblr" text-anchor="start" >SERVICE DOORS — 3 BYPASSES</text>
-<text x="1130" y="795" class="lblr" text-anchor="start" >1 deflake-e2e.yml — bare turbo</text>
-<text x="1130" y="807" class="lblf" text-anchor="start" >  build --filter (skips mise tasks)</text>
-<text x="1130" y="819" class="lblr" text-anchor="start" >2 deflake-e2e.yml — deflake runs</text>
-<text x="1130" y="831" class="lblf" text-anchor="start" >  OUTSIDE turbo: a cached test task</text>
-<text x="1130" y="843" class="lblf" text-anchor="start" >  would replay attempt 1 logs</text>
-<text x="1130" y="855" class="lblr" text-anchor="start" >3 cloudflare-build.ts — the</text>
-<text x="1130" y="867" class="lblf" text-anchor="start" >  PRODUCTION docs deploy path:</text>
-<text x="1130" y="879" class="lblf" text-anchor="start" >  npm -g pnpm@&lt;pin&gt; replaces corepack,</text>
-<text x="1130" y="891" class="lblf" text-anchor="start" >  then npx turbo — NO mise —</text>
-<text x="1130" y="903" class="lblf" text-anchor="start" >  @www/lit-ui-router.dev#build</text>
+<rect x="242" y="306" width="8" height="14" rx="0" class="skr fp"/><rect x="242" y="306" width="8" height="14" fill="url(#s3a-hr)"/>
+<path d="M250,313 L278,313 L278,102 L1233,102 L1233,118" class="skr" stroke-dasharray="6 4" marker-end="url(#s3a-ar)"/>
+<text x="755.5" y="94" class="lblr" text-anchor="middle" >DOOR 1 — deflake-e2e.yml runs bare turbo: over the umbrella, straight into turbo</text>
+<rect x="40" y="120" width="210" height="260" rx="0" class="sk2 fp"/>
+<text x="52" y="142" class="lblb" text-anchor="start" >GITHUB ACTIONS</text>
+<text x="52" y="156" class="lblf" text-anchor="start" >18 workflows · 12 call mise</text>
+<rect x="52" y="237" width="186" height="26" rx="0" class="ska fp"/>
+<text x="60" y="254" class="lbls" text-anchor="start" >build-test-run</text>
+<text x="230" y="254" class="lblf" text-anchor="end" >·17</text>
+<rect x="52" y="300" width="186" height="26" rx="0" class="sk fp"/>
+<text x="60" y="317" class="lbls" text-anchor="start" >deflake-e2e</text>
+<text x="230" y="317" class="lblf" text-anchor="end" >·3</text>
+<text x="52" y="354" class="lblf" text-anchor="start" >+ 10 more call mise · 6 do not</text>
+<path d="M250,250 L392,250" class="sk2"  marker-end="url(#s3a-ai)"/>
+<path d="M250,256 L392,256" class="ska" stroke-dasharray="3 3" fill="none"/>
+<text x="258" y="243" class="lbla" text-anchor="start" >①</text>
+<rect x="315" y="205" width="5" height="90" rx="0" class="sk fp2"/><rect x="330" y="205" width="5" height="90" rx="0" class="sk fp2"/><circle cx="317.5" cy="200" r="2.4" class="skf fnone"/><circle cx="332.5" cy="200" r="2.4" class="skf fnone"/><circle cx="317.5" cy="300" r="2.4" class="skf fnone"/><circle cx="332.5" cy="300" r="2.4" class="skf fnone"/>
+<text x="325" y="330" class="lbla" text-anchor="middle" >SEAM A</text>
+<text x="325" y="343" class="lbls" text-anchor="middle" >WORKFLOW → MISE</text>
+<text x="325" y="356" class="lblf" text-anchor="middle" >70 call sites</text>
+<text x="325" y="369" class="lblf" text-anchor="middle" >41 distinct targets</text>
+<rect x="400" y="120" width="340" height="260" rx="0" class="sk2 fp"/>
+<text x="412" y="142" class="lblb" text-anchor="start" >MISE — THE NODE-FREE UMBRELLA</text>
+<text x="412" y="156" class="lblf" text-anchor="start" >71 tasks · 7 homes · 14 use depends</text>
+<rect x="412" y="172" width="316" height="26" rx="0" class="sk fp2"/>
+<text x="570" y="189" class="lbls" text-anchor="middle" >TOOL BELT — aqua pins · ⑦ taplo</text>
+<rect x="552" y="226" width="176" height="48" rx="0" class="ska fp"/>
+<text x="560" y="244" class="lbla" text-anchor="start" >★ SHELLS TURBO — 11</text>
+<text x="560" y="262" class="lblf" text-anchor="start" >② ci_graph heads the chain</text>
+<rect x="412" y="316" width="150" height="48" rx="0" class="sk fp"/>
+<text x="420" y="334" class="lbls" text-anchor="start" >↩ TURBO RE-ENTERS — 8</text>
+<text x="420" y="352" class="lblf" text-anchor="start" >⑤ lint_toml</text>
+<rect x="578" y="316" width="150" height="48" rx="0" class="ska fp"/>
+<text x="586" y="334" class="lbls" text-anchor="start" >⌂ lint_workflows</text>
+<text x="586" y="352" class="lblf" text-anchor="start" >depends ×4</text>
+<path d="M740,250 L882,250" class="sk2"  marker-end="url(#s3a-ai)"/>
+<path d="M740,256 L882,256" class="ska" stroke-dasharray="3 3" fill="none"/>
+<rect x="805" y="227" width="5" height="46" rx="0" class="sk fp2"/><rect x="820" y="227" width="5" height="46" rx="0" class="sk fp2"/><circle cx="807.5" cy="222" r="2.4" class="skf fnone"/><circle cx="822.5" cy="222" r="2.4" class="skf fnone"/><circle cx="807.5" cy="278" r="2.4" class="skf fnone"/><circle cx="822.5" cy="278" r="2.4" class="skf fnone"/>
+<text x="815" y="150" class="lbla" text-anchor="middle" >SEAM B</text>
+<text x="815" y="163" class="lbls" text-anchor="middle" >MISE → TURBO</text>
+<text x="815" y="176" class="lblf" text-anchor="middle" >11 tasks</text>
+<text x="815" y="189" class="lblf" text-anchor="middle" >13 invocations</text>
+<rect x="890" y="120" width="470" height="260" class="sks fnone" stroke-dasharray="7 5"/>
+<rect x="891" y="121" width="468" height="19" fill="url(#s3a-hd)" opacity="0.45"/><rect x="891" y="361" width="468" height="18" fill="url(#s3a-hd)" opacity="0.45"/><rect x="891" y="140" width="19" height="221" fill="url(#s3a-hd)" opacity="0.45"/><rect x="1340" y="140" width="19" height="221" fill="url(#s3a-hd)" opacity="0.45"/>
+<rect x="910" y="140" width="430" height="220" rx="0" class="sk2 fp"/>
+<text x="924" y="162" class="lblb" text-anchor="start" >TURBO — THE CACHED FAN-OUT</text>
+<text x="924" y="176" class="lblf" text-anchor="start" >ci graph: 1813 nodes · 416 real · 204 definitions in 44 files</text>
+<text x="924" y="202" class="lbls" text-anchor="start" >PHANTOM SHROUD — 1397 of 1813 nodes run nothing (77.1%)</text>
+<line x1="920" y1="207" x2="904" y2="207" class="skf"/>
+<rect x="924" y="237" width="196" height="26" rx="0" class="sk fp2"/><text x="1022" y="254" class="lbls" text-anchor="middle" >ci → ci:pull_request · 12 lanes</text>
+<rect x="924" y="296" width="200" height="26" rx="0" class="ska fp"/><text x="1024" y="313" class="lbls" text-anchor="middle" >//#lint:workflows — umbrella ×4</text>
+<rect x="1140" y="284" width="186" height="62" rx="0" class="sk fp2"/>
+<text x="1148" y="302" class="lbls" text-anchor="start" >RE-ENTRANT PORTS — 7</text>
+<text x="1148" y="320" class="lblf" text-anchor="start" >④ //#lint:toml</text>
+<text x="1148" y="333" class="lblf" text-anchor="start" >6 root, 1 member</text>
+<path d="M1233,346 L1233,423 L487,423 L487,386" class="sk2"  marker-end="url(#s3a-ai)"/>
+<path d="M1227,352 L1227,417 L493,417 L493,386" class="ska" stroke-dasharray="3 3" fill="none"/>
+<rect x="805" y="403" width="5" height="40" rx="0" class="sk fp2"/><rect x="820" y="403" width="5" height="40" rx="0" class="sk fp2"/><rect x="810" y="407" width="10" height="32" fill="url(#s3a-ha)"/><circle cx="807.5" cy="398" r="2.4" class="skf fnone"/><circle cx="822.5" cy="398" r="2.4" class="skf fnone"/><circle cx="807.5" cy="448" r="2.4" class="skf fnone"/><circle cx="822.5" cy="448" r="2.4" class="skf fnone"/>
+<text x="843" y="449" class="lbla" text-anchor="start" >THE CACHE GASKET — TURBO CACHES MISE</text>
+<text x="843" y="462" class="lblf" text-anchor="start" >each port hashes mise.lock beside its command's file</text>
+<line x1="839" y1="442" x2="828" y2="433" class="skf"/>
+<path d="M924,309 L815,309 L815,340 L746,340" class="ska" stroke-dasharray="5 4" marker-end="url(#s3a-aa)"/>
+<text x="815" y="358" class="lbls" text-anchor="middle" >HAND-SYNCED TWINS</text>
+<text x="815" y="370.5" class="lblf" text-anchor="middle" >same 4 legs</text>
+<text x="40" y="452" class="lbls" text-anchor="start" >why it never recurses: the ★ set and the ↩ set are disjoint — mise→turbo→mise is a DAG in a loop costume</text>
+<text x="40" y="470" class="lblr" text-anchor="start" >SERVICE DOORS — 3 bypasses, door 1 drawn</text>
 </svg></div></div>
-    <div class="schedules"><p class="schedule-title">SEAM SCHEDULE — every crossing between the two machines · what crosses · what the boundary buys · cite</p><div class="schedule-grid" tabindex="0" role="group" aria-label="SEAM SCHEDULE — every crossing between the two machines · what crosses · what the boundary buys · cite; scrolls sideways"><table class="schedule"><thead><tr><th class="n">seam</th><th>crossing</th><th>count</th><th>what crosses</th><th>what the boundary buys</th><th>cite</th></tr></thead><tbody><tr><td class="n">A</td><td>workflow → mise</td><td>70 call sites · 41 targets · 12 workflow files</td><td>env, never argv (no ${{ }} in run lines)</td><td>pinned tools + node-free bootstrap</td><td>—</td></tr>
-<tr><td class="n">B</td><td>mise → turbo</td><td>11 tasks · 13 invocations</td><td>TURBO_* ambient env</td><td>remote cache + --summarize</td><td>config.toml · tasks/turbo_backfill · tools/release/mise.toml</td></tr>
+    <div class="schedules"><p class="schedule-title">SEAM SCHEDULE — every crossing between the machines · what crosses · what the boundary buys · cite</p><div class="schedule-grid" tabindex="0" role="group" aria-label="SEAM SCHEDULE — every crossing between the machines · what crosses · what the boundary buys · cite; scrolls sideways"><table class="schedule"><thead><tr><th class="n">seam</th><th>crossing</th><th>count</th><th>what crosses</th><th>what the boundary buys</th><th>cite</th></tr></thead><tbody><tr><td class="n">A</td><td>workflow → mise</td><td>70 call sites · 41 targets · 12 workflow files</td><td>args as env, never argv: step env satisfies the $usage_* flags, and no ${{ }} stands in a run line</td><td>pinned tools + node-free bootstrap</td><td>—</td></tr>
+<tr><td class="n">B</td><td>mise → turbo</td><td>11 tasks · 13 invocations</td><td>TURBO_* credentials as ambient env, never as flags</td><td>remote cache + --summarize</td><td>config.toml · tasks/turbo_backfill · tools/release/mise.toml</td></tr>
 <tr><td class="n">C</td><td>turbo → mise</td><td>7 root scripts + 1 member script (7 in ci)</td><td>script body `mise run …`</td><td>TURBO CACHES MISE — inputs hash mise.lock and the task definitions</td><td>turbo.json · tools/release/turbo.json</td></tr>
 <tr><td class="n">D</td><td>mise → pnpm → turbo</td><td>1 (check_workers_builds, manual)</td><td>—</td><td>only env passthrough + addressing — the turbo leg is cache:false</td><td>tasks/check_workers_builds</td></tr>
 <tr><td class="n">D2</td><td>mise → mise</td><td>18 depends edges from 14 tasks + 22 run-line delegations</td><td>—</td><td>—</td><td>eg. turbo_login → mise run read_secret · tasks/turbo_login</td></tr>
 <tr><td class="n">E</td><td>bypasses</td><td>3, all deliberate</td><td>—</td><td>—</td><td>deflake-e2e.yml (bare turbo, then pnpm outside turbo) · cloudflare-build.ts (npm -g pnpm + npx turbo, no mise — production)</td></tr></tbody></table></div><p class="schedule-total">TOTALS — 71 mise tasks · 42 with $usage_* specs · 204 turbo definitions · ci 1813 nodes / 416 real · counted at origin/main @ 04eaefe6 (2026-12-22) · graph via turbo 2.11.14</p></div>
-    <figcaption><span class="figno">FIG. 3A</span>Turbo caches mise, and the apparent workflow → mise → turbo → mise loop is a DAG: the 11 mise tasks that shell turbo and the 8 tasks turbo re-enters are disjoint. Six root re-entrant lanes hash mise.lock through a cache gasket, so a pinned-tool bump reruns the checks it could change; three red service doors mark the deliberate bypasses.</figcaption>
+    <div class="schedules"><p class="schedule-title">WORKFLOWS — every workflow file and its mise call sites</p><div class="schedule-grid" tabindex="0" role="group" aria-label="WORKFLOWS — every workflow file and its mise call sites; scrolls sideways"><table class="schedule"><thead><tr><th class="n">#</th><th>workflow</th><th>call sites</th><th>note</th></tr></thead><tbody><tr><td class="n">1</td><td>build-test-run.yml</td><td class="num">17</td><td>① heads the deepest chain</td></tr>
+<tr><td class="n">2</td><td>acceptance.yml</td><td class="num">14</td><td></td></tr>
+<tr><td class="n">3</td><td>release-signals.yml</td><td class="num">11</td><td></td></tr>
+<tr><td class="n">4</td><td>publish-npm.yml</td><td class="num">8</td><td></td></tr>
+<tr><td class="n">5</td><td>bump-version.yml</td><td class="num">4</td><td></td></tr>
+<tr><td class="n">6</td><td>preview-deployments.yml</td><td class="num">4</td><td></td></tr>
+<tr><td class="n">7</td><td>publish-gh.yml</td><td class="num">4</td><td></td></tr>
+<tr><td class="n">8</td><td>deflake-e2e.yml</td><td class="num">3</td><td>service doors 1 and 2 leave here</td></tr>
+<tr><td class="n">9</td><td>release-notes-resync.yml</td><td class="num">2</td><td></td></tr></tbody></table>
+<table class="schedule"><thead><tr><th class="n">#</th><th>workflow</th><th>call sites</th><th>note</th></tr></thead><tbody><tr><td class="n">10</td><td>build-test-branch.yml</td><td class="num">1</td><td>branch_ci_gate needs no setup — node builtins</td></tr>
+<tr><td class="n">11</td><td>lint-workflows.yml</td><td class="num">1</td><td></td></tr>
+<tr><td class="n">12</td><td>pullfrog.yml</td><td class="num">1</td><td></td></tr>
+<tr><td class="n">13</td><td>build-test.yml</td><td>—</td><td>no mise</td></tr>
+<tr><td class="n">14</td><td>coderabbit-oneshot.yml</td><td>—</td><td>no mise</td></tr>
+<tr><td class="n">15</td><td>commitlint.yml</td><td>—</td><td>no mise</td></tr>
+<tr><td class="n">16</td><td>dependency-audit.yml</td><td>—</td><td>no mise</td></tr>
+<tr><td class="n">17</td><td>pullfrog-retry.yml</td><td>—</td><td>no mise</td></tr>
+<tr><td class="n">18</td><td>semantic-pr.yml</td><td>—</td><td>no mise</td></tr></tbody></table></div><p class="schedule-total">TOTAL — 18 workflows · 12 call mise · 70 call sites · 41 distinct targets</p></div>
+    <div class="schedules"><p class="schedule-title">MISE TASKS BY HOME — ★ shells turbo · ↩ turbo re-enters · circled digits are hops of the deepest chain</p><div class="schedule-grid" tabindex="0" role="group" aria-label="MISE TASKS BY HOME — ★ shells turbo · ↩ turbo re-enters · circled digits are hops of the deepest chain; scrolls sideways"><table class="schedule"><thead><tr><th class="n">#</th><th>home</th><th>tasks</th><th>names</th></tr></thead><tbody><tr><td class="n">1</td><td>tools/build_and_test</td><td class="num">4</td><td>branch_ci_gate · playwright_version · playwright · playwright_deps_engines</td></tr>
+<tr><td class="n">2</td><td>tools/turbo-summary</td><td class="num">4</td><td>mark_session · turbo_summary · format_patch · bench_summary</td></tr>
+<tr><td class="n">3</td><td>.config/mise/tasks/*</td><td class="num">15</td><td>agent_env · agent_hook · check_workers_builds (§ the one mise → pnpm → turbo loop, manual) · cloudflare_item_create · ledger_claim · ③ pause_commands · read_secret · rumdl · shellcheck · ⑥ taplo · ★ turbo_backfill · turbo_cache_probe · turbo_force_guard · turbo_login · turbo_pin_worktree</td></tr>
+<tr><td class="n">4</td><td>tools/release</td><td class="num">22</td><td>git_user · package_info · pack · reconcile · check_tarball · tag · tag_push · publish · ★ check_pack · ★ published_diff (runs turbo ×2) · publish_check_runs · peer_floor_check_runs · workers_builds_check_runs · worker_deploy_check_runs · ledger_check_runs · changelog_check_runs · notes_resync · peer_floor_gate · dependent_floor_gate · bump · check_notes_through · ↩ check_release_closure</td></tr>
+<tr><td class="n">5</td><td>tools/workers-builds</td><td class="num">2</td><td>preview_deployment · retire_preview_deployments</td></tr>
+<tr><td class="n">6</td><td>www/lit-ui-router.dev</td><td class="num">1</td><td>serve</td></tr>
+<tr><td class="n">7</td><td>config.toml inline</td><td class="num">23</td><td>setup · ↩ lint_actionlint · ↩ lint_zizmor · ⑤ ↩ lint_toml · ↩ lint_shellcheck · ↩ lint_markdown · check_links · lint_workflows (⌂ depends ×4) · ↩ format_toml (writer) · ↩ format_check_toml · cloudflare_login · ★ build · ★ build_www · ci · ② ★ ci_graph · ci_main · ★ ci_main_graph · test_e2e · e2e_plan · ★ codecov_bundle · ★ bench_pulse · ★ npm_diff_parity · ★ dts_backtest_matrix</td></tr></tbody></table></div><p class="schedule-total">TOTAL — 71 tasks in 7 homes · 14 use depends · 42 with $usage_* specs · ★ 11 · ↩ 8 · tool belt: aqua pins with mise.lock checksums — ⑦ taplo 0.10.0, rumdl, shellcheck, actionlint, zizmor, and pnpm (bootstrap); node installs none of them</p></div>
+    <div class="schedules"><p class="schedule-title">THE DEEPEST CHAIN — 7 hops · runs on every PR, ×4 tool lanes</p><div class="schedule-grid" tabindex="0" role="group" aria-label="THE DEEPEST CHAIN — 7 hops · runs on every PR, ×4 tool lanes; scrolls sideways"><table class="schedule"><thead><tr><th class="n">hop</th><th>where</th><th>what runs</th></tr></thead><tbody><tr><td class="n">①</td><td>build-test-run.yml</td><td>`mise run ci_graph` (env: TURBO_FORCE · TURBO_TOKEN/API/TEAM)</td></tr>
+<tr><td class="n">②</td><td>mise ci_graph</td><td>`mise run pause_commands -- turbo run ci …` (config.toml)</td></tr>
+<tr><td class="n">③</td><td>file task pause_commands</td><td>holds GitHub's workflow commands, then runs `turbo run ci`</td></tr>
+<tr><td class="n">④</td><td>turbo //#lint:toml</td><td>executes the root script `mise run lint_toml` (package.json)</td></tr>
+<tr><td class="n">⑤</td><td>mise lint_toml</td><td>`mise run taplo lint` (config.toml)</td></tr>
+<tr><td class="n">⑥</td><td>file task taplo</td><td>exec taplo over `git ls-files -- *.toml`</td></tr>
+<tr><td class="n">⑦</td><td>taplo 0.10.0</td><td>pinned in config.toml · terminal: a binary, not a task</td></tr></tbody></table></div><p class="schedule-total">why it never recurses: the ★ set and the ↩ set are disjoint — mise → turbo → mise is a DAG in a loop costume</p></div>
+    <div class="schedules"><p class="schedule-title">RE-ENTRANT PORTS — every script whose command is `mise run …`</p><div class="schedule-grid" tabindex="0" role="group" aria-label="RE-ENTRANT PORTS — every script whose command is `mise run …`; scrolls sideways"><table class="schedule"><thead><tr><th class="n">#</th><th>turbo task</th><th>script file</th><th>mise task</th><th>in ci</th></tr></thead><tbody><tr><td class="n">1</td><td>//#format:check:toml</td><td>package.json</td><td>↩ format_check_toml</td><td>yes</td></tr>
+<tr><td class="n">2</td><td>//#format:toml</td><td>package.json</td><td>↩ format_toml</td><td>no — the writer</td></tr>
+<tr><td class="n">3</td><td>//#lint:actionlint</td><td>package.json</td><td>↩ lint_actionlint</td><td>yes</td></tr>
+<tr><td class="n">4</td><td>//#lint:markdown</td><td>package.json</td><td>↩ lint_markdown</td><td>yes</td></tr>
+<tr><td class="n">5</td><td>//#lint:shellcheck</td><td>package.json</td><td>↩ lint_shellcheck</td><td>yes</td></tr>
+<tr><td class="n">6</td><td>④ //#lint:toml</td><td>package.json</td><td>↩ lint_toml</td><td>yes</td></tr>
+<tr><td class="n">7</td><td>//#lint:zizmor</td><td>package.json</td><td>↩ lint_zizmor</td><td>yes</td></tr>
+<tr><td class="n">8</td><td>release#check:release-closure</td><td>tools/release/package.json</td><td>↩ check_release_closure</td><td>yes</td></tr></tbody></table></div><p class="schedule-total">TOTAL — 7 root scripts + 1 member script · 7 in ci, their results cached in turbo and keyed on files mise owns · each root ci port hashes mise.lock beside the task file or config.toml that holds its command; the member port hashes config.toml</p></div>
+    <div class="schedules"><p class="schedule-title">THE 12 LANES UNDER ci:pull_request — ci → ci:pull_request</p><div class="schedule-grid" tabindex="0" role="group" aria-label="THE 12 LANES UNDER ci:pull_request — ci → ci:pull_request; scrolls sideways"><table class="schedule"><thead><tr><th class="n">#</th><th>lane</th></tr></thead><tbody><tr><td class="n">1</td><td>build</td></tr>
+<tr><td class="n">2</td><td>test:ci</td></tr>
+<tr><td class="n">3</td><td>test:lit2-compat</td></tr>
+<tr><td class="n">4</td><td>test:mobx6-compat</td></tr>
+<tr><td class="n">5</td><td>test:effect3-compat</td></tr>
+<tr><td class="n">6</td><td>test:vite7-compat</td></tr>
+<tr><td class="n">7</td><td>lint</td></tr>
+<tr><td class="n">8</td><td>typecheck</td></tr>
+<tr><td class="n">9</td><td>format:check</td></tr>
+<tr><td class="n">10</td><td>check:bundle</td></tr>
+<tr><td class="n">11</td><td>check:dev-split</td></tr>
+<tr><td class="n">12</td><td>release#check:exports</td></tr></tbody></table></div><p class="schedule-total">ci graph: 1813 nodes · 416 real · 8,164 edges · 458 real→real · 44 turbo.json files · 204 task definitions (58 root + 146 member) · ci:main = ci:pull_request + 72 nodes, 8 real (1885 nodes · 424 real) · 16 cache:false tasks repo-wide, ZERO reachable from ci · counted from bare `turbo run ci --dry=json` · 2026-12-22</p></div>
+    <div class="schedules"><p class="schedule-title">SERVICE DOORS — 3 bypasses, all deliberate</p><div class="schedule-grid" tabindex="0" role="group" aria-label="SERVICE DOORS — 3 bypasses, all deliberate; scrolls sideways"><table class="schedule"><thead><tr><th class="n">door</th><th>where</th><th>what it does</th><th>what it gives up</th></tr></thead><tbody><tr><td class="n">1</td><td>deflake-e2e.yml</td><td>bare `turbo run build --filter=…`: over the umbrella, straight into turbo</td><td>the mise task wrappers; PATH is still mise's</td></tr>
+<tr><td class="n">2</td><td>deflake-e2e.yml</td><td>the deflake runs go through pnpm, outside turbo</td><td>turbo's cache: a cached test task would replay attempt 1's logs</td></tr>
+<tr><td class="n">3</td><td>cloudflare-build.ts</td><td>the production docs deploy path: `npm -g pnpm@&lt;pin&gt;` replaces corepack, then `npx turbo @www/lit-ui-router.dev#build`</td><td>mise altogether</td></tr></tbody></table></div><p class="schedule-total">door 1 is the one drawn</p></div>
+    <figcaption><span class="figno">FIG. 3A</span>Turbo caches mise, and the apparent workflow → mise → turbo → mise loop is a DAG: the 11 mise tasks that shell turbo and the 8 tasks turbo re-enters are disjoint. Six root re-entrant ports hash mise.lock through a cache gasket, so a pinned-tool bump reruns the checks it could change. The drawing keeps the three machines, their seams, and one service door; the schedules under it list every workflow, task, port, lane, and bypass.</figcaption>
   </figure>
   <div class="notes-grid">
     <div class="notes">
       <h3>GENERAL NOTES</h3>
       
-<p><strong>How the handoff is counted.</strong> Every count on this plate is imported: <code>www/<wbr>atlas.lit-ui-router.dev/<wbr>data/<wbr>census-handoff.json</code> supplies the workflow, mise, and turbo-definition counts, and <code>census-plate.json</code> supplies the graph. Both probes read a materialized archive of the ref—the 18 workflow files, the 44 <code>turbo.json</code> files, <a href="https://github.com/simshanith/lit-ui-router/tree/main/.config/mise"><code>.config/<wbr>mise/<wbr>**</code></a>, and the member <code>mise.toml</code> files—with graph counts taken from bare <code>turbo run ci --dry=json</code> on an installed archive. The ★ and ↩ sets are read off the task bodies and the package scripts; prose is editorial. Basis: counted at origin/main @ 04eaefe6 (2026-12-22); graph surveyed at origin/main @ 04eaefe6 (2026-12-22) · turbo 2.11.14.</p>
+<p><strong>How the handoff is counted.</strong> Every count on this plate is imported: <code>www/<wbr>atlas.lit-ui-router.dev/<wbr>data/<wbr>census-handoff.json</code> supplies the workflow, mise, and turbo-definition counts, and <code>census-plate.json</code> supplies the graph. Both probes read a materialized archive of the ref—the 18 workflow files, the 44 <code>turbo.json</code> files, <a href="https://github.com/simshanith/lit-ui-router/tree/main/.config/mise"><code>.config/<wbr>mise/<wbr>**</code></a>, and the member <code>mise.toml</code> files—with graph counts taken from bare <code>turbo run ci --dry=json</code> on an installed archive. The ★ and ↩ sets are read off the task bodies and the package scripts; prose is editorial. The drawing names only what its lines point at, and the schedules under it carry the roll call: the seams, every workflow, every mise task by home, the deepest chain, the ports, the ci lanes, and the service doors. Basis: counted at origin/main @ 04eaefe6 (2026-12-22); graph surveyed at origin/main @ 04eaefe6 (2026-12-22) · turbo 2.11.14.</p>
 <p><strong>Turbo caches mise.</strong> Six root <code>/<wbr>/<wbr>#</code> scripts in the <code>ci</code> graph run <code>mise run …</code> as their command, and their turbo <code>inputs</code> (<a href="https://github.com/simshanith/lit-ui-router/blob/main/turbo.json">turbo.json</a>) hash <code>.config/<wbr>mise/<wbr>mise.lock</code> beside the task file or <code>config.toml</code> that holds the command; a seventh port, <code>@tools/<wbr>release#check:release-closure</code>, re-enters from a member script and hashes <code>config.toml</code> (<a href="https://github.com/simshanith/lit-ui-router/blob/main/tools/release/turbo.json">tools/release/turbo.json</a>). Mise owns the pinned non-node binaries (<a href="https://taplo.tamasfe.dev/">taplo</a>, <a href="https://github.com/rvben/rumdl">rumdl</a>, <a href="https://www.shellcheck.net/">shellcheck</a>, <a href="https://github.com/rhysd/actionlint">actionlint</a>, and <a href="https://docs.zizmor.sh/">zizmor</a>), turbo owns the cache, and the gasket hashes one against the other so a pin bump reruns every lane that reads the lockfile and nothing else.</p>
 <p><strong>The loop is a DAG because the task sets never overlap.</strong> Although the workflow → mise → turbo → mise circuit appears re-entrant, the 71 mise tasks partition cleanly. The 11 tasks that shell turbo (★—<code>turbo_backfill</code>, <code>check_pack</code>, <code>published_diff</code>, <code>build</code>, <code>build_www</code>, <code>ci_graph</code>, <code>ci_main_graph</code>, <code>codecov_bundle</code>, <code>bench_pulse</code>, <code>npm_diff_parity</code>, and <code>dts_backtest_matrix</code>) are called only from workflows, humans, and other mise tasks, while the 8 tasks turbo re-enters (↩—the lint and format tasks plus <code>check_release_closure</code>) only exec pinned binaries, file tasks, or a manifest reader. No edge leads from the second set back to the first. The deepest chain runs 7 hops on every PR across 4 tool lanes in parallel: workflow YAML → <code>mise run ci_graph</code> → the <code>pause_commands</code> file task → turbo's <code>/<wbr>/<wbr>#lint:toml</code> → <code>mise run lint_toml</code> → the <code>taplo</code> file task → the pinned binary.</p>
-<p><strong>Three service doors bypass the machines on purpose.</strong> Each red hatched bypass gives up one guarantee: (1) <a href="https://github.com/simshanith/lit-ui-router/blob/main/.github/workflows/deflake-e2e.yml">deflake-e2e.yml</a> runs bare <code>turbo run build --filter=…</code>, skipping mise task wrappers while keeping mise's <code>PATH</code>; (2) the same workflow runs flake retries through pnpm <em>outside</em> turbo so a cached test task cannot replay attempt 1's logs; and (3) the production docs deploy bypasses mise altogether—<a href="https://developers.cloudflare.com/workers/ci-cd/builds/">Cloudflare Workers Builds</a> clears <a href="https://github.com/nodejs/corepack#readme">corepack</a>'s shims and installs the <code>packageManager</code> pin of pnpm globally via npm before running <code>npx turbo @www/<wbr>lit-ui-router.dev#build</code> (<a href="https://github.com/simshanith/lit-ui-router/blob/main/tools/workers-builds/cloudflare-build.ts">tools/workers-builds/cloudflare-build.ts</a>), because the hosted image's corepack shim cannot materialize pnpm 12.</p>
-<p><strong>One duplicated umbrella and a shroud of phantom nodes.</strong> One umbrella exists twice: mise's <code>lint_workflows</code> (a 4-leg <code>depends</code>, <a href="https://github.com/simshanith/lit-ui-router/blob/main/.config/mise/config.toml">config.toml</a>) and turbo's <code>/<wbr>/<wbr>#lint:workflows</code> (an umbrella whose <code>dependsOn</code> fans out to the same 4 checks, <a href="https://github.com/simshanith/lit-ui-router/blob/main/turbo.json">turbo.json</a>) are maintained in parallel by hand—the one place the two schedulers duplicate each other. Around turbo's core, the 1397 of 1813 nodes that exist solely to carry hashes appear as wall thickness here; <a class="xref" data-sheet="12" href="/sheet/12/">sheet 12</a> inventories them hole by hole.</p>
+<p><strong>Three service doors bypass the machines on purpose.</strong> Each bypass gives up one guarantee, and door 1 is the one drawn: (1) <a href="https://github.com/simshanith/lit-ui-router/blob/main/.github/workflows/deflake-e2e.yml">deflake-e2e.yml</a> runs bare <code>turbo run build --filter=…</code>, skipping mise task wrappers while keeping mise's <code>PATH</code>; (2) the same workflow runs flake retries through pnpm <em>outside</em> turbo so a cached test task cannot replay attempt 1's logs; and (3) the production docs deploy bypasses mise altogether—<a href="https://developers.cloudflare.com/workers/ci-cd/builds/">Cloudflare Workers Builds</a> clears <a href="https://github.com/nodejs/corepack#readme">corepack</a>'s shims and installs the <code>packageManager</code> pin of pnpm globally via npm before running <code>npx turbo @www/<wbr>lit-ui-router.dev#build</code> (<a href="https://github.com/simshanith/lit-ui-router/blob/main/tools/workers-builds/cloudflare-build.ts">tools/workers-builds/cloudflare-build.ts</a>), because the hosted image's corepack shim cannot materialize pnpm 12.</p>
+<p><strong>One duplicated umbrella and a shroud of phantom nodes.</strong> One umbrella exists twice: mise's <code>lint_workflows</code> (a 4-leg <code>depends</code>, <a href="https://github.com/simshanith/lit-ui-router/blob/main/.config/mise/config.toml">config.toml</a>) and turbo's <code>/<wbr>/<wbr>#lint:workflows</code> (an umbrella whose <code>dependsOn</code> fans out to the same 4 checks, <a href="https://github.com/simshanith/lit-ui-router/blob/main/turbo.json">turbo.json</a>) are maintained in parallel by hand—the one place the two schedulers duplicate each other. Around turbo's core, the 1397 of 1813 nodes that exist solely to carry hashes (transit, <code>^build</code> carriers, and umbrellas) appear as wall thickness here; <a class="xref" data-sheet="12" href="/sheet/12/">sheet 12</a> inventories them hole by hole.</p>
     </div>
     <div class="keyblock">
       <h3>KEY</h3>
       <table><tr><td><svg viewBox="0 0 48 18" width="48" height="18" aria-hidden="true"><path d="M2,9 L40,9" class="sk2" marker-end="url(#s3a-ai)"/></svg></td><td>trunk — the handoff, in flow direction</td></tr>
 <tr><td><svg viewBox="0 0 48 18" width="48" height="18" aria-hidden="true"><rect x="14" y="2" width="4" height="14" class="sk fp2"/><rect x="26" y="2" width="4" height="14" class="sk fp2"/><circle cx="16" cy="1" r="2" class="skf fnone"/><circle cx="28" cy="17" r="2" class="skf fnone"/></svg></td><td>coupling gasket — a seam between the machines</td></tr>
 <tr><td><svg viewBox="0 0 48 18" width="48" height="18" aria-hidden="true"><rect x="14" y="2" width="4" height="14" class="sk fp2"/><rect x="18" y="4" width="8" height="10" fill="url(#s3a-ha)"/><rect x="26" y="2" width="4" height="14" class="sk fp2"/></svg></td><td>the cache gasket — turbo hashes mise-owned files</td></tr>
-<tr><td><svg viewBox="0 0 48 18" width="48" height="18" aria-hidden="true"><path d="M2,9 L34,9" class="ska" stroke-dasharray="3 3"/><text x="38" y="13" class="lbla" font-size="11">①</text></svg></td><td>the deepest chain — 7 hops, circled digits</td></tr>
+<tr><td><svg viewBox="0 0 48 18" width="48" height="18" aria-hidden="true"><path d="M2,9 L34,9" class="ska" stroke-dasharray="3 3"/><text x="38" y="13" class="lbla" font-size="11">①</text></svg></td><td>the deepest chain — 7 hops; a circled digit is a hop of the chain schedule</td></tr>
 <tr><td><svg viewBox="0 0 48 18" width="48" height="18" aria-hidden="true"><rect x="6" y="3" width="36" height="12" class="fp"/><rect x="6" y="3" width="36" height="12" fill="url(#s3a-hr)"/><rect x="6" y="3" width="36" height="12" class="skr fnone"/></svg></td><td>service door — a deliberate bypass</td></tr>
 <tr><td><svg viewBox="0 0 48 18" width="48" height="18" aria-hidden="true"><text x="4" y="13" class="lbl" font-size="11">★ / ↩</text></svg></td><td>shells turbo / re-entered by turbo — disjoint sets</td></tr>
 <tr><td><svg viewBox="0 0 48 18" width="48" height="18" aria-hidden="true"><rect x="6" y="3" width="36" height="12" fill="url(#s3a-hd)" opacity="0.45"/><rect x="6" y="3" width="36" height="12" class="sks fnone" stroke-dasharray="4 3"/></svg></td><td>phantom shroud — 1397 nodes that run nothing (<a class="xref" data-sheet="12" href="/sheet/12/">sheet 12</a>)</td></tr></table>
@@ -304,7 +188,7 @@
   <div><span class="fld">SCALE</span>TWO TASK MANAGERS</div>
   <div><span class="fld">FORM</span>COUPLING SCHEMATIC</div>
   <div><span class="fld">CLIENT</span>lit-ui-router · simshanith</div>
-  <div><span class="fld">DATE / REV</span>2026-12-22 · I</div>
+  <div><span class="fld">DATE / REV</span>2026-12-22 · J</div>
   <div><span class="fld">DRAWN BY</span><span class="hand">Fable (Claude, AI)</span></div>
   <div class="sh"><span><span class="fld">SHEET</span>3A OF 14</span><span class="chop" aria-hidden="true"></span></div>
 </div>

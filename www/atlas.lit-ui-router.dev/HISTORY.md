@@ -1151,7 +1151,7 @@ resolved →
 
 ## Sheet 3A — THE HANDOFF WORKS
 
-- **file** `diagrams/generator/sheet3a.mjs` · **id** `handoff` · **current rev** I
+- **file** `diagrams/generator/sheet3a.mjs` · **id** `handoff` · **current rev** J
 - **basis** (source): `const BASIS = `counted at ${HANDOFF.ref} @ ${HANDOFF.sha} (${HANDOFF.generatedAtTime.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -1231,8 +1231,15 @@ resolved →
 
 > REV I 2026-12-22: the ★ and ↩ sets, the seven hops, and the member re-entry read from the plate
 
+### REV J — 2026-12-22
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV J 2026-12-22: the drawing keeps the argument and seven schedules take the roll call
+
 **Record notes**
 
+- 2026-12-22, REV J: the maintainer: "https://atlas.lit-ui-router.dev/sheet/3A/ is overly dense." The drawing carried 195 text elements and carries 41: three machines on one datum, seams A and B with their counts, the return duct through the cache gasket, door 1, the hand-synced twins, the phantom shroud and the disjoint ★ and ↩ sets. Each machine names only what a line points at: `build-test-run` and `deflake-e2e`; `ci_graph`, `lint_toml` and `lint_workflows`; `//#lint:toml` and `//#lint:workflows`. The roll call stands in six schedules beside the seam schedule: WORKFLOWS (18 rows), MISE TASKS BY HOME (7 homes, every name from the plate with its marks), THE DEEPEST CHAIN (7 hops), RE-ENTRANT PORTS (8 scripts), THE 12 LANES, SERVICE DOORS (3). The task names read `census-handoff.json`'s own lists, so the compartments' typed rows and their guard are gone; the tallies, the disjoint sets, the member port, the seven hops and `published_diff`'s two runs still throw. The viewBox is 1,400 × 485 (was 933). The card picture is reshot.
 - 2026-12-22, links, no rev clause: corepack links to its README.
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: `census-handoff.mjs` reads the tasks that shell turbo (11), their invocations (13), the tasks turbo re-enters (8), and the chain from the task bodies. 71 mise tasks in 7 homes (was 68 in 5), 44 turbo files with 204 definitions (was 37 and 176). Line-number cites give way to file names.
 - 2026-12-08, no rev clause (rev stays H): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); dropped the stale `1 dead task (playwright_deps)` from the schedule total (no such task exists in `census-handoff.json`) and changed 'both member `mise.toml` files' to 'the member `mise.toml` files' (three exist).
