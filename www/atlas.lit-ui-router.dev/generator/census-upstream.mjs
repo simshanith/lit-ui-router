@@ -149,10 +149,12 @@ const resolveBug = async (host, number) => {
   const b = (await res.json()).bugs?.[0];
   if (!b) return missing(host, 'bug', number, url);
   const state = bugState(b);
+  // a bugzilla creator is an address: the plate files a handle and never the address
+  const who = String(b.creator ?? ''), sent = isCommitter(who.toLowerCase());
   return {
     id: `${host}#${number}`, yard: host, kind: 'bug', number, title: b.summary, url, state,
     createdAt: b.creation_time, closedAt: state === 'open' ? null : b.last_change_time,
-    author: { login: b.creator ?? null }, sent: isCommitter(String(b.creator ?? '').toLowerCase()),
+    author: { login: who ? (sent ? HOME_OWNER : who.split('@')[0]) : null }, sent,
   };
 };
 const ghGet = (path) => {
