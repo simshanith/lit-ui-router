@@ -621,6 +621,136 @@ try {
       if (shots) await page.locator('#cs-frame').screenshot({ path: join(shots, 'slice-stores-phone.png') });
       await page.close();
     }
+
+    // ---- the ways in and across: the rail, the index, PREV and NEXT, the arrow keys, and the sheets' own links ----
+    const slugs = SLICES.map((s) => s.slug);
+    const manifest = JSON.parse(readFileSync(join(PUBLIC, 'manifest.json'), 'utf8'));
+    const at = (page) => page.evaluate(() => location.pathname + location.search);
+    // a routed move keeps the document: the mark set before the click is still there after it
+    const mark = (page) => page.evaluate(() => { window.__kept = true; });
+    const kept = (page) => page.evaluate(() => window.__kept === true);
+    {
+      const page = await open('/slice/stores/');
+      await sliceSettled(page);
+      const rail = await page.evaluate(() => {
+        const links = [...document.querySelectorAll('nav.rail .rail-links a[href^="/slice/"]')];
+        const here = links.filter((a) => a.getAttribute('aria-current') === 'page');
+        return {
+          hrefs: links.map((a) => a.getAttribute('href')), codes: links.map((a) => a.querySelector('.n').textContent.trim()),
+          here: here.map((a) => a.getAttribute('href')), active: here.every((a) => a.classList.contains('is-active')), open: here[0]?.closest('details').open,
+          after: links[0]?.previousElementSibling?.getAttribute('href'),
+        };
+      });
+      check(JSON.stringify(rail.hrefs) === JSON.stringify(slugs.map((s) => `/slice/${s}/`)) && JSON.stringify(rail.codes) === JSON.stringify(slugs.map((_, i) => `7·S${i + 1}`))
+        && JSON.stringify(rail.here) === '["/slice/stores/"]' && rail.active && rail.open && rail.after === '/plant/',
+        `the rail lists the ${slugs.length} slices after the working city, 7·S1 to 7·S${slugs.length}, and marks /slice/stores as the page in its open band`, JSON.stringify(rail));
+      const picks = await page.evaluate(() => [...document.querySelectorAll('.slice-picks a')].map((a) => [a.getAttribute('href'), a.getAttribute('aria-current')]));
+      check(picks.length === slugs.length && picks.filter(([, c]) => c === 'page').map(([h]) => h).join() === '/slice/stores/', `a slice's page picks any of the ${slugs.length} and marks its own`, JSON.stringify(picks));
+      const i = slugs.indexOf('stores');
+      await mark(page);
+      await page.click(`.crumb a[href="/slice/${slugs[i + 1]}/"]`);
+      await page.waitForFunction((slug) => window.__sliceScene && window.__sliceScene.slug === slug, slugs[i + 1]);
+      const next = { path: await at(page), kept: await kept(page), sh: await page.evaluate(() => document.querySelector('.crumb .sh').textContent.trim()) };
+      check(next.path === `/slice/${slugs[i + 1]}/` && next.kept && next.sh === `SHEET 7 · SLICE ${i + 2} OF ${slugs.length}`, `NEXT walks /slice/stores to /slice/${slugs[i + 1]} in the family order without a page load`, JSON.stringify(next));
+      await page.click(`.crumb a[href="/slice/stores/"]`);
+      await page.waitForFunction(() => window.__sliceScene && window.__sliceScene.slug === 'stores');
+      check((await at(page)) === '/slice/stores/', 'PREV walks back');
+      const ends = [slugs[0], slugs.at(-1)].map((slug) => {
+        const crumb = /<div class="crumb">([\s\S]*?)<\/div>/.exec(readFileSync(join(DIST, 'slice', slug, 'index.html'), 'utf8'))[1];
+        return [/PREV · /.test(crumb), /NEXT · /.test(crumb)];
+      });
+      check(JSON.stringify(ends) === '[[false,true],[true,false]]', 'the first slice has no PREV and the last no NEXT', JSON.stringify(ends));
+      await page.close();
+    }
+    {
+      const page = await open(`/slice/${slugs[0]}/`);
+      await sliceSettled(page);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction((slug) => window.__sliceScene && window.__sliceScene.slug === slug, slugs[1]);
+      const right = await at(page);
+      await sliceSettled(page);
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForFunction((slug) => window.__sliceScene && window.__sliceScene.slug === slug, slugs[0]);
+      const left = await at(page);
+      await sliceSettled(page);
+      await page.keyboard.press('ArrowLeft');
+      await page.waitForTimeout(400);
+      check(right === `/slice/${slugs[1]}/` && left === `/slice/${slugs[0]}/` && (await at(page)) === left, `→ and ← walk the slices in the page's own order and stop at the first`, JSON.stringify({ right, left }));
+      const subject = sliceModel(slugs[0]).layout.members.find((m) => m.kind === 'subject');
+      await page.goto(`${origin}/slice/${slugs[0]}/?focus=${subject.n}`, { waitUntil: 'load' });
+      await sliceSettled(page);
+      await page.waitForTimeout(600);
+      await page.keyboard.press('ArrowRight');
+      await page.waitForTimeout(600);
+      check((await page.evaluate(() => location.pathname)) === `/slice/${slugs[0]}/`, 'with a pin held → stays on the slice: the keys are the model\'s');
+      await page.close();
+    }
+    {
+      const page = await open('/');
+      const hub = await page.evaluate(() => {
+        const cards = [...document.querySelectorAll('.cards .card')];
+        const gos = cards.map((c) => c.querySelector('a.card-go').getAttribute('href'));
+        const mine = cards.filter((c) => c.querySelector('a.card-go').getAttribute('href').startsWith('/slice/'));
+        return { hrefs: mine.map((c) => c.querySelector('a.card-go').getAttribute('href')), before: gos[gos.findIndex((h) => h.startsWith('/slice/')) - 1],
+          pics: mine.flatMap((c) => [...c.querySelectorAll('.card-pic img')].map((i) => i.getAttribute('src'))) };
+      });
+      const want = manifest.slices.flatMap((r) => [`/${r.thumb.light}`, `/${r.thumb.dark}`]);
+      const missing = want.filter((src) => !existsSync(join(DIST, src)));
+      check(JSON.stringify(hub.hrefs) === JSON.stringify(slugs.map((s) => `/slice/${s}/`)) && hub.before === '/plant/' && JSON.stringify(hub.pics) === JSON.stringify(want) && missing.length === 0,
+        `the index carries a card per slice after the working city's, each with its own picture in both themes`, JSON.stringify({ hub, missing }));
+      await mark(page);
+      await page.click('.cards a.card-go[href="/slice/lint/"]');
+      await page.waitForFunction(() => window.__sliceScene && window.__sliceScene.slug === 'lint');
+      check(await kept(page), 'a slice\'s card opens it without a page load');
+      await page.close();
+    }
+    {
+      // sheet 7's schedule names every published package, and each name is its way down
+      const home = PACKAGE_HOMES.find((h) => h.slug === 'runtime');
+      const page = await open('/sheet/7/');
+      const links = await page.evaluate(() => [...document.querySelectorAll('table.schedule a.xref[data-slice]')].map((a) => `${a.dataset.slice}:${a.dataset.focus}`).sort());
+      check(JSON.stringify(links) === JSON.stringify(PACKAGE_HOMES.map((h) => `${h.slug}:${h.n}`).sort()), `sheet 7's schedule links each of the ${PACKAGE_HOMES.length} published members to its slice`, JSON.stringify(links));
+      await mark(page);
+      await page.click(`table.schedule a.xref[data-slice="${home.slug}"][data-focus="${home.n}"]`);
+      await page.waitForFunction(() => window.__sliceScene && window.__sliceScene.slug === 'runtime');
+      await sliceSettled(page);
+      const landed = { path: await at(page), kept: await kept(page), pinned: await page.evaluate(() => window.__sliceScene.pinned()) };
+      check(landed.path === `/slice/runtime/?focus=${home.n}` && landed.kept && landed.pinned === String(home.n), `sheet 7's ${home.name} lands on /slice/runtime?focus=${home.n}, pinned, without a page load`, JSON.stringify(landed));
+      // up from the slice's panel and down again from the city's, both routed
+      await page.click('#cs-info a.xref[data-round="city"]');
+      await page.waitForFunction(() => window.__cityScene && !window.__cityScene.plant);
+      await settled(page);
+      const up = { path: await at(page), kept: await kept(page), pinned: await page.evaluate(() => window.__cityScene.pinned()) };
+      await page.click('#cs-info a.xref[data-slice]');
+      await page.waitForFunction(() => window.__sliceScene && window.__sliceScene.slug === 'runtime');
+      check(up.path === `/city/?focus=${home.n}` && up.kept && up.pinned === home.n && (await kept(page)) && (await at(page)) === `/slice/runtime/?focus=${home.n}`,
+        `the slice's panel goes up to /city?focus=${home.n} and the city's comes back down, both routed`, JSON.stringify(up));
+      await page.close();
+    }
+    {
+      const page = await open('/city/');
+      await settled(page);
+      const group = await page.evaluate(() => [...document.querySelectorAll('.cs-parts details[data-group="slices"] a.pt')].map((a) => a.getAttribute('href')));
+      check(JSON.stringify(group) === JSON.stringify(slugs.map((s) => `/slice/${s}/`)), `the city's members panel lists the ${slugs.length} slices`, JSON.stringify(group));
+      await page.close();
+    }
+    {
+      const home = PACKAGE_HOMES.find((h) => h.name === 'lit-ui-router');
+      const page = await open('/sheet/2G/');
+      const g = await page.evaluate(() => ({ rows: document.querySelectorAll('table.schedule a.xref[data-slice]').length, parts: document.querySelectorAll('.figure-wrap svg a.xref[data-slice]').length }));
+      await mark(page);
+      await page.click(`.figure-wrap svg a.xref[data-slice="${home.slug}"]`);
+      await page.waitForFunction(() => window.__sliceScene && window.__sliceScene.slug === 'element');
+      check(g.rows === PACKAGE_HOMES.length && g.parts === PACKAGE_HOMES.length && (await kept(page)) && (await at(page)) === `/slice/element/?focus=${home.n}`,
+        `sheet 2G's schedule and its parts list each link ${PACKAGE_HOMES.length} packages to their slices, and a part's link is routed`, JSON.stringify(g));
+      await page.goto(`${origin}/bricks/?focus=${home.name}`, { waitUntil: 'load' });
+      await page.waitForFunction(() => window.__bricksScene);
+      await page.evaluate(() => window.__bricksScene.ready);
+      await page.waitForTimeout(600);
+      const brick = await page.evaluate(() => document.querySelector('#bk-info a.xref[data-slice], .bk-read a.xref[data-slice]')?.getAttribute('href'));
+      check(brick === `/slice/element/?focus=${home.n}`, `the bricks' panel for ${home.name} links to its slice`, String(brick));
+      await page.close();
+    }
   }
 
   // ---- the builds: one model at a time, picked by name, its parts pinned through the url ----
@@ -792,7 +922,7 @@ try {
     const size = statSync(file).size;
     check(size <= 8 * 1024 * 1024 && !readFileSync(file, 'utf8').includes('data:model/gltf-binary'), `the artifact is ${(size / 1048576).toFixed(2)} MB, inside 8 MB, with no model inlined`);
     const manifest = JSON.parse(readFileSync(join(PUBLIC, 'manifest.json'), 'utf8'));
-    const rows = manifest.sheets.length + manifest.appendix.length + manifest.extras.length;
+    const rows = manifest.sheets.length + manifest.appendix.length + manifest.extras.length + manifest.slices.length;
     const page = await browser.newPage();
     page.on('pageerror', (e) => errors.push(`artifact: ${e.message}`));
     // the Google Fonts stylesheet is the one origin the host serves; everything else leaving the file is a finding

@@ -23,8 +23,10 @@ const stateService: TypedStateService = router.stateService;
 // be attached to inserted markup), so the SPA path is one delegated listener.
 document.addEventListener('click', onXrefClick);
 document.addEventListener('atlas-xref', (event) => {
-  const { num } = (event as CustomEvent<XrefDetail>).detail;
-  void stateService.go('atlas.sheet', { num });
+  const { detail } = event as CustomEvent<XrefDetail>;
+  if ('num' in detail) void stateService.go('atlas.sheet', { num: detail.num });
+  else if ('slice' in detail) void stateService.go('atlas.slice', { slug: detail.slice, focus: detail.focus });
+  else void stateService.go(`atlas.${detail.round}`, { focus: detail.focus });
 });
 // A plate's pick is the url's `focus`; taking the event stops its own history write.
 document.addEventListener('atlas-focus', (event) => {

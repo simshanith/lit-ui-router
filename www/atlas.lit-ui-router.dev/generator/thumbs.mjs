@@ -23,7 +23,7 @@
 //
 // It photographs the BUILT app (generator/plates.mjs serves it): the bare
 // plates the prerender writes at `/plate/<num>/`, and — for the 3D plates, which
-// only the app raises — its `/city/`, `/plant/`, `/bricks/` and `/builds/` pages. So it
+// only the app raises — its `/city/`, `/plant/`, `/bricks/`, `/builds/` and `/slice/<slug>/` pages. So it
 // runs after build.mjs and the app build, and build.mjs runs again so the
 // manifest can assert every card has its picture:
 //
@@ -187,6 +187,9 @@ const TUNING = {
   plant: { target: '#cs-viewer', zoom: 1.08, crop: { top: 0.17, bottom: 0.86 } },
   bricks: { target: '#bk-viewer', zoom: 1.12, crop: { top: 0.2, bottom: 0.9 } },
   builds: { target: '#bd-viewer', zoom: 1.12, crop: { top: 0.2, bottom: 0.9 } },
+  // THE SLICES take the city's shot. The stage keeps the plan's own proportion, so the band is the whole
+  // viewer less the ENLARGE button's strip and the stage's lower rule.
+  ...Object.fromEntries(['element', 'server', 'runtime', 'stores', 'observers', 'location', 'lint'].map((slug) => [`slice-${slug}`, { target: '#cs-viewer', zoom: 1.12, crop: { top: 0.09, bottom: 0.985 } }])),
   // plates whose whole figure reads as grey at card width, enlarged into a detail
   '2g': { zoom: 1.3, x: 0 },
   '3a': { zoom: 1.3, x: 0.1 },
@@ -368,9 +371,9 @@ async function toWebp(page, { png, dx, dy, dw, dh }) {
  * model; then the pins step aside and the loading bar has faded.
  */
 async function settleScene(page) {
-  await page.waitForFunction(() => window.__cityScene || window.__bricksScene || window.__buildsScene, null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__cityScene || window.__sliceScene || window.__bricksScene || window.__buildsScene, null, { timeout: 30000 });
   await page.evaluate(async () => {
-    const scene = window.__cityScene ?? window.__bricksScene ?? window.__buildsScene;
+    const scene = window.__cityScene ?? window.__sliceScene ?? window.__bricksScene ?? window.__buildsScene;
     await scene.ready;
     scene.photo();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -379,10 +382,10 @@ async function settleScene(page) {
 }
 
 /** One card's picture, in one theme. */
-async function shoot(page, { id, num, scene, theme, origin }) {
+async function shoot(page, { id, num, scene, path, theme, origin }) {
   const tune = EFFECTIVE_TUNING[id] ?? {};
   await page.emulateMedia({ colorScheme: theme });
-  await page.goto(scene ? `${origin}/${id}/` : plateUrl(origin, num), { waitUntil: 'load' });
+  await page.goto(scene ? `${origin}/${path ?? id}/` : plateUrl(origin, num), { waitUntil: 'load' });
   await page.evaluate((t) => document.documentElement.setAttribute('data-theme', t), theme);
   if (scene) await settleScene(page);
   const target = tune.target ?? DEFAULT_TARGET;
@@ -456,6 +459,8 @@ const allCards = [
     return { id: row.id, num: row.num, scene: false };
   }),
   ...manifest.extras.map((row) => ({ id: row.id, num: '', scene: true })),
+  // a slice's card is its own page at its home corner, the subjects leading
+  ...(manifest.slices ?? []).map((row) => ({ id: row.id, num: '', scene: true, path: `slice/${row.slug}` })),
 ];
 
 let cards = allCards;

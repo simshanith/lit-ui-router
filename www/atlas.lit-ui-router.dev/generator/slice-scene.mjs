@@ -14,9 +14,12 @@ import { DRESS_JS, FACES, HATCH, LIT, PX, RISE_SECONDS, TIERS, TINT } from './ci
 import { CSS as CITY_CSS } from './city-scene.mjs';
 import { FOV, ISO_POLAR, fovAttrs, mvJs, orbitAt, partsMarkup } from './mv-kit.mjs';
 import { BUDGET, SLICES, SLICE_PLATE, TALL, glbOf, sliceModel } from './slice-glb.mjs';
+import { roundAnchor, sliceAnchor, sliceHref } from './slice-links.mjs';
 import { BASE } from '../app/src/routes.ts';
 
-export const REV = 'A';
+export { sliceHref };
+
+export const REV = 'B';
 
 const REPO = 'https://github.com/simshanith/lit-ui-router';
 const BASIS = `${SLICE_PLATE.ref} @ ${SLICE_PLATE.sha} (${SLICE_PLATE.generatedAtTime.slice(0, 10)})`;
@@ -38,16 +41,14 @@ const CITY_BY_N = new Map(CITY.map((b) => [b.n, b]));
 const SURVEY_BY_N = Object.fromEntries(SURVEY.map((r) => [r.n, r]));
 const SLICE_OF = new Map(SLICES.flatMap((s) => s.subjects.map((name) => [name, s.slug])));
 
-/** Where a slice's page stands, and where a member stands on it and on the city. */
-export const sliceHref = (slug, focus) => `${BASE}slice/${slug}/${focus === undefined ? '' : `?focus=${encodeURIComponent(focus)}`}`;
-const cityHref = (n) => `${BASE}city/?focus=${n}`;
 
 /** Every published package, the slice that opens it and its sheet 7 number: `/package/<name>/` lands there. */
 export const PACKAGE_HOMES = SLICE_PLATE.rows.filter((r) => r.kind === 'subject').map((r) => ({ name: r.name, slug: r.slice, n: N_OF_DIR.get(r.dir) }));
 
 // the plan seen down each diagonal, as city-scene.mjs frames the city
-const homeSpan = ({ extent: [hx, hz], members, rooms }) => {
-  const points = [[-hx, 0, -hz], [hx, 0, -hz], [hx, 0, hz], [-hx, 0, hz]];
+// the masses and rooms alone: the ground's margin may run off the stage
+const homeSpan = ({ members, rooms }) => {
+  const points = [];
   for (const [x0, y0, z0, x1, y1, z1] of [...members.flatMap((m) => m.boxes), ...rooms.map((r) => r.box)])
     for (const x of [x0, x1]) for (const y of [Math.max(0, y0), y1]) for (const z of [z0, z1]) points.push([x, y, z]);
   let right = 0, up = 0;
@@ -58,7 +59,8 @@ const homeSpan = ({ extent: [hx, hz], members, rooms }) => {
       up = Math.max(up, Math.abs(y * Math.sin(ISO_RAD) - (x * Math.sin(t) + z * Math.cos(t)) * Math.cos(ISO_RAD)));
     }
   }
-  return [+(right / 0.94).toFixed(2), +(up / 0.92).toFixed(2)];
+  // a wider margin across than the city's: the names and the plates' labels hang outward
+  return [+(right / 0.86).toFixed(2), +(up / 0.92).toFixed(2)];
 };
 const planAspect = ([right, up]) => +((right / up) / 1.16).toFixed(3);
 
@@ -68,7 +70,7 @@ function reading(slice) {
   const rowsOf = (kind) => SLICE_PLATE.rows.filter((r) => r.slice === slice.slug && r.kind === kind);
   const tools = rowsOf('tool'), kin = rowsOf('kin'), subjects = rowsOf('subject');
   const byN = new Map(layout.members.map((m) => [m.n, m]));
-  const links = (n, more = '') => `<p class="hint"><a href="${cityHref(n)}">On the city</a>${more}</p>`;
+  const links = (n, more = '') => `<p class="hint">${roundAnchor('city', n, 'On the city')} · ${roundAnchor('plant', n, 'On the working city')}${more}</p>`;
   const describe = (row) => {
     const n = N_OF_DIR.get(row.dir), b = CITY_BY_N.get(n), m = byN.get(n);
     const head = `<div class="id"><h3><span class="n">${n}</span>${row.name}</h3>`;
@@ -79,7 +81,7 @@ function reading(slice) {
       return `${head}<p class="ledger">SUBJECT · ${size}</p></div><div class="txt"><p class="note">Opened into ${plural(b.sf, 'source room')}${b.pf ? ` on its lot and ${plural(b.pf, 'spec room')} on the annex lot` : ' on its lot'}. The tallest is ${code(hot.path)} at ${plural(hot.touches, 'touch', 'touches')}.${ran.length ? ` Its tasks run ${oxford(ran)}.` : ''}</p>${links(n)}</div>`;
     }
     if (row.kind === 'kin') {
-      const home = row.home ? ` · <a href="${sliceHref(row.home, n)}">Open in the ${row.home} slice</a>` : '';
+      const home = row.home ? ` · ${sliceAnchor(row.home, n, `Open in the ${row.home} slice`)}` : '';
       return `${head}<p class="ledger">KIN · ${row.hop === 1 ? 'declared by a subject' : `${row.hop} steps from a subject`} · ${size}</p></div><div class="txt"><p class="note">${oxford(row.by.map(code))} ${row.by.length === 1 ? 'builds' : 'build'} on it: ${code(row.edge)}.${row.peers ? ` Peer contract: ${row.peers.map(code).join('; ')}.` : ''}${m.capped ? ' Its height is capped at the tallest room.' : ''}</p>${links(n, home)}</div>`;
     }
     return `${head}<p class="ledger">WORKING TOOL · ${size}</p></div><div class="txt"><p class="note">${row.runs.map(([s, tasks]) => `${code(s)} runs it in ${oxford(tasks.map(code))}`).join('; ')}. Cited: ${row.cites.map((c) => code(c.replace(/ \(\d+\)$/, ''))).join(', ')}.${m.capped ? ' Its height is capped at the tallest room.' : ''}</p>${links(n)}</div>`;
@@ -132,18 +134,29 @@ function legends(slice, data) {
   return { tier: tier.join('\n        '), light: [...light, ruler].join('\n        '), tiers };
 }
 
+const shelf = (slice) => {
+  const by = [slice.kin.length ? `${fmt(slice.kin.length)} kin` : '', slice.tools.length ? plural(slice.tools.length, 'working tool') : ''].filter(Boolean);
+  return by.length ? `, with ${by.join(' and ')} standing by` : '';
+};
+
 /** A slice's identity: emit-app.mjs files it in the manifest's `slices`, so the routed page cannot drift from the fragment. */
 export const sliceMeta = (slug) => {
   const slice = SLICES.find((s) => s.slug === slug);
   if (!slice) throw new Error(`slice-scene: no slice ${slug}`);
   const { layout } = sliceModel(slug);
+  const at = SLICES.indexOf(slice) + 1;
   return {
     id: `slice-${slug}`,
     slug,
-    head: 'SHEET 7 · SLICE',
+    // the family's place in the plate's order: the rail's code, and the walk's
+    head: `SHEET 7 · SLICE ${at}`,
+    code: `S${at}`,
     rev: REV,
     title: `THE ${slug.toUpperCase()} SLICE`,
     sub: `sheet 7's city cut to one family · ${plural(slice.subjects.length, 'subject')} opened into ${plural(slice.rooms, 'room')} · ${slice.kin.length ? fmt(slice.kin.length) : 'no'} kin · ${plural(slice.tools.length, 'working tool')} · subjects at ${layout.mag}× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from sheet 7A's shadow plate`,
+    // the index card's two lines: what the slice holds
+    scale: `${plural(slice.subjects.length, 'package')} · ${plural(slice.rooms, 'room')}`.toUpperCase(),
+    caption: `${oxford(slice.subjects.map(code))} opened into a room per file${shelf(slice)}.`,
     subjects: slice.subjects,
   };
 };
@@ -154,11 +167,16 @@ const CSS = `${CITY_CSS}
 .cs-pin.kin, .cs-pin.tool { border-style: dashed; }
 .cs-room { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--accent); background: var(--paper); padding: 0; pointer-events: none; }
 .cs-room[hidden] { display: none; }
-.cs-name { font-family: var(--code); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); white-space: nowrap; pointer-events: none;
-  display: block; width: 0; text-indent: 17px; }
-.cs-plate { display: block; width: 0; position: relative; }
-.cs-plate > i { position: absolute; left: 10px; translate: 0 -50%; font-style: normal; }
-.cs-plate.west > i { left: auto; right: 10px; }
+.cs-name { font-family: var(--code); font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: var(--ink); white-space: nowrap; pointer-events: none; }
+.cs-name, .cs-plate { display: block; width: 0; position: relative; }
+.cs-name > i, .cs-plate > i { position: absolute; inset-inline-start: var(--off); translate: 0 -50%; font-style: normal; }
+.cs-name.west > i, .cs-plate.west > i { inset-inline: auto var(--off); }
+.cs-name { --off: 17px; }
+.cs-plate { --off: 10px; }
+/* the stage takes the plan's own proportion, so the home camera fills it */
+@media (min-width: 861px) {
+  .cs-stage.cut { block-size: clamp(420px, calc((100cqi - var(--parts-start, 0px) - var(--parts-end, 0px)) / var(--plan-aspect, 1.6)), min(80vh, 1400px)); }
+}
 .cs-stage.far .cs-name, .cs-stage.far .cs-dist { display: none; }
 .cs-legend .sw-room { background: var(--paper); }
 .cs-info .hint a + a { margin-inline-start: 0; }`;
@@ -300,6 +318,7 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD }, tr
     if (!o.radius) return 1;
     return (mv.getBoundingClientRect().height / 2) / (o.radius * Math.tan(mv.getFieldOfView() * Math.PI / 360));
   }
+  var subjects = D.rows.filter(function (b) { return b.kind === 'subject'; });
   function onCamera() {
     stage.classList.toggle('far', density() < D.home.dots);
     var o = mv.getCameraOrbit(), az = ((o.theta * 180 / Math.PI) % 360 + 360) % 360;
@@ -318,12 +337,43 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD }, tr
         var sx = across(c[0], c[1]) * (west ? -1 : 1);
         if (!best || sx > best.sx) best = { sx: sx, c: c, i: i };
       });
-      var key = best.i + (west ? 'w' : 'e');
-      if (p.at === key) return;
-      p.at = key;
-      mv.querySelector('[slot="hotspot-plate-' + p.id + '"]').classList.toggle('west', west);
-      mv.updateHotspot({ name: 'hotspot-plate-' + p.id, position: best.c[0] + 'm 0.5m ' + best.c[1] + 'm' });
+      var key = best.i + (west ? 'w' : 'e'), el = mv.querySelector('[slot="hotspot-plate-' + p.id + '"]');
+      if (p.at !== key) {
+        p.at = key;
+        p.turned = false;
+        el.classList.toggle('west', west);
+        mv.updateHotspot({ name: 'hotspot-plate-' + p.id, position: best.c[0] + 'm 0.5m ' + best.c[1] + 'm' });
+        // a still camera sends no second change: look again once the label has moved
+        nextFrames(3).then(function () { if (mv.isConnected) onCamera(); });
+        return;
+      }
+      // a label the stage's edge would cut reads inward instead
+      var r = el.firstElementChild.getBoundingClientRect(), box = mv.getBoundingClientRect();
+      if (!p.turned && r.width && (r.left < box.left + 4 || r.right > box.right - 4)) {
+        p.turned = true;
+        el.classList.toggle('west');
+      }
     });
+    // a subject's name hangs off its pin on the side away from the other subjects
+    if (subjects.length > 1) {
+      var centre = subjects.reduce(function (a, b) { return a + across(b.cap[0], b.cap[2]); }, 0) / subjects.length;
+      var edge = mv.getBoundingClientRect();
+      subjects.forEach(function (b) {
+        var w = across(b.cap[0], b.cap[2]) < centre, el = mv.querySelector('[slot="hotspot-name-' + b.n + '"]');
+        if (b.west !== w) {
+          b.west = w;
+          b.turned = false;
+          el.classList.toggle('west', w);
+          nextFrames(3).then(function () { if (mv.isConnected) onCamera(); });
+          return;
+        }
+        var r = el.firstElementChild.getBoundingClientRect();
+        if (!b.turned && r.width && (r.left < edge.left + 4 || r.right > edge.right - 4)) {
+          b.turned = true;
+          el.classList.toggle('west');
+        }
+      });
+    }
   }
 
   // ---- the rise: one clock for the pose, the pins riding it, and the controls that read it ----
@@ -632,7 +682,7 @@ export function sliceMarkup(slug) {
     `        <button type="button" class="cs-pin${b.kind === 'subject' ? '' : ` ${b.kind}`}" slot="hotspot-${b.n}" data-position="${r4(b.cap)}" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="${KIND[b.kind]} ${b.n}, ${b.name}">${b.n}</button>`).join('\n');
   const LABEL = { kin: 'KIN', tools: 'WORKING TOOLS' };
   const labels = [
-    ...data.rows.filter((b) => b.kind === 'subject').map((b) => `        <span class="cs-name" slot="hotspot-name-${b.n}" data-position="${r4(b.cap)}" data-normal="0m 1m 0m" aria-hidden="true">${b.name}</span>`),
+    ...data.rows.filter((b) => b.kind === 'subject').map((b) => `        <span class="cs-name" slot="hotspot-name-${b.n}" data-position="${r4(b.cap)}" data-normal="0m 1m 0m" aria-hidden="true"><i>${b.name}</i></span>`),
     ...layout.labels.map((l) => `        <span class="cs-dist cs-plate" slot="hotspot-plate-${l.id}" data-position="${r4([l.rect[2], 0.5, l.rect[1]])}" data-normal="0m 1m 0m" aria-hidden="true"><i>${LABEL[l.id]}</i></span>`),
   ].join('\n');
 
@@ -651,7 +701,7 @@ export function sliceMarkup(slug) {
 
   const subjects = data.rows.filter((b) => b.kind === 'subject'), shelved = data.rows.length - subjects.length;
   const alt = `Sheet 7's census city cut to the ${slug} family in 3 dimensions: ${oxford(subjects.map((b) => b.name))} opened into ${plural(slice.rooms, 'room')}, one box per file, each room's floor proportional to its sloc and its height to its touches, source rooms on the lot in front and spec rooms on the dashed annex lot behind it.${shelved ? ` Beyond them, on ${plural(layout.labels.length, 'dashed plate')}, ${shelved === 1 ? 'stands' : 'stand'} ${oxford([...(slice.kin.length ? [plural(slice.kin.length, 'kin package')] : []), plural(slice.tools.length, 'working tool')])} as plain hatched blocks at the city's footprint, none taller than the tallest room.` : ''} A TEST LIGHT switch lights each source room the suite loads and stripes each one it never loads.`;
-  const idle = `<p class="hint">Hover or tap a room to read its file: sloc, touches, and its first and last touch. A numbered pin is a member's sheet 7 number, solid on a subject and dashed on kin and tools. Tap to pin into the URL; tap again or tap the ground to clear.</p><p class="hint">The pull-request ${subjects.length === 1 ? 'lane of the subject reaches' : 'lanes of the subjects reach'} ${fmt(slice.undrawn)} more members, all through lanes every published package shares; sheet 12 draws them. <a href="${BASE}city/">The whole city</a></p>`;
+  const idle = `<p class="hint">Hover or tap a room to read its file: sloc, touches, and its first and last touch. A numbered pin is a member's sheet 7 number, solid on a subject and dashed on kin and tools. Tap to pin into the URL; tap again or tap the ground to clear.</p><p class="hint">The pull-request ${subjects.length === 1 ? 'lane of the subject reaches' : 'lanes of the subjects reach'} ${fmt(slice.undrawn)} more members, all through lanes every published package shares; sheet 12 draws them. ${roundAnchor('city', undefined, 'The whole city')}</p>`;
 
   return `<style>${CSS}
 ${swatchCss}</style>
@@ -675,7 +725,7 @@ ${CORNERS.map((az, i) => `          <button type="button" data-az="${az}" aria-p
         <button type="button" id="cs-reset">RESET</button>
       </div>
     </div>
-    <div class="cs-stage" style="--plan-aspect: ${planAspect(data.home.span)}">
+    <div class="cs-stage cut" style="--plan-aspect: ${planAspect(data.home.span)}">
       <model-viewer id="cs-viewer" class="cs-view" src="${BASE}${glbOf(slug)}" loading="eager" reveal="manual" camera-controls disable-tap touch-action="pan-y" interaction-prompt="none" camera-orbit="${orbitAt(CORNERS[0])}" camera-target="${HOME_TARGET}" max-camera-orbit="Infinity 88deg 160%" ${fovAttrs} tone-mapping="none" exposure="1" shadow-intensity="0" animation-name="rise" alt="${alt}">
 ${pins}
         <span class="cs-room" slot="hotspot-room" data-position="0m 0m 0m" data-normal="0m 1m 0m" aria-hidden="true" hidden></span>

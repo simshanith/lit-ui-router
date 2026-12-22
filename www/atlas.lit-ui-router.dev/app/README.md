@@ -38,7 +38,9 @@ per plate (title, rev, ALTITUDE wording, FIT VERDICT line, census plates read, c
 references), an `issueLog` array, and a `cover` object carrying the gallery's stat bar, survey,
 prose column, and colophon as rendered HTML. The rows sit in three lists: `sheets`, the `appendix`
 (the plates about the atlas itself, ids letter-first), and the `extras`, one per plate in the round.
-A fourth list, `slices`, carries the slices; nothing that walks the set reads it.
+A fourth list, `slices`, carries the slices: the rail and the index seat them after the city's plates
+in the round (`ascent()`), and they walk their own order (`sliceWalk()`); the sheet count, the
+sheets' ← / → walk and the issue log never read it.
 
 ## The routes
 
@@ -70,8 +72,12 @@ its `sheets`, and so invisible to the ascent order, the ← / → walk and the s
 packages opened into a room per file, the packages they build on and the tools their tasks run
 standing by as plain masses. `<atlas-slice>` extends the city's element and calls
 `src/generated/slice-init.js`; its `focus` is a member's number or a room's `<number>.<path>`. A slice
-has no card, no rail entry and no index row: the city's and the plant's panels link down to it, and
-its own panels link back. `mountsFor()` takes the manifest's `slices` as its third argument and
+has a rail entry (`7·S1` to `7·S7`, after the working city in the round) and a card on the index at the
+same seat, and no sheet number. Its page walks PREV and NEXT through the family order, picks any slice
+from the row under the bar, and links to the city, the working city and sheet 7. The city's and the
+plant's panels link down to it, sheet 7's and sheet 2G's schedules link each published package to it,
+and its own panels link back; each of those is an `a.xref` with `data-slice` or `data-round`, routed by
+the same delegated click as a sheet reference (`src/fragment.ts`). `mountsFor()` takes the manifest's `slices` as its third argument and
 narrows `/slice/{slug:…}` to the slugs that were cut, so another slug answers 404, as the client's
 `onBefore` guard has it. `atlas.package`, `/package/<name>/`, is never entered: the server answers a
 published package's name with a redirect into its family's slice focused on it, and the client's
@@ -225,7 +231,7 @@ Delete the directory and that one line and the base app is unchanged.
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
 | `view-transitions.ts` | slideshow between sheets (View Transitions API, CSS keyframe fallback)                                                                                 | `onBefore` for the snapshot; `transition.promise` + `viewRendered()` for the release |
 | `view-rendered.ts`    | the missing "view has re-rendered" promise: lit's `updateComplete` on every `<ui-view>`, then on the `<atlas-plate>` it rendered                       | none — shared by the two below                                                       |
-| `keyboard.ts`         | ← / → walk the set; focus lands on the arriving sheet's title                                                                                          | none — reads `snapshotRoute(router)`                                                 |
+| `keyboard.ts`         | ← / → walk the set, and the slices on a slice; focus lands on the arriving title                                                                                          | none — reads `snapshotRoute(router)`                                                 |
 | `analytics.ts`        | only the `page_view`s gtag cannot see for itself (below), and only if the staged page carries gtag (`VITE_GOOGLE_ANALYTICS_TRACKING_ID` at stage time) | `onSuccess`                                                                          |
 
 **The analytics rule.** The atlas shares the flagship's GA stream, whose enhanced measurement counts

@@ -34,6 +34,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 **Record notes**
 
+- 2026-12-22, the slices in the navigation, no rev clause: the maintainer, on seeing the slices live: "what the slices are awesome how do i navigate here? integrateit better into the sidenav etc", and on the index: "yeah should be in the index with screenshots toooooo". The rail seats the 7 slices in the SURVEY QUARTET band after the working city in the round, as `7·S1` to `7·S7` in the plate's family order, each marked when it is the page. The index carries a card per slice at the same seat, its picture the slice at its home corner in both themes, shot by `thumbs.mjs` from `/slice/<slug>/`; a slice answers the key index as the city does. The manifest's `slices` rows carry `code`, `scale`, `caption`, `labels`, and `thumb`; they stay out of `sheets`, `extras`, the sheet count, and the issue log. A generated link with `data-slice` or `data-round` is a routed move through the same delegated click as a sheet reference, so the way from a sheet or a panel to a slice and back loads no page. The bricks' panel links a published brick to its slice. ← and → walk the slices on a slice's page, and stay the model's while a pin is held.
 - 2026-12-08, no rev clause: prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); dropped the unguarded `29k-sloc` figure from the survey basis line in favor of a pointer to appendix A3; updated `app/src/*.ts` prose (including changing 'three plates in the round' to 'the 3D plates in the round' in `views.ts` to match all four 3D plates); fixed the doubled 'Counted counted' string and added Oxford commas in `builds-scene.mjs`.
 - 2026-11-14, later, no rev clause: the rail files the set in ten collapsible groups, one per altitude band and the appendix, each a native disclosure remembered per band; the band holding the page on screen opens on arrival. The band heads are the rail's one use of the sheet-title face. Entries set in the data face in sentence case, and a plate whose number carries a suffix steps in under its sheet, shown without its parent's name where it repeats it ("In the round" under sheet 2) while the link keeps the whole title. The SHEETS group and the ASCENT ORDER line are gone; the fold-all control rests on the INDEX line. The user: "the novelty of the flw font is wearing off for me, at least in the siderail ... i think it's more an Information Architecture problem than the font itself", then of the mock: "i like the restrained use of flw. would like some logical collapsible groups". The type specimen's shipped pairing opens with rail titles in the data face.
 - 2026-11-14, no rev clause: the subtitles of the issue log, the type specimen, the colour standards and the not-in-the-set page read in sentence case, as the sheets' subtitles do after their altitude. The user: "https://atlas.lit-ui-router.dev/builds/ https://atlas.lit-ui-router.dev/bricks/ also still has all caps subtitle, SHOUTING CASE." The cover's motto keeps its capitals.
@@ -974,6 +975,7 @@ No `sub` clause; the sheet enters the set at rev A.
 
 **Record notes**
 
+- 2026-12-22, later, no rev clause (rev stays A): each package's name in the standing schedule and in the parts list links to its family's slice, focused on the package; the link is checked against `census-slices.json` and stops the build on a name no slice opens.
 - 2026-12-22: the sheet enters the set. The assembly stands each package by the imports in its emitted files; the register beneath it carries the ties, the doors and the tracker, which is counted there and drawn nowhere. The two machines are equal plates because they are ground on this sheet; sheet 2 holds their masses.
 
 ## Sheet 3 — THE INSTRUMENT YARD
@@ -1751,6 +1753,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-22, the slices' links, no rev clause (rev stays R): each published member's name in the structure schedule links to its family's slice, focused on the member, and a note lists the 7 slices; the sheet reads `census-slices.json` for the slugs and stops the build on a published member no slice opens.
 - 2026-12-22, the thirty-third cabinet, REV R at origin/main @ 04eaefe6: 70 members (was 67): 796 source files / 90,217 sloc and 555 spec / 120,686. The annex note lists all thirteen packages whose annex outweighs their source, `ui-router-runtime` (2.8×) among them. The heading on district mass follows the measured order.
 - 2026-12-12, the thirty-second cabinet, REV Q at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The city holds 67 members: 746 src files / 84,306 sloc and 470 spec files / 106,023 sloc; 15 published. 66 stands north of the devtools at (280, -321), 67 atop the cores' column at (571, -300), 68 at the yard's south-east corner at (605, 620). At the first layout `city-glb.mjs` threw "a grid vertex lies outside the int16 range": the plan spanned 1,284 × 1,115 units, past the 1,031 each axis can hold at 60 steps a unit. The apps and the shopfront move 83 west, 61 moves to y -199, and the plan spans 1,031 × 1,031. The packages lettering stands right-aligned off the runtime annex roof's east corner. Eight members can stop a pull request (was seven). The release callout calls @tools/release "the tallest source block on the sheet" when an annex stands level with it. The sample-app-shared line breaks after "eight source blocks".
 - 2026-12-08, no rev clause (rev stays P): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); changed `${SHOPFRONT}` to `${SHOPFRONT.join(' ')}` in `aria-label` to remove a doubled comma.
@@ -3544,7 +3547,7 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 ## City — SHEET 7’S CENSUS CITY IN THE ROUND (city-scene.mjs)
 
-- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`) · **id** `city` · **current rev** I
+- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`) · **id** `city` · **current rev** J
 - **basis** (source): `const BASIS = `${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -3596,12 +3599,19 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 > REV I 2026-12-22: a published package's panel links down to its family's slice, the city cut to that family with its packages opened into a room per file
 
+### REV J — 2026-12-22
+
+**`sub` clause** (the record's own, the `sub` carrying no rev clause):
+
+> REV J 2026-12-22: the members panel lists the 7 slices, and the panel's link down is a routed move
+
 ### REV (unattributed) — undated in the copy
 
 Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's basis note under its headline. No drawing revision; carried here because the subhead is part of the record.
 
 **Record notes**
 
+- 2026-12-22, REV J, the slices' rev B: this city's members panel closes with a SLICES group, one link per slice, and a published member's link down is routed. On a slice, rev B: the head reads `SHEET 7 · SLICE <n>`, its place in the plate's family order; the page walks PREV and NEXT through the 7, picks any of them from a row under the bar, and links back to the city, the working city, and sheet 7; the panel's links up are routed, to the city and to the working city. The stage takes the plan's own proportion above 860px and the home camera fits the masses and rooms alone, so the model fills its stage; a plate's label that the stage's edge would cut reads inward; with more than one subject, a name hangs off its pin on the side away from the others. The models are unchanged: the 7 weigh 117,622 bytes at brotli 5, and `city.glb` is byte-identical (sha256 7dda210715025adb…). check-scenes: 179 checks hold.
 - 2026-12-22, REV I, the slices: the city is cut into 7 slices at `/slice/<slug>/`, one per family of published packages: `element` (lit-ui-router), `server` (lit-ui-router-ssr and ui-router-server), `runtime` (ui-router-runtime), `stores` (the mobx, signals, and effect pairs and ui-router-registry), `observers` (ui-router-devtools and ui-router-otel), `location` (ui-router-navigation-location-plugin), and `lint` (eslint-plugin-lit-ui-router). `generator/census-slices.mjs` queries seven plates into `data/census-slices.json` and measures nothing: a hand table names each family's subjects and a guard holds every published package to exactly one slice, 15 in all; kin are the `packages/` members a subject's workspace dependencies reach, each hop carried by an edge of the CI graph on `census-plate.json`; working tools are the `tools/` members whose files `census-mass3b.json` cites for a subject's own task; the members a subject's pull-request lane reaches beyond those are one panel line pointing at sheet 12. `generator/slice-glb.mjs` writes a model per slice in `city-glb.mjs`'s vocabulary, which that module exports: a subject's lot is its sheet 7 footprint at the slice's own whole magnification, cut into its source files as a squarified plan, a room's floor its sloc and its height its touches, the spec files cut the same way on the annex lot behind it; kin and tools keep the city's footprint at 1× on dashed plates, no taller than the tallest room. A room is framed by its cap's ring and its uprights. The models hold 545 rooms and weigh 117,622 bytes at brotli 5 of the set's 131,072, the heaviest, `server`, 28,976 of 40,960 a slice. `generator/slice-scene.mjs` wires them on `mv-kit.mjs`, whose chip takes a text key, in the city's frame and its TEST LIGHT lane, a file the suite never loads taking sheet 7A's shadow stripe; `?focus=` is a member's number or a room's `<number>.<path>`. `/package/<name>/` redirects into its family's slice focused on the package. A slice has no card, no rail entry and no index row; the manifest files it in `slices`. In this city's panel a published member links to its slice, and the slice's panel links back to `/city?focus=<n>`. `city.glb` is byte-identical (sha256 7dda210715025adb…). check-scenes: 164 checks hold.
 - 2026-12-22, the pin's readout, no rev clause: a pin under the pointer names its own member; the block behind it does not answer.
 - 2026-12-13, no rev clause (rev stays H): the model is guarded by its bytes a member and its bytes on the wire, and each node quantizes at its own steps. The user: "also spawn fable high to investigate glb optimization and tradeoffs". The site sent `city.glb` raw, 350,332 bytes, because `model/gltf-binary` is outside the types the edge compresses, and the 352 KiB budget, an absolute figure on a model that grows 5,229 bytes a member, stopped the build about every three births. The owner: "proceed as recommended that sounds solid". `worker/index.ts` sets `Content-Encoding` to `br` or `gzip` on a whole `.glb` response and the runtime compresses it; `ship.mjs verify` stops unless `/models/city.glb` arrives `br` and decodes to the tracked file. `generator/city-glb.mjs` holds the model to 5,632 raw bytes a member (5,229 across 67 members) and to 40 KiB at brotli quality 5 (36,795 bytes). A node takes 60 steps a unit or as many as its own reach leaves an int16, never under 8, so the ground quad, 545.98 units out of the 546.12 that 60 steps hold, can widen to 4,095. `city.glb` is byte-identical.
@@ -3642,7 +3652,7 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 ## Plant — SHEET 7B'S WORKING CITY IN THE ROUND (city-scene.mjs)
 
-- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`, plan `generator/city-plant.mjs`) · **id** `plant` · **current rev** C
+- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`, plan `generator/city-plant.mjs`) · **id** `plant` · **current rev** D
 - **subject line / lead** (resolved, present-state — not history):
 
 > SHEET 7'S CENSUS CITY IN THE ROUND, AT WORK · 39 MEMBERS · 38 MASSED · EACH CROWNED BY A WORKING PLANT SIZED FROM ITS OWN CENSUS · 27 SPEC ANNEXES · 4 DISTRICTS · ONE GLTF BINARY · ONE CLIP RAISES IT FROM THE GROUND AND CROWNS IT, RAISE ⇄ GROUND · THE CAMERA ORBITS FREE AND TURNS TO THE FOUR TRUE DIAGONALS · A SECOND LANE RELIGHTS THE CITY FROM SHEET 7A'S FILED SHADOW PLATE
@@ -3665,8 +3675,15 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 > REV C 2026-12-22: a published package's panel links down to its family's slice, with the city's
 
+### REV D — 2026-12-22
+
+**`sub` clause** (the record's own, the `sub` carrying no rev clause):
+
+> REV D 2026-12-22: the members panel lists the 7 slices, and the panel's link down is a routed move, with the city's
+
 **Record notes**
 
+- 2026-12-22, REV D: the members panel's SLICES group and the routed link down (see City), from the same body in `city-scene.mjs`. `plant.glb` is byte-identical (sha256 a72d606ec3b546af…).
 - 2026-12-22, REV C: a published member's panel links to its family's slice (see City), from the same body in `city-scene.mjs`. `plant.glb` is byte-identical (sha256 a72d606ec3b546af…).
 - 2026-12-22, the pin's readout, no rev clause: a pin under the pointer names its own member; the block behind it does not answer.
 - 2026-12-13, no rev clause (rev stays B): the model is guarded by its bytes a member and its bytes on the wire, with the city's. The user: "also spawn fable high to investigate glb optimization and tradeoffs"; the owner: "proceed as recommended that sounds solid". `generator/city-glb.mjs` holds `plant.glb` to 11,264 raw bytes a member (10,345 across 67 members) and to 112 KiB at brotli quality 5 (107,475 bytes); the Worker sends its 693,064 bytes `br`-encoded. Each node quantizes at its own steps, and `plant.glb` is byte-identical.

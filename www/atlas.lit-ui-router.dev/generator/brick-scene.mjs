@@ -13,6 +13,7 @@ import { ASSEMBLE_SECONDS, assembleMotion, brickGlb, seatedBoxes, toModel } from
 import { fovAttrs, frameCss, mvJs, orbitAt, partsCss, partsMarkup, pinCss } from './mv-kit.mjs';
 import { BRICK_COUPLES, BRICK_MODEL, BRICK_REACHES, BRICK_ROWS, EXPLODE } from './sheet2.mjs';
 import { hueOf } from './brick-hues.mjs';
+import { homeLink, homeOf } from './slice-homes.mjs';
 import { BASE } from '../app/src/routes.ts';
 
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-bricks.json', import.meta.url), 'utf8'));
@@ -88,6 +89,8 @@ const DATA = {
     return {
       n: row.n,
       name: row.name,
+      // a published brick opens into rooms on its family's slice
+      open: homeOf(row.name) ? homeLink(row.name, `Open in the ${homeOf(row.name).slug} slice`) : '',
       ver: row.ver,
       hue: row.hue,
       ledger: `${row.files}f · ${fmt(row.sloc)} sloc · ${row.shape[0]}×${row.shape[1]} · ${row.courses} course${row.courses > 1 ? 's' : ''}`,
@@ -306,7 +309,8 @@ const BODY = `${FOCUS_JS}${mvJs()}  var mv = root.querySelector('#bk-viewer');
     if (n === null) { info.innerHTML = IDLE; return; }
     var b = byN[n];
     info.innerHTML = '<h3><i class="sw" style="background:' + b.hue + '"></i><span class="n">BRICK ' + b.n + '</span>' + b.name + ' ' + b.ver + '</h3>'
-      + '<p class="ledger">' + b.ledger + '</p><p class="note">Seats on ' + b.seats + (b.peers ? '; peers ' + b.peers : '') + '.</p>';
+      + '<p class="ledger">' + b.ledger + '</p><p class="note">Seats on ' + b.seats + (b.peers ? '; peers ' + b.peers : '') + '.</p>'
+      + (b.open ? '<p class="hint">' + b.open + '</p>' : '');
   }
   // a brick by its number or its package name, so a link from outside names the package
   function member(v) {

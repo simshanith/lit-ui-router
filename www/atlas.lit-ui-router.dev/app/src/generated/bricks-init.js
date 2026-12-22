@@ -88,10 +88,10 @@ export async function initBricks(root, viewer, focus) {
   function partsPanel(root, cls, on, tap) {
     var nav = root.querySelector('.' + cls);
     if (!nav) return { light: function () {}, hide: function () {}, dispose: function () {} };
-    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt'));
+    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt[data-focus]'));
     var toggle = nav.querySelector('.pt-toggle');
     on(nav, 'click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a.pt') : null;
+      var a = e.target && e.target.closest ? e.target.closest('a.pt[data-focus]') : null;
       if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       tap(Number(a.getAttribute('data-focus')));
@@ -237,7 +237,8 @@ export async function initBricks(root, viewer, focus) {
     if (n === null) { info.innerHTML = IDLE; return; }
     var b = byN[n];
     info.innerHTML = '<h3><i class="sw" style="background:' + b.hue + '"></i><span class="n">BRICK ' + b.n + '</span>' + b.name + ' ' + b.ver + '</h3>'
-      + '<p class="ledger">' + b.ledger + '</p><p class="note">Seats on ' + b.seats + (b.peers ? '; peers ' + b.peers : '') + '.</p>';
+      + '<p class="ledger">' + b.ledger + '</p><p class="note">Seats on ' + b.seats + (b.peers ? '; peers ' + b.peers : '') + '.</p>'
+      + (b.open ? '<p class="hint">' + b.open + '</p>' : '');
   }
   // a brick by its number or its package name, so a link from outside names the package
   function member(v) {

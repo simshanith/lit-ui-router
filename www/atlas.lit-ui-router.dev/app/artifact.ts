@@ -44,7 +44,7 @@ const bake = (path: string): void => {
   if (!existsSync(file)) throw new Error(`artifact: no picture at public/${path}`);
   thumbs[path] = `data:image/webp;base64,${readFileSync(file).toString('base64')}`;
 };
-for (const row of [...manifest.sheets, ...manifest.appendix, ...manifest.extras]) {
+for (const row of [...manifest.sheets, ...manifest.appendix, ...manifest.extras, ...manifest.slices]) {
   bake(row.thumb.light);
   bake(row.thumb.dark);
 }

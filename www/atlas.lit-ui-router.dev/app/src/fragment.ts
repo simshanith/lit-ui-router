@@ -22,10 +22,15 @@
  *     the SPA path — one link serves both.
  */
 
-/** Detail of the `atlas-xref` event a generated cross-reference raises. */
-export interface XrefDetail {
-  num: string;
-}
+/**
+ * Detail of the `atlas-xref` event a generated cross-reference raises: a sheet
+ * by its number, a slice by its slug, or the city or its working twin, the
+ * last two with the member to open on.
+ */
+export type XrefDetail =
+  | { num: string }
+  | { slice: string; focus: string | null }
+  | { round: 'city' | 'plant'; focus: string | null };
 
 /** Detail of the `atlas-focus` event an interactive plate raises when its selection changes. */
 export interface FocusDetail {
@@ -71,13 +76,22 @@ export function onXrefClick(event: MouseEvent): void {
   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   const anchor = (event.target as Element | null)?.closest?.(
     'a.xref',
-  ) as HTMLAnchorElement | null;
-  const num = anchor?.dataset.sheet;
-  if (!anchor || !num) return;
+  ) as HTMLAnchorElement | SVGAElement | null;
+  if (!anchor) return;
+  // an anchor inside an inline SVG is an SVGAElement: both kinds carry a dataset
+  const { sheet, slice, round, focus = null } = (anchor as HTMLElement).dataset;
+  const detail: XrefDetail | undefined = sheet
+    ? { num: sheet }
+    : slice
+      ? { slice, focus }
+      : round === 'city' || round === 'plant'
+        ? { round, focus }
+        : undefined;
+  if (!detail) return;
   event.preventDefault();
   anchor.dispatchEvent(
     new CustomEvent<XrefDetail>('atlas-xref', {
-      detail: { num },
+      detail,
       bubbles: true,
       composed: true,
     }),

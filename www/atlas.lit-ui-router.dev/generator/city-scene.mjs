@@ -16,10 +16,11 @@ import {
   CITY_GLB, DRESS_JS, FACES, HATCH, LIT, PLANT_GLB, PX, RISE_SECONDS, TIERS, TINT, cityModel, materialPlan,
 } from './city-glb.mjs';
 import { FOV, ISO_POLAR, fovAttrs, frameCss, mvJs, orbitAt, partsCss, partsMarkup, pinCss } from './mv-kit.mjs';
+import { SLICE_SLUGS, sliceAnchor, sliceHref, slugOfDir } from './slice-links.mjs';
 import { BASE } from '../app/src/routes.ts';
 
-export const REV = 'I';
-export const PLANT_REV = 'C';
+export const REV = 'J';
+export const PLANT_REV = 'D';
 
 // the members panel's corners, clockwise from ENLARGE's; the top-left is the open-paper probe's
 const PARTS_CORNERS = ['ne', 'se', 'sw'];
@@ -33,12 +34,10 @@ const BASIS = `${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)
 // each published package's slice, by its member number: census-slices.json's subject rows
 const SLICES = JSON.parse(readFileSync(new URL('../data/census-slices.json', import.meta.url), 'utf8'));
 if (SLICES.sha !== PLATE.sha) throw new Error(`city-scene: census-slices.json stands at ${SLICES.sha}, the city at ${PLATE.sha}: run census-slices.mjs`);
-const SLICE_OF = Object.fromEntries(SLICES.rows.filter((r) => r.kind === 'subject').map((r) => {
-  const placed = PLACED.find((p) => p[2] === r.dir);
-  if (!placed) throw new Error(`city-scene: ${r.name} is a slice's subject and stands on no lot of sheet 7`);
-  return [placed[0], r.slice];
-}));
+const SLICE_OF = Object.fromEntries(PLACED.filter((p) => slugOfDir(p[2])).map((p) => [p[0], slugOfDir(p[2])]));
 if (Object.keys(SLICE_OF).length !== SLICES.published) throw new Error(`city-scene: ${Object.keys(SLICE_OF).length} members have a slice, and ${SLICES.published} packages are published`);
+// the panel's link down, a routed one, written here so the wiring carries no url of its own
+const SLICE_LINK = Object.fromEntries(Object.entries(SLICE_OF).map(([n, slug]) => [n, sliceAnchor(slug, n, `Open in the ${slug} slice`)]));
 const APP_PKG = JSON.parse(readFileSync(new URL('../app/package.json', import.meta.url), 'utf8'));
 const MV_VERSION = APP_PKG.dependencies['@google/model-viewer'].replace(/^[^\d]*/, '');
 
@@ -110,8 +109,7 @@ const island = (plant) => {
     // the schedule's own note line, keyed by member number: the plate's prose, not new prose
     notes: Object.fromEntries(PLACED.map(([n, , , , , , , note]) => [n, note])),
     survey: SURVEY_BY_N,
-    slices: SLICE_OF,
-    sliceBase: `${BASE}slice/`,
+    slices: SLICE_LINK,
     tierText: TIER_TEXT,
     distText: DIST_TEXT,
     M: materialPlan(plant),
@@ -122,9 +120,11 @@ const island = (plant) => {
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 
 // the members panel groups them by district in the plate's district order, each keeping its own number
-const partsItems = (data) => data.districts.map(({ d }) => ({
-  group: d, label: DIST_LABEL[d], items: data.rows.filter((b) => b.dist === d),
-}));
+const partsItems = (data) => [
+  ...data.districts.map(({ d }) => ({ group: d, label: DIST_LABEL[d], items: data.rows.filter((b) => b.dist === d) })),
+  // the way down: each family of published packages opened into rooms
+  { group: 'slices', label: 'SLICES', items: SLICE_SLUGS.map((slug) => ({ go: `data-slice="${slug}"`, href: sliceHref(slug), name: `${slug} slice` })) },
+];
 
 const MASSED = CITY.filter((b) => b.tier !== 'off').length;
 const ANNEXES = CITY.filter((b) => b.sa).length;
@@ -333,7 +333,7 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
     if (b.pf) line += ' · spec annex ' + fmt(b.pl) + ' sloc in ' + b.pf + plural(b.pf);
     var tail = lane === 'light' ? '<p class="lamp">' + survey(b) + '</p>' : '';
     // a published package opens into rooms on its family's slice
-    if (D.slices[b.n]) tail += '<p class="hint"><a href="' + D.sliceBase + D.slices[b.n] + '/?focus=' + b.n + '">Open in the ' + D.slices[b.n] + ' slice</a></p>';
+    if (D.slices[b.n]) tail += '<p class="hint">' + D.slices[b.n] + '</p>';
     return '<div class="id"><h3><span class="n">' + b.n + '</span>' + b.name + '</h3>'
       + '<p class="ledger">' + line + '</p></div><div class="txt"><p class="note">'
       + (D.notes[b.n] || '') + '</p>' + tail + '</div>';

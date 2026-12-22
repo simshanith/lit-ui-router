@@ -736,8 +736,10 @@ export function plateRatio(svg) {
 const SCHEDULE_SPLIT = 16;
 // one unbroken path would set its whole column's minimum width
 const pathBreaks = (text) => text.replace(/\S{32,}/g, (word) => word.replace(/[/.](?=.)/g, '$&<wbr>'));
+// a cell given as `{ html }` is already markup: a link the caller built and escaped
 const cell = (v, tag = 'td') =>
-  typeof v === 'number'
+  v !== null && typeof v === 'object' ? `<${tag}>${v.html}</${tag}>`
+  : typeof v === 'number'
     ? `<${tag} class="num">${v.toLocaleString('en-US')}</${tag}>`
     : `<${tag}>${pathBreaks(esc(String(v)))}</${tag}>`;
 

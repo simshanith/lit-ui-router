@@ -899,6 +899,12 @@
       .plate-data a {
         color: var(--ink-soft);
       }
+      /* the slices' picker: the one on screen reads as the fact, not as a link */
+      .plate-data a[aria-current='page'] {
+        color: var(--ink);
+        font-weight: 600;
+        text-decoration: none;
+      }
       /* the plate's own keys, in the cards' key-row shape */
       .plate-data .keyrow {
         align-self: start;

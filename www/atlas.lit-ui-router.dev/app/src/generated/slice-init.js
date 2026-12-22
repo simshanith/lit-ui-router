@@ -88,7 +88,7 @@ export async function initSlice(root, viewer, focus) {
   function partsPanel(root, cls, on, tap) {
     var nav = root.querySelector('.' + cls);
     if (!nav) return { light: function () {}, hide: function () {}, dispose: function () {} };
-    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt'));
+    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt[data-focus]'));
     var toggle = nav.querySelector('.pt-toggle');
     var smooth = window.matchMedia('(prefers-reduced-motion: no-preference)');
     var list = nav.querySelector('.pts');
@@ -100,7 +100,7 @@ export async function initSlice(root, viewer, focus) {
       if (d) list.scrollBy({ top: d, behavior: smooth.matches ? 'smooth' : 'auto' });
     }
     on(nav, 'click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a.pt') : null;
+      var a = e.target && e.target.closest ? e.target.closest('a.pt[data-focus]') : null;
       if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       tap(a.getAttribute('data-focus'));
@@ -368,6 +368,7 @@ export async function initSlice(root, viewer, focus) {
     if (!o.radius) return 1;
     return (mv.getBoundingClientRect().height / 2) / (o.radius * Math.tan(mv.getFieldOfView() * Math.PI / 360));
   }
+  var subjects = D.rows.filter(function (b) { return b.kind === 'subject'; });
   function onCamera() {
     stage.classList.toggle('far', density() < D.home.dots);
     var o = mv.getCameraOrbit(), az = ((o.theta * 180 / Math.PI) % 360 + 360) % 360;
@@ -386,12 +387,43 @@ export async function initSlice(root, viewer, focus) {
         var sx = across(c[0], c[1]) * (west ? -1 : 1);
         if (!best || sx > best.sx) best = { sx: sx, c: c, i: i };
       });
-      var key = best.i + (west ? 'w' : 'e');
-      if (p.at === key) return;
-      p.at = key;
-      mv.querySelector('[slot="hotspot-plate-' + p.id + '"]').classList.toggle('west', west);
-      mv.updateHotspot({ name: 'hotspot-plate-' + p.id, position: best.c[0] + 'm 0.5m ' + best.c[1] + 'm' });
+      var key = best.i + (west ? 'w' : 'e'), el = mv.querySelector('[slot="hotspot-plate-' + p.id + '"]');
+      if (p.at !== key) {
+        p.at = key;
+        p.turned = false;
+        el.classList.toggle('west', west);
+        mv.updateHotspot({ name: 'hotspot-plate-' + p.id, position: best.c[0] + 'm 0.5m ' + best.c[1] + 'm' });
+        // a still camera sends no second change: look again once the label has moved
+        nextFrames(3).then(function () { if (mv.isConnected) onCamera(); });
+        return;
+      }
+      // a label the stage's edge would cut reads inward instead
+      var r = el.firstElementChild.getBoundingClientRect(), box = mv.getBoundingClientRect();
+      if (!p.turned && r.width && (r.left < box.left + 4 || r.right > box.right - 4)) {
+        p.turned = true;
+        el.classList.toggle('west');
+      }
     });
+    // a subject's name hangs off its pin on the side away from the other subjects
+    if (subjects.length > 1) {
+      var centre = subjects.reduce(function (a, b) { return a + across(b.cap[0], b.cap[2]); }, 0) / subjects.length;
+      var edge = mv.getBoundingClientRect();
+      subjects.forEach(function (b) {
+        var w = across(b.cap[0], b.cap[2]) < centre, el = mv.querySelector('[slot="hotspot-name-' + b.n + '"]');
+        if (b.west !== w) {
+          b.west = w;
+          b.turned = false;
+          el.classList.toggle('west', w);
+          nextFrames(3).then(function () { if (mv.isConnected) onCamera(); });
+          return;
+        }
+        var r = el.firstElementChild.getBoundingClientRect();
+        if (!b.turned && r.width && (r.left < edge.left + 4 || r.right > edge.right - 4)) {
+          b.turned = true;
+          el.classList.toggle('west');
+        }
+      });
+    }
   }
 
   // ---- the rise: one clock for the pose, the pins riding it, and the controls that read it ----

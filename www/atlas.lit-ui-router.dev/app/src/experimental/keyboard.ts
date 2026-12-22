@@ -1,5 +1,5 @@
 /**
- * EXPERIMENTAL — arrow keys walk the set, like a slide deck.
+ * EXPERIMENTAL — arrow keys walk the set, like a slide deck, and the slices in their own order.
  *
  * Reads the router's settled globals once per key press rather than tracking
  * state itself: the settled route is the single source of truth for "which
@@ -14,7 +14,7 @@
  */
 import type { UIRouterLit } from 'lit-ui-router';
 import type { TypedStateService } from 'ui-router-registry';
-import { walkOf } from '../manifest.ts';
+import { sliceWalk, walkOf } from '../manifest.ts';
 import type { Manifest } from '../manifest.ts';
 import { viewRendered } from './view-rendered.ts';
 
@@ -39,12 +39,26 @@ export function installKeyboardWalk(router: UIRouterLit): void {
     const active = document.activeElement;
     if (active && (TYPING.has(active.tagName) || (active as HTMLElement).isContentEditable))
       return;
+    const landed = router.globals.successfulTransitions.peekTail();
+    if (!landed) return;
+    const manifest = landed.injector().get('manifest') as Manifest;
+    if (stateService.includes('atlas.slice')) {
+      // a held pin keeps ← → for the model's own step, as a lane's does
+      if (router.globals.params.focus) return;
+      const [before, after] = sliceWalk(manifest, String(router.globals.params.slug));
+      const to = step > 0 ? after : before;
+      if (!to) return;
+      event.preventDefault();
+      stateService.go('atlas.slice', { slug: to.slug }).then(
+        () => focusArrivedSheet(),
+        () => {},
+      );
+      return;
+    }
     if (!stateService.includes('atlas.sheet')) return;
     const here = String(router.globals.params.num).toLowerCase();
 
-    const landed = router.globals.successfulTransitions.peekTail();
-    if (!landed) return;
-    const [prev, following] = walkOf(landed.injector().get('manifest') as Manifest, here);
+    const [prev, following] = walkOf(manifest, here);
     const next = step > 0 ? following : prev;
     if (!next) return;
     event.preventDefault();

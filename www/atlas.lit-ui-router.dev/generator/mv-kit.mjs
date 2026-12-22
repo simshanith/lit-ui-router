@@ -115,7 +115,9 @@ const groupCss = (cls) => `
 .${cls} .pg > summary:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: -2px; }
 .${cls} .pg-l { display: grid; gap: 2px; padding-block: 1px 6px; }`;
 
-const chip = (it, pad) => `${pad}<a class="pt" href="${it.href ?? `?focus=${it.key ?? it.n}`}" data-focus="${it.key ?? it.n}"${it.hue ? ` style="--hue:${it.hue}"` : ''}${it.attrs ?? ''}>${it.n === undefined ? '' : `<span class="n">${it.n}</span>`}${it.name}</a>`;
+// a `go` chip is a link out of the plate, routed by the app's delegated click; every other chip pins its member
+const chip = (it, pad) => (it.go ? `${pad}<a class="pt xref" ${it.go} href="${it.href}">${it.name}</a>` : chipPin(it, pad));
+const chipPin = (it, pad) => `${pad}<a class="pt" href=""${it.href ?? `?focus=${it.key ?? it.n}`}" data-focus="${it.key ?? it.n}"${it.hue ? ` style="--hue:${it.hue}"` : ''}${it.attrs ?? ''}>${it.n === undefined ? '' : `<span class="n">${it.n}</span>`}${it.name}</a>`;
 
 const groupMarkup = (cls, g, open) => `          <details class="pg" name="${cls}-group" data-group="${g.group}"${open ? ' open' : ''}>
             <summary>${g.label} · ${g.items.length}</summary>
@@ -175,7 +177,7 @@ const partsJs = (fit, text) => `  // the parts panel: a chip click takes the hot
   function partsPanel(root, cls, on, tap) {
     var nav = root.querySelector('.' + cls);
     if (!nav) return { light: function () {}, hide: function () {}, dispose: function () {} };
-    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt'));
+    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt[data-focus]'));
     var toggle = nav.querySelector('.pt-toggle');
 ${fit ? `    var smooth = window.matchMedia('(prefers-reduced-motion: no-preference)');
     var list = nav.querySelector('.pts');
@@ -187,7 +189,7 @@ ${fit ? `    var smooth = window.matchMedia('(prefers-reduced-motion: no-prefere
       if (d) list.scrollBy({ top: d, behavior: smooth.matches ? 'smooth' : 'auto' });
     }
 ` : ''}    on(nav, 'click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a.pt') : null;
+      var a = e.target && e.target.closest ? e.target.closest('a.pt[data-focus]') : null;
       if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       tap(${text ? "a.getAttribute('data-focus')" : "Number(a.getAttribute('data-focus'))"});

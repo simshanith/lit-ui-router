@@ -72,8 +72,9 @@ export interface ExtraRow {
 
 /**
  * A slice: sheet 7's city cut to one family of published packages. Kept OUT of
- * `sheets` and `extras` on purpose: a slice has no card, no index row and no
- * place in the ascent.
+ * `sheets` and `extras` on purpose: a slice has no sheet number, no index row
+ * and no record of its own. The rail and the index seat the slices after the
+ * city's plates in the round, and they walk their own list (`sliceWalk`).
  */
 export interface SliceRow {
   id: string;
@@ -83,6 +84,13 @@ export interface SliceRow {
   sub: string;
   rev: string;
   shno: string;
+  /** The family's place in the plate's order, 'S1': the rail's code under sheet 7. */
+  code: string;
+  /** The card's two lines: how much the slice holds, and whose. */
+  scale: string;
+  caption: string;
+  labels: SheetLabels;
+  thumb: Thumb;
   file: string;
   /** The published packages the slice opens, each under its sheet 7 number. */
   packages: { name: string; n: number }[];
@@ -219,11 +227,15 @@ export function allSheets(manifest: Manifest): SheetRow[] {
  * plate seated after the last sheet of the group its head names — the city and
  * its working twin after 7B, the bricks and the builds after 2C. They are those sheets' own
  * plates in the round, so that is where they belong, not at the end of the list.
+ * The city's slices follow its two plates in the round.
  */
-export type AscentRow = { kind: 'sheet'; row: SheetRow } | { kind: 'city'; row: ExtraRow };
+export type AscentRow =
+  | { kind: 'sheet'; row: SheetRow }
+  | { kind: 'city'; row: ExtraRow }
+  | { kind: 'slice'; row: SliceRow };
 const group = (num: string): number => Number.parseInt(num, 10);
 /** 'SHEET 2 · 3D' → 2 */
-const groupOf = (row: ExtraRow): number => group(row.shno.replace(/^SHEET /, ''));
+const groupOf = (row: { shno: string }): number => group(row.shno.replace(/^SHEET /, ''));
 export function ascent(manifest: Manifest): AscentRow[] {
   const lastOf = new Map<number, string>();
   for (const row of manifest.sheets) lastOf.set(group(row.num), row.num);
@@ -231,7 +243,16 @@ export function ascent(manifest: Manifest): AscentRow[] {
   return manifest.sheets.flatMap((row): AscentRow[] => [
     { kind: 'sheet', row },
     ...scenes.filter((extra) => lastOf.get(groupOf(extra)) === row.num).map((extra): AscentRow => ({ kind: 'city', row: extra })),
+    // the slices follow their group's plates in the round, in the plate's family order
+    ...(manifest.slices ?? []).filter((slice) => lastOf.get(groupOf(slice)) === row.num).map((slice): AscentRow => ({ kind: 'slice', row: slice })),
   ]);
+}
+
+/** The slices before and after `slug`, in the plate's family order: PREV, NEXT and the ← / → keys read it. */
+export function sliceWalk(manifest: Manifest, slug: string): [SliceRow?, SliceRow?] {
+  const list = manifest.slices ?? [];
+  const index = list.findIndex((row) => row.slug === slug);
+  return index < 0 ? [] : [list[index - 1], list[index + 1]];
 }
 
 /** A 3D plate's state name: the manifest id under the shell. */
@@ -423,9 +444,9 @@ export function kvVocabulary(rows: readonly { labels: SheetLabels }[]): string[]
   return [...out].sort();
 }
 
-/** Every plate the index can show: the ascent, the 3D plates, then the appendix. */
+/** Every plate the index can show: the ascent, the 3D plates and the slices, then the appendix. */
 export function labelledRows(manifest: Manifest): Array<{ labels: SheetLabels }> {
-  return [...manifest.sheets, ...(manifest.extras ?? []), ...(manifest.appendix ?? [])];
+  return [...manifest.sheets, ...(manifest.extras ?? []), ...(manifest.slices ?? []), ...(manifest.appendix ?? [])];
 }
 
 /** A fragment's url path as the Worker serves it: the file's own name redirects there. */

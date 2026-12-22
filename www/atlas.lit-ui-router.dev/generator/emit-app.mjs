@@ -378,8 +378,9 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   for (const [path, glb] of buildsGlbs()) writeFileSync(join(publicDir, path), glb);
   writeFileSync(join(publicDir, CITY_GLB), cityModel({ plant: false }).glb);
   writeFileSync(join(publicDir, PLANT_GLB), cityModel({ plant: true }).glb);
-  // SLICES: sheet 7's city cut to one family of published packages a page. They carry no card,
-  // no index row and no record heading, so they ride their own array, outside `extras`.
+  // SLICES: sheet 7's city cut to one family of published packages a page. Each carries a card and a
+  // rail entry after the city's; none has a sheet number, an index row or a record heading, so they
+  // ride their own array, outside `sheets` and `extras`.
   const slices = SLICE_METAS.map((meta) => {
     const linked = linkRefs(sliceMarkup(meta.slug), '', byUpper);
     writeFileSync(join(sheetsDir, `${meta.id}.html`), `${linked.html.trim()}\n`);
@@ -390,6 +391,12 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
       sub: meta.sub,
       rev: meta.rev,
       shno: meta.head,
+      code: meta.code,
+      scale: meta.scale,
+      caption: meta.caption,
+      // a slice is the city's own form, cut: it answers the index's keys as the city does
+      labels: labelsFor('city'),
+      thumb: thumbFor(meta.id),
       file: `sheets/${meta.id}.html`,
       // the published packages the slice opens, each under its sheet 7 number: `/package/<name>` lands on it
       packages: PACKAGE_HOMES.filter((home) => home.slug === meta.slug).map(({ name, n }) => ({ name, n })),

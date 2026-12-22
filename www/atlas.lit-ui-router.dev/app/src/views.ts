@@ -49,6 +49,7 @@ import {
   readFilter,
   sceneState,
   thumbSrc,
+  sliceWalk,
   walkOf,
   without,
 } from './manifest.ts';
@@ -140,10 +141,11 @@ const outTarget = ARTIFACT ? '_blank' : nothing;
  * `aria-current`; the artifact routes only the gallery and the colophon
  * (src/router.ts), so there it is the live site's page and neither mark.
  */
-const goHref = (state: string, params?: { num: string }): ReturnType<typeof srefHref> | string =>
-  ARTIFACT
-    ? `${SITE}${state === 'atlas.sheet' ? href.sheet(params?.num ?? '') : `${href.gallery}${state.slice('atlas.'.length)}/`}`
-    : srefHref(state, params);
+const goHref = (state: string, params?: { num: string } | { slug: string }): ReturnType<typeof srefHref> | string => {
+  if (!ARTIFACT) return srefHref(state, params);
+  if (params && 'slug' in params) return `${SITE}${href.slice(params.slug)}`;
+  return `${SITE}${state === 'atlas.sheet' ? href.sheet(params?.num ?? '') : `${href.gallery}${state.slice('atlas.'.length)}/`}`;
+};
 const goClass = (options: Parameters<typeof srefActiveClass>[0]): ReturnType<typeof srefActiveClass> | string =>
   ARTIFACT ? '' : srefActiveClass(options);
 const goCurrent = (options: Parameters<typeof srefAriaCurrent>[0]): ReturnType<typeof srefAriaCurrent> | typeof nothing =>
@@ -788,7 +790,10 @@ const railNum = (row: ExtraRow): string => row.shno.replace(/^SHEET /, '').repla
 const sentence = (text: string): string => text.charAt(0) + text.slice(1).toLowerCase();
 
 /** A plate whose number carries a suffix files under the plain-numbered sheet before it. */
-const isVariant = (entry: AscentRow): boolean => entry.kind === 'city' || !/^A?\d+$/.test(entry.row.num);
+const isVariant = (entry: AscentRow): boolean => entry.kind !== 'sheet' || !/^A?\d+$/.test(entry.row.num);
+
+// 'SHEET 7 · SLICE 1' and 'S1' → '7·S1': a slice's number is its sheet's and its place in the family order
+const sliceNum = (row: SliceRow): string => `${row.shno.replace(/^SHEET (\S+).*$/, '$1')}·${row.code}`;
 
 // a variant named after its parent shows the rest; the parent's part stays in the link's name
 const railTitle = (title: string, parent: string | undefined): TemplateResult => {
@@ -796,8 +801,23 @@ const railTitle = (title: string, parent: string | undefined): TemplateResult =>
   return parent && rest ? html`<span class="stem">${sentence(parent)}, </span>${sentence(rest)}` : html`${sentence(title)}`;
 };
 
+const sliceEntry = (row: SliceRow): TemplateResult => html`
+  <a
+    href=${goHref('atlas.slice', { slug: row.slug })}
+    target=${outTarget}
+    @click=${closeRail}
+    class=${goClass({ state: 'atlas.slice', params: { slug: row.slug }, activeClasses: ACTIVE_CLASSES })}
+    aria-current=${goCurrent({ state: 'atlas.slice', params: { slug: row.slug } })}
+    data-variant
+  >
+    <span class="n">${sliceNum(row)}</span><span class="t">${sentence(entryTitle(row.title))}</span>
+  </a>
+`;
+
 const railEntry = (entry: AscentRow, parent: string | undefined): TemplateResult =>
-  entry.kind === 'sheet'
+  entry.kind === 'slice'
+    ? sliceEntry(entry.row)
+    : entry.kind === 'sheet'
     ? html`
         <a
           href=${goHref('atlas.sheet', { num: entry.row.num })}
@@ -1067,7 +1087,11 @@ export const ShellView: RoutedLitTemplate<ManifestResolves> = (props) => {
   const name = globals ? globals.current.name : props?.transition?.to().name;
   const params = globals ? globals.params : (props?.transition?.params() ?? {});
   const here: Here = (entry) =>
-    entry.kind === 'sheet' ? name === 'atlas.sheet' && params.num === entry.row.num : name === sceneState(entry.row);
+    entry.kind === 'sheet'
+      ? name === 'atlas.sheet' && params.num === entry.row.num
+      : entry.kind === 'slice'
+        ? name === 'atlas.slice' && params.slug === entry.row.slug
+        : name === sceneState(entry.row);
   return shell(props?.resolves?.manifest, html`<ui-view>${uiViewSlot()}</ui-view>`, here, props?.router);
 };
 
@@ -1375,6 +1399,29 @@ const cityCard = (extra: ExtraRow): TemplateResult => html`
   </article>
 `;
 
+/** A slice's card: the city's layers, its picture the slice at its home corner. */
+const sliceCard = (slice: SliceRow): TemplateResult => html`
+  <article class="card">
+    ${cardPic(slice.thumb)} ${cardWindow()}
+    <div class="card-body">
+      <span class="n">${slice.shno} · REV ${slice.rev}</span>
+      <h3>
+        <a
+          href=${goHref('atlas.slice', { slug: slice.slug })}
+          target=${outTarget}
+          class="card-go ${goClass({ state: 'atlas.slice', params: { slug: slice.slug }, activeClasses: ACTIVE_CLASSES })}"
+          aria-current=${goCurrent({ state: 'atlas.slice', params: { slug: slice.slug } })}
+          >${articleTitle(slice.title)}</a
+        >
+      </h3>
+      <span class="alt">${slice.scale}</span>
+      <p>${unsafeHTML(slice.caption)}</p>
+      <span class="meta">3D · WEBGL · LOADED ON DEMAND</span>
+      ${keyBlock(slice.labels)}
+    </div>
+  </article>
+`;
+
 export const GalleryView: RoutedLitTemplate<ManifestResolves> = (props) => {
   const manifest = props?.resolves?.manifest;
   if (!manifest) return html`<p class="loading">LOADING INDEX…</p>`;
@@ -1444,7 +1491,9 @@ export const GalleryView: RoutedLitTemplate<ManifestResolves> = (props) => {
             ${shownAscent.map((entry) =>
               entry.kind === 'sheet'
                 ? sheetCard(entry.row)
-                : cityCard(entry.row),
+                : entry.kind === 'slice'
+                  ? sliceCard(entry.row)
+                  : cityCard(entry.row),
             )}
           </div>`
       : html`<p class="kempty">NO PLATE IN THE ASCENT CARRIES THAT KEY SET.</p>`}
@@ -1519,7 +1568,7 @@ export const LogView: RoutedLitTemplate<ManifestResolves> = (props) => {
 type ManifestResolves = { manifest?: Manifest };
 type SheetResolves = { manifest?: Manifest; sheet?: SheetRow; fragment?: string };
 type SceneResolves = { extra?: ExtraRow; fragment?: string; viewer?: unknown };
-type SliceResolves = { slice?: SliceRow; fragment?: string; viewer?: unknown };
+type SliceResolves = { manifest?: Manifest; slice?: SliceRow; fragment?: string; viewer?: unknown };
 type SpecimenResolves = { specimen?: unknown };
 type ColourResolves = { colour?: unknown };
 
@@ -1629,15 +1678,36 @@ export const SliceView: RoutedLitTemplate<SliceResolves> = (props) => {
   const resolves = props?.resolves;
   const slice = resolves?.slice;
   if (!slice || !resolves.fragment) return html`<p class="loading">CUTTING THE SLICE…</p>`;
+  const slices = resolves.manifest?.slices ?? [];
+  const [prev, next] = resolves.manifest ? sliceWalk(resolves.manifest, slice.slug) : [];
   return html`
     ${utilBar(html`
       ${indexCrumb()}
-      <a href=${goHref('atlas.city')} target=${outTarget}>THE CITY</a>
-      <span class="sh">${slice.shno}</span>
+      <span class="sh">${slice.shno} OF ${String(slices.length)}</span>
+      ${prev ? html`<a href=${srefHref('atlas.slice', { slug: prev.slug })}>PREV · ${prev.code}</a>` : nothing}
+      ${next ? html`<a href=${srefHref('atlas.slice', { slug: next.slug })}>NEXT · ${next.code}</a>` : nothing}
+      <a href=${srefHref('atlas.city')}>THE CITY</a>
+      <a href=${srefHref('atlas.plant')}>THE WORKING CITY</a>
+      <a href=${srefHref('atlas.sheet', { num: '7' })}>SHEET 7</a>
     `,
       copyLink(props?.router),
     )}
-    <div class="plate-data">${seeAlso(slice.refs)}</div>
+    <div class="plate-data">
+      <span>ALTITUDE · ${slice.scale}</span>
+      <!-- every slice, in the plate's family order: the one on screen is marked, not linked away -->
+      <nav class="slice-picks" aria-label="slices"
+        >SLICES
+        ${slices.map(
+          (row) =>
+            html`<a
+                href=${srefHref('atlas.slice', { slug: row.slug })}
+                aria-current=${row.slug === slice.slug ? 'page' : nothing}
+                >${row.code} ${row.slug}</a
+              >&nbsp;`,
+        )}</nav
+      >
+      ${seeAlso(slice.refs)} ${keyBlock(slice.labels)}
+    </div>
     <atlas-slice .fragment=${resolves.fragment} .lib=${resolves.viewer} .router=${props?.router}
       >${plate(resolves.fragment, false)}</atlas-slice
     >

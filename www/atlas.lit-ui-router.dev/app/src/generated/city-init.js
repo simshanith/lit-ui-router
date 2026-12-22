@@ -88,7 +88,7 @@ export async function initCity(root, viewer, focus) {
   function partsPanel(root, cls, on, tap) {
     var nav = root.querySelector('.' + cls);
     if (!nav) return { light: function () {}, hide: function () {}, dispose: function () {} };
-    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt'));
+    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt[data-focus]'));
     var toggle = nav.querySelector('.pt-toggle');
     var smooth = window.matchMedia('(prefers-reduced-motion: no-preference)');
     var list = nav.querySelector('.pts');
@@ -100,7 +100,7 @@ export async function initCity(root, viewer, focus) {
       if (d) list.scrollBy({ top: d, behavior: smooth.matches ? 'smooth' : 'auto' });
     }
     on(nav, 'click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a.pt') : null;
+      var a = e.target && e.target.closest ? e.target.closest('a.pt[data-focus]') : null;
       if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       tap(Number(a.getAttribute('data-focus')));
@@ -312,7 +312,7 @@ export async function initCity(root, viewer, focus) {
     if (b.pf) line += ' · spec annex ' + fmt(b.pl) + ' sloc in ' + b.pf + plural(b.pf);
     var tail = lane === 'light' ? '<p class="lamp">' + survey(b) + '</p>' : '';
     // a published package opens into rooms on its family's slice
-    if (D.slices[b.n]) tail += '<p class="hint"><a href="' + D.sliceBase + D.slices[b.n] + '/?focus=' + b.n + '">Open in the ' + D.slices[b.n] + ' slice</a></p>';
+    if (D.slices[b.n]) tail += '<p class="hint">' + D.slices[b.n] + '</p>';
     return '<div class="id"><h3><span class="n">' + b.n + '</span>' + b.name + '</h3>'
       + '<p class="ledger">' + line + '</p></div><div class="txt"><p class="note">'
       + (D.notes[b.n] || '') + '</p>' + tail + '</div>';

@@ -100,10 +100,10 @@ export async function initBuilds(root, viewer, build, focus) {
   function partsPanel(root, cls, on, tap) {
     var nav = root.querySelector('.' + cls);
     if (!nav) return { light: function () {}, hide: function () {}, dispose: function () {} };
-    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt'));
+    var chips = Array.prototype.slice.call(nav.querySelectorAll('a.pt[data-focus]'));
     var toggle = nav.querySelector('.pt-toggle');
     on(nav, 'click', function (e) {
-      var a = e.target && e.target.closest ? e.target.closest('a.pt') : null;
+      var a = e.target && e.target.closest ? e.target.closest('a.pt[data-focus]') : null;
       if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       tap(a.getAttribute('data-focus'));

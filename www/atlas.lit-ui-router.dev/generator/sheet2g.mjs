@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, leader, keyRow, npmUrl, schedule } from './helpers.mjs';
+import { esc, txt, leader, keyRow, npmUrl, schedule } from './helpers.mjs';
+import { homeLink, homeOf } from './slice-homes.mjs';
+import { sliceAnchor } from './slice-links.mjs';
 import { brickKit, paintOrder } from './brick-iso.mjs';
 import { BRICK_HUES } from './brick-hues.mjs';
 import { assertPlots } from './iso-hidden.mjs';
@@ -121,11 +123,13 @@ const C1 = { x: 706, y: 74 }, C2 = { x: 50, y: 74 }, C3 = { x: 50, y: 676 }, C4 
 const toCore = at(12, -10.5, PT / 2), toAcross = at(0.4, 1, PT + ACROSS.courses * CRS * 0.72), toRuntime = at(1.2, 10, PT / 2), toShelf = at(19.5, 1.5, SLAB / 2), toLot = at(19.5, 14.5, SLAB / 2);
 
 const COL = 1086, NUM_X = COL + 7;
+// a part that is a published package links into its slice; a machine from outside the workspace has none
+const partLink = (m, inner) => { const home = homeOf(m.name); return home ? sliceAnchor(home.slug, home.n, inner) : inner; };
 let py = 78;
 const partGroup = (title, xs) => {
   const y0 = py;
   py += 18 + xs.length * 18 + 20;
-  return `${txt(COL, y0, title, 'lbls')}\n${xs.map((m, i) => `${badge(m.n, NUM_X, y0 + 17 + i * 18, 7.5)}${txt(COL + 22, y0 + 20.6 + i * 18, `${m.name} ${m.version}`, 'lbl')}`).join('\n')}`;
+  return `${txt(COL, y0, title, 'lbls')}\n${xs.map((m, i) => `${badge(m.n, NUM_X, y0 + 17 + i * 18, 7.5)}${partLink(m, txt(COL + 22, y0 + 20.6 + i * 18, `${m.name} ${m.version}`, 'lbl'))}`).join('\n')}`;
 };
 const partsColumn = [
   partGroup('ACROSS BOTH', by('both')), partGroup('ON CORE', by('value')), partGroup('ON CORE, TYPES ONLY', by('types')),
@@ -186,7 +190,7 @@ const BOARD = `#${rollout.number} holds ${rollout.total} sub-issues, ${rollout.c
 const STANDING = schedule(
   'STANDING SCHEDULE — one row per published package · the ties its manifest declares, its .d.ts files that name core and the core names its js loads, its doors that load core, the runtime, and neither, and the open tracker issue that names it',
   ['#', 'package', 'version', 'stands', RANGES.length === 1 ? `core peer ${RANGES[0]}` : 'core peer', '.d.ts files', 'js names', 'doors C·R·N', 'runtime peer', 'runtime specs', `open on #${rollout.number}`, 'milestone'],
-  FAMILY.map((m) => [m.n, m.name, m.version, STAND_WORD[m.stand], RANGES.length === 1 ? m.peer.core.tie : peerCell(m.peer.core), m.dts.core.files.length, m.js.core.names.length,
+  FAMILY.map((m) => [m.n, { html: homeLink(m.name, esc(m.name)) }, m.version, STAND_WORD[m.stand], RANGES.length === 1 ? m.peer.core.tie : peerCell(m.peer.core), m.dts.core.files.length, m.js.core.names.length,
     m === KIT ? 'its own' : `${reaches(m, 'core').length} · ${reaches(m, 'runtime').length} · ${reaches(m).length}`, peerCell(m.peer.runtime), m.specs.files.length, openCell(m), milestoneCell(m)]),
   `TOTAL — ${N} published packages · ${T.coreRequired} require the core peer, ${T.coreOptional} takes it optionally, ${N - T.coreRequired - T.coreOptional} declare none · ${T.loadCore} load core in emitted js, ${T.loadRuntime} loads the runtime · ${BOARD} · ${COUNTED} · tracker read ${READ}`,
 );
