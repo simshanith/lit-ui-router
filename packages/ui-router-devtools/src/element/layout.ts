@@ -80,7 +80,7 @@ export interface LayoutInput<S extends MapState = MapState> {
   measure?: Measure;
   /** The current state, whose name is set bold and whose ancestors stay open. */
   current?: string;
-  /** Compounds opened (`true`) or closed (`false`) by hand; the rest follow the rung. */
+  /** Compounds opened (`true`) or closed (`false`) by hand; the rest close as the room needs. */
   folds?: ReadonlyMap<string, boolean>;
   /** @internal Compounds that stay open whatever the rung; the current state's ancestors always do. */
   keep?: Iterable<string>;
@@ -96,7 +96,7 @@ export interface LayoutInput<S extends MapState = MapState> {
   previous?: Rung;
 }
 
-/** A packed Map: where each drawn box is, at which rung of the fit ladder, ready to draw or route edges over. */
+/** A packed Map: where each drawn box is, ready to draw or route edges over. */
 export interface NestedLayout<S extends MapState = MapState> {
   /** The states the layout was given, drawn or not. */
   states: readonly S[];
@@ -408,7 +408,7 @@ export const layoutAt = <S extends MapState>(
  *   current: 'app.home',
  * });
  *
- * console.log(layout.rung, layout.rects.get('app.home'));
+ * console.log(layout.rects.get('app.home'));
  * ```
  */
 export const layoutNested = <S extends MapState>(
