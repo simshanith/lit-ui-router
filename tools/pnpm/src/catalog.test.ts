@@ -20,6 +20,14 @@ describe('catalogOf', () => {
     assert.equal(catalogOf('catalog:devtools-floor'), 'devtools-floor');
   });
 
+  it('trims whitespace around a catalog name', () => {
+    assert.equal(catalogOf('catalog: publishedPeer '), 'publishedPeer');
+  });
+
+  it('reads a whitespace-only catalog name as the default catalog', () => {
+    assert.equal(catalogOf('catalog:   '), 'default');
+  });
+
   it('names no catalog for another protocol, a range or an absent spec', () => {
     assert.equal(catalogOf('workspace:*'), undefined);
     assert.equal(catalogOf('npm:lit@3.0.0'), undefined);
@@ -54,6 +62,14 @@ describe('resolveCatalogSpec', () => {
       resolveCatalogSpec('catalog:devtools-floor', 'lit', catalogs),
       '3.0.0',
     );
+  });
+
+  it('looks a whitespace-padded catalog name up trimmed', () => {
+    assert.equal(
+      resolveCatalogSpec('catalog: publishedPeer ', 'lit', catalogs),
+      '^3.0.0',
+    );
+    assert.equal(resolveCatalogSpec('catalog:   ', 'lit', catalogs), '^3.3.0');
   });
 
   it('returns any other spec unchanged', () => {
