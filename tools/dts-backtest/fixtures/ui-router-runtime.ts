@@ -54,6 +54,13 @@ import {
   type ResolvePolicy,
   type UIInjector,
 } from 'ui-router-runtime/resolves';
+import {
+  trackTransitionStatus,
+  type RejectionOf,
+  type TransitionOf,
+  type TransitionStatus,
+  type TransitionStatusRouter,
+} from 'ui-router-runtime/transition-status';
 import { urlRulesPlugin, type UrlRules } from 'ui-router-runtime/url-rules';
 import {
   ViewService,
@@ -157,6 +164,25 @@ export const onSuccess: () => void = router.transitionService.onSuccess(
   {},
   (transition: Transition) => {
     void transition.to().name;
+  },
+);
+
+const statusRouter: TransitionStatusRouter = router;
+
+void statusRouter;
+
+export const untrack: () => void = trackTransitionStatus(
+  router,
+  (
+    status: TransitionStatus<
+      TransitionOf<UIRouter>,
+      RejectionOf<TransitionOf<UIRouter>>
+    >,
+  ) => {
+    const pending: Transition | undefined = status.pending;
+    const error: Rejection | undefined = status.error;
+    void pending;
+    void error;
   },
 );
 

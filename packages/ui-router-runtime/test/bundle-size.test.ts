@@ -87,6 +87,9 @@ const VIEWS = ['views.js', 'view-service.js'];
 
 const RESOLVES = ['resolves.js', 'resolve-context.js'];
 
+// The tracker itself is the shared source ui-router-signals, -mobx and -effect inline too; the router stays out.
+const TRANSITION_STATUS = ['transition-status.js', 'transition-reject-type.js'];
+
 // Compat imports every plugin's module and the hash, push-state and navigation entries, but not the location-memory entry; minifying drops what its exports don't reach.
 const COMPAT = [
   ...new Set([
@@ -318,6 +321,21 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: COMPAT,
     ceiling: { min: 48, gzip: 17.75 },
+  },
+  {
+    label: 'headless + transition status',
+    imports: [
+      ['UIRouter', 'index'],
+      ['trackTransitionStatus', 'transition-status'],
+    ],
+    modules: [...HEADLESS, ...TRANSITION_STATUS],
+    ceiling: { min: 23, gzip: 8.5 },
+  },
+  {
+    label: 'transition-status',
+    imports: [['trackTransitionStatus', 'transition-status']],
+    modules: TRANSITION_STATUS,
+    ceiling: { min: 0.5, gzip: 0.5 },
   },
   {
     label: 'url-matcher',

@@ -2109,9 +2109,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
-      ui-router-runtime:
-        specifier: catalog:workspace
-        version: link:../../ui-router-runtime
 
   packages/shared/router-url:
     devDependencies:
@@ -2163,9 +2160,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
-      ui-router-runtime:
-        specifier: catalog:workspace
-        version: link:../../ui-router-runtime
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2650,9 +2644,15 @@ importers:
       '@release-it/conventional-changelog':
         specifier: 'catalog:'
         version: 12.0.2(conventional-commits-filter@6.0.1)(conventional-commits-parser@7.1.2)(release-it@21.2.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@11.0.0))
+      '@repo/router-types':
+        specifier: catalog:workspace
+        version: link:../shared/router-types
       '@repo/router-url':
         specifier: catalog:workspace
         version: link:../shared/router-url
+      '@repo/transition-status':
+        specifier: catalog:workspace
+        version: link:../shared/transition-status
       '@tools/bootstrap':
         specifier: catalog:workspace
         version: link:../../tools/bootstrap
