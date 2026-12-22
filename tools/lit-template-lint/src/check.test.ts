@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 
 import { readFileSync } from 'node:fs';
 
-import { API } from 'typescript-7.1/sync';
+import { API } from 'typescript/sync';
 
 import { checkFiles, lowerAll, parseFiles, programFilesOf } from './check.ts';
 

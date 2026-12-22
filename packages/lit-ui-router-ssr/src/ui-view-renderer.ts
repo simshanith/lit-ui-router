@@ -228,6 +228,7 @@ export class UiViewRenderer extends ElementRenderer {
   /** No element instance is created, so attributes are held here and written back verbatim. */
   private readonly attributes: Map<string, string> = new Map();
 
+  // oxlint-disable-next-line no-unused-private-class-members -- used through openViews.at(-1), a receiver oxlint 1.98 misses
   private data?: Registration;
 
   private config?: LitViewConfig;

@@ -35,7 +35,7 @@ const ALLOWED: SplitAllowance[] = [
   },
   {
     name: 'fast-check',
-    why: 'the effect-3 alias pulls fast-check 3; ui-router-server tests take the catalog 4',
+    why: 'the effect-3 alias pulls fast-check 3; ui-router-server tests take the catalog 5',
   },
   {
     name: 'lit',
@@ -55,7 +55,7 @@ const ALLOWED: SplitAllowance[] = [
   },
   {
     name: 'typescript',
-    why: 'dts-backtest and the typescript6/7 catalogs alias one compiler per line, and @tools/dts-backtest, @tools/lit-template-lint, @tools/doc-example-check and @tools/md-content-mapper take the typescript-7.1 rc alias; attw and the cem analyzer pin their own',
+    why: 'dts-backtest and the typescript6/7 catalogs alias one compiler per line, and dts-backtest keeps a typescript-7.0 leg; attw and the cem analyzer pin their own',
   },
 ];
 

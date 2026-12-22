@@ -35,7 +35,12 @@ import {
   paramValidates,
   paramValue,
 } from './compiled-param.ts';
-import type { CompiledParam, ParamType, Replace } from './compiled-param.ts';
+import type {
+  CompiledParam,
+  ParamType,
+  Replace,
+  SplitParam,
+} from './compiled-param.ts';
 import {
   builtinTypes,
   compileParam,
@@ -271,7 +276,7 @@ export function exec(
 // Core's _getDecodedParamValue: replaced, percent-decoded per element, typed, then defaulted.
 const decodeValue = (
   decodeParams: boolean,
-  param: CompiledParam,
+  param: SplitParam,
   input: unknown,
 ): unknown => {
   let value = input;
@@ -280,8 +285,12 @@ const decodeValue = (
     if (from === value) value = to;
   }
 
+  if (value && param.split)
+    // SAFETY: only a path param has `split`, and its value is captured text.
+    value = param.split(value as string);
+
   if (value !== undefined) {
-    // SAFETY: as core, a defined value is the url's string, or an array of them for a repeated key.
+    // SAFETY: as core, a defined value is the url's string, or an array of them for a repeated key or a split path value.
     const decode = (each: unknown) => decodeURIComponent(each as string);
 
     if (decodeParams && !param.type.raw)

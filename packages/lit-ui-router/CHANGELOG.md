@@ -2,6 +2,45 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.24.0 (2026-12-22)
+
+<!-- notes-through: f801600c16091086a69ea3fca232cb467d6d863b -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.5.0 to ^0.6.0.
+
+### Build System
+
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.6.0 ([#2958](https://github.com/simshanith/lit-ui-router/issues/2958)) ([f801600](https://github.com/simshanith/lit-ui-router/commit/f801600c16091086a69ea3fca232cb467d6d863b))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-runtime:** register future states and run lazyLoad ([#2928](https://github.com/simshanith/lit-ui-router/pull/2928))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.24.0/) · [Diff from 1.23.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.23.0...1.24.0/)
+
+## 1.23.0 (2026-12-20)
+
+<!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.4.0 || ^0.5.0 to ^0.5.0.
+
+### Features
+
+* **lit-ui-router:** add a controller-style outlet beside \<ui-view> ([#1839](https://github.com/simshanith/lit-ui-router/issues/1839)) ([17a0fea](https://github.com/simshanith/lit-ui-router/commit/17a0fea33b0ce96117f21d21f85e05b03994436c)), references [#1828](https://github.com/simshanith/lit-ui-router/issues/1828)
+
+### Build System
+
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.5.0 ([#2830](https://github.com/simshanith/lit-ui-router/issues/2830)) ([ce3e378](https://github.com/simshanith/lit-ui-router/commit/ce3e378207bdc785b6565db79ffbaf03af80c81e))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.23.0/) · [Diff from 1.22.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.22.0...1.23.0/)
+
 ## 1.22.0 (2026-12-19)
 
 <!-- notes-through: 7237ae57aff04db978a726aab5b7e6ff790f6245 -->

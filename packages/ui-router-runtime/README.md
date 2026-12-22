@@ -3,25 +3,29 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=ui-router-runtime)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=ui-router-runtime)
 
-A modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation, url rules and views arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin`, `hashLocationPlugin`, `pushStateLocationPlugin` and `navigationLocationPlugin` install only their location and the lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`) requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order, before the router's first transition. Installing it again returns the installed plugin until that one is disposed. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks, and `resolvesPlugin` installs core's resolves.
+A modular [UI-Router](https://ui-router.github.io) runtime with `@uirouter/core`'s object model and no dependencies. The headless router holds the state tree, the transition pipeline and `StateService`; location, url compilation, url rules and views arrive through plugins on their own entries, so a bundle holds only what it imports. `memoryLocationPlugin` and the browser location plugins (hash, push-state, navigation, hash-history and hash-navigation) install only their location and the lightweight `UrlService` location facade (`url()`, `path()`, `search()`, `hash()`, `parts()`, and location config). Without `urlRulesPlugin`, `router.urlMatcherFactory` is `undefined`, state urls are not compiled (`state.url` and `$current.url` stay `null`, `stateService.href()` returns `null`, and `urlService.config` matcher settings throw), and `params` resolves only the headless types (`any`, `hash`, `json`) plus inline `ParamType` objects; naming url built-in types (`int`, `bool`, `date`, `string`, `path`, `query`), or declaring an array param (`array: true`, or a name ending in `[]`), requires installing `urlRulesPlugin` first. `urlRulesPlugin` installs `UrlMatcherFactory`, compiles states already registered as well as future ones (url parse errors for earlier-registered states surface when `urlRulesPlugin` installs), wires `href()` and transition url updates, and registers url rules in either plugin install order. Installed after the router's first transition, it adds the params declared in state urls to the active path, and the url follows on the next transition. Installing it again returns the installed plugin until that one is disposed. `viewsPlugin` installs `router.viewService`, `stateRegistry.decorator()` and the view transition hooks, `resolvesPlugin` installs core's resolves, and `lazyLoadPlugin` installs future states and `lazyLoad`.
 
-It is a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks the remaining work. These throw today: array params, `replace` configs, function (injected) param defaults and future states (`name.**`) when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs). Without `resolvesPlugin`, a state that declares `resolve` throws when it registers.
+It is a 0.x package, so a minor release can break. A differential suite checks each module against `@uirouter/core`, and [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks the remaining work. These throw today: `replace` configs, and function (injected) param defaults when a state registers, and injected type definitions when `urlService.config.type()` or `urlMatcherFactory.type()` registers one (once `urlRulesPlugin` installs). The standalone matcher in `ui-router-runtime/url-matcher` rejects array params as well, as `ui-router-server/url-matcher` does. Without `resolvesPlugin`, a state that declares `resolve` throws when it registers; so does a future state (`name.**`), or one that declares `lazyLoad`, without `lazyLoadPlugin`.
 
 ## Entries
 
-| Entry                                     | Exports                                                                                                                                                                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui-router-runtime`                       | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                                                                  |
-| `ui-router-runtime/location/hash`         | `hashLocationPlugin`, `HashLocationService` and `BrowserLocationConfig`                                                                                                                                                   |
-| `ui-router-runtime/location/memory`       | `memoryLocationPlugin`                                                                                                                                                                                                    |
-| `ui-router-runtime/location/navigation`   | `navigationLocationPlugin`, `NavigationLocationService`, `isUIRouterNavigateEvent` and `BrowserLocationConfig`                                                                                                            |
-| `ui-router-runtime/location/push-state`   | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                                                         |
-| `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                                                          |
-| `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                              |
-| `ui-router-runtime/resolves`              | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                                 |
-| `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher `ui-router-server/url-matcher` exports                                                                                                                                    |
-| `ui-router-runtime/views`                 | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                                                                |
-| `ui-router-runtime/compat` (experimental) | the root, memory, hash, push-state and navigation location, url rules, on-invalid, resolves and views entries under core's names, with `onInvalid()` installed on every router and url rules installed with each location |
+| Entry                                        | Exports                                                                                                                                                                                                                                  |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui-router-runtime`                          | `UIRouter` and the classes core names the same: `StateService`, `Transition`, and others                                                                                                                                                 |
+| `ui-router-runtime/location/hash`            | `hashLocationPlugin`, `HashLocationService` and `BrowserLocationConfig`                                                                                                                                                                  |
+| `ui-router-runtime/location/hash-history`    | `hashHistoryLocationPlugin`, `HashHistoryLocationService` and `BrowserLocationConfig`                                                                                                                                                    |
+| `ui-router-runtime/location/hash-navigation` | `hashNavigationLocationPlugin` and `BrowserLocationConfig`                                                                                                                                                                               |
+| `ui-router-runtime/location/memory`          | `memoryLocationPlugin`                                                                                                                                                                                                                   |
+| `ui-router-runtime/location/navigation`      | `navigationLocationPlugin`, `NavigationLocationService`, `isUIRouterNavigateEvent` and `BrowserLocationConfig`                                                                                                                           |
+| `ui-router-runtime/location/push-state`      | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                                                                        |
+| `ui-router-runtime/url-rules`                | `urlRulesPlugin`                                                                                                                                                                                                                         |
+| `ui-router-runtime/on-invalid`               | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                                             |
+| `ui-router-runtime/lazy-load`                | `lazyLoadPlugin`, which installs future states (`name.**`), states' `lazyLoad` and `stateService.lazyLoad()`                                                                                                                             |
+| `ui-router-runtime/resolves`                 | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                                                |
+| `ui-router-runtime/transition-status`        | `trackTransitionStatus`, which reports the newest transition as pending, settled or failed                                                                                                                                               |
+| `ui-router-runtime/url-matcher`              | the public subset of the standalone url matcher `ui-router-server/url-matcher` exports                                                                                                                                                   |
+| `ui-router-runtime/views`                    | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                                                                               |
+| `ui-router-runtime/compat` (experimental)    | the root, memory, hash, push-state and navigation location, url rules, on-invalid, lazy load, resolves, and views entries under core's names, with `onInvalid()` on every router, and url rules and lazy load installed by each location |
 
 ## Usage
 
@@ -38,7 +42,7 @@ router.stateRegistry.register({ name: 'home', url: '/home' });
 await router.stateService.go('home');
 ```
 
-Install `urlRulesPlugin` with a location, in either order before the router's first transition, whenever state urls matter. A location plugin alone holds a url but compiles no state urls: `href()` returns `null`, a transition leaves the url as it is, and the matcher settings on `urlService.config` throw `No url rules plugin is installed`. Params declared only in a state's url pattern, such as `id` and `q` in `/user/:id?q`, aren't state params then: `go()` drops their values and `is()` ignores them. The compat entry's location plugins install `urlRulesPlugin` too.
+Install `urlRulesPlugin` with a location, in either order, whenever state urls matter. A location plugin alone holds a url but compiles no state urls: `href()` returns `null`, a transition leaves the url as it is, and the matcher settings on `urlService.config` throw `No url rules plugin is installed`. Params declared only in a state's url pattern, such as `id` and `q` in `/user/:id?q`, aren't state params then: `go()` drops their values and `is()` ignores them. The compat entry's location plugins install `urlRulesPlugin` too.
 
 ## Browser locations
 
@@ -71,14 +75,33 @@ router.urlService?.listen();
 router.urlService?.sync();
 ```
 
-The hash location reports each hash change (`hashchange`) to its `onChange` listeners, the push-state location reports Back, Forward and in-page `#` links (`popstate`), the navigation location reports link navigations only with `intercept`. `urlService.listen()` registers the one that syncs each change, as core's does, and returns its stop function; `listen(false)` stops it, and `dispose()` does too. `urlService.sync()` applies the url the page loaded with. `lit-ui-router/runtime`'s `UIRouterLit.start()` calls both.
+`hashHistoryLocationPlugin`, from `ui-router-runtime/location/hash-history`, keeps the hash location's `#/path` urls but writes them with `history.pushState` and `replaceState` on the page's own path, and listens to `popstate`, as the push-state location does. Its writes carry `state`, a `<base href>` that differs from the page path can't turn one into a page load, and its rollback is a `pushState` that fires no event, so a rejected Back keeps history `[A, B]`, with a new entry for `B` in place of the old one, and there's nothing to swallow. It takes the hash plugin's `baseHref`, `window`, `document` and `service` options, with `window` the push-state plugin's and `service` a subclass of `HashHistoryLocationService` or a service you built yourself. `urlService.config.hashPrefix('!')` gives `#!/path` urls, read and written.
+
+`hashNavigationLocationPlugin`, from `ui-router-runtime/location/hash-navigation`, is `navigationLocationPlugin` with hash urls: it navigates to `#/path` on the page's own path, with `state`, and rolls back by traversing history. It takes the navigation plugin's options; pass `hashHistoryLocationPlugin` as its `fallback` where the Navigation API is missing.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { hashHistoryLocationPlugin } from 'ui-router-runtime/location/hash-history';
+import { hashNavigationLocationPlugin } from 'ui-router-runtime/location/hash-navigation';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+
+const router = new UIRouter();
+router.plugin(hashNavigationLocationPlugin, {
+  fallback: hashHistoryLocationPlugin,
+});
+router.plugin(urlRulesPlugin);
+```
+
+Core has neither location, so `hashLocationPlugin` stays the core-compatible choice for an app moving off core.
+
+The hash location reports each hash change (`hashchange`) to its `onChange` listeners, the push-state and hash-history locations report Back, Forward and in-page `#` links (`popstate`), the navigation location reports link navigations only with `intercept`, and the hash-navigation location reports `#` links too, as they stay in the page. `urlService.listen()` registers the one that syncs each change, as core's does, and returns its stop function; `listen(false)` stops it, and `dispose()` does too. `urlService.sync()` applies the url the page loaded with. `lit-ui-router/runtime`'s `UIRouterLit.start()` calls both.
 
 `NavigationLocationService` keeps its state private, and types the router, transition and navigate `info` it reads structurally, so an adapter for `@uirouter/core` 6 wraps it with core's router without a cast.
 
 ## Location services and core
 
 - **`dispose()` drops the url change listeners without calling them.** Core's location services call each listener once, with no event, because they dispose through core's `deregAll`. The `./compat` entry's location plugins restore core's behaviour.
-- **The push-state and navigation locations write `state` to the history entry.** Core's `UrlService.url(url, replace, state)` documents `state` for locations that support it, but core's `BaseLocationServices.url(url, replace)` drops it, so none of core's locations write it.
+- **The push-state, navigation, hash-history and hash-navigation locations write `state` to the history entry.** Core's `UrlService.url(url, replace, state)` documents `state` for locations that support it, but core's `BaseLocationServices.url(url, replace)` drops it, so none of core's locations write it.
 - **The hash location's replace writes replace the history entry.** Core's `HashLocationService` sets `location.hash` on every write, so a url redirect, which writes with `location: 'replace'`, adds an entry, and Back lands on the url that redirects again. The runtime's calls `location.replace()` with the page's own url for a replace write; a rejected url still goes back with a `location.hash` write, as in core.
 - **The hash location reads and writes the hash prefix.** Core's hrefs put `hashPrefix()` after the `#`, but core's `HashLocationService` neither strips it on read nor adds it on write, so a `#!/path` link matches no state. The runtime's strips the prefix from a hash that starts with it and adds it on each write.
 - **The navigation service's `onChange` returns a function that returns nothing.** Core 6's returns the remaining listener list, which would hand out the service's private state.
@@ -98,6 +121,36 @@ router.stateService.onInvalid(() => router.stateService.target('home'));
 ```
 
 `ui-router-runtime/compat` installs it on every router.
+
+## Lazy loading
+
+`lazyLoadPlugin` installs core's future states and `lazyLoad`. A state named `name.**` stands in for `name` and every state under it, and its `url` matches every url it prefixes. A transition to one waits for its `lazyLoad`, registers the `states` it promises, which replace the placeholder, and then goes to its target again, or, after a url sync, to the state the url matches by now:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { lazyLoadPlugin } from 'ui-router-runtime/lazy-load';
+
+const router = new UIRouter();
+router.plugin(lazyLoadPlugin);
+
+router.stateRegistry.register({
+  name: 'contacts.**',
+  url: '/contacts',
+  lazyLoad: () =>
+    Promise.resolve({
+      states: [
+        { name: 'contacts', url: '/contacts' },
+        { name: 'contacts.detail', url: '/:id' },
+      ],
+    }),
+});
+
+await router.stateService.go('contacts.detail', { id: '1' });
+```
+
+A real `lazyLoad` returns a dynamic `import()` of a module that exports `states`. A plain state can declare `lazyLoad` too, for code it needs before it is entered. The function runs until it succeeds once: transitions that need it while it loads share the one load, and a failed load fails their transitions and runs again for the next. `stateService.lazyLoad('contacts')` loads ahead of a transition. Install the plugin before you register these states: without it, they throw. When two placeholders match one name the first registered wins, as in core, but only the development build logs it.
+
+The location plugins on `ui-router-runtime/compat` install it for you. A compat router without a location installs it as above.
 
 ## Views
 
@@ -157,6 +210,26 @@ Where the plugin differs from core:
 - Strict DI throws with Angular's wording. Core passes `strictDi` to its injector's `annotate()`, but its vanilla injector ignores it, so on core only an Angular injector turns inference off.
 - `services` holds `$injector` alone. Core's also holds `$q`, which the runtime has no use for: it uses native promises, as core's vanilla `$q` does.
 
+## Transition status
+
+`trackTransitionStatus` calls back with `{ pending, error }` each time the newest transition starts or settles, enough for a progress bar or an error banner without a reactive library:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { trackTransitionStatus } from 'ui-router-runtime/transition-status';
+
+const router = new UIRouter();
+
+const stop = trackTransitionStatus(router, ({ pending, error }) => {
+  if (pending) console.log(`loading ${pending.to().name}`);
+  else if (error) console.error(error.detail);
+});
+
+stop();
+```
+
+`error` is set only when a hook or resolve fails, and clears when the next transition starts; a superseded, redirected, aborted or ignored transition leaves it `undefined`. A transition that rejects before it starts, because its target names no state or an `onBefore` hook throws, is never reported. The function it returns stops the tracking. `ui-router-signals`, `ui-router-mobx` and `ui-router-effect` run the same tracker, so an app that uses one of them doesn't need this entry.
+
 ## Core members on compat
 
 The runtime's classes leave out some of `@uirouter/core`'s members to keep client bundles small. Importing `ui-router-runtime/compat` puts each back, with core's behaviour, on the same classes the root entry exports:
@@ -171,13 +244,14 @@ The runtime's classes leave out some of `@uirouter/core`'s members to keep clien
 | `Transition#entering()`, `exiting()`, `retained()`                                                                        | `treeChanges('entering')` and the other paths, as path nodes                                                                                                                                                 |
 | `Transition#originalTransition()`                                                                                         | following `redirectedFrom()` to the first transition                                                                                                                                                         |
 | `Transition#is()`, `paramsChanged()`, `dynamic()`                                                                         | compat only                                                                                                                                                                                                  |
+| `Param#array`                                                                                                             | compat only                                                                                                                                                                                                  |
 | `toString()` on `Transition`, `TargetState` and `Param`                                                                   | compat only                                                                                                                                                                                                  |
 | `Rejection#toString()`                                                                                                    | core's format in the development build, though a detail whose `toString()` is compat only, such as a superseding `Transition`, prints as `[object Object]`; the id, type and message in the production build |
 | `dequeue()`, `size()`, `remove()` and `peekHead()` on the globals' `transitionHistory` and `successfulTransitions` queues | compat only                                                                                                                                                                                                  |
 
 The queues keep `onEvict()` without compat, bound to each queue as core's is, so a plugin can listen for evicted transitions. It returns a function that removes the listener, where core's returns the listener itself.
 
-Core builds url rules into every router, so compat's `memoryLocationPlugin` installs `urlRulesPlugin` as well. Core's recipe, a memory location and no url rules plugin, then works as it does on core: state urls compile, `href()` formats them, each transition writes the url, and params declared in a state's url are state params. Installing `urlRulesPlugin` again, from compat or from `ui-router-runtime/url-rules`, returns the plugin already installed, as it does without compat.
+Core builds url rules, future states and `lazyLoad` into every router, so each of compat's location plugins installs `urlRulesPlugin` and `lazyLoadPlugin` as well. Core's recipe, a location and neither plugin, then works as it does on core: state urls compile, `href()` formats them, each transition writes the url, params declared in a state's url are state params, and states can [lazy load](#lazy-loading). Install the location before you register lazy states. Installing either plugin again, from compat or from its own entry, returns the one already installed, as it does without compat. A compat router with no location plugin has neither until you install it. The other entries' location plugins install only the location, so an app that composes its router without compat bundles lazy loading only if it installs `lazyLoadPlugin`.
 
 > [!WARNING]
 > Compat's types reach the whole TypeScript program: one import of `ui-router-runtime/compat` anywhere, even `import type`, types these members on the root entry's classes everywhere. They exist at runtime only once compat's module has run, so an app that reaches them must import `ui-router-runtime/compat` for its side effects, not just its types.
@@ -191,14 +265,14 @@ In the production build:
 - a rejection's `message` is its type's name, such as `SUPERSEDED` or `ABORTED`;
 - a thrown error's `message`, and a string rejection `detail`, is a code from the table below, followed by the names its message carries, where there are any: `UIR3 home`.
 
-Each code's message is the one the development build throws, in core's wording where core raises the same error. The runtime's limits (`UIR18` to `UIR21`), a `resolve` without its plugin (`UIR27`), strict DI's Angular wording (`UIR29`), the navigation location's missing Navigation API (`UIR26`), where core 6 falls back to push-state instead, and some of the url matcher's checks have no core counterpart.
+Each code's message is the one the development build throws, in core's wording where core raises the same error. The runtime's limits (`UIR18` to `UIR21`), a `resolve` (`UIR27`), a future state or a `lazyLoad` (`UIR4`) without its plugin, strict DI's Angular wording (`UIR29`), the navigation location's missing Navigation API (`UIR26`), where core 6 falls back to push-state instead, and some of the url matcher's checks have no core counterpart.
 
 | Code    | Development message                                                                                                                                                                                                     |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `UIR1`  | States that specify the 'parent:' property should not have a '.' in their name                                                                                                                                          |
 | `UIR2`  | State must have a valid name                                                                                                                                                                                            |
 | `UIR3`  | State '…' is already defined                                                                                                                                                                                            |
-| `UIR4`  | Future state '…' is not supported yet                                                                                                                                                                                   |
+| `UIR4`  | State '…' is lazy loaded, but the lazy load plugin is not installed: install lazyLoadPlugin from ui-router-runtime/lazy-load                                                                                            |
 | `UIR5`  | Invalid url in state '…'                                                                                                                                                                                                |
 | `UIR6`  | No reference point given for path '…'                                                                                                                                                                                   |
 | `UIR7`  | Can't deregister state; not found: …                                                                                                                                                                                    |
@@ -212,7 +286,7 @@ Each code's message is the one the development build throws, in core's wording w
 | `UIR15` | The following parameter values are not valid for state '…': … (an INVALID rejection's detail)                                                                                                                           |
 | `UIR16` | Hook aborted transition (an ABORTED rejection's detail)                                                                                                                                                                 |
 | `UIR17` | UIRouter instance #… has been stopped (disposed) (an ABORTED rejection's detail)                                                                                                                                        |
-| `UIR18` | Array parameters are not supported by the runtime (param '…')                                                                                                                                                           |
+| `UIR18` | Array parameters need the url rules plugin (param '…')                                                                                                                                                                  |
 | `UIR19` | 'replace' configs are not supported by the runtime (param '…')                                                                                                                                                          |
 | `UIR20` | Function (injected) defaults are not supported by the runtime (param '…')                                                                                                                                               |
 | `UIR21` | Unknown type '…' for '…'                                                                                                                                                                                                |
@@ -220,7 +294,7 @@ Each code's message is the one the development build throws, in core's wording w
 | `UIR23` | No such state '…' (an invalid target's error)                                                                                                                                                                           |
 | `UIR24` | No location plugin is installed                                                                                                                                                                                         |
 | `UIR25` | No url rules plugin is installed                                                                                                                                                                                        |
-| `UIR26` | NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable                                                                                      |
+| `UIR26` | NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin (hashHistoryLocationPlugin for hash urls) where it is unavailable                                            |
 | `UIR27` | State '…' declares resolve, but the resolves plugin is not installed: install resolvesPlugin from ui-router-runtime/resolves                                                                                            |
 | `UIR28` | Invalid resolve value: …                                                                                                                                                                                                |
 | `UIR29` | … is not using explicit annotation and cannot be invoked in strict mode                                                                                                                                                 |
@@ -242,8 +316,10 @@ Each code's message is the one the development build throws, in core's wording w
 | `UIR45` | new Resolvable(): token argument is required                                                                                                                                                                            |
 | `UIR46` | Not an injectable function: …                                                                                                                                                                                           |
 | `UIR47` | DI can't find injectable: '…'                                                                                                                                                                                           |
+| `UIR48` | Can not lazy load …                                                                                                                                                                                                     |
+| `UIR49` | 'auto' array mode is for query parameters only                                                                                                                                                                          |
 
-`UIR30` to `UIR42` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. Apart from the missing-plugin codes `UIR24` and `UIR25`, the url service, url rules and the runtime's url matcher factory still throw their own errors with full messages in both builds; a pattern that fails to compile, through `compile()` or a state's `url`, throws the shared matcher's code.
+`UIR30` to `UIR42` and `UIR49` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. Apart from the missing-plugin codes `UIR24` and `UIR25`, the url service, url rules and the runtime's url matcher factory still throw their own errors with full messages in both builds; a pattern that fails to compile, through `compile()` or a state's `url`, throws the shared matcher's code.
 
 ## Bundle size
 

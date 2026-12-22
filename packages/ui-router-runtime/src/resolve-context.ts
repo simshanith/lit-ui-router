@@ -9,7 +9,7 @@
  */
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type, typescript/no-explicit-any, typescript/no-unsafe-function-type, typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-member-access, typescript/no-unsafe-return, typescript/no-unnecessary-type-parameters -- core's DI tokens, resolve values and resolve functions are untyped (`any`, `Function`), and its injector's `get<T>` is a caller-chosen cast */
 
-import type { HookResult } from './hook-registry.ts';
+import type { HookFn, HookResult } from './hook-registry.ts';
 import { isString } from './params.ts';
 import type {
   InjectorLike,
@@ -201,7 +201,6 @@ export class Resolvable implements ResolvableLiteral {
     policy?: ResolvePolicy,
     data?: any,
   );
-  // oxlint-disable-next-line typescript/consistent-return -- core's literal overload returns a new resolvable
   constructor(
     token: any,
     resolveFn?: Function,
@@ -598,7 +597,7 @@ const buildResolvables = (state: StateObject): Resolvable[] => {
 
 declare module './path.js' {
   interface PathNode {
-    /** The node's resolvables; set by `resolvesPlugin`. */
+    /** The node's resolvables; a node has the key only where `resolvesPlugin` is installed. */
     resolvables?: Resolvable[];
   }
 }
@@ -607,6 +606,8 @@ declare module './state-tree.js' {
   interface StateObject {
     /** The state's resolvables, built from its `resolve`; set by `resolvesPlugin`. */
     resolvables?: Resolvable[];
+    /** @internal Sets a new node's resolvables; set by `resolvesPlugin`. */
+    _initNode?: (node: PathNode) => void;
     /** A decorated `resolvePolicy`, which wins over the declaration's. */
     resolvePolicy?: ResolvePolicy | Record<string, ResolvePolicy>;
   }
@@ -694,20 +695,24 @@ const redirectKeepingResolvables = (redirect: Transition['redirect']) =>
     return next;
   };
 
-// Core's addCoreResolvables, after giving each `to` node its resolvables as core's PathNode does.
+// As core's PathNode: a node of a state clones its resolvables, and a copy of a node lists the same ones.
+const initNode = (node: PathNode): void => {
+  // SAFETY: every state with this hook has resolvables; core maps them unguarded, so a decorator returning none throws as there.
+  node.resolvables =
+    node.resolvables?.slice() ??
+    node.state.resolvables!.map((each) => each.clone());
+};
+
+// lit-ui-router takes a node with a `resolvables` key as the sign of a router that builds resolve contexts.
+const dropResolvables = (node: PathNode): void => {
+  delete node.resolvables;
+};
+
+// Core's addCoreResolvables, after giving a node built before the plugin an empty list.
 const addCoreResolvables = (trans: Transition): HookResult => {
-  const { from, retained, retainedWithToParams, entering } =
-    trans.treeChanges();
+  const { from, entering } = trans.treeChanges();
 
   for (const node of from) node.resolvables ??= [];
-
-  retainedWithToParams.forEach((node, index) => {
-    node.resolvables = resolvablesOf(retained[index]).slice();
-  });
-
-  // SAFETY: every state has resolvables once the plugin installs; core's PathNode maps them unguarded, so a decorator returning none throws as there.
-  for (const node of entering)
-    node.resolvables = node.state.resolvables!.map((each) => each.clone());
 
   // SAFETY: a transition's prototype is its class's, a Transition.
   const proto = Reflect.getPrototypeOf(trans) as Transition;
@@ -752,8 +757,6 @@ export interface ResolvesPlugin extends UIRouterPlugin {
 }
 
 const RESOLVES_PLUGIN = 'runtime.resolves';
-
-const RESOLVE_PRIORITY = 1000;
 
 declare module './router.js' {
   interface UIRouter {
@@ -800,13 +803,13 @@ export function resolvesPlugin(
 
   const { globals, stateRegistry, transitionService } = router;
 
+  // A state registered earlier can't declare resolve, so it keeps what a 'resolvables' decorator built.
   const build = (state: StateObject) => {
-    state.resolvables = buildResolvables(state);
+    state.resolvables ??= buildResolvables(state);
+    state._initNode = initNode;
   };
 
-  // States registered earlier can't declare resolve, so keep what a 'resolvables' decorator built.
-  for (const state of stateRegistry._states())
-    state.resolvables ??= buildResolvables(state);
+  for (const state of stateRegistry._states()) build(state);
 
   const withoutPlugin = router._buildResolvables;
   router._buildResolvables = build;
@@ -833,18 +836,12 @@ export function resolvesPlugin(
 
   const deregisterFns = transitionService._deregisterHookFns;
 
-  // Swaps the built-in in the slot core's resolve hook holds; skipped where the app removed it.
+  // Swaps the callback of the built-in in core's resolve slot, so router.dispose() keeps the hook; skipped where the app removed it.
   const swap = (
     name: 'eagerResolve' | 'lazyResolve' | 'resolveAll',
-    register: () => () => void,
+    event: 'onStart' | 'onEnter' | 'onFinish',
+    callback: HookFn<Transition>,
   ) => {
-    const event =
-      name === 'eagerResolve'
-        ? 'onStart'
-        : name === 'lazyResolve'
-          ? 'onEnter'
-          : 'onFinish';
-
     const hooks = transitionService.getHooks(event);
     const before = [...hooks];
     deregisterFns[name]();
@@ -852,24 +849,20 @@ export function resolvesPlugin(
 
     if (index < 0) return;
 
-    Object.assign(deregisterFns, { [name]: register() });
-    hooks.splice(index, 0, hooks.pop()!);
+    const hook = before[index];
+    hook.callback = callback;
+    hook._deregistered = false;
+    hooks.splice(index, 0, hook);
   };
-
-  const priority = { priority: RESOLVE_PRIORITY };
 
   const install = (
     eager: typeof eagerResolvePath,
     lazy: typeof lazyResolveState,
     remaining: typeof resolveRemaining,
   ) => {
-    swap('eagerResolve', () => transitionService.onStart({}, eager, priority));
-    swap('lazyResolve', () =>
-      transitionService.onEnter({ entering: () => true }, lazy, priority),
-    );
-    swap('resolveAll', () =>
-      transitionService.onFinish({}, remaining, priority),
-    );
+    swap('eagerResolve', 'onStart', eager);
+    swap('lazyResolve', 'onEnter', lazy);
+    swap('resolveAll', 'onFinish', remaining);
   };
 
   install(eagerResolvePath, lazyResolveState, resolveRemaining);
@@ -902,6 +895,9 @@ export function resolvesPlugin(
       install(settled, settled, settled);
       router._buildResolvables = withoutPlugin;
       router._resolveContext = undefined;
+
+      for (const state of stateRegistry._states())
+        state._initNode &&= dropResolvables;
     },
   };
 }

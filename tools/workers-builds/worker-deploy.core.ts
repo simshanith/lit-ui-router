@@ -1,6 +1,6 @@
 // Pure verdict logic for worker-deploy.ts; no network here.
 
-import type { ListScriptDeploymentsResponse } from '@distilled.cloud/cloudflare/workers';
+import type { ListDeploymentsResponse } from '@distilled.cloud/cloudflare/workers';
 import * as v from 'valibot';
 
 import type { Report } from './workers-builds-triggers.core.ts';
@@ -57,7 +57,7 @@ export type Deployment = v.InferOutput<typeof DeploymentSchema>;
 
 /** The deployments list `result`, validated; throws with every issue's path. */
 export function deploymentsFromApi(
-  result: ListScriptDeploymentsResponse,
+  result: ListDeploymentsResponse,
 ): Deployment[] {
   const parsed = v.safeParse(DeploymentsSchema, result);
 

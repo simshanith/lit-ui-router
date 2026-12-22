@@ -59,6 +59,8 @@ export default {
       // package's CHANGELOG.md is release text, never a change to the package.
       gitRawCommitsOpts: {
         path: ['.', ':(exclude)CHANGELOG.md', `:(top)${WORKSPACE_FILE}`],
+        // The generator's own format plus a blank line after `%B`: the parser swallows the line after a breaking note's footer, which would be `-hash-`.
+        format: '%B%n%n-hash-%n%H%n-gitTags-%n%d%n-committerDate-%n%ci',
       },
       ignoreRecommendedBump: true,
       writerOpts: {

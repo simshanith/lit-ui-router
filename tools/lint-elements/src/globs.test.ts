@@ -1,24 +1,22 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import type { Json } from '@tools/bootstrap/types.ts';
 import { WORKSPACE_SRC_GLOB } from '@tools/shared/globs.ts';
-import { parse } from 'jsonc-parser';
+import { readJsonc } from '@tools/shared/jsonc.ts';
+import * as v from 'valibot';
 
-interface Override {
-  files: string[];
-  rules?: Record<string, Json>;
-}
-
-// SAFETY: oxlint validates the config against its schema, which this subsets
-const { overrides } = parse(
-  readFileSync(
-    join(import.meta.dirname, '..', 'elements.oxlintrc.json'),
-    'utf8',
-  ),
-) as { overrides: Override[] };
+const { overrides } = readJsonc(
+  join(import.meta.dirname, '..', 'elements.oxlintrc.json'),
+  v.object({
+    overrides: v.array(
+      v.object({
+        files: v.array(v.string()),
+        rules: v.optional(v.record(v.string(), v.unknown())),
+      }),
+    ),
+  }),
+);
 
 function expandBraces(glob: string): string[] {
   const match = /\{([^}]+)\}/.exec(glob);

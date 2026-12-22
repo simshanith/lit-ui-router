@@ -1,7 +1,7 @@
 /**
  * Core's `PathNode` and `PathUtils` for the modular runtime (#2636): a path
  * of states with their param values, and the tree changes between two
- * paths. Resolvables and views stay out until Milestone 2.
+ * paths. The resolves and views plugins add their own fields to a node.
  *
  * @internal
  * @module
@@ -14,22 +14,23 @@ import type { RawParams, TargetState } from './target-state.ts';
 /** A state in a path, with its own params' values: core's `PathNode`. */
 export class PathNode {
   /** The state this path node represents. */
-  readonly state: StateObject;
+  readonly state!: StateObject;
   /** The parameter definitions owned by `state`. */
-  readonly paramSchema: readonly Param[];
+  paramSchema!: readonly Param[];
   /** Values for `state`'s own parameters. */
   paramValues: RawParams;
 
   constructor(state: StateObject | PathNode) {
     if (state instanceof PathNode) {
-      this.state = state.state;
-      this.paramSchema = state.paramSchema;
-      this.paramValues = { ...state.paramValues };
+      Object.assign(this, state);
     } else {
       this.state = state;
       this.paramSchema = parametersOf(state, { inherit: false });
-      this.paramValues = {};
     }
+
+    // SAFETY: a state has no paramValues, so its node starts empty.
+    this.paramValues = { ...(state as Partial<PathNode>).paramValues };
+    this.state._initNode?.(this);
   }
 
   /** Returns a shallow clone of this path node, preserving `paramValues`. */

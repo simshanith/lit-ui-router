@@ -1,11 +1,12 @@
 /**
  * The runtime under `@uirouter/core`'s names, with every plugin the runtime
  * ships: the headless router, the memory, hash, push-state and navigation
- * locations, the url rules, on-invalid, resolves and the views plugin. Importing it puts
- * back the core members the runtime's own classes leave out, on those same
- * classes, so each class serves both entries. The package README lists the
- * members. Its location plugins install `urlRulesPlugin` too, as core builds
- * url rules into every router, so core's recipe compiles state urls.
+ * locations, and the url rules, on-invalid, lazy load, resolves and views
+ * plugins. Importing it puts back the core members the runtime's own classes
+ * leave out, on those same classes, so each class serves both entries. The
+ * package README lists the members. Its location plugins install
+ * `urlRulesPlugin` and `lazyLoadPlugin` too, as core builds both into every
+ * router, so core's recipes compile state urls and load lazy states.
  *
  * @experimental
  * @module compat
@@ -21,7 +22,7 @@ import type { HashLocationOptions } from './location-hash.ts';
 import { navigationLocationPlugin as runtimeNavigationLocationPlugin } from './location-navigation.ts';
 import type { NavigationLocationPluginOptions } from './location-navigation.ts';
 import type { UrlChangeEvent } from './url-service.ts';
-import { Queue } from './globals.ts';
+import { Queue, removeFrom } from './globals.ts';
 import { handleInvalid, onInvalid } from './invalid-target.ts';
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
@@ -37,6 +38,7 @@ import { memoryLocationPlugin as runtimeMemoryLocationPlugin } from './memory-lo
 import type { MemoryLocationOptions } from './memory-location.ts';
 import { StateService } from './router.ts';
 import type { UIRouter } from './router.ts';
+import { lazyLoadPlugin } from './future-states.ts';
 import { urlRulesPlugin } from './rules.ts';
 import type { LocationPlugin } from './url-service.ts';
 import { StateObject } from './state-tree.ts';
@@ -45,6 +47,7 @@ import type { RawParams } from './target-state.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
 import type { StateDeclaration } from './state-tree.ts';
+import type { ArrayParamType } from '@repo/router-url/compiled-param';
 
 // Core's members, as class methods: writable, configurable and not enumerable.
 // oxlint-disable-next-line anti-slop/no-object-parameters -- a class or prototype to patch
@@ -130,6 +133,8 @@ declare module './globals.js' {
 
 declare module './params.js' {
   interface Param {
+    /** Core's `array`, typed as core types it: the array mode, `'auto'` for a search param that declares none. */
+    readonly array: boolean;
     /** Core's debug string for the param. */
     toString(): string;
   }
@@ -222,12 +227,20 @@ patch(TargetState.prototype, {
 
 patch(Param.prototype, {
   toString(this: Param): string {
-    // Core wraps a search param's type in an array type, which has no toString of its own.
-    const type = this.isSearch()
+    // Core's array type has no toString of its own.
+    const type = this.array
       ? '[object Object]'
       : `{ParamType:${this.type.name}}`;
 
     return `{Param:${this.id} ${type} squash: '${String(this.squash)}' optional: ${String(this.isOptional)}}`;
+  },
+});
+
+Object.defineProperty(Param.prototype, 'array', {
+  configurable: true,
+  get(this: Param) {
+    // SAFETY: only an array type carries the mode; any other reads undefined.
+    return (this.type as Partial<ArrayParamType>).$arrayMode ?? false;
   },
 });
 
@@ -340,6 +353,10 @@ export { onInvalidPlugin } from './on-invalid.ts';
 
 export type { OnInvalidCallback } from './on-invalid.ts';
 
+export { lazyLoadPlugin } from './lazy-load.ts';
+
+export type { LazyLoadResult } from './lazy-load.ts';
+
 export { HashLocationService } from './location-hash.ts';
 
 export type {
@@ -391,15 +408,6 @@ export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
 
 type Listener = (event?: UrlChangeEvent) => void;
 
-// Core's removeFrom: drops the item and returns what remains.
-const removeFrom = (list: Listener[], item: Listener): Listener[] => {
-  const index = list.indexOf(item);
-
-  if (index >= 0) list.splice(index, 1);
-
-  return list;
-};
-
 // Services already wrapped, such as a compat fallback the compat navigation plugin installed.
 const wrapped = new WeakSet<LocationPlugin['service']>();
 
@@ -440,9 +448,10 @@ const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
 
 /**
  * Core's `memoryLocationPlugin`: the memory location, with `urlRulesPlugin`
- * installed too, so state urls compile, hrefs format and transitions write
- * the url, as on core's router. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * and `lazyLoadPlugin` installed too. State urls compile, hrefs format,
+ * transitions write the url, and future states and `lazyLoad` work, as on
+ * core's router. Dispose calls each url change listener once, with no event,
+ * as core's does.
  *
  * @example
  * ```ts nocheck
@@ -450,20 +459,21 @@ const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
  * router.stateService.href('home');
  * ```
  */
-// A `function` declaration, not an arrow: `plugin()` calls it with `new`, and a bundle that never calls it drops url rules.
+// A `function` declaration, not an arrow: `plugin()` calls it with `new`, and a bundle that never calls it drops url rules and lazy load.
 export function memoryLocationPlugin(
   router: UIRouter,
   options?: MemoryLocationOptions,
 ): LocationPlugin {
   router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
 
   return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
 }
 
 /**
- * Core's `hashLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * Core's `hashLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function hashLocationPlugin(
@@ -471,14 +481,15 @@ export function hashLocationPlugin(
   options?: HashLocationOptions,
 ): LocationPlugin {
   router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
 
   return withCoreDispose(runtimeHashLocationPlugin(router, options));
 }
 
 /**
- * Core's `pushStateLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * Core's `pushStateLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function pushStateLocationPlugin(
@@ -486,14 +497,15 @@ export function pushStateLocationPlugin(
   options?: PushStateLocationOptions,
 ): LocationPlugin {
   router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
 
   return withCoreDispose(runtimePushStateLocationPlugin(router, options));
 }
 
 /**
- * Core 6's `navigationLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core 6's does.
+ * Core 6's `navigationLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core 6's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function navigationLocationPlugin(
@@ -501,6 +513,7 @@ export function navigationLocationPlugin(
   options?: NavigationLocationPluginOptions,
 ): LocationPlugin {
   router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
 
   return withCoreDispose(runtimeNavigationLocationPlugin(router, options));
 }

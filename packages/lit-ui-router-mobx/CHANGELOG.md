@@ -2,6 +2,36 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-mobx/).
 
+## 2.0.0 (2026-12-21)
+
+<!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-mobx:** the ui-router-mobx peer narrows from ^0.3.0 to ^0.5.0.
+* **lit-ui-router-mobx:** the RouterStore class re-exported from ui-router-mobx is generic over its
+  transition and rejection, so a bare RouterStore annotation types transition, pending and
+  error as the structural RouterTransition and RouterRejection. Annotate
+  RouterStore\<Transition, Rejection> to keep core's members on those three fields, as
+  RouterReactionController does. The store's current is the structural
+  RouterStateDeclaration, with data typed unknown, under either annotation, so a
+  RouterReactionController selector reading a core-only member annotates it:
+  (store.current as StateDeclaration | undefined)?.url.
+
+### Features
+
+* **lit-ui-router-mobx:** keep core's Transition and Rejection on RouterReactionController ([#2767](https://github.com/simshanith/lit-ui-router/issues/2767)), closes [#2747](https://github.com/simshanith/lit-ui-router/issues/2747)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-mobx/2.0.0/) · [Diff from 1.5.1](https://lit-ui-router.dev/releases/lit-ui-router-mobx/diff/1.5.1...2.0.0/)
+
 ## 1.5.1 (2026-11-13)
 
 ### Features

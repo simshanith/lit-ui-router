@@ -46,7 +46,7 @@ md.core.ruler.push('same-site-links', (state) => {
     for (const child of token.children ?? []) {
       const href = child.type === 'link_open' ? child.attrGet('href') : null;
 
-      if (href === null || !href.startsWith(`${SITE_ORIGIN}/`)) continue;
+      if (!href?.startsWith(`${SITE_ORIGIN}/`)) continue;
 
       const path = href.slice(SITE_ORIGIN.length);
 

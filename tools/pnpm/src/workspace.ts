@@ -18,6 +18,8 @@ import type { WorkspaceManifest } from '@pnpm/workspace.workspace-manifest-reade
 
 import type { PackageManifest } from '@tools/bootstrap/types.ts';
 
+import type { Catalogs } from './catalog.ts';
+
 /** The `dir` of the root member; every other member's is a real relative path. */
 export const ROOT_DIR = '<root>';
 
@@ -97,12 +99,15 @@ export function isPublishable(
 }
 
 /** Catalogs from the manifest; the unnamed `catalog:` is `default`, per pnpm. */
+export function catalogsOf(manifest: WorkspaceManifest | undefined): Catalogs {
+  return { default: manifest?.catalog ?? {}, ...manifest?.catalogs };
+}
+
+/** `catalogsOf` for a manifest that may still be loading. */
 export async function selectCatalogs(
   source: WorkspaceManifestSource,
-): Promise<Record<string, Record<string, string>>> {
-  const manifest = await source;
-
-  return { default: manifest?.catalog ?? {}, ...manifest?.catalogs };
+): Promise<Catalogs> {
+  return catalogsOf(await source);
 }
 
 /** patchedDependencies from the manifest: package name -> patch path. */

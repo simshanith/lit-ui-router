@@ -10,6 +10,8 @@ vi.stubEnv('ERROR_CODES', 'true');
 
 const { exec, urlMatcherFactory } = await import('../url-matcher.ts');
 
+const { arrayType, builtinTypes } = await import('../url-format.ts');
+
 const { compile } = urlMatcherFactory();
 
 const upper: ParamType = {
@@ -66,6 +68,7 @@ describe('short codes (runtime production emit)', () => {
       [() => exec(compile('/u/{id:(a|b)}'), '/u/a'), 'UIR40'],
       [() => urlMatcherFactory({ types: { shout: upper } }), 'UIR41 shout'],
       [() => urlMatcherFactory({ defaultSquashPolicy: badPolicy }), 'UIR42'],
+      [() => arrayType(builtinTypes.path, 'auto'), 'UIR49'],
     ];
 
     for (const [run, message] of cases) assert.throws(run, { message });

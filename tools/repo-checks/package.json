@@ -22,12 +22,12 @@
   },
   "devDependencies": {
     "@tools/bootstrap": "catalog:workspace",
+    "@tools/pnpm": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "@types/semver": "catalog:",
     "diff": "catalog:",
     "eslint": "catalog:",
-    "jsonc-parser": "catalog:",
     "knip": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

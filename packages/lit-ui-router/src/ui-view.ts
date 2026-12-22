@@ -487,6 +487,7 @@ export class UiView extends LitElement {
     }
   }
 
+  // oxlint-disable-next-line no-unused-private-class-members -- used through this.constructor, a receiver oxlint 1.98 misses
   private static readonly uiViewContextEventName =
     UIRouterLitElement.uiViewContextEventName;
 
@@ -1216,6 +1217,7 @@ export class UiView extends LitElement {
   }
 
   /** Whether `node` sits in the element this view is retiring. */
+  // oxlint-disable-next-line no-unused-private-class-members -- used through this.parentView, a receiver oxlint 1.98 misses
   private retires(node: Node): boolean {
     const outgoing = this.outgoingElement;
 

@@ -24,7 +24,7 @@ import {
   isRootMember,
   loadWorkspace,
   type Member,
-} from '@tools/shared/workspace.ts';
+} from '@tools/pnpm/workspace.ts';
 
 const CHECK = 'check-graph-edges';
 
