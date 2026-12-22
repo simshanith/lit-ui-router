@@ -106,6 +106,14 @@
     },
     {
       "date": "2026-12-22",
+      "num": "2G",
+      "head": "SHEET 2G",
+      "title": "THE SHIFT",
+      "rev": "B",
+      "desc": "a dashed tie runs from the navigation plugin to a ringed stud on the runtime's plate, the door that opens the same location"
+    },
+    {
+      "date": "2026-12-22",
       "num": "3",
       "head": "SHEET 3",
       "title": "THE INSTRUMENT YARD",
@@ -223,6 +231,14 @@
       "title": "THE BUNDLED CITY",
       "rev": "I",
       "desc": "the nine doors priced under the bundle"
+    },
+    {
+      "date": "2026-12-22",
+      "num": "11",
+      "head": "SHEET 11",
+      "title": "THE ENTRY QUARTERS",
+      "rev": "S",
+      "desc": "the runtime quarter's note ties `./location/navigation` to the plugin that holds the location on core 6"
     },
     {
       "date": "2026-12-22",
@@ -2608,7 +2624,7 @@
         "projection": "isometric",
         "mode": "static"
       },
-      "rev": "A",
+      "rev": "B",
       "file": "sheets/2g.html",
       "interactive": false,
       "needsCytoscape": false,
@@ -3039,7 +3055,7 @@
         "projection": "isometric",
         "mode": "static"
       },
-      "rev": "R",
+      "rev": "S",
       "file": "sheets/11.html",
       "interactive": false,
       "needsCytoscape": false,
@@ -3049,6 +3065,7 @@
         "census-couplings.json",
         "census-doors.json",
         "census-files.json",
+        "census-machines.json",
         "census-npm.json"
       ],
       "thumb": {
@@ -3057,6 +3074,7 @@
       },
       "refs": [
         "2",
+        "2G",
         "4",
         "10"
       ]
@@ -3523,7 +3541,7 @@
       "slug": "element",
       "title": "THE ELEMENT SLICE",
       "sub": "sheet 7's city cut to one family · 1 subject opened into 106 rooms · 4 kin · 3 working tools · subjects at 3× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from sheet 7A's shadow plate",
-      "rev": "B",
+      "rev": "C",
       "shno": "SHEET 7 · SLICE 1",
       "code": "S1",
       "scale": "1 PACKAGE · 106 ROOMS",
@@ -3556,7 +3574,7 @@
       "slug": "server",
       "title": "THE SERVER SLICE",
       "sub": "sheet 7's city cut to one family · 2 subjects opened into 164 rooms · 4 kin · 4 working tools · subjects at 2× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from sheet 7A's shadow plate",
-      "rev": "B",
+      "rev": "C",
       "shno": "SHEET 7 · SLICE 2",
       "code": "S2",
       "scale": "2 PACKAGES · 164 ROOMS",
@@ -3593,7 +3611,7 @@
       "slug": "runtime",
       "title": "THE RUNTIME SLICE",
       "sub": "sheet 7's city cut to one family · 1 subject opened into 83 rooms · 1 kin · 3 working tools · subjects at 1× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from sheet 7A's shadow plate",
-      "rev": "B",
+      "rev": "C",
       "shno": "SHEET 7 · SLICE 3",
       "code": "S3",
       "scale": "1 PACKAGE · 83 ROOMS",
@@ -3626,7 +3644,7 @@
       "slug": "stores",
       "title": "THE STORES SLICE",
       "sub": "sheet 7's city cut to one family · 7 subjects opened into 59 rooms · 8 kin · 3 working tools · subjects at 6× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from sheet 7A's shadow plate",
-      "rev": "B",
+      "rev": "C",
       "shno": "SHEET 7 · SLICE 4",
       "code": "S4",
       "scale": "7 PACKAGES · 59 ROOMS",
@@ -3683,7 +3701,7 @@
       "slug": "observers",
       "title": "THE OBSERVERS SLICE",
       "sub": "sheet 7's city cut to one family · 2 subjects opened into 77 rooms · 7 kin · 3 working tools · subjects at 4× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from sheet 7A's shadow plate",
-      "rev": "B",
+      "rev": "C",
       "shno": "SHEET 7 · SLICE 5",
       "code": "S5",
       "scale": "2 PACKAGES · 77 ROOMS",
@@ -3720,7 +3738,7 @@
       "slug": "location",
       "title": "THE LOCATION SLICE",
       "sub": "sheet 7's city cut to one family · 1 subject opened into 30 rooms · 2 kin · 3 working tools · subjects at 5× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from sheet 7A's shadow plate",
-      "rev": "B",
+      "rev": "C",
       "shno": "SHEET 7 · SLICE 6",
       "code": "S6",
       "scale": "1 PACKAGE · 30 ROOMS",
@@ -3753,7 +3771,7 @@
       "slug": "lint",
       "title": "THE LINT SLICE",
       "sub": "sheet 7's city cut to one family · 1 subject opened into 26 rooms · no kin · 2 working tools · subjects at 2× the city's footprint ruler · 1 glTF binary · 1 clip raises it from the ground · second lane lights each room from sheet 7A's shadow plate",
-      "rev": "B",
+      "rev": "C",
       "shno": "SHEET 7 · SLICE 7",
       "code": "S7",
       "scale": "1 PACKAGE · 26 ROOMS",

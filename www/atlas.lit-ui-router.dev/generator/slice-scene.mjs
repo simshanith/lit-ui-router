@@ -7,6 +7,7 @@
 // module wires every slice; the island is the switch. The plates are app-only.
 import { readFileSync } from 'node:fs';
 import { PROJECT_MARK, articleTitle } from './chrome.mjs';
+import { BRIDGE } from './bridge.mjs';
 import { FOCUS_JS } from './focus.mjs';
 import { CITY, PLACED } from './sheet7.mjs';
 import { SURVEY, SURVEY_META } from './sheet7a.mjs';
@@ -19,7 +20,7 @@ import { BASE } from '../app/src/routes.ts';
 
 export { sliceHref };
 
-export const REV = 'B';
+export const REV = 'C';
 
 const REPO = 'https://github.com/simshanith/lit-ui-router';
 const BASIS = `${SLICE_PLATE.ref} @ ${SLICE_PLATE.sha} (${SLICE_PLATE.generatedAtTime.slice(0, 10)})`;
@@ -628,6 +629,13 @@ export declare function initSlice(
 const pct = (v) => Math.round(v * 100);
 const MV_VERSION = JSON.parse(readFileSync(new URL('../app/package.json', import.meta.url), 'utf8')).dependencies['@google/model-viewer'].replace(/^[^\d]*/, '');
 
+// the slice whose subject is the bridge names its kin's door onto the same location
+const bridged = (slice) => {
+  if (!slice.subjects.includes(BRIDGE.name)) return '';
+  if (!slice.kin.includes('ui-router-runtime')) throw new Error(`slice-scene: the bridge note names ui-router-runtime as ${slice.slug}'s kin, and the plate says [${slice.kin}]`);
+  return ` At ${code(BRIDGE.door)}, ${code('ui-router-runtime')} opens the location this subject holds on core ${BRIDGE.core}; neither loads the other, and ${plural(BRIDGE.specs, 'spec file')} here ${BRIDGE.specs === 1 ? 'runs' : 'run'} on a runtime router.`;
+};
+
 // The basis notes: running prose under the stage, present state only, one note per concern.
 function basisNotes(slice, data) {
   const { layout, subjects, kin, tools } = reading(slice);
@@ -644,7 +652,7 @@ function basisNotes(slice, data) {
     ['SUBJECTS', `${oxford(names)} ${subjects.length === 1 ? 'is the subject' : `are the ${subjects.length} subjects`}: every published package is a subject of exactly one of the ${SLICES.length} slices, and a tool is never one.${bonds.length ? ` ${bonds.length === 1 ? 'The pair here is' : `Each of the ${bonds.length} pairs here is`} held by evidence on a plate: ${[[by('peer'), 'a peer contract'], [by('edge'), 'a declared dependency'], [by('source'), 'a shared <code>@repo</code> source']].filter(([n]) => n).map(([n, what]) => `${n} by ${what}`).join(', ')}.` : ''}`],
     ['ROOMS', `A subject's lot is its sheet 7 footprint at ${layout.mag}×, cut into its source files as a squarified plan, so the rooms of a lot sum to the lot. A room's floor is proportional to its file's sloc; its height is proportional to its touches in <code>data/census-weather.json</code>, and the tallest room stands ${pct(TALL)}% as high as the largest source lot is wide. That room is ${code(hot.path)} of ${code(data.names[hot.n])}, at ${plural(hot.touches, 'touch', 'touches')}. Spec files are cut the same way on the annex lot behind it, inside its dashed outline. Both rulers are this slice's own, so a room's size compares with the rooms beside it and with no other slice's.`],
     ['KIN', kin.length
-      ? `Kin are the <code>packages/</code> members a subject builds on: each one its workspace dependencies reach, every step carried by an edge of the CI graph in <code>data/census-plate.json</code>. ${plural(kin.length, 'stands', 'stand')} on the dashed plate behind the subjects, the nearest first. A published kin is the subject of its own slice, and its panel links there.`
+      ? `Kin are the <code>packages/</code> members a subject builds on: each one its workspace dependencies reach, every step carried by an edge of the CI graph in <code>data/census-plate.json</code>. ${plural(kin.length, 'stands', 'stand')} on the dashed plate behind the subjects, the nearest first. A published kin is the subject of its own slice, and its panel links there.${bridged(slice)}`
       : `Kin are the <code>packages/</code> members a subject builds on through its workspace dependencies. ${names[0]} declares none, so this slice has no kin plate.`],
     ['WORKING TOOLS', `A working tool is a <code>tools/</code> member whose file a subject's own task runs, as <code>data/census-mass3b.json</code> cites it: ${oxford(tools.map((r) => code(r.name)))} here. Which task runs which tool is in each tool's panel.`],
     ...(kin.length + tools.length ? [['RULERS', `Kin and working tools keep the city's footprint at 1× and stand as their source block alone, without an annex. Their height is the city's 3 units a file at the same scale, capped at the tallest room: ${capped.length ? `${oxford(capped)} ${capped.length === 1 ? 'is' : 'are'} cut down to it` : 'none of them reaches it'}. Gate tier keeps the city's hatch and frame.`]] : []),

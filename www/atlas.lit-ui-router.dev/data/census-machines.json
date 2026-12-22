@@ -2,7 +2,7 @@
   "ref": "origin/main",
   "sha": "04eaefe6",
   "commitDate": "2026-12-22T17:49:12Z",
-  "generatedAtTime": "2026-12-22T20:20:30.272Z",
+  "generatedAtTime": "2026-12-22T22:00:56.344Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-machines.mjs",
   "used": "git archive origin/main @ 04eaefe6 + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build:js build:types --filter <each public member>, imports parsed from dist; the atlas app at 98471df4; peers from census-couplings.json, doors checked against census-doors.json, consumers from census-builds.json; registry.npmjs.org; gh api repos/simshanith/lit-ui-router/issues, milestones",
   "wasAssociatedWith": [
@@ -103,6 +103,21 @@
     {"version":"0.5.0","published":"2026-12-19T22:41:33.204Z"},
     {"version":"0.5.1","published":"2026-12-20T05:41:25.462Z"}
   ],
+  "bridge": {
+    "export": "navigationLocationPlugin",
+    "core": "6",
+    "package": "ui-router-navigation-location-plugin",
+    "door": ".",
+    "runtimeDoor": "./location/navigation",
+    "source": {
+      "file": "packages/ui-router-runtime/README.md",
+      "says": "`navigationLocationPlugin` is core 6's Navigation API location, from `ui-router-navigation-location-plugin`."
+    },
+    "loads": {
+      "runtime": 0,
+      "package": 0
+    }
+  },
   "door": {
     "package": "lit-ui-router",
     "export": "./runtime",
@@ -110,7 +125,7 @@
     "published": "2026-12-15T04:49:06.777Z"
   },
   "tracker": {
-    "readAt": "2026-12-22T20:20:30.272Z",
+    "readAt": "2026-12-22T22:00:56.345Z",
     "rollout": {
       "number": 2636,
       "title": "architecture: modular, tree-shakeable UI-Router core grown from ui-router-server",
@@ -181,7 +196,7 @@
       {"title":"ui-router-otel@0.3","state":"closed","open":0,"closed":2},
       {"title":"ui-router-otel@0.5","state":"open","open":1,"closed":0},
       {"title":"ui-router-registry@0.9","state":"open","open":2,"closed":0},
-      {"title":"ui-router-runtime@0.6","state":"open","open":0,"closed":13},
+      {"title":"ui-router-runtime@0.6","state":"closed","open":0,"closed":13},
       {"title":"ui-router-runtime@0.7","state":"open","open":11,"closed":0},
       {"title":"ui-router-server@0.17","state":"open","open":4,"closed":0},
       {"title":"ui-router-signals@0.4","state":"closed","open":0,"closed":2},

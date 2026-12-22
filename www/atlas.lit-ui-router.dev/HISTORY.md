@@ -963,7 +963,7 @@ No `sub` clause; the sheet enters the set at rev A.
 
 ## Sheet 2G — THE SHIFT
 
-- **file** `www/atlas.lit-ui-router.dev/generator/sheet2g.mjs` · **id** `companions-machines` · **current rev** A
+- **file** `www/atlas.lit-ui-router.dev/generator/sheet2g.mjs` · **id** `companions-machines` · **current rev** B
 - **basis** (source): `data/census-machines.json` and `data/census-bricks.json` at origin/main @ 04eaefe6; the tracker's sub-issues read 2026-12-22
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -973,8 +973,15 @@ No `sub` clause; the sheet enters the set at rev A.
 
 No `sub` clause; the sheet enters the set at rev A.
 
+### REV B — 2026-12-22
+
+**REV clause** (the record's own; the `sub` carries no REV clause):
+
+> REV B 2026-12-22: a dashed tie runs from the navigation plugin to a ringed stud on the runtime's plate, the door that opens the same location
+
 **Record notes**
 
+- 2026-12-22, REV B, the bridge: the maintainer: "one detail relevant for the shift sheet: nav plugin now incorporated runtime so it's keeping parity as bridge back to core@6". A tie, a callout, a key row, and a note say it. `census-machines.json` gains `bridge`, re-probed at the cabinet's sha 04eaefe6: the README sentence that names the plugin as the location's source, the one door of each package that exports `navigationLocationPlugin`, and how many emitted files of each load the other (0 and 0). The sheet makes no parity claim, since the plate measures none. The re-probe reads the tracker again: no issue count moved.
 - 2026-12-22, later, no rev clause (rev stays A): each package's name in the standing schedule and in the parts list links to its family's slice, focused on the package; the link is checked against `census-slices.json` and stops the build on a name no slice opens.
 - 2026-12-22: the sheet enters the set. The assembly stands each package by the imports in its emitted files; the register beneath it carries the ties, the doors and the tracker, which is counted there and drawn nowhere. The two machines are equal plates because they are ground on this sheet; sheet 2 holds their masses.
 
@@ -2571,7 +2578,7 @@ resolved →
 
 ## Sheet 11 — THE ENTRY QUARTERS
 
-- **file** `diagrams/generator/sheet11.mjs` · **id** `entries` · **current rev** R
+- **file** `diagrams/generator/sheet11.mjs` · **id** `entries` · **current rev** S
 - **basis** (source): `const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.commitDate.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -2681,8 +2688,15 @@ No `sub` clause at this rev; its record is the 2026-10-18 line under Record note
 
 > REV R 2026-12-22: 64 doors: the flagship opens nine, the runtime eleven, and the navigation plugin two
 
+### REV S — 2026-12-22
+
+**REV clause** (the record's own; the `sub` carries no REV clause):
+
+> REV S 2026-12-22: the runtime quarter's note ties `./location/navigation` to the plugin that holds the location on core 6
+
 **Record notes**
 
+- 2026-12-22, REV S, the bridge: the note on the runtime quarter says the `./location/navigation` door opens the location `ui-router-navigation-location-plugin` holds on core 6, read through `generator/bridge.mjs` as on sheet 2G. No drawing change.
 - 2026-12-22, links, no rev clause: oxlint's JS plugins link to the page the old address redirected to.
 - 2026-12-22, the thirty-third cabinet, REV R at origin/main @ 04eaefe6: 64 doors (was 54). `ui-router-runtime` splits core's capabilities over entries of their own; `./rollback` joins the navigation plugin; `./runtime/tag-map` is a fifth empty emit.
 - 2026-12-12, the thirty-second cabinet, REV Q at origin/main @ 5fea3244c: The user: "time for another round of updates i think". 54 doors, 1,071,266 min / 376,505 gz. `ui-router-runtime` opens a quarter of five doors at x 1040, y 190, with its notes; a guard holds ./compat as the tallest door off the panel band. The viewBox height derives, 1,049. The adapters' spread reads with its comma.
@@ -3611,6 +3625,7 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 **Record notes**
 
+- 2026-12-22, the slices' rev C, the bridge: the location slice's KIN note says `ui-router-runtime` opens the location its subject holds on core 6, read through `generator/bridge.mjs` as on sheet 2G. The city's rev stays J.
 - 2026-12-22, REV J, the slices' rev B: this city's members panel closes with a SLICES group, one link per slice, and a published member's link down is routed. On a slice, rev B: the head reads `SHEET 7 · SLICE <n>`, its place in the plate's family order; the page walks PREV and NEXT through the 7, picks any of them from a row under the bar, and links back to the city, the working city, and sheet 7; the panel's links up are routed, to the city and to the working city. The stage takes the plan's own proportion above 860px and the home camera fits the masses and rooms alone, so the model fills its stage; a plate's label that the stage's edge would cut reads inward; with more than one subject, a name hangs off its pin on the side away from the others. The models are unchanged: the 7 weigh 117,622 bytes at brotli 5, and `city.glb` is byte-identical (sha256 7dda210715025adb…). check-scenes: 179 checks hold.
 - 2026-12-22, REV I, the slices: the city is cut into 7 slices at `/slice/<slug>/`, one per family of published packages: `element` (lit-ui-router), `server` (lit-ui-router-ssr and ui-router-server), `runtime` (ui-router-runtime), `stores` (the mobx, signals, and effect pairs and ui-router-registry), `observers` (ui-router-devtools and ui-router-otel), `location` (ui-router-navigation-location-plugin), and `lint` (eslint-plugin-lit-ui-router). `generator/census-slices.mjs` queries seven plates into `data/census-slices.json` and measures nothing: a hand table names each family's subjects and a guard holds every published package to exactly one slice, 15 in all; kin are the `packages/` members a subject's workspace dependencies reach, each hop carried by an edge of the CI graph on `census-plate.json`; working tools are the `tools/` members whose files `census-mass3b.json` cites for a subject's own task; the members a subject's pull-request lane reaches beyond those are one panel line pointing at sheet 12. `generator/slice-glb.mjs` writes a model per slice in `city-glb.mjs`'s vocabulary, which that module exports: a subject's lot is its sheet 7 footprint at the slice's own whole magnification, cut into its source files as a squarified plan, a room's floor its sloc and its height its touches, the spec files cut the same way on the annex lot behind it; kin and tools keep the city's footprint at 1× on dashed plates, no taller than the tallest room. A room is framed by its cap's ring and its uprights. The models hold 545 rooms and weigh 117,622 bytes at brotli 5 of the set's 131,072, the heaviest, `server`, 28,976 of 40,960 a slice. `generator/slice-scene.mjs` wires them on `mv-kit.mjs`, whose chip takes a text key, in the city's frame and its TEST LIGHT lane, a file the suite never loads taking sheet 7A's shadow stripe; `?focus=` is a member's number or a room's `<number>.<path>`. `/package/<name>/` redirects into its family's slice focused on the package. A slice has no card, no rail entry and no index row; the manifest files it in `slices`. In this city's panel a published member links to its slice, and the slice's panel links back to `/city?focus=<n>`. `city.glb` is byte-identical (sha256 7dda210715025adb…). check-scenes: 164 checks hold.
 - 2026-12-22, the pin's readout, no rev clause: a pin under the pointer names its own member; the block behind it does not answer.

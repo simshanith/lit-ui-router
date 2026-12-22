@@ -176,6 +176,31 @@ const rows = members.map((m) => {
     fail(`${rows.length} members, ${count('required')} required and ${count('optional')} optional core peers, against census-couplings.json's ${COUPLINGS.totals.published} and ${plate.length}`);
 }
 
+// ---- the bridge: a location the runtime's README takes from a package built for core, under one name on a door of each ----
+const exportsIn = (file) => {
+  const out = [];
+  visit(parse(file, readFileSync(file, 'utf8')), (n) => {
+    if (ts.isExportDeclaration(n) && n.exportClause && ts.isNamedExports(n.exportClause)) out.push(...n.exportClause.elements.map((e) => e.name.text));
+    if (n.modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)) out.push(...(n.declarationList?.declarations ?? [n]).map((d) => d.name?.text));
+  });
+  return out;
+};
+const bridge = (() => {
+  const dirOf = (name) => join(basis.dir, members.find((m) => m.name === name)?.dir ?? fail(`the runtime's README takes a location from ${name}, which is not published`));
+  const file = `${members.find((m) => m.name === RUNTIME).dir}/README.md`, readme = readFileSync(join(basis.dir, file), 'utf8');
+  const says = [...readme.matchAll(/^`(\w+)` is core (\d+)'s [^.`]*, from `([\w-]+)`\./gm)];
+  if (says.length !== 1) fail(`${file} says ${says.length} times that a location is core's, from a package; the bridge reads one`);
+  const [sentence, name, major, from] = says[0];
+  const doorOf = (pkgName) => {
+    const dir = dirOf(pkgName), pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
+    const open = Object.entries(pkg.publishConfig?.exports ?? pkg.exports).filter(([d, v]) => d !== './compat' && targetOf(v, 'types')?.endsWith('.d.ts') && exportsIn(join(dir, targetOf(v, 'types'))).includes(name)).map(([d]) => d);
+    return open.length === 1 ? open[0] : fail(`${pkgName} exports ${name} from [${open}]; the bridge names one door`);
+  };
+  // neither package's emitted files load the other's
+  const loads = (a, b) => walk(join(dirOf(a), 'dist')).filter((f) => /\.(js|d\.ts)$/.test(f)).filter((f) => importsIn(f).some((i) => i.spec === b || i.spec.startsWith(`${b}/`))).length;
+  return { export: name, core: major, package: from, door: doorOf(from), runtimeDoor: doorOf(RUNTIME), source: { file, says: sentence }, loads: { runtime: loads(from, RUNTIME), package: loads(RUNTIME, from) } };
+})();
+
 // ---- the machines ----
 const pick = (plate, name, file) => plate.rows.find((r) => r.name === name) ?? fail(`${file} has no ${name} row`);
 const machines = Object.entries(MACHINES).map(([key, name]) => {
@@ -242,6 +267,7 @@ const totals = {
 for (const r of rows) console.log(r.name.padEnd(38), r.version.padEnd(8), r.stand.padEnd(8), `peer ${r.peer.core.tie}/${r.peer.runtime.tie}`.padEnd(24), `js ${r.js.core.names.length} names in ${r.js.core.files.length}`.padEnd(20), `dts ${r.dts.core.files.length}`.padEnd(8),
   `specs ${r.specs.files.length}/${r.specs.tests}`.padEnd(14), `doors ${r.doors.filter((d) => d.js.includes('core')).length}/${r.doors.filter((d) => d.js.includes('runtime')).length}/${r.doors.filter((d) => !d.js.length).length}`, r.js.core.names.join(' '));
 for (const c of consumers) console.log(c.name.padEnd(34), c.carries.padEnd(8), JSON.stringify(c.imports));
+console.log(JSON.stringify(bridge));
 console.log(JSON.stringify(totals), opened, lit.time[opened], releases.map((r) => `${r.version} ${r.published}`).join(' · '));
 for (const b of [rollout, groundwork]) console.log(`#${b.number} ${b.closed}/${b.total} closed`, b.issues.map((i) => `${i.number}:${i.package}:${i.state}:${i.milestone}`).join(' '));
 
@@ -259,6 +285,7 @@ const plate = {
   members: rows,
   consumers,
   releases,
+  bridge,
   door: { package: 'lit-ui-router', export: './runtime', version: opened, published: lit.time[opened] },
   tracker: { readAt: new Date().toISOString(), rollout, groundwork, milestones },
 };
