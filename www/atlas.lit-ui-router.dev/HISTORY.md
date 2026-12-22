@@ -988,7 +988,7 @@ No `sub` clause; the sheet enters the set at rev A.
 
 ## Sheet 3 — THE INSTRUMENT YARD
 
-- **file** `diagrams/generator/sheet3.mjs` · **id** `monorepo` · **current rev** N
+- **file** `diagrams/generator/sheet3.mjs` · **id** `monorepo` · **current rev** O
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 3 — 5 publishable packages · 20 tools · 70 turbo task names · one packer, many readers
@@ -1093,8 +1093,15 @@ resolved →
 
 > REV N 2026-12-22: the yard recounted; eleven mise tasks shell turbo
 
+### REV O — 2026-12-22
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV O 2026-12-22: structure 1 opens into a lot of 21 package towers at the sheet's one rule
+
 **Record notes**
 
+- 2026-12-22, REV O, at origin/main @ 04eaefe6: the maintainer: "scale is off; packages disproportionate. maybe have the individual package towers instead? or otherwise adjust the scale". Structure 1 stood as one slab of 261 files / 37,886 sloc, 311 units a side and 391.5 px tall. It is a lot of 21 towers at the same rule (side 1.6 · √sloc, 1.5 px a file): the 15 published lettered A to O by mass, `ui-router-devtools` the heaviest at 39 files / 11,400 sloc and `ui-router-server` the tallest at 69 px, and the 6 private `packages/shared` members faint and unlettered. `census-yard.mjs` writes the split as `packages` in `census-yard.json`, and the sheet throws unless the towers add to the row. The lot is [-287, -180, 228, 94.5] in plan, 515 × 274.5 units; structures 2 to 20 keep their numbers and lots. Rank compares blocks as drawn: the fleet, the sample apps (second-heaviest, was third) and `ui-router-devtools` are the three heaviest. A second schedule lists the towers, each published name linked into its slice. The viewBox is 1,400 × 1,051 (was 1,242). The card picture is reshot.
 - 2026-12-22, the thirty-third cabinet, REV N at origin/main @ 04eaefe6: packages/ is 261 files and 37,886 lines (was 227 and 33,067); 36 tools (was 35); the ci graph is 1,813 nodes. The counts of tasks that shell turbo read `census-handoff.json`.
 - 2026-12-12, the thirty-second cabinet, REV M at origin/main @ 5fea3244c: The user: "time for another round of updates i think". `@tools/router-oracle` joins the yard (590 files / 66,080 sloc, 0 orphans), and `census-yard.mjs`'s vitest-harness rule claims `^tools/router-oracle/`. The harness stands at x 372 with the guards beside it, the yard's east edge derives from the lots, AIR stands above the yard, and the published-diff callout sits at x 604. The viewBox is 1,400 × 1,170 (was 1,098). The task-manager inset's count lines stand 12 under their names (were 11), and the turbo box reads "ci = 1,738 task nodes" with its comma. The owner, on the frame audit's text-on-text bar: "yes, open the spacing and accept the remainder".
 - 2026-12-08, no rev clause (rev stays L): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); switched `dts-backtest` note to live file and line counts and corrected `aria-label` from Cypress to Playwright end-to-end to match drawn structure 17 (`e2e — playwright`).

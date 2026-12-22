@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, schedule, arrow, isoBlock, isoPt, keyRow, leader } from './helpers.mjs';
+import { esc, txt, schedule, arrow, isoBlock, isoPt, keyRow } from './helpers.mjs';
 import { assertPlots, depthSort } from './iso-hidden.mjs';
+import { homeLink, homeOf } from './slice-homes.mjs';
 
 const P = 's3';
 const OX = 360;
@@ -88,19 +89,72 @@ const TIER_TEXT = {
   report: 'never gates', line: 'the line itself', art: 'the artifact', off: 'not massed',
 };
 
-// the src slab grows west and north from a fixed south-east corner, so the yard and the conveyor keep their lots
-const SRC_SE = [228, 207];
-const SRC_X = SRC_SE[0] - S(C('src — packages/*/src')[1]), SRC_Y = SRC_SE[1] - S(C('src — packages/*/src')[1]);
-// the slab's roof corner stands 36 px under the sheet's top, so a taller slab moves the drawing down
-const OY = Math.max(200, Math.ceil(36 + H(C('src — packages/*/src')[0]) - (SRC_X + SRC_Y) / 2));
+// ---- structure 1 is a lot: the plate splits its row by package, and each package stands as a tower ----
+const SRC = 'src — packages/*/src';
+if (!Array.isArray(PLATE.packages)) throw new Error('census-yard.json: no per-package split of structure 1 — rerun census-yard.mjs');
+{
+  const files = PLATE.packages.reduce((a, p) => a + p.files, 0), sloc = PLATE.packages.reduce((a, p) => a + p.sloc, 0);
+  if (files !== C(SRC)[0] || sloc !== C(SRC)[1]) throw new Error(`sheet 3: the towers add to ${files} files / ${sloc} sloc and structure 1's row reads ${C(SRC)[0]} / ${C(SRC)[1]}`);
+  const split = PLATE.packages.map((p) => `${p.member}${p.private ? ' (private)' : ''}`).sort().join(', ');
+  const members = PKG_MEMBERS.map((m) => `${m.dir}${m.private ? ' (private)' : ''}`).sort().join(', ');
+  if (split !== members) throw new Error(`sheet 3: census-yard.json splits structure 1 over [${split}] and census-files.json lists [${members}] under packages/`);
+}
+// the lot's east edge is the head of the conveyor; LOT is [west, north, east, south] in plan units
+const LOT = [-287, -180, 228, 94.5];
+// each tower's north corner by member, placed by hand and sized by the census: the tall ones west, the low ones toward the conveyor
+const LOT_AT = {
+  'packages/ui-router-server': [-279, -172],
+  'packages/ui-router-runtime': [-279, -37.7],
+  'packages/ui-router-devtools': [-142.8, -172],
+  'packages/lit-ui-router-ssr': [-142.8, 10.8],
+  'packages/eslint-plugin-lit-ui-router': [-55.4, 10.8],
+  'packages/lit-ui-router': [40, -172],
+  'packages/lit-ui-router-effect': [166, -172],
+  'packages/ui-router-mobx': [166, -137],
+  'packages/lit-ui-router-signals': [166, -106.5],
+  'packages/ui-router-signals': [166, -77.5],
+  'packages/lit-ui-router-mobx': [199, -172],
+  'packages/ui-router-effect': [199, -144.8],
+  // the private row, widest first
+  'packages/shared/router-events': [40, -46],
+  'packages/shared/router-url': [103.6, -46],
+  'packages/shared/route-snapshot': [157.2, -46],
+  'packages/shared/transition-status': [177.9, -46],
+  'packages/shared/router-types': [197.8, -46],
+  'packages/shared/dev-gate': [215.1, -46],
+  'packages/ui-router-registry': [40, 21.6],
+  'packages/ui-router-otel': [96.5, 21.6],
+  'packages/navigation-location-plugin': [150.8, 21.6],
+};
+const TOWERS = PLATE.packages.map((p) => {
+  const at = LOT_AT[p.member];
+  if (!at) throw new Error(`sheet 3: ${p.member} stands in census-yard.json and LOT_AT gives it no lot`);
+  return { name: p.name, dir: p.member, private: p.private, tier: p.private ? 'report' : 'line', x: at[0], y: at[1], files: p.files, sloc: p.sloc, side: S(p.sloc), h: H(p.files) };
+});
+for (const dir of Object.keys(LOT_AT)) if (!TOWERS.some((t) => t.dir === dir)) throw new Error(`sheet 3: LOT_AT places ${dir} and census-yard.json carries no such package`);
+// the published towers are lettered by mass, heaviest first; a private tower carries no letter
+const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const LETTERED = TOWERS.filter((t) => !t.private).sort((a, b) => b.sloc * b.files - a.sloc * a.files || (a.name < b.name ? -1 : 1));
+if (LETTERED.length > ABC.length) throw new Error(`sheet 3: ${LETTERED.length} published towers and ${ABC.length} letters`);
+LETTERED.forEach((t, i) => { t.letter = ABC[i]; });
+for (const t of TOWERS) t.id = t.letter ?? t.dir;
+const UNLETTERED = TOWERS.filter((t) => t.private);
+if (LETTERED.length !== PKG_MEMBERS.length - PKG_PRIVATE || UNLETTERED.length !== PKG_PRIVATE) throw new Error('sheet 3: the lot\'s published and private towers disagree with census-files.json');
+const LOT_PAD = 8;
+for (const t of TOWERS) {
+  const over = [['west', LOT[0] + LOT_PAD - t.x], ['north', LOT[1] + LOT_PAD - t.y], ['east', t.x + t.side - (LOT[2] - LOT_PAD)], ['south', t.y + t.side - (LOT[3] - LOT_PAD)]].filter(([, d]) => d > 0.05);
+  if (over.length) throw new Error(`sheet 3: tower ${t.name} overruns the lot [${LOT.join(' ')}] by ${over.map(([k, d]) => `${d.toFixed(1)} units ${k}`).join(', ')} (with ${LOT_PAD} units of air) — move the tower or redraw LOT`);
+}
+// the highest roof corner on the lot stands 36 px under the sheet's top
+const OY = Math.max(200, Math.ceil(36 + Math.max(...TOWERS.map((t) => t.h - (t.x + t.y) / 2))));
 // the lettering under the scale line moves with the drawing
 const DY = OY - 200;
-// the shed stands east of the src slab by the run's trims and a unit of leg: 9 px off the slab, the shed's height plus 1.15 × 11.5 at its wall
-const SHED_X = Math.ceil(SRC_SE[0] + 9 + H(C('build — @tools/oxc-emit')[0]) + 1.15 * 11.5 + 1);
+// the shed stands east of the lot by the run's trims and a unit of leg: 9 px off the lot's edge, the shed's height plus 1.15 × 11.5 at its wall
+const SHED_X = Math.ceil(LOT[2] + 9 + H(C('build — @tools/oxc-emit')[0]) + 1.15 * 11.5 + 1);
 // the packer stands east of the shed by the same rule
 const PACK_X = Math.ceil(SHED_X + S(C('build — @tools/oxc-emit')[1]) + 9 + H(C('pack — packPublishTarball')[0]) + 1.15 * 11.5 + 1);
-// the fleet stands south of the src slab by two units of air
-const FLEET_Y = Math.ceil(SRC_SE[1] + 2);
+// the fleet stands at the yard's west end
+const FLEET_Y = 209;
 // the registry boundary stands 4 units east of the publish slab, the registry 62.6 beyond it
 const PUB_X = 578.3;
 const BOUNDARY_X = Math.ceil(PUB_X + S(C('publish — release-it')[1])) + 4;
@@ -111,7 +165,8 @@ const GUARDS_X = Math.ceil(HARNESS_X + S(C('tests — vitest harness')[1]) + 4);
 // [n, name, tier, x, y, files, sloc, fixed side, fixed height, schedule note]
 const M = [
   // --- the conveyor (packages/), one straight lane at y = 71 --------------------
-  [1,  'src — packages/*/src',      'line',    SRC_X, SRC_Y, ...C('src — packages/*/src'), null, null, SRC_NOTE],
+  // structure 1 is the lot: its row is the plate's, its masses are TOWERS
+  [1,  SRC,                         'line',   LOT[0], LOT[1], ...C(SRC), null, null, SRC_NOTE],
   [2,  'build — @tools/oxc-emit',   'line',   SHED_X, 63,    ...C('build — @tools/oxc-emit'), null, null, 'JS pass + d.ts pass, one emitter'],
   [3,  'pack — packPublishTarball', 'line',   PACK_X, 55.9,  ...C('pack — packPublishTarball'), null, null, 'the one packer (#449), cached'],
   [4,  'THE TARBALL',               'art',    426.8,  53,     0,    0,   36,   26, 'the one artifact every check reads'],
@@ -126,7 +181,7 @@ const M = [
   // --- instrument yard, row B: the gates that fire later, and the reporters -----
   [12, 'peer-floor tier-2',         'late',   275,   330,    ...C('peer-floor tier-2'), null, null, 'gates version bumps, never a PR'],
   [13, 'peer-floor tier-1',         'report', 305,   330,    ...C('peer-floor tier-1'), null, null, 'reports check runs, never gates'],
-  // the fleet stands at the yard's west end, south of the src slab; the anti-slop rules east of it, south of row A's gates
+  // the fleet stands at the yard's west end; the anti-slop rules east of it, south of row A's gates
   [14, 'lint & probe fleet',        'report',  10,   FLEET_Y,    ...C('lint & probe fleet'), null, null, 'templates · doc examples · axe · CI summary'],
   [15, '@tools/shared',             'report', 329,   320,    ...C('@tools/shared'), null, null, 'the library under every instrument'],
   [16, 'typedoc plugin',            'report', 378,   320,    ...C('typedoc plugin'), null, null, 'builds the API pages, gates nothing'],
@@ -141,28 +196,34 @@ const nf = (n) => F(n)[5];                       // authored files of structure 
 const nl = (n) => F(n)[6];                       // sloc of structure n
 const nfl = (n) => `${nf(n)} files, ${fmt(nl(n))} lines`;
 const PR_GATES = [7, 8, 9, 10, 17];
-// mass = sloc × files, ranked from the plate; the prose names the top three by rank
-const RANK = M.filter((r) => r[6]).sort((a, b) => b[5] * b[6] - a[5] * a[6]).map((r) => r[0]);
-const HEAVY = RANK.slice(0, 3);
-if (HEAVY.some((n) => PR_GATES.includes(n) || F(n)[2] === 'halt')) throw new Error('sheet 3: a gate is among the three heaviest masses — the mass paragraph says none is');
-const heavyName = (n) => F(n)[1].replace(/^src — /, '').replace('&', '&amp;');
-const RANKWORD = ['heaviest', 'second-heaviest', 'third-heaviest', 'fourth-heaviest', 'fifth-heaviest'];
-const rankOf = (n) => RANKWORD[RANK.indexOf(n)] ?? `${RANK.indexOf(n) + 1}th-heaviest`;
-
-const geom = new Map(
-  M.map(([n, , tier, x, y, files, sloc, fw, fh]) => {
+// every block the sheet draws: structures 2 and up by number, the lot's towers by letter (a private tower by its member)
+const geom = new Map([
+  ...M.filter(([n]) => n !== 1).map(([n, name, tier, x, y, files, sloc, fw, fh]) => {
     const side = fw ?? S(sloc);
     const h = fh ?? H(files);
-    return [n, { n, tier, x, y, side, h, cx: x + side / 2, cy: y + side / 2 }];
+    return [n, { n, name, tier, x, y, files, sloc, side, h, cx: x + side / 2, cy: y + side / 2 }];
   }),
-);
+  ...TOWERS.map((t) => [t.id, { n: t.id, name: t.name, tier: t.tier, x: t.x, y: t.y, files: t.files, sloc: t.sloc, side: t.side, h: t.h, cx: t.x + t.side / 2, cy: t.y + t.side / 2, letter: t.letter, tower: true }]),
+]);
 const g = (n) => geom.get(n);
-// hand-placed against data-driven sides: the yard may not ship overlapped either
-assertPlots('sheet 3', M.map(([n, name]) => ({ n, name, part: 'block', x: g(n).x, y: g(n).y, w: g(n).side, d: g(n).side })));
+const BLOCKS = [...geom.values()];
+// mass = sloc × files, ranked from the plate over the blocks as drawn: each tower stands for itself, and the lot is no block
+const RANK = BLOCKS.filter((b) => b.sloc).sort((a, b) => b.files * b.sloc - a.files * a.sloc).map((b) => b.n);
+const HEAVY = RANK.slice(0, 3);
+if (HEAVY.some((n) => PR_GATES.includes(n) || g(n).tier === 'halt' || g(n).tier === 'pr')) throw new Error('sheet 3: a gate is among the three heaviest masses — the mass paragraph says none is');
+const heavyName = (n) => g(n).name.replace('&', '&amp;');
+const heavyNfl = (n) => `${g(n).files} files, ${fmt(g(n).sloc)} lines`;
+const RANKWORD = ['heaviest', 'second-heaviest', 'third-heaviest', 'fourth-heaviest', 'fifth-heaviest'];
+const rankOf = (n) => RANKWORD[RANK.indexOf(n)] ?? `${RANK.indexOf(n) + 1}th-heaviest`;
+// hand-placed against data-driven sides: neither the yard nor the lot may ship overlapped
+assertPlots('sheet 3', BLOCKS.map((b) => ({ n: b.n, name: b.name, part: 'block', x: b.x, y: b.y, w: b.side, d: b.side })));
+// the lot is its towers' ground alone
+for (const b of BLOCKS.filter((b) => !b.tower)) {
+  if (b.x < LOT[2] && b.x + b.side > LOT[0] && b.y < LOT[3] && b.y + b.side > LOT[1]) throw new Error(`sheet 3: structure ${b.n} ${b.name} stands on the lot [${LOT.join(' ')}] — move it or redraw LOT`);
+}
 
 const BADGE_LEFT = new Set([9, 10, 11]);
-// mass 1's badge takes its roof's far corner
-const BADGE_RIGHT = new Set([1]);
+const LETTER_R = 7;
 // the big reporters stand in front of taller masses, so their badges sit on their own roofs
 const BADGE_ON_ROOF = new Set([14, 20]);
 const pt = (x, y, z = 0) => isoPt(OX, OY, x, y, z);
@@ -177,11 +238,16 @@ function massBlock(n) {
   const top = [p2(x, y, h), p2(x + side, y, h), p2(x + side, y + side, h), p2(x, y + side, h)].join(' ');
   const wash = t.hatch ? `<polygon points="${top}" fill="url(#${P}-${t.hatch})"/>
 <polygon points="${top}" class="${t.edge} fnone"/>` : '';
+  // a tower's letter sits on its own roof in a small badge; a private tower carries none
+  if (g(n).tower) {
+    const [lx, ly] = pt(x + side / 2, y + side / 2, h);
+    return { body: `${body}${wash}`, badge: g(n).letter ? `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="${LETTER_R}" class="${t.badge}"/>
+${txt(lx.toFixed(1), (ly + 3.5).toFixed(1), g(n).letter, 'lbls', 'middle')}` : '' };
+  }
   const lift = BADGE_ON_ROOF.has(n) ? 0 : 17;
   // Readers take a stub down their centre line, so their badge moves off it.
   const [bx, by] = BADGE_ON_ROOF.has(n) ? pt(x + side / 2, y + side / 2, h)
     : BADGE_LEFT.has(n) ? pt(x, y, h)
-    : BADGE_RIGHT.has(n) ? pt(x + side, y, h)
     : pt(x + side / 2, y, h);
   return { body: `${body}${wash}`, badge: `<circle cx="${bx.toFixed(1)}" cy="${(by - lift).toFixed(1)}" r="9.5" class="${t.badge}"/>
 ${txt(bx.toFixed(1), (by - lift + 3.6).toFixed(1), String(n), t.num, 'middle')}` };
@@ -213,7 +279,8 @@ function leg(wps, { to = null, t0 = null, t1 = null, mk = 'ai', cls = 'sk2', das
 // ---- the conveyor: one straight run along the y = 71 lane -----------------------
 const LANE = 71;
 const runLeg = (a, b) => leg([[g(a).x + g(a).side, LANE], [g(b).x, LANE]], { to: b });
-const conveyor = [runLeg(1, 2), runLeg(2, 3), runLeg(3, 4), runLeg(4, 5), runLeg(5, 6)].join('\n');
+// the run leaves the lot's east edge
+const conveyor = [leg([[LOT[2], LANE], [g(2).x, LANE]], { to: 2 }), runLeg(2, 3), runLeg(3, 4), runLeg(4, 5), runLeg(5, 6)].join('\n');
 
 // ---- the tarball bus: one cached pack, three readers ----------------------------
 const BUS = 145;
@@ -293,12 +360,21 @@ const [bx1, by1] = pt(BOUNDARY_X, -40), [bx2, by2] = pt(BOUNDARY_X, 150);
 const boundary = `<line x1="${bx1.toFixed(1)}" y1="${by1.toFixed(1)}" x2="${bx2.toFixed(1)}" y2="${by2.toFixed(1)}" class="sks" stroke-dasharray="9 5"/>`;
 
 // ---- bodies, painted back to front, then every badge above them ----------------------
-const ORDER = depthSort(M.map(([n]) => ({ n, x: g(n).x, y: g(n).y, w: g(n).side, d: g(n).side }))).map((m) => m.n);
+const ORDER = depthSort(BLOCKS.map((b) => ({ n: b.n, x: b.x, y: b.y, w: b.side, d: b.side }))).map((m) => m.n);
 for (const n of GATES) {
   const roof = projHull(n, true);
   for (const m of ORDER.slice(ORDER.indexOf(n) + 1)) {
     const d = overlapDepth(roof, projHull(m));
-    if (d > 0.5) throw new Error(`sheet 3: structure ${m} ${F(m)[1]} covers gate ${n} ${F(n)[1]}'s roof by ${d.toFixed(1)} px in projection — move one lot`);
+    if (d > 0.5) throw new Error(`sheet 3: structure ${m} ${g(m).name} covers gate ${n} ${F(n)[1]}'s roof by ${d.toFixed(1)} px in projection — move one lot`);
+  }
+}
+// no later-painted block may cover a tower's letter: the badge is a disc on the roof's centre
+for (const t of LETTERED) {
+  const [cx, cy] = pt(g(t.id).cx, g(t.id).cy, t.h);
+  const disc = Array.from({ length: 12 }, (_, i) => [cx + LETTER_R * Math.cos((i * Math.PI) / 6), cy + LETTER_R * Math.sin((i * Math.PI) / 6)]);
+  for (const m of ORDER.slice(ORDER.indexOf(t.id) + 1)) {
+    const d = overlapDepth(disc, projHull(m));
+    if (d > 0) throw new Error(`sheet 3: ${g(m).name} covers tower ${t.letter} ${t.name}'s letter by ${d.toFixed(1)} px in projection — move one lot`);
   }
 }
 const drawn = ORDER.map(massBlock);
@@ -312,6 +388,18 @@ const schedRow = ([n, name, tier, , , files, sloc, , , note]) => [n, name, sloc 
 const SCHEDULE = schedule('STRUCTURE SCHEDULE — authored source per structure · files (f) · sloc · gate tier',
   ['#', 'structure', 'files', 'sloc', 'gate tier', 'note'], M.map(schedRow),
   `TOTAL — ${massed.length} massed structures · ${TOT_F} authored files · ${fmt(TOT_L)} sloc · ${COUNTED} · gate tier is color, never height`);
+// the lot's own register: a row per tower, the published by letter and linked into their slices
+const LETTER_SPAN = `${LETTERED[0].letter} to ${LETTERED.at(-1).letter}`;
+const LOT_SCHEDULE = schedule(`STRUCTURE 1, THE LOT — one tower per package · files (f) · sloc · lettered by mass`,
+  ['', 'package', 'files', 'sloc', 'standing', 'slice'],
+  [...LETTERED, ...[...UNLETTERED].sort((a, b) => b.sloc * b.files - a.sloc * a.files)].map((t) => [t.letter ?? '—', t.private ? t.name : { html: homeLink(t.name, esc(t.name)) }, t.files, t.sloc, t.private ? 'private' : 'published', t.private ? '—' : homeOf(t.name).slug]),
+  `TOTAL — ${TOWERS.length} towers · ${nf(1)} authored files · ${fmt(nl(1))} sloc, the whole of structure 1's row · ${LETTERED.length} published, lettered ${LETTER_SPAN} by mass (sloc × files) · ${UNLETTERED.length} private, unlettered`);
+// structure 1's outline on the ground, its number at the east corner and its lettering beside the number
+const LOT_E = pt(LOT[2], LOT[1]);
+const lot = `<polygon points="${[[LOT[0], LOT[1]], [LOT[2], LOT[1]], [LOT[2], LOT[3]], [LOT[0], LOT[3]]].map(([px, py]) => p2(px, py)).join(' ')}" class="sks fnone"/>`;
+const lotBadge = `<circle cx="${(LOT_E[0] + 16).toFixed(1)}" cy="${LOT_E[1].toFixed(1)}" r="9.5" class="sk fp"/>
+${txt((LOT_E[0] + 16).toFixed(1), (LOT_E[1] + 3.6).toFixed(1), '1', 'lbl', 'middle')}`;
+const LOT_TX = Math.round(LOT_E[0] + 34), LOT_TY = Math.round(LOT_E[1]);
 // the return's lettering is the lowest line on the plate; the figure ends 20 px under it
 const RETURN_Y = 900 + DY, VH = RETURN_Y + 20;
 
@@ -328,9 +416,9 @@ const cap = (w) => w[0].toUpperCase() + w.slice(1);
 const ROOT_REENTRY = HANDOFF.reentry.filter((e) => e.file === 'package.json').length;
 const INSET_DX = 700, INSET_DY = 58;
 const INSET_FRAME = [[32, 18], [648, 18], [648, 190], [32, 190]].map(([x, y]) => [x + INSET_DX, y + INSET_DY]);
-for (const [n] of M) {
+for (const { n } of BLOCKS) {
   const d = overlapDepth(INSET_FRAME, projHull(n));
-  if (d > 0) throw new Error(`sheet 3: structure ${n} ${F(n)[1]} stands ${d.toFixed(1)} px into the task-manager inset's frame — move the inset`);
+  if (d > 0) throw new Error(`sheet 3: structure ${n} ${g(n).name} stands ${d.toFixed(1)} px into the task-manager inset's frame — move the inset`);
 }
 const inset = `<g transform="translate(${INSET_DX} ${INSET_DY})">
 <rect x="40" y="26" width="600" height="156" class="skf fnone"/>
@@ -354,7 +442,7 @@ ${txt(540, 151, 'cache key over tools node never installs', 'lblf', 'middle')}
 ${txt(272, 120, 'mise/aqua provisions them', 'lblf', 'end')}
 </g>`;
 
-const svg = `<svg viewBox="0 0 1400 ${VH}" role="img" aria-label="Isometric map of the lit-ui-router monorepo as an industrial site massed from measured source. A build conveyor runs along one straight isometric lane from upper left to lower right: the packages source slab, the oxc-emit build shed, the packer, a green crate representing the single tarball, the publish hall, and the npm registry beyond a dashed boundary. Below and to the left stands the instrument yard: two large reporter masses at its west end, and the small gates and reporters in two rows to their east. Below that stands a proving ground of sample apps, end-to-end tests, and the docs deploy watch. Every structure is massed from its census—footprint side proportional to the square root of authored source lines, height 1.5 pixels per authored file—so none of the three heaviest masses on the sheet (${HEAVY.map((n) => `${heavyName(n)} at ${nfl(n)}`).join(', ')}) is a gate. Color and hatch carry gate severity: ${PR_GATES.length} small red-hatched pads stop the pull-request line—the vitest harness, compat-guards, dts-backtest, check:exports, and Playwright end-to-end; one solid red block, published-diff, halts publishing outright; two accent-hatched blocks gate later stages, version bumps and the docs deploy; and faint unhatched blocks never gate. A dashed trunk carries the single cached tarball from the green crate to the three checks that read it, and a long accent return runs from the registry around the front of the site back into published-diff, closing the circuit. A structure schedule below the drawing lists all ${M.length} structures with file counts, line counts, and gate tiers. In the upper right corner, a flat schematic shows the two task managers as a re-entrant loop: GitHub Actions enters mise at ${HW.callSites} call sites across ${HW.calling} workflows, mise holds ${HM.tasks} tasks with ${HM.withDepends} declaring dependencies, ${word(HM.shellTurbo)} mise tasks shell turbo whose CI graph expands to ${fmt(CI_NODES)} task nodes, and an accent return arrow runs from turbo back into mise, where ${word(ROOT_REENTRY)} root scripts shell mise for the aqua-provisioned linters—rumdl, taplo, shellcheck, actionlint, and zizmor—that node never installs.">
+const svg = `<svg viewBox="0 0 1400 ${VH}" role="img" aria-label="Isometric map of the lit-ui-router monorepo as an industrial site massed from measured source. A build conveyor runs along one straight isometric lane from upper left to lower right: a lot where the ${word(LETTERED.length)} published packages stand as towers lettered ${LETTER_SPAN} by mass beside ${word(UNLETTERED.length)} faint private ones, the oxc-emit build shed, the packer, a green crate representing the single tarball, the publish hall, and the npm registry beyond a dashed boundary. Below and to the left stands the instrument yard: two large reporter masses at its west end, and the small gates and reporters in two rows to their east. Below that stands a proving ground of sample apps, end-to-end tests, and the docs deploy watch. Every structure is massed from its census—footprint side proportional to the square root of authored source lines, height 1.5 pixels per authored file—so none of the three heaviest masses on the sheet (${HEAVY.map((n) => `${heavyName(n)} at ${heavyNfl(n)}`).join(', ')}) is a gate. Color and hatch carry gate severity: ${PR_GATES.length} small red-hatched pads stop the pull-request line—the vitest harness, compat-guards, dts-backtest, check:exports, and Playwright end-to-end; one solid red block, published-diff, halts publishing outright; two accent-hatched blocks gate later stages, version bumps and the docs deploy; and faint unhatched blocks never gate. A dashed trunk carries the single cached tarball from the green crate to the three checks that read it, and a long accent return runs from the registry around the front of the site back into published-diff, closing the circuit. A structure schedule below the drawing lists all ${M.length} structures with file counts, line counts, and gate tiers, and a second lists the lot's ${TOWERS.length} towers. In the upper right corner, a flat schematic shows the two task managers as a re-entrant loop: GitHub Actions enters mise at ${HW.callSites} call sites across ${HW.calling} workflows, mise holds ${HM.tasks} tasks with ${HM.withDepends} declaring dependencies, ${word(HM.shellTurbo)} mise tasks shell turbo whose CI graph expands to ${fmt(CI_NODES)} task nodes, and an accent return arrow runs from turbo back into mise, where ${word(ROOT_REENTRY)} root scripts shell mise for the aqua-provisioned linters—rumdl, taplo, shellcheck, actionlint, and zizmor—that node never installs.">
 ${defs(P)}
 
 ${inset}
@@ -362,8 +450,9 @@ ${inset}
 ${txt(1360, 34, 'SCALE — footprint side = 1.6 · √sloc (plan area ∝ sloc) · height = 1.5 px per authored file · mass = sloc × files', 'lbls', 'end')}
 ${txt(1360, 48, 'the tarball, the registry, and the boundary are diagrammatic, not to scale', 'lblf', 'end')}
 
-<!-- districts -->
+<!-- districts and the lot -->
 ${district(...YARD)}
+${lot}
 
 ${boundary}
 ${conveyor}
@@ -372,13 +461,12 @@ ${busStubs}
 ${ret}
 ${drive}
 ${bodies}
+${lotBadge}
 
 <!-- lettering: every label in its own pocket, leaders where the gap is wide -->
-${txt(32, 96, 'PACKAGES/* — THE MATERIAL', 'lblb')}
-${txt(32, 109, `${nf(1)} authored files · ${fmt(nl(1))} sloc`, 'lblf')}
-${txt(32, 121, `${word(PKG_MEMBERS.length - PKG_PRIVATE)} published packages enter here`, 'lblf')}
-<!-- the packages lettering stands over the slab's west roof corner, its leader down onto the roof -->
-${leader(212, 106, ...pt(SRC_X + 0.25 * S(nl(1)), SRC_Y + 0.75 * S(nl(1)), H(nf(1))))}
+${txt(LOT_TX, LOT_TY - 2, 'PACKAGES/* — THE MATERIAL', 'lblb')}
+${txt(LOT_TX, LOT_TY + 11, `${nf(1)} authored files · ${fmt(nl(1))} sloc on one lot`, 'lblf')}
+${txt(LOT_TX, LOT_TY + 23, `${word(LETTERED.length)} published towers, ${LETTER_SPAN} by mass · ${word(UNLETTERED.length)} private, faint`, 'lblf')}
 
 ${txt(742, 398 + DY, 'THE TARBALL', 'lblb')}
 ${txt(742, 411 + DY, 'one packer · many readers · never re-packed', 'lblf')}
@@ -417,26 +505,27 @@ ${txt(700, 830 + DY, 'apps/ + www/ — proving ground & shopfront', 'lblf')}
 </svg>`;
 
 export const sheet3 = {
-  num: 3, id: 'monorepo', rev: 'N',
+  num: 3, id: 'monorepo', rev: 'O',
   title: 'THE INSTRUMENT YARD',
-  sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · ${TOT_F} authored files, ${fmt(TOT_L)} sloc across ${massed.length} massed structures · ${COUNTED} (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates`,
+  sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · ${TOT_F} authored files, ${fmt(TOT_L)} sloc across ${massed.length} massed structures, structure 1 a lot of ${TOWERS.length} package towers · ${COUNTED} (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates`,
   scale: 'THE MONOREPO',
   form: 'ISOMETRIC CITY',
   svg,
-  schedule: SCHEDULE,
-  caption: `Gate authority does not track code volume: the three heaviest structures in the monorepo gate nothing, while the ${PR_GATES.length} blocks that stop a pull request total ${PR_GATES.reduce((a, n) => a + nf(n), 0)} files between them. A short conveyor turns package source into one cached tarball, surrounded by ${TOOLS} tools that measure it; each block's footprint scales as √sloc and its height as authored files, leaving color and hatch to carry gate severity.`,
+  schedules: [SCHEDULE, LOT_SCHEDULE],
+  caption: `Gate authority does not track code volume: the three heaviest blocks on the sheet gate nothing, while the ${PR_GATES.length} blocks that stop a pull request total ${PR_GATES.reduce((a, n) => a + nf(n), 0)} files between them. The ${word(LETTERED.length)} published packages stand as towers on one lot at the head of a short conveyor that turns their source into one cached tarball, among ${TOOLS} tools that measure it; each block's footprint scales as √sloc and its height as authored files, leaving color and hatch to carry gate severity.`,
   notes: `
-<p><strong>How the blocks are counted.</strong> Every massed structure comes from this repo's authored source, ${COUNTED} in <code>www/atlas.lit-ui-router.dev/data/census-yard.json</code>—the same basis as sheet 4. The census counts <code>.ts</code>, <code>.tsx</code>, <code>.js</code>, and <code>.mjs</code> under each member's source directory, excluding <code>*.d.ts</code>, <code>*.test-d.ts</code>, <code>*.spec.*</code>, <code>*.test.*</code>, <code>specs/</code>, <code>__tests__/</code>, and fixtures. <em>sloc</em> is <a href="${HOME.scc}"><code>scc</code></a>'s string-aware <code>Code</code> count, so template-literal interiors count line by line. Because <a href="${HOME.release}"><code>@tools/release</code></a> hosts several instruments, its files are split by module prefix—<code>check-published-diff*</code> to structure 11, <code>check-exports*</code> to 10, pack modules to 3, and release steps to 5—so every file lands in one structure with no double counting. Totals: ${M.length} structures, ${massed.length} massed, ${TOT_F} authored files, and ${fmt(TOT_L)} lines. One member is excluded by that rule: <a href="${HOME.wintercg}"><code>@tools/wintercg-globals</code></a> is a single <code>globals.d.ts</code> declaration file. The tarball, the registry, and the boundary are diagrammatic.</p>
-<p><strong>Code volume does not predict gate authority.</strong> Footprint side is <code>1.6 · √sloc</code> (plan area tracks lines) and height is <code>1.5 px</code> per authored file, so block volume equals <code>sloc × files</code>. The three heaviest masses on the sheet gate nothing: ${HEAVY.map((n) => `${heavyName(n)} (${nfl(n)})`).join(', ')}. By contrast, the ${PR_GATES.length} structures that stop a PR total ${PR_GATES.reduce((a, n) => a + nf(n), 0)} files between them—including <a href="${HOME.dtsBacktest}"><code>dts-backtest</code></a> at ${nfl(9)}—showing that a gate's authority is independent of its code size.</p>
-<p><strong>Color and hatch carry gate severity.</strong> Red hatch across cap and flank marks the ${PR_GATES.length} PR gates: the <a href="${HOME.vitest}">vitest</a> harness (7), <a href="${HOME.compatGuards}"><code>compat-guards</code></a> (8), <code>dts-backtest</code> (9), <code>check:exports</code> (10), and <a href="${HOME.playwright}">Playwright</a> <code>e2e</code> (17). Solid red marks <code>published-diff</code> (11), the sole block that halts publishing outright; it pulls the <em>live</em> npm tarball back for comparison, putting the registry inside the circuit. Accent hatch marks later-stage gates: <code>peer-floor</code> tier-2 (12) gates version bumps, and the workers-builds watch (19) gates the docs deploy. Faint unhatched blocks never gate—<code>peer-floor</code> tier-1 reports check runs, the lint and probe fleet is advisory, and <a href="${HOME.shared}"><code>@tools/shared</code></a>, <a href="${HOME.typedocPlugin}">the typedoc plugin</a>, and the vendored anti-slop rules (20) are libraries. Hatching distinguishes every tier independently of hue (solid red, red hatch, accent hatch, and unhatched), so the encoding holds in both themes.</p>
+<p><strong>How the blocks are counted.</strong> Every massed structure comes from this repo's authored source, ${COUNTED} in <code>www/atlas.lit-ui-router.dev/data/census-yard.json</code>—the same basis as sheet 4. The census counts <code>.ts</code>, <code>.tsx</code>, <code>.js</code>, and <code>.mjs</code> under each member's source directory, excluding <code>*.d.ts</code>, <code>*.test-d.ts</code>, <code>*.spec.*</code>, <code>*.test.*</code>, <code>specs/</code>, <code>__tests__/</code>, and fixtures. <em>sloc</em> is <a href="${HOME.scc}"><code>scc</code></a>'s string-aware <code>Code</code> count, so template-literal interiors count line by line. Because <a href="${HOME.release}"><code>@tools/release</code></a> hosts several instruments, its files are split by module prefix—<code>check-published-diff*</code> to structure 11, <code>check-exports*</code> to 10, pack modules to 3, and release steps to 5—so every file lands in one structure with no double counting. Structure 1 is a lot: the plate splits its row by package, and each package stands as a tower at the sheet's one rule. The ${word(LETTERED.length)} published towers are lettered ${LETTER_SPAN} by mass, the ${word(UNLETTERED.length)} private <code>packages/shared</code> members stand faint and unlettered, and the towers' files and lines add to the row. Totals: ${M.length} structures, ${massed.length} massed, ${TOT_F} authored files, and ${fmt(TOT_L)} lines. One member is excluded by that rule: <a href="${HOME.wintercg}"><code>@tools/wintercg-globals</code></a> is a single <code>globals.d.ts</code> declaration file. The tarball, the registry, and the boundary are diagrammatic.</p>
+<p><strong>Code volume does not predict gate authority.</strong> Footprint side is <code>1.6 · √sloc</code> (plan area tracks lines) and height is <code>1.5 px</code> per authored file, so block volume equals <code>sloc × files</code>. Rank compares the blocks as drawn, so each tower on the lot stands for itself. The three heaviest masses on the sheet gate nothing: ${HEAVY.map((n) => `${heavyName(n)} (${heavyNfl(n)})`).join(', ')}. By contrast, the ${PR_GATES.length} structures that stop a PR total ${PR_GATES.reduce((a, n) => a + nf(n), 0)} files between them—including <a href="${HOME.dtsBacktest}"><code>dts-backtest</code></a> at ${nfl(9)}—showing that a gate's authority is independent of its code size.</p>
+<p><strong>Color and hatch carry gate severity.</strong> Red hatch across cap and flank marks the ${PR_GATES.length} PR gates: the <a href="${HOME.vitest}">vitest</a> harness (7), <a href="${HOME.compatGuards}"><code>compat-guards</code></a> (8), <code>dts-backtest</code> (9), <code>check:exports</code> (10), and <a href="${HOME.playwright}">Playwright</a> <code>e2e</code> (17). Solid red marks <code>published-diff</code> (11), the sole block that halts publishing outright; it pulls the <em>live</em> npm tarball back for comparison, putting the registry inside the circuit. Accent hatch marks later-stage gates: <code>peer-floor</code> tier-2 (12) gates version bumps, and the workers-builds watch (19) gates the docs deploy. Faint unhatched blocks never gate—<code>peer-floor</code> tier-1 reports check runs, the lint and probe fleet is advisory, and <a href="${HOME.shared}"><code>@tools/shared</code></a>, <a href="${HOME.typedocPlugin}">the typedoc plugin</a>, and the vendored anti-slop rules (20) are libraries, and the lot's ${word(UNLETTERED.length)} faint towers are private <code>@repo/*</code> source the published packages share. Hatching distinguishes every tier independently of hue (solid red, red hatch, accent hatch, and unhatched), so the encoding holds in both themes.</p>
 <p><strong>One packer, many readers (<a href="${HOME.pr449}">#449</a>).</strong> The dashed trunk leaving the green crate is literal: <code>check:exports</code> (<a href="${HOME.publint}">publint</a> and <a href="${HOME.attw}">attw</a>), <code>dts-backtest</code>, and <code>published-diff</code> all read one cached <code>packPublishTarball</code> output. No check re-packs, so every drift verdict inspects the exact artifact that ships. One failure mode is not drawn here: a poisoned remote cache entry can replay a stale verdict, cleared with <code>--force</code>.</p>
 <p><strong>Two task managers form a re-entrant loop.</strong> The top-right inset stays flat because task managers are plumbing, and their coupling is re-entrant. <a href="${HOME.actions}">GitHub Actions</a> enters <a href="${HOME.mise}">mise</a> at ${HW.callSites} call sites across ${HW.calling} workflows (${HW.targets} distinct tasks); mise stays nearly graphless—${HM.tasks} tasks with ${HM.withDepends} declaring <code>depends</code> (${HM.dependsEdges} edges, including <code>lint_workflows</code> → its four linters and <code>setup</code> → <code>turbo_pin_worktree</code>)—delegating fan-out to <a href="${HOME.turbo}">turbo</a>. ${cap(word(HM.shellTurbo))} mise tasks shell turbo, whose <code>ci</code> graph expands to ${fmt(CI_NODES)} task nodes. The loop then closes: ${word(ROOT_REENTRY)} root <code>package.json</code> scripts shell <code>mise run</code>, so turbo's <code>//#lint:markdown</code> node runs <code>mise run lint_markdown</code>. That return is the point: mise and <a href="${HOME.aqua}">aqua</a> pin the versions of non-node tools (<a href="${HOME.rumdl}">rumdl</a>, <a href="${HOME.taplo}">taplo</a>, <a href="${HOME.shellcheck}">shellcheck</a>, <a href="${HOME.actionlint}">actionlint</a>, and <a href="${HOME.zizmor}">zizmor</a>), and turbo calls back into mise to get a cache key over tools node never installs. Neither scheduler sits above the other.</p>`,
   key: [
     keyRow('<rect x="6" y="3" width="36" height="12" class="fr"/><rect x="6" y="3" width="36" height="12" class="skr fnone"/>', 'halts a publish (published-diff alone)'),
     keyRow('<rect x="6" y="3" width="36" height="12" class="fp"/><rect x="6" y="3" width="36" height="12" fill="url(#s3-hr)"/><rect x="6" y="3" width="36" height="12" class="skr fnone"/>', 'stops the PR line'),
     keyRow('<rect x="6" y="3" width="36" height="12" class="fp"/><rect x="6" y="3" width="36" height="12" fill="url(#s3-ha)"/><rect x="6" y="3" width="36" height="12" class="ska fnone"/>', 'gates a later stage (bump · release · deploy)'),
-    keyRow('<rect x="6" y="3" width="36" height="12" class="skf fp2"/>', 'never gates — reporters and libraries'),
-    keyRow('<polygon points="6,10 24,2 42,10 24,18" class="sk fp"/>', 'mass — footprint ∝ √sloc, height ∝ files'),
+    keyRow('<rect x="6" y="3" width="36" height="12" class="skf fp2"/>', 'never gates — reporters, libraries, and the lot\'s private packages'),
+    keyRow('<polygon points="6,10 24,2 42,10 24,18" class="sk fp"/>', 'mass — footprint ∝ √sloc, height ∝ files · rank compares blocks as drawn'),
+    keyRow('<polygon points="4,10 24,1 44,10 24,19" class="sks fnone"/><circle cx="24" cy="10" r="6.5" class="sk fp"/><text x="24" y="13.5" class="lbls" text-anchor="middle">A</text>', `structure 1, the lot — one tower per package, the published lettered ${LETTER_SPAN} by mass`),
     keyRow('<rect x="10" y="4" width="28" height="11" class="skg fg"/>', 'the artifact (one tarball)'),
     keyRow('<line x1="2" y1="9" x2="44" y2="9" class="sks" stroke-dasharray="5 4"/>', 'checks reading the cached tarball'),
     keyRow('<line x1="2" y1="9" x2="44" y2="9" class="ska" stroke-dasharray="7 4"/>', 'the return from the live registry'),

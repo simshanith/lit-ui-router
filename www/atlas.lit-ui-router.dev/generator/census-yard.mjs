@@ -16,17 +16,18 @@ const SKIP_FILE = (f) =>
   /\.d\.ts$/.test(f) || /\.test-d\.ts$/.test(f) || /\.(spec|test)\./.test(f) || /\.typedoc\./.test(f);
 const SKIP_SEG = new Set(['specs', 'test', 'tests', '__tests__', '__test__', 'node_modules', 'dist', 'fixtures', '.wrangler', '.vitepress']);
 
-const POOL = snap.members
+const POOLED = snap.members
   .filter((m) => /^(packages|apps|tools)\//.test(m.dir))
-  .flatMap((m) => {
+  .map((m) => {
     const base = snap.rows.some((r) => r.path.startsWith(`${m.dir}/src/`)) ? `${m.dir}/src/` : `${m.dir}/`;
-    return snap.rows.filter((r) => {
+    return [m, snap.rows.filter((r) => {
       if (!r.path.startsWith(base)) return false;
       const rel = r.path.slice(m.dir.length + 1);
       if (!EXT.test(rel) || SKIP_FILE(basename(rel))) return false;
       return !rel.split('/').slice(0, -1).some((seg) => SKIP_SEG.has(seg));
-    });
+    })];
   });
+const POOL = POOLED.flatMap(([, files]) => files);
 
 // instrument -> ordered match rules (first match wins, so order matters)
 const INSTRUMENTS = [
@@ -79,8 +80,18 @@ if (orphans.length) throw new Error(`census-yard: ${orphans.length} file(s) no i
 console.log('TOTAL', rows.reduce((a, r) => a + r[1], 0), 'files', rows.reduce((a, r) => a + r[2], 0), 'sloc');
 console.log(JSON.stringify(rows));
 
+// the material's row, split by the member each file stands in: sheet 3 draws one tower per package
+const SRC = INSTRUMENTS[0];
+const packages = POOLED
+  .map(([m, files]) => [m, files.filter((f) => INSTRUMENTS.find(([, rules]) => rules.some((r) => r.test(f.path))) === SRC)])
+  .filter(([, files]) => files.length)
+  .map(([m, files]) => ({ member: m.dir, name: m.name, private: Boolean(m.private), files: files.length, sloc: files.reduce((a, f) => a + f.code, 0) }));
+const split = packages.reduce((a, p) => [a[0] + p.files, a[1] + p.sloc], [0, 0]);
+if (split[0] !== acc.get(SRC[0]).files || split[1] !== acc.get(SRC[0]).sloc) throw new Error(`census-yard: the per-package split reads ${split[0]} files / ${split[1]} sloc and the row ${SRC[0]} ${acc.get(SRC[0]).files} / ${acc.get(SRC[0]).sloc}`);
+
 writeData('census-yard.json', {
   ...provenance(snap, 'www/atlas.lit-ui-router.dev/generator/census-yard.mjs'),
   orphans,
   rows: rows.map(([instrument, files, sloc]) => ({ instrument, files, sloc })),
-}, ['orphans', 'rows']);
+  packages,
+}, ['orphans', 'rows', 'packages']);

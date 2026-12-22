@@ -117,6 +117,14 @@
       "num": "3",
       "head": "SHEET 3",
       "title": "THE INSTRUMENT YARD",
+      "rev": "O",
+      "desc": "structure 1 opens into a lot of 21 package towers at the sheet's one rule"
+    },
+    {
+      "date": "2026-12-22",
+      "num": "3",
+      "head": "SHEET 3",
+      "title": "THE INSTRUMENT YARD",
       "rev": "N",
       "desc": "the yard recounted; eleven mise tasks shell turbo"
     },
@@ -2652,8 +2660,8 @@
       "id": "3",
       "num": "3",
       "title": "THE INSTRUMENT YARD",
-      "sub": "ALTITUDE 3 — 15 publishable packages · 36 tools · 106 turbo task names · 620 authored files, 70,092 sloc across 18 massed structures · counted at origin/main @ 04eaefe6 (2026-12-22) (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates",
-      "caption": "Gate authority does not track code volume: the three heaviest structures in the monorepo gate nothing, while the 5 blocks that stop a pull request total 42 files between them. A short conveyor turns package source into one cached tarball, surrounded by 36 tools that measure it; each block's footprint scales as √sloc and its height as authored files, leaving color and hatch to carry gate severity.",
+      "sub": "ALTITUDE 3 — 15 publishable packages · 36 tools · 106 turbo task names · 620 authored files, 70,092 sloc across 18 massed structures, structure 1 a lot of 21 package towers · counted at origin/main @ 04eaefe6 (2026-12-22) (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates",
+      "caption": "Gate authority does not track code volume: the three heaviest blocks on the sheet gate nothing, while the 5 blocks that stop a pull request total 42 files between them. The fifteen published packages stand as towers on one lot at the head of a short conveyor that turns their source into one cached tarball, among 36 tools that measure it; each block's footprint scales as √sloc and its height as authored files, leaving color and hatch to carry gate severity.",
       "scale": "MONOREPO",
       "verdict": "the yard re-massed from sloc × files — gate severity in color: the smallest blocks stop the line; the task-manager inset reads the same plates as 3A, so the two cannot disagree",
       "form": "ISOMETRIC CITY",
@@ -2663,14 +2671,17 @@
         "mode": "static",
         "basis": "isometric"
       },
-      "rev": "N",
+      "rev": "O",
       "file": "sheets/3.html",
       "interactive": false,
       "needsCytoscape": false,
       "plates": [
+        "census-city.json",
         "census-files.json",
         "census-handoff.json",
         "census-plate.json",
+        "census-shipped.json",
+        "census-slices.json",
         "census-yard.json"
       ],
       "thumb": {

@@ -2,7 +2,7 @@
   "ref": "origin/main",
   "sha": "04eaefe6",
   "commitDate": "2026-12-22T17:49:12Z",
-  "generatedAtTime": "2026-12-22T17:59:42.545Z",
+  "generatedAtTime": "2026-12-22T22:53:00.672Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-yard.mjs",
   "used": "www/atlas.lit-ui-router.dev/data/census-files.json @ 04eaefe6",
   "wasAssociatedWith": [],
@@ -30,5 +30,28 @@
     {"instrument":"typedoc plugin","files":3,"sloc":363},
     {"instrument":"e2e — playwright","files":3,"sloc":151},
     {"instrument":"sample apps","files":94,"sloc":4960}
+  ],
+  "packages": [
+    {"member":"packages/eslint-plugin-lit-ui-router","name":"eslint-plugin-lit-ui-router","private":false,"files":12,"sloc":1743},
+    {"member":"packages/lit-ui-router","name":"lit-ui-router","private":false,"files":41,"sloc":5069},
+    {"member":"packages/lit-ui-router-effect","name":"lit-ui-router-effect","private":false,"files":4,"sloc":285},
+    {"member":"packages/lit-ui-router-mobx","name":"lit-ui-router-mobx","private":false,"files":5,"sloc":144},
+    {"member":"packages/lit-ui-router-signals","name":"lit-ui-router-signals","private":false,"files":4,"sloc":172},
+    {"member":"packages/lit-ui-router-ssr","name":"lit-ui-router-ssr","private":false,"files":24,"sloc":2222},
+    {"member":"packages/navigation-location-plugin","name":"ui-router-navigation-location-plugin","private":false,"files":6,"sloc":655},
+    {"member":"packages/shared/dev-gate","name":"@repo/dev-gate","private":true,"files":2,"sloc":3},
+    {"member":"packages/shared/route-snapshot","name":"@repo/route-snapshot","private":true,"files":1,"sloc":84},
+    {"member":"packages/shared/router-events","name":"@repo/router-events","private":true,"files":9,"sloc":1208},
+    {"member":"packages/shared/router-types","name":"@repo/router-types","private":true,"files":1,"sloc":50},
+    {"member":"packages/shared/router-url","name":"@repo/router-url","private":true,"files":5,"sloc":813},
+    {"member":"packages/shared/transition-status","name":"@repo/transition-status","private":true,"files":2,"sloc":76},
+    {"member":"packages/ui-router-devtools","name":"ui-router-devtools","private":false,"files":39,"sloc":11400},
+    {"member":"packages/ui-router-effect","name":"ui-router-effect","private":false,"files":4,"sloc":115},
+    {"member":"packages/ui-router-mobx","name":"ui-router-mobx","private":false,"files":3,"sloc":198},
+    {"member":"packages/ui-router-otel","name":"ui-router-otel","private":false,"files":8,"sloc":768},
+    {"member":"packages/ui-router-registry","name":"ui-router-registry","private":false,"files":5,"sloc":844},
+    {"member":"packages/ui-router-runtime","name":"ui-router-runtime","private":false,"files":36,"sloc":6030},
+    {"member":"packages/ui-router-server","name":"ui-router-server","private":false,"files":46,"sloc":5838},
+    {"member":"packages/ui-router-signals","name":"ui-router-signals","private":false,"files":4,"sloc":169}
   ]
 }
