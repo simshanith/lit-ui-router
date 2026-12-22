@@ -2927,19 +2927,25 @@ importers:
 
   tools/a11y:
     dependencies:
-      '@tools/bootstrap':
-        specifier: catalog:workspace
-        version: link:../bootstrap
-    devDependencies:
       '@axe-core/playwright':
         specifier: 'catalog:'
         version: 4.14.1(playwright-core@1.65.2)
+      '@tools/bootstrap':
+        specifier: catalog:workspace
+        version: link:../bootstrap
       '@tools/cli':
         specifier: catalog:workspace
         version: link:../cli
       '@tools/shared':
         specifier: catalog:workspace
         version: link:../shared
+      playwright:
+        specifier: 'catalog:'
+        version: 1.65.2
+      valibot:
+        specifier: 'catalog:'
+        version: 1.6.0(typescript@7.1.2)
+    devDependencies:
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -2949,15 +2955,9 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.96.0(oxlint-tsgolint@7.0.2009)
-      playwright:
-        specifier: 'catalog:'
-        version: 1.65.2
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
-      valibot:
-        specifier: 'catalog:'
-        version: 1.6.0(typescript@7.1.2)
 
   tools/bootstrap:
     devDependencies:

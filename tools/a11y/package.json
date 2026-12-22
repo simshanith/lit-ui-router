@@ -15,17 +15,17 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@tools/bootstrap": "catalog:workspace"
-  },
-  "devDependencies": {
     "@axe-core/playwright": "catalog:",
+    "@tools/bootstrap": "catalog:workspace",
     "@tools/cli": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
+    "playwright": "catalog:",
+    "valibot": "catalog:"
+  },
+  "devDependencies": {
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
-    "playwright": "catalog:",
-    "typescript": "catalog:",
-    "valibot": "catalog:"
+    "typescript": "catalog:"
   }
 }
