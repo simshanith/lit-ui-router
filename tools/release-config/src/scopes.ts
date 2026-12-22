@@ -1,15 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { globSync, readFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename } from 'node:path';
 
 import { type Catalogs, resolveCatalogSpec } from '@tools/pnpm/catalog.ts';
-import { loadWorkspaceManifest } from '@tools/pnpm/workspace.ts';
+import { isRootMember, type Member } from '@tools/pnpm/workspace.ts';
 
-import {
-  consumedCatalogEntries,
-  parseCatalogs,
-  workspaceFileAt,
-} from './catalog-commits.ts';
+import { catalogsAt, consumedCatalogEntries } from './catalog-commits.ts';
 import type { PeerManifest } from './peer-changes.ts';
 
 // Short scopes that name packages; one may name several.
@@ -69,34 +64,26 @@ function showAt(cwd: string, rev: string, path: string): string | undefined {
 }
 
 /**
- * Scope words from the workspace globs at `root`: published packages by npm
+ * Scope words from the workspace members: published packages by npm
  * name and directory, every other member by name, directory and top-level
  * folder. `@repo/*` source is inlined into dist, so its scopes stay neutral.
  */
-export async function workspaceScopes(root: string): Promise<ScopeWords> {
-  const workspace = await loadWorkspaceManifest(root);
-
+export function workspaceScopes(members: readonly Member[]): ScopeWords {
   const packages = new Map<string, string[]>();
   const others = new Set<string>();
 
   const add = (scope: string, name: string) =>
     packages.set(scope, [...(packages.get(scope) ?? []), name]);
 
-  for (const manifestPath of (workspace?.packages ?? []).flatMap((glob) =>
-    globSync(`${glob}/package.json`, { cwd: root }),
-  )) {
-    const dir = dirname(manifestPath);
+  for (const member of members) {
+    if (isRootMember(member)) continue;
 
-    // SAFETY: a package.json is a JSON object and every declared field is optional
-    const manifest = JSON.parse(
-      readFileSync(join(root, manifestPath), 'utf8'),
-    ) as PackageManifest;
-
-    const name = manifest.name ?? basename(dir);
+    const { dir, manifest } = member;
+    const name = manifest?.name ?? basename(dir);
 
     if (name.startsWith('@repo/')) continue;
 
-    if (dir.startsWith('packages/') && manifest.private !== true) {
+    if (dir.startsWith('packages/') && manifest?.private !== true) {
       add(name, name);
       add(basename(dir), name);
     } else {
@@ -189,8 +176,8 @@ export function changesShippedCode(
     return true;
   }
 
-  const before = parseCatalogs(workspaceFileAt(cwd, `${hash}^`));
-  const after = parseCatalogs(workspaceFileAt(cwd, hash));
+  const before = catalogsAt(cwd, `${hash}^`);
+  const after = catalogsAt(cwd, hash);
 
   const { dependencies, peerDependencies, optionalDependencies } = manifest;
 
@@ -219,7 +206,7 @@ export function resolvedManifestAt(cwd: string, rev: string): PackageManifest {
   return resolveCatalogSpecs(
     // SAFETY: a package.json is a JSON object and every declared field is optional
     JSON.parse(source) as PackageManifest,
-    parseCatalogs(workspaceFileAt(cwd, rev)),
+    catalogsAt(cwd, rev),
   );
 }
 

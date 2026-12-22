@@ -2,7 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parseCatalogs, WORKSPACE_FILE } from './catalog-commits.ts';
+import type { Catalogs } from '@tools/pnpm/catalog.ts';
+import { catalogsOf, loadWorkspace } from '@tools/pnpm/workspace.ts';
+
 import {
   describePeerChange,
   isBreakingPeerChange,
@@ -95,9 +97,9 @@ interface WriterOptions {
 
 interface PackageState {
   cwd: string;
-  root: string;
   name: string;
   manifest: PackageManifest;
+  catalogs: Catalogs;
   words: ScopeWords;
 }
 
@@ -168,12 +170,14 @@ async function packageState(cwd: string): Promise<PackageState> {
     throw new Error(`${cwd}/package.json has no name`);
   }
 
+  const { members, workspaceManifest } = await loadWorkspace(root);
+
   return {
     cwd,
-    root,
     name: manifest.name,
     manifest,
-    words: await workspaceScopes(root),
+    catalogs: catalogsOf(workspaceManifest),
+    words: workspaceScopes(members),
   };
 }
 
@@ -210,13 +214,9 @@ function packagePeerChanges(
 ): PeerChange[] {
   if (previousVersion === '') return [];
 
-  const { cwd, root, manifest, name } = state;
+  const { cwd, manifest, catalogs, name } = state;
   const previous = resolvedManifestAt(cwd, `${name}@${previousVersion}`);
-
-  const next = resolveCatalogSpecs(
-    manifest,
-    parseCatalogs(readFileSync(join(root, WORKSPACE_FILE), 'utf8')),
-  );
+  const next = resolveCatalogSpecs(manifest, catalogs);
 
   return peerChanges(previous, next);
 }
