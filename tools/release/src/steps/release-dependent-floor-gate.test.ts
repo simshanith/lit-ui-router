@@ -86,6 +86,24 @@ describe('dependentsOf', () => {
     ]);
   });
 
+  it('names the default catalog for bare catalog: and reads hyphenated names', () => {
+    const [dependent] = dependentsOf('ui-router-server', [
+      ...members.filter(({ name }) => name === 'ui-router-server'),
+      {
+        name: 'panel',
+        dir: 'packages/panel',
+        manifest: {
+          scripts: guards,
+          dependencies: { 'ui-router-server': 'catalog:' },
+          devDependencies: { 'ui-router-server-floor': 'catalog:panel-floor' },
+        },
+      },
+    ]);
+
+    assert.equal(dependent?.rangeCatalog, 'default');
+    assert.equal(dependent?.floorCatalog, 'panel-floor');
+  });
+
   it('returns nothing for a package no one depends on', () => {
     assert.deepEqual(dependentsOf('lit-ui-router-ssr', members), []);
   });

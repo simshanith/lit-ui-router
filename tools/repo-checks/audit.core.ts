@@ -3,6 +3,12 @@
 import semver from 'semver';
 import * as v from 'valibot';
 
+import {
+  type Catalogs,
+  catalogOf,
+  resolveCatalogSpec,
+} from '@tools/pnpm/catalog.ts';
+
 import { type Lock, parsePackageKey } from './single-version.core.ts';
 
 /** pnpm's severity ladder, lowest first. */
@@ -71,21 +77,6 @@ export type ListedProject = Partial<
   >
 >;
 
-const catalogOf = (specifier: string) =>
-  /^catalog:(.*)$/.exec(specifier)?.[1] || 'default';
-
-function rangeOf(
-  catalogs: Readonly<Record<string, Record<string, string>>>,
-  deps: Record<string, string> | undefined,
-  name: string,
-): string | undefined {
-  const spec = deps?.[name];
-
-  return spec?.startsWith('catalog:')
-    ? catalogs[catalogOf(spec)]?.[name]
-    : spec;
-}
-
 /**
  * Every importer's floor alias, with the published range its manifest declares
  * for the real package, as floor-guard reads them: a peerFloor* catalog alias
@@ -101,7 +92,7 @@ function rangeOf(
  */
 export function floorAliases(
   lock: Lock,
-  catalogs: Readonly<Record<string, Record<string, string>>>,
+  catalogs: Readonly<Catalogs>,
   published: (importer: string) => PublishedRanges | undefined,
 ): FloorAlias[] {
   const floors: FloorAlias[] = [];
@@ -148,16 +139,16 @@ export function floorAliases(
 
 /** The range one published importer judges its floor against, or none for a type test's pin. */
 function publishedRange(
-  catalogs: Readonly<Record<string, Record<string, string>>>,
+  catalogs: Readonly<Catalogs>,
   manifest: PublishedRanges,
   peer: boolean,
   name: string,
   where: string,
 ): Pick<FloorAlias, 'range'> {
-  const range = rangeOf(
-    catalogs,
-    manifest[peer ? 'peerDependencies' : 'dependencies'],
+  const range = resolveCatalogSpec(
+    manifest[peer ? 'peerDependencies' : 'dependencies']?.[name],
     name,
+    catalogs,
   );
 
   if (range) return { range };
@@ -189,7 +180,7 @@ function* importersOf(
   for (const [importer, { devDependencies }] of Object.entries(
     lock.importers ?? {},
   )) {
-    if (devDependencies?.[alias]?.specifier === `catalog:${catalog}`) {
+    if (catalogOf(devDependencies?.[alias]?.specifier) === catalog) {
       yield importer;
     }
   }

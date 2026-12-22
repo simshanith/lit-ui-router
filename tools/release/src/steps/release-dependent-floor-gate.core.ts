@@ -5,6 +5,7 @@
 // can be proven against its published floor. The IO (install, turbo) lives in
 // ./release-dependent-floor-gate.ts.
 
+import { catalogOf } from '@tools/pnpm/catalog.ts';
 import { isPublishable, type Member } from '@tools/pnpm/workspace.ts';
 
 import { PEER_FLOOR_SCRIPT } from '../checks/peer-floor-check-runs.core.ts';
@@ -22,9 +23,6 @@ export type Dependent = {
   /** turbo argv running the dependent's guards */
   turboArgs: string[];
 };
-
-const catalogName = (spec: string | undefined): string | undefined =>
-  spec?.match(/^catalog:(\w+)$/)?.[1];
 
 const guardScripts = (member: Member): string[] =>
   [BUNDLE_SCRIPT, PEER_FLOOR_SCRIPT].filter(
@@ -57,8 +55,8 @@ export function dependentsOf(
         {
           name: member.name,
           kind: peer === undefined ? 'dependency' : 'peer',
-          rangeCatalog: catalogName(spec),
-          floorCatalog: catalogName(
+          rangeCatalog: catalogOf(spec),
+          floorCatalog: catalogOf(
             manifest.devDependencies?.[`${packageName}-floor`],
           ),
           turboArgs: ['run', ...scripts, `--filter=${member.name}`],

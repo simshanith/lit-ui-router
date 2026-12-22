@@ -2,10 +2,10 @@ import { execFileSync } from 'node:child_process';
 import { globSync, readFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
+import { type Catalogs, resolveCatalogSpec } from '@tools/pnpm/catalog.ts';
 import { loadWorkspaceManifest } from '@tools/pnpm/workspace.ts';
 
 import {
-  type Catalogs,
   consumedCatalogEntries,
   parseCatalogs,
   workspaceFileAt,
@@ -230,10 +230,7 @@ export function resolveCatalogSpecs(
 ): PackageManifest {
   const peers = Object.entries(manifest.peerDependencies ?? {}).map(
     ([name, spec]): [string, string] => {
-      if (!spec.startsWith('catalog:')) return [name, spec];
-
-      const catalog = spec.slice('catalog:'.length) || 'default';
-      const range = catalogs[catalog]?.[name];
+      const range = resolveCatalogSpec(spec, name, catalogs);
 
       if (range === undefined) {
         throw new Error(`${name}: ${spec} names no catalog entry`);
