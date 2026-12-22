@@ -290,7 +290,7 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
     Object.keys(TOK).forEach(function (k) { c[k] = tokenRgb(tokColor(TOK[k])); });
     c.redHatch = c.redHatch || c.red;
     c.green = c.green || c.accent;
-    // --halo is an rgba: its colour rides alone, the depth comes from D.M.lit's own factors
+    // --halo is an rgba: its color rides alone, the depth comes from D.M.lit's own factors
     c.halo = c.halo || c.accent;
     return c;
   }

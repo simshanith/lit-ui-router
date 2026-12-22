@@ -73,7 +73,7 @@ const S = (sloc) => KS * Math.sqrt(sloc);
 const H = (files) => Math.max(4, KH * files);
 const fmt = (v) => v.toLocaleString('en-US');
 
-// ---- gate severity lives in COLOUR, never in height -----------------------------
+// ---- gate severity lives in COLOR, never in height -----------------------------
 const TIER = {
   halt:   { edge: 'skr', cap: 'fr',  hatch: null, side: `url(#${P}-hr)`, badge: 'skr fp', num: 'lblr' },
   pr:     { edge: 'skr', cap: 'fp',  hatch: 'hr', side: `url(#${P}-hr)`, badge: 'skr fp', num: 'lblr' },

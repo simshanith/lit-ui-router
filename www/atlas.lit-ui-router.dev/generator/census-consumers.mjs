@@ -1,4 +1,4 @@
-// I16 plate: each consumer census-builds.mjs surveys, massed at sheet 2's mould from its authored source.
+// I16 plate: each consumer census-builds.mjs surveys, massed at sheet 2's mold from its authored source.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { materialize } from './basis.mjs';
@@ -40,7 +40,7 @@ const sccRows = (basis, files) => {
   const langs = JSON.parse(execFileSync('mise', ['x', SCC, '--', 'scc', '--by-file', '--format', 'json', ...files], { cwd: basis.dir, maxBuffer: 1 << 26 }).toString('utf8'));
   return new Map(langs.flatMap((l) => l.Files.map((f) => [f.Location, f.Code])));
 };
-const mould = (files, sloc) => {
+const mold = (files, sloc) => {
   const studs = STUDS(sloc), [w, d] = SHAPE(studs);
   return { files, sloc, studs, shape: `${w}x${d}`, courses: COURSES(files) };
 };
@@ -64,7 +64,7 @@ try {
     if (!files.length) throw new Error(`census-consumers: ${c.name} has no authored file under ${dirsOf(c.dir, paths).join(', ')}`);
     return {
       name: c.name, dir: c.dir, kind: c.kind, dirs: dirsOf(c.dir, paths), pinned: c.pinned, parts: c.parts,
-      build: c.parts.length ? c.parts.join(' + ') : null, ...mould(files.length, files.reduce((a, p) => a + code.get(p), 0)),
+      build: c.parts.length ? c.parts.join(' + ') : null, ...mold(files.length, files.reduce((a, p) => a + code.get(p), 0)),
     };
   };
   const totals = (rows) => ({

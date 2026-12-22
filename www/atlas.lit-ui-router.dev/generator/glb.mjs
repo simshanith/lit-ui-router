@@ -5,7 +5,7 @@
 // city-glb.mjs write their scenes with it.
 import { deflateSync } from 'node:zlib';
 
-/** sRGB channel (0–1) to linear: glTF colour factors are linear. */
+/** sRGB channel (0–1) to linear: glTF color factors are linear. */
 export const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 
 /** A `#RRGGBB` token as a linear [r, g, b], rounded to five places. */

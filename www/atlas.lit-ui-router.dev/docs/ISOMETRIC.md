@@ -26,7 +26,7 @@ with three visible faces:
 
 | face                | fill                                      | meaning                                               |
 | ------------------- | ----------------------------------------- | ----------------------------------------------------- |
-| top                 | `fp`, or `capCls`                         | the roof; a tier can colour it (`fr` halts a publish) |
+| top                 | `fp`, or `capCls`                         | the roof; a tier can color it (`fr` halts a publish) |
 | left (the +y face)  | `--paper-2`                               | stone                                                 |
 | right (the +x face) | a hatch pattern over stone, or `sideFill` | the tier's hatch (`hx`, `hr`, `ha`, `hd`)             |
 
@@ -43,7 +43,7 @@ face still written the other way.
 A hatch pattern is bare lines with no ground. `face()` lays `--paper-2` stone under any `url(#…)`
 fill, so a hatched face is opaque.
 
-Colour encodes data: gate tier, by the same ladder on every city sheet. Each sheet's key spells out
+Color encodes data: gate tier, by the same ladder on every city sheet. Each sheet's key spells out
 the ladder. Give accent one meaning per sheet, and name that meaning in the key.†
 
 ## Painter's order

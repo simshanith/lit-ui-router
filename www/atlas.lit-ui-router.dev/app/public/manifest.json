@@ -62,7 +62,7 @@
       "head": "SHEET 2A",
       "title": "THE COUPLING PLAN",
       "rev": "N",
-      "desc": "THE MOULD's note names sheet 2G among the sheets it dimensions"
+      "desc": "THE MOLD's note names sheet 2G among the sheets it dimensions"
     },
     {
       "date": "2026-12-22",
@@ -958,7 +958,7 @@
       "head": "SHEET 2A",
       "title": "THE COUPLING PLAN",
       "rev": "J",
-      "desc": "the mould panel under the plan: one 2×2 brick in third-angle with section A–A and the cord cap, every dimension a code in THE MOULD, read from brick-glb.mjs and connector-iso.mjs"
+      "desc": "the mold panel under the plan: one 2×2 brick in third-angle with section A–A and the cord cap, every dimension a code in THE MOLD, read from brick-glb.mjs and connector-iso.mjs"
     },
     {
       "date": "2026-10-31",
@@ -2206,7 +2206,7 @@
       "head": "SHEET 7",
       "title": "THE MEASURED CITY",
       "rev": "B",
-      "desc": "districts, gate severity in colour, and the roads between them"
+      "desc": "districts, gate severity in color, and the roads between them"
     },
     {
       "date": "",
@@ -2449,7 +2449,7 @@
       "num": "2A",
       "title": "THE COUPLING PLAN",
       "sub": "ALTITUDE 2 — ALTERNATE PLATE: 10 companions from sheet 2 laid out for reading · disengaged couplings labeled to their API calls, plus third-angle brick mold · census-bricks.json @ 04eaefe6",
-      "caption": "The brick assembly flattened to one elevation: @uirouter/core stands as a socket wall with 5 additive studs and 1 keyed red location seat, each drawn disengaged with its API call on the joint. Eight more joints link companions directly—with lit-ui-router-ssr alone crossing the no-DOM line—and THE MOULD below dimensions one 2×2 brick and its cord cap.",
+      "caption": "The brick assembly flattened to one elevation: @uirouter/core stands as a socket wall with 5 additive studs and 1 keyed red location seat, each drawn disengaged with its API call on the joint. Eight more joints link companions directly—with lit-ui-router-ssr alone crossing the no-DOM line—and THE MOLD below dimensions one 2×2 brick and its cord cap.",
       "scale": "COMPANIONS",
       "verdict": "alternate plate — sheet 2's joints at reading size: 8 companion-to-companion joints from 4 packages (4 two-armed), with lit-ui-router-ssr bridging flagship and server across the no-DOM line",
       "form": "COUPLING PLAN",

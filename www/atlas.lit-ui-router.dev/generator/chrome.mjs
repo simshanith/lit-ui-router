@@ -40,7 +40,7 @@ export const CSS = `
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 /* THE PRINT SET. White paper and a neutral ink ramp whatever theme is pinned; the
-   hues that carry a reading keep their hue. check-colour.mjs holds it to the same floors. */
+   hues that carry a reading keep their hue. check-color.mjs holds it to the same floors. */
 @media print {
   :root, :root[data-theme] {
     color-scheme: light;
@@ -632,7 +632,7 @@ svg a:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-off
 /* The icon table's sprite (icons.mjs): never painted, but not display:none,
    which would stop a <use> resolving. */
 .icon-sprite { position: absolute; width: 0; height: 0; overflow: clip; }
-/* A lane glyph: 12px in the running colour, centred on the cap height of the
+/* A lane glyph: 12px in the running color, centred on the cap height of the
    tracked caps it leads, a small gap before its label. */
 .gl.lane { display: inline-block; width: 12px; height: 12px; flex: none;
   vertical-align: calc(0.5cap - 6px); margin-inline-end: 0.45em; }

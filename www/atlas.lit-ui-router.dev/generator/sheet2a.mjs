@@ -39,7 +39,7 @@ const DRAWN = [LIT, NAV, MBX, SRV, EFF, SSR, SIG, UEF, USG, UMX];
   const drawn = DRAWN.map(([n]) => n).sort();
   if (plate.join() !== drawn.join()) throw new Error(`sheet 2A: census-bricks.json carries [${plate}] but the plan draws [${drawn}] — place the newcomer`);
 }
-// the two smallest companions on the plate, by their census moulds
+// the two smallest companions on the plate, by their census molds
 const SMALLEST = DRAWN.map(([name]) => B.rows.find((r) => r.name === name)).sort((a, b) => a.sloc - b.sloc).slice(0, 2).map((r) => r.shape.replace('x', '×'));
 const SMALL_SHAPES = SMALLEST[0] === SMALLEST[1] ? `both ${SMALLEST[0]}` : `${SMALLEST[0]} and ${SMALLEST[1]}`;
 
@@ -338,10 +338,10 @@ ${txt(600, 703, 'the default ‘matcher’ tier is dependency-free and never loa
 ${txt(600, 716, '‘simulate’ lazy-imports walls of its own — a prewarmed pool per mount, its config replayed', 'lblf')}
 ${txt(300, 940, 'peerDependenciesMeta: { ‘@uirouter/core’: { optional: true } } — the tie is drawn only to be crossed out', 'lblr')}`;
 
-// ---- the mould: one 2×2 brick in third-angle, every dimension a code in THE MOULD ----------
-// the values are brick-glb's and connector-iso's identifiers, so a changed mould moves the drawing and its schedule together
+// ---- the mold: one 2×2 brick in third-angle, every dimension a code in THE MOLD ----------
+// the values are brick-glb's and connector-iso's identifiers, so a changed mold moves the drawing and its schedule together
 const ISO_RX = +(SR * Math.SQRT2 * Math.cos(Math.PI / 6)).toFixed(2), ISO_RY = +(SR * Math.SQRT2 * Math.sin(Math.PI / 6)).toFixed(2);
-const MOULD_ROWS = [
+const MOLD_ROWS = [
   ['P1', 'pitch—stud center to stud center', PITCH, 'plan units'],
   ['C1', 'course—one brick high', CRS, 'plan units'],
   ['P2', 'plate—one baseplate high', PT, 'plan units'],
@@ -358,17 +358,17 @@ const MOULD_ROWS = [
   ['I1', 'iso stud ellipse half-width = R1·√2·cos 30°', ISO_RX, 'plan units'],
   ['I2', 'iso stud ellipse half-height = R1·√2·sin 30°', ISO_RY, 'plan units'],
 ];
-// the mould's own numbers, before the formulas built on them
-const MOULD_BASE = MOULD_ROWS.filter(([, v]) => !v.includes('='));
+// the mold's own numbers, before the formulas built on them
+const MOLD_BASE = MOLD_ROWS.filter(([, v]) => !v.includes('='));
 {
   const kit = brickKit({ U: PITCH, p: P }), cap = cordKit({ U: PITCH, pt: kit.pt });
   const drawn = { P1: kit.U, C1: kit.CRS, P2: kit.PT, S1: kit.SH, K1: cap.cap.h, K2: cap.cap.r, K3: cap.top, I1: kit.RX, I2: kit.RY, R1: cap.cap.stud.r };
-  for (const [code, name, value] of MOULD_ROWS)
-    if (code in drawn && drawn[code] !== value) throw new Error(`sheet 2A: THE MOULD schedules ${code} (${name}) at ${value}, but the drawn geometry reads ${drawn[code]}`);
+  for (const [code, name, value] of MOLD_ROWS)
+    if (code in drawn && drawn[code] !== value) throw new Error(`sheet 2A: THE MOLD schedules ${code} (${name}) at ${value}, but the drawn geometry reads ${drawn[code]}`);
   if (cap.cap.stud.h !== SH) throw new Error(`sheet 2A: the cord cap's stud is ${cap.cap.stud.h} high, the brick's ${SH}; the cap detail letters both S1`);
-  if (MOULD_BASE.length !== 8) throw new Error(`sheet 2A: THE MOULD carries ${MOULD_BASE.length} base values; the notes count six brick numbers and two cap numbers`);
+  if (MOLD_BASE.length !== 8) throw new Error(`sheet 2A: THE MOLD carries ${MOLD_BASE.length} base values; the notes count six brick numbers and two cap numbers`);
 }
-export const MOULD = schedule('THE MOULD', ['Code', 'Variable', 'Value', 'Unit'], MOULD_ROWS, `${MOULD_ROWS.length} codes · read from generator/brick-glb.mjs and generator/connector-iso.mjs`);
+export const MOLD = schedule('THE MOLD', ['Code', 'Variable', 'Value', 'Unit'], MOLD_ROWS, `${MOLD_ROWS.length} codes · read from generator/brick-glb.mjs and generator/connector-iso.mjs`);
 
 // drawn at 2:1 in plan units, under the plan; the views keep third-angle order — top over front, right beside front
 const MS = 2, VH = 1366;
@@ -384,8 +384,8 @@ const elevation = (x0) => `<rect x="${x0}" y="${FB}" width="${MW}" height="${m.c
 ${studXs(x0).map((cx) => `<rect x="${cx - m.r1}" y="${FY}" width="${2 * m.r1}" height="${m.s1}" class="sk fp2"/>`).join('\n')}`;
 const viewTitle = (cx, y, s) => txt(cx, y, s, 'lbls', 'middle');
 
-const topView = `${txt(120, PY + 10, 'THE MOULD — ONE 2×2 BRICK, ONE COURSE, THIRD-ANGLE', 'lblb')}
-${txt(120, PY + 24, 'every code is a row in THE MOULD under the plate', 'lblf')}
+const topView = `${txt(120, PY + 10, 'THE MOLD — ONE 2×2 BRICK, ONE COURSE, THIRD-ANGLE', 'lblb')}
+${txt(120, PY + 24, 'every code is a row in THE MOLD under the plate', 'lblf')}
 <rect x="${TX}" y="${TY}" width="${MW}" height="${MW}" class="sk fp"/>
 ${studXs(TX).map((cx) => centre(cx, TY - 8, cx, TY + MW + 8)).join('\n')}
 ${centre(TX - 8, TY + 1.5 * m.p1, TX + MW + 8, TY + 1.5 * m.p1)}
@@ -433,7 +433,7 @@ ${dimV(P, CS, FY, CX + m.k2 + 62, CX + m.r1, CX + m.k2, 'K3')}
 ${nb(CX - m.k2 - 18, CT + m.k1 / 2, 6)}
 ${viewTitle(CX, TITLE_Y, 'CORD CAP · SCALE 2:1 · plan units')}`;
 
-const MOULD_NOTES = [
+const MOLD_NOTES = [
   [1, 'a brick is P1 a stud each way on plan, C1 a course high'],
   [2, 'studs stand on pitch centers, E1 in from every edge'],
   [3, 'brick and studs are one casting; the cut is hatched'],
@@ -442,17 +442,17 @@ const MOULD_NOTES = [
   [6, 'a cord cap is a round 1×1 plate seated on a stud,'],
   [0, 'its own stud the brick’s: R1 round, S1 high'],
 ];
-const mouldNotes = MOULD_NOTES.map(([n, s], i) => `${n ? nb(126, PY + 54 + i * 18 - 3.5, n) : ''}${txt(142, PY + 54 + i * 18, s, 'lblf')}`).join('\n');
+const moldNotes = MOLD_NOTES.map(([n, s], i) => `${n ? nb(126, PY + 54 + i * 18 - 3.5, n) : ''}${txt(142, PY + 54 + i * 18, s, 'lblf')}`).join('\n');
 
-const mouldPanel = `<line x1="100" y1="${PY - 28}" x2="${VW - 24}" y2="${PY - 28}" class="skf"/>
+const moldPanel = `<line x1="100" y1="${PY - 28}" x2="${VW - 24}" y2="${PY - 28}" class="skf"/>
 ${topView}
-${mouldNotes}
+${moldNotes}
 ${frontView}
 ${rightView}
 ${sectionView}
 ${capDetail}`;
 
-const svg = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="A coupling plan in shallow three-quarter view, alternate plate to sheet 2's exploded brick assembly. A tall shallow block at left, labeled @uirouter/core—the socket wall, carries six connection points along its right edge at reading size: lettered studs B, D, C, and E protrude from the wall; an accent rail marked A (router.plugin) spans the middle with one stud; and one red-ringed keyed recess marks the location seat. Companion blocks sit at right, drawn disengaged with C-shaped plug mouths facing their studs across a dashed engagement gap and each API call labeled on the joint. Block 1, lit-ui-router, holds three plugs—stateRegistry.decorator, urlService.listen and sync, and seat 1 of the plugin rail—plus one downward stud. Block 2, the navigation location plugin, aims a single red keyed plug at the location seat while a dashed ghost plug labeled pushStateLocation exits below, showing a swap rather than an addition. Block 3, lit-ui-router-mobx, opens an upward socket under block 1's stud (seekRouter via ui-router-context) and peers a right-face stud on block 10, ui-router-mobx ${MBX_UMX}, which plugs studs C and E to mirror transitions and globals into MobX observables. Faint slabs above and below the wall mark the browser and DOM; below a dashed no-DOM line, block 4, ui-router-server, sits in a request-to-decision lane with a red crossed-out dashed tie back to the wall because core is an optional peer unused by the matcher tier and lazily pooled per mount by the simulate tier. Three nested L-shaped arms leave studs on block 1's right face, the highest turning down farthest out: block 6, lit-ui-router-ssr, runs down the right edge across the no-DOM line to a second stud on block 4, peering both flagship (${SSR_LIT}) and server (${SSR_SRV}); block 5, lit-ui-router-effect (${EFF_LIT}), takes the middle stud and plugs a top stud on block 8, ui-router-effect (${EFF_UEF}); block 7, lit-ui-router-signals (${SIG_LIT}), takes the lowest stud and plugs a top stud on block 9, ui-router-signals (${SIG_USG}). Blocks 8, 9, and 10 peer core alone; block 10 holds the C and E plugs, with dashed taps running back from blocks 8 and 9 to its E plug. Below the plan, a panel titled THE MOULD draws one 2×2 brick in third-angle projection—top, front, and right views plus a hatched section A–A through a row of studs—beside a cord-cap detail, every dimension coded to the schedule below.">
+const svg = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="A coupling plan in shallow three-quarter view, alternate plate to sheet 2's exploded brick assembly. A tall shallow block at left, labeled @uirouter/core—the socket wall, carries six connection points along its right edge at reading size: lettered studs B, D, C, and E protrude from the wall; an accent rail marked A (router.plugin) spans the middle with one stud; and one red-ringed keyed recess marks the location seat. Companion blocks sit at right, drawn disengaged with C-shaped plug mouths facing their studs across a dashed engagement gap and each API call labeled on the joint. Block 1, lit-ui-router, holds three plugs—stateRegistry.decorator, urlService.listen and sync, and seat 1 of the plugin rail—plus one downward stud. Block 2, the navigation location plugin, aims a single red keyed plug at the location seat while a dashed ghost plug labeled pushStateLocation exits below, showing a swap rather than an addition. Block 3, lit-ui-router-mobx, opens an upward socket under block 1's stud (seekRouter via ui-router-context) and peers a right-face stud on block 10, ui-router-mobx ${MBX_UMX}, which plugs studs C and E to mirror transitions and globals into MobX observables. Faint slabs above and below the wall mark the browser and DOM; below a dashed no-DOM line, block 4, ui-router-server, sits in a request-to-decision lane with a red crossed-out dashed tie back to the wall because core is an optional peer unused by the matcher tier and lazily pooled per mount by the simulate tier. Three nested L-shaped arms leave studs on block 1's right face, the highest turning down farthest out: block 6, lit-ui-router-ssr, runs down the right edge across the no-DOM line to a second stud on block 4, peering both flagship (${SSR_LIT}) and server (${SSR_SRV}); block 5, lit-ui-router-effect (${EFF_LIT}), takes the middle stud and plugs a top stud on block 8, ui-router-effect (${EFF_UEF}); block 7, lit-ui-router-signals (${SIG_LIT}), takes the lowest stud and plugs a top stud on block 9, ui-router-signals (${SIG_USG}). Blocks 8, 9, and 10 peer core alone; block 10 holds the C and E plugs, with dashed taps running back from blocks 8 and 9 to its E plug. Below the plan, a panel titled THE MOLD draws one 2×2 brick in third-angle projection—top, front, and right views plus a hatched section A–A through a row of studs—beside a cord-cap detail, every dimension coded to the schedule below.">
 ${defs(P)}
 
 ${txt(VW - 30, 16, `SCALE — front-face area ≈ 35 px² per sloc (census-bricks.json @ ${B.sha}) · the two smallest companions (${SMALL_SHAPES}) are held to a legible minimum · depth is constant and carries no data`, 'lbls', 'end')}
@@ -471,7 +471,7 @@ ${effPair}
 ${sigPair}
 ${umxPair}
 ${taps}
-${mouldPanel}
+${moldPanel}
 </svg>`;
 
 export const sheet2a = {
@@ -481,8 +481,8 @@ export const sheet2a = {
   scale: `${WORD[DRAWN.length].toUpperCase()} PACKAGES`,
   form: 'COUPLING PLAN',
   svg,
-  schedules: [MOULD],
-  caption: `The brick assembly flattened to one elevation: @uirouter/core stands as a socket wall with 5 additive studs and 1 keyed red location seat, each drawn disengaged with its API call on the joint. ${Cap(WORD[CC.length])} more joints link companions directly—with lit-ui-router-ssr alone crossing the no-DOM line—and THE MOULD below dimensions one 2×2 brick and its cord cap.`,
+  schedules: [MOLD],
+  caption: `The brick assembly flattened to one elevation: @uirouter/core stands as a socket wall with 5 additive studs and 1 keyed red location seat, each drawn disengaged with its API call on the joint. ${Cap(WORD[CC.length])} more joints link companions directly—with lit-ui-router-ssr alone crossing the no-DOM line—and THE MOLD below dimensions one 2×2 brick and its cord cap.`,
   notes: `
 <p><strong>Flattening sheet 2 makes every joint readable.</strong> Where sheet 2 shows the exploded isometric stack, this plan flattens the ${DRAWN.length} packages into shallow solids—core central as a socket wall, companions at right, and the server in a request lane below the no-DOM line—spending the recovered space on reading-size joints.</p>
 <p><strong>Wall joints are drawn disengaged with their API calls.</strong> Every wall stud stops 18 px short of its plug mouth across a dashed centerline so both mating faces remain visible, with the coupling call—<code>stateRegistry.decorator('views', litViewsBuilder)</code>, <code>urlService.listen()/.sync()</code>, <code>router.plugin(servicesPlugin)</code>, <code>transitionService.onSuccess({}, update)</code>, and <code>globals.current/.params</code>—labeled directly on the connection.</p>
@@ -492,7 +492,7 @@ export const sheet2a = {
 <p><strong>${Cap(WORD[AGN.length])} renderer-free blocks peer core alone.</strong> <code>ui-router-effect</code> (block 8, ${fmt(UEF[3])} sloc), <code>ui-router-signals</code> (block 9, ${fmt(USG[3])} sloc), and ${npmLink('ui-router-mobx')} (block 10, ${fmt(UMX[3])} sloc) peer <code>@uirouter/core</code> alone: each registers one <code>onSuccess</code> hook on stud C and reads <code>globals</code> on stud E into an Effect <code>SubscriptionRef</code>, a <code>Signal.State</code>, or MobX observables. Block 10 carries the C and E plugs, with dashed taps from blocks 8 and 9 joining its E plug to show shared-stud queueing. Each exposes a stud for its Lit binding—blocks 8 and 9 on top, block 10 on its right face beside block 3.</p>
 <p><strong>${Cap(WORD[INSTRUMENTS.length])} instruments and the free part sit off this plan.</strong> ${INSTRUMENTS.map((r) => npmLink(r.name)).join(' and ')} register via <code>router.plugin()</code> and peer <code>@uirouter/core</code> alone, so no joint on this plan reaches them; sheet 2 molds them unseated in its instruments tray. ${FREE_PARTS.map((r) => npmLink(r.name)).join(' and ')} peers nothing, and only ${npmLink(FREE_TAKER.from)} peers it (<code>${FREE_TAKER.range}</code>), optionally, for its <code>./runtime</code> entries; that joint runs brick to brick with no core between, so it is not on this plan, and sheet 2 stands the part on bare ground.</p>
 <p><strong>The server's core peer is optional, and block area tracks sloc.</strong> <code>ui-router-server</code> carries a crossed-out dashed tie because ${npmLink('@uirouter/core')} is an <em>optional</em> peer (<a href="${HOME.peerMeta}"><code>peerDependenciesMeta</code></a>): its default <code>'matcher'</code> tier is dependency-free, while its <code>'simulate'</code> tier lazy-imports its own headless router pool. Block front-face area scales roughly at 35 px² per sloc from <code>census-bricks.json</code> (${B.ref} @ ${B.sha}, putting <code>lit-ui-router</code> at ${fmt(LIT[3])} sloc), with the two smallest companions (${SMALL_SHAPES}) clamped to a legible minimum.</p>
-<p><strong>THE MOULD dimensions the shared brick geometry.</strong> Every brick on sheets 2, 2C, 2E, 2F, and 2G, in the 3D models, and in the lower panel derives from 6 base constants—P1 pitch, C1 course, P2 plate, S1 stud height, R1 stud radius, and N1 segments—exported from <code>generator/brick-glb.mjs</code>, plus 2 cord-cap constants (K1, K2) in <code>generator/connector-iso.mjs</code>. The panel draws a 2×2 brick at 2:1 in third-angle projection (top, front, right, and hatched section A–A through a stud row) beside a cord-cap detail. THE MOULD schedule below reads those exact identifiers with derived rows as formulas, and the generator throws if any scheduled value disagrees with the drawing kits. The panel follows the physical-product branch of <a href="${DIMENSIONAL.skill}"><code>dimensional-drawing</code></a> by enesozturk (MIT), after <a href="${DIMENSIONAL.apple}">Apple's accessory dimensional drawings</a>.</p>`,
+<p><strong>THE MOLD dimensions the shared brick geometry.</strong> Every brick on sheets 2, 2C, 2E, 2F, and 2G, in the 3D models, and in the lower panel derives from 6 base constants—P1 pitch, C1 course, P2 plate, S1 stud height, R1 stud radius, and N1 segments—exported from <code>generator/brick-glb.mjs</code>, plus 2 cord-cap constants (K1, K2) in <code>generator/connector-iso.mjs</code>. The panel draws a 2×2 brick at 2:1 in third-angle projection (top, front, right, and hatched section A–A through a stud row) beside a cord-cap detail. THE MOLD schedule below reads those exact identifiers with derived rows as formulas, and the generator throws if any scheduled value disagrees with the drawing kits. The panel follows the physical-product branch of <a href="${DIMENSIONAL.skill}"><code>dimensional-drawing</code></a> by enesozturk (MIT), after <a href="${DIMENSIONAL.apple}">Apple's accessory dimensional drawings</a>.</p>`,
   key: [
     keyRow('<rect x="2" y="5" width="20" height="8" rx="3" class="ska fp"/>', 'published stud on the wall—core’s extension surface (A–E)'),
     keyRow('<rect x="2" y="5" width="14" height="8" rx="3" class="ska fp"/><line x1="18" y1="9" x2="26" y2="9" class="ska" stroke-dasharray="3 3"/><path d="M46,2 h-14 v4 h8 v6 h-8 v4 h14 z" class="ska fp2"/>', 'companion plug, drawn disengaged so both mating faces show'),
@@ -502,7 +502,7 @@ export const sheet2a = {
     keyRow('<line x1="2" y1="9" x2="44" y2="9" class="sks" stroke-dasharray="5 4"/><circle cx="23" cy="9" r="6" class="skr fp"/><line x1="19" y1="13" x2="27" y2="5" class="skr"/>', 'no coupling—optional core peer never plugs the client wall'),
     keyRow('<rect x="4" y="4" width="40" height="11" class="skf fp"/>', 'unmassed context—browser, DOM, and request lane'),
     keyRow(`<rect x="4" y="3" width="40" height="12" fill="var(--paper-2)"/><rect x="4" y="3" width="40" height="12" fill="url(#${P}-hd)"/><rect x="4" y="3" width="40" height="12" class="sk fnone"/>`, 'hatched cut solid—section A–A through a stud row'),
-    keyRow(`<line x1="6" y1="12" x2="42" y2="12" class="sks" marker-start="url(#${P}-as)" marker-end="url(#${P}-as)"/><line x1="6" y1="4" x2="6" y2="16" class="skf"/><line x1="42" y1="4" x2="42" y2="16" class="skf"/>`, 'coded dimension—value listed in THE MOULD'),
+    keyRow(`<line x1="6" y1="12" x2="42" y2="12" class="sks" marker-start="url(#${P}-as)" marker-end="url(#${P}-as)"/><line x1="6" y1="4" x2="6" y2="16" class="skf"/><line x1="42" y1="4" x2="42" y2="16" class="skf"/>`, 'coded dimension—value listed in THE MOLD'),
     keyRow('<line x1="2" y1="9" x2="46" y2="9" class="ska" stroke-dasharray="14 4 3 4"/>', 'cutting plane A–A, viewed in arrow direction'),
   ].join('\n'),
 };

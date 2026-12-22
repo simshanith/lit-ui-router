@@ -25,17 +25,17 @@ export async function initBuilds(root, viewer, build, focus) {
   function atlasBuildRead(initial) {
     return initial !== undefined ? initial : new URLSearchParams(location.search).get('build');
   }
-  // a token's colour as the page resolves it for its scheme: a probe element wears var(--name) and its computed colour is read back
+  // a token's color as the page resolves it for its scheme: a probe element wears var(--name) and its computed color is read back
   function tokColor(name) {
     var el = document.getElementById('tok-probe');
     if (!el) { el = document.createElement('i'); el.id = 'tok-probe'; el.hidden = true; document.body.appendChild(el); }
     el.style.color = 'var(' + name + ')';
     return getComputedStyle(el).color;
   }
-  // setBaseColorFactor takes linear values, so a colour's sRGB bytes are linearised first
+  // setBaseColorFactor takes linear values, so a color's sRGB bytes are linearised first
   function lin(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
   function gam(v) { return v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055; }
-  // a computed colour as linear rgb: #rrggbb, rgb()/rgba(), color(srgb …) or oklch() with the alpha dropped; null for anything else
+  // a computed color as linear rgb: #rrggbb, rgb()/rgba(), color(srgb …) or oklch() with the alpha dropped; null for anything else
   function tokenRgb(value) {
     var v = String(value).trim(), m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(v);
     if (m) return [m[1], m[2], m[3]].map(function (c) { return lin(Number(c) / 255); });
@@ -52,7 +52,7 @@ export async function initBuilds(root, viewer, build, focus) {
     if (!/^#[0-9a-fA-F]{6}$/.test(v)) return null;
     return [1, 3, 5].map(function (i) { return lin(parseInt(v.slice(i, i + 2), 16) / 255); });
   }
-  // the same colour as an rgb() string, for a consumer that reads only legacy colour syntax
+  // the same color as an rgb() string, for a consumer that reads only legacy color syntax
   function tokenCss(value) {
     var c = tokenRgb(value);
     return c ? 'rgb(' + c.map(function (v) { return Math.round(gam(v) * 255); }).join(', ') + ')' : String(value).trim();
@@ -68,7 +68,7 @@ export async function initBuilds(root, viewer, build, focus) {
       });
     })).then(function () { return undefined; });
   }
-  // calls fn on every theme turn, the attribute's or the colour scheme's; returns the disconnect
+  // calls fn on every theme turn, the attribute's or the color scheme's; returns the disconnect
   function onTheme(fn, on) {
     var mo = new MutationObserver(function () { fn(); });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
@@ -80,7 +80,7 @@ export async function initBuilds(root, viewer, build, focus) {
       (function tick(k) { if (k <= 0) resolve(); else requestAnimationFrame(function () { tick(k - 1); }); })(n);
     });
   }
-  // the model stays behind its poster until the theme's colours are on it, so nobody sees the baked ones
+  // the model stays behind its poster until the theme's colors are on it, so nobody sees the baked ones
   function revealPainted(mv, painted) {
     return painted().then(function () { mv.dismissPoster(); return nextFrames(2); });
   }

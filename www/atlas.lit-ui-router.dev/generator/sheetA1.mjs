@@ -410,7 +410,7 @@ ${txt(SX + 14, VY + 162, 'massing never lies · house materials only · severity
 // the studies' own order — HZD, then SC2K, then Factorio. Each sits on a paper
 // mat inside a muted hairline frame: the frame is drawn in house tokens and
 // themes with the plate, the photograph inside it is left exactly as it was
-// published — never recoloured, never filtered, never tinted to the palette.
+// published — never recolored, never filtered, never tinted to the palette.
 const RY = 1218;
 const TH_W = 214, TH_H = 134;   // drawn size; the files are 360 px wide
 const GX = [60, 564, 1068];     // group origins — 444 wide, 60 of air between

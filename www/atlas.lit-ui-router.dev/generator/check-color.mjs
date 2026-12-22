@@ -1,13 +1,13 @@
-// THE COLOUR GUARD — every TEXT and MARK token against every background it is
-// allowed on, in every theme, held to its floor (colour-roles.mjs).
+// THE COLOR GUARD — every TEXT and MARK token against every background it is
+// allowed on, in every theme, held to its floor (color-roles.mjs).
 //
 // The tokens are parsed out of chrome.mjs's `:root` block, never retyped:
 // oklch → oklab → linear sRGB → WCAG relative luminance, contrast
-// (L1 + 0.05) / (L2 + 0.05). emit-app.mjs calls `assertColour()` beside
+// (L1 + 0.05) / (L2 + 0.05). emit-app.mjs calls `assertColor()` beside
 // `assertLabels()` and writes the same table into app/src/generated/tokens.js,
-// so the bench at /colour prints the guard's numbers, not a second sum.
+// so the bench at /color prints the guard's numbers, not a second sum.
 import { CSS } from './chrome.mjs';
-import { BACKGROUNDS, FLOORS, ROLES } from './colour-roles.mjs';
+import { BACKGROUNDS, FLOORS, ROLES } from './color-roles.mjs';
 import { NASA_MANUAL } from './helpers.mjs';
 
 // light and dark are the two sides of each `light-dark()`; print is the `@media print` block under it.
@@ -44,27 +44,27 @@ function splitTop(s) {
 /** chrome.mjs's first `:root` block → [{ name, light, dark }], in declared order. */
 export function parseTokens(css = CSS) {
   const open = css.indexOf(':root {');
-  if (open === -1) throw new Error('check-colour: chrome.mjs carries no :root block');
+  if (open === -1) throw new Error('check-color: chrome.mjs carries no :root block');
   const block = css.slice(open, css.indexOf('\n}', open)).replace(/\/\*[\s\S]*?\*\//g, '');
   const tokens = [];
   for (const m of block.matchAll(/--([a-z0-9-]+):\s*light-dark\((.*)\);/g)) {
     const parts = splitTop(m[2]);
-    if (parts.length !== 2) throw new Error(`check-colour: --${m[1]} is not light-dark(<light>, <dark>)`);
+    if (parts.length !== 2) throw new Error(`check-color: --${m[1]} is not light-dark(<light>, <dark>)`);
     tokens.push({ name: m[1], light: parts[0], dark: parts[1] });
   }
-  if (tokens.length === 0) throw new Error('check-colour: no light-dark() tokens in :root');
+  if (tokens.length === 0) throw new Error('check-color: no light-dark() tokens in :root');
   const at = css.indexOf('@media print {\n  :root, :root[data-theme] {');
-  if (at === -1) throw new Error('check-colour: chrome.mjs carries no print set');
+  if (at === -1) throw new Error('check-color: chrome.mjs carries no print set');
   const print = new Map([...css.slice(at, css.indexOf('\n  }', at)).matchAll(/--([a-z0-9-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
   for (const t of tokens) {
-    if (!print.has(t.name)) throw new Error(`check-colour: --${t.name} has no value in the print set`);
+    if (!print.has(t.name)) throw new Error(`check-color: --${t.name} has no value in the print set`);
     t.print = print.get(t.name);
   }
-  for (const name of print.keys()) if (!tokens.some((t) => t.name === name)) throw new Error(`check-colour: the print set names --${name}, which :root does not declare`);
+  for (const name of print.keys()) if (!tokens.some((t) => t.name === name)) throw new Error(`check-color: the print set names --${name}, which :root does not declare`);
   return tokens;
 }
 
-// --- the colour math ----------------------------------------------------------
+// --- the color math ----------------------------------------------------------
 
 function oklchToLinear(l, c, h) {
   const a = c * Math.cos((h * Math.PI) / 180);
@@ -104,15 +104,15 @@ function resolve(expr, theme, byName, seen = new Set()) {
     const gamut = lin.every((v) => v >= -1e-4 && v <= 1 + 1e-4);
     return { rgb: lin.map((v) => encode(clip(v))), alpha: 1, gamut };
   }
-  // A mix with transparent in oklch is the named colour at that alpha.
+  // A mix with transparent in oklch is the named color at that alpha.
   const mix = MIX_RE.exec(expr);
   if (mix) {
     const ref = byName.get(mix[1]);
-    if (!ref || seen.has(mix[1])) throw new Error(`check-colour: ${expr} names no resolvable token`);
+    if (!ref || seen.has(mix[1])) throw new Error(`check-color: ${expr} names no resolvable token`);
     const base = resolve(ref[theme], theme, byName, new Set([...seen, mix[1]]));
     return { ...base, alpha: base.alpha * (Number(mix[2]) / 100) };
   }
-  throw new Error(`check-colour: cannot read "${expr}" — oklch() or color-mix(in oklch, var(), N%, transparent) only`);
+  throw new Error(`check-color: cannot read "${expr}" — oklch() or color-mix(in oklch, var(), N%, transparent) only`);
 }
 
 /** Source-over in gamma-encoded sRGB, the way the browser composites. */
@@ -122,17 +122,17 @@ const over = (fg, bg) => fg.rgb.map((v, i) => fg.alpha * v + (1 - fg.alpha) * bg
  * The whole table: per token its expressions as written, its role row, its
  * resolved hex per theme, and its ratio against every background per theme.
  */
-export function colourTable(css = CSS) {
+export function colorTable(css = CSS) {
   const tokens = parseTokens(css);
   const byName = new Map(tokens.map((t) => [t.name, t]));
-  for (const t of tokens) if (!ROLES[t.name]) throw new Error(`check-colour: --${t.name} has no row in generator/colour-roles.mjs`);
-  for (const name of Object.keys(ROLES)) if (!byName.has(name)) throw new Error(`check-colour: colour-roles.mjs has a row for --${name}, which chrome.mjs does not declare`);
-  for (const bg of BACKGROUNDS) if (ROLES[bg]?.kind !== 'SURFACE') throw new Error(`check-colour: background ${bg} is not a SURFACE token`);
+  for (const t of tokens) if (!ROLES[t.name]) throw new Error(`check-color: --${t.name} has no row in generator/color-roles.mjs`);
+  for (const name of Object.keys(ROLES)) if (!byName.has(name)) throw new Error(`check-color: color-roles.mjs has a row for --${name}, which chrome.mjs does not declare`);
+  for (const bg of BACKGROUNDS) if (ROLES[bg]?.kind !== 'SURFACE') throw new Error(`check-color: background ${bg} is not a SURFACE token`);
   const resolved = Object.fromEntries(THEMES.map((theme) => [theme, new Map(tokens.map((t) => [t.name, resolve(t[theme], theme, byName)]))]));
   return tokens.map((t) => {
     const { kind, on, role } = ROLES[t.name];
-    if (!(kind in FLOORS)) throw new Error(`check-colour: --${t.name} has kind ${kind}, not ${Object.keys(FLOORS).join(' / ')}`);
-    for (const bg of on) if (!BACKGROUNDS.includes(bg)) throw new Error(`check-colour: --${t.name} is allowed on ${bg}, which is not a background`);
+    if (!(kind in FLOORS)) throw new Error(`check-color: --${t.name} has kind ${kind}, not ${Object.keys(FLOORS).join(' / ')}`);
+    for (const bg of on) if (!BACKGROUNDS.includes(bg)) throw new Error(`check-color: --${t.name} is allowed on ${bg}, which is not a background`);
     const theme = (th) => {
       const c = resolved[th].get(t.name);
       // an overlay's hex is read over paper; its ratios over each background
@@ -170,7 +170,7 @@ export function matrixLines(table) {
  * hold, and on a REPORTED pair that clears its floor or names no allowed pair.
  * @returns {{ checked: number, reported: string[] }}
  */
-export function assertColour(table = colourTable(), log = console.log) {
+export function assertColor(table = colorTable(), log = console.log) {
   const fails = [];
   const reported = [];
   const allowed = new Set();
@@ -185,7 +185,7 @@ export function assertColour(table = colourTable(), log = console.log) {
         checked += 1;
         const r = t.themes[theme].ratios[bg];
         if (r >= t.floor) {
-          if (key in REPORTED) fails.push(`${key} clears ${t.floor}:1 at ${r}:1 — take it off REPORTED in check-colour.mjs`);
+          if (key in REPORTED) fails.push(`${key} clears ${t.floor}:1 at ${r}:1 — take it off REPORTED in check-color.mjs`);
           continue;
         }
         if (key in REPORTED && REPORTED[key] !== r) fails.push(`${key} reads ${r}:1, REPORTED holds ${REPORTED[key]}:1 — the token moved; update the record`);
@@ -195,27 +195,27 @@ export function assertColour(table = colourTable(), log = console.log) {
     }
   }
   for (const key of Object.keys(REPORTED)) if (!allowed.has(key)) fails.push(`REPORTED names ${key}, which no role allows`);
-  log('colour: token × background × theme → contrast');
+  log('color: token × background × theme → contrast');
   for (const line of matrixLines(table)) log(line);
-  for (const line of reported) log(`colour: ${line}`);
-  if (fails.length > 0) throw new Error(`check-colour:\n  ${fails.join('\n  ')}`);
-  log(`colour: ${checked} pairs checked, ${checked - reported.length} at or over their floor, ${reported.length} reported`);
+  for (const line of reported) log(`color: ${line}`);
+  if (fails.length > 0) throw new Error(`check-color:\n  ${fails.join('\n  ')}`);
+  log(`color: ${checked} pairs checked, ${checked - reported.length} at or over their floor, ${reported.length} reported`);
   return { checked, reported };
 }
 
 const BRANCH = 'https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/';
 const SOURCES = {
   chrome: `${BRANCH}generator/chrome.mjs`,
-  roles: `${BRANCH}generator/colour-roles.mjs`,
-  guard: `${BRANCH}generator/check-colour.mjs`,
+  roles: `${BRANCH}generator/color-roles.mjs`,
+  guard: `${BRANCH}generator/check-color.mjs`,
   isometric: `${BRANCH}docs/ISOMETRIC.md`,
 };
 
 const GENERATED =
-  '// GENERATED by www/atlas.lit-ui-router.dev/generator/emit-app.mjs from generator/chrome.mjs, colour-roles.mjs and check-colour.mjs — do not edit.\n';
+  '// GENERATED by www/atlas.lit-ui-router.dev/generator/emit-app.mjs from generator/chrome.mjs, color-roles.mjs and check-color.mjs — do not edit.\n';
 
 /** app/src/generated/tokens.js: the table, the floors and the reported pairs, as data. */
-export const tokensModule = (table = colourTable()) =>
+export const tokensModule = (table = colorTable()) =>
   GENERATED +
   `export const TOKENS = ${JSON.stringify(table, null, 2)};\n` +
   `export const BACKGROUNDS = ${JSON.stringify(BACKGROUNDS)};\n` +
@@ -245,4 +245,4 @@ export const TOKENS_DTS =
   '/** The files the bench names, on the atlas branch. */\n' +
   'export declare const SOURCES: { chrome: string; roles: string; guard: string; isometric: string };\n';
 
-if (import.meta.main) assertColour();
+if (import.meta.main) assertColor();

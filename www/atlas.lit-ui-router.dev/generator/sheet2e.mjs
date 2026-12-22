@@ -25,7 +25,7 @@ const oxford = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).jo
 const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 const shapeName = ([w, d]) => `${w}×${d}`;
 
-// ---- the family: sheet 2's bricks, its compile-time parts, and its free parts, at sheet 2's mould and numbered as its schedule numbers them ----
+// ---- the family: sheet 2's bricks, its compile-time parts, and its free parts, at sheet 2's mold and numbered as its schedule numbers them ----
 const NON_BRICKS = [...COMPILE_TIME, ...FREE_PARTS].map(({ name }) => BRICKS.rows.find((r) => r.name === name) ?? (() => { throw new Error(`sheet 2E: census-bricks.json has no ${name} row`); })());
 const FAMILY = [
   ...BRICK_ROWS.map((b) => ({ n: b.n, name: b.name, disp: b.disp, files: b.files, sloc: b.sloc, shape: b.shape, courses: b.courses, hue: b.hue })),
@@ -33,7 +33,7 @@ const FAMILY = [
 ];
 for (const r of NON_BRICKS) {
   const b = FAMILY.find((x) => x.name === r.name);
-  if (b.shape.join('x') !== r.shape || b.courses !== r.courses) throw new Error(`sheet 2E: ${r.name} moulds differently here than in census-bricks.json`);
+  if (b.shape.join('x') !== r.shape || b.courses !== r.courses) throw new Error(`sheet 2E: ${r.name} molds differently here than in census-bricks.json`);
 }
 // sheet 2's instruments seat no brick: they stay out of the family, and a consumer's pins and build are its parts with them lifted off
 const INSTR = new Set(INSTRUMENTS.map((r) => r.name));
@@ -64,7 +64,7 @@ const CONSUMERS = [...ROWS].sort((a, b) => rank(a) - rank(b) || KIND_RANK.indexO
   if (r.build !== (r.parts.length ? keyOf(r.parts) : null)) throw new Error(`sheet 2E: ${r.name}'s build key disagrees with its parts`);
   const shape = SHAPE(STUDS(r.sloc)), courses = COURSES(r.files);
   // a consumer's shape is the plate's, or sheet 2's rule has drifted from the probe's
-  if (shape.join('x') !== r.shape || courses !== r.courses || STUDS(r.sloc) !== r.studs) throw new Error(`sheet 2E: ${r.name} moulds ${shapeName(shape)} × ${courses} here but ${r.shape} × ${r.courses} on the plate`);
+  if (shape.join('x') !== r.shape || courses !== r.courses || STUDS(r.sloc) !== r.studs) throw new Error(`sheet 2E: ${r.name} molds ${shapeName(shape)} × ${courses} here but ${r.shape} × ${r.courses} on the plate`);
   const pins = r.pinned.map(byName).sort((x, y) => x.n - y.n);
   const anchor = [...pins].sort((x, y) => y.sloc - x.sloc || x.n - y.n)[0] ?? null;
   return { ...r, k: i + 1, letter: KIND[r.kind]?.[0] ?? (() => { throw new Error(`sheet 2E: ${r.name} is a ${r.kind}, which the key has no letter for`); })(), kindWord: KIND[r.kind][1],
@@ -359,14 +359,14 @@ function seatConsumers(family, consumers, { lift = LIFT, levels = true, turn = 0
 // ---- the guards every panel keeps ----
 const DRAWN = [];
 const ringedAt = (box, x, y) => box?.rings?.has(studsOf(box).find((s) => s.x === x && s.y === y)?.key);
-// each consumer at its own mould, every pin a drop or a cord
+// each consumer at its own mold, every pin a drop or a cord
 function guardConsumers(where, placed, strings) {
   const drawn = placed.map((p) => p.consumer.k);
   if (new Set(drawn).size !== drawn.length) throw new Error(`sheet 2E: ${where}: a consumer is drawn twice`);
   for (const p of placed) {
     const c = p.consumer;
     if (![[c.shape[0], c.shape[1]], [c.shape[1], c.shape[0]]].some(([w, d]) => w === p.ws && d === p.ds) || p.h !== c.courses * CRS)
-      throw new Error(`sheet 2E: ${where}: ${c.name} is drawn ${p.ws}×${p.ds} × ${p.h / CRS} but moulds ${shapeName(c.shape)} × ${c.courses}`);
+      throw new Error(`sheet 2E: ${where}: ${c.name} is drawn ${p.ws}×${p.ds} × ${p.h / CRS} but molds ${shapeName(c.shape)} × ${c.courses}`);
     const coupled = [...p.drops.map((d) => d[3]), ...strings.filter((t) => t.part === p).map((t) => t.b.n)].sort((a, b) => a - b);
     if (coupled.join() !== c.pins.map((b) => b.n).join()) throw new Error(`sheet 2E: ${where}: ${c.name} pins ${c.pins.map((b) => b.n)} but couples to ${coupled}`);
   }

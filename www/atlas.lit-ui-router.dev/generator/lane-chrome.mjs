@@ -88,7 +88,7 @@ export const laneHints = (mouse) => `<span class="mouse">${mouse} <span class="n
 // The provenance strip under a lane's stage; a path-shaped chip breaks after its slash, never mid-name.
 export const basisStrip = (p, html) => `<p class="${p}-basis"><span><b class="k">BASIS</b>${chipBreaks(html)}</span></p>`;
 
-// A lane's colour tokens, as cytoscape reads them: a probe element wears var(--name) and its computed colour comes back as rgb().
+// A lane's color tokens, as cytoscape reads them: a probe element wears var(--name) and its computed color comes back as rgb().
 export const LANE_TOK_JS = `  function tok(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   function col(name) {
     var el = document.getElementById('tok-probe');

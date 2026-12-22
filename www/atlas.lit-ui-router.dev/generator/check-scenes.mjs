@@ -192,11 +192,11 @@ const idle = (page) => page.waitForTimeout(400);
 const materialsOf = (page) => page.evaluate(() => {
   const mv = document.querySelector('#cs-viewer');
   const probe = document.createElement('i'); probe.hidden = true; document.body.append(probe);
-  const colour = (name) => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color; };
+  const color = (name) => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color; };
   const tok = { paper: '--paper', paper2: '--paper-2', ink: '--ink', soft: '--ink-soft', faint: '--ink-faint', line: '--line',
     accent: '--accent', red: '--red', redHatch: '--red-hatch', green: '--green', halo: '--halo' };
   return {
-    tokens: Object.fromEntries(Object.entries(tok).map(([k, v]) => [k, colour(v)])),
+    tokens: Object.fromEntries(Object.entries(tok).map(([k, v]) => [k, color(v)])),
     M: JSON.parse(document.querySelector('#cs-city').textContent).M,
     factors: Object.fromEntries(mv.model.materials.filter((m) => m.name !== 'Default').map((m) => [m.name, m.pbrMetallicRoughness.baseColorFactor])),
   };
@@ -207,7 +207,7 @@ const oklchRgb = (L, C, H) => {
   return [4.0767416621 * l_ - 3.3077115913 * m_ + 0.2309699292 * s_, -1.2684380046 * l_ + 2.6097574011 * m_ - 0.3413193965 * s_, -0.0041960863 * l_ - 0.7034186147 * m_ + 1.707614701 * s_]
     .map((c) => Math.min(1, Math.max(0, c)));
 };
-// a computed colour as linear rgb: rgb(), oklch() or #rrggbb, the alpha dropped
+// a computed color as linear rgb: rgb(), oklch() or #rrggbb, the alpha dropped
 const tokenRgb = (v) => {
   let m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(v);
   if (m) return [m[1], m[2], m[3]].map((c) => lin(Number(c) / 255));

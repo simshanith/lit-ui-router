@@ -243,7 +243,7 @@ const cityPin = (route: TypedRouteSnapshot): string | null =>
  * a generated module.
  *
  * WHY THE ELEMENT OWNS THE TEARDOWN. The wiring holds a MutationObserver on
- * <html>, a colour-scheme media listener, listeners and pending animation
+ * <html>, a color-scheme media listener, listeners and pending animation
  * frames, and a window hook — none of which the DOM reclaims when the routed
  * view is swapped. A router hook could dispose them, but the experimental layer
  * is deletable by design and this is not optional; the element that CREATED the
@@ -1046,7 +1046,7 @@ function rail(manifest: Manifest | undefined, here: Here): TemplateResult {
           >
         </div>
         ${railBands.map((band) => railGroup(band, here))}
-        <!-- The type specimen and the colour standards are benches, not plates: reachable at /specimen and /colour, off the rail. -->
+        <!-- The type specimen and the color standards are benches, not plates: reachable at /specimen and /color, off the rail. -->
       </div>
     </nav>
   `;
@@ -1570,7 +1570,7 @@ type SheetResolves = { manifest?: Manifest; sheet?: SheetRow; fragment?: string 
 type SceneResolves = { extra?: ExtraRow; fragment?: string; viewer?: unknown };
 type SliceResolves = { manifest?: Manifest; slice?: SliceRow; fragment?: string; viewer?: unknown };
 type SpecimenResolves = { specimen?: unknown };
-type ColourResolves = { colour?: unknown };
+type ColorResolves = { color?: unknown };
 
 const seeAlso = (refs: string[]): TemplateResult | typeof nothing =>
   refs.length > 0
@@ -1791,12 +1791,12 @@ export const SpecimenView: RoutedLitTemplate<SpecimenResolves> = (props) => {
   `;
 };
 
-// --- the colour standards: the specimen's sibling bench --------------------
+// --- the color standards: the specimen's sibling bench --------------------
 
-export const ColourView: RoutedLitTemplate<ColourResolves> = (props) => {
-  if (!props?.resolves?.colour) return html`<p class="loading">MIXING THE INKS…</p>`;
+export const ColorView: RoutedLitTemplate<ColorResolves> = (props) => {
+  if (!props?.resolves?.color) return html`<p class="loading">MIXING THE INKS…</p>`;
   return html`
-    ${utilBar(html`${indexCrumb()}<span class="sh">COLOUR STANDARDS</span>`)}
+    ${utilBar(html`${indexCrumb()}<span class="sh">COLOR STANDARDS</span>`)}
     <div class="plate-data">
       <span>ALTITUDE · THE SET'S OWN CHROME</span>
       <span>NOT A PLATE — A BENCH</span>
@@ -1804,14 +1804,14 @@ export const ColourView: RoutedLitTemplate<ColourResolves> = (props) => {
     <section class="sheet">
       <div class="sheet-head">
         <span class="proj">${PROJECT_MARK} — DRAWING SET</span>
-        <span class="shno">COLOUR STANDARDS</span>
+        <span class="shno">COLOR STANDARDS</span>
       </div>
-      <h1 class="sheet-title">${THE}COLOUR STANDARDS</h1>
+      <h1 class="sheet-title">${THE}COLOR STANDARDS</h1>
       <p class="sheet-sub">
         every token the sheets are inked in, read out of the chrome · its role, the grounds it
         may stand on, and its contrast in light, dark, and print · the numbers are the build guard's own
       </p>
-      <atlas-colour></atlas-colour>
+      <atlas-color></atlas-color>
     </section>
   `;
 };

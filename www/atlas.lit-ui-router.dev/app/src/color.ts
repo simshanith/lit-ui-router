@@ -1,9 +1,9 @@
 /**
- * <atlas-colour> — THE COLOUR STANDARDS.
+ * <atlas-color> — THE COLOR STANDARDS.
  *
  * A bench, not a plate: every `light-dark()` token of generator/chrome.mjs's
- * `:root`, with its role (generator/colour-roles.mjs) and the contrast ratios
- * generator/check-colour.mjs gates the build on. All of it is read from
+ * `:root`, with its role (generator/color-roles.mjs) and the contrast ratios
+ * generator/check-color.mjs gates the build on. All of it is read from
  * src/generated/tokens.js; the page computes no ratio of its own.
  */
 import { LitElement, html, nothing } from 'lit';
@@ -19,7 +19,7 @@ const BY_NAME = new Map(TOKENS.map((t) => [t.name, t]));
 
 function token(name: string): Token {
   const t = BY_NAME.get(name);
-  if (!t) throw new Error(`colour: no --${name} in the generated table`);
+  if (!t) throw new Error(`color: no --${name} in the generated table`);
   return t;
 }
 
@@ -32,55 +32,55 @@ const reportedKey = (name: string, bg: string, theme: Theme): string => `${name}
 const isReported = (name: string, bg: string, theme: Theme): boolean =>
   reportedKey(name, bg, theme) in REPORTED;
 
-/** WCAG contrast of two relative luminances, for the value scale's type colour only. */
+/** WCAG contrast of two relative luminances, for the value scale's type color only. */
 const contrast = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-const STYLE_ID = 'atlas-colour-css';
+const STYLE_ID = 'atlas-color-css';
 const CSS = `
 /* the swatches are the reading here, so a printer keeps their fills */
-atlas-colour { display: block; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
-atlas-colour .cs-prose p { font-family: var(--prose); font-size: 17px; line-height: 1.75; max-width: 74ch; margin-block: 0 1.2em; }
-atlas-colour .cs-prose p strong { font-weight: 600; }
-atlas-colour .cs-prose code { font-family: var(--code); font-size: 0.86em; }
-atlas-colour .cs-prose a, atlas-colour .cs-rules a { color: var(--accent); text-decoration-color: var(--accent-soft); }
-atlas-colour h3 { font-family: var(--data); font-size: 12.5px; font-weight: 600; letter-spacing: 0.18em; color: var(--ink-soft); margin-block: 26px 10px; }
-atlas-colour .cs-wrap { overflow-x: auto; border: 1.5px solid var(--ink); background: var(--paper); margin-block-end: 8px; }
-atlas-colour .cs-wrap:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: 2px; }
-atlas-colour .cs-table { min-width: 1040px; }
-atlas-colour .cs-values code { display: block; }
-atlas-colour .cs-values code + code { margin-block-start: 3px; color: var(--ink-soft); }
-atlas-colour .cs-table td { vertical-align: middle; }
-atlas-colour .cs-table td.role { font-family: var(--prose); font-size: 14px; line-height: 1.45; letter-spacing: 0; min-width: 280px; }
-atlas-colour .cs-table td.cs-values { min-width: 230px; }
-atlas-colour .cs-table code { font-family: var(--code); font-size: 11px; }
-atlas-colour .cs-name { font-weight: 600; white-space: nowrap; }
-atlas-colour .cs-kind { white-space: nowrap; color: var(--ink-soft); }
-atlas-colour .cs-sw { display: flex; gap: 6px; align-items: center; }
-atlas-colour .cs-live { inline-size: 30px; block-size: 30px; border: 1px solid var(--edge); flex: none; }
-atlas-colour .cs-forced { display: flex; align-items: center; gap: 4px; inline-size: 52px; block-size: 30px; padding-inline: 5px; border: 1px solid; flex: none; font-family: var(--data); font-size: 13px; font-weight: 600; }
-atlas-colour .cs-chip { inline-size: 14px; block-size: 14px; border: 1px solid; flex: none; }
-atlas-colour .cs-ratios { white-space: nowrap; }
-atlas-colour .cs-ratios div { display: grid; grid-template-columns: 5.5em 3.2em 3.2em 3.2em; gap: 6px; }
-atlas-colour .cs-ratios .bg { color: var(--ink-soft); letter-spacing: 0.1em; font-size: 10.5px; }
-atlas-colour .cs-under { color: var(--red); font-weight: 600; }
-atlas-colour .cs-matrices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 18px; }
-atlas-colour .cs-matrix { border-collapse: collapse; inline-size: 100%; min-width: 540px; font-family: var(--data); font-variant-numeric: tabular-nums; }
-atlas-colour .cs-matrix caption { text-align: start; font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink-soft); padding: 8px 12px 7px; background: var(--paper-2); border-block-end: 1.5px solid var(--ink); }
-atlas-colour .cs-matrix th { font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink-soft); text-align: start; padding: 6px 10px; border-block-end: 1px solid var(--line); }
-atlas-colour .cs-matrix th[scope="row"] { letter-spacing: 0.06em; font-size: 11px; white-space: nowrap; }
-atlas-colour .cs-matrix td { padding: 6px 10px; border: 1px solid var(--line); }
-atlas-colour .cs-cell { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-atlas-colour .cs-cell .aa { font-size: 17px; font-weight: 600; }
-atlas-colour .cs-cell .r { font-size: 12px; }
-atlas-colour .cs-cell .st { font-size: 9.5px; letter-spacing: 0.12em; }
-atlas-colour .cs-scale { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); border: 1.5px solid var(--ink); }
-atlas-colour .cs-step { min-block-size: 64px; padding: 6px 8px; font-family: var(--data); font-size: 10.5px; letter-spacing: 0.06em; display: flex; flex-direction: column; justify-content: space-between; font-variant-numeric: tabular-nums; }
-atlas-colour .cs-step b { font-weight: 600; }
-atlas-colour .cs-rules { font-family: var(--prose); font-size: 17px; line-height: 1.7; max-width: 74ch; padding-inline-start: 1.6em; margin-block: 0 1em; }
-atlas-colour .cs-rules li { margin-block-end: 0.7em; }
-atlas-colour .cs-rules li::marker { font-family: var(--data); font-weight: 600; color: var(--ink-soft); }
-atlas-colour .cs-rules strong { font-weight: 600; }
-atlas-colour .cs-rules code { font-family: var(--code); font-size: 0.86em; }
+atlas-color { display: block; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+atlas-color .cs-prose p { font-family: var(--prose); font-size: 17px; line-height: 1.75; max-width: 74ch; margin-block: 0 1.2em; }
+atlas-color .cs-prose p strong { font-weight: 600; }
+atlas-color .cs-prose code { font-family: var(--code); font-size: 0.86em; }
+atlas-color .cs-prose a, atlas-color .cs-rules a { color: var(--accent); text-decoration-color: var(--accent-soft); }
+atlas-color h3 { font-family: var(--data); font-size: 12.5px; font-weight: 600; letter-spacing: 0.18em; color: var(--ink-soft); margin-block: 26px 10px; }
+atlas-color .cs-wrap { overflow-x: auto; border: 1.5px solid var(--ink); background: var(--paper); margin-block-end: 8px; }
+atlas-color .cs-wrap:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: 2px; }
+atlas-color .cs-table { min-width: 1040px; }
+atlas-color .cs-values code { display: block; }
+atlas-color .cs-values code + code { margin-block-start: 3px; color: var(--ink-soft); }
+atlas-color .cs-table td { vertical-align: middle; }
+atlas-color .cs-table td.role { font-family: var(--prose); font-size: 14px; line-height: 1.45; letter-spacing: 0; min-width: 280px; }
+atlas-color .cs-table td.cs-values { min-width: 230px; }
+atlas-color .cs-table code { font-family: var(--code); font-size: 11px; }
+atlas-color .cs-name { font-weight: 600; white-space: nowrap; }
+atlas-color .cs-kind { white-space: nowrap; color: var(--ink-soft); }
+atlas-color .cs-sw { display: flex; gap: 6px; align-items: center; }
+atlas-color .cs-live { inline-size: 30px; block-size: 30px; border: 1px solid var(--edge); flex: none; }
+atlas-color .cs-forced { display: flex; align-items: center; gap: 4px; inline-size: 52px; block-size: 30px; padding-inline: 5px; border: 1px solid; flex: none; font-family: var(--data); font-size: 13px; font-weight: 600; }
+atlas-color .cs-chip { inline-size: 14px; block-size: 14px; border: 1px solid; flex: none; }
+atlas-color .cs-ratios { white-space: nowrap; }
+atlas-color .cs-ratios div { display: grid; grid-template-columns: 5.5em 3.2em 3.2em 3.2em; gap: 6px; }
+atlas-color .cs-ratios .bg { color: var(--ink-soft); letter-spacing: 0.1em; font-size: 10.5px; }
+atlas-color .cs-under { color: var(--red); font-weight: 600; }
+atlas-color .cs-matrices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 560px), 1fr)); gap: 18px; }
+atlas-color .cs-matrix { border-collapse: collapse; inline-size: 100%; min-width: 540px; font-family: var(--data); font-variant-numeric: tabular-nums; }
+atlas-color .cs-matrix caption { text-align: start; font-size: 10.5px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink-soft); padding: 8px 12px 7px; background: var(--paper-2); border-block-end: 1.5px solid var(--ink); }
+atlas-color .cs-matrix th { font-size: 9.5px; font-weight: 600; letter-spacing: 0.16em; color: var(--ink-soft); text-align: start; padding: 6px 10px; border-block-end: 1px solid var(--line); }
+atlas-color .cs-matrix th[scope="row"] { letter-spacing: 0.06em; font-size: 11px; white-space: nowrap; }
+atlas-color .cs-matrix td { padding: 6px 10px; border: 1px solid var(--line); }
+atlas-color .cs-cell { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+atlas-color .cs-cell .aa { font-size: 17px; font-weight: 600; }
+atlas-color .cs-cell .r { font-size: 12px; }
+atlas-color .cs-cell .st { font-size: 9.5px; letter-spacing: 0.12em; }
+atlas-color .cs-scale { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); border: 1.5px solid var(--ink); }
+atlas-color .cs-step { min-block-size: 64px; padding: 6px 8px; font-family: var(--data); font-size: 10.5px; letter-spacing: 0.06em; display: flex; flex-direction: column; justify-content: space-between; font-variant-numeric: tabular-nums; }
+atlas-color .cs-step b { font-weight: 600; }
+atlas-color .cs-rules { font-family: var(--prose); font-size: 17px; line-height: 1.7; max-width: 74ch; padding-inline-start: 1.6em; margin-block: 0 1em; }
+atlas-color .cs-rules li { margin-block-end: 0.7em; }
+atlas-color .cs-rules li::marker { font-family: var(--data); font-weight: 600; color: var(--ink-soft); }
+atlas-color .cs-rules strong { font-weight: 600; }
+atlas-color .cs-rules code { font-family: var(--code); font-size: 0.86em; }
 `;
 
 function ensureStyle(): void {
@@ -196,7 +196,7 @@ function scale(theme: Theme): TemplateResult {
   </div>`;
 }
 
-export class AtlasColour extends LitElement {
+export class AtlasColor extends LitElement {
   // Light DOM: atlas.css's tokens and classes reach the bench as they reach a plate.
   override createRenderRoot(): HTMLElement {
     return this;
@@ -218,13 +218,13 @@ export class AtlasColour extends LitElement {
           <a href=${SOURCES.chrome}><code>chrome.mjs</code></a>, paired with a third print
           value below it (white paper, neutral ink ramp, and semantic hues). This table parses both
           at build time so it cannot drift from the sheets. Each token takes one role from
-          <a href=${SOURCES.roles}><code>colour-roles.mjs</code></a>, its allowed grounds, and a
+          <a href=${SOURCES.roles}><code>color-roles.mjs</code></a>, its allowed grounds, and a
           kind setting its contrast floor: TEXT 4.5:1, MARK 3:1, RULE and SURFACE none (a RULE is a
           hairline or frame carrying no standalone reading, which WCAG non-text contrast excludes).
         </p>
         <p>
           <strong>Where the numbers come from.</strong>
-          <a href=${SOURCES.guard}><code>check-colour.mjs</code></a> converts each oklch value to
+          <a href=${SOURCES.guard}><code>check-color.mjs</code></a> converts each oklch value to
           linear sRGB and relative luminance, checking every TEXT and MARK token against every
           allowed ground in light, dark, and print (${gated} pairs). The build stops on any pair
           below its floor, any token without a role, or any role without a token. All ratios here
@@ -287,7 +287,7 @@ export class AtlasColour extends LitElement {
         <li>
           <strong>A literal color outside the tokens.</strong> A token declared in
           <code>chrome.mjs</code> without a role row stops the build
-          (<code>check-colour.mjs</code>), while a literal hex or <code>oklch()</code> written into
+          (<code>check-color.mjs</code>), while a literal hex or <code>oklch()</code> written into
           a sheet module or stylesheet has no guard.
         </li>
         <li>
@@ -309,10 +309,10 @@ export class AtlasColour extends LitElement {
     `;
   }
 }
-customElements.define('atlas-colour', AtlasColour);
+customElements.define('atlas-color', AtlasColor);
 
 declare global {
   interface HTMLElementTagNameMap {
-    'atlas-colour': AtlasColour;
+    'atlas-color': AtlasColor;
   }
 }

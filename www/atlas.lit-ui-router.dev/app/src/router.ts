@@ -28,7 +28,7 @@ import {
   ShellView,
   SliceView,
   SpecimenView,
-  ColourView,
+  ColorView,
 } from './views.ts';
 
 /**
@@ -218,14 +218,14 @@ export const states: LitStateDeclaration[] = ARTIFACT ? [shellState, galleryStat
     ],
   } satisfies TypedLitStateDeclaration,
   {
-    name: 'atlas.colour',
-    url: urlOf('atlas.colour'),
-    component: ColourView,
+    name: 'atlas.color',
+    url: urlOf('atlas.color'),
+    component: ColorView,
     // The bench's element and its generated token table load with this state only.
     resolve: [
       {
-        token: 'colour',
-        resolveFn: (): Promise<unknown> => import('./colour.ts'),
+        token: 'color',
+        resolveFn: (): Promise<unknown> => import('./color.ts'),
       },
     ],
   } satisfies TypedLitStateDeclaration,

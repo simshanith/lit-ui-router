@@ -26,7 +26,7 @@
 //   app/src/generated/builds-init.js  the builds plate's wiring around <model-viewer>
 //   app/src/generated/icons.js      the icon sprite and key-id table (icons.mjs)
 //   app/src/generated/plate-page.js the bare plate's two inline scripts and the lanes' cytoscape url
-//   app/src/generated/tokens.js     the colour tokens parsed out of chrome.mjs, their roles and the guard's ratios
+//   app/src/generated/tokens.js     the color tokens parsed out of chrome.mjs, their roles and the guard's ratios
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CSS, DATE, FILL_SCRIPT, PLATE_END_SCRIPT, TOTAL, chipBreaks, plateRatio, sheetSection } from './chrome.mjs';
@@ -40,7 +40,7 @@ import { ICONS_DTS, iconsModule } from './icons.mjs';
 import { BRAND_DTS, brandModule, faviconSvg } from './brand.mjs';
 import { CYTOSCAPE_URL } from './pipeline-graph.mjs';
 import { assertLabels, labelsFor } from './labels.mjs';
-import { TOKENS_DTS, assertColour, colourTable, tokensModule } from './check-colour.mjs';
+import { TOKENS_DTS, assertColor, colorTable, tokensModule } from './check-color.mjs';
 import { cityHero } from './sheet7.mjs';
 import { THUMB_DIR, thumbPaths } from './thumb-spec.mjs';
 // The app's one base constant (node strips the types). Fragment hrefs are
@@ -414,9 +414,9 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   writeFileSync(join(generatedDir, 'plate-page.js'), platePageModule());
   writeFileSync(join(generatedDir, 'plate-page.d.ts'), PLATE_PAGE_DTS);
   // every TEXT and MARK token over its floor on every background it is allowed on, or the build stops
-  const colour = colourTable();
-  assertColour(colour);
-  writeFileSync(join(generatedDir, 'tokens.js'), tokensModule(colour));
+  const color = colorTable();
+  assertColor(color);
+  writeFileSync(join(generatedDir, 'tokens.js'), tokensModule(color));
   writeFileSync(join(generatedDir, 'tokens.d.ts'), TOKENS_DTS);
   writeFileSync(join(publicDir, 'favicon.svg'), faviconSvg());
   const extras = scenes.map(([meta, refs]) => ({

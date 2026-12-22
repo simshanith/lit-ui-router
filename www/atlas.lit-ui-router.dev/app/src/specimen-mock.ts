@@ -329,7 +329,7 @@ export const SPECIMEN_MOCK = `
           <tbody>
             <tr><td class="r">E</td><td class="d">2026-09-04</td><td>cabinet refresh after the 1.11.2 + mobx 1.0.0 releases — №32 @tools/embed-heights massed on the yard's middle row</td></tr>
             <tr><td class="r">D</td><td class="d">2026-08-31</td><td>recount: three new instruments massed, every sloc rebased on scc 4.0.0's Code count; the ruler moved about +0.9%</td></tr>
-            <tr><td class="r">C</td><td class="d">2026-08-24</td><td>annex split out of the block and hatched; gate severity moved from height to colour</td></tr>
+            <tr><td class="r">C</td><td class="d">2026-08-24</td><td>annex split out of the block and hatched; gate severity moved from height to color</td></tr>
           </tbody>
         </table>
         <span class="m-stamp">Counted · 185d414</span>

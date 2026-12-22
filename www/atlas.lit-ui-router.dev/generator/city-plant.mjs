@@ -12,7 +12,7 @@
 //   ['z', cx, cy, z0, r, len, role]       pipe running south from z0
 //   ['d', cx, y0, cz, r, role]            dome cap seated on y0
 // Roles: m machine body, p pipe, g gantry steel, k stack band (the tier's edge
-// colour), L lamp lit, u lamp dark.  Rails ride as bare line segments.
+// color), L lamp lit, u lamp dark.  Rails ride as bare line segments.
 
 const r2 = (v) => Math.round(v * 10) / 10;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -72,7 +72,7 @@ function stacks(k) {
     stackV.push(v);
     P.push(['b', uStack, h, v, r * 2.6, 1.2, r * 2.6, 'm']);
     P.push(['c', uStack, h + 1.2, v, r, hs, 'm']);
-    // the band sits a collar's height under the lip, in the tier's edge colour
+    // the band sits a collar's height under the lip, in the tier's edge color
     P.push(['c', uStack, h + 1.2 + hs * 0.78, v, r * 1.14, Math.max(0.9, hs * 0.1), 'k']);
     reach(h + 1.2 + hs);
   }

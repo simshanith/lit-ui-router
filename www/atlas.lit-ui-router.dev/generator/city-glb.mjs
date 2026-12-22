@@ -70,7 +70,7 @@ export const LIT = {
 // each district's plate pad, in plan units
 export const DISTRICTS = { pkg: 24, app: 24, site: 24, tool: 26 };
 
-/** The light theme's tokens, which the GLB bakes; `halo` is its rgba's colour. */
+/** The light theme's tokens, which the GLB bakes; `halo` is its rgba's color. */
 export const VELLUM = {
   paper: '#F1F0E7', paper2: '#E9E8DD', ink: '#2B302C', soft: '#5C6259', faint: '#9AA091', line: '#C6C8B6',
   accent: '#2E5077', red: '#A63D2F', redHatch: '#A63D2F', green: '#4C6B51', halo: '#2E5077', black: '#000000',

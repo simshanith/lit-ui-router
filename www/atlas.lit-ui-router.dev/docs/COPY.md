@@ -101,8 +101,7 @@ where one exists.
 
 - **American spelling.** Use American spelling throughout prose (`color`,
   `center`, `behavior`, `labeled`, `modeled`, `gray`), except inside literal
-  repo paths, package names, or identifiers that use another spelling (such as
-  `check-colour.mjs`).
+  repo paths, package names, or identifiers that use another spelling.
 - **Oxford comma.** Always use the serial comma in lists of three or more
   (`A, B, and C`).
 - **Quotation marks and logical quotation.** Put punctuation outside quotation
@@ -163,7 +162,7 @@ equivalent:
 - **Visual and media rules:** Gwern.net's monochrome palette, `.invert` classes,
   `ggplot2` defaults, and thumbnail/video recipes; the atlas keeps its own
   chrome ([chrome.mjs](../generator/chrome.mjs)), color checks
-  ([check-colour.mjs](../generator/check-colour.mjs)), and
+  ([check-color.mjs](../generator/check-color.mjs)), and
   [ISOMETRIC.md](ISOMETRIC.md).
 
 ## Code and commits

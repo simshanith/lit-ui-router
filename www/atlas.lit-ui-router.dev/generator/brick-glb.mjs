@@ -32,7 +32,7 @@ export function assembleMotion(parts, explode) {
   return { us, rise };
 }
 
-// the atlas light palette; glTF colour factors are linear, so each is decoded from sRGB
+// the atlas light palette; glTF color factors are linear, so each is decoded from sRGB
 const HEX = { paper: '#F1F0E7', paper2: '#E9E8DD', accent: '#2E5077', red: '#A63D2F', ink: '#2B302C' };
 const GHOST = 0.45;
 // a hued part's flank is its cap stepped down in sRGB, the same drop paper-2 makes from paper
@@ -175,8 +175,8 @@ export function brickGlb(parts, { explode = new Map() } = {}) {
       triangles += p.idx.length / 3;
       const normal = accessor(new Float32Array(p.nrm), 'VEC3', 5126, 34962);
       if (p.col.length !== p.pos.length) throw new Error(`brick-glb: ${part.kind}-${part.id} grades ${p.col.length / 3} of ${p.pos.length / 3} vertices`);
-      const colour = accessor(new Float32Array(p.col), 'VEC3', 5126, 34962);
-      return { attributes: { POSITION: position, NORMAL: normal, COLOR_0: colour }, indices, material: p.mat };
+      const color = accessor(new Float32Array(p.col), 'VEC3', 5126, 34962);
+      return { attributes: { POSITION: position, NORMAL: normal, COLOR_0: color }, indices, material: p.mat };
     });
     const name = `${part.kind}-${part.id}`;
     meshes.push({ name, primitives });

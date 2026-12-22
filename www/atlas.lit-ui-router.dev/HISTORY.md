@@ -34,6 +34,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 **Record notes**
 
+- 2026-12-22, the set's spelling: sheet 2A's schedule is THE MOLD and the color bench is COLOR STANDARDS at `/color`, with `/colour` redirecting there. The files `color.ts`, `check-color.mjs`, and `color-roles.mjs`, the `atlas.color` state, the `<atlas-color>` element, and the rev clauses the issue log prints take the same spelling. The user: "drop the mould and colour standards back to america".
 - 2026-12-22, the slices in the navigation, no rev clause: the maintainer, on seeing the slices live: "what the slices are awesome how do i navigate here? integrateit better into the sidenav etc", and on the index: "yeah should be in the index with screenshots toooooo". The rail seats the 7 slices in the SURVEY QUARTET band after the working city in the round, as `7·S1` to `7·S7` in the plate's family order, each marked when it is the page. The index carries a card per slice at the same seat, its picture the slice at its home corner in both themes, shot by `thumbs.mjs` from `/slice/<slug>/`; a slice answers the key index as the city does. The manifest's `slices` rows carry `code`, `scale`, `caption`, `labels`, and `thumb`; they stay out of `sheets`, `extras`, the sheet count, and the issue log. A generated link with `data-slice` or `data-round` is a routed move through the same delegated click as a sheet reference, so the way from a sheet or a panel to a slice and back loads no page. The bricks' panel links a published brick to its slice. ← and → walk the slices on a slice's page, and stay the model's while a pin is held.
 - 2026-12-08, no rev clause: prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); dropped the unguarded `29k-sloc` figure from the survey basis line in favor of a pointer to appendix A3; updated `app/src/*.ts` prose (including changing 'three plates in the round' to 'the 3D plates in the round' in `views.ts` to match all four 3D plates); fixed the doubled 'Counted counted' string and added Oxford commas in `builds-scene.mjs`.
 - 2026-11-14, later, no rev clause: the rail files the set in ten collapsible groups, one per altitude band and the appendix, each a native disclosure remembered per band; the band holding the page on screen opens on arrival. The band heads are the rail's one use of the sheet-title face. Entries set in the data face in sentence case, and a plate whose number carries a suffix steps in under its sheet, shown without its parent's name where it repeats it ("In the round" under sheet 2) while the link keeps the whole title. The SHEETS group and the ASCENT ORDER line are gone; the fold-all control rests on the INDEX line. The user: "the novelty of the flw font is wearing off for me, at least in the siderail ... i think it's more an Information Architecture problem than the font itself", then of the mock: "i like the restrained use of flw. would like some logical collapsible groups". The type specimen's shipped pairing opens with rail titles in the data face.
@@ -559,7 +560,7 @@ No `sub` clause at this rev; its record is the 2026-10-15 line under Record note
 
 **REV clause** (the record’s own; the `sub` carries no REV clause):
 
-> REV J 2026-10-31: the mould panel under the plan: one 2×2 brick in third-angle with section A–A and the cord cap, every dimension a code in THE MOULD, read from brick-glb.mjs and connector-iso.mjs
+> REV J 2026-10-31: the mold panel under the plan: one 2×2 brick in third-angle with section A–A and the cord cap, every dimension a code in THE MOLD, read from brick-glb.mjs and connector-iso.mjs
 
 ### REV K — 2026-12-06
 
@@ -583,7 +584,7 @@ No `sub` clause at this rev; its record is the 2026-10-15 line under Record note
 
 **REV clause** (the record's own; the `sub` carries no REV clause):
 
-> REV N 2026-12-22: THE MOULD's note names sheet 2G among the sheets it dimensions
+> REV N 2026-12-22: THE MOLD's note names sheet 2G among the sheets it dimensions
 
 **Record notes**
 
@@ -1648,7 +1649,7 @@ _No REV clauses, historical paragraphs or rev-bearing callouts: this plate has o
 
 **`sub` clause** (verbatim source):
 
-> REV B: districts, gate severity in colour, and the roads between them — counted 2026-08-16
+> REV B: districts, gate severity in color, and the roads between them — counted 2026-08-16
 
 **other rev-bearing copy** (`sheet7.mjs`):
 

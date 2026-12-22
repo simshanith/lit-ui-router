@@ -55,7 +55,7 @@ const shapeName = ([w, d]) => `${w}×${d}`;
 const plural = (n, word) => `${fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 const courseWord = (c) => plural(c, 'course');
 
-// ---- the family: sheet 2's bricks at sheet 2's own mould, and its compile-time parts at the census's ----
+// ---- the family: sheet 2's bricks at sheet 2's own mold, and its compile-time parts at the census's ----
 const CORE = '@uirouter/core';
 const brickRow = (name) => {
   const r = BRICKS.rows.find((x) => x.name === name);
