@@ -150,6 +150,7 @@ const workspaces = {
       'fixtures/*.ts',
       'registered/*.ts',
       'compat/*.ts',
+      'coreless/*.ts',
       'routed/**/*.ts',
       'tag-map/**/*.ts',
     ],
