@@ -2,6 +2,8 @@ import type {
   HrefOptions as CoreHrefOptions,
   RawParams as CoreRawParams,
   StateDeclaration as CoreStateDeclaration,
+  StateObject as CoreStateObject,
+  TransitionPromise as CoreTransitionPromise,
 } from '@uirouter/core';
 
 import { TargetState, UIRouter } from '../src/index.ts';
@@ -55,6 +57,14 @@ export const stateServiceTypes: [
   Equal<ReturnType<StateService['reload']>, TransitionPromise>,
   Equal<keyof HrefOptions, keyof CoreHrefOptions>,
 ] = [true, true, true, true, true];
+
+// Where TransitionPromise departs from core's type on purpose; router.test.ts shows core does what the runtime's says.
+export const transitionPromise: [
+  Equal<keyof TransitionPromise, keyof CoreTransitionPromise>,
+  Equal<Awaited<TransitionPromise>, StateDeclaration>,
+  Equal<Awaited<CoreTransitionPromise>, CoreStateObject>,
+  Equal<TransitionPromise['transition'], Transition | undefined>,
+] = [true, true, true, true];
 
 // The hook types default their transition to the runtime's, so a bare annotation types `trans`.
 export const bareHooks: [TransitionHookFn, TransitionStateHookFn] = [

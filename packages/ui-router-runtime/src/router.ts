@@ -41,7 +41,11 @@ declare const console: { error(...data: unknown[]): void };
 
 export type ErrorHandler = (error: unknown) => void;
 
-/** What `transitionTo` returns: its promise, carrying the transition it started. */
+/**
+ * What `transitionTo` returns: its promise, carrying the transition it started.
+ * Core's type says it resolves with a `StateObject` and always has a
+ * `transition`; core itself does neither.
+ */
 export type TransitionPromise = Promise<StateDeclaration> & {
   /** The transition it started; absent when none was, as for a target that names no state. */
   transition?: Transition;
