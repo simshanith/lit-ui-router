@@ -237,7 +237,7 @@ const flags = (engine: CoreSpecEngine, params: Params, url: string) =>
         router.stateRegistry
           .register({ name: 's', url, params })
           .parameters({ inherit: false })
-          .map((param) => [param.id, param.array, String(param)]),
+          .map((param) => [param.id, param.array || false, String(param)]),
       );
     },
   });
@@ -248,6 +248,7 @@ describe('array params: Param#array and toString()', () => {
     ['/:a[]?b', { 'a[]': { array: false }, b: { array: false } }],
     ['/:a', { a: { array: 'auto' } }],
     ['/', { a: { array: 'auto' } }],
+    ['/:u[]', { 'u[]': { array: undefined }, 'c[]': { array: undefined } }],
     ['/:a', { a: { array: 'other' } }],
   ];
 
@@ -261,6 +262,19 @@ describe('array params: Param#array and toString()', () => {
 });
 
 describe('array params without url rules', () => {
+  it('keep a `[]` name scalar when its `array` is undefined, as core does', () => {
+    const state = {
+      name: 'a',
+      params: { 'ids[]': { array: undefined, value: null } },
+    };
+
+    const core = coreOracle.create(true).stateRegistry.register({ ...state });
+    const headless = new UIRouter().stateRegistry.register({ ...state });
+
+    assert.equal(core.params['ids[]'].value('x'), 'x');
+    assert.equal(headless.params['ids[]'].value('x'), 'x');
+  });
+
   it('throw until urlRulesPlugin installs, as url types do', () => {
     const router = new UIRouter();
 
