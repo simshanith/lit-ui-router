@@ -50,4 +50,41 @@ describe('parseWorkspaceManifest', () => {
       message: 'abc123:pnpm-workspace.yaml: packages field is not an array',
     });
   });
+
+  it('rejects a document whose root is not a mapping', () => {
+    assert.throws(() => parseWorkspaceManifest('just text', FILE), {
+      message: 'abc123:pnpm-workspace.yaml: Expected object but found - string',
+    });
+    assert.throws(() => parseWorkspaceManifest('- packages/*', FILE), {
+      message: 'abc123:pnpm-workspace.yaml: Expected object but found - array',
+    });
+  });
+
+  it('rejects multi-document input', () => {
+    assert.throws(
+      () => parseWorkspaceManifest('packages: [a]\n---\npackages: [b]\n', FILE),
+      { message: /^abc123:pnpm-workspace\.yaml: .*multiple documents/ },
+    );
+  });
+
+  it('keeps the original error as the cause', () => {
+    const causes = {
+      InvalidWorkspaceManifestError: '- packages/*',
+      YAMLParseError: 'packages: [a]\n---\npackages: [b]\n',
+    };
+
+    for (const [name, text] of Object.entries(causes)) {
+      assert.throws(
+        () => parseWorkspaceManifest(text, FILE),
+        (error) => {
+          assert.ok(error instanceof Error);
+          assert.ok(error.cause instanceof Error);
+          assert.equal(error.cause.constructor.name, name);
+          assert.equal(error.message, `${FILE}: ${error.cause.message}`);
+
+          return true;
+        },
+      );
+    }
+  });
 });
