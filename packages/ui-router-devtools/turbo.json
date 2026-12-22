@@ -28,7 +28,12 @@
       "outputs": ["dist/session.schema.json"]
     },
     "build:tokens": {
-      "inputs": ["$TURBO_DEFAULT$", "src/tokens.ts", "scripts/tokens-css.ts"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "src/tokens.ts",
+        "src/element/tokens.ts",
+        "scripts/tokens-css.ts"
+      ],
       "outputs": ["dist/tokens.css", "dist/tokens.css.d.ts"]
     },
     "docs:api": {

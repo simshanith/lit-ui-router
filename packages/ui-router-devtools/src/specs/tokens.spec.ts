@@ -8,7 +8,7 @@ import {
   tokensCss,
   tokenValue,
   type TokenName,
-} from '../tokens.ts';
+} from '../element/tokens.ts';
 
 // SAFETY: the keys of an `as const` literal are its names
 const NAMES = Object.keys(TOKENS) as TokenName[];

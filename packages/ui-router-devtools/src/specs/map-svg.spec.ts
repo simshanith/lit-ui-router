@@ -78,16 +78,6 @@ describe('renderMapSvg', () => {
     );
   });
 
-  it('takes an aria-label in place of its title, and titles itself the same', () => {
-    const doc = parseHtml(
-      `<!doctype html><body>${renderMapSvg(layout, [], { label: 'The mail app' })}</body>`,
-    );
-
-    const svg = getByRole(doc.body, 'img', { name: 'The mail app' });
-
-    expect(svg.querySelector('title')?.textContent).toBe('The mail app');
-  });
-
   it('says so when it has no states', () => {
     const empty = layoutNested({
       states: [],

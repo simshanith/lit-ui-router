@@ -1,7 +1,7 @@
 // The nested Map as an SVG string, in the panel's visual language: static, with no DOM and no lit, for a build step.
 import { ancestorsOf, childrenOf } from '../fold.ts';
 import { edgeWeight } from '../edges.ts';
-import { tokenValue, type TokenName } from '../tokens.ts';
+import { tokenValue, type TokenName } from './tokens.ts';
 import {
   countUnder,
   monoWidth,
@@ -42,12 +42,10 @@ export interface MapSvgEdge {
 
 /** How {@link renderMapSvg} names and frames the figure. */
 export interface MapSvgOptions {
-  /** The figure's `<title>`, its accessible name and tooltip. Defaults to `label`, then `State map`. */
+  /** The figure's `<title>`, its accessible name and tooltip. Defaults to `State map`. */
   title?: string;
   /** The figure's `<desc>`. Defaults to the drawn tree and its edges in words. */
   description?: string;
-  /** An `aria-label` that names the figure in place of its title. */
-  label?: string;
   /** Space around the drawing, in CSS pixels. Defaults to 12, the panel's margin. */
   margin?: number;
   /** Measures a label, to place the count after a closed compound's name; pass the layout's own. Defaults to {@link monoWidth}. */
@@ -589,10 +587,9 @@ export const renderMapSvg = (
   const y = area.y - margin;
   const width = area.width + margin * 2;
   const height = area.height + margin * 2;
-  const label = options.label ? ` aria-label="${escape(options.label)}"` : '';
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="uird-map" role="img"${label} viewBox="${x} ${y} ${width} ${height}" width="${width}" height="${height}" font-family="${escape(layout.family)}" style="${rootStyle()}"><title>${escape(
-    options.title ?? options.label ?? 'State map',
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="uird-map" role="img" viewBox="${x} ${y} ${width} ${height}" width="${width}" height="${height}" font-family="${escape(layout.family)}" style="${rootStyle()}"><title>${escape(
+    options.title ?? 'State map',
   )}</title><desc>${escape(options.description ?? describe(layout, routed))}</desc><g class="boxes">${boxes.join('')}</g><g class="edges">${routed
     .map(renderEdge)
     .join('')}</g></svg>`;

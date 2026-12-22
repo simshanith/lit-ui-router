@@ -40,7 +40,7 @@ export const figure: string = renderMapSvg(
     size: { width: 480, height: 240 },
   }),
   [],
-  { label: 'The app' },
+  { title: 'The app' },
 );
 
 export const sheet: string = tokensCss();

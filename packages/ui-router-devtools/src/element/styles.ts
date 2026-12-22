@@ -1,5 +1,5 @@
 import { css, unsafeCSS, type CSSResult } from 'lit';
-import { forcedTokenDeclarations, tokenDeclarations } from '../tokens.ts';
+import { forcedTokenDeclarations, tokenDeclarations } from './tokens.ts';
 
 export const styles: CSSResult = css`
   :host {
