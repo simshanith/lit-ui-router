@@ -51,7 +51,7 @@ const ALLOWED: SplitAllowance[] = [
   },
   {
     name: 'parse5',
-    why: 'the catalog takes 8, as @tools/lit-template-lint and eslint-plugin-lit do; @lit-labs/ssr and eslint-plugin-lit-a11y pull 7, and eslint-plugin-lit-a11y 4 (dom5) and 6 (parse5-htmlparser2-tree-adapter); dedupe tracked in #1892',
+    why: 'the catalog takes 8, as eslint-plugin-lit and the eslint-plugin-lit-a11y override do; @lit-labs/ssr and its @parse5/tools stay on the 7 they declare, and eslint-plugin-lit-a11y pulls 4 (dom5) and 6 (parse5-htmlparser2-tree-adapter); dedupe tracked in #1892',
   },
   {
     name: 'typescript',

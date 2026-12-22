@@ -325,6 +325,7 @@ audit:
     - GHSA-p96f-8xj2-g85p
     - GHSA-qv2w-fc3h-pm27
     - GHSA-rgjp-p5j7-w36x
+    - GHSA-wp8c-jm64-5g84
     - GHSA-wpwg-r92p-fjjh
     - GHSA-xm6h-2993-3ch9
   ignorePrune: true
@@ -341,7 +342,9 @@ overrides:
   'cloudflare>@types/node': 'catalog:'
   'd3-color@<3.1.0': ^3.1.0
   'dompurify@<3.4.17': ^3.4.17
+  'eslint-plugin-lit-a11y>parse5': ^8.1.1
   'get-uri>basic-ftp': ^6.2.1
+  'htmlparser2>domutils': ^4.1.0
   'knip>oxc-parser': 0.161.0
   'lit-dialog>lit': ^3.3.3
   'miniflare>ws': ^8.23.1
