@@ -2,7 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parse } from 'yaml';
+import { type Catalogs, catalogOf } from '@tools/pnpm/catalog.ts';
+import { catalogsOf } from '@tools/pnpm/workspace.ts';
+import { parseWorkspaceManifest } from '@tools/pnpm/workspace-yaml.ts';
 
 export const WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
@@ -13,22 +15,10 @@ const SHIPPED_FIELDS = [
   'optionalDependencies',
 ] as const;
 
-const CATALOG_PROTOCOL = 'catalog:';
-
 /** The manifest fields whose `catalog:` specs reach the packed manifest. */
 export type ShippedDependencies = Partial<
   Record<(typeof SHIPPED_FIELDS)[number], Record<string, string>>
 >;
-
-/** Catalogs keyed by name; the unnamed catalog is `default`. */
-export interface Catalogs {
-  [catalog: string]: Record<string, string>;
-}
-
-interface WorkspaceCatalogs {
-  catalog?: Record<string, string>;
-  catalogs?: Catalogs;
-}
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, {
@@ -47,31 +37,33 @@ export function consumedCatalogEntries(
 ): Array<[string, string]> {
   return SHIPPED_FIELDS.flatMap((field) =>
     Object.entries(manifest[field] ?? {}).flatMap(
-      ([name, spec]): Array<[string, string]> =>
-        spec.startsWith(CATALOG_PROTOCOL)
-          ? [[spec.slice(CATALOG_PROTOCOL.length) || 'default', name]]
-          : [],
+      ([name, spec]): Array<[string, string]> => {
+        const catalog = catalogOf(spec);
+
+        return catalog === undefined ? [] : [[catalog, name]];
+      },
     ),
   );
 }
 
-/** Catalogs keyed by name, matching `selectCatalogs` in @tools/shared. */
-export function parseCatalogs(source: string | undefined): Catalogs {
-  // SAFETY: pnpm-workspace.yaml is a mapping whose catalogs map names to specs
-  const manifest = (source === undefined ? undefined : parse(source)) as
-    | WorkspaceCatalogs
-    | undefined;
-
-  return { default: manifest?.catalog ?? {}, ...manifest?.catalogs };
-}
-
-export function workspaceFileAt(cwd: string, rev: string): string | undefined {
+function workspaceFileAt(cwd: string, rev: string): string | undefined {
   try {
     return git(cwd, 'show', `${rev}:${WORKSPACE_FILE}`);
   } catch {
     // a root commit, or a parent that predates the file
     return undefined;
   }
+}
+
+/** The workspace catalogs at `rev`; none when the file is absent there. */
+export function catalogsAt(cwd: string, rev: string): Catalogs {
+  const source = workspaceFileAt(cwd, rev);
+
+  return catalogsOf(
+    source === undefined
+      ? undefined
+      : parseWorkspaceManifest(source, `${rev}:${WORKSPACE_FILE}`),
+  );
 }
 
 type CommitSkip = (commit: { hash?: string | null }) => boolean;
@@ -93,8 +85,8 @@ export function createCatalogCommitSkip(cwd: string): CommitSkip {
       ) as ShippedDependencies,
     );
 
-    const before = parseCatalogs(workspaceFileAt(cwd, `${hash}^`));
-    const after = parseCatalogs(workspaceFileAt(cwd, hash));
+    const before = catalogsAt(cwd, `${hash}^`);
+    const after = catalogsAt(cwd, hash);
 
     return consumed.some(
       ([catalog, name]) => before[catalog]?.[name] !== after[catalog]?.[name],

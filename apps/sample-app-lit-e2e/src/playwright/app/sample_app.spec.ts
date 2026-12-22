@@ -161,28 +161,29 @@ test.describe('authenticated sample app', () => {
   // `mymessages` is a sticky state, so leaving it inactivates the branch rather
   // than exiting it: the ui-view stays mounted and must keep the same Compose
   // element, unsent draft and all. Regression guard for #723.
-  test('retains an unsent draft across a trip out of the sticky branch', async ({
-    page,
-    visit,
-  }) => {
-    await visit('/mymessages');
-    await expect(page).toHaveURL(/\/mymessages\/inbox/);
-    await openCompose(page);
-    await page
-      .getByRole('textbox', { name: 'Subject' })
-      .fill('Half-written subject');
+  test(
+    'retains an unsent draft across a trip out of the sticky branch',
+    { tag: '@sticky-states' },
+    async ({ page, visit }) => {
+      await visit('/mymessages');
+      await expect(page).toHaveURL(/\/mymessages\/inbox/);
+      await openCompose(page);
+      await page
+        .getByRole('textbox', { name: 'Subject' })
+        .fill('Half-written subject');
 
-    await mainNav(page).getByRole('link', { name: 'Contacts' }).click();
-    await expect(page).toHaveURL(/\/contacts/);
+      await mainNav(page).getByRole('link', { name: 'Contacts' }).click();
+      await expect(page).toHaveURL(/\/contacts/);
 
-    // Deep state redirect returns to the deepest previously-active child.
-    await mainNav(page).getByRole('link', { name: 'Messages' }).click();
-    await expect(page).toHaveURL(/\/mymessages\/compose/);
+      // Deep state redirect returns to the deepest previously-active child.
+      await mainNav(page).getByRole('link', { name: 'Messages' }).click();
+      await expect(page).toHaveURL(/\/mymessages\/compose/);
 
-    await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue(
-      'Half-written subject',
-    );
-  });
+      await expect(page.getByRole('textbox', { name: 'Subject' })).toHaveValue(
+        'Half-written subject',
+      );
+    },
+  );
 
   // uiSrefActive on the <li> resolves its target from the uiSref <a> inside
   // it, and `contacts.contact` is a descendant of that target.
@@ -202,23 +203,24 @@ test.describe('authenticated sample app', () => {
   // Leaving `contacts` inactivates the sticky branch and DSR returns to the
   // open contact: a directive that does not survive a disconnect/reconnect
   // would come back frozen.
-  test('keeps the Contacts tab active after a round trip out of the branch', async ({
-    page,
-    visit,
-  }) => {
-    await visit('/contacts');
-    await page.getByRole('link', { name: /Finley/ }).click();
-    await expect(page).toHaveURL(/\/contacts\/[\w-]+$/);
+  test(
+    'keeps the Contacts tab active after a round trip out of the branch',
+    { tag: '@sticky-states' },
+    async ({ page, visit }) => {
+      await visit('/contacts');
+      await page.getByRole('link', { name: /Finley/ }).click();
+      await expect(page).toHaveURL(/\/contacts\/[\w-]+$/);
 
-    await mainNav(page).getByRole('link', { name: 'Messages' }).click();
-    await expect(page).toHaveURL(/\/mymessages/);
+      await mainNav(page).getByRole('link', { name: 'Messages' }).click();
+      await expect(page).toHaveURL(/\/mymessages/);
 
-    await mainNav(page).getByRole('link', { name: 'Contacts' }).click();
-    await expect(page).toHaveURL(/\/contacts\/[\w-]+$/);
+      await mainNav(page).getByRole('link', { name: 'Contacts' }).click();
+      await expect(page).toHaveURL(/\/contacts\/[\w-]+$/);
 
-    await expect(navTab(page, 'Contacts')).toHaveClass(/\bactive\b/);
-    await expect(navTab(page, 'Messages')).not.toHaveClass(/\bactive\b/);
-  });
+      await expect(navTab(page, 'Contacts')).toHaveClass(/\bactive\b/);
+      await expect(navTab(page, 'Messages')).not.toHaveClass(/\bactive\b/);
+    },
+  );
 
   // `save()` returns to where compose was entered from (contacts), so
   // `mymessages.messagelist` is never activated and compose stays the deepest

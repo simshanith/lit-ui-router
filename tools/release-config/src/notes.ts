@@ -2,7 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { parseCatalogs, WORKSPACE_FILE } from './catalog-commits.ts';
+import type { Catalogs } from '@tools/pnpm/catalog.ts';
+import { catalogsOf, loadWorkspace } from '@tools/pnpm/workspace.ts';
+
 import {
   describePeerChange,
   isBreakingPeerChange,
@@ -95,9 +97,9 @@ interface WriterOptions {
 
 interface PackageState {
   cwd: string;
-  root: string;
   name: string;
   manifest: PackageManifest;
+  catalogs: Catalogs;
   words: ScopeWords;
 }
 
@@ -156,7 +158,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 /** Everything the notes read about the package release-it runs in (its cwd). */
-function packageState(cwd: string): PackageState {
+async function packageState(cwd: string): Promise<PackageState> {
   const root = git(cwd, 'rev-parse', '--show-toplevel');
 
   // SAFETY: a package.json is a JSON object and every declared field is optional
@@ -168,12 +170,14 @@ function packageState(cwd: string): PackageState {
     throw new Error(`${cwd}/package.json has no name`);
   }
 
+  const { members, workspaceManifest } = await loadWorkspace(root);
+
   return {
     cwd,
-    root,
     name: manifest.name,
     manifest,
-    words: workspaceScopes(root),
+    catalogs: catalogsOf(workspaceManifest),
+    words: workspaceScopes(members),
   };
 }
 
@@ -210,13 +214,9 @@ function packagePeerChanges(
 ): PeerChange[] {
   if (previousVersion === '') return [];
 
-  const { cwd, root, manifest, name } = state;
+  const { cwd, manifest, catalogs, name } = state;
   const previous = resolvedManifestAt(cwd, `${name}@${previousVersion}`);
-
-  const next = resolveCatalogSpecs(
-    manifest,
-    parseCatalogs(readFileSync(join(root, WORKSPACE_FILE), 'utf8')),
-  );
+  const next = resolveCatalogSpecs(manifest, catalogs);
 
   return peerChanges(previous, next);
 }
@@ -380,14 +380,14 @@ function addPeerStatements(
  * `previousVersion` (empty on a first release) feeds the peer statement and
  * defaults to the latest stable tag; `releaseVersion` adds the docs-site links.
  */
-export function finalizeContext(
+export async function finalizeContext(
   context: NotesContext,
   _options: WriterOptions,
   _filtered: readonly WriterCommit[],
   _key: WriterCommit | null,
   commits: readonly WriterCommit[],
-): NotesContext {
-  const state = packageState(process.cwd());
+): Promise<NotesContext> {
+  const state = await packageState(process.cwd());
   const parts = partition(state, commits);
   const previousVersion = context.previousVersion ?? latestStableVersion(state);
 

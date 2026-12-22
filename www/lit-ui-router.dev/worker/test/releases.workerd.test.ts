@@ -1,11 +1,5 @@
 import assert from 'node:assert/strict';
-import {
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -17,7 +11,7 @@ import {
   hasAttribute,
   parseMarkup,
 } from '@tools/lit-test-env/ssr-tree.ts';
-import { type ParseError, parse, printParseErrorCode } from 'jsonc-parser';
+import { readJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 import { createTestHarness } from 'wrangler';
 import { LAYOUT } from '@www/release-diffs.lit-ui-router.dev/layout';
@@ -47,25 +41,7 @@ const WranglerConfig = v.object({
   ]),
 });
 
-const readSite = () => {
-  const errors: ParseError[] = [];
-
-  const config: unknown = parse(
-    readFileSync(join(SITE, 'wrangler.jsonc'), 'utf8'),
-    errors,
-    { allowTrailingComma: true },
-  );
-
-  if (errors.length > 0) {
-    throw new Error(
-      `wrangler.jsonc: ${errors.map((e) => printParseErrorCode(e.error)).join(', ')}`,
-    );
-  }
-
-  return v.parse(WranglerConfig, config);
-};
-
-const site = readSite();
+const site = readJsonc(join(SITE, 'wrangler.jsonc'), WranglerConfig);
 
 // The built notes the worker reads through its assets binding.
 const ASSETS = join(SCRATCH, 'assets');

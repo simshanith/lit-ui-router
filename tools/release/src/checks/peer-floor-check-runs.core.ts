@@ -5,7 +5,8 @@
 // A bump commit's rerun flips green once the floor bump lands. The IO
 // (workspace discovery, turbo, gh) lives in ./peer-floor-check-runs.ts.
 
-import { isRootMember, type Member } from '@tools/shared/workspace.ts';
+import { catalogOf } from '@tools/pnpm/catalog.ts';
+import { isRootMember, type Member } from '@tools/pnpm/workspace.ts';
 
 import type { CheckRunPayload } from './publish-check-runs.core.ts';
 import { releaseWorkflowUrl } from './publish-check-runs.core.ts';
@@ -28,18 +29,15 @@ export type PeerFloorResult = {
   floorCatalog?: string;
 };
 
-const catalogName = (spec: string | undefined): string | undefined =>
-  spec?.match(/^catalog:(\w+)$/)?.[1];
-
 /** The two catalogs a stale floor bump edits, read from the member's manifest. */
 export function peerFloorCatalogs(
   member: Member,
 ): Pick<PeerFloorResult, 'peerCatalog' | 'floorCatalog'> {
   return {
-    peerCatalog: catalogName(
+    peerCatalog: catalogOf(
       member.manifest?.peerDependencies?.['lit-ui-router'],
     ),
-    floorCatalog: catalogName(
+    floorCatalog: catalogOf(
       member.manifest?.devDependencies?.['lit-ui-router-floor'],
     ),
   };

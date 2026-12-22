@@ -17,9 +17,11 @@ export type {
   TransitionStateHookFn,
 } from './hook-registry.ts';
 
-export { Param } from './params.ts';
+export { Param, stateParameter, stateParameters } from './params.ts';
 
-export { Rejection, RejectType } from './rejection.ts';
+export type { ParamsFn, Path, PathNode, TreeChanges } from './path.ts';
+
+export { isRejectionPromise, Rejection, RejectType } from './rejection.ts';
 
 export { StateService, UIRouter } from './router.ts';
 
@@ -29,7 +31,7 @@ export { StateObject, StateRegistry } from './state-tree.ts';
 
 export type { StateDeclaration } from './state-tree.ts';
 
-export { TargetState } from './target-state.ts';
+export { isTargetStateDef, TargetState } from './target-state.ts';
 
 export type {
   RawParams,
@@ -45,4 +47,9 @@ export { Transition } from './transition.ts';
 
 export type { UrlMatcher, UrlMatcherFactory } from './url-matcher-factory.ts';
 
-export type { UrlService } from './url-service.ts';
+export type {
+  LocationConfig,
+  LocationServices,
+  UrlChangeEvent,
+  UrlService,
+} from './url-service.ts';

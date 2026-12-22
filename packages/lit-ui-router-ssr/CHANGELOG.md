@@ -2,6 +2,34 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.15.1 (2026-12-20)
+
+<!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->
+
+### Code Refactoring
+
+* return nothing from void functions on early exits ([#2780](https://github.com/simshanith/lit-ui-router/issues/2780)) ([cd42182](https://github.com/simshanith/lit-ui-router/commit/cd42182a98f86c9b537eba64c673c8d250ae4ab6))
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.15.1/) · [Diff from 0.15.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.15.0...0.15.1/)
+
+## 0.15.0 (2026-12-13)
+
+<!-- notes-through: 7f3c1f27cfa89fd82fe3899829f289fd0bd5f404 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.14.0 to ^0.15.0.
+
+### Features
+
+* **lit-ui-router-ssr:** narrow the ui-router-server peer to ^0.15.0 ([#2717](https://github.com/simshanith/lit-ui-router/issues/2717)) ([7f3c1f2](https://github.com/simshanith/lit-ui-router/commit/7f3c1f27cfa89fd82fe3899829f289fd0bd5f404))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.15.0/) · [Diff from 0.14.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.14.0...0.15.0/)
+
 ## 0.14.0 (2026-12-10)
 
 <!-- notes-through: 8153aca391692b3aa296fd8d3ad7299e6a36f381 -->

@@ -2,6 +2,60 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-effect/).
 
+## 0.9.0 (2026-12-21)
+
+<!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-effect:** the ui-router-effect peer narrows from ^0.4.0 to ^0.5.0.
+* **lit-ui-router-mobx:** the RouterStore class re-exported from ui-router-mobx is generic over its
+  transition and rejection, so a bare RouterStore annotation types transition, pending and
+  error as the structural RouterTransition and RouterRejection. Annotate
+  RouterStore\<Transition, Rejection> to keep core's members on those three fields, as
+  RouterReactionController does. The store's current is the structural
+  RouterStateDeclaration, with data typed unknown, under either annotation, so a
+  RouterReactionController selector reading a core-only member annotates it:
+  (store.current as StateDeclaration | undefined)?.url.
+
+### Features
+
+* **lit-ui-router-mobx:** keep core's Transition and Rejection on RouterReactionController ([#2767](https://github.com/simshanith/lit-ui-router/issues/2767)), closes [#2747](https://github.com/simshanith/lit-ui-router/issues/2747)
+
+### Build System
+
+* **lit-ui-router-effect:** narrow the ui-router-effect peer to ^0.5.0 ([#2876](https://github.com/simshanith/lit-ui-router/issues/2876)) ([2c7631c](https://github.com/simshanith/lit-ui-router/commit/2c7631c28c338254df9867824289e950a2f06bad))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-effect/0.9.0/) · [Diff from 0.8.0](https://lit-ui-router.dev/releases/lit-ui-router-effect/diff/0.8.0...0.9.0/)
+
+## 0.8.0 (2026-12-15)
+
+<!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-effect:** the ui-router-effect peer narrows from ^0.3.0 to ^0.4.0.
+* **lit-ui-router-effect:** RouteSnapshot and TypedRouteSnapshot, re-exported from ui-router-effect,
+  type current, params and transition as the structural RouterStateDeclaration, RouterParams
+  and RouterTransition, not `@uirouter/core`'s StateDeclaration, RawParams and Transition, and
+  current's data is unknown. A RouterRefController selector reading a core-only member
+  annotates it: route.current as StateDeclaration | undefined, or
+  route.transition as Transition | undefined.
+
+### Features
+
+* **lit-ui-router-effect:** take ui-router-effect 0.4's structural RouteSnapshot ([#2766](https://github.com/simshanith/lit-ui-router/issues/2766)) ([8a2fff2](https://github.com/simshanith/lit-ui-router/commit/8a2fff23562c6b620c18fee1165f1ab039e61dad)), closes [#2749](https://github.com/simshanith/lit-ui-router/issues/2749)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-effect/0.8.0/) · [Diff from 0.7.2](https://lit-ui-router.dev/releases/lit-ui-router-effect/diff/0.7.2...0.8.0/)
+
 ## 0.7.2 (2026-11-22)
 
 No source changes. This release republishes the package as the current toolchain builds it: the compiled `ref-controller.js` constructs effect 4's `MixedScheduler` inline instead of through a local alias, and behaves the same.

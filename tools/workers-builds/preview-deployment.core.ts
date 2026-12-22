@@ -3,7 +3,7 @@
 
 import * as v from 'valibot';
 
-import { isCommitSha } from './pages-deploy.core.ts';
+import { isCommitSha } from './worker-deploy.core.ts';
 
 /** GitHub environment prefix; the worker name follows it. */
 export const ENVIRONMENT_PREFIX = 'preview/';

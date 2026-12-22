@@ -9,7 +9,7 @@ import {
   parentUiViewContext,
   requestRouter,
 } from './context.js';
-import { UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
 import { warnRouterSwapped } from './dev-warn.js';
 import {
   UI_SREF_TARGET_EVENT,
@@ -18,6 +18,7 @@ import {
   uiViewContextEventName,
 } from './events.js';
 import type { UiRouterContextEvent, UiViewContextEvent } from './events.js';
+import { createDefaultRouter } from './router-hooks.js';
 import { RouterSubscribers } from './router-subscription.js';
 
 export type {
@@ -186,8 +187,12 @@ export class UIRouterLitElement extends LitElement {
     super.connectedCallback();
 
     if (!this.uiRouter) {
-      this.ownRouter = new UIRouterLit();
-      this.uiRouter = this.ownRouter;
+      const router = createDefaultRouter();
+
+      if (router) {
+        this.ownRouter = router;
+        this.uiRouter = router;
+      }
     }
 
     this.addEventListener(

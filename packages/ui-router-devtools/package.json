@@ -1,6 +1,6 @@
 {
   "name": "ui-router-devtools",
-  "version": "0.2.1",
+  "version": "0.4.0",
   "description": "Devtools for any @uirouter/core router: a transition recorder, a Lit panel, a router plugin and Performance and console reporters",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-devtools",
   "bugs": {
@@ -94,6 +94,7 @@
     "@axe-core/playwright": "catalog:",
     "@release-it/conventional-changelog": "catalog:",
     "@repo/router-events": "catalog:workspace",
+    "@repo/router-types": "catalog:workspace",
     "@testing-library/dom": "catalog:",
     "@tools/bootstrap": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",
@@ -123,6 +124,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "valibot-floor": "catalog:devtools-floor",
     "vite": "catalog:",
     "vitest": "catalog:"

@@ -10,9 +10,9 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- an error handler takes, and an onInvalid callback returns, core's untyped (`any`) values */
 
 import { Glob } from './glob.ts';
-import { addListener, removeFrom, UIRouterGlobals } from './globals.ts';
+import { removeFrom, UIRouterGlobals } from './globals.ts';
 import { buildConfigParams, isString, Param, parametersOf } from './params.ts';
-import { PathNode, paramValues } from './path.ts';
+import { PathNode } from './path.ts';
 import type { Path } from './path.ts';
 import { rejectWith, silenceUncaught, when } from './promise.ts';
 import { Rejection, RejectType } from './rejection.ts';
@@ -32,6 +32,9 @@ import type {
   LocationServices,
   UrlService,
 } from './url-service.ts';
+
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
 
 // The one console method the default error handler calls; ES2022 has no console.
 declare const console: { error(...data: unknown[]): void };
@@ -138,7 +141,6 @@ const paramsMatch = (
 // oxlint-disable-next-line anti-slop/no-object-parameters -- generic method binder for StateService
 const bindMethods = (target: object, keys: readonly string[]) => {
   // SAFETY: every key in `keys` is a prototype method on `target`.
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic self-binding of declared methods
   const record = target as Record<string, (...args: unknown[]) => unknown>;
 
   for (const key of keys) record[key] = record[key].bind(target);
@@ -148,7 +150,15 @@ const bindMethods = (target: object, keys: readonly string[]) => {
 export class StateService {
   readonly #router: UIRouter;
   #defaultErrorHandler: ErrorHandler = logError;
-  #invalidCallbacks: OnInvalidCallback[] = [];
+  /** @internal The onInvalid callbacks, which `onInvalidPlugin` or `./compat` keeps. */
+  declare _invalidCallbacks?: OnInvalidCallback[];
+  /** @internal Set by `onInvalidPlugin` or `./compat`: runs the onInvalid callbacks for a target that names no state. */
+  declare _handleInvalid?: (
+    this: StateService,
+    router: UIRouter,
+    fromPath: Path,
+    toState: TargetState,
+  ) => Promise<StateDeclaration>;
 
   constructor(router: UIRouter) {
     this.#router = router;
@@ -161,7 +171,6 @@ export class StateService {
       'includes',
       'get',
       'reload',
-      'onInvalid',
       'defaultErrorHandler',
       'getCurrentPath',
     ]);
@@ -208,7 +217,7 @@ export class StateService {
     const registry = this.#router.stateRegistry;
 
     if (reload instanceof Object && !reload.name)
-      throw new Error('Invalid reload state object');
+      throw new Error(DEV ? 'Invalid reload state object' : 'UIR9');
 
     options.reloadState =
       reload === true
@@ -224,22 +233,15 @@ export class StateService {
       // SAFETY: an untyped caller may pass any truthy value; Object() boxes a primitive.
       const { name } = Object(reload) as { name?: unknown };
 
+      const missing = String(isString(reload) ? reload : name);
+
       throw new Error(
-        `No such reload state '${String(isString(reload) ? reload : name)}'`,
+        DEV ? `No such reload state '${missing}'` : `UIR10 ${missing}`,
       );
     }
 
     // SAFETY: the options carry transitions; TargetState keeps them opaque.
     return new TargetState(registry, identifier, params, options);
-  }
-
-  /**
-   * Adds a callback for a target that names no registered state. A callback
-   * may return a target (or a promise of one) to go to instead; the first
-   * that does wins. Returns the deregister function.
-   */
-  onInvalid(callback: OnInvalidCallback): () => void {
-    return addListener(this.#invalidCallbacks, callback);
   }
 
   /** Goes to the state, relative to the current one, inheriting its params. */
@@ -325,9 +327,9 @@ export class StateService {
   }
 
   /**
-   * The url for the state and params, or null when it has none or no url
-   * plugin is installed. With url rules alone it's the formatted path; a
-   * location plugin adds its base and hash prefix.
+   * The url for the state and params, or null when it has none or `urlRulesPlugin`
+   * is not installed. With url rules alone it's the formatted path; a location
+   * plugin adds its base and hash prefix.
    */
   href(
     stateOrName: StateOrName,
@@ -357,7 +359,7 @@ export class StateService {
     const { urlService, locationConfig } = this.#router;
 
     // Without a location there is no url shape: the bare path.
-    return urlService && locationConfig
+    return urlService?._href && locationConfig
       ? urlService._href(nav.url, values, { absolute: Boolean(absolute) })
       : nav.url.format(values);
   }
@@ -408,30 +410,27 @@ export class StateService {
     const currentPath = this.getCurrentPath();
 
     // Core then rejects a target that exists but isn't valid; here one that exists is always valid.
-    if (!ref.exists()) return this.#handleInvalidTarget(currentPath, ref);
+    if (!ref.exists())
+      return (
+        this._handleInvalid?.(router, currentPath, ref) ??
+        Rejection.invalid(ref.error()).toPromise()
+      );
 
     if (runOptions.supercede === false && getCurrent())
       return Rejection.ignored(
-        'Another transition is in progress and supercede has been set to false in TransitionOptions for the transition. So the transition was ignored in favour of the existing one in progress.',
+        DEV
+          ? 'Another transition is in progress and supercede has been set to false in TransitionOptions for the transition. So the transition was ignored in favour of the existing one in progress.'
+          : 'UIR11',
       ).toPromise();
 
     const rejected =
       (trans: Transition) =>
       (error: unknown): Promise<StateDeclaration> => {
         if (error instanceof Rejection) {
-          const isLatest = globals.lastStartedTransitionId <= trans.$id;
-
-          if (error.type === RejectType.IGNORED) {
-            // Puts back a url the ignored transition's sync changed.
-            if (isLatest) router.urlService?._update();
-
-            return when(globals.current);
-          }
-
-          const { detail } = error;
+          const { type, detail } = error;
 
           if (
-            error.type === RejectType.SUPERSEDED &&
+            type === RejectType.SUPERSEDED &&
             error.redirected &&
             detail instanceof TargetState
           ) {
@@ -440,10 +439,14 @@ export class StateService {
             return redirect.run().catch(rejected(redirect));
           }
 
-          if (error.type === RejectType.ABORTED) {
-            if (isLatest) router.urlService?._update();
+          if (type === RejectType.IGNORED || type === RejectType.ABORTED) {
+            // Puts back a url the transition's sync changed, or lets the location roll it back.
+            if (trans.$id >= globals.lastStartedTransitionId)
+              router.urlService?._update?.(trans);
 
-            return rejectWith(error);
+            return type === RejectType.IGNORED
+              ? when(globals.current)
+              : rejectWith(error);
           }
         }
 
@@ -462,62 +465,7 @@ export class StateService {
   /** Restores the default error handler and drops the onInvalid callbacks. */
   dispose(): void {
     this.defaultErrorHandler(() => undefined);
-    this.#invalidCallbacks = [];
-  }
-
-  // Core's _handleInvalidTargetState: each onInvalid callback in turn, until one redirects.
-  #handleInvalidTarget(
-    fromPath: Path,
-    toState: TargetState,
-  ): Promise<StateDeclaration> {
-    const { globals, stateRegistry } = this.#router;
-
-    const fromState = new TargetState(
-      stateRegistry,
-      fromPath.at(-1)!.state,
-      paramValues(fromPath),
-      {},
-    );
-
-    const latestThing = () => globals.transitionHistory.peekTail();
-    const latest = latestThing();
-    const callbacks = [...this.#invalidCallbacks];
-
-    const checkForRedirect = (
-      result: unknown,
-    ): Promise<StateDeclaration> | undefined => {
-      if (!(result instanceof TargetState)) return undefined;
-
-      // Recreated, in case the state is defined by now.
-      const target = this.target(
-        result.identifier(),
-        result.params(),
-        result.options(),
-      );
-
-      if (!target.valid()) return Rejection.invalid(target.error()).toPromise();
-
-      if (latestThing() !== latest) return Rejection.superseded().toPromise();
-
-      return this.transitionTo(
-        target.identifier(),
-        target.params(),
-        target.options(),
-      );
-    };
-
-    const invokeNext = (): Promise<StateDeclaration> => {
-      const callback = callbacks.shift();
-
-      if (callback === undefined)
-        return Rejection.invalid(toState.error()).toPromise();
-
-      return when(callback(toState, fromState))
-        .then(checkForRedirect)
-        .then((result) => result || invokeNext());
-    };
-
-    return invokeNext();
+    this._invalidCallbacks = undefined;
   }
 }
 
@@ -552,10 +500,9 @@ interface Disposable {
 
 /**
  * The headless router: core's state tree, globals, transition service and
- * state service. A location or url rules plugin installs
- * `urlMatcherFactory` (compiling state urls) and `urlService`; a location
- * plugin also sets `locationService` and `locationConfig`, and the url
- * rules plugin adds `urlService.rules`.
+ * state service. A location plugin sets `locationService`, `locationConfig`
+ * and the `urlService` facade; `urlRulesPlugin` installs `urlMatcherFactory`
+ * (compiling state urls), url push/href formatting and `urlService.rules`.
  */
 export class UIRouter {
   /** A unique id for the router. */
@@ -564,12 +511,28 @@ export class UIRouter {
   _disposed = false;
   /** Router-wide state: the current state, params and transition. */
   readonly globals: UIRouterGlobals = new UIRouterGlobals();
-  /** Set by a location or url rules plugin: compiles state urls. */
+  /** Set by `urlRulesPlugin`: compiles state urls. */
   urlMatcherFactory?: UrlMatcherFactory;
-  /** @internal Compiles a state's params (and url once a url plugin installs). */
+  /** @internal Compiles a state's params (and url once `urlRulesPlugin` installs). */
   _compileState: (state: StateObject) => void = buildConfigParams;
+  /**
+   * @internal Builds a state's resolvables, ahead of its decorators;
+   * `resolvesPlugin` sets it. Without the plugin, a declared `resolve` throws.
+   */
+  _buildResolvables: (state: StateObject) => void = ({ self, name }) => {
+    // Throws for a resolve with any entry; core builds nothing for an empty one.
+    // oxlint-disable-next-line typescript/no-for-in-array -- any own key of an object or array means a declared resolve
+    for (const _ in self.resolve)
+      throw new Error(
+        DEV
+          ? `State '${name}' declares resolve, but the resolves plugin is not installed: install resolvesPlugin from ui-router-runtime/resolves`
+          : `UIR27 ${name}`,
+      );
+  };
+
   /** Registers and looks up states. */
   readonly stateRegistry: StateRegistry = new StateRegistry((state) => {
+    this._buildResolvables(state);
     this._compileState(state);
   });
 
@@ -593,7 +556,6 @@ export class UIRouter {
   readonly #disposables: Disposable[] = [...this.#services];
   // Null-prototype, as a plugin name like `constructor` is a key.
   // SAFETY: an empty object; only plugin() adds to it.
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- plugins by name, as core's _plugins
   readonly #plugins: Record<string, UIRouterPlugin> = Object.create(
     null,
   ) as Record<string, UIRouterPlugin>;
@@ -624,7 +586,7 @@ export class UIRouter {
     if (!instance.name)
       throw new Error(
         // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the instance
-        `Required property \`name\` missing on plugin: ${String(instance)}`,
+        `${DEV ? 'Required property `name` missing on plugin:' : 'UIR12'} ${String(instance)}`,
       );
 
     this.#disposables.push(instance);

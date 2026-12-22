@@ -108,7 +108,7 @@ That resolve-without-`node_modules` constraint is lint-enforced, not just docume
 builtins plus an explicit list of relative paths. Bare specifiers are refused because nothing
 resolves them at that point, and same-package siblings are refused because the rule is
 per-file and cannot see what a sibling imports — `workers-builds-triggers.core.ts` pulls
-`valibot` and `jsonc-parser`. Adding a relative import means adding it to that list, and it
+`valibot`. Adding a relative import means adding it to that list, and it
 has to be a file whose own imports are node builtins all the way down — which for
 `@tools/bootstrap` is its package's own structural guarantee rather than a case-by-case read.
 
@@ -537,24 +537,36 @@ pnpm --filter @www/lit-ui-router.dev wrangler:dev -c wrangler.jsonc -c worker/te
 
 See Cloudflare Workers Testing Docs: [Local Development](https://developers.cloudflare.com/workers/testing/local-development/)
 
-## [Cloudflare Pages](https://developers.cloudflare.com/pages/): The Altitude Atlas
+## [Cloudflare Workers](https://developers.cloudflare.com/workers/): The Altitude Atlas
 
 [![Build and Test - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=build_and_test%20%28branch%29%20%2F%20run&label=Build%20and%20Test%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/build-test-branch.yml?query=branch%3Awww%2Fatlas)
 [![E2E - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=build_and_test%20%28branch%29%20%2F%20e2e%20result&label=E2E%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/build-test-branch.yml?query=branch%3Awww%2Fatlas)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fatlas.lit-ui-router.dev)](https://atlas.lit-ui-router.dev)
-[![Deploy - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=pages-deploy%20%28altitude-atlas%29&label=Deploy%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/release-signals.yml)
+[![Deploy - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=worker-deploy%20%28altitude-atlas%29&label=Deploy%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/release-signals.yml)
 
 The Altitude Atlas is a drawing set of this repository and a consumer app served by
 `lit-ui-router-ssr`. It lives in `www/atlas.lit-ui-router.dev/` on the `www/atlas` branch and
 never on `main`: `main` merges into `www/atlas`, nothing merges back, and the app pins the
 published packages it draws, so every sheet measures a release. The tree's own README holds
-the build and deploy recipe.
+the build recipe.
 
 - **Branch.** `www/atlas` runs the same [`build-test-branch.yml`](../.github/workflows/build-test-branch.yml)
   lane every branch gets, with the atlas tree inside the graph, so the root lint lanes cover
   the app too. It has no PR lane: the branch takes direct pushes.
-- **Site.** [atlas.lit-ui-router.dev](https://atlas.lit-ui-router.dev) is the Cloudflare Pages
-  project `altitude-atlas`, production branch `www/atlas`. A deploy is a `wrangler pages deploy`
-  direct upload from a checkout of the branch, so no build check reports it. The deploy badge is
-  the `pages-deploy (altitude-atlas)` check run that [`release-signals.yml`](../.github/workflows/release-signals.yml)
-  posts on the branch head: it compares the latest production deployment's commit with that head.
+- **Site.** [atlas.lit-ui-router.dev](https://atlas.lit-ui-router.dev) is the Worker
+  `altitude-atlas`, a Worker with static assets described by the tree's
+  [`worker/wrangler.jsonc`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/wrangler.jsonc). A
+  push deploys nothing: a deploy is run by hand from a checkout of the branch, through the steps
+  of [`generator/ship.mjs`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/generator/ship.mjs), and its `verify` step checks the live
+  site. [`docs/SHIPPING.md`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/docs/SHIPPING.md) on the branch holds the order.
+- **Deploy signal.** The deploy badge is the `worker-deploy (altitude-atlas)` check run that
+  [`release-signals.yml`](../.github/workflows/release-signals.yml) posts on the branch head. The
+  deploy records the first eight characters of the commit it ships as the deployment message, and
+  the check compares the message of the Worker's active deployment with the head: green when the
+  head starts with it, orange (`action_required`) when it names another commit or none, or when the deployment splits
+  traffic across versions, gray
+  (`neutral`) when the check could not run. It reads with the
+  [same two secrets](#cd-pipeline-verification-signal) as the trigger check, through the token's
+  **Workers Scripts: Read**.
+- **Observability.** The Worker's config carries the `observability` block the Workers on
+  `main` have ([OBSERVABILITY.md](./OBSERVABILITY.md)).

@@ -10,7 +10,8 @@ import { bundleEntry, bundlers, PRODUCTION_DEFINE } from '@tools/bundle-probe';
 
 // Client tree-shaking is the runtime's goal (#2636): a plugin's modules enter
 // a bundle only when its entry is imported, and each combination stays under
-// its byte ceiling. A trim that earns a lower ceiling lowers it here.
+// its byte ceiling. A trim that earns a lower ceiling lowers it here; a raise
+// gives its reason in the commit, not in a comment.
 
 const distDir = fileURLToPath(new URL('../dist/', import.meta.url));
 
@@ -35,21 +36,73 @@ const HEADLESS = [
   'transition.js',
 ];
 
-const URL_FORMAT = [
-  'url-service.js',
-  'url-matcher-factory.js',
-  'state-url.js',
-  'url-format.js',
-];
-
 const MEMORY_LOCATION = [
   'location-memory.js',
   'memory-location.js',
   'url-parts.js',
-  ...URL_FORMAT,
+  'url-service.js',
 ];
 
-const URL_RULES = ['url-rules.js', 'rules.js', 'url-matcher.js', ...URL_FORMAT];
+const URL_RULES = [
+  'url-rules.js',
+  'rules.js',
+  'url-service.js',
+  'url-matcher-factory.js',
+  'state-url.js',
+  'url-format.js',
+  'url-matcher.js',
+];
+
+// memory-location.js for its query parser alone; the memory service shakes out.
+const HASH_LOCATION = [
+  'location-hash.js',
+  'hash-location.js',
+  'browser-location.js',
+  'memory-location.js',
+  'url-parts.js',
+  'url-service.js',
+];
+
+// memory-location.js for its query parser alone; the memory service shakes out.
+const PUSH_STATE_LOCATION = [
+  'location-push-state.js',
+  'push-state-location.js',
+  'browser-location.js',
+  'memory-location.js',
+  'url-parts.js',
+  'url-service.js',
+];
+
+// memory-location.js for its query parser alone; push-state stays out unless the caller passes it as the fallback.
+const NAVIGATION_LOCATION = [
+  'location-navigation.js',
+  'navigation-location.js',
+  'browser-location.js',
+  'memory-location.js',
+  'url-parts.js',
+  'url-service.js',
+];
+
+const VIEWS = ['views.js', 'view-service.js'];
+
+const RESOLVES = ['resolves.js', 'resolve-context.js'];
+
+// Compat imports every plugin's module and the hash, push-state and navigation entries, but not the location-memory entry; minifying drops what its exports don't reach.
+const COMPAT = [
+  ...new Set([
+    ...HEADLESS,
+    ...MEMORY_LOCATION.filter((name) => name !== 'location-memory.js'),
+    ...HASH_LOCATION,
+    ...PUSH_STATE_LOCATION,
+    ...NAVIGATION_LOCATION,
+    ...URL_RULES,
+    'on-invalid.js',
+    'invalid-target.js',
+    ...VIEWS,
+    ...RESOLVES,
+    'compat.js',
+  ]),
+];
 
 interface Combination {
   readonly label: string;
@@ -66,7 +119,16 @@ const COMBINATIONS: readonly Combination[] = [
     label: 'headless',
     imports: [['UIRouter', 'index']],
     modules: HEADLESS,
-    ceiling: { min: 28, gzip: 10.25 },
+    ceiling: { min: 22.5, gzip: 8.25 },
+  },
+  {
+    label: 'headless + onInvalid',
+    imports: [
+      ['UIRouter', 'index'],
+      ['onInvalidPlugin', 'on-invalid'],
+    ],
+    modules: [...HEADLESS, 'on-invalid.js', 'invalid-target.js'],
+    ceiling: { min: 23.25, gzip: 8.5 },
   },
   {
     label: 'headless + memory location',
@@ -75,7 +137,8 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'location-memory'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION],
-    ceiling: { min: 38, gzip: 14 },
+    // At the 25 KiB target #2636 sets for a headless router with a location.
+    ceiling: { min: 25, gzip: 9.25 },
   },
   {
     label: 'headless + url rules',
@@ -84,7 +147,67 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    ceiling: { min: 41.75, gzip: 15.5 },
+    ceiling: { min: 36.75, gzip: 13.75 },
+  },
+  {
+    label: 'headless + views',
+    imports: [
+      ['UIRouter', 'index'],
+      ['viewsPlugin', 'views'],
+    ],
+    modules: [...HEADLESS, ...VIEWS],
+    ceiling: { min: 27.25, gzip: 10 },
+  },
+  {
+    label: 'headless + memory location + views',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['viewsPlugin', 'views'],
+    ],
+    modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
+    // The memory location bundles no url compilation (#2706).
+    ceiling: { min: 29.75, gzip: 11 },
+  },
+  {
+    label: 'headless + resolves',
+    imports: [
+      ['UIRouter', 'index'],
+      ['resolvesPlugin', 'resolves'],
+    ],
+    modules: [...HEADLESS, ...RESOLVES],
+    ceiling: { min: 30, gzip: 11 },
+  },
+  {
+    label: 'headless + memory location + views + resolves',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['viewsPlugin', 'views'],
+      ['resolvesPlugin', 'resolves'],
+    ],
+    modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS, ...RESOLVES],
+    ceiling: { min: 37, gzip: 13.5 },
+  },
+  {
+    label: 'headless + memory location + url rules + views + resolves',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['viewsPlugin', 'views'],
+      ['resolvesPlugin', 'resolves'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        ...URL_RULES,
+        ...VIEWS,
+        ...RESOLVES,
+      ]),
+    ],
+    ceiling: { min: 50.25, gzip: 18.5 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -94,7 +217,107 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 43.25, gzip: 16 },
+    ceiling: { min: 38.25, gzip: 14.25 },
+  },
+  {
+    label: 'headless + hash location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashLocationPlugin', 'location-hash'],
+    ],
+    modules: [...HEADLESS, ...HASH_LOCATION],
+    ceiling: { min: 26.5, gzip: 9.75 },
+  },
+  {
+    label: 'headless + hash location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashLocationPlugin', 'location-hash'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...HASH_LOCATION, ...URL_RULES],
+    ceiling: { min: 39.75, gzip: 14.75 },
+  },
+  {
+    label: 'headless + push-state location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['pushStateLocationPlugin', 'location-push-state'],
+    ],
+    modules: [...HEADLESS, ...PUSH_STATE_LOCATION],
+    ceiling: { min: 26.5, gzip: 9.75 },
+  },
+  {
+    label: 'headless + push-state location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['pushStateLocationPlugin', 'location-push-state'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
+    ceiling: { min: 39.75, gzip: 14.75 },
+  },
+  {
+    label: 'headless + navigation location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['navigationLocationPlugin', 'location-navigation'],
+    ],
+    modules: [...HEADLESS, ...NAVIGATION_LOCATION],
+    ceiling: { min: 31, gzip: 11.25 },
+  },
+  {
+    label: 'headless + navigation location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['navigationLocationPlugin', 'location-navigation'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
+    ceiling: { min: 44, gzip: 16.25 },
+  },
+  {
+    label: 'compat',
+    imports: [['UIRouter', 'compat']],
+    modules: COMPAT,
+    // Url rules enter a compat bundle only through its memoryLocationPlugin.
+    ceiling: { min: 26.25, gzip: 9.5 },
+  },
+  {
+    label: 'compat + memory location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['memoryLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 42.25, gzip: 15.75 },
+  },
+  {
+    label: 'compat + hash location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['hashLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 43.5, gzip: 16 },
+  },
+  {
+    label: 'compat + push-state location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['pushStateLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 43.75, gzip: 16.25 },
+  },
+  {
+    label: 'compat + navigation location',
+    imports: [
+      ['UIRouter', 'compat'],
+      ['navigationLocationPlugin', 'compat'],
+    ],
+    modules: COMPAT,
+    ceiling: { min: 48, gzip: 17.75 },
   },
   {
     label: 'url-matcher',
@@ -105,7 +328,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['compare', 'url-matcher'],
     ],
     modules: ['url-matcher.js', 'url-format.js', 'compiled-param.js'],
-    ceiling: { min: 8.5, gzip: 4 },
+    ceiling: { min: 7.25, gzip: 3.5 },
   },
 ];
 

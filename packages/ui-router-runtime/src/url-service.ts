@@ -10,16 +10,20 @@
 
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import type { StateParamType } from './params.ts';
-import type { StateObject } from './state-tree.ts';
 import type { RawParams } from './target-state.ts';
 import type { Transition } from './transition.ts';
-import { compileStateUrl, UrlMatcherFactory } from './url-matcher-factory.ts';
-import type { ParamTypeDefinition, UrlMatcher } from './url-matcher-factory.ts';
+import type {
+  ParamTypeDefinition,
+  UrlMatcher,
+  UrlMatcherFactory,
+} from './url-matcher-factory.ts';
 import type { MatchResult, UrlParts, UrlRules } from './rules.ts';
 
 /** A url change a location reports: core's `LocationServices` event. */
 export interface UrlChangeEvent {
+  /** The url the location service set. */
   url?: string;
+  /** Whether a listener cancelled the change; `sync()` skips a prevented event. */
   defaultPrevented?: boolean;
 }
 
@@ -27,30 +31,80 @@ export interface UrlChangeEvent {
 export interface LocationServices {
   /** Gets, or sets and then gets, the url. */
   url(newUrl?: string, replace?: boolean, state?: unknown): string;
+  /** The url's path, without the base href, query or hash. */
   path(): string;
+  /** The url's query parameters, values left encoded. */
   search(): RawParams;
+  /** The url's hash, without `#`. */
   hash(): string;
+  /** Listens for url changes; returns the deregister function. */
   onChange(callback: (event: UrlChangeEvent) => void): () => void;
+  /**
+   * Puts the url back after a rejected transition, in place of core's
+   * `url(url, true)` replace. Return `true` when the service handled it;
+   * anything else falls back to the replace.
+   *
+   * - The url rules call it only for the latest transition rejected as
+   *   IGNORED or ABORTED, with `url`, the url of the last successful
+   *   transition, even when the url already equals it: a rollback in flight
+   *   may still be about to change it. The service decides which of those it
+   *   rolls back, by `transition.error()` and the transition's source.
+   * - Only the runtime's own location services are asked, by brand: the
+   *   browser location plugins install the call, and it reaches instances of
+   *   the runtime's browser location classes and their subclasses, however
+   *   they are installed. Any other service, even one handed to a plugin,
+   *   keeps core's replace, as the memory location does.
+   * - A rollback may be asynchronous, such as a history traversal. Until it
+   *   lands, the url stays the rejected one.
+   * - The service swallows the url change its own rollback causes: the router
+   *   already holds the state it rolls back to, so it must not sync again.
+   *
+   * The push-state service implements none, so it keeps core's replace: a
+   * rejected Back turns history `[A, B]` into `[B, B]`.
+   */
+  rollback?(url: string, transition: Transition): boolean | void;
+  /** Lets go of the listeners and anything else the service holds. */
   dispose(router?: UIRouter): void;
 }
 
 /** A location's url shape: core's `LocationConfig`. */
 export interface LocationConfig {
+  /** The port number, defaulting to 80 for http and 443 for https. */
   port(): number;
+  /** The protocol, without the trailing `:`. */
   protocol(): string;
+  /** The hostname, without the port. */
   host(): string;
+  /** The base href path. */
   baseHref(): string;
+  /** Whether urls are html5 paths rather than hash fragments. */
   html5Mode(): boolean;
+  /** Gets, or sets and then gets, the hash prefix for hash-mode urls. */
   hashPrefix(newPrefix?: string): string;
+  /** Lets go of anything the config holds. */
   dispose(router?: UIRouter): void;
 }
 
-const requireLocation =
-  <K extends 'locationConfig' | 'locationService'>(router: UIRouter, key: K) =>
+const DEV = import.meta.env?.DEV !== false;
+
+const requireService =
+  <K extends 'locationConfig' | 'locationService' | 'urlMatcherFactory'>(
+    router: UIRouter,
+    key: K,
+  ) =>
   () => {
     const value = router[key];
 
-    if (!value) throw new Error('No location plugin is installed');
+    if (!value)
+      throw new Error(
+        key === 'urlMatcherFactory'
+          ? DEV
+            ? 'No url rules plugin is installed'
+            : 'UIR25'
+          : DEV
+            ? 'No location plugin is installed'
+            : 'UIR24',
+      );
 
     return value;
   };
@@ -68,7 +122,6 @@ const delegate = (
   for (const key of keys)
     dest[key] = (...args: unknown[]) => {
       // SAFETY: `get()` returns the target object whose methods `keys` lists.
-      // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- dynamic method dispatch on forwarded target
       const receiver = get() as Record<string, (...a: unknown[]) => unknown>;
 
       return receiver[key](...args);
@@ -77,7 +130,7 @@ const delegate = (
 
 /** The url settings: core's `UrlConfig`, over the location config and the matcher factory. */
 export class UrlConfig {
-  readonly #factory: UrlMatcherFactory;
+  readonly #factory: () => UrlMatcherFactory;
   declare baseHref: () => string;
   declare hashPrefix: (newPrefix?: string) => string;
   declare host: () => string;
@@ -88,9 +141,9 @@ export class UrlConfig {
   declare strictMode: (value?: boolean) => boolean;
   declare defaultSquashPolicy: (value?: boolean | string) => boolean | string;
 
-  constructor(router: UIRouter, factory: UrlMatcherFactory) {
-    this.#factory = factory;
-    delegate(this, requireLocation(router, 'locationConfig'), [
+  constructor(router: UIRouter) {
+    this.#factory = requireService(router, 'urlMatcherFactory');
+    delegate(this, requireService(router, 'locationConfig'), [
       'baseHref',
       'hashPrefix',
       'host',
@@ -98,7 +151,7 @@ export class UrlConfig {
       'port',
       'protocol',
     ]);
-    delegate(this, () => factory, [
+    delegate(this, this.#factory, [
       'caseInsensitive',
       'strictMode',
       'defaultSquashPolicy',
@@ -113,9 +166,11 @@ export class UrlConfig {
     name: string,
     definition?: ParamTypeDefinition,
   ): StateParamType | undefined | this {
-    if (definition === undefined) return this.#factory.type(name);
+    const factory = this.#factory();
 
-    this.#factory.type(name, definition);
+    if (definition === undefined) return factory.type(name);
+
+    factory.type(name, definition);
 
     return this;
   }
@@ -123,13 +178,41 @@ export class UrlConfig {
 
 /** The router's url facade: core's `UrlService`, plus the `UrlRouter` parts sync needs. */
 export class UrlService {
-  /** The url config: types, strict mode and case sensitivity. */
+  /** The url config: location shape, and (with url rules) param types and matching modes. */
   readonly config: UrlConfig;
   /** Set by the url rules plugin. */
   rules?: UrlRules;
-  /** @internal Set by a location plugin: core's updateUrl hook body. */
+  /** @internal Set by the url rules plugin: core's updateUrl hook body. */
   _updateUrl?: (transition: Transition) => void;
-  /** Set by `deferIntercept()`; an adapter reads it before it listens. */
+  /**
+   * @internal Set by the url rules plugin: `true` reads the url; otherwise it
+   * puts the last read one back after the rejected transition, offering it to
+   * `_rollback` first.
+   */
+  _update?: (read?: true | Transition) => void;
+  /**
+   * @internal Set by a browser location plugin: offers the rejected
+   * transition to the location's `rollback`; `true` when it handled it.
+   */
+  _rollback?: (last: string, transition: Transition) => boolean;
+  /**
+   * @internal Set by a browser location plugin: whether the location's
+   * rollback is in flight, so the url rules skip reading the rejected url.
+   */
+  _rollingBack?: () => boolean;
+  /** @internal Set by the url rules plugin: sets the url to the matcher's for the params. */
+  _push?: (
+    matcher: UrlMatcher,
+    params: RawParams,
+    options: { replace: boolean },
+  ) => void;
+  /** @internal Set by the url rules plugin: the matcher's url, shaped by the location config. */
+  _href?: (
+    matcher: UrlMatcher,
+    params: RawParams,
+    options: { absolute: boolean },
+  ) => string | null;
+  /** Set by `deferIntercept()`; `listen()` ignores it, as core's does. */
   interceptDeferred = false;
   /** Gets, or sets and then gets, the url. */
   declare url: (newUrl?: string, replace?: boolean, state?: unknown) => string;
@@ -141,14 +224,10 @@ export class UrlService {
   declare hash: () => string;
   /** Listens for location changes; returns the deregister function. */
   declare onChange: (callback: (event: UrlChangeEvent) => void) => () => void;
-  readonly #router: UIRouter;
-  // The url as of the last successful transition: core's UrlRouter.location.
-  #location: string | undefined;
 
-  constructor(router: UIRouter, factory: UrlMatcherFactory) {
-    this.#router = router;
-    this.config = new UrlConfig(router, factory);
-    delegate(this, requireLocation(router, 'locationService'), [
+  constructor(router: UIRouter) {
+    this.config = new UrlConfig(router);
+    delegate(this, requireService(router, 'locationService'), [
       'url',
       'path',
       'search',
@@ -162,7 +241,7 @@ export class UrlService {
     return { path: this.path(), search: this.search(), hash: this.hash() };
   }
 
-  /** Flags that the app starts listening itself; `listen()` is Milestone 2. */
+  /** Flags that the app starts listening itself; {@link listen} ignores the flag, as core's does. */
   deferIntercept(defer = true): void {
     this.interceptDeferred = defer;
   }
@@ -177,130 +256,46 @@ export class UrlService {
     this.rules?._sync(event);
   }
 
-  /** @internal Core's `UrlRouter.update`: reads the url, or puts the last read one back. */
-  _update(read?: boolean): void {
-    const services = this.#router.locationService;
+  #stopListening?: () => void;
 
-    if (!services) return;
+  /**
+   * Starts syncing each url change, as core's `listen()`: returns the stop
+   * function, the same one until `listen(false)` calls and clears it.
+   */
+  listen(enabled?: true): () => void;
+  /** Stops syncing url changes. */
+  listen(enabled: false): undefined;
+  listen(enabled?: boolean): (() => void) | undefined;
+  listen(enabled?: boolean): (() => void) | undefined {
+    if (enabled === false) {
+      this.#stopListening?.();
+      this.#stopListening = undefined;
 
-    if (read) {
-      this.#location = services.url();
-
-      return;
+      return undefined;
     }
 
-    if (services.url() !== this.#location) services.url(this.#location, true);
-  }
-
-  /** @internal Core's `UrlRouter.push`: sets the url to the matcher's for the params. */
-  _push(
-    matcher: UrlMatcher,
-    params: RawParams,
-    { replace }: { replace: boolean },
-  ): void {
-    // A url that fails to format leaves the location as it is.
-    this.url(matcher.format(params) ?? undefined, replace);
-  }
-
-  /** @internal Core's `UrlRouter.href`: the matcher's url, shaped by the location config. */
-  _href(
-    matcher: UrlMatcher,
-    params: RawParams,
-    { absolute }: { absolute: boolean },
-  ): string | null {
-    let url = matcher.format(params);
-
-    if (url === null) return null;
-
-    const { config } = this;
-    const isHtml5 = config.html5Mode();
-
-    if (!isHtml5) url = `#${config.hashPrefix()}${url}`;
-
-    const baseHref = config.baseHref();
-
-    // Core's appendBasePath: html5 goes under the base's directory, hash under the base only when absolute.
-    if (baseHref !== '/')
-      url = isHtml5
-        ? baseHref.replace(/\/[^/]*$/, '') + url
-        : absolute
-          ? baseHref.slice(1) + url
-          : url;
-
-    if (!absolute || !url) return url;
-
-    const cfgPort = config.port();
-    const port = cfgPort === 80 || cfgPort === 443 ? '' : `:${cfgPort}`;
-
-    return `${config.protocol()}://${config.host()}${port}${isHtml5 ? '' : '/'}${url}`;
+    return (this.#stopListening ??= this.onChange((event) => this.sync(event)));
   }
 
   /** @internal Disposed with the url rules, before any other plugin. */
   readonly _disposeRank = 1;
 
-  /** Disposes the url rules. */
+  /** Stops listening, and disposes the url rules. */
   dispose(): void {
+    this.listen(false);
     this.rules?.dispose();
   }
 }
 
-/**
- * Installs url compilation and the router's url service on first use,
- * compiling any states already registered in root-to-leaf order.
- */
+/** Installs the router's url service facade on first use. */
 export const installUrlService = (router: UIRouter): UrlService => {
   if (router.urlService) return router.urlService;
 
-  const factory = new UrlMatcherFactory();
-
-  const compile = (state: StateObject) => {
-    compileStateUrl(state, factory);
-  };
-
-  // Depth order guarantees each parent's urlPattern and url exist before its children, even for integer-like names.
-  const states = router.stateRegistry
-    ._states()
-    .sort((a, b) => a.path.length - b.path.length);
-
-  const prior = states.map(
-    (state) => [state, state.params, state.urlPattern, state.url] as const,
-  );
-
-  try {
-    for (const state of states) compile(state);
-  } catch (error) {
-    for (const [state, params, urlPattern, url] of prior) {
-      state.params = params;
-      state.urlPattern = urlPattern;
-      state.url = url;
-    }
-
-    throw error;
-  }
-
-  router.urlMatcherFactory = factory;
-  router._compileState = compile;
-
-  const urlService = new UrlService(router, factory);
+  const urlService = new UrlService(router);
   router.urlService = urlService;
   router.disposable(urlService);
 
   return urlService;
-};
-
-// Core's updateUrl hook: a successful transition writes its state's url, then reads the url back.
-const updateUrl = (transition: Transition): void => {
-  const options = transition.options();
-  const { stateService, urlService } = transition.router;
-  const navigable = stateService.$current.navigable;
-
-  // A navigable state registered through the router has a compiled url.
-  if (options.source !== 'url' && options.location && navigable)
-    urlService!._push(navigable.url!, stateService.params, {
-      replace: options.location === 'replace',
-    });
-
-  urlService!._update(true);
 };
 
 /** What a location plugin returns: core's `LocationPlugin`. */
@@ -312,8 +307,8 @@ export interface LocationPlugin extends UIRouterPlugin {
 }
 
 /**
- * Installs a location on the router: its services and config, the url
- * service, and core's url-updating hook. Core's `locationPluginFactory`.
+ * Installs a location on the router: its services and config, and the url
+ * service facade. Core's `locationPluginFactory`.
  */
 export const installLocation = (
   router: UIRouter,
@@ -321,10 +316,9 @@ export const installLocation = (
   service: LocationServices,
   configuration: LocationConfig,
 ): LocationPlugin => {
-  // As core's built-in hook, the slot stays filled once a location installs, past its dispose.
-  installUrlService(router)._updateUrl = updateUrl;
   router.locationService = service;
   router.locationConfig = configuration;
+  installUrlService(router);
 
   return {
     name,

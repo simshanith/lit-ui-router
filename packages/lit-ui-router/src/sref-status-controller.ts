@@ -1,4 +1,4 @@
-import { TargetState, Transition, UIRouter } from '@uirouter/core';
+import type { TargetState, Transition, UIRouter } from '@uirouter/core';
 import { nothing, ReactiveController, ReactiveControllerHost } from 'lit';
 
 import { getScopedRouter } from './context.js';
@@ -18,7 +18,7 @@ import {
   AriaCurrentValues,
   SrefStatus,
 } from './ui-sref-active.js';
-import { UiView } from './ui-view.js';
+import { seekParentView } from './events.js';
 
 /** @internal */
 type DeregisterFn = () => void;
@@ -330,7 +330,7 @@ export class SrefStatusController implements ReactiveController {
 
     // sought once per connection; its base is kept from its first read
     this.targets.connect(
-      UiView.seekParentView(
+      seekParentView(
         host,
         this.options.router ? undefined : this.targets.router,
       ),

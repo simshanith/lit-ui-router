@@ -15,12 +15,15 @@ import type { HookResult, RegisteredHook } from './hook-registry.ts';
 import { isString } from './params.ts';
 import type { Path } from './path.ts';
 import { when } from './promise.ts';
-import { Rejection } from './rejection.ts';
+import { Rejection, rejectionString } from './rejection.ts';
 import type { StateDeclaration } from './state-tree.ts';
 import { TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import type { UIRouter } from './router.ts';
 import { Transition } from './transition.ts';
+
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
 
 /** What a state's `redirectTo` gives, as core's: a target, a state name, or a state and params. */
 export type RedirectToResult =
@@ -60,9 +63,14 @@ const ignoredHook = (trans: Transition): HookResult => {
   return Rejection.ignored().toPromise();
 };
 
+// Core throws the INVALID rejection's toString(); production throws its detail, the code.
 const invalidHook = (trans: Transition): HookResult => {
-  // oxlint-disable-next-line typescript/no-base-to-string -- core stringifies the Rejection error() returns
-  if (!trans.valid()) throw new Error(String(trans.error()));
+  const rejection = trans.error();
+
+  if (rejection && !trans.valid())
+    throw new Error(
+      DEV ? rejectionString(rejection) : String(rejection.detail),
+    );
 
   return undefined;
 };
@@ -167,7 +175,7 @@ export class TransitionService extends HookRegistry<Transition> {
       }),
       resolveAll: this.onFinish({}, noop, { priority: RESOLVE_PRIORITY }),
       updateGlobals: this.onCreate({}, updateGlobals),
-      // Holds core's updateUrl slot, after updateGlobals; a location plugin fills it.
+      // Holds core's updateUrl slot, after updateGlobals; urlRulesPlugin fills it.
       updateUrl: this.onSuccess(
         {},
         (trans) => {

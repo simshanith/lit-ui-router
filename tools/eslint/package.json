@@ -2,7 +2,10 @@
   "name": "@tools/eslint",
   "version": "0.0.1",
   "private": true,
-  "description": "The repo's ESLint pieces: the local repo/ rule plugin, the complexity ceiling config, and the formatter that adds Actions annotations to stylish output",
+  "description": "The repo's ESLint pieces: the local repo/ rule plugin, the complexity ceiling runner, and the formatter that adds Actions annotations to stylish output",
+  "bin": {
+    "lint-complexity": "./complexity-ceiling.ts"
+  },
   "type": "module",
   "exports": {
     "./rules/index.ts": "./rules/index.ts"
@@ -14,10 +17,13 @@
     "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"*.test.ts\"",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
-  "devDependencies": {
+  "dependencies": {
     "@tools/bootstrap": "catalog:workspace",
-    "@tools/eslint-ts-parser": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
+    "oxc-parser": "catalog:"
+  },
+  "devDependencies": {
+    "@tools/eslint-ts-parser": "catalog:workspace",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "oxfmt": "catalog:",

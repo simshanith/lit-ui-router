@@ -282,8 +282,11 @@ export const settle = (
             rejection.type === RejectType.SUPERSEDED &&
             latest &&
             headsTo(transition, latest)
-          )
-            return adopt(latest);
+          ) {
+            adopt(latest);
+
+            return;
+          }
 
           fail(new Error(rejection.message, { cause: rejection }));
         },
@@ -384,10 +387,16 @@ export const settle = (
           globals.transitionHistory.peekTail(),
         ].find((candidate) => candidate && headsTo(transition, candidate));
 
-        if (pending) return adopt(pending);
+        if (pending) {
+          adopt(pending);
+
+          return;
+        }
 
         // An app hook moved the transition in flight to one heading elsewhere.
-        return fail(new Error(rejection.message, { cause: rejection }));
+        fail(new Error(rejection.message, { cause: rejection }));
+
+        return;
       }
 
       // The router already stands where the url points; core aborts any transition in flight.
@@ -422,16 +431,23 @@ export const settle = (
           }),
         );
 
-        if ('malformed' in matched)
-          return fail(malformedUrlError('settle', path, matched.malformed));
+        if ('malformed' in matched) {
+          fail(malformedUrlError('settle', path, matched.malformed));
+
+          return;
+        }
+
         const best = matched.value;
 
-        if (!best)
-          return fail(
+        if (!best) {
+          fail(
             new Error(
               `settle: no url rule matches ${urlService.url()} and the router declares no otherwise`,
             ),
           );
+
+          return;
+        }
 
         // Core's state rule starts nothing when the url's href is the current one.
         // SAFETY: a `STATE` rule is core's `StateRule`, and its match is the url's param values.
@@ -442,8 +458,12 @@ export const settle = (
             (best.rule as StateRule).state,
             best.match as RawParams,
           ) === stateService.href(globals.current, globals.params)
-        )
-          return land(globals.successfulTransitions.peekTail());
+        ) {
+          land(globals.successfulTransitions.peekTail());
+
+          return;
+        }
+
         const before = urlService.url();
         urlService.sync();
 

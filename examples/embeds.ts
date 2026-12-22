@@ -71,6 +71,14 @@ export const EXAMPLES = {
     height: '190px',
     file: 'public/main.js',
   },
+  'helloworld-runtime': {
+    title: 'Hello World (Runtime)',
+    summary:
+      'Experimental: the same starter with its router built from the modular [`ui-router-runtime`] through `lit-ui-router/runtime`, with a hash location and url rules as plugins, and no `@uirouter/core` in the bundle',
+    links: [{ label: '`ui-router-runtime`', package: 'ui-router-runtime' }],
+    height: '190px',
+    file: 'src/main.ts',
+  },
   'features-tour': {
     title: 'Features Tour',
     summary:

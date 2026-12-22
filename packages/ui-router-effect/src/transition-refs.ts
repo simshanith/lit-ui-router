@@ -1,33 +1,40 @@
 import { Effect, SubscriptionRef } from 'effect';
-import { Rejection, Transition, UIRouter } from '@uirouter/core';
 
-import { trackTransitionStatus } from '@repo/transition-status';
+import type { RouterRejection, RouterTransition } from '@repo/router-types';
+import {
+  trackTransitionStatus,
+  type RejectionOf,
+  type TransitionOf,
+  type TransitionStatusRouter,
+} from '@repo/transition-status';
 
 interface TransitionRefs {
-  readonly pending: SubscriptionRef.SubscriptionRef<Transition | undefined>;
-  readonly error: SubscriptionRef.SubscriptionRef<Rejection | undefined>;
+  readonly pending: SubscriptionRef.SubscriptionRef<
+    RouterTransition | undefined
+  >;
+  readonly error: SubscriptionRef.SubscriptionRef<RouterRejection | undefined>;
 }
 
-const transitionRefs = new WeakMap<UIRouter, TransitionRefs>();
+const transitionRefs = new WeakMap<TransitionStatusRouter, TransitionRefs>();
 
 /** Both refs for a router, fed by one `onStart` hook registered on first use. */
-function refsFor(router: UIRouter): TransitionRefs {
+function refsFor(router: TransitionStatusRouter): TransitionRefs {
   const existing = transitionRefs.get(router);
 
   if (existing) return existing;
 
   const refs: TransitionRefs = {
     pending: Effect.runSync(
-      SubscriptionRef.make<Transition | undefined>(undefined),
+      SubscriptionRef.make<RouterTransition | undefined>(undefined),
     ),
     error: Effect.runSync(
-      SubscriptionRef.make<Rejection | undefined>(undefined),
+      SubscriptionRef.make<RouterRejection | undefined>(undefined),
     ),
   };
 
-  let error: Rejection | undefined;
+  let error: RouterRejection | undefined;
 
-  const setError = (next: Rejection | undefined): void => {
+  const setError = (next: RouterRejection | undefined): void => {
     if (next === error) return;
     error = next;
     Effect.runSync(SubscriptionRef.set(refs.error, next));
@@ -58,27 +65,35 @@ function refsFor(router: UIRouter): TransitionRefs {
  * promise clears it when that transition settles, whether it succeeds,
  * errors or is aborted, unless a newer one has started. A transition already
  * running on first use counts as pending. Kept out of `RouteSnapshot`, whose
- * every value is a settled route.
+ * every value is a settled route. Typed by the router: `@uirouter/core`'s
+ * `Transition` for a core router, the runtime's for a runtime router.
  */
-export function pendingRef(
-  router: UIRouter,
-): SubscriptionRef.SubscriptionRef<Transition | undefined> {
-  return refsFor(router).pending;
+export function pendingRef<R extends TransitionStatusRouter>(
+  router: R,
+): SubscriptionRef.SubscriptionRef<TransitionOf<R> | undefined> {
+  // SAFETY: one ref per router, fed only by that router's own transitions.
+  return refsFor(router).pending as SubscriptionRef.SubscriptionRef<
+    TransitionOf<R> | undefined
+  >;
 }
 
 /**
  * The failed-transition ref for a router — one per router instance,
  * attached lazily, sharing {@link pendingRef}'s `onStart` hook.
  *
- * It holds the newest transition's failure as core's `Rejection`, and
+ * It holds the newest transition's failure as a transition rejection, and
  * `undefined` otherwise. Only a `RejectType.ERROR` rejection, such as a
  * resolve that throws, sets it; superseded, redirected, aborted and ignored
  * transitions leave it `undefined`, as does a success. The next transition
  * clears it as it starts, and a superseded transition that fails late never
- * sets it. Kept out of `RouteSnapshot`.
+ * sets it. Kept out of `RouteSnapshot`. Typed by the router, like
+ * {@link pendingRef}: core's `Rejection` for a core router.
  */
-export function errorRef(
-  router: UIRouter,
-): SubscriptionRef.SubscriptionRef<Rejection | undefined> {
-  return refsFor(router).error;
+export function errorRef<R extends TransitionStatusRouter>(
+  router: R,
+): SubscriptionRef.SubscriptionRef<RejectionOf<TransitionOf<R>> | undefined> {
+  // SAFETY: one ref per router, fed only by that router's own rejections.
+  return refsFor(router).error as SubscriptionRef.SubscriptionRef<
+    RejectionOf<TransitionOf<R>> | undefined
+  >;
 }

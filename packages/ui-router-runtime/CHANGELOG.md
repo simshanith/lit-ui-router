@@ -2,6 +2,115 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.5.1 (2026-12-20)
+
+<!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->
+
+### Bug Fixes
+
+* **ui-router-runtime:** refresh the active path's params when url rules install late ([#2837](https://github.com/simshanith/lit-ui-router/issues/2837)) ([be9cb78](https://github.com/simshanith/lit-ui-router/commit/be9cb787d7bbe1ea6e07001a4290a0e48a936230))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.5.1/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.5.0...0.5.1/)
+
+## 0.5.0 (2026-12-19)
+
+<!-- notes-through: a4ad19d6c4a71aa97d5982e2fec857461ec7d278 -->
+
+### Features
+
+* **ui-router-runtime:** add a hash location plugin ([#2820](https://github.com/simshanith/lit-ui-router/issues/2820)) ([f7e448d](https://github.com/simshanith/lit-ui-router/commit/f7e448d22fc94e348b285a41e61388b4c2431882))
+* **ui-router-runtime:** add a resolves plugin ([#2811](https://github.com/simshanith/lit-ui-router/issues/2811)) ([4388a12](https://github.com/simshanith/lit-ui-router/commit/4388a12483d7b4c02856c72d8a4072b0a584b5c4))
+* **ui-router-runtime:** add urlService.listen() ([#2819](https://github.com/simshanith/lit-ui-router/issues/2819)) ([76b1bbf](https://github.com/simshanith/lit-ui-router/commit/76b1bbf5629e34c606b9703df6edda9d30e8bb96))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.5.0/) · [Diff from 0.4.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.4.0...0.5.0/)
+
+## 0.4.0 (2026-12-15)
+
+<!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
+
+### Features
+
+* **ui-router-runtime:** add navigation location plugin with native rollback hook ([#2713](https://github.com/simshanith/lit-ui-router/issues/2713)) ([ac838ff](https://github.com/simshanith/lit-ui-router/commit/ac838ff6f461c7811d7a3e326174b159548799dd))
+* **ui-router-runtime:** add push-state location plugin and LocationServices.rollback hook ([#2712](https://github.com/simshanith/lit-ui-router/issues/2712)) ([86a6baa](https://github.com/simshanith/lit-ui-router/commit/86a6baaed719de8070b4f8ff21f0db28696a3586))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.4.0/) · [Diff from 0.3.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.3.0...0.4.0/)
+
+## 0.3.0 (2026-12-14)
+
+<!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-runtime:** `dequeue()`, `size()`, `remove()` and `peekHead()` on
+  the globals' `transitionHistory` and `successfulTransitions` queues move
+  to `ui-router-runtime/compat`.
+* **ui-router-runtime:** `StateObject#parameters()` and
+  `StateObject#parameter()` move to `ui-router-runtime/compat`; the root
+  entry exports `stateParameters(state, opts)` and `stateParameter(state,
+  id, opts)` instead.
+* **ui-router-runtime:** `StateService#onInvalid()` moves to the
+  `onInvalidPlugin` from `ui-router-runtime/on-invalid`, which
+  `ui-router-runtime/compat` also installs; without either, a transition
+  to an unknown state rejects with INVALID straight away.
+* **ui-router-runtime:** `TargetState.isDef` and `Rejection.isRejectionPromise`
+  move to `ui-router-runtime/compat`; the root entry exports
+  `isTargetStateDef()` and `isRejectionPromise()` instead.
+* **ui-router-runtime:** `toString()` on `Transition`, `TargetState` and `Param`
+  moves to `ui-router-runtime/compat`, and without compat the production
+  `Rejection#toString()` leaves out the detail.
+* **ui-router-runtime:** `Transition#entering()`, `exiting()`, `retained()`,
+  `originalTransition()`, `is()`, `paramsChanged()` and `dynamic()` move
+  to `ui-router-runtime/compat`.
+* **ui-router-runtime:** memoryLocationPlugin no longer compiles state urls. With
+  it alone, from the root or location/memory entries:
+  - router.urlMatcherFactory is undefined;
+  - state.url stays null, stateService.href() returns null, and a
+    transition leaves the url as it is;
+  - params declared only in a state's url pattern are not state params:
+    go('user', { id: '5' }) on url '/user/:id' drops id, and is() ignores it;
+  - named url types in params (int, bool, date, string, path, query) throw
+    UIR21 when the state registers;
+  - the matcher settings on urlService.config (type, caseInsensitive,
+    strictMode, defaultSquashPolicy) throw UIR25;
+  - a bad url pattern throws when urlRulesPlugin installs, not when the
+    state registers.
+  Install urlRulesPlugin alongside it, in either order, for 0.2's
+  behaviour, or import memoryLocationPlugin from ui-router-runtime/compat.
+* **ui-router-runtime:** ui-router-runtime's production build, which every
+  export condition but `development` and `node` resolves, throws short
+  codes (`UIR1` to `UIR42`) in place of core's error messages, and a
+  rejection's `message` is its type's name, such as `INVALID`; the
+  README's Development and production builds section maps each code to its
+  message.
+
+### Features
+
+* recognise transition rejections and redirect targets by origin, not instanceof ([#2695](https://github.com/simshanith/lit-ui-router/issues/2695)) ([d9728ea](https://github.com/simshanith/lit-ui-router/commit/d9728ea869e6fac2e111046aa8d7a7ea1cd16121)), references [#2667](https://github.com/simshanith/lit-ui-router/issues/2667)
+* **ui-router-runtime:** add views plugin and stateRegistry.decorator() ([#2709](https://github.com/simshanith/lit-ui-router/issues/2709)) ([8f4218f](https://github.com/simshanith/lit-ui-router/commit/8f4218fbd9aed3b977a4d83c17f82148fed816df)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+* **ui-router-runtime:** decouple UrlMatcherFactory from memoryLocationPlugin ([#2706](https://github.com/simshanith/lit-ui-router/issues/2706)) ([9f566a7](https://github.com/simshanith/lit-ui-router/commit/9f566a7e5df970354ddb258e7540727e1f271823)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+* **ui-router-runtime:** move onInvalid() to a plugin ([#2732](https://github.com/simshanith/lit-ui-router/issues/2732)) ([cf23d03](https://github.com/simshanith/lit-ui-router/commit/cf23d0304a658538d3042842652c65367319cc24))
+* **ui-router-runtime:** move seven Transition members to compat ([#2728](https://github.com/simshanith/lit-ui-router/issues/2728)) ([b5ed218](https://github.com/simshanith/lit-ui-router/commit/b5ed21802f4384ddf7a360e41c9185a83d15a490))
+* **ui-router-runtime:** move StateObject.parameters() and parameter() to compat ([#2727](https://github.com/simshanith/lit-ui-router/issues/2727)) ([d1e2a98](https://github.com/simshanith/lit-ui-router/commit/d1e2a98cb3e06af9646ca83dc679213f828cddcd)), references [#2697](https://github.com/simshanith/lit-ui-router/issues/2697)
+* **ui-router-runtime:** move TargetState.isDef and Rejection.isRejectionPromise to compat ([#2726](https://github.com/simshanith/lit-ui-router/issues/2726)) ([2e7fcdc](https://github.com/simshanith/lit-ui-router/commit/2e7fcdc3585f1445dd73f354ac855a0d7fc61c37))
+* **ui-router-runtime:** move the debug toStrings to compat ([#2729](https://github.com/simshanith/lit-ui-router/issues/2729)) ([feef6d9](https://github.com/simshanith/lit-ui-router/commit/feef6d9b9ab83338c139245493842851d7c39ae7))
+* **ui-router-runtime:** throw short error codes in production builds ([#2724](https://github.com/simshanith/lit-ui-router/issues/2724)) ([d284b22](https://github.com/simshanith/lit-ui-router/commit/d284b228f349fb4c59ff0173b8991dd50f0cfef1))
+* **ui-router-runtime:** trim the globals queue to what the router uses ([#2730](https://github.com/simshanith/lit-ui-router/issues/2730)) ([d5d546e](https://github.com/simshanith/lit-ui-router/commit/d5d546ec5f4a183492677967bb3b76e07bee2dba)), references [#2709](https://github.com/simshanith/lit-ui-router/issues/2709)
+
+### Bug Fixes
+
+* carry `@uirouter/core`'s notice for the code the runtime and the navigation plugin derive from it ([#2722](https://github.com/simshanith/lit-ui-router/issues/2722)) ([92d9cf6](https://github.com/simshanith/lit-ui-router/commit/92d9cf66741f6f6792b834469219836753043a52)), references [#2686](https://github.com/simshanith/lit-ui-router/issues/2686)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+* **ui-router-runtime:** trim the hook registry and transition hooks ([#2723](https://github.com/simshanith/lit-ui-router/issues/2723)) ([0feb2a8](https://github.com/simshanith/lit-ui-router/commit/0feb2a8c59b339355d07ace5131d93e2812f4d80)), references [#2695](https://github.com/simshanith/lit-ui-router/issues/2695)
+
+### Build System
+
+* **lint:** fail on unused disable directives ([#2778](https://github.com/simshanith/lit-ui-router/issues/2778)) ([3253bf2](https://github.com/simshanith/lit-ui-router/commit/3253bf2ad92b6a343d3f92c8125585e297c8a564))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.3.0/) · [Diff from 0.2.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.2.0...0.3.0/)
+
 ## 0.2.0 (2026-12-11)
 
 <!-- notes-through: df86108c9099937d62bdbf166ac027711ca2885d -->

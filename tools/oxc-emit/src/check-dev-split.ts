@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // Gate for the `--development` emit split: the dev-only warning messages a
-// package declares in dev-warnings.json must ship in dist/development/*.js and
-// must NOT ship in dist/*.js, no dist/*.js bare import may lack its dev twin's, and only the graph of a package.json#imports
+// package declares in dev-warnings.json must ship in dist/development/ and must
+// NOT ship in the rest of dist/ (inlined dist/shared/ included), no production bare
+// import may lack its dev twin's, and only the graph of a package.json#imports
 // `node` target may mention `process`. Reads the built output, so it runs after build:js.
 // Usage (from the package dir): oxc-emit-check-dev-split
 import { existsSync, globSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join, relative } from 'node:path';
 
 import { requireManifest } from '@tools/bootstrap/manifest.ts';
 
@@ -22,12 +23,12 @@ import { DEV_OUT, OUT } from './shared.ts';
 
 const CONFIG = 'dev-warnings.json';
 
-const byName = (dir: string): Map<string, string> =>
+// Keyed by path under dir, so dist/x.js and dist/development/x.js are twins.
+const byPath = (dir: string, exclude?: string): Map<string, string> =>
   new Map(
-    globSync(join(dir, '*.js')).map((file) => [
-      basename(file),
-      readFileSync(file, 'utf8'),
-    ]),
+    globSync(join(dir, '**', '*.js'), {
+      exclude: exclude ? [join(exclude, '**')] : [],
+    }).map((file) => [relative(dir, file), readFileSync(file, 'utf8')]),
   );
 
 const read = (files: ReadonlyMap<string, string>): string =>
@@ -57,9 +58,8 @@ const main = (): void => {
     devOnly: string[];
   };
 
-  // dist/*.js is non-recursive, so the dist/development/ emit is not double-read
-  const productionFiles = byName(OUT);
-  const developmentFiles = byName(DEV_OUT);
+  const productionFiles = byPath(OUT, DEV_OUT);
+  const developmentFiles = byPath(DEV_OUT);
   const production = read(productionFiles);
 
   if (!production) {

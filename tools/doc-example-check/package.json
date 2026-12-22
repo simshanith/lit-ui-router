@@ -17,13 +17,12 @@
   },
   "dependencies": {
     "@tools/bootstrap": "catalog:workspace",
-    "typescript-7.1": "catalog:"
+    "typescript": "catalog:"
   },
   "devDependencies": {
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
-    "oxlint": "catalog:",
-    "typescript": "catalog:"
+    "oxlint": "catalog:"
   }
 }

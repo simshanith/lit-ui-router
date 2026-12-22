@@ -155,6 +155,21 @@
       ],
       "outputs": []
     },
+    // Serves sample-app-lit-runtime's build itself (playwright.runtime.config.ts),
+    // so its key follows that build rather than the docs site's server files.
+    // RUNTIME_E2E_PORT moves its preview server, transport like WWW_DEV_PORT.
+    "test:e2e:runtime": {
+      "dependsOn": ["build", "sample-app-lit-runtime#build"],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "env": ["CI"],
+      "passThroughEnv": [
+        "RUNTIME_E2E_PORT",
+        "E2E_WORKERS",
+        "OTLP_TRACES_ENDPOINT",
+        "OTLP_TRACES_HEADERS"
+      ],
+      "outputs": []
+    },
     "test:e2e:signals": {
       "dependsOn": ["build"],
       "inputs": [

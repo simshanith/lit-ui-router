@@ -17,6 +17,9 @@ keeps just the handful of modules that express that idiom:
 - `src/app/mymessages/Compose.ts` and `MessageList.ts` — plus each app's
   store helper (`storeCommitController.ts` / `messagesStore.ts`)
 
+`sample-app-lit-runtime` is no fifth idiom: it registers vanilla's modules and
+swaps the router underneath (see [Two routers](#two-routers)).
+
 ## How the inversion works
 
 `src/app/global/appModules.ts` is the contract: it declares the types of the
@@ -37,6 +40,15 @@ mobx app's `messagesStore.ts`).
 There is no build step: apps consume the TypeScript sources directly via the
 package `exports` (`sample-app-shared/app/...js` resolves to
 `./src/app/....ts`).
+
+## Two routers
+
+`main.ts` boots the shell (`boot.ts`) with `router.config.ts`, on `@uirouter/core`. `sample-app-lit-runtime` boots the
+same shell with `router.config.runtime.ts`, on `ui-router-runtime`, and aliases `@uirouter/core` and `lit-ui-router` to
+the runtime for all of this package's code. Both configs call the wiring in `router.setup.ts`, which names only what
+the two routers share. This package's own `tsconfig.json` excludes `router.config.runtime.ts`: only the runtime app's
+program, with its aliases, compiles it. Code here compiles against both routers, so where the runtime types a member as
+possibly absent, such as `urlService` or `redirectedFrom()`, it handles the absent case.
 
 ## The state tables
 

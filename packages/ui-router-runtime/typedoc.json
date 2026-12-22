@@ -2,9 +2,15 @@
   "$schema": "https://typedoc.org/schema.json",
   "entryPoints": [
     "src/index.ts",
+    "src/location-hash.ts",
     "src/location-memory.ts",
+    "src/location-navigation.ts",
+    "src/location-push-state.ts",
     "src/url-rules.ts",
+    "src/on-invalid.ts",
+    "src/resolves.ts",
     "src/url-matcher.ts",
+    "src/views.ts",
     "src/compat.ts"
   ],
   "tsconfig": "tsconfig.src.json",

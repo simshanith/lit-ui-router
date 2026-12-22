@@ -1,6 +1,6 @@
 {
   "name": "ui-router-runtime",
-  "version": "0.2.0",
+  "version": "0.5.1",
   "description": "A modular, dependency-free UI-Router runtime with @uirouter/core's object model: a headless router, with location and url rules as opt-in plugins",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-runtime",
   "bugs": {
@@ -19,52 +19,126 @@
     "src/*.ts"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/compat.js",
+    "./dist/development/compat.js"
+  ],
   "main": "./dist/index.js",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "development": "./dist/development/index.js",
+      "production": "./dist/index.js",
+      "deno": "./dist/index.js",
+      "node": "./dist/development/index.js",
       "default": "./dist/index.js"
     },
     "./compat": {
       "types": "./dist/compat.d.ts",
+      "development": "./dist/development/compat.js",
+      "production": "./dist/compat.js",
+      "deno": "./dist/compat.js",
+      "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
+    },
+    "./location/hash": {
+      "types": "./dist/location-hash.d.ts",
+      "development": "./dist/development/location-hash.js",
+      "production": "./dist/location-hash.js",
+      "deno": "./dist/location-hash.js",
+      "node": "./dist/development/location-hash.js",
+      "default": "./dist/location-hash.js"
     },
     "./location/memory": {
       "types": "./dist/location-memory.d.ts",
+      "development": "./dist/development/location-memory.js",
+      "production": "./dist/location-memory.js",
+      "deno": "./dist/location-memory.js",
+      "node": "./dist/development/location-memory.js",
       "default": "./dist/location-memory.js"
     },
+    "./location/navigation": {
+      "types": "./dist/location-navigation.d.ts",
+      "development": "./dist/development/location-navigation.js",
+      "production": "./dist/location-navigation.js",
+      "deno": "./dist/location-navigation.js",
+      "node": "./dist/development/location-navigation.js",
+      "default": "./dist/location-navigation.js"
+    },
+    "./location/push-state": {
+      "types": "./dist/location-push-state.d.ts",
+      "development": "./dist/development/location-push-state.js",
+      "production": "./dist/location-push-state.js",
+      "deno": "./dist/location-push-state.js",
+      "node": "./dist/development/location-push-state.js",
+      "default": "./dist/location-push-state.js"
+    },
+    "./on-invalid": {
+      "types": "./dist/on-invalid.d.ts",
+      "development": "./dist/development/on-invalid.js",
+      "production": "./dist/on-invalid.js",
+      "deno": "./dist/on-invalid.js",
+      "node": "./dist/development/on-invalid.js",
+      "default": "./dist/on-invalid.js"
+    },
     "./package.json": "./package.json",
+    "./resolves": {
+      "types": "./dist/resolves.d.ts",
+      "development": "./dist/development/resolves.js",
+      "production": "./dist/resolves.js",
+      "deno": "./dist/resolves.js",
+      "node": "./dist/development/resolves.js",
+      "default": "./dist/resolves.js"
+    },
     "./url-matcher": {
       "types": "./dist/url-matcher.d.ts",
+      "development": "./dist/development/url-matcher.js",
+      "production": "./dist/url-matcher.js",
+      "deno": "./dist/url-matcher.js",
+      "node": "./dist/development/url-matcher.js",
       "default": "./dist/url-matcher.js"
     },
     "./url-rules": {
       "types": "./dist/url-rules.d.ts",
+      "development": "./dist/development/url-rules.js",
+      "production": "./dist/url-rules.js",
+      "deno": "./dist/url-rules.js",
+      "node": "./dist/development/url-rules.js",
       "default": "./dist/url-rules.js"
+    },
+    "./views": {
+      "types": "./dist/views.d.ts",
+      "development": "./dist/development/views.js",
+      "production": "./dist/views.js",
+      "deno": "./dist/views.js",
+      "node": "./dist/development/views.js",
+      "default": "./dist/views.js"
     }
   },
   "scripts": {
-    "build:js": "oxc-emit-js",
+    "build:js": "oxc-emit-js --development --error-codes",
     "build:types": "oxc-emit-dts",
     "changelog": "release-it --changelog --git.tagMatch=\"ui-router-runtime@[0-9]*.[0-9]*.[0-9]*\"",
     "check:bundle": "check-bundle-inputs",
+    "check:dev-split": "oxc-emit-check-dev-split",
     "codecov:bundle": "upload-entry-bundles",
     "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-runtime && typedoc",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",
-    "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
-    "test:coverage": "mkdir -p coverage && node --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=@tools/shared/test-reporter.ts --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && rebase-lcov coverage/lcov.info",
+    "test": "node --import ./test/production-env.ts --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\" && VITEST_BROWSER_API_PORT=63390 vitest run --project=chrome",
+    "test:coverage": "mkdir -p coverage && node --import ./test/production-env.ts --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=@tools/shared/test-reporter.ts --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && rebase-lcov coverage/lcov.info",
+    "test:engines": "VITEST_BROWSER_API_PORT=63391 vitest run --project=firefox --project=safari",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit",
-    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit && tsc -p test/browser/tsconfig.json --noEmit",
+    "typecheck:tsc": "tsc -p tsconfig.root.json --noEmit"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
     "@repo/router-url": "catalog:workspace",
+    "@tools/bootstrap": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/lcov-rebase": "catalog:workspace",
     "@tools/oxc-emit": "catalog:workspace",
@@ -72,17 +146,22 @@
     "@tools/router-oracle": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@tools/typedoc-plugin-lit-ui-router": "catalog:workspace",
+    "@types/dom-navigation": "catalog:",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "happy-dom": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
+    "playwright": "catalog:",
     "release-it": "catalog:",
     "rimraf": "catalog:",
     "typedoc": "catalog:",
     "typedoc-plugin-markdown": "catalog:",
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
-    "typescript-7": "catalog:"
+    "typescript-7": "catalog:",
+    "vitest": "catalog:"
   },
   "bundleProbe": {
     ".": {
@@ -95,7 +174,32 @@
         "@uirouter/core"
       ]
     },
+    "./location/hash": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
     "./location/memory": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/navigation": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/push-state": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./on-invalid": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./resolves": {
       "free": [
         "@uirouter/core"
       ]
@@ -106,6 +210,11 @@
       ]
     },
     "./url-rules": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./views": {
       "free": [
         "@uirouter/core"
       ]

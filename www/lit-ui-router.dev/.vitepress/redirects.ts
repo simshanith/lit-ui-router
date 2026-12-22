@@ -282,7 +282,11 @@ export function redirectsPlugin(): Plugin {
         const [path = '/', query] = (req.url ?? '/').split(/\?(.*)/s);
         const redirect = matchRedirect(lines, path);
 
-        if (!redirect) return next();
+        if (!redirect) {
+          next();
+
+          return;
+        }
 
         const search =
           query === undefined || redirect.location.includes('?')

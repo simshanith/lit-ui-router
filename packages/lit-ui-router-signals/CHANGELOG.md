@@ -2,6 +2,61 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-signals/).
 
+## 0.6.0 (2026-12-21)
+
+<!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-signals:** the ui-router-signals peer narrows from ^0.4.0 to ^0.5.0.
+* **lit-ui-router-mobx:** the RouterStore class re-exported from ui-router-mobx is generic over its
+  transition and rejection, so a bare RouterStore annotation types transition, pending and
+  error as the structural RouterTransition and RouterRejection. Annotate
+  RouterStore\<Transition, Rejection> to keep core's members on those three fields, as
+  RouterReactionController does. The store's current is the structural
+  RouterStateDeclaration, with data typed unknown, under either annotation, so a
+  RouterReactionController selector reading a core-only member annotates it:
+  (store.current as StateDeclaration | undefined)?.url.
+
+### Features
+
+* **lit-ui-router-mobx:** keep core's Transition and Rejection on RouterReactionController ([#2767](https://github.com/simshanith/lit-ui-router/issues/2767)), closes [#2747](https://github.com/simshanith/lit-ui-router/issues/2747)
+
+### Build System
+
+* **lit-ui-router-signals:** narrow the ui-router-signals peer to ^0.5.0 ([#2877](https://github.com/simshanith/lit-ui-router/issues/2877)) ([a012878](https://github.com/simshanith/lit-ui-router/commit/a012878b4c3126b8f42e6fe150fe0ccdbe1897b5))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-signals/0.6.0/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/lit-ui-router-signals/diff/0.5.0...0.6.0/)
+
+## 0.5.0 (2026-12-15)
+
+<!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-signals:** the ui-router-signals peer narrows from ^0.3.0 to ^0.4.0.
+* **lit-ui-router-signals:** lit-ui-router-signals takes ui-router-signals 0.4's structural snapshot,
+  so a RouterSignalController selector reads the current signal and the route snapshot's
+  current, params and transition as the structural RouterStateDeclaration (with data typed
+  unknown), RouterParams and RouterTransition, not `@uirouter/core`'s StateDeclaration,
+  RawParams and Transition. A selector reading a core-only member annotates it:
+  (signals.current.get() as StateDeclaration | undefined)?.url, or
+  signals.route.get().transition as Transition | undefined. The transition signal keeps
+  core's Transition. A selector declared on its own as (route: RouterSignals) => T, passed
+  to the controller, compiles only where signal-polyfill is 0.2.2 or later: on 0.2.0 and
+  0.2.1, Signal.Computed is invariant in its value type. Annotate it
+  (route: RouterSignals\<Transition, Rejection>) => T.
+
+### Features
+
+* **lit-ui-router-signals:** keep core's Transition and Rejection on RouterSignalController ([#2765](https://github.com/simshanith/lit-ui-router/issues/2765)) ([63a8969](https://github.com/simshanith/lit-ui-router/commit/63a8969680940467e6280ad2b6bd5944c4b732cd)), closes [#2748](https://github.com/simshanith/lit-ui-router/issues/2748)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-signals/0.5.0/) · [Diff from 0.4.1](https://lit-ui-router.dev/releases/lit-ui-router-signals/diff/0.4.1...0.5.0/)
+
 ## 0.4.1 (2026-11-13)
 
 ### Features

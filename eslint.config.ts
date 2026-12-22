@@ -42,6 +42,7 @@ export default defineConfig(
     // parser is never installed by the workspace
     'www/atlas.lit-ui-router.dev/app/**',
   ]),
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {
     extends: [packageJson.configs.recommended],
     files: ['**/package.json'],

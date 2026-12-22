@@ -13,8 +13,10 @@
 //
 // Legs through 6.x drive the classic `ts.createProgram` API. TypeScript 7
 // dropped that API, so its legs drive the native compiler: 7.0 through
-// `typescript/unstable/sync`, 7.1 through its successor `typescript/sync`.
+// `typescript/unstable/sync`, 7.1 (the repo's own `typescript`) through its
+// successor `typescript/sync`.
 
+import { spawn } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -23,10 +25,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
+import { availableParallelism } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { createFileSystemLayer } from 'typescript-7.1/fs';
+import { createFileSystemLayer } from 'typescript/fs';
 
 // The classic (6.x-and-earlier) compiler API. Every API leg is a `typescript`
 // aliased to a fixed version, all sharing this surface, so one namespace types
@@ -35,12 +38,12 @@ import type * as TS from 'typescript-5.9';
 import type {
   Diagnostic as Diagnostic70,
   Program as Program70,
-} from 'typescript-7/unstable/sync';
-import type { RequestFileSystem } from 'typescript-7.1/proto';
+} from 'typescript-7.0/unstable/sync';
+import type { RequestFileSystem } from 'typescript/proto';
 import type {
   Diagnostic as Diagnostic71,
   Program as Program71,
-} from 'typescript-7.1/sync';
+} from 'typescript/sync';
 
 type ClassicApi = typeof import('typescript-5.9');
 
@@ -65,8 +68,8 @@ const API_VERSIONS = ['typescript-5.0', 'typescript-5.9', 'typescript-6'];
 // 7.0 serves the API under unstable/; 7.1 renamed updateSnapshot and getProject.
 async function open70(configPath: string): Promise<NativeSession> {
   const [{ API, DiagnosticCategory }, { version }] = await Promise.all([
-    import('typescript-7/unstable/sync'),
-    import('typescript-7'),
+    import('typescript-7.0/unstable/sync'),
+    import('typescript-7.0'),
   ]);
 
   const api = new API({ cwd: here });
@@ -88,8 +91,8 @@ async function open71(
   fileSystem?: RequestFileSystem,
 ): Promise<NativeSession> {
   const [{ API, DiagnosticCategory }, { version }] = await Promise.all([
-    import('typescript-7.1/sync'),
-    import('typescript-7.1'),
+    import('typescript/sync'),
+    import('typescript'),
   ]);
 
   const api = new API({ cwd: here });
@@ -110,10 +113,13 @@ async function open71(
   };
 }
 
-// open70 is the repo-current leg; open71 tracks the rc alias.
-const NATIVE_LEGS = [open70, open71];
+// open71 runs the repo's own `typescript`; open70 keeps the 7.0 line covered.
+const NATIVE_LEGS = [
+  { name: 'typescript-7.0', open: open70 },
+  { name: 'typescript', open: open71 },
+] as const;
 
-type NativeOpen = (typeof NATIVE_LEGS)[number];
+type NativeOpen = (typeof NATIVE_LEGS)[number]['open'];
 
 const distDir = (dir: string) =>
   resolve(here, '..', '..', 'packages', dir, 'dist') + sep;
@@ -147,6 +153,24 @@ const REGISTERED_DIRS = [
   'ui-router-signals',
 ].map(distDir);
 
+// ui-router-runtime/compat augments the root entry's classes program-wide, so
+// the root fixture checks the root surface alone and compat gets its own program.
+const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
+
+// lit-ui-router/runtime/tag-map redeclares the root entry's tags, so its consumer gets its
+// own program, and so does each consumer that loads both tag maps.
+const TAG_MAP_DIRS = ['lit-ui-router', 'ui-router-runtime'].map(distDir);
+
+const TAG_MAP_PROGRAMS = [
+  'runtime',
+  'conflict',
+  'root-first',
+  'runtime-first',
+].flatMap((dir) => [
+  `tag-map/${dir}/tsconfig.fixture.json`,
+  `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+]);
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -168,14 +192,35 @@ const CONFIGS = new Map([
   ['tsconfig.fixture.nodenext.json', PACKAGE_DIRS],
   ['registered/tsconfig.fixture.json', REGISTERED_DIRS],
   ['registered/tsconfig.fixture.nodenext.json', REGISTERED_DIRS],
+  ['compat/tsconfig.fixture.json', COMPAT_DIRS],
+  ['compat/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
+  ...TAG_MAP_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    TAG_MAP_DIRS,
+  ]),
 ]);
 
-// Programs that must fail, by the codes their own fixture must report: the
-// legacy routed consumer proves LitStateDeclaration still infers render().
-const EXPECTED_CODES = new Map([
-  ['routed/legacy/tsconfig.fixture.json', [2502, 7022, 7023]],
-  ['routed/legacy/tsconfig.fixture.nodenext.json', [2502, 7022, 7023]],
+// Programs that must fail, by the codes they must report and where: the legacy
+// routed consumer's own fixture proves LitStateDeclaration still infers render(),
+// loading both tag maps makes lit-ui-router's built .d.ts redeclare each tag, and
+// under skipLibCheck the root-first consumer's RuntimeTagMapCheck fails in its own file.
+const LEGACY_CODES = { codes: [2502, 7022, 7023] };
+
+const TAG_MAP_CONFLICT_CODES = { codes: [2717], in: distDir('lit-ui-router') };
+
+const TAG_MAP_ROOT_FIRST_CODES = { codes: [1360] };
+
+const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
+  ['routed/legacy/tsconfig.fixture.json', LEGACY_CODES],
+  ['routed/legacy/tsconfig.fixture.nodenext.json', LEGACY_CODES],
+  ['tag-map/conflict/tsconfig.fixture.json', TAG_MAP_CONFLICT_CODES],
+  ['tag-map/conflict/tsconfig.fixture.nodenext.json', TAG_MAP_CONFLICT_CODES],
+  ['tag-map/root-first/tsconfig.fixture.json', TAG_MAP_ROOT_FIRST_CODES],
+  [
+    'tag-map/root-first/tsconfig.fixture.nodenext.json',
+    TAG_MAP_ROOT_FIRST_CODES,
+  ],
 ]);
 
 // undefined for a program that must check clean
@@ -186,15 +231,15 @@ function reportsExpected(
   const expected = EXPECTED_CODES.get(configFile);
 
   if (!expected) return undefined;
-  const fixtureDir = resolve(here, dirname(configFile)) + sep;
+  const reportDir = expected.in ?? resolve(here, dirname(configFile)) + sep;
 
   const codes = new Set<number>();
 
   for (const { code, fileName } of diagnostics) {
-    if (fileName?.startsWith(fixtureDir)) codes.add(code);
+    if (fileName && realPath(fileName)?.startsWith(reportDir)) codes.add(code);
   }
 
-  return expected.every((code) => codes.has(code));
+  return expected.codes.every((code) => codes.has(code));
 }
 
 function belowFloor(version: string, configFile: string): boolean {
@@ -209,16 +254,21 @@ function belowFloor(version: string, configFile: string): boolean {
 const programDirs = (configFile: string) =>
   CONFIGS.get(configFile) ?? PACKAGE_DIRS;
 
+// undefined for a path that does not resolve
+function realPath(fileName: string): string | undefined {
+  try {
+    return resolve(realpathSync(fileName));
+  } catch {
+    return undefined;
+  }
+}
+
 // A file we cannot resolve is treated as ours: it means the compiler reported
 // against something we planted or mangled, which must never be tolerated.
 function ownsPath(fileName: string): boolean {
-  let normalized;
+  const normalized = realPath(fileName);
 
-  try {
-    normalized = resolve(realpathSync(fileName));
-  } catch {
-    return true;
-  }
+  if (normalized === undefined) return true;
 
   if (normalized.startsWith(here + sep)) return true;
 
@@ -537,12 +587,176 @@ async function selftestNative() {
   return true;
 }
 
+const FULL_LEGS: readonly string[] = [
+  'selftest',
+  'selftest-native',
+  ...API_VERSIONS,
+  ...NATIVE_LEGS.map((leg) => leg.name),
+];
+
+// Start the single-threaded classic legs first so fast legs fill the tail.
+const SCHEDULE_ORDER: readonly string[] = [
+  ...[...API_VERSIONS].reverse(),
+  ...NATIVE_LEGS.map((leg) => leg.name),
+  'selftest',
+  'selftest-native',
+];
+
+async function runLeg(leg: string): Promise<boolean> {
+  if (leg === 'selftest') return selftest();
+
+  if (leg === 'selftest-native') return selftestNative();
+
+  if (API_VERSIONS.includes(leg)) {
+    let ok = true;
+
+    for (const configFile of CONFIGS.keys()) {
+      ok = run(leg, configFile) && ok;
+    }
+
+    return ok;
+  }
+
+  const nativeLeg = NATIVE_LEGS.find((entry) => entry.name === leg);
+
+  if (!nativeLeg) throw new Error(`unknown leg: ${leg}`);
+
+  let ok = true;
+
+  for (const configFile of CONFIGS.keys()) {
+    ok = (await runNative(nativeLeg.open, configFile)) && ok;
+  }
+
+  return ok;
+}
+
+type OutputChunk = { stream: 'stdout' | 'stderr'; chunk: string };
+
+type LegResult = { ok: boolean; output: OutputChunk[] };
+
+const SELF_PATH = fileURLToPath(import.meta.url);
+
+function spawnLeg(leg: string): Promise<LegResult> {
+  return new Promise((resolveResult) => {
+    const child = spawn(
+      process.execPath,
+      [...process.execArgv, SELF_PATH, `--leg=${leg}`],
+      {
+        cwd: here,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+
+    const output: OutputChunk[] = [];
+
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (chunk: string) => {
+      output.push({ stream: 'stdout', chunk });
+    });
+    child.stderr.on('data', (chunk: string) => {
+      output.push({ stream: 'stderr', chunk });
+    });
+
+    let settled = false;
+
+    child.on('error', (error) => {
+      if (settled) return;
+      settled = true;
+      output.push({ stream: 'stderr', chunk: `${error.message}\n` });
+      resolveResult({ ok: false, output });
+    });
+
+    child.on('close', (code, signal) => {
+      if (settled) return;
+      settled = true;
+
+      if (signal) {
+        output.push({
+          stream: 'stderr',
+          chunk: `leg ${leg} exited via signal ${signal}\n`,
+        });
+      }
+
+      resolveResult({ ok: code === 0, output });
+    });
+  });
+}
+
+async function runFullParallel(): Promise<boolean> {
+  const results = new Map<string, LegResult>();
+
+  const concurrency = Math.max(
+    1,
+    Math.min(SCHEDULE_ORDER.length, availableParallelism()),
+  );
+
+  let next = 0;
+
+  const worker = async (): Promise<void> => {
+    while (next < SCHEDULE_ORDER.length) {
+      const leg = SCHEDULE_ORDER[next++];
+      results.set(leg, await spawnLeg(leg));
+    }
+  };
+
+  await Promise.all(Array.from({ length: concurrency }, worker));
+
+  let ok = true;
+
+  for (const leg of FULL_LEGS) {
+    const result = results.get(leg);
+
+    if (!result) {
+      console.error(`✖ leg ${leg} produced no result`);
+      ok = false;
+      continue;
+    }
+
+    for (const entry of result.output) {
+      if (entry.stream === 'stdout') process.stdout.write(entry.chunk);
+      else process.stderr.write(entry.chunk);
+    }
+
+    ok = result.ok && ok;
+  }
+
+  return ok;
+}
+
 const main = async (): Promise<void> => {
-  // --versions=current runs only the repo-current (native TS 7) leg; the
-  // default full matrix adds the pinned classic legs and their self-test.
+  // --leg is the internal worker flag used by runFullParallel().
+  const legArg = process.argv
+    .find((arg) => arg.startsWith('--leg='))
+    ?.slice('--leg='.length);
+
+  // --versions=current runs only the repo-current (native `typescript`) leg; the
+  // default full matrix fans out all legs across child processes.
   const versionsArg = process.argv
     .find((arg) => arg.startsWith('--versions='))
     ?.slice('--versions='.length);
+
+  if (legArg !== undefined && versionsArg !== undefined) {
+    console.error('--leg cannot be combined with --versions');
+    process.exitCode = 2;
+
+    return;
+  }
+
+  if (legArg !== undefined) {
+    if (!FULL_LEGS.includes(legArg)) {
+      console.error(
+        `unknown --leg=${legArg} (expected ${FULL_LEGS.join('|')})`,
+      );
+      process.exitCode = 2;
+
+      return;
+    }
+
+    if (!(await runLeg(legArg))) process.exitCode = 1;
+
+    return;
+  }
 
   if (versionsArg !== undefined && !['current', 'full'].includes(versionsArg)) {
     console.error(`unknown --versions=${versionsArg} (expected current|full)`);
@@ -551,27 +765,19 @@ const main = async (): Promise<void> => {
     return;
   }
 
-  const currentOnly = versionsArg === 'current';
+  if (versionsArg === 'current') {
+    let ok = await selftestNative();
 
-  let ok = currentOnly ? true : selftest();
-
-  ok = (await selftestNative()) && ok;
-
-  if (!currentOnly) {
-    for (const specifier of API_VERSIONS) {
-      for (const configFile of CONFIGS.keys()) {
-        ok = run(specifier, configFile) && ok;
-      }
-    }
-  }
-
-  for (const open of currentOnly ? [open70] : NATIVE_LEGS) {
     for (const configFile of CONFIGS.keys()) {
-      ok = (await runNative(open, configFile)) && ok;
+      ok = (await runNative(open71, configFile)) && ok;
     }
+
+    if (!ok) process.exitCode = 1;
+
+    return;
   }
 
-  if (!ok) process.exitCode = 1;
+  if (!(await runFullParallel())) process.exitCode = 1;
 };
 
 if (import.meta.main) await main();

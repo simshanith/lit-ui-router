@@ -1,0 +1,25 @@
+{
+  "name": "@repo/router-types",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Canonical source of the structural router types that @uirouter/core and ui-router-runtime both satisfy, inlined into each consuming package's dist/ by oxc-emit",
+  "type": "module",
+  "exports": {
+    ".": "./src/router-types.ts"
+  },
+  "scripts": {
+    "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,jsonc,md}\"",
+    "format:oxfmt": "oxfmt \"**/*.{ts,js,json,jsonc,md}\"",
+    "lint:oxlint": "oxlint .",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "@uirouter/core": "catalog:",
+    "@uirouter/core-floor": "catalog:peerFloor",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "ui-router-runtime": "catalog:workspace"
+  }
+}

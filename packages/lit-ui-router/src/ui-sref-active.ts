@@ -1,4 +1,4 @@
-import {
+import type {
   RawParams,
   TargetState,
   Transition,
@@ -9,7 +9,7 @@ import { directive, PartInfo, PartType } from 'lit/directive.js';
 import type { DirectiveResult } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 
-import { UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
 import { inLitDevMode, warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import {
@@ -28,8 +28,8 @@ import {
   UI_SREF_TARGET_REMOVED_EVENT,
   unresolvableRelative,
 } from './sref-internals.js';
+import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
-import { UiView } from './ui-view.js';
 import { ViewBase } from './view-state.js';
 
 export {
@@ -230,7 +230,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
   parentView: ParentView | null = null;
   /** @internal */
   seekParentView(): void {
-    this.parentView = UiView.seekParentView(this.element!, this.uiRouter);
+    this.parentView = seekParentView(this.element!, this.uiRouter);
     this.base.view = this.parentView;
   }
 

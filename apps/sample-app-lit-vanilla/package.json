@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./app/*.js": "./src/app/*.ts"
+  },
   "scripts": {
     "build:hash": "vite build --mode hash --outDir dist/hash",
     "build:vanilla": "vite build --outDir dist/vanilla",

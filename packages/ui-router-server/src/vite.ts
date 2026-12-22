@@ -296,8 +296,9 @@ const previewShell =
 
     if (file === undefined) {
       req.url = withBase(base, shellPath(mount));
+      next();
 
-      return next();
+      return;
     }
 
     const resolved = config();

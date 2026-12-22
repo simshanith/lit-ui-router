@@ -98,12 +98,19 @@ value taken once per successful transition. Every member answers for that
 moment, so a selector asking during a later transition gets the settled
 answer, not the in-flight one.
 
-| Member                      | Description                                                                  |
-| --------------------------- | ---------------------------------------------------------------------------- |
-| `current`                   | The current `StateDeclaration` (`globals.current`)                           |
-| `params`                    | The current `RawParams` (`globals.params`), a fresh object per transition    |
-| `transition`                | The transition that produced the snapshot                                    |
-| `includes(stateOrName, p?)` | `StateService.includes` evaluated against the snapshot (globs like `'a.**'`) |
+| Member                      | Description                                                                             |
+| --------------------------- | --------------------------------------------------------------------------------------- |
+| `current`                   | The current state (`globals.current`), as a `RouterStateDeclaration`                    |
+| `params`                    | The current params (`globals.params`), as `RouterParams`; a fresh object per transition |
+| `transition`                | The transition that produced the snapshot, as a `RouterTransition`                      |
+| `includes(stateOrName, p?)` | `StateService.includes` evaluated against the snapshot (globs like `'a.**'`)            |
+
+`RouterStateDeclaration`, `RouterParams` and `RouterTransition` are the
+structural shapes `ui-router-effect` exports, which routers from both
+`@uirouter/core` and `ui-router-runtime` fill. `current`'s `data` is
+`unknown`. To reach a member of core's types that the structural shapes leave
+out, annotate it: `route.current as StateDeclaration | undefined`, or
+`route.transition as Transition | undefined`.
 
 ### RouterRefController
 

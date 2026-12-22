@@ -1,6 +1,5 @@
-import { isFunction } from '@uirouter/core';
-
 import type { RoutedLitTemplate } from './interface.js';
+import { isFunction } from './predicates.js';
 import { UIRouterLitElement } from './ui-router.js';
 
 /**

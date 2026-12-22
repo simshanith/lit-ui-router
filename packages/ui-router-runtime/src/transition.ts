@@ -7,22 +7,24 @@
  * @internal
  * @module
  */
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a transition's error is core's untyped (`any`) value */
 
 import {
-  matchState,
-  TransitionHookPhase,
+  BEFORE,
+  CREATE,
+  ERROR,
+  RUN,
+  SUCCESS,
   TransitionHookRegistry,
 } from './hook-registry.ts';
 import type { HookMatchCriterion, PathTypeName } from './hook-registry.ts';
-import { Param, parametersOf } from './params.ts';
+import { parametersOf } from './params.ts';
 import {
   buildToPath,
   matching,
   paramValues,
   treeChanges as changesBetween,
 } from './path.ts';
-import type { Path, PathNode, TreeChanges } from './path.ts';
+import type { Path, TreeChanges } from './path.ts';
 import { defer, silenceUncaught, when } from './promise.ts';
 import { Rejection, stringify } from './rejection.ts';
 import type { StateDeclaration, StateObject } from './state-tree.ts';
@@ -31,8 +33,15 @@ import type {
   TargetState,
   TransitionOptions,
 } from './target-state.ts';
-import { buildHooksForPhase, TransitionHook } from './transition-hook.ts';
+import {
+  buildHooksForPhase,
+  invokeHooks,
+  runAllHooks,
+} from './transition-hook.ts';
 import type { UIRouter } from './router.ts';
+
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
 
 /** A transition's options, with core's `current` and `redirectedFrom` typed. */
 export interface TransitionRunOptions extends Omit<
@@ -51,10 +60,6 @@ export interface TransitionCompare {
 }
 
 const MAX_REDIRECTS = 20;
-
-const { CREATE, BEFORE, RUN, SUCCESS, ERROR } = TransitionHookPhase;
-
-const selves = (path: Path) => path.map(({ state }) => state.self);
 
 /** One transition from a path to a target state: core's `Transition`. */
 export class Transition extends TransitionHookRegistry<Transition> {
@@ -97,10 +102,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
       this.#options.reloadState,
     );
 
-    const created = TransitionHook.invokeHooks(
-      buildHooksForPhase(this, CREATE),
-      () => null,
-    );
+    const created = invokeHooks(buildHooksForPhase(this, CREATE), () => null);
 
     // Core leaves this rejection unhandled when an onCreate hook aborts the transition or the router is disposed.
     if (created) void silenceUncaught(created);
@@ -134,41 +136,9 @@ export class Transition extends TransitionHookRegistry<Transition> {
     return this.#targetState;
   }
 
-  /** Whether the transition goes to and from states matching the criteria, or another transition's. */
-  is(compare: Transition | TransitionCompare): boolean {
-    if (compare instanceof Transition)
-      return this.is({ to: compare.$to().name, from: compare.$from().name });
-
-    return !(
-      (compare.to && !matchState(this.$to(), compare.to, this)) ||
-      (compare.from && !matchState(this.$from(), compare.from, this))
-    );
-  }
-
   /** The param values along the `to` path (or another path), frozen. */
   params(pathname: PathTypeName = 'to'): Readonly<RawParams> {
     return Object.freeze(paramValues(this.#treeChanges[pathname]));
-  }
-
-  /** The `to` values of the params whose values change. */
-  paramsChanged(): RawParams {
-    const fromParams = this.params('from');
-    const toParams = this.params('to');
-
-    const schema = [
-      ...new Set(
-        [...this.#treeChanges.to, ...this.#treeChanges.from].flatMap(
-          (node) => node.paramSchema,
-        ),
-      ),
-    ];
-
-    return Object.fromEntries(
-      Param.changed(schema, fromParams, toParams).map(({ id }) => [
-        id,
-        toParams[id],
-      ]),
-    );
   }
 
   /** The transition a redirect created this one from, else null. */
@@ -176,29 +146,9 @@ export class Transition extends TransitionHookRegistry<Transition> {
     return this.#options.redirectedFrom ?? null;
   }
 
-  /** The first transition of this one's redirect chain. */
-  originalTransition(): Transition {
-    return this.redirectedFrom()?.originalTransition() ?? this;
-  }
-
   /** The options as created, `custom` included; core's live object. */
   options(): TransitionRunOptions {
     return this.#options;
-  }
-
-  /** The declarations of the states being entered. */
-  entering(): StateDeclaration[] {
-    return selves(this.#treeChanges.entering);
-  }
-
-  /** Deepest first. */
-  exiting(): StateDeclaration[] {
-    return selves(this.#treeChanges.exiting).reverse();
-  }
-
-  /** The declarations of the states being retained. */
-  retained(): StateDeclaration[] {
-    return selves(this.#treeChanges.retained);
   }
 
   /** Every tree-change path. */
@@ -222,7 +172,9 @@ export class Transition extends TransitionHookRegistry<Transition> {
       trans = trans.redirectedFrom()
     )
       if (++redirects > MAX_REDIRECTS)
-        throw new Error(`Too many consecutive Transition redirects (20+)`);
+        throw new Error(
+          DEV ? 'Too many consecutive Transition redirects (20+)' : 'UIR13',
+        );
 
     const redirectOptions: TransitionRunOptions = {
       redirectedFrom: this,
@@ -246,24 +198,6 @@ export class Transition extends TransitionHookRegistry<Transition> {
       this.#treeChanges.from,
       // SAFETY: the options carry this transition; TargetState keeps them opaque.
       targetState.withOptions(options, true),
-    );
-  }
-
-  /** Whether only dynamic params change, so no state enters or exits. */
-  dynamic(): boolean {
-    const { exiting, entering, to, from } = this.#treeChanges;
-
-    return (
-      !this.#options.reload &&
-      exiting.length === 0 &&
-      entering.length === 0 &&
-      to.some((node: PathNode, index) =>
-        Param.changed(
-          node.paramSchema,
-          node.paramValues,
-          from[index].paramValues,
-        ).some((param) => param.dynamic),
-      )
     );
   }
 
@@ -316,7 +250,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
     const transitionSuccess = () => {
       this.success = true;
       this.#deferred.resolve(this.to());
-      TransitionHook.runAllHooks(buildHooksForPhase(this, SUCCESS));
+      runAllHooks(buildHooksForPhase(this, SUCCESS));
     };
 
     // As core's: invokeHooks normalizes every hook failure to a Rejection.
@@ -324,14 +258,12 @@ export class Transition extends TransitionHookRegistry<Transition> {
       this.success = false;
       this.#deferred.reject(reason);
       this.#error = reason;
-      TransitionHook.runAllHooks(buildHooksForPhase(this, ERROR));
+      runAllHooks(buildHooksForPhase(this, ERROR));
     };
 
     // Built after BEFORE, so a BEFORE hook can add RUN hooks to this transition.
     const runTransition = () =>
-      TransitionHook.invokeHooks(buildHooksForPhase(this, RUN), () =>
-        when(undefined),
-      );
+      invokeHooks(buildHooksForPhase(this, RUN), () => when(undefined));
 
     const startTransition = () => {
       const { globals } = this.router;
@@ -344,7 +276,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
     // SAFETY: invokeHooks always ends in startTransition's promise.
     (
-      TransitionHook.invokeHooks(
+      invokeHooks(
         buildHooksForPhase(this, BEFORE),
         startTransition,
       ) as Promise<void>
@@ -371,7 +303,9 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
     if (state.self.abstract)
       return Rejection.invalid(
-        `Cannot transition to abstract state '${state.name}'`,
+        DEV
+          ? `Cannot transition to abstract state '${state.name}'`
+          : `UIR14 ${state.name}`,
       );
 
     const values = this.params();
@@ -380,34 +314,15 @@ export class Transition extends TransitionHookRegistry<Transition> {
       (param) => !param.validates(values[param.id]),
     );
 
-    if (invalid.length > 0) {
-      const described = invalid
-        .map(({ id }) => `[${id}:${stringify(values[id])}]`)
-        .join(', ');
-
+    if (invalid.length > 0)
       return Rejection.invalid(
-        `The following parameter values are not valid for state '${state.name}': ${described}`,
+        DEV
+          ? `The following parameter values are not valid for state '${state.name}': ${invalid
+              .map(({ id }) => `[${id}:${stringify(values[id])}]`)
+              .join(', ')}`
+          : `UIR15 ${state.name}`,
       );
-    }
 
     return this.success === false ? this.#error : undefined;
-  }
-
-  toString(): string {
-    const withoutEmptyHash = (params: RawParams) => {
-      if (params['#'] != null) return params;
-      const { '#': _hash, ...rest } = params;
-
-      return rest;
-    };
-
-    const fromParams = stringify(
-      withoutEmptyHash(paramValues(this.#treeChanges.from)),
-    );
-
-    const toParams = stringify(withoutEmptyHash(this.params()));
-    const toValid = this.valid() ? '' : '(X) ';
-
-    return `Transition#${this.$id}( '${this.$from().name}'${fromParams} -> ${toValid}'${this.$to().name}'${toParams} )`;
   }
 }

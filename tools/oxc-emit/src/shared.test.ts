@@ -3,7 +3,12 @@ import { describe, it } from 'node:test';
 
 import { transformSync } from 'oxc-transform';
 
-import { DEV_DEFINE_KEY, passDefine, VERSION_DEFINE_KEY } from './shared.ts';
+import {
+  DEV_DEFINE_KEY,
+  ERROR_CODES_DEFINE_KEY,
+  passDefine,
+  VERSION_DEFINE_KEY,
+} from './shared.ts';
 
 const reader = `export const VERSION = ${VERSION_DEFINE_KEY};\n`;
 
@@ -43,5 +48,21 @@ describe('passDefine', () => {
 
   it('defines nothing for the version when the manifest has none', () => {
     assert.equal(passDefine(reader, undefined, undefined), undefined);
+  });
+
+  it('defines ERROR_CODES true only in the production pass of an --error-codes package', () => {
+    const codes = 'export const codes = import.meta.env?.ERROR_CODES;\n';
+
+    const value = (dev: string | undefined, errorCodes: boolean) =>
+      passDefine(codes, undefined, dev, errorCodes)?.[ERROR_CODES_DEFINE_KEY];
+
+    assert.equal(value('false', true), 'true');
+    assert.equal(value('true', true), 'false');
+    assert.equal(value('false', false), 'false');
+    assert.equal(value(undefined, false), 'false');
+    assert.equal(
+      passDefine(unrelated, undefined, 'false', true)?.[ERROR_CODES_DEFINE_KEY],
+      undefined,
+    );
   });
 });

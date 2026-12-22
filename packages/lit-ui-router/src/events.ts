@@ -55,3 +55,67 @@ interface UiViewContextEventDetail {
  * @internal
  */
 export type UiViewContextEvent = CustomEvent<UiViewContextEventDetail>;
+
+/**
+ * Seeks the view enclosing `candidate`; a view of another router than `router` is no parent.
+ *
+ * @internal
+ */
+export const seekParentView = (
+  candidate: Element,
+  router?: UIRouter,
+): ParentView | null => {
+  const event: UiViewContextEvent = new CustomEvent(uiViewContextEventName, {
+    bubbles: true,
+    composed: true,
+    detail: { parentView: null },
+  });
+
+  candidate.dispatchEvent(event);
+
+  const { parentView } = event.detail;
+
+  return router && parentView?.uiRouter !== router ? null : parentView;
+};
+
+let registrant: Element | undefined;
+
+/**
+ * Seeks the parent `candidate` registers its view under. An enclosing
+ * `<ui-view>` answers this seek even from its fallback content, which it
+ * otherwise leaves to the view above.
+ *
+ * @internal
+ */
+export const seekRegistrationParent = (
+  candidate: Element,
+  router?: UIRouter,
+  seek: typeof seekParentView = seekParentView,
+): ParentView | null => {
+  // the seek dispatches synchronously, so the mark covers this one event
+  registrant = candidate;
+
+  try {
+    return seek(candidate, router);
+  } finally {
+    registrant = undefined;
+  }
+};
+
+/**
+ * Whether `seeker` is a view seeking its parent to register.
+ *
+ * @internal
+ */
+export const isRegistrationSeek = (seeker: EventTarget | undefined): boolean =>
+  !!seeker && seeker === registrant;
+
+/**
+ * The element a `context-request` was made for; `@lit/context` names it on a request it dispatches again.
+ *
+ * @internal
+ */
+export const contextRequester = (event: Event): EventTarget | undefined =>
+  // SAFETY: `contextTarget` is the optional field `@lit/context` adds to its own request event
+  (event as Event & { contextTarget?: EventTarget }).contextTarget ??
+  event.composedPath()[0];

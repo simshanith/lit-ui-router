@@ -1,6 +1,6 @@
 {
   "name": "ui-router-navigation-location-plugin",
-  "version": "1.2.5",
+  "version": "1.4.0",
   "description": "UI Router Location Plugin for Navigation API",
   "keywords": [
     "location",
@@ -38,7 +38,11 @@
       "default": "./dist/index.js"
     },
     "./dist/*": "./dist/*",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./rollback": {
+      "types": "./dist/rollback.d.ts",
+      "default": "./dist/rollback.js"
+    }
   },
   "scripts": {
     "build:js": "oxc-emit-js",
@@ -47,7 +51,7 @@
     "check:bundle": "floor-guard && check-bundle-inputs",
     "codecov:bundle": "upload-entry-bundles navigation-location-plugin",
     "crap": "crap-report",
-    "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-navigation-location-plugin && typedoc",
+    "docs:api": "rimraf ../../www/lit-ui-router.dev/reference/ui-router-navigation-location-plugin && typedoc && typedoc --options typedoc.rollback.json",
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",
@@ -85,9 +89,17 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "vitest": "catalog:"
   },
   "peerDependencies": {
     "@uirouter/core": "catalog:publishedPeer"
+  },
+  "bundleProbe": {
+    ".": {
+      "free": [
+        "@uirouter/core"
+      ]
+    }
   }
 }

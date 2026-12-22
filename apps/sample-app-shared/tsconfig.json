@@ -5,5 +5,6 @@
     "allowImportingTsExtensions": true
   },
   "include": ["src/**/*", "tooling/**/*", "vitest.setup.ts"],
-  "exclude": ["node_modules"]
+  // sample-app-lit-runtime compiles this one, with @uirouter/core aliased to the runtime
+  "exclude": ["node_modules", "src/router.config.runtime.ts"]
 }

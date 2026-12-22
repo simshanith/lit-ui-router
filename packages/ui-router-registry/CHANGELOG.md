@@ -2,6 +2,65 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.8.0 (2026-12-21)
+
+<!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** the ui-router-effect peer narrows from ^0.4.0 to ^0.5.0.
+* **ui-router-registry:** the ui-router-mobx peer narrows from ^0.3.0 || ^0.4.0 to ^0.5.0.
+* **ui-router-registry:** the ui-router-signals peer narrows from ^0.4.0 to ^0.5.0.
+* **lit-ui-router-mobx:** the RouterStore class re-exported from ui-router-mobx is generic over its
+  transition and rejection, so a bare RouterStore annotation types transition, pending and
+  error as the structural RouterTransition and RouterRejection. Annotate
+  RouterStore\<Transition, Rejection> to keep core's members on those three fields, as
+  RouterReactionController does. The store's current is the structural
+  RouterStateDeclaration, with data typed unknown, under either annotation, so a
+  RouterReactionController selector reading a core-only member annotates it:
+  (store.current as StateDeclaration | undefined)?.url.
+
+### Features
+
+* **lit-ui-router-mobx:** keep core's Transition and Rejection on RouterReactionController ([#2767](https://github.com/simshanith/lit-ui-router/issues/2767)), closes [#2747](https://github.com/simshanith/lit-ui-router/issues/2747)
+
+### Build System
+
+* **lit-ui-router-effect:** narrow the ui-router-effect peer to ^0.5.0 ([#2876](https://github.com/simshanith/lit-ui-router/issues/2876)) ([2c7631c](https://github.com/simshanith/lit-ui-router/commit/2c7631c28c338254df9867824289e950a2f06bad))
+* **lit-ui-router-signals:** narrow the ui-router-signals peer to ^0.5.0 ([#2877](https://github.com/simshanith/lit-ui-router/issues/2877)) ([a012878](https://github.com/simshanith/lit-ui-router/commit/a012878b4c3126b8f42e6fe150fe0ccdbe1897b5))
+* **ui-router-registry:** narrow the ui-router-mobx peer to ^0.5.0 ([#2878](https://github.com/simshanith/lit-ui-router/issues/2878)) ([8b87ab7](https://github.com/simshanith/lit-ui-router/commit/8b87ab7c0c2c64296bed85b6440f6bc35b00786b))
+* **ui-router-registry:** prove the ui-router-mobx 0.4 leg with its own floor alias ([#2864](https://github.com/simshanith/lit-ui-router/issues/2864)) ([f8c26bb](https://github.com/simshanith/lit-ui-router/commit/f8c26bb55a69cd17b6d246bf720d81884a7a23f6)), references [#2858](https://github.com/simshanith/lit-ui-router/issues/2858)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.8.0/) · [Diff from 0.7.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.7.0...0.8.0/)
+
+## 0.7.0 (2026-12-15)
+
+<!-- notes-through: 704e24d9d614487e3e5743c08dc8520daebea2e7 -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** the ui-router-effect peer narrows from ^0.3.0 to ^0.4.0.
+* **ui-router-registry:** the ui-router-signals peer narrows from ^0.3.0 to ^0.4.0.
+
+### Bug Fixes
+
+* **ui-router-registry:** accept ui-router-mobx 0.4 alongside 0.3 ([#2801](https://github.com/simshanith/lit-ui-router/issues/2801)) ([704e24d](https://github.com/simshanith/lit-ui-router/commit/704e24d9d614487e3e5743c08dc8520daebea2e7))
+
+### Peer Dependencies
+
+* **ui-router-registry:** the ui-router-mobx peer widens from ^0.3.0 to ^0.3.0 || ^0.4.0.
+
+<details>
+<summary>Also touched this package (3)</summary>
+
+* **lit-ui-router-effect:** take ui-router-effect 0.4's structural RouteSnapshot ([#2766](https://github.com/simshanith/lit-ui-router/pull/2766))
+* **lit-ui-router-signals:** keep core's Transition and Rejection on RouterSignalController ([#2765](https://github.com/simshanith/lit-ui-router/pull/2765))
+* **ui-router-mobx:** type RouterStore against structural router shapes ([#2760](https://github.com/simshanith/lit-ui-router/pull/2760))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.7.0/) · [Diff from 0.6.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.6.0...0.7.0/)
+
 ## 0.6.0 (2026-12-06)
 
 <!-- notes-through: 872ab9a1fc7cb470a36130c8274f99c243285dad -->

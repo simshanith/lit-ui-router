@@ -6,7 +6,9 @@
   "type": "module",
   "exports": {
     ".": "./src/router-events.ts",
+    "./observable-router": "./src/observable-router.ts",
     "./redaction": "./src/redaction.ts",
+    "./reject-type": "./src/reject-type.ts",
     "./resolve-timing": "./src/resolve-timing.ts",
     "./schema": "./src/event-schema.ts",
     "./source": "./src/transition-source.ts",
@@ -22,12 +24,15 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@repo/router-types": "catalog:workspace",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
+    "@uirouter/core-floor": "catalog:peerFloor",
     "@vitest/coverage-v8": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "vitest": "catalog:"
   }
 }

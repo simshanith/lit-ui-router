@@ -9,7 +9,8 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit';
-import type { UIRouter } from '@uirouter/core';
+import type { ObservableRouter } from '@repo/router-events/observable-router';
+import type * as SessionSchema from '../session-schema.ts';
 import { record, type Recorder } from '../recorder.ts';
 import {
   ancestorsOf,
@@ -54,10 +55,13 @@ import {
 import { styles } from './styles.ts';
 import { renderOutline } from './tree.ts';
 import type { NestedLayout } from './nested.ts';
+import type * as MapChunk from './map.ts';
 import type { Metrics, Rung, Size } from './pack.ts';
 import type { Rect } from './route.ts';
 import { placeBeside } from './popover.ts';
+import type * as TimelineChunk from './timeline.ts';
 import type { Room, View } from './viewport.ts';
+import type * as ViewMapChunk from './viewmap.ts';
 import { renderScrubber } from './scrubber.ts';
 import { renderLog } from './log.ts';
 import {
@@ -78,15 +82,15 @@ type Inspect = 'none' | 'router' | 'state' | 'tx' | 'view';
 
 type MapLayout = 'nested' | 'tree';
 
-type MapModule = typeof import('./map.ts');
+type MapModule = typeof MapChunk;
 
-type TimelineModule = typeof import('./timeline.ts');
+type TimelineModule = typeof TimelineChunk;
 
-type ViewMapModule = typeof import('./viewmap.ts');
+type ViewMapModule = typeof ViewMapChunk;
 
 type StateView = 'outline' | 'map' | 'timeline' | 'views';
 
-type SessionReader = typeof import('../session-schema.ts');
+type SessionReader = typeof SessionSchema;
 
 // Kept outside the recorder's ring buffer, so not counted as recorded events.
 const SNAPSHOTS: ReadonlySet<string> = new Set([
@@ -332,7 +336,7 @@ export class DevtoolsPanel extends LitElement {
     _viewSelected: { state: true },
   };
 
-  declare router: UIRouter | undefined;
+  declare router: ObservableRouter | undefined;
   declare history: number;
   /** Time resolves by wrapping their `resolveFn`; read when the router attaches. */
   declare timeResolves: boolean;
@@ -439,7 +443,7 @@ export class DevtoolsPanel extends LitElement {
   #given: Recorder | undefined;
   #owned = false;
   #givenChanged = false;
-  #attached: UIRouter | undefined;
+  #attached: ObservableRouter | undefined;
   #unsubscribe: (() => void) | undefined;
   #ticker: ReturnType<typeof setInterval> | undefined;
   // The scrubber and newest tick last scrolled to, so a render that adds no transition leaves the strip be.
@@ -1197,7 +1201,7 @@ export class DevtoolsPanel extends LitElement {
     );
   }
 
-  #attach(router: UIRouter) {
+  #attach(router: ObservableRouter) {
     this.#attached = router;
 
     const recorder =

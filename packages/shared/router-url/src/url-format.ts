@@ -29,6 +29,10 @@ import type {
   ParamType,
 } from './compiled-param.ts';
 
+// Full messages, except in ui-router-runtime's production emit (oxc-emit --error-codes), which throws short codes its README lists.
+// shared-source-allow -- a build-time constant: oxc-emit folds it in each consumer's emit, and nothing writes it
+const MESSAGES = !import.meta.env?.ERROR_CODES;
+
 export { isString };
 
 // shared-source-allow -- pure built-in method aliases, no mutable state
@@ -179,7 +183,9 @@ const assertSupported = (types: ParamTypes, name: string): void => {
     !hasOwn(types, name)
   )
     throw new Error(
-      `Param type '${name}' is not supported by the standalone matcher`,
+      MESSAGES
+        ? `Param type '${name}' is not supported by the standalone matcher`
+        : `UIR32 ${name}`,
     );
 };
 
@@ -191,7 +197,9 @@ const resolveType = (
   id: string,
 ): ParamType => {
   if (declared && urlType && urlType.name !== 'string')
-    throw new Error(`Param '${id}' has two type configurations.`);
+    throw new Error(
+      MESSAGES ? `Param '${id}' has two type configurations.` : `UIR33 ${id}`,
+    );
 
   if (isString(declared)) assertSupported(types, declared);
 
@@ -208,7 +216,9 @@ const resolveType = (
 
   if (!declaredNamed)
     throw new Error(
-      `Unknown type '${declared}' for param '${id}'; known types: ${Object.keys(types).join(', ')}`,
+      MESSAGES
+        ? `Unknown type '${declared}' for param '${id}'; known types: ${Object.keys(types).join(', ')}`
+        : `UIR34 ${declared} ${id}`,
     );
 
   return declaredNamed;
@@ -357,9 +367,12 @@ export const compileParam = (
 ): CompiledParam => {
   const declared = unwrapShorthand(config.params[id]);
 
+  // In the runtime's production emit, `what` is the code.
   const unsupported = (what: string, tail = '') =>
     new Error(
-      `${what} not supported by the standalone matcher (param '${id}' in pattern '${pattern}')${tail}`,
+      MESSAGES
+        ? `${what} not supported by the standalone matcher (param '${id}' in pattern '${pattern}')${tail}`
+        : `${what} ${id}`,
     );
 
   // As core's getArrayMode: an own `array` key outranks the `[]` suffix.
@@ -368,15 +381,16 @@ export const compileParam = (
     : id.endsWith('[]') || (isSearch && 'auto');
 
   if (arrayMode === 'auto' ? !isSearch : arrayMode)
-    throw unsupported('Array parameters are');
+    throw unsupported(MESSAGES ? 'Array parameters are' : 'UIR35');
 
-  if (hasOwn(declared, 'replace')) throw unsupported("'replace' is");
+  if (hasOwn(declared, 'replace'))
+    throw unsupported(MESSAGES ? "'replace' is" : 'UIR36');
 
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- reject injected function defaults
   if (typeof declared.value === 'function')
     throw unsupported(
-      'Function (injected) defaults are',
-      '; use a static value',
+      MESSAGES ? 'Function (injected) defaults are' : 'UIR37',
+      MESSAGES ? '; use a static value' : '',
     );
 
   const isOptional = declared.value !== undefined || isSearch;
@@ -484,12 +498,18 @@ export const compilePattern = <M>(
       ? m[5]
       : m[5] || (m[1] === '*' ? '[\\s\\S]*' : null);
 
+    // In the runtime's production emit, `kind` is the code.
     const badParam = (kind: string) =>
-      new Error(`${kind} parameter name '${id}' in pattern '${pattern}'`);
+      new Error(
+        MESSAGES
+          ? `${kind} parameter name '${id}' in pattern '${pattern}'`
+          : `${kind} ${id}`,
+      );
 
-    if (!nameValidator.test(id)) throw badParam('Invalid');
+    if (!nameValidator.test(id)) throw badParam(MESSAGES ? 'Invalid' : 'UIR38');
 
-    if (params.some((p) => p.id === id)) throw badParam('Duplicate');
+    if (params.some((p) => p.id === id))
+      throw badParam(MESSAGES ? 'Duplicate' : 'UIR39');
 
     const urlType = inline
       ? resolveInlineType(

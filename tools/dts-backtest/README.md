@@ -12,9 +12,10 @@ of `lit-ui-router`, `lit-ui-router-mobx`,
 matrix of:
 
 - **TypeScript versions**: the classic-API legs in `API_VERSIONS` and the
-  native TypeScript 7.0 and 7.1 legs in `NATIVE_LEGS` (`run.ts`), each a pinned
-  `typescript-*` devDependency alias in `package.json`, so no leg tracks the
-  repo's own `typescript`. The first classic leg is the consumer floor. The
+  native TypeScript 7.0 and 7.1 legs in `NATIVE_LEGS` (`run.ts`). The 7.1 leg
+  is the repo's own `typescript`, the current leg; every other leg is a pinned
+  `typescript-*` devDependency alias in `package.json`, so it doesn't track the
+  catalog. The first classic leg is the consumer floor. The
   6.x leg rides the shared `typescript6` catalog (also vue-check's, for
   Volar), so bumping that catalog bumps both consumers deliberately.
 - **module resolution modes**: `bundler` and `NodeNext`
@@ -22,7 +23,14 @@ matrix of:
 A module augmentation reaches the whole program, so the [registered
 consumer](./registered), which registers states and loads the
 `ui-router-registry` adapter entry points, is a second program with its own
-`tsconfig.fixture*.json` pair. The [routed consumers](./routed), whose
+`tsconfig.fixture*.json` pair. So is the [compat consumer](./compat): importing
+`ui-router-runtime/compat` types its members on the root entry's classes, so
+the base program checks the root surface alone. So are the [tag-map
+consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
+`conflict`, which also loads the root entry's tag map, must fail with the
+TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
+`runtime-first` load both under `skipLibCheck: true`: `RuntimeTagMapCheck`
+must fail in the first and pass in the second. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 
@@ -46,7 +54,7 @@ never touched. The classic legs' probe uses `NoInfer<>`
 version accept it. The native legs share their own ownership filter
 and their own probe, an unresolvable type name the 7.1 leg must report as
 ours. That probe lives in an in-memory file system layer, so it writes
-nothing to disk; `--versions=current` runs it with the 7.0 leg. A green matrix therefore can't be
+nothing to disk; `--versions=current` runs it with the 7.1 leg. A green matrix therefore can't be
 the result of a broken diagnostic filter silently classifying everything as
 third-party. See `selftest` and `selftestNative` in `run.ts`.
 
@@ -57,10 +65,12 @@ turbo run test --filter=@tools/dts-backtest          # current-TS leg (PR CI)
 turbo run test:matrix --filter=@tools/dts-backtest   # full version matrix (main-push CI)
 ```
 
-Both build the packages first. `node run.ts` defaults to the full matrix;
-`--versions=current` restricts it to the repo-current (native TS 7.0) leg.
-The old-TS legs only guard shipped packages, so the full matrix runs on
-main pushes — still ahead of any release — while PRs get fast current-TS
+Both build the packages first. `node run.ts` defaults to the full matrix,
+running each leg in a parallel child process and replaying output in leg order;
+`--versions=current` restricts it to the repo-current (native TS 7.1, the repo's
+`typescript`) leg in
+process. The old-TS legs only guard shipped packages, so the full matrix runs
+on main pushes — still ahead of any release — while PRs get fast current-TS
 feedback.
 
 ## Authoring rule for the published packages

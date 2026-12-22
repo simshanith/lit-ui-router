@@ -1,20 +1,70 @@
 import {
+  isRejectionPromise,
   Rejection,
   UIRouter,
+  type LocationServices,
+  type PathNode,
   type RawParams,
   type StateDeclaration,
   type Transition,
   type UIRouterPlugin,
 } from 'ui-router-runtime';
-import * as compat from 'ui-router-runtime/compat';
+import {
+  HashLocationService,
+  hashLocationPlugin,
+  type HashLocationOptions,
+  type HashWindow,
+} from 'ui-router-runtime/location/hash';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import {
+  isUIRouterNavigateEvent,
+  NavigationLocationService,
+  navigationLocationPlugin,
+  type BrowserNavigateEvent,
+  type BrowserNavigationWindow,
+  type NavigationLocationPluginOptions,
+  type NavigationTraverseInterceptOptions,
+  type UIRouterNavigateEvent,
+  type UIRouterNavigateInfo,
+} from 'ui-router-runtime/location/navigation';
+import {
+  BrowserLocationConfig,
+  PushStateLocationService,
+  pushStateLocationPlugin,
+  type BrowserWindow,
+  type PushStateLocationOptions,
+} from 'ui-router-runtime/location/push-state';
 import {
   exec,
   urlMatcherFactory,
   type CompiledMatcher,
   type UrlCompileConfig,
 } from 'ui-router-runtime/url-matcher';
+import {
+  onInvalidPlugin,
+  type OnInvalidCallback,
+} from 'ui-router-runtime/on-invalid';
+import {
+  defaultResolvePolicy,
+  Resolvable,
+  ResolveContext,
+  resolvesPlugin,
+  services,
+  type ResolvableLiteral,
+  type ResolvePolicy,
+  type UIInjector,
+} from 'ui-router-runtime/resolves';
 import { urlRulesPlugin, type UrlRules } from 'ui-router-runtime/url-rules';
+import {
+  ViewService,
+  viewsPlugin,
+  type ActiveUIView,
+  type BuilderFunction,
+  type ViewConfig,
+  type ViewContext,
+  type ViewTuple,
+  type _ViewDeclaration,
+} from 'ui-router-runtime/views';
 
 const router = new UIRouter();
 
@@ -23,6 +73,17 @@ const location: UIRouterPlugin = router.plugin(memoryLocationPlugin, {
 });
 
 const rules: UrlRules = router.plugin(urlRulesPlugin).rules;
+
+// SAFETY: the location plugin above installs urlService.
+export const stopListening: () => void = router.urlService!.listen();
+
+export const stopped: undefined = router.urlService?.listen(false);
+
+router.plugin(onInvalidPlugin);
+
+const toHome: OnInvalidCallback = () => router.stateService.target('home');
+
+export const offInvalid: () => void = router.stateService.onInvalid(toHome);
 
 const home: StateDeclaration = { name: 'home', url: '/home' };
 
@@ -51,10 +112,46 @@ router.stateRegistry.register({
   onRetain: stateHook,
 });
 
-export const hasParams: boolean =
-  router.stateRegistry.get('every')?.$$state?.().parameters().length !== 0;
-
 rules.otherwise('/home');
+
+router.plugin(resolvesPlugin, { strictDi: false });
+
+const eager: ResolvePolicy = { when: 'EAGER', async: 'NOWAIT' };
+
+const literal: ResolvableLiteral = {
+  token: 'user',
+  deps: ['$stateParams'],
+  resolveFn: (params: RawParams) => params,
+  policy: eager,
+};
+
+router.stateRegistry.register({
+  name: 'resolving',
+  resolve: [literal, Resolvable.fromData('ready', true)],
+  resolvePolicy: { async: 'WAIT' },
+});
+
+router.stateRegistry.register({
+  name: 'resolvingObject',
+  resolve: { one: () => 1, two: ['one', (one: number) => one + 1] },
+});
+
+export const policyDefault: ResolvePolicy = defaultResolvePolicy;
+
+export const strictDi: boolean | undefined = services.$injector.strictDi;
+
+export const onResolved: () => void = router.transitionService.onSuccess(
+  {},
+  (transition: Transition) => {
+    const injector: UIInjector = transition.injector();
+    const user: RawParams = injector.get<RawParams>('user');
+    void user;
+    void injector.getAsync('one');
+    void transition.getResolveTokens();
+    transition.addResolvable({ token: 'added', resolveFn: () => 1 });
+    void new ResolveContext(transition.treeChanges('to')).getTokens();
+  },
+);
 
 export const onSuccess: () => void = router.transitionService.onSuccess(
   {},
@@ -65,7 +162,10 @@ export const onSuccess: () => void = router.transitionService.onSuccess(
 
 const going = router.stateService.go('home');
 
-export const rejected: boolean = Rejection.isRejectionPromise(going);
+export const rejected: boolean = isRejectionPromise(going);
+
+// @ts-expect-error -- compat only: this program loads no compat augmentation
+export type CompatOnly = typeof Rejection.isRejectionPromise;
 
 const config: UrlCompileConfig = { strict: false, caseInsensitive: true };
 
@@ -73,6 +173,141 @@ const matcher: CompiledMatcher = urlMatcherFactory(config).compile('/x/:id');
 
 export const params: RawParams | null = exec(matcher, '/x/1');
 
-export const compatRouter: compat.UIRouter = new compat.UIRouter();
-
 export const pluginName: string = location.name;
+
+const viewService: ViewService = router.plugin(viewsPlugin).viewService;
+
+const viewsBuilder: BuilderFunction = (state, parent) => {
+  void parent(state);
+  const target = ViewService.normalizeUIViewTarget(state, '$default');
+
+  return {
+    $default: {
+      $type: 'dts',
+      $context: state,
+      $name: '$default',
+      $uiViewName: target.uiViewName,
+      $uiViewContextAnchor: target.uiViewContextAnchor,
+    },
+  };
+};
+
+export const unDecorate: () => void = router.stateRegistry.decorator(
+  'views',
+  viewsBuilder,
+);
+
+viewService._pluginapi._viewConfigFactory(
+  'dts',
+  (path: PathNode[], viewDecl: _ViewDeclaration): ViewConfig => ({
+    $id: 0,
+    path,
+    viewDecl,
+    loaded: true,
+    load() {
+      return Promise.resolve(this);
+    },
+  }),
+);
+
+const rootContext: ViewContext = router.stateRegistry.root();
+
+const uiView: ActiveUIView = {
+  $type: 'dts',
+  id: 0,
+  name: '$default',
+  fqn: '$default',
+  config: undefined,
+  creationContext: rootContext,
+  configUpdated: (config: ViewConfig | undefined) => {
+    void config?.path.at(-1)?.views;
+  },
+};
+
+export const unRegisterView: () => void = viewService.registerUIView(uiView);
+
+export const unSync: () => void = viewService._pluginapi._onSync(
+  (tuples: ViewTuple[]) => {
+    void tuples.length;
+  },
+);
+
+const pushStateOptions: PushStateLocationOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+  service: PushStateLocationService,
+};
+
+export const domWindow: BrowserWindow = window;
+
+export const pushStatePlugin: UIRouterPlugin = router.plugin(
+  pushStateLocationPlugin,
+  pushStateOptions,
+);
+
+const hashOptions: HashLocationOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+  service: HashLocationService,
+};
+
+export const hashWindow: HashWindow = window;
+
+export const hashPlugin: UIRouterPlugin = new UIRouter().plugin(
+  hashLocationPlugin,
+  hashOptions,
+);
+
+export const browserConfig: BrowserLocationConfig = new BrowserLocationConfig(
+  true,
+  { location: window.location, document },
+);
+
+export const rollbackHook: NonNullable<LocationServices['rollback']> = (
+  url: string,
+  transition: Transition,
+) => Boolean(url && transition.to().name);
+
+export const navWindow: BrowserNavigationWindow = window;
+
+const navOptions: NavigationLocationPluginOptions = {
+  baseHref: '/app/',
+  window,
+  document,
+  navigation: window.navigation,
+  fallback: pushStateLocationPlugin,
+  service: NavigationLocationService,
+  intercept: (event: UIRouterNavigateEvent) => {
+    const info: UIRouterNavigateInfo = event.info;
+    void info.uiRouter;
+
+    return { scroll: 'manual' };
+  },
+  interceptTraverse: (): NavigationTraverseInterceptOptions => ({
+    scroll: 'manual',
+    handler(transition) {
+      void transition?.to().name;
+    },
+  }),
+};
+
+export const navigationPlugin: UIRouterPlugin = router.plugin(
+  navigationLocationPlugin,
+  navOptions,
+);
+
+export const navService: NavigationLocationService =
+  new NavigationLocationService(router, { window, document });
+
+window.navigation.addEventListener('navigate', (event) => {
+  const navEvent: BrowserNavigateEvent = event;
+
+  if (isUIRouterNavigateEvent(navEvent)) {
+    const owner: UIRouter = navEvent.info.uiRouter;
+    const destUrl: string | undefined = navEvent.destination?.url;
+    void owner;
+    void destUrl;
+  }
+});

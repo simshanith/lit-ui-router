@@ -1,13 +1,24 @@
 import {
+  equals,
   PathNode,
+  type RawParams,
+  ResolveContext,
   servicesPlugin,
   ServicesPlugin,
   UIRouter,
-  ViewConfig,
+  ViewService,
   _ViewDeclaration,
 } from '@uirouter/core';
 
-import { litViewsBuilder } from './view-builder.js';
+import { LitViewConfig } from './lit-view-config.js';
+import {
+  setDefaultRouterFactory,
+  setParamsEqual,
+  setResolveContextFactory,
+} from './router-hooks.js';
+import { litViewsBuilderFor, type LitViewsBuilder } from './view-builder.js';
+
+export { LitViewConfig } from './lit-view-config.js';
 
 export { isRoutedLitElement } from './routed-element.js';
 
@@ -17,53 +28,17 @@ export {
    * @deprecated View-builder plumbing, not a supported import (#541).
    */
   isLitViewDeclarationTemplate,
-  /**
-   * @internal
-   * @deprecated View-builder plumbing, not a supported import (#541).
-   */
-  litViewsBuilder,
 } from './view-builder.js';
 
+const viewsBuilder = litViewsBuilderFor(ViewService.normalizeUIViewTarget);
+
 /**
- * Internal counter for generating unique view config IDs.
+ * The `views` state builder `UIRouterLit` registers.
+ *
  * @internal
+ * @deprecated View-builder plumbing, not a supported import (#541).
  */
-let viewConfigIdCounter = 0;
-
-/**
- * The view config {@link UIRouterLit} builds for each lit view declaration,
- * implementing `@uirouter/core`'s `ViewConfig`.
- *
- * `<ui-view>` renders a view only when its config is a `LitViewConfig`; a
- * renderer that draws lit views outside `<ui-view>` makes the same
- * `instanceof` check before it reads `viewDecl`.
- *
- * @category core
- */
-export class LitViewConfig implements ViewConfig {
-  /** Unique identifier for this view config */
-  $id: number = viewConfigIdCounter++;
-  /** Whether the view configuration has been loaded */
-  loaded = true;
-
-  /**
-   * Create a new LitViewConfig.
-   * @param path - The path nodes for this view
-   * @param viewDecl - The view declaration
-   */
-  constructor(
-    public path: PathNode[],
-    public viewDecl: _ViewDeclaration,
-  ) {}
-
-  /**
-   * Load the view configuration.
-   * @returns A promise that resolves to this view config
-   */
-  load(): Promise<this> {
-    return Promise.resolve(this);
-  }
-}
+export const litViewsBuilder: LitViewsBuilder = viewsBuilder;
 
 /**
  * Factory function for creating LitViewConfig instances.
@@ -133,7 +108,7 @@ export class UIRouterLit extends UIRouter {
     this.plugin<ServicesPlugin>(servicesPlugin);
     // Apply lit ui-view handling code
     this.viewService._pluginapi._viewConfigFactory('lit', viewConfigFactory);
-    this.stateRegistry.decorator('views', litViewsBuilder);
+    this.stateRegistry.decorator('views', viewsBuilder);
   }
 
   /** Whether the router has been started */
@@ -170,3 +145,10 @@ export class UIRouterLit extends UIRouter {
     this.started = true;
   }
 }
+
+setResolveContextFactory((path) => new ResolveContext(path));
+
+// SAFETY: core types `equals` as `any`; it deep-compares two values and returns a boolean
+setParamsEqual(equals as (left: RawParams, right: RawParams) => boolean);
+
+setDefaultRouterFactory(() => new UIRouterLit());

@@ -4,14 +4,14 @@
 
 import { stripVTControlCharacters } from 'node:util';
 
-import { type ParseError, parse, printParseErrorCode } from 'jsonc-parser';
-
 import {
   defaultCapture,
   type Exec,
   readExecFailure,
 } from '@tools/shared/exec.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
+import * as v from 'valibot';
 
 // turbo scopes a run to the package it is invoked from, so every dry run here
 // is anchored at the root: these guards ask about the whole graph, and a caller
@@ -107,26 +107,26 @@ export function declaredLanes(configs: readonly string[]): Set<string> {
   return lanes;
 }
 
-type TaskConfig = { with?: unknown; persistent?: unknown };
+const TurboConfig = v.looseObject({
+  tasks: v.optional(
+    v.record(
+      v.string(),
+      v.looseObject({
+        with: v.optional(v.unknown()),
+        persistent: v.optional(v.unknown()),
+      }),
+    ),
+    {},
+  ),
+});
 
-function parseTasks(text: string): Record<string, TaskConfig> {
-  const errors: ParseError[] = [];
+type TaskConfig = v.InferOutput<typeof TurboConfig>['tasks'][string];
 
-  // turbo.json carries comments, so JSON.parse alone won't do
-  // SAFETY: turbo validates turbo.json's schema, so `tasks` maps names to TaskConfig
-  const config = parse(text, errors, { allowTrailingComma: true }) as {
-    tasks?: Record<string, TaskConfig>;
-  } | null;
-
-  const [first] = errors;
-
-  if (first) {
-    throw new Error(
-      `invalid turbo.json at offset ${first.offset}: ${printParseErrorCode(first.error)}`,
-    );
-  }
-
-  return config?.tasks ?? {};
+function parseTasks(
+  text: string,
+  file = 'turbo.json',
+): Record<string, TaskConfig> {
+  return v.parse(TurboConfig, parseJsonc(text, file)).tasks;
 }
 
 /**
@@ -141,7 +141,7 @@ export function nonPersistentWith(
 ): string[] {
   const parsed = configs.map(({ path, text }) => ({
     path,
-    tasks: parseTasks(text),
+    tasks: parseTasks(text, path),
   }));
 
   const root = parsed.find(({ path }) => path === 'turbo.json')?.tasks ?? {};
@@ -160,8 +160,8 @@ export function nonPersistentWith(
   return found.sort();
 }
 
-/** Unqualified task names turbo plans when it runs `lanes`. */
-export async function plannedLanes(
+/** Task ids turbo plans when it runs `lanes`. */
+export async function plannedTaskIds(
   lanes: readonly string[],
   exec: Exec = defaultCapture,
 ): Promise<Set<string>> {
@@ -177,8 +177,7 @@ export async function plannedLanes(
   return new Set(
     (plan.tasks ?? [])
       .map((task) => task.taskId)
-      .filter((id) => id !== undefined)
-      .map((id) => splitTaskId(id)[1]),
+      .filter((id) => id !== undefined),
   );
 }
 

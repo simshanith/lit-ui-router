@@ -7,7 +7,6 @@
  */
 
 import { isString } from './params.ts';
-import { stringify } from './rejection.ts';
 import { StateObject } from './state-tree.ts';
 import type {
   StateDeclaration,
@@ -16,6 +15,9 @@ import type {
 } from './state-tree.ts';
 
 import type { RawParams } from '@repo/router-url/url-format';
+
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
 
 // The url matcher's RawParams: core's shape, `any` values, so every entry names one type.
 export type { RawParams };
@@ -58,6 +60,26 @@ export interface TargetStateDef {
 }
 
 /**
+ * Whether a value is a {@link TargetStateDef}: a `state` name, or an object
+ * with a string name. Core's static `TargetState.isDef`, which `./compat` adds.
+ */
+export const isTargetStateDef = (value: unknown): value is TargetStateDef => {
+  if (typeof value !== 'object' || value === null || !('state' in value))
+    return false;
+
+  const { state } = value;
+
+  if (isString(state)) return state !== '';
+
+  return (
+    typeof state === 'object' &&
+    state !== null &&
+    'name' in state &&
+    isString(state.name)
+  );
+};
+
+/**
  * A target state, params and options. It is valid when the state is
  * registered; an unknown state stays as an invalid target with an error.
  */
@@ -82,23 +104,6 @@ export class TargetState {
     this.#definition = registry.matcher.find(
       identifier,
       this.#options.relative ?? undefined,
-    );
-  }
-
-  /** Whether a value is a {@link TargetStateDef}: a `state` name, or an object with a string name. */
-  static isDef(value: unknown): value is TargetStateDef {
-    if (typeof value !== 'object' || value === null || !('state' in value))
-      return false;
-
-    const { state } = value;
-
-    if (isString(state)) return state !== '';
-
-    return (
-      typeof state === 'object' &&
-      state !== null &&
-      'name' in state &&
-      isString(state.name)
     );
   }
 
@@ -149,6 +154,8 @@ export class TargetState {
 
     const base = this.#options.relative;
 
+    if (!DEV) return `${base ? 'UIR22' : 'UIR23'} ${this.name()}`;
+
     if (base) {
       const baseName = isString(base)
         ? base
@@ -160,11 +167,6 @@ export class TargetState {
     }
 
     return `No such state '${this.name()}'`;
-  }
-
-  /** Compact debug string for the target. */
-  toString(): string {
-    return `'${this.name()}'${stringify(this.#params)}`;
   }
 
   /** A copy targeting another state, with the same params and options. */
