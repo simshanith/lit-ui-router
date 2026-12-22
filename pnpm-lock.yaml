@@ -3757,6 +3757,9 @@ importers:
       valibot:
         specifier: 'catalog:'
         version: 1.6.0(typescript@7.1.2)
+      yaml:
+        specifier: 'catalog:'
+        version: 2.9.1
 
   tools/release-config:
     dependencies:

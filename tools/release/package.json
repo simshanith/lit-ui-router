@@ -39,6 +39,7 @@
     "publint": "catalog:",
     "semver": "catalog:",
     "typescript": "catalog:",
-    "valibot": "catalog:"
+    "valibot": "catalog:",
+    "yaml": "catalog:"
   }
 }
