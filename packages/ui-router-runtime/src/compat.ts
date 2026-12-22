@@ -41,12 +41,17 @@ import type { UIRouter } from './router.ts';
 import { lazyLoadPlugin } from './future-states.ts';
 import { urlRulesPlugin } from './rules.ts';
 import type { LocationPlugin } from './url-service.ts';
-import { StateObject } from './state-tree.ts';
+import {
+  isRelative,
+  resolvePath,
+  StateMatcher,
+  StateObject,
+} from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
-import type { StateDeclaration } from './state-tree.ts';
+import type { StateDeclaration, StateOrName } from './state-tree.ts';
 import type { ArrayParamType } from '@repo/router-url/compiled-param';
 
 // Core's members, as class methods: writable, configurable and not enumerable.
@@ -87,6 +92,31 @@ declare module './state-tree.js' {
     }): Param[];
     /** Core's `StateObject.parameter()`: {@link stateParameter}. */
     parameter(id: string, opts?: { inherit?: boolean }): Param | undefined;
+    /** Core's `is()`: whether `ref` is this state, its declaration, or its name. */
+    is(ref: StateOrName): boolean;
+    /** Core's `fqn()`: the parent's fqn, then this name. */
+    fqn(): string;
+    /** Core's `root()`: the root of this state's tree. */
+    root(): StateObject;
+    /** The declaration's `$$state()`: this state. */
+    $$state(): StateObject;
+    /** Read from the declaration, as is any property the state lacks. */
+    onEnter?: StateDeclaration['onEnter'];
+    /** Read from the declaration. */
+    onExit?: StateDeclaration['onExit'];
+    /** Read from the declaration. */
+    onRetain?: StateDeclaration['onRetain'];
+    /** Read from the declaration. */
+    redirectTo?: StateDeclaration['redirectTo'];
+    /** Read from the declaration. */
+    resolve?: StateDeclaration['resolve'];
+  }
+
+  interface StateMatcher {
+    /** Core's `isRelative()`: whether the name starts with `.` or `^`. */
+    isRelative(stateName: string): boolean;
+    /** Core's `resolvePath()`: the absolute name a relative one gives from `base`. */
+    resolvePath(name: string, base: StateOrName): string;
   }
 }
 
@@ -302,6 +332,43 @@ patch(StateObject.prototype, {
   },
   parameter(this: StateObject, id: string, opts?: { inherit?: boolean }) {
     return stateParameter(this, id, opts);
+  },
+  is(this: StateObject, ref: StateOrName) {
+    return this === ref || this.self === ref || this.fqn() === ref;
+  },
+  fqn(this: StateObject) {
+    return this.toString();
+  },
+  root(this: StateObject): StateObject {
+    return this.parent?.root() ?? this;
+  },
+});
+
+// Core's state inherits its declaration. Here the class chain ends in a proxy that reads what a state lacks off `self`.
+// It has no `has` trap, so `key in state` stays the plugins' test for a decorated property.
+Object.setPrototypeOf(
+  StateObject.prototype,
+  new Proxy(Object.prototype, {
+    get(target, key, state: StateObject) {
+      // `self` itself is missing only on the prototype.
+      const self = key === 'self' ? undefined : state.self;
+
+      // oxlint-disable-next-line anti-slop/no-reflect-get -- any property of any declaration; a getter runs on the state, as core's
+      const value: unknown = Reflect.get(
+        self && key in self ? self : target,
+        key,
+        state,
+      );
+
+      return value;
+    },
+  }),
+);
+
+patch(StateMatcher.prototype, {
+  isRelative,
+  resolvePath(this: StateMatcher, name: string, base: StateOrName) {
+    return resolvePath(this, name, base);
   },
 });
 

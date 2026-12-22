@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { coreRouter } from '@tools/router-oracle/core-router';
 import { isFunction as coreIsFunction } from '@uirouter/core';
 import type { StateOrName as CoreStateOrName } from '@uirouter/core';
 
-import type { LazyLoadResult, StateOrName } from '../src/compat.ts';
+import type {
+  LazyLoadResult,
+  StateDeclaration,
+  StateOrName,
+} from '../src/compat.ts';
 import { Param } from '../src/params.ts';
 import { isRejectionPromise, Rejection } from '../src/rejection.ts';
 import { StateService, UIRouter } from '../src/router.ts';
-import { StateObject } from '../src/state-tree.ts';
+import { StateMatcher, StateObject } from '../src/state-tree.ts';
 import { isTargetStateDef, TargetState } from '../src/target-state.ts';
 import { Transition } from '../src/transition.ts';
 
@@ -23,18 +28,31 @@ const TRANSITION_MEMBERS = [
   'retained',
 ];
 
+const STATE_MEMBERS = ['parameters', 'parameter', 'is', 'fqn', 'root'];
+
+const MATCHER_MEMBERS = ['isRelative', 'resolvePath'];
+
 const TO_STRING_PROTOTYPES = [
   Transition.prototype,
   TargetState.prototype,
   Param.prototype,
 ];
 
+const stateWithRedirect = () =>
+  new UIRouter().stateRegistry.register({ name: 'a', redirectTo: 'home' });
+
 describe('./compat', () => {
   it('adds the members core has and the root entry leaves out', async () => {
     assert.equal(Object.hasOwn(TargetState, 'isDef'), false);
     assert.equal(Object.hasOwn(Rejection, 'isRejectionPromise'), false);
-    assert.equal('parameters' in StateObject.prototype, false);
-    assert.equal('parameter' in StateObject.prototype, false);
+
+    for (const member of STATE_MEMBERS)
+      assert.equal(member in StateObject.prototype, false, member);
+
+    for (const member of MATCHER_MEMBERS)
+      assert.equal(member in StateMatcher.prototype, false, member);
+
+    assert.equal(stateWithRedirect().redirectTo, undefined);
 
     for (const member of TRANSITION_MEMBERS)
       assert.equal(member in Transition.prototype, false, member);
@@ -58,9 +76,16 @@ describe('./compat', () => {
       Object.getOwnPropertyDescriptor(TargetState, 'isDef')?.enumerable,
       false,
     );
-    assert.ok(Object.hasOwn(StateObject.prototype, 'parameters'));
-    assert.ok(Object.hasOwn(StateObject.prototype, 'parameter'));
+
+    for (const member of STATE_MEMBERS)
+      assert.ok(Object.hasOwn(StateObject.prototype, member), member);
+
+    for (const member of MATCHER_MEMBERS)
+      assert.ok(Object.hasOwn(StateMatcher.prototype, member), member);
+
     assert.deepEqual(Object.keys(StateObject.prototype), []);
+    assert.deepEqual(Object.keys(StateMatcher.prototype), []);
+    assert.equal(stateWithRedirect().redirectTo, 'home');
 
     for (const member of TRANSITION_MEMBERS)
       assert.ok(Object.hasOwn(Transition.prototype, member), member);
@@ -145,5 +170,91 @@ describe('./compat', () => {
     await router.stateService.transitionTo('nowhere').catch(() => undefined);
 
     assert.deepEqual(seen, ['nowhere']);
+  });
+});
+
+describe("differential: compat's StateObject reads its declaration as core's does", () => {
+  // Custom properties, a getter on a class, and members of Object.prototype.
+  class Custom {
+    name = 'custom';
+    title = 'Custom';
+    get shout() {
+      return `${this.title}!`;
+    }
+  }
+
+  const trace = async (router: UIRouter): Promise<unknown[]> => {
+    const { stateRegistry, stateService, transitionService } = router;
+    const lines: unknown[] = [];
+
+    // The runtime's types name only the declared properties.
+    type Loose = StateObject & {
+      title?: string;
+      shout?: string;
+      late?: string;
+    };
+
+    const custom = new Custom();
+    // SAFETY: Loose only adds optional members the declaration may carry.
+    const state = stateRegistry.register(custom) as Loose;
+
+    lines.push(state.title, state.shout, state.onEnter, state.abstract);
+
+    custom.title = 'Changed';
+    Object.assign(custom, { late: 'added' });
+    lines.push(state.title, state.shout, state.late);
+
+    state.title = 'own';
+    lines.push(state.title, state.shout, custom.title);
+
+    lines.push(
+      Object.hasOwn(state, 'late'),
+      // oxlint-disable-next-line no-prototype-builtins -- the inherited method is what is read
+      state.hasOwnProperty('title'),
+      state.$$state() === state,
+      stateRegistry.root().root() === stateRegistry.root(),
+      stateRegistry.root().fqn(),
+      state.is('custom'),
+      state.is(custom),
+      state.is(state),
+      state.is('other'),
+    );
+
+    // A queued state reads its declaration before its parent registers.
+    const queued: StateDeclaration = { name: 'p.q', redirectTo: 'custom' };
+    lines.push(stateRegistry.register(queued).redirectTo);
+
+    stateRegistry.register({ name: 'redirected', redirectTo: 'custom' });
+
+    transitionService.onBefore(
+      { to: ({ redirectTo }) => Boolean(redirectTo) },
+      (transition) => {
+        lines.push(`matched ${transition.to().name}`);
+      },
+    );
+    await stateService.go('custom');
+    await stateService.go('redirected');
+    lines.push(router.globals.current.name);
+
+    return lines;
+  };
+
+  it('for declared, custom, changed and overridden properties, and in hook criteria', async () => {
+    const compat = await import('../src/compat.ts');
+    // SAFETY: core's router has every member the trace reads.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router and the runtime's share no declared type
+    const expected = await trace(coreRouter() as unknown as UIRouter);
+
+    const router = new compat.UIRouter();
+    router.plugin(compat.memoryLocationPlugin, { html5Mode: true });
+
+    assert.deepEqual(await trace(router), expected);
+    assert.ok(expected.includes('matched redirected'));
+  });
+
+  it("but 'key in state' stays false, unlike core's", async () => {
+    await import('../src/compat.ts');
+
+    assert.equal('redirectTo' in stateWithRedirect(), false);
   });
 });

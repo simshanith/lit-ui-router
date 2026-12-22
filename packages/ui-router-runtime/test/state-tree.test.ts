@@ -84,7 +84,7 @@ describe('runtime StateRegistry', () => {
     );
     assert.deepEqual(leaf.includes, { '': true, a: true, 'a.b': true });
     assert.equal(stateOf(tree, 'a').abstract, true);
-    assert.equal(leaf.abstract, false);
+    assert.equal(leaf.abstract, undefined);
   });
 
   it('returns a queued state and flushes a chain in one notification', () => {

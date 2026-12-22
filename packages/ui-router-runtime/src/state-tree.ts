@@ -117,14 +117,14 @@ export class StateObject {
   params: Record<string, Param> = {};
   /** The declaration's data, inherited from the parent's. */
   data: unknown;
-  /** Whether the state is abstract. */
-  abstract: boolean;
+  /** The declaration's `abstract`; undefined when it declares none, as in core. */
+  abstract: boolean | undefined;
 
   constructor(self: StateDeclaration, name: string) {
     this.self = self;
     this.name = name;
     this.data = self.data;
-    this.abstract = self.abstract === true;
+    this.abstract = self.abstract;
   }
 
   /** Core's `fqn()`: the parent's fqn, then this name. */
@@ -135,12 +135,18 @@ export class StateObject {
   }
 }
 
+type FindState = (
+  stateOrName: StateOrName | null | undefined,
+  base?: StateOrName,
+) => StateObject | undefined;
+
 /** Core's `StateMatcher`: `find` returns the registered state, not its declaration. */
-export interface StateMatcher {
-  find(
-    stateOrName: StateOrName | null | undefined,
-    base?: StateOrName,
-  ): StateObject | undefined;
+export class StateMatcher {
+  readonly find: FindState;
+
+  constructor(find: FindState) {
+    this.find = find;
+  }
 }
 
 // A future state's name: `**` as its last segment.
@@ -166,7 +172,41 @@ const parentNameOf = (state: StateDeclaration, name: string): string => {
 const nameOf = (stateOrName: StateOrName): string | undefined =>
   isString(stateOrName) ? stateOrName : stateOrName.name;
 
-const isRelative = (name: string) => /^[.^]/.test(name);
+/** @internal Core's `StateMatcher.isRelative`. */
+export const isRelative = (name: string): boolean => /^[.^]/.test(name);
+
+/** @internal Core's `StateMatcher.resolvePath`: leading '.' is the base, each '^' its parent. */
+export const resolvePath = (
+  matcher: StateMatcher,
+  name: string,
+  base: StateOrName | undefined,
+): string => {
+  if (!base)
+    throw new Error(
+      DEV ? `No reference point given for path '${name}'` : `UIR6 ${name}`,
+    );
+  const baseState = matcher.find(base);
+  const segments = name.split('.');
+  let state: StateObject | null | undefined = baseState;
+
+  if (!segments[0]) segments.shift();
+
+  while (state && segments[0] === '^') {
+    state = state.parent;
+    segments.shift();
+  }
+
+  if (!state)
+    throw new Error(
+      DEV
+        ? `Path '${name}' not valid for ${baseState ? `state '${baseState.name}'` : `unknown state '${String(nameOf(base))}'`}`
+        : `UIR8 ${name}`,
+    );
+
+  const relative = segments.join('.');
+
+  return state.name + (state.name && relative ? '.' : '') + relative;
+};
 
 /** A mutable state tree: core's `router.stateRegistry`. */
 export class StateRegistry {
@@ -186,9 +226,9 @@ export class StateRegistry {
   _future?: (name: string) => StateObject | undefined;
 
   /** Core's `stateRegistry.matcher`. */
-  readonly matcher: StateMatcher = {
-    find: (stateOrName, base) => this.#find(stateOrName, base),
-  };
+  readonly matcher: StateMatcher = new StateMatcher((stateOrName, base) =>
+    this.#find(stateOrName, base),
+  );
 
   /**
    * `decorate` runs on each state as it registers, the root's first; a throw
@@ -409,7 +449,7 @@ export class StateRegistry {
 
     if (name === undefined) return undefined;
 
-    if (isRelative(name)) name = this.#resolve(name, base);
+    if (isRelative(name)) name = resolvePath(this.matcher, name, base);
     const state = this.#states[name];
 
     if (byName) return state ?? this._future?.(name);
@@ -417,40 +457,5 @@ export class StateRegistry {
     return state === stateOrName || state?.self === stateOrName
       ? state
       : undefined;
-  }
-
-  // Core's StateMatcher.resolvePath: leading '.' is the base, each '^' its parent.
-  #resolve(name: string, base: StateOrName | undefined): string {
-    if (!base)
-      throw new Error(
-        DEV ? `No reference point given for path '${name}'` : `UIR6 ${name}`,
-      );
-    const baseState = this.#find(base);
-
-    const badPath = (what: string) =>
-      new Error(DEV ? `Path '${name}' not valid for ${what}` : `UIR8 ${name}`);
-
-    if (!baseState)
-      throw badPath(DEV ? `unknown state '${String(nameOf(base))}'` : '');
-
-    const segments = name.split('.');
-    let current = baseState;
-    let index = 0;
-
-    for (; index < segments.length; index++) {
-      const segment = segments[index];
-
-      if (segment === '' && index === 0) continue;
-
-      if (segment !== '^') break;
-
-      if (!current.parent)
-        throw badPath(DEV ? `state '${baseState.name}'` : '');
-      current = current.parent;
-    }
-
-    const relative = segments.slice(index).join('.');
-
-    return current.name + (current.name && relative ? '.' : '') + relative;
   }
 }
