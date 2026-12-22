@@ -173,7 +173,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['lazyLoadPlugin', 'lazy-load'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES, ...LAZY_LOAD],
-    ceiling: { min: 40, gzip: 15 },
+    ceiling: { min: 39.75, gzip: 14.75 },
   },
   {
     label: 'headless + memory location',
