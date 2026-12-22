@@ -188,6 +188,7 @@ const TUNING = {
   bricks: { target: '#bk-viewer', zoom: 1.12, crop: { top: 0.2, bottom: 0.9 } },
   builds: { target: '#bd-viewer', zoom: 1.12, crop: { top: 0.2, bottom: 0.9 } },
   // plates whose whole figure reads as grey at card width, enlarged into a detail
+  '2g': { zoom: 1.3, x: 0 },
   '3a': { zoom: 1.3, x: 0.1 },
   4: { zoom: 1.2, x: 0.45 },
   5: { zoom: 1.5, x: 0.55, focus: 0.05 },

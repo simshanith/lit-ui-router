@@ -51,6 +51,7 @@ export const LABELS = {
   '2C': S('coupling', 'isometric', 'static'),
   '2E': S('coupling', 'isometric', 'static'),
   '2F': S('coupling', 'isometric', 'static'),
+  '2G': S('coupling', 'isometric', 'static'),
   '3': S('city', 'isometric', 'static', 'isometric'),
   '3A': S('coupling', 'schematic', 'static'),
   '3B': S('city', 'isometric', 'static', 'isometric graph'),

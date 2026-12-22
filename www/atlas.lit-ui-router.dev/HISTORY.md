@@ -175,7 +175,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 ## Sheet 1 — THE RENDER LOOP
 
-- **file** `diagrams/generator/sheet1.mjs` · **id** `package` · **current rev** I
+- **file** `diagrams/generator/sheet1.mjs` · **id** `package` · **current rev** J
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 1 — lit-ui-router 1.11.2 · the client circuit
@@ -214,8 +214,15 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 > REV I 2026-12-22: nine doors into the same machine, the runtime trio beside the core one; UiViewController named at the view station
 
+### REV J — 2026-12-22
+
+**REV clause** (the record's own; the `sub` carries no REV clause):
+
+> REV J 2026-12-22: the door strip letters two machines, six doors onto @uirouter/core and three onto ui-router-runtime
+
 **Record notes**
 
+- 2026-12-22: REV J. The strip read NINE DOORS INTO THE SAME MACHINE while three of the nine open onto `ui-router-runtime`. It letters both machines and counts the doors onto each from `census-machines.json`; a door the plate gives no single machine stops the build.
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: The door row holds nine (was 6): `./runtime`, `./runtime/pure`, and `./runtime/tag-map` stand beside the six over @uirouter/core, and the count reads `census-doors.json`. The `<ui-view>` callout and one note name `UiViewController`. The caption says "the ui-view element", where a raw tag drew nothing. `sideEffects` names 20 files.
 - 2026-12-08, no rev clause (rev stays H): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
 - 2026-10-31, no rev clause (rev stays H): the WINDOW DETAIL inset letters SEE 1A at its right, and the notes' document paragraph closes on sheet 1A, which draws that window flat and dimensioned. The user: "the document in sheet 1 — could render a dimensional drawing of the example page". No drawn content moved.
@@ -319,7 +326,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 ## Sheet 2 — THE BRICK ASSEMBLY
 
-- **file** `diagrams/generator/sheet2.mjs` · **id** `companions` · **current rev** O
+- **file** `diagrams/generator/sheet2.mjs` · **id** `companions` · **current rev** P
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 2 — one baseplate, six bricks, 51 authored files
@@ -432,8 +439,15 @@ resolved →
 
 > REV O 2026-12-22: the runtime keeps its bare ground and gains one taker, the flagship’s optional peer; the plan drops to clear the taller bricks
 
+### REV P — 2026-12-22
+
+**REV clause** (the record's own; the `sub` carries no REV clause):
+
+> REV P 2026-12-22: the free part's note points to sheet 2G
+
 **Record notes**
 
+- 2026-12-22: REV P. The free part's note points to sheet 2G, which draws `ui-router-runtime` as a baseplate. No drawing change.
 - 2026-12-22, the instruments note, no rev clause: the note under the two instruments sets on two lines (was one). In the site's own faces the one line ran 11 units past the plate's right edge. `/bricks/` fits a 320 px screen: its slider shrinks with the bar.
 - 2026-12-22, the thirty-third cabinet, REV O at origin/main @ 04eaefe6: lit-ui-router 1.23.0 peers `ui-router-runtime ^0.5.0` optionally, and the guard on free parts names who may take one (`FREE_TAKERS`). The navigation plugin is a 2×3 (655 sloc). Lists read through one Oxford helper.
 - 2026-12-12, the thirty-second cabinet, REV N at origin/main @ 5fea3244c: The user: "time for another round of updates i think". `ui-router-runtime` 0.2.0 publishes (22 files / 3,360 sloc, 2×4, eight courses) and peers nothing, so it seats on no stud. The owner, on the seat: "recommendations accepted; proceed". `FREE_PARTS` names it, beside `BRICKS`, `COMPILE_TIME` and `INSTRUMENTS`; the seat guard counts the four kinds and throws on an unseated newcomer, and a second guard throws if a free part gains a peer row in `census-couplings.json`. The free part stands east of the bridge at (1272, 280) on a ground block of its own, lettered `A FREE PART — BARE GROUND, NO PLATE`, and the key gains its row. The schedule numbers it 15, after the compile-time parts (11, 12) and the instruments (13, 14). `ui-router-server` 0.14.0 rose to 46 files / 5,825 sloc and sixteen courses, so its cap reaches the bridge's lettering band: the `lit-ui-router-ssr` lettering stands at x 968.
@@ -497,7 +511,7 @@ resolved →
 
 ## Sheet 2A — THE COUPLING PLAN
 
-- **file** `diagrams/generator/sheet2a.mjs` · **id** `companions-couplings` · **current rev** M
+- **file** `diagrams/generator/sheet2a.mjs` · **id** `companions-couplings` · **current rev** N
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 2 — ALTERNATE PLATE: the same four companions as sheet 2, rev A’s arrangement, every coupling drawn to read
@@ -564,8 +578,15 @@ No `sub` clause at this rev; its record is the 2026-10-15 line under Record note
 
 > REV M 2026-12-22: the flagship’s optional joint to the free part named off the plan
 
+### REV N — 2026-12-22
+
+**REV clause** (the record's own; the `sub` carries no REV clause):
+
+> REV N 2026-12-22: THE MOULD's note names sheet 2G among the sheets it dimensions
+
 **Record notes**
 
+- 2026-12-22: REV N. THE MOULD's note names sheet 2G among the sheets it dimensions. No drawing change.
 - 2026-12-22, the thirty-third cabinet, REV M at origin/main @ 04eaefe6: The joint runs brick to brick with no core between, so the plan does not draw it and the note says so.
 - 2026-12-12, the thirty-second cabinet, REV L at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The plan excludes `FREE_PARTS` with the instruments, and the paragraph on parts off the plan names `ui-router-runtime`: it peers nothing, so no joint reaches it, and sheet 2 stands it on bare ground.
 - 2026-12-08, no rev clause (rev stays K): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
@@ -938,6 +959,22 @@ No `sub` clause; the sheet enters the set at rev A.
 - 2026-10-24, after the twenty-second cabinet, no rev clause (rev stays B), at origin/main @ 85e0ce5c: census-pins refiled with the atlas app at www/atlas @ adeec849: with the atlas 45 → 46 pins, 29 → 30 from a lockfile, ahead 0 → 1; the cabinet's 38 pins, 1 trailing and 86 runtime hold, 94 with the atlas. The one pin ahead is the atlas's `ui-router-registry` `^0.1.1 → 0.1.1 · latest 0.1.0 · ahead`: npm served 0.1.1 after census-npm.json's cabinet read, and the npm plate stays at that read — a re-read filed 0.1.1 as latest and sheet 11's guard refused it, since the cabinet's tree at 85e0ce5c carries 0.1.0 (origin/main holds the 0.1.1 release three registry commits on); the plate was restored and the pins refiled against it. The notes word it: pins trailing one, pins ahead one.
 - 2026-10-24, the twenty-second cabinet, REV B at origin/main @ 85e0ce5c: The user: "ok the registry package shipped 0.1.0 new birth yay". `FAMILY` reads `COMPILE_TIME`; `WORD` runs to twenty-four. census-pins: consumers 19 → 20, npm 11 → 12, pins 32 → 38, fromTree 11 → 16, fromLock 21 → 22, trailing 0 → 1, runtime 79 → 86; with the atlas 20 → 21 consumers, 39 → 45 pins, runtime 87 → 94. The vanilla, shared and signals apps pin `ui-router-registry` `workspace:*`; `navigation-api` pins the plugin ^1.1.2 → 1.1.2 against latest 1.2.0, the one trailing pin; `@www/lit-ui-router.dev` pins `lit-ui-router` and `lit-ui-router-ssr` beside `ui-router-server`. The chain script did not run census-pins; it ran by hand after census-builds.
 - 2026-10-18, REV A, the sheet's birth: sheet 2F was the consumers' pins opened layer by layer (I17). The user: "How well are the examples censuses + visualizations represented? Do we need more granular views? Handy for the pnpm altitude but insightful to see the npm layers. Corresponds to the alternate builds", then "Nice add the probe and plate, noting it in initiatives." A probe was written for it, `census-pins.mjs`, a T1 tree read plus one join: at `census-builds.json`'s two shas it read each consumer's `package.json`; for the eight pnpm members, `pnpm-workspace.yaml`'s catalogs and `pnpm-lock.yaml`'s importers (lockfile 9.0), each family pin `catalog:workspace` → `workspace:*` resolved to the tree at the member's own version; for the eleven examples and the atlas app, each one's own `package-lock.json`; `latest` joined from `census-npm.json` at the same sha, no network. It filed twenty consumers (nineteen at the cabinet's tree), 39 family pins, 11 from the tree and 28 from a lockfile (32, 11 and 21 at the cabinet's tree), none trailing npm's latest and none ahead of it, and 87 runtime dependencies (79); the npm lockfiles were version 3 in six and version 4 in six; `effect` resolved 4.0.5 from the tree and 3.22.1 and 3.22.2 in the npm layer, and `@google/model-viewer` 4.3.1 and 4.4.0 across the npm consumers. The probe throws on a consumer `census-builds.json` lists that it does not find, or the reverse, in either reading; a pin set that disagrees with `census-builds.json`; a family pin with no `census-npm.json` row; an npm consumer with no `package-lock.json`; a pnpm importer that carries one; a catalog entry or a lockfile resolution that is missing; and a named `--ref` landing off `census-builds.json`'s shas. Its first run threw nothing; a trial run at `--ref www/atlas` stopped on the sha guard and left the plate untouched. The plate drew sheet 2C's builds as panels in its order, the consumer that pins nothing last, three columns each panel taking the shortest; each consumer a stack on one 2×1 footprint under its sheet 2E tag and its installer, a plate a third of a course tall per runtime dependency and above them a course per family pin in its sheet 2 hue, each course lettered at its right range → resolved · latest and each plate its resolved version, the runtime alphabetical down from the courses. A layer read from the tree was drawn dashed and a registry copy solid; a course trailing latest was hatched red, and the count read through `word()`, which throws past its table and reads `none` at zero. The sheet throws on a consumer sheet 2E does not tag, a build sheet 2C does not model, a pnpm pin off the tree or an npm pin on it, the copy's installer kinds going false, totals that disagree with the pins drawn, and a label running past its strip. The first audit found one text-on-text, `runtime: none` against `ui-router-server`'s values line on `sample-app-routes`, and the line moved under it; appendix A2 listed `census-pins.json` as filed and awaiting a drawing, because the sheet read its plates through a `../data/${f}` template that `census-atlas.mjs`'s reader scan does not see, so the sheet writes each URL whole. The frame audit read 0 escapes, 0 hits and 0 text-on-text on the plate, and 119 text-on-text over 27 plates on the full run (119 at the last); the app prerendered 68 pages with 64 redirects (66 and 60 before); the sheet measured 1480 × 2643.
+
+## Sheet 2G — THE SHIFT
+
+- **file** `www/atlas.lit-ui-router.dev/generator/sheet2g.mjs` · **id** `companions-machines` · **current rev** A
+- **basis** (source): `data/census-machines.json` and `data/census-bricks.json` at origin/main @ 04eaefe6; the tracker's sub-issues read 2026-12-22
+- **subject line / lead** (resolved, present-state — not history):
+
+> ALTITUDE 2 — SIBLING PLATE, THE GROUND: 15 published packages stood on the router machine their emitted files load, @uirouter/core 6.1.2 or ui-router-runtime 0.5.1 · census-machines.json, counted at origin/main @ 04eaefe6 (2026-12-22) · tracker read 2026-12-22
+
+### REV A — 2026-12-22
+
+No `sub` clause; the sheet enters the set at rev A.
+
+**Record notes**
+
+- 2026-12-22: the sheet enters the set. The assembly stands each package by the imports in its emitted files; the register beneath it carries the ties, the doors and the tracker, which is counted there and drawn nowhere. The two machines are equal plates because they are ground on this sheet; sheet 2 holds their masses.
 
 ## Sheet 3 — THE INSTRUMENT YARD
 
@@ -1406,7 +1443,7 @@ resolved →
 
 ## Sheet 4 — THE FAMILY SPINE
 
-- **file** `diagrams/generator/sheet4.mjs` · **id** `family` · **current rev** N
+- **file** `diagrams/generator/sheet4.mjs` · **id** `family` · **current rev** O
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 4 — one core, four living adapters, four dormant instruments
@@ -1479,8 +1516,15 @@ No `sub` clause at this rev; its record is the 2026-10-15 line under Record note
 
 > REV N 2026-12-22: the runtime’s lot names its one optional taker; four of the bay peer the flagship
 
+### REV O — 2026-12-22
+
+**REV clause** (the record's own; the `sub` carries no REV clause):
+
+> REV O 2026-12-22: the runtime's lot points to sheet 2G
+
 **Record notes**
 
+- 2026-12-22: REV O. The note on the runtime's lot points to sheet 2G in place of its closing sentence. No drawing change.
 - 2026-12-22, the thirty-third cabinet, REV N at origin/main @ 04eaefe6: The runtime's lot stays without a stem: lit-ui-router peers it at ^0.5.0 optionally, and the bay draws no optional ties. 22 packages, 44,955 lines.
 - 2026-12-12, the thirty-second cabinet, REV M at origin/main @ 5fea3244c: The user: "time for another round of updates i think". `ui-router-runtime` peers nothing, so it hangs from no spine: the free-part lot at x 500–940, y 470–562 holds its block and the lettering `FREE PART — this repo, on no spine`. Guards throw if it gains a peer, if the lot meets an upstream instrument's lettering, or if the block outgrows the lot. The companions' bay moves west (`BAY_X` 1030 → 995) and deepens to its deepest column, by at most 80 px; everything under it moves down by the same amount, and the scale note ends 12 px short of the bay. The TOTAL reads "that is no router package" for the runtime's gate.
 - 2026-12-08, no rev clause (rev stays L): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); updated `aria-label` to name `ui-router-devtools` rather than `@uirouter/core` as the largest single mass on the sheet, matching the data and build guard.

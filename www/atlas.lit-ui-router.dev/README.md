@@ -1,7 +1,7 @@
 # www/atlas.lit-ui-router.dev/ — The Altitude Atlas
 
 A drawing set surveying the `lit-ui-router` monorepo at every altitude. Fourteen altitudes
-on 26 plates—the numbered sheets, their A/B alternates, and 3 interactive lanes—each
+on 27 plates—the numbered sheets, their A/B alternates, and 3 interactive lanes—each
 in the form that altitude earns, with sheets 2, 2C, 7, and 7B rendered in the round in the routed app, plus an appendix of 7 plates about the atlas itself. Sheets 7–10 form a survey
 quartet (workspace mass, a consumer's `node_modules`, a deploy on the wire, and the inside of
 one bundle); sheet 11 prices every published entry point alone; appendix A2 draws the census pipeline that
@@ -20,6 +20,7 @@ argue where that form fits and where it lies.
 | [2C](https://atlas.lit-ui-router.dev/sheet/2C) | ONE BOX, THIRTEEN BUILDS | BUILD INSTRUCTIONS |
 | [2E](https://atlas.lit-ui-router.dev/sheet/2E) | TWENTY-EIGHT CONSUMERS | BUILD INSTRUCTIONS |
 | [2F](https://atlas.lit-ui-router.dev/sheet/2F) | TWENTY-EIGHT CONSUMERS, PIN BY PIN | BUILD INSTRUCTIONS |
+| [2G](https://atlas.lit-ui-router.dev/sheet/2G) | FIFTEEN PACKAGES, TWO MACHINES | BRICK ASSEMBLY |
 | [3](https://atlas.lit-ui-router.dev/sheet/3) | THE MONOREPO | ISOMETRIC CITY |
 | [3A](https://atlas.lit-ui-router.dev/sheet/3A) | TWO TASK MANAGERS | COUPLING SCHEMATIC |
 | [3B](https://atlas.lit-ui-router.dev/sheet/3B) | THE CI TASK GRAPH | ISOMETRIC GRAPH CITY |

@@ -2,7 +2,7 @@
 
 **COMPLETE.** Initiatives I1–I8 all landed 2026-09-02/03; the cabinet has since been
 refreshed thirty-three times and stands at `origin/main` @ **04eaefe6** (commit
-2026-12-22T17:49:12Z), 23 census plates all pinned to the same ref.
+2026-12-22T17:49:12Z), 24 census plates all pinned to the same ref.
 
 The architecture that came out of it: `generator/basis.mjs` materializes any ref once (`git
 archive` → tmpdir), one `scc --by-file` pass over that archive is the master per-file
@@ -111,6 +111,7 @@ sitting); order is dependency order.
 | I19 | The document, dimensioned: sheet 1's browser window brought down to the page it stands for, as alternate plate 1A — the sample app's contacts page drawn as a dimensional drawing, a plan at 1280 and one at 390 with chained codes, details of a tab, a row and the nested view's seam, and the layer stack sheet 1 raises, flat with offsets (user, 2026-10-31: "the document in sheet 1 — could render a dimensional drawing of the example page"; landed 2026-10-31, rev A) | `generator/census-document.mjs` is a census probe at the cabinet's sha: it reads the survey and the declared rules from the archive, and measures the vanilla app's dist built in the worktree, which must match the sha in `apps/` and `packages/`; a cabinet refresh rebuilds `sample-app-lit-vanilla` (and the other three, for the stylesheet check) before the probe runs |
 | I20 | The incorrect uses: the atlas's own drawing rules as appendix A6, after page 1.6 of the NASA Graphics Standards Manual — nine pairs, each incorrect use crossed beside its correct form at one scale, numbered, and tied to the guard that catches it; the rules with no guard (the solid leader, dash as a hidden edge, accent past two elements, a title box in the drawing) are the candidates for one (landed 2026-10-31, rev A) | `generator/sheetA6.mjs` reads each rule's sentence from `docs/ISOMETRIC.md` or `docs/COPY.md` and each guard's check from its source, and throws when either moves; a guard built for a candidate moves its row from `no guard` to the guard's name |
 | I21 | The colour standards: a bench at `/colour` (`atlas.colour`) beside the type specimen, "a bench, not a plate", drawing every `light-dark()` token of `chrome.mjs`'s `:root` as a swatch in the live theme and forced light and dark, with its values as written, its one role, the grounds it may stand on and its contrast in both themes, then the matrix of token on ground per theme, a value scale and the three incorrect uses of colour, after the NASA Graphics Standards Manual's pages 1.4, 1.5, 2.14 and 7.1 (landed 2026-10-31). The guard's first reading: 40 TEXT and MARK pairs, 37 at or over their floor, three reported and not gated — `--accent-soft` on ground, light, 2.91:1 under MARK 3:1; `--red` on paper, dark, 4.24:1 under TEXT 4.5:1; `--pencil` on paper, light, 3.53:1 under TEXT 4.5:1 — the token or the floor is the maintainer's call; `--line` and `--edge` are RULE, printed with no floor | `generator/colour-roles.mjs` (one row per token: kind TEXT 4.5:1, MARK 3:1, RULE or SURFACE none, the grounds it may stand on, one sentence of role); `generator/check-colour.mjs` parses the `:root` block, resolves oklch to sRGB and WCAG luminance, prints the matrix to the build log and throws on a token with no row, a row with no token, an unreported pair under its floor, and a `REPORTED` pair that clears or reads another ratio; `emit-app.mjs` runs it beside `assertLabels()` and writes `app/src/generated/tokens.js`, which `app/src/colour.ts` reads; the guard's hexes match chromium's own within 1/255; stands after I{n-1} |
+| I22 | The shift: every published package stood on the router machine its emitted files load, `@uirouter/core` or `ui-router-runtime`, as sheet 2G (landed 2026-12-22, rev A) | `generator/census-machines.mjs` builds the packages at the cabinet's ref, parses their `dist/` and walks each door; `generator/sheet2g.mjs` draws two baseplates with a channel, a shelf and a lot over a register that carries the tracker; sheet 11A, the price bench, is parked |
 
 ## Operating notes and traps
 
@@ -129,6 +130,11 @@ sitting); order is dependency order.
 - Budget the T3 chain by store warmth, not by a fixed figure: ~35 min cold (each probe pays
   a full `pnpm install --frozen-lockfile`, the examples' npm installs the long
   pole), ~3½ min with the pnpm store warm.
+- `census-machines.mjs` is a T3 probe that also reads live: it needs npm's registry and `gh` for the
+  two tracker boards, and it checks itself against `census-couplings`, `census-doors`, `census-builds`
+  and `census-npm`, so run it after them. Issue counts move between refreshes at a fixed sha; the plate
+  carries the time it read them. A new package throws in `sheet2g.mjs`'s `SEATS`, as does one whose
+  stand moves.
 - A late T3 probe's `generatedAtTime` can land on the next UTC day while `commitDate` stays
   put. That is honest — only `commitDate` drives the title blocks
   (`generator/chrome.mjs::DATE`).
