@@ -35,6 +35,7 @@ It has no dependencies and no peers.
 | `ui-router-runtime/url-rules`             | `urlRulesPlugin`                                                                                                                                                                                                          |
 | `ui-router-runtime/on-invalid`            | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                              |
 | `ui-router-runtime/resolves`              | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                                 |
+| `ui-router-runtime/transition-status`     | `trackTransitionStatus`, which reports the newest transition as pending, settled or failed                                                                                                                                |
 | `ui-router-runtime/url-matcher`           | the public subset of the standalone url matcher [`ui-router-server/url-matcher`](/packages/ui-router-server) exports                                                                                                      |
 | `ui-router-runtime/views`                 | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                                                                |
 | `ui-router-runtime/compat` (experimental) | the root, memory, hash, push-state and navigation location, url rules, on-invalid, resolves and views entries under core's names, with `onInvalid()` installed on every router and url rules installed with each location |
@@ -172,6 +173,26 @@ Where the plugin differs from core:
 
 - Strict DI throws with Angular's wording. Core passes `strictDi` to its injector's `annotate()`, but its vanilla injector ignores it, so on core only an Angular injector turns inference off.
 - `services` holds `$injector` alone. Core's also holds `$q`, which the runtime has no use for: it uses native promises, as core's vanilla `$q` does.
+
+## Transition status
+
+`trackTransitionStatus` calls back with `{ pending, error }` each time the newest transition starts or settles, enough for a progress bar or an error banner without a reactive library:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { trackTransitionStatus } from 'ui-router-runtime/transition-status';
+
+const router = new UIRouter();
+
+const stop = trackTransitionStatus(router, ({ pending, error }) => {
+  if (pending) console.log(`loading ${pending.to().name}`);
+  else if (error) console.error(error.detail);
+});
+
+stop();
+```
+
+`error` is set only when a hook or resolve fails, and clears when the next transition starts; a superseded, redirected, aborted or ignored transition leaves it `undefined`. A target that names no state rejects before it starts, so it is never reported. The function it returns stops the tracking. `ui-router-signals`, `ui-router-mobx` and `ui-router-effect` run the same tracker, so an app that uses one of them doesn't need this entry.
 
 ## Core members on compat
 
