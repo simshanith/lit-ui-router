@@ -10,12 +10,15 @@ import type {
   StateDeclaration,
   StateOrName,
 } from '../src/compat.ts';
+import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Param } from '../src/params.ts';
 import { isRejectionPromise, Rejection } from '../src/rejection.ts';
+import { resolvesPlugin } from '../src/resolve-context.ts';
 import { StateService, UIRouter } from '../src/router.ts';
 import { StateMatcher, StateObject } from '../src/state-tree.ts';
 import { isTargetStateDef, TargetState } from '../src/target-state.ts';
 import { Transition } from '../src/transition.ts';
+import { viewsPlugin } from '../src/view-service.ts';
 
 // The root entry leaves core's members off its classes (#2636 C5, C7, C8); ./compat puts them back on the same classes.
 const TRANSITION_MEMBERS = [
@@ -85,7 +88,8 @@ describe('./compat', () => {
 
     assert.deepEqual(Object.keys(StateObject.prototype), []);
     assert.deepEqual(Object.keys(StateMatcher.prototype), []);
-    assert.equal(stateWithRedirect().redirectTo, 'home');
+    // Read-through comes with compat's location plugins, not with the import.
+    assert.equal(stateWithRedirect().redirectTo, undefined);
 
     for (const member of TRANSITION_MEMBERS)
       assert.ok(Object.hasOwn(Transition.prototype, member), member);
@@ -130,13 +134,6 @@ describe('./compat', () => {
     await router.stateService.go('a');
 
     assert.equal(router.globals.current.name, 'a');
-  });
-
-  it('reads a member the prototype lacks as undefined, with no declaration to ask', async () => {
-    await import('../src/compat.ts');
-
-    assert.equal(StateObject.prototype.self, undefined);
-    assert.equal(StateObject.prototype.onEnter, undefined);
   });
 
   it("exports core's isFunction", async () => {
@@ -190,8 +187,15 @@ describe("differential: compat's StateObject reads its declaration as core's doe
     }
   }
 
-  const trace = async (router: UIRouter): Promise<unknown[]> => {
+  const trace = async (
+    router: UIRouter,
+    decorated = false,
+  ): Promise<unknown[]> => {
     const { stateRegistry, stateService, transitionService } = router;
+
+    // As lit-ui-router's router has: each state then runs through the builders.
+    if (decorated) stateRegistry.decorator('views', () => ({}));
+
     const lines: unknown[] = [];
 
     // The runtime's types name only the declared properties.
@@ -231,6 +235,21 @@ describe("differential: compat's StateObject reads its declaration as core's doe
     const queued: StateDeclaration = { name: 'p.q', redirectTo: 'custom' };
     lines.push(stateRegistry.register(queued).redirectTo);
 
+    const listed: string[] = [];
+
+    for (const key in state) if (Object.hasOwn(custom, key)) listed.push(key);
+
+    lines.push(
+      listed.sort(),
+      state instanceof Object,
+      'title' in state,
+      'onEnter' in state,
+    );
+
+    const late = stateRegistry.register({ name: 'late' });
+    late.self.abstract = true;
+    lines.push(late.abstract);
+
     stateRegistry.register({ name: 'redirected', redirectTo: 'custom' });
 
     transitionService.onBefore(
@@ -246,22 +265,83 @@ describe("differential: compat's StateObject reads its declaration as core's doe
     return lines;
   };
 
-  it('for declared, custom, changed and overridden properties, and in hook criteria', async () => {
+  const compatRouter = async (): Promise<UIRouter> => {
     const compat = await import('../src/compat.ts');
-    // SAFETY: core's router has every member the trace reads.
-    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router and the runtime's share no declared type
-    const expected = await trace(coreRouter() as unknown as UIRouter);
-
     const router = new compat.UIRouter();
+    router.plugin(compat.resolvesPlugin);
+    router.plugin(compat.viewsPlugin);
     router.plugin(compat.memoryLocationPlugin, { html5Mode: true });
 
-    assert.deepEqual(await trace(router), expected);
-    assert.ok(expected.includes('matched redirected'));
+    return router;
+  };
+
+  // SAFETY: core's router has every member the cases read.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router and the runtime's share no declared type
+  const core = () => coreRouter() as unknown as UIRouter;
+
+  for (const decorated of [false, true])
+    it(`for declared, custom, changed and overridden properties, and in hook criteria${decorated ? ", with a 'views' decorator" : ''}`, async () => {
+      const expected = await trace(core(), decorated);
+
+      assert.deepEqual(await trace(await compatRouter(), decorated), expected);
+      assert.ok(expected.includes('matched redirected'));
+    });
+
+  // Names the runtime builds on a state itself.
+  const clashing = {
+    name: 'clash',
+    resolve: { a: () => 1 },
+    resolvables: 'mine',
+    views: { main: {} },
+    _initNode: 'mine',
+  };
+
+  const enterClashing = async (router: UIRouter): Promise<unknown[]> => {
+    const state = router.stateRegistry.register({ ...clashing });
+    await router.stateService.go('clash');
+
+    return [
+      router.globals.current.name,
+      state.views,
+      state.resolvables?.length,
+    ];
+  };
+
+  it('but not for what the router builds on a state', async () => {
+    const expected = await enterClashing(core());
+
+    assert.deepEqual(expected, ['clash', undefined, 1]);
+    assert.deepEqual(await enterClashing(await compatRouter()), expected);
   });
 
-  it("but 'key in state' stays false, unlike core's", async () => {
-    await import('../src/compat.ts');
+  it('on a second location, and on states registered before it', async () => {
+    const compat = await import('../src/compat.ts');
+    const router = new UIRouter();
 
-    assert.equal('redirectTo' in stateWithRedirect(), false);
+    const early = router.stateRegistry.register({
+      name: 'early',
+      redirectTo: 'home',
+    });
+
+    assert.equal(early.redirectTo, undefined);
+    router.plugin(compat.memoryLocationPlugin);
+    router.plugin(compat.memoryLocationPlugin);
+    assert.equal(early.redirectTo, 'home');
+  });
+
+  it('and leaves a root-entry router alone', async () => {
+    await import('../src/compat.ts');
+    const router = new UIRouter();
+    router.plugin(resolvesPlugin);
+    router.plugin(viewsPlugin);
+    router.plugin(memoryLocationPlugin);
+    const state = router.stateRegistry.register({ ...clashing });
+    await router.stateService.go('clash');
+
+    assert.equal(router.globals.current.name, 'clash');
+    assert.equal(state.views, undefined);
+    assert.equal('resolve' in state, false);
+    assert.ok(state instanceof StateObject);
+    assert.ok(state instanceof Object);
   });
 });

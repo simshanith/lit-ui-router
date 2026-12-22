@@ -7,7 +7,7 @@
  */
 
 import { isString } from './params.ts';
-import { StateObject } from './state-tree.ts';
+import type { StateObject } from './state-tree.ts';
 import type {
   StateDeclaration,
   StateOrName,
@@ -160,8 +160,8 @@ export class TargetState {
       const baseName = isString(base)
         ? base
         : // Core interpolates a nameless base: the root's fqn, or a declaration as is.
-          base.name ||
-          (base instanceof StateObject ? base.toString() : '[object Object]');
+          // oxlint-disable-next-line typescript/no-base-to-string -- core's message stringifies the base as given
+          base.name || String(base);
 
       return `Could not resolve '${this.name()}' from state '${baseName}'`;
     }

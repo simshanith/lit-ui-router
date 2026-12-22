@@ -6,7 +6,8 @@
  * leave out, on those same classes, so each class serves both entries. The
  * package README lists the members. Its location plugins install
  * `urlRulesPlugin` and `lazyLoadPlugin` too, as core builds both into every
- * router, so core's recipes compile state urls and load lazy states.
+ * router, so core's recipes compile state urls and load lazy states, and make
+ * the router's states read through to their declarations.
  *
  * @experimental
  * @module compat
@@ -100,7 +101,7 @@ declare module './state-tree.js' {
     root(): StateObject;
     /** The declaration's `$$state()`: this state. */
     $$state(): StateObject;
-    /** Read from the declaration, as is any property the state lacks. */
+    /** Read from the declaration, as is any property the state lacks; on a router with one of compat's location plugins. */
     onEnter?: StateDeclaration['onEnter'];
     /** Read from the declaration. */
     onExit?: StateDeclaration['onExit'];
@@ -344,26 +345,43 @@ patch(StateObject.prototype, {
   },
 });
 
-// Core's state inherits its declaration. Here the class chain ends in a proxy that reads what a state lacks off `self`.
-// It has no `has` trap, so `key in state` stays the plugins' test for a decorated property.
-Object.setPrototypeOf(
-  StateObject.prototype,
-  new Proxy(Object.prototype, {
-    get(target, key, state: StateObject) {
-      // `self` itself is missing only on the prototype.
-      const self = key === 'self' ? undefined : state.self;
+const unset = { value: undefined, writable: true, configurable: true };
 
-      // oxlint-disable-next-line anti-slop/no-reflect-get -- any property of any declaration; a getter runs on the state, as core's
-      const value: unknown = Reflect.get(
-        self && key in self ? self : target,
-        key,
-        state,
-      );
+// What the runtime itself sets on a state: a declaration's own value under these names stays on `self`.
+const BUILT = { resolvables: unset, views: unset, _initNode: unset };
 
-      return value;
-    },
-  }),
-);
+/** Core's prototype chain for a state: its class's members, copied, then its declaration. */
+const inheritDeclaration = (state: StateObject): StateObject => {
+  // SAFETY: Object.create returns an object.
+  const chain = Object.create(state.self, {
+    ...Object.getOwnPropertyDescriptors(StateObject.prototype),
+    ...BUILT,
+  }) as object;
+
+  // Read through too, as core has no builder for it.
+  // SAFETY: the declaration's own `abstract` is the value read once this one is gone.
+  delete (state as Partial<StateObject>).abstract;
+
+  Object.setPrototypeOf(state, chain);
+
+  return state;
+};
+
+// What core builds into every router and a location plugin adds here, once per router.
+const installCore = (router: UIRouter): void => {
+  const { stateRegistry } = router;
+
+  router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
+
+  if (Object.hasOwn(stateRegistry, '_create')) return;
+
+  const create = stateRegistry._create.bind(stateRegistry);
+
+  stateRegistry._create = (...args) => inheritDeclaration(create(...args));
+
+  for (const state of stateRegistry._states()) inheritDeclaration(state);
+};
 
 patch(StateMatcher.prototype, {
   isRelative,
@@ -535,8 +553,7 @@ export function memoryLocationPlugin(
   router: UIRouter,
   options?: MemoryLocationOptions,
 ): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-  router.plugin(lazyLoadPlugin);
+  installCore(router);
 
   return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
 }
@@ -551,8 +568,7 @@ export function hashLocationPlugin(
   router: UIRouter,
   options?: HashLocationOptions,
 ): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-  router.plugin(lazyLoadPlugin);
+  installCore(router);
 
   return withCoreDispose(runtimeHashLocationPlugin(router, options));
 }
@@ -567,8 +583,7 @@ export function pushStateLocationPlugin(
   router: UIRouter,
   options?: PushStateLocationOptions,
 ): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-  router.plugin(lazyLoadPlugin);
+  installCore(router);
 
   return withCoreDispose(runtimePushStateLocationPlugin(router, options));
 }
@@ -583,8 +598,7 @@ export function navigationLocationPlugin(
   router: UIRouter,
   options?: NavigationLocationPluginOptions,
 ): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-  router.plugin(lazyLoadPlugin);
+  installCore(router);
 
   return withCoreDispose(runtimeNavigationLocationPlugin(router, options));
 }

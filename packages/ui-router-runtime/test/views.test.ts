@@ -5,6 +5,7 @@ import { UIRouter as CoreRouter } from '@uirouter/core';
 
 import { memoryLocationPlugin } from '../src/location-memory.ts';
 import type { PathNode } from '../src/path.ts';
+import { resolvesPlugin } from '../src/resolves.ts';
 import { UIRouter } from '../src/router.ts';
 import type { StateDeclaration, StateObject } from '../src/state-tree.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
@@ -543,5 +544,20 @@ describe('viewsPlugin with a location', () => {
     assert.deepEqual(viewService.available(), []);
     assert.deepEqual(viewService._pluginapi._activeViewConfigs(), []);
     assert.equal(viewService._pluginapi._rootViewContext(), undefined);
+  });
+
+  it("leaves a declaration's own resolvables to resolvesPlugin, installed after a decorated state", async () => {
+    const router = new UIRouter();
+    router.plugin(viewsPlugin);
+    router.stateRegistry.decorator('title', () => 'built');
+
+    const state = router.stateRegistry.register(
+      Object.assign({ name: 'home' }, { resolvables: 'mine' }),
+    );
+
+    router.plugin(resolvesPlugin);
+    await router.stateService.go('home');
+
+    assert.deepEqual(state.resolvables, []);
   });
 });

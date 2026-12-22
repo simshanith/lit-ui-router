@@ -236,7 +236,7 @@ export class StateRegistry {
    */
   constructor(decorate: (state: StateObject) => void = () => undefined) {
     this.#decorate = decorate;
-    this.#root = this.#create({ name: '', url: '^', abstract: true }, '');
+    this.#root = this._create({ name: '', url: '^', abstract: true }, '');
     this.#build(this.#root, null);
     decorate(this.#root);
     this.#states[''] = this.#root;
@@ -285,7 +285,7 @@ export class StateRegistry {
           : `UIR6 ${parent}`,
       );
 
-    const state = this.#create(declaration, name);
+    const state = this._create(declaration, name);
     this.#parents.set(state, parent);
     this.#queue.push(state);
     this.#flush();
@@ -370,7 +370,8 @@ export class StateRegistry {
     if (this.get('')) this.deregister('');
   }
 
-  #create(declaration: StateDeclaration, name: string): StateObject {
+  /** @internal Builds a state; `./compat`'s location plugins wrap it so the state reads its declaration, as core's. */
+  _create(declaration: StateDeclaration, name: string): StateObject {
     const state = new StateObject(declaration, name);
     declaration.$$state = () => state;
 
