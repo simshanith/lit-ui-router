@@ -132,6 +132,13 @@ describe('./compat', () => {
     assert.equal(router.globals.current.name, 'a');
   });
 
+  it('reads a member the prototype lacks as undefined, with no declaration to ask', async () => {
+    await import('../src/compat.ts');
+
+    assert.equal(StateObject.prototype.self, undefined);
+    assert.equal(StateObject.prototype.onEnter, undefined);
+  });
+
   it("exports core's isFunction", async () => {
     const { isFunction } = await import('../src/compat.ts');
 
