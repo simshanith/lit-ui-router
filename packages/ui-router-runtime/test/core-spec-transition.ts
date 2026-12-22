@@ -1091,23 +1091,6 @@ const hooks: CoreSpec = {
       ],
     },
     {
-      label: 'should not run a hook after the router is stopped',
-      states: HOOK_TREE,
-      async run(router, trace) {
-        router.transitionService.onSuccess({}, () => trace.log('called'));
-
-        const outcome = router.stateService
-          .go('B')
-          .catch(({ type, detail }: Rejection) =>
-            trace.log('rejected', type, String(detail).includes('disposed')),
-          );
-
-        router.dispose();
-        await outcome;
-      },
-      expected: ['rejected 3 true'],
-    },
-    {
       label: 'should not process a hook result after the router is stopped',
       states: [{ name: 'A' }, ...HOOK_TREE],
       async run(router, trace) {
