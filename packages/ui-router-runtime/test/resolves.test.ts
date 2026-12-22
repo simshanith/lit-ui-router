@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { PathNode } from '../src/path.ts';
 import { ResolveContext, resolvesPlugin, services } from '../src/resolves.ts';
 import { UIRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
@@ -208,6 +209,31 @@ describe('resolvesPlugin', () => {
     );
   });
 
+  it('reads no tokens from a node made without the plugin', () => {
+    const { stateRegistry } = new UIRouter();
+    const node = new PathNode(stateRegistry.register({ name: 'plain' }));
+
+    // lit-ui-router reads the key's presence as the plugin's.
+    assert.equal('resolvables' in node, false);
+    assert.equal('resolvables' in node.clone(), false);
+    assert.deepEqual(new ResolveContext([node]).getTokens(), []);
+  });
+
+  it('leaves no resolvables on the nodes made after it is disposed', async () => {
+    const router = new UIRouter();
+    const plugin = router.plugin(resolvesPlugin);
+    router.stateRegistry.register({ name: 'before' });
+    await router.stateService.go('before');
+    router.dispose(plugin);
+    router.stateRegistry.register({ name: 'after' });
+    await router.stateService.go('after');
+
+    assert.deepEqual(
+      router.stateService.getCurrentPath().map((node) => 'resolvables' in node),
+      [false, false],
+    );
+  });
+
   it('throws entering a state whose resolvables decorator returns nothing, as core does', () => {
     const router = new UIRouter();
     router.plugin(viewsPlugin);
@@ -215,11 +241,7 @@ describe('resolvesPlugin', () => {
     router.stateRegistry.decorator('resolvables', () => undefined);
     router.stateRegistry.register({ name: 'app', resolve: { own: () => 1 } });
 
-    // Core's PathNode throws the TypeError itself; here core's onCreate hook handling wraps it in a Rejection.
-    assert.throws(
-      () => router.stateService.go('app'),
-      (error: { detail?: unknown }) => error.detail instanceof TypeError,
-    );
+    assert.throws(() => router.stateService.go('app'), TypeError);
   });
 
   it('puts the no-plugin throw and the resolve hooks back when disposed', async () => {

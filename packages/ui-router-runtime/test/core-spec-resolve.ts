@@ -338,7 +338,6 @@ const resolves: CoreSpec = {
         traceData(context, trace, 'data');
       },
       expected: ['data ["_A2=A2","_A=A","_B2=B2","_B=B"]'],
-      diverges: { why: '#2925', trace: ['data []'] },
     },
     {
       label: 'should not re-resolve data, when redirecting to a child',
