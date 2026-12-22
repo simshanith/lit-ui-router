@@ -69,8 +69,9 @@ export interface StateDeclaration {
   onRetain?: TransitionStateHookFn;
   /**
    * Loads code, and any `states` it promises, before a transition enters this
-   * state; it runs until it succeeds once. Needs `lazyLoadPlugin`; without
-   * it, registering the state throws.
+   * state; it runs until it succeeds once. Needs `lazyLoadPlugin`, which
+   * `./compat`'s location plugins install; without it, registering the
+   * state throws.
    */
   lazyLoad?: (
     transition: Transition,

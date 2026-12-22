@@ -20,6 +20,7 @@ export const offInvalid: () => void = router.stateService.onInvalid(
   (): undefined => undefined,
 );
 
+// Headless here; a compat location plugin installs it.
 router.plugin(compat.lazyLoadPlugin);
 
 export const loaded: Promise<compat.LazyLoadResult> =

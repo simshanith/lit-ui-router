@@ -5,8 +5,8 @@
  * plugins. Importing it puts back the core members the runtime's own classes
  * leave out, on those same classes, so each class serves both entries. The
  * package README lists the members. Its location plugins install
- * `urlRulesPlugin` too, as core builds url rules into every router, so core's
- * recipe compiles state urls.
+ * `urlRulesPlugin` and `lazyLoadPlugin` too, as core builds both into every
+ * router, so core's recipes compile state urls and load lazy states.
  *
  * @experimental
  * @module compat
@@ -38,6 +38,7 @@ import { memoryLocationPlugin as runtimeMemoryLocationPlugin } from './memory-lo
 import type { MemoryLocationOptions } from './memory-location.ts';
 import { StateService } from './router.ts';
 import type { UIRouter } from './router.ts';
+import { lazyLoadPlugin } from './future-states.ts';
 import { urlRulesPlugin } from './rules.ts';
 import type { LocationPlugin } from './url-service.ts';
 import { StateObject } from './state-tree.ts';
@@ -436,9 +437,10 @@ const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
 
 /**
  * Core's `memoryLocationPlugin`: the memory location, with `urlRulesPlugin`
- * installed too, so state urls compile, hrefs format and transitions write
- * the url, as on core's router. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * and `lazyLoadPlugin` installed too. State urls compile, hrefs format,
+ * transitions write the url, and future states and `lazyLoad` work, as on
+ * core's router. Dispose calls each url change listener once, with no event,
+ * as core's does.
  *
  * @example
  * ```ts nocheck
@@ -446,20 +448,21 @@ const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
  * router.stateService.href('home');
  * ```
  */
-// A `function` declaration, not an arrow: `plugin()` calls it with `new`, and a bundle that never calls it drops url rules.
+// A `function` declaration, not an arrow: `plugin()` calls it with `new`, and a bundle that never calls it drops url rules and lazy load.
 export function memoryLocationPlugin(
   router: UIRouter,
   options?: MemoryLocationOptions,
 ): LocationPlugin {
   router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
 
   return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
 }
 
 /**
- * Core's `hashLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * Core's `hashLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function hashLocationPlugin(
@@ -467,14 +470,15 @@ export function hashLocationPlugin(
   options?: HashLocationOptions,
 ): LocationPlugin {
   router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
 
   return withCoreDispose(runtimeHashLocationPlugin(router, options));
 }
 
 /**
- * Core's `pushStateLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * Core's `pushStateLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function pushStateLocationPlugin(
@@ -482,14 +486,15 @@ export function pushStateLocationPlugin(
   options?: PushStateLocationOptions,
 ): LocationPlugin {
   router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
 
   return withCoreDispose(runtimePushStateLocationPlugin(router, options));
 }
 
 /**
- * Core 6's `navigationLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core 6's does.
+ * Core 6's `navigationLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core 6's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function navigationLocationPlugin(
@@ -497,6 +502,7 @@ export function navigationLocationPlugin(
   options?: NavigationLocationPluginOptions,
 ): LocationPlugin {
   router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
 
   return withCoreDispose(runtimeNavigationLocationPlugin(router, options));
 }
