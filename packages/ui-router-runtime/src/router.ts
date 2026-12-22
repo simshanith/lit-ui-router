@@ -43,6 +43,7 @@ export type ErrorHandler = (error: unknown) => void;
 
 /** What `transitionTo` returns: its promise, carrying the transition it started. */
 export type TransitionPromise = Promise<StateDeclaration> & {
+  /** The transition it started; absent when none was, as for a target that names no state. */
   transition?: Transition;
 };
 
@@ -90,9 +91,13 @@ const withDefaults = <T extends object>(
 
 /** `href` options: core's `HrefOptions`. */
 export interface HrefOptions {
+  /** The state a relative name resolves against; the current state by default. */
   relative?: StateOrName;
+  /** Whether a state without a url uses its nearest ancestor's; `true` by default. */
   lossy?: boolean;
+  /** Whether the current params fill in those not given; `true` by default. */
   inherit?: boolean;
+  /** Whether to build the full url, protocol and host included; `false` by default. */
   absolute?: boolean;
 }
 
