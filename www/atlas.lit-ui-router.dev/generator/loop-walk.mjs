@@ -222,7 +222,7 @@ $$FOCUS  // The cytoscape tag is deferred; deferred scripts run BEFORE DOMConten
   if (typeof cytoscape === 'undefined') {
     info.innerHTML = '\\u003ch3\\u003eTHE RENDER LOOP\\u003c/h3\\u003e\\u003cp class="hint"\\u003ecytoscape did not load, so the '
       + 'walk is not available here. Sheet 1 draws the same circuit as a static plate, and '
-      + 'www/atlas.lit-ui-router.dev/data/census-loop.json carries every station, leg and step of it.\\u003c/p\\u003e';
+      + 'www/atlas.lit-ui-router.dev/data/census-loop.json carries every station, leg, and step of it.\\u003c/p\\u003e';
     return;
   }
   var P = JSON.parse(document.getElementById('lw-plate').textContent);
@@ -534,12 +534,12 @@ export function loopWalkLane() {
     <button type="button" id="lw-reset">${glyph('rotate-ccw')}RESET</button>
   </div>
 </div>
-<div class="lw-stage" id="lw-stage" tabindex="0" aria-label="the render loop, walkable — arrow keys step the walk while this lane has focus">
-  <div class="lw-cy" id="lw-cy" role="img" aria-label="An interactive circuit of the lit-ui-router render loop: ${T.stations} stations — ${esc(STATIONS.map((s) => s.label).join(', '))} — joined by ${T.legs} legs, with one navigation (${esc(PLATE.walkOf)}) walked in ${T.steps} steps."></div>
+<div class="lw-stage" id="lw-stage" tabindex="0" aria-label="the render loop, walkable—arrow keys step the walk while this lane has focus">
+  <div class="lw-cy" id="lw-cy" role="img" aria-label="An interactive circuit of the lit-ui-router render loop: ${T.stations} stations—${esc(STATIONS.map((s) => s.label).join(', '))}—joined by ${T.legs} legs, with one navigation (${esc(PLATE.walkOf)}) walked in ${T.steps} steps."></div>
   <aside class="lw-info" id="lw-info" tabindex="0" aria-label="The step in words"></aside>
 </div>
 </div>
-${basisStrip('lw', `${used} by <code>generator/census-loop.mjs</code> · commit <span class="nw">${PLATE.commitDate.slice(0, 10)}</span> · ${T.stations} stations, ${T.legs} legs, ${T.steps} steps and ${T.evidence} evidence lines read verbatim from <code>www/atlas.lit-ui-router.dev/data/census-loop.json</code>; the ring is sheet 1's own order, computed at build time and drawn with cytoscape <code>preset</code> — no physics, so the picture is the same on every load.`)}
+${basisStrip('lw', `${used} by <code>generator/census-loop.mjs</code> · commit <span class="nw">${PLATE.commitDate.slice(0, 10)}</span> · ${T.stations} stations, ${T.legs} legs, ${T.steps} steps, and ${T.evidence} evidence lines read verbatim from <code>www/atlas.lit-ui-router.dev/data/census-loop.json</code>; the ring is sheet 1's own order, computed at build time and drawn with cytoscape <code>preset</code>—no physics, so the picture is the same on every load.`)}
 <script type="application/json" id="lw-plate">${json({ ref: PLATE.ref, sha: PLATE.sha, walkOf: PLATE.walkOf, walk: WALK })}</script>
 <script type="application/json" id="lw-layout">${json(island)}</script>
 <script defer src="${CYTOSCAPE_URL}"></script>

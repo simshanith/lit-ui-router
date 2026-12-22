@@ -380,7 +380,7 @@ function wrap(text, max) {
 
 // ---- the verdict band --------------------------------------------------------
 const VERDICT = [
-  ['1st', 'BUILD THE WORKING PLANT FIRST', 'Lowest path budget and ZERO new census machinery — age, churn, annex ratio and gate state are already computed for sheets 3, 7 and 8. It composes with the road grammar the city already has, and its channels are independent, so the wreck-to-splendor gauge can coexist with “old but healthy”, which this repo genuinely contains.'],
+  ['1st', 'BUILD THE WORKING PLANT FIRST', 'Lowest path budget and ZERO new census machinery—age, churn, annex ratio, and gate state are already computed for sheets 3, 7, and 8. It composes with the road grammar the city already has, and its channels are independent, so the wreck-to-splendor gauge can coexist with “old but healthy”, which this repo genuinely contains.'],
   ['2nd', 'LAYER THE VINES ON TOP', 'The purest rendering of wreck-and-ruin vs shine-and-splendor, and the most atmospheric. The vines composite cleanly over the plant sprite — HZD is literally overgrowth ON machines, so the hybrid is canon rather than a compromise.'],
   ['3rd', 'PARK THE LEDGER FOR A CLOSE-UP', 'The most informative and the only one needing a per-FILE census. Park it until a sheet wants file-level stories: it would make a superb single-district close-up plate rather than a whole-city treatment.'],
 ];
@@ -435,7 +435,7 @@ ${box(60, RY, 640, 40, 'skf fnone')}
 ${txt(76, RY + 17, 'REFERENCE STRIP — WHAT THE STUDIES WERE ARGUED FROM', 'lbls')}
 ${txt(76, RY + 31, 'six thumbnails at reference size, fair use for commentary · full size at the linked source · the only rasters in the set', 'lblf')}
 ${txt(1520, RY + 17, 'THE ATLAS DRAWS NO IMAGES — EXCEPT HERE, ON THE ONE PLATE WHOSE SUBJECT IS THE RESEARCH', 'lbls', 'end')}
-${txt(1520, RY + 31, 'frames and mats are house tokens and theme with the plate; the photographs are never recoloured, filtered or tinted', 'lblf', 'end')}
+${txt(1520, RY + 31, 'frames and mats are house tokens and theme with the plate; the photographs are never recolored, filtered, or tinted', 'lblf', 'end')}
 ${GX.map((gx, g) => {
   const pair = REFS.filter((r) => r.study === g + 1);
   return [
@@ -453,7 +453,7 @@ ${defs(P)}
 
 ${txt(1520, 34, 'ONE DEMO MEMBER — 16 files · 1,900 sloc — drawn fifteen times · footprint 1.6·√sloc ≈ 70, height 3 px/file = 48, the house rules', 'lbls', 'end')}
 ${txt(1520, 48, 'HORIZON ZERO DAWN × SIMCITY 2000 × FACTORIO · the gauge is WRECK & RUIN ↔ SHINE & SPLENDOR, driven by git age × churn', 'lblf', 'end')}
-${txt(1520, 62, 'NO CENSUS PLATE — this appendix measures nothing; it argues a drawing convention · SEE ALSO sheets 7, 7B and 13', 'lblf', 'end')}
+${txt(1520, 62, 'NO CENSUS PLATE — this appendix measures nothing; it argues a drawing convention · SEE ALSO sheets 7, 7B, and 13', 'lblf', 'end')}
 
 ${STUDIES.map((s, i) => band(s, i)).join('\n')}
 ${verdictBand}
@@ -461,7 +461,7 @@ ${refStrip}
 </svg>`;
 
 export const sheetA1 = {
-  num: 'A1', id: 'sprites', rev: 'B',
+  num: 'A1', id: 'sprites', rev: 'C',
   // Appendix chrome: no altitude, no "OF n" — this plate is not in the ascent.
   head: 'APPENDIX A1 · META',
   // The one flag the shared chrome reads: no "OF n", and the title block's

@@ -23,7 +23,7 @@ import { basisStrip, laneCss, laneHints, LANE_TOK_JS } from './lane-chrome.mjs';
 import { CYTOSCAPE_URL } from './pipeline-graph.mjs';
 import { SPRITES, spriteSvg } from './sprites.mjs';
 
-export const REV = 'K';
+export const REV = 'L';
 
 const C = JSON.parse(readFileSync(new URL('../data/census-couplings.json', import.meta.url), 'utf8'));
 const B = JSON.parse(readFileSync(new URL('../data/census-bricks.json', import.meta.url), 'utf8'));
@@ -69,7 +69,7 @@ const BENCH = new Map([
   // sheet 2's instruments stand under the wall: the devtools east of its foot, so its tie to lit clears the wall's block
   ['ui-router-otel', { x: 40, y: 260, short: 'ui-router-otel' }],
   ['ui-router-devtools', { x: 260, y: 260, band: 'INSTRUMENTS — ON router.plugin(), SEATING NO BRICK', short: 'ui-router-devtools', halign: 'center' }],
-  // sheet 2's free part stands in the eslint bay's column, below it: it peers nothing, so no tie reaches it
+  // sheet 2's free part stands in the eslint bay's column, below it: it peers nothing, and its one tie is the flagship's optional peer
   ['ui-router-runtime', { x: 1120, y: 120, band: 'A FREE PART — PEERS NOTHING', short: 'ui-router-runtime', halign: 'center' }],
 ]);
 for (const n of C.nodes) {
@@ -167,7 +167,7 @@ const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c');
 const LEGEND_NODES = [
   ['basis', '@uirouter/core — the socket wall'],
   ['tool-external', 'lit — not ours to publish'],
-  ['probe-T3', 'a published package (storeys = brick courses)'],
+  ['probe-T3', 'a published package (stories = brick courses)'],
 ];
 
 const CSS = laneCss('cb') + `
@@ -248,6 +248,7 @@ ${LANE_TOK_JS}
       { selector: 'edge.opt', style: { 'line-style': 'dashed', 'line-dash-pattern': [4, 5],
         'line-color': c.red, 'target-arrow-color': c.red, color: c.red } },
       { selector: 'edge.brick', style: { 'line-style': 'solid', width: 2.6 } },
+      { selector: 'edge.brick.opt', style: { 'line-style': 'dashed', 'line-dash-pattern': [8, 5] } },
       { selector: '.dim', style: { opacity: 0.1 } },
       { selector: 'node.lit', style: { 'border-width': 2.6, 'border-color': c.accent } },
       { selector: 'node.pick', style: { 'border-width': 3, 'border-color': c.ink, opacity: 1 } },
@@ -327,8 +328,8 @@ ${LANE_TOK_JS}
     h += list('OFF THE BENCH', off.map(contract));
     if (!outs.length && !ins.length) {
       h += field('ON THIS BENCH', off.length
-        ? 'no contract in either direction — it couples to ' + esc(off.map(function (e) { return e.to; }).join(', ')) + ', and to nothing here'
-        : 'no contract in either direction, here or off the bench — it peers nothing');
+        ? 'no contract in either direction—it couples to ' + esc(off.map(function (e) { return e.to; }).join(', ')) + ', and to nothing here'
+        : 'no contract in either direction, here or off the bench—it peers nothing');
     }
     return h;
   }
@@ -453,11 +454,11 @@ export function couplingBenchSection({ caption = '' } = {}) {
     </div>
   </div>
   <div class="cb-stage">
-    <div class="cb-cy" id="cb-cy" role="application" tabindex="0" aria-label="Interactive coupling graph: the ${C.totals.published} published packages, @uirouter/core and lit, with one edge per declared dependency or peer dependency, each labelled with its published range. ${TWO_TIES.map(([k, to]) => `${k} ties two siblings, ${to.join(' and ')}`).join('; ')}. With the graph focused, the arrow keys step the pin through the buildings and Escape clears it."></div>
+    <div class="cb-cy" id="cb-cy" role="application" tabindex="0" aria-label="Interactive coupling graph: the ${C.totals.published} published packages, @uirouter/core, and lit, with one edge per declared dependency or peer dependency, each labeled with its published range. ${TWO_TIES.map(([k, to]) => `${k} ties ${['no', 'one', 'two', 'three', 'four', 'five'][to.length]} siblings, ${to.length < 3 ? to.join(' and ') : `${to.slice(0, -1).join(', ')}, and ${to.at(-1)}`}`).join('; ')}. With the graph focused, the arrow keys step the pin through the buildings and Escape clears it."></div>
     <aside class="cb-info" id="cb-info"></aside>
   </div>
   </div>
-  ${basisStrip('cb', `${C.totals.contracts} contracts read from <code>packages/*/package.json</code> at ${C.ref} @ ${C.sha} · commit <span class="nw">${C.commitDate.slice(0, 10)}</span> · every <code>catalog:</code> spec resolved through the archive's own <code>pnpm-workspace.yaml</code> to the range that ships, and <code>@uirouter/core</code> and <code>lit</code> versions taken from <code>pnpm-lock.yaml</code>, by <code>generator/census-couplings.mjs</code> · massing and storeys from <code>census-bricks.json</code> · layout is sheet 2A's arrangement in ${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][COLUMNS.size]} columns — the lit companions, the core-only column of ${['no', 'one', 'two', 'three', 'four', 'five'][CORE_ONLY.length]}, the two externals, effect, ssr and ui-router-signals, the eslint bay — computed at build and drawn with cytoscape <code>preset</code> — no physics, and no bowed ties.`)}
+  ${basisStrip('cb', `${C.totals.contracts} contracts read from <code>packages/*/package.json</code> at ${C.ref} @ ${C.sha} · commit <span class="nw">${C.commitDate.slice(0, 10)}</span> · every <code>catalog:</code> spec resolved through the archive's own <code>pnpm-workspace.yaml</code> to the range that ships, and <code>@uirouter/core</code> and <code>lit</code> versions taken from <code>pnpm-lock.yaml</code>, by <code>generator/census-couplings.mjs</code> · massing and stories from <code>census-bricks.json</code> · layout is sheet 2A's arrangement in ${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven'][COLUMNS.size]} columns—the lit companions, the core-only column of ${['no', 'one', 'two', 'three', 'four', 'five'][CORE_ONLY.length]}, the two externals, effect, ssr, and ui-router-signals, the eslint bay—computed at build and drawn with cytoscape <code>preset</code>—no physics, and no bowed ties.`)}
   ${caption ? `<figure><figcaption><span class="figno">FIG. 2B</span>${caption}</figcaption></figure>` : ''}
 </section>
 <script type="application/json" id="cb-layout">${json(LAYOUT)}</script>

@@ -1765,8 +1765,10 @@ export const AboutView: RoutedLitTemplate<ManifestResolves> = (props) => {
           index filter, and arrow-key walk),
           ${pkg('lit-ui-router-effect')} (the Lit controller binding the city pin),
           ${pkg('effect')},
+          ${pkg('ui-router-devtools')} and ${pkg('ui-router-otel')} (the panel behind the
+          DEVTOOLS switch and the span per transition on its Timeline, loaded on demand),
           ${pkg('cytoscape')} (the 4 interactive plates), and
-          ${pkg('@google/model-viewer')} (the 3D plates, imported only by
+          ${pkg('@google/model-viewer')} with its ${pkg('three')} peer (the 3D plates, imported only by
           <code>atlas.city</code>, <code>atlas.plant</code>, <code>atlas.bricks</code>, and <code>atlas.builds</code>); at build
           time, ${pkg('lit-ui-router-ssr')}, ${pkg('@lit-labs/ssr')}, and
           ${pkg('ui-router-registry')} (types only, registering the route table so misspelled

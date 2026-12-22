@@ -12,7 +12,7 @@ const P = 's12';
 // installed archive of the ref.  Cell codes come straight from the plate:
 // r = command-bearing, p = phantom placeholder (command "<NONEXISTENT>"),
 // absent = no node in the graph.  This file holds placement, column order,
-// the traced chain and prose only.
+// and the prose only.
 // ---------------------------------------------------------------------------
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-plate.json', import.meta.url), 'utf8'));
 
@@ -45,8 +45,8 @@ const COLS = [
   'transit', 'build:types', 'types:worker', 'build:js', 'build', 'docs:api',
   'typecheck', 'typecheck:tsc', 'typecheck:src', 'typecheck:tests', 'typecheck:worker', 'typecheck:lit2', 'typecheck:mobx6', 'typecheck:effect3', 'typecheck:vite7',
   'lint', 'lint:oxlint', 'format:check', 'format:check:oxfmt',
-  'test', 'test:coverage', 'test:lit2-compat', 'test:mobx6-compat', 'test:effect3-compat', 'test:vite7-compat', 'check:bundle', 'check:dev-split',
-  'ci:pull_request', 'ci',
+  'test', 'test:coverage', 'check:bundle', 'check:dev-split', 'test:lit2-compat', 'test:mobx6-compat', 'test:effect3-compat', 'test:vite7-compat',
+  'test:ci', 'ci:pull_request', 'ci',
 ];
 const FANNED = CI.names.filter((n) => n.nodes > 1).map((n) => n.name);
 for (const n of FANNED) {
@@ -57,20 +57,20 @@ COLS.forEach(nm);
 const SELF = new Set(['transit', 'build:types', 'build']); // ^self chains, from turbo.json
 const ALLP = new Set(COLS.filter((n) => nm(n).real === 0));                          // 100% phantom by design
 // umbrellas: no script, only a dependsOn fanning out to the leaf beside them
-const UMBRELLAS = ['typecheck', 'lint', 'format:check'];
+const UMBRELLAS = ['typecheck', 'lint', 'format:check', 'test:ci'];
 if ([...ALLP].sort().join() !== ['transit', ...UMBRELLAS, 'ci:pull_request', 'ci'].sort().join()) throw new Error(`sheet 12: the all-placeholder columns are ${[...ALLP].join(', ')} — re-word the notes`);
 
 // the docs:api producers: every package whose docs:api cell runs, all of them named in the docs site's build dependsOn
 const UPPER = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN'];
 const LOWER = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen'];
 const PRODUCERS = LOWER[Object.values(CELLS).filter((c) => c['docs:api'] === 'r').length] ?? (() => { throw new Error('sheet 12: no word for the docs:api producer count — extend LOWER'); })();
-const STAGES = [[0, 0, 'GATHER'], [1, 5, 'EMIT'], [6, 18, 'CHECK'], [19, 26, 'PROVE'], [27, 28, 'ROLL-UP']];
+const STAGES = [[0, 0, 'GATHER'], [1, 5, 'EMIT'], [6, 18, 'CHECK'], [19, 27, 'PROVE'], [28, 29, 'ROLL-UP']];
 // each stage opens where the last closes, and the five cover every column
 if (STAGES.some(([a, b], i) => b < a || a !== (i ? STAGES[i - 1][1] + 1 : 0)) || STAGES.at(-1)[1] !== COLS.length - 1 || COLS[STAGES[1][0]] !== 'build:types' || COLS[STAGES[2][0]] !== 'typecheck' || COLS[STAGES[3][0]] !== 'test' || COLS[STAGES[4][0]] !== 'ci:pull_request')
   throw new Error(`sheet 12: STAGES [${STAGES.map(([a, b, l]) => `${l} ${a}–${b}`)}] do not tile the ${COLS.length} columns at build:types, typecheck, test and ci:pull_request`);
 
 // row grouping: a rule per block, so a new member lands in its own block
-const APP_ORDER = ['sample-app-shared', 'sample-app-routes', 'sample-app-lit-vanilla', 'sample-app-lit-mobx', 'sample-app-lit-effect', 'sample-app-lit-signals', 'sample-app-lit-e2e'];
+const APP_ORDER = ['sample-app-shared', 'sample-app-routes', 'sample-app-lit-vanilla', 'sample-app-lit-mobx', 'sample-app-lit-effect', 'sample-app-lit-signals', 'sample-app-lit-runtime', 'sample-app-lit-e2e'];
 const BLOCKS = [
   { label: (n) => `PACKAGES/ — THE PRODUCT ×${n}`, test: (p) => !p.startsWith('@tools/') && !p.startsWith('@www/') && !p.startsWith('sample-app-') && p !== 'examples' && p !== '//' },
   { label: (n) => `APPS/ — SAMPLE + E2E ×${n}`, test: (p) => p.startsWith('sample-app-'), order: APP_ORDER },
@@ -124,24 +124,26 @@ const TAIL = CI.names
   .sort((a, b) => a[0].localeCompare(b[0]));
 const TAIL_ROOT = TAIL.filter(([id]) => id.startsWith('//#')).length;
 
-// the deepest chain in the ci graph — hand-traced path; its length and every
-// rung's fill are checked against the plate.
-const CHAIN = [
-  '@tools/bootstrap#build:js', '@tools/bootstrap#build',
-  '@tools/shared#build', '@tools/build_and_test#build',
-  '@tools/bundle-probe#build', 'ui-router-server#build',
-  'lit-ui-router#build', 'ui-router-devtools#build',
-  'sample-app-shared#build',
-  'sample-app-lit-vanilla#build:hash', 'sample-app-lit-vanilla#build',
-  '@www/lit-ui-router.dev#build', 'sample-app-lit-e2e#build',
-  'sample-app-lit-e2e#ci:pull_request', 'sample-app-lit-e2e#ci',
-].map((id) => {
-  const [pkg, task] = [id.slice(0, id.indexOf('#')), id.slice(id.indexOf('#') + 1)];
-  const k = cell(pkg, task);
-  if (!k) throw new Error(`sheet 12: chain node ${id} is not in the ci graph in www/atlas.lit-ui-router.dev/data/census-plate.json`);
-  return [id, k === 'r' ? 1 : 0];
-});
-if (CHAIN.length !== CI.chain) throw new Error(`sheet 12: traced chain is ${CHAIN.length} deep, the plate says ${CI.chain} — retrace it`);
+// the deepest chain in the ci graph, walked off the plate's own wiring: the longest path,
+// the one with the most real rungs where several tie, then the first by task id
+const CHAIN = (() => {
+  if (PLATE.graph !== 'ci') throw new Error(`sheet 12: the plate wires ${PLATE.graph}, and the ladder climbs ci`);
+  const deps = PLATE.graphNodes.map(() => []);
+  for (const [dep, to] of PLATE.graphEdges) deps[to].push(dep);
+  const memo = [];
+  const better = (a, b) => a.len - b.len || a.real - b.real;
+  const climb = (n) => memo[n] ??= (() => {
+    let top = { len: 0, real: 0, dep: -1 };
+    for (const d of deps[n]) { const c = climb(d); if (better(c, top) > 0) top = { len: c.len, real: c.real, dep: d }; }
+    return { len: top.len + 1, real: top.real + (PLATE.graphNodes[n].real ? 1 : 0), dep: top.dep };
+  })();
+  let end = 0;
+  PLATE.graphNodes.forEach((_, n) => { if (better(climb(n), climb(end)) > 0) end = n; });
+  const path = [];
+  for (let n = end; n >= 0; n = climb(n).dep) path.unshift(n);
+  return path.map((n) => { const g = PLATE.graphNodes[n]; return [g.pkg === '//' ? g.task : `${g.pkg}#${g.task}`, g.real ? 1 : 0]; });
+})();
+if (CHAIN.length !== CI.chain) throw new Error(`sheet 12: the walked chain is ${CHAIN.length} deep, the plate says ${CI.chain}`);
 const CHAIN_REAL = CHAIN.filter(([, r]) => r).length;
 
 // the only uncacheable task definitions in the repo — none reachable from ci,
@@ -397,7 +399,7 @@ const HOME = {
 };
 
 export const sheet12 = {
-  num: 12, id: 'graph', rev: 'J',
+  num: 12, id: 'graph', rev: 'K',
   title: 'THE REGISTER PLATE',
   sub: `ALTITUDE 3¼ — the monorepo as its CI reads it · every task node punched · ${BASIS}`,
   scale: 'PR CI GRAPH',
@@ -411,7 +413,7 @@ export const sheet12 = {
 <p><strong>Depth is mostly scaffolding.</strong> The deepest chain spans ${CI.chain} nodes, of which ${CHAIN_REAL} run a command. The longest run counted in real nodes alone is ${CI.realChain}—${REAL_RUN.length} build steps from <code>${REAL_RUN.first}</code> to <code>${REAL_RUN.last}</code>—still climbing through placeholder hops between its real rungs.</p>
 <p><strong>Placeholders hurt legibility, not runtime.</strong> Turbo schedules and skips them cheaply, so the phantom share measures clutter in <a href="${HOME.graph}"><code>--graph</code></a> output rather than execution cost. The two ratios to track are real-node share per column and real-edge count. Outside every <code>ci:*</code> graph sit the repository's ${UNCACHED.length} <a href="${HOME.cache}"><code>cache:false</code></a> definitions—writers, persistent servers, live-network and third-party reporters, and host-bound measurements such as <code>@www/lit-ui-router.dev#check:embeds</code> (<a href="${HOME.repo}/pull/703">#703</a>). A cache hit on any of them would be wrong, so CI gates depend on their read-only twins instead (<code>format:check</code> for <code>format</code>).</p>
 <p><strong>The <code>ci:main</code> overlay adds ${ODN} nodes for ${ODR} extra real tasks.</strong> <a href="${HOME.repo}/blob/main/turbo.json"><code>ci:main</code></a> wraps <code>ci:pull_request</code> whole and adds ${ODN} nodes across ${OCOLS.length} names—<code>ci:main</code>, <code>test:engines</code>, <code>test:matrix</code>, and <code>check:pack</code>—of which ${ODR} are command-bearing. That ${OPCT}% larger graph buys ${obuy('test:engines', 'engine test')}, ${obuy('test:matrix', 'd.ts back-test')}, and ${obuy('check:pack', 'pack check')}.</p>
-<p><strong>Naming producers directly removes placeholder edges.</strong> The <code>docs:api</code> column is punched in every package it occupies because <a href="${HOME.repo}/tree/main/www/lit-ui-router.dev"><code>@www/lit-ui-router.dev#build</code></a> names its ${PRODUCERS} producers directly instead of walking <code>^docs:api</code> through devDependencies it never imports (<a href="${HOME.repo}/pull/693">#693</a>). Removing that scaffolding leaves real work intact, and explains why real→real edges remain a small fraction of ${fmt(CI.edges)}: most edges land on nodes that run nothing.</p>`,
+<p><strong>Naming producers directly removes placeholder edges.</strong> The <code>docs:api</code> column is punched in every package it occupies because <a href="${HOME.repo}/tree/main/www/lit-ui-router.dev"><code>@www/lit-ui-router.dev#build</code></a> names its ${PRODUCERS} producers directly instead of walking <code>^docs:api</code> through devDependencies it never imports (<a href="${HOME.repo}/pull/693">#693</a>). Naming producers leaves no placeholder edges, which is why real→real edges remain a small fraction of ${fmt(CI.edges)}: most edges land on nodes that run nothing.</p>`,
   key: [
     keyRow(`<rect x="14" y="3" width="15" height="10" class="sk fa"/>`, 'punched — the task runs a command'),
     keyRow(`<rect x="14" y="3" width="15" height="10" stroke="var(--ink-faint)" stroke-width="1" fill="url(#${P}-hp)"/>`, 'unpunched — placeholder node, runs nothing'),

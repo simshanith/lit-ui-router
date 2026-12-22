@@ -34,37 +34,22 @@ plate), `public/sheets/atlas.css`, `src/generated/city-init.js`, `src/generated/
 measured and at work, as glTF binaries), and `public/manifest.json`: one row
 per plate (title, rev, ALTITUDE wording, FIT VERDICT line, census plates read, cross-sheet
 references), an `issueLog` array, and a `cover` object carrying the gallery's stat bar, survey,
-prose column and colophon as rendered HTML. Twenty-nine fragments: twenty-two sheets, four `appendix`
-rows (A1, A2, A2i, A3) and three `extras` rows: the 3D city, its working twin and sheet 2's model in
-the round.
+prose column, and colophon as rendered HTML. The rows sit in three lists: `sheets`, the `appendix`
+(the plates about the atlas itself, ids letter-first), and the `extras`, one per plate in the round.
 
 ## The routes
 
-| State            | Url                                  | View                                                                | Resolves                                                           |
-| ---------------- | ------------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| `atlas`          | — (abstract)                         | `ShellView`                                                         | `manifest`                                                         |
-| `atlas.gallery`  | `/?subject&projection&mode&basis&kv` | `GalleryView`                                                       | — (the key index's filter, five nullable params)                   |
-| `atlas.sheet`    | `/sheet/:num?focus`                  | `SheetView`                                                         | `sheet`, `fragment` (`focus`: the plate's pick, dynamic)           |
-| `atlas.city`     | `/city?focus`                        | `CityView`                                                          | `extra`, `fragment`, **`viewer`** (`focus`: the pinned member)     |
-| `atlas.plant`    | `/plant?focus`                       | `CityView`                                                          | the same as `atlas.city`, on the `plant` row                       |
-| `atlas.bricks`   | `/bricks?focus`                      | `BricksView`                                                        | `extra`, `fragment`, **`viewer`** (`focus`: the pinned brick, its number or its package name) |
-| `atlas.specimen` | `/specimen`                          | `SpecimenView`                                                      | **`specimen`** (its own element)                                   |
-| `atlas.log`      | `/log`                               | `LogView`                                                           | `manifest` (its `issueLog`)                                        |
-| `atlas.office`   | `/office`                            | — `redirectTo`                                                      | — (302 to `atlas.sheet` A2)                                        |
-| `atlas.about`    | `/about`                             | `AboutView`                                                         | —                                                                  |
-| `atlas.notFound` | — (url-less)                         | `NotFoundView`                                                      | — (the `otherwise` projection)                                     |
-| `plate`          | `/plate/:num`                        | — (top-level; the prerender writes the fragment in a bare document) | —                                                                  |
+[`src/routes.ts`](./src/routes.ts) is the one route table: every state, its url, and its params.
+[`src/router.ts`](./src/router.ts) gives each its view and resolves. The plates in the round,
+`atlas.city`, `atlas.plant`, `atlas.bricks`, and `atlas.builds`, resolve a `viewer` beside the
+fragment; `/office` redirects to `/sheet/A2`, and `/sheet/14i` to `/sheet/A2i`.
 
-The twenty-two sheets are the nineteen SVG plates and three interactive lanes (1i, 2B, 12i) of the
-ascent; the appendix files A1, A2, A2i (the survey office's own lane) and A3 under the same `/sheet/:num`
-state, and `/sheet/14i` redirects to A2i.
 `atlas.log` is the set's issue record — every REV across every plate, latest first — read from the
 manifest. The megacanvas is not a state: the prerender writes `/megacanvas` and `/megacanvas/` → `/`
 301 into `_redirects`.
 
 The manifest's **`appendix`** array is the third list, beside `sheets` and `extras`: a plate whose
-subject is the atlas itself, at no altitude — **A1 THE SPRITE STUDY**, **A2 THE SURVEY OFFICE**
-and **A3 THE ATLAS, MEASURED**. Its id is letter-FIRST, which is what marks it, and it is deliberately out of `sheets`, so
+subject is the atlas itself, at no altitude. Its id is letter-FIRST, which is what marks it, and it is deliberately out of `sheets`, so
 the rail's ascent block, the ← / → walk and the gallery's main card grid never pick it up; it rides
 its own `APPENDIX` section and card grid. `mountsFor()` is fed BOTH lists, so `/sheet/A1` narrows
 into the server's `/sheet/{num:…}` alternation and `/sheet/a1` 302s to the cased id exactly as
@@ -238,7 +223,7 @@ which the Navigation API location plugin uses and which never touches `history.p
 `traverse` is back/forward, which fires popstate and is gtag's, and under the pushState fallback
 nothing is sent. Verified in Playwright with a stubbed `gtag`.
 
-**Dependencies on demand.** `atlas.city`, `atlas.plant` and `atlas.bricks` are the states that load
+**Dependencies on demand.** `atlas.city`, `atlas.plant`, `atlas.bricks`, and `atlas.builds` are the states that load
 a library when they are entered:
 `resolve: [{ token: 'viewer', resolveFn: () => import('@google/model-viewer') }]`. Vite gives that
 dynamic import its own chunk (model-viewer and the three.js it carries; `three` stays in

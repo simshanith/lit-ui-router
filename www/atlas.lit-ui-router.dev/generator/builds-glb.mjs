@@ -42,7 +42,7 @@ export const atModel = (model, x, y, z) => {
 
 /** The explosion: each brick's drawn lift above its seat, keyed by brick number, and the parts assembleMotion reads. */
 export const explodeOf = (model) => ({
-  parts: model.bricks.map((b) => ({ id: b.n, on: b.on ?? b.seat ?? b.drops[0].on })),
+  parts: model.bricks.map((b) => ({ id: b.n, on: b.on ?? b.seat ?? b.drops[0]?.on })),
   explode: new Map(model.bricks.map((b) => [b.n, b.lift])),
 });
 

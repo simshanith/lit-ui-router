@@ -23,7 +23,6 @@ const HOME = {
   modelViewer: 'https://modelviewer.dev',
 };
 const OX = 490;
-const VB_W = 1320;
 // callout pitch: an 11 px lbla line's box is 13.1 px tall, so 12 px stacks touch
 const CP = 14;
 
@@ -56,18 +55,18 @@ export const HT = (gz) => Math.max(8, gz / (KB_PER_PX * 1024));
 // the mirror stands 4 units clear of the html tower, and the small towers 4 units clear of the mirror
 const MIRROR_Y = Math.max(252, Math.ceil(2 + SIDE(row('html pages').files) + 4));
 // the diff client and the chunks stand 4 units east of the html tower
-const EAST_X = Math.max(584, Math.ceil(334 + SIDE(row('html pages').files) + 4));
+const EAST_X = Math.max(584, Math.ceil(340 + SIDE(row('html pages').files) + 4));
 const FRONT_ROW = Math.max(500, Math.ceil(MIRROR_Y + SIDE(row('markdown pages').files) + 4));
 // Manual plan, grouped by role, tall districts in back. [name → x, y]
 const PLAN = {
   // the demo payload: the vendored packages a no-bundler example copies in front of the vacant lot, then a front row of
   // the examples at the west corner, clear of the html tower's silhouette, with the static data and the images
-  'examples': [16, 440],
+  'examples': [16, 446],
   'vendored': [20, 126],
-  'images': [190, 440],
-  'static data': [130, 440],
+  'images': [190, 446],
+  'static data': [132, 446],
   // the site: the html tower and the diff client along the back, the Markdown mirror in front of the tower, the chunks in front of the client
-  'html pages': [334, 2],
+  'html pages': [340, 2],
   'release diff': [EAST_X, 4],
   'markdown pages': [344, MIRROR_Y],
   'page chunks': [EAST_X + 6, 160],
@@ -91,19 +90,31 @@ const LOT = { name: 'demo corpora', x: 28, y: 8, files: 15, gz: 899000 };
 // the origin keeps the highest cap corner 24 px inside the frame's top; the frame guard below holds every district there
 const OY = Math.ceil(24 + Math.max(...PLATE.rows.filter((r) => PLAN[r.district]).map((r) => HT(r.gz) - (PLAN[r.district][0] + PLAN[r.district][1]) / 2)));
 
+// each role's outline runs 8 past its districts' far sides, so a grown district stays inside it
+const farOf = (names) => [0, 1].map((k) => Math.ceil(Math.max(...names.map((d) => PLAN[d][k] + SIDE(row(d).files)))) + 8);
+const DEMO_D = ['examples', 'vendored', 'images', 'static data'];
+const SITE_D = ['html pages', 'markdown pages', 'inter fonts', 'vp framework', 'page chunks', 'release diff', 'diagrams', 'site css'];
+const APPS_D = ['app: vanilla', 'app: hash', 'app: mobx', 'app: effect', 'app: signals'];
+const SITE_BOX = [338, -6, ...farOf(SITE_D)];
+const DEMO_BOX = [12, -6, SITE_BOX[0], farOf(DEMO_D)[1]];
+const APPS_BOX = [336, 558 + FRONT_ROW - 500, ...farOf(APPS_D)];
+
+// the site outline's east corner is the plate's easternmost point
+const VB_W = Math.max(1320, Math.ceil(isoPt(OX, OY, SITE_BOX[2], SITE_BOX[1])[0]) + 20);
+
 // the role labels: the demo payload's above its north-west edge, clear of the vendored slab's cap and the examples tower's, the site's off its south corner, the apps' off their west corner
 const LABEL_DEMO = ((p) => [p[0] - 16, Math.min(p[1] - 62, isoPt(OX, OY, ...PLAN.examples, HT(row('examples').gz))[1] - 6)])(isoPt(OX, OY, 12, 230));
-const LABEL_SITE = ((p) => [p[0] + 12, p[1] + 6])(isoPt(OX, OY, 930, 550));
-const LABEL_APPS = ((p) => [p[0] - 10, p[1] + 4])(isoPt(OX, OY, 336, 700));
+const LABEL_SITE = ((p) => [p[0] + 12, p[1] + 6])(isoPt(OX, OY, SITE_BOX[2], SITE_BOX[3]));
+const LABEL_APPS = ((p) => [p[0] - 10, p[1] + 4])(isoPt(OX, OY, APPS_BOX[0], APPS_BOX[3]));
 
 // The role outlines, in drawing order; appendix A4 sums the deploy by these roles, so a district no role claims is a build error.
 export const ROLES = [
-  { name: 'demo payload', role: 'demo payload — media · data · vendored packages', box: [12, -6, 330, 552], label: [LABEL_DEMO[0], LABEL_DEMO[1], 'end'],
-    districts: ['examples', 'vendored', 'images', 'static data'] },
-  { name: 'the documentation site', role: 'the documentation site', box: [338, -6, 930, 550], label: [LABEL_SITE[0], LABEL_SITE[1], 'start'],
-    districts: ['html pages', 'markdown pages', 'inter fonts', 'vp framework', 'page chunks', 'release diff', 'diagrams', 'site css'] },
-  { name: 'the routed apps', role: 'the routed apps', box: [336, 558, 480, 700], label: [LABEL_APPS[0], LABEL_APPS[1], 'end'],
-    districts: ['app: vanilla', 'app: hash', 'app: mobx', 'app: effect', 'app: signals'] },
+  { name: 'demo payload', role: 'demo payload — media · data · vendored packages', box: DEMO_BOX, label: [LABEL_DEMO[0], LABEL_DEMO[1], 'end'],
+    districts: DEMO_D },
+  { name: 'the documentation site', role: 'the documentation site', box: SITE_BOX, label: [LABEL_SITE[0], LABEL_SITE[1], 'start'],
+    districts: SITE_D },
+  { name: 'the routed apps', role: 'the routed apps', box: APPS_BOX, label: [LABEL_APPS[0], LABEL_APPS[1], 'end'],
+    districts: APPS_D },
 ];
 
 // Plate order is drawing order; a district with no plan slot is a build error.
@@ -176,10 +187,10 @@ const outlines = ROLES.map(({ box, role, label }, i) =>
 const KB = (gz) => `${(gz / 1024).toFixed(gz < 100000 ? 1 : 0)} KB`;
 const MB = (b) => `${(b / 1048576).toFixed(1)} MB`;
 const fmt = (v) => v.toLocaleString('en-US');
-// vite hashes: an 8-char mixed-case segment, dot- or dash-joined, before the extension
+// vite hashes: an 8-char segment of lowercase with capitals or digits, dot- or dash-joined, before the extension
 const tenant = (p) => p.split('/').pop().replace(
   /([.-])([A-Za-z0-9_-]{8})(?=(\.lean)?\.[a-z0-9]+$)/,
-  (m, _sep, h) => (/[A-Z]/.test(h) && /[a-z]/.test(h) ? '' : m));
+  (m, _sep, h) => (/[a-z]/.test(h) && /[A-Z0-9]/.test(h) ? '' : m));
 
 const APPS = all.filter((r) => r.name.startsWith('app:')).reduce((s, r) => s + r.gz, 0);
 const APP_PCT = ((APPS / PLATE.totals.gzBytes) * 100).toFixed(1);
@@ -245,17 +256,17 @@ ${outlines}
 
 ${bodies}
 
-${lines(380, OY - 20, [`a vacant lot — ${LOT.files} files, ${KB(LOT.gz)} of Dickens,`, 'Beowulf and an RFC the site does not ship'], 'lbla', 'end', CP)}
+${lines(380, OY - 20, [`a vacant lot — ${LOT.files} files, ${KB(LOT.gz)} of Dickens,`, 'Beowulf, and an RFC the site does not ship'], 'lbla', 'end', CP)}
 ${leader(386, OY - 20 + CP / 2, ...isoPt(OX, OY, LOT.x + SIDE(LOT.files) / 2, LOT.y + SIDE(LOT.files) / 2))}
-${lines(APPS_S[0] + 22, APPS_S[1] + 20, [`all ${APP_N} apps: ${KB(APPS)} —`, `${APP_PCT}% of the deploy they exist to demonstrate`], 'lbla', 'start', CP)}
-${leader(APPS_S[0] + 40, APPS_S[1] + 8, ...NEAR_FACE)}
+${lines(APPS_S[0] - 60, APPS_S[1] + 24, [`all ${APP_N} apps: ${KB(APPS)} —`, `${APP_PCT}% of the deploy they exist to demonstrate`], 'lbla', 'start', CP)}
+${leader(APPS_S[0] - 10, APPS_S[1] + 12, ...NEAR_FACE)}
 
 <!-- one short line at the frame's top-right corner, east of the html-pages cap -->
 ${txt(VB_W - 40, 26, `SCALE — 1 px of height = ${KB_PER_PX} KB gzipped`, 'lbls', 'end')}
 </svg>`;
 
 export const sheet9 = {
-  num: 9, id: 'shipped', rev: 'M',
+  num: 9, id: 'shipped', rev: 'N',
   title: 'THE SHIPPED CITY',
   sub: `ALTITUDE 2¾ — what the browser downloads · lit-ui-router.dev, one deploy · ${fmt(PLATE.totals.files)} files in ${all.length} districts, ${MB(PLATE.totals.gzBytes)} on the wire, footprint from file count and height from gzipped bytes — ${BASIS}`,
   scale: 'ONE DEPLOY',

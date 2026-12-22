@@ -34,7 +34,7 @@ const ORDER = {
   workspace: [
     'sample-app-shared', 'ui-router-server', 'lit-ui-router',
     'sample-app-routes', 'ui-router-navigation-location-plugin', 'ui-router-devtools',
-    'ui-router-otel',
+    'ui-router-otel', 'ui-router-runtime',
   ],
   registry: [
     'lodash-es', 'dompurify', '@uirouter/core', 'marked', 'lit-html',
@@ -69,9 +69,8 @@ const HOME = {
 };
 const DATA = {
   // The app is what the closure hangs off, so the plate does not carry a row for
-  // it; its own src is hand-counted by the same ruler, for scale.
-  // hand count at 9896b3c1 by census-nm's own ruler (isCode extensions, split('\n').length)
-  consumer: [{ name: 'sample-app-lit-vanilla', label: 'sample-app-lit-vanilla', f: 11, l: 646, df: 0, dl: 0 }],
+  // it; its own src is counted by the same ruler, for scale.
+  consumer: [{ name: 'sample-app-lit-vanilla', label: 'sample-app-lit-vanilla', ...PLATE.appSrc }],
   workspace: ORDER.workspace.map(item),
   registry: ORDER.registry.map(item),
 };
@@ -119,8 +118,8 @@ let n = 0;
 const all = [];
 for (const [district, x0, y0, maxW] of [
   ['registry', 170, 10, 590],
-  ['workspace', 10, 500, 450],
-  ['consumer', 560, 540, 200],
+  ['workspace', 10, 500, 560],
+  ['consumer', 625, 540, 200],
 ]) {
   const items = DATA[district].slice().sort((a, b) => SIDE(b.f) - SIDE(a.f));
   for (const pl of pack(items, x0, y0, maxW)) {
@@ -177,6 +176,9 @@ const SCHEDULE = schedule(
   `TOTAL — ${DELIVERED} delivered packages · ${fmt(TOT_L)} lines of code · ${fmt(TOT_DL)} d.ts lines · ${BASIS}`,
 );
 
+// the workspace district ends 10 past its last block, and stays a street west of the consumer's
+const WS_X2 = Math.ceil(Math.max(...all.filter((a) => a.district === 'workspace').map((a) => a.x + a.s + (a.sa ? 8 + a.sa : 0)))) + 10;
+if (WS_X2 > 600) throw new Error(`sheet 8: the workspace row runs to ${WS_X2}, into the consumer's district at 610`);
 // Callouts
 const app = all.find((a) => a.district === 'consumer');
 const [cx2, cy2] = isoPt(OX, OY, app.x + app.s + 4, app.y + app.s, 0);
@@ -184,15 +186,15 @@ const lod = all.find((a) => a.it.name === 'lodash-es');
 const [lx2, ly2] = isoPt(OX, OY, lod.x, lod.y + lod.s, HT(lod.it.l) * 0.72);
 
 // the consumer district's near corner is the plate's lowest point
-const VB_H = Math.ceil(isoPt(OX, OY, 690, 640)[1]) + 20;
+const VB_H = Math.ceil(isoPt(OX, OY, 755, 640)[1]) + 20;
 if (cy2 + 80 > VB_H - 20) throw new Error(`sheet 8: the app's callout at y ${(cy2 + 80).toFixed(1)} runs past the ${VB_H} frame`);
 
 const svg = `<svg viewBox="0 0 1160 ${VB_H}" role="img" aria-label="Isometric city of one sample app's production node_modules on disk: ${DELIVERED} delivered packages plus the consumer's own ${APP_L}-line building, footprint from file counts, height from code lines, and hatched annexes for type declarations. The consumer stands inside ${fmt(TOT_L)} delivered lines of code (${times}× its own mass); lodash-es alone delivers ${fmt(pkg('lodash-es').l)} lines for four imports, and a single lit major (lit, lit-html, lit-element, and @lit/reactive-element) stands without duplication. Every count is imported from the census plate, and a schedule below lists each package.">
 ${defs(P)}
 
 ${districtOutline(160, 0, 760, 490, `registry-delivered — ${ORDER.registry.length} packages`, 30, 90)}
-${districtOutline(0, 485, 460, 575, 'workspace-linked — built dist/', 60, 620)}
-${districtOutline(545, 520, 690, 640, 'the consumer', 638, 764)}
+${districtOutline(0, 485, WS_X2, 575, 'workspace-linked — built dist/', 60, 620)}
+${districtOutline(610, 520, 755, 640, 'the consumer', 694, 796)}
 
 ${bodies}
 
@@ -204,7 +206,7 @@ ${txt(40, 229, `${fmt(pkg('lodash-es').l)} lines across ${pkg('lodash-es').f} fi
 ${leader(272, 230, lx2 - 6, ly2)}
 
 ${txt(1120, 48, 'one lit major stands in this city: lit 3.3.3,', 'lbl', 'end')}
-${txt(1120, 62, 'lit-html, lit-element and @lit/reactive-element', 'lbl', 'end')}
+${txt(1120, 62, 'lit-html, lit-element, and @lit/reactive-element', 'lbl', 'end')}
 ${txt(1120, 76, '— one copy each, held by scoped overrides', 'lbl', 'end')}
 
 ${txt(1120, 26, 'SCALE — 1 px of height ≈ 250 lines (sheet 7: ≈ 34)', 'lbls', 'end')}
@@ -215,7 +217,7 @@ export const sheet8 = {
   num: 8, id: 'delivered',
   title: 'THE DELIVERED CITY',
   sub: `ALTITUDE 1½ — what npm actually installs for one consumer · sample-app-lit-vanilla · ${DELIVERED} delivered packages, ${fmt(TOT_L)} lines of code and ${fmt(TOT_DL)} d.ts lines on disk, footprint from files and height from lines — ${BASIS}`,
-  rev: 'I',
+  rev: 'J',
   scale: 'ONE CONSUMER',
   form: 'DELIVERED CITY',
   svg,

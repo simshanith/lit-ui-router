@@ -1,10 +1,10 @@
 {
   "ref": "www/atlas",
-  "sha": "5f285af9",
-  "commitDate": "2026-12-12T16:51:41-08:00",
-  "generatedAtTime": "2026-12-13T01:08:43.703Z",
+  "sha": "98471df4",
+  "commitDate": "2026-12-22T09:57:15-08:00",
+  "generatedAtTime": "2026-12-22T18:24:28.650Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/survey-shipped.mjs",
-  "used": "git archive www/atlas @ 5f285af9 + npm ci + npm run build (vite build, prerender) -> www/atlas.lit-ui-router.dev/app/dist",
+  "used": "git archive www/atlas @ 98471df4 + npm ci + npm run build (vite build, prerender) -> www/atlas.lit-ui-router.dev/app/dist",
   "wasAssociatedWith": [
     "npm",
     "vite",
@@ -19,22 +19,22 @@
   ],
   "scope": "www/atlas.lit-ui-router.dev/app/dist",
   "totals": {
-    "files": 244,
-    "rawBytes": 27761070,
-    "gzBytes": 9689305
+    "files": 245,
+    "rawBytes": 28375282,
+    "gzBytes": 9828935
   },
   "rows": [
-    {"district":"routed pages","files":43,"raw":8202202,"gz":1630800,"top":{"name":"sheet/A1/index.html","gz":282774}},
-    {"district":"bare plates","files":33,"raw":4288183,"gz":948050,"top":{"name":"plate/A1/index.html","gz":270287}},
-    {"district":"plate fragments","files":37,"raw":4060987,"gz":885706,"top":{"name":"sheets/a1.html","gz":266382}},
-    {"district":"card pictures","files":74,"raw":4123216,"gz":4080160,"top":{"name":"thumbs/a2i-dark.webp","gz":218621}},
+    {"district":"routed pages","files":43,"raw":8361309,"gz":1652650,"top":{"name":"sheet/A1/index.html","gz":282771}},
+    {"district":"bare plates","files":33,"raw":4419886,"gz":966154,"top":{"name":"plate/A1/index.html","gz":270287}},
+    {"district":"plate fragments","files":37,"raw":4206662,"gz":905862,"top":{"name":"sheets/a1.html","gz":266382}},
+    {"district":"card pictures","files":74,"raw":4184084,"gz":4141876,"top":{"name":"thumbs/a2i-dark.webp","gz":218602}},
     {"district":"the share card","files":3,"raw":481011,"gz":477701,"top":{"name":"brand/card.png","gz":361680}},
-    {"district":"models","files":14,"raw":2232744,"gz":339604,"top":{"name":"models/plant.glb","gz":118422}},
+    {"district":"models","files":15,"raw":2341960,"gz":356389,"top":{"name":"models/plant.glb","gz":125272}},
     {"district":"model viewer","files":8,"raw":2938250,"gz":874181,"top":{"name":"assets/model-viewer-Cg4ktwDb.js","gz":288738}},
     {"district":"cytoscape","files":1,"raw":441723,"gz":138440,"top":{"name":"assets/cytoscape.esm-V0yozgrq.js","gz":138440}},
     {"district":"the routed app","files":26,"raw":750292,"gz":239574,"top":{"name":"assets/index-BLKMwdYr.js","gz":79632}},
     {"district":"icons","files":3,"raw":39474,"gz":38534,"top":{"name":"favicon.ico","gz":18937}},
-    {"district":"manifest","files":2,"raw":202988,"gz":36555,"top":{"name":"manifest.json","gz":35872}}
+    {"district":"manifest","files":2,"raw":210631,"gz":37574,"top":{"name":"manifest.json","gz":36891}}
   ],
   "orphans": [
 

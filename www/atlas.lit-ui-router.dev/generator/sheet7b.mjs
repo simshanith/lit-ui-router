@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
 import { txt, schedule, leader, isoBlock, isoPt, keyRow } from './helpers.mjs';
 import { assertPlots, depthSort, plotsOf, solidFaces } from './iso-hidden.mjs';
-import { DISTRICT_BOUNDS, PLACED } from './sheet7.mjs';
+import { DISTRICT_BOUNDS, PLACED, VB_W } from './sheet7.mjs';
 
 const P = 's7b';
 // the west-most district corner stands 7 px inside the sheet's left edge, so a district grown south moves the plant east
@@ -32,8 +32,7 @@ const DY = OY - 98;
 //         0 none; accent lamp = real e2e light no meter reads (7A cats e/u); no
 //         slots at all only where there is no mass to light (7A cat z).
 //   PIPES (connected vs dashed+drip) — the `turbo run build` graph, read from
-//         www/atlas.lit-ui-router.dev/data/census-plate.json, last run green 2026-08-17 (all cache
-//         hits — a replay of green).  Every pipe connects.
+//         www/atlas.lit-ui-router.dev/data/census-plate.json, its nodes and edges only. Every pipe connects.
 //   ALERT (floating triangle) — a gate red at HEAD.  The channel stands empty;
 //         the key's struck triangle is its legend, and the plate carries no register.
 // DESIGN GUARD: rust must not collude with gate-tier red — gate hatch is uniform
@@ -200,7 +199,7 @@ const g = (n) => geom.get(n);
 // rank among metered plants, dimmest first — the docs sentence reads it, never types it
 const DIM = [...geom.values()].filter((b) => b.eff !== null).sort((a, b) => a.eff - b.eff).map((b) => b.n);
 const DIMW = ['', 'the dimmest', 'the second-dimmest', 'the third-dimmest', 'the fourth-dimmest'];
-const dimOf = (n) => DIMW[DIM.indexOf(n) + 1] ?? 'a dim';
+const dimOf = (n) => DIMW[DIM.indexOf(n) + 1] ?? 'a partial';
 const lampsNote = (b) => (b.lamps ? `${b.lamps} lamp${b.lamps === 1 ? '' : 's'} (${b.eff}% lit)` : 'zero lamps');
 // the working city stands on sheet 7's plots: assert them under this plate's name too
 assertPlots('plate 7B', [...geom.values()].flatMap(plotsOf));
@@ -342,7 +341,7 @@ const SCHEDULE = schedule(`PLANT SCHEDULE — per member: rust step (median idle
 // the figure ends 20 px under the nearest district corner or the typedoc-plugin callout, whichever is lower
 const VH = Math.ceil(Math.max(...Object.values(DISTRICT_BOUNDS).map(([, , x2, y2]) => pt(x2, y2)[1]), 734 + DY)) + 20;
 
-const svg = `<svg viewBox="0 0 1560 ${VH}" role="img" aria-label="Sheet 7's isometric census city redrawn as a working industrial plant, keeping the same massing (footprint proportional to the square root of source lines, height 3 px per authored file) and four dashed districts. Each machine encodes four measured channels: red flank rust speckle on a five-step idle ladder cut at build time (${rustN(0)} ${rustN(0) === 1 ? 'plant stands' : 'plants stand'} clean, ${names(atStep(DEEPEST))} ${atStep(DEEPEST).length === 1 ? 'carries' : 'carry'} the deepest rust at ${RUST_T[DEEPEST]}, and ${R4_OPEN ? `${names(atStep(4))} ${atStep(4).length === 1 ? 'wears' : 'wear'} cracked flanks at R4` : 'R4 stands empty with no cracked flanks'}); roof steam puffs for trailing 90-day commits (${TOP_STEAM.length} top-band ${TOP_STEAM.length === 1 ? 'plant steams' : 'plants steam'} in accent); up to three green module lamps for plate 7A's metered test light (accent lamps for unmetered end-to-end coverage); and connected outlet pipes for all ${BUILD.real} green build tasks. No alert triangle stands over the city because no gate is red at HEAD. A plant schedule below lists every member's channel values.">
+const svg = `<svg viewBox="0 0 ${VB_W} ${VH}" role="img" aria-label="Sheet 7's isometric census city redrawn as a working industrial plant, keeping the same massing (footprint proportional to the square root of source lines, height 3 px per authored file) and four dashed districts. Each machine encodes four measured channels: red flank rust speckle on a five-step idle ladder cut at build time (${rustN(0)} ${rustN(0) === 1 ? 'plant stands' : 'plants stand'} clean, ${names(atStep(DEEPEST))} ${atStep(DEEPEST).length === 1 ? 'carries' : 'carry'} the deepest rust at ${RUST_T[DEEPEST]}, and ${R4_OPEN ? `${names(atStep(4))} ${atStep(4).length === 1 ? 'wears' : 'wear'} cracked flanks at R4` : 'R4 stands empty with no cracked flanks'}); roof steam puffs for trailing 90-day commits (${TOP_STEAM.length} top-band ${TOP_STEAM.length === 1 ? 'plant steams' : 'plants steam'} in accent); up to three green module lamps for plate 7A's metered test light (accent lamps for unmetered end-to-end coverage); and connected outlet pipes for all ${BUILD.real} green build tasks. No alert triangle stands over the city because no gate is red at HEAD. A plant schedule below lists every member's channel values.">
 ${defs(P)}
 <defs>
   <!-- rust: dotted speckle, deliberately unlike every house line hatch -->
@@ -353,7 +352,7 @@ ${defs(P)}
   </pattern>
 </defs>
 
-${txt(1520, 34, 'SPRITE RULE — decoration is state, never texture: every mark on a plant is a measured channel', 'lbls', 'end')}
+${txt(VB_W - 40, 34, 'SPRITE RULE — decoration is state, never texture: every mark on a plant is a measured channel', 'lbls', 'end')}
 
 ${districts}
 ${bodies}
@@ -365,20 +364,20 @@ ${txt(1000, 87, `all metered lamps lit (90–100% light) · ${dsteam('pkg')} com
 ${txt(1000, 99, `the lint plugin stands at rust ${RUST_T[g(31).rust]}, fully metered — ${g(31).lamps} lamps (${g(31).eff}% lit)`, 'lblf')}
 ${leader(994, 90, 742 + DX, 168 + DY)}
 
-${txt(1540, 388 + DY, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
-${txt(1540, 401 + DY, `${dsteam('app')} commits/90d · accent lamps: real e2e light,`, 'lblf', 'end')}
-${txt(1540, 413 + DY, `no meter reads it · rust: vanilla ${RUST_T[g(6).rust]}, mobx ${RUST_T[g(7).rust]}`, 'lblf', 'end')}
-${lead(1292, 420 + DY, DISTRICT_BOUNDS.app[2], DISTRICT_BOUNDS.app[1])}
+${txt(VB_W - 20, 388 + DY, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
+${txt(VB_W - 20, 401 + DY, `${dsteam('app')} commits/90d · accent lamps: real e2e light,`, 'lblf', 'end')}
+${txt(VB_W - 20, 413 + DY, `no meter reads it · rust: vanilla ${RUST_T[g(6).rust]}, mobx ${RUST_T[g(7).rust]}`, 'lblf', 'end')}
+${lead(VB_W - 268, 420 + DY, DISTRICT_BOUNDS.app[2], DISTRICT_BOUNDS.app[1])}
 
-${txt(1540, SITE_NE[1] + 18, 'www/ + examples/ — THE SHOPFRONT', 'lblb', 'end')}
-${txt(1540, SITE_NE[1] + 31, `docs: ${PUFFS(g(10).steam)} puffs (${g(10).steam}c), ${lampsNote(g(10))} — ${dimOf(10)} metered light`, 'lblf', 'end')}
-${txt(1540, SITE_NE[1] + 45, `examples: ${PUFFS(g(11).steam)} puffs (${g(11).steam}c), ${lampsNote(g(11))},`, 'lblf', 'end')}
-${txt(1540, SITE_NE[1] + 58, `rust ${RUST_T[g(11).rust]} — ${PUFFS(g(11).steam) === 3 ? 'at full steam' : 'steaming'}, ${g(11).lamps ? 'barely lit' : 'unlit'}`, 'lblf', 'end')}
+${txt(VB_W - 20, SITE_NE[1] + 18, 'www/ + examples/ — THE SHOPFRONT', 'lblb', 'end')}
+${txt(VB_W - 20, SITE_NE[1] + 31, `docs: ${PUFFS(g(10).steam)} puffs (${g(10).steam}c), ${lampsNote(g(10))} — ${dimOf(10)} metered light`, 'lblf', 'end')}
+${txt(VB_W - 20, SITE_NE[1] + 45, `examples: ${PUFFS(g(11).steam)} puffs (${g(11).steam}c), ${lampsNote(g(11))},`, 'lblf', 'end')}
+${txt(VB_W - 20, SITE_NE[1] + 58, `rust ${RUST_T[g(11).rust]} — ${PUFFS(g(11).steam) === 3 ? 'at full steam' : 'steaming'}, ${g(11).lamps ? 'barely lit' : 'unlit'}`, 'lblf', 'end')}
 ${lead(SITE_NE[0] + 78, SITE_NE[1] + 12, DISTRICT_BOUNDS.site[2], DISTRICT_BOUNDS.site[1])}
 
 ${txt(60 + DX, 576 + DY, 'tools/ — THE INSTRUMENT YARD', 'lblb')}
 ${txt(60 + DX, 589 + DY, `${dsteam('tool')} commits/90d across ${TOOLN} machines,`, 'lblf')}
-${txt(60 + DX, 601 + DY, 'pipes all green', 'lblf')}
+${txt(60 + DX, 601 + DY, 'every pipe connects', 'lblf')}
 ${txt(60 + DX, 613 + DY, `rust: ${TOOLRUST} of the ${TOOLN} carry any at all, the rest stand at ${RUST_T[0]}`, 'lblf')}
 ${leader(300 + DX, 568 + DY, 330 + DX, 538 + DY)}
 
@@ -387,7 +386,7 @@ ${FLAG_LINES.map(([y, s, cls]) => txt(FLAG_X, y, s, cls)).join('\n')}
 ${leader(388, FLAG_Y + 9, 526 + DX, 132 + DY)}
 
 <!-- under the yard's south edge, below the plugin's plant -->
-${txt(495 + DX, 722 + DY, `@tools/typedoc-plugin — rust ${RUST_T[g(13).rust]}, ${PUFFS(g(13).steam)} puffs:`, 'lblr', 'end')}
+${txt(495 + DX, 722 + DY, `@tools/typedoc-plugin — rust ${RUST_T[g(13).rust]}, ${PUFFS(g(13).steam)} puff${PUFFS(g(13).steam) === 1 ? "" : "s"}:`, 'lblr', 'end')}
 ${txt(495 + DX, 734 + DY, TDP_SPLIT ? `${TDP.files} files: index.ts live, ${TDP.idlestFile.split('/').pop()} idle ${TDP.idlestDays}d` : `${TDP.files} files, each touched within ${TDP.idlestDays}d`, 'lblf', 'end')}
 ${leader(490 + DX, 710 + DY, ...pt(g(13).x + g(13).s / 2, g(13).y + g(13).s + 3))}
 
@@ -398,7 +397,7 @@ ${leader(20 + DX, 624 + DY, 146 + DX, 418 + DY)}
 </svg>`;
 
 export const sheet7b = {
-  num: '7B', id: 'working', rev: 'P',
+  num: '7B', id: 'working', rev: 'Q',
   title: 'THE WORKING CITY',
   sub: `ALTITUDE 3½ — SYNTHESIS PLATE TO SHEET 7: the census city as a working plant · weathering (13) × test light (7A) × gates (7) × live build, one sprite per member · steam window ${WINDOW} · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',
@@ -408,8 +407,8 @@ export const sheet7b = {
   caption: `This plate draws all ${RUNNING} active members on sheet 7’s massing as working plants carrying four independent channels: idle rust (sheet 13), 90-day commit steam, test lamps (plate 7A), and build-graph pipes. Keeping the channels separate shows plants that are both old and busy; the alert channel is empty because no gate is red at HEAD.`,
   notes: `
 <p><strong>Each plant overlays four channels on sheet 7's massing.</strong> Every block retains sheet 7's massing (footprint 1.6·√sloc, height 3 px per authored file), spec annexes, and gate-severity colors with uniform 45° hatch across the cap. The Working Plant sprite (concept 3 of the sprite studies) overlays four telemetry channels without colliding with gate severity: rust renders as partial-opacity dotted <em>speckle</em> on the flanks only, keeping a red-gated pristine plant distinct from a rusted ungated plant in both themes.</p>
-<p><strong>Four plates feed the channels and cut rust's ladder.</strong> Rust reads each member's median idle days (<code>medIdle</code>, sheet 13's "idle Nd") from ${plateLink('census-weather.json')} at ${WEATHER.ref} @ ${WEATHER.sha} and cuts a five-step ladder at build time from the widest gaps between sorted distinct readings. R4 is reserved for an outlier and opens only when the topmost gap is the widest; otherwise R4 sits above the maximum reading and stays empty. ${R4_OPEN ? `In this cabinet R4 opens: the topmost gap (${TOP_JOINT.lip}d to ${IDLE_MAX}d) is the widest in the distribution` : `In this cabinet R4 stays shut: the topmost gap (${TOP_JOINT.lip}d to ${IDLE_MAX}d) is not the widest, leaving R4 unoccupied`}. The ladder cuts ${STEPS_TXT} · R4 &gt;${CUTS[3]}: the deepest rust is ${RUST_T[DEEPEST]} (${codes(atStep(DEEPEST))}), ${rustN(0)} of ${DATED} dated plants ${rustN(0) === 1 ? 'stands' : 'stand'} clean at ${RUST_T[0]}, and ${rustN(4) ? `${codes(atStep(4))} ${rustN(4) === 1 ? 'wears' : 'wear'} cracked flanks` : 'no plant wears cracked flanks'}. Because thresholds re-cut every cabinet, step labels apply only to the plate whose key prints them. Steam counts distinct commits touching each member over a trailing 90-day window from ${plateLink('census-steam.json')} (${WINDOW}, ${BASIS}), banded at 0 puffs ≤2, 1 puff 3–8, 2 puffs 9–15, and 3 puffs ≥16; those band edges are editorial (${EDGE_EMPTY.length ? `${[3, 9, 16].filter((e) => !EDGE_EMPTY.includes(e)).join(' and ') || 'none of 3, 9, and 16'} ${EDGE_EMPTY.length === 2 ? 'is' : 'are'} occupied and ${EDGE_EMPTY.join(' and ')} ${EDGE_EMPTY.length === 1 ? 'is' : 'are'} empty` : '3, 9, and 16 are all occupied'}). ${TOP_STEAM_NOTE} Lamps compress plate 7A's ${plateLink('census-shadow.json')} (${SHADOW.ref} @ ${SHADOW.sha}) into lit share (extent × line coverage): 3 lamps ≥90%, 2 ≥50%, 1 &gt;0%, and an accent lamp for unmetered end-to-end light. Pipes reflect the <a href="${TURBO_RUN}"><code>turbo run build</code></a> graph from ${plateLink('census-plate.json')} (${BUILD.real} real tasks in ${BUILD.nodes} nodes, last green 2026-08-17 on cache hits), so every pipe connects.</p>
-<p><strong>Separate channels show where age, activity, and coverage diverge.</strong> Keeping the channels separate preserves combinations a single score would hide. ${dirLink('packages/lit-ui-router', '<code>lit-ui-router</code>')} is both old and heavily worked: rust ${RUST_T[g(1).rust]}, full steam, and all 3 lamps. The deepest rust (${RUST_T[DEEPEST]}) sits on ${codes(atStep(DEEPEST))}${RUSTY_HOT.length ? `, with ${codes(RUSTY_HOT)} still steaming` : ', none steaming'}. ${TDP_SPLIT ? `The ${dirLink('tools/typedoc-plugin-lit-ui-router', 'typedoc plugin')} rusts at ${RUST_T[g(13).rust]} across ${TDP.files} files while steaming, because <code>index.ts</code> takes commits as <code>${TDP.idlestFile.split('/').pop()}</code> idles ${TDP_DAYS}.` : `The ${dirLink('tools/typedoc-plugin-lit-ui-router', 'typedoc plugin')} stands at rust ${RUST_T[g(13).rust]} across ${TDP.files} files with ${PUFFS(g(13).steam)} steam puffs, every file touched within ${TDP_DAYS}.`} ${dirLink('examples', '<code>examples</code>')} steams at ${PUFFS(g(11).steam)} puffs with ${lampsNote(g(11))} at rust ${RUST_T[g(11).rust]}, while ${dirLink('www/lit-ui-router.dev', '<code>docs</code>')} steams at ${PUFFS(g(10).steam)} puffs under ${dimOf(10)} metered light in the city (${g(10).eff}% lit). ${dirLink('tools/happy-dom', '<code>@tools/happy-dom</code>')} keeps plate 7A's split pattern: an upstream canary lighting only the workaround it guards (${g(26).eff}% lit).</p>
+<p><strong>Four plates feed the channels and cut rust's ladder.</strong> Rust reads each member's median idle days (<code>medIdle</code>, sheet 13's "idle Nd") from ${plateLink('census-weather.json')} at ${WEATHER.ref} @ ${WEATHER.sha} and cuts a five-step ladder at build time from the widest gaps between sorted distinct readings. R4 is reserved for an outlier and opens only when the topmost gap is the widest; otherwise R4 sits above the maximum reading and stays empty. ${R4_OPEN ? `In this cabinet R4 opens: the topmost gap (${TOP_JOINT.lip}d to ${IDLE_MAX}d) is the widest in the distribution` : `In this cabinet R4 stays shut: the topmost gap (${TOP_JOINT.lip}d to ${IDLE_MAX}d) is not the widest, leaving R4 unoccupied`}. The ladder cuts ${STEPS_TXT} · R4 &gt;${CUTS[3]}: the deepest rust is ${RUST_T[DEEPEST]} (${codes(atStep(DEEPEST))}), ${rustN(0)} of ${DATED} dated plants ${rustN(0) === 1 ? 'stands' : 'stand'} clean at ${RUST_T[0]}, and ${rustN(4) ? `${codes(atStep(4))} ${rustN(4) === 1 ? 'wears' : 'wear'} cracked flanks` : 'no plant wears cracked flanks'}. Because thresholds re-cut every cabinet, step labels apply only to the plate whose key prints them. Steam counts distinct commits touching each member over a trailing 90-day window from ${plateLink('census-steam.json')} (${WINDOW}, ${BASIS}), banded at 0 puffs ≤2, 1 puff 3–8, 2 puffs 9–15, and 3 puffs ≥16; those band edges are editorial (${EDGE_EMPTY.length ? `${[3, 9, 16].filter((e) => !EDGE_EMPTY.includes(e)).join(' and ') || 'none of 3, 9, and 16'} ${EDGE_EMPTY.length === 2 ? 'is' : 'are'} occupied and ${EDGE_EMPTY.join(' and ')} ${EDGE_EMPTY.length === 1 ? 'is' : 'are'} empty` : '3, 9, and 16 are all occupied'}). ${TOP_STEAM_NOTE} Lamps compress plate 7A's ${plateLink('census-shadow.json')} (${SHADOW.ref} @ ${SHADOW.sha}) into lit share (extent × line coverage): 3 lamps ≥90%, 2 ≥50%, 1 &gt;0%, and an accent lamp for unmetered end-to-end light. Pipes reflect the <a href="${TURBO_RUN}"><code>turbo run build</code></a> graph from ${plateLink('census-plate.json')} (${BUILD.real} real tasks in ${BUILD.nodes} nodes), and every pipe connects.</p>
+<p><strong>Separate channels show where age, activity, and coverage diverge.</strong> Keeping the channels separate preserves combinations a single score would hide. ${dirLink('packages/lit-ui-router', '<code>lit-ui-router</code>')} is both old and heavily worked: rust ${RUST_T[g(1).rust]}, full steam, and all 3 lamps. The deepest rust (${RUST_T[DEEPEST]}) sits on ${codes(atStep(DEEPEST))}${RUSTY_HOT.length ? `, with ${codes(RUSTY_HOT)} still steaming` : `, ${atStep(DEEPEST).length > 1 ? 'none' : 'not'} steaming`}. ${TDP_SPLIT ? `The ${dirLink('tools/typedoc-plugin-lit-ui-router', 'typedoc plugin')} rusts at ${RUST_T[g(13).rust]} across ${TDP.files} files while steaming, because <code>index.ts</code> takes commits as <code>${TDP.idlestFile.split('/').pop()}</code> idles ${TDP_DAYS}.` : `The ${dirLink('tools/typedoc-plugin-lit-ui-router', 'typedoc plugin')} stands at rust ${RUST_T[g(13).rust]} across ${TDP.files} files with ${PUFFS(g(13).steam)} steam puffs, every file touched within ${TDP_DAYS}.`} ${dirLink('examples', '<code>examples</code>')} steams at ${PUFFS(g(11).steam)} puffs with ${lampsNote(g(11))} at rust ${RUST_T[g(11).rust]}, while ${dirLink('www/lit-ui-router.dev', '<code>docs</code>')} steams at ${PUFFS(g(10).steam)} puffs under ${dimOf(10)} metered light (${g(10).eff}% lit). ${dirLink('tools/happy-dom', '<code>@tools/happy-dom</code>')} keeps plate 7A's split pattern: an upstream canary lighting only the workaround it guards (${g(26).eff}% lit).</p>
 <p><strong>Every channel is imported directly from its source plate.</strong> Placements, districts, and gate tiers import directly from sheet 7, and masses from ${plateLink('census-city.json')}, so the two plates stay locked building for building. Rust, steam, lamps, and pipes look up every member by directory across their filed plates, and a missing member stops the build. Applying the cut ladder directly to <code>medIdle</code> keeps sheet 7B reconciled with sheet 13, leaving ${dirLink('tools/wintercg-globals', '<code>@tools/wintercg-globals</code>')} without a rust step because it has no dated source. The steam total (${TOT_STEAM} member-touches from ${PLATE.windowCommits} window commits) counts multi-member commits for each touched member, so the distinct commit count is printed beside it.</p>`,
   key: [
     keyRow('<rect x="6" y="3" width="36" height="12" class="sk fp"/>', 'a member, massed by sheet 7’s census — unchanged'),
@@ -419,7 +418,7 @@ export const sheet7b = {
     keyRow('<ellipse cx="12" cy="12" rx="4" ry="2.5" class="ska fnone"/><ellipse cx="16" cy="7" rx="6" ry="3" class="ska fnone" opacity="0.6"/>', 'accent plume — top steam band (≥16 commits)'),
     keyRow('<rect x="8" y="6" width="5" height="5" class="skg fg"/><rect x="16" y="6" width="5" height="5" class="skg fg"/><rect x="24" y="6" width="5" height="5" class="sks fnone"/>', 'module lamps — lit share of plate 7A’s test light: 3 ≥90% · 2 ≥50% · 1 &gt;0'),
     keyRow('<rect x="8" y="6" width="5" height="5" class="ska fa"/><rect x="16" y="6" width="5" height="5" class="sks fnone"/><rect x="24" y="6" width="5" height="5" class="sks fnone"/>', 'accent lamp — e2e light, real but unmetered'),
-    keyRow('<path d="M4,9 L30,9 L30,16" class="sks" fill="none"/><circle cx="4" cy="9" r="2" class="sks fp2"/>', `pipe, connected — turbo run build: ${BUILD.real} real of ${BUILD.nodes} graph nodes, last green 2026-08-17`),
+    keyRow('<path d="M4,9 L30,9 L30,16" class="sks" fill="none"/><circle cx="4" cy="9" r="2" class="sks fp2"/>', `pipe, connected — turbo run build: ${BUILD.real} real of ${BUILD.nodes} graph nodes`),
     keyRow('<polygon points="24,2 17,15 31,15" class="sks fnone"/><line x1="14" y1="17" x2="34" y2="1" class="sks"/>', 'alert, struck — legend only: no gate is red at HEAD'),
     keyRow('<rect x="6" y="3" width="36" height="12" class="fr"/><rect x="6" y="3" width="36" height="12" class="skr fnone"/>', 'gate severity — sheet 7’s uniform hatch including cap'),
   ].join('\n'),

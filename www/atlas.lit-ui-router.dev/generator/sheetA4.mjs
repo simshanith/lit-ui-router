@@ -30,10 +30,10 @@ const KB = (gz) => `${(gz / 1024).toFixed(gz < 100000 ? 1 : 0)} KB`;
 const MB = (b) => `${(b / 1048576).toFixed(1)} MB`;
 const pct = (a, b) => `${Math.round((a / b) * 100)}%`;
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
-// vite hashes: an 8-char mixed-case segment, dot- or dash-joined, before the extension
+// vite hashes: an 8-char segment of lowercase with capitals or digits, dot- or dash-joined, before the extension
 const tenant = (p) => p.split('/').pop().replace(
   /([.-])([A-Za-z0-9_-]{8})(?=(\.lean)?\.[a-z0-9]+$)/,
-  (m, _sep, h) => (/[A-Z]/.test(h) && /[a-z]/.test(h) ? '' : m));
+  (m, _sep, h) => (/[a-z]/.test(h) && /[A-Z0-9]/.test(h) ? '' : m));
 
 // ---- districts: every row of each plate, by name ----------------------------------------------
 const docsRow = (district) => {
@@ -175,7 +175,10 @@ const CITY_ROW = GROUPS.filter((g) => g.kind === 'city');
 const west = (row) => row.filter((g) => g.deploy === 'docs');
 const east = (row) => row.filter((g) => g.deploy === 'atlas');
 const slot = (g) => Math.max(g.w, g.kind === 'role' ? SLOT_MIN : 0);
-const need = (row) => row.reduce((a, g) => a + slot(g), 0) + SEAM_W + GAP_MIN * (row.length - 2) + 40;
+// the atlas's last role is its narrowest block: it stands in front of the other two, on the docs roles' ground line, and takes no width of its own
+const FRONT = GROUPS.filter((g) => g.kind === 'role' && g.deploy === 'atlas').at(-1);
+const across = (row) => row.filter((g) => g !== FRONT);
+const need = (row) => across(row).reduce((a, g) => a + slot(g), 0) + SEAM_W + GAP_MIN * (across(row).length - 2) + 40;
 // the largest hundredth of sheet 9's ruler at which both rows fit ROW_W with their minimum gaps and slot floors
 let ZOOM = 1;
 for (;;) {
@@ -197,17 +200,24 @@ for (const g of GROUPS) { place(g, 0, 0); g.w = g.right; }
 const VERT_LINE = VZOOM === ZOOM
   ? 'heights at the plan\'s scale'
   : `heights at ${VZOOM}× it, 1 px ≈ ${(BYTES_PER_PX / VZOOM / 1024).toFixed(1)} KB gzipped, the largest hundredth at which the tallest block stands within ${RISE_MAX} px`;
-// a row's blocks stand on one ground line under the header, or under the row above; the gap between them closes up to fit ROW_W
-const layRow = (row, gy) => {
+// a row's blocks stand on one ground line under the header, or under the row above, the atlas's leading roles a step behind it; the gap between them closes up to fit ROW_W
+const layRow = (all, gy, back = gy) => {
+  const row = across(all);
   const GAP = Math.min(40, (ROW_W - 40 - SEAM_W - row.reduce((a, g) => a + slot(g), 0)) / (row.length - 2));
   if (GAP < GAP_MIN) throw new Error(`appendix A4: a row of ${row.length} blocks needs ${need(row).toFixed(0)} px at ${ZOOM}× sheet 9's ruler, past the sheet's ${ROW_W}`);
   let sx = 40, seam = 0;
   for (const g of row) {
     if (g.deploy === 'atlas' && !seam) { sx += SEAM_W - GAP; seam = sx - SEAM_W / 2; }
     const pad = (slot(g) - g.w) / 2;
-    place(g, sx + pad, gy);
+    place(g, sx + pad, all.includes(FRONT) && g.deploy === 'atlas' ? back : gy);
     g.slotL = sx; g.slotR = sx + slot(g);
     sx = g.slotR + GAP;
+  }
+  if (all.includes(FRONT)) {
+    const pair = row.filter((g) => g.deploy === 'atlas');
+    const mid = (pair[0].slotL + pair.at(-1).slotR) / 2;
+    FRONT.slotL = mid - slot(FRONT) / 2; FRONT.slotR = mid + slot(FRONT) / 2;
+    place(FRONT, mid - FRONT.w / 2, gy);
   }
   if (row.at(-1).slotR - ROW_W > 1e-6) throw new Error(`appendix A4: the row runs to ${row.at(-1).slotR.toFixed(0)}, past the sheet's ${ROW_W}`);
   return seam;
@@ -223,8 +233,11 @@ const wrap = (words, width) => words.reduce((lines, w) => {
 for (const g of ROLE_ROW) g.lines = wrap(g.districts, slot(g) + 28);
 const LABEL_H1 = 22 + 13 * (1 + Math.max(...ROLE_ROW.map((g) => g.lines.length))) + 14 + 13 + 26;
 const LABEL_H2 = 92;
-const GY1 = HEAD + 22 + Math.max(...ROLE_ROW.map((g) => g.rise));
-const SX1 = layRow(ROLE_ROW, GY1);
+const roleFoot = (g) => 22 + 13 * (1 + g.lines.length) + 14;   // a role's lettering, from its ground line down
+const PAIR = ROLE_ROW.filter((g) => g.deploy === 'atlas' && g !== FRONT);
+const STEP = Math.max(...PAIR.map(roleFoot)) + 34 + FRONT.rise;  // the pair's ground line stands this far behind the front one's
+const GY1 = HEAD + 22 + Math.max(...ROLE_ROW.map((g) => g.rise + (PAIR.includes(g) ? STEP : 0)));
+const SX1 = layRow(ROLE_ROW, GY1, GY1 - STEP);
 const GY2 = GY1 + LABEL_H1 + 40 + Math.max(...CITY_ROW.map((g) => g.rise));
 const SX2 = layRow(CITY_ROW, GY2);
 
@@ -337,7 +350,7 @@ for (const b of ALL) {
 }
 
 const ARIA = `Isometric survey of the atlas's deploy beside the docs deploy on sheet 9's ruler at 2 altitudes: footprint area from file counts, height from gzipped bytes on the wire. `
-  + `Along the top, by role, sheet 9's ${west(ROLE_ROW).length} docs roles stand as one summed block each west of a dotted seam, and ${east(ROLE_ROW).length} atlas roles stand east in matching order: `
+  + `Along the top, by role, sheet 9's ${west(ROLE_ROW).length} docs roles stand as one summed block each west of a dotted seam, and ${east(ROLE_ROW).length} atlas roles stand east in matching order, the last in front of the other two: `
   + ROLE_ROW.map((g) => `${g.name}, ${wire(g.masses[0])}`).join('; ') + '. '
   + `Below, by district, the docs deploy stands west as ${DOCS.k} districts in one frame at ${DOCS_BASIS}, and the atlas deploy east as ${AT.k} accent-edged districts in one frame at ${SELF_BASIS}: `
   + ATLAS_M.map((b) => `${b.name}, ${wire(b)}`).join('; ') + `. `
@@ -349,7 +362,7 @@ ${defs(P)}
 ${txt(ROW_W, 34, `SCALE — footprint area ∝ files (side = ${KS} · √files, floored at ${FLOOR}) · 1 px of height ≈ ${KB_PER_PX} KB gzipped, floored at ${HT_FLOOR} — sheet 9's functions, read back, not a copy`, 'lbls', 'end')}
 ${txt(ROW_W, 48, `${ZOOM_LINE} · height is gzip level 9 of every file, the honest wire measure`, 'lblf', 'end')}
 ${txt(ROW_W, 62, VERT_LINE, 'lblf', 'end')}
-${txt(ROW_W, 76, 'the atlas deploy is app/dist built from an archive of its own branch — the routed pages, the bare plates, the fragments, the pictures, the models and the scripts', 'lblf', 'end')}
+${txt(ROW_W, 76, 'the atlas deploy is app/dist built from an archive of its own branch — the routed pages, the bare plates, the fragments, the pictures, the models, and the scripts', 'lblf', 'end')}
 ${txt(ROW_W, 90, 'every number on this sheet is read from data/census-shipped.json and data/survey-shipped.json at build time', 'lblf', 'end')}
 
 ${CITY_ROW.map(frame).join('\n')}
@@ -367,11 +380,11 @@ const HOME = {
   plate: `${REPO}/blob/www/atlas/www/atlas.lit-ui-router.dev/data/census-shipped.json`,
   survey: `${REPO}/blob/www/atlas/www/atlas.lit-ui-router.dev/generator/survey-shipped.mjs`,
   site: 'https://atlas.lit-ui-router.dev',
-  pages: 'https://pages.cloudflare.com',
+  assets: 'https://developers.cloudflare.com/workers/static-assets/',
 };
 
 export const sheetA4 = {
-  num: 'A4', id: 'self-shipped', rev: 'H',
+  num: 'A4', id: 'self-shipped', rev: 'I',
   head: 'APPENDIX A4 · META',
   appendix: true,
   title: 'THE ATLAS, SHIPPED',
@@ -382,7 +395,7 @@ export const sheetA4 = {
   schedules: SCHEDULES,
   caption: `On sheet 9's wire ruler (footprint ∝ files, height ∝ gzipped bytes), the atlas deploy is ${CLAIM_SIZE}. Both deploys appear twice—summed into ${west(ROLE_ROW).length} roles along the top and split into ${DOCS.k} docs districts beside ${AT.k} atlas districts below.`,
   notes: `
-<p><strong>Both deploys are weighed raw and gzipped on sheet 9's ruler.</strong> Every block is massed by <code>SIDE()</code> and <code>HT()</code> imported from <code>sheet9.mjs</code>—footprint side ${KS} · √files floored at ${FLOOR}, height 1 px per ${fmt(BYTES_PER_PX)} gzipped bytes floored at ${HT_FLOOR}—and every file is weighed raw and at gzip level 9, matching CDN wire transfer. The two halves stand on separate grounds. The docs deploy comes from <a href="${HOME.plate}"><code>data/census-shipped.json</code></a> (${DOCS_BASIS}), the cabinet sheet 9 reads. Because the atlas lives off main, it reads <code>data/survey-shipped.json</code>, written by <a href="${HOME.survey}"><code>generator/survey-shipped.mjs</code></a> from a <code>git archive</code> of its own branch (${SELF_BASIS}, committed ${SELF.commitDate.slice(0, 10)}) where <code>npm ci</code> and <code>npm run build</code> (vite plus prerender) build <code>app/dist</code> and measure it file by file: ${fmt(AT.f)} files, ${MB(AT.raw)} on disk, ${MB(AT.gz)} on the wire—what <a href="${HOME.pages}">Cloudflare Pages</a> serves at <a href="${HOME.site}">atlas.lit-ui-router.dev</a>. A reachability walk from every page sorts files into districts; runtime-computed paths—fragments from the manifest's <code>file</code>, the manifest from the router's base, and visualizer icons from its stylesheet—are seeded so they do not register as false orphans.</p>
+<p><strong>Both deploys are weighed raw and gzipped on sheet 9's ruler.</strong> Every block is massed by <code>SIDE()</code> and <code>HT()</code> imported from <code>sheet9.mjs</code>—footprint side ${KS} · √files floored at ${FLOOR}, height 1 px per ${fmt(BYTES_PER_PX)} gzipped bytes floored at ${HT_FLOOR}—and every file is weighed raw and at gzip level 9, matching CDN wire transfer. The two halves stand on separate grounds. The docs deploy comes from <a href="${HOME.plate}"><code>data/census-shipped.json</code></a> (${DOCS_BASIS}), the cabinet sheet 9 reads. Because the atlas lives off main, it reads <code>data/survey-shipped.json</code>, written by <a href="${HOME.survey}"><code>generator/survey-shipped.mjs</code></a> from a <code>git archive</code> of its own branch (${SELF_BASIS}, committed ${SELF.commitDate.slice(0, 10)}) where <code>npm ci</code> and <code>npm run build</code> (vite plus prerender) build <code>app/dist</code> and measure it file by file: ${fmt(AT.f)} files, ${MB(AT.raw)} on disk, ${MB(AT.gz)} on the wire—what a Cloudflare Worker with <a href="${HOME.assets}">static assets</a> serves at <a href="${HOME.site}">atlas.lit-ui-router.dev</a>. A reachability walk from every page sorts files into districts; runtime-computed paths—fragments from the manifest's <code>file</code>, the manifest from the router's base, and visualizer icons from its stylesheet—are seeded so they do not register as false orphans.</p>
 <p><strong>Both deploys appear twice, by role and by district.</strong> The two rows share sheet 9's ruler, ${ZOOM_LINE.replace(' that ruler', '')}, ${VERT_LINE}${VZOOM === ZOOM ? '' : ', so towers stand shorter relative to footprint here than on sheet 9'}. Along the top, <em>by role</em>: sheet 9's ${west(ROLE_ROW).length} docs roles (read from its exported <code>ROLES</code>) stand summed west of ${east(ROLE_ROW).length} matching atlas roles—${ATLAS_ROLES.map((r) => `${r.name} beside ${r.beside}`).join(', ')}. Below, <em>by district</em>: all ${DOCS.k} docs districts stand west of all ${AT.k} atlas districts. Because both rows use the same two functions, any block reads against another at the same altitude and each role reads against its districts. Summing is exact for plan area (area ∝ files) and approximate for height (total bytes stacked into one tower). By-role totals reconcile each plate, every atlas district belongs to exactly one role, and sheet 9 throws if any docs district has zero or multiple roles.</p>
 <p><strong>What the drawing says.</strong> The atlas deploy is ${CLAIM_SIZE}; ${CLAIM_ROLES}. ${CLAIM_TALLEST.charAt(0).toUpperCase() + CLAIM_TALLEST.slice(1)}. Pre-compressed WebP pictures dominate the weight: ${CLAIM_WIRE}—markup compresses heavily while pictures do not. The plates ship in triplicate: ${CLAIM_THRICE}, covering the server-rendered routed page, the router-free bare plate, and the client navigation fragment. Below those, ${CLAIM_VIEWER}, ${CLAIM_GHOST}. Every figure here is computed from the two plates at build time.</p>
 <p><strong>Card pictures dominate the deploy but load lazily.</strong> The ${PICS.f} card pictures serve the cover grid: 1 per plate in each theme, ${THUMB_W}×${THUMB_H} CSS px rendered at ${THUMB_SCALE}× so cards stay sharp on retina displays and cyanotype gets its own render rather than an inversion. They account for ${pct(PICS.gz, AT.gz)} of the deploy but load lazily as the gallery scrolls; an initial landing page transfers at most ${KB(PAGES.top.gz)} (the heaviest routed page), and individual plate pages load no card pictures at all.</p>`,

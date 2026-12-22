@@ -200,25 +200,25 @@ const OTEL_FRAME = [OTEL.x - 12, OTEL.y - 12, OTEL.x + OTEL.s + 12, OTEL.y + OTE
 const OTEL_LABEL = isoPt(OX, OY, OTEL_FRAME[2], OTEL_FRAME[3]);
 if (OTEL_FRAME[2] >= 20 || OTEL_FRAME[1] <= DEV_FRAME[3]) throw new Error('sheet 10: the reporter\'s frame runs into the machine or the devtools — move its lot');
 // the doors strip is the plate's lowest lettering
-const VB_H = DY + 30 + 20;
+const VB_H = DY + 58 + 20;
 
-const DOOR_STRIP = ['.', './pure', './register', './ui-router.register', './ui-view.register', './context'];
+const DOOR_STRIP = ['.', './pure', './register', './ui-router.register', './ui-view.register', './context', './runtime', './runtime/pure', './runtime/tag-map'];
 // a flagship door the plate carries that the strip does not price is a build error
 for (const d of DOORS.rows.filter((r) => r.pkg === 'lit-ui-router')) {
   if (!DOOR_STRIP.includes(d.door)) throw new Error(`sheet 10: census-doors.json carries lit-ui-router «${d.door}»; the strip does not price it`);
 }
 const doors = `<g>
-${txt(40, DY - 8, 'THE SIX DOORS, PRICED — the codecov bundle-analysis series, from the same-ref probe plate (min+gz, deps external)', 'lbls')}
+${txt(40, DY - 8, `THE ${NUMW(DOOR_STRIP.length).toUpperCase()} DOORS, PRICED — the codecov bundle-analysis series, from the same-ref probe plate (min+gz, deps external)`, 'lbls')}
 ${DOOR_STRIP.map((name, i) => {
   const d = door(name);
   const se = name.includes('register');
-  const x = 40 + i * 132;
+  const x = 40 + i * 124;
   return `${box(x, DY, 116, 30, se ? 'sk fp2' : 'ska fp')}
 ${txt(x + 8, DY + 13, name, se ? 'lbls' : 'lbla')}
 ${txt(x + 8, DY + 25, `${fmt(d.gz)} gz`, 'lblf')}`;
 }).join('\n')}
-${txt(836, DY + 13, `door "." prices at ${fmt(door('.').gz)} gz — this app pulls ${fmt(G('lit-ui-router').gz)}:`, 'lbls')}
-${txt(836, DY + 25, `the app leaves ${Math.round((1 - G('lit-ui-router').gz / door('.').gz) * 100)}% of the door on the shelf`, 'lbls')}
+${txt(40, DY + 44, `door "." prices at ${fmt(door('.').gz)} gz — this app pulls ${fmt(G('lit-ui-router').gz)}:`, 'lbls')}
+${txt(40, DY + 58, `the app leaves ${Math.round((1 - G('lit-ui-router').gz / door('.').gz) * 100)}% of the door on the shelf`, 'lbls')}
 </g>`;
 
 const CHROME_GZ = G('marked').gz + G('dompurify').gz;
@@ -229,7 +229,7 @@ const CORE_FACE = faceOf('@uirouter/core', 0.25, 1, 0.8);
 const LIT_FACE = faceOf('lit', 1, 0.5, 0.5);
 const MARKED_FACE = faceOf('marked', 0.75, 0.5, 1);
 
-const svg = `<svg viewBox="0 0 1160 ${VB_H}" role="img" aria-label="Isometric city of one shipped app bundle across ${NUMW(all.length)} package groups in ${NUMW(new Set(all.map((b) => b.district)).size)} districts, with footprint from post-tree-shake source kept and height from gzipped wire share. In the routing machine, @uirouter/core takes ${KB(G('@uirouter/core').gz)} while lit-ui-router is a small accent building at ${KB(G('lit-ui-router').gz)} beside a single lit major. The demo-chrome district (visualizer, marked, dompurify, and api-viewer, largely deferred to a lazy chunk) outweighs the machine; ui-router-devtools stands behind the machine at ${KB(G('ui-router-devtools').gz)} and ui-router-otel stands to its west; and the app district holds shared demo code, the ${KB(G('lodash-es').gz)} lodash-es remainder, app source, and the shared route table. A priced strip of the flagship's six entry doors and a schedule below give exact counts.">
+const svg = `<svg viewBox="0 0 1160 ${VB_H}" role="img" aria-label="Isometric city of one shipped app bundle across ${NUMW(all.length)} package groups in ${NUMW(new Set(all.map((b) => b.district)).size)} districts, with footprint from post-tree-shake source kept and height from gzipped wire share. In the routing machine, @uirouter/core takes ${KB(G('@uirouter/core').gz)} while lit-ui-router is a small accent building at ${KB(G('lit-ui-router').gz)} beside a single lit major. The demo-chrome district (visualizer, marked, dompurify, and api-viewer, largely deferred to a lazy chunk) outweighs the machine; ui-router-devtools stands behind the machine at ${KB(G('ui-router-devtools').gz)} and ui-router-otel stands to its west; and the app district holds shared demo code, the ${KB(G('lodash-es').gz)} lodash-es remainder, app source, and the shared route table. A priced strip of the flagship's ${NUMW(DOOR_STRIP.length)} entry doors and a schedule below give exact counts.">
 ${defs(P)}
 
 ${groupOutline(20, 0, 395, 200, 'the routing machine', 150, 330 + LDY)}
@@ -240,19 +240,19 @@ ${groupOutline(150, 270, 430, 412, 'the app itself', 336, 660 + LDY)}
 
 ${bodies}
 
-${txt(60, 56, `the machine the skin wraps: core ${KB(G('@uirouter/core').gz)} gz (${pct(G('@uirouter/core').gz)}) —`, 'lbla')}
+${txt(60, 54, `the machine the skin wraps: core ${KB(G('@uirouter/core').gz)} gz (${pct(G('@uirouter/core').gz)}) —`, 'lbla')}
 ${txt(60, 68, `lit-ui-router itself is ${KB(G('lit-ui-router').gz)} (${pct(G('lit-ui-router').gz)})`, 'lbla')}
 ${leader(290, 66, ...CORE_FACE)}
-${txt(1150, 240 + LDY, `one lit major here: ${KB(G('lit').gz)} across ${G('lit').mods} modules —`, 'lbl', 'end')}
+${txt(1150, 238 + LDY, `one lit major here: ${KB(G('lit').gz)} across ${G('lit').mods} modules —`, 'lbl', 'end')}
 ${txt(1150, 252 + LDY, 'no second copy rides in with the chrome', 'lbl', 'end')}
 ${leader(858, 236 + LDY, ...LIT_FACE)}
-${txt(1150, 336 + LDY, `marked + dompurify: ${KB(CHROME_GZ)}`, 'lbl', 'end')}
+${txt(1150, 334 + LDY, `marked + dompurify: ${KB(CHROME_GZ)}`, 'lbl', 'end')}
 ${txt(1150, 348 + LDY, `gz — ${Math.round(CHROME_GZ / G('lit-ui-router').gz)}× the router they`, 'lbl', 'end')}
-${txt(1150, 360 + LDY, 'document, parked in a', 'lbl', 'end')}
-${txt(1150, 372 + LDY, 'lazy api-docs chunk', 'lbl', 'end')}
+${txt(1150, 362 + LDY, 'document, parked in a', 'lbl', 'end')}
+${txt(1150, 376 + LDY, 'lazy api-docs chunk', 'lbl', 'end')}
 ${leader(1060, 378 + LDY, ...MARKED_FACE)}
-${txt(60, 585 + LDY, `what the swap left: lodash-es ${KB(G('lodash-es').gz)} —`, 'lbla')}
-${txt(60, 597 + LDY, `the true cost of four imports, ${G('lodash-es').mods} modules unmoved`, 'lbla')}
+${txt(60, 583 + LDY, `lodash-es ${KB(G('lodash-es').gz)} —`, 'lbla')}
+${txt(60, 597 + LDY, `the wire cost of four imports, ${G('lodash-es').mods} modules`, 'lbla')}
 ${leader(352, 578 + LDY, 378, 518 + LDY)}
 
 ${txt(1150, 26, 'SCALE — 1 px of height ≈ 150 gz bytes', 'lbls', 'end')}
@@ -262,7 +262,7 @@ ${doors}
 </svg>`;
 
 export const sheet10 = {
-  num: 10, id: 'bundled', rev: 'H',
+  num: 10, id: 'bundled', rev: 'I',
   title: 'THE BUNDLED CITY',
   sub: `ALTITUDE 2⅞ — inside the wire: what the bundler kept · one production bundle: ${all.length} package groups in ${T.chunks} chunks, ${fmt(T.gz)} gz, footprint from source kept and height from wire share — ${BASIS}`,
   scale: 'ONE BUNDLE',

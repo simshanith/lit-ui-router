@@ -23,6 +23,18 @@ const FILES_PKGS = new Set(JSON.parse(readFileSync(new URL('../data/census-files
 const GRAPH = JSON.parse(readFileSync(new URL('../data/census-plate.json', import.meta.url), 'utf8'));
 const CI = GRAPH.pipelines.ci;
 const MAIN = GRAPH.pipelines['ci:main'];
+// the ci:main-only tasks, grouped by name, most first
+const MAIN_ONLY_TXT = (() => {
+  const inCi = new Map(CI.names.map((x) => [x.name, x.real]));
+  const by = MAIN.names.map((x) => [x.name, x.real - (inCi.get(x.name) ?? 0)]).filter(([, n]) => n !== 0);
+  if (by.some(([, n]) => n < 0) || by.reduce((a, [, n]) => a + n, 0) !== MAIN.real - CI.real) throw new Error(`sheet 3B: the plate's names give [${by}] for ${MAIN.real - CI.real} ci:main-only tasks`);
+  const xs = by.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t, n]) => `<code>${t}</code>${n > 1 ? ` ×${n}` : ''}`);
+  return xs.length > 2 ? `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}` : xs.join(' and ');
+})();
+// the chain the handoff probe files, end to end: eight stations, seven hops, the root task the fourth station
+const CHAIN = JSON.parse(readFileSync(new URL('../data/census-handoff.json', import.meta.url), 'utf8')).chain;
+const CHAIN_HOPS = CHAIN.length - 1;
+if (CHAIN_HOPS !== 7 || CHAIN[3].file !== 'turbo.json') throw new Error(`sheet 3B: the notes land hop four of seven on //#lint:toml, and the handoff plate files ${CHAIN_HOPS} hops with ${CHAIN[3]?.file} fourth`);
 const PHANTOM = CI.nodes - CI.real;
 const PHPCT = ((PHANTOM / CI.nodes) * 100).toFixed(1);
 // the homes the notes name: turbo's dry run, the counter, the binaries, the instruments and the lint plugin
@@ -73,7 +85,7 @@ if (LINT_WITH_LINES.some((t) => row(`@tools/repo-checks#${t}`).mass !== 1)) thro
 if (LINT_WITH_GUARDS.some((t) => row(`@tools/repo-checks#${t}`).mass === 1)) throw new Error('sheet 3B: a repo-checks lane the notes call a guard is one script line');
 if (Math.max(...(BY_PKG.get('@tools/repo-checks') ?? []).map((r) => r.inputs)) !== row('@tools/repo-checks#check:knip').inputs) throw new Error('sheet 3B: check:knip is no longer the widest lot in the guard house');
 const TALL_GUARD = LINT_WITH_GUARDS.reduce((a, t) => (row(`@tools/repo-checks#${t}`).mass > row(`@tools/repo-checks#${a}`).mass ? t : a));
-const NUMW = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+const NUMW = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four'];
 const numw = (n) => { if (!NUMW[n]) throw new Error(`sheet 3B: no number word for ${n} — extend NUMW`); return NUMW[n]; };
 // direct graph degree of a real task (real and phantom neighbours alike)
 const deg = (id, k) => {
@@ -92,11 +104,11 @@ const fmt = (v) => v.toLocaleString('en-US');
 const TERRACE = [
   '@tools/a11y', '@tools/bootstrap', '@tools/build_and_test', '@tools/bundle-probe', '@tools/changelog', '@tools/ci-logs', '@tools/cli', '@tools/cloudflare-api', '@tools/compat-guards', '@tools/crap', '@tools/doc-example-check', '@tools/embed-heights',
   '@tools/eslint', '@tools/eslint-ts-parser', '@tools/happy-dom', '@tools/lcov-rebase', '@tools/lint-elements', '@tools/lit-template-lint',
-  '@tools/lit-test-env', '@tools/md-content-mapper', '@tools/oxc-emit', '@tools/oxlint-anti-slop', '@tools/postcss-lit-html', '@tools/release-config', '@tools/release-ledger', '@tools/router-oracle', '@tools/turbo-summary', '@tools/vue-check',
+  '@tools/lit-test-env', '@tools/md-content-mapper', '@tools/oxc-emit', '@tools/oxlint-anti-slop', '@tools/pnpm', '@tools/postcss-lit-html', '@tools/release-config', '@tools/release-ledger', '@tools/router-oracle', '@tools/turbo-summary', '@tools/vue-check',
   '@tools/wintercg-globals', '@tools/workers-builds',
 ];
 const APPS = [
-  'sample-app-lit-e2e', 'sample-app-lit-effect', 'sample-app-lit-mobx', 'sample-app-lit-signals', 'sample-app-lit-vanilla',
+  'sample-app-lit-e2e', 'sample-app-lit-effect', 'sample-app-lit-mobx', 'sample-app-lit-runtime', 'sample-app-lit-signals', 'sample-app-lit-vanilla',
   'sample-app-routes', 'sample-app-shared',
 ];
 // the harbour holds the docs site, its two release workers and the frozen 1.x docs
@@ -114,20 +126,20 @@ if (!SNAP.length || SNAP.some((r) => r.mass !== 1)) throw new Error('sheet 3B: q
 // the package quarters, and the plugin's rank among them by watched files
 const QUARTERS = [...FILES_PKGS];
 const quarterFiles = (pkg) => (BY_PKG.get(pkg) ?? []).reduce((a, r) => a + r.inputs, 0);
-const SIZE_ORD = ['the smallest', 'the second-smallest', 'the third-smallest', 'the fourth-smallest', 'the fifth-smallest', 'the sixth-smallest', 'the seventh-smallest', 'the eighth-smallest', 'the ninth-smallest', 'the tenth-smallest'];
+const SIZE_ORD = ['the smallest', 'the second-smallest', 'the third-smallest', 'the fourth-smallest', 'the fifth-smallest', 'the sixth-smallest', 'the seventh-smallest', 'the eighth-smallest', 'the ninth-smallest', 'the tenth-smallest', 'the eleventh-smallest', 'the twelfth-smallest', 'the thirteenth-smallest', 'the fourteenth-smallest', 'the fifteenth-smallest', 'the sixteenth-smallest', 'the seventeenth-smallest'];
 const NAV_RANK = QUARTERS.map(quarterFiles).sort((a, b) => a - b).indexOf(quarterFiles('ui-router-navigation-location-plugin'));
 if (!SIZE_ORD[NAV_RANK]) throw new Error(`sheet 3B: the plugin ranks ${NAV_RANK + 1} by watched files among the quarters — extend SIZE_ORD`);
 const NAV_SIZE_NOTE = `${SIZE_ORD[NAV_RANK]} quarter by watched files, same block shape`;
 const MOBX_GUARDED = (BY_PKG.get('lit-ui-router-mobx') ?? []).filter((r) => r.cites.some((c) => /(lit2|mobx6)-compat-guard\.ts/.test(c))).length;
 
-// the root glob's slabs stand at their own side plus 1.5, packed west from x 192, clear of the flagship's quarter at x 248
+// the root glob's slabs stand at their own side plus 1.5, packed west from a hair under x 247, clear of the flagship's quarter at x 248
 const PITCH = Math.ceil(S(SURFACE) + 1.5);
-const COL = (k) => 192 - (4 - k) * PITCH, ROW2 = PITCH + 1, ROW3 = 2 * PITCH + 1;
+const COL = (k) => Math.floor(247 - S(SURFACE)) - (4 - k) * PITCH, ROW2 = PITCH + 1, ROW3 = 2 * PITCH + 1;
 // [n, name, x, y, plate selector (task id, package, or packages), schedule note]
 const M = [
   // --- the guard house: a package of its own, sited by what it gates -------------
   // south-west of the yard: at 10, 155 its roof stood in the plate's title block
-  [1,  'repo-checks',           355,  585, '@tools/repo-checks', `the guard house — ${cite(`@tools/repo-checks#${TALL_GUARD}`)}, its tallest one-file guard`],
+  [1,  'repo-checks',           385,  555, '@tools/repo-checks', `the guard house — ${cite(`@tools/repo-checks#${TALL_GUARD}`)}, its tallest one-file guard`],
   // --- the root yard (`//`) — every //# task drawn alone -------------------------
   // the tall slabs take the north edge's east end, where nothing stands behind them
   [2,  '//#format:check:root', COL(0),    0, '//#format:check:root', `one oxfmt line · the ${fmt(SURFACE)}-file root glob`],
@@ -139,37 +151,38 @@ const M = [
   [8,  '//#lint:root',          COL(1),    0, '//#lint:root', `one oxlint line · the same ${fmt(SURFACE)}-file surface`],
   [9,  '//#lint:shellcheck',     28, ROW3, '//#lint:shellcheck', `mise run + tasks/${cite('//#lint:shellcheck')}`],
   [10, '//#lint:templates',    COL(4),    0, '//#lint:templates', `${cite('//#lint:templates')} lowers every lit template and type-checks it`],
-  [11, '//#lint:toml',          116, ROW3, '//#lint:toml', `mise run + tasks/${cite('//#lint:toml')} — chain hop ③`],
+  [11, '//#lint:toml',          116, ROW3, '//#lint:toml', `mise run + tasks/${cite('//#lint:toml')} — chain hop ④`],
   [12, '//#lint:zizmor',        172, ROW3, '//#lint:zizmor', 'mise run + config.toml run line'],
   [13, '//#typecheck:root',     COL(0), ROW2, '//#typecheck:root', `one tsc line · the same ${fmt(SURFACE)}-file surface`],
   [14, '//#lint:complexity',    COL(2), ROW2, '//#lint:complexity', `one eslint line · the same ${fmt(SURFACE)}-file surface`],
   // --- the package quarters — one block per packages/ member ----------------------
   [15, 'lit-ui-router',         248,   30, 'lit-ui-router', 'guards + oxc-emit + bundle-probe bins behind every task'],
-  [16, 'lit-ui-router-mobx',    293.2, 30, 'lit-ui-router-mobx', `the lit2 and mobx6 guards ride ${numw(MOBX_GUARDED)} tasks`],
-  [17, 'nav-location-plugin',   382.4, 30, 'ui-router-navigation-location-plugin', NAV_SIZE_NOTE],
-  [18, 'ui-router-server',      320, 30, 'ui-router-server', 'node:test + runtime-globals lanes'],
-  [19, 'eslint-plugin',         405.7, 30, 'eslint-plugin-lit-ui-router', 'the fifth quarter — rules, docs, and oxlint lanes'],
+  [16, 'lit-ui-router-mobx',    301, 30, 'lit-ui-router-mobx', `the lit2 and mobx6 guards ride ${numw(MOBX_GUARDED)} tasks`],
+  [17, 'nav-location-plugin',   381, 30, 'ui-router-navigation-location-plugin', NAV_SIZE_NOTE],
+  [18, 'ui-router-server',      327.4, 30, 'ui-router-server', 'node:test + runtime-globals lanes'],
+  [19, 'eslint-plugin',         409.3, 30, 'eslint-plugin-lit-ui-router', 'the fifth quarter — rules, docs, and oxlint lanes'],
   // born 2026-09-12 (#833)
-  [20, 'lit-ui-router-effect',  432.4, 30, 'lit-ui-router-effect', 'the sixth quarter — the effect bindings, running every lane'],
+  [20, 'lit-ui-router-effect',  436.3, 30, 'lit-ui-router-effect', 'the sixth quarter — the effect bindings, running every lane'],
   // born 2026-09-14 (#806)
-  [21, 'lit-ui-router-ssr',     459.2, 30, 'lit-ui-router-ssr', 'the seventh quarter — the prerender bridge'],
+  [21, 'lit-ui-router-ssr',     462.7, 30, 'lit-ui-router-ssr', 'the seventh quarter — the prerender bridge'],
   // born 2026-10-12/13 (#1185): the row's east end, west of the release road's x 560 leg
-  [30, 'lit-ui-router-signals', 498.4, 30, 'lit-ui-router-signals', 'the eighth quarter — the signals bindings'],
-  [31, 'ui-router-signals',     522.7, 30, 'ui-router-signals', 'the ninth quarter — the framework-agnostic signal mirror'],
-  [32, 'ui-router-effect',      540.3,   30, 'ui-router-effect', 'the tenth quarter — the framework-agnostic SubscriptionRef'],
+  [30, 'lit-ui-router-signals', 500.4, 30, 'lit-ui-router-signals', 'the eighth quarter — the signals bindings'],
+  [31, 'ui-router-signals',     524.2, 30, 'ui-router-signals', 'the ninth quarter — the framework-agnostic signal mirror'],
+  [32, 'ui-router-effect',      542.4,   30, 'ui-router-effect', 'the tenth quarter — the framework-agnostic SubscriptionRef'],
   [33, '@repo/route-snapshot',   440,   78, '@repo/route-snapshot', `the eleventh quarter — private, ${numw(SNAP.length)} one-line lanes, nothing to build`],
-  [34, 'ui-router-mobx',        561.3, 30, 'ui-router-mobx', 'the twelfth quarter — the framework-agnostic MobX store'],
+  [34, 'ui-router-mobx',        563.8, 30, 'ui-router-mobx', 'the twelfth quarter — the framework-agnostic MobX store'],
   // the private and the small quarters stand in a second row south of the arteries, their badges south of them
   [35, '@repo/dev-gate',         462,   78, '@repo/dev-gate', `the thirteenth quarter — private, the two halves of each package's #dev-gate import`],
   [36, 'ui-router-registry',     528,   78, 'ui-router-registry', 'the fourteenth quarter — types only, no test lane'],
   [38, '@repo/transition-status', 491.7,  78, '@repo/transition-status', 'the fifteenth quarter — private, the transition status each agnostic core mirrors'],
   // born 2026-11-13 (#2069, #2104): the devtools east of the registry, the two small ones in the second row's gaps
-  [41, 'ui-router-devtools',     552.6,   72, 'ui-router-devtools', 'the sixteenth quarter — the recorder, the panel, and its JSON schema'],
+  [41, 'ui-router-devtools',     552.6,   76, 'ui-router-devtools', 'the sixteenth quarter — the recorder, the panel, and its JSON schema'],
   [42, 'ui-router-otel',         470.5, 78, 'ui-router-otel', 'the seventeenth quarter — OpenTelemetry spans'],
   [43, '@repo/router-events',    448.5, 78, '@repo/router-events', 'the eighteenth quarter — private, the event adapter devtools and otel share, nothing to build'],
   // born 2026-12-10 (#2689, #2690): the runtime and the url code it shares with the server
   [44, 'ui-router-runtime',      640,   -80, 'ui-router-runtime', 'the nineteenth quarter — the dependency-free router runtime'],
   [45, '@repo/router-url',       510,    78, '@repo/router-url', 'the twentieth quarter — private, the url code the server and the runtime share'],
+  [46, '@repo/router-types',     515,   100, '@repo/router-types', 'the twenty-first quarter — private, the router types the runtime and lit-ui-router share'],
   // born 2026-11-09 (#1769, #1663): two more slabs on the root surface, each a checker of its own behind one bin
   [39, '//#lint:doc-examples',  COL(3),    0, '//#lint:doc-examples', `${cite('//#lint:doc-examples')} type-checks the @example blocks`],
   [40, '//#lint:md-examples',   COL(2),    0, '//#lint:md-examples', `${cite('//#lint:md-examples')} type-checks the Markdown ts fences`],
@@ -180,7 +193,7 @@ const M = [
   [25, 'typedoc-plugin',        634,   96, '@tools/typedoc-plugin-lit-ui-router', `oxc-emit both passes — ${deg('@tools/typedoc-plugin-lit-ui-router#build:types', 'dependents')} nodes wait on build:types`],
   [26, 'instrument terrace',    690,  124, TERRACE, `${TERRACE.length} small tools × their style/test/typecheck rows`],
   // --- south of the river ---------------------------------------------------------
-  [27, 'www — the harbour',     330,  205, WWW, `${numw(DOCS_API.length)} quarters ship docs:api here — its build waits on ${deg('@www/lit-ui-router.dev#build', 'deps')} nodes`],
+  [27, 'www — the harbor',     330,  205, WWW, `${numw(DOCS_API.length)} quarters ship docs:api here — its build waits on ${deg('@www/lit-ui-router.dev#build', 'deps')} nodes`],
   [28, 'examples — the plain',  420,  250, 'examples', `format:check:oxfmt hashes ${fmt(row('examples#format:check:oxfmt').inputs)}, lint:oxlint ${fmt(row('examples#lint:oxlint').inputs)}`],
   [29, `apps (${APPS.length} sample pkgs)`, 150, 210, APPS, `${APPS.length} packages, every command one line`],
 ];
@@ -246,7 +259,7 @@ function massBadge(n) {
   const { x, y, side, h } = g(n);
   // Badge seats: wide caps (side >= 26) carry it on the roof; smalls float it
   // north, south or east — whichever pocket their neighbours leave open.
-  const MODE = { 3: 'S', 6: 'S', 9: 'S', 16: 'S', 25: 'S', 33: 'S', 35: 'S', 36: 'S', 37: 'S', 38: 'S', 4: 'E', 11: 'E', 12: 'E' };
+  const MODE = { 3: 'S', 6: 'S', 9: 'S', 16: 'S', 25: 'S', 33: 'S', 35: 'S', 36: 'S', 37: 'S', 38: 'S', 46: 'S', 4: 'E', 11: 'E', 12: 'E' };
   const ADJ = { 5: [-4, 2], 19: [-10, 0], 30: [-4, -18] };
   const mode = MODE[n] ?? (side >= 26 ? 'C' : 'N');
   let bx, by;
@@ -288,18 +301,15 @@ const field = `<polygon points="${[p2(0, -100), p2(460, -100), p2(460, -65), p2(
 const roads = [
   leg([[300, 60, 0], [300, 160, 0], [345, 160, 0], [345, 205, 0]], {}),                       // quarters -> docs
   leg([[264, 60, 0], [264, 190, 0], [164, 190, 0], [164, 210, 0]], {}),                       // quarters -> apps
-  // the two eastward arteries dropped 50/54 -> 64/68 when the sixth quarter (20) was
-  // founded and the fifth (19) grew: the old lanes ran under both, so each road left
-  // the row from inside a building.  typedoc's return leg drops with them, 62 -> 84,
-  // rather than running two units off the release lane.
-  leg([[380, 64, 0], [560, 64, 0], [560, 27, 0], [596, 27, 0]], { cls: 'sks' }),              // quarters -> release
-  leg([[634, 106, 0], [420, 106, 0], [420, 84, 0], [386, 84, 0]], { cls: 'sks' }),            // typedoc -> quarters
-  leg([[380, 68, 0], [660, 68, 0], [660, 43, 0], [696, 43, 0]], { cls: 'sks', dash: '5 4' }), // quarters -> dts tower
+  // the two eastward arteries run south of the ssr quarter's flank and north of the second row; the release road turns up past the first row's east end
+  leg([[388, 68, 0], [590, 68, 0], [590, 27, 0], [598, 27, 0]], { cls: 'sks' }),              // quarters -> release
+  leg([[634, 104, 0], [608, 104, 0], [608, 114, 0], [420, 114, 0], [420, 84, 0], [386, 84, 0]], { cls: 'sks' }),            // typedoc -> quarters
+  leg([[388, 72, 0], [660, 72, 0], [660, 43, 0], [696, 43, 0]], { cls: 'sks', dash: '5 4' }), // quarters -> dts tower
 ].join('\n');
-const roadLabels = `${txt(572, 510, `${deg('@www/lit-ui-router.dev#build', 'deps')} ↦ the harbour`, 'lblf')}
+const roadLabels = `${txt(572, 510, `${deg('@www/lit-ui-router.dev#build', 'deps')} ↦ the harbor`, 'lblf')}
 ${txt(740, 610, `${deg('@tools/typedoc-plugin-lit-ui-router#build:types', 'dependents')} ↤ typedoc`, 'lblf')}`;
 
-// ---- the chain: hops ② -> ③ pass through this city (plate 3A traces all six) ----
+// ---- the chain: hops ③ -> ④ pass through this city (plate 3A traces them all) ----
 const chain = leg([[20, 230, 0], [119, 230, 0], [119, 118, 0]], { mk: 'aa', cls: 'ska', dash: '3 3', t0: 0, t1: 8 });
 
 // ---- ci:main annex: outside this survey, drawn unmassed -------------------------
@@ -338,7 +348,7 @@ const SCHEDULE = schedule('STRUCTURE SCHEDULE — tasks (t) · watched files (pe
 const PLAIN_Y = 818, VH = PLAIN_Y + 13 + 20;
 
 // ---- assemble -------------------------------------------------------------------
-const svg = `<svg viewBox="0 0 1400 ${VH}" role="img" aria-label="Isometric city of the lit-ui-router pull-request CI task graph, the second alternate plate at altitude 3. Behind the city lies a hatched vacant field: ${fmt(PHANTOM)} phantom plots, the ${PHPCT}% of the graph that runs nothing. The root yard at the northwest holds every root-scoped task as its own pad: ${numw(SLABS.length)} equal slabs watching the same ${fmt(SURFACE)} root files—led by the city's tallest command, ${TALLEST.id} at ${TALLEST.mass} sloc—plus a cluster of small pads including the taplo pad where the deepest chain enters, and one vacant lot for the phantom lint:workflows twin. Off the yard's west edge stands the guard house, @tools/repo-checks: one block for all ${CELL.get(NO('repo-checks')).tasks} tasks, ${CELL.get(NO('repo-checks')).mass} sloc of command over ${fmt(CELL.get(NO('repo-checks')).inputs)} watched files, ${LINT_WITH.length} of them checks the lint umbrella depends on. The ${numw(QUARTERS.length)} package quarters stand in a center row, massed by their watched files and the guard and emitter scripts behind their tasks; the easternmost is ${EAST_Q[1]}. To the east sits the instrument end of town: the release works, the typedoc plugin annotated with its fan-out, a terrace of ${TERRACE.length} small tools, and the dts-backtest tower—${slocOf('@tools/dts-backtest#test')} lines of run.ts on a ${TOWER}-file footprint. South of the river sit the apps block, the harbor ${numw(DOCS_API.length)} quarters ship API docs into, and the examples plain—${fmt(CELL.get(NO('examples — the plain')).inputs)} watched files under ${CELL.get(NO('examples — the plain')).mass} lines of command. Every massed block is drawn in ink because every one stops the PR, so gate severity is uniform and stated in the key. Roads trace the dependency arteries with degree counts; an accent dashed road marks where plate 3A's 6-hop chain passes through. A structure schedule reconciles all ${CI.real} real tasks, their ${fmt(TOT_I)} task-file hashes, and ${fmt(TOT_M)} command sloc.">
+const svg = `<svg viewBox="0 0 1400 ${VH}" role="img" aria-label="Isometric city of the lit-ui-router pull-request CI task graph, the second alternate plate at altitude 3. Behind the city lies a hatched vacant field: ${fmt(PHANTOM)} phantom plots, the ${PHPCT}% of the graph that runs nothing. The root yard at the northwest holds every root-scoped task as its own pad: ${numw(SLABS.length)} equal slabs watching the same ${fmt(SURFACE)} root files—led by the city's tallest command, ${TALLEST.id} at ${TALLEST.mass} sloc—plus a cluster of small pads including the taplo pad where the deepest chain enters, and one vacant lot for the phantom lint:workflows twin. Off the yard's west edge stands the guard house, @tools/repo-checks: one block for all ${CELL.get(NO('repo-checks')).tasks} tasks, ${CELL.get(NO('repo-checks')).mass} sloc of command over ${fmt(CELL.get(NO('repo-checks')).inputs)} watched files, ${LINT_WITH.length} of them checks the lint umbrella depends on. The ${numw(QUARTERS.length)} package quarters stand in a center row, massed by their watched files and the guard and emitter scripts behind their tasks; the easternmost is ${EAST_Q[1]}. To the east sits the instrument end of town: the release works, the typedoc plugin annotated with its fan-out, a terrace of ${TERRACE.length} small tools, and the dts-backtest tower—${slocOf('@tools/dts-backtest#test')} lines of run.ts on a ${TOWER}-file footprint. South of the river sit the apps block, the harbor ${numw(DOCS_API.length)} quarters ship API docs into, and the examples plain—${fmt(CELL.get(NO('examples — the plain')).inputs)} watched files under ${CELL.get(NO('examples — the plain')).mass} lines of command. Every massed block is drawn in ink because every one stops the PR, so gate severity is uniform and stated in the key. Roads trace the dependency arteries with degree counts; an accent dashed road marks where plate 3A's ${CHAIN_HOPS}-hop chain passes through. A structure schedule reconciles all ${CI.real} real tasks, their ${fmt(TOT_I)} task-file hashes, and ${fmt(TOT_M)} command sloc.">
 ${defs(P)}
 
 ${txt(1360, 34, 'SCALE — footprint side = 1.2·√(files the task hashes) · height = 0.45 px per command sloc (floor 3)', 'lbls', 'end')}
@@ -374,10 +384,10 @@ ${txt(40, 223, `${numw(SLABS.length)} equal slabs watch the same`, 'lblf')}
 ${txt(40, 236, `${fmt(SURFACE)} root files (${SLABS.map(([n]) => n).join('·')})`, 'lblf')}
 ${txt(40, 249, `the guard house (${NO('repo-checks')}) is a package`, 'lblf')}
 
-${txt(40, 428, '①② mise run ci → turbo run ci', 'lbla')}
-${txt(40, 441, 'enter here — hop ③ lands on', 'lblf')}
+${txt(40, 428, '①②③ mise → turbo run ci', 'lbla')}
+${txt(40, 441, 'enter here — hop ④ lands on', 'lblf')}
 ${txt(40, 453, `//#lint:toml (${NO('//#lint:toml')}), then leaves:`, 'lblf')}
-${txt(40, 465, '④⑤⑥ run back inside mise via', 'lblf')}
+${txt(40, 465, '⑤⑥⑦ run back inside mise via', 'lblf')}
 ${txt(40, 477, 'the cache gasket (PLATE 3A)', 'lblf')}
 <line x1="282" y1="432" x2="224" y2="384" class="skf"/>
 
@@ -389,12 +399,12 @@ ${txt(1030, 326, 'a plot with no building, even here', 'lblf')}
 ${txt(430, PLAIN_Y, `THE EXAMPLES PLAIN — ${fmt(CELL.get(NO('examples — the plain')).inputs)} files watched by ${CELL.get(NO('examples — the plain')).mass} sloc of command (${NO('examples — the plain')}):`, 'lblb')}
 ${txt(430, PLAIN_Y + 13, `format:check:oxfmt hashes ${fmt(row('examples#format:check:oxfmt').inputs)} files, lint:oxlint ${fmt(row('examples#lint:oxlint').inputs)} — the examples file set, watched as CI surface`, 'lblf')}
 
-${txt(560, 740, `the harbour (${NO('www — the harbour')}): the site's build waits on ${deg('@www/lit-ui-router.dev#build', 'deps')} nodes — where the city drains`, 'lblf')}
+${txt(560, 740, `the harbor (${NO('www — the harbor')}): the site's build waits on ${deg('@www/lit-ui-router.dev#build', 'deps')} nodes — where the city drains`, 'lblf')}
 
 </svg>`;
 
 export const sheet3b = {
-  num: '3B', id: 'graphcity', rev: 'Q',
+  num: '3B', id: 'graphcity', rev: 'R',
   title: 'THE WATCHED CITY',
   sub: `ALTITUDE 3 · ALTERNATE PLATE B — PR ci graph as a city · ${CI.real} real tasks in ${M.length} massed structures · ${fmt(TOT_I)} task-file hashes (footprint) · ${fmt(TOT_M)} command sloc (height) · ${fmt(PHANTOM)} phantom plots · ${BASIS} (census-mass3b.json)`,
   scale: 'THE CI TASK GRAPH',
@@ -405,8 +415,8 @@ export const sheet3b = {
   notes: `
 <p><strong>How footprint and height are measured.</strong> Every mass and footprint is read from <code>www/atlas.lit-ui-router.dev/data/census-mass3b.json</code>, generated by <code>census-mass3b.mjs</code> from bare <a href="${HOME.dryRun}"><code>turbo run ci --dry=json</code></a> on an installed archive of the ref (${BASIS}, ${TURBO}: ${CI.nodes} nodes, ${CI.real} real, ${fmt(CI.edges)} edges, and ${CI.realEdges} real→real). Any structure whose tasks leave the plate throws at build time, and the schedule totals sum the plate directly. <em>Footprint</em> encodes each task's <code>inputs</code> map—the hashed files that form its cache key—at <code>1.2 · √files</code> per side. <em>Height</em> encodes command mass: the <code>package.json</code> script line plus any repo-written script or binary it runs, counted on <a href="${HOME.scc}"><code>scc</code></a> 4.0.0's <code>Code</code> basis (guards, emitters, and mise task files are cited in the schedule; external binaries such as <a href="${HOME.tsc}"><code>tsc</code></a> and <a href="${HOME.oxlint}"><code>oxlint</code></a> contribute only their 1 script line). Wall-clock time and cache-hit rates are omitted because they measure individual runs, whereas this plate measures static graph geometry.</p>
 <p><strong>Most tasks are flat one-liners.</strong> ${FLAT} of ${CI.real} real tasks have command mass 1—one script line handing work to a pinned binary. Across the whole city, ${fmt(TOT_M)} sloc of repo-written command watches ${fmt(TOT_I)} task-file hashes. The outliers stand out against that plain: <code>${TALLEST.id}</code>, the tallest command in the city, runs a ${slocOf(TALLEST.id)}-line <code>${TALL_FILE}</code> over the ${fmt(TALLEST.inputs)}-file root surface, and <a href="${HOME.dtsBacktest}"><code>@tools/dts-backtest#test</code></a> runs a ${slocOf('@tools/dts-backtest#test')}-line <code>run.ts</code> on a ${TOWER}-file lot. At the other extreme, the examples plain watches ${fmt(CELL.get(NO('examples — the plain')).inputs)} files (<code>format:check:oxfmt</code> hashes ${fmt(row('examples#format:check:oxfmt').inputs)} and <code>lint:oxlint</code> hashes ${fmt(row('examples#lint:oxlint').inputs)}) under ${CELL.get(NO('examples — the plain')).mass} lines of command. The eslint-plugin quarter is ${EP_HEAVY.length ? 'nearly flat' : 'flat throughout'}: <a href="${HOME.eslintPlugin}"><code>eslint-plugin-lit-ui-router</code></a> carries ${CELL.get(NO('eslint-plugin')).tasks} tasks and ${CELL.get(NO('eslint-plugin')).mass} sloc, and ${EP_NOTE}.</p>
-<p><strong>Root tasks share one surface, patrolled by a separate guard house.</strong> All ${ROOT.length + 1} <code>//#</code> plots stand individually, and ${numw(SLABS.length)} of them—${andList(SLABS.map(([, , , , sel]) => `<code>${sel.slice(3)}</code>`))}—are equal slabs watching one identical ${fmt(SURFACE)}-file root surface. The guards that patrol that surface live in their own package: <a href="${HOME.repoChecks}"><code>@tools/repo-checks</code></a> is drawn whole as the guard house (${NO('repo-checks')}) southwest of the yard, and ${numw(LINT_WITH.length)} of its ${CELL.get(NO('repo-checks')).tasks} tasks—${andList(LINT_WITH.map((r) => `<code>${r.task}</code>`))}—sit in the <code>lint</code> umbrella's <code>dependsOn</code> list, so any lint run executes them. ${capW(LINT_WITH_GUARDS.length)} of the ${numw(LINT_WITH.length)} are tall single-file guards (${andList(LINT_WITH_GUARDS.map((t) => slocOf(`@tools/repo-checks#${t}`)))} lines of TypeScript apiece); the other ${numw(LINT_WITH_LINES.length)} are one-line commands—<a href="${HOME.knip}"><code>knip</code></a> hashing ${fmt(row('@tools/repo-checks#check:knip').inputs)} files (the block's widest lot), <a href="${HOME.dedupe}"><code>pnpm dedupe --check</code></a> hashing ${fmt(row('@tools/repo-checks#check:dedupe').inputs)}, and <code>check:shared-source</code> hashing ${fmt(row('@tools/repo-checks#check:shared-source').inputs)}. The <a href="${HOME.taplo}">taplo</a> pad (${NO('//#lint:toml')}) is where plate 3A's 6-hop chain touches ground: hops ①–② arrive from <code>mise run ci</code>, hop ③ lands on this block, and hops ④–⑥ return into mise through the cache gasket. One lot in the yard stays vacant: <code>//#lint:workflows</code> is a scriptless umbrella and carries no command.</p>
-<p><strong>Every real task in this graph stops a PR.</strong> Sheet 3's severity tiers collapse to a constant here, so every massed block in the <code>ci</code> graph stands in ink and the key states the tier. The ${MAIN.real - CI.real} <code>ci:main</code>-only tasks (<code>test:engines</code> ×3, <code>check:pack</code>, and <code>test:matrix</code>) sit outside the survey on an unmassed accent annex (${MAIN.nodes}/${MAIN.real} nodes when included). Behind the city, the ${fmt(PHANTOM)} phantom plots—${PHPCT}% of the graph, covering transit nodes, <code>^build</code> hash carriers, and the scriptless <code>lint</code>, <code>typecheck</code>, and <code>format:check</code> umbrellas—form the vacant field inventoried hole by hole on sheet 12.</p>
+<p><strong>Root tasks share one surface, patrolled by a separate guard house.</strong> All ${ROOT.length + 1} <code>//#</code> plots stand individually, and ${numw(SLABS.length)} of them—${andList(SLABS.map(([, , , , sel]) => `<code>${sel.slice(3)}</code>`))}—are equal slabs watching one identical ${fmt(SURFACE)}-file root surface. The guards that patrol that surface live in their own package: <a href="${HOME.repoChecks}"><code>@tools/repo-checks</code></a> is drawn whole as the guard house (${NO('repo-checks')}) southwest of the yard, and ${numw(LINT_WITH.length)} of its ${CELL.get(NO('repo-checks')).tasks} tasks—${andList(LINT_WITH.map((r) => `<code>${r.task}</code>`))}—sit in the <code>lint</code> umbrella's <code>dependsOn</code> list, so any lint run executes them. ${capW(LINT_WITH_GUARDS.length)} of the ${numw(LINT_WITH.length)} are tall single-file guards (${andList(LINT_WITH_GUARDS.map((t) => slocOf(`@tools/repo-checks#${t}`)))} lines of TypeScript apiece); the other ${numw(LINT_WITH_LINES.length)} are one-line commands—<a href="${HOME.knip}"><code>knip</code></a> hashing ${fmt(row('@tools/repo-checks#check:knip').inputs)} files (the block's widest lot), <a href="${HOME.dedupe}"><code>pnpm dedupe --check</code></a> hashing ${fmt(row('@tools/repo-checks#check:dedupe').inputs)}, and <code>check:shared-source</code> hashing ${fmt(row('@tools/repo-checks#check:shared-source').inputs)}. The <a href="${HOME.taplo}">taplo</a> pad (${NO('//#lint:toml')}) is where plate 3A's ${CHAIN_HOPS}-hop chain touches ground: hops ①–③ arrive from <code>mise run ci_graph</code>, hop ④ lands on this block, and hops ⑤–⑦ return into mise through the cache gasket. One lot in the yard stays vacant: <code>//#lint:workflows</code> is a scriptless umbrella and carries no command.</p>
+<p><strong>Every real task in this graph stops a PR.</strong> Sheet 3's severity tiers collapse to a constant here, so every massed block in the <code>ci</code> graph stands in ink and the key states the tier. The ${MAIN.real - CI.real} <code>ci:main</code>-only tasks (${MAIN_ONLY_TXT}) sit outside the survey on an unmassed accent annex (${MAIN.nodes}/${MAIN.real} nodes when included). Behind the city, the ${fmt(PHANTOM)} phantom plots—${PHPCT}% of the graph, covering transit nodes, <code>^build</code> hash carriers, and the scriptless <code>lint</code>, <code>typecheck</code>, and <code>format:check</code> umbrellas—form the vacant field inventoried hole by hole on sheet 12.</p>
 <p><strong>Five district arteries carry the graph's heaviest fan-out.</strong> Five arteries link district pairs, labeled with node degree rather than wire counts: <code>@www/lit-ui-router.dev#build</code> waits on ${deg('@www/lit-ui-router.dev#build', 'deps')} nodes (${numw(DOCS_API.length)} quarters ship <code>docs:api</code> into the harbor alongside worker types and app fixtures, making it the city's sink), <code>@tools/typedoc-plugin-lit-ui-router#build:types</code> unblocks ${deg('@tools/typedoc-plugin-lit-ui-router#build:types', 'dependents')}, <code>@tools/release#check:exports</code> unblocks ${deg('@tools/release#check:exports', 'dependents')} (<code>pack:all</code> and <code>check:exports</code> read every published quarter), and <code>lit-ui-router#build:types</code> has the graph's widest fan-out at ${deg('lit-ui-router#build:types', 'dependents')}. Only ${CI.realEdges} of the graph's ${fmt(CI.edges)} edges join two real tasks directly; the rest route through phantom transit nodes.</p>`,
   key: [
     keyRow(`<polygon points="6,10 24,2 42,10 24,18" class="sk fp"/><polygon points="6,10 24,2 42,10 24,18" fill="url(#${P}-hx)"/>`, 'massed task block, in ink — every one stops the PR line, one tier'),
@@ -416,6 +426,6 @@ export const sheet3b = {
     keyRow('<polygon points="6,10 24,2 42,10 24,18" class="sks fnone" stroke-dasharray="4 3"/>', 'vacant plot — phantom node, runs nothing'),
     keyRow(`<rect x="6" y="4" width="36" height="10" fill="url(#${P}-hd)" opacity="0.35"/><rect x="6" y="4" width="36" height="10" class="sks fnone" stroke-dasharray="5 4"/>`, `the phantom flats — ${fmt(PHANTOM)} plots (see sheet 12)`),
     keyRow(`<path d="M2,9 L40,9" class="sk2" marker-end="url(#${P}-ai)"/>`, 'artery — real dependsOn edges, count labeled'),
-    keyRow(`<path d="M2,9 L40,9" class="ska" stroke-dasharray="3 3" marker-end="url(#${P}-aa)"/>`, 'the deepest chain passing through (plate 3A, hops ②③)'),
+    keyRow(`<path d="M2,9 L40,9" class="ska" stroke-dasharray="3 3" marker-end="url(#${P}-aa)"/>`, 'the deepest chain passing through (plate 3A, hops ③④)'),
   ].join('\n'),
 };

@@ -8,7 +8,7 @@ export const TOKENS = [
     "kind": "SURFACE",
     "floor": 0,
     "on": [],
-    "role": "The table the sheets lie on: the page behind every sheet, the rail and the utility bar.",
+    "role": "The table the sheets lie on: the page behind every sheet, the rail, and the utility bar.",
     "themes": {
       "light": {
         "hex": "#e6e6da",
@@ -147,7 +147,7 @@ export const TOKENS = [
       "paper",
       "paper-2"
     ],
-    "role": "The heaviest weight: body lettering, headings, the sheet frame and the outline of every mass.",
+    "role": "The heaviest weight: body lettering, headings, the sheet frame, and the outline of every mass.",
     "themes": {
       "light": {
         "hex": "#2b302c",
@@ -196,7 +196,7 @@ export const TOKENS = [
       "paper",
       "paper-2"
     ],
-    "role": "The second weight: soft lettering, schedule numbers, dimension lines and the strokes behind the subject.",
+    "role": "The second weight: soft lettering, schedule numbers, dimension lines, and the strokes behind the subject.",
     "themes": {
       "light": {
         "hex": "#5c6259",
@@ -389,7 +389,7 @@ export const TOKENS = [
       "paper",
       "paper-2"
     ],
-    "role": "The one editorial colour: one meaning per sheet, named in its key, two elements a plate at most; links and focus.",
+    "role": "The one editorial color: one meaning per sheet, named in its key, two elements a plate at most; links and focus.",
     "themes": {
       "light": {
         "hex": "#2e5077",
@@ -672,7 +672,7 @@ export const TOKENS = [
     "on": [
       "paper"
     ],
-    "role": "The annotation grey: the hand-lettered callout and the DRAWN BY signature, set in the hand face.",
+    "role": "The annotation gray: the hand-lettered callout and the DRAWN BY signature, set in the hand face.",
     "themes": {
       "light": {
         "hex": "#7b8078",

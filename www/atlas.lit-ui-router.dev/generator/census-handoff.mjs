@@ -48,6 +48,11 @@ try {
   // ---- b) mise tasks by home ---------------------------------------------
   // TOML split into [section] blocks; a task = a `tasks.<name>` section whose
   // parent path is not itself a section (that would be a sub-table).
+  // what a task's own command lines run: `turbo run` invocations and `mise run` delegations; comments, specs and messages are not commands
+  const commandsOf = (body) => {
+    const code = body.replace(/^usage\s*=\s*'''[\s\S]*?^'''/gm, '').split('\n').filter((l) => !/^\s*(#|description\s*=|usage\s*=|echo\b)/.test(l) && !/\becho "/.test(l)).join('\n');
+    return { turbo: (code.match(/\bturbo run\b/g) ?? []).length, mise: (code.match(/\bmise run\b/g) ?? []).length };
+  };
   const tomlTasks = (path) => {
     const blocks = [];
     for (const line of slurp(path).split('\n')) {
@@ -66,12 +71,13 @@ try {
           name: b.key.slice('tasks.'.length),
           usage: /^usage\s*=/m.test(body),
           depends: dep ? dep[1].split(',').filter((s) => s.trim()).length : 0,
+          ...commandsOf(body),
         };
       });
   };
   const fileTasks = readdirSync(join(basis.dir, '.config/mise/tasks')).sort().map((name) => {
     const body = slurp(join('.config/mise/tasks', name));
-    return { name, usage: /^#USAGE/m.test(body), depends: 0 };
+    return { name, usage: /^#USAGE/m.test(body), depends: 0, ...commandsOf(body) };
   });
 
   const homes = [
@@ -79,8 +85,14 @@ try {
     { home: 'tools/turbo-summary/mise.toml', label: 'tools/turbo-summary', tasks: tomlTasks('tools/turbo-summary/mise.toml') },
     { home: '.config/mise/tasks/*', label: '.config/mise/tasks/*', tasks: fileTasks },
     { home: 'tools/release/mise.toml', label: 'tools/release', tasks: tomlTasks('tools/release/mise.toml') },
+    { home: 'tools/workers-builds/mise.toml', label: 'tools/workers-builds', tasks: tomlTasks('tools/workers-builds/mise.toml') },
+    { home: 'www/lit-ui-router.dev/mise.toml', label: 'www/lit-ui-router.dev', tasks: tomlTasks('www/lit-ui-router.dev/mise.toml') },
     { home: '.config/mise/config.toml', label: 'config.toml inline', tasks: tomlTasks('.config/mise/config.toml') },
-  ].map((h) => ({
+  ];
+  // a member mise.toml that declares tasks is a home, so none is left off the plate
+  const unhomed = basis.files.filter((f) => /(^|\/)mise\.toml$/.test(f) && !homes.some((h) => h.home === f) && tomlTasks(f).length);
+  if (unhomed.length) throw new Error(`census-handoff: ${unhomed.join(', ')} declares mise tasks and is no home`);
+  const homeRows = homes.map((h) => ({
     home: h.home,
     label: h.label,
     count: h.tasks.length,
@@ -88,8 +100,32 @@ try {
     withDepends: h.tasks.filter((t) => t.depends).length,
     dependsEdges: h.tasks.reduce((a, t) => a + t.depends, 0),
     names: h.tasks.map((t) => t.name),
+    shellsTurbo: h.tasks.filter((t) => t.turbo).map((t) => ({ name: t.name, invocations: t.turbo })),
+    delegations: h.tasks.reduce((a, t) => a + t.mise, 0),
   }));
-  const sum = (k) => homes.reduce((a, h) => a + h[k], 0);
+  const sum = (k) => homeRows.reduce((a, h) => a + h[k], 0);
+
+  // ---- the return and the chain ------------------------------------------------
+  // the package scripts whose whole command is `mise run <task>`: what turbo re-enters
+  const reentry = basis.files.filter((f) => /(^|\/)package\.json$/.test(f) && !f.includes('/fixtures/')).flatMap((file) =>
+    Object.entries(JSON.parse(slurp(file)).scripts ?? {}).flatMap(([script, cmd]) => {
+      const m = /^mise run '?(\S+?)'?$/.exec(cmd);
+      return m ? [{ file, script, task: m[1].split(':').at(-1) }] : [];
+    }));
+  // the deepest chain, hop by hop: the text each hop stands on, found in its file or the probe stops
+  const chain = [
+    ['.github/workflows/build-test-run.yml', 'mise run ci_graph'],
+    ['.config/mise/config.toml', 'mise run pause_commands -- turbo run ci '],
+    ['.config/mise/tasks/pause_commands', 'exec "$@"'],
+    ['turbo.json', '"//#lint:toml"'],
+    ['package.json', '"lint:toml": "mise run lint_toml"'],
+    ['.config/mise/config.toml', 'run = "mise run taplo lint"'],
+    ['.config/mise/tasks/taplo', 'taplo'],
+    ['.config/mise/config.toml', '"aqua:tamasfe/taplo" = "0.10.0"'],
+  ].map(([file, text]) => {
+    if (!slurp(file).includes(text)) throw new Error(`census-handoff: the deepest chain stands on "${text}" in ${file}, which no longer carries it`);
+    return { file, text };
+  });
 
   // ---- c) turbo ------------------------------------------------------------
   const stripJsonc = (s) => {
@@ -115,6 +151,7 @@ try {
     return {
       file,
       root: file === 'turbo.json',
+      ...(file === 'turbo.json' ? { ciLanes: tasks['ci:pull_request'].dependsOn, lintLanes: tasks.lint.with ?? tasks.lint.dependsOn } : {}),
       definitions: Object.keys(tasks).length,
       cacheFalse: Object.values(tasks).filter((t) => t?.cache === false).length,
     };
@@ -138,10 +175,13 @@ try {
     },
     mise: {
       tasks: sum('count'),
-      homes: homes.length,
+      homes: homeRows.length,
       withUsage: sum('withUsage'),
       withDepends: sum('withDepends'),
       dependsEdges: sum('dependsEdges'),
+      delegations: sum('delegations'),
+      shellTurbo: homeRows.reduce((a, h) => a + h.shellsTurbo.length, 0),
+      turboInvocations: homeRows.reduce((a, h) => a + h.shellsTurbo.reduce((b, t) => b + t.invocations, 0), 0),
     },
     turbo: {
       files: turboFiles.length,
@@ -155,15 +195,17 @@ try {
     },
     workflowRows: workflows,
     miseTargets: [...targets].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([target, calls]) => ({ target, calls })),
-    miseHomes: homes,
+    miseHomes: homeRows,
+    reentry,
+    chain,
     turboRows: turboFiles,
   };
-  writeData('census-handoff.json', plate, ['workflowRows', 'miseTargets', 'miseHomes', 'turboRows']);
+  writeData('census-handoff.json', plate, ['workflowRows', 'miseTargets', 'miseHomes', 'reentry', 'chain', 'turboRows']);
 
   console.log(`census-handoff.json: ${plate.ref} @ ${basis.sha}`);
   for (const w of [...workflows].sort((a, b) => b.callSites - a.callSites)) console.log(' ', w.name.padEnd(20), w.callSites);
   console.log(`workflows ${plate.workflows.files} · ${plate.workflows.calling} call mise · ${callSites} call sites · ${targets.size} distinct targets`);
-  for (const h of homes) console.log(' ', h.label.padEnd(24), h.count, '· usage', h.withUsage, '· depends', h.withDepends, `(${h.dependsEdges} edges)`);
+  for (const h of homeRows) console.log(' ', h.label.padEnd(24), h.count, '· usage', h.withUsage, '· depends', h.withDepends, `(${h.dependsEdges} edges)`);
   console.log(`mise ${plate.mise.tasks} tasks · ${plate.mise.withUsage} with arg specs · ${plate.mise.withDepends} with depends (${plate.mise.dependsEdges} edges)`);
   console.log(`turbo ${plate.turbo.files} files · ${plate.turbo.definitions} definitions (${rootDefs} root + ${memberDefs} member) · ${plate.turbo.cacheFalse} cache:false (${rootCacheFalse} + ${memberCacheFalse})`);
 } finally {

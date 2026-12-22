@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "5fea3244",
-  "commitDate": "2026-12-12T16:49:48-08:00",
-  "generatedAtTime": "2026-12-13T01:37:23.835Z",
+  "sha": "04eaefe6",
+  "commitDate": "2026-12-22T17:49:12Z",
+  "generatedAtTime": "2026-12-22T18:24:17.967Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-document.mjs",
-  "used": "git archive origin/main @ 5fea3244 (survey, declared rules) + chromium on apps/sample-app-lit-vanilla/dist/vanilla built at 5f285af9 (apps/ and packages/ identical to 5fea3244), 1280×900 and 390×844, after document.fonts.ready",
+  "used": "git archive origin/main @ 04eaefe6 (survey, declared rules) + chromium on apps/sample-app-lit-vanilla/dist/vanilla built at 98471df4 (apps/ and packages/ identical to 04eaefe6), 1280×900 and 390×844, after document.fonts.ready",
   "wasAssociatedWith": [
     "playwright chromium (tools/embed-heights)",
     "getBoundingClientRect",
@@ -14,7 +14,7 @@
   "build": {
     "app": "sample-app-lit-vanilla",
     "dir": "apps/sample-app-lit-vanilla/dist/vanilla",
-    "builtAt": "5f285af9",
+    "builtAt": "98471df4",
     "flags": "visualizer off, api-docs off (sessionStorage featureFlags): the routed page alone",
     "listPath": "/app/contacts",
     "detailPath": "/app/contacts/fruiz"
@@ -171,7 +171,7 @@
   "survey": [
     {"where":"sample-app-shared","file":"apps/sample-app-shared/src/app/contacts/Contacts.ts","tag":"<ui-view>","n":1},
     {"where":"sample-app-shared","file":"apps/sample-app-shared/src/app/mymessages/MyMessages.ts","tag":"<ui-view>","n":2},
-    {"where":"sample-app-shared","file":"apps/sample-app-shared/src/main.ts","tag":"<ui-view>","n":1},
+    {"where":"sample-app-shared","file":"apps/sample-app-shared/src/boot.ts","tag":"<ui-view>","n":1},
     {"where":"sample-app-lit-vanilla","file":"apps/sample-app-lit-vanilla/src/app/main/App.ts","tag":"<ui-view>","n":3},
     {"where":"sample-app-lit-vanilla","file":"apps/sample-app-lit-vanilla/src/app/main/NavHeader.ts","tag":"uiSref(","n":5},
     {"where":"sample-app-lit-mobx","file":"apps/sample-app-lit-mobx/src/app/main/App.ts","tag":"<ui-view>","n":3},

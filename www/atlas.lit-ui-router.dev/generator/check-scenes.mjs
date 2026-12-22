@@ -20,6 +20,7 @@ import { BUILD_GLB_BUDGET } from './builds-glb.mjs';
 import { buildsGlbs } from './builds-scene.mjs';
 import { BUILD_MODELS } from './sheet2c.mjs';
 import { CITY } from './sheet7.mjs';
+import { SURVEY } from './sheet7a.mjs';
 import { FOV } from './mv-kit.mjs';
 
 const [OUT, ...FLAGS] = process.argv.slice(2);
@@ -225,6 +226,9 @@ const materialAt = (page, x, y) => page.evaluate(([px, py]) => {
   const r = mv.getBoundingClientRect();
   return mv.materialFromPoint(r.left + px, r.top + py)?.name ?? null;
 }, [x, y]);
+// the metered member whose own suite lights the least of it: its cap's middle stands in shadow on the test-light lane
+const DIM = SURVEY.filter((r) => r.cat === 'm' && r.ext > 0).sort((a, b) => a.ext - b.ext)[0];
+if (!(DIM?.ext < 40)) throw new Error(`check-scenes: no metered member is mostly in shadow; the dimmest is ${DIM?.n} at ${DIM?.ext}%`);
 const lum = (p) => 0.2126 * p[0] + 0.7152 * p[1] + 0.0722 * p[2];
 // the pixel under a point is its material's factor through the sRGB output, graded by COLOR_0
 // between `foot` and 1; `want` names the material the point must land on
@@ -289,12 +293,12 @@ try {
       const lit = await materialsOf(page);
       probeMaterials(`${tag} test-light lane`, lit, 'light');
       await probePixel(page, `${tag} test-light, under member 1's pin`, p1.x, p1.y, id === 'plant' ? crown : /^L-b1-cap$/, cityDress(pal, lit.M, 'light'), foot);
-      const p34 = await pinAt(page, 34);
+      const dim = await pinAt(page, DIM.n);
       // samples down the cap: an edge line or a crown part over it is no reading of the face
       const shadows = [];
-      for (const dy of [4, 6, 8, 10, 12, 14, 16, 18]) shadows.push(await pixel(page, p34.x, p34.y + dy));
+      for (const dy of [4, 6, 8, 10, 12, 14, 16, 18]) shadows.push(await pixel(page, dim.x, dim.y + dy));
       const paper = pal.paper.map(srgb);
-      check(shadows.filter((px) => lum(px) < lum(paper)).length >= 2, `${tag} test-light: under member 34's pin, a shadow stands darker than the paper (${await materialAt(page, p34.x, p34.y + 14)})`, `${shadows.join(' · ')} vs ${paper}`);
+      check(shadows.filter((px) => lum(px) < lum(paper)).length >= 2, `${tag} test-light: under member ${DIM.n}'s pin, a shadow stands darker than the paper (${await materialAt(page, dim.x, dim.y + 14)})`, `${shadows.join(' · ')} vs ${paper}`);
       if (shots) {
         await page.evaluate(() => { for (const el of document.querySelectorAll('#cs-viewer [slot^="hotspot-"]')) el.style.visibility = ''; });
         for (const lane of ['tier', 'light']) {

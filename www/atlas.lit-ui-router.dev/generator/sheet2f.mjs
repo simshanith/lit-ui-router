@@ -209,7 +209,11 @@ const VH = ART_BOTTOM + 20;
 // ---- the findings, derived ----
 const partedLine = (d) => `${d.name} resolves ${oxford(d.tree)} from the tree and ${oxford(d.npm)} in the npm layer`;
 const spreadLine = (d) => `${d.name} resolves ${oxford(d.npm)}`;
-const TRAIL_WORDS = TRAILING.length ? `${fmt(TRAILING.length)}—${oxford(TRAILING.map((p) => `${p.name} ${versionOf(p)} under ${p.latest}`))}` : 'none';
+// one phrase per part, its resolved versions counted, oldest first: the schedule carries each consumer's own
+const TRAIL_WORDS = TRAILING.length ? `${fmt(TRAILING.length)}—${oxford([...Map.groupBy(TRAILING, (p) => p.name)].map(([name, ps]) => {
+  const at = [...Map.groupBy(ps, versionOf)].sort(([a], [b]) => a.localeCompare(b, 'en', { numeric: true }));
+  return `${name} at ${at.map(([v, on]) => (on.length > 1 ? `${v} (×${on.length})` : v)).join(' and ')} under ${ps[0].latest}`;
+}))}` : 'none';
 
 export const SHEET2F_SCALE = `${word(CONSUMERS.length).toUpperCase()} CONSUMERS, PIN BY PIN`;
 export const SHEET2F_VERDICT = `the consumers’ pins, layer by layer: ${fmt(PNPM.length)} pnpm members read ${fmt(ALL.fromTree)} family pins from the tree, and ${fmt(NPM.length)} npm consumers (including the atlas app) read ${fmt(ALL.fromLock)} from their own lockfiles; pins trailing npm’s latest: ${TRAILING.length ? fmt(TRAILING.length) : 'none'}${PARTED.length ? `; ${oxford(PARTED.map(partedLine))}` : ''}`;
@@ -221,7 +225,7 @@ ${laid.map(panelSvg).join('\n')}
 </svg>`;
 
 export const sheet2f = {
-  num: '2F', id: 'companions-pins', rev: 'F',
+  num: '2F', id: 'companions-pins', rev: 'G',
   title: 'THE PINNED BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE PINS: ${fmt(CAB.consumers)} consumers in the cabinet’s tree and the atlas app as pin stacks (a course per family part, a plate per runtime dependency), read from the tree for pnpm members and from each lockfile for npm consumers against npm’s latest · census-pins.json, both readings, @ ${PINS.sha}`,
   scale: SHEET2F_SCALE,

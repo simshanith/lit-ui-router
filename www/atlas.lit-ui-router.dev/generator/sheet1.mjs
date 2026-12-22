@@ -16,6 +16,29 @@ const HOME = {
 };
 
 const P = 's1';
+// every door the manifest opens to code, off the priced-doors plate: [entry, what it is, registers or keeps its elements]
+const DOORS_IN = [
+  ['.', 'registers everything', true],
+  ['./pure', 'registers nothing', false],
+  ['./register', 'both elements', true],
+  ['./ui-router.register', 'one element', true],
+  ['./ui-view.register', 'one element', true],
+  ['./context', 'the context seam', false],
+  ['./runtime', 'on ui-router-runtime', true],
+  ['./runtime/pure', 'registers nothing', false],
+  ['./runtime/tag-map', 'types for the tags', false],
+];
+const PRICED = JSON.parse(readFileSync(new URL('../data/census-doors.json', import.meta.url), 'utf8')).rows.filter((r) => r.pkg === 'lit-ui-router').map((r) => r.door);
+if ([...PRICED].sort().join() !== DOORS_IN.map(([d]) => d).sort().join()) throw new Error(`sheet 1: the strip letters ${DOORS_IN.length} doors, and census-doors.json carries [${PRICED}]`);
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const word = (n) => { if (!WORD[n]) throw new Error(`sheet 1: no number word for ${n} — extend WORD`); return WORD[n]; };
+const Cap = (w) => w[0].toUpperCase() + w.slice(1);
+const DOOR_WORD = word(DOORS_IN.length);
+const SIDE_FILES = JSON.parse(readFileSync(new URL('../../../packages/lit-ui-router/package.json', import.meta.url), 'utf8')).sideEffects;
+{
+  const [dev, prod] = [SIDE_FILES.filter((f) => f.startsWith('./dist/development/')), SIDE_FILES.filter((f) => !f.startsWith('./dist/development/'))];
+  if (dev.map((f) => f.replace('development/', '')).sort().join() !== [...prod].sort().join()) throw new Error('sheet 1: the notes pair every sideEffects file with its development twin, and the manifest does not');
+}
 const OX = 300, OY = 120;
 
 const pt = (x, y, z = 0) => isoPt(OX, OY, x, y, z);
@@ -105,7 +128,7 @@ const bubbleArc = arrow(P, `M${bx.toFixed(1)},${(by - 3).toFixed(1)} C 146,240 1
 // Skybridge tap into a hall bay
 const tap = arrow(P, `M758,326 L735,366`, 'as', 'sks', '4 3');
 
-const svg = `<svg viewBox="-150 0 1300 790" role="img" aria-label="The lit-ui-router client-side render loop drawn as an isometric scene: a location gatehouse feeds the core matching plant, a transition hall with hook bays, a ui-view building with a child view stacked on its roof, and a Lit render hall committing onto the document. Each loop leg runs as a road along the isometric grid axes and stops short of the wall it points at. The document alone breaks the building metaphor, drawn as a browser window whose DOM rises in stacked translucent plates—Firefox Tilt style—with the uiSref link on top. A click on that top plate arcs back to location; uiSrefTarget events rise past the plates to a watchtower; a TransitionController skybridge taps the hall from above. Six package entry doors line the bottom edge.">
+const svg = `<svg viewBox="-150 0 1300 790" role="img" aria-label="The lit-ui-router client-side render loop drawn as an isometric scene: a location gatehouse feeds the core matching plant, a transition hall with hook bays, a ui-view building with a child view stacked on its roof, and a Lit render hall committing onto the document. Each loop leg runs as a road along the isometric grid axes and stops short of the wall it points at. The document alone breaks the building metaphor, drawn as a browser window whose DOM rises in stacked translucent plates—Firefox Tilt style—with the uiSref link on top. A click on that top plate arcs back to location; uiSrefTarget events rise past the plates to a watchtower; a TransitionController skybridge taps the hall from above. ${Cap(DOOR_WORD)} package entry doors line the bottom edge.">
 ${defs(P)}
 
 ${legs.join('\n')}
@@ -127,6 +150,8 @@ ${txt(760, 249, 'ReactiveController skybridge', 'lblf', 'middle')}
 ${txt(786, 358, 'registers hooks', 'lblf', 'start')}
 ${txt(806, 424, `<ui-view name='detail'>`, 'lbls', 'start')}
 ${txt(896, 552, '<ui-view>', 'lblb', 'start')}
+${txt(896, 565, 'or UiViewController: outlet()', 'lblf', 'start')}
+${txt(896, 577, 'in a host’s own template', 'lblf', 'start')}
 ${txt(633, 690, 'LIT RENDER', 'lblb', 'middle')}
 ${txt(633, 703, 'RoutedLitTemplate · html``', 'lblf', 'middle')}
 ${txt(95, 100, 'uiSrefActive', 'lblb', 'middle')}
@@ -173,37 +198,31 @@ ${txt(-140, 451, 'stateService.go()', 'lbla', 'start')}
 ${txt(-140, 464, '→ pushState', 'lbla', 'start')}
 <line x1="-4" y1="396" x2="169" y2="292" class="skf"/>
 
-<!-- six doors -->
+<!-- the doors -->
 <line x1="-140" y1="720" x2="1140" y2="720" class="skf"/>
-${txt(-140, 738, 'SIX DOORS INTO THE SAME MACHINE', 'lbls')}
-${[
-  ['.', 'registers everything', true],
-  ['./pure', 'no side effects', false],
-  ['./register', 'all elements', true],
-  ['./ui-router.register', 'one element', true],
-  ['./ui-view.register', 'one element', true],
-  ['./context', 'the context seam', false],
-].map(([name, sub, se], i) => {
-  const x = 430 + i * 120;
-  return `${box(x, 726, 116, 30, se ? 'sk fp2' : 'ska fp')}
-${txt(x + 8, 739, name, se ? 'lbls' : 'lbla')}
-${txt(x + 8, 751, sub, 'lblf')}`;
+${txt(-140, 736, `${DOOR_WORD.toUpperCase()} DOORS INTO THE SAME MACHINE`, 'lbls')}
+${DOORS_IN.map(([name, sub, se], i) => {
+  const x = -140 + i * 142.5;
+  return `${box(x, 744, 138, 30, se ? 'sk fp2' : 'ska fp')}
+${txt(x + 8, 757, name, se ? 'lbls' : 'lbla')}
+${txt(x + 8, 769, sub, 'lblf')}`;
 }).join('\n')}
 </svg>`;
 
 export const sheet1 = {
-  num: 1, id: 'package', rev: 'H',
+  num: 1, id: 'package', rev: 'I',
   title: 'THE RENDER LOOP',
-  sub: `ALTITUDE 1 — lit-ui-router ${LIT_V} · client render loop as one isometric circuit, DOM as stacked plates, and 6 entry doors · version from census-files.json`,
+  sub: `ALTITUDE 1 — lit-ui-router ${LIT_V} · client render loop as one isometric circuit, DOM as stacked plates, and ${DOORS_IN.length} entry doors · version from census-files.json`,
   scale: 'ONE PACKAGE',
   form: 'ISO CIRCUIT',
   svg,
-  caption: 'The client-side render loop runs from location through @uirouter/core, the transition hall, <ui-view>, and Lit onto a browser window whose DOM rises in plates, with a click on the top uiSref link arcing back to location. Off-route relations use the vertical axis: nested views stack, uiSrefTarget events rise to uiSrefActive, and TransitionController taps the hall from above.',
+  caption: 'The client-side render loop runs from location through @uirouter/core, the transition hall, the ui-view element, and Lit onto a browser window whose DOM rises in plates, with a click on the top uiSref link arcing back to location. Off-route relations use the vertical axis: nested views stack, uiSrefTarget events rise to uiSrefActive, and TransitionController taps the hall from above.',
   notes: `
 <p><strong>The vertical axis carries off-route relations.</strong> Because the render cycle is flat, three relations move off-plane: (1) containment—the child <code>&lt;ui-view&gt;</code> stacks on its parent's roof; (2) propagation—<code>uiSrefTarget</code> events rise past the document's plates to the <code>uiSrefActive</code> watchtower, implementing link tracking through DOM bubbling without a central registry; and (3) instrumentation—<code>TransitionController</code> taps the transition hall from a skybridge without standing on the route.</p>
 <p><strong>The document rises as stacked DOM plates.</strong> Every other station is a solid block, while the document is drawn as a browser window whose DOM rises in stacked plates by depth—window → body → app shell → <code>&lt;ui-view&gt;</code> content → <code>&lt;a&gt;</code>—after Firefox's <a href="${HOME.tilt}">Tilt</a> inspector. Sheet 1A draws this window flat and dimensioned from the sample app's contacts page.</p>
 <p><strong>Views and links discover each other through DOM events.</strong> A nested view finds its parent through a <a href="${HOME.composed}">composed</a> context <a href="${HOME.customEvent}"><code>CustomEvent</code></a>, and each <code>uiSref</code> announces its <code>targetState</code> upward. The document tree acts as the dependency graph, keeping the entire client circuit inside one window.</p>
-<p><strong>Six entry points separate registration from the pure API.</strong> The root entry registers custom elements as a side effect, while <code>./pure</code> exports the same API without registration. <code>sideEffects</code> in <a href="${HOME.manifest}">the package manifest</a> lists the 4 registration entry files.</p>`,
+<p><strong>${Cap(DOOR_WORD)} entry points separate registration from the pure API.</strong> The root entry registers custom elements as a side effect, while <code>./pure</code> exports the same API and registers nothing. <code>./runtime</code> and <code>./runtime/pure</code> are the same pair built on <code>ui-router-runtime</code> instead of <code>@uirouter/core</code>, and <code>./runtime/tag-map</code> types their tags. <code>sideEffects</code> in <a href="${HOME.manifest}">the package manifest</a> names ${SIDE_FILES.length} files a bundler keeps when imported—${word(SIDE_FILES.length / 2)} modules and their <code>development</code> twins.</p>
+<p><strong>A controller can stand in for the view element.</strong> <code>UiViewController</code> renders a routed view through <code>outlet()</code> inside a Lit host's own template, with no <code>&lt;ui-view&gt;</code> wrapper; <code>&lt;ui-view&gt;</code> is the recommended outlet, and the controller serves elements-free bundles and hosts shaped for <code>@lit-labs/router</code>.</p>`,
   key: [
     keyRow('<line x1="2" y1="9" x2="40" y2="9" class="sk2"/>', 'render loop (roads on the isometric grid)'),
     keyRow('<line x1="2" y1="14" x2="40" y2="4" class="ska"/>', 'click return arc to location'),

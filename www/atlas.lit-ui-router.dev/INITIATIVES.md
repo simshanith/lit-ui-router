@@ -1,8 +1,8 @@
 # Census pipeline rework — design record
 
 **COMPLETE.** Initiatives I1–I8 all landed 2026-09-02/03; the cabinet has since been
-refreshed thirty-two times and stands at `origin/main` @ **5fea3244c** (commit
-2026-12-13T00:49:48Z), 23 census plates all pinned to the same ref.
+refreshed thirty-three times and stands at `origin/main` @ **04eaefe6** (commit
+2026-12-22T17:49:12Z), 23 census plates all pinned to the same ref.
 
 The architecture that came out of it: `generator/basis.mjs` materializes any ref once (`git
 archive` → tmpdir), one `scc --by-file` pass over that archive is the master per-file
@@ -528,6 +528,23 @@ sitting); order is dependency order.
   gz; nm 173,820 lines / 41,155 d.ts; mass3b 13,307 hashes over 235 real tasks and 3,029 command
   sloc; the ci graph 864 / 235 / 3,024 edges; steam 643 commits; weather 448 dated files; 7A 11,937
   of 19,307 metered sloc lit over 25 members.
+- 2026-12-22 — THE THIRTY-THIRD REFRESH, at `origin/main` @ 04eaefe6 (commit 2026-12-22T17:49:12Z), the
+  census plates re-run at the one ref after lit-ui-router 1.23.0 and lit-ui-router-mobx 2.0.0. THREE
+  MEMBERS WERE BORN: `@repo/router-types`, `sample-app-lit-runtime`, and `@tools/pnpm`, and one example,
+  `helloworld-runtime`. lit-ui-router peers `ui-router-runtime` optionally for its `./runtime` entries:
+  the free part keeps its bare ground, `FREE_TAKERS` names who may peer it, and 2B draws the tie dashed.
+  A copy review's findings landed in the same pass.
+  What the refresh taught: A HAND TRACE GOES STALE WHERE A WALK DOES NOT: sheet 12's deepest chain and
+  3A's hops, turbo callers, and re-entries come from the graph and the task bodies. A CHECK NAMES A
+  PROPERTY, NOT A MEMBER: `check-scenes.mjs` looked for shade on member 34, whose suite came to light
+  more of it, so it reads the dimmest metered member from the survey. A PIN STANDS WHERE THE CAP SHOWS: an
+  annex taller than its building shades the cap's center. A LIST PER PIN IS NOT A SENTENCE: 49
+  trailing pins read by part and version on 2F.
+  THE NUMBERS: city 70 members, 796 src files / 90,217 sloc and 555 spec / 120,686; 15 published
+  packages; doors 64 at 1,252,525 min / 432,299 gz; the bundle 234,555 gz in 38 chunks; the deploy
+  4,770 files / 14,149,804 gz; the ci graph 1,813 nodes / 8,164 edges; mass3b 416 tasks, 42,925
+  hashes; upstream 48 yards, 117 consignments; pins 67; city.glb 364,800 bytes, plant.glb 725,380,
+  the-atlas.glb 134,012; audit escapes 0, hits 0, text-on-text 128; 37 card pictures × 2 themes.
 - 2026-12-12 — THE THIRTY-SECOND REFRESH, at `origin/main` @ 5fea3244c (commit 2026-12-13T00:49:48Z), the
   census plates re-run at the one ref after the 0.13 and 0.14 server and ssr releases and the birth of
   `ui-router-runtime` 0.2.0. The user: "time for another round of updates i think". THREE MEMBERS

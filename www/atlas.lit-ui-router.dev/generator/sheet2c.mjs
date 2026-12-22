@@ -47,7 +47,7 @@ for (const [name, plate] of [['census-builds.json', BUILDS], ['census-couplings.
 const COUNTED = `counted at ${PEERS.ref} @ ${PEERS.sha} (${BUILDS.generatedAtTime.slice(0, 10)})`;
 const fmt = (v) => v.toLocaleString('en-US');
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen'];
-const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
 const Cap = (w) => w[0].toUpperCase() + w.slice(1);
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const oxford = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`);
@@ -67,6 +67,8 @@ const FAMILY = [
   ...COMPILE_TIME.map(({ name }) => brickRow(name)).map((r, i) => ({ n: BRICK_ROWS.length + 1 + i, name: r.name, disp: r.name, ver: r.version, files: r.files, sloc: r.sloc, shape: r.shape.split('x').map(Number), courses: r.courses })),
   ...FREE_PARTS.map(({ name }) => brickRow(name)).map((r, i) => ({ n: BRICK_ROWS.length + COMPILE_TIME.length + INSTRUMENTS.length + 1 + i, name: r.name, disp: r.name, ver: r.version, files: r.files, sloc: r.sloc, shape: r.shape.split('x').map(Number), courses: r.courses })),
 ];
+// the free part peers no plate, so in a build it stands on bare ground beside the plates, as it does on sheet 2
+const FREE_NAMES = new Set(FREE_PARTS.map((r) => r.name));
 for (const n of INSTR) brickRow(n);
 const FAMILY_NAMES = new Set(BRICKS.rows.map((r) => r.name).filter((n) => n !== CORE && !INSTR.has(n)));
 if (FAMILY.length !== FAMILY_NAMES.size || FAMILY.some((b) => !FAMILY_NAMES.has(b.name)))
@@ -400,7 +402,9 @@ function seatParts(build) {
     // a brick seats on core when it peers core, the shelf brick on the headless plate when the flagship is in the build, and on its
     // one runtime when core is not among its peers
     b.seat = b.on !== null ? null : present.includes(CORE) ? (b.n === SHELF_BRICK.n && names.has(FLAGSHIP.name) ? HEADLESS : CORE_RT) : present.length === 1 ? RT(present[0]) : null;
-    if (b.on === null && !b.seat) throw new Error(`sheet 2C: build ${build.numeral}: ${b.name} seats on no plate`);
+    b.free = FREE_NAMES.has(b.name);
+    if (b.free && (present.length || b.on !== null)) throw new Error(`sheet 2C: build ${build.numeral} stands the free part ${b.name} on bare ground, but it peers [${present}]`);
+    if (b.on === null && !b.seat && !b.free) throw new Error(`sheet 2C: build ${build.numeral}: ${b.name} seats on no plate`);
     // and couples to every other runtime it peers that its base does not carry: by straddling its seam or by a cord
     b.reach = present.filter((t) => t !== b.seat?.name && !inherited(b).includes(t)).map(RT);
     if (b.seat) plateOf(b.seat).links.push({ b, kind: 'seat' });
@@ -476,7 +480,7 @@ const seatedZOf = (build) => {
   const zOf = (b) => {
     if (!z.has(b.n)) {
       const part = build.parts_.get(b.n), base = b.on === null ? null : build.bricks.find((x) => x.n === b.on);
-      z.set(b.n, base ? zOf(base) + build.parts_.get(base.n).h : part.drops[0][2]);
+      z.set(b.n, base ? zOf(base) + build.parts_.get(base.n).h : b.free ? part.z0 : part.drops[0][2]);
     }
     return z.get(b.n);
   };
@@ -748,9 +752,25 @@ function placeShelf(build, kit, p) {
     }
   return true;
 }
+// whether every cord of the plates as placed routes at once, no two sharing a stud: the cords laid, then lifted again
+const cordsServe = (build) => {
+  const links = build.plates.flatMap((p) => p.links.map((l) => [l, l.kind])), kept = build.plates.map((p) => [p, [...p.rings], [...p.reached]]);
+  try {
+    cordUp(build);
+    return true;
+  } catch (e) {
+    if (!/no pair of free studs/.test(e.message)) throw e;
+    return false;
+  } finally {
+    for (const [l, kind] of links) l.kind = kind;
+    for (const [p, rings, reached] of kept) Object.assign(p, { rings, reached });
+    for (const part of build.parts_.values()) { delete part.hangRings; delete part.cordRings; }
+    build.cords = [];
+  }
+};
 const orders = (xs) => (xs.length < 2 ? [xs] : xs.flatMap((x, i) => orders([...xs.slice(0, i), ...xs.slice(i + 1)]).map((o) => [x, ...o])));
 // plates that seat bricks go first, so the cords to the rest route around those bricks; the rest go nearest brick first, and
-// where one finds no place every other order of them is tried before the build stops
+// where one finds no place or two cords want one stud, every other order of them is tried before the build stops
 function placeAround(build, kit, core) {
   const anchorOf = (p) => {
     const part = [...p.links].sort((a, c) => (a.b.on !== null) - (c.b.on !== null)).map((l) => build.parts_.get(l.b.n)).find(Boolean);
@@ -763,9 +783,25 @@ function placeAround(build, kit, core) {
   const tries = orders(later);
   if (tries.find((order) => {
     later.forEach((p) => delete p.x);
-    return order.every((p) => placeOne(build, kit, core, p));
+    return order.every((p) => placeOne(build, kit, core, p)) && cordsServe(build);
   })) return;
   fail(build, `${listOf(later.map((p) => p.rt.name))} find no places against ${CORE} with every cord clear, in any order`);
+}
+// the free part's place: bare ground a stud clear of every plate, where the least-seen mass shows most, then where the slab grows least
+function placeFree(build, kit) {
+  for (const b of build.bricks.filter((x) => x.free)) {
+    const [ws, ds] = footprint(b), masses = [...build.plates, ...build.parts_.values()], H = b.courses * CRS;
+    const [x0, y0] = [Math.min(...masses.map((o) => o.x)), Math.min(...masses.map((o) => o.y))], [x1, y1] = [Math.max(...masses.map((o) => o.x + o.w)), Math.max(...masses.map((o) => o.y + o.d))];
+    const spots = [];
+    for (let x = x0 - (ws + 1) * U; x <= x1 + U + EPS; x += U) for (let y = y0 - (ds + 1) * U; y <= y1 + U + EPS; y += U) {
+      const me = { x, y, w: ws * U, d: ds * U, z0: build.levels.ground, h: H }, apart = { x: x - U, y: y - U, w: me.w + 2 * U, d: me.d + 2 * U };
+      if (masses.some((o) => overlap(apart, o))) continue;
+      const worst = Math.min(seenShare(me, masses), ...masses.map((o) => seenShare(o, [me, ...masses.filter((m) => m !== o)])));
+      spots.push({ x, y, worst: Math.round(worst * 20), area: (Math.max(x1, x + me.w) - Math.min(x0, x)) * (Math.max(y1, y + me.d) - Math.min(y0, y)) });
+    }
+    const at = spots.sort((a, c) => c.worst - a.worst || a.area - c.area || a.y - c.y || c.x - a.x)[0] ?? fail(build, `the free part ${b.name} finds no bare ground`);
+    kit.brickAt(b, at.x, at.y, build.levels.ground);
+  }
 }
 // a reach no seam carries is a cord: a string with end studs to a ringed stud of the plate, hanging from a free stud of a hovering
 // brick's underside where its drop clears, else leaving a free stud of the brick's top
@@ -798,7 +834,7 @@ function layoutBuild(build) {
 const raisedGround = (build) => {
   const { ground, shelf } = build.levels;
   if (ground <= shelf) return [];
-  const up = build.plates.filter((p) => !p.rt.headless), low = build.plates.filter((p) => p.rt.headless), H = U / 2;
+  const up = [...build.plates.filter((p) => !p.rt.headless), ...build.bricks.filter((b) => b.free).map((b) => build.parts_.get(b.n))], low = build.plates.filter((p) => p.rt.headless), H = U / 2;
   const grow = (o) => ({ x: o.x - H, y: o.y - H, w: o.w + 2 * H, d: o.d + 2 * H });
   const x0 = Math.min(...up.map((p) => p.x)) - H, y0 = Math.min(...up.map((p) => p.y)) - H;
   const cols = Math.round((Math.max(...up.map((p) => p.x + p.w)) + H - x0) / H), rows = Math.round((Math.max(...up.map((p) => p.y + p.d)) + H - y0) / H);
@@ -820,7 +856,7 @@ const raisedGround = (build) => {
       pieces.push({ x: x0 + i * H, y: y0 + j * H, w: (i1 - i + 1) * H, d: (j1 - j + 1) * H, z0: shelf, h: ground - shelf });
     }
   const area = (o) => pieces.reduce((a, q) => a + Math.max(0, Math.min(o.x + o.w, q.x + q.w) - Math.max(o.x, q.x)) * Math.max(0, Math.min(o.y + o.d, q.y + q.d) - Math.max(o.y, q.y)), 0);
-  for (const p of up) if (Math.abs(area(p) - p.w * p.d) > EPS) fail(build, `the raised ground does not hold ${p.rt.letter} whole`);
+  for (const p of up) if (Math.abs(area(p) - p.w * p.d) > EPS) fail(build, `the raised ground does not hold ${p.rt?.letter ?? `brick ${p.id}`} whole`);
   for (const q of low) if (area(q) > EPS) fail(build, `the raised ground stands under ${q.rt.letter}, the headless plate`);
   return pieces;
 };
@@ -845,6 +881,7 @@ function layoutOnce(build, skip) {
   Object.assign(core, { x: 0, y: 0 });
   placeCore(build, kit, core, skip);
   placeAround(build, kit, core);
+  placeFree(build, kit);
   cordUp(build);
   for (const p of build.plates) p.ringAt = ringOn(p, p.rings[0], p.z0 + p.h);
   checkParts(build);
@@ -893,18 +930,18 @@ const modelFor = (build) => {
   const zOf = (b) => {
     if (!seatedZ.has(b.n)) {
       const part = build.parts_.get(b.n), base = b.on === null ? null : build.bricks.find((x) => x.n === b.on);
-      seatedZ.set(b.n, base ? zOf(base) + build.parts_.get(base.n).h : part.drops[0][2]);
+      seatedZ.set(b.n, base ? zOf(base) + build.parts_.get(base.n).h : b.free ? part.z0 : part.drops[0][2]);
     }
     return seatedZ.get(b.n);
   };
   const bricks = build.bricks.map((b) => {
     const part = build.parts_.get(b.n), z0 = zOf(b), lift = part.z0 - z0;
-    if (!(lift > 0)) fail(build, `brick ${b.n} hovers at ${part.z0} but seats at ${z0}`);
+    if (b.free ? lift !== 0 : !(lift > 0)) fail(build, `brick ${b.n} hovers at ${part.z0} but seats at ${z0}`);
     if (b.hue && b.hue !== hueOf(b.name)) fail(build, `brick ${b.n} wears ${b.hue} but brick-hues.mjs gives ${hueOf(b.name)}`);
     const drops = part.drops.map(([x, y, z, n]) => ({ on: n ?? b.on ?? plateAt(x, y, z).rt.letter, x: PLAN(x), y: PLAN(y) }));
     const linked = (kind) => build.plates.filter((p) => p.links.some((l) => l.b === b && l.kind === kind)).map((p) => p.rt.letter);
     return { n: b.n, name: b.name, ver: b.ver, files: b.files, sloc: b.sloc, shape: b.shape, hue: b.hue ?? null, ws: part.ws, ds: part.ds, courses: b.courses,
-      x: PLAN(part.x), y: PLAN(part.y), z0: PLAN(z0), h: PLAN(part.h), lift: PLAN(lift), on: b.on, seat: b.seat?.letter ?? null,
+      x: PLAN(part.x), y: PLAN(part.y), z0: PLAN(z0), h: PLAN(part.h), lift: PLAN(lift), on: b.on, seat: b.seat?.letter ?? null, free: b.free,
       straddles: linked('straddle'), cords: linked('cord'), hangs: build.cords.filter((t) => t.hang && t.part.id === b.n).map((t) => t.p.rt.letter), rings: [...part.rings, ...(part.cordRings ?? [])], drops };
   });
   const plates = [...build.plates].sort((p, q) => p.rt.letter.localeCompare(q.rt.letter)).map((p) => {
@@ -1278,7 +1315,7 @@ const MOST = BUILT[0];
 const LIT_BUILDS = BUILT.filter((b) => b.plates.some((p) => p.rt === LIT));
 const DEV = RUNTIMES.filter((r) => r.build === 'development');
 const VARIED = BUILT.filter((b) => b.pinned.length > 1);
-const ORDINAL = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth'];
+const ORDINAL = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth', 'eleventh', 'twelfth', 'thirteenth', 'fourteenth', 'fifteenth', 'sixteenth'];
 const anOrd = (n) => `${/^[aeiou]/.test(ORDINAL[n]) ? 'an' : 'a'} ${ORDINAL[n]}`;
 const WITH = READINGS[1];
 const IN_ATLAS = (b) => ATLAS_BUILD.parts.includes(b.name);
@@ -1288,12 +1325,16 @@ const STOOD_BY_ATLAS = SPARE_PLATES.filter((r) => ATLAS_BUILD.plates.some((p) =>
 // the bricks whose cords hang, by build, for the notes
 const INSTR_BUILT = BUILT.filter((b) => b.instruments.length);
 const HANGERS = MODELS.flatMap((b) => [...new Set(b.cords.filter((t) => t.hang).map((t) => t.part.id))].map((n) => `brick ${n} in build ${b.numeral}`));
+// the free part's builds, and the one that runs on it alone
+const FREE_BUILT = MODELS.filter((b) => b.bricks.some((x) => x.free)), FREE_LIST = oxford(FREE_PARTS.map((r) => r.name));
+const RUNTIME_BUILD = MODELS.find((b) => b.key === 'lit-ui-router,ui-router-runtime');
+if (!RUNTIME_BUILD || !peersOf('lit-ui-router').includes(CORE) || !requiredPeersOf('lit-ui-router').includes(CORE)) throw new Error('sheet 2C: the notes tell the build of lit-ui-router and ui-router-runtime alone, with core as a required peer, and the plates give none');
 const countOf = (n, word) => `${n === 0 ? 'no' : fmt(n)} ${word}${n === 1 ? '' : 's'}`;
 export const SHEET2C_SCALE = `ONE BOX, ${WORD[MODELS.length].toUpperCase()} BUILDS`;
 
 export const SHEET2C_VERDICT = `alternate builds from one box: ${fmt(BUILT.length)} builds pinned by ${plural(BUILDS.totals.consumers, 'consumer')} (${MOST.name} most built by ${fmt(MOST.consumers.length)}), plus ${anOrd(MODELS.length)} (${ATLAS_BUILD.name}) by the atlas app on its own branch, none mixing two of ${oxford(REACTIVITY)}; ${UNUSED_PARTS.length ? `${oxford(UNUSED_PARTS.map((b) => b.name))} ${UNUSED_PARTS.length > 1 ? 'are' : 'is'} in no build at the cabinet’s tree${UNUSED_PARTS.some(IN_ATLAS) ? ` and in build ${ATLAS_BUILD.numeral} with the atlas app` : ''}` : 'every part is in a build at the cabinet’s tree'}${SPARE_PLATES.length ? `; ${oxford(SPARE_PLATES.map((r) => r.name))} ${SPARE_PLATES.length > 1 ? 'stand' : 'stands'} under no build at the cabinet’s tree (${SPARE_WITH.length ? `${oxford(SPARE_WITH.map((r) => r.name))} with the atlas app too` : 'none with the atlas app'})` : ''}`;
 
-const ARIA = `Exploded isometric LEGO assembly of alternate builds from one box of parts, arranged as ${fmt(MODELS.length)} instruction panels. Each panel holds one model on its own ground slab under a parts callout: the family parts one group of consumers installs together, standing on the runtime plates those parts peer—each runtime a stack of baseplates sized from one shipped build, with ${CORE} drawn as on sheet 2 and each plate lettered ${LETTERS} on a ringed stud: ${oxford(MODELS.map((b) => `build ${b.numeral}, ${b.name}${b.atlas ? ` (${b.words})` : ''}: ${oxford(b.bricks.map((x) => x.name))} on ${oxford(b.plates.map((p) => `${plateName(p.rt)} (${plateWord(p.rt)})`))}, ${plural(b.consumers.length, 'consumer')}`))}. ${oxford(RUNTIMES.filter((r) => r.optional).map((r) => r.name))} are drawn dashed as optional peers. In build${SHELVED.length > 1 ? 's' : ''} ${oxford(SHELVED.map((b) => b.numeral))}, where ${SHELF_BRICK.name} stands with ${FLAGSHIP.name}, it stands on the headless plate (a dashed second ${CORE} plate lettered ${HEADLESS.letter}) on a server shelf ${fmt(SHELF_DROP)} courses lower than the ground under every other plate, so ${BRIDGE.name} on ${FLAGSHIP.name}'s cap rests on ${SHELF_BRICK.name}'s cap too in build${BRIDGED.length > 1 ? 's' : ''} ${oxford(BRIDGED.map((b) => b.numeral))}. Build ${ATLAS_BUILD.numeral} is the atlas app on its own branch, drawn in an accent-edged dashed panel spanning ${fmt(SPAN.get(ATLAS_BUILD))} columns. Schedules below list the box (with ${UNUSED_PARTS.length + SPARE_PLATES.length ? `${oxford([...UNUSED_PARTS.map((b) => b.name), ...SPARE_PLATES.map((r) => r.name)])} in no build at the cabinet's tree` : "every part in a build at the cabinet's tree"}), every build's consumers, and every plate's build, tarball, and closure.`;
+const ARIA = `Exploded isometric LEGO assembly of alternate builds from one box of parts, arranged as ${fmt(MODELS.length)} instruction panels. Each panel holds one model on its own ground slab under a parts callout: the family parts one group of consumers installs together, standing on the runtime plates those parts peer, with ${FREE_LIST} on bare ground beside them—each runtime a stack of baseplates sized from one shipped build, with ${CORE} drawn as on sheet 2 and each plate lettered ${LETTERS} on a ringed stud: ${oxford(MODELS.map((b) => `build ${b.numeral}, ${b.name}${b.atlas ? ` (${b.words})` : ''}: ${oxford(b.bricks.map((x) => x.name))} on ${oxford(b.plates.map((p) => `${plateName(p.rt)} (${plateWord(p.rt)})`))}, ${plural(b.consumers.length, 'consumer')}`))}. ${oxford(RUNTIMES.filter((r) => r.optional).map((r) => r.name))} are drawn dashed as optional peers. In build${SHELVED.length > 1 ? 's' : ''} ${oxford(SHELVED.map((b) => b.numeral))}, where ${SHELF_BRICK.name} stands with ${FLAGSHIP.name}, it stands on the headless plate (a dashed second ${CORE} plate lettered ${HEADLESS.letter}) on a server shelf ${fmt(SHELF_DROP)} courses lower than the ground under every other plate, so ${BRIDGE.name} on ${FLAGSHIP.name}'s cap rests on ${SHELF_BRICK.name}'s cap too in build${BRIDGED.length > 1 ? 's' : ''} ${oxford(BRIDGED.map((b) => b.numeral))}. Build ${ATLAS_BUILD.numeral} is the atlas app on its own branch, drawn in an accent-edged dashed panel spanning ${fmt(SPAN.get(ATLAS_BUILD))} columns. Schedules below list the box (with ${UNUSED_PARTS.length + SPARE_PLATES.length ? `${oxford([...UNUSED_PARTS.map((b) => b.name), ...SPARE_PLATES.map((r) => r.name)])} in no build at the cabinet's tree` : "every part in a build at the cabinet's tree"}), every build's consumers, and every plate's build, tarball, and closure.`;
 
 const svg = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${ARIA}">
 ${defs(P)}
@@ -1302,7 +1343,7 @@ ${panels}
 </svg>`;
 
 export const sheet2c = {
-  num: '2C', id: 'companions-runtimes', rev: 'H',
+  num: '2C', id: 'companions-runtimes', rev: 'I',
   title: 'THE ALTERNATE BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE ECOSYSTEM: one box of ${fmt(FAMILY.length)} family bricks at sheet 2’s mold and ${fmt(RUNTIMES.length)} runtimes as baseplate stacks at the same scale (core as on sheet 2), assembled into ${fmt(BUILT.length)} consumer models plus ${anOrd(MODELS.length)} for the atlas app on its own branch · census-builds.json, both readings, and census-peers.json @ ${PEERS.sha}`,
   scale: SHEET2C_SCALE,
@@ -1313,18 +1354,18 @@ export const sheet2c = {
   notes: `
 <p><strong>Each consumer set assembles its own model from one box.</strong> Sheet 2 draws every family brick in one assembly on ${npmLink(CORE)}. Across ${plural(BUILDS.totals.consumers, 'consumer')} at the cabinet's SHA—the sample apps, the docs site, and the examples—manifests closed over their family peers yield ${fmt(BUILT.length)} distinct sets of family parts, each drawn here at sheet 2's mold on the runtime plates those parts peer. The ${ORDINAL[MODELS.length]} model, build ${ATLAS_BUILD.numeral}, is the atlas app itself: its manifest at <code>${ATLAS_APP.dir}</code> is read from <code>git archive ${ATLAS_APP.ref}</code> @ ${ATLAS_APP.sha} off the cabinet's tree and drawn accent-edged on its own branch, as sheet A4 draws the atlas deploy. Every count reads both ways—the cabinet's tree first, then "with the atlas app". Build ${MOST.numeral} is the most built (${oxford(MOST.bricks.map((x) => npmLink(x.name)))} alone on ${oxford(MOST.plates.map((p) => (p.rt.name === CORE ? `<code>${CORE}</code>` : npmLink(p.rt.name))))}), shared by ${plural(MOST.consumers.length, 'consumer')}. ${Cap(WORD[EMPTY.flatMap((e) => e.consumers).length])} consumer pins no family part${EMPTY.length ? ` (${oxford(EMPTY.flatMap((e) => e.consumers))})` : ''} and counts as a consumer rather than a build.</p>
 <p><strong>No build mixes two reactivity runtimes.</strong> ${Cap(oxford(REACTIVITY.map((n) => npmLink(n))))} are each reached through a family binding—${oxford(BINDINGS.map((b) => npmLink(b.name)))}—and no consumer in either reading mixes two of them; the generator throws if one does. The bindings are alternate builds from the same box.</p>
-<p><strong>Runtimes form the baseplates, and bricks stack or cord onto them.</strong> Family bricks peer ${npmLink('lit')} or ${npmLink('effect')}, never the reverse, and no runtime on this plate peers another (both verified from each row's <code>peerDependencies</code>), so runtimes form baseplates on plain ground and family bricks stand on them. ${npmLink(CORE)} is a required plate that peers nothing: ${fmt(CORE_ROW.peeredBy.length)} of the ${fmt(FAMILY.length)} family bricks peer it, making it the baseplate of every model. A brick stands on the family part it peers when both appear in the build; remaining bricks seat on core at sheet 2's places measured from ${npmLink(FLAGSHIP.name)} (shifted one stud right to straddle <code>lit</code>, or packed forward on collision), while bricks sheet 2 seats off its client plate take the core spot that leaves the least-seen brick most visible. Parts that do not peer core seat on their single runtime (${oxford(FAMILY.filter((f) => MODELS.some((m) => m.bricks.some((b) => b.n === f.n && b.seat && b.seat.name !== CORE))).map((b) => b.name))}). Every other peered runtime meets core (or the headless plate) along a side, unless an underlying brick already carries it: a core brick straddles the seam one stud deep onto a flat runtime plate (as <code>lit-ui-router</code> spans core and <code>lit</code>), whereas a brick that cannot straddle connects by a cord—two 1×1 round plates joined by a string from the nearest pair of free studs whose path clears every brick and stack. A stacked brick hangs its cord from a free underside stud wherever the drop clears${HANGERS.length ? ` (${oxford(HANGERS)})` : ''}.</p>
+<p><strong>Runtimes form the baseplates, and bricks stack or cord onto them.</strong> Family bricks peer ${npmLink('lit')} or ${npmLink('effect')}, never the reverse, and no runtime on this plate peers another (both verified from each row's <code>peerDependencies</code>), so runtimes form baseplates on plain ground and family bricks stand on them. ${npmLink(CORE)} is a required plate that peers nothing: ${fmt(CORE_ROW.peeredBy.length)} of the ${fmt(FAMILY.length)} family bricks peer it, making it the baseplate of every model. A brick stands on the family part it peers when both appear in the build; remaining bricks seat on core at sheet 2's places measured from ${npmLink(FLAGSHIP.name)} (shifted one stud right to straddle <code>lit</code>, or packed forward on collision), while bricks sheet 2 seats off its client plate take the core spot that leaves the least-seen brick most visible. ${Cap(oxford(FREE_PARTS.map((r) => npmLink(r.name))))}, which peers nothing, stands on bare ground beside the plates, as on sheet 2, in build${FREE_BUILT.length > 1 ? 's' : ''} ${oxford(FREE_BUILT.map((b) => b.numeral))}. A plate is what an install lays down, not what a bundle ships: in build ${RUNTIME_BUILD.numeral}, <code>lit-ui-router/runtime</code> runs on that free part and imports no core, so core is there as <code>lit-ui-router</code>'s required peer and stays out of the bundle. Parts that do not peer core seat on their single runtime (${oxford(FAMILY.filter((f) => MODELS.some((m) => m.bricks.some((b) => b.n === f.n && b.seat && b.seat.name !== CORE))).map((b) => b.name))}). Every other peered runtime meets core (or the headless plate) along a side, unless an underlying brick already carries it: a core brick straddles the seam one stud deep onto a flat runtime plate (as <code>lit-ui-router</code> spans core and <code>lit</code>), whereas a brick that cannot straddle connects by a cord—two 1×1 round plates joined by a string from the nearest pair of free studs whose path clears every brick and stack. A stacked brick hangs its cord from a free underside stud wherever the drop clears${HANGERS.length ? ` (${oxford(HANGERS)})` : ''}.</p>
 <p><strong>A lower server shelf levels the headless plate.</strong> Wherever ${npmLink(SHELF_BRICK.name)} appears alongside ${npmLink(FLAGSHIP.name)} (build${SHELVED.length > 1 ? 's' : ''} ${oxford(SHELVED.map((b) => b.numeral))}), it stands as on sheet 2: on the headless plate—a dashed ${shapeName(HEADLESS.shape)} optional-peer plate of core lettered ${HEADLESS.letter}, set at sheet 2's offset on a server shelf ${fmt(SHELF_DROP)} courses lower than the main ground (${fmt(SHELF_BRICK.courses)} courses vs ${fmt(FLAGSHIP.courses)}). That step levels the two caps so ${npmLink(BRIDGE.name)} on <code>${FLAGSHIP.name}</code> rests on <code>${SHELF_BRICK.name}</code> too in build${BRIDGED.length > 1 ? 's' : ''} ${oxford(BRIDGED.map((b) => b.numeral))}; runtimes peered only by the server stand against the headless plate, and without <code>${FLAGSHIP.name}</code> the server seats on core. All other runtimes take fixed sides of core in a fixed order—stacks on the left (nearest first), then behind; flat plates on the right beside the seam, then front, then left (farthest first)—at the first position whose cords clear, with each plate ringing one stud per coupled brick. Each model stands on the runtimes its consumers declare plus every required peer its parts carry; undeclared optional peers stay off. The atlas app's panel spans the columns its width requires.</p>
 <p><strong>Bricks and runtime plates share sheet 2's scale.</strong> Family bricks keep sheet 2's mold: 1 stud per ${SLOC_PER_STUD} sloc rounded up to brick shapes and 1 course per ${FILES_PER_COURSE} authored files. Runtimes use ${shapeName(BASEPLATE)} baseplates (${BASEPLATE_STUDS} studs) at 1 stud per ${SLOC_PER_STUD} sloc of one shipped build—files reachable from <code>exports</code>, using the <code>development</code> condition where shipped${DEV.length ? ` (${oxford(DEV.map((r) => `<code>${r.name}</code>`))})` : ''}—stacked when they overflow with the remainder on top at 3 plates per brick course: ${oxford(RUNTIMES.filter((r) => r.stacked).map((r) => `${npmLink(r.name)} is ${plateWord(r)}`))}. Under ${BASEPLATE_STUDS} studs, a runtime is one plate at its nearest rectangle: ${oxford(RUNTIMES.filter((r) => !r.stacked && r !== CORE_RT).map((r) => `${npmLink(r.name)} ${shapeName(r.shape)}`))}. ${npmLink(CORE)} is the sole exception: its shipped build measures ${fmt(CORE_RT.sloc)} sloc (${plural(CORE_RT.studs, 'stud')}), yet it is drawn whole as sheet 2's ${shapeName(CORE_SHAPE)} client plate (${plural(studsHeld(CORE_RT), 'stud')}, ${fmt(studsHeld(CORE_RT) - CORE_RT.studs)} extra) so bricks keep their sheet 2 seats; the headless plate is sheet 2's ${shapeName(HEADLESS.shape)} second plate (${plural(studsHeld(HEADLESS), 'stud')}). Transitive dependencies appear in the schedule rather than as plate area, exposing facades whose own build is under a tenth of their closure: ${oxford(FACADES.map((r) => `<code>${r.name}</code> builds ${fmt(r.sloc)} lines over a ${fmt(r.closure.sloc)}-line closure`))}. Every model on <code>lit</code>—${fmt(LIT_BUILDS.length)} of ${fmt(BUILT.length)} builds, or ${fmt(MODELS.filter((b) => b.plates.some((p) => p.rt === LIT)).length)} of ${fmt(MODELS.length)} with the atlas app—stands on a ${shapeName(LIT.shape)} plate while its actual runtime lives in that closure.</p>
 <p><strong>Sheet 2's instruments are lifted off every build.</strong> ${Cap(oxford([...INSTR].map((n) => `<a href="${npmUrl(n)}"><code>${n}</code></a>`)))} register on <code>router.plugin()</code> and seat no brick, so no model draws them${INSTR_RT.length ? ` or ${oxford(INSTR_RT.map((n) => `<code>${n}</code>`))}, which only an instrument peers` : ''}. ${Cap(oxford(Object.entries(BUILDS.totals.instruments).map(([n, k]) => `${plural(k, 'consumer')} carr${k === 1 ? 'ies' : 'y'} <code>${n}</code>`)))} across ${fmt(INSTR_BUILT.length)} builds; each panel that carries them names them under its head, and the build schedule lists the manifests.</p>
-<p><strong>Unused parts and spare plates stay in the schedules.</strong> ${UNUSED_PARTS.length ? `${Cap(oxford(UNUSED_PARTS.map((b) => npmLink(b.name))))} ${UNUSED_PARTS.length > 1 ? 'are' : 'is'} carried by no consumer at the cabinet's tree${UNUSED_PARTS.some(IN_ATLAS) ? ` and ${UNUSED_PARTS.filter(IN_ATLAS).length > 1 ? 'appear' : 'appears'} only in build ${ATLAS_BUILD.numeral} with the atlas app` : ''}.` : 'Every family brick is carried by at least one consumer at the cabinet’s tree.'} ${SPARE_PLATES.length ? `${Cap(oxford(SPARE_PLATES.map((r) => npmLink(r.name))))} ${SPARE_PLATES.length > 1 ? 'stand' : 'stands'} under no model at the cabinet's tree—${[SPARE_PLATES.filter((r) => r.optional).length ? `${oxford(SPARE_PLATES.filter((r) => r.optional).map((r) => r.name))} optional and unpinned` : '', SPARE_PLATES.filter((r) => !r.optional).length ? `${oxford(SPARE_PLATES.filter((r) => !r.optional).map((r) => r.name))} peered only by an unused part` : ''].filter(Boolean).join(', ')}${STOOD_BY_ATLAS.length ? `; with the atlas app, build ${ATLAS_BUILD.numeral} stands on ${oxford(STOOD_BY_ATLAS.map((r) => r.name))}, leaving ${SPARE_WITH.length ? `${oxford(SPARE_WITH.map((r) => r.name))} spare` : 'no plate spare'}` : ''}.` : 'Every runtime plate stands under a model at the cabinet’s tree.'}${UNUSED_PARTS.length + SPARE_PLATES.length ? ' Unused items stay in the parts schedule below without a model.' : ''}${VARIED.length ? ` ${Cap(oxford(VARIED.map((b) => `build ${b.numeral}'s manifests differ in which parts they pin directly vs take as peers`)))}; the build schedule details each variant.` : ''} All counts come from <code>www/atlas.lit-ui-router.dev/data/census-builds.json</code>, <code>census-peers.json</code>, <code>census-bricks.json</code>, and <code>census-couplings.json</code>—${COUNTED}; the second reading adds <code>${ATLAS_APP.dir}</code> at ${ATLAS_APP.ref} @ ${ATLAS_APP.sha}.</p>`,
+<p><strong>Unused parts and spare plates stay in the schedules.</strong> ${UNUSED_PARTS.length ? `${Cap(oxford(UNUSED_PARTS.map((b) => npmLink(b.name))))} ${UNUSED_PARTS.length > 1 ? 'are' : 'is'} carried by no consumer at the cabinet's tree${UNUSED_PARTS.some(IN_ATLAS) ? ` and ${UNUSED_PARTS.filter(IN_ATLAS).length > 1 ? 'appear' : 'appears'} only in build ${ATLAS_BUILD.numeral} with the atlas app` : ''}.` : 'Every family brick is carried by at least one consumer at the cabinet’s tree.'} ${SPARE_PLATES.length ? `${Cap(oxford(SPARE_PLATES.map((r) => npmLink(r.name))))} ${SPARE_PLATES.length > 1 ? 'stand' : 'stands'} under no model at the cabinet's tree—${[SPARE_PLATES.filter((r) => r.optional).length ? `${oxford(SPARE_PLATES.filter((r) => r.optional).map((r) => r.name))} optional and unpinned` : '', SPARE_PLATES.filter((r) => !r.optional).length ? `${oxford(SPARE_PLATES.filter((r) => !r.optional).map((r) => r.name))} peered only by an unused part` : ''].filter(Boolean).join(', ')}${STOOD_BY_ATLAS.length ? `; with the atlas app, build ${ATLAS_BUILD.numeral} stands on ${oxford(STOOD_BY_ATLAS.map((r) => r.name))}, leaving ${SPARE_WITH.length ? `${oxford(SPARE_WITH.map((r) => r.name))} spare` : 'no plate spare'}` : ''}.` : 'Every runtime plate stands under a model at the cabinet’s tree.'}${UNUSED_PARTS.length + SPARE_PLATES.length ? ' Unused items stay in the parts schedule below without a model.' : ''}${VARIED.length ? ` The manifests of ${VARIED.length > 1 ? 'builds' : 'build'} ${oxford(VARIED.map((b) => b.numeral))} differ in which parts they pin directly and which they take as peers; the build schedule details each variant.` : ''} All counts come from <code>www/atlas.lit-ui-router.dev/data/census-builds.json</code>, <code>census-peers.json</code>, <code>census-bricks.json</code>, and <code>census-couplings.json</code>—${COUNTED}; the second reading adds <code>${ATLAS_APP.dir}</code> at ${ATLAS_APP.ref} @ ${ATLAS_APP.sha}.</p>`,
   key: [
     keyRow('<polygon points="4,12 16,5 30,12 30,16 16,9 4,16" class="sk fp"/><ellipse cx="10" cy="8" rx="4" ry="2.3" class="sk fp2"/><ellipse cx="24" cy="8" rx="4" ry="2.3" class="sk fp2"/>', `a family brick — sheet 2’s mold: 1 stud per ${SLOC_PER_STUD} sloc, 1 course per ${FILES_PER_COURSE} files`),
     keyRow('<polygon points="2,9 16,2 46,9 46,15 16,8 2,15" class="sk fp"/><path d="M2,11 L16,18 L46,11" class="skf fnone"/><path d="M2,13 L16,20 L46,13" class="skf fnone"/><ellipse cx="12" cy="7" rx="3" ry="1.7" class="sk fp2"/><ellipse cx="22" cy="5" rx="3" ry="1.7" class="sk fp2"/><ellipse cx="32" cy="7" rx="3" ry="1.7" class="sk fp2"/>', `a runtime — ${shapeName(BASEPLATE)} baseplates at 1 stud per ${SLOC_PER_STUD} sloc of one shipped build, stacked when they overflow with the remainder on top (3 plates = 1 brick course, ${3 * BASEPLATE_STUDS} studs); under ${BASEPLATE_STUDS} studs, one plate at its own size; core drawn as on sheet 2 (${shapeName(CORE_SHAPE)}), with its headless plate ${HEADLESS.letter} (${shapeName(HEADLESS.shape)})`),
     keyRow('<polygon points="4,13 14,8 24,13 24,16 14,11 4,16" class="sk fp"/><polygon points="26,11 32,8 44,14 44,17 32,11 26,14" class="sk fp"/>', 'a build — the family parts one consumer installs together, counted across the sample apps, the docs site, and the examples at the cabinet’s SHA, plus the atlas app on its own branch'),
     keyRow('<rect x="4" y="2" width="40" height="14" class="ska fnone" stroke-dasharray="5 4" opacity="0.7"/>', 'an accent-edged panel — the atlas app’s build on its own branch, with accent-edged ground'),
     keyRow('<ellipse cx="24" cy="9" rx="6" ry="3.5" class="ska fp"/><ellipse cx="24" cy="9" rx="11" ry="6.5" class="ska fnone"/>', `a ringed stud — one per brick coupled to a plate (under a seated or straddling brick, or under a cord’s round plate) on both the plate and the brick’s top; the plate is lettered ${LETTERS} beside it`),
-    keyRow('<line x1="24" y1="2" x2="24" y2="16" class="ska" stroke-dasharray="6 4"/><circle cx="24" cy="16" r="2.2" class="fa"/>', 'drop line — the brick seats on that stud; a brick straddling a seam drops onto both plates'),
+    keyRow('<line x1="24" y1="2" x2="24" y2="16" class="ska" stroke-dasharray="6 4"/><circle cx="24" cy="16" r="2.2" class="fa"/>', 'drop line — the brick seats on that stud; a brick straddling a seam drops onto both plates, and the free part on bare ground has none'),
     keyRow('<ellipse cx="9" cy="9" rx="7" ry="3.8" class="ska fnone"/><path d="M3,6 L3,9 A6,3.4 0 0 0 15,9 L15,6 Z" class="sk fp2"/><ellipse cx="9" cy="6" rx="6" ry="3.4" class="sk fp"/><path d="M6.2,4 L6.2,5.5 A2.8,1.6 0 0 0 11.8,5.5 L11.8,4 Z" class="sk fp2"/><ellipse cx="9" cy="4" rx="2.8" ry="1.6" class="sk fp2"/><ellipse cx="39" cy="12.5" rx="7" ry="3.8" class="ska fnone"/><path d="M33,9.5 L33,12.5 A6,3.4 0 0 0 45,12.5 L45,9.5 Z" class="sk fp2"/><ellipse cx="39" cy="9.5" rx="6" ry="3.4" class="sk fp"/><path d="M36.2,7.5 L36.2,9 A2.8,1.6 0 0 0 41.8,9 L41.8,7.5 Z" class="sk fp2"/><ellipse cx="39" cy="7.5" rx="2.8" ry="1.6" class="sk fp2"/><path d="M9,3.4 Q26,3.4 39,6.9 M9,4.8 Q26,4.8 39,8.3 M14,3.5 L15,5 M19,3.8 L20,5.3 M24,4.2 L25,5.7 M29,4.8 L30,6.3 M34,5.8 L35,7.3" class="sk fnone" style="stroke-width:0.7"/>', 'a string with end studs — two 1×1 round plates joined by a cord, drawn to fit and not massed: one plate on a ringed top stud (or hanging from a brick’s underside) and the other on a ringed stud of the runtime plate'),
     keyRow('<polygon points="2,11 16,4 46,11 46,14 16,7 2,14" class="sks fp" stroke-dasharray="3 2"/>', 'a dashed plate — an optional peer'),
     keyRow('<polygon points="4,8 16,2 44,9 44,15 16,8 4,14" class="sk fp"/>', 'ground — the registry, not massed; where the headless plate stands, a server shelf sits under it and the ground under every other plate rises to meet it'),

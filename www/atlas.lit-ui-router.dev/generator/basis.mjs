@@ -126,8 +126,9 @@ export const discoverMembers = ({ dir, files }) => {
     } else if (fileSet.has(`${g}/package.json`)) dirs.add(g);
   }
 
-  return [...dirs].sort().map((d) => {
-    const pkg = JSON.parse(readFileSync(join(dir, d, 'package.json'), 'utf8'));
-    return { dir: d, name: pkg.name, version: pkg.version ?? null, private: !!pkg.private };
-  });
+  const pkgs = [...dirs].sort().map((d) => [d, JSON.parse(readFileSync(join(dir, d, 'package.json'), 'utf8'))]);
+  const names = new Set(pkgs.map(([, p]) => p.name));
+  // the members each member declares, whatever the section: the workspace edges a road stands on
+  const workspaceDeps = (p) => [...new Set([p.dependencies, p.devDependencies, p.peerDependencies].flatMap((s) => Object.keys(s ?? {})))].filter((n) => names.has(n)).sort();
+  return pkgs.map(([d, p]) => ({ dir: d, name: p.name, version: p.version ?? null, private: !!p.private, workspaceDeps: workspaceDeps(p) }));
 };

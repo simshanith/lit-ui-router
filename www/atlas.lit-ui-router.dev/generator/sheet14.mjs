@@ -151,8 +151,8 @@ const lanes = (items, span) => {
 };
 
 // ---- geometry: the river's west mouth takes the cited items older than the window ----
-// the river runs to 1830, where five rows of the 6ae72d27 refresh's 46 yards reach 1,824
-const W = 1870, RXS = 140, RXE = 1830, CR = 7, BADGE_DX = 10, LP = 26;
+// the river runs to 1845, where five rows of the 04eaefe6 refresh's 48 yards reach 1,838
+const W = 1885, RXS = 140, RXE = 1845, CR = 7, BADGE_DX = 10, LP = 26;
 const badgeW = (c) => tw(String(c.n), 'lbls');
 // a mouth column clears its widest crate and numeral by the lanes' 4 px
 const MOUTH_PITCH = Math.max(34, Math.ceil(CR + BADGE_DX + Math.max(0, ...OFF.map(badgeW)) + 2 + 4));
@@ -424,7 +424,7 @@ ${defs(P)}
 
 ${txt(RXE, 34, `TIME RUNS EAST — ${day(SINCE)}, the first commit, to ${day(UNTIL)} · one crate per consignment, at the day it was filed`, 'lbls', 'end')}
 ${txt(RXE, 48, 'yard footprint grows with log₁₀ of stars · ★ GitHub stars · npm downloads per week', 'lblf', 'end')}
-${txt(RXE, 62, 'pennant = sent by the city · a road across the river = a return: a home PR, issue or commit that cites it', 'lblf', 'end')}
+${txt(RXE, 62, 'pennant = sent by the city · a road across the river = a return: a home PR, issue, or commit that cites it', 'lblf', 'end')}
 
 ${LAYERS.map(([, art]) => art).join('\n')}
 </svg>`;
@@ -437,7 +437,7 @@ const topLine = TOP
   : 'no work takes a consignment';
 
 export const sheet14 = {
-  num: 14, id: 'upstream', rev: 'H',
+  num: 14, id: 'upstream', rev: 'I',
   title: 'THE UPSTREAM WORKS',
   sub: `ALTITUDE 14 — the city among the commons it builds on · ${consWord} to ${yardsWord} cited by the city's own record, ${fmt(SENT)} sent and ${fmt(WATCHED)} watched, ${fmt(TRACKED)} tracked, ${fmt(RETURNED)} returned home, ${fmt(OFF_RIVER)} off the river${GONE.length ? ` (${fmt(GONE.length)} missing)` : ''} · ${BASIS}`,
   scale: 'CITY × COMMONS',

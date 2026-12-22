@@ -1,34 +1,36 @@
 {
   "ref": "origin/main",
-  "sha": "5fea3244",
-  "commitDate": "2026-12-12T16:49:48-08:00",
-  "generatedAtTime": "2026-12-13T01:37:20.045Z",
+  "sha": "04eaefe6",
+  "commitDate": "2026-12-22T17:49:12Z",
+  "generatedAtTime": "2026-12-22T18:16:49.418Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-consumers.mjs",
-  "used": "www/atlas.lit-ui-router.dev/data/census-files.json @ 5fea3244 for the cabinet's consumers; git archive www/atlas @ 5f285af9 + scc --by-file for www/atlas.lit-ui-router.dev/app; consumers, pins and builds from census-builds.json @ 5fea3244",
+  "used": "www/atlas.lit-ui-router.dev/data/census-files.json @ 04eaefe6 for the cabinet's consumers; git archive www/atlas @ 98471df4 + scc --by-file for www/atlas.lit-ui-router.dev/app; consumers, pins and builds from census-builds.json @ 04eaefe6",
   "wasAssociatedWith": [
     "scc 4.0.0 (mise x aqua:boyter/scc)",
     "git"
   ],
   "rule": "authored = the city ruler (census-query.mjs onCityRuler, specs aside) over the consumer's CITY_DIRS entry, else src/, else its root; www/atlas.lit-ui-router.dev/app/src/generated/ aside · sloc = scc Code · studs = 1 per 150 sloc rounded up, shape = sheet 2's SHAPE, courses = 1 per 3 files rounded up",
   "totals": {
-    "consumers": 25,
-    "files": 201,
-    "sloc": 20458,
-    "studs": 147,
-    "builds": 14
+    "consumers": 27,
+    "files": 208,
+    "sloc": 20734,
+    "studs": 150,
+    "builds": 15
   },
   "rows": [
-    {"name":"sample-app-lit-e2e","dir":"apps/sample-app-lit-e2e","kind":"sample-app","dirs":["src","scripts"],"pinned":[],"parts":[],"build":null,"files":10,"sloc":457,"studs":4,"shape":"2x2","courses":4},
+    {"name":"sample-app-lit-e2e","dir":"apps/sample-app-lit-e2e","kind":"sample-app","dirs":["src","scripts"],"pinned":[],"parts":[],"build":null,"files":10,"sloc":471,"studs":4,"shape":"2x2","courses":4},
     {"name":"sample-app-lit-effect","dir":"apps/sample-app-lit-effect","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","lit-ui-router-effect","ui-router-registry"],"parts":["lit-ui-router","lit-ui-router-effect","ui-router-effect","ui-router-registry"],"build":"lit-ui-router + lit-ui-router-effect + ui-router-effect + ui-router-registry","files":9,"sloc":473,"studs":4,"shape":"2x2","courses":3},
     {"name":"sample-app-lit-mobx","dir":"apps/sample-app-lit-mobx","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","lit-ui-router-mobx","ui-router-registry"],"parts":["lit-ui-router","lit-ui-router-mobx","ui-router-mobx","ui-router-registry"],"build":"lit-ui-router + lit-ui-router-mobx + ui-router-mobx + ui-router-registry","files":8,"sloc":450,"studs":3,"shape":"2x2","courses":3},
+    {"name":"sample-app-lit-runtime","dir":"apps/sample-app-lit-runtime","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","ui-router-runtime"],"parts":["lit-ui-router","ui-router-runtime"],"build":"lit-ui-router + ui-router-runtime","files":3,"sloc":60,"studs":1,"shape":"1x1","courses":1},
     {"name":"sample-app-lit-signals","dir":"apps/sample-app-lit-signals","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","lit-ui-router-signals","ui-router-registry"],"parts":["lit-ui-router","lit-ui-router-signals","ui-router-registry","ui-router-signals"],"build":"lit-ui-router + lit-ui-router-signals + ui-router-registry + ui-router-signals","files":8,"sloc":465,"studs":4,"shape":"2x2","courses":3},
     {"name":"sample-app-lit-vanilla","dir":"apps/sample-app-lit-vanilla","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","ui-router-registry"],"parts":["lit-ui-router","ui-router-registry"],"build":"lit-ui-router + ui-router-registry","files":8,"sloc":428,"studs":3,"shape":"2x2","courses":3},
     {"name":"sample-app-routes","dir":"apps/sample-app-routes","kind":"sample-app","dirs":["src","test"],"pinned":["ui-router-server"],"parts":["ui-router-server"],"build":"ui-router-server","files":7,"sloc":117,"studs":1,"shape":"1x1","courses":3},
-    {"name":"sample-app-shared","dir":"apps/sample-app-shared","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-server"],"parts":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-server"],"build":"lit-ui-router + ui-router-devtools + ui-router-navigation-location-plugin + ui-router-otel + ui-router-registry + ui-router-server","files":48,"sloc":2847,"studs":19,"shape":"2x4","courses":16},
-    {"name":"@www/lit-ui-router.dev","dir":"www/lit-ui-router.dev","kind":"docs-site","dirs":[".vitepress","worker","src"],"pinned":["lit-ui-router","lit-ui-router-ssr","ui-router-server"],"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-server"],"build":"lit-ui-router + lit-ui-router-ssr + ui-router-server","files":63,"sloc":7582,"studs":51,"shape":"2x4","courses":21},
+    {"name":"sample-app-shared","dir":"apps/sample-app-shared","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"parts":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"build":"lit-ui-router + ui-router-devtools + ui-router-navigation-location-plugin + ui-router-otel + ui-router-registry + ui-router-runtime + ui-router-server","files":51,"sloc":2967,"studs":20,"shape":"2x4","courses":17},
+    {"name":"@www/lit-ui-router.dev","dir":"www/lit-ui-router.dev","kind":"docs-site","dirs":[".vitepress","worker","src"],"pinned":["lit-ui-router","lit-ui-router-ssr","ui-router-server"],"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-server"],"build":"lit-ui-router + lit-ui-router-ssr + ui-router-server","files":63,"sloc":7596,"studs":51,"shape":"2x4","courses":21},
     {"name":"helloworld","dir":"examples/helloworld","kind":"example","dirs":["src"],"pinned":["lit-ui-router"],"parts":["lit-ui-router"],"build":"lit-ui-router","files":1,"sloc":66,"studs":1,"shape":"1x1","courses":1},
     {"name":"helloworld-buildless","dir":"examples/helloworld-buildless","kind":"example","dirs":["."],"pinned":["lit-ui-router"],"parts":["lit-ui-router"],"build":"lit-ui-router","files":1,"sloc":59,"studs":1,"shape":"1x1","courses":1},
     {"name":"helloworld-nudeps","dir":"examples/helloworld-nudeps","kind":"example","dirs":["."],"pinned":["lit-ui-router"],"parts":["lit-ui-router"],"build":"lit-ui-router","files":2,"sloc":74,"studs":1,"shape":"1x1","courses":1},
+    {"name":"helloworld-runtime","dir":"examples/helloworld-runtime","kind":"example","dirs":["src"],"pinned":["lit-ui-router","ui-router-runtime"],"parts":["lit-ui-router","ui-router-runtime"],"build":"lit-ui-router + ui-router-runtime","files":1,"sloc":68,"studs":1,"shape":"1x1","courses":1},
     {"name":"features-tour","dir":"examples/features-tour","kind":"example","dirs":["src"],"pinned":["lit-ui-router"],"parts":["lit-ui-router"],"build":"lit-ui-router","files":5,"sloc":509,"studs":4,"shape":"2x2","courses":2},
     {"name":"hellosolarsystem","dir":"examples/hellosolarsystem","kind":"example","dirs":["src"],"pinned":["lit-ui-router","ui-router-devtools"],"parts":["lit-ui-router","ui-router-devtools"],"build":"lit-ui-router + ui-router-devtools","files":1,"sloc":437,"studs":3,"shape":"2x2","courses":1},
     {"name":"hellosolarsystem-mobx","dir":"examples/hellosolarsystem-mobx","kind":"example","dirs":["src"],"pinned":["lit-ui-router","lit-ui-router-mobx","ui-router-mobx","ui-router-registry"],"parts":["lit-ui-router","lit-ui-router-mobx","ui-router-mobx","ui-router-registry"],"build":"lit-ui-router + lit-ui-router-mobx + ui-router-mobx + ui-router-registry","files":1,"sloc":560,"studs":4,"shape":"2x2","courses":1},
@@ -47,32 +49,34 @@
   "basis": {
     "atlasApp": {
       "ref": "www/atlas",
-      "sha": "5f285af9",
-      "commitDate": "2026-12-12T16:51:41-08:00",
+      "sha": "98471df4",
+      "commitDate": "2026-12-22T09:57:15-08:00",
       "dir": "www/atlas.lit-ui-router.dev/app"
     },
-    "note": "www/atlas.lit-ui-router.dev/app is on www/atlas @ 5f285af9, off the cabinet's tree; the second reading adds it"
+    "note": "www/atlas.lit-ui-router.dev/app is on www/atlas @ 98471df4, off the cabinet's tree; the second reading adds it"
   },
   "withAtlas": {
     "totals": {
-      "consumers": 26,
-      "files": 224,
-      "sloc": 25668,
-      "studs": 182,
-      "builds": 15
+      "consumers": 28,
+      "files": 231,
+      "sloc": 25944,
+      "studs": 185,
+      "builds": 16
     },
     "rows": [
-      {"name":"sample-app-lit-e2e","dir":"apps/sample-app-lit-e2e","kind":"sample-app","dirs":["src","scripts"],"pinned":[],"parts":[],"build":null,"files":10,"sloc":457,"studs":4,"shape":"2x2","courses":4},
+      {"name":"sample-app-lit-e2e","dir":"apps/sample-app-lit-e2e","kind":"sample-app","dirs":["src","scripts"],"pinned":[],"parts":[],"build":null,"files":10,"sloc":471,"studs":4,"shape":"2x2","courses":4},
       {"name":"sample-app-lit-effect","dir":"apps/sample-app-lit-effect","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","lit-ui-router-effect","ui-router-registry"],"parts":["lit-ui-router","lit-ui-router-effect","ui-router-effect","ui-router-registry"],"build":"lit-ui-router + lit-ui-router-effect + ui-router-effect + ui-router-registry","files":9,"sloc":473,"studs":4,"shape":"2x2","courses":3},
       {"name":"sample-app-lit-mobx","dir":"apps/sample-app-lit-mobx","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","lit-ui-router-mobx","ui-router-registry"],"parts":["lit-ui-router","lit-ui-router-mobx","ui-router-mobx","ui-router-registry"],"build":"lit-ui-router + lit-ui-router-mobx + ui-router-mobx + ui-router-registry","files":8,"sloc":450,"studs":3,"shape":"2x2","courses":3},
+      {"name":"sample-app-lit-runtime","dir":"apps/sample-app-lit-runtime","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","ui-router-runtime"],"parts":["lit-ui-router","ui-router-runtime"],"build":"lit-ui-router + ui-router-runtime","files":3,"sloc":60,"studs":1,"shape":"1x1","courses":1},
       {"name":"sample-app-lit-signals","dir":"apps/sample-app-lit-signals","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","lit-ui-router-signals","ui-router-registry"],"parts":["lit-ui-router","lit-ui-router-signals","ui-router-registry","ui-router-signals"],"build":"lit-ui-router + lit-ui-router-signals + ui-router-registry + ui-router-signals","files":8,"sloc":465,"studs":4,"shape":"2x2","courses":3},
       {"name":"sample-app-lit-vanilla","dir":"apps/sample-app-lit-vanilla","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","ui-router-registry"],"parts":["lit-ui-router","ui-router-registry"],"build":"lit-ui-router + ui-router-registry","files":8,"sloc":428,"studs":3,"shape":"2x2","courses":3},
       {"name":"sample-app-routes","dir":"apps/sample-app-routes","kind":"sample-app","dirs":["src","test"],"pinned":["ui-router-server"],"parts":["ui-router-server"],"build":"ui-router-server","files":7,"sloc":117,"studs":1,"shape":"1x1","courses":3},
-      {"name":"sample-app-shared","dir":"apps/sample-app-shared","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-server"],"parts":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-server"],"build":"lit-ui-router + ui-router-devtools + ui-router-navigation-location-plugin + ui-router-otel + ui-router-registry + ui-router-server","files":48,"sloc":2847,"studs":19,"shape":"2x4","courses":16},
-      {"name":"@www/lit-ui-router.dev","dir":"www/lit-ui-router.dev","kind":"docs-site","dirs":[".vitepress","worker","src"],"pinned":["lit-ui-router","lit-ui-router-ssr","ui-router-server"],"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-server"],"build":"lit-ui-router + lit-ui-router-ssr + ui-router-server","files":63,"sloc":7582,"studs":51,"shape":"2x4","courses":21},
+      {"name":"sample-app-shared","dir":"apps/sample-app-shared","kind":"sample-app","dirs":["src"],"pinned":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"parts":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"build":"lit-ui-router + ui-router-devtools + ui-router-navigation-location-plugin + ui-router-otel + ui-router-registry + ui-router-runtime + ui-router-server","files":51,"sloc":2967,"studs":20,"shape":"2x4","courses":17},
+      {"name":"@www/lit-ui-router.dev","dir":"www/lit-ui-router.dev","kind":"docs-site","dirs":[".vitepress","worker","src"],"pinned":["lit-ui-router","lit-ui-router-ssr","ui-router-server"],"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-server"],"build":"lit-ui-router + lit-ui-router-ssr + ui-router-server","files":63,"sloc":7596,"studs":51,"shape":"2x4","courses":21},
       {"name":"helloworld","dir":"examples/helloworld","kind":"example","dirs":["src"],"pinned":["lit-ui-router"],"parts":["lit-ui-router"],"build":"lit-ui-router","files":1,"sloc":66,"studs":1,"shape":"1x1","courses":1},
       {"name":"helloworld-buildless","dir":"examples/helloworld-buildless","kind":"example","dirs":["."],"pinned":["lit-ui-router"],"parts":["lit-ui-router"],"build":"lit-ui-router","files":1,"sloc":59,"studs":1,"shape":"1x1","courses":1},
       {"name":"helloworld-nudeps","dir":"examples/helloworld-nudeps","kind":"example","dirs":["."],"pinned":["lit-ui-router"],"parts":["lit-ui-router"],"build":"lit-ui-router","files":2,"sloc":74,"studs":1,"shape":"1x1","courses":1},
+      {"name":"helloworld-runtime","dir":"examples/helloworld-runtime","kind":"example","dirs":["src"],"pinned":["lit-ui-router","ui-router-runtime"],"parts":["lit-ui-router","ui-router-runtime"],"build":"lit-ui-router + ui-router-runtime","files":1,"sloc":68,"studs":1,"shape":"1x1","courses":1},
       {"name":"features-tour","dir":"examples/features-tour","kind":"example","dirs":["src"],"pinned":["lit-ui-router"],"parts":["lit-ui-router"],"build":"lit-ui-router","files":5,"sloc":509,"studs":4,"shape":"2x2","courses":2},
       {"name":"hellosolarsystem","dir":"examples/hellosolarsystem","kind":"example","dirs":["src"],"pinned":["lit-ui-router","ui-router-devtools"],"parts":["lit-ui-router","ui-router-devtools"],"build":"lit-ui-router + ui-router-devtools","files":1,"sloc":437,"studs":3,"shape":"2x2","courses":1},
       {"name":"hellosolarsystem-mobx","dir":"examples/hellosolarsystem-mobx","kind":"example","dirs":["src"],"pinned":["lit-ui-router","lit-ui-router-mobx","ui-router-mobx","ui-router-registry"],"parts":["lit-ui-router","lit-ui-router-mobx","ui-router-mobx","ui-router-registry"],"build":"lit-ui-router + lit-ui-router-mobx + ui-router-mobx + ui-router-registry","files":1,"sloc":560,"studs":4,"shape":"2x2","courses":1},

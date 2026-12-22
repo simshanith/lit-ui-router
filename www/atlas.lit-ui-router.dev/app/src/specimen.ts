@@ -1414,7 +1414,7 @@ export class AtlasSpecimen extends LitElement {
                 class=${this.articleStack === option.value ? 'on' : ''}
                 ?disabled=${!this.#article.key}
                 title=${option.value
-                  ? 'the catchword centred above the first word — the sheet head only; the rail, title block and card stay inline. CATCHWORD rows only'
+                  ? 'the catchword centered above the first word — the sheet head only; the rail, title block, and card stay inline. CATCHWORD rows only'
                   : 'the article before the title, on the line'}
                 @click=${() => {
                   this.articleStack = option.value;

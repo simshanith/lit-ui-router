@@ -124,6 +124,18 @@ const appendixIdx = [
   ['A5', 'THE ATLAS ITSELF', 'DIMENSIONED PLAN', SHEETA5_VERDICT],
   ['A6', 'THE ATLAS ITSELF', 'PAIRED SCHEMATIC', SHEETA6_VERDICT],
 ];
+// the plates in the round, read off the app's own route table: one list for the cover, the colophon, and the README
+const ROUND = { city: ['7', '7·3D'], plant: ['7B', '7B·3D'], bricks: ['2', '2·3D'], builds: ['2C', '2C·3D'] };
+const APP_ROUTES = readFileSync(new URL('../app/src/routes.ts', import.meta.url), 'utf8');
+const ROUND_ROUTES = ['city', ...appIdx.map((row) => row[0])].filter((id) => new RegExp(`name: 'atlas\\.${id}', url: '/${id}\\?`).test(APP_ROUTES));
+if (ROUND_ROUTES.length !== Object.keys(ROUND).length || ROUND_ROUTES.some((id) => !ROUND[id])) throw new Error(`build: the prose lists ${Object.keys(ROUND)} in the round, and app/src/routes.ts routes ${ROUND_ROUTES}`);
+const listOf = (xs) => `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`;
+const ROUND_SHEETS = listOf(Object.values(ROUND).map(([n]) => n).sort());
+const ROUND_IDS = listOf(Object.values(ROUND).map(([, n]) => n).sort());
+const ROUND_PATHS = Object.keys(ROUND).map((id) => `\`${id}\``).join(', ');
+// the version the interactive lanes bundle, off the app's lockfile
+const CYTOSCAPE = JSON.parse(readFileSync(new URL('../app/package-lock.json', import.meta.url), 'utf8')).packages['node_modules/cytoscape']?.version;
+if (!CYTOSCAPE) throw new Error('build: app/package-lock.json locks no cytoscape');
 /** The row for a sheet number — the app reads its altitude and verdict here. */
 const INDEX_BY_NUM = Object.fromEntries([...verdicts, ...appIdx, ...appendixIdx].map((row) => [row[0], { scale: row[1], verdict: row[3] }]));
 // The cover's own CSS: the stat bar, the general survey, the prose column and
@@ -231,8 +243,8 @@ const statBar = `<div class="stat-bar" role="group" aria-label="set statistics">
 
 const galBody = `<div class="gal-body">
     <p>The source image—an isometric block city over a strategy-breeding harness—works because of 3 decisions, only one of which is the city: it maps <em>roles in a mechanism</em> rather than files, spends its 1 visual scalar (height) on a true quantity, and carries a CONDITION field stating what is currently wrong. This set keeps those 3 decisions and lets the form change with altitude.</p>
-    <p>The result is an argument about form: a loop where a genuine cycle exists (sheet 1), panels where packages are too small to be cities (sheet 2), a full city where the measurement thesis holds (sheet 3), a massed spine where the family shares one core without touching limbs (sheet 4), a chart where edges would be fiction (sheet 5), and mostly prose where only a definition survives (sheet 6). Fitness peaks in the middle altitudes and collapses at both ends.</p>
-    <p>Above altitude 6, the set shifts from form to measurement. Sheets 7–10 form a survey quartet counting the same subject at 4 boundaries: what the repository holds (monorepo mass), what npm delivers (the sample app's <code>node_modules</code>, ${SHEET8_TIMES}× the app it serves), what the browser downloads (the docs deploy on the wire, where prerendered prose tops the skyline and fonts outweigh every routed app), and what remains after tree-shaking (<code>@uirouter/core</code> takes ${SHEET10_CORE_SHARE} of the bundle; the router itself, ${SHEET10_ROUTER_SHARE}). Sheet 11 slices the same wire by entry point, pricing ${DOOR_PKGS} package quarters and ${DOOR_N} doors individually. Sheet 12 maps the pull-request CI task graph as a punched register plate. Sheet 13 ages the city by commit date, and sheet 14 maps its upstream commons—the external pull requests, issues, and bug reports cited in the repo's record alongside the home work that cites them. Sheet 1A brings sheet 1 down to reading size, dimensioning the sample app's contacts view in a browser. Interactive lanes (1i, 2B, and 12i) walk their companion plates, and the routed app renders sheets 2, 2C, and 7 in the round. The appendix covers the atlas itself: building-sprite research (appendix A1); the introspected census pipeline (appendix A2 and its live lane A2i); the atlas massed on sheet 7's ruler beside the codebase (appendix A3); the atlas deploy weighed on sheet 9's ruler beside the docs deploy (appendix A4); the sheet chrome dimensioned in codes (appendix A5); and the atlas's drawing rules broken beside their valid forms (appendix A6).</p>
+    <p>The result is an argument about form: a loop where a genuine cycle exists (sheet 1), bricks where packages are too small to be cities (sheet 2), a full city where the measurement thesis holds (sheet 3), a massed spine where the family shares one core without touching limbs (sheet 4), a chart where edges would be fiction (sheet 5), and mostly prose where only a definition survives (sheet 6). Fitness peaks in the middle altitudes and collapses at both ends.</p>
+    <p>Above altitude 6, the set shifts from form to measurement. Sheets 7–10 form a survey quartet counting the same subject at 4 boundaries: what the repository holds (monorepo mass), what npm delivers (the sample app's <code>node_modules</code>, ${SHEET8_TIMES}× the app it serves), what the browser downloads (the docs deploy on the wire, where prerendered prose tops the skyline and fonts outweigh every routed app), and what remains after tree-shaking (<code>@uirouter/core</code> takes ${SHEET10_CORE_SHARE} of the bundle; the router itself, ${SHEET10_ROUTER_SHARE}). Sheet 11 slices the same wire by entry point, pricing ${DOOR_PKGS} package quarters and ${DOOR_N} doors individually. Sheet 12 maps the pull-request CI task graph as a punched register plate. Sheet 13 ages the city by commit date, and sheet 14 maps its upstream commons—the external pull requests, issues, and bug reports cited in the repo's record alongside the home work that cites them. Sheet 1A brings sheet 1 down to reading size, dimensioning the sample app's contacts view in a browser. Interactive lanes (1i, 2B, and 12i) walk their companion plates, and the routed app renders sheets ${ROUND_SHEETS} in the round. The appendix covers the atlas itself: building-sprite research (appendix A1); the introspected census pipeline (appendix A2 and its live lane A2i); the atlas massed on sheet 7's ruler beside the codebase (appendix A3); the atlas deploy weighed on sheet 9's ruler beside the docs deploy (appendix A4); the sheet chrome dimensioned in codes (appendix A5); and the atlas's drawing rules broken beside their valid forms (appendix A6).</p>
   </div>`;
 
 const provenance = `<p class="provenance">SOURCES — module inventory and manifests read from ${link(BRANCH, 'branch www/atlas')} · npm dates from ${link(atlasFile('data/census-npm.json'), 'www/atlas.lit-ui-router.dev/data/census-npm.json')} (registry-read date printed on sheet 4) · every plate in ${link(atlasFile('data', 'tree'), 'www/atlas.lit-ui-router.dev/data/')} counted at ${COUNTED_AT} in one pass, including plate 7A's test light metered by ${link(atlasFile('generator/census-shadow.mjs'), 'www/atlas.lit-ui-router.dev/generator/census-shadow.mjs')} · cover general survey = ${COUNTED_AT}, counted ${COUNTED_ON}, from ${link(atlasFile('data/census-files.json'), 'www/atlas.lit-ui-router.dev/data/census-files.json')} · ${link(npmUrl('eslint-plugin-lit-ui-router'), 'eslint-plugin-lit-ui-router')} is counted on every plate and drawn or scheduled on sheets 2, 4, 7, 7A, 7B, 11, 12, and 13 · sheet 5 positions are editorial. FILES — ${link(atlasFile('app', 'tree'), 'www/atlas.lit-ui-router.dev/app/')} routes every plate as one ${link(npmUrl('lit-ui-router'), 'lit-ui-router')} app. DRAWN BY FABLE (${link(HOME.claude, 'CLAUDE')}, AI) FOR ${link(HOME.author, 'SHANE DANIEL')}.</p>`;
@@ -243,9 +255,9 @@ const THESIS = `Riffs on an isometric codebase-visualization form seen in the wi
 notes on each sheet argue where that form fits and where it lies.`;
 const GEN_NOTES = `Plates written by ${link(atlasFile('generator/build.mjs'), '`node generator/build.mjs .`')} from this directory: one chrome-less fragment
 per sheet, a manifest for ${link(atlasFile('app', 'tree'), '`app/`')} (the prerendered ${link(npmUrl('lit-ui-router'), 'lit-ui-router')} app), and glTF binaries for its
-4 plates in the round (\`city\`, \`plant\`, \`bricks\`, \`builds\`), rendered in Google's ${link(HOME.modelViewer, 'model-viewer')}. The frame audit and
+${ROUND_ROUTES.length} plates in the round (${ROUND_PATHS}), rendered in Google's ${link(HOME.modelViewer, 'model-viewer')}. The frame audit and
 card pictures read each sheet as a bare plate under \`app/dist/plate/\`, written by the prerender. The interactive
-lanes (1i, 2B, 12i, and appendix A2i) bundle ${link(HOME.cytoscape, 'cytoscape')} 3.31.0. ${link(atlasFile('generator/check-scenes.mjs'), '`generator/check-scenes.mjs`')} checks the
+lanes (1i, 2B, 12i, and appendix A2i) bundle ${link(HOME.cytoscape, 'cytoscape')} ${CYTOSCAPE}. ${link(atlasFile('generator/check-scenes.mjs'), '`generator/check-scenes.mjs`')} checks the
 models and drives the built app's 3D plates in headless ${link(HOME.chromium, 'Chromium')}. The published site is the app alone:
 \`/\`, \`/sheet/7\`, \`/city\`.
 Light theme is graphite-on-vellum; dark is cyanotype.
@@ -263,7 +275,7 @@ writeFileSync(join(OUT, 'README.md'), `# www/atlas.lit-ui-router.dev/ — The Al
 
 A drawing set surveying the \`lit-ui-router\` monorepo at every altitude. ${ALTITUDES}
 on ${PLATES} plates—the numbered sheets, their A/B alternates, and 3 interactive lanes—each
-in the form that altitude earns, with sheets 2 and 7 rendered in the round in the routed app, plus an appendix of ${appendix.length + appendixLanes.length} plates about the atlas itself. Sheets 7–10 form a survey
+in the form that altitude earns, with sheets ${ROUND_SHEETS} rendered in the round in the routed app, plus an appendix of ${appendix.length + appendixLanes.length} plates about the atlas itself. Sheets 7–10 form a survey
 quartet (workspace mass, a consumer's \`node_modules\`, a deploy on the wire, and the inside of
 one bundle); sheet 11 prices every published entry point alone; appendix A2 draws the census pipeline that
 measured the rest; A3 masses the atlas on sheet 7's ruler beside the codebase; A4 weighs its deploy
@@ -327,8 +339,8 @@ Live at <${SITE}/>—the app owns the site (\`/\`, \`/sheet/7/\`, \`/city/\`,
 \`/plant/\`, \`/bricks/\`, \`/builds/\`, \`/log\`). \`/plate/<num>\` serves each sheet as a bare plate with no
 client bundle, prerendered from the same route table (\`app/prerender.ts\`), and legacy standalone URLs redirect
 there; the frame audit (\`generator/audit-frames.mjs\`, \`shoot.mjs\`) and card pictures read those bare plates
-from \`app/dist/plate/\`. Interactive lanes (1i, 2B, 12i, and A2i) bundle Cytoscape 3.31.0,
-and app-only 3D plates (2·3D, 7·3D, and 7B·3D) bundle \`@google/model-viewer\`. \`app/\` is the drawing set as a prerendered
+from \`app/dist/plate/\`. Interactive lanes (1i, 2B, 12i, and A2i) bundle Cytoscape ${CYTOSCAPE},
+and app-only 3D plates (${ROUND_IDS}) bundle \`@google/model-viewer\`. \`app/\` is the drawing set as a prerendered
 \`lit-ui-router\` app (see \`app/README.md\`); \`HISTORY.md\` is the verbatim revision record, parsed
 into \`/log\` at build time. This file is generated by \`build.mjs\`; edit the emitter, not the output.
 

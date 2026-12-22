@@ -184,7 +184,7 @@ const districts = Object.values(EDGE).map(({ x1, y1, x2, y2 }) =>
   `<rect x="${x1}" y="${y1}" width="${(x2 - x1).toFixed(1)}" height="${(y2 - y1).toFixed(1)}" class="skf fnone" stroke-dasharray="5 4"/>`).join('\n');
 
 // a callout stands in clear air: off every mass, and cut by no district edge
-const EM = { lblr: 9.5, lblf: 10 };
+const EM = { lblr: 9.5, lblf: 10, lbls: 10 };
 function assertClear(who, x, baselines, lines) {
   const w = Math.max(...lines.map(([s, cls]) => s.length * EM[cls] * 0.46));
   const c = { x1: x, y1: baselines[0] - 10, x2: x + w, y2: baselines.at(-1) + 3 };
@@ -222,7 +222,8 @@ const DP = dAgg('pkg'), DA = dAgg('app'), DT = dAgg('tool');
 const PKG_RATIOS = M.filter((r) => r[2] === 'pkg' && r[3] === 'm' && r[7] && r[9]).map((r) => r[9] / r[7]);
 // the product's dark corners: only a types-only package, which no runtime meter can light, may stand there
 const DARK_PKG = M.filter((r) => r[2] === 'pkg' && r[3] === 'n');
-if (DARK_PKG.some((r) => r[1] !== 'ui-router-registry')) throw new Error(`sheet 7A: the notes call the product's dark corners types only, and ${DARK_PKG.map((r) => r[1]).join(', ')} stand in shadow`);
+const TYPES_ONLY = ['ui-router-registry', '@repo/router-types'];
+if (DARK_PKG.some((r) => !TYPES_ONLY.includes(r[1]))) throw new Error(`sheet 7A: the notes call the product's dark corners types only, and ${DARK_PKG.map((r) => r[1]).join(', ')} stand in shadow`);
 const ANNEX_RANGE = `${Math.min(...PKG_RATIOS).toFixed(1)}–${Math.max(...PKG_RATIOS).toFixed(1)}×`;
 // the yard's habit, counted rather than asserted: source a metered suite never loads
 const wrapperSloc = M.filter((r) => r[2] === 'tool' && r[3] === 'm')
@@ -249,7 +250,7 @@ if (!E_APPS.some((r) => r[0] === 9)) throw new Error('sheet 7A: the apps letteri
 const E_DEMOS = `${['no', 'one', 'two', 'three', 'four', 'five'][E_APPS.length - 1]} demo${E_APPS.length === 2 ? '' : 's'}`;
 // prose only — every figure in the schedule is computed from the two plates
 const NOTE = {
-  1: 'in shadow: barrels + interface.ts',
+  1: SH.get(1).shadow?.join() === 'src/index.ts,src/interface.ts,src/pure.ts,src/register.ts,src/runtime-interface.ts,src/runtime-tag-map.ts' ? 'in shadow: barrels + type modules' : guardFail(1, 'only barrels and type modules are in shadow'),
   2: SH.get(2).shadow?.join() === 'src/mount-hooks.ts,src/prerender-thread.ts' ? 'all but the prerender worker thread and the simulate hook types lit' : guardFail(2, 'only the prerender worker thread and the simulate hook types are in shadow'),
   3: SH.get(3).shadow?.join() === 'src/index.ts,src/router-store.ts' ? 'in shadow: the barrel and the router-store.ts re-export' : guardFail(3, 'the barrel and the router-store.ts re-export are in shadow'),
   4: NAV_FULL === 3 ? 'all three meters read 100' : `${['no', 'one', 'two'][NAV_FULL]} of three meters read 100`,
@@ -281,7 +282,7 @@ const NOTE = {
   31: 'vendored rules, lit wall to wall',
   32: 'reserve lit — driver + CLI in shadow',
   33: 'the manifest reads lit, types.ts in shadow',
-  34: SH.get(34).litFiles === 1 && !SH.get(34).shadow.includes('github-formatter.ts') ? 'the Actions formatter lit · the repo rules and the complexity ceiling in shadow' : guardFail(34, 'only the Actions formatter is lit'),
+  34: SH.get(34).litFiles === 2 && SH.get(34).shadow.every((f) => f.startsWith('rules/')) ? 'the formatter and the complexity ceiling lit · the repo rules in shadow' : guardFail(34, 'only the repo rules are in shadow'),
   35: 'the lint-lane guards, half lit',
   36: 'the effect demo — e2e light only',
   37: 'the bindings lit; the barrel in shadow',
@@ -310,12 +311,15 @@ const NOTE = {
   60: SH.get(60).shadow?.length === 0 ? 'the JSON output flags, lit wall to wall' : guardFail(60, 'lit wall to wall'),
   61: `${SH.get(61).shadow.map((f) => f.replace(/^src\//, '')).join(' + ')} in shadow · the recorder and the panel lit`,
   62: barrelOnly(62, 'the span reporter'),
-  63: SH.get(63).shadow?.length === 0 ? 'private · the event adapter, lit wall to wall' : guardFail(63, 'lit wall to wall'),
+  63: SH.get(63).shadow?.join() === 'src/observable-router.ts' ? 'private · the event adapter lit; its router types in shadow' : guardFail(63, 'only the router types are in shadow'),
   64: SH.get(64).shadow?.join() === 'src/backfill.ts' ? 'the backfill CLI wrapper in shadow, the readers and writers lit' : guardFail(64, 'only the backfill CLI wrapper is in shadow'),
   65: SH.get(65).cat === 'n' ? 'the frozen 1.x docs worker — config only, no test script' : guardFail(65, 'no test script'),
-  66: SH.get(66).shadow?.join() === 'src/compat.ts,src/index.ts,src/location-memory.ts,src/url-matcher.ts,src/url-rules.ts' ? 'its five entry barrels in shadow, the runtime behind them lit' : guardFail(66, 'only the five entry barrels are in shadow'),
+  66: SH.get(66).shadow?.join() === 'src/resolve-types.ts' ? 'its resolve types alone in shadow, the eleven doors and the runtime behind them lit' : guardFail(66, 'only the resolve types are in shadow'),
   67: SH.get(67).shadow?.length === 0 ? 'private · the shared url code, lit wall to wall' : guardFail(67, 'lit wall to wall'),
   68: SH.get(68).cat === 'n' ? 'the differential harness — the runtime suites run it, no test script of its own' : guardFail(68, 'no test script'),
+  69: SH.get(69).cat === 'n' ? 'private · the router types the runtime and lit-ui-router share, held by type tests, no test script' : guardFail(69, 'no test script'),
+  70: SH.get(70).cat === 'n' ? 'the runtime demo — no test script; the e2e rig’s runtime suite drives its build' : guardFail(70, 'no test script'),
+  71: SH.get(71).shadow?.length === 0 ? 'the pnpm workspace readers, every file loaded by its suite' : guardFail(71, 'no file in shadow'),
 };
 const pctS = (v) => (v == null ? '—' : `${v}%`);
 // №12's callout stands under the shopfront district and east of the yard's edge; its leader ends on the lamp's east face
@@ -327,6 +331,22 @@ C12.lines = [
   ['and dark at its process edge', 'lblf'],
 ];
 assertClear('№12', C12.x, C12.y, C12.lines);
+// №26's callout stands on the product district's south strip, over the lamp it names
+const C26 = { x: +X(g(42).ax + g(42).sa) + 7, y: [29, 17, 5].map((d) => EDGE.pkg.y2 - d) };
+C26.lines = [
+  ['№26 happy-dom — a lamp half on itself:', 'lbls'],
+  [`its canary spec lights ${g(26).r[11]} of ${g(26).r[7]} sloc, the innerHTML`, 'lblf'],
+  ['workaround; append.ts is lit from №1’s lamp', 'lblf'],
+];
+assertClear('№26', C26.x, C26.y, C26.lines);
+// №5's callout stands east of the proving ground; its leader runs back between №6 and №7 to the lamp's east face
+const C5 = { x: EDGE.app.x2 + 14, y: [-12, 0, 12].map((d) => (+Y(g(6).y + g(6).s) + +Y(g(7).y)) / 2 - 11 + d) };
+C5.lines = [
+  ['№5 sample-app-shared — an outline of light:', 'lbls'],
+  ['its unit tests pass, but browser-mode vitest cannot', 'lblf'],
+  ['load a meter the repo never installed', 'lblf'],
+];
+assertClear('№5', C5.x, C5.y, C5.lines);
 const schedRow = ([n, name, , cat, , , sf, sl, , , lf, ls, ext, line, br, fn]) => {
   if (!NOTE[n]) throw new Error(`sheet 7A: member ${n} has no NOTE row`);
   return cat === 'm'
@@ -376,18 +396,19 @@ ${furn}
 
 <!-- district lettering + aggregates -->
 <!-- over the district's north edge: the district is full to its walls -->
-${txt(120, EDGE.pkg.y1 - 45, 'packages/ — THE PRODUCT', 'lblb')}
+${txt(120, EDGE.pkg.y1 - 47, 'packages/ — THE PRODUCT', 'lblb')}
 ${txt(120, EDGE.pkg.y1 - 33, `lit ${pct1(DP.litSloc, DP.meteredSloc)}% of metered district sloc`, 'lblf')}
 ${txt(120, EDGE.pkg.y1 - 21, `${pct1(DP.linesHit, DP.lines)}% of ${fmt(DP.lines)} lines, branches ${pct1(DP.branchesHit, DP.branches)}%`, 'lblf')}
 ${txt(120, EDGE.pkg.y1 - 9, `bought by sheet 7's ${ANNEX_RANGE} annexes`, 'lblf')}
 
 <!-- over the district's north edge: the shopfront's north row leaves no air under it -->
-${txt(1124, EDGE.app.y1 - 27, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
-${txt(1124, EDGE.app.y1 - 15, `${DA.metered} metered member${DA.metered === 1 ? '' : 's'} · ${E_DEMOS} + the rig`, 'lblf', 'end')}
-${txt(1124, EDGE.app.y1 - 3, 'live on e2e light alone · №5 tests pass with no meter', 'lblf', 'end')}
+${txt(EDGE.app.x1, EDGE.app.y1 - 29, 'apps/ — THE PROVING GROUND', 'lblb')}
+${txt(EDGE.app.x1, EDGE.app.y1 - 15, `${DA.metered} metered member${DA.metered === 1 ? '' : 's'} · ${E_DEMOS} + the rig`, 'lblf')}
+${txt(EDGE.app.x1, EDGE.app.y1 - 3, 'live on e2e light alone · №5 tests pass with no meter', 'lblf')}
 
-<!-- east of the district's edge, under the №5 callout -->
-${txt(EDGE.site.x2 + 14, 560 + DY, 'www/ + examples/ — THE SHOPFRONT', 'lblb')}
+<!-- east of the district's edge -->
+${txt(EDGE.site.x2 + 14, 545 + DY, 'www/ + examples/ —', 'lblb')}
+${txt(EDGE.site.x2 + 14, 560 + DY, 'THE SHOPFRONT', 'lblb')}
 ${txt(EDGE.site.x2 + 14, 573 + DY, 'the worker: fully lit —', 'lblf')}
 ${txt(EDGE.site.x2 + 14, 585 + DY, `a ${fmt(g(10).r[11])}-sloc sliver of ${fmt(g(10).r[7])}`, 'lblf')}
 ${txt(EDGE.site.x2 + 14, 597 + DY, `examples: ${fmt(g(11).r[11] ?? 0)} of ${fmt(g(11).r[7])} sloc lit,`, 'lblf')}
@@ -400,21 +421,16 @@ ${txt(96, YARD_Y + 13, `${DT.metered} metered members: ${pct1(DT.linesHit, DT.li
 ${txt(96, YARD_Y + 25, 'the habit, visible from the air: every .core.ts lit, every CLI wrapper left in shadow', 'lblf')}
 
 <!-- callouts -->
-${txt(620, 58, `№1 lit-ui-router — ${pctS(g(1).r[12])} of the footprint lit, ${pctS(g(1).r[13])} bright`, 'lbla')}
+${txt(620, 56, `№1 lit-ui-router — ${pctS(g(1).r[12])} of the footprint lit, ${pctS(g(1).r[13])} bright`, 'lbla')}
 ${txt(620, 70, `in shadow: ${g(1).r[6] - g(1).r[10]} files, ${fmt(g(1).r[7] - g(1).r[11])} sloc — the barrels`, 'lblf')}
-${txt(620, 82, 'and interface.ts, which is type declarations', 'lblf')}
+${txt(620, 82, 'and modules of type declarations', 'lblf')}
 ${leader(612, 78, X(g(1).ax + g(1).sa * 0.4), Y(g(1).ay + 20))}
 
-${txt(1144, 349 + DY, '№5 sample-app-shared — an outline of light:', 'lbls')}
-${txt(1144, 361 + DY, 'its unit tests pass, but browser-mode vitest cannot', 'lblf')}
-${txt(1144, 373 + DY, 'load a meter the repo never installed', 'lblf')}
-${leader(1138, 357 + DY, EDGE.app.x2 + 5, Y(123.5))}
+${C5.lines.map(([s, cls], i) => txt(C5.x, C5.y[i], s, cls)).join('\n')}
+${leader(C5.x - 6, C5.y[1] - 3, X(g(5).ax + g(5).sa), C5.y[1] - 3)}
 
-${txt(30, 430 + DY, '№26 happy-dom — a lamp with half its light on itself:', 'lbls')}
-${txt(30, 442 + DY, 'its canary spec lights happy-dom’s ordering bug and', 'lblf')}
-${txt(30, 454 + DY, `the innerHTML workaround it guards — ${g(26).r[11]} of ${g(26).r[7]} sloc;`, 'lblf')}
-${txt(30, 466 + DY, 'append.ts is lit from №1’s lamp instead', 'lblf')}
-${leader(250, 474 + DY, X(g(26).x) - 3, Y(g(26).y) - 3)}
+${C26.lines.map(([s, cls], i) => txt(C26.x, C26.y[i], s, cls)).join('\n')}
+${leader(C26.x + 40, C26.y[2] + 5, X(g(26).x + g(26).s / 2), Y(g(26).y) - 22)}
 
 ${C12.lines.map(([s, cls], i) => txt(C12.x, C12.y[i], s, cls)).join('\n')}
 ${leader(C12.x - 6, C12.y[1] + 5, X(g(12).ax + g(12).sa), Y(g(12).ay + g(12).sa / 2))}
@@ -426,7 +442,7 @@ ${leader(594, YARD_Y - 4, X(g(16).x + g(16).s / 2), +Y(g(16).y + g(16).s) + 2)}
 </svg>`;
 
 export const sheet7a = {
-  num: '7A', id: 'shadow', rev: 'O',
+  num: '7A', id: 'shadow', rev: 'P',
   title: 'THE SHADOW SURVEY',
   sub: `ALTITUDE 3½ — ALTERNATE PLATE TO SHEET 7: the measured city under its own test light · same city as sheet 7, ${M.length} members · reach = the source each suite loads, brightness = line coverage of what it loads · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',
@@ -435,8 +451,8 @@ export const sheet7a = {
   schedule: SCHEDULE,
   caption: `Across ${T.metered} metered members of sheet 7’s city, test coverage is bright far more often than it is wide. Each member’s own suite runs under a coverage meter and projects two quantities onto its footprint: reach (the share of source files loaded) and brightness (line coverage of the loaded files).`,
   notes: `
-<p><strong>Method.</strong> Footprints, annexes, and districts come from sheet 7's plate (<a href="${PLATES}/census-city.json"><code>census-city.json</code></a>), and coverage light comes from <a href="${PLATES}/census-shadow.json"><code>census-shadow.json</code></a> (${BASIS}), so census and meter measure one tree at one ref. ${T.metered} of the ${M.length} members carry a meter. Without editing repo files, the probe meters members with <code>test:coverage</code> via <a href="${HOME.turbo}"><code>turbo run test:coverage</code></a>, <a href="${HOME.nodeTest}"><code>node:test</code></a> suites via <code>--experimental-test-coverage</code> and the <a href="${HOME.lcov}">lcov</a> reporter, and <a href="${HOME.vitest}"><code>vitest</code></a> suites via <a href="${HOME.v8}"><code>--coverage.enabled --coverage.provider=v8</code></a>. Because V8 remaps to executable lines while Node counts raw lines, brightness bands stay per-meter on the drawing and are summed only in the schedule total. A file is lit if the suite executes it; extent is lit-file sloc divided by member source sloc. Four repeated probe runs turned up one nondeterministic count: <code>node --test</code> reported №31's branch denominator as 213 twice and 215 twice (191 hit each time), a 0.9-point branch swing with every other number identical.</p>
-<p><strong>Published packages are lit almost wall to wall.</strong> Published packages meter ${pct1(DP.linesHit, DP.lines)}% of ${fmt(DP.lines)} lines across ${pct1(DP.litSloc, DP.meteredSloc)}% of their metered source. Unlit code is confined to entry barrels and <code>interface.ts</code> type declarations, which no runtime meter executes.${DARK_PKG.map((r) => ` ${dirLink(PLACED.find((p) => p[0] === r[0])[2], `<code>${r[1]}</code>`)} stands dark for the same reason: it ships types only, has no test script, and runs its type tests under <code>typecheck</code>.`).join('')} Sheet 7's ${ANNEX_RANGE} product annexes buy near-total coverage where the repo prioritizes it.</p>
+<p><strong>Method.</strong> Footprints, annexes, and districts come from sheet 7's plate (<a href="${PLATES}/census-city.json"><code>census-city.json</code></a>), and coverage light comes from <a href="${PLATES}/census-shadow.json"><code>census-shadow.json</code></a> (${BASIS}), so census and meter measure one tree at one ref. ${T.metered} of the ${M.length} members carry a meter. Without editing repo files, the probe meters members with <code>test:coverage</code> via <a href="${HOME.turbo}"><code>turbo run test:coverage</code></a>, <a href="${HOME.nodeTest}"><code>node:test</code></a> suites via <code>--experimental-test-coverage</code> and the <a href="${HOME.lcov}">lcov</a> reporter, and <a href="${HOME.vitest}"><code>vitest</code></a> suites via <a href="${HOME.v8}"><code>--coverage.enabled --coverage.provider=v8</code></a>. Because V8 remaps to executable lines while Node counts raw lines, brightness bands stay per-meter on the drawing and are summed only in the schedule total. A file is lit if the suite executes it; extent is lit-file sloc divided by member source sloc.</p>
+<p><strong>Published packages are lit almost wall to wall.</strong> Published packages meter ${pct1(DP.linesHit, DP.lines)}% of ${fmt(DP.lines)} lines across ${pct1(DP.litSloc, DP.meteredSloc)}% of their metered source. What stays unlit is mostly entry barrels and modules of type declarations, which no runtime meter executes.${DARK_PKG.map((r) => ` ${dirLink(PLACED.find((p) => p[0] === r[0])[2], `<code>${r[1]}</code>`)} stands dark for the same reason: it ships types only, has no test script, and runs its type tests under <code>typecheck</code>.`).join('')} Sheet 7's ${ANNEX_RANGE} product annexes buy near-total coverage where the repo prioritizes it.</p>
 <p><strong>Bright cores, dark wrappers.</strong> Across the instrument yard—${dirLink('tools/release', '<code>@tools/release</code>')}, ${dirLink('tools/build_and_test', '<code>build_and_test</code>')}, ${dirLink('tools/workers-builds', '<code>workers-builds</code>')}, and ${dirLink('tools/lcov-rebase', '<code>lcov-rebase</code>')}—<code>.core.ts</code> logic is heavily lit while CLI wrappers stay dark. ${fmt(wrapperSloc)} sloc across ${wrapperFiles} process-edge files is never loaded by any suite, while the underlying logic meters ${pct1(DT.linesHit, DT.lines)}%. ${dirLink('tools/compat-guards', '<code>compat-guards</code>')} takes the split to its extreme: only ${srcLink('tools/compat-guards/src/ranges.ts', '<code>ranges.ts</code>')} is unit-lit, while its guard lanes run in CI without a meter. ${dirLink('tools/happy-dom', '<code>@tools/happy-dom</code>')} splits its light differently: its conformance canary targets <a href="${HOME.happyDom}">happy-dom upstream</a> and lights ${srcLink('tools/happy-dom/src/inner-html.ts', '<code>inner-html.ts</code>')}, leaving ${srcLink('tools/happy-dom/src/append.ts', '<code>append.ts</code>')} lit only indirectly from ${dirLink('packages/lit-ui-router', '<code>lit-ui-router</code>')}'s suite.</p>
 <p><strong>The plate distinguishes unmetered suites from untested code.</strong> The ${E_DEMOS} and the <a href="${HOME.playwright}">Playwright</a> host carry accent hatch rather than brightness bands: end-to-end tests exercise the built docs site but emit no lcov, so the plate marks them as unmetered light. That classification is the probe's sole judgment call, guarded by a throw if the rig stops being a Playwright suite. ${dirLink('apps/sample-app-shared', '<code>sample-app-shared</code>')} passes its unit tests, but browser-mode vitest cannot load an uninstalled coverage provider; its light draws as an outline, verified by a second run without the meter. Fully dark members have no suite of their own, though ${dirLink('tools/dts-backtest', '<code>dts-backtest</code>')} and ${dirLink('tools/lit-test-env', '<code>lit-test-env</code>')} execute inside other members' suites.</p>`,
   key: [

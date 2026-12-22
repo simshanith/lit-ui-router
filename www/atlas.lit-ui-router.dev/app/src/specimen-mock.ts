@@ -269,7 +269,7 @@ export const SPECIMEN_MOCK = `
             <circle cx="340" cy="92" r="2.2" class="fi"/>
             <path d="M 300 246 L 420 246 M 300 240 L 300 250 M 420 240 L 420 250" class="sks"/>
             <text x="360" y="238" text-anchor="middle" class="dim">√sloc × 1.6 = 60 px</text>
-            <text x="14" y="120" class="lbls">GATE SEVERITY — READ THE COLOUR, NOT THE HEIGHT</text>
+            <text x="14" y="120" class="lbls">GATE SEVERITY — READ THE COLOR, NOT THE HEIGHT</text>
             <rect x="14" y="130" width="22" height="10" class="fr"/><text x="42" y="139" class="lbls">halts a publish — 12</text>
             <rect x="14" y="146" width="22" height="10" fill="url(#sp-hx)" stroke="var(--red)"/><text x="42" y="155" class="lbls">stops the PR line — 9 · 14 · 19 · 23 · 26 · 28</text>
             <text x="14" y="190" class="note">annex — hatched, massed from spec files</text>
@@ -280,7 +280,7 @@ export const SPECIMEN_MOCK = `
         <p class="m-figcap">FIG. 7·1 — the package block, its hatched annex, and the massing rule that sizes both</p>
         <div class="m-notes">
           <h4>General notes</h4>
-          <p><strong>Numbers by import, not by paste.</strong> Every count above and on the drawing is read from <code>www/atlas.lit-ui-router.dev/data/census-city.json</code>, the snapshot <code>census-city.mjs</code> writes out of the master per-file census; this file holds placement, tiers and prose only.</p>
+          <p><strong>Numbers by import, not by paste.</strong> Every count above and on the drawing is read from <code>www/atlas.lit-ui-router.dev/data/census-city.json</code>, the snapshot <code>census-city.mjs</code> writes out of the master per-file census; this file holds placement, tiers, and prose only.</p>
         </div>
         <div class="m-cardwrap">
           <span class="m-cardlbl">Cover card — the same title, a third time</span>

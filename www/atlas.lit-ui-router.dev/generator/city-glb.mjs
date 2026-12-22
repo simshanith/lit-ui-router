@@ -459,6 +459,17 @@ const PATTERN = {
 
 /** How far a pin stands over its member's top, in model units. */
 export const PIN_LIFT = 14;
+/**
+ * A bare mass's pin stands on the part of its cap the opening corner shows: an annex taller than its
+ * building hides the ground as many units behind it as it overtops the cap, so the pin slides west of that
+ * shade. It keeps the center where the center is clear, and where the shade leaves under a fifth of the cap.
+ */
+function pinX(b) {
+  const mid = b.x + b.s / 2;
+  if (!b.sa || b.ha <= b.h) return mid;
+  const clear = b.ax - (b.ha - b.h) - 8;
+  return clear < mid && clear >= b.x + b.s / 5 ? clear : mid;
+}
 /** Where a member's pin stands and what its pick boxes cover, in model coordinates. */
 function layoutOf(b, plan) {
   const top = plan ? plan.top : b.h;
@@ -473,7 +484,7 @@ function layoutOf(b, plan) {
     n: b.n,
     h: r3(b.h),
     top: r3(top),
-    cap: toModel(b.x + b.s / 2, b.y + b.s / 2, top + PIN_LIFT),
+    cap: toModel(plan ? b.x + b.s / 2 : pinX(b), b.y + b.s / 2, top + PIN_LIFT),
     centre: toModel(b.x + b.s / 2, b.y + b.s / 2, b.h / 2),
     boxes: boxes.map(([x0, y0, z0, x1, y1, z1]) => [...toModel(x0, z0, y0), ...toModel(x1, z1, y1)]),
   };
