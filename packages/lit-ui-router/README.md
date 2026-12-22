@@ -125,6 +125,9 @@ router.start();
 - `UIRouterLit` from this entry installs `ui-router-runtime`'s `viewsPlugin`.
   Add a location plugin, plus `urlRulesPlugin` for state urls, or call
   `start()` with neither to run headless.
+- `UIRouterLitWith<typeof urlRulesPlugin>` types a `UIRouterLit` with those
+  plugins' services present, so `router.urlService.rules` needs no `!` or `?.`.
+  Build one with `withPlugins` from `ui-router-runtime/installed`.
 - A state declares `resolve` once the router installs `resolvesPlugin` from
   `ui-router-runtime/resolves`, and a view's `resolves` then holds its
   resolved values, as on core. Without the plugin, a state that declares
