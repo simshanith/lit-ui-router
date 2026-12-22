@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The sample app's states drawn as the ui-router-devtools Map, driven by a simulated router in ui-router's lifecycle order.
-import { route } from 'ui-router-devtools/dist/element/route.js';
-import type { Routed } from 'ui-router-devtools/dist/element/route.js';
+import { route } from 'ui-router-devtools/map';
+import type { Routed } from 'ui-router-devtools/map';
 import { withBase } from 'vitepress';
 import {
   computed,

@@ -1,4 +1,4 @@
-import type { Rect } from 'ui-router-devtools/dist/element/route.js';
+import type { Rect } from 'ui-router-devtools/map';
 
 // The Sample App Map's simulated router: the sample app's main states and their layout as the devtools' nested Map.
 
