@@ -14,6 +14,14 @@ import {
 import { reportToConsole } from 'ui-router-devtools/console';
 import { UIRouterDevtools } from 'ui-router-devtools/define';
 import { litViewLocator } from 'ui-router-devtools/lit-ui-router';
+import {
+  layoutNested,
+  renderMapSvg,
+  route,
+  type MapSvgEdge,
+  type NestedLayout,
+  type Routed,
+} from 'ui-router-devtools/map';
 import { reportToPerformance } from 'ui-router-devtools/performance';
 import {
   DevtoolsPlugin,
@@ -24,6 +32,8 @@ import {
   settled,
   transitions,
 } from 'ui-router-devtools/testing';
+import { TOKENS, tokensCss, type TokenName } from 'ui-router-devtools/tokens';
+import 'ui-router-devtools/tokens.css';
 
 const router = new UIRouter();
 
@@ -74,3 +84,25 @@ export const created: UIRouterDevtools =
   document.createElement('ui-router-devtools');
 
 export const constructed: UIRouterDevtools = new UIRouterDevtools();
+
+export const layout: NestedLayout = layoutNested({
+  states: [{ name: 'app' }, { name: 'app.home', parent: 'app' }],
+  size: { width: 480, height: 240 },
+  current: 'app.home',
+});
+
+const mapEdges: MapSvgEdge[] = [
+  { from: 'app', to: 'app.home', style: 'redirect' },
+];
+
+export const figure: string = renderMapSvg(layout, mapEdges, {
+  label: 'The app',
+});
+
+export const routed: Routed[] = route([], []);
+
+export const tokenName: TokenName = 'ink';
+
+export const [light, dark]: readonly [string, string] = TOKENS.ink;
+
+export const sheet: string = tokensCss();

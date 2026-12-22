@@ -2251,6 +2251,9 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
+      postcss:
+        specifier: 'catalog:'
+        version: 8.5.35
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
