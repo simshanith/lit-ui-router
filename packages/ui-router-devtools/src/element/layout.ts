@@ -80,47 +80,47 @@ export interface LayoutInput<S extends MapState = MapState> {
   measure?: Measure;
   /** The current state, whose name is set bold and whose ancestors stay open. */
   current?: string;
-  /** Compounds opened (`true`) or closed (`false`) by hand; the rest follow the rung. */
+  /** Compounds opened (`true`) or closed (`false`) by hand; the rest close as the room needs. */
   folds?: ReadonlyMap<string, boolean>;
-  /** Compounds that stay open whatever the rung; the current state's ancestors always do. */
+  /** @internal Compounds that stay open whatever the rung; the current state's ancestors always do. */
   keep?: Iterable<string>;
-  /** The font family the labels are measured in, as `measure` takes it; defaults to the panel's monospace stack. */
+  /** @internal The font family the labels are measured in, as `measure` takes it; defaults to the panel's monospace stack. */
   family?: string;
   /** The inline direction runs right to left. */
   rtl?: boolean;
-  /** Tries the enlarged rungs, `large` and `roomy`, before the natural one. */
+  /** @internal Tries the enlarged rungs, `large` and `roomy`, before the natural one. */
   enlarge?: boolean;
-  /** Draws at this place in `ZOOMS` instead of the fitted type size, packed for a room scaled with it. */
+  /** @internal Draws at this place in `ZOOMS` instead of the fitted type size, packed for a room scaled with it. */
   zoom?: number;
-  /** The rung a previous layout of the same tree took, which a milder rung must beat by a margin. */
+  /** @internal The rung a previous layout of the same tree took, which a milder rung must beat by a margin. */
   previous?: Rung;
 }
 
-/** A packed Map: where each drawn box is, at which rung of the fit ladder, ready to draw or route edges over. */
+/** A packed Map: where each drawn box is, ready to draw or route edges over. */
 export interface NestedLayout<S extends MapState = MapState> {
   /** The states the layout was given, drawn or not. */
   states: readonly S[];
   /** The current state the layout was given. */
   current: string | undefined;
-  /** The fit ladder's rung the layout took; `pan` fits nothing. */
+  /** @internal The fit ladder's rung the layout took; `pan` fits nothing. */
   rung: Rung;
-  /** What the rung did to the tree. */
+  /** @internal What the rung did to the tree. */
   options: RungOptions;
-  /** The type size and spacing the boxes are drawn at. */
+  /** @internal The type size and spacing the boxes are drawn at. */
   metrics: Metrics;
-  /** The packed tree, each box offset from its container. */
+  /** @internal The packed tree, each box offset from its container. */
   placed: Placed;
   /** Every drawn box, relative to the diagram's origin; the edge router and the popover read these. */
   rects: ReadonlyMap<string, Rect>;
-  /** Drawn boxes in tree order, for the arrow keys. */
+  /** @internal Drawn boxes in tree order, for the arrow keys. */
   rows: MapRow<S>[];
-  /** Names of the compounds drawn with their children. */
+  /** @internal Names of the compounds drawn with their children. */
   open: ReadonlySet<string>;
-  /** The monospace face the labels were measured in. */
+  /** @internal The monospace face the labels were measured in. */
   family: string;
   /** The boxes are mirrored for a right-to-left page. */
   rtl: boolean;
-  /** The layout's place in `ZOOMS`. */
+  /** @internal The layout's place in `ZOOMS`. */
   step: number;
 }
 
@@ -408,7 +408,7 @@ export const layoutAt = <S extends MapState>(
  *   current: 'app.home',
  * });
  *
- * console.log(layout.rung, layout.rects.get('app.home'));
+ * console.log(layout.rects.get('app.home'));
  * ```
  */
 export const layoutNested = <S extends MapState>(

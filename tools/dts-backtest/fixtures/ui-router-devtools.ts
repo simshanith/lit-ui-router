@@ -96,7 +96,7 @@ const mapEdges: MapSvgEdge[] = [
 ];
 
 export const figure: string = renderMapSvg(layout, mapEdges, {
-  label: 'The app',
+  title: 'The app',
 });
 
 export const routed: Routed[] = route([], []);

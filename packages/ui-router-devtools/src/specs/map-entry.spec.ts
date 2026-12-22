@@ -18,3 +18,19 @@ it('imports the tokens in Node', async () => {
 
   expect(tokensCss()).toContain('--uird-ink:');
 });
+
+it('exports layout, drawing, routing and colours, and none of the pieces underneath', async () => {
+  expect(Object.keys(await import('../map.ts')).sort()).toEqual([
+    'layoutNested',
+    'mapBoxes',
+    'monoWidth',
+    'renderMapSvg',
+    'route',
+  ]);
+
+  expect(Object.keys(await import('../tokens.ts')).sort()).toEqual([
+    'TOKENS',
+    'tokenValue',
+    'tokensCss',
+  ]);
+});
