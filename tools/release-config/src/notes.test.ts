@@ -531,6 +531,91 @@ describe('a breaking note closed by a footer', () => {
   });
 });
 
+describe('a dependency pointed at another catalog later in the range', () => {
+  let repo: string;
+
+  const yaml = (own: string, adapter: string) =>
+    stringify({
+      packages: ['packages/*'],
+      catalogs: { peerAdapter: { x: adapter }, peerOwn: { x: own } },
+    });
+
+  const render = (name: string) =>
+    renderNotes(path.join(repo, 'packages', name), {
+      from: 'base',
+      context: { previousVersion: '' },
+    });
+
+  before(() => {
+    repo = fs.mkdtempSync(path.join(os.tmpdir(), 'release-config-repoint-'));
+    git(repo, 'init', '-q');
+    commitFiles(
+      repo,
+      {
+        'pnpm-workspace.yaml': yaml('^0.3.0', '^0.3.0'),
+        'packages/adapter/package.json': manifest('adapter', {
+          x: 'catalog:peerAdapter',
+        }),
+        'packages/registry/package.json': manifest('registry', {
+          x: 'catalog:peerOwn',
+        }),
+        'packages/registry/README.md': '# registry',
+      },
+      'chore: scaffold',
+    );
+    git(repo, 'tag', 'base');
+    commitFiles(
+      repo,
+      { 'pnpm-workspace.yaml': yaml('^0.3.0 || ^0.4.0', '^0.3.0') },
+      'fix: accept x 0.4 in the registry (#70)',
+    );
+    commitFiles(
+      repo,
+      { 'pnpm-workspace.yaml': yaml('^0.3.0 || ^0.4.0', '^0.4.0') },
+      'fix: require x 0.4 in the adapter (#71)',
+    );
+    commitFiles(
+      repo,
+      {
+        'pnpm-workspace.yaml': yaml('^0.3.0 || ^0.4.0', '^0.5.0'),
+        'packages/registry/README.md': '# registry\n\nOn x.',
+      },
+      'feat(adapter): take x 0.5 (#72)',
+    );
+    commitFiles(
+      repo,
+      {
+        'packages/registry/package.json': manifest('registry', {
+          x: 'catalog:peerAdapter',
+        }),
+      },
+      'build(registry): share the adapter catalog (#73)',
+    );
+  });
+
+  after(() => {
+    fs.rmSync(repo, { recursive: true, force: true });
+  });
+
+  it('counts the entries the package shipped at each commit', async () => {
+    const notes = await render('registry');
+
+    assert.match(section(notes, 'Bug Fixes').join('\n'), /accept x 0\.4/);
+    assert.doesNotMatch(notes, /require x 0\.4|### Features/);
+    assert.deepEqual(alsoTouched(notes), [
+      `* **adapter:** take x 0.5 ([#72](${PULL}/72))`,
+    ]);
+  });
+
+  it('keeps both changes in the notes of the package that shipped them', async () => {
+    const notes = await render('adapter');
+
+    assert.match(section(notes, 'Bug Fixes').join('\n'), /require x 0\.4/);
+    assert.match(section(notes, 'Features').join('\n'), /take x 0\.5/);
+    assert.doesNotMatch(notes, /accept x 0\.4/);
+  });
+});
+
 describe('a release with no commits to list', () => {
   let repo: string;
   let packageA: string;

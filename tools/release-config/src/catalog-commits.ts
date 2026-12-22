@@ -1,6 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 
 import { type Catalogs, catalogOf } from '@tools/pnpm/catalog.ts';
 import { catalogsOf } from '@tools/pnpm/workspace.ts';
@@ -16,7 +14,7 @@ const SHIPPED_FIELDS = [
 ] as const;
 
 /** The manifest fields whose `catalog:` specs reach the packed manifest. */
-export type ShippedDependencies = Partial<
+type ShippedDependencies = Partial<
   Record<(typeof SHIPPED_FIELDS)[number], Record<string, string>>
 >;
 
@@ -32,7 +30,7 @@ function git(cwd: string, ...args: string[]): string {
  * The `[catalog, dependency]` pairs a package's shipped fields resolve through
  * `catalog:`; the unnamed catalog is `default`, per pnpm.
  */
-export function consumedCatalogEntries(
+function consumedCatalogEntries(
   manifest: ShippedDependencies,
 ): Array<[string, string]> {
   return SHIPPED_FIELDS.flatMap((field) =>
@@ -46,23 +44,49 @@ export function consumedCatalogEntries(
   );
 }
 
-function workspaceFileAt(cwd: string, rev: string): string | undefined {
+/** `path` at `rev`, or undefined when either is missing there; `./` paths are relative to `cwd`. */
+export function showAt(
+  cwd: string,
+  rev: string,
+  path: string,
+): string | undefined {
   try {
-    return git(cwd, 'show', `${rev}:${WORKSPACE_FILE}`);
+    return git(cwd, 'show', `${rev}:${path}`);
   } catch {
-    // a root commit, or a parent that predates the file
+    // a root commit, or a revision that predates the file
     return undefined;
   }
 }
 
 /** The workspace catalogs at `rev`; none when the file is absent there. */
 export function catalogsAt(cwd: string, rev: string): Catalogs {
-  const source = workspaceFileAt(cwd, rev);
+  const source = showAt(cwd, rev, WORKSPACE_FILE);
 
   return catalogsOf(
     source === undefined
       ? undefined
       : parseWorkspaceManifest(source, `${rev}:${WORKSPACE_FILE}`),
+  );
+}
+
+/**
+ * Whether a commit changed a catalog entry the package at `cwd` ships. The
+ * manifest is the one at the commit: a later commit may point a dependency at
+ * another catalog.
+ */
+export function changesConsumedEntry(cwd: string, hash: string): boolean {
+  const manifest = showAt(cwd, hash, './package.json');
+
+  if (manifest === undefined) return false;
+
+  const before = catalogsAt(cwd, `${hash}^`);
+  const after = catalogsAt(cwd, hash);
+
+  return consumedCatalogEntries(
+    // SAFETY: a package.json is a JSON object and every declared field is optional
+    JSON.parse(manifest) as ShippedDependencies,
+  ).some(
+    ([catalog, name]) => before[catalog]?.[name] !== after[catalog]?.[name],
   );
 }
 
@@ -75,23 +99,6 @@ type CommitSkip = (commit: { hash?: string | null }) => boolean;
  */
 export function createCatalogCommitSkip(cwd: string): CommitSkip {
   const verdicts = new Map<string, boolean>();
-  let consumed: Array<[string, string]> | undefined;
-
-  function changesConsumedEntry(hash: string): boolean {
-    consumed ??= consumedCatalogEntries(
-      // SAFETY: a package.json is a JSON object and every declared field is optional
-      JSON.parse(
-        readFileSync(join(cwd, 'package.json'), 'utf8'),
-      ) as ShippedDependencies,
-    );
-
-    const before = catalogsAt(cwd, `${hash}^`);
-    const after = catalogsAt(cwd, hash);
-
-    return consumed.some(
-      ([catalog, name]) => before[catalog]?.[name] !== after[catalog]?.[name],
-    );
-  }
 
   function skip(hash: string): boolean {
     const touchesPackage =
@@ -107,7 +114,7 @@ export function createCatalogCommitSkip(cwd: string): CommitSkip {
         '.',
       ).trim() !== '';
 
-    return !touchesPackage && !changesConsumedEntry(hash);
+    return !touchesPackage && !changesConsumedEntry(cwd, hash);
   }
 
   return (commit) => {

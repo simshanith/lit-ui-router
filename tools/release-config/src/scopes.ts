@@ -4,7 +4,7 @@ import { basename } from 'node:path';
 import { type Catalogs, resolveCatalogSpec } from '@tools/pnpm/catalog.ts';
 import { isRootMember, type Member } from '@tools/pnpm/workspace.ts';
 
-import { catalogsAt, consumedCatalogEntries } from './catalog-commits.ts';
+import { catalogsAt, changesConsumedEntry, showAt } from './catalog-commits.ts';
 import type { PeerManifest } from './peer-changes.ts';
 
 // Short scopes that name packages; one may name several.
@@ -41,8 +41,6 @@ const SHIPPED_SOURCE =
 export interface PackageManifest extends PeerManifest {
   name?: string;
   private?: boolean;
-  dependencies?: Record<string, string>;
-  optionalDependencies?: Record<string, string>;
 }
 
 export interface ScopeWords {
@@ -52,15 +50,6 @@ export interface ScopeWords {
 
 function git(cwd: string, ...args: string[]): string {
   return execFileSync('git', args, { cwd, encoding: 'utf8' });
-}
-
-function showAt(cwd: string, rev: string, path: string): string | undefined {
-  try {
-    return git(cwd, 'show', `${rev}:${path}`);
-  } catch {
-    // a root commit, or a revision that predates the file
-    return undefined;
-  }
 }
 
 /**
@@ -150,11 +139,7 @@ function shippedFieldChanged(cwd: string, hash: string): boolean {
  * Whether a commit changed what the package at `cwd` packs: its source, a
  * shipped manifest field, or a catalog entry its shipped fields consume.
  */
-export function changesShippedCode(
-  cwd: string,
-  hash: string,
-  manifest: PackageManifest,
-): boolean {
+export function changesShippedCode(cwd: string, hash: string): boolean {
   const files = git(
     cwd,
     'diff-tree',
@@ -176,18 +161,7 @@ export function changesShippedCode(
     return true;
   }
 
-  const before = catalogsAt(cwd, `${hash}^`);
-  const after = catalogsAt(cwd, hash);
-
-  const { dependencies, peerDependencies, optionalDependencies } = manifest;
-
-  return consumedCatalogEntries({
-    dependencies,
-    peerDependencies,
-    optionalDependencies,
-  }).some(
-    ([catalog, name]) => before[catalog]?.[name] !== after[catalog]?.[name],
-  );
+  return changesConsumedEntry(cwd, hash);
 }
 
 /**
