@@ -5,15 +5,18 @@
   "description": "Readers for the pnpm workspace: members, catalogs and patches, through pnpm's own SDK",
   "type": "module",
   "exports": {
+    "./catalog.ts": "./src/catalog.ts",
     "./workspace.ts": "./src/workspace.ts"
   },
   "scripts": {
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,jsonc,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,jsonc,md}\"",
     "lint:oxlint": "oxlint .",
+    "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"src/**/*.test.ts\"",
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@pnpm/catalogs.protocol-parser": "catalog:",
     "@pnpm/logger": "catalog:",
     "@pnpm/workspace.projects-reader": "catalog:",
     "@pnpm/workspace.workspace-manifest-reader": "catalog:"
@@ -21,6 +24,7 @@
   "devDependencies": {
     "@pnpm/types": "catalog:",
     "@tools/bootstrap": "catalog:workspace",
+    "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",

@@ -106,6 +106,9 @@ catalogs:
     '@playwright/test':
       specifier: ^1.65.2
       version: 1.65.2
+    '@pnpm/catalogs.protocol-parser':
+      specifier: 1100.0.1
+      version: 1100.0.1
     '@pnpm/logger':
       specifier: 1100.0.0
       version: 1100.0.0
@@ -3611,6 +3614,9 @@ importers:
 
   tools/pnpm:
     dependencies:
+      '@pnpm/catalogs.protocol-parser':
+        specifier: 'catalog:'
+        version: 1100.0.1
       '@pnpm/logger':
         specifier: 'catalog:'
         version: 1100.0.0
@@ -3627,6 +3633,9 @@ importers:
       '@tools/bootstrap':
         specifier: catalog:workspace
         version: link:../bootstrap
+      '@tools/shared':
+        specifier: catalog:workspace
+        version: link:../shared
       '@types/node':
         specifier: 'catalog:'
         version: 24.19.5
@@ -6347,6 +6356,10 @@ packages:
     resolution: {integrity: sha512-YCNiTHPXCL7V3SOXfjAW27WcmwhqtInvsSbz8by1nRKZ7n6/GGgZfXtEx2ALLs+yUpiMptPFCT9V4HskTVw8Tg==}
     engines: {node: '>=20'}
     hasBin: true
+
+  '@pnpm/catalogs.protocol-parser@1100.0.1':
+    resolution: {integrity: sha512-82j4rrUAE/zDgaw5xgR1jj3AGTtoxUY7KKEwel4AUGiJpPUcdtCGGUUbOyMCQebgSlSaZZE/hNTbkqACNIepgA==}
+    engines: {node: '>=22.13'}
 
   '@pnpm/cli.meta@1100.1.6':
     resolution: {integrity: sha512-rTiyPsmxwyM6dYssGVpyrF4nkMEYmlouwpFKCGAKFhvLBxgpolsMJahyyw+/dnAEQlflLLwTOZwztwy4Meu6Gg==}
@@ -12830,6 +12843,8 @@ snapshots:
   '@playwright/test@1.65.2':
     dependencies:
       playwright: 1.65.2
+
+  '@pnpm/catalogs.protocol-parser@1100.0.1': {}
 
   '@pnpm/cli.meta@1100.1.6':
     dependencies:

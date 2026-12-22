@@ -244,6 +244,39 @@ importers:
     );
   });
 
+  it('matches a floor alias declared as bare catalog: against the default catalog', () => {
+    const bare = parseLock(`lockfileVersion: '9.0'
+
+catalogs:
+  default:
+    valibot-floor:
+      specifier: npm:valibot@1.0.0
+      version: 1.0.0
+
+importers:
+
+  packages/panel:
+    devDependencies:
+      valibot-floor:
+        specifier: 'catalog:'
+        version: valibot@1.0.0
+`);
+
+    assert.deepEqual(
+      floorAliases(bare, catalogs, (importer) => manifests.get(importer)),
+      [
+        {
+          importer: 'packages/panel',
+          alias: 'valibot-floor',
+          catalog: 'default',
+          name: 'valibot',
+          version: '1.0.0',
+          range: '^1.0.0',
+        },
+      ],
+    );
+  });
+
   it('throws when a <dep>-floor importer has no manifest, rather than leaving its floor unranged', () => {
     assert.throws(
       () =>
