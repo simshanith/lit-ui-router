@@ -20,6 +20,7 @@ It is a 0.x package, so a minor release can break. A differential suite checks e
 | `ui-router-runtime/location/push-state`      | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                                                                        |
 | `ui-router-runtime/url-rules`                | `urlRulesPlugin`                                                                                                                                                                                                                         |
 | `ui-router-runtime/on-invalid`               | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                                             |
+| `ui-router-runtime/installed`                | `RouterWith`, `withPlugins`, `requireUrlService` and `requireUrlRules`: types and helpers for a router whose plugins are known                                                                                                           |
 | `ui-router-runtime/lazy-load`                | `lazyLoadPlugin`, which installs future states (`name.**`), states' `lazyLoad` and `stateService.lazyLoad()`                                                                                                                             |
 | `ui-router-runtime/resolves`                 | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                                                |
 | `ui-router-runtime/transition-status`        | `trackTransitionStatus`, which reports the newest transition as pending, settled or failed                                                                                                                                               |
@@ -46,6 +47,60 @@ Install `urlRulesPlugin` with a location, in either order, whenever state urls m
 
 `memoryLocationPlugin` keeps the url in memory, for a headless router, a test or a server render. It takes `html5Mode`, for path hrefs (`/home`) in place of core's fragments (`#/home`), and `baseHref`, the prefix the app is mounted under: with `{ html5Mode: true, baseHref: '/docs/' }`, `href('home')` is `/docs/home`. A fragment href carries the base only when it's absolute, as in core. The location's own url stays relative to the base, so set and read it as `/home`.
 
+## Installed services
+
+`router.urlService`, `urlService.rules` and `router.viewService` are optional types, because a headless router has none of them. Core's `urlService` is always there. With `?.`, a forgotten plugin does nothing at all, so `ui-router-runtime/installed` and the plugin instances say what is installed instead.
+
+A plugin's instance carries the service it installed, under the router's name for it: `urlService` for `urlRulesPlugin`, with the rules on it, `urlService` for a location, and `viewService` for `viewsPlugin`. A location's instance keeps core's names for its other two, `service` and `configuration`:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+
+const router = new UIRouter();
+router.plugin(memoryLocationPlugin);
+const { urlService } = router.plugin(urlRulesPlugin);
+
+urlService.rules.otherwise('/home');
+urlService.listen();
+```
+
+`withPlugins(router, ...plugins)` installs the plugins in order and returns the same router, typed with what they installed. Pass a plugin alone, or as `[plugin, options]`. It takes up to ten; for more, call it again on what it returns. It's a function rather than a router method, so a bundle that doesn't import it pays nothing, and `router.plugin()` keeps core's shape.
+
+`RouterWith` names that router's type for a field, a context value or a parameter far from the setup. It covers `locationService`, `locationConfig` and `urlMatcherFactory` too. A union of plugins means every one of them is installed, and a router subclass goes in the second argument: `RouterWith<typeof urlRulesPlugin, UIRouterLit>`. `withPlugins` rejects a value that may be one of several plugins, such as `flag ? memoryLocationPlugin : urlRulesPlugin`, as only one of them would be installed; call it in each branch instead.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { withPlugins, type RouterWith } from 'ui-router-runtime/installed';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+
+const addRules = (router: RouterWith<typeof urlRulesPlugin>) =>
+  router.urlService.rules.otherwise('/home');
+
+const router = withPlugins(
+  new UIRouter(),
+  [memoryLocationPlugin, { html5Mode: true }],
+  urlRulesPlugin,
+);
+
+addRules(router);
+router.urlService.listen();
+```
+
+`requireUrlService(router)` and `requireUrlRules(router)` are for code that is handed a plain router: each returns the service, or throws an error that says no url service or url rules plugin is installed.
+
+```ts check
+import type { UIRouter } from 'ui-router-runtime';
+import { requireUrlRules } from 'ui-router-runtime/installed';
+
+export const addFallback = (router: UIRouter) =>
+  requireUrlRules(router).otherwise('/home');
+```
+
+A plugin of your own joins in the same way: declare its member as optional on `UIRouter`, and carry a member of that name and type on the instance. `RouterWith` and `withPlugins` read it from there.
+
 ## Browser locations
 
 `pushStateLocationPlugin` is core's HTML5 History location. Like `memoryLocationPlugin`, it installs only the location; install `urlRulesPlugin` with it. It takes `baseHref`, `window` and `document` overrides, and `service`: a service class it builds with the router and window, such as a subclass of `PushStateLocationService`, or a service you built yourself.
@@ -71,10 +126,10 @@ router.plugin(navigationLocationPlugin, {
   interceptTraverse: true,
   fallback: pushStateLocationPlugin,
 });
-router.plugin(urlRulesPlugin);
+const { urlService } = router.plugin(urlRulesPlugin);
 
-router.urlService?.listen();
-router.urlService?.sync();
+urlService.listen();
+urlService.sync();
 ```
 
 `hashHistoryLocationPlugin`, from `ui-router-runtime/location/hash-history`, keeps the hash location's `#/path` urls but writes them with `history.pushState` and `replaceState` on the page's own path, and listens to `popstate`, as the push-state location does. Its writes carry `state`, a `<base href>` that differs from the page path can't turn one into a page load, and its rollback is a `pushState` that fires no event, so a rejected Back keeps history `[A, B]`, with a new entry for `B` in place of the old one, and there's nothing to swallow. It takes the hash plugin's `baseHref`, `window`, `document` and `service` options, with `window` the push-state plugin's and `service` a subclass of `HashHistoryLocationService` or a service you built yourself. `urlService.config.hashPrefix('!')` gives `#!/path` urls, read and written.
@@ -331,8 +386,9 @@ Each code's message is the one the development build throws, in core's wording w
 | `UIR47` | DI can't find injectable: '…'                                                                                                                                                                                           |
 | `UIR48` | Can not lazy load …                                                                                                                                                                                                     |
 | `UIR49` | 'auto' array mode is for query parameters only                                                                                                                                                                          |
+| `UIR50` | No url service is installed: install a location plugin or urlRulesPlugin                                                                                                                                                |
 
-`UIR30` to `UIR42` and `UIR49` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. Apart from the missing-plugin codes `UIR24` and `UIR25`, the url service, url rules and the runtime's url matcher factory still throw their own errors with full messages in both builds; a pattern that fails to compile, through `compile()` or a state's `url`, throws the shared matcher's code.
+`UIR30` to `UIR42` and `UIR49` come from the url matcher this package shares with `ui-router-server/url-matcher`; only this package's production build shortens them, and `ui-router-server` throws their full messages in every build. Apart from the missing-plugin codes `UIR24`, `UIR25` and `UIR50`, the url service, url rules and the runtime's url matcher factory still throw their own errors with full messages in both builds; a pattern that fails to compile, through `compile()` or a state's `url`, throws the shared matcher's code.
 
 ## Bundle size
 

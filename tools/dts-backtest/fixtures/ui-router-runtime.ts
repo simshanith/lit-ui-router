@@ -10,6 +10,12 @@ import {
   type UIRouterPlugin,
 } from 'ui-router-runtime';
 import {
+  requireUrlRules,
+  requireUrlService,
+  withPlugins,
+  type RouterWith,
+} from 'ui-router-runtime/installed';
+import {
   HashLocationService,
   hashLocationPlugin,
   type HashLocationOptions,
@@ -94,10 +100,24 @@ const location: UIRouterPlugin = router.plugin(memoryLocationPlugin, {
 
 const rules: UrlRules = router.plugin(urlRulesPlugin).rules;
 
-// SAFETY: the location plugin above installs urlService.
-export const stopListening: () => void = router.urlService!.listen();
+export const stopListening: () => void = requireUrlService(router).listen();
 
 export const stopped: undefined = router.urlService?.listen(false);
+
+export const required: UrlRules = requireUrlRules(router);
+
+const installed: RouterWith<
+  typeof memoryLocationPlugin | typeof urlRulesPlugin
+> = withPlugins(
+  new UIRouter(),
+  [memoryLocationPlugin, { html5Mode: true }],
+  urlRulesPlugin,
+);
+
+export const installedRules: UrlRules = installed.urlService.rules;
+
+// @ts-expect-error -- no urlRulesPlugin, no rules
+withPlugins(new UIRouter(), memoryLocationPlugin).urlService.rules.otherwise();
 
 router.plugin(onInvalidPlugin);
 

@@ -426,9 +426,17 @@ export class UrlRules {
   }
 }
 
+/** The router's url service once `urlRulesPlugin` is installed: its rules are there. */
+export interface UrlServiceWithRules extends UrlService {
+  /** The router's url rules. */
+  rules: UrlRules;
+}
+
 /** What {@link urlRulesPlugin} returns. */
 export interface UrlRulesPlugin extends UIRouterPlugin {
-  /** The router's url rules. */
+  /** The router's url service, with the url rules on it. */
+  urlService: UrlServiceWithRules;
+  /** The router's url rules: `urlService.rules`. */
   rules: UrlRules;
   /** @internal Set by dispose(): installing again builds fresh rules. */
   _disposed?: true;
@@ -594,10 +602,17 @@ const attachUrlHooks = (router: UIRouter, urlService: UrlService): void => {
  * use them.
  *
  * @example
- * ```ts nocheck
+ * ```ts
+ * import { UIRouter } from 'ui-router-runtime';
+ * import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+ * import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+ *
+ * const router = new UIRouter();
  * router.plugin(memoryLocationPlugin);
- * router.plugin(urlRulesPlugin);
- * router.urlService.rules!.otherwise('/home');
+ * const { urlService } = router.plugin(urlRulesPlugin);
+ *
+ * urlService.rules.otherwise('/home');
+ * urlService.listen();
  * ```
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
@@ -610,11 +625,11 @@ export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
   if (installed && !installed._disposed) return installed;
 
   installUrlCompilation(router);
-  const urlService = installUrlService(router);
-  attachUrlHooks(router, urlService);
+  const service = installUrlService(router);
+  attachUrlHooks(router, service);
   const rules = new UrlRules(router);
   const stateRules = new Map<StateObject, UrlRule>();
-  urlService.rules = rules;
+  const urlService = Object.assign(service, { rules });
 
   // As core's StateQueueManager.attachRoute: abstract states and states without a url get none.
   const registered = (state: StateObject) => {
@@ -640,6 +655,7 @@ export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
 
   return {
     name: 'runtime.urlRules',
+    urlService,
     rules,
     _disposeRank: 1,
     dispose() {

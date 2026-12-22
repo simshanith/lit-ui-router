@@ -77,7 +77,7 @@ export async function configureRouter(router: UIRouterLit) {
   setBootedLocationPlugin(booted);
   installLocation[booted.plugin](router);
 
-  router.plugin(urlRulesPlugin);
+  const { urlService, rules } = router.plugin(urlRulesPlugin);
   router.plugin(resolvesPlugin);
   router.plugin(onInvalidPlugin);
 
@@ -92,10 +92,7 @@ export async function configureRouter(router: UIRouterLit) {
 
   states.map(forRuntime).forEach((state) => stateRegistry.register(state));
 
-  // a location plugin installs urlService, and urlRulesPlugin its rules
-  const urlService = router.urlService!;
-
-  addAppRules(urlService.rules!, () => urlService.path());
+  addAppRules(rules, () => urlService.path());
   addAppHooks(router.transitionService);
   startRouter(router);
 

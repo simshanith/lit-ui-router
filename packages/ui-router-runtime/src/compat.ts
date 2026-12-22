@@ -41,7 +41,8 @@ import { StateService } from './router.ts';
 import type { UIRouter } from './router.ts';
 import { lazyLoadPlugin } from './future-states.ts';
 import { urlRulesPlugin } from './rules.ts';
-import type { LocationPlugin } from './url-service.ts';
+import type { UrlServiceWithRules } from './rules.ts';
+import type { InstalledLocation, LocationPlugin } from './url-service.ts';
 import {
   isRelative,
   resolvePath,
@@ -449,6 +450,7 @@ export type { StateOrName } from './state-tree.ts';
 export { PathNode } from './path.ts';
 
 export type {
+  InstalledLocation,
   LocationPlugin,
   MemoryLocationOptions,
 } from './location-memory.ts';
@@ -510,13 +512,21 @@ export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
   }
 }
 
+/** What compat's location plugins return: they install the url rules too. */
+export interface CompatLocation extends InstalledLocation {
+  /** The router's url service, with the url rules on it. */
+  urlService: UrlServiceWithRules;
+}
+
 type Listener = (event?: UrlChangeEvent) => void;
 
 // Services already wrapped, such as a compat fallback the compat navigation plugin installed.
 const wrapped = new WeakSet<LocationPlugin['service']>();
 
 // Core's deregAll on dispose: each url change listener is called once, with no event, then dropped.
-const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
+const withCoreDispose = (location: InstalledLocation): CompatLocation => {
+  // SAFETY: installCore put the url rules on this router's url service first.
+  const plugin = location as CompatLocation;
   const { service } = plugin;
 
   if (wrapped.has(service)) return plugin;
@@ -567,7 +577,7 @@ const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
 export function memoryLocationPlugin(
   router: UIRouter,
   options?: MemoryLocationOptions,
-): LocationPlugin {
+): CompatLocation {
   installCore(router);
 
   return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
@@ -582,7 +592,7 @@ export function memoryLocationPlugin(
 export function hashLocationPlugin(
   router: UIRouter,
   options?: HashLocationOptions,
-): LocationPlugin {
+): CompatLocation {
   installCore(router);
 
   return withCoreDispose(runtimeHashLocationPlugin(router, options));
@@ -597,7 +607,7 @@ export function hashLocationPlugin(
 export function pushStateLocationPlugin(
   router: UIRouter,
   options?: PushStateLocationOptions,
-): LocationPlugin {
+): CompatLocation {
   installCore(router);
 
   return withCoreDispose(runtimePushStateLocationPlugin(router, options));
@@ -612,7 +622,7 @@ export function pushStateLocationPlugin(
 export function navigationLocationPlugin(
   router: UIRouter,
   options?: NavigationLocationPluginOptions,
-): LocationPlugin {
+): CompatLocation {
   installCore(router);
 
   return withCoreDispose(runtimeNavigationLocationPlugin(router, options));

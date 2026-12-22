@@ -17,7 +17,10 @@ const README = 'packages/ui-router-runtime/README.md';
 const PAGE = 'www/lit-ui-router.dev/packages/ui-router-runtime.md';
 
 // Sites that throw one message, and so one code, from more than one place.
-const SHARED_SITES = new Map([['UIR6', 2]]);
+const SHARED_SITES = new Map([
+  ['UIR6', 2],
+  ['UIR25', 2],
+]);
 
 const read = (path: string) => readFileSync(join(workspaceRoot, path), 'utf8');
 
