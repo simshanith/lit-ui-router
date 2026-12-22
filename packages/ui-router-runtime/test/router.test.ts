@@ -809,17 +809,11 @@ type CoreConfigFields = CoreMemoryLocationConfig & {
 };
 
 class FixedLocationConfig extends MemoryLocationConfig {
-  readonly #baseHref: string;
   readonly #port: number;
 
   constructor(html5Mode: boolean, baseHref: string, port: number) {
-    super(html5Mode);
-    this.#baseHref = baseHref;
+    super(html5Mode, baseHref);
     this.#port = port;
-  }
-
-  override baseHref(): string {
-    return this.#baseHref;
   }
 
   override port(): number {

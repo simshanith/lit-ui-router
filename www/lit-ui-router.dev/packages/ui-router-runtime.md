@@ -60,6 +60,8 @@ await router.stateService.go('home');
 
 Install `urlRulesPlugin` with a location, in either order, whenever state urls matter. A location plugin alone holds a url but compiles no state urls: `href()` returns `null`, a transition leaves the url as it is, and the matcher settings on `urlService.config` throw `No url rules plugin is installed`. Params declared only in a state's url pattern, such as `id` and `q` in `/user/:id?q`, aren't state params then: `go()` drops their values and `is()` ignores them. The compat entry's location plugins install `urlRulesPlugin` too.
 
+`memoryLocationPlugin` keeps the url in memory, for a headless router, a test or a server render. It takes `html5Mode`, for path hrefs (`/home`) in place of core's fragments (`#/home`), and `baseHref`, the prefix the app is mounted under: with `{ html5Mode: true, baseHref: '/docs/' }`, `href('home')` is `/docs/home`. A fragment href carries the base only when it's absolute, as in core. The location's own url stays relative to the base, so set and read it as `/home`.
+
 ## Browser locations
 
 `pushStateLocationPlugin` is core's HTML5 History location. Like `memoryLocationPlugin`, it installs only the location; install `urlRulesPlugin` with it. It takes `baseHref`, `window` and `document` overrides, and `service`: a service class it builds with the router and window, such as a subclass of `PushStateLocationService`, or a service you built yourself.
