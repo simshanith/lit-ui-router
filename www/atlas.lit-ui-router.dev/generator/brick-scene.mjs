@@ -129,7 +129,7 @@ ${frameCss('bk', 'bk-read', ['stage', 'bar', 'read'])}
 .bk-ctl .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 560px) { .bk-ctl .touch { white-space: normal; } }
 .bk-ctl button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.bk-ctl input[type=range] { flex: none; width: 150px; accent-color: var(--accent); }
+.bk-ctl input[type=range] { flex: 0 1 150px; min-inline-size: 0; accent-color: var(--accent); }
 /* the button keeps the wider label's width, so the slider after it never shifts under a drag */
 #bk-play::after { content: "ASSEMBLE"; display: block; height: 0; overflow: clip; visibility: hidden; }
 ${pinCss('bk-pin', 26, 12)}

@@ -48,6 +48,7 @@ import {
   readFilter,
   sceneState,
   thumbSrc,
+  walkOf,
   without,
 } from './manifest.ts';
 import { loadCytoscape, runScripts } from './fragment.ts';
@@ -716,10 +717,51 @@ const indexCrumb = (): TemplateResult =>
 // --- the rail --------------------------------------------------------------
 
 /** ≤900 the sheet list is a disclosure; a pick closes it over the new page. */
+const railBox = (): HTMLInputElement | null => document.querySelector<HTMLInputElement>('#rail-open');
+
+/** The disclosure's state as assistive technology reads it; the box itself is what the CSS reads. */
+const tellRail = (box: HTMLInputElement): void => box.setAttribute('aria-expanded', String(box.checked));
+
 const closeRail = (): void => {
-  const box = document.getElementById('rail-open') as HTMLInputElement | null;
-  if (box) box.checked = false;
+  const box = railBox();
+  if (!box) return;
+  box.checked = false;
+  tellRail(box);
 };
+
+// Safari leaves the page focused after a label's click, so the box takes the focus its Escape is heard from.
+const onRailToggle = (event: Event): void => {
+  const box = event.currentTarget as HTMLInputElement;
+  tellRail(box);
+  box.focus({ preventScroll: true });
+};
+
+// A box checked before the wake is told once hydrated.
+const tellRailRef = (element?: Element): void => {
+  if (element instanceof HTMLInputElement) tellRail(element);
+};
+
+const onRailKey = (event: KeyboardEvent): void => {
+  const box = railBox();
+  if (event.key !== 'Escape' || !box?.checked) return;
+  event.preventDefault();
+  closeRail();
+  box.focus({ preventScroll: true });
+};
+
+/** Past the rail to the page's own column; it takes a focus only here, so a press in it never does. */
+const skipToContent = (event: Event): void => {
+  event.preventDefault();
+  const content = document.querySelector<HTMLElement>('main.content');
+  if (!content) return;
+  content.tabIndex = -1;
+  content.addEventListener('blur', () => content.removeAttribute('tabindex'), { once: true });
+  content.focus();
+};
+
+/** The settled page's own url: a bare hash would resolve against the document's <base>. */
+const hereHref = (router: UIRouter | undefined): string =>
+  router?.globals.current.name ? (router.stateService.href(router.globals.current, router.globals.params) ?? '') : '';
 
 // 'SHEET 7B · 3D' → '7B·3D': a 3D plate's number is its sheet head's
 const railNum = (row: ExtraRow): string => row.shno.replace(/^SHEET /, '').replace(' · ', '·');
@@ -899,8 +941,17 @@ const railGroup = (band: Band, here: Here): TemplateResult => html`
 function rail(manifest: Manifest | undefined, here: Here): TemplateResult {
   const railBands = manifest ? bands(manifest) : [];
   return html`
-    <nav class="rail" aria-label="drawing set">
-      <input type="checkbox" id="rail-open" class="rail-open" aria-label="show the sheets" />
+    <nav class="rail" aria-label="drawing set" @keydown=${onRailKey}>
+      <input
+        type="checkbox"
+        id="rail-open"
+        class="rail-open"
+        aria-label="show the sheets"
+        aria-expanded="false"
+        aria-controls="rail-body"
+        @change=${onRailToggle}
+        ${ref(tellRailRef)}
+      />
       <div class="rail-head">
         <div class="rail-name">
           <!-- THE CLIENT, SPELLED OUT: lit-ui-router.dev = lit + ui-router, in the docs site's own marks -->
@@ -924,7 +975,7 @@ function rail(manifest: Manifest | undefined, here: Here): TemplateResult {
         </div>
         <label class="rail-toggle" for="rail-open">SHEETS ▾</label>
       </div>
-      <div class="rail-body">
+      <div class="rail-body" id="rail-body">
         <!-- a zero-height sticky dock: the control rides the scroll over the list -->
         <div class="rail-dock">
           <button
@@ -983,9 +1034,10 @@ export const shell = (
   ${manifest ? unsafeHTML(`<style>${manifest.cover.css}</style>`) : nothing}
   <!-- The icon table, once a page (generator/icons.mjs): every card cell, index chip and lane glyph is a <use>. -->
   ${unsafeHTML(ICON_SPRITE)}
+  <a class="skip" href="${hereHref(router)}#content" @click=${skipToContent}>SKIP TO CONTENT</a>
   <div class="app">
     ${rail(manifest, here)}
-    <main class="content">${content}</main>
+    <main class="content" id="content">${content}</main>
     <atlas-status .router=${router}>${lightSlot()}</atlas-status>
   </div>
 `;
@@ -1451,14 +1503,6 @@ type SceneResolves = { extra?: ExtraRow; fragment?: string; viewer?: unknown };
 type SpecimenResolves = { specimen?: unknown };
 type ColourResolves = { colour?: unknown };
 
-const neighbours = (manifest: Manifest, sheet: SheetRow): [SheetRow?, SheetRow?] => {
-  // The ← / → walk stays inside the ascent; an appendix plate walks its own
-  // list (A1, A2, A2i, A3, A4, A5, A6), so A1 never appears as "next" after sheet 13.
-  const list = isAppendix(sheet.num) ? (manifest.appendix ?? []) : manifest.sheets;
-  const index = list.findIndex((row) => row.id === sheet.id);
-  return [list[index - 1], list[index + 1]];
-};
-
 const seeAlso = (refs: string[]): TemplateResult | typeof nothing =>
   refs.length > 0
     ? html`<span
@@ -1498,7 +1542,7 @@ export const SheetView: RoutedLitTemplate<SheetResolves> = (props) => {
   const sheet = resolves?.sheet;
   const manifest = resolves?.manifest;
   if (!sheet || !manifest) return html`<p class="loading">LOADING PLATE…</p>`;
-  const [prev, next] = neighbours(manifest, sheet);
+  const [prev, next] = walkOf(manifest, sheet.id);
   // the settled route
   const params = props?.router ? props.router.globals.params : props?.transition?.params();
   const focus = typeof params?.focus === 'string' ? params.focus : null;

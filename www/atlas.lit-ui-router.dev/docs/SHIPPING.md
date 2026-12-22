@@ -50,7 +50,9 @@ are done by hand between the steps.
 3. **`audit <tag> [--only ids]`** reads the bare plates `app` wrote under `app/dist/plate/`
    (`generator/plates.mjs` serves `app/dist` on a free port, so the lanes' cytoscape loads)
    and stops when they are missing. It runs `generator/audit-frames.mjs`, which exits 1 on an
-   escape, a hit deeper than 1px or text over text; the step stops on an escape or a deep hit,
+   escape, a hit deeper than 1px or text over text. With `VITE_ADOBE_FONTS_KIT` set it reads the
+   plates again in the site's own faces: an escape there counts, and the hits and overlaps are
+   printed only. The step stops on an escape or a deep hit,
    and on a full run (no `--only`) it compares text-on-text with the last full run's, recorded
    in `tmp/ship/last.json`, stopping on a rise unless `--accept` says the rise is understood.
    Then `generator/shoot.mjs` writes light and dark PNGs under `tmp/shots/<tag>/`; read every

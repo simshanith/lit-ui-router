@@ -7,7 +7,7 @@ const P = 's6';
 const HOME = {
   bgp: 'https://www.rfc-editor.org/rfc/rfc4271',
   uirouter: 'https://ui-router.github.io/',
-  uiView: 'https://lit-ui-router.dev/api/',
+  uiView: 'https://lit-ui-router.dev/reference/',
 };
 
 // Strata, surface (top) to bedrock (bottom).

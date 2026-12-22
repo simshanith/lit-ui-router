@@ -66,6 +66,7 @@ export const SPECIMEN_CSS = `
 .sp-tbl td { padding-block: 3px; padding-inline: 0 14px; border-block-end: 1px solid var(--line); vertical-align: baseline; }
 .sp-tbl th.n, .sp-tbl td.n { text-align: end; }
 .sp-tbl td.k { color: var(--accent); }
+@media (max-width: 860px) { .sp-tbl td.k, .sp-tbl td.dim { overflow-wrap: anywhere; } }
 .sp-tbl td.dim { color: var(--ink-faint); }
 .sp-tbl tr.d td { color: var(--ink); font-weight: 600; border-block-end: 0; border-block-start: 1px solid var(--ink); }
 .sp-tbl td.got { font-weight: 600; }
@@ -113,8 +114,11 @@ export const SPECIMEN_CSS = `
 .mock .m-title { font-family: var(--title); font-weight: var(--title-wt); font-size: var(--title-sz); letter-spacing: var(--title-ls); text-transform: uppercase; line-height: 1.1; margin-block: 2px 6px; margin-inline: 0; }
 .mock .m-sub { font-family: var(--data); font-size: calc(var(--data-sz) + 0.5px); letter-spacing: 0.05em; color: var(--ink-soft); line-height: 1.5; max-width: 96ch; margin-block-end: 14px; }
 
-.mock .m-plate { display: grid; grid-template-columns: minmax(0, 3fr) minmax(250px, 2fr); gap: 18px; align-items: start; }
-@media (max-width: 860px) { .mock .m-plate { grid-template-columns: 1fr; } }
+/* 3 : 2 while the schedule stands whole beside the figure, stacked where it cannot */
+.mock .m-plate { display: flex; flex-wrap: wrap; gap: 18px; align-items: start; }
+.mock .m-plate > :first-child { flex: 3 1 0; min-inline-size: min(100%, 340px); }
+.mock .m-plate > :last-child { flex: 2 1 0; min-inline-size: min-content; }
+@media (max-width: 860px) { .mock .m-plate > :is(:first-child, :last-child) { flex-basis: 100%; min-inline-size: 0; } }
 .mock .m-fig { border: 1px solid var(--edge); background: var(--paper); padding: 8px; }
 .mock .m-fig svg { display: block; width: 100%; height: auto; }
 .mock .m-fig text { fill: var(--ink); }
@@ -140,6 +144,8 @@ export const SPECIMEN_CSS = `
 .mock .m-sched td { padding-block: 3px; padding-inline: 0 6px; border-block-end: 1px solid var(--line); vertical-align: baseline; white-space: nowrap; }
 .mock .m-sched td.num, .mock .m-sched th.num { text-align: end; }
 .mock .m-sched td.id { font-family: var(--code); font-size: 0.9em; letter-spacing: 0; }
+@media (max-width: 860px) { .mock .m-sched td.id { white-space: normal; overflow-wrap: anywhere; } }
+@media (max-width: 380px) { .mock .m-sched { font-size: calc(var(--data-sz) - 2px); } .mock .m-sched :is(th, td) { padding-inline-end: 3px; letter-spacing: 0; } }
 .mock .m-sched td.tier { color: var(--ink-soft); }
 .mock .m-sched td.halt { color: var(--red); font-weight: 600; }
 .mock .m-sched tr.total td { border-block-end: 0; border-block-start: 1px solid var(--ink); font-weight: 600; }

@@ -5,7 +5,7 @@ const P = 's5';
 
 // the homes the notes and the plate name: each router's docs, the platform's primitives at their standards, the ui-router site, the two server-side guides
 const HOME = {
-  tanstack: 'https://tanstack.com/router',
+  tanstack: 'https://tanstack.com/router/latest',
   sveltekit: 'https://svelte.dev/docs/kit/routing',
   next: 'https://nextjs.org/docs/app',
   reactrouter: 'https://reactrouter.com/',
@@ -20,9 +20,9 @@ const HOME = {
   navigation: 'https://html.spec.whatwg.org/multipage/nav-history-apis.html#navigation-api',
   uirouter: 'https://ui-router.github.io/',
   lit: 'https://lit-ui-router.dev/',
-  server: 'https://lit-ui-router.dev/packages/server',
-  ssr: 'https://lit-ui-router.dev/packages/ssr',
-  compare: 'https://lit-ui-router.dev/packages/ssr#how-this-compares',
+  server: 'https://lit-ui-router.dev/packages/ui-router-server',
+  ssr: 'https://lit-ui-router.dev/packages/lit-ui-router-ssr',
+  compare: 'https://lit-ui-router.dev/packages/lit-ui-router-ssr#how-this-compares',
 };
 
 // every member's name lettering links to its home; a member with no home is a build error

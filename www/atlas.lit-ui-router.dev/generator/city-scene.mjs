@@ -495,6 +495,8 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
     }
     // hover is a reading aid, not a fight with the camera: not mid-drag, not under a finger
     if (e.pointerType === 'touch' || !loaded || raf) return;
+    // a pin reads its own member, never the mass behind it
+    if (e.target.closest && e.target.closest('.cs-pin')) return;
     var cx = e.clientX, cy = e.clientY;
     raf = requestAnimationFrame(function () {
       raf = 0;
@@ -522,7 +524,11 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
       // a pin pressed from the keyboard frames its member, as the arrows do
       if (e.detail === 0 && pinN !== null) frame(pinN);
     });
-    on(pins[n], 'pointerenter', function () { show(n); });
+    on(pins[n], 'pointerenter', function () {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      show(n);
+    });
   });
   pinKeys(stage, on, {
     step: function (d) { key(walk(order, pinN, d)); },

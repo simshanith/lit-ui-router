@@ -383,8 +383,8 @@ ${LANE_TOK_JS}
     if (z * g.h > H - 96) y = Math.min(48 - z * g.y1, Math.max(H - 48 - z * g.y2, y));
     return { zoom: z, pan: { x: x, y: y } };
   }
-  function frame(el) {
-    var ms = reduced ? 0 : 260;
+  function frame(el, now) {
+    var ms = reduced || now ? 0 : 260;
     cy.stop(true);
     if (!el) { cy.animate({ fit: { eles: cy.elements(), padding: 40 }, duration: ms }); return; }
     var hood = el.isNode() ? el.closedNeighborhood() : el.union(el.connectedNodes());
@@ -412,7 +412,7 @@ ${LANE_TOK_JS}
   clear();
   apply(atlasFocusHost(stage, apply));
   atlasLaneKeys(stage, function () { return cy.nodes('[key]'); }, function () { return pinned; }, steer);
-  atlasLaneTouch(stage, cy, function () { cy.fit(cy.elements(), 40); });
+  atlasLaneTouch(stage, cy, function () { cy.fit(cy.elements(), 40); }, function () { frame(pinned, true); });
 
   document.getElementById('cb-fit').addEventListener('click', function () { cy.fit(cy.elements(), 40); });
 

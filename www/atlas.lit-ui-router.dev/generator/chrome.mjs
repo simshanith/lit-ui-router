@@ -466,7 +466,7 @@ code, kbd, samp { font-family: var(--code); }
 
 /* THE SCHEDULE IS A TABLE. A plate's register sits under the drawing as HTML
    at 12px, never as SVG text scaled down with the figure. A long register is
-   split in two tables side by side where the measure allows. */
+   split in two tables side by side where both fit whole, stacked where they do not. */
 .schedules { margin-block: 10px 28px; margin-inline: 0; border: 1.5px solid var(--ink); background: var(--paper); }
 .schedule-title, .schedule-total {
   font-family: var(--data);
@@ -480,8 +480,8 @@ code, kbd, samp { font-family: var(--code); }
 .schedule-title { font-weight: 600; border-block-end: 1.5px solid var(--ink); }
 .schedule-total { border-block-start: 1.5px solid var(--ink); font-variant-numeric: tabular-nums; }
 .schedule-grid:focus-visible { outline: max(2px, 0.08em) solid var(--accent); outline-offset: -2px; }
-.schedule-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 0 24px; overflow-x: auto; }
-.schedule { width: 100%; border-collapse: collapse; align-self: start; }
+.schedule-grid { display: flex; flex-wrap: wrap; align-items: start; gap: 0 24px; overflow-x: auto; }
+.schedule { flex: 1 1 520px; min-inline-size: min-content; border-collapse: collapse; }
 .schedule th {
   font-family: var(--data);
   font-size: 9.5px;
@@ -734,10 +734,12 @@ export function plateRatio(svg) {
 
 /** Rows past this count split a schedule into two tables side by side. */
 const SCHEDULE_SPLIT = 16;
+// one unbroken path would set its whole column's minimum width
+const pathBreaks = (text) => text.replace(/\S{32,}/g, (word) => word.replace(/[/.](?=.)/g, '$&<wbr>'));
 const cell = (v, tag = 'td') =>
   typeof v === 'number'
     ? `<${tag} class="num">${v.toLocaleString('en-US')}</${tag}>`
-    : `<${tag}>${esc(String(v))}</${tag}>`;
+    : `<${tag}>${pathBreaks(esc(String(v)))}</${tag}>`;
 
 /**
  * One schedule as a table: `{ title, head, rows, total }` from `schedule()` in
@@ -802,7 +804,7 @@ export const FILL_SCRIPT = `(() => {
   const current = () => { const f = document.fullscreenElement; return f && f.classList.contains('fillable') ? f : document.querySelector('.fillable.is-filled'); };
   const tell = (box) => { box.dispatchEvent(new CustomEvent('atlas-fill', { bubbles: true })); window.dispatchEvent(new Event('resize')); };
   const write = (id, push) => { const url = new URL(location.href); if (id) url.searchParams.set('enlarge', id); else url.searchParams.delete('enlarge'); history[push ? 'pushState' : 'replaceState'](history.state, '', url); };
-  let ours = false;
+  let ours = false, full = null;
   const fill = (box) => {
     const ask = box.requestFullscreen ? box.requestFullscreen() : Promise.reject(new Error('no fullscreen'));
     ask.catch(() => { box.classList.add('is-filled'); document.documentElement.classList.add('has-filled'); tell(box); });
@@ -832,7 +834,8 @@ export const FILL_SCRIPT = `(() => {
   addEventListener('popstate', () => { ours = param() !== null; sync(); });
   document.addEventListener('fullscreenchange', () => {
     const box = document.fullscreenElement;
-    tell(box && box.classList.contains('fillable') ? box : document.body);
+    const left = full; full = box && box.classList.contains('fillable') ? box : null;
+    tell(full || left || document.body);
     if (!box && param() && !document.querySelector('.fillable.is-filled')) leave();
   });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.querySelector('.fillable.is-filled')) leave(); });

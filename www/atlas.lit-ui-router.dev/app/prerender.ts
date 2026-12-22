@@ -52,7 +52,7 @@ import { createServerRouter, diagnoseMounts } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
 import { withBase } from 'ui-router-server/prerender';
 import type { ExtraRow, Manifest, SheetRow } from './src/manifest.ts';
-import { allSheets, findExtra, findSheet } from './src/manifest.ts';
+import { allSheets, findExtra, findSheet, fragmentPath } from './src/manifest.ts';
 import { BASE, SHEET_ALIASES, SITE, URL_CONFIG, href, mountsFor, routes } from './src/routes.ts';
 import { TITLES, sheetTitle } from './src/titles.ts';
 import { ICON_SPRITE } from './src/generated/icons.js';
@@ -373,7 +373,7 @@ const site = definePrerender(({ shellHtml, base }) => {
         : '';
       // The payload leaves the fragment out, so the page asks for it beside the script that reads it.
       const file = fragmentFileOf.get(path);
-      const preload = file ? `<link rel="preload" as="fetch" href="${BASE}${file}" crossorigin>` : '';
+      const preload = file ? `<link rel="preload" as="fetch" href="${BASE}${fragmentPath(file)}" crossorigin>` : '';
       return describe(shellHtml)
         .replace(HEAD_TAGS.title, () => `<title>${title}</title>`)
         .replace(HEAD_TAGS.ogTitle, (_all, open: string, close: string) => `${open}${attr(title)}${close}`)

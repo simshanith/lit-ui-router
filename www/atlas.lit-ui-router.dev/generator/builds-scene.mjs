@@ -178,7 +178,7 @@ ${frameCss('bd', 'bd-read', ['stage', 'bar', 'read'])}
 .bd-ctl .grp { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 @media (max-width: 560px) { .bd-ctl .touch { white-space: normal; } .bd-pick { grid-template-columns: minmax(0, 1fr); } .bd-who { grid-column: 1; } .bd-builds a { padding-block: 5px; padding-inline: 8px; } }
 .bd-ctl button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-.bd-ctl input[type=range] { flex: none; width: 150px; accent-color: var(--accent); }
+.bd-ctl input[type=range] { flex: 0 1 150px; min-inline-size: 0; accent-color: var(--accent); }
 #bd-play::after { content: "ASSEMBLE"; display: block; height: 0; overflow: clip; visibility: hidden; }
 ${pinCss('bd-pin', 26, 12)}
 .bd-pin[hidden], .bd-parts .pt[hidden] { display: none; }

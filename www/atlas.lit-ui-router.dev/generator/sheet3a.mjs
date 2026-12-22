@@ -43,7 +43,7 @@ const HOME = {
   zizmor: 'https://docs.zizmor.sh/',
   deflake: `${BLOB}/.github/workflows/deflake-e2e.yml`,
   workersBuilds: 'https://developers.cloudflare.com/workers/ci-cd/builds/',
-  corepack: 'https://nodejs.org/api/corepack.html',
+  corepack: 'https://github.com/nodejs/corepack#readme',
   cloudflareBuild: `${BLOB}/tools/workers-builds/cloudflare-build.ts`,
   buildAndTest: `${BLOB}/tools/build_and_test/mise.toml`,
   configToml: `${BLOB}/.config/mise/config.toml`,

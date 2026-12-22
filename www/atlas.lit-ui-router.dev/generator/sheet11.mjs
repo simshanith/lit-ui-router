@@ -51,7 +51,7 @@ const HOME = {
   vite: 'https://vite.dev',
   connect: 'https://github.com/senchalabs/connect',
   eslint: 'https://eslint.org',
-  jsPlugins: 'https://oxc.rs/docs/guide/usage/linter/js-plugins.html',
+  jsPlugins: 'https://oxc.rs/docs/guide/usage/linter/js-plugins',
 };
 const door = (pkg, name) => {
   const d = PLATE.rows.find((x) => x.pkg === pkg && x.door === name);

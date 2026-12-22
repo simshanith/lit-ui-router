@@ -83,7 +83,7 @@ ${on(` .${p}-info`)} { min-height: 0; max-height: none; }
 };
 
 // The hint pair a lane's bar shows: the mouse's and the keys' under a fine pointer, the finger's under a coarse one.
-export const laneHints = (mouse) => `<span class="mouse">${mouse} <span class="nw">← → STEP THE PIN</span> <span class="nw">ESC CLEARS</span></span><span class="nw touch">PINCH TO ZOOM · ZOOMED, A FINGER PANS · DOUBLE-TAP FITS</span>`;
+export const laneHints = (mouse) => `<span class="mouse">${mouse} <span class="nw">← → STEP THE PIN</span> <span class="nw">ESC CLEARS</span></span><span class="touch">PINCH TO ZOOM · ZOOMED, A FINGER PANS · DOUBLE-TAP FITS</span>`;
 
 // The provenance strip under a lane's stage; a path-shaped chip breaks after its slash, never mid-name.
 export const basisStrip = (p, html) => `<p class="${p}-basis"><span><b class="k">BASIS</b>${chipBreaks(html)}</span></p>`;

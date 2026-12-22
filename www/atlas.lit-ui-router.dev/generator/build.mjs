@@ -69,7 +69,7 @@ const HOME = {
   chromium: 'https://www.chromium.org/Home/',
   din: 'https://fonts.adobe.com/fonts/din-2014',
   barlow: 'https://fonts.adobe.com/fonts/barlow-semi-condensed',
-  claude: 'https://www.anthropic.com/claude',
+  claude: 'https://claude.com/product/overview',
   scc: 'https://github.com/boyter/scc',
   author: 'https://github.com/simshanith',
 };

@@ -38,20 +38,45 @@ export const PLATE_FOCUS_JS = `${FOCUS_JS}  function atlasFocusHost(from, apply)
   }
 `;
 
-// A cytoscape lane's keyboard: with its container focused, ← → step the pin through `order()`, Escape clears.
-export const LANE_KEYS_JS = `  function atlasLaneKeys(stage, order, pinned, tap) {
-    stage.addEventListener('keydown', function (e) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (d) {
-        var list = order().toArray(), p = pinned(), at = -1;
-        for (var i = 0; i < list.length; i++) if (p && list[i].same(p)) at = i;
-        var next = list[at < 0 ? (d > 0 ? 0 : list.length - 1) : (at + d + list.length) % list.length];
-        if (next && !(p && next.same(p))) tap(next);
-      } else if (e.key === 'Escape') tap(null);
-      else return;
+// A lane's hold on the keyboard: while the focus or the last press is in the lane, or a pin is held, ← → are the lane's and
+// never the page's sheet walk. `act(key)` answers one key and returns true; a field keeps its keys, and Escape closes an
+// enlarged lane before it clears a pin. cytoscape blurs the page on mousedown, so the press seats the focus at its click.
+export const LANE_HOLD_JS = `  function atlasLaneHold(stage, seat, held, act) {
+    var lane = stage.closest('.fillable'), near = false, field = 'textarea, select, input:not([type=checkbox])';
+    function off() {
+      document.removeEventListener('pointerdown', mark, true);
+      document.removeEventListener('focusin', mark, true);
+      document.removeEventListener('keydown', key, true);
+    }
+    function mark(e) { if (stage.isConnected) near = lane.contains(e.target); else off(); }
+    function key(e) {
+      if (!stage.isConnected) return off();
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      var at = e.composedPath()[0], arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+      if (!arrow && (e.key !== 'Escape' || lane.matches('.is-filled'))) return;
+      if (at instanceof Element && (at.isContentEditable || at.matches(field))) return;
+      if (!near && !(held() && (arrow || at === document.body))) return;
+      if (!act(e.key)) return;
       e.preventDefault();
       e.stopPropagation();
+    }
+    document.addEventListener('pointerdown', mark, true);
+    document.addEventListener('focusin', mark, true);
+    document.addEventListener('keydown', key, true);
+    stage.addEventListener('click', function () { seat.focus({ preventScroll: true }); });
+  }
+`;
+
+// A cytoscape lane's keyboard: ← → step the pin through `order()`, Escape clears it.
+export const LANE_KEYS_JS = `${LANE_HOLD_JS}  function atlasLaneKeys(stage, order, pinned, tap) {
+    atlasLaneHold(stage, stage, pinned, function (key) {
+      var p = pinned();
+      if (key === 'Escape') { if (p) tap(null); return !!p; }
+      var d = key === 'ArrowRight' ? 1 : -1, list = order().toArray(), at = -1;
+      for (var i = 0; i < list.length; i++) if (p && list[i].same(p)) at = i;
+      var next = list[at < 0 ? (d > 0 ? 0 : list.length - 1) : (at + d + list.length) % list.length];
+      if (next && !(p && next.same(p))) tap(next);
+      return true;
     });
   }
 `;
@@ -60,8 +85,9 @@ export const LANE_KEYS_JS = `  function atlasLaneKeys(stage, order, pinned, tap)
 // finger pans it, two fingers pinch, the drawing can never leave its stage, and a double-tap on the background
 // refits. At fit a single finger never reaches cytoscape (its touchmove cancels the scroll over any element);
 // the tap still lands through the browser's compatibility mouse events. Every node is pannable, so a drag
-// that starts on one moves the drawing instead of dying there.
-export const LANE_TOUCH_JS = `  function atlasLaneTouch(stage, cy, fit) {
+// that starts on one moves the drawing instead of dying there. A lane that fills refits; one that leaves takes
+// `seat`'s camera at the size it leaves to, over any glide begun at the other size.
+export const LANE_TOUCH_JS = `  function atlasLaneTouch(stage, cy, fit, seat) {
     var holding = false, overflow = false;
     cy.nodes().panify();
     cy.on('add', 'node', function (e) { e.target.panify(); });
@@ -77,7 +103,15 @@ export const LANE_TOUCH_JS = `  function atlasLaneTouch(stage, cy, fit) {
       holding = false;
     });
     cy.on('dbltap', function (e) { if (e.target === cy) fit(); });
-    stage.closest('.fillable').addEventListener('atlas-fill', function () { setTimeout(function () { cy.resize(); fit(); }, 80); });
+    var lane = stage.closest('.fillable');
+    lane.addEventListener('atlas-fill', function () {
+      setTimeout(function () {
+        cy.stop(true);
+        cy.resize();
+        if (seat && !lane.matches('.is-filled, :fullscreen')) seat();
+        else fit();
+      }, 80);
+    });
     if (!window.matchMedia('(pointer: coarse)').matches) return;
     stage.addEventListener('touchstart', function (e) {
       if (!overflow && e.touches.length === 1) e.stopImmediatePropagation();

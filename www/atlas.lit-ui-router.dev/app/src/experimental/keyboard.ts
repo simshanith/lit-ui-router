@@ -14,6 +14,7 @@
  */
 import type { UIRouterLit } from 'lit-ui-router';
 import type { TypedStateService } from 'ui-router-registry';
+import { walkOf } from '../manifest.ts';
 import type { Manifest } from '../manifest.ts';
 import { viewRendered } from './view-rendered.ts';
 
@@ -43,9 +44,8 @@ export function installKeyboardWalk(router: UIRouterLit): void {
 
     const landed = router.globals.successfulTransitions.peekTail();
     if (!landed) return;
-    const { sheets } = landed.injector().get('manifest') as Manifest;
-    const index = sheets.findIndex((sheet) => sheet.id === here);
-    const next = sheets[index + step];
+    const [prev, following] = walkOf(landed.injector().get('manifest') as Manifest, here);
+    const next = step > 0 ? following : prev;
     if (!next) return;
     event.preventDefault();
     stateService.go('atlas.sheet', { num: next.num }).then(

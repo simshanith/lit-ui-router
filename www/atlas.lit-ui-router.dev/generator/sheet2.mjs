@@ -384,7 +384,7 @@ ${INSTR_MOULD.map(({ r, shape, courses }, i) => `${miniBrick(IN_COL[i], INSTR_BA
 ${txt(IN_COL[i] + 34, INSTR_BASE - 30, r.name, 'lbl')}
 ${txt(IN_COL[i] + 34, INSTR_BASE - 18, `${r.version} · ${r.files}f · ${fmt(r.sloc)} sloc`, 'lblf')}
 ${txt(IN_COL[i] + 34, INSTR_BASE - 6, `x1 · ${shapeName(shape)} · ${courses} course${courses > 1 ? 's' : ''}`, 'lblf')}`).join('\n')}
-${txt(INX + 14, INY + 110, 'both queue on stud A and watch the router — pull either off and nothing routed breaks', 'lblf')}`;
+${lines(INX + 14, INY + 102, ['both queue on stud A and watch the router —', 'pull either off and nothing routed breaks'], 'lblf', 'start', 11)}`;
 
 // ---- the free part: a brick on bare ground beside the baseplate, peering no plate -------------
 const FREE_MOULD = FREE_PARTS.map((r) => ({ r, shape: SHAPE(STUDS(r.sloc)), courses: COURSES(r.files) }));

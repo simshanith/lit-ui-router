@@ -8,6 +8,11 @@
 //             or two-digit badge sits on its own block by design
 //   TEXT    — two labels overlapping each other
 //
+// The three are read in the stand-in faces the build links. With the site's own kit in the
+// environment (VITE_ADOBE_FONTS_KIT, as `mise exec` supplies it) every plate is read again
+// in the faces the site ships, whose advances differ: their escapes join the count, and
+// their hits and overlaps print on a line of their own.
+//
 //   node www/atlas.lit-ui-router.dev/generator/audit-frames.mjs [tag] [--only 3B,7] [--out <dir>]
 //
 // Run after ship.mjs app, from the workspace root: serves app/dist and reads the
@@ -38,11 +43,21 @@ const { chromium } = require('playwright');
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
 
-const all = {};
-for (const num of plates) {
+const KIT = process.env.VITE_ADOBE_FONTS_KIT;
+const KIT_FACE = 'din-2014';
+const STANDIN_LINKS = /<link[^>]*(?:fonts\.googleapis\.com|fonts\.gstatic\.com)[^>]*>/g;
+// a plate with the kit's stylesheet in the stand-ins' place, as the stager writes it
+const inKit = async (route) => {
+  const response = await route.fetch();
+  const html = (await response.text()).replace(STANDIN_LINKS, '').replace('</head>', `<link rel="stylesheet" href="https://use.typekit.net/${KIT}.css"></head>`);
+  await route.fulfill({ response, body: html });
+};
+
+const read = async (num) => {
   await page.goto(plateUrl(origin, num), { waitUntil: 'load' });
+  await page.evaluate(() => document.fonts.ready);
   await page.waitForTimeout(150);
-  all[num] = await page.evaluate(() => {
+  return page.evaluate(() => {
     const sat = (a, b) => {
       const axes = [];
       const edges = (set) => { for (let i = 0; i < set.length; i++) { const p = set[i], q = set[(i + 1) % set.length]; axes.push([-(q[1] - p[1]), q[0] - p[0]]); } };
@@ -139,10 +154,20 @@ for (const num of plates) {
     });
     return out;
   });
+};
+const all = {}, shipped = {};
+for (const num of plates) all[num] = await read(num);
+if (KIT) {
+  await page.route((url) => url.pathname.startsWith('/plate/'), inKit);
+  for (const num of plates) {
+    shipped[num] = await read(num);
+    const drawn = await page.evaluate((face) => [...document.fonts].some((f) => f.status === 'loaded' && f.family.replace(/"/g, '') === face), KIT_FACE);
+    if (!drawn) throw new Error(`audit-frames: plate ${num} did not draw in ${KIT_FACE}; the kit's faces are unread`);
+  }
 }
 await browser.close();
 server.close();
-writeFileSync(join(OUT, `${TAG}.json`), JSON.stringify(all, null, 1));
+writeFileSync(join(OUT, `${TAG}.json`), JSON.stringify(KIT ? { ...all, shipped } : all, null, 1));
 let E = 0, H = 0, X = 0;
 for (const [num, svgs] of Object.entries(all)) {
   const esc = svgs.flatMap((s) => s.escapes.map((e) => ({ ...e, idx: s.idx })));
@@ -156,5 +181,14 @@ for (const [num, svgs] of Object.entries(all)) {
   for (const h of slack) console.log(`   slack ${JSON.stringify(h.text)} depth ${h.depth} mass[${h.poly}]`);
   for (const t of texts) console.log(`   TXT ${JSON.stringify(t.a)} × ${JSON.stringify(t.b)}  ${t.w}×${t.h} at ${t.at}`);
 }
+if (KIT) {
+  const svgs = Object.entries(shipped).flatMap(([num, plate]) => plate.map((s) => ({ num, ...s })));
+  const escapes = svgs.flatMap((s) => s.escapes.map((e) => ({ ...e, num: s.num, idx: s.idx })));
+  const hits = svgs.flatMap((s) => s.hits.filter((h) => h.depth > 1).map((h) => ({ ...h, num: s.num, idx: s.idx })));
+  E += escapes.length;
+  console.log(`\n=== the site's faces   escapes ${escapes.length} | hits>1px ${hits.length} | text-on-text ${svgs.flatMap((s) => s.texts).length}`);
+  for (const e of escapes) console.log(`   ESC ${e.num} svg${e.idx} <${e.tag} class="${e.cls}"> ${JSON.stringify(e.text)} over ${JSON.stringify(e.over)}`);
+  for (const h of hits) console.log(`   hit ${h.num} svg${h.idx} ${JSON.stringify(h.text)} [${h.cls}] depth ${h.depth}`);
+} else console.log("\nthe site's faces: unread, VITE_ADOBE_FONTS_KIT is not set");
 console.log(`\nTOTAL escapes ${E} · hits>1px ${H} · text-on-text ${X} · ${join(OUT, `${TAG}.json`)}`);
 process.exit(E + H + X ? 1 : 0);

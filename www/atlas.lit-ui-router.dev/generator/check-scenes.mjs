@@ -110,6 +110,7 @@ const server = createServer((req, res) => {
     let file = normalize(join(DIST, path.endsWith('/') ? `${path}index.html` : path));
     if (!file.startsWith(DIST)) { res.writeHead(403).end(); return; }
     if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
+    else if (!extname(file)) file = `${file}.html`;
     try {
       const body = await readFile(file);
       res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' });
@@ -609,7 +610,7 @@ try {
         : { viewport: { width: 1400, height: 1000 } });
       page.on('pageerror', (e) => errors.push(`route status: ${e.message}`));
       await page.emulateMedia({ colorScheme: theme });
-      await page.route((url) => url.pathname.endsWith(`/${row.file}`), async (route) => {
+      await page.route((url) => url.pathname === `/${row.file.replace(/\.html$/, '')}`, async (route) => {
         await new Promise((resolve) => setTimeout(resolve, 700));
         await route.fulfill({ status: 404, body: 'refused by the check' });
       });

@@ -116,9 +116,9 @@ export interface Manifest {
   /**
    * Plates whose subject is the atlas itself, not the codebase — letter-
    * prefixed ids ('A1'), deliberately OUTSIDE `sheets`. Everything that walks
-   * the set in ascent order (the rail's ascent block, the ← / → walk, the
-   * server's narrowed `/sheet/{num:…}` alternation is fed BOTH) reads
-   * `sheets`; the appendix rides its own section after the city.
+   * the set in ascent order (the rail's ascent block; the server's narrowed
+   * `/sheet/{num:…}` alternation is fed BOTH) reads `sheets`; the appendix
+   * rides its own section after the city and walks its own list (`walkOf`).
    */
   appendix: SheetRow[];
   extras: ExtraRow[];
@@ -270,6 +270,16 @@ export function findSheet(manifest: Manifest, num: string): SheetRow | undefined
 /** An appendix plate is letter-first: it carries no altitude and no "OF n". */
 export const isAppendix = (num: string): boolean => /^[A-Za-z]/.test(num);
 
+/**
+ * The plates before and after `id`: the PREV and NEXT links and the ← / → keys read the one
+ * walk. It stays inside the ascent; an appendix plate walks its own list.
+ */
+export function walkOf(manifest: Manifest, id: string): [SheetRow?, SheetRow?] {
+  const list = isAppendix(id) ? (manifest.appendix ?? []) : manifest.sheets;
+  const index = list.findIndex((row) => row.id === id);
+  return index < 0 ? [] : [list[index - 1], list[index + 1]];
+}
+
 // --- the key index: FORM's keys as filterable, shareable state --------------
 
 /**
@@ -383,10 +393,15 @@ export function labelledRows(manifest: Manifest): Array<{ labels: SheetLabels }>
   return [...manifest.sheets, ...(manifest.extras ?? []), ...(manifest.appendix ?? [])];
 }
 
+/** A fragment's url path as the Worker serves it: the file's own name redirects there. */
+export const fragmentPath = (file: string): string => file.replace(/\.html$/, '');
+
 /** Either kind of row carries the two fields a fragment fetch needs. */
 export function requestFragment(sheet: { id: string; file: string }): Promise<string> {
-  return fetch(`${BASE}${sheet.file}`).then((res) => {
-    if (!res.ok) throw new Error(`${sheet.file}: ${res.status}`);
+  // vite's dev server answers only the file's own name
+  const path = import.meta.env.DEV ? sheet.file : fragmentPath(sheet.file);
+  return fetch(`${BASE}${path}`).then((res) => {
+    if (!res.ok) throw new Error(`${path}: ${res.status}`);
     return res.text();
   });
 }

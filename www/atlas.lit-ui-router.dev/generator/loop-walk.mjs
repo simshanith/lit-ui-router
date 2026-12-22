@@ -14,7 +14,7 @@
 // burn in accent, the legs already walked stay in ink, the rest wait faint,
 // and the panel reads the narration and the evidence out of the plate.
 import { readFileSync } from 'node:fs';
-import { LANE_TOUCH_JS, PLATE_FOCUS_JS } from './focus.mjs';
+import { LANE_HOLD_JS, LANE_TOUCH_JS, PLATE_FOCUS_JS } from './focus.mjs';
 import { glyph } from './icons.mjs';
 import { basisStrip, laneCss, LANE_TOK_JS } from './lane-chrome.mjs';
 import { PALETTES } from './sprites.mjs';
@@ -387,15 +387,18 @@ ${LANE_TOK_JS}
   prev.addEventListener('click', function () { go(step - 1); });
   next.addEventListener('click', function () { go(step + 1); });
   document.getElementById('lw-reset').addEventListener('click', function () { go(0); cy.fit(cy.elements(), 42); });
-  // ← → only while the lane has focus: the routed app walks sheets with the same keys
-  wrap.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowRight') { e.preventDefault(); e.stopPropagation(); go(step + 1); }
-    else if (e.key === 'ArrowLeft') { e.preventDefault(); e.stopPropagation(); go(step - 1); }
-    else if (e.key === 'Home') { e.preventDefault(); go(0); }
-    else if (e.key === 'End') { e.preventDefault(); go(W.length); }
-    else if (e.key === 'Escape' && callout) { e.preventDefault(); callout = null; show(null); push(); }
+  // ← → step the walk while the lane holds the keys; Home and End need its focus, since the page scrolls by them
+  atlasLaneHold(stage, wrap, key, function (k) {
+    if (k === 'Escape') {
+      if (!callout) return false;
+      callout = null; show(null); push();
+    } else go(step + (k === 'ArrowRight' ? 1 : -1));
+    return true;
   });
-  stage.addEventListener('pointerdown', function () { wrap.focus({ preventScroll: true }); });
+  wrap.addEventListener('keydown', function (e) {
+    if (e.key === 'Home') { e.preventDefault(); go(0); }
+    else if (e.key === 'End') { e.preventDefault(); go(W.length); }
+  });
 
   // ---- hover: a station's file and anchor, its legs in and out ----------
   function describeStation(id) {
@@ -543,5 +546,5 @@ ${basisStrip('lw', `${used} by <code>generator/census-loop.mjs</code> · commit 
 <script type="application/json" id="lw-plate">${json({ ref: PLATE.ref, sha: PLATE.sha, walkOf: PLATE.walkOf, walk: WALK })}</script>
 <script type="application/json" id="lw-layout">${json(island)}</script>
 <script defer src="${CYTOSCAPE_URL}"></script>
-<script>${INIT.replace('$$FOCUS', () => PLATE_FOCUS_JS + LANE_TOUCH_JS)}</script>`;
+<script>${INIT.replace('$$FOCUS', () => PLATE_FOCUS_JS + LANE_HOLD_JS + LANE_TOUCH_JS)}</script>`;
 }

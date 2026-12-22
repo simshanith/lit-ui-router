@@ -39,12 +39,12 @@ const TYPES = {
   '.webp': 'image/webp',
 };
 
-/** A built tree, served from disk on a free port: `/` and every `…/` answer with `index`. */
+/** A built tree, served from disk on a free port: `/` and every `…/` answer with `index`, a path without an extension with its `.html`, as the Worker does. */
 export async function serveSet(dir, index = 'index.html') {
   const server = createServer((req, res) => {
     void (async () => {
       const path = decodeURIComponent(new URL(req.url ?? '/', 'http://atlas').pathname);
-      const file = normalize(join(dir, path.endsWith('/') ? `${path}${index}` : path));
+      const file = normalize(join(dir, path.endsWith('/') ? `${path}${index}` : extname(path) ? path : `${path}.html`));
       if (!file.startsWith(dir)) {
         res.writeHead(403).end('no');
         return;

@@ -92,7 +92,7 @@
     <span class="lg"><i style="border-top-color:var(--ink-faint);border-top-style:dashed"></i>imports</span>
     </div>
     <div class="pg-ctl">
-      <span id="pg-hint" class="hints"><span class="mouse"><span class="nw"><svg class="gl lane" aria-hidden="true" focusable="false"><use href="#gl-move"/></svg>DRAG TO PAN</span> <span class="nw"><svg class="gl lane" aria-hidden="true" focusable="false"><use href="#gl-mouse"/></svg>SCROLL TO ZOOM</span> <span class="nw">← → STEP THE PIN</span> <span class="nw">ESC CLEARS</span></span><span class="nw touch">PINCH TO ZOOM · ZOOMED, A FINGER PANS · DOUBLE-TAP FITS</span></span>
+      <span id="pg-hint" class="hints"><span class="mouse"><span class="nw"><svg class="gl lane" aria-hidden="true" focusable="false"><use href="#gl-move"/></svg>DRAG TO PAN</span> <span class="nw"><svg class="gl lane" aria-hidden="true" focusable="false"><use href="#gl-mouse"/></svg>SCROLL TO ZOOM</span> <span class="nw">← → STEP THE PIN</span> <span class="nw">ESC CLEARS</span></span><span class="touch">PINCH TO ZOOM · ZOOMED, A FINGER PANS · DOUBLE-TAP FITS</span></span>
       <label><input type="checkbox" id="pg-tools"> <span><svg class="gl lane" aria-hidden="true" focusable="false"><use href="#gl-wrench"/></svg>TOOLS LEDGER</span></label>
       <button type="button" id="pg-rings" aria-pressed="false"><svg class="gl lane" aria-hidden="true" focusable="false"><use href="#gl-orbit"/></svg>RINGS</button>
       <button type="button" id="pg-fit"><svg class="gl lane" aria-hidden="true" focusable="false"><use href="#gl-scan"/></svg>FIT</button>
@@ -125,22 +125,42 @@
     if (host) host.addEventListener('atlas-focus-set', function (e) { apply(e.detail.focus); });
     return atlasFocusRead(host ? host.getAttribute('data-focus') || null : undefined);
   }
-  function atlasLaneKeys(stage, order, pinned, tap) {
-    stage.addEventListener('keydown', function (e) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-      var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (d) {
-        var list = order().toArray(), p = pinned(), at = -1;
-        for (var i = 0; i < list.length; i++) if (p && list[i].same(p)) at = i;
-        var next = list[at < 0 ? (d > 0 ? 0 : list.length - 1) : (at + d + list.length) % list.length];
-        if (next && !(p && next.same(p))) tap(next);
-      } else if (e.key === 'Escape') tap(null);
-      else return;
+  function atlasLaneHold(stage, seat, held, act) {
+    var lane = stage.closest('.fillable'), near = false, field = 'textarea, select, input:not([type=checkbox])';
+    function off() {
+      document.removeEventListener('pointerdown', mark, true);
+      document.removeEventListener('focusin', mark, true);
+      document.removeEventListener('keydown', key, true);
+    }
+    function mark(e) { if (stage.isConnected) near = lane.contains(e.target); else off(); }
+    function key(e) {
+      if (!stage.isConnected) return off();
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      var at = e.composedPath()[0], arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight';
+      if (!arrow && (e.key !== 'Escape' || lane.matches('.is-filled'))) return;
+      if (at instanceof Element && (at.isContentEditable || at.matches(field))) return;
+      if (!near && !(held() && (arrow || at === document.body))) return;
+      if (!act(e.key)) return;
       e.preventDefault();
       e.stopPropagation();
+    }
+    document.addEventListener('pointerdown', mark, true);
+    document.addEventListener('focusin', mark, true);
+    document.addEventListener('keydown', key, true);
+    stage.addEventListener('click', function () { seat.focus({ preventScroll: true }); });
+  }
+  function atlasLaneKeys(stage, order, pinned, tap) {
+    atlasLaneHold(stage, stage, pinned, function (key) {
+      var p = pinned();
+      if (key === 'Escape') { if (p) tap(null); return !!p; }
+      var d = key === 'ArrowRight' ? 1 : -1, list = order().toArray(), at = -1;
+      for (var i = 0; i < list.length; i++) if (p && list[i].same(p)) at = i;
+      var next = list[at < 0 ? (d > 0 ? 0 : list.length - 1) : (at + d + list.length) % list.length];
+      if (next && !(p && next.same(p))) tap(next);
+      return true;
     });
   }
-  function atlasLaneTouch(stage, cy, fit) {
+  function atlasLaneTouch(stage, cy, fit, seat) {
     var holding = false, overflow = false;
     cy.nodes().panify();
     cy.on('add', 'node', function (e) { e.target.panify(); });
@@ -156,7 +176,15 @@
       holding = false;
     });
     cy.on('dbltap', function (e) { if (e.target === cy) fit(); });
-    stage.closest('.fillable').addEventListener('atlas-fill', function () { setTimeout(function () { cy.resize(); fit(); }, 80); });
+    var lane = stage.closest('.fillable');
+    lane.addEventListener('atlas-fill', function () {
+      setTimeout(function () {
+        cy.stop(true);
+        cy.resize();
+        if (seat && !lane.matches('.is-filled, :fullscreen')) seat();
+        else fit();
+      }, 80);
+    });
     if (!window.matchMedia('(pointer: coarse)').matches) return;
     stage.addEventListener('touchstart', function (e) {
       if (!overflow && e.touches.length === 1) e.stopImmediatePropagation();
@@ -375,8 +403,8 @@
     if (z * g.h > H - 96) y = Math.min(48 - z * g.y1, Math.max(H - 48 - z * g.y2, y));
     return { zoom: z, pan: { x: x, y: y } };
   }
-  function frame(node) {
-    var ms = reduced ? 0 : 260, all = cy.elements(':visible');
+  function frame(node, now) {
+    var ms = reduced || now ? 0 : 260, all = cy.elements(':visible');
     cy.stop(true);
     if (!node) { cy.animate({ fit: { eles: all, padding: 34 }, duration: ms }); return; }
     cy.animate(Object.assign(frameOn(node, node.closedNeighborhood().filter(':visible'), all, 0.7), { duration: ms }));
@@ -409,7 +437,7 @@
   tools.addEventListener('change', function (e) { showTools(e.target.checked); show(pinned); });
   apply(atlasFocusHost(stage, apply));
   atlasLaneKeys(stage, function () { return cy.nodes('[key]:visible'); }, function () { return pinned; }, steer);
-  atlasLaneTouch(stage, cy, function () { cy.fit(cy.elements(':visible'), 34); });
+  atlasLaneTouch(stage, cy, function () { cy.fit(cy.elements(':visible'), 34); }, function () { frame(pinned, true); });
 
   function repaint() {
     var s = sprites();
