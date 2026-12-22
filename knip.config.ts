@@ -33,13 +33,18 @@ function targetPaths(target: ExportsTarget): string[] {
  */
 function distSourceEntries(manifest: PackageManifest): string[] {
   const entries = new Set<string>();
+  const targets = targetPaths(manifest.exports ?? null);
+  const assets = new Set(targets.filter((t) => !EMITTED_EXTENSION.test(t)));
 
-  for (const target of targetPaths(manifest.exports ?? null)) {
+  for (const target of targets) {
     // a wildcard passthrough names no file, as knip itself treats `./*`
     if (!DIST_TARGET.test(target) || target.includes('*')) continue;
 
     // a non-JS asset such as custom-elements.json compiles from no src/ file
-    if (!EMITTED_EXTENSION.test(target)) continue;
+    if (assets.has(target)) continue;
+
+    // nor does the declaration a script writes beside one, such as tokens.css.d.ts
+    if (assets.has(target.replace(/\.d\.ts$/, ''))) continue;
 
     const stem = target.replace(DIST_TARGET, '').replace(EMITTED_EXTENSION, '');
     entries.add(`src/${stem}.ts`);
@@ -122,6 +127,8 @@ const workspaces = {
   },
   'packages/shared/router-events': { entry: ['src/specs/*.test-d.ts'] },
   'packages/ui-router-devtools': {
+    // the vite plugin reads demo/index.html alone; inline.html loads this
+    entry: ['demo/inline.ts'],
     // the inlined @repo/router-events/observable-router declarations import it
     ignoreDependencies: ['@repo/router-types'],
   },
@@ -143,6 +150,7 @@ const workspaces = {
       'fixtures/*.ts',
       'registered/*.ts',
       'compat/*.ts',
+      'coreless/*.ts',
       'routed/**/*.ts',
       'tag-map/**/*.ts',
     ],

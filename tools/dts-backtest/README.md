@@ -30,7 +30,10 @@ consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
 `conflict`, which also loads the root entry's tag map, must fail with the
 TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
 `runtime-first` load both under `skipLibCheck: true`: `RuntimeTagMapCheck`
-must fail in the first and pass in the second. The [routed consumers](./routed), whose
+must fail in the first and pass in the second. The [coreless
+consumer](./coreless) loads `ui-router-devtools`, whose `@uirouter/core` peer
+is optional, on a `ui-router-runtime` router, with core unresolvable for every
+file in the program. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 

@@ -10,6 +10,7 @@ import type {
   TransitionEvent,
   ViewsEvent,
 } from './schema.ts';
+import type { MapState } from './element/layout.ts';
 
 export type TxResult = Omit<ResultEvent, 'v' | 'seq' | 'type' | 'id'>;
 
@@ -126,9 +127,26 @@ export const fold = (events: readonly RouterEvent[]): Model =>
 export const bareName = (name: string): string =>
   name.endsWith('.**') ? name.slice(0, -3) : name;
 
+/** The states under each parent, in registration order; `null` holds the top-level ones. */
+export const childrenOf = <S extends MapState>(
+  states: readonly S[],
+): Map<string | null, S[]> => {
+  const known = new Set(states.map((s) => s.name));
+  const children = new Map<string | null, S[]>();
+
+  for (const state of states) {
+    const parent =
+      state.parent && known.has(state.parent) ? state.parent : null;
+
+    children.set(parent, [...(children.get(parent) ?? []), state]);
+  }
+
+  return children;
+};
+
 // A state's ancestors, nearest first, by the declared parent; a `parent` property need not match the dotted name.
 export const ancestorsOf = (
-  states: readonly StateInfo[],
+  states: readonly { name: string; parent?: string | null }[],
   name: string,
 ): string[] => {
   const parents = new Map(states.map((s) => [s.name, s.parent]));
