@@ -188,18 +188,20 @@ export const styles: CSSResult = css`
     color: var(--uird-rule-strong);
   }
 
-  :is(.row, .map-node, .head, .insp-title) > .glyph {
+  :is(.row, .map-node, .head, .insp-title, .vp-chip) > .glyph {
     color: var(--uird-line, currentColor);
   }
 
   /* Two status hues, read only while a transition is in focus: active for what it enters or retains, exit for what it leaves. */
   .panel[data-mode='tx']
-    :is(.row, .map-node, .head)
+    :is(.row, .map-node, .head, .vp-chip)
     > .glyph:is(.role-entering, .role-retained, .pivot) {
     color: var(--uird-active);
   }
 
-  .panel[data-mode='tx'] :is(.row, .map-node, .head) > .glyph.role-exiting {
+  .panel[data-mode='tx']
+    :is(.row, .map-node, .head, .vp-chip)
+    > .glyph.role-exiting {
     color: var(--uird-exit);
   }
 

@@ -268,6 +268,24 @@ describe('the view path under the Map', () => {
     await pathOf(element, 'Views of mail.list');
   });
 
+  it('names the state that fills each view in ink, its identity colour on the glyph before it', async () => {
+    const { element } = await mailMap();
+    const path = await pathOf(element, 'Views of mail.list');
+    const chip = item(path, /^list mail\.list$/);
+    const name = within(chip).getByText('mail.list');
+    // SAFETY: a filled view's item draws the state's glyph before its name
+    const glyph = name.previousElementSibling!;
+
+    expect(glyph.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(name).color).toBe(getComputedStyle(chip).color);
+    expect(getComputedStyle(glyph).color).toBe(
+      getComputedStyle(chip).borderTopColor,
+    );
+    expect(getComputedStyle(glyph).color).not.toBe(
+      getComputedStyle(name).color,
+    );
+  });
+
   it('stacks the path as nested boxes in the side sheet, under the node-link tree', async () => {
     const { element } = await mailMap(700);
     const path = await pathOf(element, 'Views of mail.list');

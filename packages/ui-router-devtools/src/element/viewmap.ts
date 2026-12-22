@@ -6,6 +6,7 @@ import type { ViewFill, ViewInfo } from '../schema.ts';
 import { ancestorsOf } from '../fold.ts';
 import { truncateMiddle } from '../notation.ts';
 import { targetText, viewPath, viewTree, type ViewNode } from '../views.ts';
+import { roleGlyph } from './glyphs.ts';
 import { textWidth } from './measure.ts';
 import {
   drawnIn,
@@ -25,6 +26,9 @@ export { viewMapStyles } from './viewmap-styles.ts';
 const VIEW_METRICS: Metrics = { ...METRICS, max: 320 };
 
 const LONG = 28;
+
+/** The width of the glyph before the state that fills a view. */
+const GLYPH = 12;
 
 export interface ViewRow {
   node: ViewNode;
@@ -111,9 +115,9 @@ const labelWidth = (
 
   const parts = [
     textWidth(viewName(view, scene), font),
-    view.fill
-      ? textWidth(stateText(view.fill.state), font)
-      : tagWidth('Empty', fonts),
+    ...(view.fill
+      ? [GLYPH, textWidth(stateText(view.fill.state), font)]
+      : [tagWidth('Empty', fonts)]),
     ...(inactive(view.fill, scene) ? [tagWidth('Inactive', fonts)] : []),
   ];
 
@@ -197,13 +201,28 @@ const onKey = (
   event.preventDefault();
 };
 
+// The glyph the state carries on the Map and in the Outline; a state the snapshot doesn't list takes its role from the active path.
+const fillGlyph = (scene: Pick<Scene, 'host' | 'active'>, name: string) => {
+  const { host } = scene;
+  const state = host._model.states.find((s) => s.name === name);
+
+  if (state) return roleGlyph(host._role(state), state.abstract, false);
+
+  return roleGlyph(
+    scene.active.has(name) ? 'ancestor' : 'inactive',
+    false,
+    false,
+  );
+};
+
+// The state's name is drawn in ink; its identity colour is the glyph's.
 const renderFill = (view: ViewInfo, scene: Pick<Scene, 'host' | 'active'>) => {
   const { fill } = view;
 
   if (!fill) return html` <span class="tag">Empty</span>`;
 
-  return html` <span
-      class="name vm-fill ${scene.host._depthClass(fill.state)}"
+  return html` ${fillGlyph(scene, fill.state)}<span
+      class="name vm-fill"
       title=${fill.state || '(root)'}
       >${stateText(fill.state)}</span
     >${inactive(fill, scene) ? html` <span class="tag">Inactive</span>` : nothing}`;

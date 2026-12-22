@@ -20,8 +20,7 @@ import type { UIRouterDevtools } from '../ui-router-devtools.ts';
 // A routed element with a shadow root, so a nested view is found across it.
 class TestMail extends LitElement {
   render() {
-    return html`<ui-view name="list"></ui-view
-      ><ui-view name="content"></ui-view>`;
+    return html`<ui-view name="list"></ui-view><ui-view name="body"></ui-view>`;
   }
 }
 
@@ -126,7 +125,7 @@ const mailApp = async ({
   const tree = await drawn(element, [
     /^\$default mail$/,
     /^list mail\.list$/,
-    /^content Empty$/,
+    /^body Empty$/,
     ...asides.map((name) => `${name} Empty`),
   ]);
 
@@ -162,7 +161,7 @@ describe('the Views', () => {
     ).toEqual([
       ['$default mail', 'view, filled by mail', '1'],
       ['list mail.list', 'view, filled by mail.list', '2'],
-      ['content Empty', 'view, empty', '2'],
+      ['body Empty', 'view, empty', '2'],
     ]);
 
     // The name is the text the item shows, word for word, so speech input can say it.
@@ -178,6 +177,72 @@ describe('the Views', () => {
     });
 
     expect(unmatched.textContent).toMatch(/views\.side → side@/);
+  });
+
+  it('names the state that fills a view in ink, its identity colour on the glyph before it', async () => {
+    const { tree } = await mailApp();
+    const head = await item(tree, /^list mail\.list$/);
+    const name = within(head).getByText('mail.list');
+    // SAFETY: a filled view's head draws the state's glyph before its name, and sits in its box
+    const glyph = name.previousElementSibling!;
+    const box = head.closest<HTMLElement>('.box')!;
+
+    expect(glyph.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(name).color).toBe(getComputedStyle(head).color);
+    expect(getComputedStyle(glyph).color).toBe(
+      getComputedStyle(box, '::before').borderTopColor,
+    );
+    expect(getComputedStyle(glyph).color).not.toBe(
+      getComputedStyle(name).color,
+    );
+  });
+
+  it('gives a state the session does not list the glyph of its place on the active path', async () => {
+    const { element } = await mailApp();
+    const session = element.session({ params: 'all' })!;
+
+    // A hand-made session: `mail` is no longer listed, and the empty body view is filled by a state it never had.
+    element.importSession({
+      ...session,
+      events: session.events.map((event) => {
+        if (event.type === 'states')
+          return {
+            ...event,
+            states: event.states.filter((state) => state.name !== 'mail'),
+          };
+
+        if (event.type !== 'views') return event;
+
+        return {
+          ...event,
+          views: event.views.map((view) =>
+            view.name === 'body'
+              ? {
+                  ...view,
+                  fill: {
+                    state: 'gone',
+                    view: '$default',
+                    target: { name: 'body', anchor: 'mail' },
+                  },
+                }
+              : view,
+          ),
+        };
+      }),
+    });
+
+    const tree = await drawn(element, [
+      /^\$default mail$/,
+      /^body gone Inactive$/,
+    ]);
+
+    const glyphOf = (name: RegExp) =>
+      within(getByRole(tree, 'treeitem', { name }))
+        .getByText(/^(mail|gone)$/)
+        .previousElementSibling?.getAttribute('class');
+
+    expect(glyphOf(/^\$default mail/)).toBe('glyph role-ancestor');
+    expect(glyphOf(/^body gone/)).toBe('glyph role-inactive');
   });
 
   it('moves with the tree keys, shows a view’s details, and opens its state in the Outline', async () => {
