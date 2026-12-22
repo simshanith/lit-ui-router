@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { parse } from 'jsonc-parser';
+import { readJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 
 import { ISOLATION_HEADERS } from '../../catalog/security-headers.ts';
@@ -402,14 +402,14 @@ describe('serveSnapshot', () => {
 });
 
 describe('the site config', () => {
-  const config = v.parse(
+  const config = readJsonc(
+    join(SITE, 'wrangler.jsonc'),
     v.object({
       assets: v.object({ run_worker_first: v.array(v.string()) }),
       r2_buckets: v.array(
         v.object({ binding: v.string(), bucket_name: v.string() }),
       ),
     }),
-    parse(readFileSync(join(SITE, 'wrangler.jsonc'), 'utf8')),
   );
 
   it('runs the worker first for every root of every manifest line, bare and with its subpaths', () => {

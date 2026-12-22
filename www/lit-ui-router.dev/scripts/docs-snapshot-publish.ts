@@ -7,7 +7,7 @@ import { dirname, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { parse } from 'jsonc-parser';
+import { readJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 
 import {
@@ -64,10 +64,7 @@ const WranglerConfig = v.object({
 
 /** The bucket the docs worker reads the snapshots from, as wrangler.jsonc binds it. */
 function bucketName(): string {
-  const config = v.parse(
-    WranglerConfig,
-    parse(readFileSync(join(PACKAGE, 'wrangler.jsonc'), 'utf8')),
-  );
+  const config = readJsonc(join(PACKAGE, 'wrangler.jsonc'), WranglerConfig);
 
   const bucket = config.r2_buckets.find(
     ({ binding }) => binding === 'DOCS_SNAPSHOTS',
