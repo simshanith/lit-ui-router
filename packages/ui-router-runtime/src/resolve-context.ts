@@ -201,7 +201,6 @@ export class Resolvable implements ResolvableLiteral {
     policy?: ResolvePolicy,
     data?: any,
   );
-  // oxlint-disable-next-line typescript/consistent-return -- core's literal overload returns a new resolvable
   constructor(
     token: any,
     resolveFn?: Function,
