@@ -20,8 +20,7 @@ import type { UIRouterDevtools } from '../ui-router-devtools.ts';
 // A routed element with a shadow root, so a nested view is found across it.
 class TestMail extends LitElement {
   render() {
-    return html`<ui-view name="list"></ui-view
-      ><ui-view name="content"></ui-view>`;
+    return html`<ui-view name="list"></ui-view><ui-view name="body"></ui-view>`;
   }
 }
 
@@ -126,7 +125,7 @@ const mailApp = async ({
   const tree = await drawn(element, [
     /^\$default mail$/,
     /^list mail\.list$/,
-    /^content Empty$/,
+    /^body Empty$/,
     ...asides.map((name) => `${name} Empty`),
   ]);
 
@@ -162,7 +161,7 @@ describe('the Views', () => {
     ).toEqual([
       ['$default mail', 'view, filled by mail', '1'],
       ['list mail.list', 'view, filled by mail.list', '2'],
-      ['content Empty', 'view, empty', '2'],
+      ['body Empty', 'view, empty', '2'],
     ]);
 
     // The name is the text the item shows, word for word, so speech input can say it.
@@ -202,7 +201,7 @@ describe('the Views', () => {
     const { element } = await mailApp();
     const session = element.session({ params: 'all' })!;
 
-    // A hand-made session: `mail` is no longer listed, and the empty content view is filled by a state it never had.
+    // A hand-made session: `mail` is no longer listed, and the empty body view is filled by a state it never had.
     element.importSession({
       ...session,
       events: session.events.map((event) => {
@@ -217,13 +216,13 @@ describe('the Views', () => {
         return {
           ...event,
           views: event.views.map((view) =>
-            view.name === 'content'
+            view.name === 'body'
               ? {
                   ...view,
                   fill: {
                     state: 'gone',
                     view: '$default',
-                    target: { name: 'content', anchor: 'mail' },
+                    target: { name: 'body', anchor: 'mail' },
                   },
                 }
               : view,
@@ -234,7 +233,7 @@ describe('the Views', () => {
 
     const tree = await drawn(element, [
       /^\$default mail$/,
-      /^content gone Inactive$/,
+      /^body gone Inactive$/,
     ]);
 
     const glyphOf = (name: RegExp) =>
@@ -243,7 +242,7 @@ describe('the Views', () => {
         .previousElementSibling?.getAttribute('class');
 
     expect(glyphOf(/^\$default mail/)).toBe('glyph role-ancestor');
-    expect(glyphOf(/^content gone/)).toBe('glyph role-inactive');
+    expect(glyphOf(/^body gone/)).toBe('glyph role-inactive');
   });
 
   it('moves with the tree keys, shows a view’s details, and opens its state in the Outline', async () => {
