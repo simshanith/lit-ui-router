@@ -240,10 +240,18 @@ describe('the view path under the Map', () => {
     const path = await pathOf(element, 'Views of mail.list');
 
     expect(items(path)).toEqual([
-      '$default view, filled by mail',
-      'list view, filled by mail.list',
+      '$default mail',
+      'list mail.list',
       '+1 other view',
     ]);
+
+    // Each item is named by the text it shows, and described with what fills it.
+    const root = item(path, /^\$default /);
+
+    expect(root.getAttribute('aria-label')).toBe(
+      root.textContent?.replace(/\s+/g, ' ').trim(),
+    );
+    expect(root.getAttribute('aria-description')).toBe('view, filled by mail');
 
     // Under the Map, across its width.
     // SAFETY: the Map is drawn in its scroller
@@ -266,8 +274,8 @@ describe('the view path under the Map', () => {
 
     expect(path.ariaOrientation).toBe('vertical');
 
-    const outer = item(path, /^\$default view/).getBoundingClientRect();
-    const inner = item(path, /^list view/).getBoundingClientRect();
+    const outer = item(path, /^\$default /).getBoundingClientRect();
+    const inner = item(path, /^list /).getBoundingClientRect();
 
     expect(inner.top).toBeGreaterThan(outer.bottom - 1);
     expect(inner.left).toBeGreaterThan(outer.left);
@@ -284,10 +292,7 @@ describe('the view path under the Map', () => {
 
     const path = await pathOf(element, 'Views of mail');
 
-    expect(items(path)).toEqual([
-      '$default view, filled by mail',
-      '+2 other views',
-    ]);
+    expect(items(path)).toEqual(['$default mail', '+2 other views']);
     expect(boxes(element)).toEqual(before);
   });
 
@@ -296,7 +301,7 @@ describe('the view path under the Map', () => {
     const path = await pathOf(element, 'Views of mail.list');
 
     expect(within(path).getByText(/^of mail\.list$/)).toBeTruthy();
-    expect(items(path)).toContain('list view, filled by mail.list');
+    expect(items(path)).toContain('list mail.list');
   });
 
   it('draws each view a state fills, the second after the first', async () => {
@@ -304,9 +309,9 @@ describe('the view path under the Map', () => {
     const path = await pathOf(element, 'Views of mail.both');
 
     expect(items(path)).toEqual([
-      '$default view, filled by mail',
-      'list view, filled by mail.both',
-      'content view, filled by mail.both',
+      '$default mail',
+      'list mail.both',
+      'content mail.both',
     ]);
     expect(
       [...path.querySelectorAll('.vp-sep')].map((sep) => sep.textContent),
@@ -344,7 +349,7 @@ describe('the view path under the Map', () => {
 
     const path = await pathOf(element, 'Views of later');
 
-    expect(items(path)).toContain('$default view, filled by later');
+    expect(items(path)).toContain('$default later');
   });
 
   it('draws the active state’s path once a selected state is gone with nothing in its place', async () => {
@@ -412,14 +417,14 @@ describe('the view path under the Map', () => {
     const before = places(element);
     const list = await pathOf(element, 'Views of mail');
 
-    item(list, /^\$default view/).click();
+    item(list, /^\$default /).click();
     await element.updateComplete;
 
     expect(
       within(inspector(element)).getAllByText('$default').length,
     ).toBeGreaterThan(0);
     expect(head(states(element), 'mail').ariaSelected).toBe('false');
-    expect(item(list, /^\$default view/).ariaPressed).toBe('true');
+    expect(item(list, /^\$default /).ariaPressed).toBe('true');
 
     // The state that fills it, marked on the Map.
     expect(boxOf(head(states(element), 'mail'))?.classList).toContain('linked');
@@ -452,23 +457,30 @@ describe('the view path under the Map', () => {
 
     getByRole(shadow(element), 'button', { name: 'Tree' }).click();
     await element.updateComplete;
-    item(path, /^list view/).click();
+    item(path, /^list /).click();
     await element.updateComplete;
 
-    const node = (name: RegExp) =>
-      getByRole(shadow(element), 'button', { name });
+    // A node is named by the segment it shows; its description gives the full name, then the tie.
+    const node = (name: string) =>
+      getByRole(
+        getByRole(shadow(element), 'group', { name: 'State map' }),
+        'button',
+        {
+          name,
+        },
+      );
 
-    await waitFor(() =>
-      expect(node(/^mail\.list,/).classList).toContain('linked'),
+    await waitFor(() => expect(node('list').classList).toContain('linked'));
+    expect(node('list').getAttribute('aria-description')).toMatch(
+      /^mail\.list, .*, fills the selected view$/,
     );
-    expect(node(/^mail\.list,/).getAttribute('aria-description')).toBe(
-      'fills the selected view',
+    expect(node('mail').getAttribute('aria-description')).toMatch(
+      /^mail, .*, created the selected view$/,
     );
-    expect(node(/^mail,/).getAttribute('aria-description')).toBe(
-      'created the selected view',
+    expect(node('home').classList).not.toContain('linked');
+    expect(node('home').getAttribute('aria-description')).not.toMatch(
+      /selected view/,
     );
-    expect(node(/^home,/).classList).not.toContain('linked');
-    expect(node(/^home,/).hasAttribute('aria-description')).toBe(false);
   });
 
   it('clears a view selection every way a selection clears', async () => {
@@ -477,20 +489,20 @@ describe('the view path under the Map', () => {
     const path = await pathOf(element);
 
     const select = async () => {
-      item(path, /^list view/).click();
+      item(path, /^list /).click();
       await element.updateComplete;
       expect(panel._inspect).toBe('view');
     };
 
     // Clicking it again.
     await select();
-    item(path, /^list view/).click();
+    item(path, /^list /).click();
     await element.updateComplete;
     expect(panel._inspect).toBe('none');
 
     // Escape on the path or the Map.
     await select();
-    item(path, /^list view/).focus();
+    item(path, /^list /).focus();
     press(element, 'Escape');
     await element.updateComplete;
     expect(panel._inspect).toBe('none');
@@ -545,7 +557,7 @@ describe('the view path under the Map', () => {
       const panel = panelOf(element);
       const path = await pathOf(element);
 
-      item(path, /^list view/).click();
+      item(path, /^list /).click();
       await waitFor(() =>
         expect(overlay()?.dataset.uiRouterDevtoolsView).toBe('$default.list'),
       );
@@ -562,16 +574,14 @@ describe('the view path under the Map', () => {
     const { element } = await mailMap();
     const path = await pathOf(element);
 
-    item(path, /^list view/).click();
+    item(path, /^list /).click();
     await element.updateComplete;
     within(inspector(element))
       .getByRole('button', { name: 'mail.list' })
       .focus();
     press(element, 'Escape');
 
-    await waitFor(() =>
-      expect(focused(element)).toBe(item(path, /^list view/)),
-    );
+    await waitFor(() => expect(focused(element)).toBe(item(path, /^list /)));
     expect(panelOf(element)._inspect).toBe('none');
   });
 
@@ -582,48 +592,48 @@ describe('the view path under the Map', () => {
 
     // The state's own view takes Tab.
     expect(all.filter((each) => each.tabIndex === 0)).toEqual([
-      item(path, /^list view/),
+      item(path, /^list /),
     ]);
 
-    item(path, /^list view/).focus();
+    item(path, /^list /).focus();
     press(element, 'ArrowLeft');
     await waitFor(() =>
-      expect(focused(element)).toBe(item(path, /^\$default view/)),
+      expect(focused(element)).toBe(item(path, /^\$default /)),
     );
     await element.updateComplete;
-    expect(item(path, /^\$default view/).tabIndex).toBe(0);
-    expect(item(path, /^list view/).tabIndex).toBe(-1);
+    expect(item(path, /^\$default /).tabIndex).toBe(0);
+    expect(item(path, /^list /).tabIndex).toBe(-1);
 
     press(element, 'End');
     expect(focused(element)).toBe(all.at(-1));
     press(element, 'Home');
-    expect(focused(element)).toBe(item(path, /^\$default view/));
+    expect(focused(element)).toBe(item(path, /^\$default /));
     press(element, 'ArrowDown');
-    expect(focused(element)).toBe(item(path, /^list view/));
+    expect(focused(element)).toBe(item(path, /^list /));
 
     element.dir = 'rtl';
     await element.updateComplete;
     press(element, 'ArrowLeft');
     expect(focused(element)).toBe(all.at(-1));
     press(element, 'ArrowRight');
-    expect(focused(element)).toBe(item(path, /^list view/));
+    expect(focused(element)).toBe(item(path, /^list /));
 
     // Names and the count keep their order in a right-to-left panel.
     expect(getComputedStyle(all.at(-1)!).direction).toBe('ltr');
     expect(
-      getComputedStyle(item(path, /^\$default view/).querySelector('.name')!)
+      getComputedStyle(item(path, /^\$default /).querySelector('.name')!)
         .direction,
     ).toBe('ltr');
 
     // Enter or Space presses the focused item, which is a button.
-    expect(item(path, /^list view/).tagName).toBe('BUTTON');
+    expect(item(path, /^list /).tagName).toBe('BUTTON');
   });
 
   it('keeps one tab stop when a transition changes the path', async () => {
     const { element, router } = await mailMap();
     const path = await pathOf(element);
 
-    item(path, /^list view/).focus();
+    item(path, /^list /).focus();
     await router.stateService.go('home');
 
     const home = await pathOf(element, 'Views of home');
@@ -631,14 +641,12 @@ describe('the view path under the Map', () => {
     await waitFor(() =>
       expect(
         getAllByRole(home, 'button').filter((each) => each.tabIndex === 0),
-      ).toEqual([item(home, /^\$default view, filled by home/)]),
+      ).toEqual([item(home, /^\$default home$/)]),
     );
 
     // Focus stays in the path, on its tab stop.
     await waitFor(() =>
-      expect(focused(element)).toBe(
-        item(home, /^\$default view, filled by home/),
-      ),
+      expect(focused(element)).toBe(item(home, /^\$default home$/)),
     );
   });
 
@@ -647,7 +655,7 @@ describe('the view path under the Map', () => {
     const panel = panelOf(element);
     const path = await pathOf(element);
 
-    item(path, /^list view/).focus();
+    item(path, /^list /).focus();
     panel._mapViews = false;
     await noPath(element);
 
@@ -675,7 +683,7 @@ describe('the view path under the Map', () => {
   it('outlines the view under the pointer on the page', async () => {
     const { element } = await mailMap();
     const path = await pathOf(element);
-    const root = item(path, /^\$default view/);
+    const root = item(path, /^\$default /);
 
     root.dispatchEvent(new PointerEvent('pointerenter'));
     expect(overlay()?.dataset.uiRouterDevtoolsView).toBe('$default');
@@ -686,7 +694,7 @@ describe('the view path under the Map', () => {
   it('places a selected view’s popover off its item and the path’s other items', async () => {
     const { element } = await mailMap();
     const path = await pathOf(element);
-    const chosen = item(path, /^list view/);
+    const chosen = item(path, /^list /);
 
     chosen.click();
 
@@ -866,7 +874,7 @@ describe('the view path under the Map', () => {
     const panel = panelOf(element);
     const path = await pathOf(element);
 
-    item(path, /^list view/).click();
+    item(path, /^list /).click();
     await element.updateComplete;
     getByRole(shadow(element), 'button', { name: 'views' }).click();
     await element.updateComplete;

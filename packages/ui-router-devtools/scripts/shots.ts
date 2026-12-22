@@ -49,10 +49,11 @@ interface Shot {
 const row = (page: Page, text: string) =>
   page.locator(`${TAG} .tx > .line`, { hasText: text }).first();
 
+const choose = (page: Page, text: string) =>
+  page.locator(`${TAG} .switch button:visible`, { hasText: text }).click();
+
 const showMap = async (page: Page) => {
-  await page
-    .locator(`${TAG} .switch button:visible`, { hasText: 'map' })
-    .click();
+  await choose(page, 'map');
   await page.waitForSelector(`${TAG} .nested`);
 };
 
@@ -264,6 +265,44 @@ const shots: Shot[] = [
         .locator(`${TAG} input.file`)
         .setInputFiles(await exportSession(browser));
       await row(page, '005').click();
+    },
+  },
+  // The views that draw only with data: the Timeline with spans, and the Views and the node-link tree with ui-views.
+  {
+    name: '10-dock-timeline',
+    width: 1280,
+    open: true,
+    axe: true,
+    query: 'demo=1&spans=1',
+    setup: async (page) => {
+      await choose(page, 'timeline');
+      // The first transition, whose resolves the demo traces, so the rows carry span tags.
+      await page.locator(`${TAG} [role="option"][aria-label^="000 "]`).click();
+      await page.waitForSelector(`${TAG} .tl-row .tag`);
+    },
+  },
+  {
+    name: '10-dock-views',
+    width: 1280,
+    open: true,
+    axe: true,
+    query: 'demo=1&views=1',
+    setup: async (page) => {
+      await choose(page, 'views');
+      await page.waitForSelector(`${TAG} [role="treeitem"].head`);
+    },
+  },
+  {
+    name: '10-dock-map-tree',
+    width: 1280,
+    open: true,
+    axe: true,
+    query: 'demo=1&views=1',
+    setup: async (page) => {
+      await showMap(page);
+      await choose(page, 'Tree');
+      await page.waitForSelector(`${TAG} .map-node`);
+      await page.waitForSelector(`${TAG} .vp-chip`);
     },
   },
 ];

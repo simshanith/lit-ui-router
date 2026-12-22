@@ -34,6 +34,14 @@ const duration = (value: number): string => {
 const offset = (value: number): string =>
   value < 0.1 ? '+0' : `+${duration(value).replace(' ms', '')}`;
 
+// Words the row shows only as a glyph or a column; a screen reader reads them in the row's name, after its visible text.
+const unseen = (text: string) =>
+  html`<span class="visually-hidden">${text}</span>`;
+
+// The start column drops the unit under a second; the row's name puts it back.
+const at = (value: number) =>
+  html`${unseen(', at ')}${offset(value)}${value < 1000 ? unseen(' ms') : nothing}`;
+
 // A gridline's label past this share of the axis would run into the columns after it.
 const LAST_LABEL = 0.85;
 
@@ -62,23 +70,6 @@ const timeOf = ({ time }: Bar, axis: Waterfall) =>
 // Bars carry their place as fractions of the track; a bar narrower than a pixel is still drawn at 2px.
 const place = (time: { at: number; took: number }, axis: Waterfall): string =>
   `--s:${time.at / axis.length};--w:${Math.max(0, time.took) / axis.length}`;
-
-/** What a row says to assistive technology: its name, when it ran, how long, and what the bar leaves out. */
-export const describeBar = (bar: Bar, axis: Waterfall): string => {
-  const time = timeOf(bar, axis);
-
-  const status = bar.status
-    ? `${seq(bar.tx)} ${statusLabel[bar.status]}: `
-    : '';
-
-  const when = time
-    ? `, at ${duration(time.at)}, ${bar.running ? 'running for' : 'took'} ${duration(time.took)}`
-    : '';
-
-  const notes = tags(bar).filter((tag) => tag !== 'running');
-
-  return `${status}${bar.name}${when}${notes.length ? `, ${notes.join(', ')}` : ''}`;
-};
 
 const barClass = (bar: Bar): string => {
   const phase = bar.kind === 'phase' ? bar.name.split(' ')[0] : '';
@@ -202,6 +193,9 @@ const renderAxis = (axis: Waterfall) =>
 
 const renderName = (host: DevtoolsPanel, row: WaterfallRow) => {
   const { bar } = row;
+  const label = bar.status && statusLabel[bar.status];
+  // The status glyph's word, unless a tag already shows it.
+  const status = label && !tags(bar).includes(label) ? label : '';
 
   /* oxlint-disable lit-a11y/click-events-have-key-events -- the arrow keys open and close the item, as the tree pattern has them */
   return html`<span class="tl-name"
@@ -222,9 +216,9 @@ const renderName = (host: DevtoolsPanel, row: WaterfallRow) => {
               >${seq(bar.tx)}</span
             >`
         : nothing
-    }<span class="name" title=${bar.name}>${bar.name}</span>${tags(bar).map(
-      (tag) => html`<span class="tag">${tag}</span>`,
-    )}</span
+    } <span class="name" title=${bar.name}>${bar.name}</span>${tags(bar).map(
+      (tag) => html` <span class="tag">${tag}</span>`,
+    )}${status ? unseen(`, ${status}`) : nothing}</span
   >`;
   /* oxlint-enable lit-a11y/click-events-have-key-events */
 };
@@ -249,13 +243,11 @@ const renderRow = (
     aria-posinset=${row.posinset}
     aria-expanded=${row.expanded === null ? nothing : row.expanded ? 'true' : 'false'}
     aria-selected=${selected}
-    aria-label=${describeBar(bar, axis)}
     style="--level:${row.level - 1}"
     @click=${() => select(host, bar.key)}
     @focus=${() => (host._timelineFocus = bar.key)}
   >
-    ${renderName(host, row)}
-    <span class="tl-track" aria-hidden="true"
+    ${renderName(host, row)}<span class="tl-track" aria-hidden="true"
       >${
         time
           ? html`<span
@@ -264,9 +256,14 @@ const renderRow = (
             ></span>`
           : nothing
       }</span
+    ><span class="num tl-at">${time ? at(time.at) : nothing}</span
+    ><span class="num tl-took"
+      >${
+        time
+          ? html`${unseen(bar.running ? ', running for ' : ', took ')}${duration(time.took)}`
+          : html`<span aria-hidden="true">—</span>`
+      }</span
     >
-    <span class="num tl-at">${time ? offset(time.at) : nothing}</span>
-    <span class="num tl-took">${time ? duration(time.took) : '—'}</span>
   </div>`;
   /* oxlint-enable lit-a11y/click-events-have-key-events */
 };
