@@ -264,15 +264,6 @@ export const configParam = (
   id: string,
   config: ParamDeclaration,
 ): CompiledParam => {
-  const array = config.array ?? id.endsWith('[]');
-
-  if (array)
-    throw new Error(
-      DEV
-        ? `Array parameters are not supported by the runtime (param '${id}')`
-        : `UIR18 ${id}`,
-    );
-
   if (config.replace !== undefined)
     throw new Error(
       DEV
@@ -330,6 +321,13 @@ export const buildConfigParams = (state: StateObject): void => {
   state.params = Object.fromEntries(
     Object.entries(declaredParamsOf(state)).map(([id, raw]) => {
       const config = unwrapShorthand(raw);
+
+      if (config.array ?? id.endsWith('[]'))
+        throw new Error(
+          DEV
+            ? `Array parameters need the url rules plugin (param '${id}')`
+            : `UIR18 ${id}`,
+        );
 
       return [
         id,

@@ -47,6 +47,7 @@ import type { RawParams } from './target-state.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
 import type { StateDeclaration } from './state-tree.ts';
+import type { ArrayParamType } from '@repo/router-url/compiled-param';
 
 // Core's members, as class methods: writable, configurable and not enumerable.
 // oxlint-disable-next-line anti-slop/no-object-parameters -- a class or prototype to patch
@@ -132,6 +133,8 @@ declare module './globals.js' {
 
 declare module './params.js' {
   interface Param {
+    /** Core's `array`, typed as core types it: the array mode, `'auto'` for a search param that declares none. */
+    readonly array: boolean;
     /** Core's debug string for the param. */
     toString(): string;
   }
@@ -224,12 +227,20 @@ patch(TargetState.prototype, {
 
 patch(Param.prototype, {
   toString(this: Param): string {
-    // Core wraps a search param's type in an array type, which has no toString of its own.
-    const type = this.isSearch()
+    // Core's array type has no toString of its own.
+    const type = this.array
       ? '[object Object]'
       : `{ParamType:${this.type.name}}`;
 
     return `{Param:${this.id} ${type} squash: '${String(this.squash)}' optional: ${String(this.isOptional)}}`;
+  },
+});
+
+Object.defineProperty(Param.prototype, 'array', {
+  configurable: true,
+  get(this: Param) {
+    // SAFETY: only an array type carries the mode; any other reads undefined.
+    return (this.type as Partial<ArrayParamType>).$arrayMode ?? false;
   },
 });
 

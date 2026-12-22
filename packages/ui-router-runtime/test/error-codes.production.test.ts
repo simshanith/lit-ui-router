@@ -131,7 +131,6 @@ describe('short codes (production DEV)', () => {
 
   it('throws the param codes', () => {
     const cases: [NonNullable<StateDeclaration['params']>, string][] = [
-      [{ 'ids[]': [] }, 'UIR18 ids[]'],
       [{ p: { value: 'x', replace: [] } }, 'UIR19 p'],
       [{ p: { value: () => 'x' } }, 'UIR20 p'],
       [{ p: { value: 'x', type: 'nope' } }, 'UIR21 nope p'],
@@ -141,6 +140,15 @@ describe('short codes (production DEV)', () => {
       assert.throws(() => routerWith({ name: 's', params }), {
         message,
       });
+
+    assert.throws(
+      () =>
+        new UIRouter().stateRegistry.register({
+          name: 's',
+          params: { 'ids[]': [] },
+        }),
+      { message: 'UIR18 ids[]' },
+    );
   });
 
   it('throws the navigation location code without the Navigation API', () => {
