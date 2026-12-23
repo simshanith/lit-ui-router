@@ -23,7 +23,6 @@
  */
 
 import { nodeConditions } from '#node-conditions';
-import { drainOutput } from '#node-output';
 
 import {
   checkUndeclaredBase,
@@ -42,11 +41,12 @@ import type {
 } from './connect.ts';
 import type { ServerRouter, Verdict } from './server-router.ts';
 import type { FileWriter, PrerenderResult } from './prerender.ts';
+import { runPrerenderModules } from './prerender-run.ts';
+import type { PrerenderModules } from './prerender-run.ts';
 import type {
   InvokeError as ErrorLike,
   InvokePayload,
   InvokeResult,
-  PrerenderJob,
   RunnerInvokeRequest,
   RunnerInvokeResponse,
   RunnerPort,
@@ -288,15 +288,9 @@ const NODE_FS = 'node:fs/promises';
 
 const NODE_PATH = 'node:path';
 
-const NODE_STREAM_PROMISES = 'node:stream/promises';
-
-const NODE_URL = 'node:url';
-
 const NODE_UTIL = 'node:util';
 
 const NODE_WORKER_THREADS = 'node:worker_threads';
-
-const PRERENDER_THREAD = '#prerender-thread';
 
 const VITE = 'vite';
 
@@ -314,13 +308,9 @@ interface NodeFsPromises {
 }
 
 interface NodePath {
+  isAbsolute(path: string): boolean;
   resolve(...paths: string[]): string;
   sep: string;
-}
-
-interface NodeStreamPromises {
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- node's own finished() takes any stream; the plugin hands it the worker's stdio untouched
-  finished(stream: unknown): Promise<void>;
 }
 
 interface ParentRunnerPort {
@@ -334,25 +324,8 @@ interface NodeMessageChannel {
   port2: RunnerPort;
 }
 
-interface PrerenderWorker {
-  stdout: unknown;
-  stderr: unknown;
-  on(event: 'message', listener: (result: PrerenderResult) => void): void;
-  on(event: 'error', listener: (error: Error) => void): void;
-  on(event: 'exit', listener: (code: number) => void): void;
-  terminate(): Promise<number>;
-}
-
 interface NodeWorkerThreads {
   MessageChannel: new () => NodeMessageChannel;
-  Worker: new (
-    filename: string,
-    options: { workerData: PrerenderJob; transferList: readonly RunnerPort[] },
-  ) => PrerenderWorker;
-}
-
-interface NodeUrl {
-  fileURLToPath(url: string): string;
 }
 
 // Any value: a plugin can throw what is not an error.
@@ -424,7 +397,7 @@ const resolveHere = (specifier: string): string =>
 // SAFETY: `NODE_FS` names `node:fs/promises`, whose members take these shapes.
 const nodeFs = async () => (await import(NODE_FS)) as NodeFsPromises;
 
-// SAFETY: `NODE_PATH` names `node:path`, whose `resolve` takes this shape.
+// SAFETY: `NODE_PATH` names `node:path`, whose members take these shapes.
 const nodePath = async () => (await import(NODE_PATH)) as NodePath;
 
 const NOT_FOUND_FILE = '404.html';
@@ -500,13 +473,9 @@ const previewShell =
     }, next);
   };
 
-// SAFETY: these specifiers name node's modules, whose members take these shapes.
+// SAFETY: `NODE_WORKER_THREADS` names `node:worker_threads`, whose `MessageChannel` takes this shape.
 const nodeWorker = async () =>
-  (await Promise.all([
-    import(NODE_WORKER_THREADS),
-    import(NODE_URL),
-    import(NODE_STREAM_PROMISES),
-  ])) as [NodeWorkerThreads, NodeUrl, NodeStreamPromises];
+  (await import(NODE_WORKER_THREADS)) as NodeWorkerThreads;
 
 // SAFETY: `NODE_UTIL` names node's own module, which has this shape.
 const nodeUtil = async () => (await import(NODE_UTIL)) as NodeUtil;
@@ -720,55 +689,6 @@ const bridgePort = (
   port.on('message', (request) => void answer(request));
 };
 
-// One thread per build: globals, registries and loader hooks the entry installs die with it.
-const runInWorker = async (
-  job: PrerenderJob,
-  workerPort: RunnerPort,
-): Promise<PrerenderResult> => {
-  const [{ Worker }, { fileURLToPath }, { finished }] = await nodeWorker();
-
-  // A path, not a URL: under happy-dom the global URL is not node's.
-  const worker = new Worker(fileURLToPath(resolveHere(PRERENDER_THREAD)), {
-    workerData: job,
-    transferList: [workerPort],
-  });
-
-  // A failed build can exit the process before its own pipes take the worker's last output.
-  const flushed = async (): Promise<void> => {
-    await Promise.allSettled([
-      finished(worker.stdout),
-      finished(worker.stderr),
-    ]);
-    await drainOutput();
-  };
-
-  return new Promise<PrerenderResult>((resolve, reject) => {
-    let failure: Error | undefined;
-
-    worker.on('message', (result) => {
-      resolve(result);
-      void worker.terminate();
-    });
-    // The worker's error arrives as a structured clone; `cause` carries it whole.
-    worker.on('error', (error) => {
-      failure = new Error(
-        `serverRouterPlugin: prerender failed: ${error.message}`,
-        { cause: error },
-      );
-    });
-    worker.on('exit', (code) => {
-      void flushed().then(() => {
-        reject(
-          failure ??
-            new Error(
-              `serverRouterPlugin: prerender worker exited with code ${String(code)} before it returned`,
-            ),
-        );
-      });
-    });
-  });
-};
-
 const summary = (result: PrerenderResult, outDir: string): string => {
   const delegated =
     result.delegated.length > 0
@@ -781,6 +701,61 @@ const summary = (result: PrerenderResult, outDir: string): string => {
 const ISOLATED_NOTICE =
   "ui-router-server/vite: prerender: { loader: 'isolated' } is deprecated, and a later minor removes it. See https://lit-ui-router.dev/guides/prerender-with-vite#upgrading-from-0-15";
 
+/** What a loader reads: the build's config, and the modules to load, in order. */
+interface PrerenderSource {
+  config: ViteResolvedConfig;
+  plugins: ViteResolvedConfig['plugins'];
+  base: string;
+  modules: readonly string[];
+}
+
+/** What a loader hands the run half, and how to let go of it afterwards. */
+interface LoadedPrerender {
+  modules: PrerenderModules;
+  dispose(): Promise<void>;
+}
+
+// The worker's `ModuleRunner` fetches each module from a `DevEnvironment` here.
+const loadThroughRunner = async (
+  { config, modules }: PrerenderSource,
+  inherited: InheritedConfig,
+): Promise<LoadedPrerender> => {
+  const moduleRunner = resolveHere(VITE_MODULE_RUNNER);
+
+  const [{ MessageChannel }, { inspect }] = await Promise.all([
+    nodeWorker(),
+    nodeUtil(),
+  ]);
+
+  const environment = await createPrerenderEnvironment(config, inherited);
+  const { port1, port2 } = new MessageChannel();
+
+  bridgePort(port1, environment, inspect);
+
+  return {
+    modules: { modules, runner: { moduleRunner, port: port2 } },
+    dispose: async () => {
+      port1.close();
+      await environment.close();
+    },
+  };
+};
+
+const LOAD: Record<
+  PrerenderLoader,
+  (source: PrerenderSource) => Promise<LoadedPrerender>
+> = {
+  runner: (source) =>
+    loadThroughRunner(source, {
+      base: source.base,
+      plugins: forwardPlugins(source.plugins),
+      resolve: { alias: source.config.resolve?.alias ?? [] },
+      define: source.config.define,
+    }),
+  isolated: (source) => loadThroughRunner(source, ISOLATED_CONFIG),
+};
+
+// Load, then run: the worker gets modules it can import, whichever loader made them.
 const runPrerender = async (
   { entry, preload = [], loader = 'runner' }: PrerenderOptions,
   config: ViteResolvedConfig,
@@ -789,54 +764,38 @@ const runPrerender = async (
   if (loader === 'isolated') config.logger.warn?.(ISOLATED_NOTICE);
 
   const base = normalizeBase(config.base, 'serverRouterPlugin: prerender');
-
-  const [fs, path, [{ MessageChannel }], { inspect }] = await Promise.all([
-    nodeFs(),
-    nodePath(),
-    nodeWorker(),
-    nodeUtil(),
-  ]);
-
+  const [fs, path] = await Promise.all([nodeFs(), nodePath()]);
   const outDir = path.resolve(config.root, config.build.outDir);
+  const entryPath = path.resolve(config.root, entry);
 
   const shellHtml = await fs.readFile(
     path.resolve(outDir, 'index.html'),
     'utf8',
   );
 
-  const environment = await createPrerenderEnvironment(
-    config,
-    loader === 'isolated'
-      ? ISOLATED_CONFIG
-      : {
-          base,
-          plugins: forwardPlugins(plugins),
-          resolve: { alias: config.resolve?.alias ?? [] },
-          define: config.define,
-        },
-  );
+  const local = (id: string): string =>
+    id.startsWith('.') || path.isAbsolute(id)
+      ? path.resolve(config.root, id)
+      : id;
 
-  const { port1, port2 } = new MessageChannel();
+  const loaded = await LOAD[loader]({
+    config,
+    plugins,
+    base,
+    modules: [...preload.map(local), entryPath],
+  });
+
   let result: PrerenderResult;
 
   try {
-    bridgePort(port1, environment, inspect);
-    result = await runInWorker(
-      {
-        moduleRunner: resolveHere(VITE_MODULE_RUNNER),
-        port: port2,
-        root: config.root,
-        entry: path.resolve(config.root, entry),
-        preload,
-        outDir,
-        base,
-        shellHtml,
-      },
-      port2,
-    );
+    result = await runPrerenderModules(loaded.modules, {
+      entry: entryPath,
+      outDir,
+      base,
+      shellHtml,
+    });
   } finally {
-    port1.close();
-    await environment.close();
+    await loaded.dispose();
   }
 
   if (result.warnings.length > 0)

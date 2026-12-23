@@ -786,6 +786,42 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
       );
     });
 
+    it('writes the same site through either loader, after the preload', async (t) => {
+      const siteWith = async (loader: PrerenderLoader) => {
+        const outDir = await tempDir(t);
+
+        await build({
+          root,
+          configFile: false,
+          customLogger: { ...createLogger('silent'), warn: () => {} },
+          build: { outDir, emptyOutDir: true },
+          plugins: [
+            serverRouterPlugin(createServerRouter({ mounts }), {
+              prerender: {
+                // No leading `./`: the entry is always a path under the root.
+                entry: 'src/prerender-element.ts',
+                preload: ['./src/registry.ts'],
+                loader,
+              },
+            }),
+          ],
+        });
+
+        return tree(outDir);
+      };
+
+      const [runner, isolated] = await Promise.all([
+        siteWith('runner'),
+        siteWith('isolated'),
+      ]);
+
+      assert.equal(
+        runner.get('index.html'),
+        '<fixture-element></fixture-element>',
+      );
+      assert.deepEqual(isolated, runner);
+    });
+
     it('fails on a plugin that throws under ssr, except with loader isolated', async (t) => {
       const browserOnly: Plugin = {
         name: 'fixture-browser-only',
