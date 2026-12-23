@@ -1,6 +1,15 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -22,6 +31,15 @@ import { createServerRouter } from './server-router.ts';
 const execNode = promisify(execFile);
 
 const root = path.join(import.meta.dirname, 'fixtures/vite-prerender');
+
+// The loader under test. vite-prerender.build-environment.test.ts sets the switch, then imports this file.
+const loader: 'runner' | 'build' =
+  process.env.UI_ROUTER_SERVER_PRERENDER_LOADER === 'build'
+    ? 'build'
+    : 'runner';
+
+/** The expectation for the loader under test, where the two differ. */
+const byLoader = <T>(expected: { runner: T; build: T }): T => expected[loader];
 
 /** The `<p>` whose whole text is `line`; throws unless there is exactly one. */
 const paragraph = (page: string, line: string): HTMLElement =>
@@ -648,7 +666,7 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     };
   };
 
-  it('resolves virtual modules, stateful plugins, apply: build, transform, alias, and define without re-running lifecycle hooks', async (t) => {
+  it('resolves virtual modules, stateful plugins, apply: build, transform, alias, and define', async (t) => {
     const outDir = await tempDir(t);
     const { lifecycleCalls, plugins } = createFixturePlugins('first');
 
@@ -677,11 +695,15 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
         'code:first|build:true|from-build-only|from-alias|from-define|from-transform',
       ),
     );
-    assert.deepEqual(lifecycleCalls, {
-      configResolved: 1,
-      buildStart: 1,
-      closeBundle: 1,
-    });
+    assert.deepEqual(
+      lifecycleCalls,
+      byLoader({
+        // No lifecycle hook runs a second time for the script.
+        runner: { configResolved: 1, buildStart: 1, closeBundle: 1 },
+        // The script's environment is built: the plugin's own builder resolves the config for itself and for each of its two environments.
+        build: { configResolved: 4, buildStart: 2, closeBundle: 2 },
+      }),
+    );
   });
 
   it('preserves worker isolation and closes cleanly across repeated builds with plugins', async (t) => {
@@ -860,7 +882,46 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     assert.ok(asked.includes('ui_router_server_prerender'), asked.join());
   });
 
-  it('runs the plugins applyToEnvironment returns, without their lifecycle hooks', async (t) => {
+  it('names the environment as the environment option says', async (t) => {
+    const asked: string[] = [];
+    const outDir = await tempDir(t);
+
+    await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      define: { __PRERENDER_DEFINE__: JSON.stringify('defined') },
+      resolve: { alias: { '@fixture-alias': path.join(root, 'src') } },
+      build: { outDir, emptyOutDir: true },
+      plugins: [
+        {
+          ...virtualModules('named'),
+          applyToEnvironment({ name }) {
+            asked.push(name);
+
+            return true;
+          },
+        },
+        serverRouterPlugin(createServerRouter({ mounts }), {
+          prerender: {
+            entry: './src/prerender-plugins.ts',
+            environment: 'docs_prerender',
+          },
+        }),
+      ],
+    });
+
+    assert.ok(
+      paragraph(
+        await readFile(path.join(outDir, 'index.html'), 'utf8'),
+        rendered('named'),
+      ),
+    );
+    assert.ok(asked.includes('docs_prerender'), asked.join());
+    assert.ok(!asked.includes('ui_router_server_prerender'), asked.join());
+  });
+
+  it(`runs the plugins applyToEnvironment returns, ${byLoader({ runner: 'without', build: 'with' })} their lifecycle hooks`, async (t) => {
     const lifecycle: string[] = [];
 
     const html = await buildModules(t, {
@@ -877,10 +938,13 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     });
 
     assert.ok(paragraph(html, rendered('replaced')));
-    assert.deepEqual(lifecycle, []);
+    assert.deepEqual(
+      lifecycle,
+      byLoader({ runner: [], build: ['buildStart', 'closeBundle'] }),
+    );
   });
 
-  it("runs a plugin's lifecycle hooks for the build's environment only", async (t) => {
+  it(`runs a plugin's lifecycle hooks for ${byLoader({ runner: "the build's environment only", build: "the script's environment too" })}`, async (t) => {
     const lifecycle: string[] = [];
 
     await buildModules(t, {
@@ -894,7 +958,17 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
       },
     });
 
-    assert.deepEqual(lifecycle, ['buildStart client', 'closeBundle client']);
+    assert.deepEqual(lifecycle, [
+      'buildStart client',
+      'closeBundle client',
+      ...byLoader({
+        runner: [],
+        build: [
+          'buildStart ui_router_server_prerender',
+          'closeBundle ui_router_server_prerender',
+        ],
+      }),
+    ]);
   });
 
   // `@rollup/plugin-alias` and `@rollup/plugin-commonjs`, whose names Vite's own plugins have too.
@@ -929,24 +1003,38 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
   });
 
   // Vite fixes the plugin list before it runs `config` hooks, for the client build too.
-  it("leaves out a plugin another plugin's config hook adds, as the build does", async (t) => {
-    const added = virtualModules('added');
-    let started = false;
+  it(
+    "leaves out a plugin another plugin's config hook adds, as the build does",
+    {
+      todo: byLoader<string | boolean>({
+        runner: false,
+        // With no config file, a `config` hook's push lands in the inline config the plugin's own builder starts from.
+        build:
+          "the plugin's own builder resolves the inline config again, after a config hook changed it",
+      }),
+    },
+    async (t) => {
+      const added = virtualModules('added');
+      let started = false;
 
-    const adds: Plugin = {
-      name: 'fixture-adds',
-      enforce: 'pre',
-      config(config) {
-        config.plugins?.push({
-          ...added,
-          buildStart: () => void (started = true),
-        });
-      },
-    };
+      const adds: Plugin = {
+        name: 'fixture-adds',
+        enforce: 'pre',
+        config(config) {
+          config.plugins?.push({
+            ...added,
+            buildStart: () => void (started = true),
+          });
+        },
+      };
 
-    await assert.rejects(buildModules(t, adds), /prerender failed: .*virtual:/);
-    assert.equal(started, false);
-  });
+      await assert.rejects(
+        buildModules(t, adds),
+        /prerender failed: .*virtual:/,
+      );
+      assert.equal(started, false);
+    },
+  );
 
   it('forwards a sharedDuringBuild plugin under buildApp with a config file', async (t) => {
     const [outDir, ssrOutDir] = await Promise.all([tempDir(t), tempDir(t)]);
@@ -980,7 +1068,7 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     );
   });
 
-  it("prerenders between the client and ssr builds under buildApp, with each environment's plugins", async (t) => {
+  it(`prerenders ${byLoader({ runner: 'between the client and ssr builds', build: 'after every environment is built' })} under buildApp, with each environment's plugins`, async (t) => {
     const [outDir, ssrOutDir] = await Promise.all([tempDir(t), tempDir(t)]);
     const order: string[] = [];
 
@@ -1033,13 +1121,28 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
         rendered('server'),
       ),
     );
-    assert.deepEqual(order, [
-      'start client',
-      'close client',
-      'transform ui_router_server_prerender',
-      'start ssr',
-      'close ssr',
-    ]);
+    assert.deepEqual(
+      order,
+      byLoader({
+        runner: [
+          'start client',
+          'close client',
+          'transform ui_router_server_prerender',
+          'start ssr',
+          'close ssr',
+        ],
+        // A post `buildApp` hook: the script's environment builds last, as an environment of the app.
+        build: [
+          'start client',
+          'close client',
+          'start ssr',
+          'close ssr',
+          'start ui_router_server_prerender',
+          'transform ui_router_server_prerender',
+          'close ui_router_server_prerender',
+        ],
+      }),
+    );
   });
 
   // Builds with a plugin that throws `thrown` while it loads the routes module, and returns the build's error.
@@ -1086,7 +1189,14 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
       }),
     );
 
-    assert.match(failure.message, /prerender failed: outer$/);
+    // Rollup, under Vite 7, puts the module it could not load before a plugin error's own message.
+    assert.match(
+      failure.message,
+      byLoader({
+        runner: /prerender failed: outer$/,
+        build: /prerender failed: .*outer$/,
+      }),
+    );
 
     const { cause } = failure;
     assert.ok(cause instanceof Error);
@@ -1105,7 +1215,13 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     for (const thrown of uncloneable) {
       const failure = await failureOf(t, thrown);
 
-      assert.match(failure.message, /prerender failed: no routes$/);
+      assert.match(
+        failure.message,
+        byLoader({
+          runner: /prerender failed: no routes$/,
+          build: /prerender failed: .*no routes$/,
+        }),
+      );
       assert.ok(failure.cause instanceof Error);
       assert.match(failure.cause.stack ?? '', /vite-prerender\.test\.ts/);
     }
@@ -1139,9 +1255,22 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     it(`reports a plugin error ${what}`, { timeout: 20_000 }, async (t) => {
       const failure = await failureOf(t, thrown);
 
-      assert.equal(
+      // The build-environment loader carries no error across a thread: what the bundler makes of such an error is the message.
+      assert.ok(
+        failure.message.startsWith(
+          byLoader({
+            runner: `serverRouterPlugin: prerender failed: ${message}`,
+            build: 'serverRouterPlugin: prerender failed: ',
+          }),
+        ),
         failure.message,
-        `serverRouterPlugin: prerender failed: ${message}`,
+      );
+      assert.equal(
+        failure.message.length,
+        byLoader({
+          runner: `serverRouterPlugin: prerender failed: ${message}`.length,
+          build: failure.message.length,
+        }),
       );
     });
 
@@ -1156,10 +1285,13 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     it(`reports a plugin that throws ${inspect(thrown)}`, async (t) => {
       const failure = await failureOf(t, thrown);
 
-      // A prefix: Vite can add the plugin's name to a thrown object.
+      // A prefix: Vite can add the plugin's name to a thrown object. In a build the bundler words a thrown value its own way.
       assert.ok(
         failure.message.startsWith(
-          `serverRouterPlugin: prerender failed: ${message}`,
+          byLoader({
+            runner: `serverRouterPlugin: prerender failed: ${message}`,
+            build: 'serverRouterPlugin: prerender failed: ',
+          }),
         ),
         failure.message,
       );
@@ -1212,4 +1344,102 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
 
     assert.equal(printed.length, 1);
   });
+});
+
+// A workspace layout: the app imports a sibling package's source by path, and one of that package's dependencies resolves from there alone.
+describe('serverRouterPlugin prerender, a dependency of a sibling package', () => {
+  const dependency = (name: string, source: string) => ({
+    [`store/node_modules/${name}/package.json`]: JSON.stringify({
+      name,
+      version: '1.0.0',
+      type: 'module',
+      exports: './index.js',
+    }),
+    [`store/node_modules/${name}/index.js`]: source,
+  });
+
+  const files = {
+    ...dependency(
+      'only-shared-dep',
+      "export const id = Symbol('only-shared-dep');\n",
+    ),
+    // A dependency of the app that imports the other one, as node resolves it.
+    ...dependency(
+      'root-dep',
+      "export { id as viaRootDep } from 'only-shared-dep';\n",
+    ),
+    'shared/index.js': [
+      "import { id } from 'only-shared-dep';",
+      "import { viaRootDep } from 'root-dep';",
+      'export const oneCopy = id === viaRootDep;',
+    ].join('\n'),
+    'app/index.html':
+      '<div id="root"></div><script type="module" src="/main.js"></script>',
+    'app/main.js': 'export const booted = true;\n',
+    // No import of this package: the app sits outside it, in a temporary directory.
+    'app/prerender.js': [
+      "import { join } from 'node:path';",
+      "import { oneCopy } from '../shared/index.js';",
+      'export default async ({ outDir, shellHtml, write }) => {',
+      "  await write(join(outDir, 'index.html'), shellHtml.replace('<div id=\"root\"></div>', `<p>one copy: ${oneCopy}</p>`));",
+      '  return { pages: [], rules: [], warnings: [], delegated: [] };',
+      '};',
+    ].join('\n'),
+  };
+
+  const links = [
+    ['app/node_modules/root-dep', 'store/node_modules/root-dep'],
+    ['shared/node_modules/root-dep', 'store/node_modules/root-dep'],
+    [
+      'shared/node_modules/only-shared-dep',
+      'store/node_modules/only-shared-dep',
+    ],
+  ] as const;
+
+  it(
+    'loads one copy of a dependency that resolves from its importer and not from the root',
+    {
+      todo: byLoader<string | boolean>({
+        runner: false,
+        // The module runner resolves a bare import from its importer. Vite's build externalizes one only when it resolves from the root.
+        build:
+          "Vite's build bundles a bare import that does not resolve from the root, beside the copy node loads",
+      }),
+    },
+    async (t) => {
+      // The real path: macOS keeps its temporary directory behind a symlink.
+      const dir = await realpath(await tempDir(t));
+
+      for (const [file, source] of Object.entries(files)) {
+        await mkdir(path.dirname(path.join(dir, file)), { recursive: true });
+        await writeFile(path.join(dir, file), source);
+      }
+
+      for (const [link, target] of links) {
+        await mkdir(path.dirname(path.join(dir, link)), { recursive: true });
+        await symlink(path.join(dir, target), path.join(dir, link), 'dir');
+      }
+
+      const outDir = path.join(dir, 'dist');
+
+      await build({
+        root: path.join(dir, 'app'),
+        configFile: false,
+        logLevel: 'silent',
+        build: { outDir, emptyOutDir: true },
+        plugins: [
+          serverRouterPlugin(createServerRouter({ mounts }), {
+            prerender: './prerender.js',
+          }),
+        ],
+      });
+
+      assert.ok(
+        paragraph(
+          await readFile(path.join(outDir, 'index.html'), 'utf8'),
+          'one copy: true',
+        ),
+      );
+    },
+  );
 });

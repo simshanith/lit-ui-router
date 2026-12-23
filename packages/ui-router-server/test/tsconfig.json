@@ -13,5 +13,9 @@
   },
   "include": ["*.ts", "fixtures/**/*.ts", "../src/**/*"],
   // tsconfig.dom.json checks the tests that need lib.dom
-  "exclude": ["vite-prerender.test.ts"]
+  "exclude": [
+    "vite-prerender.test.ts",
+    "vite-prerender.build-environment.test.ts",
+    "vite-prerender-build.test.ts"
+  ]
 }

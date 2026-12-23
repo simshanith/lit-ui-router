@@ -347,6 +347,27 @@
       }
     },
     {
+      // The loader switch is test scaffolding these specs set themselves; the rows fixture reads Vite's own env.
+      "files": [
+        "packages/ui-router-server/test/vite-prerender.test.ts",
+        "packages/ui-router-server/test/vite-prerender.build-environment.test.ts",
+        "packages/ui-router-server/test/vite-prerender-build.test.ts",
+        "packages/ui-router-server/test/fixtures/vite-prerender-build/src/prerender.ts",
+        "packages/lit-ui-router-ssr/src/specs/vite-build.build-environment.spec.ts"
+      ],
+      "rules": {
+        "turbo/no-undeclared-env-vars": [
+          "warn",
+          {
+            "allowList": [
+              "^UI_ROUTER_SERVER_PRERENDER_LOADER$",
+              "^(MODE|BASE_URL|SSR)$"
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/shared/dev-gate/src/dev-gate.node.ts"],
       "rules": {
         "turbo/no-undeclared-env-vars": [
