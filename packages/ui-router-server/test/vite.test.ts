@@ -264,7 +264,7 @@ const configOf = (
 };
 
 const clientOf = (config: ViteResolvedConfig): ViteBuildContext => ({
-  environment: { name: 'client', config },
+  environment: { name: 'client', config, getTopLevelConfig: () => config },
 });
 
 const runHook = async (
@@ -426,7 +426,11 @@ describe('serverRouterPlugin prerender build step', () => {
     await runHook(configOf(root, { command: 'serve' }));
     await runHook(configOf(root, { build: { outDir: 'dist', ssr: true } }));
     await runHook(configOf(root), {
-      environment: { name: 'ssr', config: configOf(root) },
+      environment: {
+        name: 'ssr',
+        config: configOf(root),
+        getTopLevelConfig: () => configOf(root),
+      },
     });
     await runHook(configOf(root), undefined, new Error('build failed'));
     await assert.rejects(runHook(configOf(root)), /loaded/);

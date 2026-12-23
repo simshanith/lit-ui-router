@@ -782,6 +782,119 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     );
   });
 
+  // Supplies both virtual modules the entry imports.
+  const virtualModules = (from: string): Plugin => ({
+    name: `fixture-modules-${from}`,
+    resolveId: (id) =>
+      id === virtualId || id === buildOnlyId ? `\0${id}` : undefined,
+    load: (id) =>
+      id === resolvedVirtualId || id === resolvedBuildOnlyId
+        ? `export const snippet = '${from}'; export const isBuild = true; export const marker = '${from}';`
+        : undefined,
+  });
+
+  const buildModules = async (t: TestContext, ...plugins: Plugin[]) => {
+    const outDir = await tempDir(t);
+
+    await build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      define: { __PRERENDER_DEFINE__: JSON.stringify('defined') },
+      resolve: { alias: { '@fixture-alias': path.join(root, 'src') } },
+      build: { outDir, emptyOutDir: true },
+      plugins: [
+        ...plugins,
+        serverRouterPlugin(createServerRouter({ mounts }), {
+          prerender: './src/prerender-plugins.ts',
+        }),
+      ],
+    });
+
+    return readFile(path.join(outDir, 'index.html'), 'utf8');
+  };
+
+  const rendered = (from: string) =>
+    `${from}|build:true|${from}|from-alias|defined|__TRANSFORM_TOKEN__`;
+
+  it('runs a plugin that applies to server environments only', async (t) => {
+    const html = await buildModules(t, {
+      ...virtualModules('server'),
+      applyToEnvironment(environment) {
+        return (
+          this.name === 'fixture-modules-server' &&
+          environment.config.consumer === 'server'
+        );
+      },
+    });
+
+    assert.ok(paragraph(html, rendered('server')));
+  });
+
+  it('leaves out a plugin that applies to the client environment only', async (t) => {
+    await assert.rejects(
+      buildModules(t, {
+        ...virtualModules('client'),
+        applyToEnvironment: ({ name }) => name === 'client',
+      }),
+      /prerender failed: .*virtual:/,
+    );
+  });
+
+  it('asks a plugin that matches ssr by name about ui_router_server_prerender', async (t) => {
+    const asked: string[] = [];
+
+    await assert.rejects(
+      buildModules(t, {
+        ...virtualModules('ssr'),
+        applyToEnvironment({ name }) {
+          asked.push(name);
+
+          return name === 'ssr';
+        },
+      }),
+      /prerender failed: .*virtual:/,
+    );
+    assert.ok(asked.includes('ui_router_server_prerender'), asked.join());
+  });
+
+  it('runs the plugins applyToEnvironment returns, without their lifecycle hooks', async (t) => {
+    const lifecycle: string[] = [];
+
+    const html = await buildModules(t, {
+      name: 'fixture-per-environment',
+      applyToEnvironment: ({ name }) =>
+        name !== 'client' && [
+          Promise.resolve({
+            ...virtualModules('replaced'),
+            buildStart: () => void lifecycle.push('buildStart'),
+            closeBundle: () => void lifecycle.push('closeBundle'),
+          }),
+          null,
+        ],
+    });
+
+    assert.ok(paragraph(html, rendered('replaced')));
+    assert.deepEqual(lifecycle, []);
+  });
+
+  it("runs a plugin's lifecycle hooks for the build's environment only", async (t) => {
+    const lifecycle: string[] = [];
+
+    await buildModules(t, {
+      ...virtualModules('both'),
+      applyToEnvironment: () => true,
+      buildStart() {
+        lifecycle.push(`buildStart ${this.environment.name}`);
+      },
+      closeBundle() {
+        lifecycle.push(`closeBundle ${this.environment.name}`);
+      },
+    });
+
+    assert.deepEqual(lifecycle, ['buildStart client', 'closeBundle client']);
+  });
+
   // Builds with a plugin that throws `thrown` while it loads the routes module, and returns the build's error.
   const failureOf = async (
     t: TestContext,

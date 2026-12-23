@@ -10,7 +10,7 @@
  * also emits the static site: after the client build it starts a
  * `worker_thread` whose Vite `ModuleRunner` bridges back to a server
  * `DevEnvironment` in Vite's process over a `MessagePort` — forwarding the
- * build's active user plugins (`resolveId`, `load`, `transform`), `resolve.alias`,
+ * user plugins that apply to it (`resolveId`, `load`, `transform`), `resolve.alias`,
  * `define`, and `base` while keeping all module evaluation isolated in the
  * worker — and hands the prerender script the output directory, the built
  * `index.html` and a writer over `node:fs`.
@@ -88,6 +88,8 @@ export interface ViteResolvedPlugin {
   load?: object;
   /** Module transform hook (function or object form). */
   transform?: object;
+  /** Picks the environments the plugin runs in, or the plugins that replace it there; asked about the prerender environment too. */
+  applyToEnvironment?: object;
 }
 
 /** The sliver of Vite's resolved config the plugin reads. */
@@ -112,7 +114,7 @@ export interface ViteResolvedConfig {
     /** Logs one line at info level. */
     info(message: string): void;
   };
-  /** The resolved plugins active for this build; user `resolveId`, `load` and `transform` hooks run in the prerender environment. */
+  /** The resolved plugins; the user plugins that apply to the prerender environment run there with `resolveId`, `load` and `transform`. */
   plugins?: readonly ViteResolvedPlugin[];
   /** Resolve options carried over to the prerender environment, such as `alias`. */
   resolve?: {
@@ -131,6 +133,8 @@ export interface ViteBuildContext {
     name: string;
     /** The environment's own resolved config; under `buildApp` each environment has its own. */
     config: ViteResolvedConfig;
+    /** The config the environments share; its `plugins` are not yet filtered for one environment. */
+    getTopLevelConfig(): ViteResolvedConfig;
   };
 }
 
@@ -186,11 +190,13 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
    * {@link PrerenderOptions.preload | preload} modules, so nothing it installs
    * reaches Vite's process. Its Vite `ModuleRunner` fetches modules over a
    * `MessagePort` from a server `DevEnvironment` in Vite's process carrying
-   * the build's root, mode, `base`, `resolve.alias`, `define`, and active user
-   * plugins' `resolveId`, `load`, and `transform` hooks — so `virtual:*`
-   * modules, stateful build-time plugins, and `apply: 'build'` plugins work
-   * without re-running plugin lifecycle hooks (`configResolved`, `buildStart`,
-   * `closeBundle`) — while `node_modules` dependencies still load from node.
+   * the build's root, mode, `base`, `resolve.alias` and `define`, and the
+   * `resolveId`, `load` and `transform` hooks of the user plugins that apply to
+   * it. It is a server environment of its own, so a plugin's
+   * `applyToEnvironment` is asked about it. `virtual:*` modules and plugins
+   * that hold state from the build work, and no lifecycle hook
+   * (`configResolved`, `buildStart`, `closeBundle`) runs again. `node_modules`
+   * dependencies still load from node.
    *
    * `vite preview` then serves each page the build wrote, `404.html` for
    * a path the `otherwise` rule sends to a 404 state, and the shell for any
@@ -360,7 +366,6 @@ interface BaselineConfig {
 
 interface ResolvedRunnerConfig {
   plugins: readonly ViteResolvedPlugin[];
-  environments: { client: { plugins: readonly ViteResolvedPlugin[] } };
 }
 
 interface PrerenderDevEnvironment {
@@ -485,28 +490,85 @@ const internalPluginNames = async (
   vite: ViteEnvironmentApi,
   root: string,
 ): Promise<Set<string>> => {
-  const { plugins, environments } = await vite.resolveConfig(
+  const { plugins } = await vite.resolveConfig(
     { root, configFile: false, logLevel: 'silent' },
     'build',
   );
 
-  return new Set(
-    [...plugins, ...environments.client.plugins].map(({ name }) => name),
-  );
+  return new Set(plugins.map(({ name }) => name));
 };
 
-// Only the module hooks: `config.plugins` already applied `apply`, and lifecycle hooks would run a second time.
+type FalsyPlugin = false | null | undefined;
+
+// Vite's `PluginOption`: plugins, nested and promised.
+type PluginOption =
+  | ViteResolvedPlugin
+  | FalsyPlugin
+  | PluginOption[]
+  | Promise<ViteResolvedPlugin | FalsyPlugin | PluginOption[]>;
+
+type ApplyToEnvironment = (
+  this: ViteResolvedPlugin,
+  environment: { name: string },
+) => true | Promise<boolean> | PluginOption;
+
+// Only the module hooks: the build already ran the lifecycle hooks, and `config.plugins` already applied `apply`.
+const moduleHooks = ({
+  name,
+  enforce,
+  resolveId,
+  load,
+  transform,
+}: ViteResolvedPlugin): ViteResolvedPlugin => ({
+  name,
+  enforce,
+  resolveId,
+  load,
+  transform,
+});
+
+const replacements = async (
+  option: PluginOption,
+): Promise<ViteResolvedPlugin[]> => {
+  const settled = await option;
+
+  if (Array.isArray(settled))
+    return (await Promise.all(settled.map(replacements))).flat();
+
+  return settled ? [moduleHooks(settled)] : [];
+};
+
+const forwardPlugin = (plugin: ViteResolvedPlugin): ViteResolvedPlugin => {
+  if (!plugin.applyToEnvironment) return moduleHooks(plugin);
+
+  // SAFETY: the plugin comes from Vite's resolved config, whose `applyToEnvironment` has this type on the peer range.
+  const applyToEnvironment = plugin.applyToEnvironment as ApplyToEnvironment;
+
+  return {
+    ...moduleHooks(plugin),
+    // Vite also asks about the `client` and `ssr` environments of the prerender config, which nothing uses.
+    applyToEnvironment: async (environment: { name: string }) => {
+      if (environment.name !== RUNNER) return false;
+
+      const applied = await applyToEnvironment.call(plugin, environment);
+
+      return applied === true || replacements(applied);
+    },
+  };
+};
+
 const forwardPlugins = (
   plugins: readonly ViteResolvedPlugin[] = [],
   internal: Set<string>,
 ): ViteResolvedPlugin[] =>
-  plugins.flatMap(({ name, enforce, resolveId, load, transform }) =>
-    internal.has(name) ? [] : [{ name, enforce, resolveId, load, transform }],
+  plugins.flatMap((plugin) =>
+    internal.has(plugin.name) ? [] : [forwardPlugin(plugin)],
   );
 
 // Runs resolve/load/transform in the parent Vite process without evaluating app code there.
 const createPrerenderEnvironment = async (
   config: ViteResolvedConfig,
+  plugins: ViteResolvedConfig['plugins'],
   base: string,
 ): Promise<PrerenderDevEnvironment> => {
   // SAFETY: `VITE` resolves to the peer `vite`, whose Environment API takes these shapes on the peer range.
@@ -522,7 +584,7 @@ const createPrerenderEnvironment = async (
     configFile: false,
     customLogger: logger,
     plugins: forwardPlugins(
-      config.plugins,
+      plugins,
       await internalPluginNames(vite, config.root),
     ),
     resolve: { alias: config.resolve?.alias ?? [] },
@@ -669,6 +731,7 @@ const summary = (result: PrerenderResult, outDir: string): string => {
 const runPrerender = async (
   { entry, preload = [] }: PrerenderOptions,
   config: ViteResolvedConfig,
+  plugins: ViteResolvedConfig['plugins'],
 ): Promise<void> => {
   const base = normalizeBase(config.base, 'serverRouterPlugin: prerender');
 
@@ -686,7 +749,7 @@ const runPrerender = async (
     'utf8',
   );
 
-  const environment = await createPrerenderEnvironment(config, base);
+  const environment = await createPrerenderEnvironment(config, plugins, base);
   const { port1, port2 } = new MessageChannel();
   let result: PrerenderResult;
 
@@ -839,7 +902,10 @@ export function serverRouterPlugin(
 
         if (config.command !== 'build' || config.build.ssr) return;
 
-        await runPrerender(job, config);
+        // The client environment's own list leaves out plugins that apply to server environments.
+        const { plugins } = environment?.getTopLevelConfig() ?? config;
+
+        await runPrerender(job, config, plugins);
       },
     },
   };

@@ -296,8 +296,9 @@ globals, so a second build in the same process, as under `vite build --watch`
 or a test runner, loads the app fresh. An error the script, a preload, or a
 plugin throws fails the build with its own message.
 
-**What the prerender script sees.** The script and everything it imports load
-with these parts of the build's config:
+**What the prerender script sees.** The script has a Vite environment of its
+own, separate from the client build's. It is a server environment, and the
+script and everything it imports load with these parts of the build's config:
 
 - your plugins' `resolveId`, `load`, and `transform` hooks, so `virtual:*`
   modules work. `transform` hooks also run on the script itself. The hooks keep
@@ -305,9 +306,21 @@ with these parts of the build's config:
   `buildStart`, and `closeBundle` don't run again;
 - `resolve.alias`, `define`, `base`, the root, and the mode.
 
+This is on for every plugin in `plugins`. A plugin's
+[`applyToEnvironment`](https://vite.dev/guide/api-environment-plugins#per-environment-plugins)
+can leave it out: a plugin that applies to the client only never reaches the
+script, so a module only that plugin provides can't be imported there. A plugin
+for server code should match the environment's kind rather than the name `ssr`,
+which the script's environment doesn't have:
+
+```ts
+applyToEnvironment: (environment) => environment.config.consumer === 'server';
+```
+
 The build's other options don't carry over, such as `resolve.dedupe`,
 `resolve.conditions`, `resolve.extensions`, `css`, `esbuild` or `oxc`,
-`envDir`, `envPrefix`, and `ssr.noExternal`. `logLevel` is always `warn`.
+`envDir`, `envPrefix`, `ssr.noExternal`, and the plugins in
+`build.rollupOptions` or `build.rolldownOptions`. `logLevel` is always `warn`.
 Within a plugin, `this.emitFile` and `this.getFileName` log a warning and emit
 nothing, and another plugin can't read its `api`. A plugin with the same name
 as one of Vite's own is left out, which includes `@rollup/plugin-alias`, named
