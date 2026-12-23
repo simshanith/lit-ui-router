@@ -208,6 +208,41 @@ describe('the version page as JSON', () => {
     assert.deepEqual(document.conflicts, ['npm']);
   });
 
+  it('names a GitHub conflict by the document group that holds its facts', async () => {
+    const document = await documentOf(
+      await json(VERSION, {
+        ledger: ledgerWith({ ...ROWS.released, gh_conflict: 'null' }),
+      }),
+    );
+
+    assert.deepEqual(document.conflicts, ['github']);
+
+    for (const region of document.conflicts)
+      assert.notEqual(document[region], null, region);
+  });
+
+  it('answers null dist-tags, uncached, when their read fails, and takes finished from the row as before', async () => {
+    const response = await json(VERSION, {
+      ledger: {
+        ...fixtureLedger,
+        distTags: () => Promise.reject(new Error('dist-tags down')),
+      },
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+    assert.equal(response.headers.get('Retry-After'), null);
+
+    const document = await documentOf(response);
+
+    assert.equal(document.npm?.distTags, null);
+    // The row was read: `finished` and the npm region's own facts come from it, not from the dist-tags.
+    assert.equal(document.status, 'released');
+    assert.equal(document.finished, true);
+    assert.equal(document.npm?.state, 'active');
+    assert.equal(document.npm?.integrity, released.npm_integrity);
+  });
+
   it('links only what a version has, and lists the dist-tags that point at it', async () => {
     const prerelease = await documentOf(
       await json('/releases/lit-ui-router/1.11.0-rc.0/'),
@@ -309,7 +344,7 @@ describe('the release errors as JSON', () => {
     assert.equal(response.headers.get('Vary'), 'Accept');
     assert.deepEqual(await response.json(), {
       type: 'about:blank',
-      title: 'Not in the release ledger',
+      title: 'Not Found',
       status: 404,
       detail:
         'The ledger has no row for lit-ui-router@9.9.9. A release whose publish is still being recorded has no row either.',
@@ -326,8 +361,9 @@ describe('the release errors as JSON', () => {
     assert.equal(response.headers.get('Vary'), 'Accept');
     assert.deepEqual(await response.json(), {
       type: 'about:blank',
-      title: 'The release ledger is unavailable',
+      title: 'Service Unavailable',
       status: 503,
+      detail: 'The release ledger is unavailable.',
     });
   });
 
@@ -383,13 +419,23 @@ describe('the release errors as JSON', () => {
       assert.equal(page.headers.get('Content-Type'), HTML);
     });
 
-  const MISSING = [404, 'Not in the release ledger'] as const;
+  const MISSING = {
+    type: 'about:blank',
+    title: 'Not Found',
+    status: 404,
+    detail: 'Not in the release ledger.',
+  };
 
-  const UNMATCHED = [404, 'Not Found'] as const;
+  const UNMATCHED = { type: 'about:blank', title: 'Not Found', status: 404 };
 
-  const UNAVAILABLE = [503, 'The release ledger is unavailable'] as const;
+  const UNAVAILABLE = {
+    type: 'about:blank',
+    title: 'Service Unavailable',
+    status: 503,
+    detail: 'The release ledger is unavailable.',
+  };
 
-  for (const [path, [status, title], ledger] of [
+  for (const [path, problem, ledger] of [
     // A package page, a response state and the /gh hand-off, each for a package the ledger lacks.
     ['/releases/not-a-package/', MISSING],
     ['/releases/not-a-package/latest', MISSING],
@@ -401,16 +447,12 @@ describe('the release errors as JSON', () => {
     ['/releases/lit-ui-router/latest', UNAVAILABLE, DOWN],
     ['/gh/releases/lit-ui-router/latest', UNAVAILABLE, DOWN],
   ] as const)
-    it(`answers ${path}${ledger ? ' on an unreadable ledger' : ''} with the ${status} problem "${title}"`, async () => {
+    it(`answers ${path}${ledger ? ' on an unreadable ledger' : ''} with the ${problem.status} problem that says ${'detail' in problem ? `"${problem.detail}"` : 'no more'}`, async () => {
       const response = await json(path, { ledger });
 
-      assert.equal(response.status, status);
+      assert.equal(response.status, problem.status);
       assert.equal(response.headers.get('Content-Type'), PROBLEM);
-      assert.deepEqual(await response.json(), {
-        type: 'about:blank',
-        title,
-        status,
-      });
+      assert.deepEqual(await response.json(), problem);
     });
 
   it('lets application/problem+json choose the problem body, and only of an error', async () => {

@@ -64,6 +64,23 @@ describe('the version document', () => {
       LINKS,
     );
 
+  it('keeps dist-tags that were not read null, apart from none, and takes finished from the row either way', () => {
+    const unread = (row: VersionRow) =>
+      versionDocument(
+        { release: read(row), distTags: null, publishRun: null },
+        LINKS,
+      );
+
+    assert.equal(unread(ROWS.released).npm?.distTags, null);
+    assert.equal(unread(ROWS.released).finished, true);
+    assert.deepEqual(documentOf(ROWS.released).npm?.distTags, []);
+    assert.equal(documentOf(ROWS.released).finished, true);
+
+    // A row npm has not published has no npm group to hold them, and is unfinished by its status.
+    assert.equal(unread(ROWS.tagged).npm, null);
+    assert.equal(unread(ROWS.tagged).finished, false);
+  });
+
   it('leaves a region the ledger has not recorded null, and the release unfinished', () => {
     const tagged = documentOf(ROWS.tagged);
 
@@ -108,7 +125,10 @@ describe('the version document', () => {
 
     assert.equal(conflicted.status, 'conflict');
     assert.equal(conflicted.finished, false);
-    assert.deepEqual(conflicted.conflicts, ['npm', 'gh']);
+    assert.deepEqual(conflicted.conflicts, ['npm', 'github']);
+
+    for (const region of conflicted.conflicts)
+      assert.notEqual(conflicted[region], null, region);
     assert.doesNotMatch(JSON.stringify(conflicted), /sha512-BBBB/);
   });
 

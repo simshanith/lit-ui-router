@@ -13,12 +13,18 @@ export interface Link {
   href: string;
 }
 
+/** The document's groups of facts, one for each of the ledger's regions. */
+export type DocumentRegion = 'tag' | 'npm' | 'github';
+
 /** `GET /releases/<pkg>/<version>/` as `application/hal+json`. */
 export interface VersionDocument {
   name: string;
   version: string;
   status: Status;
-  /** `status === 'released'`: the tag, npm's integrity and the final GitHub release are recorded, and no region is in conflict. */
+  /**
+   * `status === 'released'`: the tag, npm's integrity and the final GitHub release are recorded, and no region is in conflict.
+   * It comes from the row alone, so dist-tags that could not be read leave it as the row has it.
+   */
   finished: boolean;
   firstSeenAt: string;
   tag: { name: string; sha: string } | null;
@@ -27,8 +33,8 @@ export interface VersionDocument {
     integrity: string;
     publishedAt: string;
     deprecated: string | null;
-    /** The npm dist-tags that point at this version, `latest` first. */
-    distTags: string[];
+    /** The npm dist-tags that point at this version, `latest` first: `[]` when none does, and `null` when they could not be read. */
+    distTags: string[] | null;
   } | null;
   github: {
     state: Exclude<GhState, 'none'>;
@@ -36,8 +42,8 @@ export interface VersionDocument {
     prerelease: boolean;
     publishedAt: string;
   } | null;
-  /** The regions whose recorded facts a later observation contradicts. */
-  conflicts: Region[];
+  /** The regions whose recorded facts a later observation contradicts, each by the name of its group in this document. */
+  conflicts: DocumentRegion[];
   publishRun: { runId: string; attempt: number } | null;
   _links: {
     self: Link;
@@ -60,20 +66,23 @@ export type UnlinkedVersionDocument = Omit<VersionDocument, '_links'> & {
 /** What the ledger records about one version. */
 export interface VersionRecord {
   release: LedgerVersion;
-  /** The npm dist-tags that point at the version, `latest` first. */
-  distTags: readonly string[];
+  /** The npm dist-tags that point at the version, `latest` first, or null when they could not be read. */
+  distTags: readonly string[] | null;
   /** The earliest run claim's run, or null for a version no run claimed. */
   publishRun: { run_id: string; run_attempt: number } | null;
 }
 
-const CONFLICT_COLUMNS = {
-  tag: 'tag_conflict',
-  npm: 'npm_conflict',
-  gh: 'gh_conflict',
-} as const satisfies Record<Region, keyof LedgerVersion>;
+interface RegionConflict {
+  column: keyof LedgerVersion;
+  group: DocumentRegion;
+}
 
-// SAFETY: Object.keys widens to string; these are the record's keys, and its type names every region.
-const REGIONS = Object.keys(CONFLICT_COLUMNS) as Region[];
+/** Each ledger region's conflict column, and the document group that names it. */
+const CONFLICTS = {
+  tag: { column: 'tag_conflict', group: 'tag' },
+  npm: { column: 'npm_conflict', group: 'npm' },
+  gh: { column: 'gh_conflict', group: 'github' },
+} as const satisfies Record<Region, RegionConflict>;
 
 /** A fact its region's state says is recorded; the `versions` table's CHECKs hold a region's facts together. */
 const recorded = <Fact>(
@@ -87,7 +96,7 @@ const recorded = <Fact>(
 
 const npmOf = (
   row: LedgerVersion,
-  distTags: readonly string[],
+  distTags: readonly string[] | null,
 ): VersionDocument['npm'] =>
   row.npm_state === 'absent'
     ? null
@@ -96,7 +105,7 @@ const npmOf = (
         integrity: recorded(row.npm_integrity, 'npm_integrity'),
         publishedAt: recorded(row.npm_published_at, 'npm_published_at'),
         deprecated: row.npm_deprecated,
-        distTags: [...distTags],
+        distTags: distTags && [...distTags],
       };
 
 const githubOf = (row: LedgerVersion): VersionDocument['github'] =>
@@ -125,7 +134,9 @@ export const versionDocument = (
       : { name: `${row.name}@${row.version}`, sha: row.git_sha },
   npm: npmOf(row, distTags),
   github: githubOf(row),
-  conflicts: REGIONS.filter((region) => row[CONFLICT_COLUMNS[region]] !== null),
+  conflicts: Object.values(CONFLICTS).flatMap(({ column, group }) =>
+    row[column] === null ? [] : [group],
+  ),
   publishRun: publishRun && {
     runId: publishRun.run_id,
     attempt: publishRun.run_attempt,

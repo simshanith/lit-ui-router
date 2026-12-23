@@ -238,19 +238,28 @@ const missingDetail = (router: UIRouterLit): string | undefined => {
   return `The ledger has no row for ${String(params.pkg)}@${String(params.version)}. A release whose publish is still being recorded has no row either.`;
 };
 
-const problemTitle = ({ status, missing }: Settled): string => {
-  if (missing) return 'Not in the release ledger';
-
-  if (status === 503) return 'The release ledger is unavailable';
+/** The status's own phrase, which is what a title is under `about:blank`. */
+const problemTitle = (status: number): string => {
+  if (status === 503) return 'Service Unavailable';
 
   if (status === 500) return 'Internal Server Error';
 
   return status === 400 ? 'Bad Request' : 'Not Found';
 };
 
+/** What this error is beyond its status, where the mount knows. */
+const problemDetail = (
+  { status, missing }: Settled,
+  router: UIRouterLit,
+): string | undefined => {
+  if (missing) return missingDetail(router) ?? 'Not in the release ledger.';
+
+  return status === 503 ? 'The release ledger is unavailable.' : undefined;
+};
+
 /** An error as RFC 9457 problem details, at the status and `Cache-Control` its page has. */
 const problem = (outcome: Settled, router: UIRouterLit): Response => {
-  const { status, missing } = outcome;
+  const { status } = outcome;
 
   const headers = new Headers({
     'Content-Type': PROBLEM,
@@ -264,9 +273,9 @@ const problem = (outcome: Settled, router: UIRouterLit): Response => {
   return new Response(
     JSON.stringify({
       type: 'about:blank',
-      title: problemTitle(outcome),
+      title: problemTitle(status),
       status,
-      detail: missing ? missingDetail(router) : undefined,
+      detail: problemDetail(outcome, router),
     }),
     { status, headers },
   );

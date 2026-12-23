@@ -31,6 +31,7 @@ import {
   publishRunOf,
   recentOf,
   taggedOf,
+  UNREAD_DIST_TAGS,
   versionIn,
   versionsOf,
 } from './ledger.ts';
@@ -350,15 +351,18 @@ const versionRepresentation = ({
   // The page shows only a run it can link, so the document names no other.
   const run = publishRun && publishRunUrl(publishRun);
 
-  if (UNDER_WAY[release.status]) {
-    headers.set('Cache-Control', 'no-store');
-    headers.set('Retry-After', String(UNFINISHED_RETRY_SECONDS));
-  }
+  const underWay = UNDER_WAY[release.status];
+  const unread = distTags === UNREAD_DIST_TAGS;
+
+  // An answer about to change, or one missing a read, is not kept.
+  if (underWay || unread) headers.set('Cache-Control', 'no-store');
+
+  if (underWay) headers.set('Retry-After', String(UNFINISHED_RETRY_SECONDS));
 
   return versionDocument(
     {
       release,
-      distTags: distTags.get(release.version) ?? [],
+      distTags: unread ? null : (distTags.get(release.version) ?? []),
       publishRun: run ? publishRun : null,
     },
     {

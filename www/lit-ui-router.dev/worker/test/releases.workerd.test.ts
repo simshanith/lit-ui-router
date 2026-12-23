@@ -206,7 +206,7 @@ describe('the release pages in workerd', { timeout: 120_000 }, () => {
     );
     assert.equal(
       v.parse(v.object({ title: v.string() }), await response.json()).title,
-      'Not in the release ledger',
+      'Not Found',
     );
   });
 

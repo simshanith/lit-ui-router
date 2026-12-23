@@ -551,7 +551,11 @@ A version page, `/releases/<pkg>/<version>/`, also answers
 as `application/hal+json`. A request that prefers JSON gets every 400, 404 and
 503 under both mounts as
 [problem details](https://www.rfc-editor.org/rfc/rfc9457), and a 500 problem for
-a row its mapper can't read. The state names its
+a row its mapper can't read. A problem's `title` is the status phrase, and its
+`detail` says what the mount knows beyond that. In the document, `conflicts`
+names each region by its own group (`tag`, `npm`, `github`), and `npm.distTags`
+is `null` when the dist-tags could not be read, `[]` when none points at the
+version. The state names its
 mapper under `representations` in `worker/releases/states.ts`,
 [`worker/releases/serve.ts`](lit-ui-router.dev/worker/releases/serve.ts)
 chooses between it and the page once the transition settles, and
