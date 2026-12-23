@@ -39,8 +39,8 @@ It leaves out, each with what brings it back:
   states' `sticky` property type-checks but does nothing, so leaving `mymessages` or `contacts` exits it.
 - **The visualizer,** a `@uirouter/core` plugin.
 
-The root `ui-router-registry` entry's `TypedStateService` describes core's `StateService`, and `ui-router-registry/runtime`
-has the runtime's. Vanilla's `App.ts` compiles in both apps, so it uses the root's and casts to it (#2843).
+For `tsc` alone, `ui-router-registry` maps to `src/compat/ui-router-registry.d.ts`: the root with `TypedStateService`
+from `ui-router-registry/runtime`, so vanilla's `App.ts` gets the runtime's `StateService` typed without a cast.
 
 ## Running it
 
