@@ -83,14 +83,14 @@ import {
   type TracePluginOptions,
 } from 'ui-router-runtime/trace';
 import {
-  customMatchersPlugin,
+  customUrlMatchersPlugin,
   type CustomMatcherFactory,
-  type CustomMatchersPlugin,
+  type CustomUrlMatchersPlugin,
   type CustomMatchersUrlService,
   type CustomMatcherParam,
   type CustomUrlMatcher,
   type ParamFactory,
-} from 'ui-router-runtime/custom-matchers';
+} from 'ui-router-runtime/custom-url-matchers';
 import {
   trackTransitionStatus,
   type RejectionOf,
@@ -253,7 +253,9 @@ tracedRouter.trace.enable('TRANSITION');
 
 export const traced: boolean | undefined = router.trace?.enabled('HYDRATION');
 
-const matching: CustomMatchersPlugin = router.plugin(customMatchersPlugin);
+const matching: CustomUrlMatchersPlugin = router.plugin(
+  customUrlMatchersPlugin,
+);
 
 const matcherFactory: CustomMatcherFactory = matching.urlMatcherFactory;
 
@@ -271,7 +273,7 @@ const matchingUrlService: CustomMatchersUrlService = matching.urlService;
 
 export const decodesParams: boolean = matchingUrlService.config._decodeParams;
 
-declare const matcherRouter: RouterWith<typeof customMatchersPlugin>;
+declare const matcherRouter: RouterWith<typeof customUrlMatchersPlugin>;
 
 export const matcherRules: number =
   matcherRouter.urlService.rules.rules().length;
@@ -290,15 +292,15 @@ export const matcherParamReplace: number = matcherParam.replace.length;
 
 export const customMatcher: boolean = withPlugins(
   new UIRouter(),
-  customMatchersPlugin,
+  customUrlMatchersPlugin,
 ).urlMatcherFactory.isMatcher(matcherParam);
 
 declare const ruledRouter: RouterWith<typeof urlRulesPlugin>;
 
-// @ts-expect-error -- paramFactory is absent without customMatchersPlugin
+// @ts-expect-error -- paramFactory is absent without customUrlMatchersPlugin
 void ruledRouter.urlMatcherFactory.paramFactory;
 
-// @ts-expect-error -- isMatcher is absent without customMatchersPlugin
+// @ts-expect-error -- isMatcher is absent without customUrlMatchersPlugin
 void ruledRouter.urlMatcherFactory.isMatcher;
 
 // @ts-expect-error -- raw is absent on a param the plugin's factory didn't build

@@ -43,13 +43,13 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
-    "./custom-matchers": {
-      "types": "./dist/custom-matchers.d.ts",
-      "development": "./dist/development/custom-matchers.js",
-      "production": "./dist/custom-matchers.js",
-      "deno": "./dist/custom-matchers.js",
-      "node": "./dist/development/custom-matchers.js",
-      "default": "./dist/custom-matchers.js"
+    "./custom-url-matchers": {
+      "types": "./dist/custom-url-matchers.d.ts",
+      "development": "./dist/development/custom-url-matchers.js",
+      "production": "./dist/custom-url-matchers.js",
+      "deno": "./dist/custom-url-matchers.js",
+      "node": "./dist/development/custom-url-matchers.js",
+      "default": "./dist/custom-url-matchers.js"
     },
     "./installed": {
       "types": "./dist/installed.d.ts",
@@ -232,7 +232,7 @@
         "@uirouter/core"
       ]
     },
-    "./custom-matchers": {
+    "./custom-url-matchers": {
       "free": [
         "@uirouter/core"
       ]

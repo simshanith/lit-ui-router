@@ -11,7 +11,7 @@
     "src/location-navigation.ts",
     "src/location-push-state.ts",
     "src/url-rules.ts",
-    "src/custom-matchers.ts",
+    "src/custom-url-matchers.ts",
     "src/on-invalid.ts",
     "src/resolves.ts",
     "src/trace.ts",

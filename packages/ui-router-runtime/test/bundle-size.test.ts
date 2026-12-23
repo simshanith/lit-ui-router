@@ -102,7 +102,10 @@ const HASH_NAVIGATION_LOCATION = [
   ...NAVIGATION_LOCATION.filter((name) => name !== 'location-navigation.js'),
 ];
 
-const CUSTOM_MATCHERS = ['custom-matchers.js', 'custom-matchers-plugin.js'];
+const CUSTOM_URL_MATCHERS = [
+  'custom-url-matchers.js',
+  'custom-url-matchers-plugin.js',
+];
 
 const LAZY_LOAD = ['lazy-load.js', 'future-states.js'];
 
@@ -130,7 +133,7 @@ const COMPAT = [
     ...VIEWS,
     ...RESOLVES,
     ...TRACE,
-    'custom-matchers-plugin.js',
+    'custom-url-matchers-plugin.js',
     'compat.js',
   ]),
 ];
@@ -444,11 +447,11 @@ const COMBINATIONS: readonly Combination[] = [
     ceiling: { min: 55, gzip: 20.25 },
   },
   {
-    label: 'headless + memory location + custom matchers',
+    label: 'headless + memory location + custom url matchers',
     imports: [
       ['UIRouter', 'index'],
       ['memoryLocationPlugin', 'location-memory'],
-      ['customMatchersPlugin', 'custom-matchers'],
+      ['customUrlMatchersPlugin', 'custom-url-matchers'],
     ],
     modules: [
       ...new Set([
@@ -456,19 +459,20 @@ const COMBINATIONS: readonly Combination[] = [
         ...MEMORY_LOCATION,
         // The plugin installs the url rules itself, without their entry.
         ...URL_RULES.filter((name) => name !== 'url-rules.js'),
-        ...CUSTOM_MATCHERS,
+        ...CUSTOM_URL_MATCHERS,
       ]),
     ],
     ceiling: { min: 40, gzip: 15 },
   },
   {
-    label: 'headless + memory location + url rules + views + custom matchers',
+    label:
+      'headless + memory location + url rules + views + custom url matchers',
     imports: [
       ['UIRouter', 'index'],
       ['memoryLocationPlugin', 'location-memory'],
       ['urlRulesPlugin', 'url-rules'],
       ['viewsPlugin', 'views'],
-      ['customMatchersPlugin', 'custom-matchers'],
+      ['customUrlMatchersPlugin', 'custom-url-matchers'],
     ],
     modules: [
       ...new Set([
@@ -476,7 +480,7 @@ const COMBINATIONS: readonly Combination[] = [
         ...MEMORY_LOCATION,
         ...URL_RULES,
         ...VIEWS,
-        ...CUSTOM_MATCHERS,
+        ...CUSTOM_URL_MATCHERS,
       ]),
     ],
     ceiling: { min: 45, gzip: 16.75 },

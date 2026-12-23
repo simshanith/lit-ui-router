@@ -28,12 +28,12 @@ import { navigationLocationPlugin } from '../src/location-navigation.ts';
 import { pushStateLocationPlugin } from '../src/location-push-state.ts';
 import { onInvalidPlugin } from '../src/on-invalid.ts';
 import { resolvesPlugin } from '../src/resolves.ts';
-import { customMatchersPlugin } from '../src/custom-matchers.ts';
+import { customUrlMatchersPlugin } from '../src/custom-url-matchers.ts';
 import type {
   CustomMatcherFactory,
   CustomMatcherParam,
   CustomUrlMatcher,
-} from '../src/custom-matchers.ts';
+} from '../src/custom-url-matchers.ts';
 import { Trace, tracePlugin } from '../src/trace.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
 import type { UrlRules } from '../src/url-rules.ts';
@@ -125,8 +125,8 @@ plain.trace.enable();
 // @ts-expect-error -- tracePlugin isn't named
 ruled.trace.enable();
 
-// customMatchersPlugin carries the matcher factory on its instance, with the members it adds.
-declare const matched: RouterWith<typeof customMatchersPlugin>;
+// customUrlMatchersPlugin carries the matcher factory on its instance, with the members it adds.
+declare const matched: RouterWith<typeof customUrlMatchersPlugin>;
 
 accepts<CustomMatcherFactory>(matched.urlMatcherFactory);
 
@@ -184,12 +184,12 @@ if (matched.urlMatcherFactory.isMatcher(builtUrl))
 accepts<readonly unknown[]>(
   withPlugins(
     new UIRouter(),
-    customMatchersPlugin,
+    customUrlMatchersPlugin,
   ).urlMatcherFactory.paramFactory.fromSearch('q', null, {}).replace,
 );
 
 accepts<CustomMatcherFactory>(
-  new UIRouter().plugin(customMatchersPlugin).urlMatcherFactory,
+  new UIRouter().plugin(customUrlMatchersPlugin).urlMatcherFactory,
 );
 
 declare const both: RouterWith<typeof urlRulesPlugin | typeof viewsPlugin>;

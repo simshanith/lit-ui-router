@@ -55,8 +55,11 @@ import { Trace, tracePlugin, transitionString } from './trace-plugin.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
 import type { StateDeclaration, StateOrName } from './state-tree.ts';
-import { customMatchersPlugin, markParam } from './custom-matchers-plugin.ts';
-import type { ParamFactory } from './custom-matchers-plugin.ts';
+import {
+  customUrlMatchersPlugin,
+  markParam,
+} from './custom-url-matchers-plugin.ts';
+import type { ParamFactory } from './custom-url-matchers-plugin.ts';
 import { getReplace } from '@repo/router-url/compiled-param';
 import type { ArrayParamType, Replace } from '@repo/router-url/compiled-param';
 
@@ -452,7 +455,7 @@ const installCore = (router: UIRouter): void => {
   router.plugin(lazyLoadPlugin);
   router.plugin(tracePlugin, { trace });
 
-  const { urlMatcherFactory: factory } = router.plugin(customMatchersPlugin);
+  const { urlMatcherFactory: factory } = router.plugin(customUrlMatchersPlugin);
 
   // SAFETY: urlRulesPlugin set it.
   const { config } = router.urlService!;

@@ -50,7 +50,7 @@ export interface ParamFactory {
   ): CustomMatcherParam;
 }
 
-/** The router's `urlMatcherFactory` once {@link customMatchersPlugin} is installed. */
+/** The router's `urlMatcherFactory` once {@link customUrlMatchersPlugin} is installed. */
 export interface CustomMatcherFactory extends UrlMatcherFactory {
   /** Core's `paramFactory`. */
   paramFactory: ParamFactory;
@@ -87,7 +87,7 @@ export interface CustomUrlMatcher {
   };
 }
 
-/** The router's url service once {@link customMatchersPlugin} is installed. */
+/** The router's url service once {@link customUrlMatchersPlugin} is installed. */
 export interface CustomMatchersUrlService extends UrlServiceWithRules {
   /** The url settings, with core's internal `_decodeParams`. */
   config: UrlServiceWithRules['config'] & {
@@ -96,8 +96,8 @@ export interface CustomMatchersUrlService extends UrlServiceWithRules {
   };
 }
 
-/** What {@link customMatchersPlugin} returns. */
-export interface CustomMatchersPlugin extends UIRouterPlugin {
+/** What {@link customUrlMatchersPlugin} returns. */
+export interface CustomUrlMatchersPlugin extends UIRouterPlugin {
   /** The router's matcher factory, with the members the plugin adds. */
   urlMatcherFactory: CustomMatcherFactory;
   /** The router's url service: the plugin installs the url rules when the router has none. */
@@ -146,10 +146,10 @@ const weightParts = ({ _cache }: CustomUrlMatcher): MatcherParts => {
  * @example
  * ```ts
  * import { UIRouter } from 'ui-router-runtime';
- * import { customMatchersPlugin } from 'ui-router-runtime/custom-matchers';
+ * import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
  *
  * const router = new UIRouter();
- * const { urlMatcherFactory } = router.plugin(customMatchersPlugin);
+ * const { urlMatcherFactory } = router.plugin(customUrlMatchersPlugin);
  * const state = { name: 'user', params: { id: { type: 'int' } } };
  *
  * // What a matcher of another kind builds its `parameters()` from.
@@ -159,7 +159,9 @@ const weightParts = ({ _cache }: CustomUrlMatcher): MatcherParts => {
  * ```
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
-export function customMatchersPlugin(router: UIRouter): CustomMatchersPlugin {
+export function customUrlMatchersPlugin(
+  router: UIRouter,
+): CustomUrlMatchersPlugin {
   // SAFETY: `_decodeParams` is set below.
   const urlService = router.plugin(urlRulesPlugin)
     .urlService as CustomMatchersUrlService;
@@ -168,7 +170,7 @@ export function customMatchersPlugin(router: UIRouter): CustomMatchersPlugin {
   const factory = router.urlMatcherFactory as CustomMatcherFactory;
 
   const plugin = {
-    name: 'runtime.customMatchers',
+    name: 'runtime.customUrlMatchers',
     urlMatcherFactory: factory,
     urlService,
   };

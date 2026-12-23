@@ -16,7 +16,7 @@ import {
   params,
   sync,
 } from './url-matcher-url-cases.ts';
-import { customMatchersPlugin } from '../src/custom-matchers.ts';
+import { customUrlMatchersPlugin } from '../src/custom-url-matchers.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Param as RuntimeParam } from '../src/params.ts';
 import { UIRouter as RuntimeRouter } from '../src/router.ts';
@@ -24,19 +24,19 @@ import { urlRulesPlugin } from '../src/rules.ts';
 import { viewsPlugin } from '../src/view-service.ts';
 
 // A matcher of another kind as a state's url on a root-entry router with
-// customMatchersPlugin: the cases ./compat runs, against the same traces
+// customUrlMatchersPlugin: the cases ./compat runs, against the same traces
 // recorded from @uirouter/core 6.1.2. This file never imports ./compat.
 
 const rootRuntime: RouterEngine = {
   ...runtime,
-  name: 'runtime (customMatchersPlugin)',
+  name: 'runtime (customUrlMatchersPlugin)',
   create(html5Mode) {
     const router = new RuntimeRouter();
     router.plugin(memoryLocationPlugin, { html5Mode });
     router.plugin(viewsPlugin);
-    router.plugin(customMatchersPlugin);
+    router.plugin(customUrlMatchersPlugin);
 
-    // SAFETY: customMatchersPlugin installed the url rules.
+    // SAFETY: customUrlMatchersPlugin installed the url rules.
     return router as RouterUnderTest;
   },
 };
@@ -114,7 +114,7 @@ const ROOT_CASES: readonly CoreSpecCase[] = [
   },
 ];
 
-describe('differential: custom matchers on a root-entry router', () => {
+describe('differential: custom url matchers on a root-entry router', () => {
   it('runs without ./compat', () => {
     assert.equal('raw' in RuntimeParam.prototype, false);
     assert.equal('replace' in RuntimeParam.prototype, false);
@@ -128,13 +128,13 @@ describe('differential: custom matchers on a root-entry router', () => {
         });
 });
 
-describe('customMatchersPlugin', () => {
+describe('customUrlMatchersPlugin', () => {
   it('installs url rules, and once per matcher factory', () => {
     const router = new RuntimeRouter();
     router.plugin(memoryLocationPlugin);
-    const first = router.plugin(customMatchersPlugin);
+    const first = router.plugin(customUrlMatchersPlugin);
     const { _isMatcher, paramFactory } = first.urlMatcherFactory;
-    const again = router.plugin(customMatchersPlugin);
+    const again = router.plugin(customUrlMatchersPlugin);
 
     assert.equal(first.urlService, router.urlService);
     assert.equal(first.urlMatcherFactory, router.urlMatcherFactory);
@@ -150,7 +150,7 @@ describe('customMatchersPlugin', () => {
         await acrossUrlRules(router, () => {
           router.plugin(urlRulesPlugin);
 
-          if (withPlugin) router.plugin(customMatchersPlugin);
+          if (withPlugin) router.plugin(customUrlMatchersPlugin);
         }),
         ACROSS_URL_RULES,
       );

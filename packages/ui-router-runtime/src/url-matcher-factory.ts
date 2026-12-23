@@ -344,7 +344,7 @@ export class UrlMatcherFactory {
 const invalidUrl = (url: unknown, state: StateObject) =>
   new Error(
     DEV
-      ? `Invalid url '${String(url)}' in state '${String(state)}'${isMatcher(url) ? ': a matcher of another kind needs customMatchersPlugin from ui-router-runtime/custom-matchers' : ''}`
+      ? `Invalid url '${String(url)}' in state '${String(state)}'${isMatcher(url) ? ': a matcher of another kind needs customUrlMatchersPlugin from ui-router-runtime/custom-url-matchers' : ''}`
       : `UIR5 ${String(state)}`,
   );
 

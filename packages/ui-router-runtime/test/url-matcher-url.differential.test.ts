@@ -170,12 +170,12 @@ describe("runtime: a 'url' decorator on a root-entry router", () => {
 
     assert.throws(
       () => stateRegistry.register({ name: 'other' }),
-      /Invalid url '\[object Object\]' in state 'other': a matcher of another kind needs customMatchersPlugin from ui-router-runtime\/custom-matchers$/,
+      /Invalid url '\[object Object\]' in state 'other': a matcher of another kind needs customUrlMatchersPlugin from ui-router-runtime\/custom-url-matchers$/,
     );
     assert.equal(stateRegistry.get('other'), null);
     assert.throws(
       () => stateRegistry.register({ name: 'declared', url: asUrl(other) }),
-      /in state 'declared': a matcher of another kind needs customMatchersPlugin/,
+      /in state 'declared': a matcher of another kind needs customUrlMatchersPlugin/,
     );
     stateRegistry.register({ name: 'a', url: '/a' });
     assert.equal(rules.rules().length, 1);
