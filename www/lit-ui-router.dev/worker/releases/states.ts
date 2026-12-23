@@ -1,5 +1,10 @@
-// The page router's states: each mount's route table with views and ledger resolves attached, and its response states' handlers by name.
-import type { StateDeclaration, Transition } from '@uirouter/core';
+// The page router's states: each mount's route table with views, ledger resolves and representations attached, and its response states' handlers by name.
+import {
+  type Link,
+  type UnlinkedVersionDocument,
+  versionDocument,
+} from '@tools/release-ledger/version-document';
+import type { RawParams, StateDeclaration, Transition } from '@uirouter/core';
 import type { LitStateDeclaration } from 'lit-ui-router/pure';
 import type { ResponseHandlers } from 'lit-ui-router-ssr';
 import { mergeSearch } from 'ui-router-server';
@@ -49,9 +54,12 @@ import {
   diffUrl,
   filesDiffPath,
   NotFoundView,
+  npmVersionUrl,
   PackageView,
+  publishRunUrl,
   ReleasesView,
   releaseUrl,
+  tagUrl,
   VersionView,
 } from './views.ts';
 
@@ -92,10 +100,30 @@ interface ResolvesOf {
     versions: LedgerVersion[];
     latest: LedgerVersion | null;
     notes: ReleaseNotes;
+    distTags: DistTags;
     publishRun: PublishRun | null;
   };
   githubRelease: { latest: LedgerVersion };
   notFound: object;
+}
+
+/** A HAL document as a mapper returns it; the mount adds its `self` link. */
+export interface Representable {
+  _links: Readonly<Record<string, Link | undefined>>;
+}
+
+/** What a mapper reads: the landed state's resolves and params, and the answer's headers, where it may set `Cache-Control` and `Retry-After`. */
+export interface RepresentationContext<Resolves> {
+  resolves: Resolves;
+  params: RawParams;
+  headers: Headers;
+}
+
+/** A page state's answers beyond its view, by the media type a request asks for; the mount serves JSON as `application/hal+json`. */
+export interface Representations<Resolves> {
+  'application/json': (
+    context: RepresentationContext<Resolves>,
+  ) => Representable;
 }
 
 /** A state as the page router registers it. */
@@ -103,11 +131,16 @@ export interface ReleaseState extends StateDeclaration {
   name: string;
   /** Set on a response state whose answer the edge may cache; absent, every request reaches the ledger. */
   cacheKey?: CacheKey;
+  /** Set on a page state that also answers as data; its answers never enter the edge cache, which keys on the url alone. */
+  representations?: Representations<never>;
 }
 
+// A response state may name a cache key and a page state representations, never one state both.
 type Attached = {
   [Name in RouteName]: Omit<LitStateDeclaration<ResolvesOf[Name]>, 'name'> &
-    (Name extends ResponseName ? { cacheKey?: CacheKey } : object);
+    (Name extends ResponseName
+      ? { cacheKey?: CacheKey }
+      : { representations?: Representations<ResolvesOf[Name]> });
 };
 
 // SAFETY: every param these states declare is a string, and the url sets each one.
@@ -175,12 +208,17 @@ const latestResolve = (ledger: LedgerReader) => ({
   resolveFn: (trans: Transition) => latestOf(ledger)(paramsOf(trans)),
 });
 
-/** The package page alone labels versions; its child states never read the tags. */
+/** The package page labels versions and a version's document lists its tags; the other child states never read them. */
+const READS_DIST_TAGS = new Set([
+  'releases.package',
+  'releases.package.version',
+]);
+
 const distTagsResolve = (ledger: LedgerReader) => ({
   token: 'distTags',
   deps: ['$transition$'],
   resolveFn: (trans: Transition): Promise<DistTags> =>
-    trans.to().name === 'releases.package'
+    READS_DIST_TAGS.has(trans.to().name ?? '')
       ? distTagsOf(ledger)(paramsOf(trans))
       : Promise.resolve(new Map()),
 });
@@ -282,6 +320,49 @@ const recentResolve = (ledger: LedgerReader) => ({
         })
       : Promise.resolve(null),
 });
+
+const packagePath = (name: string): string =>
+  `${RELEASES_MOUNT}/${encodeURIComponent(name)}/`;
+
+const linked = (href: string | null): Link | undefined =>
+  href === null ? undefined : { href };
+
+/** How long a reader waits before reading an unfinished release again. */
+const UNFINISHED_RETRY_SECONDS = 30;
+
+/** The statuses that stand until a maintainer acts; any other is about to change, so its answer is not kept. */
+const SETTLED = new Set(['released', 'conflict']);
+
+/** `releases.package.version` as JSON: the row through the ledger's mapper, with the links the page shows. */
+const versionRepresentation = ({
+  resolves: { release, distTags, publishRun },
+  headers,
+}: RepresentationContext<
+  ResolvesOf['releases.package.version']
+>): UnlinkedVersionDocument => {
+  // The page shows only a run it can link, so the document names no other.
+  const run = publishRun && publishRunUrl(publishRun);
+
+  if (!SETTLED.has(release.status)) {
+    headers.set('Cache-Control', 'no-store');
+    headers.set('Retry-After', String(UNFINISHED_RETRY_SECONDS));
+  }
+
+  return versionDocument(
+    {
+      release,
+      distTags: distTags.get(release.version) ?? [],
+      publishRun: run ? publishRun : null,
+    },
+    {
+      package: { href: packagePath(release.name) },
+      github: linked(releaseUrl(release)),
+      npm: linked(npmVersionUrl(release)),
+      tag: linked(tagUrl(release)),
+      'publish-run': linked(run),
+    },
+  );
+};
 
 const attach = (
   ledger: LedgerReader,
@@ -390,6 +471,7 @@ const attach = (
   },
   'releases.package.version': {
     component: VersionView,
+    representations: { 'application/json': versionRepresentation },
     resolve: [
       {
         token: 'release',

@@ -545,6 +545,19 @@ emits that script from
 [`worker/releases/release-diff.ts`](lit-ui-router.dev/worker/releases/release-diff.ts)
 in a Vite build of its own (`.vitepress/vite.config.ts`).
 
+A version page, `/releases/<pkg>/<version>/`, also answers
+`Accept: application/json`, with the `VersionDocument` of
+[`tools/release-ledger/src/version-document.ts`](../tools/release-ledger/src/version-document.ts)
+as `application/hal+json`. A request that prefers JSON gets every 400, 404 and
+503 under both mounts as
+[problem details](https://www.rfc-editor.org/rfc/rfc9457). The state names its
+mapper under `representations` in `worker/releases/states.ts`,
+[`worker/releases/serve.ts`](lit-ui-router.dev/worker/releases/serve.ts)
+chooses between it and the page once the transition settles, and
+[`worker/releases/accept.ts`](lit-ui-router.dev/worker/releases/accept.ts)
+reads the header. Pages and errors send `Vary: Accept`, and neither a page nor
+its JSON enters the Cache API, which keys on the url alone.
+
 The browser never fetches a tarball. The script reads the page's data routes,
 `<layout>/index.json`, `<layout>/files/<preset>` and `<layout>/patch`, which the
 worker answers only for a pair the ledger validates and the layout this build
