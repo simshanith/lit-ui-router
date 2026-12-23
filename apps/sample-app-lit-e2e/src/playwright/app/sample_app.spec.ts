@@ -230,7 +230,10 @@ test.describe('authenticated sample app', () => {
     visit,
   }) => {
     await visit('/contacts');
-    await expect(page).toHaveURL(/\/contacts/);
+    // a hash-only visit changes the url before the transition ends, and composing early supersedes it
+    await expect(
+      page.getByRole('heading', { name: 'Select a contact' }),
+    ).toBeVisible();
 
     await openCompose(page);
     await page
