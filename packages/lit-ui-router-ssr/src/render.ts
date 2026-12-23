@@ -110,9 +110,10 @@ export interface RenderToStringOptions {
    * Element renderers passed through to `@lit-labs/ssr`. Defaults to
    * `[UiViewRenderer, LightElementRenderer]`, as `prerender()`'s option of the
    * same name does, and a list passed here replaces it the same way. As there,
-   * a shadow-DOM `LitElement` no renderer in the list answers for renders as
-   * its bare tag, empty, and warns once per tag in development; pass
-   * {@link shadowElementRenderers} to draw it.
+   * a `LitElement` no renderer in the list answers for renders as its bare
+   * tag, empty, and warns once per tag in development: pass
+   * {@link shadowElementRenderers} for a shadow-DOM element, or opt a
+   * light-DOM element in with `LightDomHydrating` and `lightSlot()`.
    */
   elementRenderers?: RenderInfo['elementRenderers'];
   /**
