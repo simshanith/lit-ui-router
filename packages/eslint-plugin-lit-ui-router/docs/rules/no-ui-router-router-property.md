@@ -1,12 +1,12 @@
-# lit-ui-router/no-router-property
+# lit-ui-router/no-ui-router-router-property
 
 📝 Disallow binding `.router` instead of `.uiRouter` on `<ui-router>` and `<ui-view>`.
-
-💼 This rule is enabled in the ✅ `recommended` config.
 
 🔧 This rule is automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/latest/user-guide/command-line-interface#--fix).
 
 <!-- end auto-generated rule header -->
+
+This rule is [opt-in](../../README.md#opt-in-rules).
 
 `<ui-router>` and `<ui-view>` expose `.uiRouter`, not `.router`. Writing `.router=${router}` silently assigns an expando property that neither element reads. What happens next depends on the element:
 

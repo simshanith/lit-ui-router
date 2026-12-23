@@ -171,7 +171,7 @@ void describe('oxlint jsPlugins: the silent-failure rules', () => {
     assert.deepEqual(
       diagnostics.map((diagnostic) => diagnostic.code),
       [
-        'lit-ui-router(no-router-property)',
+        'lit-ui-router(no-ui-router-router-property)',
         'lit-ui-router(no-sref-href-with-ui-sref)',
         'lit-ui-router(no-internal-anchor-href)',
         'lit-ui-router(no-this-transition)',

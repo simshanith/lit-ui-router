@@ -2,17 +2,15 @@
 
 📝 Disallow raw internal `<a href="/...">` links in Lit templates without `srefHref` or `uiSref`.
 
-⚠️ This rule _warns_ in the ✅ `recommended` config.
-
 <!-- end auto-generated rule header -->
 
 In an app with prerendered routes (`dist/<route>/index.html`) and `navigationLocationPlugin`, a raw internal `<a href="/users">` appears to work, but can silently trigger a full-page reload instead of SPA navigation. Binding `href=${srefHref(...)}` or `${uiSref(...)}` routes clicks through UI-Router without reloading the document.
 
-This rule is enabled at `warn` in `recommended` because hybrid and server-rendered apps can have legitimate non-SPA `/...` links; pure SPAs can raise it to `error`.
+This rule is [opt-in](../../README.md#opt-in-rules). Set it to `warn`: hybrid and server-rendered apps can have legitimate non-SPA `/...` links. Pure SPAs can raise it to `error`.
 
 ## When you don't need it
 
-With [`navigationLocationPlugin`'s `precommit: true` option](https://github.com/simshanith/lit-ui-router/blob/main/packages/navigation-location-plugin/README.md#cancelling-rejected-navigations-before-they-commit), a plain link to a URL your states or rules match (an `otherwise` rule alone doesn't count) stays in the app, so the rule is unnecessary: turn it off. Where the browser lacks precommit handlers, the option has no effect and such a link still reloads. An app whose own `navigate` listener intercepts plain links doesn't need the rule either.
+With [`navigationLocationPlugin`'s `precommit: true` option](https://github.com/simshanith/lit-ui-router/blob/main/packages/navigation-location-plugin/README.md#cancelling-rejected-navigations-before-they-commit), a plain link to a URL your states or rules match (an `otherwise` rule alone doesn't count) stays in the app, so the rule is unnecessary: leave it off. Where the browser lacks precommit handlers, the option has no effect and such a link still reloads. An app whose own `navigate` listener intercepts plain links doesn't need the rule either.
 
 ## What reports
 
@@ -33,7 +31,7 @@ An `<a>` (or tag listed in [`settings.linkElements`](../../README.md#settings) /
 
 ## Templates that aren't Lit's
 
-Like every rule in this plugin, this one analyses any template tagged `html`, whatever `html` is imported from, so it reports links in [`hono/html`](https://hono.dev/docs/helpers/html) or `htm` templates too. Those often render server documents, where a `/...` link is right. Either set [`settings.litHtmlSources`](../../README.md#settings) to `true`, which limits every rule to templates whose tag is imported from Lit, or turn the rule off for those files:
+Like every rule in this plugin, this one analyses any template tagged `html`, whatever `html` is imported from, so it reports links in [`hono/html`](https://hono.dev/docs/helpers/html) or `htm` templates too. Those often render server documents, where a `/...` link is right. Either set [`settings.litHtmlSources`](../../README.md#settings) to `true`, which limits every rule to templates whose tag is imported from Lit, or leave those files out where you turn the rule on:
 
 ```js
 import litUiRouter from 'eslint-plugin-lit-ui-router';
@@ -41,8 +39,8 @@ import litUiRouter from 'eslint-plugin-lit-ui-router';
 export default [
   ...litUiRouter.configs.recommended,
   {
-    files: ['src/server/**'],
-    rules: { 'lit-ui-router/no-internal-anchor-href': 'off' },
+    ignores: ['src/server/**'],
+    rules: { 'lit-ui-router/no-internal-anchor-href': 'warn' },
   },
 ];
 ```

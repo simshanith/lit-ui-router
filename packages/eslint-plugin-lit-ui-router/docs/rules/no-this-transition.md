@@ -2,9 +2,9 @@
 
 📝 Disallow reading `this.transition` on routed `LitElement` components instead of `this.uiViewProps?.transition`.
 
-💼 This rule is enabled in the ✅ `recommended` config.
-
 <!-- end auto-generated rule header -->
+
+This rule is [opt-in](../../README.md#opt-in-rules).
 
 Routed `LitElement` components receive `{ router, resolves, transition }` on `this.uiViewProps`, never as top-level properties on the element. Reading `this.transition` on a routed component silently evaluates to `undefined`.
 

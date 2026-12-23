@@ -162,7 +162,24 @@ export default [
 See [`examples/lint-eslint`](https://github.com/simshanith/lit-ui-router/tree/main/examples/lint-eslint)
 on GitHub for a complete TypeScript config, and the
 [rules table](/packages/eslint-plugin-lit-ui-router#the-rules) for all ten
-recommended rules. Configure
+rules. Six are in `configs.recommended`; the other four are
+[opt-in](/packages/eslint-plugin-lit-ui-router#opt-in-rules):
+
+```js
+export default [
+  ...litUiRouter.configs.recommended,
+  {
+    rules: {
+      'lit-ui-router/no-internal-anchor-href': 'warn',
+      'lit-ui-router/no-sref-href-with-ui-sref': 'error',
+      'lit-ui-router/no-this-transition': 'error',
+      'lit-ui-router/no-ui-router-router-property': 'error',
+    },
+  },
+];
+```
+
+Configure
 [settings](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/README.md#settings)
 when your app uses design-system link elements (`linkElements`), a typed
 `uiSref` wrapper module (`litUiRouterSources`), or prerendered templates
@@ -186,10 +203,10 @@ Each layer catches a different class of mistake:
   catch runtime wiring faults such as a missing `<ui-router>` ancestor or
   duplicate copies of `lit` while the app runs in development.
 
-Once ESLint is configured to match and parse your TypeScript files, recommended
-rules default to `error` (with `no-internal-anchor-href` at `warn`), so
-`npx eslint .` catches violations in CI and editor ESLint integrations surface
-the same diagnostics and autofixes as you edit.
+Once ESLint is configured to match and parse your TypeScript files, every
+recommended rule defaults to `error`, so `npx eslint .` fails in CI on
+violations and editor ESLint integrations surface the same diagnostics and
+autofixes as you edit.
 
 ## The rest of your Lit code
 

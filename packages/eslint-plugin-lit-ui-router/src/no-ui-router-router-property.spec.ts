@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import tsParser from '@tools/eslint-ts-parser';
 import { RuleTester } from 'eslint';
-import { noRouterProperty } from './no-router-property.ts';
+import { noUiRouterRouterProperty } from './no-ui-router-router-property.ts';
 
 Object.assign(RuleTester, { describe, it });
 
@@ -16,7 +16,7 @@ const tsRuleTester = new RuleTester({
 
 const IMPORTS = `import { html } from 'lit';\n`;
 
-ruleTester.run('no-router-property', noRouterProperty, {
+ruleTester.run('no-ui-router-router-property', noUiRouterRouterProperty, {
   valid: [
     {
       name: 'correct .uiRouter binding on <ui-router>',
@@ -112,26 +112,30 @@ ruleTester.run('no-router-property', noRouterProperty, {
   ],
 });
 
-tsRuleTester.run('no-router-property (typescript-eslint)', noRouterProperty, {
-  valid: [
-    {
-      name: 'typed .uiRouter binding',
-      code: `${IMPORTS}const render = (router: UIRouterLit) => html\`<ui-router .uiRouter=\${router}></ui-router>\`;`,
-    },
-  ],
-  invalid: [
-    {
-      name: 'CRLF under typescript-eslint keeps exact fix range',
-      code: `${IMPORTS}const render = (router: UIRouterLit) => html\`<ui-router\r\n  .router=\${router}\r\n></ui-router>\`;`,
-      errors: [{ messageId: 'wrongProperty', data: { tag: 'ui-router' } }],
-      output: `${IMPORTS}const render = (router: UIRouterLit) => html\`<ui-router\r\n  .uiRouter=\${router}\r\n></ui-router>\`;`,
-    },
-  ],
-});
+tsRuleTester.run(
+  'no-ui-router-router-property (typescript-eslint)',
+  noUiRouterRouterProperty,
+  {
+    valid: [
+      {
+        name: 'typed .uiRouter binding',
+        code: `${IMPORTS}const render = (router: UIRouterLit) => html\`<ui-router .uiRouter=\${router}></ui-router>\`;`,
+      },
+    ],
+    invalid: [
+      {
+        name: 'CRLF under typescript-eslint keeps exact fix range',
+        code: `${IMPORTS}const render = (router: UIRouterLit) => html\`<ui-router\r\n  .router=\${router}\r\n></ui-router>\`;`,
+        errors: [{ messageId: 'wrongProperty', data: { tag: 'ui-router' } }],
+        output: `${IMPORTS}const render = (router: UIRouterLit) => html\`<ui-router\r\n  .uiRouter=\${router}\r\n></ui-router>\`;`,
+      },
+    ],
+  },
+);
 
-void describe('no-router-property meta', () => {
+void describe('no-ui-router-router-property meta', () => {
   void it('is fixable and takes no options', () => {
-    assert.equal(noRouterProperty.meta?.fixable, 'code');
-    assert.deepEqual(noRouterProperty.meta?.schema, []);
+    assert.equal(noUiRouterRouterProperty.meta?.fixable, 'code');
+    assert.deepEqual(noUiRouterRouterProperty.meta?.schema, []);
   });
 });

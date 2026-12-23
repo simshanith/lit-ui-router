@@ -2,9 +2,9 @@
 
 📝 Disallow pairing `href=${srefHref(...)}` and `${uiSref(...)}` on the same element.
 
-💼 This rule is enabled in the ✅ `recommended` config.
-
 <!-- end auto-generated rule header -->
+
+This rule is [opt-in](../../README.md#opt-in-rules).
 
 [`srefHref`](https://lit-ui-router.dev/reference/lit-ui-router/directives/srefHref) already attaches click navigation and active-target tracking in addition to computing the `href` attribute. Pairing it with `${uiSref(...)}` gives one link two targets, even when `uiSref` passes `{ assignHref: false }`.
 

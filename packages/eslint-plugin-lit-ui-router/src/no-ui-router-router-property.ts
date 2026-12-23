@@ -22,7 +22,7 @@ const RIGHT_ATTR = '.uiRouter';
 
 const RIGHT_ATTR_LOWER = '.uirouter';
 
-export const RULE_NAME = 'no-router-property';
+export const RULE_NAME = 'no-ui-router-router-property';
 
 /**
  * Exact raw source range of the `.router` attribute name on `element`, or
@@ -67,7 +67,7 @@ const routerNameRange = (
  * The property is `.uiRouter`; writing `.router` silently assigns an expando
  * property that neither element reads.
  */
-const noRouterProperty: RuleFor<typeof RULE_NAME> = {
+const noUiRouterRouterProperty: RuleFor<typeof RULE_NAME> = {
   meta: {
     type: 'problem',
     fixable: 'code',
@@ -159,4 +159,4 @@ const noRouterProperty: RuleFor<typeof RULE_NAME> = {
   },
 };
 
-export { noRouterProperty };
+export { noUiRouterRouterProperty };
