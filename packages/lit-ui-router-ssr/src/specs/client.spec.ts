@@ -1,3 +1,4 @@
+import { getByText } from '@testing-library/dom';
 import { html, nothing, render } from 'lit';
 import type { TemplateResult } from 'lit';
 import {
@@ -10,7 +11,12 @@ import {
   vi,
 } from 'vitest';
 import { requestContext } from 'lit-ui-router/context';
-import { UiView } from 'lit-ui-router/pure';
+import {
+  srefActiveClass,
+  srefAriaCurrent,
+  uiSrefActive,
+  UiView,
+} from 'lit-ui-router/pure';
 import { settle } from 'ui-router-server/ssr';
 import { adoptUiViewContext } from '../adopt-context.js';
 import '../register.js';
@@ -63,6 +69,12 @@ type View = UiView & { deferHydration: boolean };
 const views = (container: HTMLElement): View[] => [
   ...container.querySelectorAll<View>('ui-view'),
 ];
+
+/** One macrotask, which the directives' deferred seek runs in. */
+const nextTask = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve);
+  });
 
 /** `hydrateRoot`'s release, for a container it adopts. */
 const hydrated = (
@@ -251,6 +263,44 @@ describe('bootstrap', () => {
     expect(container.querySelector('h1')?.textContent).toContain('shell hello');
     expect(container.querySelector('.detail')?.textContent).toBe('leaf');
     expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('marks the first page’s links over a cold render whose resolve takes a task', async () => {
+    const container = document.createElement('div');
+    document.body.append(container);
+    const detail = { state: 'shell.detail', activeClasses: ['active'] };
+
+    const { outcome } = await bootAt(
+      container,
+      (router) =>
+        html`<ui-router .uiRouter=${router}
+          ><a
+            class=${srefActiveClass(detail)}
+            aria-current=${srefAriaCurrent({ state: 'shell.detail' })}
+            >Attributes</a
+          ><a ${uiSrefActive(detail)}>Element</a>${uiView()}</ui-router
+        >`,
+      '/shell/detail',
+      undefined,
+      makeRouter(async () => {
+        await nextTask();
+
+        return 'leaf';
+      }),
+    );
+
+    await drain(container);
+
+    expect(outcome).toBe('cold');
+
+    for (const text of ['Attributes', 'Element']) {
+      const link = getByText(container, text);
+      expect(link.classList.contains('active')).toBe(true);
+    }
+
+    expect(
+      getByText(container, 'Attributes').getAttribute('aria-current'),
+    ).toBe('page');
   });
 
   it('renders the page once over a document with no signature', async () => {

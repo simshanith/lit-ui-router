@@ -16,6 +16,7 @@ import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
+  followInFlight,
   TransEvt,
   UI_SREF_TARGET_EVENT,
   UI_SREF_TARGET_REMOVED_EVENT,
@@ -208,6 +209,7 @@ export abstract class SrefStatusDirective<
 
     this._firstUpdated = true;
     this.refresh();
+    followInFlight(router, this.onTransitionStart);
   }
 
   private listenForLinks(): void {
@@ -258,6 +260,7 @@ export abstract class SrefStatusDirective<
     this.targets.rebuild(true);
     this.watch(router);
     this.refresh();
+    followInFlight(router, this.onTransitionStart);
   };
 
   /** The enclosing view learned its state: build the name that waited for it, once. */

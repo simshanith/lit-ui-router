@@ -8,6 +8,7 @@ import { subscribeRouter } from './router-subscription.js';
 import type { SrefTargetParams } from './sref-active.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
+  followInFlight,
   TransEvt,
   UI_SREF_TARGET_EVENT,
   UI_SREF_TARGET_REMOVED_EVENT,
@@ -379,6 +380,7 @@ export class SrefStatusController implements ReactiveController {
     }
 
     this.refresh();
+    followInFlight(router, this.onTransitionStart);
   }
 
   /** @internal */
@@ -423,6 +425,7 @@ export class SrefStatusController implements ReactiveController {
     this.targets.rebuild(true);
     this.watch(router);
     this.refresh();
+    followInFlight(router, this.onTransitionStart);
   };
 
   /** The enclosing view learned its state: build the name that waited for it, once. */
