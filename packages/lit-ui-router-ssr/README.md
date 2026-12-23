@@ -687,6 +687,11 @@ const { outcome } = await bootstrap(router, root, page(router));
   before or after it — stays, and the view takes it as its fallback set. A view carrying no served
   marker at all holds no render of ours: the adopter leaves it alone, and all of it is that view's
   fallback content.
+- **Interactive fallback in a nested view hydrates in full from `lit-ui-router` 1.26.** The peer
+  range admits earlier 1.x releases. With one of those the page still hydrates and its listeners
+  work, but fallback after `uiViewSlot()`, or drawn by a template expression, stays on screen beside
+  the routed component, and a relative `uiSref` in the fallback can be left without an `href`.
+  Upgrade the two packages together.
 - **Each view reports its outcome.** At its wake, every served view dispatches `ui-view:adopt`
   (`uiViewAdoptEventName`), bubbling and composed, with `detail.outcome` one of `adopted` — its
   served nodes are the live ones — `fell-back` — a mismatch or a lost pair, with `detail.error`
