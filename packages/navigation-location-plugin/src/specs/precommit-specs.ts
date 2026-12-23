@@ -329,6 +329,7 @@ function precommitSpecs(variant: PrecommitVariant): void {
   it('commits the URL when a newer transition to the same URL takes over', async () => {
     await startRouter();
     let release = () => {};
+
     const gate = new Promise<void>((resolve) => (release = resolve));
     router.stateRegistry.register({
       name: 'slow',

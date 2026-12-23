@@ -27,6 +27,7 @@ describePrecommit({
     });
 
     // SAFETY: the specs read only what both cores' routers share.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime's router and core's are unrelated classes, so no single assertion reaches one from the other
     return router as unknown as CoreUIRouter;
   },
   // The service traverses back itself.
