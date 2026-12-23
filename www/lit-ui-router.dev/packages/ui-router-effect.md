@@ -179,8 +179,9 @@ Lifetimes follow settled transitions (`onSuccess`) only:
   `effect` has no fixed start order relative to the transition's promise.
 - A change to a `dynamic` parameter alone re-enters nothing, so the scope
   stays open.
-- Registrations are independent: when one transition exits a parent and its
-  child, their scopes close in registration order, not deepest first.
+- When one transition exits a parent and its child, their scopes start closing
+  in the order the two were registered, not deepest first as the router exits
+  states. Neither close waits for the other, so async finalizers can overlap.
 - A failure or defect in `effect` — or a finalizer that dies during close —
   never throws out of `onSuccess` or breaks the router; it is logged with
   `Effect.logError` through the caller's logger, and any finalizers registered

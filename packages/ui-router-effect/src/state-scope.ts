@@ -145,9 +145,10 @@ function closeActivation(
  * registration: on a parameter change that re-enters `state`, the previous
  * fiber stops and its finalizers finish before the next scope runs `effect`.
  * A change to a `dynamic` parameter alone re-enters nothing, so the scope
- * stays open. Registrations are independent: when one transition exits a
- * parent and its child, their scopes close in registration order, not
- * deepest first.
+ * stays open. When one transition exits a parent and its child, their scopes
+ * start closing in the order the two were registered, not deepest first as
+ * the router exits states, and neither close waits for the other, so async
+ * finalizers can overlap.
  * A finalizer that never finishes blocks re-entry for that registration, and
  * the close of the caller's `Scope`. Router dispose starts closing the scope;
  * closing the caller's `Scope` afterwards waits for it. `effect` has no fixed
@@ -198,6 +199,9 @@ export function stateScope<A, E, R>(
     let detached = false;
 
     const open = (): void => {
+      // A live activation is closed first, never overwritten: its scope would leak.
+      close();
+
       const prevClosed = lastClosed;
       lastClosed = undefined;
 

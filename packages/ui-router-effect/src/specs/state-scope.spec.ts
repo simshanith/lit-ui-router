@@ -21,7 +21,7 @@ import { memoryLocationPlugin as runtimeMemoryLocationPlugin } from 'ui-router-r
 import { urlRulesPlugin as runtimeUrlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { routeRef } from '../route-ref.js';
-import { stateScope } from '../state-scope.js';
+import { stateScope, type StateScopeRouter } from '../state-scope.js';
 import {
   createTestRouter,
   hold,
@@ -1643,6 +1643,55 @@ function defineStateScopeSpecs<R extends TestRouter>(harness: CoreHarness<R>) {
     });
   });
 }
+
+describe('stateScope on a stub router', () => {
+  it('closes the open scope before opening another when a state is entered without an exit', async () => {
+    const enter = { exiting: [], entering: [{ state: { name: 'a' } }] };
+    let succeed!: () => void;
+
+    const router: StateScopeRouter = {
+      disposable() {},
+      stateRegistry: { get: () => null },
+      stateService: { includes: () => false },
+      transitionService: {
+        onSuccess(_criteria, callback) {
+          succeed = () => callback({ treeChanges: () => enter });
+
+          return () => {};
+        },
+      },
+    };
+
+    const events: string[] = [];
+    let opens = 0;
+
+    const reg = await openRegistration(
+      stateScope(
+        router,
+        'a',
+        Effect.gen(function* () {
+          const count = ++opens;
+          events.push(`open:${count}`);
+          yield* Effect.addFinalizer(() =>
+            Effect.sync(() => {
+              events.push(`close:${count}`);
+            }),
+          );
+        }),
+      ),
+    );
+
+    await tick();
+    succeed();
+    await tick();
+    succeed();
+    await tick();
+    expect(events).toEqual(['open:1', 'close:1', 'open:2']);
+
+    await reg.close();
+    expect(events).toEqual(['open:1', 'close:1', 'open:2', 'close:2']);
+  });
+});
 
 defineStateScopeSpecs(coreHarness);
 
