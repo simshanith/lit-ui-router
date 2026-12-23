@@ -11,6 +11,7 @@ import {
   isMemberExpression,
   isObjectExpression,
   isString,
+  type MemberNode,
   type Node,
   type ObjectNode,
 } from './directives.ts';
@@ -68,51 +69,19 @@ const staticKeyName = (node: Node): string | undefined => {
   return undefined;
 };
 
-/** Whether a `superClass` expression names `LitElement` (direct, aliased, namespaced, or mixin-wrapped). */
+/**
+ * Whether `superClass` is `LitElement` itself, which declares no `transition`.
+ * Any other base, a mixin call included, may declare one, so it never matches.
+ */
 const extendsLitElement = (
   context: Rule.RuleContext,
-  superClass: Node | null | undefined,
-): boolean => {
-  if (superClass == null) return false;
-
-  if (
+  superClass: Node | undefined,
+): boolean =>
+  superClass !== undefined &&
+  ((isIdentifier(superClass) && superClass.name === 'LitElement') ||
     importedAs(context, superClass, 'LitElement', (source) =>
       LIT_ELEMENT_SOURCES.has(packageOf(source)),
-    )
-  ) {
-    return true;
-  }
-
-  if (isIdentifier(superClass) && superClass.name === 'LitElement') return true;
-
-  if (
-    isMemberExpression(superClass) &&
-    superClass.computed !== true &&
-    superClass.property.name === 'LitElement'
-  ) {
-    return true;
-  }
-
-  if (isCallExpression(superClass)) {
-    return superClass.arguments.some((arg) => extendsLitElement(context, arg));
-  }
-
-  return false;
-};
-
-/** Whether a class carries `@customElement(...)`. */
-const hasCustomElementDecorator = (classNode: Node): boolean =>
-  childNodes(classNode, 'decorators').some((decorator) => {
-    const expr = childNode(decorator, 'expression');
-
-    return (
-      isCallExpression(expr) &&
-      ((isIdentifier(expr.callee) && expr.callee.name === 'customElement') ||
-        (isMemberExpression(expr.callee) &&
-          expr.callee.computed !== true &&
-          expr.callee.property.name === 'customElement'))
-    );
-  });
+    ));
 
 /** Whether a TS `implements` clause mentions a routed lit-ui-router interface. */
 const implementsRoutedInterface = (classNode: Node): boolean =>
@@ -130,42 +99,6 @@ const implementsRoutedInterface = (classNode: Node): boolean =>
 
     return false;
   });
-
-/** Whether a member's TypeScript type annotation references `UIViewInjectedProps`. */
-const hasUiViewPropsAnnotation = (member: Node): boolean => {
-  const wrapper = childNode(member, 'typeAnnotation');
-  const annotation = childNode(wrapper, 'typeAnnotation');
-
-  if (annotation === undefined) return false;
-
-  const visit = (node: Node | undefined): boolean => {
-    if (node === undefined) return false;
-
-    if (node.type === 'TSTypeReference') {
-      const name = childNode(node, 'typeName');
-
-      if (isIdentifier(name) && name.name === 'UIViewInjectedProps') {
-        return true;
-      }
-
-      if (name?.type === 'TSQualifiedName') {
-        const right = childNode(name, 'right');
-
-        if (isIdentifier(right) && right.name === 'UIViewInjectedProps') {
-          return true;
-        }
-      }
-    }
-
-    if (node.type === 'TSUnionType' || node.type === 'TSIntersectionType') {
-      return childNodes(node, 'types').some(visit);
-    }
-
-    return false;
-  };
-
-  return visit(annotation);
-};
 
 /** Keys declared inside `static properties = { ... }` or `static get properties() { return { ... }; }`. */
 const staticPropertyKeys = (member: Node): string[] => {
@@ -194,6 +127,9 @@ const staticPropertyKeys = (member: Node): string[] => {
   if (object === undefined) return [];
 
   return object.properties.flatMap((prop) => {
+    // A spread may carry any key, `transition` among them.
+    if (prop.type === 'SpreadElement') return ['transition'];
+
     const name = prop.type === 'Property' ? staticKeyName(prop) : undefined;
 
     return name === undefined ? [] : [name];
@@ -211,39 +147,12 @@ const isTransitionParamProp = (param: Node): boolean => {
   return isIdentifier(target) && target.name === 'transition';
 };
 
-/** Whether a top-level statement assigns `this.transition = ...`. */
-const assignsThisTransition = (statement: Node): boolean => {
-  if (statement.type !== 'ExpressionStatement') return false;
-  const expr = childNode(statement, 'expression');
-
-  if (expr?.type !== 'AssignmentExpression' || expr.operator !== '=') {
-    return false;
-  }
-
-  const left = childNode(expr, 'left');
-
-  return (
-    isMemberExpression(left) &&
-    left.object.type === 'ThisExpression' &&
-    left.computed !== true &&
-    left.property.name === 'transition'
-  );
-};
-
-/** Whether a constructor defines `transition` via a TS parameter property or top-level `this.transition = ...`. */
-const constructorDeclaresTransition = (member: Node): boolean => {
-  const fn = childNode(member, 'value');
-  const block = childNode(fn, 'body');
-
-  return (
-    childNodes(fn, 'params').some(isTransitionParamProp) ||
-    childNodes(block, 'body').some(assignsThisTransition)
-  );
-};
+/** Whether a constructor declares `transition` via a TS parameter property. */
+const constructorDeclaresTransition = (member: Node): boolean =>
+  childNodes(childNode(member, 'value'), 'params').some(isTransitionParamProp);
 
 interface ClassSignals {
   declaresViewProps: boolean;
-  hasTypedViewProps: boolean;
   declaresRoutedHook: boolean;
   declaresOwnTransition: boolean;
 }
@@ -252,7 +161,6 @@ interface ClassSignals {
 const inspectClassBody = (members: readonly Node[]): ClassSignals => {
   const signals: ClassSignals = {
     declaresViewProps: false,
-    hasTypedViewProps: false,
     declaresRoutedHook: false,
     declaresOwnTransition: false,
   };
@@ -286,36 +194,30 @@ const inspectClassBody = (members: readonly Node[]): ClassSignals => {
 
     if (ROUTED_HOOKS.has(name)) signals.declaresRoutedHook = true;
 
-    if (VIEW_PROPS_NAMES.has(name)) {
-      signals.declaresViewProps = true;
-
-      if (hasUiViewPropsAnnotation(member)) signals.hasTypedViewProps = true;
-    }
+    if (VIEW_PROPS_NAMES.has(name)) signals.declaresViewProps = true;
   }
 
   return signals;
 };
 
-/** Whether `classNode` is a routed LitElement that does not declare its own `transition`. */
+/** Whether `classNode` is a routed LitElement with no `transition` member of its own. */
 const isRoutedLitClassWithoutTransition = (
   context: Rule.RuleContext,
   classNode: Node,
 ): boolean => {
-  const body = childNodes(childNode(classNode, 'body'), 'body');
-  const signals = inspectClassBody(body);
-
-  if (signals.declaresOwnTransition) return false;
-
-  if (signals.declaresRoutedHook || implementsRoutedInterface(classNode)) {
-    return true;
+  if (!extendsLitElement(context, childNode(classNode, 'superClass'))) {
+    return false;
   }
 
-  if (!signals.declaresViewProps) return false;
+  const signals = inspectClassBody(
+    childNodes(childNode(classNode, 'body'), 'body'),
+  );
 
   return (
-    signals.hasTypedViewProps ||
-    hasCustomElementDecorator(classNode) ||
-    extendsLitElement(context, childNode(classNode, 'superClass'))
+    !signals.declaresOwnTransition &&
+    (signals.declaresViewProps ||
+      signals.declaresRoutedHook ||
+      implementsRoutedInterface(classNode))
   );
 };
 
@@ -333,6 +235,97 @@ const isThisTransition = (node: Node): boolean => {
 
   return isIdentifier(node.property) && node.property.name === 'transition';
 };
+
+/** TypeScript wrappers that leave the expression they wrap assignable. */
+const TS_WRAPPERS = new Set([
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
+
+/** Whether `node` is `this`, past any TypeScript cast. */
+const isThis = (node: Node | undefined): boolean => {
+  let current = node;
+
+  while (current !== undefined && TS_WRAPPERS.has(current.type)) {
+    current = childNode(current, 'expression');
+  }
+
+  return current?.type === 'ThisExpression';
+};
+
+/** Whether a member of `this` is `transition`, or a computed key that could be. */
+const mayBeTransition = (node: MemberNode): boolean => {
+  if (!isThis(node.object)) return false;
+
+  if (node.computed !== true) return node.property.name === 'transition';
+
+  return (
+    node.property.type !== 'Literal' || node.property.value === 'transition'
+  );
+};
+
+/** The field of each parent that holds an assignment target. */
+const TARGET_FIELDS = new Map([
+  ['AssignmentExpression', 'left'],
+  ['AssignmentPattern', 'left'],
+  ['ForInStatement', 'left'],
+  ['ForOfStatement', 'left'],
+  ['RestElement', 'argument'],
+  ['UpdateExpression', 'argument'],
+]);
+
+/** Whether a member expression is written to, destructuring included. */
+const isWriteTarget = (node: Node): boolean => {
+  let target = node;
+  let parent = childNode(target, 'parent');
+
+  while (parent !== undefined && TS_WRAPPERS.has(parent.type)) {
+    target = parent;
+    parent = childNode(target, 'parent');
+  }
+
+  if (parent === undefined) return false;
+
+  if (parent.type === 'ArrayPattern') return true;
+
+  if (parent.type === 'Property') {
+    return (
+      parent.value === target &&
+      childNode(parent, 'parent')?.type === 'ObjectPattern'
+    );
+  }
+
+  const field = TARGET_FIELDS.get(parent.type);
+
+  return field !== undefined && parent[field] === target;
+};
+
+/** `Object` methods that write properties onto their first argument. */
+const OBJECT_WRITERS = new Set([
+  'assign',
+  'defineProperties',
+  'defineProperty',
+]);
+
+/** Whether a call writes unread keys onto `this`, as `Object.assign(this, props)` does. */
+const writesOntoThis = (node: Node): boolean =>
+  isCallExpression(node) &&
+  isMemberExpression(node.callee) &&
+  isIdentifier(node.callee.object) &&
+  node.callee.object.name === 'Object' &&
+  isIdentifier(node.callee.property) &&
+  OBJECT_WRITERS.has(node.callee.property.name) &&
+  isThis(node.arguments[0]);
+
+interface ClassFrame {
+  /** Whether the class is routed and has no `transition` member. */
+  flagged: boolean;
+  /** Whether anything in the class writes `this.transition`. */
+  written: boolean;
+  reads: Rule.Node[];
+}
 
 /**
  * Disallow reading `this.transition` on routed `LitElement` components.
@@ -352,16 +345,33 @@ const noThisTransition: RuleFor<typeof RULE_NAME> = {
   },
 
   create(context) {
-    const classFlags: boolean[] = [];
+    // Innermost class last. Reads wait for the exit: a write further down exempts them.
+    const classes: ClassFrame[] = [];
     // Stack of whether the innermost `this` belongs to a flagged routed class instance.
     const thisOwners: boolean[] = [];
 
     const enterClass = (node: { type: string }) => {
-      classFlags.push(isRoutedLitClassWithoutTransition(context, asNode(node)));
+      classes.push({
+        flagged: isRoutedLitClassWithoutTransition(context, asNode(node)),
+        written: false,
+        reads: [],
+      });
     };
 
     const exitClass = () => {
-      classFlags.pop();
+      const frame = classes.pop();
+
+      if (frame === undefined || frame.written) return;
+
+      for (const node of frame.reads) {
+        context.report({ node, messageId: 'noThisTransition' });
+      }
+    };
+
+    const markWritten = () => {
+      const frame = classes.at(-1);
+
+      if (frame !== undefined) frame.written = true;
     };
 
     const enterStaticMember = (node: { static?: boolean }) => {
@@ -379,7 +389,7 @@ const noThisTransition: RuleFor<typeof RULE_NAME> = {
       'ClassExpression:exit': exitClass,
 
       ClassBody() {
-        thisOwners.push(classFlags.at(-1) ?? false);
+        thisOwners.push(classes.at(-1)?.flagged ?? false);
       },
       'ClassBody:exit'() {
         thisOwners.pop();
@@ -417,23 +427,24 @@ const noThisTransition: RuleFor<typeof RULE_NAME> = {
         }
       },
 
+      CallExpression(node) {
+        if (writesOntoThis(asNode(node))) markWritten();
+      },
+
       MemberExpression(node) {
-        if (thisOwners.at(-1) !== true) return;
+        const member = asNode(node);
 
-        if (!isThisTransition(asNode(node))) return;
+        if (!isMemberExpression(member)) return;
 
-        // Writing `this.transition = ...` sets an own property, not a silent undefined read.
-        if (
-          node.parent?.type === 'AssignmentExpression' &&
-          node.parent.left === node
-        ) {
+        if (mayBeTransition(member) && isWriteTarget(member)) {
+          markWritten();
+
           return;
         }
 
-        context.report({
-          node,
-          messageId: 'noThisTransition',
-        });
+        if (thisOwners.at(-1) === true && isThisTransition(member)) {
+          classes.at(-1)?.reads.push(node);
+        }
       },
     };
   },

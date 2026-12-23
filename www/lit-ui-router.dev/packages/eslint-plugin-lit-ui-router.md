@@ -1,6 +1,6 @@
 ---
 title: eslint-plugin-lit-ui-router
-description: Directive-aware linting with eslint-plugin-lit-ui-router — rules covering hrefless anchors, inert hrefs, aria-current conflicts and misplaced directives
+description: Directive-aware linting with eslint-plugin-lit-ui-router — rules covering hrefless anchors, inert hrefs, aria-current conflicts, misplaced directives, and silent routing mistakes
 type: package
 ---
 
@@ -22,11 +22,16 @@ plugin instead ships its own copy of the base rule, taught that the directive
 counts as the `href` it assigns, and reports everything the base rule would
 otherwise still catch.
 
-That vendored rule is the origin story rather than the whole package. The
-others cover the mistakes the directives make _possible_, rather than the
+That vendored rule is the origin story rather than the whole package. Most of
+the others cover the mistakes the directives make _possible_, rather than the
 ones they mask: an `href` written to an element that has none, an
 `aria-current` the directive silently takes over, an `aria-current` nothing
 writes at all, and a directive used outside the part type it accepts.
+
+Four more cover routing mistakes that never throw or warn: a raw `/...` link
+that can reload the page, a `.router` binding no element reads, a link given
+two targets, and `this.transition` read where only
+`this.uiViewProps?.transition` exists.
 
 ## Installation
 
@@ -82,9 +87,9 @@ export default [
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`anchor-is-valid`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/anchor-is-valid.md)                               | an anchor with no `href` — where a `uiSref` element part counts as one                                                                                                                                                     |
 | [`directive-position`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/directive-position.md)                         | a directive outside the part it accepts — `uiSref` and `uiSrefActive` on the element, `srefHref` and `srefAriaCurrent` as a whole attribute value, `srefActiveClass` in `class`; each throws on first render anywhere else |
-| [`no-internal-anchor-href`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-internal-anchor-href.md)               | a raw root-relative `<a href="/...">` in a Lit template without `srefHref` or `uiSref`, which triggers a full-page reload on prerendered routes (`warn` in `recommended`)                                                  |
+| [`no-internal-anchor-href`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-internal-anchor-href.md)               | a raw root-relative `<a href="/...">` in a Lit template without `srefHref` or `uiSref`, which can trigger a full-page reload; unnecessary with `navigationLocationPlugin`'s `precommit: true` (`warn` in `recommended`)    |
 | [`no-router-property`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-router-property.md)                         | `.router=${...}` bound on `<ui-router>` or `<ui-view>` instead of `.uiRouter`; fix rewrites `.router` to `.uiRouter`                                                                                                       |
-| [`no-sref-href-with-ui-sref`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-sref-href-with-ui-sref.md)           | pairing `href=${srefHref(...)}` with `${uiSref(...)}` on the same element, which double-binds navigation and target tracking                                                                                               |
+| [`no-sref-href-with-ui-sref`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-sref-href-with-ui-sref.md)           | pairing `href=${srefHref(...)}` with `${uiSref(...)}` on the same element, which gives one link two targets; a click navigates once, so when they differ one silently loses                                                |
 | [`no-this-transition`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-this-transition.md)                         | reading `this.transition` on a routed `LitElement` component instead of `this.uiViewProps?.transition`                                                                                                                     |
 | [`sref-assign-href`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/sref-assign-href.md)                             | an inert `href` written to a `<button>`, `<tr>` or `<div>`; fix adds `'auto'`                                                                                                                                              |
 | [`sref-active-aria-current`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/sref-active-aria-current.md)             | an authored `aria-current` the directive silently takes over and later removes                                                                                                                                             |

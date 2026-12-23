@@ -6,7 +6,9 @@
 
 <!-- end auto-generated rule header -->
 
-[`srefHref`](https://lit-ui-router.dev/reference/lit-ui-router/directives/srefHref) already attaches click navigation and active-target tracking in addition to computing the `href` attribute. Pairing `href=${srefHref(...)}` with `${uiSref(...)}` on the same element double-binds click navigation and target tracking — even when `uiSref` passes `{ assignHref: false }`.
+[`srefHref`](https://lit-ui-router.dev/reference/lit-ui-router/directives/srefHref) already attaches click navigation and active-target tracking in addition to computing the `href` attribute. Pairing it with `${uiSref(...)}` gives one link two targets, even when `uiSref` passes `{ assignHref: false }`.
+
+A click still navigates once: the first directive to handle it calls `preventDefault()`, and the other backs off. An enclosing `uiSrefActive` likewise tracks one target per link. So when both directives name the same target, one of them is redundant, and when they name different targets, one silently loses.
 
 Use either `href=${srefHref(...)}` or `${uiSref(...)}` on a given element, never both.
 
@@ -35,6 +37,8 @@ html`<a
   ${uiSref('users', {}, { assignHref: false })}
   >Users</a
 >`;
+// Two targets: a click goes to only one of them
+html`<a href=${srefHref('users')} ${uiSref('admin')}>Users</a>`;
 ```
 
 Correct:

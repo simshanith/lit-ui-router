@@ -9,7 +9,9 @@ An ESLint plugin with rules that understand [lit-ui-router](https://lit-ui-route
 
 A lit-ui-router anchor carries no static `href` — the element-part directive assigns one at runtime — so stock accessibility rules report every correct call site. These rules keep the base rules' real coverage while understanding what the directives do.
 
-The rest are the directives' own runtime dev warnings, statically: the inert `href` on a native non-link, the silent `aria-current` takeover, the `aria-current` neither the class directive nor the status controller ever writes, and the constructor throw each directive keeps for the part type it does not accept. Each reports at author time, on the whole codebase, in a production build — where the runtime says nothing.
+Most of the rest cover the mistakes the directives make possible: the inert `href` on a native non-link, the silent `aria-current` takeover, the `aria-current` neither the class directive nor the status controller ever writes, and the constructor throw each directive keeps for the part type it does not accept.
+
+Four more cover routing mistakes that never throw or warn: a raw `/...` link that can reload the page, a `.router` binding no element reads, a link given two targets, and `this.transition` read where only `this.uiViewProps?.transition` exists. Every rule reports at author time, on the whole codebase, where a production build says nothing.
 
 ## Install
 

@@ -1,7 +1,6 @@
 // With prerendered routes (`dist/<route>/index.html`) and
 // `navigationLocationPlugin`, a raw internal `<a href="/...">` appears to work
-// while silently triggering a full-page reload instead of SPA navigation.
-import type { SourceCode } from 'eslint';
+// but can silently trigger a full-page reload instead of SPA navigation.
 import type { RuleFor } from './rule-shape.ts';
 import { TemplateAnalyzer } from 'eslint-plugin-lit/lib/template-analyzer.js';
 import {
@@ -20,7 +19,6 @@ import {
   type DirectiveTracker,
   type Node,
   type Parse5Element,
-  toEstree,
 } from './directives.ts';
 
 interface RuleOptions {
@@ -29,6 +27,9 @@ interface RuleOptions {
 }
 
 const ATTRIBUTE_PART = /\{\{__q:(\d+)__\}\}/gi;
+
+/** lit's event binding: a click listener means the app handles the click. */
+const CLICK_LISTENER = '@click';
 
 const DOWNLOAD_ATTRS = ['download', '?download', '.download'];
 
@@ -41,35 +42,25 @@ const isInternalPath = (value: string): boolean => {
   return trimmed.startsWith('/') && !/^\/[\\/]/.test(trimmed);
 };
 
-/** Extract a static or template-leading string from an ESTree expression, if knowable. */
-const extractExpressionString = (
-  expression: Node,
-  source: SourceCode,
-): string | undefined => {
+/** What an interpolation reads as in the text `ignorePatterns` match. */
+const INTERPOLATION = '${}';
+
+/** The text of a string or template literal, each interpolation as `${}`; `undefined` for anything else. */
+const literalText = (expression: Node): string | undefined => {
   if (expression.type === 'Literal') {
     return isString(expression.value) ? expression.value : undefined;
   }
 
-  if (expression.type === 'TemplateLiteral') {
-    // SAFETY: ESTree TemplateLiteral nodes always carry `quasis` of TemplateElement
-    const quasis = expression.quasis as
-      | readonly { value: { cooked?: string | null; raw: string } }[]
-      | undefined;
+  if (expression.type !== 'TemplateLiteral') return undefined;
 
-    const head = quasis?.[0]?.value;
+  // SAFETY: ESTree TemplateLiteral nodes always carry `quasis` of TemplateElement
+  const quasis = expression.quasis as readonly {
+    value: { cooked?: string | null; raw: string };
+  }[];
 
-    if (head === undefined) return undefined;
-    const prefix = head.cooked ?? head.raw;
-
-    if (!isInternalPath(prefix)) return undefined;
-
-    // Return the template contents without backticks so ignorePatterns can match prefix or suffix.
-    const raw = source.getText(toEstree(expression));
-
-    return raw.slice(1, -1);
-  }
-
-  return undefined;
+  return quasis
+    .map(({ value }) => value.cooked ?? value.raw)
+    .join(INTERPOLATION);
 };
 
 /** Resolve an `href` or `.href` attribute to an internal path string, or `undefined`. */
@@ -77,28 +68,37 @@ const internalHrefOf = (
   element: Parse5Element,
   attr: 'href' | '.href',
   expressions: readonly Node[],
-  source: SourceCode,
 ): string | undefined => {
   const raw = element.attribs[attr];
 
   if (raw === undefined) return undefined;
 
   const wholeIndex = attributePartIndex(raw);
+  const whole = wholeIndex === undefined ? undefined : expressions[wholeIndex];
 
-  if (wholeIndex !== undefined) {
-    const expression = expressions[wholeIndex];
+  const text =
+    wholeIndex === undefined
+      ? // Static value or mixed text + placeholder (`href="/users/${id}"`).
+        raw.replaceAll(ATTRIBUTE_PART, () => INTERPOLATION)
+      : whole && literalText(whole);
 
-    if (expression === undefined) return undefined;
-    const text = extractExpressionString(expression, source);
-
-    return text !== undefined && isInternalPath(text) ? text : undefined;
-  }
-
-  // Static value or mixed text + placeholder (`href="/users/${id}"`).
-  const readable = raw.replaceAll(ATTRIBUTE_PART, '${}');
-
-  return isInternalPath(readable) ? readable : undefined;
+  return text !== undefined && isInternalPath(text) ? text.trim() : undefined;
 };
+
+/** Compile the `ignorePatterns` option, naming the entry that is not a regular expression. */
+const compileIgnorePatterns = (patterns: readonly string[]): RegExp[] =>
+  patterns.flatMap((pattern) => {
+    if (!isString(pattern)) return [];
+
+    try {
+      return [new RegExp(pattern)];
+    } catch (cause) {
+      throw new Error(
+        `lit-ui-router/${RULE_NAME}: the \`ignorePatterns\` option holds an invalid regular expression, ${JSON.stringify(pattern)}.`,
+        { cause },
+      );
+    }
+  });
 
 /** Whether `target` or `.target` opts out of same-frame SPA navigation. */
 const hasTargetOptOut = (
@@ -131,7 +131,6 @@ const hasTargetOptOut = (
 const hasRelExternal = (
   element: Parse5Element,
   expressions: readonly Node[],
-  source: SourceCode,
 ): boolean => {
   for (const attr of ['rel', '.rel'] as const) {
     const value = element.attribs[attr];
@@ -145,7 +144,7 @@ const hasRelExternal = (
         ? value
         : expr === undefined
           ? undefined
-          : extractExpressionString(expr, source);
+          : literalText(expr);
 
     if (text?.trim().toLowerCase().split(/\s+/).includes('external') === true) {
       return true;
@@ -159,11 +158,10 @@ const hasRelExternal = (
 const optsOutOfSpa = (
   element: Parse5Element,
   expressions: readonly Node[],
-  source: SourceCode,
 ): boolean =>
   DOWNLOAD_ATTRS.some((attr) => Object.hasOwn(element.attribs, attr)) ||
   hasTargetOptOut(element, expressions) ||
-  hasRelExternal(element, expressions, source);
+  hasRelExternal(element, expressions);
 
 /** Whether an element-part expression is a known non-navigating call (`uiSrefActive`, `ref`). */
 const isKnownNonNavigatingPart = (
@@ -233,7 +231,7 @@ const noInternalAnchorHref: RuleFor<typeof RULE_NAME> = {
     },
     messages: {
       rawInternalHref:
-        'Raw internal link `{{href}}` on <{{tag}}> triggers a full-page reload instead of SPA navigation. Use `href=${srefHref(...)}` or `${uiSref(...)}`, or opt out explicitly with `target="_self"`, `rel="external"`, or `download`.',
+        'Raw internal link `{{href}}` on <{{tag}}> can trigger a full-page reload instead of SPA navigation. Use `href=${srefHref(...)}` or `${uiSref(...)}`, or opt out explicitly with `target="_self"`, `rel="external"`, or `download`.',
     },
     schema: [
       {
@@ -241,7 +239,7 @@ const noInternalAnchorHref: RuleFor<typeof RULE_NAME> = {
         properties: {
           ignorePatterns: {
             description:
-              'Regular expression patterns for internal `href` values to ignore.',
+              'Regular expression patterns for internal `href` values to ignore; an interpolation reads as `${}`.',
             type: 'array',
             items: { type: 'string' },
             uniqueItems: true,
@@ -264,9 +262,7 @@ const noInternalAnchorHref: RuleFor<typeof RULE_NAME> = {
 
     const linkElements = linkElementsOf(context, options.linkElements);
 
-    const ignorePatterns = (options.ignorePatterns ?? []).flatMap((pattern) =>
-      isString(pattern) ? [new RegExp(pattern)] : [],
-    );
+    const ignorePatterns = compileIgnorePatterns(options.ignorePatterns ?? []);
 
     return {
       ImportDeclaration(node) {
@@ -292,7 +288,9 @@ const noInternalAnchorHref: RuleFor<typeof RULE_NAME> = {
               return;
             }
 
-            if (optsOutOfSpa(element, expressions, source)) return;
+            if (Object.hasOwn(element.attribs, CLICK_LISTENER)) return;
+
+            if (optsOutOfSpa(element, expressions)) return;
 
             const attr = Object.hasOwn(element.attribs, 'href')
               ? 'href'
@@ -302,7 +300,7 @@ const noInternalAnchorHref: RuleFor<typeof RULE_NAME> = {
 
             if (attr === undefined) return;
 
-            const href = internalHrefOf(element, attr, expressions, source);
+            const href = internalHrefOf(element, attr, expressions);
 
             if (href === undefined) return;
 
@@ -317,7 +315,7 @@ const noInternalAnchorHref: RuleFor<typeof RULE_NAME> = {
             context.report({
               loc,
               messageId: 'rawInternalHref',
-              data: { tag, href: href.trim() },
+              data: { tag, href },
             });
           },
         });

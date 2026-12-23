@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import tsParser from '@tools/eslint-ts-parser';
-import { RuleTester } from 'eslint';
+import { Linter, RuleTester } from 'eslint';
 import { noInternalAnchorHref } from './no-internal-anchor-href.ts';
 
 Object.assign(RuleTester, { describe, it });
@@ -171,6 +171,29 @@ ruleTester.run('no-internal-anchor-href', noInternalAnchorHref, {
       code: `${IMPORTS}html\`<a href=\${\`/site/\${slug}\`}>Site</a>\`;`,
       options: [{ ignorePatterns: ['^/site/'] }],
     },
+    {
+      name: 'ignorePatterns sees an interpolated attribute value as ${}',
+      code: `${IMPORTS}html\`<a href="/api/\${id}/raw">Raw</a>\`;`,
+      options: [{ ignorePatterns: ['^/api/\\$\\{\\}/raw$'] }],
+    },
+    {
+      name: 'ignorePatterns sees a template literal as the same text',
+      code: `${IMPORTS}html\`<a href=\${\`/api/\${id}/raw\`}>Raw</a>\`;`,
+      options: [{ ignorePatterns: ['^/api/\\$\\{\\}/raw$'] }],
+    },
+    {
+      name: 'bound rel=${`external`} template literal',
+      code: `${IMPORTS}html\`<a href="/legacy" rel=\${\`external\`}>Legacy</a>\`;`,
+    },
+    {
+      name: '@click listener: the app handles the click',
+      code: `${IMPORTS}html\`<a href="/users" @click=\${onClick}>Users</a>\`;`,
+    },
+    {
+      name: 'hono/html is not analysed when litHtmlSources is true',
+      code: `import { html } from 'hono/html';\nhtml\`<a href="/users">Users</a>\`;`,
+      settings: { litHtmlSources: true },
+    },
   ],
   invalid: [
     {
@@ -225,7 +248,7 @@ ruleTester.run('no-internal-anchor-href', noInternalAnchorHref, {
       errors: [
         {
           messageId: 'rawInternalHref',
-          data: { tag: 'a', href: '/users/${id}' },
+          data: { tag: 'a', href: '/users/${}' },
         },
       ],
     },
@@ -287,6 +310,16 @@ ruleTester.run('no-internal-anchor-href', noInternalAnchorHref, {
       ],
     },
     {
+      name: 'a listener for another event does not handle the click',
+      code: `${IMPORTS}html\`<a href="/users" @focus=\${onFocus}>Users</a>\`;`,
+      errors: [{ messageId: 'rawInternalHref' }],
+    },
+    {
+      name: 'hono/html is analysed by default, like any html tag',
+      code: `import { html } from 'hono/html';\nhtml\`<a href="/users">Users</a>\`;`,
+      errors: [{ messageId: 'rawInternalHref' }],
+    },
+    {
       name: 'non-matching ignorePatterns still reports',
       code: `${IMPORTS}html\`<a href="/users">Users</a>\`;`,
       options: [{ ignorePatterns: ['^/api/'] }],
@@ -324,5 +357,36 @@ void describe('no-internal-anchor-href meta', () => {
   void it('is not fixable and defaults options to an empty object', () => {
     assert.equal(noInternalAnchorHref.meta?.fixable, undefined);
     assert.deepEqual(noInternalAnchorHref.meta?.defaultOptions, [{}]);
+  });
+
+  void it('says the reload can happen, since precommit: true prevents it', () => {
+    assert.match(
+      noInternalAnchorHref.meta?.messages?.rawInternalHref ?? '',
+      /can trigger a full-page reload/,
+    );
+  });
+});
+
+void describe('no-internal-anchor-href ignorePatterns', () => {
+  void it('names the rule, option and pattern when a pattern is invalid', () => {
+    const lint = () =>
+      new Linter().verify('', {
+        plugins: {
+          'lit-ui-router': {
+            rules: { 'no-internal-anchor-href': noInternalAnchorHref },
+          },
+        },
+        rules: {
+          'lit-ui-router/no-internal-anchor-href': [
+            'error',
+            { ignorePatterns: ['^/api/', '['] },
+          ],
+        },
+      });
+
+    assert.throws(
+      lint,
+      /lit-ui-router\/no-internal-anchor-href: the `ignorePatterns` option holds an invalid regular expression, "\["/,
+    );
   });
 });

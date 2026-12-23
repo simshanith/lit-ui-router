@@ -185,6 +185,6 @@ void describe('oxlint jsPlugins: the silent-failure rules', () => {
         (diagnostic as unknown as { labels: { span: { line: number } }[] })
           .labels[0]?.span.line,
     );
-    assert.deepEqual(lines, [7, 11, 17, 29]);
+    assert.deepEqual(lines, [7, 11, 17, 31]);
   });
 });

@@ -21,6 +21,8 @@ export const goodExternalHref = html`<a href="https://example.com"
 export const goodCrossAppHref = html`<a href="/releases/" target="_self"
   >Releases</a
 >`;
+export const goodClickHref = (onClick) =>
+  html`<a href="/users" @click=${onClick}>Users</a>`;
 
 export class BadProfile extends LitElement {
   uiViewProps;
@@ -35,5 +37,25 @@ export class GoodProfile extends LitElement {
 
   render() {
     return html`${this.uiViewProps?.transition?.params().id}`;
+  }
+}
+
+export class WritingProfile extends LitElement {
+  uiViewProps;
+
+  uiOnParamsChanged(params, transition) {
+    ({ transition: this.transition } = { transition });
+  }
+
+  render() {
+    return html`${this.transition?.params().id}`;
+  }
+}
+
+export class MixedProfile extends WithTransition(LitElement) {
+  uiViewProps;
+
+  render() {
+    return html`${this.transition?.params().id}`;
   }
 }

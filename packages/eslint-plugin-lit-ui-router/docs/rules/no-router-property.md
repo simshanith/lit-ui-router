@@ -8,7 +8,11 @@
 
 <!-- end auto-generated rule header -->
 
-`<ui-router>` and `<ui-view>` expose `.uiRouter`, not `.router`. Writing `.router=${router}` silently assigns a dead expando property on the element while `<ui-router>` creates an unconfigured default router and `<ui-view>` mounts zero children.
+`<ui-router>` and `<ui-view>` expose `.uiRouter`, not `.router`. Writing `.router=${router}` silently assigns an expando property that neither element reads. What happens next depends on the element:
+
+- `<ui-router>` creates an unconfigured default router, so none of your states are registered with the router its descendants use.
+- `<ui-view>` with no `<ui-router>` above it finds no router and renders no routed content.
+- `<ui-view>` inside `<ui-router .uiRouter=${router}>` inherits that router and renders normally. The binding does nothing there.
 
 This rule catches `.router` property bindings on `<ui-router>` and `<ui-view>` inside Lit `html` templates and rewrites them to `.uiRouter`.
 
@@ -55,3 +59,14 @@ The fix rewrites `.router` to `.uiRouter` in place:
 ```
 
 When the same element already carries a `.uiRouter` binding, the rule still reports `.router` without applying an autofix so it never creates a duplicate binding.
+
+### The fix can pin a `<ui-view>`
+
+A `<ui-view>` inside a `<ui-router>` was following the router its provider offers. After the fix it uses the router you bound, and keeps it: a `<ui-view>` with an assigned `uiRouter` doesn't follow a provider that later replaces its router. If the bound router is the provider's own and never changes, nothing changes on screen. If it is a different router, the view moves to that one. When the view was meant to inherit, remove the binding instead of applying the fix:
+
+```diff
+ html`<ui-router .uiRouter=${router}>
+-  <ui-view .router=${router}></ui-view>
++  <ui-view></ui-view>
+ </ui-router>`;
+```

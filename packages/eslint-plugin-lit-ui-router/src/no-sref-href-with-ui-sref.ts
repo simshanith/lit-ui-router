@@ -1,6 +1,6 @@
 // Pairing `href=${srefHref(...)}` with `${uiSref(...)}` on the same element
-// double-binds click navigation and target tracking: `srefHref` already handles
-// both, so only one directive belongs on a given element.
+// gives one link two targets. A click navigates once and an enclosing
+// `uiSrefActive` tracks one target per link, so if they differ, one is ignored.
 import type { RuleFor } from './rule-shape.ts';
 import { TemplateAnalyzer } from 'eslint-plugin-lit/lib/template-analyzer.js';
 import {

@@ -178,8 +178,9 @@ Each layer catches a different class of mistake:
 - **Typed routes** ([`ui-router-registry`](/packages/ui-router-registry)) catch
   misspelled state names and wrong parameter shapes during TypeScript checking.
 - **Lint** (`eslint-plugin-lit-ui-router`) catches misplaced directives, inert
-  `href`s, hrefless anchors, and missing or overwritten `aria-current` bindings
-  across every file, including code paths a development run may never visit (see
+  `href`s, hrefless anchors, missing or overwritten `aria-current` bindings, and
+  silent routing mistakes across every file, including code paths a development
+  run may never visit (see
   [Catching the same problems at author time](./development-builds#catching-the-same-problems-at-author-time)).
 - **Development warnings** ([The warnings](./development-builds#the-warnings))
   catch runtime wiring faults such as a missing `<ui-router>` ancestor or

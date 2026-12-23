@@ -1,6 +1,6 @@
 // `<ui-router>` and `<ui-view>` expose `.uiRouter`, not `.router`. Binding
-// `.router=${router}` silently creates a dead expando on the element while
-// `<ui-view>` mounts zero children or `<ui-router>` spins up a default router.
+// `.router=${router}` silently creates a dead expando: `<ui-router>` provides a
+// default router instead, and `<ui-view>` uses its provider's, or has none.
 import type { Rule, SourceCode } from 'eslint';
 import type { RuleFor } from './rule-shape.ts';
 import { TemplateAnalyzer } from 'eslint-plugin-lit/lib/template-analyzer.js';
