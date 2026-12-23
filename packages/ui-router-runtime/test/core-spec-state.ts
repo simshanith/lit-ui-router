@@ -433,10 +433,6 @@ const builder: CoreSpec = {
         trace.log('registered', stateRegistry.get('marked')?.url);
       },
       expected: ['name "marked"', 'registered "/marked"'],
-      diverges: {
-        why: '#2922',
-        trace: ['name "Marked"', 'registered undefined'],
-      },
     },
   ],
 };

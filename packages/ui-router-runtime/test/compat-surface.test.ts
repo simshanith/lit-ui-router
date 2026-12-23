@@ -396,6 +396,86 @@ describe("differential: compat's StateObject reads its declaration as core's doe
     assert.equal(ruleCount(plain), 0);
   });
 
+  class Marked {
+    static readonly __uiRouterState = true;
+    name = 'marked';
+    url = '/marked';
+  }
+
+  it("registers an instance of a class marked __uiRouterState, as core's register() does", async () => {
+    const readings = (router: UIRouter): unknown[] => {
+      const state = router.stateRegistry.register(Marked);
+      const declaration = router.stateRegistry.get('marked');
+
+      return [
+        state.name,
+        state.self === declaration,
+        declaration instanceof Marked,
+        declaration?.url,
+        router.stateRegistry.get('Marked'),
+        router.stateService.href('marked'),
+      ];
+    };
+
+    const expected = readings(core());
+
+    assert.deepEqual(expected, [
+      'marked',
+      true,
+      true,
+      '/marked',
+      null,
+      '/marked',
+    ]);
+    assert.deepEqual(readings(await compatRouter()), expected);
+  });
+
+  it('registers a plain declaration and a class instance as given', async () => {
+    const { stateRegistry } = await compatRouter();
+    const plain = { name: 'plain', url: '/plain' };
+    const instance = new Marked();
+
+    assert.equal(stateRegistry.register(plain).self, plain);
+    assert.equal(stateRegistry.register(instance).self, instance);
+    assert.equal(stateRegistry.get('plain')?.url, '/plain');
+  });
+
+  it('throws for an object with a truthy __uiRouterState, which core registers', async () => {
+    const flagged = { name: 'flagged', __uiRouterState: true };
+
+    assert.equal(core().stateRegistry.register({ ...flagged }).name, 'flagged');
+    assert.throws(() => new UIRouter().stateRegistry.register({ ...flagged }), {
+      message: /^State class 'flagged' is marked __uiRouterState/,
+    });
+
+    const { stateRegistry } = await compatRouter();
+
+    assert.throws(() => stateRegistry.register({ ...flagged }), {
+      message: /^State class 'flagged' is marked __uiRouterState/,
+    });
+  });
+
+  it('and throws for the class on a root-entry router, beside a compat router', async () => {
+    assert.equal(
+      (await compatRouter()).stateRegistry.register(Marked).name,
+      'marked',
+    );
+
+    const compat = await import('../src/compat.ts');
+    const bare = new compat.UIRouter();
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin);
+    router.plugin(urlRulesPlugin);
+
+    for (const { stateRegistry } of [bare, router]) {
+      assert.throws(() => stateRegistry.register(Marked), {
+        message: /^State class 'Marked' is marked __uiRouterState/,
+      });
+      assert.equal(stateRegistry.get('Marked'), null);
+      assert.equal(stateRegistry.get('marked'), null);
+    }
+  });
+
   it('and leaves a root-entry router alone, beside a compat router', async () => {
     const declaration = { ...clashing, name: 'target', redirectTo: 'clash' };
 

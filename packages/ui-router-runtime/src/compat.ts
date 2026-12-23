@@ -121,7 +121,20 @@ declare module './state-tree.js' {
     /** Core's `resolvePath()`: the absolute name a relative one gives from `base`. */
     resolvePath(name: string, base: StateOrName): string;
   }
+
+  interface StateRegistry {
+    /** Core's `register()` for a class marked `__uiRouterState`: registers an instance of it; on a router with one of compat's location plugins. */
+    register(declaration: StateClass): StateObject;
+  }
 }
+
+/** A class core's `register()` instantiates: one with a static `__uiRouterState = true`. */
+export type StateClass = (new () => StateDeclaration) & {
+  /** Core's marker: `true` on a class `register()` instantiates. */
+  readonly __uiRouterState: boolean;
+  /** The class's own name, which every class has; the state's name is its instance's. */
+  readonly name: string;
+};
 
 declare module './transition.js' {
   interface Transition {
@@ -402,6 +415,17 @@ const installCore = (router: UIRouter): void => {
   stateRegistry._create = (...args) => inheritDeclaration(create(...args));
 
   for (const state of stateRegistry._states()) inheritDeclaration(state);
+
+  const register = stateRegistry.register.bind(stateRegistry);
+
+  // Core's StateObject.create: a marked class registers as an instance of it.
+  stateRegistry.register = (declaration: StateDeclaration | StateClass) =>
+    register(
+      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's isFunction, as untyped callers pass anything
+      typeof declaration === 'function' && declaration.__uiRouterState
+        ? new declaration()
+        : declaration,
+    );
 
   // A state queued before this, still an instance of the class, once its parent registers.
   stateRegistry._onState({

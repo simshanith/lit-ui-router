@@ -120,6 +120,39 @@ describe('runtime StateRegistry', () => {
     assert.throws(() => registry({ name: 'a', url: bare }), TypeError);
   });
 
+  it('rejects a class marked __uiRouterState, where core registers an instance of it', () => {
+    class Marked {
+      static readonly __uiRouterState = true;
+      name = 'marked';
+      url = '/marked';
+    }
+
+    const tree = registry();
+
+    assert.throws(() => tree.register(Marked), {
+      message:
+        "State class 'Marked' is marked __uiRouterState: register an instance, or install one of ui-router-runtime/compat's location plugins first",
+    });
+    assert.deepEqual(
+      tree.get().map(({ name }) => name),
+      [''],
+    );
+
+    const instance = new Marked();
+
+    assert.equal(tree.register(instance).name, 'marked');
+    assert.equal(tree.get('marked'), instance);
+  });
+
+  it('registers a plain declaration as given', () => {
+    const declaration = { name: 'plain', url: '/plain', data: { a: 1 } };
+    const state = registry().register(declaration);
+
+    assert.equal(state.self, declaration);
+    assert.equal(state.name, 'plain');
+    assert.equal(state.self.url, '/plain');
+  });
+
   it('rejects a relative path from an unknown base', () => {
     assert.throws(() => registry().get('^', 'nope'), {
       message: "Path '^' not valid for unknown state 'nope'",

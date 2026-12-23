@@ -251,10 +251,20 @@ export class StateRegistry {
    * Adds a state, or queues it until its parent is registered. Listeners hear
    * once per call, with every state the call registered.
    */
+  // eslint-disable-next-line complexity -- core's checks in core's order; a split costs bundle bytes
   register(declaration: StateDeclaration): StateObject {
     const { name } = declaration;
 
-    if (!isString(name))
+    // SAFETY: core's marker for a state class, which no declaration type carries.
+    const marked = (declaration as { __uiRouterState?: unknown })
+      .__uiRouterState;
+
+    if (DEV && marked)
+      throw new Error(
+        `State class '${String(name)}' is marked __uiRouterState: register an instance, or install one of ui-router-runtime/compat's location plugins first`,
+      );
+
+    if (!isString(name) || marked)
       throw new Error(DEV ? 'State must have a valid name' : 'UIR2');
 
     if (
@@ -402,13 +412,12 @@ export class StateRegistry {
         this.#states[state.name] = state;
         registered.push(state);
         orphans = 0;
-        continue;
+      } else {
+        queue.push(state);
+
+        // One past a full pass, as core stops: the next flush starts from the same orphan.
+        if (++orphans > queue.length) break;
       }
-
-      queue.push(state);
-
-      // One past a full pass, as core stops: the next flush starts from the same orphan.
-      if (++orphans > queue.length) break;
     }
 
     if (registered.length > 0) this.#notify('registered', registered);
@@ -450,7 +459,7 @@ export class StateRegistry {
   ): StateObject | undefined {
     if (stateOrName == null) return undefined;
     const byName = isString(stateOrName);
-    let name = nameOf(stateOrName);
+    let name = byName ? stateOrName : stateOrName.name;
 
     if (name === undefined) return undefined;
 
