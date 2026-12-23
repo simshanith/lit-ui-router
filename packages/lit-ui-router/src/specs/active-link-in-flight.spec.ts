@@ -64,6 +64,12 @@ const apis: LinkApi[] = [
   },
 ];
 
+/** Outlasts a link's arming: its deferred seek, then the status read `uiSrefActive` defers from that seek. Zero-delay timers run in order. */
+const armed = async (): Promise<void> => {
+  await tick();
+  await tick();
+};
+
 describe('an active link arming while a transition runs', () => {
   let container: HTMLElement;
   let outlet: HTMLElement;
@@ -79,7 +85,7 @@ describe('an active link arming while a transition runs', () => {
   afterEach(async () => {
     container.remove();
     // dispose after the directives' deferred seeks have run
-    await tick(10);
+    await armed();
     router.dispose();
     await tick();
   });
@@ -111,10 +117,12 @@ describe('an active link arming while a transition runs', () => {
     uiRouter.appendChild(outlet);
   };
 
-  /** Lets everything the settlement queued land, without another navigation. */
+  /** Opens the gate, waits for the running transition to land, then a task for what it queued. */
   const settle = async (): Promise<void> => {
+    const running = router.globals.transition;
     gate.resolve();
-    await tick(20);
+    await running.promise;
+    await tick();
   };
 
   const slowLink = (): HTMLElement => getByText(outlet, 'Slow');
@@ -134,9 +142,10 @@ describe('an active link arming while a transition runs', () => {
     });
 
     it('marks the first state when its resolve takes one task', async () => {
-      await mount('slow', () => tick());
+      await mount('slow', () => gate.promise);
       render(link(), outlet);
       router.start();
+      await tick();
       await settle();
 
       expect(router.stateService.is('slow')).toBe(true);
@@ -147,7 +156,7 @@ describe('an active link arming while a transition runs', () => {
       await mount('slow', () => gate.promise);
       render(link(), outlet);
       router.start();
-      await tick(20);
+      await armed();
       expect(marked(slowLink())).toBe(false);
       await settle();
 
@@ -158,9 +167,9 @@ describe('an active link arming while a transition runs', () => {
     it('marks the first state when it mounts after start()', async () => {
       await mount('slow', () => gate.promise);
       router.start();
-      await tick(5);
+      await tick();
       render(link(), outlet);
-      await tick(20);
+      await armed();
       expect(marked(slowLink())).toBe(false);
       await settle();
 
@@ -172,7 +181,7 @@ describe('an active link arming while a transition runs', () => {
       await mount('home', () => gate.promise);
       router.start();
       render(cached(true), outlet);
-      await tick(20);
+      await armed();
       const anchor = slowLink();
 
       void router.stateService.go('slow');
@@ -180,7 +189,7 @@ describe('an active link arming while a transition runs', () => {
       render(cached(false), outlet);
       await tick();
       render(cached(true), outlet);
-      await tick(20);
+      await armed();
       await settle();
 
       expect(router.stateService.is('slow')).toBe(true);
@@ -194,13 +203,13 @@ describe('an active link arming while a transition runs', () => {
       await tick();
       const going = router.stateService.go('slow');
       render(link(), outlet);
-      await tick(20);
+      await armed();
       gate.reject(new Error('refused'));
 
       await expect(going).rejects.toMatchObject({
         detail: { message: 'refused' },
       });
-      await tick(20);
+      await tick();
 
       expect(router.stateService.is('home')).toBe(true);
       expect(marked(slowLink())).toBe(false);
@@ -212,14 +221,14 @@ describe('an active link arming while a transition runs', () => {
       await tick();
       const superseded = router.stateService.go('slow');
       render(link(), outlet);
-      await tick(20);
+      await armed();
       await router.stateService.go('users');
       gate.resolve();
 
       await expect(superseded).rejects.toMatchObject({
         type: RejectType.SUPERSEDED,
       });
-      await tick(20);
+      await tick();
 
       expect(router.stateService.is('users')).toBe(true);
       expect(marked(slowLink())).toBe(false);
@@ -231,7 +240,7 @@ describe('an active link arming while a transition runs', () => {
       await tick();
       void router.stateService.go('slow');
       render(cached(true), outlet);
-      await tick(20);
+      await armed();
       const anchor = slowLink();
       render(cached(false), outlet);
       await settle();
@@ -249,12 +258,12 @@ describe('an active link arming while a transition runs', () => {
       const placeholder = uiRouter.uiRouter!;
       outlet = uiRouter.appendChild(document.createElement('div'));
       render(link(), outlet);
-      await tick(20);
+      await armed();
 
       router.start();
       await tick();
       uiRouter.uiRouter = router;
-      await tick(20);
+      await armed();
       await settle();
       placeholder.dispose();
 
@@ -266,7 +275,7 @@ describe('an active link arming while a transition runs', () => {
   it('reports entering from the moment the controller connects', async () => {
     await mount('slow', () => gate.promise);
     router.start();
-    await tick(5);
+    await tick();
     const host = new InFlightLink();
     outlet.appendChild(host);
 
