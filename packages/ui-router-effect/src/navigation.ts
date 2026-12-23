@@ -36,7 +36,7 @@ export interface GoTransition extends RouterTransition {
   /** The transition this one was redirected from, or `null` when not a redirect. */
   redirectedFrom(): GoTransition | null;
   /**
-   * Why the router ignored this transition, if it was ignored.
+   * Mirrors core's member of the same name: why the router ignored this transition, if it did.
    *
    * @internal
    */

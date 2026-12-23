@@ -268,7 +268,9 @@ the settled route snapshot (typed by `RouteTypes`).
   (`detail.message`) or a `string`, otherwise from `rejection.message`, falling
   back to the tag name when empty (never `rejection.toString()`, so structured
   details such as an Effect `Cause` do not flood the message). `TransitionError`
-  also exposes `rejection.detail` on `cause` when defined. The router's
+  also exposes `rejection.detail` on `cause` when defined, so on Effect 4
+  `Cause.pretty` prints an `Error`'s text twice: as the message, then under
+  `[cause]`. The router's
   `defaultErrorHandler` is left untouched.
 - **Interruption** calls `abort()` on the in-flight transition that run started
   (including any transition-hook redirect it triggered) without affecting a
