@@ -806,6 +806,17 @@ export class NavigationLocationService implements LocationServices {
    * @param replace - Whether to replace the current history entry instead of pushing one
    */
   url(url?: string, replace = true): string {
+    const taken = this._precommit?.transition;
+
+    // A newer transition took over: its url is compared with the browser's, and navigating to it cancels the precommitted navigation.
+    if (
+      url !== undefined &&
+      taken &&
+      this._router.globals.lastStartedTransitionId > taken.$id
+    ) {
+      this._precommit = undefined;
+    }
+
     if (url !== undefined && url !== this._get()) {
       this._set(null, null, url, replace);
 
