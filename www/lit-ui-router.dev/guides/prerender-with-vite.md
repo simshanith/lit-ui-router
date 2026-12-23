@@ -287,26 +287,37 @@ the client build. It starts one
 [`worker_thread`](https://nodejs.org/api/worker_threads.html) per build,
 which loads the preloads and then the prerender script through Vite's
 `ModuleRunner`. The app's own modules and virtual modules go through Vite, in
-Vite's own process; every dependency loads from `node_modules` as it would
-under `node src/prerender.ts`, with the same `--conditions`. The result comes
-back to the plugin, and the thread ends with whatever the script and its
-preloads installed: the DOM shim's globals, the elements they defined, any
-loader hooks. Vite's own process never evaluates app code or sees those
+Vite's own process: in this release the runner fetches them over a
+`MessagePort` from a server `DevEnvironment` there. Every dependency loads from
+`node_modules` as it would under `node src/prerender.ts`, with the same
+`--conditions`. The result comes back to the plugin, and the thread ends with
+whatever the script and its preloads installed: the DOM shim's globals, the
+elements they defined, any loader hooks. Vite's own process never evaluates app code or sees those
 globals, so a second build in the same process, as under `vite build --watch`
 or a test runner, loads the app fresh. An error the script, a preload, or a
 plugin throws fails the build with its own message.
 
 **What the prerender script sees.** The script has a Vite environment of its
-own, separate from the client build's. It is a server environment, and the
-script and everything it imports load with these parts of the build's config:
+own, separate from the client build's.
+
+_What you can rely on._ The script loads in a server environment of its own,
+which a plugin matches with `environment.config.consumer === 'server'` and never
+by name. Your plugins apply to it by default, and no option loads the script
+without the app's plugins. The rest of this section describes how this release
+does that, and a minor release can change it: the environment's name and
+settings, which lifecycle hooks run for it and on which copy of a plugin, and
+what `command`, `mode`, and `emitFile` look like from inside a hook.
+
+The script and everything it imports load with these parts of the build's
+config:
 
 - your plugins' `resolveId`, `load`, and `transform` hooks, so `virtual:*`
   modules work. `transform` hooks also run on the script itself;
 - `resolve.alias`, `define`, `base`, the root, and the mode.
 
-The build's other options don't carry over, such as `resolve.dedupe`,
-`resolve.conditions`, `resolve.extensions`, `css`, `esbuild` or `oxc`,
-`envDir`, `envPrefix`, `ssr.noExternal`, and the plugins in
+The build's other options don't carry over in this release, such as
+`resolve.dedupe`, `resolve.conditions`, `resolve.extensions`, `css`, `esbuild`
+or `oxc`, `envDir`, `envPrefix`, `ssr.noExternal`, and the plugins in
 `build.rollupOptions` or `build.rolldownOptions`. `logLevel` is always `warn`.
 
 _Which plugins run._ Every plugin in `plugins` does, except:
@@ -323,37 +334,50 @@ _Which plugins run._ Every plugin in `plugins` does, except:
   applyToEnvironment: (environment) => environment.config.consumer === 'server';
   ```
 
-A plugin that another one adds to the resolved config, in `configResolved`,
-doesn't run for the script either.
+  Match on `consumer` alone. A plugin that also checks the environment's `mode`
+  or its config's `command` can stop matching, or start to, in a later release.
 
-_Plugin state._ The script loads after the client build has closed, and no
-lifecycle hook runs for it. State a plugin sets in `configResolved` or
-`buildStart` is there if the plugin ran in the client build and didn't clear it
-in `buildEnd` or `closeBundle`. A plugin that applies to server environments
-only has had `configResolved` but not `buildStart`, and one that
-`applyToEnvironment` returns, as with `perEnvironmentPlugin`, has had neither.
-Such a plugin should set up its state in `resolveId` or `load`, on first use.
+In this release, a plugin that another one adds to the resolved config, in
+`configResolved`, doesn't run for the script either.
 
-_What hooks see._ The environment is a dev environment inside a build:
-`this.environment.mode` is `'dev'`, `this.environment.config.command` is
+_Plugin state._ In this release the script loads after the client build has
+closed, on the client build's copies of the plugins in `plugins`, with no
+lifecycle hook run for it. A plugin that applies to server environments only, or
+one that `applyToEnvironment` returns, as with `perEnvironmentPlugin`, has had no
+`buildStart`. None of that is settled: a minor release can run `buildStart` and
+the other build hooks for the script's environment, and can give it its own copy
+of a plugin. A plugin that works either way sets up its state on first use, in
+`resolveId`, `load`, or `transform`, keys it by `this.environment`, and doesn't
+expect the client build's state.
+
+_What hooks see._ In this release the environment is a dev environment inside a
+build: `this.environment.mode` is `'dev'`, `this.environment.config.command` is
 `'serve'`, `this.meta.watchMode` is `true`, and `options.ssr` is `true`. A config
 a plugin kept from `configResolved` still says `command: 'build'`.
-`this.emitFile` and `this.getFileName` log a warning and emit nothing, and
-another plugin can't read a plugin's `api`.
+`this.emitFile` and `this.getFileName` log a warning, a file emitted for the
+script isn't written to the site, and another plugin can't read a plugin's
+`api`. Of these, rely only on `options.ssr`, and on the environment's `consumer`.
+
+_Assets._ An imported image or other static asset evaluates to its dev URL, with
+or without `?url`. Under the base `/solar/`, `import logo from './logo.svg'` in
+`src/` gives `/solar/src/logo.svg`, a file that isn't in `dist/`: the client build
+writes the logo under `assets/` with a hash in its name. A page that renders
+`logo` therefore points at a missing file. These give the same value in the
+script as in the client build: a file in `public/`, an image imported with
+`?inline`, a file imported with `?raw`, and an SVG small enough for Vite to
+inline.
 
 _CSS._ Importing a stylesheet, with or without `?inline`, fails the build with
 `Cannot read properties of undefined (reading 'get')`. So does a Vue component
-with a `<style>` block; one without styles loads. A `?url` import works, and so
-does a Lit element whose styles are in a `css` template.
+with a `<style>` block; one without styles loads. A `?url` import loads, with the
+dev URL any asset gets. A Lit element whose styles are in a `css` template works.
 
 _CommonJS._ A CommonJS module of your own doesn't load in the script, with or
 without `@rollup/plugin-commonjs`. One in `node_modules` does, since it loads
 from node.
 
 _With `builder` or `vite build --app`._ The script runs once, after the client
-environment's build and before the `ssr` environment's. It uses the client
-build's copies of your plugins, which can be separate instances from the ones
-that build `ssr`.
+build.
 
 **`vite preview`.** The plugin's middleware still answers redirects and paths
 with no route, so `/legacy` answers 302. Every other path gets the file the

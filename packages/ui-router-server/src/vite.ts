@@ -190,16 +190,17 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
    * {@link PrerenderEntry}; a string is shorthand for `{ entry }`. The script
    * runs in a `worker_thread` of its own, after any
    * {@link PrerenderOptions.preload | preload} modules, so nothing it installs
-   * reaches Vite's process. Its Vite `ModuleRunner` fetches modules over a
-   * `MessagePort` from a server `DevEnvironment` in Vite's process carrying
-   * the build's root, mode, `base`, `resolve.alias` and `define`, and the
-   * `resolveId`, `load` and `transform` hooks of the user plugins that apply to
-   * it. It is a server environment of its own, so a plugin's
-   * `applyToEnvironment` is asked about it. No lifecycle hook
-   * (`configResolved`, `buildStart`, `closeBundle`) runs for it: a plugin has
-   * the state it held when the client build closed, and one that applies to
-   * server environments only has had no `buildStart`. `node_modules`
-   * dependencies still load from node.
+   * reaches Vite's process. It loads with the build's root, mode, `base`,
+   * `resolve.alias` and `define`, and through the app's Vite plugins; no
+   * option loads it without them. `node_modules` dependencies still load from
+   * node.
+   *
+   * The script has a server environment of its own, so a plugin's
+   * `applyToEnvironment` is asked about it; match it with
+   * `environment.config.consumer === 'server'` alone. Which lifecycle hooks run
+   * for it, and on which copy of a plugin, can change in a minor release: set
+   * up plugin state on first use in `resolveId`, `load`, or `transform`, and
+   * key it by `this.environment`.
    *
    * `vite preview` then serves each page the build wrote, `404.html` for
    * a path the `otherwise` rule sends to a 404 state, and the shell for any
