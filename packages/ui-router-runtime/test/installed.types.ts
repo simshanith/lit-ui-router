@@ -30,8 +30,8 @@ import { onInvalidPlugin } from '../src/on-invalid.ts';
 import { resolvesPlugin } from '../src/resolves.ts';
 import { customUrlMatchersPlugin } from '../src/custom-url-matchers.ts';
 import type {
-  CustomMatcherFactory,
-  CustomMatcherParam,
+  CustomUrlMatcherFactory,
+  CustomUrlMatcherParam,
   CustomUrlMatcher,
 } from '../src/custom-url-matchers.ts';
 import { Trace, tracePlugin } from '../src/trace.ts';
@@ -128,9 +128,9 @@ ruled.trace.enable();
 // customUrlMatchersPlugin carries the matcher factory on its instance, with the members it adds.
 declare const matched: RouterWith<typeof customUrlMatchersPlugin>;
 
-accepts<CustomMatcherFactory>(matched.urlMatcherFactory);
+accepts<CustomUrlMatcherFactory>(matched.urlMatcherFactory);
 
-accepts<CustomMatcherParam>(
+accepts<CustomUrlMatcherParam>(
   matched.urlMatcherFactory.paramFactory.fromPath('id', null, { name: 'a' }),
 );
 
@@ -188,7 +188,7 @@ accepts<readonly unknown[]>(
   ).urlMatcherFactory.paramFactory.fromSearch('q', null, {}).replace,
 );
 
-accepts<CustomMatcherFactory>(
+accepts<CustomUrlMatcherFactory>(
   new UIRouter().plugin(customUrlMatchersPlugin).urlMatcherFactory,
 );
 
