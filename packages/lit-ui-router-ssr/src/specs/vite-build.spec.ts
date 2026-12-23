@@ -182,4 +182,16 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
       outline(element(await routedView(outDir, 'index.html'), 'h1')),
     ).toEqual(['Home']);
   });
+
+  it('rejects an unknown loader when the plugin is constructed', () => {
+    expect(() =>
+      serverRouterPlugin(createServerRouter({ mounts }), {
+        prerender: {
+          entry: './prerender.ts',
+          // SAFETY: a JavaScript config can hold any value here, which the plugin has to reject.
+          loader: 'legacy' as 'isolated',
+        },
+      }),
+    ).toThrow("unknown loader 'legacy'");
+  });
 });

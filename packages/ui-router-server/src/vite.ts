@@ -115,6 +115,8 @@ export interface ViteResolvedConfig {
   logger: {
     /** Logs one line at info level. */
     info(message: string): void;
+    /** Logs one line at warn level; the build step reports a deprecated option here. */
+    warn?(message: string): void;
   };
   /** The resolved plugins; the user plugins that apply to the prerender environment run there with `resolveId`, `load` and `transform`. */
   plugins?: readonly ViteResolvedPlugin[];
@@ -215,15 +217,20 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
 }
 
 /**
- * The loaders {@link PrerenderOptions.loader} names:
+ * The loaders {@link PrerenderOptions.loader} names. Leave it unset unless the
+ * app needs `'isolated'`:
  *
  * - `'runner'` loads through the app's plugins, with the build's
  *   `resolve.alias`, `define` and `base`;
  * - `'isolated'` loads as 0.15 did, with none of the app's plugins,
  *   `resolve.alias` or `define`, and with `/` as `import.meta.env.BASE_URL`.
- *   **Deprecated:** a migration aid, which a later minor removes with the
- *   loader it runs on, once that loader's replacement has been the default for
- *   a minor.
+ *   Two things differ from 0.15, as under `'runner'`: `import.meta.hot` is
+ *   `undefined`, and node's source map support is off in the worker. **Deprecated:** a migration aid,
+ *   and the build warns when it is set.
+ *
+ * Both run on one module runner. A later minor removes `'isolated'` and
+ * `'runner'` together, once the runner's replacement has been the default for a
+ * minor; the option then selects between the loaders that remain.
  */
 export type PrerenderLoader = 'runner' | 'isolated';
 
@@ -238,8 +245,8 @@ export interface PrerenderOptions {
    */
   preload?: readonly string[];
   /**
-   * How the script and the preloads load; `'runner'` when unset.
-   * `'isolated'`, deprecated, loads them as 0.15 did, for an app that can't
+   * How the script and the preloads load; `'runner'` when unset, and any
+   * other value throws. `'isolated'`, deprecated, loads them as 0.15 did, for an app that can't
    * take the build's plugins and config in its prerender script yet.
    */
   loader?: PrerenderLoader;
@@ -271,6 +278,8 @@ export interface ServerRouterPlugin {
     handler(this: ViteBuildContext, error?: Error): Promise<void>;
   };
 }
+
+const LOADERS: readonly PrerenderLoader[] = ['runner', 'isolated'];
 
 type ShellVerdict = Extract<Verdict, { kind: 'shell' }>;
 
@@ -769,11 +778,16 @@ const summary = (result: PrerenderResult, outDir: string): string => {
   return `ui-router-server/vite: prerendered ${String(result.pages.length)} files and ${String(result.rules.length)} rules into ${outDir}${delegated}`;
 };
 
+const ISOLATED_NOTICE =
+  "ui-router-server/vite: prerender: { loader: 'isolated' } is deprecated, and a later minor removes it. See https://lit-ui-router.dev/guides/prerender-with-vite#upgrading-from-0-15";
+
 const runPrerender = async (
   { entry, preload = [], loader = 'runner' }: PrerenderOptions,
   config: ViteResolvedConfig,
   plugins: ViteResolvedConfig['plugins'],
 ): Promise<void> => {
+  if (loader === 'isolated') config.logger.warn?.(ISOLATED_NOTICE);
+
   const base = normalizeBase(config.base, 'serverRouterPlugin: prerender');
 
   const [fs, path, [{ MessageChannel }], { inspect }] = await Promise.all([
@@ -852,7 +866,8 @@ const runPrerender = async (
  * runs the entry after the client build and fails when a listed path matches
  * no route.
  *
- * @throws from the build step when the entry has no default export function,
+ * @throws when {@link PrerenderOptions.loader | prerender.loader} names no loader;
+ * from the build step when the entry has no default export function,
  * the built `index.html` is missing, or a listed path matches no route
  *
  * @example
@@ -877,6 +892,12 @@ export function serverRouterPlugin(
   const job =
     // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the option's own union: a string is shorthand for `{ entry }`
     typeof prerender === 'string' ? { entry: prerender } : prerender;
+
+  // Vite doesn't type-check its config, so a typo would build with the default loader.
+  if (job?.loader !== undefined && !LOADERS.includes(job.loader))
+    throw new Error(
+      `serverRouterPlugin: prerender: unknown loader '${job.loader}'; use 'runner' or 'isolated', or leave it unset`,
+    );
 
   // Built now so a misconfigured router throws at plugin construction; the base arrives later.
   createConnectMiddleware(router, adapter);

@@ -21,6 +21,7 @@ import type {
 import { definePrerender, serverRouterPlugin } from '../src/vite.ts';
 import type {
   PrerenderEntry,
+  PrerenderLoader,
   ServerRouterPluginOptions,
   ViteBuildContext,
   ViteResolvedConfig,
@@ -282,6 +283,26 @@ const runHook = async (
 };
 
 const RESULT = 'tally: {}, pages: [], rules: [], warnings: [], delegated: []';
+
+describe('serverRouterPlugin prerender loader', () => {
+  const construct = (loader: string | null | undefined) => () =>
+    serverRouterPlugin(routerOf({ kind: 'notFound' }), {
+      // SAFETY: a JavaScript config can hold any value here, which the plugin has to reject.
+      prerender: { entry: './entry.mjs', loader: loader as PrerenderLoader },
+    });
+
+  for (const loader of ['legacy', 'Isolated', 'build', '', null])
+    it(`throws on ${JSON.stringify(loader)} when the plugin is constructed`, () => {
+      assert.throws(construct(loader), {
+        message: `serverRouterPlugin: prerender: unknown loader '${String(loader)}'; use 'runner' or 'isolated', or leave it unset`,
+      });
+    });
+
+  for (const loader of ['runner', 'isolated', undefined])
+    it(`takes ${String(loader)}`, () => {
+      assert.doesNotThrow(construct(loader));
+    });
+});
 
 describe('serverRouterPlugin prerender build step', () => {
   it('hands the entry the outDir, the built index.html and a node:fs writer', async (t) => {

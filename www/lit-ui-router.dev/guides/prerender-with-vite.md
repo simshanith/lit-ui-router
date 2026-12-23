@@ -285,7 +285,9 @@ error naming the path, and `vite build` fails.
 The prerender script loads through the app's Vite plugins, `resolve.alias`,
 `define`, and `base`. In `ui-router-server` 0.15 it loaded without them. To
 upgrade first and adapt the build later, set `loader: 'isolated'`, which loads
-the script as 0.15 did:
+the script as 0.15 did. Upgrade `ui-router-server` and `lit-ui-router-ssr`
+together: `lit-ui-router-ssr` 0.15 doesn't pass `loader` on, so with a newer
+`ui-router-server` it drops the setting without an error.
 
 ```ts
 serverRouterPlugin(createServerRouter({ mounts }), {
@@ -297,14 +299,25 @@ Under `'isolated'`, a script can't import a `virtual:*` module or an aliased
 path, a `define` constant isn't replaced, and `import.meta.env.BASE_URL` is `/`
 whatever the build's `base`; `site.base` still carries it. No plugin is asked
 about the script's environment, so `applyToEnvironment` has no effect there.
-`'isolated'` is deprecated, and a later minor release removes it. The default is
-`'runner'`, and moving to it takes these checks:
+Two things differ from 0.15 under either loader: `import.meta.hot` is
+`undefined`, where it was an object, and Node's source map support is off in the
+worker.
+
+`'isolated'` is deprecated, and the build logs a warning when it is set. Leave
+`loader` unset unless you need `'isolated'`. The default, `'runner'`, is
+temporary too: `'isolated'` runs on the same module runner, so a later minor
+release removes both, and `loader` then selects between the loaders that remain.
+An unknown value throws when Vite loads the config.
+
+Moving to the default takes these checks:
 
 - A plugin that throws when `options.ssr` is `true` fails the build. Leave the
   script out with
   `applyToEnvironment: (environment) => environment.config.consumer === 'client'`.
 - Every `define` value and alias has to make sense in a server environment:
   `define: { global: 'window' }` reaches the script too.
+- `import.meta.env.BASE_URL` is the build's `base`, where it was always `/`. A
+  script that puts the base in front of it adds the base twice.
 - A plugin for server environments that sets its state in `buildStart` has none
   when the script loads. Set it up on first use.
 - An image imported through `vite-imagetools` needs its `inline` directive.

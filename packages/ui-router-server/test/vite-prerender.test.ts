@@ -10,7 +10,7 @@ import { inspect, promisify } from 'node:util';
 
 import { getByText } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
-import { build, createBuilder, preview } from 'vite';
+import { build, createBuilder, createLogger, preview } from 'vite';
 import type { Plugin, PluginOption, PreviewServer } from 'vite';
 
 import { serverRouterPlugin } from '../src/vite.ts';
@@ -733,6 +733,7 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
       t: TestContext,
       loader: PrerenderLoader | undefined,
       plugins: Plugin[],
+      warn: (message: string) => void = () => {},
     ): Promise<string> => {
       const outDir = await tempDir(t);
 
@@ -740,7 +741,7 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
         root,
         base: '/solar/',
         configFile: false,
-        logLevel: 'silent',
+        customLogger: { ...createLogger('silent'), warn },
         define: { __PRERENDER_DEFINE__: JSON.stringify('from-define') },
         resolve: {
           alias: { './aliased.ts': path.join(root, 'src/aliased-target.ts') },
@@ -798,6 +799,55 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
         /browser code only/,
       );
       assert.ok(await buildWith(t, 'isolated', [browserOnly]));
+    });
+
+    it('never asks a server-only plugin, or needs its buildStart state, with loader isolated', async (t) => {
+      const asked: string[] = [];
+      let state: string | undefined;
+
+      const serverOnly: Plugin = {
+        name: 'fixture-server-only',
+        applyToEnvironment(environment) {
+          asked.push(environment.name);
+
+          return environment.config.consumer === 'server';
+        },
+        buildStart() {
+          state = 'started';
+        },
+        transform(code) {
+          if (state === undefined) throw new Error('no buildStart state');
+
+          return code.replace('__TRANSFORM_TOKEN__', state);
+        },
+      };
+
+      assert.ok(
+        paragraph(
+          await buildWith(t, 'isolated', [serverOnly]),
+          '__TRANSFORM_TOKEN__|from-alias|no define|/',
+        ),
+      );
+      assert.ok(asked.includes('client'));
+      assert.ok(!asked.includes('ui_router_server_prerender'));
+    });
+
+    it('warns once per build with loader isolated, and never by default', async (t) => {
+      const noticesOf = async (
+        loader: PrerenderLoader | undefined,
+      ): Promise<string[]> => {
+        const lines: string[] = [];
+
+        await buildWith(t, loader, [], (message) => lines.push(message));
+
+        return lines.filter((line) => line.includes("loader: 'isolated'"));
+      };
+
+      const [notice, ...rest] = await noticesOf('isolated');
+      assert.match(notice ?? '', /prerender-with-vite#upgrading-from-0-15/);
+      assert.deepEqual(rest, []);
+      assert.deepEqual(await noticesOf(undefined), []);
+      assert.deepEqual(await noticesOf('runner'), []);
     });
   });
 
