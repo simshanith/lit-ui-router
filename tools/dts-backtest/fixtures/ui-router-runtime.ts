@@ -125,6 +125,12 @@ const location: UIRouterPlugin = router.plugin(memoryLocationPlugin, {
   html5Mode: true,
 });
 
+// @ts-expect-error -- not one of the plugin's options, beside a valid one
+router.plugin(memoryLocationPlugin, { html5Mode: true, misspelled: true });
+
+// @ts-expect-error -- urlRulesPlugin declares no options; the case above errored on 5.0 before `plugin()` was stricter, this one didn't
+router.plugin(urlRulesPlugin, { misspelled: true });
+
 const rules: UrlRules = router.plugin(urlRulesPlugin).rules;
 
 export const stopListening: () => void = requireUrlService(router).listen();
