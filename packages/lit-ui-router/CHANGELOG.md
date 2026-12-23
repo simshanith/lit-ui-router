@@ -2,6 +2,24 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.25.0 (2026-12-23)
+
+<!-- notes-through: a0722f66db54a861a1b6c524a9d73a7c4e6db83f -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.6.0 to ^0.7.0.
+
+### Features
+
+* **lit-ui-router:** export UIRouterLitWith from the runtime entry ([#2986](https://github.com/simshanith/lit-ui-router/issues/2986)) ([a0722f6](https://github.com/simshanith/lit-ui-router/commit/a0722f66db54a861a1b6c524a9d73a7c4e6db83f))
+
+### Bug Fixes
+
+* **lit-ui-router:** resolve parked fallback links through the view ([#3017](https://github.com/simshanith/lit-ui-router/issues/3017)) ([ad86f57](https://github.com/simshanith/lit-ui-router/commit/ad86f571ed863e67c956d6c2be91d12b0cdc7bc5))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.25.0/) · [Diff from 1.24.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.24.0...1.25.0/)
+
 ## 1.24.0 (2026-12-22)
 
 <!-- notes-through: f801600c16091086a69ea3fca232cb467d6d863b -->
