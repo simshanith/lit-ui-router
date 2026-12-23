@@ -17,6 +17,9 @@ const hasPrecommit =
   'navigation' in window &&
   'NavigationPrecommitController' in window;
 
+// Below the browser project's test timeout, so a wait fails with its own assertion; a hidden page's timers are slow.
+const WAIT_TIMEOUT = 10_000;
+
 const pathname = (url: string | null | undefined) =>
   url ? new URL(url).pathname : '';
 
@@ -32,8 +35,12 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
   let originalHref: string;
   /** Pathnames of every committed entry change, in order. */
   let commits: string[];
+  /** Pathnames of every navigation started, committed or not, in order. */
+  let navigated: string[];
   /** Names of every transition created. */
   let started: string[];
+  /** Transitions created and not settled yet; core leaves globals.transition unset while onBefore hooks run. */
+  let running: Set<Transition>;
   /** The pathname each guard saw. */
   let guarded: string[];
   /** States the guard refuses to leave. */
@@ -52,10 +59,37 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
     commits.push(window.location.pathname);
   };
 
+  const onNavigate = (event: NavigateEvent) =>
+    void navigated.push(pathname(event.destination.url));
+
+  /** Resolves with the error of the next navigation that fails. */
+  const nextNavigateError = () =>
+    new Promise<unknown>((resolve) =>
+      window.navigation.addEventListener(
+        'navigateerror',
+        (event) => resolve(event.error),
+        { once: true },
+      ),
+    );
+
+  /** Waits until this many entry changes have committed since the last reset. */
+  const committedTimes = (count: number) =>
+    vi.waitFor(() => expect(commits.length).toBeGreaterThanOrEqual(count), {
+      timeout: WAIT_TIMEOUT,
+    });
+
+  /** Waits until neither the router nor the browser has anything in flight. */
   async function settle(): Promise<void> {
-    await vi.waitFor(() => expect(router.globals.transition).toBeFalsy());
-    // The Navigation API commits, and core's put-back runs, a task later.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    // Core's put-back is chained on the transition's promise, so it has started navigating by the next task.
+    await new Promise((resolve) => setTimeout(resolve));
+    await vi.waitFor(
+      () => {
+        expect(running.size).toBe(0);
+        expect(router.globals.transition).toBeFalsy();
+        expect(window.navigation.transition).toBeNull();
+      },
+      { timeout: WAIT_TIMEOUT },
+    );
   }
 
   async function startRouter(
@@ -82,6 +116,9 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
 
     router.transitionService.onCreate({}, (transition: Transition) => {
       started.push(transition.to().name ?? '');
+      running.add(transition);
+      const settled = () => void running.delete(transition);
+      transition.promise.then(settled, settled);
     });
 
     router.transitionService.onBefore({}, async (transition: Transition) => {
@@ -96,8 +133,10 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
 
     router.urlService.listen();
     await router.stateService.go('a');
+    await committedTimes(1);
     await settle();
     commits.length = 0;
+    navigated.length = 0;
     started.length = 0;
     guarded.length = 0;
   }
@@ -105,14 +144,18 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
   beforeEach(() => {
     originalHref = window.location.href;
     commits = [];
+    navigated = [];
     started = [];
     guarded = [];
+    running = new Set();
     lockedFrom = new Set();
     window.navigation.addEventListener('currententrychange', onCommit);
+    window.navigation.addEventListener('navigate', onNavigate);
   });
 
   afterEach(async () => {
     window.navigation.removeEventListener('currententrychange', onCommit);
+    window.navigation.removeEventListener('navigate', onNavigate);
 
     for (const cleanup of cleanups.splice(0)) cleanup();
     router.dispose();
@@ -127,11 +170,15 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
     document.body.append(link);
     cleanups.push(() => link.remove());
 
+    const failed = nextNavigateError();
     link.click();
+
+    await expect(failed).resolves.toMatchObject({ name: 'AbortError' });
     await settle();
 
     expect(started).toEqual(['locked']);
     expect(guarded).toEqual(['/precommit-a']);
+    expect(navigated).toEqual(['/precommit-locked']);
     expect(commits).toEqual([]);
     expect(window.location.pathname).toBe('/precommit-a');
     expect([index(), entries()]).toEqual([at, length]);
@@ -149,6 +196,7 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
     await expect(finished).rejects.toMatchObject({ name: 'AbortError' });
     await settle();
 
+    expect(navigated).toEqual(['/precommit-locked']);
     expect(commits).toEqual([]);
     expect(window.location.pathname).toBe('/precommit-a');
     expect([index(), entries()]).toEqual([at, length]);
@@ -243,6 +291,7 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
 
     await expect(slow.committed).rejects.toMatchObject({ name: 'AbortError' });
     await newer;
+    await committedTimes(1);
     await settle();
 
     expect(commits).toEqual(['/precommit-b']);
@@ -383,6 +432,7 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
     const at = index();
 
     await router.stateService.go('b');
+    await committedTimes(1);
     await settle();
 
     expect(commits).toEqual(['/precommit-b']);
@@ -470,6 +520,7 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
       const at = index();
 
       await window.navigation.navigate('/precommit-locked').finished;
+      await committedTimes(2);
       await settle();
 
       expect(guarded).toEqual(['/precommit-locked']);
@@ -520,11 +571,14 @@ describe.skipIf(!hasPrecommit)('precommit in a real browser', () => {
     await settle();
     const at = index();
     lockedFrom.add('b');
+    commits.length = 0;
 
     void window.navigation.back().finished?.catch(() => undefined);
+    await committedTimes(2);
     await settle();
-    await vi.waitFor(() => expect(index()).toBe(at));
 
+    expect(commits).toEqual(['/precommit-a', '/precommit-b']);
+    expect(index()).toBe(at);
     expect(router.globals.current.name).toBe('b');
     expect(entryPath(at - 1)).toBe('/precommit-a');
     expect(entryPath(at)).toBe('/precommit-b');
