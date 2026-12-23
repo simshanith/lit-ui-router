@@ -125,6 +125,8 @@ declare module './state-tree.js' {
   interface StateRegistry {
     /** Core's `register()` for a class marked `__uiRouterState`: registers an instance of it; on a router with one of compat's location plugins. */
     register(declaration: StateClass): StateObject;
+    /** Restated last, so `Parameters<register>` and a bad declaration's error read the declaration. */
+    register(declaration: StateDeclaration): StateObject;
   }
 }
 

@@ -445,13 +445,13 @@ describe("differential: compat's StateObject reads its declaration as core's doe
 
     assert.equal(core().stateRegistry.register({ ...flagged }).name, 'flagged');
     assert.throws(() => new UIRouter().stateRegistry.register({ ...flagged }), {
-      message: /^State class 'flagged' is marked __uiRouterState/,
+      message: /^Can't register 'flagged', which is marked __uiRouterState/,
     });
 
     const { stateRegistry } = await compatRouter();
 
     assert.throws(() => stateRegistry.register({ ...flagged }), {
-      message: /^State class 'flagged' is marked __uiRouterState/,
+      message: /^Can't register 'flagged', which is marked __uiRouterState/,
     });
   });
 
@@ -469,7 +469,7 @@ describe("differential: compat's StateObject reads its declaration as core's doe
 
     for (const { stateRegistry } of [bare, router]) {
       assert.throws(() => stateRegistry.register(Marked), {
-        message: /^State class 'Marked' is marked __uiRouterState/,
+        message: /^Can't register 'Marked', which is marked __uiRouterState/,
       });
       assert.equal(stateRegistry.get('Marked'), null);
       assert.equal(stateRegistry.get('marked'), null);

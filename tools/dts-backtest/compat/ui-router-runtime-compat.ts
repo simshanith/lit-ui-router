@@ -7,6 +7,29 @@ router.stateRegistry.register({ name: 'home', url: '/home' });
 
 export const compatRouter: RootRouter = router;
 
+class MarkedState {
+  static readonly __uiRouterState = true;
+  name = 'marked';
+  url = '/marked';
+}
+
+router.stateRegistry.register(MarkedState);
+
+// The class overload leaves the declaration as register()'s parameter type.
+export const registerParameter: Parameters<
+  typeof router.stateRegistry.register
+>[0] = { name: 'declared' };
+
+export const registerWrapper = (
+  ...args: Parameters<compat.StateRegistry['register']>
+): compat.StateObject => router.stateRegistry.register(...args);
+
+export const parameterIsDeclaration: compat.StateDeclaration extends Parameters<
+  compat.StateRegistry['register']
+>[0]
+  ? true
+  : false = true;
+
 export const hasParams: boolean =
   router.stateRegistry.get('home')?.$$state?.().parameters().length !== 0;
 

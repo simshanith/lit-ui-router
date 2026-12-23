@@ -261,7 +261,7 @@ export class StateRegistry {
 
     if (DEV && marked)
       throw new Error(
-        `State class '${String(name)}' is marked __uiRouterState: register an instance, or install one of ui-router-runtime/compat's location plugins first`,
+        `Can't register '${String(name)}', which is marked __uiRouterState: register an instance of the class, or a plain declaration. Only a router with one of ui-router-runtime/compat's location plugins instantiates a marked class, as @uirouter/core does`,
       );
 
     if (!isString(name) || marked)

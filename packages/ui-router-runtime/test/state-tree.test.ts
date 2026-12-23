@@ -131,7 +131,7 @@ describe('runtime StateRegistry', () => {
 
     assert.throws(() => tree.register(Marked), {
       message:
-        "State class 'Marked' is marked __uiRouterState: register an instance, or install one of ui-router-runtime/compat's location plugins first",
+        "Can't register 'Marked', which is marked __uiRouterState: register an instance of the class, or a plain declaration. Only a router with one of ui-router-runtime/compat's location plugins instantiates a marked class, as @uirouter/core does",
     });
     assert.deepEqual(
       tree.get().map(({ name }) => name),
