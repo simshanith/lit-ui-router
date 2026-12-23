@@ -74,6 +74,15 @@ import {
   type UIInjector,
 } from 'ui-router-runtime/resolves';
 import {
+  Category,
+  Trace,
+  tracePlugin,
+  type CategoryName,
+  type TraceCategory,
+  type TracePlugin,
+  type TracePluginOptions,
+} from 'ui-router-runtime/trace';
+import {
   trackTransitionStatus,
   type RejectionOf,
   type TransitionOf,
@@ -213,6 +222,27 @@ export const onSuccess: () => void = router.transitionService.onSuccess(
     void transition.to().name;
   },
 );
+
+const traceOptions: TracePluginOptions = { trace: new Trace() };
+
+const tracing: TracePlugin = router.plugin(tracePlugin, traceOptions);
+
+const transitionCategory: CategoryName = 'TRANSITION';
+
+const categories: TraceCategory[] = [transitionCategory, Category.RESOLVE];
+
+tracing.trace.enable(...categories);
+
+tracing.trace.registerCategory('HYDRATION');
+
+const tracedRouter: RouterWith<typeof tracePlugin> = withPlugins(
+  new UIRouter(),
+  tracePlugin,
+);
+
+tracedRouter.trace.enable('TRANSITION');
+
+export const traced: boolean | undefined = router.trace?.enabled('HYDRATION');
 
 const statusRouter: TransitionStatusRouter = router;
 

@@ -22,6 +22,7 @@ import { navigationLocationPlugin } from '../src/location-navigation.ts';
 import { pushStateLocationPlugin } from '../src/location-push-state.ts';
 import { onInvalidPlugin } from '../src/on-invalid.ts';
 import { resolvesPlugin } from '../src/resolves.ts';
+import { Trace, tracePlugin } from '../src/trace.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
 import type { UrlRules } from '../src/url-rules.ts';
 import { viewsPlugin } from '../src/views.ts';
@@ -91,6 +92,26 @@ accepts<UIRouter>(ruled);
 
 // @ts-expect-error -- viewsPlugin isn't named
 ruled.viewService.active();
+
+// tracePlugin carries `trace` on its instance, so both forms type it present.
+declare const traced: RouterWith<typeof tracePlugin>;
+
+accepts<Trace>(traced.trace);
+
+traced.trace.enable('TRANSITION');
+
+accepts<Trace>(withPlugins(new UIRouter(), tracePlugin).trace);
+
+withPlugins(new UIRouter(), [
+  tracePlugin,
+  { trace: new Trace() },
+]).trace.enable();
+
+// @ts-expect-error -- trace is optional without tracePlugin
+plain.trace.enable();
+
+// @ts-expect-error -- tracePlugin isn't named
+ruled.trace.enable();
 
 declare const both: RouterWith<typeof urlRulesPlugin | typeof viewsPlugin>;
 
