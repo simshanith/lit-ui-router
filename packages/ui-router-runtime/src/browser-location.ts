@@ -181,12 +181,6 @@ export type BrowserUrlParts = Pick<
 export interface BrowserUrls {
   /** Reads the router-relative url from the browser's. */
   read(location: BrowserUrlParts, config: BrowserUrlConfig): string;
-  /** Whether a navigation to `destination` stays in the router's urls. */
-  owns(
-    destination: BrowserUrlParts,
-    location: BrowserLocation,
-    config: BrowserUrlConfig,
-  ): boolean;
   /** Composes the browser url a write navigates to. */
   write(
     url: string,

@@ -22,9 +22,6 @@ const hashUrls: BrowserUrls = {
   read: (location, config) => readHashUrl(location, config.hashPrefix()),
   write: (url, location, config) =>
     composeHashUrl(url, location, config.hashPrefix()),
-  // A fragment of another path or query is another page's.
-  owns: ({ pathname, search }, location) =>
-    pathname === location.pathname && search === location.search,
 };
 
 /**

@@ -15,7 +15,6 @@ import {
   composeBrowserUrl,
   installBrowserLocation,
   readBrowserUrl,
-  stripLastPathElement,
 } from './browser-location.ts';
 import { installLocation } from './url-service.ts';
 import type {
@@ -49,12 +48,6 @@ interface TimerHandle {
 declare function setTimeout(callback: () => void, ms: number): TimerHandle;
 declare function clearTimeout(handle?: TimerHandle): void;
 
-// The host's DOMException, as a cancelled navigation rejects with.
-declare const DOMException: new (message?: string, name?: string) => Error;
-
-// ES2022 has no console.
-declare const console: { warn(...data: unknown[]): void };
-
 /** Navigation kind reported by the Navigation API. */
 export type BrowserNavigationType = 'reload' | 'push' | 'replace' | 'traverse';
 
@@ -84,7 +77,7 @@ export interface BrowserNavigationDestination {
   readonly url: string;
 }
 
-/** Minimal `NavigationPrecommitController` members the service calls. */
+/** Minimal `NavigationPrecommitController` members a {@link NavigationPrecommit} calls. */
 export interface BrowserNavigationPrecommitController {
   /** Changes the url the navigation commits. */
   redirect(url: string): void;
@@ -388,14 +381,16 @@ export interface NavigationLocationServiceOptions<
   /**
    * Runs the router transition of a push or replace navigation this service
    * did not start, such as a link or `navigation.navigate()`, before the
-   * browser commits its url.
+   * browser commits its url. Pass `navigationPrecommit`, from
+   * `ui-router-runtime/location/navigation-precommit`; the code enters a
+   * bundle only with that import.
    *
    * Absent, the browser commits the url first and the transition starts at
    * `currententrychange`, so a guard that rejects it runs after the url has
-   * changed, and the service rolls the url back. Passed, the service
-   * intercepts each such navigation to a url of the router's that a url rule
-   * other than `otherwise` matches, with a `precommitHandler` that runs the
-   * transition, including its redirects:
+   * changed, and the service rolls the url back. Passed, each such navigation
+   * to a url of the router's that a url rule other than `otherwise` matches is
+   * intercepted with a `precommitHandler` that runs the transition, including
+   * its redirects:
    *
    * - A rejected or ignored transition cancels the navigation, so the url and
    *   history never change.
@@ -415,8 +410,36 @@ export interface NavigationLocationServiceOptions<
    * is given. A `window` option without it, such as a partial stand-in, turns
    * the option off; the development build warns when `globalThis` has one.
    */
-  precommit?: boolean;
+  precommit?: NavigationPrecommit<T>;
 }
+
+/** What a {@link NavigationPrecommit} hands the service: how it takes part in the service's url reads, writes and entry changes. */
+export interface NavigationPrecommitHooks {
+  /** The url of the navigation whose transition is running: the service reads it in place of the browser's. */
+  readonly url: string | undefined;
+  /** Offers a url the router writes; `true` when the running navigation will commit it, so the service writes nothing. */
+  write(url: string | undefined): boolean;
+  /** Whether an entry change is the commit of a navigation whose transition already ran, so the service syncs nothing. */
+  commits(type: BrowserNavigationType | null): boolean;
+  /** Stops listening to the Navigation API. */
+  dispose(): void;
+}
+
+/**
+ * What the `precommit` option takes: `navigationPrecommit`, from
+ * `ui-router-runtime/location/navigation-precommit`. The service calls it
+ * once, as it is built.
+ *
+ * @typeParam T - The router's transition.
+ */
+export type NavigationPrecommit<T extends NavigationTransition = Transition> = (
+  router: NavigationLocationRouter<T>,
+  options: Pick<
+    NavigationLocationServiceOptions,
+    'window' | 'navigation' | '_urls'
+  >,
+  listeners: readonly ((event: UrlChangeEvent) => void)[],
+) => NavigationPrecommitHooks;
 
 // Routers a NavigationLocationService serves, so its own navigations are known without a core class.
 const served = new WeakSet();
@@ -449,13 +472,10 @@ const composeNavigateUrl = (url: string, baseHref: string): string =>
         '/',
       );
 
-// The url in the browser's path, under `<base href>`.
-const pathUrls: BrowserUrls = {
+/** The url in the browser's path, under `<base href>`. */
+export const pathUrls: BrowserUrls = {
   read: (location, config) => readBrowserUrl(location, config.baseHref()),
   write: (url, _location, config) => composeNavigateUrl(url, config.baseHref()),
-  // A path outside the base href belongs to whatever else the origin serves.
-  owns: ({ pathname }, _location, config) =>
-    `${pathname}/`.startsWith(`${stripLastPathElement(config.baseHref())}/`),
 };
 
 // Firefox repeats currententrychange, from the entry it is already on, after an intercepted traversal in an iframe (#1192); a `null` from is never a repeat.
@@ -468,24 +488,10 @@ const isRepeat = (
     ? from === current
     : from.url === current?.url);
 
-// A window option that is a partial stand-in turns precommit off without a sign.
-const warnPartialWindow = ({
-  precommit,
-  window,
-}: Pick<NavigationLocationServiceOptions, 'precommit' | 'window'>): void => {
-  if (
-    precommit &&
-    window &&
-    !('NavigationPrecommitController' in window) &&
-    'NavigationPrecommitController' in browserGlobals
-  )
-    console.warn(
-      'precommit is off: the window option has no NavigationPrecommitController',
-    );
-};
-
-// The first transition of a redirect chain.
-const firstOf = (transition: NavigationTransition): NavigationTransition => {
+/** The first transition of a redirect chain. */
+export const firstOf = (
+  transition: NavigationTransition,
+): NavigationTransition => {
   let first = transition;
 
   for (let from = first.redirectedFrom(); from; from = from.redirectedFrom())
@@ -497,20 +503,6 @@ const firstOf = (transition: NavigationTransition): NavigationTransition => {
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a rejection reason is untyped; only its name is read
 const isAbortError = (error: unknown): boolean =>
   error instanceof Error && error.name === 'AbortError';
-
-// Core's limit on consecutive redirects, applied to url rules that rewrite a precommitted navigation's url.
-const MAX_URL_REWRITES = 20;
-
-// The redirect chain a url sync started: its latest transition.
-interface Chain<T> {
-  transition?: T;
-}
-
-// A precommitted navigation's router url while its transition runs; a redirect rewrites it.
-interface Precommit<T> extends Chain<T> {
-  url: string;
-  redirected?: true;
-}
 
 // How long a rollback traversal overtaken by a push before its navigate event may stay unsettled before treating it as dropped by Firefox (#2741).
 const WATCHDOG_MS = 500;
@@ -571,10 +563,7 @@ export class NavigationLocationService<
   #landing: { attempt: Attempt; from: string | undefined } | undefined;
   // A success during a rollback traversal skipped the url service's read of a url that is about to change.
   #stale = false;
-  // The precommitted navigation whose transition is running.
-  #precommit: Precommit<T> | undefined;
-  // The precommitted navigation about to commit, whose transition already ran.
-  #precommitted: Precommit<T> | undefined;
+  readonly #precommit: NavigationPrecommitHooks | undefined;
 
   readonly #onCurrentEntryChange = (
     event: BrowserNavigationCurrentEntryChangeEvent,
@@ -588,10 +577,8 @@ export class NavigationLocationService<
 
   #entryChange(event: BrowserNavigationCurrentEntryChangeEvent): void {
     const current = this.#navigation.currentEntry;
-    // The precommitHandler ran this commit's transition.
-    const ran = event.navigationType !== 'traverse' && this.#precommitted;
-
-    if (ran) this.#precommitted = undefined;
+    // The precommit handler already ran this commit's transition.
+    const ran = this.#precommit?.commits(event.navigationType);
 
     if ((!ran && isRepeat(event, current)) || this.#quiet) return;
 
@@ -665,7 +652,6 @@ export class NavigationLocationService<
     }
 
     if (!isUIRouterNavigateEvent<R>(event)) {
-      this.#interceptPrecommit(event);
       this.#interceptTraverse(event);
 
       return;
@@ -703,8 +689,7 @@ export class NavigationLocationService<
     this.#document = options.document ?? host.document;
     this.#options = options;
     this.#urls = options._urls ?? pathUrls;
-
-    if (DEV) warnPartialWindow(options);
+    this.#precommit = options.precommit?.(router, options, this.#listeners);
     served.add(router);
     brandLocation(this, () => this.#flight() !== undefined);
 
@@ -739,31 +724,14 @@ export class NavigationLocationService<
    */
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- opaque Navigation API state value
   url(newUrl?: string, replace = true, state: unknown = null): string {
-    const taken = this.#precommit?.transition;
-
-    // A newer transition took over: its url is compared with the browser's, and navigating to it cancels the precommitted navigation.
-    if (
-      newUrl !== undefined &&
-      taken &&
-      this.#router.globals.lastStartedTransitionId > taken.$id
-    )
-      this.#precommit = undefined;
+    // A redirect, or the url rules' put-back, during a precommitted transition decides the url its navigation commits.
+    if (this.#precommit?.write(newUrl)) return buildUrl(this);
 
     // The rejected url a rollback traversal is leaving is wanted again, so its entry stays.
     if (newUrl !== undefined && newUrl === this.#get() && this.#pending) {
       this.#pending.overtaken = true;
       this.#pending = undefined;
     } else if (newUrl !== undefined && newUrl !== this.#get()) {
-      const precommit = this.#precommit;
-
-      // A redirect, or the url rules' put-back, during the transition decides the url the navigation commits.
-      if (precommit) {
-        precommit.url = newUrl;
-        precommit.redirected = true;
-
-        return buildUrl(this);
-      }
-
       const fullUrl = this.#urls.write(newUrl, this.#location, this.#config());
 
       const { committed } = this.#navigation.navigate(fullUrl, {
@@ -843,8 +811,7 @@ export class NavigationLocationService<
     this.#listeners.length = 0;
     this.#pending = undefined;
     this.#landing = undefined;
-    this.#precommit = undefined;
-    this.#precommitted = undefined;
+    this.#precommit?.dispose();
 
     for (const attempt of this.#inFlight.values()) this.#retire(attempt);
 
@@ -863,7 +830,6 @@ export class NavigationLocationService<
   }
 
   #get(): string {
-    // A precommitted navigation's url is the router's while its transition runs.
     return (
       this.#precommit?.url ?? this.#urls.read(this.#location, this.#config())
     );
@@ -1029,163 +995,6 @@ export class NavigationLocationService<
     };
   }
 
-  // Follows the redirect chain of the transition a url sync starts while `starts()` holds, keeping its latest in `chain.transition`.
-  #follow(event: BrowserNavigateEvent, chain: Chain<T>, starts: () => boolean) {
-    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
-    const stop = this.#router.transitionService.onCreate({}, (created) => {
-      // Only the url sync starts the chain; a redirect or app go() in the navigate window must not (#2491).
-      if (
-        chain.transition
-          ? firstOf(created) === firstOf(chain.transition)
-          : starts()
-      )
-        chain.transition = created;
-    }) as () => void;
-
-    // The aborting navigation's currententrychange fires before a microtask would, so the watcher goes synchronously.
-    const aborted = new Promise<void>((resolve) =>
-      event.signal.addEventListener(
-        'abort',
-        () => {
-          stop();
-          resolve();
-        },
-        { once: true },
-      ),
-    );
-
-    return {
-      stop,
-      // Resolves once the chain has settled, or the navigation is aborted.
-      settle: async () => {
-        // A redirect replaces the awaited transition before its promise settles.
-        for (
-          let awaited = chain.transition;
-          awaited && !event.signal.aborted;
-        ) {
-          await Promise.race([
-            Promise.resolve(awaited.promise).catch(() => undefined),
-            aborted,
-          ]);
-          awaited = awaited === chain.transition ? undefined : chain.transition;
-        }
-
-        stop();
-      },
-    };
-  }
-
-  #interceptPrecommit(event: BrowserNavigateEvent): void {
-    const { navigationType, destination } = event;
-
-    if (
-      !this.#options.precommit ||
-      (navigationType !== 'push' && navigationType !== 'replace') ||
-      !event.cancelable ||
-      event.formData ||
-      event.downloadRequest !== null ||
-      !destination ||
-      !this.#listeners.length ||
-      !(
-        'NavigationPrecommitController' in
-        (this.#options.window ?? browserGlobals)
-      )
-    )
-      return;
-
-    const { path, search, hash } = splitUrl(
-      destination.url.replace(/^[^/]*\/\/[^/?#]*/, ''),
-    );
-
-    const config = this.#config();
-    const to = { pathname: path, search, hash };
-
-    if (!this.#urls.owns(to, this.#location, config)) return;
-
-    const url = this.#urls.read(to, config);
-    const parts = splitUrl(url);
-
-    const best = this.#router.urlService!.match({
-      path: parts.path,
-      search: searchValues(parts.search.slice(1)),
-      hash: parts.hash.slice(1),
-    });
-
-    // otherwise() matches every url, so only a rule of the app's own makes one the router's; it alone has no group.
-    if (best?.rule._group === undefined) return;
-
-    event.intercept({
-      focusReset: 'manual',
-      precommitHandler: (controller) =>
-        this.#beforeCommit(event, { url }, controller),
-    });
-  }
-
-  async #beforeCommit(
-    event: BrowserNavigateEvent,
-    precommit: Precommit<T>,
-    controller: BrowserNavigationPrecommitController,
-  ): Promise<void> {
-    event.signal.addEventListener(
-      'abort',
-      () => {
-        if (this.#precommit === precommit) this.#precommit = undefined;
-
-        if (this.#precommitted === precommit) this.#precommitted = undefined;
-      },
-      { once: true },
-    );
-    this.#precommit = precommit;
-
-    let syncing = true;
-    const chain = this.#follow(event, precommit, () => syncing);
-
-    try {
-      // A string url rule rewrites the url without a transition; sync the rewritten url, as its commit would.
-      let synced: string | undefined;
-
-      for (
-        let rewrites = 0;
-        !precommit.transition &&
-        synced !== precommit.url &&
-        rewrites <= MAX_URL_REWRITES;
-        rewrites++
-      ) {
-        synced = precommit.url;
-        // Live, as an entry change's notify.
-        this.#listeners.forEach((listener) => listener({ url: synced }));
-      }
-
-      syncing = false;
-      await chain.settle();
-
-      // Throwing cancels the navigation before its url commits, so the put-back finds nothing to undo.
-      if (
-        // A sync that starts no transition is allowed, unless its url rules were still rewriting the url.
-        (precommit.transition
-          ? precommit.transition.success === false
-          : synced !== precommit.url) ||
-        event.signal.aborted ||
-        this.#precommit !== precommit
-      )
-        throw new DOMException(
-          DEV ? 'The router did not take the navigation' : undefined,
-          'AbortError',
-        );
-
-      if (precommit.redirected)
-        controller.redirect(
-          this.#urls.write(precommit.url, this.#location, this.#config()),
-        );
-
-      this.#precommitted = precommit;
-    } finally {
-      chain.stop();
-
-      if (this.#precommit === precommit) this.#precommit = undefined;
-    }
-  }
-
   #interceptTraverse(event: BrowserNavigateEvent): void {
     const option = this.#options.interceptTraverse;
 
@@ -1193,19 +1002,48 @@ export class NavigationLocationService<
 
     const { handler, ...options } = option === true ? {} : option(event);
     // currententrychange runs the URL sync before the handler, so the transition is created by then.
-    const chain: Chain<T> = {};
+    let transition: T | undefined;
 
-    const { stop, settle } = this.#follow(
-      event,
-      chain,
-      () => this.#inEntryChangeListener,
+    // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
+    const stopWatching = this.#router.transitionService.onCreate(
+      {},
+      (created) => {
+        // Only the traversal's URL sync starts the chain; a redirect or app go() in the navigate window must not (#2491).
+        if (
+          transition
+            ? firstOf(created) === firstOf(transition)
+            : this.#inEntryChangeListener
+        )
+          transition = created;
+      },
+    ) as () => void;
+
+    // The aborting navigation's currententrychange fires before a microtask would, so the watcher goes synchronously.
+    const aborted = new Promise<void>((resolve) =>
+      event.signal.addEventListener(
+        'abort',
+        () => {
+          stopWatching();
+          resolve();
+        },
+        { once: true },
+      ),
     );
 
-    const finish = async (): Promise<void> => {
-      await settle();
+    const settle = async (): Promise<void> => {
+      // A redirect replaces the awaited transition before its promise settles.
+      for (let awaited = transition; awaited && !event.signal.aborted;) {
+        await Promise.race([
+          Promise.resolve(awaited.promise).catch(() => undefined),
+          aborted,
+        ]);
+        awaited = awaited === transition ? undefined : transition;
+      }
+
+      stopWatching();
 
       if (!event.signal.aborted) {
-        await handler?.(chain.transition);
+        await handler?.(transition);
         // Firefox, and WebKit in an iframe, restore scroll against the last layout, so the restored view must be laid out (#1193, #1194).
         // oxlint-disable-next-line typescript/no-meaningless-void-operator -- the read forces that layout
         void this.#document?.documentElement?.scrollHeight;
@@ -1219,10 +1057,10 @@ export class NavigationLocationService<
       event.intercept({
         focusReset: 'manual',
         ...options,
-        handler: () => (settled ??= finish()),
+        handler: () => (settled ??= settle()),
       });
     } catch (error) {
-      stop();
+      stopWatching();
       throw error;
     }
   }

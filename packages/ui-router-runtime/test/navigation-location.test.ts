@@ -31,6 +31,7 @@ import type {
   NavigationLocationPluginOptions,
   NavigationTransition,
 } from '../src/location-navigation.ts';
+import { navigationPrecommit } from '../src/location-navigation-precommit.ts';
 import { hashHistoryLocationPlugin } from '../src/location-hash-history.ts';
 import { hashNavigationLocationPlugin } from '../src/location-hash-navigation.ts';
 import { pushStateLocationPlugin } from '../src/location-push-state.ts';
@@ -1419,7 +1420,9 @@ describe('precommit option', () => {
   }
 
   const setup = (
-    options: NavigationLocationPluginOptions = { precommit: true },
+    options: NavigationLocationPluginOptions = {
+      precommit: navigationPrecommit,
+    },
     {
       href = 'https://example.test/a',
       baseHref,
@@ -1549,9 +1552,9 @@ describe('precommit option', () => {
   it('leaves navigations alone without the option, the controller, a listener or url rules', () => {
     for (const [options, config] of [
       [{}, {}],
-      [{ precommit: true }, { controller: false }],
-      [{ precommit: true }, { listen: false }],
-      [{ precommit: true }, { rules: false, listen: false }],
+      [{ precommit: navigationPrecommit }, { controller: false }],
+      [{ precommit: navigationPrecommit }, { listen: false }],
+      [{ precommit: navigationPrecommit }, { rules: false, listen: false }],
     ] as const) {
       const { fake, router } = setup(options, config);
 
@@ -1573,7 +1576,9 @@ describe('precommit option', () => {
       { location: fake.window.location, navigation: fake.navigation },
       () => {
         const router = new UIRouter();
-        router.plugin(navigationLocationPlugin, { precommit: true });
+        router.plugin(navigationLocationPlugin, {
+          precommit: navigationPrecommit,
+        });
         router.plugin(urlRulesPlugin);
         router.stateRegistry.register({ name: 'b', url: '/b' });
         router.urlService!.listen();
@@ -1604,7 +1609,7 @@ describe('precommit option', () => {
   it('takes a routed url below the base href, and leaves one outside it', () => {
     for (const baseHref of ['/app/', '/app/index.html']) {
       const { fake, router } = setup(
-        { precommit: true, baseHref },
+        { precommit: navigationPrecommit, baseHref },
         { href: 'https://example.test/app/a' },
       );
 
@@ -1618,7 +1623,10 @@ describe('precommit option', () => {
     }
 
     // A base href without a directory holds every path.
-    const { fake, router } = setup({ precommit: true, baseHref: '/app' });
+    const { fake, router } = setup({
+      precommit: navigationPrecommit,
+      baseHref: '/app',
+    });
 
     assert.equal(
       foreign(fake, 'https://example.test/b').interceptCalls.length,
@@ -1687,7 +1695,7 @@ describe('precommit option', () => {
 
   it('commits a redirect, or a string url rule, through controller.redirect()', async () => {
     const { fake, router, started } = setup(
-      { precommit: true, baseHref: '/app/' },
+      { precommit: navigationPrecommit, baseHref: '/app/' },
       { href: 'https://example.test/app/a' },
     );
 
@@ -1840,7 +1848,7 @@ describe('precommit option', () => {
     const build = () => {
       const router = new UIRouter();
       router.plugin(navigationLocationPlugin, {
-        precommit: true,
+        precommit: navigationPrecommit,
         window: fake.window,
       });
       router.dispose();
@@ -1872,7 +1880,7 @@ describe('precommit option', () => {
 
   it('takes a fragment of the page for hash urls, redirecting on the page path, and leaves another page’s', async () => {
     const { fake, router, started } = setup(
-      { precommit: true },
+      { precommit: navigationPrecommit },
       {
         href: 'https://example.test/app/page?x=1#/a',
         plugin: hashNavigationLocationPlugin,

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { hashNavigationLocationPlugin } from '../../src/location-hash-navigation.ts';
+import { navigationPrecommit } from '../../src/location-navigation-precommit.ts';
 import { UIRouter } from '../../src/router.ts';
 import type { Transition } from '../../src/transition.ts';
 import { urlRulesPlugin } from '../../src/url-rules.ts';
@@ -48,7 +49,9 @@ describe.skipIf(!hasPrecommit)('hash-navigation location precommit', () => {
     history.pushState(null, '', '#/hash-precommit/a');
 
     router = new UIRouter();
-    router.plugin(hashNavigationLocationPlugin, { precommit: true });
+    router.plugin(hashNavigationLocationPlugin, {
+      precommit: navigationPrecommit,
+    });
     router.plugin(urlRulesPlugin);
     router.stateService.defaultErrorHandler(() => undefined);
 

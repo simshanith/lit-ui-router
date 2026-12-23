@@ -4,6 +4,7 @@ import {
   navigationLocationPlugin,
   type NavigationLocationPluginOptions,
 } from 'ui-router-runtime/location/navigation';
+import { navigationPrecommit } from 'ui-router-runtime/location/navigation-precommit';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { describePrecommit } from './precommit-specs.js';
@@ -15,9 +16,13 @@ describePrecommit({
   router(options, baseHref) {
     const router = new UIRouter();
     router.plugin(urlRulesPlugin);
+    const { precommit, ...shared } = options;
+
     router.plugin(navigationLocationPlugin, {
       // SAFETY: the specs pass only options both services share; their callbacks read what both cores' transitions have.
-      ...(options as NavigationLocationPluginOptions),
+      ...(shared as NavigationLocationPluginOptions),
+      // The plugin's boolean is this function on the runtime.
+      precommit: precommit ? navigationPrecommit : undefined,
       baseHref,
     });
 

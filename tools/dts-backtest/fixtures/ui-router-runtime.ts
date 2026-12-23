@@ -36,6 +36,10 @@ import {
 } from 'ui-router-runtime/lazy-load';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import {
+  navigationPrecommit,
+  type NavigationPrecommit,
+} from 'ui-router-runtime/location/navigation-precommit';
+import {
   isUIRouterNavigateEvent,
   NavigationLocationService,
   navigationLocationPlugin,
@@ -467,6 +471,7 @@ const navOptions: NavigationLocationPluginOptions = {
   navigation: window.navigation,
   fallback: pushStateLocationPlugin,
   service: NavigationLocationService,
+  precommit: navigationPrecommit,
   intercept: (event: UIRouterNavigateEvent) => {
     const info: UIRouterNavigateInfo = event.info;
     void info.uiRouter;
@@ -485,6 +490,8 @@ export const navigationPlugin: UIRouterPlugin = router.plugin(
   navigationLocationPlugin,
   navOptions,
 );
+
+export const precommit: NavigationPrecommit = navigationPrecommit;
 
 export const navService: NavigationLocationService =
   new NavigationLocationService(router, { window, document });

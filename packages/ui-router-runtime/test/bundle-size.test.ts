@@ -83,6 +83,12 @@ const NAVIGATION_LOCATION = [
   'url-service.js',
 ];
 
+// The precommit option's module enters only with its own entry.
+const NAVIGATION_PRECOMMIT = [
+  'location-navigation-precommit.js',
+  'navigation-precommit.js',
+];
+
 // memory-location.js for its query parser alone; hash-location.js lends only types.
 const HASH_HISTORY_LOCATION = [
   'location-hash-history.js',
@@ -339,7 +345,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'location-navigation'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION],
-    ceiling: { min: 31, gzip: 11.25 },
+    ceiling: { min: 31.25, gzip: 11.25 },
   },
   {
     label: 'headless + navigation location + url rules',
@@ -350,6 +356,16 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
     ceiling: { min: 45.25, gzip: 16.75 },
+  },
+  {
+    label: 'headless + navigation location + precommit',
+    imports: [
+      ['UIRouter', 'index'],
+      ['navigationLocationPlugin', 'location-navigation'],
+      ['navigationPrecommit', 'location-navigation-precommit'],
+    ],
+    modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...NAVIGATION_PRECOMMIT],
+    ceiling: { min: 33, gzip: 12 },
   },
   {
     label: 'headless + hash-history location',
@@ -377,7 +393,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashNavigationLocationPlugin', 'location-hash-navigation'],
     ],
     modules: [...HEADLESS, ...HASH_NAVIGATION_LOCATION],
-    ceiling: { min: 31.25, gzip: 11.5 },
+    ceiling: { min: 31.5, gzip: 11.5 },
   },
   {
     label: 'headless + hash-navigation location + hash-history fallback',
@@ -393,7 +409,7 @@ const COMBINATIONS: readonly Combination[] = [
         ...HASH_HISTORY_LOCATION,
       ]),
     ],
-    ceiling: { min: 32.25, gzip: 11.5 },
+    ceiling: { min: 32.5, gzip: 11.75 },
   },
   {
     label: 'headless + hash-navigation location + url rules',
@@ -404,6 +420,20 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, ...HASH_NAVIGATION_LOCATION, ...URL_RULES],
     ceiling: { min: 45.5, gzip: 16.75 },
+  },
+  {
+    label: 'headless + hash-navigation location + precommit',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashNavigationLocationPlugin', 'location-hash-navigation'],
+      ['navigationPrecommit', 'location-navigation-precommit'],
+    ],
+    modules: [
+      ...HEADLESS,
+      ...HASH_NAVIGATION_LOCATION,
+      ...NAVIGATION_PRECOMMIT,
+    ],
+    ceiling: { min: 33.25, gzip: 12 },
   },
   {
     label: 'headless + trace',
