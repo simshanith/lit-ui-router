@@ -20,4 +20,4 @@ export type {
   NavigationLocationPluginOptions,
 } from './navigation-location.ts';
 
-export type { LocationPlugin } from './url-service.ts';
+export type { InstalledLocation, LocationPlugin } from './url-service.ts';

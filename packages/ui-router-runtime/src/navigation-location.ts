@@ -16,6 +16,7 @@ import {
   installBrowserLocation,
   readBrowserUrl,
 } from './browser-location.ts';
+import { installLocation } from './url-service.ts';
 import type {
   BrowserDocument,
   BrowserLocation,
@@ -30,6 +31,7 @@ import type { UIRouter } from './router.ts';
 import type { RawParams } from './target-state.ts';
 import type { Transition } from './transition.ts';
 import type {
+  InstalledLocation,
   LocationPlugin,
   LocationServices,
   UrlChangeEvent,
@@ -1002,16 +1004,27 @@ export interface NavigationLocationPluginOptions extends NavigationLocationServi
 export function navigationLocationPlugin(
   router: UIRouter,
   options: NavigationLocationPluginOptions = {},
-): LocationPlugin {
+): InstalledLocation {
   // SAFETY: as core's, outside a browser the plugin throws on first use.
   const host = options.window ?? (browserGlobals as BrowserNavigationWindow);
   const { fallback, service: given } = options;
 
-  if (fallback && !(options.navigation ?? host.navigation))
-    return fallback(router, {
+  if (fallback && !(options.navigation ?? host.navigation)) {
+    const plugin = fallback(router, {
       baseHref: options.baseHref,
       document: options.document,
     });
+
+    // A fallback of the app's own may return core's LocationPlugin shape alone, and install nothing.
+    const { urlService } = installLocation(
+      router,
+      plugin.name,
+      plugin.service,
+      plugin.configuration,
+    );
+
+    return Object.assign(plugin, { urlService });
+  }
 
   const service =
     // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a class or an instance

@@ -43,6 +43,14 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
+    "./installed": {
+      "types": "./dist/installed.d.ts",
+      "development": "./dist/development/installed.js",
+      "production": "./dist/installed.js",
+      "deno": "./dist/installed.js",
+      "node": "./dist/development/installed.js",
+      "default": "./dist/installed.js"
+    },
     "./lazy-load": {
       "types": "./dist/lazy-load.d.ts",
       "development": "./dist/development/lazy-load.js",
@@ -204,6 +212,11 @@
       ]
     },
     "./compat": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./installed": {
       "free": [
         "@uirouter/core"
       ]

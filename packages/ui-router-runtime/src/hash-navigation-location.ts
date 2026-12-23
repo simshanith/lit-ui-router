@@ -12,7 +12,7 @@ import { composeHashUrl, readHashUrl } from './hash-url.ts';
 import { navigationLocationPlugin } from './navigation-location.ts';
 import type { NavigationLocationPluginOptions } from './navigation-location.ts';
 import type { UIRouter } from './router.ts';
-import type { LocationPlugin } from './url-service.ts';
+import type { InstalledLocation } from './url-service.ts';
 
 /** Options for {@link hashNavigationLocationPlugin}: the navigation location's. */
 export type HashNavigationLocationOptions = NavigationLocationPluginOptions;
@@ -42,6 +42,6 @@ const hashUrls: BrowserUrls = {
 export function hashNavigationLocationPlugin(
   router: UIRouter,
   options: HashNavigationLocationOptions = {},
-): LocationPlugin {
+): InstalledLocation {
   return navigationLocationPlugin(router, { ...options, _urls: hashUrls });
 }

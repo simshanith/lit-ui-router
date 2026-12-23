@@ -13,7 +13,7 @@ import type { RawParams } from './target-state.ts';
 import { installLocation } from './url-service.ts';
 import type {
   LocationConfig,
-  LocationPlugin,
+  InstalledLocation,
   LocationServices,
   UrlChangeEvent,
 } from './url-service.ts';
@@ -165,7 +165,7 @@ export interface MemoryLocationOptions {
 export function memoryLocationPlugin(
   router: UIRouter,
   options: MemoryLocationOptions = {},
-): LocationPlugin {
+): InstalledLocation {
   return installLocation(
     router,
     'vanilla.memoryLocation',

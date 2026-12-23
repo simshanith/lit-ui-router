@@ -13,7 +13,7 @@ import type { RawParams } from './target-state.ts';
 import { installLocation } from './url-service.ts';
 import type {
   LocationConfig,
-  LocationPlugin,
+  InstalledLocation,
   LocationServices,
   UrlChangeEvent,
 } from './url-service.ts';
@@ -250,7 +250,7 @@ export const installBrowserLocation = (
   name: string,
   service: LocationServices,
   configuration: LocationConfig,
-): LocationPlugin => {
+): InstalledLocation => {
   const plugin = installLocation(router, name, service, configuration);
   installRollback(router);
 
