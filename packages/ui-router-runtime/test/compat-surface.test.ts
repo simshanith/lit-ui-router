@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { isFunction as coreIsFunction } from '@uirouter/core';
+import type { StateOrName as CoreStateOrName } from '@uirouter/core';
+
+import type { LazyLoadResult, StateOrName } from '../src/compat.ts';
 import { Param } from '../src/params.ts';
 import { isRejectionPromise, Rejection } from '../src/rejection.ts';
 import { StateService, UIRouter } from '../src/router.ts';
@@ -101,6 +105,29 @@ describe('./compat', () => {
     await router.stateService.go('a');
 
     assert.equal(router.globals.current.name, 'a');
+  });
+
+  it("exports core's isFunction", async () => {
+    const { isFunction } = await import('../src/compat.ts');
+
+    for (const value of [() => 1, class {}, {}, null, 'f'])
+      assert.equal(isFunction(value), coreIsFunction(value));
+  });
+
+  it("exports core's StateOrName and LazyLoadResult types", async () => {
+    const { UIRouter: CompatRouter } = await import('../src/compat.ts');
+    const { stateRegistry } = new CompatRouter();
+    const home = stateRegistry.register({ name: 'home' });
+
+    // Each form core's type takes: a name, a declaration and a registered state.
+    const refs: StateOrName[] = ['home', home.self, home];
+    const shared: Extract<CoreStateOrName, string> & StateOrName = 'home';
+    const loaded: LazyLoadResult = { states: [{ name: 'lazy' }] };
+
+    for (const ref of [...refs, shared])
+      assert.equal(stateRegistry.get(ref), home.self);
+
+    assert.equal(loaded.states?.length, 1);
   });
 
   it('lets onInvalidPlugin install onInvalid() on a compat router', async () => {
