@@ -8,6 +8,7 @@
     "Can not lazy load",
     "Found multiple matches for ",
     "Invalid url '",
+    "a matcher of another kind needs",
     "No reference point given for path '",
     "Can't deregister state; not found: ",
     "' not valid for ",

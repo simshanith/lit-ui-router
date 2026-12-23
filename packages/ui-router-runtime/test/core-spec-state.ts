@@ -301,10 +301,6 @@ const builder: CoreSpec = {
         );
       },
       expected: ['register "/foo/x"'],
-      diverges: {
-        why: '#2844',
-        trace: ["register threw Error Invalid url '/foo/:id' in state 'foo'"],
-      },
     },
     {
       label:

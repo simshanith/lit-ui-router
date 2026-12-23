@@ -251,7 +251,6 @@ export class StateRegistry {
    * Adds a state, or queues it until its parent is registered. Listeners hear
    * once per call, with every state the call registered.
    */
-  // eslint-disable-next-line complexity -- core's checks in core's order; a split costs bundle bytes
   register(declaration: StateDeclaration): StateObject {
     const { name } = declaration;
 
@@ -280,13 +279,6 @@ export class StateRegistry {
         DEV
           ? `State '${name}' is lazy loaded, but the lazy load plugin is not installed: install lazyLoadPlugin from ui-router-runtime/lazy-load`
           : `UIR4 ${name}`,
-      );
-
-    if (declaration.url != null && !isString(declaration.url))
-      throw new Error(
-        DEV
-          ? `Invalid url '${String(declaration.url)}' in state '${name}'`
-          : `UIR5 ${name}`,
       );
 
     const parent = parentNameOf(declaration, name);
@@ -429,7 +421,7 @@ export class StateRegistry {
     state.path = parent ? [...parent.path, state] : [state];
     state.includes = { ...parent?.includes, [state.name]: true };
 
-    // register rejects a url that is neither a string nor absent.
+    // Url compilation sets it again from the url it builds.
     state.navigable =
       parent && self.url != null ? state : (parent?.navigable ?? null);
 

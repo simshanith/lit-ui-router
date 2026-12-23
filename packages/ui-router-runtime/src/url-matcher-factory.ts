@@ -18,11 +18,10 @@ import {
   Param,
   unwrapShorthand,
 } from './params.ts';
-import type { ParamLocation, StateParamType } from './params.ts';
-import type { StateObject } from './state-tree.ts';
+import type { StateParamType } from './params.ts';
+import type { StateDeclaration, StateObject } from './state-tree.ts';
 import type { RawParams } from './target-state.ts';
-import { getReplace, paramValidates } from '@repo/router-url/compiled-param';
-import type { CompiledParam } from '@repo/router-url/compiled-param';
+import { getReplace } from '@repo/router-url/compiled-param';
 import { appendUrl } from '@repo/router-url/state-url';
 import {
   arrayType,
@@ -31,9 +30,12 @@ import {
   formatPattern,
   getArrayMode,
 } from '@repo/router-url/url-format';
-import type { CompiledPattern } from '@repo/router-url/url-format';
+import type { ArrayConfig, CompiledPattern } from '@repo/router-url/url-format';
 import { compileRegExp, exec } from '@repo/router-url/url-matcher';
 import type { CompiledMatcher } from '@repo/router-url/url-matcher';
+
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
 
 const identity = (value: unknown) => value;
 
@@ -87,6 +89,36 @@ const chainPattern = (levels: readonly CompiledPattern[]): CompiledPattern => {
   };
 };
 
+/* oxlint-disable anti-slop/no-unknown-returns -- a `'url'` builder returns core's untyped value */
+/** @internal Runs the `'url'` decorators over url compilation's built-in builder; `viewsPlugin` supplies it. */
+export type UrlDecorator = (
+  state: StateObject,
+  builtIn: (state: StateObject) => unknown,
+) => unknown;
+/* oxlint-enable anti-slop/no-unknown-returns */
+
+/**
+ * @internal What the runtime calls on a state's url. A matcher of another
+ * kind is any object with these functions, as core's `isMatcher` takes one
+ * with every function of its `UrlMatcher`.
+ */
+const MATCHER_FUNCTIONS = [
+  'exec',
+  'format',
+  'validates',
+  'parameters',
+  'append',
+] as const;
+
+/** @internal Core's `isMatcher`, over the functions the runtime calls. */
+export const isMatcher = (value: unknown): value is UrlMatcher =>
+  value instanceof Object &&
+  MATCHER_FUNCTIONS.every(
+    // SAFETY: any object; a missing member reads undefined.
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- any state url value, as core's isMatcher tests one
+    (key) => typeof (value as Partial<UrlMatcher>)[key] === 'function',
+  );
+
 /** A compiled url pattern: core's `UrlMatcher`, over a `url-matcher` pattern. */
 export class UrlMatcher {
   /** This matcher's own pattern, without its parents'. */
@@ -95,12 +127,34 @@ export class UrlMatcher {
   readonly _levels: readonly CompiledPattern[];
   /** @internal The whole chain as one compiled pattern. */
   readonly _compiled: CompiledPattern;
+  readonly #own: readonly Param[];
+  readonly #parent: UrlMatcher | undefined;
   #matcher?: CompiledMatcher;
 
-  constructor(levels: readonly CompiledPattern[]) {
+  /** `own` are the params of the patterns `parent` doesn't hold. */
+  constructor(
+    levels: readonly CompiledPattern[],
+    own: readonly Param[],
+    parent?: UrlMatcher,
+  ) {
     this._levels = levels;
     this._compiled = chainPattern(levels);
     this.pattern = this._compiled.pattern;
+    this.#own = own;
+    this.#parent = parent;
+  }
+
+  /**
+   * Core's `append()`: a new matcher for this one's patterns, then `url`'s. A
+   * matcher of another kind comes back as it is.
+   */
+  append(url: UrlMatcher): UrlMatcher {
+    // SAFETY: only the runtime's own matchers carry levels.
+    const levels = (url as Partial<UrlMatcher>)._levels;
+
+    return levels
+      ? new UrlMatcher([...this._levels, ...levels], url.parameters(), this)
+      : url;
   }
 
   /** The param values for a url that matches, else null. */
@@ -122,20 +176,21 @@ export class UrlMatcher {
     return formatPattern(this._compiled, values);
   }
 
-  /** Each pattern's params in the chain, parents first, as each pattern lists them. */
-  parameters(): readonly CompiledParam[] {
-    return this._levels.flatMap((level) => [
-      ...level.pathParams,
-      ...level.searchParams,
-    ]);
+  /**
+   * Each pattern's params in the chain, parents first, as each pattern lists
+   * them; with `inherit: false`, only the params of the patterns appended last.
+   */
+  parameters(opts: { inherit?: boolean } = {}): Param[] {
+    return opts.inherit === false || !this.#parent
+      ? [...this.#own]
+      : [...this.#parent.parameters(), ...this.#own];
   }
 
   /** Whether every given value passes its param's validation. */
   validates(params: RawParams = {}): boolean {
     return this.parameters().every(
       (param) =>
-        !Object.hasOwn(params, param.id) ||
-        paramValidates(param, params[param.id]),
+        !Object.hasOwn(params, param.id) || param.validates(params[param.id]),
     );
   }
 
@@ -229,54 +284,129 @@ export class UrlMatcherFactory {
 
   /** Compiles a pattern with the router's settings and types. */
   compile(pattern: string, config: UrlMatcherCompileConfig = {}): UrlMatcher {
-    return new UrlMatcher([this._level(pattern, config)]);
+    return this._matcher(
+      pattern,
+      (config.state ?? config).params ?? {},
+      config.state ?? {},
+      config,
+    );
   }
 
-  /** @internal Compiles one pattern of a chain under the current settings. */
-  _level(
+  /** @internal Whether a state's url can be the value: `./compat` takes a matcher of another kind too. */
+  _isMatcher(value: unknown): value is UrlMatcher {
+    return value instanceof UrlMatcher;
+  }
+
+  /** @internal A matcher for one pattern, its params owned by `owner`. */
+  _matcher(
     pattern: string,
-    config: UrlMatcherCompileConfig = {},
-  ): CompiledPattern {
-    return compilePattern(
+    params: RawParams,
+    owner: StateDeclaration,
+    config?: UrlMatcherCompileConfig,
+  ): UrlMatcher {
+    const level = compilePattern(
       pattern,
-      {
-        strict: config.strict ?? this.#strict,
-        caseInsensitive: config.caseInsensitive ?? this.#caseInsensitive,
-        decodeParams: true,
-        defaultSquashPolicy: this.#squash,
-        types: this.#types,
-        params: (config.state ?? config).params ?? {},
-        splitArray,
-      },
+      this._config(params, config),
       undefined,
     );
+
+    const own = [...level.pathParams, ...level.searchParams].map(
+      (compiled) =>
+        new Param(
+          compiled,
+          compiled.isSearch ? 'search' : 'path',
+          unwrapShorthand(params[compiled.id]),
+          owner,
+        ),
+    );
+
+    return new UrlMatcher([level], own);
+  }
+
+  /** @internal The compiler's config for one pattern, under the current settings. */
+  _config(
+    params: RawParams,
+    config: UrlMatcherCompileConfig = {},
+  ): ArrayConfig {
+    return {
+      strict: config.strict ?? this.#strict,
+      caseInsensitive: config.caseInsensitive ?? this.#caseInsensitive,
+      decodeParams: true,
+      defaultSquashPolicy: this.#squash,
+      types: this.#types,
+      params,
+      splitArray,
+    };
   }
 }
 
-const buildUrlParams = (
+// Core's message, and what a matcher of another kind needs: the rule sort reads a runtime matcher's compiled pattern.
+const invalidUrl = (url: unknown, state: StateObject) =>
+  new Error(
+    DEV
+      ? `Invalid url '${String(url)}' in state '${String(state)}'${isMatcher(url) ? ': a matcher of another kind needs a location plugin from ui-router-runtime/compat' : ''}`
+      : `UIR5 ${String(state)}`,
+  );
+
+/**
+ * @internal Compiles a state's url params, full url pattern and chained
+ * `UrlMatcher`, appending to its navigable parent (or root) unless the url
+ * starts with `^`. As core's url builder, a url that is a matcher appends as
+ * it is, and `decorate` runs the `'url'` decorators over the built-in builder.
+ */
+// eslint-disable-next-line complexity -- one pass builds a state's url, params and navigable; a split costs every url rules bundle bytes
+export const compileStateUrl = (
   state: StateObject,
   factory: UrlMatcherFactory,
-  level: CompiledPattern,
-  declared: RawParams,
-): Record<string, Param> => {
-  const { self } = state;
-  const params = new Map<string, Param>();
+  decorate?: UrlDecorator,
+): void => {
+  const { self, parent } = state;
+  const declared = declaredParamsOf(state);
+  let urlPattern: string | null = null;
+  let built: unknown;
 
-  const add = (compiled: CompiledParam, location: ParamLocation) => {
-    params.set(
-      compiled.id,
-      new Param(
-        compiled,
-        location,
-        unwrapShorthand(declared[compiled.id]),
-        self,
-      ),
-    );
+  const builtIn = (): UrlMatcher | null => {
+    // SAFETY: typed a string, as core's; a matcher is accepted, as core's builder does.
+    let rawUrl = self.url as string | UrlMatcher | null | undefined;
+
+    // As core: any other falsy url is no url.
+    if (!rawUrl && rawUrl !== '') return null;
+
+    const base = parent?.navigable ?? state.path[0];
+
+    if (!isString(rawUrl)) {
+      if (!factory._isMatcher(rawUrl)) throw invalidUrl(rawUrl, state);
+
+      urlPattern = appendUrl(base.urlPattern!, String(rawUrl));
+
+      return (built = base.url!.append(rawUrl));
+    }
+
+    // As core: a future state's url matches every path it prefixes.
+    if (rawUrl && state.name.endsWith('.**')) rawUrl += '{remainder:any}';
+    // The root's url is '^'.
+    const ownUrl = rawUrl.replace(/^\^/, '');
+    const matcher = factory._matcher(ownUrl, declared, self);
+    const absolute = ownUrl !== rawUrl;
+
+    urlPattern = absolute ? ownUrl : appendUrl(base.urlPattern!, ownUrl);
+
+    return (built = absolute ? matcher : base.url!.append(matcher));
   };
 
-  for (const param of level.pathParams) add(param, 'path');
+  // SAFETY: as core, what a 'url' decorator returns is the state's url, unchecked.
+  // The root's url is built in: core registers it before any decorator.
+  const url = ((decorate && parent ? decorate(state, builtIn) : builtIn()) ||
+    null) as UrlMatcher | null;
 
-  for (const param of level.searchParams) add(param, 'search');
+  // Core leaves a builder's url unchecked; a value the router can't match fails here, by name.
+  if (url && !factory._isMatcher(url)) throw invalidUrl(url, state);
+
+  const params = new Map<string, Param>();
+
+  if (url)
+    for (const param of url.parameters({ inherit: false }))
+      params.set(param.id, param);
 
   const lookupType = (name: string) => factory.type(name);
   const defaultSquash = factory.defaultSquashPolicy();
@@ -298,42 +428,9 @@ const buildUrlParams = (
     params.set(id, new Param(compiled, 'config', config, self));
   }
 
-  return Object.fromEntries(params);
-};
-
-/**
- * @internal Compiles a state's url params, full url pattern and chained
- * `UrlMatcher`, appending to its navigable parent (or root) unless the url
- * starts with `^`.
- */
-export const compileStateUrl = (
-  state: StateObject,
-  factory: UrlMatcherFactory,
-): void => {
-  const { self, parent } = state;
-  const declared = declaredParamsOf(state);
-  let rawUrl = self.url;
-
-  // As core: a future state's url matches every path it prefixes.
-  if (rawUrl && state.name.endsWith('.**')) rawUrl += '{remainder:any}';
-  // The root's url is '^'.
-  const ownUrl = (rawUrl ?? '').replace(/^\^/, '');
-  const level = factory._level(ownUrl, { params: declared });
-
-  state.params = buildUrlParams(state, factory, level, declared);
-
-  if (rawUrl == null) {
-    state.urlPattern = state.url = null;
-
-    return;
-  }
-
-  const base = parent?.navigable ?? state.path[0];
-  const absolute = ownUrl !== rawUrl;
-
-  state.urlPattern = absolute ? ownUrl : appendUrl(base.urlPattern!, ownUrl);
-
-  state.url = new UrlMatcher(
-    absolute ? [level] : [...base.url!._levels, level],
-  );
+  state.params = Object.fromEntries(params);
+  state.url = url;
+  state.urlPattern = url && (url === built ? urlPattern : String(url));
+  // As core's navigable builder: the state when it has a url.
+  state.navigable = parent && url ? state : (parent?.navigable ?? null);
 };

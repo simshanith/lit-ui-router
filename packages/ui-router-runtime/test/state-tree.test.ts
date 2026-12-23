@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { stateParameter, stateParameters } from '../src/params.ts';
+import { UIRouter } from '../src/router.ts';
+import { urlRulesPlugin } from '../src/rules.ts';
 import { StateRegistry } from '../src/state-tree.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 
@@ -105,19 +107,30 @@ describe('runtime StateRegistry', () => {
     assert.equal(queued.parent?.name, 'a.b');
   });
 
-  it('rejects a url that is not a string', () => {
+  it('leaves a url that is not a string to url compilation', () => {
     // SAFETY: ui-router-server's urlPattern() declarations are frozen objects behind the string type.
     const pattern = Object.freeze(
       Object.create(Object.prototype, { pathname: { value: '/a' } }),
     ) as string;
 
-    assert.throws(() => registry({ name: 'a', url: pattern }), {
-      message: "Invalid url '[object Object]' in state 'a'",
-    });
+    // A bare tree compiles no url, so it has none to reject.
+    assert.equal(stateOf(registry({ name: 'a', url: pattern }), 'a').url, null);
+
+    const router = new UIRouter();
+    router.plugin(urlRulesPlugin);
+
+    assert.throws(
+      () => router.stateRegistry.register({ name: 'a', url: pattern }),
+      { message: "Invalid url '[object Object]' in state 'a'" },
+    );
     // SAFETY: a null-prototype object is the case `instanceof Object` misses.
     const bare = Object.create(null) as string;
     // As on core, a value with no string form fails as its message is built.
-    assert.throws(() => registry({ name: 'a', url: bare }), TypeError);
+    assert.throws(
+      () => router.stateRegistry.register({ name: 'a', url: bare }),
+      TypeError,
+    );
+    assert.equal(router.stateRegistry.get('a'), null);
   });
 
   it('rejects a class marked __uiRouterState, where core registers an instance of it', () => {

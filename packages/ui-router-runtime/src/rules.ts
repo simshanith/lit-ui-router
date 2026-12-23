@@ -23,6 +23,7 @@ import {
 } from './url-matcher-factory.ts';
 import { installUrlService } from './url-service.ts';
 import type { UrlChangeEvent, UrlService } from './url-service.ts';
+import type { MatcherParts } from '@repo/router-url/url-format';
 import { compareParts } from '@repo/router-url/url-matcher';
 
 /** A url's path, search values and hash, as rules match them: core's `UrlParts`. */
@@ -48,6 +49,8 @@ export interface UrlRule {
   priority: number;
   /** @internal Rules that sort equal share a group; set by `sort()`. */
   _group?: number;
+  /** @internal What the rule sorts by in place of its matcher's pattern; `./compat` sets it for a matcher of another kind. */
+  _parts?: MatcherParts;
   type: UrlRuleType;
   /** The rule's match for the url, falsy when it doesn't match. */
   match(url: UrlParts, router: UIRouter): unknown;
@@ -252,7 +255,10 @@ export const defaultRuleSortFn = (a: UrlRule, b: UrlRule): number =>
   b.priority - a.priority ||
   (TYPE_WEIGHTS[a.type] ?? 0) - (TYPE_WEIGHTS[b.type] ?? 0) ||
   (a.urlMatcher && b.urlMatcher
-    ? compareParts(a.urlMatcher._compiled, b.urlMatcher._compiled)
+    ? compareParts(
+        a._parts ?? a.urlMatcher._compiled,
+        b._parts ?? b.urlMatcher._compiled,
+      )
     : 0) ||
   // Equal STATE and URLMATCHER rules are picked by match weight instead.
   (byMatchPriority(a.type) && byMatchPriority(b.type) ? 0 : a.$id - b.$id);
@@ -483,7 +489,7 @@ const installUrlCompilation = (router: UIRouter): void => {
   const factory = new UrlMatcherFactory();
 
   const compile = (state: StateObject) => {
-    compileStateUrl(state, factory);
+    compileStateUrl(state, factory, router._decorateUrl);
   };
 
   // Depth order guarantees each parent's urlPattern and url exist before its children, even for integer-like names.
@@ -492,16 +498,24 @@ const installUrlCompilation = (router: UIRouter): void => {
     .sort((a, b) => a.path.length - b.path.length);
 
   const prior = states.map(
-    (state) => [state, state.params, state.urlPattern, state.url] as const,
+    (state) =>
+      [
+        state,
+        state.params,
+        state.urlPattern,
+        state.url,
+        state.navigable,
+      ] as const,
   );
 
   try {
     for (const state of states) compile(state);
   } catch (error) {
-    for (const [state, params, urlPattern, url] of prior) {
+    for (const [state, params, urlPattern, url, navigable] of prior) {
       state.params = params;
       state.urlPattern = urlPattern;
       state.url = url;
+      state.navigable = navigable;
     }
 
     throw error;
