@@ -1038,6 +1038,9 @@ importers:
       sample-app-shared:
         specifier: catalog:workspace
         version: link:../sample-app-shared
+      ui-router-registry:
+        specifier: catalog:workspace
+        version: link:../../packages/ui-router-registry
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../../packages/ui-router-runtime
@@ -2646,6 +2649,12 @@ importers:
       ui-router-mobx-floor:
         specifier: catalog:peerFloorMobx
         version: link:../ui-router-mobx
+      ui-router-runtime:
+        specifier: catalog:workspace
+        version: link:../ui-router-runtime
+      ui-router-runtime-floor:
+        specifier: catalog:peerFloor
+        version: link:../ui-router-runtime
       ui-router-server:
         specifier: catalog:workspace
         version: link:../ui-router-server

@@ -33,9 +33,7 @@ export class App extends LitElement {
   transitions = new TransitionController(this);
 
   get stateService(): TypedStateService {
-    // SAFETY: in sample-app-lit-runtime the runtime's StateService differs from the registry's only in members App doesn't read (#2843)
-    // oxlint-disable-next-line typescript/no-unnecessary-type-assertion -- unnecessary on @uirouter/core, needed on the runtime
-    return this.uiViewProps.router.stateService as TypedStateService;
+    return this.uiViewProps.router.stateService;
   }
 
   isActive(glob: string) {

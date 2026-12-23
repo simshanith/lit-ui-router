@@ -1,0 +1,5 @@
+{
+  // The ui-router-registry/runtime consumer: it registers states of its own and never imports the registry's root.
+  "extends": "../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

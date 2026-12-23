@@ -1,10 +1,11 @@
 {
   "extends": "../sample-app-shared/tooling/tsconfig.app.json",
   "compilerOptions": {
-    // The same map as vite.config.ts's resolve.alias.
+    // The same map as vite.config.ts's resolve.alias, plus the registry's types.
     "paths": {
       "@uirouter/core": ["./src/compat/uirouter-core.ts"],
-      "lit-ui-router": ["./node_modules/lit-ui-router/dist/runtime.d.ts"]
+      "lit-ui-router": ["./node_modules/lit-ui-router/dist/runtime.d.ts"],
+      "ui-router-registry": ["./src/compat/ui-router-registry.d.ts"]
     }
   },
   "include": ["src/**/*", "vite.config.ts"],

@@ -974,7 +974,7 @@ export type ParamArgs<N extends StateName, Options> = IsRegistered extends true
   : [params?: RawParams, options?: Options];
 
 // Object targets (a `transition.from()`, a `TargetState`'s state) stay loose.
-type LooseRelative = `.${string}` | `^${string}`;
+export type LooseRelative = `.${string}` | `^${string}`;
 
 type LooseTarget =
   | LooseRelative
@@ -984,7 +984,7 @@ type LooseTarget =
 
 // Checks a relative ref's tail per call, so the constraint above stays a small
 // union. A failing ref reads as this key in the error.
-type CheckRelative<T> = T extends LooseRelative
+export type CheckRelative<T> = T extends LooseRelative
   ? T extends RelativeRef
     ? unknown
     : { readonly 'relative ref ends no registered state name': RelativeRef }

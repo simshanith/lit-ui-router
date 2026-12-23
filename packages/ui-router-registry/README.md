@@ -26,6 +26,7 @@ npm install --save-dev ui-router-registry
 - **`ParamsOf` and `ResolvedParamsOf`**: the params a state accepts and the params it reads back, its ancestors' included. A param a state redeclares from an ancestor reads back as the nearest declaration types it; a `bool` path param below a query declaration of the same key also reads `undefined`, since core decodes the absent query value over it. An untyped non-url redeclaration is core's `any`: it takes whatever its ancestors take and reads back its own default, or else the value it took or an ancestor's url decoded, which is the nearest query declaration's when there is one, as core decodes query values after path ones. It reads `unknown` only when no declaration above it constrains the key, and is optional to read when no declaration requires it. Core checks the value it takes against every declaration, so it takes only what each of them accepts. It is optional to pass when the nearest declaration's default passes that check, its own declaration's included, or when every declaration lets it go unset; an ancestor's default doesn't fill it. Url placeholders are required, query params and params with a default are optional to pass, and defaults are present to read. A default that is, or returns, `null` adds `null` to a url or typed param; an untyped non-url param is core's `any` and reads as its default's type, `unknown` for `null`. `int`, `bool`, `date` and `json` placeholders and `type:`s map to TypeScript types; a param with `array: true`, or a `name[]` id whose config leaves `array` unset, reads back as an array of that type, plus its scalar `value` default, which core reads back unwrapped after `transitionTo`; it takes one value or an array, since core wraps a scalar. A query param is in core's auto array mode unless its name ends in `[]` or its config sets `array` to `true` or `false`: it takes one value or an array, and core reads two or more values back as an array. `ResolvedParamsOf` types it as one value, which is an approximation; declaring `array: 'auto'`, which core accepts on query params only, types it as one value or an array, as core reads it back. An array path param whose type matches an empty segment reads back `undefined` when the url leaves that segment empty, unless a default fills it in: untyped (`:name`, `{name}`, `*name`), or `string`, `path`, `json`, `any`, `query` or `hash`, whether the placeholder or a `type:` names it. A regex placeholder or a `ParamType` object keeps its declared type, and a default that is, or returns, `undefined` fills nothing in.
 - **`urlPattern()` urls**: a state whose `url` is a [`ui-router-server`](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls) `urlPattern()` gets its params from the pattern's literal, as from a string url: each `:name` or `:name(regexp)` group as a `:name` placeholder, each declared query name as a `?name` one, and a `params` declaration overrides them the same way. The registry reads the type's phantom `~urlPattern` key and takes no dependency on `ui-router-server`. The inference works with `ui-router-server` 0.12.0, the first release with `urlPattern()`, and later. A pathname widened to `string` gives no path params, and a query list widened to `readonly string[]` gives no query params; the other part still types.
 - **`TypedStateService`**: a view of core's `StateService` whose `go`, `transitionTo`, `target`, `href`, `is`, `includes` and `reload` take registered names and their params. Relative refs are checked by their tail with loose params; object targets and `UncheckedRef` stay loose. It extends `StateService`, so the two are assignable both ways: a typed getter needs no cast, and the view, or a `UIRouter` whose `stateService` is typed with it, passes wherever core's type is expected.
+- **`ui-router-registry/runtime`** (experimental): `TypedStateService` for a [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) router, with the same checks. See [below](#on-ui-router-runtime).
 - **`TypedRouteSnapshot`**: a view of the route snapshot the reactive packages share. `includes(name)` is a type predicate that narrows `current` and `params` to that state's subtree.
 - **`ui-router-registry/signals`, `/effect` and `/mobx`**: type-only entry points that fill the `RouteTypes` interface of `ui-router-signals`, `ui-router-effect` and `ui-router-mobx` from the registry, so their route snapshots are `TypedRouteSnapshot`s. `RegisteredRouteTypes` holds the members they fill in.
 
@@ -75,6 +76,47 @@ const stateService: TypedStateService = router.stateService;
 
 stateService.go('contacts.contact', { contactId: 'c1' });
 ```
+
+### On ui-router-runtime
+
+The root's `TypedStateService` describes `@uirouter/core`'s `StateService`. For a `ui-router-runtime` router, import it from `ui-router-registry/runtime` instead. You register states the same way, through `ui-router-registry`, and every other type still comes from the root.
+
+On `@uirouter/core`:
+
+```typescript check
+import { UIRouter } from '@uirouter/core';
+import type { TypedStateService } from 'ui-router-registry';
+
+const router = new UIRouter();
+const stateService: TypedStateService = router.stateService;
+
+const href: string = stateService.href('contacts');
+```
+
+On `ui-router-runtime`:
+
+```typescript check
+import { UIRouter } from 'ui-router-runtime';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import type { TypedStateService } from 'ui-router-registry/runtime';
+
+const router = new UIRouter();
+router.plugin(urlRulesPlugin);
+const stateService: TypedStateService = router.stateService;
+
+const href: string | null = stateService.href('contacts');
+```
+
+The methods return what the runtime's own do: `href` can be `null`, `is` and `includes` can be `undefined`, and `reload` returns a `TransitionPromise`. Without `urlRulesPlugin`, `href` is `null` for every state; with it, only for a state that has no url or doesn't exist. The view extends the runtime's `StateService`, so the two are assignable both ways, as they are on core.
+
+Its seven typed members are properties rather than methods, which rules out two things that work with the root's `TypedStateService`:
+
+- Overriding one as a method, in a subclass of a base class cast to this type, is a TS2425 error.
+- Adding an overload to one with `declare module` is a TS2300 error.
+
+Code that serves both routers can't take a union of the two `TypedStateService`s: calling any of the seven except `reload` on it is a TS2349 error.
+
+The entry is experimental: its surface may change in a minor release. The registry's declarations also import `@uirouter/core`'s types, so keep core installed, as a dev dependency if you like, even when your app runs on the runtime alone.
 
 ### Collisions across modules
 
@@ -169,6 +211,6 @@ A template written inline on the state declaration is inferred the same way, so 
 
 ## Dependencies
 
-`@uirouter/core` is a peer dependency, for its types only. `ui-router-signals`, `ui-router-effect` and `ui-router-mobx` are optional peers, each needed only by its entry point. Install one copy of this package per app: two copies mean two registries, and the augmentations type only one.
+`@uirouter/core` is a peer dependency, for its types only. `ui-router-signals`, `ui-router-effect`, `ui-router-mobx` and `ui-router-runtime` are optional peers, each needed only by its entry point. Install one copy of this package per app: two copies mean two registries, and the augmentations type only one.
 
 <!-- #endregion dependencies -->
