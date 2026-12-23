@@ -10,11 +10,12 @@ import {
 import { html, LitElement } from 'lit';
 import type { TemplateResult } from 'lit';
 import { UIRouterLit } from 'lit-ui-router';
+import type { LitStateDeclaration } from 'lit-ui-router';
 import { installServerLocation } from 'ui-router-server/location';
 import { settle } from 'ui-router-server/ssr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { lightSlot } from '../client.js';
+import { lightSlot, uiViewSlot } from '../client.js';
 import { LightDomHydrating } from '../light-dom.js';
 import { LightElementRenderer } from '../light-element-renderer.js';
 import { prerender } from '../prerender.js';
@@ -89,6 +90,23 @@ customElements.define('prod-light', ProdLight);
 class CustomLight extends SelfCard {}
 
 customElements.define('custom-light', CustomLight);
+
+/** An override that still renders into a shadow root. */
+class TunedShell extends ShellRoot {
+  override createRenderRoot(): HTMLElement | DocumentFragment {
+    return super.createRenderRoot();
+  }
+}
+
+customElements.define('tuned-shell', TunedShell);
+
+class DrawnTunedShell extends TunedShell {}
+
+customElements.define('drawn-tuned-shell', DrawnTunedShell);
+
+class RoutedLight extends SelfCard {}
+
+customElements.define('routed-light', RoutedLight);
 
 class CustomLightRenderer extends ElementRenderer {
   static override matchesClass(ceClass: typeof HTMLElement): boolean {
@@ -256,7 +274,60 @@ describe('an unbranded light-DOM element no listed renderer draws', () => {
     expect(warnings[0]).toContain('<self-card>');
     expect(warnings[0]).toContain('LightDomHydrating');
     expect(warnings[0]).toContain('lightSlot()');
-    expect(warnings[0]).toContain('LightElementRenderer');
+    expect(warnings[0]).toContain('custom ElementRenderer');
+  });
+
+  it('names shadowElementRenderers for an override that returns a shadow root', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await page(() => html`<tuned-shell></tuned-shell>`);
+
+    const warnings = fallbackWarnings(warn);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('<tuned-shell>');
+    expect(warnings[0]).toContain(
+      'pass elementRenderers: shadowElementRenderers',
+    );
+  });
+
+  it('is quiet under shadowElementRenderers, which draws that override', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const markup = await page(
+      () => html`<drawn-tuned-shell></drawn-tuned-shell>`,
+      shadowElementRenderers,
+    );
+
+    expect(fallbackWarnings(warn)).toEqual([]);
+    const shell = element(parseMarkup(markup), 'drawn-tuned-shell');
+    expect(elements(shadowRoot(shell), 'ui-view')).not.toEqual([]);
+  });
+
+  it('is quiet for a routed class, which <ui-view> draws itself', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const router = new UIRouterLit();
+    installServerLocation(router);
+
+    const home: LitStateDeclaration = {
+      name: 'home',
+      url: '/',
+      component: RoutedLight,
+    };
+
+    router.stateRegistry.register(home);
+    await settle(router, '/');
+
+    const { html: markup } = renderToString(
+      html`<ui-view>${uiViewSlot()}</ui-view>`,
+      {
+        router,
+      },
+    );
+
+    expect(fallbackWarnings(warn)).toEqual([]);
+    const view = element(parseMarkup(markup), 'ui-view');
+    expect(elements(view, 'routed-light')).toHaveLength(1);
   });
 
   it('still renders the bare tag, as the fallback does', async () => {

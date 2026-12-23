@@ -117,12 +117,11 @@ which turns it off for that mount in the warning and in `diagnoseMounts` alike.
 `lit-ui-router-ssr` carries thirteen development warnings across its server and
 client entries: three during prerendering (`<ui-view>` missing from
 `customElements`; a shadow-DOM `LitElement` rendered empty without a shadow
-renderer; an unbranded light-DOM `LitElement` rendered empty without
-`LightDomHydrating` or a custom renderer) and ten during client hydration and
-adoption (release-line skew,
-missing `lit-part` markers, render mismatches, views waking without an adopter
-or still asleep under `defer-hydration`, and booting into a different state or
-adopting zero drawn views). See
+renderer; an unbranded `LitElement` that overrides `createRenderRoot()` rendered
+empty) and ten during client hydration and adoption (release-line skew, missing
+`lit-part` markers, render mismatches, views waking without an adopter or still
+asleep under `defer-hydration`, and booting into a different state or adopting
+zero drawn views). See
 [`lit-ui-router-ssr` — Development and production builds](/packages/lit-ui-router-ssr#development-and-production-builds).
 
 ## Server runtimes

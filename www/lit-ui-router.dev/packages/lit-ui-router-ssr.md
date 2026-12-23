@@ -642,8 +642,8 @@ renders as its bare tag, empty, and the views inside it are missing with it.
 Under `shadowElementRenderers`, the `<ui-view>` in its shadow root renders,
 hydrates and adopts. A list of your own keeps `LitElementRenderer` after
 the package's own renderers, `UiViewRenderer` and `LightElementRenderer`: the first renderer that matches a class wins. In development, `prerender()` and
-`renderToString()` warn once per tag when a shadow-DOM `LitElement` or an
-unbranded light-DOM `LitElement` reaches no renderer that draws it;
+`renderToString()` warn once per tag when a shadow-DOM `LitElement`, or an
+unbranded one that overrides `createRenderRoot()`, reaches no renderer that draws it;
 `<ui-router>`, whose shadow root is a bare slot, is left out.
 
 ## Development and production builds
@@ -663,7 +663,7 @@ trailing-slash spelling logs one warning naming that page — see
 more come from `lit-ui-router-ssr`: a registry that holds no `<ui-view>` when
 the call starts logs one warning (every view on those pages would render empty),
 a shadow-DOM `LitElement` that reaches no renderer logs once per tag, and an
-unbranded light-DOM `LitElement` that overrides `createRenderRoot()` and reaches
+unbranded `LitElement` that overrides `createRenderRoot()` and reaches
 no renderer logs once per tag. This package's other ten fire in the browser,
 during hydration and adoption (thirteen `lit-ui-router-ssr` development warnings
 in total). Plain `node` resolves the development build through the `node` export condition and

@@ -498,8 +498,8 @@ template, such as an `<app-root>`. Under the default it renders as its bare tag,
 views inside it are missing with it. Under `shadowElementRenderers`, the `<ui-view>` in its shadow
 root renders, hydrates and adopts. A list of your own keeps `LitElementRenderer` after
 the package's own renderers, `UiViewRenderer` and `LightElementRenderer`: the first renderer that matches a class wins. In development, `prerender()` and
-`renderToString()` warn once per tag when a shadow-DOM `LitElement` or an unbranded light-DOM `LitElement` reaches no renderer that draws
-it; `<ui-router>`, whose shadow root is a bare slot, is left out.
+`renderToString()` warn once per tag when a shadow-DOM `LitElement`, or an unbranded one that
+overrides `createRenderRoot()`, reaches no renderer that draws it; `<ui-router>`, whose shadow root is a bare slot, is left out.
 
 ## Registering the elements
 

@@ -254,10 +254,11 @@ export interface PrerenderOptions extends Omit<
    * `<ui-view>` to fill. A shadow-DOM `LitElement` no renderer in the list
    * answers for renders as its bare tag, empty, and warns once per tag in
    * development; pass `shadowElementRenderers`, which adds `LitElementRenderer`
-   * after `LightElementRenderer`, to draw it. An unbranded light-DOM
+   * after `LightElementRenderer`, to draw it. An unbranded
    * `LitElement` that overrides `createRenderRoot()` likewise renders empty
-   * and warns once per tag in development; opt it in with `LightDomHydrating`
-   * and `lightSlot()`, or pass a custom `ElementRenderer`.
+   * and warns once per tag in development; for one that renders into its light
+   * DOM, opt it in with `LightDomHydrating` and `lightSlot()`, or pass a custom
+   * `ElementRenderer`.
    */
   elementRenderers?: RenderInfo['elementRenderers'];
   /**

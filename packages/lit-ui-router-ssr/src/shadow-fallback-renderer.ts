@@ -25,7 +25,8 @@ const rendersShadow = ({ prototype }: typeof HTMLElement): boolean =>
 
 /**
  * Whether `ceClass` is a `LitElement` that overrides `createRenderRoot()`
- * (rendering light DOM) without opting into `LightDomHydrating`.
+ * without opting into `LightDomHydrating`. The override may still return a
+ * shadow root, which only an instance could tell, so the warning names both fixes.
  */
 const rendersUnbrandedLight = (ceClass: typeof HTMLElement): boolean =>
   ceClass.prototype instanceof LitElement &&
@@ -53,10 +54,11 @@ const warnLightFallback = (tagName: string): void => {
   if (warnedTags.has(tagName)) return;
   warnedTags.add(tagName);
   console.warn(
-    'lit-ui-router-ssr: a LitElement that overrides createRenderRoot() reached no renderer that writes its light DOM, so it was prerendered as its bare tag, empty: ' +
+    'lit-ui-router-ssr: a LitElement that overrides createRenderRoot() reached no renderer that draws it, so it was prerendered as its bare tag, empty: ' +
       `<${tagName}>. ` +
       'A shell element around <ui-view> takes its views with it. ' +
-      'Opt in with LightDomHydrating(Base) and lightSlot() from lit-ui-router-ssr/client (drawn by LightElementRenderer in defaultElementRenderers), or pass a custom ElementRenderer.',
+      'If it renders into its light DOM, opt in with LightDomHydrating(Base) and lightSlot() from lit-ui-router-ssr/client, which the default elementRenderers draw, or pass a custom ElementRenderer. ' +
+      'If its override returns a shadow root, pass elementRenderers: shadowElementRenderers.',
   );
 };
 
@@ -84,9 +86,9 @@ export class ShadowFallbackRenderer extends FallbackRenderer {
 
 /**
  * Renders exactly as `@lit-labs/ssr`'s `FallbackRenderer` does, the bare tag
- * and its attributes, and warns once per tag that an unbranded light-DOM
- * `LitElement` was drawn that way because no listed renderer writes its light
- * DOM.
+ * and its attributes, and warns once per tag that an unbranded `LitElement`
+ * that overrides `createRenderRoot()` was drawn that way because no listed
+ * renderer answers for it.
  *
  * @internal
  */
