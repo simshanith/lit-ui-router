@@ -256,7 +256,7 @@ the settled route snapshot (typed by `RouteTypes`).
     interruption — even if that pending transition settles, redirects, or is
     superseded before the router reports the ignore.
 - **Rejections** map to a tagged
-  [`NavigationError`](/reference/ui-router-effect/type-aliases/NavigationError)
+  [`GoError`](/reference/ui-router-effect/type-aliases/GoError)
   carrying the structural `RouterRejection` on `rejection`:
   `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid` (missing
   target state), `TransitionIgnored` (e.g. `{ supercede: false }` during an

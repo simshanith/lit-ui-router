@@ -11,7 +11,7 @@ export {
   type GoTransition,
   type GoTransitionOptions,
   type GoTransitionPromise,
-  type NavigationError,
+  type GoError,
 } from './navigation.js';
 
 export { routeRef, type RouteRefRouter } from './route-ref.js';

@@ -23,7 +23,7 @@ import {
   stateScope,
   type GoRouter,
   type GoTransition,
-  type NavigationError,
+  type GoError,
   type RouteRefRouter,
   type RouterRejection,
   type RouteSnapshot,
@@ -133,14 +133,14 @@ export const coreError: SubscriptionRef.SubscriptionRef<
 
 export const coreSnapshot: RouteSnapshot = snapshotRoute(coreRouter);
 
-export const coreGo: Effect.Effect<RouteSnapshot, NavigationError> = go(
+export const coreGo: Effect.Effect<RouteSnapshot, GoError> = go(
   coreRouter,
   'home',
   { id: '1' },
   { supercede: false, location: 'replace' },
 );
 
-export const floorGo: Effect.Effect<RouteSnapshot, NavigationError> = go(
+export const floorGo: Effect.Effect<RouteSnapshot, GoError> = go(
   floorRouter,
   'home',
   { id: '1' },
@@ -178,14 +178,14 @@ export const runtimeStateScope: Effect.Effect<
   Scope.Scope | { readonly service: string }
 > = stateScope(runtimeRouter, 'a', scopedEffect);
 
-export const runtimeGo: Effect.Effect<RouteSnapshot, NavigationError> = go(
+export const runtimeGo: Effect.Effect<RouteSnapshot, GoError> = go(
   runtimeRouter,
   'home',
   { id: '1' },
   { supercede: false, location: 'replace' },
 );
 
-declare const navError: NavigationError;
+declare const navError: GoError;
 
 export const navRejection: RouterRejection = navError.rejection;
 

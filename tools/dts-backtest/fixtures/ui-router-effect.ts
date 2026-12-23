@@ -17,7 +17,7 @@ import {
   type GoTransition,
   type GoTransitionOptions,
   type GoTransitionPromise,
-  type NavigationError,
+  type GoError,
   type RouterRejection,
   type RouteSnapshot,
   type StateScopeRouter,
@@ -71,14 +71,14 @@ const goOpts: GoTransitionOptions = {
 
 export const asGoRouter: readonly GoRouter[] = [router, runtimeRouter];
 
-export const coreNav: Effect.Effect<RouteSnapshot, NavigationError> = go(
+export const coreNav: Effect.Effect<RouteSnapshot, GoError> = go(
   router,
   'admin',
   { id: '1' },
   goOpts,
 );
 
-export const runtimeNav: Effect.Effect<RouteSnapshot, NavigationError> = go(
+export const runtimeNav: Effect.Effect<RouteSnapshot, GoError> = go(
   runtimeRouter,
   'admin',
   { id: '1' },
@@ -100,7 +100,7 @@ export const handledNav: Effect.Effect<string> = coreNav.pipe(
 
 declare const sampleRejection: RouterRejection;
 
-export const constructedErrors: readonly NavigationError[] = [
+export const constructedErrors: readonly GoError[] = [
   new TransitionSuperseded({ rejection: sampleRejection }),
   new TransitionAborted({ rejection: sampleRejection }),
   new TransitionInvalid({ rejection: sampleRejection }),

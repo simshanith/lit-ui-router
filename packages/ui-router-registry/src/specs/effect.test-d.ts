@@ -4,11 +4,7 @@
 import { Effect, SubscriptionRef } from 'effect';
 import type { RawParams, StateDeclaration, UIRouter } from '@uirouter/core';
 import { go, routeRef, snapshotRoute } from 'ui-router-effect';
-import type {
-  NavigationError,
-  RouteTypes,
-  TypedRouteSnapshot,
-} from 'ui-router-effect';
+import type { GoError, RouteTypes, TypedRouteSnapshot } from 'ui-router-effect';
 
 import type { RegisteredRouteTypes, StateName } from '../index.js';
 import type {} from '../effect.js';
@@ -63,7 +59,7 @@ accepts<boolean>(snapshot.includes('contacts.**'));
 
 const nav = go(router, 'compose');
 
-accepts<Effect.Effect<RegisteredRouteTypes['snapshot'], NavigationError>>(nav);
+accepts<Effect.Effect<RegisteredRouteTypes['snapshot'], GoError>>(nav);
 
 nav.pipe(
   Effect.map((settled) => {

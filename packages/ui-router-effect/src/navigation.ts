@@ -298,7 +298,7 @@ export class TransitionError extends TransitionErrorBase {}
  *
  * Narrow individual outcomes with `Effect.catchTag`.
  */
-export type NavigationError =
+export type GoError =
   | TransitionSuperseded
   | TransitionAborted
   | TransitionInvalid
@@ -324,7 +324,7 @@ function findOwnedPromise(
 }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Effect.tryPromise catch receives unknown
-function toNavigationError(error: unknown): NavigationError {
+function toGoError(error: unknown): GoError {
   const rejection = normalizeRejection(error);
 
   switch (rejection.type) {
@@ -500,7 +500,7 @@ function runTrackedTransition(
  * reports the ignore — settling with the final snapshot or failure without
  * aborting the followed transition or its redirects on interruption.
  *
- * Rejections map to a tagged {@link NavigationError} per `RejectType` carrying
+ * Rejections map to a tagged {@link GoError} per `RejectType` carrying
  * the structural {@link RouterRejection}, with each error's `message` taken
  * from `rejection.detail` when it is an `Error` (`detail.message`) or a
  * `string`, otherwise from `rejection.message`, falling back to the tag name
@@ -538,7 +538,7 @@ export function go(
   to: RouterStateOrName,
   params?: RouterParams,
   options?: GoTransitionOptions,
-): Effect.Effect<TypedRouteSnapshot, NavigationError> {
+): Effect.Effect<TypedRouteSnapshot, GoError> {
   return Effect.tryPromise({
     try: (signal) => {
       const promise = router.stateService.go(to, params, options);
@@ -550,6 +550,6 @@ export function go(
 
       return runTrackedTransition(router, promise, initial, signal);
     },
-    catch: toNavigationError,
+    catch: toGoError,
   });
 }

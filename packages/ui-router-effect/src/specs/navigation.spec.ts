@@ -26,7 +26,7 @@ import * as RejectType from '@repo/transition-status/transition-reject-type';
 
 import {
   go,
-  type NavigationError,
+  type GoError,
   type RouteSnapshot,
   TransitionAborted,
   TransitionError,
@@ -116,7 +116,7 @@ function holdOn(router: AnyRouter, state: string): () => void {
   return release;
 }
 
-function asTransitionError(error: NavigationError): TransitionError {
+function asTransitionError(error: GoError): TransitionError {
   expect(error).toBeInstanceOf(TransitionError);
 
   if (!(error instanceof TransitionError)) {
@@ -876,7 +876,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     await tick();
 
     let globalsAtIgnoredError: AnyTransition | null | undefined = undefined;
-    let goPromise: Promise<NavigationError> | undefined;
+    let goPromise: Promise<GoError> | undefined;
 
     router.transitionService.onError({ to: 'b' }, (transition) => {
       if (transition === pendingPromise.transition) {
@@ -919,7 +919,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     await tick();
 
     let globalsAtAbortError: AnyTransition | null | undefined = undefined;
-    let abortGoPromise: Promise<NavigationError> | undefined;
+    let abortGoPromise: Promise<GoError> | undefined;
 
     router2.transitionService.onError({ to: 'b' }, (transition) => {
       if (transition === pendingAbort.transition) {
@@ -1207,7 +1207,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     let sawRedirectBeforeIgnoreError = false;
     let sawSupersedingBeforeIgnoreError = false;
     let globalsAtIgnoreError: AnyTransition | null | undefined = undefined;
-    let goPromise: Promise<NavigationError> | undefined;
+    let goPromise: Promise<GoError> | undefined;
 
     router.transitionService.onStart({ to: 'c' }, (transition) => {
       if (transition.redirectedFrom() === pendingPromise.transition) {
