@@ -66,6 +66,8 @@ export interface ViteMiddlewareServer {
 export interface ViteUserConfig {
   /** The public base path, as configured or passed with `--base`. */
   base?: string;
+  /** The user's plugins as configured, nested and promised ones included; only these are forwarded to the prerender environment. */
+  plugins?: readonly (object | false | null | undefined)[];
 }
 
 /** One normalized entry from Vite's `resolve.alias`, carried over to the prerender environment. */
@@ -78,7 +80,7 @@ export interface ViteAlias {
 
 /** The sliver of a resolved Vite plugin forwarded to the prerender environment. */
 export interface ViteResolvedPlugin {
-  /** The plugin name; a plugin named like one of Vite's own is skipped. */
+  /** The plugin name. */
   name: string;
   /** Ordering relative to Vite's core plugins. */
   enforce?: 'pre' | 'post';
@@ -359,14 +361,8 @@ interface RunnerConfig {
   >;
 }
 
-interface BaselineConfig {
-  root: string;
-  configFile: false;
-  logLevel: 'silent';
-}
-
 interface ResolvedRunnerConfig {
-  plugins: readonly ViteResolvedPlugin[];
+  root: string;
 }
 
 interface PrerenderDevEnvironment {
@@ -381,8 +377,8 @@ interface PrerenderDevEnvironment {
 interface ViteEnvironmentApi {
   createLogger(level: 'silent' | 'warn'): object;
   resolveConfig(
-    inlineConfig: RunnerConfig | BaselineConfig,
-    command: 'build' | 'serve',
+    inlineConfig: RunnerConfig,
+    command: 'serve',
   ): Promise<ResolvedRunnerConfig>;
   createServerHotChannel(): object;
   DevEnvironment: new (
@@ -486,19 +482,6 @@ const nodeWorker = async () =>
 // SAFETY: `NODE_UTIL` names node's own module, which has this shape.
 const nodeUtil = async () => (await import(NODE_UTIL)) as NodeUtil;
 
-// The names a build with no user plugins resolves: a prefix test would also match `vite:vue`.
-const internalPluginNames = async (
-  vite: ViteEnvironmentApi,
-  root: string,
-): Promise<Set<string>> => {
-  const { plugins } = await vite.resolveConfig(
-    { root, configFile: false, logLevel: 'silent' },
-    'build',
-  );
-
-  return new Set(plugins.map(({ name }) => name));
-};
-
 type FalsyPlugin = false | null | undefined;
 
 // Vite's `PluginOption`: plugins, nested and promised.
@@ -528,16 +511,19 @@ const moduleHooks = ({
   transform,
 });
 
-const replacements = async (
+const flattenPlugins = async (
   option: PluginOption,
 ): Promise<ViteResolvedPlugin[]> => {
   const settled = await option;
 
   if (Array.isArray(settled))
-    return (await Promise.all(settled.map(replacements))).flat();
+    return (await Promise.all(settled.map(flattenPlugins))).flat();
 
-  return settled ? [moduleHooks(settled)] : [];
+  return settled ? [settled] : [];
 };
+
+// Shared by every instance: under `buildApp` Vite resolves the config per environment, and puts one resolve's `sharedDuringBuild` plugin into the others.
+const userPlugins = new WeakSet<ViteResolvedPlugin>();
 
 const forwardPlugin = (plugin: ViteResolvedPlugin): ViteResolvedPlugin => {
   if (!plugin.applyToEnvironment) return moduleHooks(plugin);
@@ -553,17 +539,18 @@ const forwardPlugin = (plugin: ViteResolvedPlugin): ViteResolvedPlugin => {
 
       const applied = await applyToEnvironment.call(plugin, environment);
 
-      return applied === true || replacements(applied);
+      return (
+        applied === true || (await flattenPlugins(applied)).map(moduleHooks)
+      );
     },
   };
 };
 
 const forwardPlugins = (
   plugins: readonly ViteResolvedPlugin[] = [],
-  internal: Set<string>,
 ): ViteResolvedPlugin[] =>
   plugins.flatMap((plugin) =>
-    internal.has(plugin.name) ? [] : [forwardPlugin(plugin)],
+    userPlugins.has(plugin) ? [forwardPlugin(plugin)] : [],
   );
 
 // Runs resolve/load/transform in the parent Vite process without evaluating app code there.
@@ -584,10 +571,7 @@ const createPrerenderEnvironment = async (
     base,
     configFile: false,
     customLogger: logger,
-    plugins: forwardPlugins(
-      plugins,
-      await internalPluginNames(vite, config.root),
-    ),
+    plugins: forwardPlugins(plugins),
     resolve: { alias: config.resolve?.alias ?? [] },
     define: config.define,
     environments: {
@@ -857,6 +841,7 @@ export function serverRouterPlugin(
   // Built now so a misconfigured router throws at plugin construction; the base arrives later.
   createConnectMiddleware(router, adapter);
   let resolved: ViteResolvedConfig | undefined;
+  let configured: PluginOption[] | undefined;
 
   const siteBase = (): string =>
     normalizeBase(resolved?.base ?? router.base, 'serverRouterPlugin');
@@ -881,7 +866,10 @@ export function serverRouterPlugin(
 
   return {
     name: 'ui-router-server',
-    config({ base }) {
+    config({ base, plugins }) {
+      // SAFETY: these are Vite's `PluginOption`s, which `object` covers in the public type.
+      configured = plugins as PluginOption[] | undefined;
+
       const declared = router.base;
 
       if (declared === undefined) return undefined;
@@ -897,6 +885,9 @@ export function serverRouterPlugin(
     },
     async configResolved(config) {
       resolved = config;
+
+      for (const each of await flattenPlugins(configured))
+        userPlugins.add(each);
 
       if (!config.base.startsWith('/')) return;
 

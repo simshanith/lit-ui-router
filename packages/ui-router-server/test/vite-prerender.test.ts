@@ -11,7 +11,7 @@ import { inspect, promisify } from 'node:util';
 import { getByText } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
 import { build, createBuilder, preview } from 'vite';
-import type { Plugin, PreviewServer } from 'vite';
+import type { Plugin, PluginOption, PreviewServer } from 'vite';
 
 import { serverRouterPlugin } from '../src/vite.ts';
 import { LOG_LINES } from './fixtures/vite-prerender/src/prerender-logs.ts';
@@ -793,7 +793,7 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
         : undefined,
   });
 
-  const buildModules = async (t: TestContext, ...plugins: Plugin[]) => {
+  const buildModules = async (t: TestContext, ...plugins: PluginOption[]) => {
     const outDir = await tempDir(t);
 
     await build({
@@ -818,7 +818,7 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     `${from}|build:true|${from}|from-alias|defined|__TRANSFORM_TOKEN__`;
 
   it('runs a plugin that applies to server environments only', async (t) => {
-    const html = await buildModules(t, {
+    const serverOnly: Plugin = {
       ...virtualModules('server'),
       applyToEnvironment(environment) {
         return (
@@ -826,7 +826,9 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
           environment.config.consumer === 'server'
         );
       },
-    });
+    };
+
+    const html = await buildModules(t, serverOnly);
 
     assert.ok(paragraph(html, rendered('server')));
   });
@@ -893,6 +895,89 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     });
 
     assert.deepEqual(lifecycle, ['buildStart client', 'closeBundle client']);
+  });
+
+  // `@rollup/plugin-alias` and `@rollup/plugin-commonjs`, whose names Vite's own plugins have too.
+  for (const name of ['alias', 'commonjs'])
+    it(`forwards a user plugin named ${name}`, async (t) => {
+      const html = await buildModules(t, { ...virtualModules('user'), name });
+
+      assert.ok(paragraph(html, rendered('user')));
+    });
+
+  it('forwards nested, promised and repeated plugins, and skips falsy ones', async (t) => {
+    const calls: string[] = [];
+
+    const repeated: Plugin = {
+      name: 'fixture-repeated',
+      transform(_code, id) {
+        if (id.endsWith('/prerender-plugins.ts')) calls.push('transform');
+      },
+    };
+
+    const html = await buildModules(
+      t,
+      false,
+      null,
+      [undefined, [Promise.resolve([virtualModules('nested')])]],
+      repeated,
+      Promise.resolve(repeated),
+    );
+
+    assert.ok(paragraph(html, rendered('nested')));
+    assert.deepEqual(calls, ['transform', 'transform']);
+  });
+
+  // Vite fixes the plugin list before it runs `config` hooks, for the client build too.
+  it("leaves out a plugin another plugin's config hook adds, as the build does", async (t) => {
+    const added = virtualModules('added');
+    let started = false;
+
+    const adds: Plugin = {
+      name: 'fixture-adds',
+      enforce: 'pre',
+      config(config) {
+        config.plugins?.push({
+          ...added,
+          buildStart: () => void (started = true),
+        });
+      },
+    };
+
+    await assert.rejects(buildModules(t, adds), /prerender failed: .*virtual:/);
+    assert.equal(started, false);
+  });
+
+  it('forwards a sharedDuringBuild plugin under buildApp with a config file', async (t) => {
+    const [outDir, ssrOutDir] = await Promise.all([tempDir(t), tempDir(t)]);
+
+    const builder = await createBuilder({
+      root,
+      configFile: path.join(root, 'shared-plugin.config.ts'),
+      logLevel: 'silent',
+      builder: {},
+      define: { __PRERENDER_DEFINE__: JSON.stringify('defined') },
+      resolve: { alias: { '@fixture-alias': path.join(root, 'src') } },
+      environments: {
+        client: { build: { outDir, emptyOutDir: true } },
+        ssr: {
+          build: {
+            outDir: ssrOutDir,
+            emptyOutDir: true,
+            ssr: path.join(root, 'src/main.ts'),
+          },
+        },
+      },
+    });
+
+    await builder.buildApp();
+
+    assert.ok(
+      paragraph(
+        await readFile(path.join(outDir, 'index.html'), 'utf8'),
+        rendered('shared'),
+      ),
+    );
   });
 
   it("prerenders between the client and ssr builds under buildApp, with each environment's plugins", async (t) => {

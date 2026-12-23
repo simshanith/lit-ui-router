@@ -323,10 +323,8 @@ _Which plugins run._ Every plugin in `plugins` does, except:
   applyToEnvironment: (environment) => environment.config.consumer === 'server';
   ```
 
-- one with the same name as a plugin of Vite's own. That leaves out
-  `@rollup/plugin-alias`, named `alias`, for which `resolve.alias` is the
-  replacement, and on Vite 7 `@rollup/plugin-commonjs`, named `commonjs`. Names
-  that only start with `vite:`, such as `vite:vue`, are fine.
+A plugin that another one adds to the resolved config, in `configResolved`,
+doesn't run for the script either.
 
 _Plugin state._ The script loads after the client build has closed, and no
 lifecycle hook runs for it. State a plugin sets in `configResolved` or
@@ -347,6 +345,10 @@ _CSS._ Importing a stylesheet, with or without `?inline`, fails the build with
 `Cannot read properties of undefined (reading 'get')`. So does a Vue component
 with a `<style>` block; one without styles loads. A `?url` import works, and so
 does a Lit element whose styles are in a `css` template.
+
+_CommonJS._ A CommonJS module of your own doesn't load in the script, with or
+without `@rollup/plugin-commonjs`. One in `node_modules` does, since it loads
+from node.
 
 _With `builder` or `vite build --app`._ The script runs once, after the client
 environment's build and before the `ssr` environment's. It uses the client
