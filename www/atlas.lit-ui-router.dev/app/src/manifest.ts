@@ -29,6 +29,8 @@ export interface Thumb {
 export interface SheetRow {
   id: string;
   num: string;
+  /** The url's own word, `slugOfTitle(title)` (routes.ts): `/sheet/<slug>/`. */
+  slug: string;
   title: string;
   sub: string;
   /** HTML — the same string the plate's figcaption prints. */

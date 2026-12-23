@@ -2341,6 +2341,7 @@
     {
       "id": "1",
       "num": "1",
+      "slug": "render-loop",
       "title": "THE RENDER LOOP",
       "sub": "ALTITUDE 1 — lit-ui-router 1.23.0 · client render loop as one isometric circuit, DOM as stacked plates, and 9 entry doors · version from census-files.json",
       "caption": "The client-side render loop runs from location through @uirouter/core, the transition hall, the ui-view element, and Lit onto a browser window whose DOM rises in plates, with a click on the top uiSref link arcing back to location. Off-route relations use the vertical axis: nested views stack, uiSrefTarget events rise to uiSrefActive, and TransitionController taps the hall from above.",
@@ -2373,6 +2374,7 @@
     {
       "id": "1a",
       "num": "1A",
+      "slug": "document-dimensioned",
       "title": "THE DOCUMENT, DIMENSIONED",
       "sub": "ALTITUDE 1 — ALTERNATE PLATE: contacts page (/app/contacts/fruiz) measured in Chromium at 1280 px and 390 px · slots, chained dimension codes, 3 details, and DOM layer stack · census-document.json @ 04eaefe6 (vanilla build 98471df4)",
       "caption": "The sample app's contacts page drawn to scale: a full-width nav, a named contacts view, a 25-row list hugging its widest name at W1 = 176.31 px, and an unnamed nested view flexing beside it at 1280 px before wrapping full-width underneath at 390 px. Every spacing maps to a code in the schedules below, and the lower-right stack plots the DOM layers sheet 1 raises.",
@@ -2402,6 +2404,7 @@
     {
       "id": "1i",
       "num": "1i",
+      "slug": "render-loop-walked",
       "title": "THE RENDER LOOP, WALKED",
       "sub": "ALTITUDE 1 — sheet 1's circuit, stepped · one navigation walked leg by leg · 10 stations · 12 legs · 12 steps · surveyed at origin/main @ 04eaefe6 (commit 2026-12-22)",
       "caption": "One click—a click on &lt;a uiSref&gt; from /people to /people/32—walks 10 stations and 12 legs in 12 steps, backed by 30 verbatim source lines. Stepping the ring shows what sheet 1 omits: the 2 overlays tap different transition bays and never light a loop leg.",
@@ -2431,6 +2434,7 @@
     {
       "id": "2",
       "num": "2",
+      "slug": "brick-assembly",
       "title": "THE BRICK ASSEMBLY",
       "sub": "ALTITUDE 2 — 1 baseplate, 10 bricks, 2 instruments, 2 compile-time parts, 1 free part · 141 authored files · exploded LEGO assembly naming each coupling to its API call · counted at origin/main @ 04eaefe6 (2026-12-22)",
       "caption": "Every runtime companion couples through a published stud on @uirouter/core or on a lower brick, so pulling off any brick breaks only what seats on it or peers it. Only 4 bricks seat on lit-ui-router—one bridging to ui-router-server and 3 peering renderer-free bricks on the baseplate—leaving core's studs unchanged.",
@@ -2463,6 +2467,7 @@
     {
       "id": "2a",
       "num": "2A",
+      "slug": "coupling-plan",
       "title": "THE COUPLING PLAN",
       "sub": "ALTITUDE 2 — ALTERNATE PLATE: 10 companions from sheet 2 laid out for reading · disengaged couplings labeled to their API calls, plus third-angle brick mold · census-bricks.json @ 04eaefe6",
       "caption": "The brick assembly flattened to one elevation: @uirouter/core stands as a socket wall with 5 additive studs and 1 keyed red location seat, each drawn disengaged with its API call on the joint. Eight more joints link companions directly—with lit-ui-router-ssr alone crossing the no-DOM line—and THE MOLD below dimensions one 2×2 brick and its cord cap.",
@@ -2497,6 +2502,7 @@
     {
       "id": "2b",
       "num": "2B",
+      "slug": "coupling-bench",
       "title": "THE COUPLING BENCH",
       "sub": "ALTITUDE 2 — INTERACTIVE PLATE: sheet 2A’s joints as live package contracts · 17 nodes in 7 columns, 31 straight-run edges · declared ranges on hover",
       "caption": "Sheets 2 and 2A as live package contracts: 17 nodes and 31 edges in 7 straight-run columns, with 41 peers and only 7 shipped dependencies. Hover an edge for its packed range and manifest section, or a building for its version and inbound or outbound declarations.",
@@ -2528,6 +2534,7 @@
     {
       "id": "2c",
       "num": "2C",
+      "slug": "alternate-builds",
       "title": "THE ALTERNATE BUILDS",
       "sub": "ALTITUDE 2 — SIBLING PLATE, THE ECOSYSTEM: one box of 13 family bricks at sheet 2’s mold and 10 runtimes as baseplate stacks at the same scale (core as on sheet 2), assembled into 12 consumer models plus a thirteenth for the atlas app on its own branch · census-builds.json, both readings, and census-peers.json @ 04eaefe6",
       "caption": "From one box of 13 family bricks and 10 runtime baseplates, the repository's 27 consumers pin 12 distinct assemblies, and the atlas app adds a thirteenth on its own branch. No model mixes two of effect, mobx, and signal-polyfill; every brick appears in a build, and every plate stands under one.",
@@ -2561,6 +2568,7 @@
     {
       "id": "2e",
       "num": "2E",
+      "slug": "consumer-builds",
       "title": "THE CONSUMER BUILDS",
       "sub": "ALTITUDE 2 — SIBLING PLATE, THE CONSUMERS: 27 consumers in the cabinet’s tree and the atlas app as bricks at sheet 2’s mold, each seated on the family parts it pins · census-consumers.json, both readings, @ 04eaefe6",
       "caption": "Each of the repository's 28 consumers is drawn as a brick at sheet 2's mold and seated over the family parts it pins. 26 pin lit-ui-router (brick 1), sample-app-lit-e2e pins none, and @www/lit-ui-router.dev (the docs site) is heaviest at 51 studs.",
@@ -2594,6 +2602,7 @@
     {
       "id": "2f",
       "num": "2F",
+      "slug": "pinned-builds",
       "title": "THE PINNED BUILDS",
       "sub": "ALTITUDE 2 — SIBLING PLATE, THE PINS: 27 consumers in the cabinet’s tree and the atlas app as pin stacks (a course per family part, a plate per runtime dependency), read from the tree for pnpm members and from each lockfile for npm consumers against npm’s latest · census-pins.json, both readings, @ 04eaefe6",
       "caption": "Each consumer stands in its sheet 2C build as a stack of runtime plates under family brick courses. The 9 pnpm members resolve 24 family pins from the workspace tree, and the 19 npm consumers—the examples and the atlas app—resolve 53 from their own lockfiles; pins trailing npm's latest: 49.",
@@ -2629,6 +2638,7 @@
     {
       "id": "2g",
       "num": "2G",
+      "slug": "shift",
       "title": "THE SHIFT",
       "sub": "ALTITUDE 2 — SIBLING PLATE, THE GROUND: 15 published packages stood on the router machine their emitted files load, @uirouter/core 6.1.2 or ui-router-runtime 0.5.1 · census-machines.json, counted at origin/main @ 04eaefe6 (2026-12-22) · tracker read 2026-12-22",
       "caption": "Two router machines stand side by side, and each published package stands on the one its emitted files load. Six of 15 load @uirouter/core, one of those also loads ui-router-runtime through doors of its own, and five load neither, so a peer range is their only tie to core.",
@@ -2667,6 +2677,7 @@
     {
       "id": "3",
       "num": "3",
+      "slug": "instrument-yard",
       "title": "THE INSTRUMENT YARD",
       "sub": "ALTITUDE 3 — 15 publishable packages · 36 tools · 106 turbo task names · 620 authored files, 70,092 sloc across 18 massed structures, structure 1 a lot of 21 package towers · counted at origin/main @ 04eaefe6 (2026-12-22) (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates",
       "caption": "Gate authority does not track code volume: the three heaviest blocks on the sheet gate nothing, while the 5 blocks that stop a pull request total 42 files between them. The fifteen published packages stand as towers on one lot at the head of a short conveyor that turns their source into one cached tarball, among 36 tools that measure it; each block's footprint scales as √sloc and its height as authored files, leaving color and hatch to carry gate severity.",
@@ -2704,6 +2715,7 @@
     {
       "id": "3a",
       "num": "3A",
+      "slug": "handoff-works",
       "title": "THE HANDOFF WORKS",
       "sub": "ALTITUDE 3 · ALTERNATE PLATE — sheet 3's task-manager inset at full size · 12 of 18 workflows · 71 mise tasks in 7 homes · turbo ci 1813 nodes (416 real) · 4 seam types · 3 service doors · counted at origin/main @ 04eaefe6 (2026-12-22) (census-handoff.json + census-plate.json)",
       "caption": "Turbo caches mise, and the apparent workflow → mise → turbo → mise loop is a DAG: the 11 mise tasks that shell turbo and the 8 tasks turbo re-enters are disjoint. Six root re-entrant ports hash mise.lock through a cache gasket, so a pinned-tool bump reruns the checks it could change. The drawing keeps the three machines, their seams, and one service door; the schedules under it list every workflow, task, port, lane, and bypass.",
@@ -2735,6 +2747,7 @@
     {
       "id": "3b",
       "num": "3B",
+      "slug": "watched-city",
       "title": "THE WATCHED CITY",
       "sub": "ALTITUDE 3 · ALTERNATE PLATE B — PR ci graph as a city · 416 real tasks in 45 massed structures · 42,925 task-file hashes (footprint) · 8,396 command sloc (height) · 1,397 phantom plots · surveyed at origin/main @ 04eaefe6 (2026-12-22) (census-mass3b.json)",
       "caption": "The pull-request CI graph is overwhelmingly flat: 324 of 416 real tasks run a single script line riding an external binary. Massing each task by watched files (footprint) and repo-written command sloc (height) isolates the exceptions—a 660-line template checker over the 2,347-file root surface, and a 934-file examples plain patrolled by 21 lines of command.",
@@ -2769,6 +2782,7 @@
     {
       "id": "4",
       "num": "4",
+      "slug": "family-spine",
       "title": "THE FAMILY SPINE",
       "sub": "ALTITUDE 4 — 1 core, 4 living adapters, 4 dormant instruments, 11 companions, 1 instrument lot, and 1 free-part lot · massed by authored source, gated on @uirouter/core range · versions npm registry read 2026-12-22 · mass counted at origin/main @ 04eaefe6 (2026-12-22)",
       "caption": "Every limb in the ui-router family connects only to @uirouter/core, so the drawing is a radial spine massed by authored source. Each stem crosses a gate naming the core range that limb admits, and the gates disagree—including one red gate where @uirouter/react pins 6.1.2 as a dependency.",
@@ -2801,6 +2815,7 @@
     {
       "id": "5",
       "num": "5",
+      "slug": "design-space",
       "title": "THE DESIGN SPACE",
       "sub": "ALTITUDE 5 — 11 entries plotted by matching phase and navigation owner, shape marking source of truth · editorial positions argued in the notes",
       "caption": "This chart plots JavaScript routers by matching phase and navigation owner, with shape marking URL-first versus state-first design. Because no mechanism links separate projects, the sheet's only edge connects the ui-router lineage's three squares across build, server, and client.",
@@ -2829,6 +2844,7 @@
     {
       "id": "6",
       "num": "6",
+      "slug": "routing-strata",
       "title": "THE ROUTING STRATA",
       "sub": "ALTITUDE 6 — routing in general · 5 strata, 1 invariant triple · where prose outranks pictures",
       "caption": "Five routing strata from IP/BGP to application state share an address space, a matching function, and transition semantics. Because no wire connects them, the drawing stays a core sample and the notes carry the argument.",
@@ -2856,6 +2872,7 @@
     {
       "id": "7",
       "num": "7",
+      "slug": "measured-city",
       "title": "THE MEASURED CITY",
       "sub": "ALTITUDE 3½ — the same city as sheet 3, surveyed by mass · 70 members in 4 districts, footprint ∝ √sloc, height ∝ authored files, spec mass drawn as an annex, gate severity in color · counted at origin/main @ 04eaefe6 (2026-12-22)",
       "caption": "All 70 workspace members are massed by authored code (footprint ∝ √sloc, height ∝ files), with test suites drawn as annexes, gate severity in color, and workspace or turbo edges as roads. Published packages carry the repo’s heaviest test annexes, while mass and gate severity diverge—a 14-line DOM harness can stop every pull request.",
@@ -2890,6 +2907,7 @@
     {
       "id": "7a",
       "num": "7A",
+      "slug": "shadow-survey",
       "title": "THE SHADOW SURVEY",
       "sub": "ALTITUDE 3½ — ALTERNATE PLATE TO SHEET 7: the measured city under its own test light · same city as sheet 7, 70 members · reach = the source each suite loads, brightness = line coverage of what it loads · metered at origin/main @ 04eaefe6 (2026-12-22)",
       "caption": "Across 53 metered members of sheet 7’s city, test coverage is bright far more often than it is wide. Each member’s own suite runs under a coverage meter and projects two quantities onto its footprint: reach (the share of source files loaded) and brightness (line coverage of the loaded files).",
@@ -2924,6 +2942,7 @@
     {
       "id": "7b",
       "num": "7B",
+      "slug": "working-city",
       "title": "THE WORKING CITY",
       "sub": "ALTITUDE 3½ — SYNTHESIS PLATE TO SHEET 7: the census city as a working plant · weathering (13) × test light (7A) × gates (7) × live build, one sprite per member · steam window 2026-09-23..2026-12-22 · counted at origin/main @ 04eaefe6 (2026-12-22)",
       "caption": "This plate draws all 68 active members on sheet 7’s massing as working plants carrying four independent channels: idle rust (sheet 13), 90-day commit steam, test lamps (plate 7A), and build-graph pipes. Keeping the channels separate shows plants that are both old and busy; the alert channel is empty because no gate is red at HEAD.",
@@ -2962,6 +2981,7 @@
     {
       "id": "8",
       "num": "8",
+      "slug": "delivered-city",
       "title": "THE DELIVERED CITY",
       "sub": "ALTITUDE 1½ — what npm actually installs for one consumer · sample-app-lit-vanilla · 49 delivered packages, 288,405 lines of code and 146,821 d.ts lines on disk, footprint from files and height from lines — measured at origin/main @ 04eaefe6 (2026-12-22), closure of apps/sample-app-lit-vanilla",
       "caption": "Installing one 685-line sample app delivers 49 packages—288,405 lines of code and 146,821 lines of .d.ts, 421× the app itself. Footprint scales with file count, height with code lines, and type declarations stand as hatched annexes.",
@@ -2995,6 +3015,7 @@
     {
       "id": "9",
       "num": "9",
+      "slug": "shipped-city",
       "title": "THE SHIPPED CITY",
       "sub": "ALTITUDE 2¾ — what the browser downloads · lit-ui-router.dev, one deploy · 4,770 files in 17 districts, 13.5 MB on the wire, footprint from file count and height from gzipped bytes — measured at origin/main @ 04eaefe6 (2026-12-22) · www/atlas.lit-ui-router.dev/generator/census-shipped.mjs",
       "caption": "The production docs deploy ships 4,770 files (13.5 MB gzipped on the wire) across 17 districts, led by prerendered HTML prose while the five routed sample apps total 459 KB (3.3%). Every file is reachable from the build’s entry shells, leaving zero orphans.",
@@ -3027,6 +3048,7 @@
     {
       "id": "10",
       "num": "10",
+      "slug": "bundled-city",
       "title": "THE BUNDLED CITY",
       "sub": "ALTITUDE 2⅞ — inside the wire: what the bundler kept · one production bundle: 17 package groups in 38 chunks, 234,555 gz, footprint from source kept and height from wire share — apps/sample-app-lit-vanilla · counted at origin/main @ 04eaefe6 (2026-12-22)",
       "caption": "This plate opens one production bundle (229.1 KB gzipped across 17 groups in five districts), sizing footprint to kept source and height to wire share. @uirouter/core takes 11.3% of the wire while lit-ui-router takes 4.6%, under one lit major.",
@@ -3063,6 +3085,7 @@
     {
       "id": "11",
       "num": "11",
+      "slug": "entry-quarters",
       "title": "THE ENTRY QUARTERS",
       "sub": "ALTITUDE 2⅞ — the same wire, cut by published package · every exported entry priced alone · 64 doors in 15 package quarters, footprint from minified bytes and height from gzipped, dependencies external — counted at origin/main @ 04eaefe6 (2026-12-22)",
       "caption": "This is the split view to sheet 10's unified bundle: all 64 exported entries across the 15 publishable packages bundled alone, with dependencies and peers external—the Codecov bundle-analysis series drawn as package skylines.",
@@ -3101,6 +3124,7 @@
     {
       "id": "12",
       "num": "12",
+      "slug": "register-plate",
       "title": "THE REGISTER PLATE",
       "sub": "ALTITUDE 3¼ — the monorepo as its CI reads it · every task node punched · surveyed at origin/main @ 04eaefe6 (2026-12-22) · turbo 2.11.14",
       "caption": "77% of the pull-request CI graph runs nothing: of 1,813 task nodes across 70 packages and 30 fanned task names (plus 43 singletons), only 416 run a command. The rest are placeholder nodes turbo mints so ^self chains have somewhere to land an edge and umbrellas have something to fan out from.",
@@ -3131,6 +3155,7 @@
     {
       "id": "12i",
       "num": "12i",
+      "slug": "register-walked",
       "title": "THE REGISTER, WALKED",
       "sub": "ALTITUDE 3¼ — sheet 12's plate, live under the pointer · the whole ci graph carried node by node · 1,813 nodes · 416 run a command · 8,164 edges · 458 join two real tasks · surveyed at origin/main @ 04eaefe6 (commit 2026-12-22) · turbo 2.11.14",
       "caption": "The default view draws only the 416 pull-request CI tasks that run a command and the 458 edges between them. Toggling PHANTOM SHROUD floods in the other 1,397 placeholders and 7,706 edges on the same layout, making sheet 12's 77.1% phantom share visible.",
@@ -3160,6 +3185,7 @@
     {
       "id": "13",
       "num": "13",
+      "slug": "weathering-map",
       "title": "THE WEATHERING MAP",
       "sub": "ALTITUDE t — the same city as sheet 7, surveyed in time · 1,351 files dated from the whole history · three construction seasons, 10 silent months · counted at origin/main @ 04eaefe6",
       "caption": "Age and churn run in opposite directions across this 1,351-file workspace: 97% of the city is summer-built and lightly touched, while the port's original masonry carries the hottest edges on the map. Using sheet 7's districts and footprints, fills encode birth season across three construction campaigns separated by 10 silent months, and borders encode touches per file.",
@@ -3192,6 +3218,7 @@
     {
       "id": "14",
       "num": "14",
+      "slug": "upstream-works",
       "title": "THE UPSTREAM WORKS",
       "sub": "ALTITUDE 14 — the city among the commons it builds on · 117 consignments to 48 works cited by the city's own record, 19 sent and 98 watched, 87 tracked, 117 returned home, 39 off the river (3 missing) · counted at origin/main @ 04eaefe6",
       "caption": "The repository's record cites 117 consignments across 48 works—19 sent by its own committers and 98 watched from outside—returned home in 113 wharf blocks. Each consignment floats on the time river at its filing date, moored north to its upstream project and linked south to the home pull requests, issues, and commits that cite it.",
@@ -3222,6 +3249,7 @@
     {
       "id": "a1",
       "num": "A1",
+      "slug": "sprite-study",
       "title": "THE SPRITE STUDY",
       "sub": "APPENDIX · META — building-sprite design research · 3 concepts on one 16-file, 1,900-sloc demo member, 5 states each · 6 credited fair-use reference thumbnails at the foot, the set's only rasters",
       "caption": "The working plant wins among 3 competing building-sprite treatments—overgrown machine, roof-tile ledger, and industrial plant—tested across 5 states on one 16-file, 1,900-sloc demo member. Its 4 independent channels can show old, healthy code at the lowest path budget and with no new census probes; sheet 7B applies it across the measured city, and sheet 13 draws the underlying age-and-churn gauge flat.",
@@ -3254,6 +3282,7 @@
     {
       "id": "a2",
       "num": "A2",
+      "slug": "survey-office",
       "title": "THE SURVEY OFFICE",
       "sub": "APPENDIX · META — the atlas measuring itself · 25 probes, 25 plates, 27 drawings · every station, plate, and edge introspected from www/atlas.lit-ui-router.dev/generator/ at build time · all plates pinned to origin/main @ 04eaefe6 · commit 2026-12-22",
       "caption": "25 probe stations across 3 tiers write 25 filed plates read by 27 drawings, with the master file-census plate fanned out to 21 consumers so cross-sheet totals reconcile by construction. Every station, tier, and edge is introspected from the generator at build time rather than hand-listed.",
@@ -3312,6 +3341,7 @@
     {
       "id": "a2i",
       "num": "A2i",
+      "slug": "survey-office-interactive",
       "title": "THE SURVEY OFFICE — INTERACTIVE",
       "sub": "the census pipeline as a live graph · 100 nodes · 156 edges · 25 writes / 86 reads / 45 imports",
       "caption": "appendix A2's interactive Cytoscape twin — the same introspected nodes and edges, hoverable and pinnable, highlighting the master plate's fan-out",
@@ -3337,6 +3367,7 @@
     {
       "id": "a3",
       "num": "A3",
+      "slug": "atlas-measured",
       "title": "THE ATLAS, MEASURED",
       "sub": "APPENDIX · META — the atlas as a census city on sheet 7's ruler, standing beside the codebase it draws · 4 members, 29,774 sloc · measured at www/atlas @ 98471df4, outside the cabinet, which is main's (origin/main @ 04eaefe6)",
       "caption": "Measured on sheet 7's own ruler (footprint ∝ √sloc, height ∝ files), the atlas is under the product it draws: 29,774 sloc against 37,886 in packages/. Sheet 7's 4 codebase districts stand summed in 2 panels beside a third panel holding the atlas's 4 members on their own branch.",
@@ -3373,6 +3404,7 @@
     {
       "id": "a4",
       "num": "A4",
+      "slug": "atlas-shipped",
       "title": "THE ATLAS, SHIPPED",
       "sub": "APPENDIX · META — the atlas's own deploy as a shipped city on sheet 9's ruler, by role and by district, beside the docs deploy · 245 files in 11 districts, 9.4 MB on the wire · measured at www/atlas @ 98471df4, outside the cabinet, which is main's (origin/main @ 04eaefe6)",
       "caption": "On sheet 9's wire ruler (footprint ∝ files, height ∝ gzipped bytes), the atlas deploy is under the docs deploy it draws, on the wire: 9.4 MB gzipped against 13.5 MB, in 245 files against 4,770. Both deploys appear twice—summed into 3 roles along the top and split into 17 docs districts beside 11 atlas districts below.",
@@ -3404,6 +3436,7 @@
     {
       "id": "a5",
       "num": "A5",
+      "slug": "sheet-dimensioned",
       "title": "THE SHEET, DIMENSIONED",
       "sub": "APPENDIX · META — the sheet chrome as a dimensional drawing: double frame, head, plate and fill button, schedule, caption, notes, and title block in codes · 33 instances, one geometry · measured at www/atlas @ eca2d156, outside the cabinet",
       "caption": "The atlas's sheet chrome uses one geometry across all 33 routed and bare-plate instances, with its declared 1.5 px border rendering at 1 px in Chromium at 2× DPR. The drawing dimensions 1 sheet at 1440 px wide (1:1 spacing), 3 enlarged details, and the 390 px phone layout in 57 codes tabulated across 4 schedules below.",
@@ -3433,6 +3466,7 @@
     {
       "id": "a6",
       "num": "A6",
+      "slug": "incorrect-uses",
       "title": "THE INCORRECT USES",
       "sub": "APPENDIX · META — the atlas's drawing rules, each broken beside its valid form at 1:1 scale, numbered, and tied to its guard · 9 pairs, 4 with no guard",
       "caption": "The atlas's 9 drawing rules shown as broken-beside-valid pairs at 1:1 scale, with each rule's source and guard tabulated below. 4 are caught by build throws or frame audits, 1 is repaired silently, and 4 have no guard.",

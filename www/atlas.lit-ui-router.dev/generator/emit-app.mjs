@@ -45,7 +45,7 @@ import { cityHero } from './sheet7.mjs';
 import { THUMB_DIR, thumbPaths } from './thumb-spec.mjs';
 // The app's one base constant (node strips the types). Fragment hrefs are
 // absolute so a prerendered page links correctly before any JS runs.
-import { BASE, SHEET_ALIASES } from '../app/src/routes.ts';
+import { BASE, RETIRED_SLUGS, SHEET_ALIASES, slugOfTitle } from '../app/src/routes.ts';
 
 const GEN = new URL('.', import.meta.url).pathname;
 
@@ -95,6 +95,38 @@ export function bySheet(a, b) {
   if (xa !== xb) return xa ? 1 : -1;
   if (!xa && na !== nb) return na - nb;
   return String(a).localeCompare(String(b));
+}
+
+// --- the sheets' names in a url ---------------------------------------------
+/**
+ * Each sheet's slug by its number. The build stops on a slug two sheets share,
+ * on one that reads as a sheet number or an alias, and on one that differs from
+ * the checked-in manifest's with no row in routes.ts `RETIRED_SLUGS`: a retitled
+ * sheet keeps its old address answering.
+ */
+function slugsOf(sheets, manifestFile) {
+  const slugs = new Map(), taken = new Map();
+  for (const { num } of sheets) taken.set(String(num).toLowerCase(), `sheet ${num}'s number`);
+  for (const alias of Object.keys(SHEET_ALIASES)) taken.set(alias.toLowerCase(), `the alias ${alias}`);
+  for (const { num, title } of sheets) {
+    const slug = slugOfTitle(title);
+    if (!slug) throw new Error(`sheet ${num}: the title ${JSON.stringify(title)} has no slug`);
+    if (taken.has(slug)) throw new Error(`sheet ${num}: its slug ${slug} is ${taken.get(slug)}`);
+    taken.set(slug, `sheet ${num}'s slug`);
+    slugs.set(String(num), slug);
+  }
+  for (const [slug, num] of Object.entries(RETIRED_SLUGS)) {
+    if (taken.has(slug)) throw new Error(`RETIRED_SLUGS: ${slug} is ${taken.get(slug)}`);
+    if (!slugs.has(num)) throw new Error(`RETIRED_SLUGS: ${slug} names sheet ${num}, which is not in the set`);
+  }
+  if (existsSync(manifestFile)) {
+    const last = JSON.parse(readFileSync(manifestFile, 'utf8'));
+    for (const { num, slug } of [...last.sheets, ...last.appendix]) {
+      if (!slug || slug === slugs.get(num) || RETIRED_SLUGS[slug] === num) continue;
+      throw new Error(`sheet ${num}: its slug was ${slug} and is ${slugs.get(num) ?? 'gone'} — add \`'${slug}': '${num}'\` to RETIRED_SLUGS in app/src/routes.ts, so the old address redirects`);
+    }
+  }
+  return slugs;
 }
 
 // --- cross-sheet references -------------------------------------------------
@@ -296,6 +328,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   );
 
   const publicDir = join(outDir, 'app', 'public');
+  const slugs = slugsOf([...rows, ...appRows].map(([s]) => s), join(publicDir, 'manifest.json'));
   const sheetsDir = join(publicDir, 'sheets');
   mkdirSync(sheetsDir, { recursive: true });
   writeFileSync(join(sheetsDir, 'atlas.css'), `${CSS}\n`);
@@ -330,6 +363,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
     return {
       id,
       num: String(sheet.num),
+      slug: slugs.get(String(sheet.num)),
       title: sheet.title,
       sub: sheet.sub ?? '',
       caption: sheet.caption ?? '',

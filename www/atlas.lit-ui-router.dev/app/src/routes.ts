@@ -61,6 +61,24 @@ export const href = {
 export const SHEET_ALIASES: Readonly<Record<string, string>> = { '14i': 'A2i' };
 
 /**
+ * A sheet's name in a url: its title, the leading article dropped, lowercased
+ * and hyphenated. 'THE HANDOFF WORKS' → 'handoff-works'.
+ */
+export const slugOfTitle = (title: string): string =>
+  title
+    .replace(/^THE\s+/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+/**
+ * A slug a retitled sheet gave up, and the sheet's number: the old address
+ * redirects to the sheet's own. emit-app.mjs stops the build on a slug that
+ * changes without a row here.
+ */
+export const RETIRED_SLUGS: Readonly<Record<string, string>> = {};
+
+/**
  * The gallery's filter params — null by default, so an absent key is an
  * absent query param rather than an empty one. Deliberately NOT `dynamic`: a
  * filter change re-enters atlas.gallery, which is what re-renders the index,
