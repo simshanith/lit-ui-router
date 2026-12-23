@@ -344,6 +344,33 @@ describe("differential: a matcher as a state's url", () => {
       });
 });
 
+describe('runtime (./compat): a matcher with only the functions the runtime calls', () => {
+  it('takes one declared as the url, with no weights to sort by', () => {
+    const { stateRegistry, stateService, urlService } =
+      compatRuntime.create(true);
+
+    const other = {
+      exec: (path: string) => (path === '/other' ? {} : null),
+      format: () => '/other',
+      validates: () => true,
+      parameters: () => [],
+      append: () => other,
+      toString: () => '/other',
+    };
+
+    const state = stateRegistry.register({ name: 'other', url: asUrl(other) });
+    stateRegistry.register({ name: 'a', url: '/a' });
+
+    assert.equal(state.url, other);
+    assert.equal(stateService.href('other'), '/other');
+    // A matcher without weights sorts as the empty pattern does.
+    assert.deepEqual(
+      urlService.rules.rules().map((rule) => String(rule.urlMatcher)),
+      ['/other', '/a'],
+    );
+  });
+});
+
 describe("runtime: a 'url' decorator on a root-entry router", () => {
   const rootRouter = () => {
     const router = new RuntimeRouter();
