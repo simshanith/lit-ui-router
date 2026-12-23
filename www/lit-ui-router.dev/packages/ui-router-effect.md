@@ -170,8 +170,6 @@ Lifetimes follow settled transitions (`onSuccess`) only:
   and closes nothing.
 - A parent's scope stays open across transitions between its children.
 - `reload: true` closes and reopens; a parent above the reload state stays open.
-- Registering from inside an `onSuccess` hook with priority above 10000 during
-  the transition that enters the state does not open for that transition.
 - When `state` exits, the running fiber is interrupted and the scope closes
   with `Exit.void` (normal exit). Closing is not awaited by `onSuccess`, but
   close and open are sequenced per registration: on a parameter change that

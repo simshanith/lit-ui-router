@@ -64,6 +64,8 @@ interface CoreHarness<R extends TestRouter> {
     target: string,
   ) => void;
   readonly holdState: (router: R, state: string) => () => void;
+  /** Runs `callback` on success, ahead of the router's own priority-10000 globals update. */
+  readonly onEarlySuccess: (router: R, callback: () => void) => () => void;
   readonly spyDisposable: (router: R) => { mock: { calls: unknown[][] } };
   readonly spyOnSuccessDeregister: (router: R) => number[];
 }
@@ -86,6 +88,12 @@ const coreHarness: CoreHarness<CoreRouter> = {
         ? transition.router.stateService.target(target)
         : undefined,
     );
+  },
+  onEarlySuccess(router, callback) {
+    // SAFETY: `onSuccess` returns its deregister callback, typed only as `Function` in core.
+    return router.transitionService.onSuccess({}, callback, {
+      priority: 10001,
+    }) as () => void;
   },
   holdState(router, state) {
     return hold(router, state);
@@ -152,6 +160,11 @@ const runtimeHarness: CoreHarness<RuntimeRouter> = {
         ? transition.router.stateService.target(target)
         : undefined,
     );
+  },
+  onEarlySuccess(router, callback) {
+    return router.transitionService.onSuccess({}, callback, {
+      priority: 10001,
+    });
   },
   holdState(router, state) {
     let release!: () => void;
@@ -492,6 +505,68 @@ function defineStateScopeSpecs<R extends TestRouter>(harness: CoreHarness<R>) {
         'close:b.child',
         'close:b',
       ]);
+    });
+
+    it('follows the settled state when registered from an onSuccess hook that runs before the router updates its globals', async () => {
+      const router = createRouter();
+      await routerGo(router, 'a');
+
+      const events: string[] = [];
+      const regs: ReturnType<typeof openRegistration>[] = [];
+
+      const track = (state: string) =>
+        stateScope(
+          router,
+          state,
+          Effect.gen(function* () {
+            events.push(`open:${state}`);
+            yield* Effect.addFinalizer(() =>
+              Effect.sync(() => {
+                events.push(`close:${state}`);
+              }),
+            );
+          }),
+        );
+
+      const register = harness.onEarlySuccess(router, () => {
+        register();
+        expect(router.globals.current.name).toBe('a');
+        regs.push(openRegistration(track('a')), openRegistration(track('b')));
+      });
+
+      await routerGo(router, 'b', { id: '1' });
+      expect(events).toEqual(['open:b']);
+
+      await routerGo(router, 'a');
+      expect(events).toEqual(['open:b', 'close:b', 'open:a']);
+
+      await routerGo(router, 'b', { id: '1' });
+      expect(events.slice(3).sort()).toEqual(['close:a', 'open:b']);
+
+      for (const reg of await Promise.all(regs)) await reg.close();
+      expect(events.at(-1)).toBe('close:b');
+    });
+
+    it('opens nothing when the router is disposed in the turn that registers', async () => {
+      const router = createRouter();
+      await routerGo(router, 'a');
+      const events: string[] = [];
+
+      const reg = openRegistration(
+        stateScope(
+          router,
+          'a',
+          Effect.sync(() => {
+            events.push('open');
+          }),
+        ),
+      );
+
+      router.dispose();
+      await (await reg).close();
+      await tick();
+
+      expect(events).toEqual([]);
     });
 
     it('matches exact state names, not globs, both at registration and on transitions', async () => {

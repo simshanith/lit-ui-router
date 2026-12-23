@@ -137,9 +137,7 @@ function closeActivation(
  * superseded, redirected-away, ignored or failed transition opens and closes
  * nothing, and a parent's scope stays open across transitions between its
  * children. `reload: true` closes and reopens; a parent above the reload state
- * stays open. Registering from inside an `onSuccess` hook with priority above
- * 10000 during the transition that enters the state does not open for that
- * transition.
+ * stays open.
  *
  * When a transition exits `state`, the running fiber is interrupted and the
  * scope closes with `Exit.void` (normal exit). Closing is not awaited by the
@@ -197,6 +195,7 @@ export function stateScope<A, E, R>(
 
     let current: Activation | undefined;
     let lastClosed: Deferred.Deferred<void> | undefined;
+    let detached = false;
 
     const open = (): void => {
       const prevClosed = lastClosed;
@@ -261,6 +260,7 @@ export function stateScope<A, E, R>(
     ) as () => void;
 
     const unregisterDispose = onRouterDispose(router, () => {
+      detached = true;
       deregisterHook();
       close();
     });
@@ -268,6 +268,7 @@ export function stateScope<A, E, R>(
     // Added after FiberSet.makeRuntime so this finalizer runs first (LIFO), before FiberSet interrupts in-flight closes.
     yield* Effect.addFinalizer(() =>
       Effect.suspend(() => {
+        detached = true;
         unregisterDispose();
         deregisterHook();
 
@@ -285,8 +286,17 @@ export function stateScope<A, E, R>(
       }),
     );
 
-    if (isActive(router, state)) {
-      open();
-    }
+    // An `onSuccess` hook above priority 10000 registers before the router updates its globals, and this hook misses that transition.
+    const recheck = Effect.map(deferTurn, () => {
+      if (detached) return;
+
+      if (!isActive(router, state)) close();
+      else if (!current) open();
+    });
+
+    // Forked before `open()`, so a scope opened on stale globals is cancelled before its body starts.
+    runFork(recheck);
+
+    if (isActive(router, state)) open();
   });
 }
