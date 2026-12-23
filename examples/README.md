@@ -209,7 +209,7 @@ An inbox on [`ui-router-navigation-location-plugin`](https://lit-ui-router.dev/p
 - **The navigations the router does own.** Inbox and Archive are `uiSref` links. The listener only logs them, recognised with `isUIRouterNavigateEvent`; the plugin intercepts them itself
 - **Work scoped to a navigation.** The plugin's `intercept` option runs a simulated prefetch on each router navigation, bound to `event.signal`, so a navigation that supersedes it aborts it and the log shows the `AbortError`
 - **A static host.** `<base href="%BASE_URL%">` gives the plugin the embed's path prefix, and the one state keeps its URLs on that path with a `?folder` query parameter, so a reload or a back into the app never asks the host for a path it does not serve
-- **No Navigation API.** The page says so and stops; an app falls back to `pushStateLocationPlugin`, which has no `navigate` event to listen to
+- **No Navigation API.** The app loads `pushStateLocationPlugin` from `@uirouter/core` with `await import()` before the router starts, so Inbox and Archive still route. Only the `navigate`-event parts drop out: the log, the held Sign out, and the prefetch. `beforeunload` still guards the draft
 
 ### loading-and-error-views
 
