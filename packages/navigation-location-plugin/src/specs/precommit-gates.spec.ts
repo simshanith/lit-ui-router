@@ -48,9 +48,10 @@ interface FakeNavigateEvent {
   canIntercept: boolean;
   cancelable: boolean;
   defaultPrevented: boolean;
-  destination: { url: string };
+  destination: { url: string; sameDocument?: boolean };
   downloadRequest: string | null;
   formData: FormData | null;
+  hashChange: boolean;
   info: unknown;
   intercept: Mock<NavigateEvent['intercept']>;
   navigationType: NavigationType;
@@ -67,6 +68,7 @@ function navigateEvent(
     destination: { url: 'http://localhost/precommit-b' },
     downloadRequest: null,
     formData: null,
+    hashChange: false,
     info: undefined,
     intercept: vi.fn<NavigateEvent['intercept']>(),
     navigationType: 'push',
@@ -135,6 +137,36 @@ describe('precommit option gates', () => {
   });
 
   it.each<[string, Partial<FakeNavigateEvent>]>([
+    [
+      // Stays in the document, as a History API call, but is a hash change.
+      'a fragment navigation',
+      {
+        destination: {
+          url: 'http://localhost/precommit-b#h',
+          sameDocument: true,
+        },
+        hashChange: true,
+      },
+    ],
+    [
+      'a navigation to another document',
+      {
+        destination: {
+          url: 'http://localhost/precommit-b',
+          sameDocument: false,
+        },
+      },
+    ],
+  ])('intercepts %s', (_name, overrides) => {
+    start();
+    const event = navigateEvent(overrides);
+
+    dispatch(event);
+
+    expect(event.intercept).toHaveBeenCalledOnce();
+  });
+
+  it.each<[string, Partial<FakeNavigateEvent>]>([
     ['a traversal', { navigationType: 'traverse' }],
     ['a reload', { navigationType: 'reload' }],
     ['a navigation it cannot cancel', { cancelable: false }],
@@ -142,6 +174,25 @@ describe('precommit option gates', () => {
     ['a navigation an earlier listener cancelled', { defaultPrevented: true }],
     ['a form submission', { formData: new FormData() }],
     ['a download', { downloadRequest: '' }],
+    [
+      'a history.pushState() call',
+      {
+        destination: {
+          url: 'http://localhost/precommit-b',
+          sameDocument: true,
+        },
+      },
+    ],
+    [
+      'a history.replaceState() call',
+      {
+        navigationType: 'replace',
+        destination: {
+          url: 'http://localhost/precommit-b',
+          sameDocument: true,
+        },
+      },
+    ],
     [
       'a URL no url rule matches',
       { destination: { url: 'http://localhost/elsewhere' } },
