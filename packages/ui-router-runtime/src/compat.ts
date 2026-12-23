@@ -684,6 +684,7 @@ export type {
 } from './resolves.ts';
 
 export { isFunction } from './resolve-context.ts';
+
 export { Category, Trace, tracePlugin } from './trace.ts';
 
 export type {

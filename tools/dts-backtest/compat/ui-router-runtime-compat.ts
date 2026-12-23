@@ -56,5 +56,9 @@ export const compatTrace: compat.Trace = compat.trace;
 export const compatTraced: boolean | undefined =
   router.trace?.enabled('TRANSITION');
 
-// @ts-expect-error -- core types router.trace as present; here it is optional, as on the root entry
+// @ts-expect-error -- trace is optional on a router typed without its compat location
 router.trace.enable();
+
+export const compatTracer: compat.Trace = new compat.UIRouter().plugin(
+  compat.memoryLocationPlugin,
+).trace;

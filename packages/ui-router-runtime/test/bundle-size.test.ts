@@ -444,8 +444,8 @@ const COMBINATIONS: readonly Combination[] = [
     label: 'compat',
     imports: [['UIRouter', 'compat']],
     modules: COMPAT,
-    // Url rules and lazy load enter a compat bundle only through its location plugins.
-    ceiling: { min: 26.5, gzip: 9.75 },
+    // Url rules, lazy load and tracePlugin enter a compat bundle only through its location plugins; the trace singleton is the entry's own.
+    ceiling: { min: 27.25, gzip: 10 },
   },
   {
     label: 'compat + memory location',
@@ -454,7 +454,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 44.75, gzip: 16.5 },
+    ceiling: { min: 48.5, gzip: 18 },
   },
   {
     label: 'compat + hash location',
@@ -463,7 +463,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 46.25, gzip: 17 },
+    ceiling: { min: 50, gzip: 18.5 },
   },
   {
     label: 'compat + push-state location',
@@ -472,7 +472,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 46.5, gzip: 17.25 },
+    ceiling: { min: 50, gzip: 18.75 },
   },
   {
     label: 'compat + navigation location',
@@ -481,7 +481,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 51, gzip: 18.75 },
+    ceiling: { min: 54.5, gzip: 20.25 },
   },
   {
     label: 'headless + transition status',

@@ -235,6 +235,13 @@ tracing.trace.enable(...categories);
 
 tracing.trace.registerCategory('HYDRATION');
 
+const tracedRouter: RouterWith<typeof tracePlugin> = withPlugins(
+  new UIRouter(),
+  tracePlugin,
+);
+
+tracedRouter.trace.enable('TRANSITION');
+
 export const traced: boolean | undefined = router.trace?.enabled('HYDRATION');
 
 const statusRouter: TransitionStatusRouter = router;
