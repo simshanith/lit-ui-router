@@ -1,4 +1,55 @@
-import type { UIRouter } from '@uirouter/core';
+import type { RawParams, UIRouter } from '@uirouter/core';
+
+interface ActiveViewConfig {
+  readonly $id: number;
+}
+
+/**
+ * The members a reset reads and writes, on a `@uirouter/core` router or a
+ * `ui-router-runtime` one, whose views are a plugin's.
+ *
+ * @internal
+ */
+export interface ResettableRouter {
+  readonly globals: {
+    readonly transitionHistory: { clear(): void };
+    readonly successfulTransitions: { clear(): void };
+    readonly params: RawParams;
+    current: object;
+    $current: { readonly self: object };
+  };
+  readonly stateRegistry: { root(): { readonly self: object } };
+  readonly viewService?: {
+    readonly _pluginapi: { _activeViewConfigs(): readonly ActiveViewConfig[] };
+    deactivateViewConfig(config: ActiveViewConfig): void;
+    sync(): void;
+  };
+}
+
+/**
+ * {@link resetRouter}, on either router.
+ *
+ * @internal
+ */
+export const resetEitherRouter = ({
+  globals,
+  stateRegistry,
+  viewService,
+}: ResettableRouter): void => {
+  globals.transitionHistory.clear();
+  globals.successfulTransitions.clear();
+  globals.$current = stateRegistry.root();
+  globals.current = globals.$current.self;
+
+  for (const key of Object.keys(globals.params)) delete globals.params[key];
+
+  if (!viewService) return;
+
+  // `_pluginapi` is core's `@internal` API; a copy, as deactivating splices the live list.
+  for (const config of [...viewService._pluginapi._activeViewConfigs()])
+    viewService.deactivateViewConfig(config);
+  viewService.sync();
+};
 
 /**
  * Restores the globals the UIRouter constructor leaves and deactivates every
@@ -29,16 +80,5 @@ import type { UIRouter } from '@uirouter/core';
  * ```
  */
 export const resetRouter = (router: UIRouter): void => {
-  const { globals, stateRegistry, viewService } = router;
-  globals.transitionHistory.clear();
-  globals.successfulTransitions.clear();
-  globals.$current = stateRegistry.root();
-  globals.current = globals.$current.self;
-
-  for (const key of Object.keys(globals.params)) delete globals.params[key];
-
-  // `_pluginapi` is core's `@internal` API; a copy, as deactivating splices the live list.
-  for (const config of [...viewService._pluginapi._activeViewConfigs()])
-    viewService.deactivateViewConfig(config);
-  viewService.sync();
+  resetEitherRouter(router);
 };

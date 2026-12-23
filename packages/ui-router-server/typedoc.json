@@ -4,6 +4,7 @@
     "src/index.ts",
     "src/url-matcher.ts",
     "src/strategies-simulate.ts",
+    "src/strategies-simulate-runtime.ts",
     "src/redirects.ts",
     "src/prerender.ts",
     "src/headless.ts",

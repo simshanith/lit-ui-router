@@ -19,7 +19,7 @@ install.
 npm install ui-router-server
 ```
 
-`@uirouter/core` (only for `simulate` mounts and the `/headless`, `/location`, `/ssr` and
+`@uirouter/core` (only for `/strategies/simulate` and the `/headless`, `/location`, `/ssr` and
 `/ssr/client` entries) and `hono` are optional peer
 dependencies. That is the runtime requirement: the other entries' type
 declarations still reference `@uirouter/core` types, so a TypeScript project
@@ -35,7 +35,8 @@ bundles into one file without `@uirouter/core`. Its declaration files still name
 type-checking without the peer installed needs `skipLibCheck`. See
 [matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
 
-A router with a `'simulate'` mount needs `@uirouter/core` installed, since its loader imports it.
+A router with a `'simulate'` mount on `/strategies/simulate` needs `@uirouter/core` installed, since
+its loader imports it; [`/strategies/simulate-runtime`](#on-ui-router-runtime) doesn't.
 Either bundle it or keep it out of the entry chunk:
 
 - Leave `@uirouter/core` out of `external`. A single file then builds and loads, with core inside
@@ -161,6 +162,38 @@ const router = createServerRouter({
 
 `prerender({ mounts })` takes the same `simulate` option. See
 [simulate mounts](https://lit-ui-router.dev/packages/ui-router-server#simulate-mounts).
+
+### On ui-router-runtime
+
+`ui-router-server/strategies/simulate-runtime` is the same strategy on routers
+you build, such as
+[`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) ones, and imports no
+`@uirouter/core`. It is experimental.
+
+```ts check
+// simulate.ts
+import { UIRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { createSimulateStrategy } from 'ui-router-server/strategies/simulate-runtime';
+
+export const simulateStrategy = createSimulateStrategy(() => {
+  const router = new UIRouter();
+  router.plugin(memoryLocationPlugin, { html5Mode: true });
+  router.plugin(urlRulesPlugin);
+
+  return router;
+});
+```
+
+Pass `simulate: () => import('./simulate.ts')` to `createServerRouter`. Every
+mount needs those two plugins. Add what your mounts use, or the mount's
+requests answer the shell, with a warning in a development build:
+
+- `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
+- `customUrlMatchersPlugin` for `urlPattern`;
+- `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve` or
+  `lazyLoad`.
 
 ## Guards on simulate mounts
 

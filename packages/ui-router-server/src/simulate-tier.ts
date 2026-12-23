@@ -1,24 +1,22 @@
-// The simulate strategy: only ui-router-server/strategies/simulate reaches this module, so @uirouter/core enters a bundle only through the caller's loader.
+// The simulate strategy over the router its entry builds: only the ui-router-server/strategies/* entries reach this module, and it imports neither router, so one enters a bundle only through the caller's loader.
 
-import { isPromise, TargetState } from '@uirouter/core';
-import type {
-  HookRegOptions,
-  HookResult,
-  IHookRegistry,
-  RawParams,
-  StateObject,
-  StateRule,
-  Transition,
-  TransitionService,
-} from '@uirouter/core';
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a hook's result and a build's error are the caller's untyped values */
 
-import { createHeadlessRouter } from './headless.ts';
+import type { RawParams } from '@uirouter/core';
+
+import { readyHeadlessRouter } from './headless-router.ts';
+import type { HeadlessRouter, MatchedState } from './headless-router.ts';
 import { decodeUrl } from './malformed-url.ts';
 import type { RedirectStatusCode, UrlPatternCompiler } from './redirects.ts';
 import { bindLocals } from './locals.ts';
 import type { Locals, ResolveOptions } from './locals.ts';
 import { createRouterPool } from './router-pool.ts';
 import type { PooledRouter, RouterPool } from './router-pool.ts';
+import type {
+  SimulateHookOptions,
+  SimulateTransition,
+  SimulateTransitionService,
+} from './mount-hooks.ts';
 import { markGuarded } from './guard-marks.ts';
 import { deniedVerdict, guardedVerdict } from './guarded-verdicts.ts';
 import {
@@ -47,84 +45,138 @@ const SETTLE_TIMEOUT_MS = 100;
 let pendingLocals: { locals: Locals } | undefined;
 
 // The last transition a setup router created: the request's own, or the tail of its redirects.
-const lastCreated = new WeakMap<PooledRouter['router'], Transition>();
+const lastCreated = new WeakMap<HeadlessRouter, SimulateTransition>();
 
-// Transitions a setup hook redirected by returning a target; core's own redirectTo hook never lands here.
-const hookMoved = new WeakSet<Transition>();
+// Transitions a setup hook redirected by returning a target; the router's own redirectTo hook never lands here.
+const hookMoved = new WeakSet<SimulateTransition>();
 
-const noted = (transition: Transition, result: HookResult): HookResult => {
-  if (result instanceof TargetState) hookMoved.add(transition);
+// What each router tests a hook's result with: `instanceof` its own TargetState, so a look-alike is no redirect here either.
+type IsTarget = (result: unknown) => boolean;
 
-  return result;
+const targetTest = (router: HeadlessRouter): IsTarget => {
+  const TargetState = router.stateService.target('').constructor;
+
+  return (result) => result instanceof TargetState;
 };
 
-// Core calls a hook with its options' `bind` as `this`, so the wrapper does too.
-const tracked =
-  <Rest extends readonly unknown[]>(
-    callback: (transition: Transition, ...rest: Rest) => HookResult,
-    options: HookRegOptions | undefined,
-  ) =>
-  (transition: Transition, ...rest: Rest): HookResult => {
-    const result = callback.call(options?.bind, transition, ...rest);
+// Both routers take any object with a `then` method as async.
+const isPromise = (value: unknown): value is PromiseLike<unknown> =>
+  // SAFETY: a non-null object may be probed for `then`.
+  typeof value === 'object' &&
+  value !== null &&
+  typeof (value as { then?: unknown }).then === 'function';
 
-    // Core takes any thenable as async, so this does too.
+// Hook options as both routers take them; `bind` is the callback's `this`.
+interface HookOptions extends SimulateHookOptions {
+  bind?: unknown;
+}
+
+type HookCallback = (
+  transition: SimulateTransition,
+  ...rest: never[]
+) => unknown;
+
+// The redirecting hooks' registration, on a transition service or a transition; each router types the criteria and callback as its own.
+type RegisterHook = (
+  criteria: never,
+  callback: HookCallback,
+  options?: HookOptions,
+) => unknown;
+
+type RedirectingHook =
+  | 'onBefore'
+  | 'onStart'
+  | 'onExit'
+  | 'onRetain'
+  | 'onEnter'
+  | 'onFinish';
+
+type HookRegistry = Record<RedirectingHook, RegisterHook>;
+
+const REDIRECTING_HOOKS: readonly RedirectingHook[] = [
+  'onBefore',
+  'onStart',
+  'onExit',
+  'onRetain',
+  'onEnter',
+  'onFinish',
+];
+
+// A router calls a hook with its options' `bind` as `this`, so the wrapper does too.
+const tracked =
+  (
+    callback: HookCallback,
+    options: HookOptions | undefined,
+    isTarget: IsTarget,
+  ): HookCallback =>
+  (transition, ...rest) => {
+    const noted = (result: unknown): unknown => {
+      if (isTarget(result)) hookMoved.add(transition);
+
+      return result;
+    };
+
+    const result: unknown = callback.call(options?.bind, transition, ...rest);
+
     return isPromise(result)
-      ? Promise.resolve(result).then((settled) => noted(transition, settled))
-      : noted(transition, result);
+      ? Promise.resolve(result).then(noted)
+      : noted(result);
   };
 
-// Core registered its own redirectTo hook at construction, so from here on only setup's hooks pass through tracked(), on the service or a transition.
-const trackHooks = (service: IHookRegistry): void => {
-  const onBefore = service.onBefore.bind(service);
-  const onStart = service.onStart.bind(service);
-  const onFinish = service.onFinish.bind(service);
-  const onExit = service.onExit.bind(service);
-  const onRetain = service.onRetain.bind(service);
-  const onEnter = service.onEnter.bind(service);
+// The router registered its own redirectTo hook at construction, so from here on only setup's hooks pass through tracked(), on the service or a transition.
+const trackHooks = (
+  registry: SimulateTransition | SimulateTransitionService,
+  isTarget: IsTarget,
+): void => {
+  // SAFETY: both routers' transition service and transition carry every redirecting hook's registration method.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the public surface leaves a transition's own hooks out
+  const hooks = registry as unknown as HookRegistry;
 
-  service.onBefore = (criteria, callback, options) =>
-    onBefore(criteria, tracked(callback, options), options);
-  service.onStart = (criteria, callback, options) =>
-    onStart(criteria, tracked(callback, options), options);
-  service.onFinish = (criteria, callback, options) =>
-    onFinish(criteria, tracked(callback, options), options);
-  service.onExit = (criteria, callback, options) =>
-    onExit(criteria, tracked(callback, options), options);
-  service.onRetain = (criteria, callback, options) =>
-    onRetain(criteria, tracked(callback, options), options);
-  service.onEnter = (criteria, callback, options) =>
-    onEnter(criteria, tracked(callback, options), options);
+  for (const name of REDIRECTING_HOOKS) {
+    const register = hooks[name].bind(registry);
+
+    hooks[name] = (criteria, callback, options) =>
+      register(criteria, tracked(callback, options, isTarget), options);
+  }
 };
 
 // Each transition is bound and tracked once, by whichever onCreate hook runs first.
-const prepared = new WeakSet<Transition>();
+const prepared = new WeakSet<SimulateTransition>();
 
 // A setup onCreate hook prepares its transition first, so it reads locals and its own hooks are tracked whatever its priority.
 const prepareFirst = (
-  service: TransitionService,
-  prepare: (transition: Transition) => void,
+  service: SimulateTransitionService,
+  prepare: (transition: SimulateTransition) => void,
 ): void => {
   const onCreate = service.onCreate.bind(service);
 
-  service.onCreate = (criteria, callback, options) =>
+  service.onCreate = (criteria, callback, options?: HookOptions) =>
     onCreate(
       criteria,
       (transition) => {
         prepare(transition);
 
+        // A rejected promise from an onCreate hook is the router's to report.
         return callback.call(options?.bind, transition);
       },
       options,
     );
 };
 
-const buildHeadlessRouter = (mount: Mount) => {
-  const router = createHeadlessRouter(
-    mount.config.routes,
-    mount.config.config,
+/** Builds the bare router a mount's states register on: a location and url rules, and no states. */
+type CreateRouter = () => HeadlessRouter;
+
+const buildHeadlessRouter = (
+  createRouter: CreateRouter,
+  mount: Mount,
+): HeadlessRouter => {
+  const router = createRouter();
+  readyHeadlessRouter(router, {
+    states: mount.config.routes,
+    config: mount.config.config,
     // SAFETY: compileMount rejects a 'simulate' mount whose compiler has no plugin.
-    { urlPattern: mount.config.urlPattern as UrlPatternCompiler | undefined },
-  );
+    urlPattern: mount.config.urlPattern as UrlPatternCompiler | undefined,
+  });
 
   // The real rule, replayed: otherwise() only fires when no other rule
   // matches, and the url-less target leaves the memory location unmoved.
@@ -142,28 +194,31 @@ const buildHeadlessRouter = (mount: Mount) => {
         params: to.params,
       }));
     } else {
-      router.urlService.rules.when(rule.pattern, (params: RawParams) => ({
+      router.urlService.rules.when(rule.pattern, (match) => ({
         state: to.state,
-        params: { ...params, ...to.params },
+        // SAFETY: a pattern rule's match is its url matcher's RawParams.
+        params: { ...(match as RawParams), ...to.params },
       }));
     }
   }
 
   if (mount.config.setup) {
-    const prepare = (transition: Transition): void => {
+    const isTarget = targetTest(router);
+
+    const prepare = (transition: SimulateTransition): void => {
       if (prepared.has(transition)) return;
       prepared.add(transition);
 
       if (pendingLocals) bindLocals(transition, pendingLocals.locals);
       lastCreated.set(router, transition);
-      trackHooks(transition);
+      trackHooks(transition, isTarget);
     };
 
     // Once per build, as the pool's own hooks; a redirect reads its original's binding.
     router.transitionService.onCreate({}, prepare, {
       priority: Number.MAX_SAFE_INTEGER,
     });
-    trackHooks(router.transitionService);
+    trackHooks(router.transitionService, isTarget);
     prepareFirst(router.transitionService, prepare);
     mount.config.setup(router);
   }
@@ -171,13 +226,28 @@ const buildHeadlessRouter = (mount: Mount) => {
   return router;
 };
 
+/** One mount's pool, building its routers. */
+interface MountPool {
+  checkOut(): PooledRouter;
+  warm(count: number): void;
+}
+
+const createMountPool = (build: () => HeadlessRouter): MountPool => {
+  const pool: RouterPool = createRouterPool();
+
+  return {
+    checkOut: () => pool.checkOut(build),
+    warm: (count) => pool.warm(build, count),
+  };
+};
+
 const prewarmPools = (
   mounts: Mount[],
-  poolOf: (mount: Mount) => RouterPool,
+  poolOf: (mount: Mount) => MountPool,
 ): void => {
   for (const mount of mounts) {
     try {
-      poolOf(mount).warm(() => buildHeadlessRouter(mount), mount.prewarm);
+      poolOf(mount).warm(mount.prewarm);
     } catch {
       // That mount's requests build on demand, as an unwarmed pool's do.
     }
@@ -197,36 +267,35 @@ const settledWithinTimeout = (settled: Promise<boolean>): Promise<boolean> => {
 };
 
 // The state a url rule belongs to, when it is a state's own url rule.
-const ruleState = (rule: { type: string }): string | undefined =>
-  // SAFETY: core tags a state's url rule 'STATE', and only StateRule carries that tag.
-  rule.type === 'STATE' ? (rule as StateRule).state.name : undefined;
+const ruleState = (rule: {
+  readonly type: string;
+  readonly state?: MatchedState;
+}): MatchedState | undefined =>
+  rule.type === 'STATE' ? rule.state : undefined;
 
 // The url's own state, as the matcher reads it; a pattern rule's match has none.
 const urlState = (
-  router: PooledRouter['router'],
+  router: HeadlessRouter,
   subpath: string,
-): StateObject | undefined => {
+): MatchedState | undefined => {
   const matched = router.urlService.match({
     path: subpath,
     search: {},
     hash: '',
   });
 
-  // SAFETY: core tags a state's url rule 'STATE', and only StateRule carries that tag.
-  return matched?.rule.type === 'STATE'
-    ? (matched.rule as StateRule).state
-    : undefined;
+  return matched ? ruleState(matched.rule) : undefined;
 };
 
 // The url's own state's redirect status; a pattern rule's match has none.
 const matchedStatus = (
-  router: PooledRouter['router'],
+  router: HeadlessRouter,
   subpath: string,
 ): RedirectStatusCode | undefined =>
   urlState(router, subpath)?.self.redirectStatusCode;
 
 // Observed, not inferred: a step of the redirect chain a setup hook made, whatever state it names.
-const hookRedirected = (router: PooledRouter['router']): boolean => {
+const hookRedirected = (router: HeadlessRouter): boolean => {
   for (
     let from = lastCreated.get(router)?.redirectedFrom();
     from;
@@ -239,7 +308,7 @@ const hookRedirected = (router: PooledRouter['router']): boolean => {
 
 // A setup hook redirected the request: where it landed, or the denied shell for an unmoved landing on that state.
 const guardVerdict = (
-  router: PooledRouter['router'],
+  router: HeadlessRouter,
   mount: Mount,
   subpath: string,
   landed: string,
@@ -265,7 +334,7 @@ const guardVerdict = (
 
 // Core creates the url's transition synchronously inside sync(), so the pending slot binds it and no other.
 const syncWith = (
-  router: PooledRouter['router'],
+  router: HeadlessRouter,
   bound: { locals: Locals } | undefined,
 ): void => {
   pendingLocals = bound;
@@ -280,7 +349,7 @@ const syncWith = (
 
 // Verdicts decided by url matching alone; a marked state never transitions here, so its resolves never block the verdict.
 const matchedVerdict = (
-  router: PooledRouter['router'],
+  router: HeadlessRouter,
   mount: Mount,
   subpath: string,
 ): Verdict | null => {
@@ -291,7 +360,7 @@ const matchedVerdict = (
   });
 
   if (!matched) return notFoundVerdict(mount);
-  const state = ruleState(matched.rule);
+  const state = ruleState(matched.rule)?.name;
 
   if (state === undefined) return null;
 
@@ -308,7 +377,7 @@ const guardsFirst = (mount: Mount): boolean =>
 
 // The state whose slash policy respells the url: its own, so a refused url's 308 comes before its guard's answer, unless the mount answers its guard first; a guard's landing never respells a pattern rule's url.
 const respellingState = (
-  router: PooledRouter['router'],
+  router: HeadlessRouter,
   mount: Mount,
   subpath: string,
   guarded: boolean,
@@ -321,7 +390,7 @@ const respellingState = (
 
 // The verdict for where a settled transition landed.
 const settledVerdict = (
-  router: PooledRouter['router'],
+  router: HeadlessRouter,
   mount: Mount,
   subpath: string,
 ): Verdict => {
@@ -353,7 +422,7 @@ const settledVerdict = (
 
 // Every answer that needs no transition, a url its route cannot decode included: a mount that reads locals awaits them after all of these.
 const untransitionedVerdict = (
-  router: PooledRouter['router'],
+  router: HeadlessRouter,
   mount: Mount,
   subpath: string,
 ): Verdict | null => {
@@ -392,13 +461,13 @@ const replayVerdict = async (
 };
 
 const replayedVerdict = async (
-  pool: RouterPool,
+  pool: MountPool,
   mount: Mount,
   subpath: string,
   bound: { locals: Locals } | undefined,
 ): Promise<Verdict> => {
   try {
-    const pooled = pool.checkOut(() => buildHeadlessRouter(mount));
+    const pooled = pool.checkOut();
 
     const verdict = await replayVerdict(pooled, mount, subpath, bound);
 
@@ -419,12 +488,12 @@ const replayedVerdict = async (
 
 // The untransitioned answers on a router checked straight back in: null when the url needs a transition.
 const untransitionedOnly = (
-  pool: RouterPool,
+  pool: MountPool,
   mount: Mount,
   subpath: string,
 ): Verdict | null => {
   try {
-    const pooled = pool.checkOut(() => buildHeadlessRouter(mount));
+    const pooled = pool.checkOut();
 
     const decided = untransitionedVerdict(pooled.router, mount, subpath);
     pooled.release();
@@ -437,7 +506,7 @@ const untransitionedOnly = (
 };
 
 const simulateVerdict = async (
-  pool: RouterPool,
+  pool: MountPool,
   mount: Mount,
   subpath: string,
   locals: ResolveOptions['locals'],
@@ -455,12 +524,12 @@ const simulateVerdict = async (
 
 // Url matching only: the router is checked out, matched against and released without a transition.
 const simulateMarked = (
-  pool: RouterPool,
+  pool: MountPool,
   mount: Mount,
   subpath: string,
 ): DelegateVerdict | ResponseVerdict | null => {
   try {
-    const pooled = pool.checkOut(() => buildHeadlessRouter(mount));
+    const pooled = pool.checkOut();
 
     const verdict = matchedVerdict(pooled.router, mount, subpath);
     pooled.release();
@@ -474,14 +543,31 @@ const simulateMarked = (
   }
 };
 
-/** The simulate tier for one router, with one pool per mount, made on its first use. */
-export const createSimulateTier = (): SimulateTier => {
-  const pools = new WeakMap<Mount, RouterPool>();
+/**
+ * The simulate tier for one router, with one pool per mount, made on its first use.
+ *
+ * @param createRouter - builds the bare router each mount's states register on
+ * @param onBuildError - told when a mount's router fails to build, which its requests answer with the shell
+ */
+export const createSimulateTier = (
+  createRouter: CreateRouter,
+  onBuildError?: (mount: Mount, error: unknown) => void,
+): SimulateTier => {
+  const pools = new WeakMap<Mount, MountPool>();
 
-  const poolOf = (mount: Mount): RouterPool => {
+  const build = (mount: Mount): HeadlessRouter => {
+    try {
+      return buildHeadlessRouter(createRouter, mount);
+    } catch (error) {
+      onBuildError?.(mount, error);
+      throw error;
+    }
+  };
+
+  const poolOf = (mount: Mount): MountPool => {
     let pool = pools.get(mount);
 
-    if (!pool) pools.set(mount, (pool = createRouterPool()));
+    if (!pool) pools.set(mount, (pool = createMountPool(() => build(mount))));
 
     return pool;
   };

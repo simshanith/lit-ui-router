@@ -4,25 +4,38 @@ import { describe, it } from 'node:test';
 import { createRouterPool } from '../src/router-pool.ts';
 import type { PooledRouter } from '../src/router-pool.ts';
 import { POOL_MAX_IDLE } from '../src/server-router.ts';
-import { createHeadlessRouter } from '../src/headless.ts';
+import { readyHeadlessRouter } from '../src/headless-router.ts';
+import { serverLocationPlugin } from '../src/location.ts';
+import { createRouter } from './router-kind.ts';
 
-const build = () =>
-  createHeadlessRouter([
-    { name: 'a', url: '/a', redirectTo: { state: 'b', params: { id: '1' } } },
-    { name: 'b', url: '/b/:id' },
-    {
-      name: 'hang',
-      url: '/hang',
-      resolve: [{ token: 'never', resolveFn: () => new Promise(() => {}) }],
-    },
-    {
-      name: 'boom',
-      url: '/boom',
-      resolve: [
-        { token: 'boom', resolveFn: () => Promise.reject(new Error('boom')) },
-      ],
-    },
-  ]);
+const states = [
+  { name: 'a', url: '/a', redirectTo: { state: 'b', params: { id: '1' } } },
+  { name: 'b', url: '/b/:id' },
+  {
+    name: 'hang',
+    url: '/hang',
+    resolve: [{ token: 'never', resolveFn: () => new Promise(() => {}) }],
+  },
+  {
+    name: 'boom',
+    url: '/boom',
+    resolve: [
+      { token: 'boom', resolveFn: () => Promise.reject(new Error('boom')) },
+    ],
+  },
+];
+
+const build = () => {
+  const router = createRouter();
+  router.plugin(serverLocationPlugin);
+  readyHeadlessRouter(router, {
+    states,
+    config: undefined,
+    urlPattern: undefined,
+  });
+
+  return router;
+};
 
 const navigate = (pooled: PooledRouter, url: string): Promise<boolean> => {
   const settled = pooled.nextSettled();
@@ -43,19 +56,20 @@ describe('createRouterPool', () => {
 
   it('reuses a released router with fresh globals', async () => {
     const pool = createRouterPool();
-    const pooled = pool.checkOut(build);
+    const router = build();
+    const pooled = pool.checkOut(() => router);
     assert.equal(await navigate(pooled, '/b/7'), true);
     pooled.release();
 
     const reused = pool.checkOut(build);
-    const { globals, stateRegistry } = reused.router;
+    const { globals, stateRegistry } = router;
 
     assert.equal(reused, pooled);
     assert.equal(globals.$current, stateRegistry.root());
     assert.equal(globals.current, stateRegistry.root().self);
     assert.deepEqual(Object.keys(globals.params), []);
-    assert.equal(globals.successfulTransitions.size(), 0);
-    assert.equal(globals.transitionHistory.size(), 0);
+    assert.equal(globals.successfulTransitions.peekTail(), undefined);
+    assert.equal(globals.transitionHistory.peekTail(), undefined);
   });
 
   it('drops a router released mid-transition', async () => {

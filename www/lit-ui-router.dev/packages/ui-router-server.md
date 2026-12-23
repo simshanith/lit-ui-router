@@ -115,21 +115,22 @@ package tour.
 Capabilities are priced as separate entry points, measured min+gzip by the
 package's own esbuild probe:
 
-| Entry point                            | Needs `@uirouter/core` at runtime?    | Cost                     | What it answers                                                                        |
-| -------------------------------------- | ------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------- |
-| `ui-router-server/url-matcher`         | no                                    | ~3.1 KiB gzip            | does this pathname match this pattern, with which params — and the inverse, `format()` |
-| `ui-router-server/redirects`           | no                                    | ~4.8 KiB gzip            | given routes and a redirect table, where does this pathname go                         |
-| `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~8.5 KiB gzip            | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
-| `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~27.8 KiB, lazy         | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/headless`            | yes (optional peer)                   | ~27.8 KiB gzip with core | a headless `@uirouter/core` router to drive yourself                                   |
-| `ui-router-server/location`            | yes (optional peer)                   | ~1.0 KiB gzip            | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/url-config`          | no; it configures the router you pass | ~0.8 KiB gzip            | one url config for the client router, the mounts, and a server render                  |
-| `ui-router-server/url-pattern`         | no                                    | ~1.3 KiB gzip            | a state url declared in URLPattern syntax, validated when declared (experimental)      |
-| `ui-router-server/url-pattern/client`  | no; it plugs into the router you pass | ~2.4 KiB gzip            | match those urls in a client router with the platform `URLPattern`                     |
-| `ui-router-server/url-pattern/server`  | no                                    | ~5.1 KiB gzip            | match those urls in a mount, on either strategy                                        |
-| `ui-router-server/prerender`           | only for a `simulate` mount           | ~10.3 KiB gzip           | which files and host rules does this mount table make, around your render              |
-| `ui-router-server/ssr`                 | yes (optional peer)                   | ~2.1 KiB gzip            | land a server router, reset it between paths, hand its resolves to the client          |
-| `ui-router-server/ssr/client`          | yes (optional peer)                   | ~1.1 KiB gzip            | let the client's boot transition adopt the resolves a server render drew               |
+| Entry point                                    | Needs `@uirouter/core` at runtime?    | Cost                                      | What it answers                                                                        |
+| ---------------------------------------------- | ------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ui-router-server/url-matcher`                 | no                                    | ~3.1 KiB gzip                             | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/redirects`                   | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
+| `ui-router-server` (root)                      | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
+| `ui-router-server/strategies/simulate`         | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
+| `ui-router-server/strategies/simulate-runtime` | no; it drives the routers you build   | ~3.3 KiB gzip, ~22.6 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/headless`                    | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
+| `ui-router-server/location`                    | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/url-config`                  | no; it configures the router you pass | ~0.8 KiB gzip                             | one url config for the client router, the mounts, and a server render                  |
+| `ui-router-server/url-pattern`                 | no                                    | ~1.3 KiB gzip                             | a state url declared in URLPattern syntax, validated when declared (experimental)      |
+| `ui-router-server/url-pattern/client`          | no; it plugs into the router you pass | ~2.4 KiB gzip                             | match those urls in a client router with the platform `URLPattern`                     |
+| `ui-router-server/url-pattern/server`          | no                                    | ~5.1 KiB gzip                             | match those urls in a mount, on either strategy                                        |
+| `ui-router-server/prerender`                   | only for a `simulate` mount           | ~10.3 KiB gzip                            | which files and host rules does this mount table make, around your render              |
+| `ui-router-server/ssr`                         | yes (optional peer)                   | ~2.1 KiB gzip                             | land a server router, reset it between paths, hand its resolves to the client          |
+| `ui-router-server/ssr/client`                  | yes (optional peer)                   | ~1.1 KiB gzip                             | let the client's boot transition adopt the resolves a server render drew               |
 
 The dependency-free tiers are a standalone port of core's matching subset,
 type-pinned to core's signatures and differential-tested against its output.
@@ -162,18 +163,21 @@ Picking one:
   `transition.to()` and `state.self` are the copy, not the app's object;
   compare states by `name`, as UI-Router code does.
   [Simulate mounts](#simulate-mounts).
+- **`/strategies/simulate-runtime`** — the same strategy on routers your
+  factory builds, such as `ui-router-runtime` ones, with no `@uirouter/core`.
+  [On `ui-router-runtime`](#on-ui-router-runtime).
 - **`/headless`** — the building block the simulate strategy runs on:
   `createHeadlessRouter(states, config)` builds core's headless router, and
   `onceSettled(router)` waits for its transition, for a server that drives one
   itself.
-- **`/location`** — you drive a real `@uirouter/core` router yourself, on the
+- **`/location`** — you drive a real `@uirouter/core` or `ui-router-runtime` router yourself, on the
   server, and want its `href()`s to match what the client writes: paths by
   default, for a [pushState](/guides/location-plugins#html5-pushstate) client,
   or `#` fragments under `html5Mode: false`.
   `installServerLocation(router, { url, baseHref, urlConfig, html5Mode, urlPattern })`.
 - **`/url-config`** — the client router and the mounts should compile urls
   alike. `applyUrlConfig(router, config)` applies a mount's `config` to any
-  `@uirouter/core` router before its states register, and imports no server
+  `@uirouter/core` or `ui-router-runtime` router before its states register, and imports no server
   code, so the client bundle can take it.
 - **`/ssr`** — you render pages from a server router, with any renderer, and
   need each path's transition landed before you draw it, and its resolved
@@ -241,6 +245,38 @@ const router = createServerRouter({
 The loader runs once, when the router is built, so a mount's `prewarm`
 routers are ready before its first request. `prerender({ mounts })` takes the
 same `simulate` option for a table it compiles.
+
+#### On ui-router-runtime
+
+`ui-router-server/strategies/simulate-runtime` is the same strategy on routers
+you build, such as
+[`ui-router-runtime`](/packages/ui-router-runtime) ones, and imports no
+`@uirouter/core`. It is experimental.
+
+```ts check
+// simulate.ts
+import { UIRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { createSimulateStrategy } from 'ui-router-server/strategies/simulate-runtime';
+
+export const simulateStrategy = createSimulateStrategy(() => {
+  const router = new UIRouter();
+  router.plugin(memoryLocationPlugin, { html5Mode: true });
+  router.plugin(urlRulesPlugin);
+
+  return router;
+});
+```
+
+Pass `simulate: () => import('./simulate.ts')` to `createServerRouter`. Every
+mount needs those two plugins. Add what your mounts use, or the mount's
+requests answer the shell, with a warning in a development build:
+
+- `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
+- `customUrlMatchersPlugin` for `urlPattern`;
+- `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve` or
+  `lazyLoad`.
 
 ### Guards on simulate mounts
 
@@ -373,7 +409,7 @@ npm install ui-router-server
 ```
 
 Nothing else is required: `@uirouter/core` (only for
-[`simulate` mounts and the `/headless`, `/location`, `/ssr` and `/ssr/client` entries](#the-tiers)) and
+[`/strategies/simulate` and the `/headless`, `/location`, `/ssr` and `/ssr/client` entries](#the-tiers)) and
 `hono` are **optional** peer
 dependencies, and every other adapter targets a host you already have.
 
@@ -388,8 +424,8 @@ zip, inlines every dynamic `import()`. The root entry has none of its own, so
 a router without a `simulate` loader bundles into one file without
 `@uirouter/core`. See [matcher-only routers](#matcher-only-routers).
 
-A router with a `'simulate'` mount needs `@uirouter/core` installed, since
-its loader imports it. Either bundle it or keep it out of the entry chunk:
+A router with a `'simulate'` mount on `/strategies/simulate` needs
+`@uirouter/core` installed, since its loader imports it. Either bundle it or keep it out of the entry chunk:
 
 - Leave `@uirouter/core` out of `external`. A single file then builds and
   loads, with core inside it.
@@ -1079,6 +1115,27 @@ is exported as `serverLocationPlugin` — `router.plugin(serverLocationPlugin,
 { html5Mode: false })` — and its config as `ServerLocationConfig`, for a
 router that installs its own plugins. Simulate mounts run on the same
 location.
+
+A `ui-router-runtime` router that has `urlRulesPlugin` goes through
+`installServerLocation` too, but `/location` imports `@uirouter/core`. To
+leave core out, use the runtime's own memory location and `/url-config`:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { applyUrlConfig } from 'ui-router-server/url-config';
+
+export function serverRouter(url: string): UIRouter {
+  const router = new UIRouter();
+  router.plugin(memoryLocationPlugin, { html5Mode: true, baseHref: '/app/' });
+  router.plugin(urlRulesPlugin);
+  applyUrlConfig(router, { strict: false });
+  router.urlService?.url(url);
+
+  return router;
+}
+```
 
 ## Trailing slashes
 

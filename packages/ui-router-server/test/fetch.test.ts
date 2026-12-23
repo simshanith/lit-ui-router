@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 
-import { TransitionService } from '@uirouter/core';
-
 import { registeredDelegates } from '../src/delegate-registry.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { createFetchHandler, delegateContext } from '../src/fetch.ts';
@@ -720,21 +718,21 @@ describe('createFetchHandler delegate work', () => {
   const asset = (path: string): Request =>
     new Request(`${ORIGIN}${path}`, { headers: { accept: '*/*' } });
 
-  const transitionsDuring = async (work: () => Promise<void>) => {
-    const create = mock.method(TransitionService.prototype, 'create');
-
-    try {
-      await work();
-
-      return create.mock.callCount();
-    } finally {
-      create.mock.restore();
-    }
-  };
-
   it('matches non-navigations on a simulate mount without starting a transition', async () => {
+    let transitions = 0;
+
     const router = createServerRouter({
-      mounts: { '/app': { routes, strategy: 'simulate' } },
+      mounts: {
+        '/app': {
+          routes,
+          strategy: 'simulate',
+          setup({ transitionService }) {
+            transitionService.onCreate({}, () => {
+              transitions += 1;
+            });
+          },
+        },
+      },
     });
 
     const handler = createFetchHandler(router, {
@@ -742,19 +740,13 @@ describe('createFetchHandler delegate work', () => {
       delegates: { ledger: () => new Response(null, { status: 202 }) },
     });
 
-    const nonNavigations = await transitionsDuring(async () => {
-      assert.equal(await handler(asset('/app/about')), null);
-      assert.equal(await handler(asset('/app/missing.js')), null);
-      assert.equal((await handler(post('/app/claims/9', '')))?.status, 202);
-    });
+    assert.equal(await handler(asset('/app/about')), null);
+    assert.equal(await handler(asset('/app/missing.js')), null);
+    assert.equal((await handler(post('/app/claims/9', '')))?.status, 202);
+    assert.equal(transitions, 0);
 
-    assert.equal(nonNavigations, 0);
-
-    const navigations = await transitionsDuring(async () => {
-      await handler(navigation('/app/about'));
-    });
-
-    assert.equal(navigations, 1);
+    await handler(navigation('/app/about'));
+    assert.equal(transitions, 1);
   });
 
   it('never resolves or matches a non-navigation when the router names no keys', async () => {
