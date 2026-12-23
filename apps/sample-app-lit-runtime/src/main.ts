@@ -1,4 +1,4 @@
-// types <ui-router> and <ui-view> as the runtime's elements
+// types <ui-router>, <ui-view> and routerContext for the runtime's router
 import type {} from 'lit-ui-router/runtime/tag-map';
 import { registerAppModules } from 'sample-app-shared/app/global/appModules.js';
 import AppConfig from 'sample-app-lit-vanilla/app/global/appConfig.js';

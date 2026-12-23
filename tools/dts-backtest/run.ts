@@ -181,6 +181,8 @@ const TAG_MAP_PROGRAMS = [
   'conflict',
   'root-first',
   'runtime-first',
+  'ssr',
+  'registered',
 ].flatMap((dir) => [
   `tag-map/${dir}/tsconfig.fixture.json`,
   `tag-map/${dir}/tsconfig.fixture.nodenext.json`,

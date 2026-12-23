@@ -21,7 +21,13 @@ import {
   tryInstallDevtools,
 } from './app/global/devtools.js';
 import googleAnalyticsHook from './app/util/ga.js';
-import { featureFlags } from './app/util/featureDetection.js';
+import {
+  chooseLocationPlugin,
+  describeInstalledLocationPlugin,
+  featureFlags,
+  setBootedLocationPlugin,
+  type LocationPluginFeatureSymbol,
+} from './app/util/featureDetection.js';
 
 /**
  * Mount-agnostic shell: recover the base from where we were served — the
@@ -78,6 +84,28 @@ export function navigationIntercept(event: NavigationInterceptEvent) {
       );
     },
   };
+}
+
+/** Installs each location plugin a preference can name, and returns what the router got. */
+export type LocationInstallers<R> = Record<
+  LocationPluginFeatureSymbol,
+  (router: R) => { name: string }
+>;
+
+/** Installs the app's choice of location plugin and records what it came to. */
+export function installLocation<R>(
+  router: R,
+  installers: LocationInstallers<R>,
+): void {
+  const choice = chooseLocationPlugin();
+
+  const booted = describeInstalledLocationPlugin(
+    choice,
+    installers[choice.plugin](router),
+  );
+
+  setBootedLocationPlugin(booted);
+  console.info(`${booted.plugin}LocationPlugin enabled`);
 }
 
 type RouterErrorHandler = NonNullable<

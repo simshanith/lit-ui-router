@@ -330,7 +330,7 @@ if (new URLSearchParams(location.search).has('devtools')) {
     router.plugin(DevtoolsPlugin, {
       timeResolves: true,
       viewLocator: litViewLocator,
-    }),
+    } satisfies DevtoolsPluginOptions),
   );
 }
 router.stateRegistry.register(galaxyState);

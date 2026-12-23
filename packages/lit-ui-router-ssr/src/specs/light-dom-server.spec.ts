@@ -93,12 +93,12 @@ describe('the server render of a light-DOM element', () => {
     const card = element(tree, 'routed-light-card');
 
     expect(card.attrs).toEqual([{ name: 'defer-hydration', value: '' }]);
-    // The node marker before `<p>` is what the element's hydrate binds `data-label` against.
+    // The node marker before `<p>` sits inside both `<ui-view>` and `<routed-light-card>`, so it carries two `served:` layers until the view wakes.
     expect(outlineTree(card, { digests: false }).slice(0, 4)).toEqual([
       'served:{open *}',
-      'served:{node 0}',
+      'served:served:{node 0}',
       '<p class="routed-light" data-label="routed class">',
-      '  served:{open}',
+      '  served:served:{open}',
     ]);
     expect(text(card)).toContain('routed class');
     expect(elements(tree, 'template')).toEqual([]);

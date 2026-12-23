@@ -5,7 +5,7 @@ The [vanilla sample app](../sample-app-lit-vanilla/) on
 `@uirouter/core` and the root `lit-ui-router` entry. It is an alpha that covers part of the full app; #2846 tracks
 it, and the issues named below grow it.
 
-It has no app modules of its own, only the import shims in `src/compat/`. `src/main.ts` registers vanilla's `AppConfig`,
+It has no app modules of its own, only the import shim in `src/compat/`. `src/main.ts` registers vanilla's `AppConfig`,
 `AuthService`, `App`, `Compose` and `MessageList`, then boots the
 shared shell with `sample-app-shared/router.config.runtime.ts` in place of `router.config.ts`.
 
@@ -19,10 +19,9 @@ included:
 | `@uirouter/core` | `src/compat/uirouter-core.ts`: `ui-router-runtime/compat`, plus the `dsr` and `sticky` types |
 | `lit-ui-router`  | `lit-ui-router/runtime`                                                                      |
 
-`tsconfig.json` also types `lit-ui-router/context` from `src/compat/context.d.ts`, so `routerContext` carries the
-runtime's `UIRouterLit` (#2842). Vite serves the real module there: the runtime's `<ui-router>` answers the same
-context key. The build's one `@uirouter/*` package is `@uirouter/dsr`, which reads `Param` from the
-shim; it holds no `@uirouter/core` module.
+`src/main.ts` loads `lit-ui-router/runtime/tag-map`, which types `<ui-router>` and `<ui-view>` as the runtime's
+elements, and fills in `RouterContextTypes` so `routerContext` carries the runtime's router. The build's one `@uirouter/*`
+package is `@uirouter/dsr`, which reads `Param` from the shim; it holds no `@uirouter/core` module.
 
 ## What the alpha covers
 

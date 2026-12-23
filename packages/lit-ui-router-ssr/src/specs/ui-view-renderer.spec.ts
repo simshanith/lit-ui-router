@@ -163,7 +163,7 @@ describe('UiViewRenderer', () => {
   it('fills the nested view from the child state', async () => {
     const view = element(parseMarkup(await at('/shell/detail')), 'ui-view');
 
-    // the nested view's own pair and node marker belong to the parent's run, so they carry the prefix until the parent wakes
+    // each enclosing served render adds one `served:` layer, so depth-2 interior markers carry two layers
     expect(outlineTree(view)).toEqual([
       '{open HRwFDUbdJU8=}',
       '<h1>',
@@ -176,12 +176,56 @@ describe('UiViewRenderer', () => {
       '<ui-view defer-hydration>',
       '  served:{open DJeWKgE7tTI=}',
       '  <p class="detail">',
-      '    served:{open}',
+      '    served:served:{open}',
       '    "leaf"',
-      '    served:{close}',
+      '    served:served:{close}',
       '  served:{close}',
       'served:{close}',
       '{close}',
+    ]);
+  });
+
+  it('layers one served: prefix per nested view depth and keeps parent fallback at depth 1', async () => {
+    const router = installServerLocation(new UIRouterLit(), {
+      urlConfig: { strict: false },
+    });
+
+    const states: LitStateDeclaration[] = [
+      {
+        name: 'l1',
+        url: '/l1',
+        component: () => html`
+          <ui-view>
+            ${uiView()}
+            <div class="fb"><span>${'fallback'}</span></div>
+          </ui-view>
+        `,
+      },
+      {
+        name: 'l1.l2',
+        url: '/l2',
+        component: () => html`<section>${uiView()}</section>`,
+      },
+      {
+        name: 'l1.l2.l3',
+        url: '/l3',
+        component: () => html`<em class="deep">${'deep'}</em>`,
+      },
+    ];
+
+    for (const state of states) router.stateRegistry.register(state);
+    await settle(router, '/l1/l2/l3');
+
+    const tree = parseMarkup(draw(router));
+    // Fallback inside l1's child `<ui-view>` belongs to l1 (1 layer).
+    expect(comments(element(tree, 'div', { class: 'fb' }))).toEqual([
+      'served:lit-part',
+      'served:/lit-part',
+    ]);
+    // Depth-3 `<em class="deep">` sits inside 3 served views (3 layers).
+    expect(comments(element(tree, 'em', { class: 'deep' }))).toEqual([
+      'served:served:served:lit-part',
+      'served:served:served:/lit-part',
     ]);
   });
 
