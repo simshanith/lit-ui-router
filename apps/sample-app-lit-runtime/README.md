@@ -14,10 +14,10 @@ shared shell with `sample-app-shared/router.config.runtime.ts` in place of `rout
 `vite.config.ts` and `tsconfig.json` map the same two imports, for every importer, the workspace packages' `dist`
 included:
 
-| Import           | Resolves to                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------- |
-| `@uirouter/core` | `src/compat/uirouter-core.ts`: `ui-router-runtime/compat`, plus the `dsr` and `sticky` types   |
-| `lit-ui-router`  | `src/compat/lit-ui-router.ts`: `lit-ui-router/runtime`, plus resolves-typed view types (#2841) |
+| Import           | Resolves to                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `@uirouter/core` | `src/compat/uirouter-core.ts`: `ui-router-runtime/compat`, plus the `dsr` and `sticky` types |
+| `lit-ui-router`  | `lit-ui-router/runtime`                                                                      |
 
 `tsconfig.json` also types `lit-ui-router/context` from `src/compat/context.d.ts`, so `routerContext` carries the
 runtime's `UIRouterLit` (#2842). Vite serves the real module there: the runtime's `<ui-router>` answers the same
