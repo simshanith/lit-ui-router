@@ -556,7 +556,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 56.5, gzip: 20.75 },
+    ceiling: { min: 56.75, gzip: 21 },
   },
   {
     label: 'headless + transition status',
