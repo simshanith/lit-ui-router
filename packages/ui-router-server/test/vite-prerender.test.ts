@@ -6,7 +6,7 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
+import { inspect, promisify } from 'node:util';
 
 import { getByText } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
@@ -772,53 +772,150 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
           /serverRouterPlugin: prerender failed:.*virtual snippet failed to highlight/,
         );
         assert.ok(error.cause instanceof Error);
+        assert.match(
+          error.cause.message,
+          /virtual snippet failed to highlight$/,
+        );
 
         return true;
       },
     );
   });
 
-  // Builds with a plugin that throws `thrown` while it loads the routes module.
-  const buildThrowing = async (t: TestContext, thrown: Error | null) =>
-    build({
+  // Builds with a plugin that throws `thrown` while it loads the routes module, and returns the build's error.
+  const failureOf = async (
+    t: TestContext,
+    thrown: NonNullable<unknown> | null | undefined,
+  ): Promise<Error> => {
+    const outDir = await tempDir(t);
+
+    let failure = new Error('the build passed');
+
+    await assert.rejects(
+      build({
+        root,
+        configFile: false,
+        logLevel: 'silent',
+        build: { outDir, emptyOutDir: true },
+        plugins: [
+          {
+            name: 'fixture-throws',
+            load(id) {
+              // oxlint-disable-next-line typescript/only-throw-error -- a plugin can throw any value
+              if (id.endsWith('/routes.ts')) throw thrown;
+            },
+          },
+          plugin(),
+        ],
+      }),
+      (error: Error) => {
+        failure = error;
+
+        return true;
+      },
+    );
+
+    return failure;
+  };
+
+  it("keeps a plugin error's own properties, stack and cause", async (t) => {
+    const failure = await failureOf(
+      t,
+      Object.assign(new Error('outer', { cause: new Error('inner') }), {
+        hint: 'add one',
+      }),
+    );
+
+    assert.match(failure.message, /prerender failed: outer$/);
+
+    const { cause } = failure;
+    assert.ok(cause instanceof Error);
+    assert.equal(Object.assign({ hint: '' }, cause).hint, 'add one');
+    assert.match(cause.stack ?? '', /vite-prerender\.test\.ts/);
+    assert.ok(cause.cause instanceof Error);
+    assert.equal(cause.cause.message, 'inner');
+  });
+
+  it('keeps the message and stack of a plugin error that cannot be cloned', async (t) => {
+    const uncloneable = [
+      Object.assign(new Error('no routes'), { retry: () => {} }),
+      new Error('no routes', { cause: () => {} }),
+    ];
+
+    for (const thrown of uncloneable) {
+      const failure = await failureOf(t, thrown);
+
+      assert.match(failure.message, /prerender failed: no routes$/);
+      assert.ok(failure.cause instanceof Error);
+      assert.match(failure.cause.stack ?? '', /vite-prerender\.test\.ts/);
+    }
+  });
+
+  for (const [thrown, message] of [
+    ['no routes', "a plugin threw 'no routes'"],
+    [{ message: 7 }, 'a plugin threw { message: 7'],
+    [{ message: 'no routes' }, 'no routes'],
+    [Symbol('no routes'), 'a plugin threw Symbol(no routes)'],
+    [null, 'a plugin threw null'],
+    [undefined, 'a plugin threw undefined'],
+  ] as const)
+    it(`reports a plugin that throws ${inspect(thrown)}`, async (t) => {
+      const failure = await failureOf(t, thrown);
+
+      // A prefix: Vite can add the plugin's name to a thrown object.
+      assert.ok(
+        failure.message.startsWith(
+          `serverRouterPlugin: prerender failed: ${message}`,
+        ),
+        failure.message,
+      );
+    });
+
+  // `@vitejs/plugin-vue` is `vite:vue`, so a `vite:` name does not make a plugin Vite's own.
+  it('forwards a user plugin whose name starts with vite:', async (t) => {
+    const outDir = await tempDir(t);
+    const { plugins } = createFixturePlugins('prefixed');
+
+    await build({
       root,
       configFile: false,
       logLevel: 'silent',
-      build: { outDir: await tempDir(t), emptyOutDir: true },
+      define: { __PRERENDER_DEFINE__: JSON.stringify('defined') },
+      resolve: { alias: { '@fixture-alias': path.join(root, 'src') } },
+      build: { outDir, emptyOutDir: true },
       plugins: [
-        {
-          name: 'fixture-throws',
-          load(id) {
-            // oxlint-disable-next-line typescript/only-throw-error -- a plugin can throw null
-            if (id.endsWith('/routes.ts')) throw thrown;
-          },
-        },
-        plugin(),
+        ...plugins.map((each) => ({ ...each, name: `vite:${each.name}` })),
+        serverRouterPlugin(createServerRouter({ mounts }), {
+          prerender: './src/prerender-plugins.ts',
+        }),
       ],
     });
 
-  it('keeps the properties of a plugin error that can be cloned', async (t) => {
-    const thrown = Object.assign(new Error('no routes'), { hint: 'add one' });
-
-    await assert.rejects(buildThrowing(t, thrown), (error: Error) => {
-      assert.match(error.message, /prerender failed: .*no routes/);
-      assert.ok(error.cause instanceof Error);
-      assert.equal(Object.assign({ hint: '' }, error.cause).hint, 'add one');
-
-      return true;
-    });
-  });
-
-  it('fails with the message of a plugin error that cannot be cloned', async (t) => {
-    const thrown = Object.assign(new Error('no routes'), { retry: () => {} });
-
-    await assert.rejects(
-      buildThrowing(t, thrown),
-      /prerender failed: .*no routes/,
+    assert.ok(
+      paragraph(
+        await readFile(path.join(outDir, 'index.html'), 'utf8'),
+        'code:prefixed|build:true|from-build-only|from-alias|defined|from-transform',
+      ),
     );
   });
 
-  it('fails instead of hanging when a plugin throws null', async (t) => {
-    await assert.rejects(buildThrowing(t, null), /prerender failed: /);
+  it("prints the config's warnings once", async (t) => {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const outDir = await tempDir(t);
+
+    await build({
+      root,
+      configFile: false,
+      logLevel: 'warn',
+      resolve: { alias: [{ find: '/', replacement: '/nowhere' }] },
+      build: { outDir, emptyOutDir: true },
+      plugins: [plugin()],
+    });
+
+    const printed = warn.mock.calls.filter(({ arguments: [line] }) =>
+      String(line).includes('contains an alias that maps `/`'),
+    );
+
+    assert.equal(printed.length, 1);
   });
 });

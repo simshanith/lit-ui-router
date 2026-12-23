@@ -14,11 +14,12 @@
 import type { FileWriter, PrerenderResult } from './prerender.ts';
 import type { PrerenderEntry } from './vite.ts';
 
-/** The serialized error shape Vite's `hot.handleInvoke` returns on invoke failure. */
+/** The error half of the envelope; Vite's `ModuleRunner` assigns it onto the error it throws. */
 export interface InvokeError {
   name?: string;
-  message?: string;
-  stack?: string;
+  message: string;
+  stack?: string | undefined;
+  cause?: unknown;
 }
 
 /** The `{ result }` or `{ error }` envelope Vite's `hot.handleInvoke` returns. */
@@ -33,6 +34,7 @@ export interface InvokePayload {
   data: {
     id: string;
     name: string;
+    data: readonly unknown[];
   };
 }
 
