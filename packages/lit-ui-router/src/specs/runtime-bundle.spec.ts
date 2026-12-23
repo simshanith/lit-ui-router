@@ -8,6 +8,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import ts from 'typescript';
 import { describe, it, expect } from 'vitest';
 import { bundleEntry, bundlers, PRODUCTION_DEFINE } from '@tools/bundle-probe';
 import type { RawParams } from '@uirouter/core';
@@ -75,6 +76,75 @@ const collectDtsImports = (entryDts: string): string[] => {
 
   return [...specifiers];
 };
+
+/** Each entry's exports: whether it is a type alone, and its distinct type parameter lists, a function-typed `const`'s included. */
+const exportsOf = (entries: string[]) => {
+  const program = ts.createProgram(entries, {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noLib: true,
+    types: [],
+  });
+
+  const checker = program.getTypeChecker();
+
+  return entries.map((entry) => {
+    const source = program.getSourceFile(entry);
+    const module = source && checker.getSymbolAtLocation(source);
+
+    if (!module) throw new Error(`${entry} is not a built module`);
+
+    return new Map(
+      checker.getExportsOfModule(module).map((exported) => {
+        const symbol =
+          exported.flags & ts.SymbolFlags.Alias
+            ? checker.getAliasedSymbol(exported)
+            : exported;
+
+        const lists = (symbol.declarations ?? []).flatMap((declaration) => {
+          const generic =
+            ts.isVariableDeclaration(declaration) && declaration.type
+              ? declaration.type
+              : declaration;
+
+          const parameters = ts
+            .getEffectiveTypeParameterDeclarations(
+              // SAFETY: returns an empty list for a node that declares no type parameters
+              generic as ts.DeclarationWithTypeParameters,
+            )
+            .map((parameter) => parameter.getText());
+
+          return parameters.length > 0 ? [parameters.join(', ')] : [];
+        });
+
+        return [
+          exported.name,
+          {
+            typeOnly: !(symbol.flags & ts.SymbolFlags.Value),
+            generics: [...new Set(lists)],
+          },
+        ] as const;
+      }),
+    );
+  });
+};
+
+// `.` types the runtime leaves out, with their type parameters; runtime-surface.types.ts pins the values.
+const ROOT_ONLY_TYPES = {
+  RoutedClassRenderer: ['T extends DefaultResolvesType = DefaultResolvesType'],
+  TransEvt: [],
+  UiRouterContextEvent: [],
+  UiSrefElement: [],
+  UiSrefTargetEvent: [],
+  UiViewAddress: [],
+  UiViewContextEvent: [],
+};
+
+// Shared exports whose type parameters differ on purpose.
+const GENERICS_THAT_DIFFER: Record<
+  string,
+  { root: string[]; runtime: string[] }
+> = {};
 
 describe('lit-ui-router/runtime bundle and declaration isolation', () => {
   it.each(bundlers)(
@@ -180,5 +250,39 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
 
       expect(coreRefs).toEqual([]);
     }
+  });
+
+  describe('type exports of the built declarations', () => {
+    const [root, runtime] = exportsOf(
+      ['dist/index.d.ts', 'dist/runtime.d.ts'].map((entry) =>
+        path.join(packageDir, entry),
+      ),
+    );
+
+    it('leaves out of the runtime entry only the pinned root types', () => {
+      const rootOnly = [...root].filter(
+        ([name, { typeOnly }]) => typeOnly && !runtime.has(name),
+      );
+
+      expect(
+        Object.fromEntries(
+          rootOnly.map(([name, { generics }]) => [name, generics]),
+        ),
+      ).toEqual(ROOT_ONLY_TYPES);
+    });
+
+    it('gives every shared export the same type parameters', () => {
+      const differing = [...root].flatMap(([name, { generics }]) => {
+        const shared = runtime.get(name);
+
+        return shared && shared.generics.join() !== generics.join()
+          ? [[name, { root: generics, runtime: shared.generics }] as const]
+          : [];
+      });
+
+      expect(root.get('UIViewInjectedProps')?.generics).toHaveLength(1);
+      expect(root.get('isRoutedLitElement')?.generics).toHaveLength(1);
+      expect(Object.fromEntries(differing)).toEqual(GENERICS_THAT_DIFFER);
+    });
   });
 });

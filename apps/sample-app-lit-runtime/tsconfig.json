@@ -4,7 +4,7 @@
     // The same map as vite.config.ts's resolve.alias, plus routerContext's type.
     "paths": {
       "@uirouter/core": ["./src/compat/uirouter-core.ts"],
-      "lit-ui-router": ["./src/compat/lit-ui-router.ts"],
+      "lit-ui-router": ["./node_modules/lit-ui-router/dist/runtime.d.ts"],
       "lit-ui-router/context": ["./src/compat/context.d.ts"]
     }
   },
