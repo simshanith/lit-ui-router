@@ -97,6 +97,15 @@ describe('the example facets', () => {
       locationOf(['router.plugin(hashHistoryLocationPlugin);']),
       'hash',
     );
+  });
+
+  it('read the hash-navigation location plugin with its fallback as the hash location', () => {
+    assert.equal(
+      locationOf([
+        'router.plugin(hashNavigationLocationPlugin, { fallback: hashHistoryLocationPlugin });',
+      ]),
+      'hash',
+    );
     assert.equal(exampleFacets('helloworld-runtime').location, 'hash');
   });
 

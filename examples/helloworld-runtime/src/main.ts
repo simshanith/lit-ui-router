@@ -2,6 +2,10 @@ import { html, LitElement, css } from 'lit';
 import { customElement } from 'lit/decorators.js';
 import { render } from 'lit';
 import { hashHistoryLocationPlugin } from 'ui-router-runtime/location/hash-history';
+import {
+  hashNavigationLocationPlugin,
+  type HashNavigationLocationOptions,
+} from 'ui-router-runtime/location/hash-navigation';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import {
   UIRouterLit,
@@ -60,7 +64,10 @@ const aboutState: LitStateDeclaration = {
 // Router setup
 const router = new UIRouterLit();
 
-router.plugin(hashHistoryLocationPlugin);
+// Hash urls on the Navigation API, or on the History API where it is missing.
+router.plugin(hashNavigationLocationPlugin, {
+  fallback: hashHistoryLocationPlugin,
+} satisfies HashNavigationLocationOptions);
 
 // Compiles state urls and syncs them with the location.
 router.plugin(urlRulesPlugin);

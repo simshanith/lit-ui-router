@@ -68,11 +68,11 @@ export function dependencyFacets(deps: DependencyMap): ExampleFacets {
   };
 }
 
-// Both write `#/path` urls: replaceAwareHash is the unmatched-urls guide's HashLocationService subclass, hashHistory is ui-router-runtime's.
-const HASH_PLUGINS = ['replaceAwareHash', 'hashHistory'];
+// All write `#/path` urls: replaceAwareHash is the unmatched-urls guide's HashLocationService subclass, hashHistory and hashNavigation are ui-router-runtime's.
+const HASH_PLUGINS = ['replaceAwareHash', 'hashHistory', 'hashNavigation'];
 
 const LOCATION_PLUGIN =
-  /\.plugin\(\s*(navigation|pushState|hash|replaceAwareHash|hashHistory)LocationPlugin\b/g;
+  /\.plugin\(\s*(navigation|pushState|hash|replaceAwareHash|hashHistory|hashNavigation)LocationPlugin\b/g;
 
 /** The one location plugin an example's sources hand the router. */
 export function locationOf(
