@@ -4,11 +4,12 @@
  */
 export * from 'ui-router-runtime/compat';
 
-// The shared states declare these, so they type-check here too; the runtime ignores them.
+// The shared states declare these, and each plugin's own typings augment core's modules, not the runtime's.
 declare module 'ui-router-runtime' {
   interface StateDeclaration {
-    // Sticky states and DSR are @uirouter/core plugins, out of the alpha (#2846).
+    /** Read by `@uirouter/dsr`. */
     dsr?: unknown;
+    /** Ignored until the sticky-states plugin loads on the runtime (#3050). */
     sticky?: boolean;
   }
 }

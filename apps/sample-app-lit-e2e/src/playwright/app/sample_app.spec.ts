@@ -163,7 +163,7 @@ test.describe('authenticated sample app', () => {
   // element, unsent draft and all. Regression guard for #723.
   test(
     'retains an unsent draft across a trip out of the sticky branch',
-    { tag: '@sticky-states' },
+    { tag: ['@dsr', '@sticky-states'] },
     async ({ page, visit }) => {
       await visit('/mymessages');
       await expect(page).toHaveURL(/\/mymessages\/inbox/);
@@ -205,7 +205,7 @@ test.describe('authenticated sample app', () => {
   // would come back frozen.
   test(
     'keeps the Contacts tab active after a round trip out of the branch',
-    { tag: '@sticky-states' },
+    { tag: '@dsr' },
     async ({ page, visit }) => {
       await visit('/contacts');
       await page.getByRole('link', { name: /Finley/ }).click();

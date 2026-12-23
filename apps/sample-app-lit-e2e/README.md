@@ -186,7 +186,7 @@ and the `skipOmitted` fixture skips a tagged spec there with that reason, so the
 ```ts
 test(
   'retains an unsent draft …',
-  { tag: '@sticky-states' },
+  { tag: ['@dsr', '@sticky-states'] },
   async ({ page, visit }) => {
     // …
   },

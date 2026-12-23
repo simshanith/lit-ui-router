@@ -21,21 +21,23 @@ included:
 
 `tsconfig.json` also types `lit-ui-router/context` from `src/compat/context.d.ts`, so `routerContext` carries the
 runtime's `UIRouterLit` (#2842). Vite serves the real module there: the runtime's `<ui-router>` answers the same
-context key. The build holds no `@uirouter/*` module.
+context key. The build's one `@uirouter/*` package is `@uirouter/dsr`, which reads `Param` from the
+shim; it holds no `@uirouter/core` module.
 
 ## What the alpha covers
 
 All three location plugins, url rules, resolves and `onInvalid`, the `urlPattern()` permalink through
 `customUrlMatchersPlugin` and `urlPatternPlugin`, login with the auth redirect, the contacts,
 mymessages and prefs modules, deep links, the 404 page, Back, route focus and titles, the devtools and otel, and trace
-behind the `enable-trace` flag, through `tracePlugin` from `ui-router-runtime/trace`.
+behind the `enable-trace` flag, through `tracePlugin` from `ui-router-runtime/trace`. Deep state redirect (DSR) is the
+upstream `@uirouter/dsr` plugin, unchanged.
 
 It leaves out, each with what brings it back:
 
 - **Lazy loading.** The app doesn't install `lazyLoadPlugin` yet, so `router.config.runtime.ts` loads all three modules
   at boot, each still in its own chunk.
-- **Sticky states and DSR.** Both are `@uirouter/core` plugins. A plain `redirectTo` stands in for the `mymessages`
-  default, and the shared states' `sticky` and `dsr` properties type-check but do nothing.
+- **Sticky states.** The upstream `@uirouter/sticky-states` plugin doesn't load on the runtime yet (#3050). The shared
+  states' `sticky` property type-checks but does nothing, so leaving `mymessages` or `contacts` exits it.
 - **The visualizer,** a `@uirouter/core` plugin.
 
 `ui-router-registry`'s `TypedStateService` doesn't accept the runtime's `StateService` yet, so vanilla's `App.ts` casts
