@@ -2,6 +2,22 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.26.0 (2026-12-23)
+
+<!-- notes-through: f837449351277825ceb42992bae3fa62ad31102a -->
+
+### Features
+
+* **lit-ui-router:** type routerContext for the runtime router through RouterContextTypes ([#3048](https://github.com/simshanith/lit-ui-router/issues/3048)) ([f837449](https://github.com/simshanith/lit-ui-router/commit/f837449351277825ceb42992bae3fa62ad31102a)), closes [#2842](https://github.com/simshanith/lit-ui-router/issues/2842), references [#870](https://github.com/simshanith/lit-ui-router/issues/870) [#883](https://github.com/simshanith/lit-ui-router/issues/883) [#2711](https://github.com/simshanith/lit-ui-router/issues/2711) [#2907](https://github.com/simshanith/lit-ui-router/issues/2907) [#875](https://github.com/simshanith/lit-ui-router/issues/875) [#878](https://github.com/simshanith/lit-ui-router/issues/878)
+* **lit-ui-router:** type the runtime entry's view declarations by their resolves ([#3043](https://github.com/simshanith/lit-ui-router/issues/3043)) ([64b0196](https://github.com/simshanith/lit-ui-router/commit/64b0196f6872dfff73b9d2324998499090f87072)), closes [#2817](https://github.com/simshanith/lit-ui-router/issues/2817), references [#2711](https://github.com/simshanith/lit-ui-router/issues/2711) [#1474](https://github.com/simshanith/lit-ui-router/issues/1474)
+
+### Bug Fixes
+
+* **lit-ui-router-ssr:** hydrate interactive fallback inside nested \<ui-view> ([#2814](https://github.com/simshanith/lit-ui-router/issues/2814)) ([ea62f74](https://github.com/simshanith/lit-ui-router/commit/ea62f74b5897f08866978a56633ae87737f89eb6)), closes [#2428](https://github.com/simshanith/lit-ui-router/issues/2428), references [#2428](https://github.com/simshanith/lit-ui-router/issues/2428)
+* **lit-ui-router:** follow a transition already in flight when an active-link directive arms ([#3027](https://github.com/simshanith/lit-ui-router/issues/3027)) ([19f59dd](https://github.com/simshanith/lit-ui-router/commit/19f59dd7f158764cd12817f198bdb879a4ca9599))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.26.0/) · [Diff from 1.25.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.25.0...1.26.0/)
+
 ## 1.25.0 (2026-12-23)
 
 <!-- notes-through: a0722f66db54a861a1b6c524a9d73a7c4e6db83f -->
