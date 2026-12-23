@@ -126,7 +126,7 @@ export class UrlMatcher {
   /** @internal The parents' levels, then this matcher's own. */
   readonly _levels: readonly CompiledPattern[];
   /** @internal The whole chain as one compiled pattern. */
-  readonly _compiled: CompiledPattern;
+  readonly _parts: CompiledPattern;
   readonly #own: readonly Param[];
   readonly #parent: UrlMatcher | undefined;
   #matcher?: CompiledMatcher;
@@ -138,8 +138,8 @@ export class UrlMatcher {
     parent?: UrlMatcher,
   ) {
     this._levels = levels;
-    this._compiled = chainPattern(levels);
-    this.pattern = this._compiled.pattern;
+    this._parts = chainPattern(levels);
+    this.pattern = this._parts.pattern;
     this.#own = own;
     this.#parent = parent;
   }
@@ -160,7 +160,7 @@ export class UrlMatcher {
   /** The param values for a url that matches, else null. */
   exec(path: string, search?: RawParams, hash?: string): RawParams | null {
     if (!this.#matcher) {
-      const { strict, caseInsensitive, ...rest } = this._compiled;
+      const { strict, caseInsensitive, ...rest } = this._parts;
 
       this.#matcher = {
         ...rest,
@@ -173,7 +173,7 @@ export class UrlMatcher {
 
   /** The url for the values, or null when a value fails its param's validation. */
   format(values?: RawParams): string | null {
-    return formatPattern(this._compiled, values);
+    return formatPattern(this._parts, values);
   }
 
   /**
@@ -344,7 +344,7 @@ export class UrlMatcherFactory {
 const invalidUrl = (url: unknown, state: StateObject) =>
   new Error(
     DEV
-      ? `Invalid url '${String(url)}' in state '${String(state)}'${isMatcher(url) ? ': a matcher of another kind needs a location plugin from ui-router-runtime/compat' : ''}`
+      ? `Invalid url '${String(url)}' in state '${String(state)}'${isMatcher(url) ? ': a matcher of another kind needs customUrlMatchersPlugin from ui-router-runtime/custom-url-matchers' : ''}`
       : `UIR5 ${String(state)}`,
   );
 

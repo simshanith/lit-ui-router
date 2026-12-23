@@ -27,13 +27,7 @@ import type { UrlChangeEvent } from './url-service.ts';
 import { Queue, removeFrom } from './globals.ts';
 import { handleInvalid, onInvalid } from './invalid-target.ts';
 import { matchState } from './hook-registry.ts';
-import {
-  Param,
-  stateParameter,
-  stateParameters,
-  unwrapShorthand,
-} from './params.ts';
-import type { StateParamType } from './params.ts';
+import { Param, stateParameter, stateParameters } from './params.ts';
 import type { Path } from './path.ts';
 import {
   isRejectionPromise,
@@ -61,16 +55,13 @@ import { Trace, tracePlugin, transitionString } from './trace-plugin.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
 import type { StateDeclaration, StateOrName } from './state-tree.ts';
-import { isMatcher } from './url-matcher-factory.ts';
-import type { UrlMatcher } from './url-matcher-factory.ts';
+import {
+  customUrlMatchersPlugin,
+  markParam,
+} from './custom-url-matchers-plugin.ts';
+import type { ParamFactory } from './custom-url-matchers-plugin.ts';
 import { getReplace } from '@repo/router-url/compiled-param';
-import type {
-  ArrayParamType,
-  CompiledParam,
-  Replace,
-} from '@repo/router-url/compiled-param';
-import { compileParam } from '@repo/router-url/url-format';
-import type { MatcherParts } from '@repo/router-url/url-format';
+import type { ArrayParamType, Replace } from '@repo/router-url/compiled-param';
 
 // Core's members, as class methods: writable, configurable and not enumerable.
 // oxlint-disable-next-line anti-slop/no-object-parameters -- a class or prototype to patch
@@ -207,21 +198,7 @@ declare module './params.js' {
   }
 }
 
-/** Core's `ParamFactory`: builds a state's `Param` for a url that isn't a compiled pattern. */
-export interface ParamFactory {
-  /** A path param; `type` is the url's own type for it, or null. */
-  fromPath(
-    id: string,
-    type: StateParamType | null,
-    state: StateDeclaration,
-  ): Param;
-  /** A search param; `type` is the url's own type for it, or null. */
-  fromSearch(
-    id: string,
-    type: StateParamType | null,
-    state: StateDeclaration,
-  ): Param;
-}
+export type { ParamFactory };
 
 declare module './url-service.js' {
   interface UrlConfig {
@@ -330,13 +307,11 @@ Object.defineProperty(Param.prototype, 'array', {
   },
 });
 
-// A url param's own `raw`, kept as a compat router builds it; any other param has its type's.
-const raws = new WeakMap<Param, boolean | undefined>();
-
 Object.defineProperty(Param.prototype, 'raw', {
   configurable: true,
+  // A url param carries its own, as a compat router builds it; any other has its type's.
   get(this: Param) {
-    return raws.get(this) ?? Boolean(this.type.raw);
+    return Boolean(this.type.raw);
   },
 });
 
@@ -472,69 +447,23 @@ const inheritDeclaration = (state: StateObject): StateObject => {
   return state;
 };
 
-// A matcher of another kind sorts by the weights core reads off it: `_cache.weights`, '/' 1, static text 2, a param 3.
-const weightParts = (matcher: UrlMatcher): MatcherParts => {
-  // SAFETY: core's matcher cache, which a matcher of another kind fills in.
-  const { _cache } = matcher as { _cache?: { weights?: readonly number[] } };
-
-  const segments = (_cache?.weights ?? [])
-    .map((weight) => '/a:'[weight - 1])
-    .join('')
-    .split(':');
-
-  return {
-    segments,
-    // SAFETY: the sort reads only whether a param follows a segment.
-    pathParams: segments.slice(1).map(() => ({}) as CompiledParam),
-    searchParams: [],
-  };
-};
-
 // What core builds into every router and a location plugin adds here, once per router.
 const installCore = (router: UIRouter): void => {
   const { stateRegistry } = router;
 
-  const { urlRuleFactory } = router.plugin(urlRulesPlugin).rules;
+  router.plugin(urlRulesPlugin);
   router.plugin(lazyLoadPlugin);
   router.plugin(tracePlugin, { trace });
 
-  // SAFETY: urlRulesPlugin set it.
-  const factory = router.urlMatcherFactory!;
-
-  const param =
-    (isSearch: boolean): ParamFactory['fromPath'] =>
-    (id, type, state) => {
-      const compiled = compileParam(
-        id,
-        type,
-        isSearch,
-        factory._config(state.params ?? {}),
-        '',
-      );
-
-      const built = new Param(
-        compiled,
-        isSearch ? 'search' : 'path',
-        unwrapShorthand(state.params?.[id]),
-        state,
-      );
-
-      raws.set(built, compiled.raw);
-
-      return built;
-    };
-
-  factory.isMatcher = factory._isMatcher = isMatcher;
-  factory.paramFactory = { fromPath: param(false), fromSearch: param(true) };
+  const { urlMatcherFactory: factory } = router.plugin(customUrlMatchersPlugin);
 
   // SAFETY: urlRulesPlugin set it.
   const { config } = router.urlService!;
 
-  if (!Object.hasOwn(config, '_decodeParams')) {
+  if (!Object.hasOwn(factory, '_config')) {
     const compilerConfig = factory._config.bind(factory);
     const matcher = factory._matcher.bind(factory);
 
-    config._decodeParams = true;
     factory._config = (...args) => ({
       ...compilerConfig(...args),
       decodeParams: config._decodeParams,
@@ -546,25 +475,10 @@ const installCore = (router: UIRouter): void => {
 
       // A matcher's own params follow its pattern's: path, then search.
       built.parameters().forEach((each, index) => {
-        raws.set(each, compiled[index].raw);
+        markParam(each, compiled[index]);
       });
 
       return built;
-    };
-  }
-
-  // Url rules installed again have a new factory.
-  if (!Object.hasOwn(urlRuleFactory, 'fromUrlMatcher')) {
-    const fromUrlMatcher = urlRuleFactory.fromUrlMatcher.bind(urlRuleFactory);
-
-    urlRuleFactory.fromUrlMatcher = (matcher, handler) => {
-      const rule = fromUrlMatcher(matcher, handler);
-
-      // SAFETY: only the runtime's own matchers carry a compiled pattern.
-      if (!(matcher as Partial<UrlMatcher>)._compiled)
-        rule._parts = weightParts(matcher);
-
-      return rule;
     };
   }
 

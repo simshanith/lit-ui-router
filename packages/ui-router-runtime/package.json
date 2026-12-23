@@ -43,6 +43,14 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
+    "./custom-url-matchers": {
+      "types": "./dist/custom-url-matchers.d.ts",
+      "development": "./dist/development/custom-url-matchers.js",
+      "production": "./dist/custom-url-matchers.js",
+      "deno": "./dist/custom-url-matchers.js",
+      "node": "./dist/development/custom-url-matchers.js",
+      "default": "./dist/custom-url-matchers.js"
+    },
     "./installed": {
       "types": "./dist/installed.d.ts",
       "development": "./dist/development/installed.js",
@@ -98,6 +106,14 @@
       "deno": "./dist/location-navigation.js",
       "node": "./dist/development/location-navigation.js",
       "default": "./dist/location-navigation.js"
+    },
+    "./location/navigation-precommit": {
+      "types": "./dist/location-navigation-precommit.d.ts",
+      "development": "./dist/development/location-navigation-precommit.js",
+      "production": "./dist/location-navigation-precommit.js",
+      "deno": "./dist/location-navigation-precommit.js",
+      "node": "./dist/development/location-navigation-precommit.js",
+      "default": "./dist/location-navigation-precommit.js"
     },
     "./location/push-state": {
       "types": "./dist/location-push-state.d.ts",
@@ -224,6 +240,11 @@
         "@uirouter/core"
       ]
     },
+    "./custom-url-matchers": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
     "./installed": {
       "free": [
         "@uirouter/core"
@@ -255,6 +276,11 @@
       ]
     },
     "./location/navigation": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/navigation-precommit": {
       "free": [
         "@uirouter/core"
       ]
