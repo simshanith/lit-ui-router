@@ -151,12 +151,9 @@ until the client's hydrate wakes it. Three things follow for fallback content:
   emitted as written and shows while the document loads. At the wake the view
   takes the children standing around the render it holds, before or after
   `uiViewSlot()`, exactly as a cold view takes its authored children, and parks
-  them when a component occupies the view. Interactive fallback in a nested view
-  hydrates in full from `lit-ui-router` 1.26. With an earlier 1.x release the
-  page still hydrates and its listeners work, but fallback after `uiViewSlot()`,
-  or drawn by a template expression, stays on screen beside the routed
-  component, and a relative `uiSref` in the fallback can be left without an
-  `href`. Upgrade `lit-ui-router` and `lit-ui-router-ssr` together.
+  them when a component occupies the view. A served `<ui-view>`
+  parks fallback written after `uiViewSlot()`, or drawn by a template
+  expression, from `lit-ui-router` 1.26.
 - **The server's own render is never captured.** Everything between the view's
   render markers belongs to the render the client adopts, so a view the server
   filled and nothing else has no fallback set.
