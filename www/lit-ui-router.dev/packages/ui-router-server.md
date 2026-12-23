@@ -1171,7 +1171,7 @@ router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 
 The plugin takes a `ui-router-runtime` router too. It reads `stateRegistry.decorator()`, which `viewsPlugin` supplies,
 and the param factory, which `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers` supplies (each of
-`ui-router-runtime/compat`'s location plugins installs it), so install both first. Without `viewsPlugin` it throws as
+`ui-router-runtime/compat`'s location plugins installs it), so install both first. `customUrlMatchersPlugin` first ships in `ui-router-runtime` 0.7.0. Without `viewsPlugin` it throws as
 it installs; without the param factory it throws as a `urlPattern()` state registers, and either message names the
 plugin to install. It imports neither router, and its types name only the members it reads, so a runtime app's bundle
 and type-check stay free of `@uirouter/core`.
