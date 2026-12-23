@@ -156,7 +156,8 @@ describe('tracePlugin', () => {
     trace.enable('TRANSITION');
     router.dispose();
 
-    assert.equal('trace' in router, false);
+    // As core's, the tracer stays on a disposed router.
+    assert.equal(router.trace, trace);
     assert.deepEqual(
       await captureConsole(async () => {
         await router.stateService.go('home').catch(() => undefined);
@@ -190,7 +191,8 @@ describe('tracePlugin', () => {
     plugin.trace.enable();
     router.dispose(plugin);
 
-    assert.equal(router.trace, undefined);
+    // As core's, the tracer stays, with no hooks behind it; the next install replaces it.
+    assert.equal(router.trace, plugin.trace);
     assert.deepEqual(
       await captureConsole(async () => {
         await router.stateService.go('home');

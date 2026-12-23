@@ -52,7 +52,6 @@ import {
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import { Trace, tracePlugin, transitionString } from './trace-plugin.ts';
-import type { TracePlugin } from './trace-plugin.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
 import type { StateDeclaration, StateOrName } from './state-tree.ts';
@@ -530,7 +529,7 @@ export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
 export interface CompatLocation extends InstalledLocation {
   /** The router's url service, with the url rules on it. */
   urlService: UrlServiceWithRules;
-  /** The router's tracer: core's `trace` singleton, unless the router had one already. */
+  /** The router's tracer, read from `router.trace`: core's `trace` singleton, unless the router has its own. */
   trace: Trace;
 }
 
@@ -548,8 +547,12 @@ const withCoreDispose = (
   const plugin = location as CompatLocation;
   const { service } = plugin;
 
-  // SAFETY: installCore installed tracePlugin on this router first.
-  plugin.trace = (router.getPlugin('runtime.trace') as TracePlugin).trace;
+  // Read each time: a tracePlugin installed after the first one's dispose replaces router.trace.
+  Object.defineProperty(plugin, 'trace', {
+    get: () => router.trace,
+    enumerable: true,
+    configurable: true,
+  });
 
   if (wrapped.has(service)) return plugin;
 

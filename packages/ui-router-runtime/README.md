@@ -327,6 +327,8 @@ The lines are core's, word for word, except where the list below says otherwise.
 - **The start of a transition prints from an `onBefore` hook at priority -9998,** after every other `onBefore` hook but core's ignored and invalid checks. Core prints it between the `onBefore` and `onStart` phases, so the line sits in the same place unless a hook has a lower priority still.
 - **A rejection's reason is the runtime's `Rejection#toString()`:** core's text in the development build, the id, type, and message in the production build. A detail whose `toString()` is [compat only](#core-members-on-compat), such as the transition that superseded this one, prints as `[object Object]` without compat.
 
+Disposing the plugin, by itself with `router.dispose(plugin)` or with its router, removes its hooks and leaves `router.trace` in place, as core's stays on a disposed router. Its switches still answer, and a view layer's lines still print under `UIVIEW`. Installing `tracePlugin` again replaces `router.trace`.
+
 Install `tracePlugin` after `viewsPlugin` to log syncs from the start. Installed first, it logs them from the next transition on. `lit-ui-router/runtime`'s `UIRouterLit` installs `viewsPlugin` in its constructor, so any install is after it.
 
 ## Core members on compat
@@ -370,7 +372,6 @@ Core's `trace` is one object: the singleton you import and every router's `route
 - A router that installed `tracePlugin` before its compat location keeps the tracer that install made, and the singleton's switches don't reach it. The development build warns when the location plugin installs.
 - A transition created before the location plugin installs isn't logged.
 - `router.trace` is typed present on a router typed with its compat location, such as `withPlugins(new UIRouter(), memoryLocationPlugin)` or `RouterWith<typeof memoryLocationPlugin>`. On a plain `UIRouter` it's optional, as on the root entry, so core code that calls `router.trace.enable()` there needs that type, `router.trace?.enable()`, or the imported `trace`.
-- After `router.dispose()`, `router.trace` is `undefined`.
 - `Category` maps names to numbers. It isn't a TypeScript enum, so `Category[1]` isn't `'TRANSITION'`.
 - Core's `Trace` has more `trace…()` methods, which core's own code calls. Compat's has the two a view layer calls: `traceUIViewEvent()` and `traceUIViewConfigUpdated()`.
 - Everything in [Trace](#trace)'s list applies: `HOOK` logs nothing, and the lines differ where that list says.

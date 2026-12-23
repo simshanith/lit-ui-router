@@ -1,15 +1,21 @@
 import assert from 'node:assert/strict';
-import { afterEach, describe, it } from 'node:test';
+import { after, afterEach, describe, it } from 'node:test';
 
 import {
   Category,
+  hashLocationPlugin,
   memoryLocationPlugin,
+  navigationLocationPlugin,
+  pushStateLocationPlugin,
   Trace,
   trace,
   tracePlugin,
   UIRouter,
 } from '../src/compat.ts';
+import type { CompatLocation } from '../src/compat.ts';
 
+import { createFakeBrowser } from './fake-browser.ts';
+import { createWindow } from './happy-window.ts';
 import { captureConsole } from './trace-cases.ts';
 
 // Core's `trace` singleton on ./compat: the tracer of each router that installs a compat location plugin, and of no other.
@@ -34,6 +40,46 @@ const goHome = (router: UIRouter) => async () => {
   await router.stateService.go('home');
 };
 
+const windows: ReturnType<typeof createWindow>[] = [];
+
+after(() => Promise.all(windows.map((window) => window.happyDOM.close())));
+
+// The fake browser takes no write to `location.hash`; happy-dom does.
+const openWindow = () => {
+  const window = createWindow('https://example.test/');
+
+  windows.push(window);
+
+  return window;
+};
+
+const fakeWindow = () => createFakeBrowser('https://example.test/').window;
+
+// Node has no Navigation API, so the navigation plugin installs through its fallback; the native path is the browser project's.
+const LOCATIONS: readonly (readonly [
+  label: string,
+  install: (router: UIRouter) => CompatLocation,
+])[] = [
+  ['memory', (router) => router.plugin(memoryLocationPlugin)],
+  [
+    'hash',
+    (router) => router.plugin(hashLocationPlugin, { window: openWindow() }),
+  ],
+  [
+    'push-state',
+    (router) =>
+      router.plugin(pushStateLocationPlugin, { window: fakeWindow() }),
+  ],
+  [
+    'navigation (its fallback)',
+    (router) =>
+      router.plugin(navigationLocationPlugin, {
+        fallback: (owner) =>
+          pushStateLocationPlugin(owner, { window: fakeWindow() }),
+      }),
+  ],
+];
+
 describe("./compat's trace singleton", () => {
   afterEach(() => {
     trace.disable();
@@ -51,16 +97,23 @@ describe("./compat's trace singleton", () => {
     assert.deepEqual(await captureConsole(goHome(router)), HOME_LINES);
   });
 
-  it('leaves a router with no compat plugin as the root entry makes it', async () => {
-    const router = homeRouter();
+  for (const [label, install] of LOCATIONS)
+    it(`reaches a router through the ${label} location, and no router beside it`, async () => {
+      const compat = homeRouter();
+      const beside = homeRouter();
 
-    trace.enable('TRANSITION');
+      assert.equal(install(compat).trace, trace);
+      assert.equal(compat.trace, trace);
+      trace.enable('TRANSITION');
 
-    assert.deepEqual(await captureConsole(goHome(router)), []);
-    assert.equal(router.getPlugin('runtime.trace'), undefined);
-    assert.equal(router.trace, undefined);
-    assert.equal('trace' in router, false);
-  });
+      assert.deepEqual(await captureConsole(goHome(beside)), []);
+      assert.equal(beside.getPlugin('runtime.trace'), undefined);
+      assert.equal(beside.trace, undefined);
+      assert.equal('trace' in beside, false);
+      assert.deepEqual(await captureConsole(goHome(compat)), HOME_LINES);
+
+      compat.dispose();
+    });
 
   it('puts nothing on the router class', () => {
     assert.equal('trace' in UIRouter.prototype, false);
@@ -101,9 +154,12 @@ describe("./compat's trace singleton", () => {
   it('traces again when the plugin is installed after its dispose', async () => {
     const router = homeRouter();
 
-    router.plugin(memoryLocationPlugin);
+    const location = router.plugin(memoryLocationPlugin);
+
     router.dispose(router.getPlugin('runtime.trace'));
-    assert.equal(router.trace, undefined);
+    // As core's, the tracer stays on the router, with no hooks behind it.
+    assert.equal(router.trace, trace);
+    assert.equal(location.trace, trace);
     trace.enable('TRANSITION');
 
     assert.deepEqual(await captureConsole(goHome(router)), []);
@@ -121,6 +177,15 @@ describe("./compat's trace singleton", () => {
         `Transition #1-R: <- Success  "Transition#1( 'home'{} -> 'home'{} )", final state: home`,
       ],
     );
+
+    router.dispose(plugin);
+
+    const own = router.plugin(tracePlugin).trace;
+
+    // The location reads the router's tracer, so it follows a reinstall.
+    assert.notEqual(own, trace);
+    assert.equal(router.trace, own);
+    assert.equal(location.trace, own);
   });
 
   it('logs nothing for a disposed router', async () => {
@@ -131,8 +196,7 @@ describe("./compat's trace singleton", () => {
     router.dispose();
     trace.enable('TRANSITION');
 
-    assert.equal(router.trace, undefined);
-    assert.equal(Object.hasOwn(router, 'trace'), false);
+    assert.equal(router.trace, trace);
     // A disposed router's transition rejects as it is created, with no hook left to log it.
     assert.deepEqual(
       await captureConsole(async () => {

@@ -204,7 +204,7 @@ export class Trace {
 
 declare module './router.js' {
   interface UIRouter {
-    /** Set by `tracePlugin`: the router's trace switches. */
+    /** Set by `tracePlugin`: the router's trace switches. It stays once the plugin is disposed, as core's does. */
     trace?: Trace;
   }
 }
@@ -499,7 +499,6 @@ export function tracePlugin(
       disposed.add(plugin);
       deregister();
       offSync?.();
-      Reflect.deleteProperty(router, 'trace');
 
       // The transitions the router's dispose aborts: their ERROR hooks no longer run.
       if (router._disposed)
