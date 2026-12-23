@@ -19,7 +19,7 @@ install.
 npm install ui-router-server
 ```
 
-`@uirouter/core` (only for `simulate` mounts and the `/headless`, `/location`, `/ssr` and
+`@uirouter/core` (only for `/strategies/simulate` and the `/headless`, `/location`, `/ssr` and
 `/ssr/client` entries) and `hono` are optional peer
 dependencies. That is the runtime requirement: the other entries' type
 declarations still reference `@uirouter/core` types, so a TypeScript project
@@ -35,7 +35,8 @@ bundles into one file without `@uirouter/core`. Its declaration files still name
 type-checking without the peer installed needs `skipLibCheck`. See
 [matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
 
-A router with a `'simulate'` mount needs `@uirouter/core` installed, since its loader imports it.
+A router with a `'simulate'` mount on `/strategies/simulate` needs `@uirouter/core` installed, since
+its loader imports it; [`/strategies/simulate-router`](#on-ui-router-runtime) doesn't.
 Either bundle it or keep it out of the entry chunk:
 
 - Leave `@uirouter/core` out of `external`. A single file then builds and loads, with core inside
@@ -161,6 +162,63 @@ const router = createServerRouter({
 
 `prerender({ mounts })` takes the same `simulate` option. See
 [simulate mounts](https://lit-ui-router.dev/packages/ui-router-server#simulate-mounts).
+
+### On ui-router-runtime
+
+`ui-router-server/strategies/simulate-router` is the same strategy on routers
+you build, such as
+[`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) ones, and imports no
+`@uirouter/core`. It is experimental, and two of its verdicts differ, as
+listed below.
+
+```ts check
+// simulate.ts
+import { UIRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { createSimulateStrategy } from 'ui-router-server/strategies/simulate-router';
+
+export const simulateStrategy = createSimulateStrategy(() => {
+  const router = new UIRouter();
+  router.plugin(memoryLocationPlugin, { html5Mode: true });
+  router.plugin(urlRulesPlugin);
+
+  return router;
+});
+```
+
+Pass `simulate: () => import('./simulate.ts')` to `createServerRouter`. Every
+mount needs those two plugins. Add what your mounts use, or the mount's
+requests reject with an error naming the mount, in production too:
+
+- `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
+- `customUrlMatchersPlugin` for `urlPattern`;
+- `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve` or
+  `lazyLoad`.
+
+A router that fails to build for any other reason, such as a `setup` that
+throws, rejects its mount's requests the same way, where
+`/strategies/simulate` answers the shell. Other mounts keep serving.
+
+The strategy also calls your factory once as it loads, to check it. If that
+call throws, or its router lacks one of the two required plugins, every
+`simulate` mount rejects with that error, and the factory isn't called again
+until you build a new server router.
+
+Verdicts match `/strategies/simulate`'s except in two `urlPattern()` cases,
+where the two routers format a url differently
+([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)):
+
+- a `redirectTo` with a `bool` path param redirects to the url, such as
+  `/app/bool/1`; on core it redirects to the mount's base;
+- a `setup` hook that targets a value its group's regexp refuses, such as
+  `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
+  mount's base.
+
+This is tested against `ui-router-runtime` 0.7, which `ui-router-server`
+doesn't declare as a peer. The entry's declarations still name `@uirouter/core`'s
+types, so a TypeScript project without core keeps `skipLibCheck` on; params
+such as `transition.params()` are then `any`.
 
 ## Guards on simulate mounts
 

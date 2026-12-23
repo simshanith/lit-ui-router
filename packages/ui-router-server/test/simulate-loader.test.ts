@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { createServerRouter } from '../src/index.ts';
 import type { MountConfig, SimulateLoader } from '../src/index.ts';
 import * as strategy from '../src/strategies-simulate.ts';
+import { createRuntimeServerRouter } from './router-kind.ts';
 
 const app: MountConfig = {
   routes: [
@@ -124,6 +125,40 @@ describe('createServerRouter simulate loader', () => {
       name: 'TypeError',
       message:
         "createServerRouter: the simulate loader resolved to a module without ui-router-server/strategies/simulate's simulateStrategy: simulate: () => import('ui-router-server/strategies/simulate')",
+    });
+  });
+
+  it('names createSimulateStrategy when the loader resolves to the simulate-router module', async () => {
+    const router = createServerRouter({
+      mounts: { '/sim': { ...app, strategy: 'simulate' } },
+      // @ts-expect-error -- the module makes a simulateStrategy and exports none.
+      simulate: () => import('../src/strategies-simulate-router.ts'),
+    });
+
+    await assert.rejects(router.resolve('/sim/contacts'), {
+      name: 'TypeError',
+      message:
+        'createServerRouter: the simulate loader resolved to ui-router-server/strategies/simulate-router itself; resolve it to { simulateStrategy: createSimulateStrategy(createRouter) }',
+    });
+  });
+
+  it("serves from a module that exports its own strategy beside the entry's createSimulateStrategy", async () => {
+    const router = createServerRouter({
+      mounts: { '/sim': { ...app, strategy: 'simulate' } },
+      simulate: async () => {
+        const { createSimulateStrategy } =
+          await import('../src/strategies-simulate-router.ts');
+
+        return {
+          simulateStrategy: createSimulateStrategy(createRuntimeServerRouter),
+          createSimulateStrategy,
+        };
+      },
+    });
+
+    assert.deepEqual(await router.resolve('/sim/contacts'), {
+      kind: 'shell',
+      mount: '/sim',
     });
   });
 

@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 import type { TestContext } from 'node:test';
 
-import { StateRegistry, UrlService } from '@uirouter/core';
-
 import { diagnoseMounts, mergeSearch, routeTrie } from '../src/index.ts';
 import type { MountConfig, RedirectStatusCode } from '../src/index.ts';
 import { registeredDelegates } from '../src/delegate-registry.ts';
 import { warnMountDiagnostics } from '../src/dev-warn.ts';
 import { stubDev } from './import-meta-env.ts';
+import { routerKind, routerPrototypes } from './router-kind.ts';
 import { createServerRouter } from './server-router.ts';
 
 // 'trie' is the matcher strategy over routeTrie: every tier must reach the same verdicts.
@@ -981,7 +980,7 @@ describe('delegate configuration', () => {
 
     const registration = registeredDelegates(router);
     assert.ok(registration);
-    t.mock.method(UrlService.prototype, 'match', () => {
+    t.mock.method(routerPrototypes().urlService, 'match', () => {
       throw new Error('tripped');
     });
 
@@ -1644,7 +1643,7 @@ describe('simulate strategy isolation', () => {
 describe('simulate prewarm', () => {
   // A headless router registers its states into its own registry, so distinct registries are builds.
   const countBuilds = () => {
-    const register = mock.method(StateRegistry.prototype, 'register');
+    const register = mock.method(routerPrototypes().stateRegistry, 'register');
 
     return {
       register,
@@ -1747,11 +1746,15 @@ describe('simulate prewarm', () => {
   });
 });
 
-describe('simulate mounts whose core router throws', () => {
-  it('degrades a throw other than a URIError to the plain shell', async (t) => {
-    const register = mock.method(StateRegistry.prototype, 'register', () => {
-      throw new Error('boom');
-    });
+describe('simulate mounts whose router throws as it builds', () => {
+  it('answers the plain shell on core, and rejects on the runtime', async (t) => {
+    const register = mock.method(
+      routerPrototypes().stateRegistry,
+      'register',
+      () => {
+        throw new Error('boom');
+      },
+    );
 
     t.after(() => register.mock.restore());
 
@@ -1759,10 +1762,32 @@ describe('simulate mounts whose core router throws', () => {
       mounts: { '/app': appMount('simulate') },
     });
 
-    assert.deepEqual(await router.resolve('/app/contacts/100%'), {
-      kind: 'shell',
-      mount: '/app',
+    const verdict = router.resolve('/app/contacts/100%');
+
+    if (routerKind() === 'ui-router-runtime')
+      await assert.rejects(verdict, { cause: new Error('boom') });
+    else assert.deepEqual(await verdict, { kind: 'shell', mount: '/app' });
+  });
+
+  it('matches no marked state on core, and rejects the match on the runtime', async () => {
+    const router = createServerRouter({
+      mounts: {
+        '/app': {
+          routes: [{ name: 'claims', url: '/claims', delegate: 'ledger' }],
+          strategy: 'simulate',
+          setup() {
+            throw new Error('boom');
+          },
+        },
+      },
     });
+
+    const marked = registeredDelegates(router)?.markedFor('/app/claims');
+    assert.ok(marked);
+
+    if (routerKind() === 'ui-router-runtime')
+      await assert.rejects(marked, { cause: new Error('boom') });
+    else assert.equal(await marked, null);
   });
 });
 

@@ -1,9 +1,8 @@
-import { servicesPlugin, UIRouter } from '@uirouter/core';
-import type { StateDeclaration } from '@uirouter/core';
+import type { StateDeclaration, UIRouter } from '@uirouter/core';
 
-import { serverLocationPlugin } from './location.ts';
+import { createCoreRouter } from './core-router.ts';
+import { readyHeadlessRouter } from './headless-router.ts';
 import type { UrlPatternCompiler } from './redirects.ts';
-import { applyUrlConfig } from './url-config.ts';
 import type { RouterUrlConfig } from './url-config.ts';
 
 /** Options for {@link createHeadlessRouter}, beside the url config. */
@@ -41,17 +40,12 @@ export function createHeadlessRouter(
       'createHeadlessRouter: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin',
     );
 
-  const router = new UIRouter();
-  router.plugin(servicesPlugin);
-  router.plugin(serverLocationPlugin);
-
-  // Before applyUrlConfig, whose url decorator then wraps the plugin's matchers too.
-  if (options.urlPattern) router.plugin(options.urlPattern.plugin);
-  applyUrlConfig(router, config);
-  // Callers observe outcomes through onceSettled; keep the console quiet.
-  router.stateService.defaultErrorHandler(() => {});
-  // Core stamps $$state on the object it registers; a shared declaration would point at the last router's StateObject.
-  states.forEach((state) => router.stateRegistry.register({ ...state }));
+  const router = createCoreRouter();
+  readyHeadlessRouter(router, {
+    states,
+    config,
+    urlPattern: options.urlPattern,
+  });
 
   return router;
 }

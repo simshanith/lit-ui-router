@@ -4,9 +4,8 @@
  * share one; release restores a fresh router's globals before reuse.
  */
 
-import type { UIRouter } from '@uirouter/core';
-
-import { resetRouter } from './router-reset.ts';
+import type { HeadlessRouter } from './headless-router.ts';
+import { resetEitherRouter } from './router-reset.ts';
 import { POOL_MAX_IDLE } from './server-router.ts';
 
 /**
@@ -16,7 +15,7 @@ import { POOL_MAX_IDLE } from './server-router.ts';
  */
 export interface PooledRouter {
   /** The headless router. */
-  readonly router: UIRouter;
+  readonly router: HeadlessRouter;
   /**
    * Resolves once the next transition settles: true on success, false on a
    * real failure. Redirected rejections hand off to their successor.
@@ -36,19 +35,22 @@ export interface PooledRouter {
  */
 export interface RouterPool {
   /** An idle router, or a new one from `build` when none is idle. */
-  checkOut(build: () => UIRouter): PooledRouter;
+  checkOut(build: () => HeadlessRouter): PooledRouter;
   /** Builds idle routers until `count` (at most the idle cap) sit idle; a throwing `build` stops it. */
-  warm(build: () => UIRouter, count: number): void;
+  warm(build: () => HeadlessRouter, count: number): void;
 }
 
-const pooledRouter = (router: UIRouter, idle: PooledRouter[]): PooledRouter => {
+const pooledRouter = (
+  router: HeadlessRouter,
+  idle: PooledRouter[],
+): PooledRouter => {
   let settle: ((succeeded: boolean) => void) | null = null;
   let failed = false;
 
   // onceSettled's outcome, hooked once: per-request hooks would pile up on a reused router.
   router.transitionService.onSuccess({}, () => settle?.(true));
   router.transitionService.onError({}, (transition) => {
-    if (transition.error().redirected) return;
+    if (transition.error()?.redirected) return;
 
     failed = true;
     settle?.(false);
@@ -66,7 +68,7 @@ const pooledRouter = (router: UIRouter, idle: PooledRouter[]): PooledRouter => {
       if (failed || router.globals.transition || idle.length >= POOL_MAX_IDLE)
         return;
 
-      resetRouter(router);
+      resetEitherRouter(router);
       idle.push(pooled);
     },
   };

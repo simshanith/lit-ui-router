@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 
-import { TransitionService } from '@uirouter/core';
-
 import { registeredDelegates } from '../src/delegate-registry.ts';
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import { createFetchHandler, delegateContext } from '../src/fetch.ts';
@@ -11,6 +9,7 @@ import type {
   DelegateHandler,
   FetchAdapterOptions,
 } from '../src/fetch.ts';
+import { routerPrototypes } from './router-kind.ts';
 import { createServerRouter } from './server-router.ts';
 
 // A router that answers every request with one fixed verdict — isolates the
@@ -720,19 +719,13 @@ describe('createFetchHandler delegate work', () => {
   const asset = (path: string): Request =>
     new Request(`${ORIGIN}${path}`, { headers: { accept: '*/*' } });
 
-  const transitionsDuring = async (work: () => Promise<void>) => {
-    const create = mock.method(TransitionService.prototype, 'create');
+  it('matches non-navigations on a simulate mount without starting a transition', async (t) => {
+    // Mocked before the router builds: the runtime's viewsPlugin wraps the create() it finds.
+    const create = t.mock.method(
+      routerPrototypes().transitionService,
+      'create',
+    );
 
-    try {
-      await work();
-
-      return create.mock.callCount();
-    } finally {
-      create.mock.restore();
-    }
-  };
-
-  it('matches non-navigations on a simulate mount without starting a transition', async () => {
     const router = createServerRouter({
       mounts: { '/app': { routes, strategy: 'simulate' } },
     });
@@ -742,19 +735,44 @@ describe('createFetchHandler delegate work', () => {
       delegates: { ledger: () => new Response(null, { status: 202 }) },
     });
 
-    const nonNavigations = await transitionsDuring(async () => {
-      assert.equal(await handler(asset('/app/about')), null);
-      assert.equal(await handler(asset('/app/missing.js')), null);
-      assert.equal((await handler(post('/app/claims/9', '')))?.status, 202);
+    assert.equal(await handler(asset('/app/about')), null);
+    assert.equal(await handler(asset('/app/missing.js')), null);
+    assert.equal((await handler(post('/app/claims/9', '')))?.status, 202);
+    assert.equal(create.mock.callCount(), 0);
+
+    await handler(navigation('/app/about'));
+    assert.equal(create.mock.callCount(), 1);
+  });
+
+  it('matches non-navigations on a mount with setup without running its hooks', async () => {
+    let transitions = 0;
+
+    const router = createServerRouter({
+      mounts: {
+        '/app': {
+          routes,
+          strategy: 'simulate',
+          setup({ transitionService }) {
+            transitionService.onCreate({}, () => {
+              transitions += 1;
+            });
+          },
+        },
+      },
     });
 
-    assert.equal(nonNavigations, 0);
-
-    const navigations = await transitionsDuring(async () => {
-      await handler(navigation('/app/about'));
+    const handler = createFetchHandler(router, {
+      serveShell: () => new Response('shell'),
+      delegates: { ledger: () => new Response(null, { status: 202 }) },
     });
 
-    assert.equal(navigations, 1);
+    assert.equal(await handler(asset('/app/about')), null);
+    assert.equal(await handler(asset('/app/missing.js')), null);
+    assert.equal((await handler(post('/app/claims/9', '')))?.status, 202);
+    assert.equal(transitions, 0);
+
+    await handler(navigation('/app/about'));
+    assert.equal(transitions, 1);
   });
 
   it('never resolves or matches a non-navigation when the router names no keys', async () => {
