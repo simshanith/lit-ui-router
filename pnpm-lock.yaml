@@ -478,6 +478,9 @@ catalogs:
     signal-polyfill-floor:
       specifier: npm:signal-polyfill@0.2.2
       version: 0.2.2
+    ui-router-runtime-floor:
+      specifier: npm:ui-router-runtime@0.7.0
+      version: npm:ui-router-runtime@0.7.0
   peerFloorEffect:
     lit-ui-router-floor:
       specifier: npm:lit-ui-router@1.16.0
@@ -1488,6 +1491,9 @@ importers:
         version: typescript@7.1.2
       ui-router-runtime:
         specifier: catalog:workspace
+        version: link:../ui-router-runtime
+      ui-router-runtime-floor:
+        specifier: catalog:peerFloor
         version: link:../ui-router-runtime
       ui-router-server:
         specifier: catalog:workspace
