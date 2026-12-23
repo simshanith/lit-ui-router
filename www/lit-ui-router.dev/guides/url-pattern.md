@@ -91,7 +91,8 @@ router.stateRegistry.register({
 });
 ```
 
-`urlPatternPlugin` imports only types from `@uirouter/core`, so it works on any router built on `@uirouter/core`.
+`urlPatternPlugin` imports neither router, so it works on any router built on `@uirouter/core`, and on a `ui-router-runtime` router once `viewsPlugin` and `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers` are installed (a `lit-ui-router/runtime` router has the first; each of `ui-router-runtime/compat`'s location plugins installs the second). `customUrlMatchersPlugin` first ships in `ui-router-runtime` 0.7.0.
+The runtime sample app installs both in [`apps/sample-app-shared/src/router.config.runtime.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/router.config.runtime.ts).
 Applying it more than once to the same router returns the existing plugin instance, so lazy modules that register `urlPattern()` states can safely call `router.plugin(urlPatternPlugin)`.
 When using `applyUrlConfig` for a trailing-slash policy, apply `urlPatternPlugin` first so the policy formats `urlPattern()` URLs too.
 

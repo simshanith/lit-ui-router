@@ -4,6 +4,7 @@
  * `@uirouter/core` aliased to `ui-router-runtime/compat`.
  */
 import type { StateDeclaration } from 'ui-router-runtime';
+import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
 import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
 import { navigationLocationPlugin } from 'ui-router-runtime/location/navigation';
 import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
@@ -11,6 +12,7 @@ import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { Category, tracePlugin } from 'ui-router-runtime/trace';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 import type { UIRouterLit } from 'lit-ui-router/runtime';
 
 import appStates from './app/main/states.js';
@@ -59,9 +61,6 @@ const moduleStates = (): Promise<StateDeclaration[][]> =>
 /** The runtime's stand-ins for what it can't register as the app declares it. */
 const forRuntime = (state: StateDeclaration): StateDeclaration => {
   switch (state.name) {
-    // The runtime takes only string urls, so the urlPattern() permalink becomes a plain one (#2844).
-    case 'messagePermalink':
-      return { ...state, url: '/messages/:messageId' };
     // Sticky states and DSR are @uirouter/core plugins, out of the alpha (#2846): a plain redirect stands in for DSR's default.
     case 'mymessages':
       return { ...state, redirectTo: () => 'mymessages.messagelist' };
@@ -82,6 +81,9 @@ export async function configureRouter(router: UIRouterLit) {
   const { urlService, rules } = router.plugin(urlRulesPlugin);
   router.plugin(resolvesPlugin);
   router.plugin(onInvalidPlugin);
+  // Before appStates registers: the messagePermalink url is a urlPattern(), a matcher of another kind to the runtime.
+  router.plugin(customUrlMatchersPlugin);
+  router.plugin(urlPatternPlugin);
 
   // The router's own tracer, in place of core's singleton.
   if (featureFlags.get('enable-trace'))

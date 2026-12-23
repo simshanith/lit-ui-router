@@ -420,7 +420,7 @@ work is split over three entries, and a bundle carries only the ones it imports:
 
 - `ui-router-server/url-pattern`: `urlPattern(input, { query })` declares a url, validated when
   declared, and `urlPatternOf(url)` reads it back. No matching code.
-- `ui-router-server/url-pattern/client`: `urlPatternPlugin`, for a `@uirouter/core` router.
+- `ui-router-server/url-pattern/client`: `urlPatternPlugin`, for a `@uirouter/core` or `ui-router-runtime` router.
 - `ui-router-server/url-pattern/server`: `urlPatternCompiler`, for a mount's `urlPattern` option,
   `compileRoutes(routes, config, { urlPattern })`, a `RedirectTable` and
   `installServerLocation(router, { urlPattern })`. A server with only `'matcher'` mounts and route
@@ -450,6 +450,30 @@ import { urlPattern } from 'ui-router-server/url-pattern';
 import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
 const router = new UIRouter();
+router.plugin(urlPatternPlugin);
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+```
+
+The plugin takes a `ui-router-runtime` router too. It reads `stateRegistry.decorator()`, which `viewsPlugin` supplies,
+and the param factory, which `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers` supplies (each of
+`ui-router-runtime/compat`'s location plugins installs it), so install both first. `customUrlMatchersPlugin` first ships in `ui-router-runtime` 0.7.0. Without `viewsPlugin` it throws as
+it installs; without the param factory it throws as a `urlPattern()` state registers, and either message names the
+plugin to install. It imports neither router, and its types name only the members it reads, so a runtime app's bundle
+and type-check stay free of `@uirouter/core`.
+
+```ts check
+// client, on ui-router-runtime: views and custom url matchers first
+import { UIRouter } from 'ui-router-runtime';
+import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
+import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
+import { viewsPlugin } from 'ui-router-runtime/views';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
+
+const router = new UIRouter();
+router.plugin(pushStateLocationPlugin);
+router.plugin(viewsPlugin);
+router.plugin(customUrlMatchersPlugin);
 router.plugin(urlPatternPlugin);
 router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 ```
