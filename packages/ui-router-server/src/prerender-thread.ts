@@ -16,7 +16,7 @@ import type { PrerenderEntry } from './vite.ts';
 
 /** The error half of the envelope; Vite's `ModuleRunner` assigns it onto the error it throws. */
 export interface InvokeError {
-  name?: string;
+  name?: string | undefined;
   message: string;
   stack?: string | undefined;
   cause?: unknown;

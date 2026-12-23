@@ -895,6 +895,68 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     assert.deepEqual(lifecycle, ['buildStart client', 'closeBundle client']);
   });
 
+  it("prerenders between the client and ssr builds under buildApp, with each environment's plugins", async (t) => {
+    const [outDir, ssrOutDir] = await Promise.all([tempDir(t), tempDir(t)]);
+    const order: string[] = [];
+
+    const builder = await createBuilder({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      builder: {},
+      define: { __PRERENDER_DEFINE__: JSON.stringify('defined') },
+      resolve: { alias: { '@fixture-alias': path.join(root, 'src') } },
+      environments: {
+        client: { build: { outDir, emptyOutDir: true } },
+        ssr: {
+          build: {
+            outDir: ssrOutDir,
+            emptyOutDir: true,
+            ssr: path.join(root, 'src/main.ts'),
+          },
+        },
+      },
+      plugins: [
+        {
+          ...virtualModules('server'),
+          applyToEnvironment: ({ config }) => config.consumer === 'server',
+        },
+        {
+          name: 'fixture-order',
+          buildStart() {
+            order.push(`start ${this.environment.name}`);
+          },
+          transform(_code, id) {
+            if (id.endsWith('/prerender-plugins.ts'))
+              order.push(`transform ${this.environment.name}`);
+          },
+          closeBundle() {
+            order.push(`close ${this.environment.name}`);
+          },
+        },
+        serverRouterPlugin(createServerRouter({ mounts }), {
+          prerender: './src/prerender-plugins.ts',
+        }),
+      ],
+    });
+
+    await builder.buildApp();
+
+    assert.ok(
+      paragraph(
+        await readFile(path.join(outDir, 'index.html'), 'utf8'),
+        rendered('server'),
+      ),
+    );
+    assert.deepEqual(order, [
+      'start client',
+      'close client',
+      'transform ui_router_server_prerender',
+      'start ssr',
+      'close ssr',
+    ]);
+  });
+
   // Builds with a plugin that throws `thrown` while it loads the routes module, and returns the build's error.
   const failureOf = async (
     t: TestContext,
@@ -963,6 +1025,40 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
       assert.match(failure.cause.stack ?? '', /vite-prerender\.test\.ts/);
     }
   });
+
+  const throwing = (key: string, target: Error | { message?: string }) =>
+    Object.defineProperty(target, key, {
+      enumerable: true,
+      get() {
+        throw new Error('unreadable');
+      },
+    });
+
+  for (const [what, thrown, message] of [
+    [
+      'whose name is a symbol',
+      Object.assign(new Error('no routes'), { name: Symbol('name') }),
+      'no routes',
+    ],
+    [
+      'whose stack throws',
+      throwing('stack', new Error('no routes')),
+      'no routes',
+    ],
+    [
+      'whose message throws',
+      throwing('message', {}),
+      'a plugin threw a value that cannot be read',
+    ],
+  ] as const)
+    it(`reports a plugin error ${what}`, { timeout: 20_000 }, async (t) => {
+      const failure = await failureOf(t, thrown);
+
+      assert.equal(
+        failure.message,
+        `serverRouterPlugin: prerender failed: ${message}`,
+      );
+    });
 
   for (const [thrown, message] of [
     ['no routes', "a plugin threw 'no routes'"],

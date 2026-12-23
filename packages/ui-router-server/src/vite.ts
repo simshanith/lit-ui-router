@@ -193,9 +193,10 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
    * the build's root, mode, `base`, `resolve.alias` and `define`, and the
    * `resolveId`, `load` and `transform` hooks of the user plugins that apply to
    * it. It is a server environment of its own, so a plugin's
-   * `applyToEnvironment` is asked about it. `virtual:*` modules and plugins
-   * that hold state from the build work, and no lifecycle hook
-   * (`configResolved`, `buildStart`, `closeBundle`) runs again. `node_modules`
+   * `applyToEnvironment` is asked about it. No lifecycle hook
+   * (`configResolved`, `buildStart`, `closeBundle`) runs for it: a plugin has
+   * the state it held when the client build closed, and one that applies to
+   * server environments only has had no `buildStart`. `node_modules`
    * dependencies still load from node.
    *
    * `vite preview` then serves each page the build wrote, `404.html` for
@@ -625,6 +626,19 @@ const isErrorLike = (thrown: Thrown): thrown is ErrorLike =>
   'message' in thrown &&
   typeof thrown.message === 'string';
 
+// A plugin can set an error's properties to anything, a symbol included.
+const readString = (
+  read: () => string | symbol | undefined,
+): string | undefined => {
+  try {
+    const value = read();
+
+    return value === undefined ? undefined : String(value);
+  } catch {
+    return undefined;
+  }
+};
+
 // Answers the worker's `vite:invoke` requests from the parent's `DevEnvironment`; every request gets a reply, or the runner's import never settles.
 const bridgePort = (
   port: ParentRunnerPort,
@@ -632,20 +646,34 @@ const bridgePort = (
   inspect: NodeUtil['inspect'],
 ): void => {
   const fail = (id: number, thrown: Thrown): void => {
-    const error: ErrorLike = isErrorLike(thrown)
-      ? thrown
-      : new Error(`a plugin threw ${inspect(thrown)}`);
-
-    const { name, message, stack, cause } = error;
-
     try {
+      const error: ErrorLike = isErrorLike(thrown)
+        ? thrown
+        : new Error(`a plugin threw ${inspect(thrown)}`);
+
+      const { name, message, stack, cause } = error;
+
       port.postMessage({
         id,
         response: { error: { ...error, name, message, stack, cause } },
       });
     } catch {
-      // An error can carry properties, or a cause, that a structured clone rejects.
-      port.postMessage({ id, response: { error: { name, message, stack } } });
+      // SAFETY: every read below goes through `readString`, which takes any value or a throw.
+      const error = thrown as Partial<ErrorLike>;
+
+      // A property the clone rejects, or one that throws when read: only strings always cross.
+      port.postMessage({
+        id,
+        response: {
+          error: {
+            name: readString(() => error.name),
+            message:
+              readString(() => error.message) ??
+              'a plugin threw a value that cannot be read',
+            stack: readString(() => error.stack),
+          },
+        },
+      });
     }
   };
 
