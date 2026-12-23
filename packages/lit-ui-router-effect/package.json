@@ -95,5 +95,12 @@
     "lit": "catalog:publishedPeer",
     "lit-ui-router": "catalog:publishedPeerEffect",
     "ui-router-effect": "catalog:publishedPeerEffect"
+  },
+  "bundleProbe": {
+    ".": {
+      "free": [
+        "@uirouter/core"
+      ]
+    }
   }
 }
