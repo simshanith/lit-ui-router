@@ -27,7 +27,7 @@ import {
 import { BUNDLED_MANIFEST, type DocsVersion } from '../.vitepress/versions.ts';
 
 // Builds a frozen docs snapshot: the whole site at a release tag, under its version's base, into
-// the assets directory of that version's Worker package (www/<id>.versions.lit-ui-router.dev/dist/).
+// www/<id>.versions.lit-ui-router.dev/dist/, which docs-snapshot-publish.ts uploads to the bucket.
 // Usage: docs-snapshot.ts [version-id] [--bake-only], default v1. --bake-only skips the tag build
 // and redoes the last step on the snapshot already there: its canonical links, _redirects and
 // _headers. That step reads this checkout's built site, so build it first.
@@ -37,7 +37,7 @@ const SITE = 'www/lit-ui-router.dev';
 const PACKAGE = join(import.meta.dirname, '..');
 
 /** The version mechanism the tag predates, carried into its checkout so the snapshot renders the banner and the menu. */
-const VERSION_FILES = [
+export const VERSION_FILES = [
   '.vitepress/versions.ts',
   '.vitepress/version-menu.ts',
   '.vitepress/lines.ts',
@@ -47,8 +47,8 @@ const VERSION_FILES = [
   'public/versions.json',
 ] as const;
 
-/** Text edits that register the copied components, each of which must match once. */
-const VERSION_EDITS: readonly (readonly [
+/** Text edits that register the copied components and the nav plugin, each of which must match once. */
+export const VERSION_EDITS: readonly (readonly [
   file: string,
   from: string,
   to: string,
@@ -70,13 +70,13 @@ const VERSION_EDITS: readonly (readonly [
   ],
   [
     '.vitepress/config.ts',
-    '    nav: NAV,\n',
-    '    nav: withVersionMenu(NAV, process.env),\n',
+    "    configFile: './.vitepress/vite.config.ts',\n",
+    "    configFile: './.vitepress/vite.config.ts',\n    plugins: [versionMenuPlugin(NAV, process.env)],\n",
   ],
   [
     '.vitepress/config.ts',
     "import { analyticsHead } from './analytics.ts';\n",
-    "import { analyticsHead } from './analytics.ts';\nimport { withVersionMenu } from './version-menu.ts';\n",
+    "import { analyticsHead } from './analytics.ts';\nimport { versionMenuPlugin } from './version-menu.ts';\n",
   ],
 ];
 
@@ -85,7 +85,7 @@ const run = (cwd: string, command: string, args: readonly string[]): void => {
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 };
 
-/** The main build's index guard, which any build under a version's base fails: its indexes list its own pages. */
+/** The main build's index guard as tags before config.ts's base check carry it; it fails any build under a version's base. */
 const INDEX_GUARD =
   '      ...(await indexProblems(BUNDLED_MANIFEST, outDir)),\n';
 
@@ -228,7 +228,7 @@ const buildAtTag = (
     run(site, 'mise', [
       'exec',
       '--',
-      // Without it, a tag that has the menu bakes a snapshot with none.
+      // Tags before versionMenuPlugin have the menu in the nav only with the switch on.
       'env',
       'WWW_VERSION_MENU=1',
       'pnpm',
