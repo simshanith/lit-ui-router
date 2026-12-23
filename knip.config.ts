@@ -149,6 +149,7 @@ const workspaces = {
     entry: [
       'fixtures/*.ts',
       'registered/*.ts',
+      'registry-runtime/*.ts',
       'compat/*.ts',
       'coreless/*.ts',
       'routed/**/*.ts',
