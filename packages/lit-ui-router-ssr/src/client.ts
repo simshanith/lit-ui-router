@@ -698,7 +698,11 @@ const wakeElement = (element: Element): void => {
  * The walk steps over a nested served interior, which that boundary's own wake
  * walks, so each element is visited once however deep the views nest.
  *
- * @param nodes - a child list copied before anything in it woke, since a waking element can move itself or its siblings
+ * The walk visits the children each element had when the walk reached it: one a
+ * waking element adds synchronously is not visited, and one it removes or moves
+ * is still woken, wherever it now stands.
+ *
+ * @param nodes - a child list copied before anything in it woke
  * @param interior - the pair among `nodes` to step over, when they are a nested view's
  */
 const wakeUnmarked = (

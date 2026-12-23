@@ -55,6 +55,18 @@ const AFTER = '<a class="after">after</a>';
 
 const SLOT = '<!--lit-part--><!--/lit-part-->';
 
+/** Holds `found` to the very nodes of `authored`: `toEqual` takes an equal copy for the same node. */
+const expectSameNodes = (
+  found: HTMLCollection,
+  authored: readonly Element[],
+): void => {
+  expect(found).toHaveLength(authored.length);
+
+  for (const [index, node] of authored.entries()) {
+    expect(found[index]).toBe(node);
+  }
+};
+
 /** The pair around the slot in `view`, which holds no other comment. */
 const pairIn = (view: Element): Boundary => {
   const [open, close] = [...view.childNodes].filter(
@@ -132,8 +144,7 @@ describe('the fallback of a served view', () => {
       await routerGo(router, 'bare');
       await tick();
 
-      expect(view.children).toHaveLength(authored.length);
-      expect(authored.every((node, i) => view.children[i] === node)).toBe(true);
+      expectSameNodes(view.children, authored);
     });
 
     it('is parked by the capture when a component is already routed', async () => {
@@ -147,8 +158,7 @@ describe('the fallback of a served view', () => {
       await routerGo(router, 'bare');
       await tick();
 
-      expect(view.children).toHaveLength(authored.length);
-      expect(authored.every((node, i) => view.children[i] === node)).toBe(true);
+      expectSameNodes(view.children, authored);
     });
 
     it('leaves a parent-view request to the view above, before the capture and after it', async () => {
