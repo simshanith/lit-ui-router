@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/release-ledger.core.ts",
-    "./fixtures": "./src/release-ledger.fixtures.ts"
+    "./fixtures": "./src/release-ledger.fixtures.ts",
+    "./version-document": "./src/version-document.ts"
   },
   "scripts": {
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,json,md}\"",
