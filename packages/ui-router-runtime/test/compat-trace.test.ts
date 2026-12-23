@@ -97,6 +97,28 @@ describe("./compat's trace singleton", () => {
     assert.deepEqual(await captureConsole(goHome(router)), HOME_LINES);
   });
 
+  it('traces a transition to a state registered from a class marked __uiRouterState', async () => {
+    class Marked {
+      static readonly __uiRouterState = true;
+      name = 'marked';
+      url = '/marked';
+    }
+
+    const router = new UIRouter();
+
+    router.plugin(memoryLocationPlugin);
+    trace.enable(Category.TRANSITION);
+
+    assert.equal(router.stateRegistry.register(Marked).name, 'marked');
+    assert.deepEqual(
+      await captureConsole(async () => {
+        await router.stateService.go('marked');
+      }),
+      HOME_LINES.map((line) => line.replaceAll('home', 'marked')),
+    );
+    assert.equal(router.stateService.href('marked'), '#/marked');
+  });
+
   for (const [label, install] of LOCATIONS)
     it(`reaches a router through the ${label} location, and no router beside it`, async () => {
       const compat = homeRouter();
