@@ -50,7 +50,7 @@ exporter; `OtelPlugin` takes a `Tracer` and starts every span on it:
 ```ts check
 import { trace } from '@opentelemetry/api';
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 
@@ -60,7 +60,7 @@ const otel = router.plugin(OtelPlugin, {
     params: ['folderId'],
     messages: false,
   },
-});
+} satisfies OtelPluginOptions);
 
 // Later, when tearing down the router or disabling tracing:
 otel.dispose();
@@ -82,7 +82,7 @@ before shipping traces outside the browser:
 ```ts check
 import { trace } from '@opentelemetry/api';
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 
@@ -94,7 +94,7 @@ router.plugin(OtelPlugin, {
     // Keep free-text error messages out of span status and exception events.
     messages: false,
   },
-});
+} satisfies OtelPluginOptions);
 ```
 
 - **Param allowlist (`redaction.params`).** Only the keys listed in `params`
@@ -160,7 +160,7 @@ context manager your app installs. `OtelPlugin` installs none:
 import { context, trace } from '@opentelemetry/api';
 import { StackContextManager, TracerProvider } from '@opentelemetry/sdk-trace';
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 
@@ -173,7 +173,7 @@ router.plugin(OtelPlugin, {
   activateResolveSpans: true,
   activateHookSpans: true,
   activateLazyLoadSpans: true,
-});
+} satisfies OtelPluginOptions);
 ```
 
 If your resolves or hooks perform work after an `await` and you want those
@@ -205,7 +205,7 @@ import {
   TracerProvider,
 } from '@opentelemetry/sdk-trace';
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 declare const ingestKey: string;
@@ -238,7 +238,7 @@ router.plugin(OtelPlugin, {
     params: ['folderId'],
     messages: false,
   },
-});
+} satisfies OtelPluginOptions);
 ```
 
 Two browser details matter when exporting directly from pages:
@@ -278,6 +278,7 @@ import type { UIRouter } from '@uirouter/core';
 import {
   DevtoolsSpanProcessor,
   OtelPlugin,
+  type OtelPluginOptions,
   type SpanSink,
 } from 'ui-router-otel';
 
@@ -307,7 +308,7 @@ router.plugin(OtelPlugin, {
   activateResolveSpans: true,
   // Scrub free-text error messages whenever spans also leave the browser.
   ...(exportUrl && { redaction: { messages: false } }),
-});
+} satisfies OtelPluginOptions);
 ```
 
 `DevtoolsSpanProcessor` calls its sink getter on each span, so the

@@ -107,7 +107,9 @@ See [Scroll handling](https://developer.chrome.com/docs/web-platform/navigation-
 A back or forward traversal starts a router transition only once the browser has committed it, so the browser restores the scroll position before the previous view is back, and a page that is shorter in the meantime loses it. The `interceptTraverse` option makes the plugin intercept those traversals with a handler that waits for the router transition, including its redirects, so `scroll: 'after-transition'` restores the position once the view has rendered:
 
 ```typescript
-router.plugin(navigationLocationPlugin, { interceptTraverse: true });
+router.plugin(navigationLocationPlugin, {
+  interceptTraverse: true,
+} satisfies NavigationLocationPluginOptions);
 ```
 
 The sample app passes `interceptTraverse: true` alongside its `intercept` in [`router.config.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/router.config.ts).
@@ -125,7 +127,7 @@ router.plugin(navigationLocationPlugin, {
       }
     },
   }),
-});
+} satisfies NavigationLocationPluginOptions);
 ```
 
 `focusReset` defaults to `'manual'` as it does for `intercept`. Firefox, and WebKit in an iframe, restore scroll against the last layout, so the plugin forces a layout once `handler` settles. A navigation that supersedes the traversal ends the wait.
@@ -181,11 +183,16 @@ A link or `navigation.navigate()` that the plugin didn't start commits its URL b
 
 ```ts check
 import { UIRouter, servicesPlugin } from '@uirouter/core';
-import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-navigation-location-plugin';
 
 const router = new UIRouter();
 router.plugin(servicesPlugin);
-router.plugin(navigationLocationPlugin, { precommit: true });
+router.plugin(navigationLocationPlugin, {
+  precommit: true,
+} satisfies NavigationLocationPluginOptions);
 ```
 
 - A rejected or ignored transition cancels the navigation. The URL and history never change, and the `committed` and `finished` promises of `navigation.navigate()` reject with an `AbortError`.
@@ -357,17 +364,20 @@ import {
   servicesPlugin,
   UIRouter,
 } from '@uirouter/core';
-import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-navigation-location-plugin';
 
 const router = new UIRouter();
 router.plugin(servicesPlugin);
 router.plugin(navigationLocationPlugin, {
   interceptTraverse: true,
   fallback: pushStateLocationPlugin,
-});
+} satisfies NavigationLocationPluginOptions);
 ```
 
-The fallback is called with the router, and has none of `intercept`, `interceptTraverse` or `precommit`. `router.plugin()` returns the plugin it installed, so its `name` tells which one you got. Versions before 1.6 ignore `fallback` and throw; there, choose the plugin with `'navigation' in window`.
+The fallback is called with the router, and has none of `intercept`, `interceptTraverse` or `precommit`. State links still navigate in place there. A plain `<a href>` to a router URL loads a new document, as it does without `precommit` in any browser. `router.plugin()` returns the plugin it installed, so its `name` tells which one you got. Versions before 1.6 ignore `fallback` and throw; there, choose the plugin with `'navigation' in window`.
 
 ## Comparison with Other Location Plugins
 

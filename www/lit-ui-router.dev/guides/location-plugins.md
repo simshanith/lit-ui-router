@@ -22,13 +22,12 @@ and what your server must do.
 
 ## Which to choose
 
-For a new SPA, register `navigationLocationPlugin` where the browser has the
-Navigation API and `pushStateLocationPlugin` where it doesn't, as in the
-[Navigation API](#navigation-api) section below. The sample app boots this
-way: [`featureDetection.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/app/util/featureDetection.ts)
-picks the plugin and
-[`router.config.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/router.config.ts)
-registers it. Both plugins need the host to serve `index.html` for deep links
+For a new SPA, register `navigationLocationPlugin` with
+`pushStateLocationPlugin` as its `fallback`, for browsers without the
+Navigation API, as in the [Navigation API](#navigation-api) section below. The
+sample app boots this way, in
+[`router.config.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/router.config.ts).
+Both plugins need the host to serve `index.html` for deep links
 (see [server rewrites](#html5-pushstate)). Hash URLs need no host
 configuration, which is why the [tutorial](/tutorial/helloworld) and its
 StackBlitz examples use them.
@@ -83,16 +82,27 @@ correctly:
 [Navigation API](https://developer.mozilla.org/en-US/docs/Web/API/Navigation_API)
 and exposes the router inside `navigate` events for interception — see the
 [Navigation API Plugin package page](/packages/ui-router-navigation-location-plugin) for the full walkthrough.
-Since the API is only recently cross-engine, pair it with a fallback:
+Since the API is only recently cross-engine, pass it a `fallback`:
 
 ```ts
 import { pushStateLocationPlugin } from '@uirouter/core';
-import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-navigation-location-plugin';
 
-router.plugin(
-  'navigation' in window ? navigationLocationPlugin : pushStateLocationPlugin,
-);
+router.plugin(navigationLocationPlugin, {
+  fallback: pushStateLocationPlugin,
+} satisfies NavigationLocationPluginOptions);
 ```
+
+`fallback` is the location plugin to install in its place where the API is
+missing. It has none of the plugin's other options, so
+[`precommit`](/packages/ui-router-navigation-location-plugin#cancelling-rejected-navigations-before-they-commit)
+does nothing there: `uiSref` and `srefHref` links still navigate in place, but a
+plain `<a href>` to a router URL, such as one in rendered Markdown, loads a new
+document. `router.plugin()` returns the plugin it installed, so its `name` tells
+which one you got. Versions before 1.6 ignore `fallback` and throw there.
 
 The <a href="/app" target="_self">sample app</a> ships all three strategies —
 its Preferences → Feature Flags panel switches between them and shows browser
@@ -111,11 +121,14 @@ back to the History form:
 
 ```ts
 import { hashHistoryLocationPlugin } from 'ui-router-runtime/location/hash-history';
-import { hashNavigationLocationPlugin } from 'ui-router-runtime/location/hash-navigation';
+import {
+  hashNavigationLocationPlugin,
+  type HashNavigationLocationOptions,
+} from 'ui-router-runtime/location/hash-navigation';
 
 router.plugin(hashNavigationLocationPlugin, {
   fallback: hashHistoryLocationPlugin,
-});
+} satisfies HashNavigationLocationOptions);
 ```
 
 ## The initial rule

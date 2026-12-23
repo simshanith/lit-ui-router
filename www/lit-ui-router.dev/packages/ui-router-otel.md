@@ -32,13 +32,13 @@ The app owns the tracer provider, its processors and its exporter. Without a `tr
 
 ```ts check
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 
 const otel = router.plugin(OtelPlugin, {
   redaction: { params: ['folderId'] },
-});
+} satisfies OtelPluginOptions);
 
 // Ends the spans still open and stops reporting.
 otel.dispose();
@@ -155,6 +155,7 @@ import type { UIRouter } from '@uirouter/core';
 import {
   DevtoolsSpanProcessor,
   OtelPlugin,
+  type OtelPluginOptions,
   type SpanSink,
 } from 'ui-router-otel';
 
@@ -168,7 +169,9 @@ const provider = new TracerProvider({
   ],
 });
 
-router.plugin(OtelPlugin, { tracer: provider.getTracer('my-app') });
+router.plugin(OtelPlugin, {
+  tracer: provider.getTracer('my-app'),
+} satisfies OtelPluginOptions);
 ```
 
 The argument is asked for the panel on each span, so the panel may be created after the provider; a span with no panel to take it is dropped. `{ started: false }` sends spans only when they end. The processor reads spans structurally, through `ProcessedSpan`, typed from `@opentelemetry/api` alone: it fits the `SpanProcessor` of `@opentelemetry/sdk-trace-base` 1.x and 2.x and of `@opentelemetry/sdk-trace` 3.x without a peer on either, and reads the parent from `parentSpanContext` or, on 1.x, `parentSpanId`. An attribute value that is not a scalar or an array of scalars is sent as JSON text.

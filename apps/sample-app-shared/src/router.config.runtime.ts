@@ -7,7 +7,10 @@ import { DSRPlugin } from '@uirouter/dsr';
 import type { StateDeclaration } from 'ui-router-runtime';
 import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
 import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
-import { navigationLocationPlugin } from 'ui-router-runtime/location/navigation';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-runtime/location/navigation';
 import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
 import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
@@ -17,37 +20,28 @@ import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 import type { UIRouterLit } from 'lit-ui-router/runtime';
 
 import appStates from './app/main/states.js';
-import {
-  describeLocationPlugin,
-  featureFlags,
-  setBootedLocationPlugin,
-} from './app/util/featureDetection.js';
+import { featureFlags } from './app/util/featureDetection.js';
 import {
   addAppHooks,
   addAppRules,
   applyBaseHref,
   handleRouterError,
+  installLocation,
+  type LocationInstallers,
   navigationIntercept,
   startRouter,
 } from './router.setup.js';
 
 // The runtime's hash location already replaces the history entry on a replace write.
-const installLocation = {
-  navigation: (router: UIRouterLit) => {
+const locationInstallers: LocationInstallers<UIRouterLit> = {
+  navigation: (router) =>
     router.plugin(navigationLocationPlugin, {
       interceptTraverse: true,
       intercept: navigationIntercept,
-    });
-    console.info('navigationLocationPlugin enabled');
-  },
-  pushState: (router: UIRouterLit) => {
-    router.plugin(pushStateLocationPlugin);
-    console.info('pushStateLocationPlugin enabled');
-  },
-  hash: (router: UIRouterLit) => {
-    router.plugin(hashLocationPlugin);
-    console.info('hashLocationPlugin enabled');
-  },
+      fallback: pushStateLocationPlugin,
+    } satisfies NavigationLocationPluginOptions),
+  pushState: (router) => router.plugin(pushStateLocationPlugin),
+  hash: (router) => router.plugin(hashLocationPlugin),
 };
 
 /** Each lazy module's states, loaded at boot in its own chunk. */
@@ -64,9 +58,7 @@ export async function configureRouter(router: UIRouterLit) {
 
   applyBaseHref();
 
-  const booted = describeLocationPlugin();
-  setBootedLocationPlugin(booted);
-  installLocation[booted.plugin](router);
+  installLocation(router, locationInstallers);
 
   const { urlService, rules } = router.plugin(urlRulesPlugin);
   router.plugin(resolvesPlugin);

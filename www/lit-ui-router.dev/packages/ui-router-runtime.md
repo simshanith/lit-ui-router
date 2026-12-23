@@ -92,7 +92,10 @@ urlService.listen();
 ```ts check
 import { UIRouter } from 'ui-router-runtime';
 import { withPlugins, type RouterWith } from 'ui-router-runtime/installed';
-import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import {
+  memoryLocationPlugin,
+  type MemoryLocationOptions,
+} from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 const addRules = (router: RouterWith<typeof urlRulesPlugin>) =>
@@ -100,7 +103,7 @@ const addRules = (router: RouterWith<typeof urlRulesPlugin>) =>
 
 const router = withPlugins(
   new UIRouter(),
-  [memoryLocationPlugin, { html5Mode: true }],
+  [memoryLocationPlugin, { html5Mode: true } satisfies MemoryLocationOptions],
   urlRulesPlugin,
 );
 
@@ -140,7 +143,10 @@ Where the Navigation API is missing the plugin throws, unless you pass `fallback
 
 ```ts check
 import { UIRouter } from 'ui-router-runtime';
-import { navigationLocationPlugin } from 'ui-router-runtime/location/navigation';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-runtime/location/navigation';
 import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
@@ -148,7 +154,7 @@ const router = new UIRouter();
 router.plugin(navigationLocationPlugin, {
   interceptTraverse: true,
   fallback: pushStateLocationPlugin,
-});
+} satisfies NavigationLocationPluginOptions);
 const { urlService } = router.plugin(urlRulesPlugin);
 
 urlService.listen();
@@ -162,13 +168,16 @@ urlService.sync();
 ```ts check
 import { UIRouter } from 'ui-router-runtime';
 import { hashHistoryLocationPlugin } from 'ui-router-runtime/location/hash-history';
-import { hashNavigationLocationPlugin } from 'ui-router-runtime/location/hash-navigation';
+import {
+  hashNavigationLocationPlugin,
+  type HashNavigationLocationOptions,
+} from 'ui-router-runtime/location/hash-navigation';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 const router = new UIRouter();
 router.plugin(hashNavigationLocationPlugin, {
   fallback: hashHistoryLocationPlugin,
-});
+} satisfies HashNavigationLocationOptions);
 router.plugin(urlRulesPlugin);
 ```
 
