@@ -301,30 +301,57 @@ own, separate from the client build's. It is a server environment, and the
 script and everything it imports load with these parts of the build's config:
 
 - your plugins' `resolveId`, `load`, and `transform` hooks, so `virtual:*`
-  modules work. `transform` hooks also run on the script itself. The hooks keep
-  whatever state the plugin built up during the build, since `configResolved`,
-  `buildStart`, and `closeBundle` don't run again;
+  modules work. `transform` hooks also run on the script itself;
 - `resolve.alias`, `define`, `base`, the root, and the mode.
-
-This is on for every plugin in `plugins`. A plugin's
-[`applyToEnvironment`](https://vite.dev/guide/api-environment-plugins#per-environment-plugins)
-can leave it out: a plugin that applies to the client only never reaches the
-script, so a module only that plugin provides can't be imported there. A plugin
-for server code should match the environment's kind rather than the name `ssr`,
-which the script's environment doesn't have:
-
-```ts
-applyToEnvironment: (environment) => environment.config.consumer === 'server';
-```
 
 The build's other options don't carry over, such as `resolve.dedupe`,
 `resolve.conditions`, `resolve.extensions`, `css`, `esbuild` or `oxc`,
 `envDir`, `envPrefix`, `ssr.noExternal`, and the plugins in
 `build.rollupOptions` or `build.rolldownOptions`. `logLevel` is always `warn`.
-Within a plugin, `this.emitFile` and `this.getFileName` log a warning and emit
-nothing, and another plugin can't read its `api`. A plugin with the same name
-as one of Vite's own is left out, which includes `@rollup/plugin-alias`, named
-`alias`: use `resolve.alias` instead.
+
+_Which plugins run._ Every plugin in `plugins` does, except:
+
+- one with `apply: 'serve'`;
+- one whose
+  [`applyToEnvironment`](https://vite.dev/guide/api-environment-plugins#per-environment-plugins)
+  leaves the script out. A plugin that applies to the client only never reaches
+  the script, so a module only that plugin provides can't be imported there. A
+  plugin for server code should match the environment's kind rather than the
+  name `ssr`, which the script's environment doesn't have:
+
+  ```ts
+  applyToEnvironment: (environment) => environment.config.consumer === 'server';
+  ```
+
+- one with the same name as a plugin of Vite's own. That leaves out
+  `@rollup/plugin-alias`, named `alias`, for which `resolve.alias` is the
+  replacement, and on Vite 7 `@rollup/plugin-commonjs`, named `commonjs`. Names
+  that only start with `vite:`, such as `vite:vue`, are fine.
+
+_Plugin state._ The script loads after the client build has closed, and no
+lifecycle hook runs for it. State a plugin sets in `configResolved` or
+`buildStart` is there if the plugin ran in the client build and didn't clear it
+in `buildEnd` or `closeBundle`. A plugin that applies to server environments
+only has had `configResolved` but not `buildStart`, and one that
+`applyToEnvironment` returns, as with `perEnvironmentPlugin`, has had neither.
+Such a plugin should set up its state in `resolveId` or `load`, on first use.
+
+_What hooks see._ The environment is a dev environment inside a build:
+`this.environment.mode` is `'dev'`, `this.environment.config.command` is
+`'serve'`, `this.meta.watchMode` is `true`, and `options.ssr` is `true`. A config
+a plugin kept from `configResolved` still says `command: 'build'`.
+`this.emitFile` and `this.getFileName` log a warning and emit nothing, and
+another plugin can't read a plugin's `api`.
+
+_CSS._ Importing a stylesheet, with or without `?inline`, fails the build with
+`Cannot read properties of undefined (reading 'get')`. So does a Vue component
+with a `<style>` block; one without styles loads. A `?url` import works, and so
+does a Lit element whose styles are in a `css` template.
+
+_With `builder` or `vite build --app`._ The script runs once, after the client
+environment's build and before the `ssr` environment's. It uses the client
+build's copies of your plugins, which can be separate instances from the ones
+that build `ssr`.
 
 **`vite preview`.** The plugin's middleware still answers redirects and paths
 with no route, so `/legacy` answers 302. Every other path gets the file the
