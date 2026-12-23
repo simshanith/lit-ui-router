@@ -2,6 +2,57 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.7.0 (2026-12-23)
+
+<!-- notes-through: b18e8242756d4f4dc6e045b086c418e01ebc5ce5 -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-runtime:** `UrlMatcher#parameters()` returns `Param[]`, as core's does,
+  in place of the compiled params. `isSearch` is now a method, so `param.isSearch`
+  is always truthy: call `param.isSearch()`, or compare `param.location` with
+  `'search'`. `raw` and `replace` move to `ui-router-runtime/compat`, and
+  `defaultValue` becomes `param.value()`.
+* **ui-router-runtime:** a registered state's `abstract` is undefined, as in core,
+  when its declaration sets none. It was false. A truthy value other than true is
+  kept too, so a state with a url and `abstract: 'yes'` gets no url rule, as in core.
+* **ui-router-runtime:** urlService.match() returns null, not undefined, when rules exist and none
+  matches, and its type is MatchResult | null | undefined.
+
+### Features
+
+* **ui-router-runtime:** accept a UrlMatcher state url from a url decorator ([#3000](https://github.com/simshanith/lit-ui-router/issues/3000)) ([eb61614](https://github.com/simshanith/lit-ui-router/commit/eb61614d94e18ea8c2dc9c4c8d7aa255b829df44))
+* **ui-router-runtime:** add a custom-url-matchers plugin for root-entry routers ([#3002](https://github.com/simshanith/lit-ui-router/issues/3002)) ([9a0d3cf](https://github.com/simshanith/lit-ui-router/commit/9a0d3cf657f3424f5a221f8eebe272df51ed5f09))
+* **ui-router-runtime:** add an opt-in trace plugin ([#2982](https://github.com/simshanith/lit-ui-router/issues/2982)) ([df1eb49](https://github.com/simshanith/lit-ui-router/commit/df1eb4979a6ca60738dead898487c65e85995194)), closes [#2836](https://github.com/simshanith/lit-ui-router/issues/2836)
+* **ui-router-runtime:** cancel rejected navigations before commit in the navigation location ([#2999](https://github.com/simshanith/lit-ui-router/issues/2999)) ([c0f5712](https://github.com/simshanith/lit-ui-router/commit/c0f5712abc2e3c4fd93fb692c87cff11558ff749)), closes [#2976](https://github.com/simshanith/lit-ui-router/issues/2976)
+* **ui-router-runtime:** export HrefOptions and TransitionPromise from the root entry ([#2970](https://github.com/simshanith/lit-ui-router/issues/2970)) ([dd20b5b](https://github.com/simshanith/lit-ui-router/commit/dd20b5b04f94f59425f1c91f8f521d05712c381b))
+* **ui-router-runtime:** export isFunction and StateOrName from ./compat ([#2971](https://github.com/simshanith/lit-ui-router/issues/2971)) ([ecf66a8](https://github.com/simshanith/lit-ui-router/commit/ecf66a8c8f3c29b40964e5b4f91cab606984a151))
+* **ui-router-runtime:** take a baseHref option on the memory location ([#2972](https://github.com/simshanith/lit-ui-router/issues/2972)) ([7da76af](https://github.com/simshanith/lit-ui-router/commit/7da76aff94999eab263e119067f4867843b2e33a))
+* **ui-router-runtime:** type installed services as present ([#2979](https://github.com/simshanith/lit-ui-router/issues/2979)) ([c5ab0f6](https://github.com/simshanith/lit-ui-router/commit/c5ab0f672fb67add74bdc7ac28cbc870f93e5e1c)), closes [#2949](https://github.com/simshanith/lit-ui-router/issues/2949)
+
+### Bug Fixes
+
+* **ui-router-runtime:** give compat's states and matcher the rest of core's members ([#2973](https://github.com/simshanith/lit-ui-router/issues/2973)) ([7b8d7cd](https://github.com/simshanith/lit-ui-router/commit/7b8d7cde01074e64f1d29a66f7a0d556d8dbffdd))
+* **ui-router-runtime:** return null from match() when no rule matches ([#2985](https://github.com/simshanith/lit-ui-router/issues/2985)) ([1df514f](https://github.com/simshanith/lit-ui-router/commit/1df514f23e38b9b3e3345733f3eb3d089cc459ae)), closes [#2926](https://github.com/simshanith/lit-ui-router/issues/2926)
+* **ui-router-runtime:** stop registering a __uiRouterState class as a state named after it ([#2998](https://github.com/simshanith/lit-ui-router/issues/2998)) ([cad2fb9](https://github.com/simshanith/lit-ui-router/commit/cad2fb9127b63eddc0f17477fa660924eda95ba5))
+
+### Code Refactoring
+
+* **ui-router-runtime:** rename the custom-url-matchers types to the CustomUrlMatcher stem ([#3010](https://github.com/simshanith/lit-ui-router/issues/3010)) ([c3a44d5](https://github.com/simshanith/lit-ui-router/commit/c3a44d570994c11f63023069419e54f474931ebc))
+
+### Documentation
+
+* **ui-router-runtime:** state that compat leaves out core's deprecated router.urlRouter ([#2995](https://github.com/simshanith/lit-ui-router/issues/2995)) ([c3b5143](https://github.com/simshanith/lit-ui-router/commit/c3b5143cd621cef0c256e26874d1fe3856408902))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-server:** print a rejected param default as core does ([#2974](https://github.com/simshanith/lit-ui-router/pull/2974))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.7.0/) · [Diff from 0.6.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.6.0...0.7.0/)
+
 ## 0.6.0 (2026-12-22)
 
 <!-- notes-through: 17e888f0d3556e1703becf3772cfd2db731bf8a6 -->
