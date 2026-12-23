@@ -44,6 +44,7 @@ import {
   findSlotPair,
   hasSlotPart,
   isSlotless,
+  markAdopted,
   markSlotless,
   partStep,
   recordSlotPart,
@@ -556,6 +557,12 @@ const withSlotIsolated = (
   }
 };
 
+/** Whether `view` is a `<ui-view>` on core's own render with no component routed to it. */
+const isUnrouted = (view: AdoptableView): boolean =>
+  view instanceof UiView &&
+  !view.viewContext &&
+  view.render === UiView.prototype.render;
+
 /**
  * Adopts one `<ui-view>`'s served markup, or leaves it ready for the cold
  * render that follows.
@@ -637,25 +644,20 @@ const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
     return;
   }
 
-  const runHydrate = (): void => {
+  try {
     revealInterior(open, close);
     const rendered = view.render();
 
-    // A `<ui-view>` with fallback renders `nothing` when unrouted, which `hydrate()` accepts as a primitive without clearing the stale served child.
-    if (
-      rendered === nothing &&
-      view instanceof UiView &&
-      !view.viewContext &&
-      view.render === UiView.prototype.render
-    ) {
+    // With fallback it renders `nothing`, which `hydrate()` accepts as a primitive without clearing the stale served child.
+    if (rendered === nothing && isUnrouted(view)) {
       throw new Error('the view has no routed component to adopt against');
     }
 
-    walkWith(policy, () => hydrate(rendered, view, view.renderOptions));
-    wakeUnmarked(view);
-  };
+    const runHydrate = (): void => {
+      walkWith(policy, () => hydrate(rendered, view, view.renderOptions));
+      wakeUnmarked(view);
+    };
 
-  try {
     if (view instanceof UiView && close) {
       withSlotIsolated(view, open, close, runHydrate);
     } else {
@@ -669,6 +671,7 @@ const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
     return;
   }
 
+  markAdopted(view);
   report(view, reporter, 'adopted');
 };
 

@@ -551,6 +551,53 @@ describe('the served <ui-view>', () => {
         warn.mockRestore();
       }
     });
+
+    describe('in a shadow root whose host hydrated no slot part', () => {
+      /** Wakes one view in a plain shadow root, in the task that parses it. */
+      const wakeInShadow = async (markup: string): Promise<View> => {
+        router = createTestRouter(homeStates);
+        router.start();
+        await routerGo(router, 'home');
+        const uiRouterEl = document.createElement('ui-router');
+        uiRouterEl.uiRouter = router;
+        const host = document.createElement('div');
+        uiRouterEl.append(host);
+        container.append(uiRouterEl);
+        const shadow = host.attachShadow({ mode: 'open' });
+        shadow.innerHTML = `<ui-view defer-hydration>${markup}</ui-view>`;
+        const uiView = shadow.querySelector<View>('ui-view')!;
+        uiView.removeAttribute('defer-hydration');
+        await waitForUpdate(uiView);
+
+        return uiView;
+      };
+
+      it('should keep every child as the fallback set, bindings included, when nothing answers', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const uiView = await wakeInShadow(
+          '<!--lit-part--><p class="bound">bound</p><!--/lit-part-->',
+        );
+
+        expect(warn).not.toHaveBeenCalled();
+        expect(uiView.querySelector('.home-content')).not.toBeNull();
+        expect(uiView.querySelector('.bound')).toBeNull();
+        expect(uiView['fallback']?.querySelector('.bound')).not.toBeNull();
+      });
+
+      it('should still drop a render whose prefixed markers it holds', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const uiView = await wakeInShadow(
+          '<!--lit-part--><!--served:lit-part--><p class="held">held</p><!--served:/lit-part--><!--/lit-part-->',
+        );
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(uiView.querySelector('.home-content')).not.toBeNull();
+        expect(uiView.querySelector('.held')).toBeNull();
+        expect(uiView['fallback']?.querySelector('.held') ?? null).toBeNull();
+      });
+    });
   });
 
   describe('never waking from defer-hydration', () => {
@@ -929,6 +976,14 @@ describe('heldElement', () => {
 
   it('reads nothing from a host that holds no render', () => {
     expect(heldElement(holding('<p class="fallback"></p>'))).toBeUndefined();
+  });
+
+  it('reads nothing from a slotless view, whatever its fallback holds', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<!--lit-part--><p></p><!--/lit-part-->';
+    markSlotless(host);
+
+    expect(heldElement(host)).toBeUndefined();
   });
 
   it('reads nothing from an empty render', () => {

@@ -11,6 +11,9 @@ const COMMENT_NODE = 8 satisfies Node['COMMENT_NODE'];
  */
 const slotPartSymbol: unique symbol = Symbol.for('lit-ui-router-ssr#slot-part');
 
+/** Marks a served view whose render this package hydrated in place. */
+const adoptedSymbol: unique symbol = Symbol.for('lit-ui-router-ssr#adopted');
+
 /** Marks a `<ui-view>` walked by `hydrate()` with no `uiViewSlot()` and no served markers. */
 const slotlessSymbol: unique symbol = Symbol.for('lit-ui-router-ssr#slotless');
 
@@ -21,18 +24,27 @@ const slotlessSymbol: unique symbol = Symbol.for('lit-ui-router-ssr#slotless');
  */
 const servedSlotSymbol: unique symbol = Symbol.for('lit-ui-router#served-slot');
 
-/** The `[open, close]` comment pair bounding a served render. */
+/**
+ * The `[open, close]` comment pair bounding a served render.
+ *
+ * @internal
+ */
 export interface SlotPair {
   readonly open: Comment;
   readonly close: Comment;
 }
 
-/** What `UiView` reads under `servedSlotSymbol`. */
+/**
+ * What `UiView` reads under `servedSlotSymbol`.
+ *
+ * @internal
+ */
 export type ServedSlotBoundary = SlotPair | null;
 
 interface SlotHost {
   [slotPartSymbol]?: ChildPart;
   [slotlessSymbol]?: true;
+  [adoptedSymbol]?: true;
   [servedSlotSymbol]?: ServedSlotBoundary;
 }
 
@@ -44,14 +56,22 @@ const isPartComment = (
   prefix: string,
 ): node is Comment => isComment(node) && node.data.startsWith(prefix);
 
-/** How far `node` moves the plain `lit-part` depth: 1 opens, -1 closes, 0 is anything else. */
+/**
+ * How far `node` moves the plain `lit-part` depth: 1 opens, -1 closes, 0 is anything else.
+ *
+ * @internal
+ */
 export const partStep = (node: Node): number => {
   if (isPartComment(node, 'lit-part')) return 1;
 
   return isPartComment(node, '/lit-part') ? -1 : 0;
 };
 
-/** The plain `<!--/lit-part-->` closing `open`, balancing any nested plain pairs between them. */
+/**
+ * The plain `<!--/lit-part-->` closing `open`, balancing any nested plain pairs between them.
+ *
+ * @internal
+ */
 export const matchingClose = (open: Comment): Comment | undefined => {
   let depth = 0;
 
@@ -73,6 +93,8 @@ export const matchingClose = (open: Comment): Comment | undefined => {
  * The opening marker of the pair the server wrote around an element's render:
  * the recorded `uiViewSlot()` / `lightSlot()` part's `startNode` when the
  * enclosing hydrate walk passed one, or the first plain `lit-part` direct child.
+ *
+ * @internal
  */
 export const servedPair = (view: Element): Comment | undefined => {
   // SAFETY: symbol-keyed expando on a served element.
@@ -97,18 +119,30 @@ export const servedPair = (view: Element): Comment | undefined => {
   return undefined;
 };
 
-/** Records the `ChildPart` of a hydrated `uiViewSlot()` / `lightSlot()` on its host element. */
+/**
+ * Records the `ChildPart` of a hydrated `uiViewSlot()` / `lightSlot()` on its host element.
+ *
+ * @internal
+ */
 export const recordSlotPart = (view: Element, part: ChildPart): void => {
   // SAFETY: symbol-keyed expando on a served element.
   (view as Element & SlotHost)[slotPartSymbol] = part;
 };
 
-/** Whether `view` has a recorded `uiViewSlot()` / `lightSlot()` part from the enclosing walk. */
+/**
+ * Whether `view` has a recorded `uiViewSlot()` / `lightSlot()` part from the enclosing walk.
+ *
+ * @internal
+ */
 export const hasSlotPart = (view: Element): boolean =>
   // SAFETY: symbol-keyed expando on a served element.
   !!(view as Element & SlotHost)[slotPartSymbol];
 
-/** Marks `view` as a slotless `<ui-view>` whose entire child list is authored fallback. */
+/**
+ * Marks `view` as a slotless `<ui-view>` whose entire child list is authored fallback.
+ *
+ * @internal
+ */
 export const markSlotless = (view: Element): void => {
   // SAFETY: symbol-keyed expando on a served element.
   const host = view as Element & SlotHost;
@@ -116,12 +150,20 @@ export const markSlotless = (view: Element): void => {
   host[servedSlotSymbol] = null;
 };
 
-/** Whether the enclosing hydrate walk marked `view` as slotless. */
+/**
+ * Whether the enclosing hydrate walk marked `view` as slotless.
+ *
+ * @internal
+ */
 export const isSlotless = (view: Element): boolean =>
   // SAFETY: symbol-keyed expando on a served element.
   !!(view as Element & SlotHost)[slotlessSymbol];
 
-/** Resolves the `[open, close]` pair for `view`, if both ends still stand in `view`. */
+/**
+ * Resolves the `[open, close]` pair for `view`, if both ends still stand in `view`.
+ *
+ * @internal
+ */
 export const findSlotPair = (view: Element): SlotPair | undefined => {
   // SAFETY: symbol-keyed expando on a served element.
   const host = view as Element & SlotHost;
@@ -153,7 +195,11 @@ export const findSlotPair = (view: Element): SlotPair | undefined => {
   return open && close ? { open, close } : undefined;
 };
 
-/** Resolves what `UiView` should see as `servedSlot`: `{ open, close }`, `null` for slotless, or `undefined` when no pair is present. */
+/**
+ * Resolves what `UiView` should see as `servedSlot`: `{ open, close }`, `null` for slotless, or `undefined` when no pair is present.
+ *
+ * @internal
+ */
 export const resolveServedSlot = (
   view: Element,
 ): ServedSlotBoundary | undefined => {
@@ -162,7 +208,11 @@ export const resolveServedSlot = (
   return findSlotPair(view);
 };
 
-/** Publishes `boundary` for `UiView` to read on capture and context-request forwarding. */
+/**
+ * Publishes `boundary` for `UiView` to read on capture and context-request forwarding.
+ *
+ * @internal
+ */
 export const setServedSlot = (
   view: Element,
   boundary: ServedSlotBoundary | undefined,
@@ -170,3 +220,22 @@ export const setServedSlot = (
   // SAFETY: symbol-keyed expando read by `UiView`.
   (view as Element & SlotHost)[servedSlotSymbol] = boundary;
 };
+
+/**
+ * Marks `view` as hydrated in place, so its later renders belong in the part `hydrate()` built.
+ *
+ * @internal
+ */
+export const markAdopted = (view: Element): void => {
+  // SAFETY: symbol-keyed expando on a served element.
+  (view as Element & SlotHost)[adoptedSymbol] = true;
+};
+
+/**
+ * Whether `view` was hydrated in place.
+ *
+ * @internal
+ */
+export const isAdopted = (view: Element): boolean =>
+  // SAFETY: symbol-keyed expando on a served element.
+  !!(view as Element & SlotHost)[adoptedSymbol];

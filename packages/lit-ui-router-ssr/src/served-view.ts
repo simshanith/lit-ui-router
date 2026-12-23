@@ -12,9 +12,13 @@ import {
   warnDeferredNeverWoken,
   warnDeferredWithoutClient,
 } from './dev-warn.js';
+import { servedMarkerPrefix } from './served-markers.js';
 import {
   findSlotPair,
   hasSlotPart,
+  isAdopted,
+  isSlotless,
+  markSlotless,
   resolveServedSlot,
   setServedSlot,
 } from './served-slot.js';
@@ -38,6 +42,15 @@ const isRenderMarker = (node: ChildNode | null): boolean => {
 
   return data === '' || data.includes('lit-part');
 };
+
+/** Whether a served render's own markers, still prefixed, stand among the element's children. */
+const holdsServedInterior = (element: Element): boolean =>
+  [...element.childNodes].some(
+    (node) =>
+      node.nodeType === COMMENT_NODE &&
+      // SAFETY: `nodeType` is `COMMENT_NODE`, checked above.
+      (node as Comment).data.startsWith(servedMarkerPrefix),
+  );
 
 /**
  * An element that sleeps under `defer-hydration` while it holds a server
@@ -135,6 +148,8 @@ export const dropHeldRender = (element: Element): void => {
  * @internal
  */
 export const heldElement = (element: Element): Element | undefined => {
+  if (isSlotless(element)) return undefined;
+
   const slot = hasSlotPart(element) ? findSlotPair(element) : undefined;
 
   if (slot) {
@@ -326,19 +341,36 @@ export const withServedRender = (
 
     /** @internal */
     protected override willUpdate(changed: PropertyValues<this>): void {
-      if (this.deferredAtConnect) {
+      const waking = this.deferredAtConnect;
+
+      if (waking) {
         this.adoptHeldNodes();
         // The wake is this view's first look at its children.
         this.captureContentInPlace();
       }
 
       super.willUpdate(changed);
+
+      // lit looks a root part up on `renderBefore` when one is set, and `hydrate()` keyed the adopted one on this element.
+      if (waking && isAdopted(this)) {
+        this.renderOptions.renderBefore = undefined;
+      }
     }
 
     /** The first attached update after a wake: re-seek the router the hydrate reads, then hand the view to an adopter or drop the foreign nodes. */
     private adoptHeldNodes(): void {
       this.deferredAtConnect = false;
       this.adoptProvidedRouter();
+
+      // The walk that wakes a view in light DOM marks it, and lit's own hydrate of a shadow root has passed every slot by now.
+      if (
+        !hasSlotPart(this) &&
+        this.getRootNode() instanceof ShadowRoot &&
+        !holdsServedInterior(this)
+      ) {
+        markSlotless(this);
+      }
+
       const adopt = requestContext(this, adoptUiViewContext);
 
       if (adopt) {
@@ -356,6 +388,9 @@ export const withServedRender = (
 
         return;
       }
+
+      // Every child is the author's: no render to drop.
+      if (isSlotless(this)) return;
 
       // Rendering over a render's nodes doubles the markup; what the author wrote ahead of them is the capture's.
       dropHeldRender(this);

@@ -140,6 +140,13 @@ export class GapsCard extends RoutedCard {
 
 /** `gaps.e2eHandoff`: leaf child for `gaps`. */
 export class E2eHandoffCard extends RoutedCard {
+  disconnects = 0;
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.disconnects += 1;
+  }
+
   override render(): TemplateResult {
     return html`<article>
       <h3>E2E handoff</h3>

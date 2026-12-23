@@ -71,6 +71,17 @@ const findCard = (root: ParentNode, tag: string): HTMLElement | undefined => {
   return undefined;
 };
 
+/** Every element `tag` under `root`, through any depth of shadow roots. */
+const findHosts = <Tag extends keyof HTMLElementTagNameMap>(
+  root: ParentNode,
+  tag: Tag,
+): HTMLElementTagNameMap[Tag][] => [
+  ...root.querySelectorAll(tag),
+  ...[...root.querySelectorAll('*')].flatMap(({ shadowRoot }) =>
+    shadowRoot ? findHosts(shadowRoot, tag) : [],
+  ),
+];
+
 const cardRoot = (root: ParentNode, tag: string): HTMLElement => {
   const card = findCard(root, tag);
 
@@ -365,7 +376,9 @@ describe('a server-rendered page hydrated in a real browser', () => {
     const warn = vi.spyOn(console, 'warn');
     const error = vi.spyOn(console, 'error');
     const root = serve('/gaps/e2e-handoff');
-    const servedChild = findCard(root, 'e2e-handoff-card');
+    const stamp = stampServed(root);
+    const served = findHosts(root, 'e2e-handoff-card');
+    expect(served).toHaveLength(1);
 
     router = makeRouter();
     router.urlService.url('/gaps/e2e-handoff');
@@ -373,7 +386,13 @@ describe('a server-rendered page hydrated in a real browser', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
-    expect(findCard(root, 'e2e-handoff-card')).toBe(servedChild);
+    expect(findHosts(root, 'e2e-handoff-card')).toEqual(served);
+    expect(served[0]?.disconnects).toBe(0);
+    // Only the parked fallback left: its wrapper and link.
+    expect(countRetained(stamp)).toMatchObject({
+      added: 0,
+      removed: 2,
+    });
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
 
@@ -382,6 +401,7 @@ describe('a server-rendered page hydrated in a real browser', () => {
       .click();
     await vi.waitFor(() => {
       expect(router!.globals.current.name).toBe('gaps');
+      expect(findHosts(root, 'e2e-handoff-card')).toEqual([]);
     });
 
     const openLink = link(
