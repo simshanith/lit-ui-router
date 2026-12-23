@@ -134,7 +134,7 @@ export const stripLastPathElement = (path: string): string =>
 
 /** Reads the router-relative url from `location`, stripping `baseHref` as core does. */
 export const readBrowserUrl = (
-  location: BrowserLocation,
+  location: BrowserUrlParts,
   baseHref: string,
 ): string => {
   const { pathname, search, hash } = location;
@@ -171,10 +171,16 @@ export interface BrowserUrlConfig {
   hashPrefix(): string;
 }
 
+/** The parts of a browser url a {@link BrowserUrls} reads the router's from. */
+export type BrowserUrlParts = Pick<
+  BrowserLocation,
+  'pathname' | 'search' | 'hash'
+>;
+
 /** Where the router's url sits in the browser's: its path, or its fragment. */
 export interface BrowserUrls {
   /** Reads the router-relative url from the browser's. */
-  read(location: BrowserLocation, config: BrowserUrlConfig): string;
+  read(location: BrowserUrlParts, config: BrowserUrlConfig): string;
   /** Composes the browser url a write navigates to. */
   write(
     url: string,

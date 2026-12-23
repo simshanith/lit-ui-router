@@ -75,10 +75,22 @@ export interface BrowserNavigationHistoryEntry {
 export interface BrowserNavigationDestination {
   /** The destination URL string. */
   readonly url: string;
+  /** Whether the navigation stays in the document before any intercept: true for a fragment navigation and a History API call. */
+  readonly sameDocument?: boolean;
+}
+
+/** Minimal `NavigationPrecommitController` members a {@link NavigationPrecommit} calls. */
+export interface BrowserNavigationPrecommitController {
+  /** Changes the url the navigation commits. */
+  redirect(url: string): void;
 }
 
 /** Options accepted by `NavigateEvent.intercept()`. */
 export interface BrowserNavigationInterceptOptions {
+  /** Async handler that runs before the navigation commits; a rejection cancels the navigation. */
+  precommitHandler?: (
+    controller: BrowserNavigationPrecommitController,
+  ) => Promise<void>;
   /** Async handler governing `navigation.transition.finished`, focus reset, and scroll restoration. */
   handler?: () => Promise<void>;
   /** Whether the browser resets focus after the transition or leaves it to the app. */
@@ -117,6 +129,14 @@ export interface BrowserNavigateEvent {
   readonly canIntercept: boolean;
   /** Whether an earlier listener called `preventDefault()`. */
   readonly defaultPrevented: boolean;
+  /** Whether the navigation can be cancelled, as a `precommitHandler` needs. */
+  readonly cancelable?: boolean;
+  /** Whether the navigation is a fragment navigation. */
+  readonly hashChange?: boolean;
+  /** A form submission's data, or `null`. */
+  readonly formData?: object | null;
+  /** A download's filename, or `null` for a navigation that isn't one. */
+  readonly downloadRequest?: string | null;
   /** Opaque metadata passed via `navigate()` / `traverseTo()` options. */
   readonly info?: unknown;
   /** Abort signal that fires if this navigation is superseded or cancelled. */
@@ -232,6 +252,15 @@ export interface NavigationLocationRouter<
   readonly urlService?: {
     /** The url config the location reads: the hash prefix too, for hash urls. */
     readonly config: BrowserUrlConfig;
+    /**
+     * Core's `UrlRouter.update`: `true` reads the url as the one to put back
+     * after a rejected transition, nothing puts that url back. The service
+     * calls it with `true` once a `precommit` navigation has committed, which
+     * no url change listener hears of, and without it after a rollback
+     * traversal the browser refused. The runtime's url service has it; an
+     * adapter for core 6 supplies one that calls `urlRouter.update()`.
+     */
+    _update?(read?: true): void;
   };
   /** Where the service watches transitions. */
   readonly transitionService: {
@@ -333,7 +362,93 @@ export interface NavigationLocationServiceOptions<
   interceptTraverse?:
     | true
     | ((event: BrowserNavigateEvent) => NavigationTraverseInterceptOptions<T>);
+  /**
+   * Runs the router transition of a push or replace navigation this service
+   * did not start, such as a link or `navigation.navigate()`, before the
+   * browser commits its url. Pass `navigationPrecommit`, from
+   * `ui-router-runtime/location/navigation-precommit`; the code enters a
+   * bundle only with that import.
+   *
+   * Absent, the browser commits the url first and the transition starts at
+   * `currententrychange`, so a guard that rejects it runs after the url has
+   * changed, and the service rolls the url back. Passed, each such navigation
+   * to a url of the router's that a url rule other than `otherwise` matches is
+   * intercepted with a `precommitHandler` that runs the transition, including
+   * its redirects:
+   *
+   * - A rejected or ignored transition cancels the navigation, so the url and
+   *   history never change.
+   * - A redirect commits the redirect target's url as the navigation's single
+   *   entry, through `NavigationPrecommitController.redirect()`.
+   *
+   * The navigation commits same-document, with `focusReset: 'manual'`. A url
+   * of the router's is one below the base href, or for hash urls a fragment
+   * of the page's own path and query. Navigations the browser won't let the
+   * service cancel or intercept, form submissions, downloads, traversals and
+   * reloads keep the commit-first behaviour, as does every navigation in a
+   * browser without `NavigationPrecommitController`, and every navigation
+   * while the router is not listening to the url.
+   *
+   * `NavigationPrecommitController` is looked up on the `window` option when
+   * one is given, and on `globalThis` otherwise, also when only `navigation`
+   * is given. A `window` option without it, such as a partial stand-in, turns
+   * the option off; the development build warns when `globalThis` has one.
+   *
+   * `history.pushState()` and `history.replaceState()` calls keep the
+   * commit-first behaviour too: they apply at once, as their callers expect,
+   * and a rejected one is rolled back. So does a navigation to the fragment
+   * the page is already on, which changes no url. A fragment navigation the
+   * option takes no longer fires `hashchange`.
+   *
+   * Beyond what {@link NavigationLocationRouter} declares, the router must
+   * have core's `globals.lastStartedTransitionId` and `urlService.match()`,
+   * and its transitions core's `$id` and `success`. Core 6's router and the
+   * runtime's both do.
+   */
+  precommit?: NavigationPrecommit;
 }
+
+declare const precommitBrand: unique symbol;
+
+/**
+ * What the `precommit` option takes: `navigationPrecommit`, from
+ * `ui-router-runtime/location/navigation-precommit`. Opaque: only that
+ * export has the type.
+ */
+export interface NavigationPrecommit {
+  /** Keeps the type opaque: nothing but `navigationPrecommit` has it. */
+  readonly [precommitBrand]: never;
+}
+
+/**
+ * How a precommit takes part in the service's url reads, writes and entry changes.
+ *
+ * @internal
+ */
+export interface NavigationPrecommitHooks {
+  // The url of the navigation whose transition is running: the service reads it in place of the browser's.
+  readonly url: string | undefined;
+  // Offers a url the router writes; true when the running navigation will commit it, so the service writes nothing.
+  write(url: string | undefined): boolean;
+  // Whether an entry change is the commit of a navigation whose transition already ran, so the service syncs nothing.
+  commits(type: BrowserNavigationType | null): boolean;
+  // Stops listening to the Navigation API.
+  dispose(): void;
+}
+
+/**
+ * What `navigationPrecommit` is behind its opaque type: the service calls it once, as it is built.
+ *
+ * @internal
+ */
+export type NavigationPrecommitFactory = (
+  router: NavigationLocationRouter<NavigationTransition>,
+  options: Pick<
+    NavigationLocationServiceOptions,
+    'window' | 'navigation' | '_urls'
+  >,
+  listeners: readonly ((event: UrlChangeEvent) => void)[],
+) => NavigationPrecommitHooks;
 
 // Routers a NavigationLocationService serves, so its own navigations are known without a core class.
 const served = new WeakSet();
@@ -366,8 +481,8 @@ const composeNavigateUrl = (url: string, baseHref: string): string =>
         '/',
       );
 
-// The url in the browser's path, under `<base href>`.
-const pathUrls: BrowserUrls = {
+/** The url in the browser's path, under `<base href>`. */
+export const pathUrls: BrowserUrls = {
   read: (location, config) => readBrowserUrl(location, config.baseHref()),
   write: (url, _location, config) => composeNavigateUrl(url, config.baseHref()),
 };
@@ -382,8 +497,10 @@ const isRepeat = (
     ? from === current
     : from.url === current?.url);
 
-// The first transition of a redirect chain.
-const firstOf = (transition: NavigationTransition): NavigationTransition => {
+/** The first transition of a redirect chain. */
+export const firstOf = (
+  transition: NavigationTransition,
+): NavigationTransition => {
   let first = transition;
 
   for (let from = first.redirectedFrom(); from; from = from.redirectedFrom())
@@ -455,6 +572,7 @@ export class NavigationLocationService<
   #landing: { attempt: Attempt; from: string | undefined } | undefined;
   // A success during a rollback traversal skipped the url service's read of a url that is about to change.
   #stale = false;
+  readonly #precommit: NavigationPrecommitHooks | undefined;
 
   readonly #onCurrentEntryChange = (
     event: BrowserNavigationCurrentEntryChangeEvent,
@@ -468,8 +586,10 @@ export class NavigationLocationService<
 
   #entryChange(event: BrowserNavigationCurrentEntryChangeEvent): void {
     const current = this.#navigation.currentEntry;
+    // The precommit handler already ran this commit's transition.
+    const ran = this.#precommit?.commits(event.navigationType);
 
-    if (isRepeat(event, current) || this.#quiet) return;
+    if ((!ran && isRepeat(event, current)) || this.#quiet) return;
 
     const arrival = this.#landing;
     this.#landing = undefined;
@@ -493,6 +613,14 @@ export class NavigationLocationService<
     if (this.#pending) this.#pending.overtaken = true;
 
     this.#pending = undefined;
+
+    // The url service reads the committed url, and a rollback returns to its entry.
+    if (ran) {
+      this.#update(true);
+      this.#commit();
+
+      return;
+    }
 
     // A listener can cause a nested entry change; restore, so the outer sync still reads its own.
     const outer = this.#inEntryChangeListener;
@@ -570,6 +698,10 @@ export class NavigationLocationService<
     this.#document = options.document ?? host.document;
     this.#options = options;
     this.#urls = options._urls ?? pathUrls;
+    // SAFETY: only navigationPrecommit has the opaque type, and it is a NavigationPrecommitFactory.
+    this.#precommit = (
+      options.precommit as NavigationPrecommitFactory | undefined
+    )?.(router, options, this.#listeners);
     served.add(router);
     brandLocation(this, () => this.#flight() !== undefined);
 
@@ -604,6 +736,9 @@ export class NavigationLocationService<
    */
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- opaque Navigation API state value
   url(newUrl?: string, replace = true, state: unknown = null): string {
+    // A redirect, or the url rules' put-back, during a precommitted transition decides the url its navigation commits.
+    if (this.#precommit?.write(newUrl)) return buildUrl(this);
+
     // The rejected url a rollback traversal is leaving is wanted again, so its entry stays.
     if (newUrl !== undefined && newUrl === this.#get() && this.#pending) {
       this.#pending.overtaken = true;
@@ -688,6 +823,7 @@ export class NavigationLocationService<
     this.#listeners.length = 0;
     this.#pending = undefined;
     this.#landing = undefined;
+    this.#precommit?.dispose();
 
     for (const attempt of this.#inFlight.values()) this.#retire(attempt);
 
@@ -706,7 +842,9 @@ export class NavigationLocationService<
   }
 
   #get(): string {
-    return this.#urls.read(this.#location, this.#config());
+    return (
+      this.#precommit?.url ?? this.#urls.read(this.#location, this.#config())
+    );
   }
 
   // The rollback traversal in flight, if any: committed over by nothing newer, or landing.
@@ -716,10 +854,7 @@ export class NavigationLocationService<
 
   // Core's UrlRouter.update: `true` reads the url, nothing puts the read url back. The one place the service reaches into the url service.
   #update(read?: true): void {
-    // SAFETY: the runtime's url service has `_update`; core 6's has none, and an adapter wraps its own update.
-    (
-      this.#router.urlService as { _update?(read?: true): void } | undefined
-    )?._update?.(read);
+    this.#router.urlService?._update?.(read);
   }
 
   // The url service's read and the committed entry, once a success during a rollback traversal skipped them; held while one is still in flight.
@@ -962,7 +1097,7 @@ export interface NavigationLocationFallbackOptions {
 /**
  * A location plugin to install where the Navigation API is missing, such as
  * `pushStateLocationPlugin`. It keeps none of this plugin's `intercept`,
- * `interceptTraverse` or traversal rollback.
+ * `interceptTraverse`, `precommit` or traversal rollback.
  */
 export type NavigationLocationFallback = (
   router: UIRouter,

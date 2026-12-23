@@ -18,6 +18,7 @@ export type {
   NavigationLocationFallback,
   NavigationLocationFallbackOptions,
   NavigationLocationPluginOptions,
+  NavigationPrecommit,
 } from './navigation-location.ts';
 
 export type { InstalledLocation, LocationPlugin } from './url-service.ts';

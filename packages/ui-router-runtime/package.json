@@ -107,6 +107,14 @@
       "node": "./dist/development/location-navigation.js",
       "default": "./dist/location-navigation.js"
     },
+    "./location/navigation-precommit": {
+      "types": "./dist/location-navigation-precommit.d.ts",
+      "development": "./dist/development/location-navigation-precommit.js",
+      "production": "./dist/location-navigation-precommit.js",
+      "deno": "./dist/location-navigation-precommit.js",
+      "node": "./dist/development/location-navigation-precommit.js",
+      "default": "./dist/location-navigation-precommit.js"
+    },
     "./location/push-state": {
       "types": "./dist/location-push-state.d.ts",
       "development": "./dist/development/location-push-state.js",
@@ -268,6 +276,11 @@
       ]
     },
     "./location/navigation": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/navigation-precommit": {
       "free": [
         "@uirouter/core"
       ]

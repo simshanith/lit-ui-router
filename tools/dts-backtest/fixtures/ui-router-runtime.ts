@@ -1,4 +1,8 @@
 import {
+  UIRouter as CoreUIRouter,
+  type Transition as CoreTransition,
+} from '@uirouter/core';
+import {
   isRejectionPromise,
   Rejection,
   UIRouter,
@@ -35,6 +39,10 @@ import {
   type LazyLoadResult,
 } from 'ui-router-runtime/lazy-load';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import {
+  navigationPrecommit,
+  type NavigationPrecommit,
+} from 'ui-router-runtime/location/navigation-precommit';
 import {
   isUIRouterNavigateEvent,
   NavigationLocationService,
@@ -467,6 +475,7 @@ const navOptions: NavigationLocationPluginOptions = {
   navigation: window.navigation,
   fallback: pushStateLocationPlugin,
   service: NavigationLocationService,
+  precommit: navigationPrecommit,
   intercept: (event: UIRouterNavigateEvent) => {
     const info: UIRouterNavigateInfo = event.info;
     void info.uiRouter;
@@ -485,6 +494,29 @@ export const navigationPlugin: UIRouterPlugin = router.plugin(
   navigationLocationPlugin,
   navOptions,
 );
+
+export const precommit: NavigationPrecommit = navigationPrecommit;
+
+const coreRouter = new CoreUIRouter();
+
+// A core adapter's mapping: a boolean to the function, and core's update as the service's sync.
+export const adaptCore = (
+  precommit: boolean,
+): NavigationLocationService<CoreTransition, CoreUIRouter> =>
+  new NavigationLocationService<CoreTransition, CoreUIRouter>(
+    Object.assign(coreRouter, {
+      urlService: Object.assign(coreRouter.urlService, {
+        _update: (read?: true) =>
+          // oxlint-disable-next-line typescript/no-deprecated -- core 6's update is on its deprecated urlRouter
+          coreRouter.urlRouter.update(read),
+      }),
+    }),
+    {
+      window,
+      document,
+      precommit: precommit ? navigationPrecommit : undefined,
+    },
+  );
 
 export const navService: NavigationLocationService =
   new NavigationLocationService(router, { window, document });

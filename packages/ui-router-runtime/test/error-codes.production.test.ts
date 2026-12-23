@@ -3,8 +3,16 @@ import { describe, it } from 'node:test';
 
 import { lazyLoadPlugin } from '../src/lazy-load.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
-import { NavigationLocationService } from '../src/navigation-location.ts';
-import type { BrowserNavigationWindow } from '../src/navigation-location.ts';
+import {
+  NavigationLocationService,
+  navigationLocationPlugin,
+} from '../src/navigation-location.ts';
+import type {
+  BrowserNavigateEvent,
+  BrowserNavigationInterceptOptions,
+  BrowserNavigationWindow,
+} from '../src/navigation-location.ts';
+import { navigationPrecommit } from '../src/navigation-precommit.ts';
 import { Rejection } from '../src/rejection.ts';
 import {
   Resolvable,
@@ -173,6 +181,69 @@ describe('short codes (production DEV)', () => {
         }),
       { message: 'UIR26' },
     );
+  });
+
+  it('cancels a precommitted navigation with an AbortError that has no message', async () => {
+    const listeners: ((event: BrowserNavigateEvent) => void)[] = [];
+    let intercepted: BrowserNavigationInterceptOptions | undefined;
+
+    // SAFETY: the members the service and the precommit gate read off a window that has the Navigation API.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a stand-in with only the members this path reads, which no single assertion reaches
+    const window = {
+      location: {
+        pathname: '/',
+        search: '',
+        hash: '',
+        protocol: 'https:',
+        hostname: 'example.test',
+        port: '',
+      },
+      navigation: {
+        currentEntry: null,
+        addEventListener(
+          type: string,
+          listener: (event: BrowserNavigateEvent) => void,
+        ) {
+          if (type === 'navigate') listeners.push(listener);
+        },
+        removeEventListener() {},
+      },
+      NavigationPrecommitController: class {},
+    } as unknown as BrowserNavigationWindow;
+
+    const router = new UIRouter();
+    router.plugin(urlRulesPlugin);
+    router.plugin(navigationLocationPlugin, {
+      window,
+      baseHref: '/',
+      precommit: navigationPrecommit,
+    });
+    router.stateService.defaultErrorHandler(() => undefined);
+    router.stateRegistry.register({ name: 'locked', url: '/locked' });
+    router.transitionService.onBefore({ to: 'locked' }, () => false);
+    requireUrlService(router).listen();
+
+    for (const listener of listeners)
+      listener({
+        navigationType: 'push',
+        canIntercept: true,
+        defaultPrevented: false,
+        cancelable: true,
+        formData: null,
+        downloadRequest: null,
+        destination: { url: 'https://example.test/locked' },
+        signal: new AbortController().signal,
+        intercept(options) {
+          intercepted = options;
+        },
+        scroll() {},
+      });
+
+    await assert.rejects(intercepted!.precommitHandler!({ redirect() {} }), {
+      name: 'AbortError',
+      message: '',
+    });
+    router.dispose();
   });
 
   it('throws the shared matcher codes', () => {
