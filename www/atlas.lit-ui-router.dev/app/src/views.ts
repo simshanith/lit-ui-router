@@ -41,6 +41,7 @@ import {
   entryTitle,
   facet,
   findExtra,
+  findSheet,
   isAppendix,
   isFiltered,
   kvVocabulary,
@@ -48,6 +49,7 @@ import {
   matchesFilter,
   readFilter,
   sceneState,
+  sheetAt,
   thumbSrc,
   sliceWalk,
   walkOf,
@@ -68,7 +70,8 @@ import type { BuildsScene } from './generated/builds-init.js';
 import { ARTIFACT } from './mode.ts';
 import { readPref, setDevtools, setTrace } from './prefs.ts';
 import type { PrefName, PrefState } from './prefs.ts';
-import { href, SITE } from './routes.ts';
+import { SITE, href, sheetParams } from './routes.ts';
+import type { SheetAddress } from './routes.ts';
 import { titleFor } from './titles.ts';
 import { runtime } from './runtime.ts';
 import type { ThemeChoice } from './theme.ts';
@@ -141,10 +144,20 @@ const outTarget = ARTIFACT ? '_blank' : nothing;
  * `aria-current`; the artifact routes only the gallery and the colophon
  * (src/router.ts), so there it is the live site's page and neither mark.
  */
-const goHref = (state: string, params?: { num: string } | { slug: string }): ReturnType<typeof srefHref> | string => {
-  if (!ARTIFACT) return srefHref(state, params);
-  if (params && 'slug' in params) return `${SITE}${href.slice(params.slug)}`;
-  return `${SITE}${state === 'atlas.sheet' ? href.sheet(params?.num ?? '') : `${href.gallery}${state.slice('atlas.'.length)}/`}`;
+const goHref = (state: string): ReturnType<typeof srefHref> | string =>
+  ARTIFACT ? `${SITE}${href.gallery}${state.slice('atlas.'.length)}/` : srefHref(state);
+/** The same for a sheet and for a slice, whose urls carry a param. */
+const goSheet = (sheet: SheetAddress): ReturnType<typeof srefHref> | string =>
+  ARTIFACT ? `${SITE}${href.sheet(sheet)}` : srefHref('atlas.sheet', sheetParams(sheet));
+const goSlice = (slug: string): ReturnType<typeof srefHref> | string =>
+  ARTIFACT ? `${SITE}${href.slice(slug)}` : srefHref('atlas.slice', { slug });
+/** A link inside a routed page to another sheet: the artifact draws none of these pages. */
+const sheetHref = (sheet: SheetAddress): ReturnType<typeof srefHref> => srefHref('atlas.sheet', sheetParams(sheet));
+/** The sheet drawn under a number the generator wrote: a miss is the generator's fault, so it throws. */
+const drawn = (manifest: Manifest, num: string): SheetRow => {
+  const row = findSheet(manifest, num);
+  if (!row) throw new Error(`views: no sheet ${num} in the manifest`);
+  return row;
 };
 const goClass = (options: Parameters<typeof srefActiveClass>[0]): ReturnType<typeof srefActiveClass> | string =>
   ARTIFACT ? '' : srefActiveClass(options);
@@ -635,7 +648,12 @@ type RouteStatus =
 /** The page a transition heads for, lettered as the rail letters it. */
 const targetLabel = (transition: Transition): string => {
   const name = transition.to().name ?? '';
-  if (name === 'atlas.sheet') return `SHEET ${String(transition.params().num)}`;
+  if (name === 'atlas.sheet') {
+    // the page on screen has the manifest; a cold boot has no page yet
+    const landed = transition.router.globals.successfulTransitions.peekTail();
+    const row = landed && sheetAt(landed.injector().get('manifest') as Manifest, transition.params());
+    return row ? `SHEET ${row.num}` : 'THE SHEET';
+  }
   const title = titleFor(name).split(' — ')[0] ?? name;
   return title.toUpperCase();
 };
@@ -803,7 +821,7 @@ const railTitle = (title: string, parent: string | undefined): TemplateResult =>
 
 const sliceEntry = (row: SliceRow): TemplateResult => html`
   <a
-    href=${goHref('atlas.slice', { slug: row.slug })}
+    href=${goSlice(row.slug)}
     target=${outTarget}
     @click=${closeRail}
     class=${goClass({ state: 'atlas.slice', params: { slug: row.slug }, activeClasses: ACTIVE_CLASSES })}
@@ -820,15 +838,15 @@ const railEntry = (entry: AscentRow, parent: string | undefined): TemplateResult
     : entry.kind === 'sheet'
     ? html`
         <a
-          href=${goHref('atlas.sheet', { num: entry.row.num })}
+          href=${goSheet(entry.row)}
           target=${outTarget}
           @click=${closeRail}
           class=${goClass({
             state: 'atlas.sheet',
-            params: { num: entry.row.num },
+            params: sheetParams(entry.row),
             activeClasses: ACTIVE_CLASSES,
           })}
-          aria-current=${goCurrent({ state: 'atlas.sheet', params: { num: entry.row.num } })}
+          aria-current=${goCurrent({ state: 'atlas.sheet', params: sheetParams(entry.row) })}
           ?data-variant=${isVariant(entry)}
         >
           <span class="n">${entry.row.num}</span><span class="t">${railTitle(entryTitle(entry.row.title), parent)}</span>
@@ -1086,13 +1104,15 @@ export const ShellView: RoutedLitTemplate<ManifestResolves> = (props) => {
   const globals = props?.router?.globals;
   const name = globals ? globals.current.name : props?.transition?.to().name;
   const params = globals ? globals.params : (props?.transition?.params() ?? {});
+  const manifest = props?.resolves?.manifest;
+  const onSheet = manifest && name === 'atlas.sheet' ? sheetAt(manifest, params) : undefined;
   const here: Here = (entry) =>
     entry.kind === 'sheet'
-      ? name === 'atlas.sheet' && params.num === entry.row.num
+      ? entry.row === onSheet
       : entry.kind === 'slice'
         ? name === 'atlas.slice' && params.slug === entry.row.slug
         : name === sceneState(entry.row);
-  return shell(props?.resolves?.manifest, html`<ui-view>${uiViewSlot()}</ui-view>`, here, props?.router);
+  return shell(manifest, html`<ui-view>${uiViewSlot()}</ui-view>`, here, props?.router);
 };
 
 /**
@@ -1107,18 +1127,18 @@ export const page = (router: UIRouterLit): TemplateResult =>
 
 // --- gallery: the title sheet — key image, issue log, index ----------------
 
-const logLink = (entry: IssueEntry): TemplateResult =>
+const logLink = (manifest: Manifest, entry: IssueEntry): TemplateResult =>
   SCENE_STATES.has(`atlas.${entry.num}`)
     ? html`<a class="s" href=${srefHref(`atlas.${entry.num}`)}
         >${entry.head} · REV ${entry.rev}</a
       >`
-    : html`<a class="s" href=${srefHref('atlas.sheet', { num: entry.num })}
+    : html`<a class="s" href=${sheetHref(drawn(manifest, entry.num))}
         >${entry.head} · REV ${entry.rev}</a
       >`;
 
-const logEntry = (entry: IssueEntry): TemplateResult => html`
+const logEntry = (manifest: Manifest) => (entry: IssueEntry): TemplateResult => html`
   <li>
-    <span class="d">${entry.date || '—'}</span>${logLink(entry)}<span class="t">${entry.desc}</span>
+    <span class="d">${entry.date || '—'}</span>${logLink(manifest, entry)}<span class="t">${entry.desc}</span>
   </li>
 `;
 
@@ -1353,14 +1373,14 @@ const sheetCard = (sheet: SheetRow): TemplateResult => html`
       <span class="n">${isAppendix(sheet.num) ? 'APPENDIX' : 'SHEET'} ${sheet.num} · REV ${sheet.rev}</span>
       <h3>
         <a
-          href=${goHref('atlas.sheet', { num: sheet.num })}
+          href=${goSheet(sheet)}
           target=${outTarget}
           class="card-go ${goClass({
             state: 'atlas.sheet',
-            params: { num: sheet.num },
+            params: sheetParams(sheet),
             activeClasses: ACTIVE_CLASSES,
           })}"
-          aria-current=${goCurrent({ state: 'atlas.sheet', params: { num: sheet.num } })}
+          aria-current=${goCurrent({ state: 'atlas.sheet', params: sheetParams(sheet) })}
           >${articleTitle(sheet.title)}</a
         >
       </h3>
@@ -1407,7 +1427,7 @@ const sliceCard = (slice: SliceRow): TemplateResult => html`
       <span class="n">${slice.shno} · REV ${slice.rev}</span>
       <h3>
         <a
-          href=${goHref('atlas.slice', { slug: slice.slug })}
+          href=${goSlice(slice.slug)}
           target=${outTarget}
           class="card-go ${goClass({ state: 'atlas.slice', params: { slug: slice.slug }, activeClasses: ACTIVE_CLASSES })}"
           aria-current=${goCurrent({ state: 'atlas.slice', params: { slug: slice.slug } })}
@@ -1542,14 +1562,14 @@ export const LogView: RoutedLitTemplate<ManifestResolves> = (props) => {
       </p>
       <div class="issue-log issue-log-page" aria-label="issue log">
         <ol>
-          ${dated.map(logEntry)}
+          ${dated.map(logEntry(manifest))}
         </ol>
         ${undated.length > 0
           ? html`
               <details open>
                 <summary>UNDATED — ORIGINAL ISSUE · ${undated.length} REVS</summary>
                 <ol>
-                  ${undated.map(logEntry)}
+                  ${undated.map(logEntry(manifest))}
                 </ol>
               </details>
             `
@@ -1567,17 +1587,17 @@ export const LogView: RoutedLitTemplate<ManifestResolves> = (props) => {
 // see README/SSR-VERDICT for the write-up.
 type ManifestResolves = { manifest?: Manifest };
 type SheetResolves = { manifest?: Manifest; sheet?: SheetRow; fragment?: string };
-type SceneResolves = { extra?: ExtraRow; fragment?: string; viewer?: unknown };
+type SceneResolves = { manifest?: Manifest; extra?: ExtraRow; fragment?: string; viewer?: unknown };
 type SliceResolves = { manifest?: Manifest; slice?: SliceRow; fragment?: string; viewer?: unknown };
 type SpecimenResolves = { specimen?: unknown };
 type ColorResolves = { color?: unknown };
 
-const seeAlso = (refs: string[]): TemplateResult | typeof nothing =>
-  refs.length > 0
+const seeAlso = (manifest: Manifest | undefined, refs: string[]): TemplateResult | typeof nothing =>
+  manifest && refs.length > 0
     ? html`<span
         >SEE ALSO
         ${refs.map(
-          (num) => html`<a href=${srefHref('atlas.sheet', { num })}>${num}</a>&nbsp;`,
+          (num) => html`<a href=${sheetHref(drawn(manifest, num))}>${num}</a>&nbsp;`,
         )}</span
       >`
     : nothing;
@@ -1625,10 +1645,10 @@ export const SheetView: RoutedLitTemplate<SheetResolves> = (props) => {
           : `SHEET ${sheet.num} OF ${String(manifest.total)}`}</span
       >
       ${prev
-        ? html`<a href=${srefHref('atlas.sheet', { num: prev.num })}>PREV · ${prev.num}</a>`
+        ? html`<a href=${sheetHref(prev)}>PREV · ${prev.num}</a>`
         : nothing}
       ${next
-        ? html`<a href=${srefHref('atlas.sheet', { num: next.num })}>NEXT · ${next.num}</a>`
+        ? html`<a href=${sheetHref(next)}>NEXT · ${next.num}</a>`
         : nothing}
       <!-- The bare plate is a document of its own, not a state: a real link. -->
       <a href="${out(href.plate(sheet.num))}" target=${outTarget}>STANDALONE PLATE ↗</a>
@@ -1641,7 +1661,7 @@ export const SheetView: RoutedLitTemplate<SheetResolves> = (props) => {
         >PLATES READ:
         ${sheet.plates.length > 0 ? sheet.plates.join(' · ') : 'NONE — DRAWN FROM PROSE'}</span
       >
-      ${seeAlso(sheet.refs)} ${keyBlock(sheet.labels)}
+      ${seeAlso(manifest, sheet.refs)} ${keyBlock(sheet.labels)}
     </div>
     ${verdictLine(sheet.verdict)}
     ${plate(resolves.fragment ?? '', sheet.needsCytoscape, focus)}
@@ -1663,7 +1683,7 @@ export const CityView: RoutedLitTemplate<SceneResolves> = (props) => {
     )}
     <div class="plate-data">
       <span>ALTITUDE · ${extra.scale}</span>
-      ${seeAlso(extra.refs)} ${keyBlock(extra.labels)}
+      ${seeAlso(resolves.manifest, extra.refs)} ${keyBlock(extra.labels)}
     </div>
     ${verdictLine(extra.verdict)}
     <atlas-city .fragment=${resolves.fragment} .lib=${resolves.viewer} .router=${props?.router}
@@ -1677,9 +1697,9 @@ export const CityView: RoutedLitTemplate<SceneResolves> = (props) => {
 export const SliceView: RoutedLitTemplate<SliceResolves> = (props) => {
   const resolves = props?.resolves;
   const slice = resolves?.slice;
-  if (!slice || !resolves.fragment) return html`<p class="loading">CUTTING THE SLICE…</p>`;
-  const slices = resolves.manifest?.slices ?? [];
-  const [prev, next] = resolves.manifest ? sliceWalk(resolves.manifest, slice.slug) : [];
+  if (!slice || !resolves.fragment || !resolves.manifest) return html`<p class="loading">CUTTING THE SLICE…</p>`;
+  const slices = resolves.manifest.slices;
+  const [prev, next] = sliceWalk(resolves.manifest, slice.slug);
   return html`
     ${utilBar(html`
       ${indexCrumb()}
@@ -1688,7 +1708,7 @@ export const SliceView: RoutedLitTemplate<SliceResolves> = (props) => {
       ${next ? html`<a href=${srefHref('atlas.slice', { slug: next.slug })}>NEXT · ${next.code}</a>` : nothing}
       <a href=${srefHref('atlas.city')}>THE CITY</a>
       <a href=${srefHref('atlas.plant')}>THE WORKING CITY</a>
-      <a href=${srefHref('atlas.sheet', { num: '7' })}>SHEET 7</a>
+      <a href=${sheetHref(drawn(resolves.manifest, '7'))}>SHEET 7</a>
     `,
       copyLink(props?.router),
     )}
@@ -1706,7 +1726,7 @@ export const SliceView: RoutedLitTemplate<SliceResolves> = (props) => {
               >&nbsp;`,
         )}</nav
       >
-      ${seeAlso(slice.refs)} ${keyBlock(slice.labels)}
+      ${seeAlso(resolves.manifest, slice.refs)} ${keyBlock(slice.labels)}
     </div>
     <atlas-slice .fragment=${resolves.fragment} .lib=${resolves.viewer} .router=${props?.router}
       >${plate(resolves.fragment, false)}</atlas-slice
@@ -1729,7 +1749,7 @@ export const BricksView: RoutedLitTemplate<SceneResolves> = (props) => {
     )}
     <div class="plate-data">
       <span>ALTITUDE · ${extra.scale}</span>
-      ${seeAlso(extra.refs)} ${keyBlock(extra.labels)}
+      ${seeAlso(resolves.manifest, extra.refs)} ${keyBlock(extra.labels)}
     </div>
     ${verdictLine(extra.verdict)}
     <atlas-bricks .fragment=${resolves.fragment} .lib=${resolves.viewer} .router=${props?.router}
@@ -1753,7 +1773,7 @@ export const BuildsView: RoutedLitTemplate<SceneResolves> = (props) => {
     )}
     <div class="plate-data">
       <span>ALTITUDE · ${extra.scale}</span>
-      ${seeAlso(extra.refs)} ${keyBlock(extra.labels)}
+      ${seeAlso(resolves.manifest, extra.refs)} ${keyBlock(extra.labels)}
     </div>
     ${verdictLine(extra.verdict)}
     <atlas-builds .fragment=${resolves.fragment} .lib=${resolves.viewer} .router=${props?.router}

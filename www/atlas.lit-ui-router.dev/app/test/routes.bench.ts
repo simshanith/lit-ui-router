@@ -21,8 +21,9 @@ import { MOUNT, mountsFor } from '../src/routes.ts';
 const manifest = JSON.parse(
   readFileSync(join(import.meta.dirname, '..', 'public', 'manifest.json'), 'utf8'),
 ) as Manifest;
-const nums = allSheets(manifest).map((sheet) => sheet.num);
-const mounts = mountsFor(nums);
+const sheets = allSheets(manifest);
+const nums = sheets.map((sheet) => sheet.num);
+const mounts = mountsFor(sheets);
 const config = mounts[MOUNT];
 assert.ok(config, `a mount at ${MOUNT}`);
 const withTrie = { [MOUNT]: { ...config, routeIndex: routeTrie } };

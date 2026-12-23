@@ -52,7 +52,7 @@ import { createServerRouter, diagnoseMounts } from 'ui-router-server';
 import { installServerLocation } from 'ui-router-server/location';
 import { withBase } from 'ui-router-server/prerender';
 import type { ExtraRow, Manifest, SheetRow, SliceRow } from './src/manifest.ts';
-import { allSheets, findExtra, findSheet, findSlice, fragmentPath } from './src/manifest.ts';
+import { allSheets, findExtra, findSlice, fragmentPath, sheetAt } from './src/manifest.ts';
 import { BASE, SHEET_ALIASES, SITE, URL_CONFIG, href, mountsFor, routes } from './src/routes.ts';
 import { TITLES, sheetTitle, sliceTitle } from './src/titles.ts';
 import { ICON_SPRITE } from './src/generated/icons.js';
@@ -154,10 +154,9 @@ const serverResolves: Record<string, LitStateDeclaration['resolve']> = {
       token: 'sheet',
       deps: ['$transition$'],
       resolveFn: (transition: Transition): SheetRow => {
-        const num = String(transition.params().num);
-        const row = findSheet(manifest, num);
+        const row = sheetAt(manifest, transition.params());
         // The mount narrows /sheet/{num} to the drawn numbers, so this is types only.
-        if (!row) throw new Error(`prerender: no sheet ${num}`);
+        if (!row) throw new Error(`prerender: no sheet at ${JSON.stringify(transition.params())}`);
         return row;
       },
     },
@@ -211,7 +210,7 @@ router.urlService.rules.otherwise({ state: 'atlas.notFound' });
 const served = (path: string): string => withBase(BASE, path);
 
 /** The sheet each `/sheet/*` page is, by path. */
-const sheetOf = new Map(PLATES.map((row): [string, string] => [href.sheet(row.num), row.num]));
+const sheetOf = new Map(PLATES.map((row): [string, string] => [href.sheet(row), row.num]));
 /** The sheet each `/plate/*` page draws, by path. */
 const plateOf = new Map(PLATES.map((row): [string, SheetRow] => [href.plate(row.num), row]));
 
@@ -228,7 +227,7 @@ const plateDocument = (row: SheetRow, fragment: string, fontLinks: string[]): st
 <meta name="color-scheme" content="light dark">
 <title>${sheetTitle(row)}</title>
 <meta name="description" content="${attr(plain(row.caption))}">
-<link rel="canonical" href="${SITE}${href.sheet(row.num)}">
+<link rel="canonical" href="${SITE}${href.sheet(row)}">
 <link rel="icon" href="${BASE}favicon.ico" sizes="any">
 <link rel="icon" href="${BASE}favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="${BASE}apple-touch-icon.png">
@@ -277,7 +276,7 @@ const checkRouteRef = (path: string): void => {
   const { value } = withRouterSync(router, () => new RouterRefController(host, (route) => route));
   const { current, params } = router.globals;
   const sheet = sheetOf.get(path);
-  const num = value.includes('atlas.sheet') ? value.params.num : undefined;
+  const num = value.includes('atlas.sheet') ? sheetAt(manifest, value.params)?.num : undefined;
   const misses = [
     value.current?.name === current.name
       ? ''
@@ -306,13 +305,13 @@ const titles = new Map<string, string>([
   ...SLICES.map((row): [string, string] => [href.slice(row.slug), sliceTitle(row)]),
   [href.specimen, TITLES.specimen],
   [href.color, TITLES.color],
-  ...PLATES.map((row: SheetRow): [string, string] => [href.sheet(row.num), sheetTitle(row)]),
+  ...PLATES.map((row: SheetRow): [string, string] => [href.sheet(row), sheetTitle(row)]),
   ...PLATES.map((row: SheetRow): [string, string] => [href.plate(row.num), sheetTitle(row)]),
 ]);
 
 /** The fragment each plate page's client fetches, by path. */
 const fragmentFileOf = new Map<string, string>([
-  ...PLATES.map((row: SheetRow): [string, string] => [href.sheet(row.num), row.file]),
+  ...PLATES.map((row: SheetRow): [string, string] => [href.sheet(row), row.file]),
   ...(cityRow ? ([[href.city, cityRow.file]] as [string, string][]) : []),
   ...(plantRow ? ([[href.plant, plantRow.file]] as [string, string][]) : []),
   ...(bricksRow ? ([[href.bricks, bricksRow.file]] as [string, string][]) : []),
@@ -324,8 +323,8 @@ const fragmentFileOf = new Map<string, string>([
 // to its cased page. None gets a page; each gets a _redirects line.
 const verdictOnly: string[] = [
   `${BASE}office`,
-  ...PLATES.filter((row) => row.id !== row.num).map((row) => href.sheet(row.id)),
-  ...Object.keys(SHEET_ALIASES).map((alias) => href.sheet(alias)),
+  ...PLATES.filter((row) => row.id !== row.num).map((row) => `${BASE}sheet/${row.id}/`),
+  ...Object.keys(SHEET_ALIASES).map((alias) => `${BASE}sheet/${alias}/`),
   ...PLATES.filter((row) => row.id !== row.num).map((row) => href.plate(row.id)),
   ...Object.keys(SHEET_ALIASES).map((alias) => href.plate(alias)),
   // a published package's own url redirects into its family's slice
@@ -343,7 +342,7 @@ const megacanvas: RedirectLine[] = [
 ];
 
 // The route table's own diagnostics, on the matcher tier: a mount that 404s its bare base fails the build here.
-const findings = diagnoseMounts(createServerRouter({ base: BASE, mounts: mountsFor(PLATES.map((sheet) => sheet.num), undefined, SLICES) }));
+const findings = diagnoseMounts(createServerRouter({ base: BASE, mounts: mountsFor(PLATES, undefined, SLICES) }));
 if (findings.length > 0) throw new Error(`prerender: ${findings.map((f) => `${f.mount} — ${f.message}`).join('; ')}`);
 
 const site = definePrerender(({ shellHtml, base }) => {
@@ -357,7 +356,7 @@ const site = definePrerender(({ shellHtml, base }) => {
   return {
     // One pooled router, built up front, serves the whole walk.
     mounts: mountsFor(
-      PLATES.map((sheet) => sheet.num),
+      PLATES,
       { strategy: 'simulate', prewarm: 1 },
       SLICES,
     ),

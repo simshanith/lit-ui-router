@@ -14,8 +14,9 @@
  */
 import type { UIRouterLit } from 'lit-ui-router';
 import type { TypedStateService } from 'ui-router-registry';
-import { sliceWalk, walkOf } from '../manifest.ts';
+import { sheetAt, sliceWalk, walkOf } from '../manifest.ts';
 import type { Manifest } from '../manifest.ts';
+import { sheetParams } from '../routes.ts';
 import { viewRendered } from './view-rendered.ts';
 
 const TYPING = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
@@ -56,13 +57,13 @@ export function installKeyboardWalk(router: UIRouterLit): void {
       return;
     }
     if (!stateService.includes('atlas.sheet')) return;
-    const here = String(router.globals.params.num).toLowerCase();
-
-    const [prev, following] = walkOf(manifest, here);
+    const here = sheetAt(manifest, router.globals.params);
+    if (!here) return;
+    const [prev, following] = walkOf(manifest, here.id);
     const next = step > 0 ? following : prev;
     if (!next) return;
     event.preventDefault();
-    stateService.go('atlas.sheet', { num: next.num }).then(
+    stateService.go('atlas.sheet', sheetParams(next)).then(
       () => focusArrivedSheet(),
       () => {}, // a superseded or rejected walk is not an error here
     );

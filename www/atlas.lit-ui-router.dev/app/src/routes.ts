@@ -36,6 +36,15 @@ export const BASE = MOUNT.endsWith('/') ? MOUNT : `${MOUNT}/`;
  */
 export const URL_CONFIG = { strict: false, trailingSlash: { pages: 'always' } } satisfies RouterUrlConfig;
 
+/** A sheet as its address reads it: the number it is drawn under and the name it is titled. */
+export interface SheetAddress {
+  num: string;
+  slug: string;
+}
+
+/** `atlas.sheet`'s param for a sheet: every link to one, on both sides of the seam, is built from this. */
+export const sheetParams = ({ num }: SheetAddress): { num: string } => ({ num });
+
 /** The hrefs the client templates and the server templates share, in the canonical spelling. */
 export const href = {
   gallery: BASE,
@@ -49,7 +58,7 @@ export const href = {
   log: `${BASE}log/`,
   slice: (slug: string): string => `${BASE}slice/${slug}/`,
   package: (name: string): string => `${BASE}package/${name}/`,
-  sheet: (num: string): string => `${BASE}sheet/${num}/`,
+  sheet: (sheet: SheetAddress): string => `${BASE}sheet/${sheetParams(sheet).num}/`,
   plate: (num: string): string => `${BASE}plate/${num}/`,
 };
 
@@ -77,6 +86,9 @@ export const slugOfTitle = (title: string): string =>
  * changes without a row here.
  */
 export const RETIRED_SLUGS: Readonly<Record<string, string>> = {};
+
+/** The survey office, `/office`'s target. The narrowed mount refuses it, and the build stops, if its title moves. */
+export const OFFICE: SheetAddress = { num: 'A2', slug: slugOfTitle('THE SURVEY OFFICE') };
 
 /**
  * The gallery's filter params — null by default, so an absent key is an
@@ -150,7 +162,7 @@ export const routes = [
   {
     name: 'atlas.office',
     url: '/office',
-    redirectTo: { state: 'atlas.sheet', params: { num: 'A2' } },
+    redirectTo: { state: 'atlas.sheet', params: sheetParams(OFFICE) },
   },
   { name: 'atlas.about', url: '/about' },
   // The set's issue log — every REV across every plate, latest first. It was
@@ -225,11 +237,11 @@ export interface SliceMount {
 }
 
 export function mountsFor(
-  sheetNums?: readonly string[],
+  sheets: readonly SheetAddress[] = [],
   tier: MountTier = { strategy: 'matcher' },
   slices: readonly SliceMount[] = [],
 ): Record<string, MountConfig> {
-  const nums = [...new Set(sheetNums ?? [])].sort();
+  const nums = [...new Set(sheets.map((sheet) => sheet.num))].sort();
   const table: readonly RouteDeclaration[] = routes;
   // With the slices known, `/slice/:slug` narrows to the slugs that were cut and
   // `/package/:name` is all redirects: a name no slice opens answers 404.

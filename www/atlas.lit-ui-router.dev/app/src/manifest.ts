@@ -1,5 +1,6 @@
 /** The generated index of the drawing set (www/atlas.lit-ui-router.dev/generator/emit-app.mjs). */
 import { BASE } from './routes.ts';
+import type { SheetAddress } from './routes.ts';
 
 /**
  * FORM, split into keys (www/atlas.lit-ui-router.dev/generator/labels.mjs). The title block keeps
@@ -26,7 +27,7 @@ export interface Thumb {
   dark: string;
 }
 
-export interface SheetRow {
+export interface SheetRow extends SheetAddress {
   id: string;
   num: string;
   /** The url's own word, `slugOfTitle(title)` (routes.ts): `/sheet/<slug>/`. */
@@ -324,6 +325,10 @@ export function findSheet(manifest: Manifest, num: string): SheetRow | undefined
   const wanted = num.toLowerCase();
   return allSheets(manifest).find((sheet) => sheet.id === wanted);
 }
+
+/** The sheet an `atlas.sheet` transition's params name, once its guard has passed them. */
+export const sheetAt = (manifest: Manifest, params: Readonly<Record<string, unknown>>): SheetRow | undefined =>
+  findSheet(manifest, String(params.num));
 
 /** An appendix plate is letter-first: it carries no altitude and no "OF n". */
 export const isAppendix = (num: string): boolean => /^[A-Za-z]/.test(num);

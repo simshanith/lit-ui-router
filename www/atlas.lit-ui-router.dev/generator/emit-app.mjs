@@ -45,7 +45,7 @@ import { cityHero } from './sheet7.mjs';
 import { THUMB_DIR, thumbPaths } from './thumb-spec.mjs';
 // The app's one base constant (node strips the types). Fragment hrefs are
 // absolute so a prerendered page links correctly before any JS runs.
-import { BASE, RETIRED_SLUGS, SHEET_ALIASES, slugOfTitle } from '../app/src/routes.ts';
+import { BASE, href, RETIRED_SLUGS, SHEET_ALIASES, slugOfTitle } from '../app/src/routes.ts';
 
 const GEN = new URL('.', import.meta.url).pathname;
 
@@ -157,7 +157,7 @@ function expand(run, known) {
 // an aria-label reading "Sheet 12" is never turned into markup.
 const SKIP_INSIDE = new Set(['script', 'style', 'svg', 'a']);
 
-function linkRefs(html, self, byUpper) {
+function linkRefs(html, self, byUpper, slugs) {
   const parts = html.split(/(<[^>]*>)/);
   const stack = [];
   const refs = new Set();
@@ -182,7 +182,7 @@ function linkRefs(html, self, byUpper) {
       for (const n of hits) refs.add(n);
       // One anchor over the whole phrase, pointed at its first sheet: the
       // prose reads "sheets 7–10", not four separate links.
-      return `<a class="xref" data-sheet="${hits[0]}" href="${BASE}sheet/${hits[0]}/">${match}</a>`;
+      return `<a class="xref" data-sheet="${hits[0]}" href="${href.sheet({ num: hits[0], slug: slugs.get(hits[0]) })}">${match}</a>`;
     });
   });
   return { html: chipBreaks(out.join('')), refs: [...refs].sort(bySheet) };
@@ -358,7 +358,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
     const id = String(sheet.num).toLowerCase();
     const source = render ? render() : sheetSection(sheet);
     const needsCytoscape = source.includes('cdnjs.cloudflare.com/ajax/libs/cytoscape');
-    const { html, refs } = linkRefs(source.replace(CDN_SCRIPT, ''), String(sheet.num), byUpper);
+    const { html, refs } = linkRefs(source.replace(CDN_SCRIPT, ''), String(sheet.num), byUpper, slugs);
     writeFileSync(join(sheetsDir, `${id}.html`), `${html.trim()}\n`);
     return {
       id,
@@ -393,7 +393,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   // array and must not see them. Each plate's wiring is an ES module rather than an
   // inline script: the app's runScripts() cannot run a <script type="module"> it inserts.
   const scenes = [[CITY_META, cityMarkup()], [PLANT_META, plantMarkup()], [BRICKS_META, bricksMarkup()], [BUILDS_META, buildsMarkup()]].map(([meta, markup]) => {
-    const linked = linkRefs(markup, '', byUpper);
+    const linked = linkRefs(markup, '', byUpper, slugs);
     writeFileSync(join(sheetsDir, `${meta.id}.html`), `${linked.html.trim()}\n`);
     return [meta, linked.refs];
   });
@@ -416,7 +416,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   // rail entry after the city's; none has a sheet number, an index row or a record heading, so they
   // ride their own array, outside `sheets` and `extras`.
   const slices = SLICE_METAS.map((meta) => {
-    const linked = linkRefs(sliceMarkup(meta.slug), '', byUpper);
+    const linked = linkRefs(sliceMarkup(meta.slug), '', byUpper, slugs);
     writeFileSync(join(sheetsDir, `${meta.id}.html`), `${linked.html.trim()}\n`);
     return {
       id: meta.id,

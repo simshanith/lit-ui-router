@@ -29,6 +29,7 @@
  */
 import type { Transition } from '@uirouter/core';
 import type { UIRouterLit } from 'lit-ui-router';
+import { sheetAt } from '../manifest.ts';
 import type { Manifest } from '../manifest.ts';
 import { isInPlaceChange, scrollToTop } from '../router.ts';
 import { viewRendered } from './view-rendered.ts';
@@ -79,10 +80,11 @@ function directionOf(transition: Transition): Direction {
   const to = transition.to();
   if (from.name !== 'atlas.sheet' || to.name !== 'atlas.sheet') return 'none';
   // Ascent order, so 7 to 8 reads as "forward"; a sheet-to-sheet move keeps the shell's resolved manifest.
-  const { sheets } = transition.injector().get('manifest') as Manifest;
-  const order = sheets.map((sheet) => sheet.id);
-  const before = order.indexOf(String(transition.params('from').num).toLowerCase());
-  const after = order.indexOf(String(transition.params('to').num).toLowerCase());
+  const manifest = transition.injector().get('manifest') as Manifest;
+  const order = manifest.sheets.map((sheet) => sheet.id);
+  const place = (params: Readonly<Record<string, unknown>>): number => order.indexOf(sheetAt(manifest, params)?.id ?? '');
+  const before = place(transition.params('from'));
+  const after = place(transition.params('to'));
   if (before === -1 || after === -1 || before === after) return 'none';
   return after > before ? 'fwd' : 'back';
 }

@@ -11,9 +11,9 @@ import type { UIRouterNavigateEvent } from 'ui-router-navigation-location-plugin
 import type { TypedStateService } from 'ui-router-registry';
 import { ARTIFACT } from './mode.ts';
 import { applyUrlConfig } from 'ui-router-server/url-config';
-import { BUILD_PARAMS, FILTER_PARAMS, FOCUS_PARAMS, SHEET_ALIASES, URL_CONFIG, urlOf } from './routes.ts';
+import { BUILD_PARAMS, FILTER_PARAMS, FOCUS_PARAMS, OFFICE, SHEET_ALIASES, URL_CONFIG, sheetParams, urlOf } from './routes.ts';
 import type { ExtraRow, Manifest, SheetRow, SliceRow } from './manifest.ts';
-import { findExtra, findSheet, findSlice, homeOf } from './manifest.ts';
+import { findExtra, findSheet, findSlice, homeOf, sheetAt } from './manifest.ts';
 import { loadFragment, loadManifest } from './runtime.ts';
 import { titleFor } from './titles.ts';
 import {
@@ -107,7 +107,7 @@ export const states: LitStateDeclaration[] = ARTIFACT ? [shellState, galleryStat
         token: 'sheet',
         deps: ['manifest', '$transition$'],
         resolveFn: (manifest: Manifest, transition: Transition): SheetRow => {
-          const row = findSheet(manifest, String(transition.params().num));
+          const row = sheetAt(manifest, transition.params());
           // The onBefore guard below has already turned an unknown number
           // into a redirect; this only keeps the type honest.
           if (!row) throw new Error(`no sheet ${String(transition.params().num)}`);
@@ -232,7 +232,7 @@ export const states: LitStateDeclaration[] = ARTIFACT ? [shellState, galleryStat
   {
     name: 'atlas.office',
     url: urlOf('atlas.office'),
-    redirectTo: { state: 'atlas.sheet', params: { num: 'A2' } },
+    redirectTo: { state: 'atlas.sheet', params: sheetParams(OFFICE) },
   } satisfies TypedLitStateDeclaration,
   aboutState,
   // The issue log reads the shell's already-resolved manifest — no resolve of
@@ -363,7 +363,7 @@ export function createRouter(): UIRouterLit {
     if (row.num !== num) {
       return stateService.target(
         'atlas.sheet',
-        { ...transition.params(), num: row.num },
+        { ...transition.params(), ...sheetParams(row) },
         { location: 'replace' },
       );
     }
