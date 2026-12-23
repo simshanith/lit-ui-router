@@ -176,6 +176,7 @@ catalogs:
     hono-floor: npm:hono@4.0.0
     mobx-floor: npm:mobx@6.0.0
     signal-polyfill-floor: npm:signal-polyfill@0.2.2
+    ui-router-runtime-floor: npm:ui-router-runtime@0.7.0
   peerFloorEffect:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
     ui-router-effect-floor: npm:ui-router-effect@0.5.0

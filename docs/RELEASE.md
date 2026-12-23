@@ -215,7 +215,8 @@ the matching `peerFloor*` pin in `pnpm-workspace.yaml`: `publishedPeerMobx`
 and `peerFloorMobx` for mobx, `publishedPeerEffect` and `peerFloorEffect` for
 effect, `publishedPeerSignals` and `peerFloorSignals` for signals, and
 `publishedPeerSsr` and `peerFloorSsr` for ssr, which floors its
-`ui-router-server` peer the same way.
+`ui-router-server` peer the same way. `lit-ui-router` itself floors its
+optional `ui-router-runtime` peer through `publishedPeer` and `peerFloor`.
 
 These run in the `release signals (npm)` job. A separate `release signals (cloudflare)`
 job posts the `workers-builds (triggers)` and `worker-deploy (altitude-atlas)` check runs
