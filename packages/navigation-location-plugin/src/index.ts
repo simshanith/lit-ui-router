@@ -233,7 +233,10 @@ export interface NavigationLocationPluginOptions {
    * submissions, downloads, traversals and reloads keep the commit-first
    * behaviour, as does every navigation in a browser without
    * `NavigationPrecommitController`, and every navigation while the router is
-   * not listening to the URL.
+   * not listening to the URL. So do `history.pushState()` and
+   * `history.replaceState()` calls, which apply at once, as their callers
+   * expect. A fragment navigation the option takes no longer fires
+   * `hashchange`.
    *
    * @example
    * ```ts
@@ -439,6 +442,8 @@ export class NavigationLocationService implements LocationServices {
       !event.cancelable ||
       event.formData ||
       event.downloadRequest !== null ||
+      // history.pushState() and replaceState() apply at once for their callers; only they stay in the document without a fragment navigation.
+      (event.destination.sameDocument && !event.hashChange) ||
       !this._listeners.length ||
       !('NavigationPrecommitController' in globalRoot)
     ) {

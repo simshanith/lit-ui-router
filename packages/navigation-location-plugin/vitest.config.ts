@@ -25,6 +25,7 @@ const browserOnlySpecs = [
   'src/specs/precommit-runtime.spec.ts',
   'src/specs/precommit-runtime-service.spec.ts',
   'src/specs/url-shape.spec.ts',
+  'src/specs/history-api-precommit.spec.ts',
   'src/specs/rollback-app-state.spec.ts',
   'src/specs/rollback-dropped-navigation.spec.ts',
   'src/specs/rollback-dropped-push-state.spec.ts',
