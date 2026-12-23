@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-effect/).
 
+## 0.9.1 (2026-12-23)
+
+<!-- notes-through: 64b0196f6872dfff73b9d2324998499090f87072 -->
+
+### Bug Fixes
+
+* **lit-ui-router-effect:** stop loading `@uirouter/core` into a lit-ui-router/runtime app ([#3040](https://github.com/simshanith/lit-ui-router/issues/3040)) ([153b0d9](https://github.com/simshanith/lit-ui-router/commit/153b0d9851711d57f953fdf27fbf4dd9512b511a))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-effect/0.9.1/) · [Diff from 0.9.0](https://lit-ui-router.dev/releases/lit-ui-router-effect/diff/0.9.0...0.9.1/)
+
 ## 0.9.0 (2026-12-21)
 
 <!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->
