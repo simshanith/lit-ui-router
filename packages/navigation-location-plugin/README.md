@@ -251,6 +251,7 @@ interface NavigationLocationPluginOptions {
     | true
     | ((event: NavigateEvent) => NavigationTraverseInterceptOptions);
   precommit?: boolean;
+  fallback?: (router: UIRouter) => LocationPlugin;
 }
 
 interface NavigationTraverseInterceptOptions extends Omit<
@@ -264,6 +265,7 @@ interface NavigationTraverseInterceptOptions extends Omit<
 - `intercept` — called for each navigation the service starts, after the router transition has committed; its return value is handed to `event.intercept()`. See [Navigation Event Interception](#navigation-event-interception).
 - `interceptTraverse` — opts back/forward traversals into interception that waits for the router transition they start; a function returns the `NavigationTraverseInterceptOptions` for each, whose `handler` receives the settled router transition. See [Back and forward](#back-and-forward).
 - `precommit` — runs the router transition of a link or `navigation.navigate()` the plugin didn't start before its URL commits, cancelling a rejected one. See [Cancelling Rejected Navigations Before They Commit](#cancelling-rejected-navigations-before-they-commit).
+- `fallback` — the location plugin to install instead where the Navigation API is missing. See [Browser Compatibility](#browser-compatibility).
 
 ### `NavigationLocationService`
 
@@ -346,10 +348,25 @@ Check [caniuse.com](https://caniuse.com/mdn-api_navigation) for current support 
 
 Tested in Chromium, Firefox, and WebKit.
 
-Without the Navigation API, the `NavigationLocationService` constructor throws an `Error` naming the missing API. For older browsers, consider using:
+Without the Navigation API, the plugin throws an `Error` naming the missing API, unless you pass `fallback`: a location plugin it installs in its place. `pushStateLocationPlugin` from `@uirouter/core` keeps the same URLs on the History API:
 
-- `pushStateLocationPlugin` - History API based (wide support)
-- `hashLocationPlugin` - Hash-based URLs (universal support)
+```ts check
+import {
+  pushStateLocationPlugin,
+  servicesPlugin,
+  UIRouter,
+} from '@uirouter/core';
+import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+router.plugin(navigationLocationPlugin, {
+  interceptTraverse: true,
+  fallback: pushStateLocationPlugin,
+});
+```
+
+The fallback is called with the router, and has none of `intercept`, `interceptTraverse` or `precommit`. `router.plugin()` returns the plugin it installed, so its `name` tells which one you got. Versions before 1.6 ignore `fallback` and throw; there, choose the plugin with `'navigation' in window`.
 
 ## Comparison with Other Location Plugins
 

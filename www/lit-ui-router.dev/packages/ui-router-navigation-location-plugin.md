@@ -65,21 +65,30 @@ set up the router's services for you. A plain `@uirouter/core` `UIRouter` needs
 
 The Navigation API is supported in Chrome/Edge 102+, Firefox 147+, and Safari
 26.2+ ([caniuse](https://caniuse.com/mdn-api_navigation)). Without it, the
-`NavigationLocationService` constructor throws an `Error` naming the missing
-API. For older browsers, fall back to the History API — the URLs are identical:
+plugin throws an `Error` naming the missing API, unless you pass `fallback`: a
+location plugin it installs in its place. `pushStateLocationPlugin` from
+`@uirouter/core` keeps the same URLs on the History API:
 
-```ts
+```ts check
 import { pushStateLocationPlugin } from '@uirouter/core';
+import { UIRouterLit } from 'lit-ui-router';
 import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
 
-router.plugin(
-  'navigation' in window ? navigationLocationPlugin : pushStateLocationPlugin,
-);
+const router = new UIRouterLit();
+router.plugin(navigationLocationPlugin, {
+  interceptTraverse: true,
+  fallback: pushStateLocationPlugin,
+});
 ```
 
-This is the strategy the <a href="/app" target="_self">sample app</a> uses by
-default — its Preferences → Feature Flags panel lets you switch between all
-three plugins and shows browser compatibility for each.
+The fallback is called with the router, and has none of `intercept`,
+`interceptTraverse` or `precommit`. `router.plugin()` returns the plugin it
+installed, so its `name` tells which one you got. Versions before 1.6 ignore
+`fallback` and throw; there, choose the plugin with `'navigation' in window`.
+
+The <a href="/app" target="_self">sample app</a> also prefers the Navigation
+API and falls back to pushState — its Preferences → Feature Flags panel lets
+you switch between all three plugins and shows browser compatibility for each.
 
 ## Navigation event interception
 
@@ -495,9 +504,10 @@ router.plugin(locationRollbackPlugin);
   `NavigationInterceptOptions` for each navigation the plugin starts;
   `interceptTraverse`, which opts back/forward traversals into interception
   that waits for the router transition they start and hands it to the
-  returned `handler`; and `precommit`, which runs the router transition of a
+  returned `handler`; `precommit`, which runs the router transition of a
   link or `navigation.navigate()` the plugin didn't start before its URL
-  commits
+  commits; and `fallback`, the location plugin to install instead where the
+  Navigation API is missing
 - **`NavigationLocationService`** — the location service class (implements
   `LocationServices` from `@uirouter/core` itself, with no runtime import of
   core); handles URL reads/writes via
