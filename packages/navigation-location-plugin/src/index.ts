@@ -754,20 +754,12 @@ export class NavigationLocationService implements LocationServices {
   ): void {
     const precommit = this._precommit;
 
+    // A redirect, or core's put-back, during the transition decides the url the navigation commits; url() has dropped a navigation a newer transition took over.
     if (precommit) {
-      // A redirect, or core's put-back, during the transition decides the url the navigation commits.
-      if (
-        !precommit.transition ||
-        this._router.globals.lastStartedTransitionId <= precommit.transition.$id
-      ) {
-        precommit.url = url;
-        precommit.redirected = true;
+      precommit.url = url;
+      precommit.redirected = true;
 
-        return;
-      }
-
-      // A newer transition took over; its url navigates, which cancels the precommitted navigation.
-      this._precommit = undefined;
+      return;
     }
 
     const fullUrl = composeNavigateUrl(url, this._config.baseHref());
