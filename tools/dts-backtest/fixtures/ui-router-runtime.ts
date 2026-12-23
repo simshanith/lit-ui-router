@@ -83,6 +83,15 @@ import {
   type TracePluginOptions,
 } from 'ui-router-runtime/trace';
 import {
+  customUrlMatchersPlugin,
+  type CustomMatcherFactory,
+  type CustomUrlMatchersPlugin,
+  type CustomUrlMatchersUrlService,
+  type CustomMatcherParam,
+  type CustomUrlMatcher,
+  type ParamFactory,
+} from 'ui-router-runtime/custom-url-matchers';
+import {
   trackTransitionStatus,
   type RejectionOf,
   type TransitionOf,
@@ -243,6 +252,59 @@ const tracedRouter: RouterWith<typeof tracePlugin> = withPlugins(
 tracedRouter.trace.enable('TRANSITION');
 
 export const traced: boolean | undefined = router.trace?.enabled('HYDRATION');
+
+const matching: CustomUrlMatchersPlugin = router.plugin(
+  customUrlMatchersPlugin,
+);
+
+const matcherFactory: CustomMatcherFactory = matching.urlMatcherFactory;
+
+const paramFactory: ParamFactory = matcherFactory.paramFactory;
+
+const matcherParam: CustomMatcherParam = paramFactory.fromPath('id', null, {
+  name: 'user',
+});
+
+export const matcherParamRaw: boolean = matcherParam.raw;
+
+export const matcherParamArray: boolean = matcherParam.array;
+
+const matchingUrlService: CustomUrlMatchersUrlService = matching.urlService;
+
+export const decodesParams: boolean = matchingUrlService.config._decodeParams;
+
+declare const matcherRouter: RouterWith<typeof customUrlMatchersPlugin>;
+
+export const matcherRules: number =
+  matcherRouter.urlService.rules.rules().length;
+
+export const ownMatcher: CustomUrlMatcher = matcherFactory.compile('/a');
+
+// As core's: `isMatcher()` is a plain test, so a value typed `any` stays `any`.
+// oxlint-disable-next-line typescript/no-explicit-any -- the type under test
+declare const builtUrl: any;
+
+if (matcherFactory.isMatcher(builtUrl))
+  // oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-call -- reads through `any`, as a 'url' builder does
+  void builtUrl.isRoot(builtUrl.pattern);
+
+export const matcherParamReplace: number = matcherParam.replace.length;
+
+export const customMatcher: boolean = withPlugins(
+  new UIRouter(),
+  customUrlMatchersPlugin,
+).urlMatcherFactory.isMatcher(matcherParam);
+
+declare const ruledRouter: RouterWith<typeof urlRulesPlugin>;
+
+// @ts-expect-error -- paramFactory is absent without customUrlMatchersPlugin
+void ruledRouter.urlMatcherFactory.paramFactory;
+
+// @ts-expect-error -- isMatcher is absent without customUrlMatchersPlugin
+void ruledRouter.urlMatcherFactory.isMatcher;
+
+// @ts-expect-error -- raw is absent on a param the plugin's factory didn't build
+void ruledRouter.urlMatcherFactory.compile('/:id').parameters()[0].raw;
 
 const statusRouter: TransitionStatusRouter = router;
 

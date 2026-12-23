@@ -23,6 +23,14 @@ declare const urlService: UrlService;
 
 export const recognized: boolean = factory.isMatcher(matcher);
 
+// As core's: a plain test, so a value typed `any`, which a 'url' builder's parent returns, stays `any`.
+// oxlint-disable-next-line typescript/no-explicit-any -- the type under test
+declare const builtUrl: any;
+
+if (factory.isMatcher(builtUrl))
+  // oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-call -- reads through `any`, as a 'url' builder does
+  void builtUrl.isRoot(builtUrl.pattern);
+
 export const appended: UrlMatcher = matcher.append(matcher);
 
 export const own: Param[] = matcher.parameters({ inherit: false });

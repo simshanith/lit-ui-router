@@ -1,3 +1,9 @@
+import type {
+  Param as CoreParam,
+  RawParams as CoreRawParams,
+  UrlMatcher as CoreUrlMatcher,
+} from '@uirouter/core';
+
 import { UIRouter } from '../src/index.ts';
 import {
   requireUrlRules,
@@ -22,6 +28,12 @@ import { navigationLocationPlugin } from '../src/location-navigation.ts';
 import { pushStateLocationPlugin } from '../src/location-push-state.ts';
 import { onInvalidPlugin } from '../src/on-invalid.ts';
 import { resolvesPlugin } from '../src/resolves.ts';
+import { customUrlMatchersPlugin } from '../src/custom-url-matchers.ts';
+import type {
+  CustomMatcherFactory,
+  CustomMatcherParam,
+  CustomUrlMatcher,
+} from '../src/custom-url-matchers.ts';
 import { Trace, tracePlugin } from '../src/trace.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
 import type { UrlRules } from '../src/url-rules.ts';
@@ -112,6 +124,73 @@ plain.trace.enable();
 
 // @ts-expect-error -- tracePlugin isn't named
 ruled.trace.enable();
+
+// customUrlMatchersPlugin carries the matcher factory on its instance, with the members it adds.
+declare const matched: RouterWith<typeof customUrlMatchersPlugin>;
+
+accepts<CustomMatcherFactory>(matched.urlMatcherFactory);
+
+accepts<CustomMatcherParam>(
+  matched.urlMatcherFactory.paramFactory.fromPath('id', null, { name: 'a' }),
+);
+
+accepts<boolean>(matched.urlMatcherFactory.isMatcher({}));
+
+// The plugin installs the url rules, so its router has them, and core's `_decodeParams` on the url config.
+accepts<UrlRules>(matched.urlService.rules);
+
+accepts<boolean>(matched.urlService.config._decodeParams);
+
+// ui-router-server's URLPattern matcher, restated as it is typed: against core's `Param`, `UrlMatcher` and `RawParams`.
+declare class ServerUrlPatternMatcher {
+  readonly pattern: string;
+  _cache: {
+    readonly path: readonly object[];
+    readonly parent: object;
+    readonly pattern: null;
+    readonly weights: readonly number[];
+  };
+  append(url: CoreUrlMatcher): CoreUrlMatcher;
+  isRoot(): boolean;
+  toString(): string;
+  exec(
+    path: string,
+    search?: CoreRawParams,
+    hash?: string,
+  ): CoreRawParams | null;
+  parameters(opts?: { inherit?: boolean }): CoreParam[];
+  parameter(id: string, opts?: { inherit?: boolean }): CoreParam | null;
+  validates(params?: CoreRawParams | null): boolean;
+  format(values?: CoreRawParams): string | null;
+}
+
+// A matcher typed against core meets the contract, and so does the runtime's own. Core's own class
+// can't: it declares `_cache` private.
+export const serverMatcher =
+  new ServerUrlPatternMatcher() satisfies CustomUrlMatcher;
+
+export const ownMatcher = matched.urlMatcherFactory.compile(
+  '/a',
+) satisfies CustomUrlMatcher;
+
+// As core's: `isMatcher()` is a plain test, so a value typed `any`, which a 'url' builder's parent returns, stays `any`.
+// oxlint-disable-next-line typescript/no-explicit-any -- the type under test
+declare const builtUrl: any;
+
+if (matched.urlMatcherFactory.isMatcher(builtUrl))
+  // oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-call -- reads through `any`, as a builder does
+  accepts<unknown>([builtUrl.pattern, builtUrl.isRoot()]);
+
+accepts<readonly unknown[]>(
+  withPlugins(
+    new UIRouter(),
+    customUrlMatchersPlugin,
+  ).urlMatcherFactory.paramFactory.fromSearch('q', null, {}).replace,
+);
+
+accepts<CustomMatcherFactory>(
+  new UIRouter().plugin(customUrlMatchersPlugin).urlMatcherFactory,
+);
 
 declare const both: RouterWith<typeof urlRulesPlugin | typeof viewsPlugin>;
 
