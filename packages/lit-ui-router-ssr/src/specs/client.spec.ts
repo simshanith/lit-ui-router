@@ -2654,6 +2654,141 @@ describe('interactive fallback inside a nested <ui-view>', () => {
     },
   );
 
+  describe.each([
+    [
+      'after',
+      (link: TemplateResult): TemplateResult =>
+        html`<ui-view>${uiViewSlot()}${link}</ui-view>`,
+    ],
+    [
+      'before',
+      (link: TemplateResult): TemplateResult =>
+        html`<ui-view>${link}${uiViewSlot()}</ui-view>`,
+    ],
+  ])(
+    'an active link in fallback %s uiViewSlot(), hydrated while a transition runs',
+    (_placement, view) => {
+      /** Hydrates the document drawn for `/p` with a transition to `target` waiting on its resolve. */
+      const hydrateInFlight = async (target: 'p.quiet' | 'p.child') => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        let settleGate = (_error?: Error): void => {};
+
+        const makeLinkRouter = (): UIRouterLit => {
+          const router = installServerLocation(new UIRouterLit(), {
+            urlConfig: { strict: false },
+          });
+
+          const gate = {
+            token: 'gate',
+            resolveFn: () =>
+              new Promise<void>((resolve, reject) => {
+                settleGate = (error) => {
+                  if (error) reject(error);
+                  else resolve();
+                };
+              }),
+          };
+
+          const states: LitStateDeclaration[] = [
+            {
+              name: 'p',
+              url: '/p',
+              component: () =>
+                view(
+                  html`<a
+                    class="link"
+                    ${uiSref(target)}
+                    ${uiSrefActive({ activeClasses: ['active'] })}
+                    >go</a
+                  >`,
+                ),
+            },
+            // Fills no view, so the fallback stays shown.
+            { name: 'p.quiet', url: '/quiet', resolve: [gate] },
+            {
+              name: 'p.child',
+              url: '/child',
+              resolve: [gate],
+              component: () => html`<p class="leaf">leaf</p>`,
+            },
+          ];
+
+          for (const state of states) router.stateRegistry.register(state);
+          // A refused transition is an expected outcome here.
+          router.stateService.defaultErrorHandler(() => {});
+
+          return router;
+        };
+
+        const { container } = serve(await drawWithRouter(makeLinkRouter, '/p'));
+        const link = container.querySelector<HTMLAnchorElement>('.link')!;
+        const router = makeLinkRouter();
+        await settle(router, '/p');
+
+        const going = router.stateService.go(target);
+        const release = hydrateRoot(container, rootTemplate(router));
+        await drain(container);
+
+        // Armed, on the served node, and marking nothing before the outcome is known.
+        expect(release).not.toBe(false);
+        expect(container.querySelector('.link')).toBe(link);
+        expect(link.getAttribute('href')).toBe(
+          router.stateService.href(target),
+        );
+        expect(link.classList.contains('active')).toBe(false);
+        expect(warn).not.toHaveBeenCalled();
+
+        return { container, going, link, router, settleGate };
+      };
+
+      it('is marked once the transition lands, and unmarked by the next', async () => {
+        const { container, going, link, router, settleGate } =
+          await hydrateInFlight('p.quiet');
+
+        settleGate();
+        await going;
+        await drain(container);
+        expect(container.querySelector('.link')).toBe(link);
+        expect(link.classList.contains('active')).toBe(true);
+
+        await router.stateService.go('p');
+        await drain(container);
+        expect(link.classList.contains('active')).toBe(false);
+      });
+
+      it('is marked while parked by the state it landed on', async () => {
+        const { container, going, link, router, settleGate } =
+          await hydrateInFlight('p.child');
+
+        settleGate();
+        await going;
+        await drain(container);
+        expect(texts(container, '.leaf')).toEqual(['leaf']);
+        expect(link.isConnected).toBe(false);
+        expect(link.classList.contains('active')).toBe(true);
+
+        await router.stateService.go('p');
+        await drain(container);
+        expect(container.querySelector('.link')).toBe(link);
+        expect(link.classList.contains('active')).toBe(false);
+      });
+
+      it('is left alone when the transition fails', async () => {
+        const { container, going, link, router, settleGate } =
+          await hydrateInFlight('p.quiet');
+
+        settleGate(new Error('refused'));
+        await expect(going).rejects.toMatchObject({
+          detail: { message: 'refused' },
+        });
+        await drain(container);
+
+        expect(router.stateService.is('p')).toBe(true);
+        expect(link.classList.contains('active')).toBe(false);
+      });
+    },
+  );
+
   it('wakes only its own container when a waking element moves itself out of it', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
 
