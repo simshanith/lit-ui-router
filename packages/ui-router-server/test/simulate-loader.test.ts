@@ -128,17 +128,17 @@ describe('createServerRouter simulate loader', () => {
     });
   });
 
-  it('names createSimulateStrategy when the loader resolves to the simulate-runtime module', async () => {
+  it('names createSimulateStrategy when the loader resolves to the simulate-router module', async () => {
     const router = createServerRouter({
       mounts: { '/sim': { ...app, strategy: 'simulate' } },
       // @ts-expect-error -- the module makes a simulateStrategy and exports none.
-      simulate: () => import('../src/strategies-simulate-runtime.ts'),
+      simulate: () => import('../src/strategies-simulate-router.ts'),
     });
 
     await assert.rejects(router.resolve('/sim/contacts'), {
       name: 'TypeError',
       message:
-        'createServerRouter: the simulate loader resolved to ui-router-server/strategies/simulate-runtime itself; resolve it to { simulateStrategy: createSimulateStrategy(createRouter) }',
+        'createServerRouter: the simulate loader resolved to ui-router-server/strategies/simulate-router itself; resolve it to { simulateStrategy: createSimulateStrategy(createRouter) }',
     });
   });
 
@@ -147,7 +147,7 @@ describe('createServerRouter simulate loader', () => {
       mounts: { '/sim': { ...app, strategy: 'simulate' } },
       simulate: async () => {
         const { createSimulateStrategy } =
-          await import('../src/strategies-simulate-runtime.ts');
+          await import('../src/strategies-simulate-router.ts');
 
         return {
           simulateStrategy: createSimulateStrategy(createRuntimeServerRouter),

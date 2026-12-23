@@ -16,7 +16,7 @@ import type {
 } from '../src/index.ts';
 import { installServerLocation } from '../src/location.ts';
 import type { ServerLocationRouter } from '../src/location.ts';
-import { createSimulateStrategy } from '../src/strategies-simulate-runtime.ts';
+import { createSimulateStrategy } from '../src/strategies-simulate-router.ts';
 import { applyUrlConfig } from '../src/url-config.ts';
 import type { RouterUrlConfig } from '../src/url-config.ts';
 import { urlPatternCompiler } from '../src/url-pattern-server.ts';

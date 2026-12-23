@@ -19,7 +19,7 @@
  *   },
  *   simulate: async () => {
  *     const { createSimulateStrategy } = await import(
- *       'ui-router-server/strategies/simulate-runtime'
+ *       'ui-router-server/strategies/simulate-router'
  *     );
  *
  *     return {
@@ -35,7 +35,7 @@
  * });
  * ```
  *
- * @module strategies/simulate-runtime
+ * @module strategies/simulate-router
  */
 
 import type { HeadlessRouter } from './headless-router.ts';

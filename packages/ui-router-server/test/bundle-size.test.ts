@@ -71,7 +71,7 @@ const combined = (file: string, stem: string): string => {
 };
 
 // The router and the strategy together, in KiB; most of the bytes are ui-router-runtime's, so its growth needs room here.
-const SIMULATE_RUNTIME_CEILING = { min: 63.5, gzip: 23.25 };
+const SIMULATE_ROUTER_CEILING = { min: 63.5, gzip: 23.25 };
 
 const gzipBytes = (code: string): number => gzipSync(code).byteLength;
 
@@ -135,7 +135,7 @@ for (const bundler of bundlers) {
         'hono',
         'url-matcher',
         'strategies/simulate',
-        'strategies/simulate-runtime',
+        'strategies/simulate-router',
       ]) {
         const entry = entries.find((candidate) => candidate.label === label);
         assert.ok(entry, `expected a ${label} export`);
@@ -278,17 +278,17 @@ for (const bundler of bundlers) {
     // The factory an app writes, with every plugin a mount can use.
     it('bundles the runtime simulate strategy with its router, without @uirouter/core, under its ceiling', async (t) => {
       const entry = entries.find(
-        (candidate) => candidate.label === 'strategies/simulate-runtime',
+        (candidate) => candidate.label === 'strategies/simulate-router',
       );
 
-      assert.ok(entry, 'expected a strategies/simulate-runtime export');
+      assert.ok(entry, 'expected a strategies/simulate-router export');
 
       // Beside this file, so ui-router-runtime resolves.
       const app = fileURLToPath(
-        new URL('fixtures/simulate-runtime-app.ts', import.meta.url),
+        new URL('fixtures/simulate-router-app.ts', import.meta.url),
       );
 
-      const probe = path.join(probeDir, `simulate-runtime-${bundler}.ts`);
+      const probe = path.join(probeDir, `simulate-router-${bundler}.ts`);
 
       writeFileSync(
         probe,
@@ -311,10 +311,10 @@ for (const bundler of bundlers) {
       const min = chunk.bytes / 1024;
       const gzip = gzipBytes(chunk.code) / 1024;
       t.diagnostic(
-        `simulate-runtime with its router: ${min.toFixed(2)} KiB minified, ${gzip.toFixed(2)} KiB gzip`,
+        `simulate-router with its router: ${min.toFixed(2)} KiB minified, ${gzip.toFixed(2)} KiB gzip`,
       );
-      assert.ok(min <= SIMULATE_RUNTIME_CEILING.min, `${min} KiB minified`);
-      assert.ok(gzip <= SIMULATE_RUNTIME_CEILING.gzip, `${gzip} KiB gzip`);
+      assert.ok(min <= SIMULATE_ROUTER_CEILING.min, `${min} KiB minified`);
+      assert.ok(gzip <= SIMULATE_ROUTER_CEILING.gzip, `${gzip} KiB gzip`);
     });
 
     it('reports the remaining entry sizes (visibility, not a gate)', async (t) => {

@@ -184,7 +184,7 @@ export function createServerRouter<
      * `() => import('ui-router-server/strategies/simulate')`, called once at
      * construction when a mount is 'simulate'. A 'simulate' mount without it
      * throws at construction. For routers other than `@uirouter/core`'s, see
-     * `ui-router-server/strategies/simulate-runtime`.
+     * `ui-router-server/strategies/simulate-router`.
      */
     simulate?: SimulateLoader;
   } & ExclusiveMarkers<M[keyof M][number]>,

@@ -11,7 +11,7 @@ import {
   createSimulateStrategy,
   type SimulateRouter,
   type SimulateStrategy,
-} from 'ui-router-server/strategies/simulate-runtime';
+} from 'ui-router-server/strategies/simulate-router';
 
 // The simulate strategy on the caller's routers: the runtime's, or core's.
 const createRouter = (): UIRouter => {

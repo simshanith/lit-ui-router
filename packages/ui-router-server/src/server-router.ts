@@ -1143,7 +1143,7 @@ export interface SimulateTier {
 
 /**
  * Brands a strategy from `ui-router-server/strategies/simulate` or
- * `ui-router-server/strategies/simulate-runtime`; registered, so a second
+ * `ui-router-server/strategies/simulate-router`; registered, so a second
  * copy of the package still recognises it.
  *
  * @internal
@@ -1155,7 +1155,7 @@ export const simulateStrategyBrand: unique symbol = Symbol.for(
 /**
  * The 'simulate' strategy: `ui-router-server/strategies/simulate` exports one
  * on `@uirouter/core`, and `createSimulateStrategy` from
- * `ui-router-server/strategies/simulate-runtime` makes one on routers you
+ * `ui-router-server/strategies/simulate-router` makes one on routers you
  * build. Opaque: resolve `createServerRouter`'s `simulate` loader to it.
  */
 export interface SimulateStrategy {
@@ -1171,7 +1171,7 @@ export interface SimulateStrategy {
  * calls it once, at construction, when a mount is 'simulate'. The import is
  * yours, so a config without one never bundles `@uirouter/core`. To leave
  * core out of a 'simulate' mount too, resolve it to a `simulateStrategy` from
- * `ui-router-server/strategies/simulate-runtime`'s `createSimulateStrategy`.
+ * `ui-router-server/strategies/simulate-router`'s `createSimulateStrategy`.
  */
 export type SimulateLoader = () => Promise<{
   /** The strategy, under the name `ui-router-server/strategies/simulate` exports it. */
@@ -1197,7 +1197,7 @@ const branded = (module: unknown): SimulateStrategy => {
     loaded?.createSimulateStrategy
   )
     throw new TypeError(
-      'createServerRouter: the simulate loader resolved to ui-router-server/strategies/simulate-runtime itself; resolve it to { simulateStrategy: createSimulateStrategy(createRouter) }',
+      'createServerRouter: the simulate loader resolved to ui-router-server/strategies/simulate-router itself; resolve it to { simulateStrategy: createSimulateStrategy(createRouter) }',
     );
 
   if (strategy?.[simulateStrategyBrand] !== true)

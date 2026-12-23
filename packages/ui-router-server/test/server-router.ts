@@ -8,7 +8,7 @@ export const simulate: SimulateLoader = async () => {
     return import('../src/strategies-simulate.ts');
 
   const { createSimulateStrategy } =
-    await import('../src/strategies-simulate-runtime.ts');
+    await import('../src/strategies-simulate-router.ts');
 
   return {
     simulateStrategy: createSimulateStrategy(createRuntimeServerRouter),

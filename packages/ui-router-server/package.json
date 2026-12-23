@@ -137,13 +137,13 @@
       "node": "./dist/development/strategies-simulate.js",
       "default": "./dist/strategies-simulate.js"
     },
-    "./strategies/simulate-runtime": {
-      "types": "./dist/strategies-simulate-runtime.d.ts",
-      "development": "./dist/development/strategies-simulate-runtime.js",
-      "production": "./dist/strategies-simulate-runtime.js",
-      "deno": "./dist/strategies-simulate-runtime.js",
-      "node": "./dist/development/strategies-simulate-runtime.js",
-      "default": "./dist/strategies-simulate-runtime.js"
+    "./strategies/simulate-router": {
+      "types": "./dist/strategies-simulate-router.d.ts",
+      "development": "./dist/development/strategies-simulate-router.js",
+      "production": "./dist/strategies-simulate-router.js",
+      "deno": "./dist/strategies-simulate-router.js",
+      "node": "./dist/development/strategies-simulate-router.js",
+      "default": "./dist/strategies-simulate-router.js"
     },
     "./url-config": {
       "types": "./dist/url-config.d.ts",
@@ -339,7 +339,7 @@
         "node:path"
       ]
     },
-    "./strategies/simulate-runtime": {
+    "./strategies/simulate-router": {
       "free": [
         "@uirouter/core",
         "ui-router-runtime"

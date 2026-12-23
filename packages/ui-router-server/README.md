@@ -36,7 +36,7 @@ type-checking without the peer installed needs `skipLibCheck`. See
 [matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
 
 A router with a `'simulate'` mount on `/strategies/simulate` needs `@uirouter/core` installed, since
-its loader imports it; [`/strategies/simulate-runtime`](#on-ui-router-runtime) doesn't.
+its loader imports it; [`/strategies/simulate-router`](#on-ui-router-runtime) doesn't.
 Either bundle it or keep it out of the entry chunk:
 
 - Leave `@uirouter/core` out of `external`. A single file then builds and loads, with core inside
@@ -165,7 +165,7 @@ const router = createServerRouter({
 
 ### On ui-router-runtime
 
-`ui-router-server/strategies/simulate-runtime` is the same strategy on routers
+`ui-router-server/strategies/simulate-router` is the same strategy on routers
 you build, such as
 [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) ones, and imports no
 `@uirouter/core`. It is experimental, and two of its verdicts differ, as
@@ -176,7 +176,7 @@ listed below.
 import { UIRouter } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
-import { createSimulateStrategy } from 'ui-router-server/strategies/simulate-runtime';
+import { createSimulateStrategy } from 'ui-router-server/strategies/simulate-router';
 
 export const simulateStrategy = createSimulateStrategy(() => {
   const router = new UIRouter();
