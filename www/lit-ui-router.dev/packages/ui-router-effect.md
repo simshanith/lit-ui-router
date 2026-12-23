@@ -27,7 +27,9 @@ controllers on it and re-exports `routeRef`.
 npm install ui-router-effect effect
 ```
 
-`@uirouter/core` and `effect` are peer dependencies.
+Its peers are `effect` and `@uirouter/core`, the second an optional one: nothing
+in the package imports it, in its JS or its types, so an app on
+[`ui-router-runtime`](/packages/ui-router-runtime) alone installs no core.
 
 ### Effect 3 and 4
 

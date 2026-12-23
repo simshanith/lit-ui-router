@@ -82,9 +82,15 @@
     "@uirouter/core": "catalog:publishedPeer",
     "effect": "catalog:publishedPeer"
   },
+  "peerDependenciesMeta": {
+    "@uirouter/core": {
+      "optional": true
+    }
+  },
   "bundleProbe": {
     ".": {
       "free": [
+        "@uirouter/core",
         "lit",
         "lit-ui-router"
       ]
