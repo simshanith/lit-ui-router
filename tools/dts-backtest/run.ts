@@ -153,6 +153,11 @@ const REGISTERED_DIRS = [
   'ui-router-signals',
 ].map(distDir);
 
+// An app on ui-router-registry/runtime registers states too, so it is another program.
+const REGISTRY_RUNTIME_DIRS = ['ui-router-registry', 'ui-router-runtime'].map(
+  distDir,
+);
+
 // ui-router-runtime/compat augments the root entry's classes program-wide, so
 // the root fixture checks the root surface alone and compat gets its own program.
 const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
@@ -204,6 +209,8 @@ const CONFIGS = new Map([
   ['tsconfig.fixture.nodenext.json', PACKAGE_DIRS],
   ['registered/tsconfig.fixture.json', REGISTERED_DIRS],
   ['registered/tsconfig.fixture.nodenext.json', REGISTERED_DIRS],
+  ['registry-runtime/tsconfig.fixture.json', REGISTRY_RUNTIME_DIRS],
+  ['registry-runtime/tsconfig.fixture.nodenext.json', REGISTRY_RUNTIME_DIRS],
   ['compat/tsconfig.fixture.json', COMPAT_DIRS],
   ['compat/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ['coreless/tsconfig.fixture.json', CORELESS_DIRS],

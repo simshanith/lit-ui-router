@@ -1,11 +1,14 @@
 {
-  // src and the type specs against the @uirouter/core and ui-router-mobx floor aliases; never emits.
+  // src and the type specs against the @uirouter/core, ui-router-mobx and ui-router-runtime floor aliases; never emits.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": true,
     "paths": {
       "@uirouter/core": ["./node_modules/@uirouter/core-floor/lib/index.d.ts"],
-      "ui-router-mobx": ["./node_modules/ui-router-mobx-floor/dist/index.d.ts"]
+      "ui-router-mobx": ["./node_modules/ui-router-mobx-floor/dist/index.d.ts"],
+      "ui-router-runtime": [
+        "./node_modules/ui-router-runtime-floor/dist/index.d.ts"
+      ]
     }
   },
   "include": ["src/**/*"]
