@@ -35,6 +35,12 @@ const routerWith = (...states: StateDeclaration[]) => {
 const loose = (declaration: Omit<StateDeclaration, 'url'> & { url?: number }) =>
   declaration as StateDeclaration;
 
+// Core's state class, which the root entry's register() rejects.
+class Marked {
+  static readonly __uiRouterState = true;
+  name = 'marked';
+}
+
 // The invalid-target hook throws, so the transition errors: its rejection's detail is an Error whose message is the code.
 const rejectsInvalid = async (
   transition: () => Promise<StateDeclaration>,
@@ -66,6 +72,7 @@ describe('short codes (production DEV)', () => {
     const cases: [() => void, string][] = [
       [() => registry.register({ name: 'a.c', parent: 'a' }), 'UIR1 a.c'],
       [() => registry.register(loose({})), 'UIR2'],
+      [() => registry.register(Marked), 'UIR2'],
       [() => registry.register({ name: 'a' }), 'UIR3 a'],
       [() => registry.register({ name: 'f.**' }), 'UIR4 f.**'],
       [

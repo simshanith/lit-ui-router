@@ -48,6 +48,7 @@
     "No url service is installed",
     "requires the Navigation API",
     "The HOOK trace category logs nothing",
-    "tracePlugin is already installed on this router"
+    "tracePlugin is already installed on this router",
+    "which is marked __uiRouterState"
   ]
 }
