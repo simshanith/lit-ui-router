@@ -2,9 +2,11 @@
  * The prerender worker: `serverRouterPlugin` starts one `worker_thread` here
  * per build, so whatever the entry and its preloads install (globals, a
  * custom element registry, loader hooks) dies with the thread instead of
- * staying in Vite's process. It loads the preloads and then the entry
- * through a Vite module runner of its own, calls the entry with the build's
- * values and posts the {@link PrerenderResult} back.
+ * staying in Vite's process. It runs Vite's `ModuleRunner` over a `MessagePort`
+ * bridged to a `DevEnvironment` in the parent Vite process — so app plugins,
+ * virtual modules, aliases and `define` work while all module evaluation stays
+ * isolated in this thread — calls the entry with the build's values and posts
+ * the {@link PrerenderResult} back.
  *
  * @internal
  */
@@ -12,16 +14,57 @@
 import type { FileWriter, PrerenderResult } from './prerender.ts';
 import type { PrerenderEntry } from './vite.ts';
 
+/** The error half of the envelope; Vite's `ModuleRunner` assigns it onto the error it throws. */
+export interface InvokeError {
+  name?: string | undefined;
+  message: string;
+  stack?: string | undefined;
+  cause?: unknown;
+}
+
+/** The `{ result }` or `{ error }` envelope Vite's `hot.handleInvoke` returns. */
+export type InvokeResult =
+  | { result: object | string | number | boolean | null | undefined }
+  | { error: InvokeError };
+
+/** The custom event payload Vite's `ModuleRunner` hands `transport.invoke`. */
+export interface InvokePayload {
+  type: string;
+  event: string;
+  data: {
+    id: string;
+    name: string;
+    data: readonly unknown[];
+  };
+}
+
+/** One `vite:invoke` request forwarded from the worker's `ModuleRunner` to the parent's `DevEnvironment`. */
+export interface RunnerInvokeRequest {
+  id: number;
+  payload: InvokePayload;
+}
+
+/** The parent's reply to a {@link RunnerInvokeRequest}, handed back to `ModuleRunner`. */
+export interface RunnerInvokeResponse {
+  id: number;
+  response: InvokeResult;
+}
+
+/** The worker-side handle on the `MessageChannel` bridged to the parent's `DevEnvironment`. */
+export interface RunnerPort {
+  on(event: 'message', listener: (message: RunnerInvokeResponse) => void): void;
+  postMessage(message: RunnerInvokeRequest): void;
+  close(): void;
+}
+
 /** What the plugin hands the worker as `workerData`. */
 export interface PrerenderJob {
-  /** The URL of the `vite` the plugin itself resolved. */
-  vite: string;
+  /** The URL of `vite/module-runner` the plugin itself resolved. */
+  moduleRunner: string;
+  /** The transferred `MessagePort` wired to the parent's `DevEnvironment`. */
+  port: RunnerPort;
   /** Vite's root. */
   root: string;
-  /** Vite's mode. */
-  mode: string;
-  /** The `--conditions` node runs with. */
-  conditions: string[];
   /** The prerender entry, absolute. */
   entry: string;
   /** Modules to load, in order, before the entry. */
@@ -72,96 +115,65 @@ interface NodePath {
   resolve(...paths: string[]): string;
 }
 
-// The config runnerImport resolves: one server environment that externalizes every dependency.
-interface RunnerConfig {
-  root: string;
-  mode: string;
-  configFile: false;
-  logLevel: 'warn';
-  environments: Record<
-    string,
-    {
-      consumer: 'server';
-      dev: { moduleRunnerTransform: true };
-      resolve: {
-        external: true;
-        mainFields: string[];
-        conditions: string[];
-        externalConditions: string[];
-      };
-    }
-  >;
+interface ModuleRunnerTransport {
+  invoke(payload: InvokePayload): Promise<InvokeResult>;
+  disconnect(): void;
 }
 
-// Opaque here: only handed back to createRunnableDevEnvironment.
-interface ResolvedRunnerConfig {
-  root: string;
-}
-
-interface RunnerContext {
-  runnerOptions: { hmr: { logger: false } };
-  hot: false;
-}
-
-interface RunnableEnvironment {
-  init(): Promise<void>;
+interface ModuleRunnerInstance {
+  import(url: string): Promise<{ default?: PrerenderEntry }>;
   close(): Promise<void>;
-  runner: { import(url: string): Promise<{ default?: PrerenderEntry }> };
 }
 
-// The environment runnerImport builds, kept open until the entry's prerender() returns.
-interface ViteRunnerApi {
-  resolveConfig(
-    inlineConfig: RunnerConfig,
-    command: 'serve',
-  ): Promise<ResolvedRunnerConfig>;
-  createRunnableDevEnvironment(
-    name: string,
-    config: ResolvedRunnerConfig,
-    context: RunnerContext,
-  ): RunnableEnvironment;
+interface ViteModuleRunnerApi {
+  ModuleRunner: new (options: {
+    transport: ModuleRunnerTransport;
+    hmr: false;
+    createImportMeta: (modulePath: string) => object | Promise<object>;
+  }) => ModuleRunnerInstance;
+  createNodeImportMeta(modulePath: string): object | Promise<object>;
 }
 
-// Vite's default `resolve.externalConditions`.
-const EXTERNAL_CONDITIONS = ['node', 'module-sync'];
+// Forwards `ModuleRunner` invoke RPCs to the parent's `DevEnvironment` over the transferred port.
+const createPortTransport = (port: RunnerPort): ModuleRunnerTransport => {
+  let nextId = 0;
+  const pending = new Map<number, (response: InvokeResult) => void>();
 
-const RUNNER = 'ui_router_server_prerender';
+  port.on('message', ({ id, response }) => {
+    const resolve = pending.get(id);
 
-// Every dependency loads from node, as under `node entry.ts`; only the app's own modules go through Vite.
-const runJob = async (job: PrerenderJob): Promise<PrerenderResult> => {
-  // SAFETY: these specifiers name node's own modules and the plugin's `vite`, which take these shapes on the peer range.
-  const [fs, path, vite] = (await Promise.all([
-    import(NODE_FS),
-    import(NODE_PATH),
-    import(job.vite),
-  ])) as [NodeFsPromises, NodePath, ViteRunnerApi];
+    if (!resolve) return;
 
-  const resolved = await vite.resolveConfig(
-    {
-      root: job.root,
-      mode: job.mode,
-      configFile: false,
-      logLevel: 'warn',
-      environments: {
-        [RUNNER]: {
-          consumer: 'server',
-          dev: { moduleRunnerTransform: true },
-          // Externals resolve with node's own `--conditions`, so node's imports and the runner's share one copy of each dependency.
-          resolve: {
-            external: true,
-            mainFields: [],
-            conditions: ['node', ...job.conditions],
-            externalConditions: [...EXTERNAL_CONDITIONS, ...job.conditions],
-          },
-        },
-      },
+    pending.delete(id);
+    resolve(response);
+  });
+
+  return {
+    invoke(payload) {
+      const id = ++nextId;
+
+      return new Promise((resolve) => {
+        pending.set(id, resolve);
+        port.postMessage({ id, payload });
+      });
     },
-    'serve',
-  );
+    disconnect() {
+      port.close();
+    },
+  };
+};
 
-  const environment = vite.createRunnableDevEnvironment(RUNNER, resolved, {
-    runnerOptions: { hmr: { logger: false } },
-    hot: false,
+// Every dependency loads from node, as under `node entry.ts`; only app modules and plugins go through Vite.
+const runJob = async (job: PrerenderJob): Promise<PrerenderResult> => {
+  // SAFETY: these specifiers name node's own modules and the plugin's `vite/module-runner`, which take these shapes on the peer range.
+  const [fs, path, { ModuleRunner, createNodeImportMeta }] = (await Promise.all(
+    [import(NODE_FS), import(NODE_PATH), import(job.moduleRunner)],
+  )) as [NodeFsPromises, NodePath, ViteModuleRunnerApi];
+
+  const runner = new ModuleRunner({
+    transport: createPortTransport(job.port),
+    hmr: false,
+    createImportMeta: createNodeImportMeta,
   });
 
   const local = (id: string): string =>
@@ -172,12 +184,10 @@ const runJob = async (job: PrerenderJob): Promise<PrerenderResult> => {
     await fs.writeFile(file, body, 'utf8');
   };
 
-  await environment.init();
-
   try {
-    for (const id of job.preload) await environment.runner.import(local(id));
+    for (const id of job.preload) await runner.import(local(id));
 
-    const { default: entry } = await environment.runner.import(job.entry);
+    const { default: entry } = await runner.import(job.entry);
 
     if (!(entry instanceof Function))
       throw new Error(
@@ -191,7 +201,7 @@ const runJob = async (job: PrerenderJob): Promise<PrerenderResult> => {
       write,
     });
   } finally {
-    await environment.close();
+    await runner.close();
   }
 };
 

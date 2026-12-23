@@ -1615,6 +1615,11 @@ serverRouterPlugin(router, {
 });
 ```
 
+The script loads through the app's Vite plugins, `resolve.alias`, `define` and
+`base`. `loader: 'isolated'` beside `entry` loads it as 0.15 did, without them;
+it is deprecated, a
+[migration aid](/guides/prerender-with-vite#upgrading-from-0-15).
+
 [Prerender with Vite](/guides/prerender-with-vite) walks through the plugin
 option and the script.
 

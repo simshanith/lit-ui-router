@@ -21,6 +21,7 @@ import type {
 import { definePrerender, serverRouterPlugin } from '../src/vite.ts';
 import type {
   PrerenderEntry,
+  PrerenderLoader,
   ServerRouterPluginOptions,
   ViteBuildContext,
   ViteResolvedConfig,
@@ -264,7 +265,7 @@ const configOf = (
 };
 
 const clientOf = (config: ViteResolvedConfig): ViteBuildContext => ({
-  environment: { name: 'client', config },
+  environment: { name: 'client', config, getTopLevelConfig: () => config },
 });
 
 const runHook = async (
@@ -282,6 +283,26 @@ const runHook = async (
 };
 
 const RESULT = 'tally: {}, pages: [], rules: [], warnings: [], delegated: []';
+
+describe('serverRouterPlugin prerender loader', () => {
+  const construct = (loader: string | null | undefined) => () =>
+    serverRouterPlugin(routerOf({ kind: 'notFound' }), {
+      // SAFETY: a JavaScript config can hold any value here, which the plugin has to reject.
+      prerender: { entry: './entry.mjs', loader: loader as PrerenderLoader },
+    });
+
+  for (const loader of ['legacy', 'Isolated', 'build', '', null])
+    it(`throws on ${JSON.stringify(loader)} when the plugin is constructed`, () => {
+      assert.throws(construct(loader), {
+        message: `serverRouterPlugin: prerender: unknown loader '${String(loader)}'; use 'runner' or 'isolated', or leave it unset`,
+      });
+    });
+
+  for (const loader of ['runner', 'isolated', undefined])
+    it(`takes ${String(loader)}`, () => {
+      assert.doesNotThrow(construct(loader));
+    });
+});
 
 describe('serverRouterPlugin prerender build step', () => {
   it('hands the entry the outDir, the built index.html and a node:fs writer', async (t) => {
@@ -426,7 +447,11 @@ describe('serverRouterPlugin prerender build step', () => {
     await runHook(configOf(root, { command: 'serve' }));
     await runHook(configOf(root, { build: { outDir: 'dist', ssr: true } }));
     await runHook(configOf(root), {
-      environment: { name: 'ssr', config: configOf(root) },
+      environment: {
+        name: 'ssr',
+        config: configOf(root),
+        getTopLevelConfig: () => configOf(root),
+      },
     });
     await runHook(configOf(root), undefined, new Error('build failed'));
     await assert.rejects(runHook(configOf(root)), /loaded/);
