@@ -251,6 +251,33 @@ export interface NavigationLocationPluginOptions {
    * ```
    */
   precommit?: boolean;
+
+  /**
+   * The location plugin {@link navigationLocationPlugin} installs in its place
+   * where the Navigation API is missing, such as core's
+   * `pushStateLocationPlugin`.
+   *
+   * It is called with the router, and has none of {@link intercept},
+   * {@link interceptTraverse} or {@link precommit}. Absent, the plugin throws
+   * there. A {@link NavigationLocationService} built by hand ignores it.
+   *
+   * @example
+   * ```ts
+   * import { pushStateLocationPlugin, type UIRouter } from '@uirouter/core';
+   * import {
+   *   navigationLocationPlugin,
+   *   type NavigationLocationPluginOptions,
+   * } from 'ui-router-navigation-location-plugin';
+   *
+   * declare const router: UIRouter;
+   *
+   * router.plugin(navigationLocationPlugin, {
+   *   interceptTraverse: true,
+   *   fallback: pushStateLocationPlugin,
+   * } satisfies NavigationLocationPluginOptions);
+   * ```
+   */
+  fallback?: (router: UIRouter) => LocationPlugin;
 }
 
 /**
@@ -879,6 +906,11 @@ export function navigationLocationPlugin(
   router: UIRouter,
   options: NavigationLocationPluginOptions = {},
 ): LocationPlugin {
+  // The DOM types declare navigation always present; browsers below the plugin's floor lack it.
+  if (options.fallback && !globalRoot.navigation) {
+    return options.fallback(router);
+  }
+
   const service = (router.locationService = new NavigationLocationService(
     router,
     options,
