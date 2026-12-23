@@ -89,7 +89,7 @@ describe('serverRouterPlugin prerender, end to end', () => {
       configFile: false,
       logLevel: 'silent',
       build: { outDir },
-      preview: { port: 0, open: false },
+      preview: { host: '127.0.0.1', port: 0, open: false },
       plugins: [plugin()],
     });
     const origin = server.resolvedUrls?.local[0];
@@ -161,7 +161,7 @@ describe('serverRouterPlugin prerender under a base, end to end', () => {
       configFile: false,
       logLevel: 'silent',
       build: { outDir },
-      preview: { port: 0, open: false },
+      preview: { host: '127.0.0.1', port: 0, open: false },
       plugins: [plugin()],
     });
     const origin = server.resolvedUrls?.local[0];
@@ -299,7 +299,7 @@ describe('serverRouterPlugin under a base, keyed or relative', () => {
       configFile: false,
       logLevel: 'silent',
       build: { outDir },
-      preview: { port: 0, open: false },
+      preview: { host: '127.0.0.1', port: 0, open: false },
       plugins: [plugin],
     });
 
