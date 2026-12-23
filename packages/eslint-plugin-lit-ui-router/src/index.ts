@@ -2,7 +2,7 @@
 import type { Linter } from 'eslint';
 import { packageJson } from './package-json.ts';
 import type { RegisteredRule } from './rule-shape.ts';
-import { RULES, type RuleName } from './rules.ts';
+import { type OptInRule, RULES, type RuleName } from './rules.ts';
 
 /** The plugin object shape; explicit so the dist d.ts is self-contained. */
 export interface LitUiRouterPlugin {
@@ -11,8 +11,11 @@ export interface LitUiRouterPlugin {
   configs: { recommended: Linter.Config[] };
 }
 
-// Keyed by the roster, so recommended cannot silently omit a shipped rule.
-const recommended: Record<`lit-ui-router/${RuleName}`, Linter.RuleEntry> = {
+// Keyed by the roster, so a shipped rule is either here or in `OPT_IN_RULES`.
+const recommended: Record<
+  `lit-ui-router/${Exclude<RuleName, OptInRule>}`,
+  Linter.RuleEntry
+> = {
   'lit-ui-router/anchor-is-valid': 'error',
   'lit-ui-router/directive-position': 'error',
   'lit-ui-router/sref-active-aria-current': 'error',

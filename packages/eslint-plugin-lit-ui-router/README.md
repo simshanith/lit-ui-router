@@ -9,7 +9,9 @@ An ESLint plugin with rules that understand [lit-ui-router](https://lit-ui-route
 
 A lit-ui-router anchor carries no static `href` — the element-part directive assigns one at runtime — so stock accessibility rules report every correct call site. These rules keep the base rules' real coverage while understanding what the directives do.
 
-The rest are the directives' own runtime dev warnings, statically: the inert `href` on a native non-link, the silent `aria-current` takeover, the `aria-current` neither the class directive nor the status controller ever writes, and the constructor throw each directive keeps for the part type it does not accept. Each reports at author time, on the whole codebase, in a production build — where the runtime says nothing.
+Most of the rest cover the mistakes the directives make possible: the inert `href` on a native non-link, the silent `aria-current` takeover, the `aria-current` neither the class directive nor the status controller ever writes, and the constructor throw each directive keeps for the part type it does not accept.
+
+Four more, all [opt-in](#opt-in-rules), cover routing mistakes that never throw or warn: a raw `/...` link that can reload the page, a `.router` binding no element reads, a link given two targets, and `this.transition` read where only `this.uiViewProps?.transition` exists. Every rule reports at author time, on the whole codebase, where a production build says nothing.
 
 ## Install
 
@@ -55,6 +57,39 @@ export default [
 
 Without lit-a11y installed, that `off` line is inert — flat config accepts a severity for an unregistered plugin's rule — so there is nothing to change either way.
 
+### Opt-in rules
+
+Four rules are not in `configs.recommended`, because they can report on code that already passes. Turn them on after it, in an entry with no `files` or with the same `files` you scope `recommended` to:
+
+```js
+import litUiRouter from 'eslint-plugin-lit-ui-router';
+
+export default [
+  ...litUiRouter.configs.recommended,
+  {
+    rules: {
+      'lit-ui-router/no-internal-anchor-href': 'warn',
+      'lit-ui-router/no-sref-href-with-ui-sref': 'error',
+      'lit-ui-router/no-this-transition': 'error',
+      'lit-ui-router/no-ui-router-router-property': 'error',
+    },
+  },
+];
+```
+
+Three are set to `error` because what they report is a mistake wherever it appears. `no-internal-anchor-href` is at `warn` because a `/...` link can be right, such as one to a server-rendered page. In `.oxlintrc.json`, add the same lines to the [oxlint](#oxlint-alpha) `rules`:
+
+```json
+{
+  "rules": {
+    "lit-ui-router/no-internal-anchor-href": "warn",
+    "lit-ui-router/no-sref-href-with-ui-sref": "error",
+    "lit-ui-router/no-this-transition": "error",
+    "lit-ui-router/no-ui-router-router-property": "error"
+  }
+}
+```
+
 ## Settings
 
 Every rule only looks inside lit templates, and `settings.litHtmlSources` — lit-a11y's setting, with the same three modes — decides which tagged templates those are:
@@ -83,7 +118,7 @@ export default [
 
 A listed module's exports are matched by name, as `lit-ui-router`'s are, through renamed bindings and namespace imports. Each entry matches an import specifier as written, itself or a subpath (`@acme/router/links.js`); nothing is resolved, so a relative specifier only matches its exact spelling, and a path alias or package name is the form to list. The rules assume a listed export has the signature of the lit-ui-router export it is named for.
 
-`settings.linkElements` names the tags that are link elements — a design system's `<sp-link>`, `<my-link>` — which three rules would otherwise have to guess at:
+`settings.linkElements` names the tags that are link elements — a design system's `<sp-link>`, `<my-link>` — which these rules would otherwise have to guess at:
 
 ```js
 export default [
@@ -93,6 +128,7 @@ export default [
 ```
 
 - [`anchor-is-valid`](./docs/rules/anchor-is-valid.md) checks a declared element the way it checks `<a>`: it wants a navigable `href`, static or assigned by a `uiSref` element part.
+- [`no-internal-anchor-href`](./docs/rules/no-internal-anchor-href.md) checks a declared element the way it checks `<a>`: it flags raw root-relative `/...` `href` values that bypass `srefHref` or `uiSref`.
 - [`sref-assign-href`](./docs/rules/sref-assign-href.md) goes quiet on a declared element, the way it does on `<a>` — it honours the `href` that the `assignHref: true` default writes.
 - [`sref-active-class-aria-current`](./docs/rules/sref-active-class-aria-current.md) asks a declared element for the `aria-current` it asks an `<a>` for.
 - [`sref-status-aria-current`](./docs/rules/sref-status-aria-current.md) asks the same of a declared element whose classes read a `SrefStatusController`.
@@ -151,7 +187,7 @@ A mostly-client app leaves the top-level setting out and sets `false` in the ove
 
 ## oxlint (alpha)
 
-The rules also load into [oxlint](https://oxc.rs) as JS plugins — every one is syntax-only, with no type information. oxlint does not consume `configs.recommended`, so list them explicitly in `.oxlintrc.json`:
+The rules also load into [oxlint](https://oxc.rs) as JS plugins — every one is syntax-only, with no type information. oxlint does not consume `configs.recommended`, so list its rules explicitly in `.oxlintrc.json`, with any [opt-in rules](#opt-in-rules) you want beside them:
 
 ```json
 {
@@ -233,16 +269,21 @@ Optionally, exempt test fixtures, whose elements exist to be driven rather than 
 
 💼 Configurations enabled in.\
 ✅ Set in the `recommended` configuration.\
-🔧 Automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/user-guide/command-line-interface#--fix).
+🔧 Automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/user-guide/command-line-interface#--fix).\
+💡 Manually fixable by [editor suggestions](https://eslint.org/docs/latest/use/core-concepts#rule-suggestions).
 
-| Name                                                                           | Description                                                                                                                                             | 💼 | 🔧 |
-| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :- | :- |
-| [anchor-is-valid](docs/rules/anchor-is-valid.md)                               | anchor-is-valid for lit templates, where a uiSref element part counts as its runtime href unless allowElementParts is false, which fixes it to srefHref | ✅  | 🔧 |
-| [directive-position](docs/rules/directive-position.md)                         | require each lit-ui-router directive to sit in the template position its part type allows                                                               | ✅  |    |
-| [sref-active-aria-current](docs/rules/sref-active-aria-current.md)             | disallow an authored aria-current on an element a uiSrefActive element part manages                                                                     | ✅  | 🔧 |
-| [sref-active-class-aria-current](docs/rules/sref-active-class-aria-current.md) | require an aria-current binding beside a srefActiveClass binding on a link element, or a uiSrefActive element part when allowElementParts is false      | ✅  | 🔧 |
-| [sref-assign-href](docs/rules/sref-assign-href.md)                             | require assignHref: 'auto' when a uiSref element part rides a native element with no href                                                               | ✅  | 🔧 |
-| [sref-status-aria-current](docs/rules/sref-status-aria-current.md)             | require an aria-current binding on a link element whose classes read a SrefStatusController                                                             | ✅  | 🔧 |
+| Name                                                                           | Description                                                                                                                                             | 💼 | 🔧 | 💡 |
+| :----------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :- | :- | :- |
+| [anchor-is-valid](docs/rules/anchor-is-valid.md)                               | anchor-is-valid for lit templates, where a uiSref element part counts as its runtime href unless allowElementParts is false, which fixes it to srefHref | ✅  | 🔧 |    |
+| [directive-position](docs/rules/directive-position.md)                         | require each lit-ui-router directive to sit in the template position its part type allows                                                               | ✅  |    |    |
+| [no-internal-anchor-href](docs/rules/no-internal-anchor-href.md)               | disallow raw internal `<a href="/...">` links in Lit templates without `srefHref` or `uiSref`                                                           |    |    |    |
+| [no-sref-href-with-ui-sref](docs/rules/no-sref-href-with-ui-sref.md)           | disallow pairing `href=${srefHref(...)}` and `${uiSref(...)}` on the same element                                                                       |    |    |    |
+| [no-this-transition](docs/rules/no-this-transition.md)                         | disallow reading `this.transition` on routed `LitElement` components instead of `this.uiViewProps?.transition`                                          |    |    |    |
+| [no-ui-router-router-property](docs/rules/no-ui-router-router-property.md)     | disallow binding `.router` instead of `.uiRouter` on `<ui-router>` and `<ui-view>`                                                                      |    | 🔧 | 💡 |
+| [sref-active-aria-current](docs/rules/sref-active-aria-current.md)             | disallow an authored aria-current on an element a uiSrefActive element part manages                                                                     | ✅  | 🔧 |    |
+| [sref-active-class-aria-current](docs/rules/sref-active-class-aria-current.md) | require an aria-current binding beside a srefActiveClass binding on a link element, or a uiSrefActive element part when allowElementParts is false      | ✅  | 🔧 |    |
+| [sref-assign-href](docs/rules/sref-assign-href.md)                             | require assignHref: 'auto' when a uiSref element part rides a native element with no href                                                               | ✅  | 🔧 |    |
+| [sref-status-aria-current](docs/rules/sref-status-aria-current.md)             | require an aria-current binding on a link element whose classes read a SrefStatusController                                                             | ✅  | 🔧 |    |
 
 <!-- end auto-generated rules list -->
 
@@ -250,9 +291,11 @@ Optionally, exempt test fixtures, whose elements exist to be driven rather than 
 
 Following ESLint core's own policy: a change that makes `recommended` or an existing rule stricter — new reports on code that previously passed — ships as a **major**.
 
+A rule for router API that already shipped therefore arrives opt-in, in a **minor**, and may join `recommended` in a major.
+
 New router surface is the exception. lit-ui-router keeps adding directives, and a rule that can only fire on one of them reports on nothing anybody could already have written — the API it matches did not exist yet. Those rules are additive, so they ship as a **minor**. The attribute-part tier is the current example: `sref-active-class-aria-current`, `sref-status-aria-current` and `directive-position`'s attribute rows match only `srefHref`, `srefActiveClass`, `srefAriaCurrent` and `SrefStatusController` imported from `lit-ui-router`, all new in `lit-ui-router@1.14`. A codebase on an earlier router cannot trip them, which is why they arrive in 1.1 rather than 2.0.
 
-What bounds the exception is the surface a rule *can* reach, not how rare a report would be in practice. A new report reachable through `uiSref` or `uiSrefActive` — shipped since 1.0 — is a major however unlikely it is, as is a tightened option default, and so is a rule for router API that shipped but went undocumented: the line is that the router did not export it, not that nobody used it.
+What bounds the exception is the surface a rule *can* reach, not how rare a report would be in practice. A new report reachable through `uiSref` or `uiSrefActive` — shipped since 1.0 — is a major however unlikely it is, as is a tightened option default, and so, in `recommended`, is a rule for router API that shipped but went undocumented: the line is that the router did not export it, not that nobody used it.
 
 The option-aware tier (`sref-assign-href`, `sref-active-aria-current`, `directive-position`) widened `recommended` during the 1.0.0 release candidates, where a widening cost nobody a major. The remaining roadmap (a state-aware tier) is the same trajectory, so expect majors, not silent tightening.
 
