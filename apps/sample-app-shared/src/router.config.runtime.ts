@@ -3,6 +3,7 @@
  * `ui-router-runtime`'s plugins. Only that app's program compiles it, with
  * `@uirouter/core` aliased to `ui-router-runtime/compat`.
  */
+import { DSRPlugin } from '@uirouter/dsr';
 import type { StateDeclaration } from 'ui-router-runtime';
 import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
 import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
@@ -58,17 +59,6 @@ const moduleStates = (): Promise<StateDeclaration[][]> =>
     import('./app/mymessages/states.js').then((module) => module.states),
   ]);
 
-/** The runtime's stand-ins for what it can't register as the app declares it. */
-const forRuntime = (state: StateDeclaration): StateDeclaration => {
-  switch (state.name) {
-    // Sticky states and DSR are @uirouter/core plugins, out of the alpha (#2846): a plain redirect stands in for DSR's default.
-    case 'mymessages':
-      return { ...state, redirectTo: () => 'mymessages.messagelist' };
-    default:
-      return state;
-  }
-};
-
 export async function configureRouter(router: UIRouterLit) {
   const modules = moduleStates();
 
@@ -81,6 +71,8 @@ export async function configureRouter(router: UIRouterLit) {
   const { urlService, rules } = router.plugin(urlRulesPlugin);
   router.plugin(resolvesPlugin);
   router.plugin(onInvalidPlugin);
+  // Upstream's plugin, on ui-router-runtime/compat; sticky states wait for #3050.
+  router.plugin(DSRPlugin);
   // Before appStates registers: the messagePermalink url is a urlPattern(), a matcher of another kind to the runtime.
   router.plugin(customUrlMatchersPlugin);
   router.plugin(urlPatternPlugin);
@@ -100,7 +92,7 @@ export async function configureRouter(router: UIRouterLit) {
     ...(await modules).flat(),
   ];
 
-  states.map(forRuntime).forEach((state) => stateRegistry.register(state));
+  states.forEach((state) => stateRegistry.register(state));
 
   addAppRules(rules, () => urlService.path());
   addAppHooks(router.transitionService);
