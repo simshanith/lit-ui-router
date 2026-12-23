@@ -45,10 +45,13 @@ import {
   seekRegistrationParent,
 } from './events.js';
 import {
+  ContextRequestEvent,
   contextRequestEventName,
   isContextRequest,
   parentUiViewContext,
+  routerContext,
 } from './context.js';
+import type { ContextRequest, UnknownContext } from './context.js';
 import {
   ContextSubscribers,
   RouterSubscribers,
@@ -102,6 +105,69 @@ const composedContains = (host: Node, node: Node): boolean => {
   }
 
   return current === host;
+};
+
+/**
+ * Builds a parking fragment that bridges context requests from parked fallback
+ * directives through `host`. Kept outside `UiView` so CEM does not record
+ * internal context-forwarding dispatches as public custom-element events.
+ */
+const makeFallbackFragment = (
+  host: UiView,
+  viewContextEventName: string,
+  answerRouter: (event: Event) => boolean,
+): DocumentFragment => {
+  const fragment = document.createDocumentFragment();
+
+  fragment.addEventListener(contextRequestEventName, (event) => {
+    if (!host.isConnected || answerRouter(event)) {
+      return;
+    }
+
+    // SAFETY: only `context-request` events are dispatched under this name
+    const request = event as Event & ContextRequest<UnknownContext>;
+
+    // Dispatched from `host`, so `passesOn()` forwards enclosing-view and view-state requests to the view above.
+    host.dispatchEvent(
+      new ContextRequestEvent(
+        request.context,
+        request.callback,
+        request.subscribe,
+      ),
+    );
+  });
+
+  fragment.addEventListener(viewContextEventName, (event) => {
+    if (!host.isConnected) return;
+
+    // SAFETY: only `UiViewContextEvent`s are dispatched under this name
+    const viewEvent = event as UiViewContextEvent;
+
+    host.dispatchEvent(
+      new CustomEvent(viewContextEventName, {
+        bubbles: true,
+        composed: true,
+        detail: viewEvent.detail,
+      }),
+    );
+  });
+
+  fragment.addEventListener(
+    // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+    UIRouterLitElement.uiRouterContextEventName,
+    (event) => {
+      if (!host.isConnected) return;
+
+      // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+      const routerEvent = event as UiRouterContextEvent;
+
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+      UIRouterLitElement.onUiRouterContextEvent(host.uiRouter)(routerEvent);
+    },
+  );
+
+  return fragment;
 };
 
 /** The attribute marking a view's routed element. */
@@ -791,7 +857,7 @@ export class UiView extends LitElement {
     }
 
     this.captured = true;
-    this.fallback ??= document.createDocumentFragment();
+    this.fallback ??= this.makeFallbackFragment();
     this.fallbackNodes = cloned ? this.nodesAfter(end) : this.authoredPrefix();
     this.fallback.append(...this.fallbackNodes);
     this.renderEnd = end;
@@ -852,9 +918,30 @@ export class UiView extends LitElement {
     }
 
     this.captured = true;
-    this.fallback ??= document.createDocumentFragment();
+    this.fallback ??= this.makeFallbackFragment();
     this.fallbackNodes = authored;
     this.fallbackParked = false;
+  }
+
+  /** Builds a parking fragment that bridges context requests from parked fallback directives up through this view. */
+  private makeFallbackFragment(): DocumentFragment {
+    return makeFallbackFragment(
+      this,
+      this.constructor.uiViewContextEventName,
+      (event) => {
+        if (!isContextRequest(event, routerContext) || !this.uiRouter) {
+          return false;
+        }
+
+        this.routerSubscribers.answer(
+          event,
+          this.uiRouter,
+          this.followsProvider || !this.attached,
+        );
+
+        return true;
+      },
+    );
   }
 
   /** Whether this render shows the fallback set rather than a routed component. */
