@@ -88,5 +88,12 @@
     "lit": "catalog:publishedPeer",
     "lit-ui-router": "catalog:publishedPeerSignals",
     "ui-router-signals": "catalog:publishedPeerSignals"
+  },
+  "bundleProbe": {
+    ".": {
+      "free": [
+        "@uirouter/core"
+      ]
+    }
   }
 }
