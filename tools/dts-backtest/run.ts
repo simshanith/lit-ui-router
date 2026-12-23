@@ -159,7 +159,11 @@ const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
 
 // An optional @uirouter/core peer promises declarations that check without it, so
 // these packages' consumer is a program whose tsconfig leaves core unresolvable.
-const CORELESS_DIRS = ['ui-router-devtools', 'ui-router-runtime'].map(distDir);
+const CORELESS_DIRS = [
+  'ui-router-devtools',
+  'ui-router-otel',
+  'ui-router-runtime',
+].map(distDir);
 
 // lit-ui-router/runtime/tag-map redeclares the root entry's tags, so its consumer gets its
 // own program, and so does each consumer that loads both tag maps.

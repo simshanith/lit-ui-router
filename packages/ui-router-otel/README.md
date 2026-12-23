@@ -6,7 +6,7 @@
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Flit-ui-router.dev)](https://lit-ui-router.dev/packages/ui-router-otel)
 [![codecov](https://codecov.io/gh/simshanith/lit-ui-router/graph/badge.svg?component=ui-router-otel)](https://app.codecov.io/gh/simshanith/lit-ui-router?components%5B0%5D=ui-router-otel)
 
-[OpenTelemetry](https://opentelemetry.io) spans for any [UI-Router](https://ui-router.github.io) `@uirouter/core` router: one span per transition, with a child span for each phase and, on request, each resolve.
+[OpenTelemetry](https://opentelemetry.io) spans for any [UI-Router](https://ui-router.github.io) `@uirouter/core` or `ui-router-runtime` router: one span per transition, with a child span for each phase and, on request, each resolve.
 
 It runs in production, beside the tracer provider and exporter the app already has.
 
@@ -16,7 +16,7 @@ It runs in production, beside the tracer provider and exporter the app already h
 npm install ui-router-otel @opentelemetry/api
 ```
 
-Its peers are `@uirouter/core` and `@opentelemetry/api`; it has no other runtime dependency and adds no exporter. `DevtoolsSpanProcessor` sends spans to the devtools panel's Timeline. It reads the router through the same adapter as [`ui-router-devtools`](../ui-router-devtools/README.md), private shared source ([`@repo/router-events`](../shared/router-events/)) that the build inlines into `dist/shared/`, so neither package depends on the other. The devtools are for looking at the router while you develop; this package reports what the router does for your users. Nothing in it reads `window` or `document`, so it attaches to a headless router as well as a browser one.
+Its peers are `@opentelemetry/api` and `@uirouter/core`, the second an optional one: nothing in the package imports it, in its JS or its types, so an app on `ui-router-runtime` alone installs no core. It has no other runtime dependency and adds no exporter. `DevtoolsSpanProcessor` sends spans to the devtools panel's Timeline. It reads the router through the same adapter as [`ui-router-devtools`](../ui-router-devtools/README.md), private shared source ([`@repo/router-events`](../shared/router-events/)) that the build inlines into `dist/shared/`, so neither package depends on the other. The devtools are for looking at the router while you develop; this package reports what the router does for your users. Nothing in it reads `window` or `document`, so it attaches to a headless router as well as a browser one.
 
 ## Usage
 
@@ -129,7 +129,7 @@ It wraps the callback of each hook registered on the router's transition service
 
 A transition's span is otherwise held back until core can no longer ignore the transition. An `onBefore` hook runs before that check, so once one has run with its phase span active the transition is reported even when core then ignores it, with `uirouter.transition.outcome` `ignored`, so the spans the hook started keep their parent.
 
-The plugin finds core's own hooks by running core's private hook registration against a stand-in that keeps each callback, so a core release that renames it turns `activateHookSpans` into a no-op rather than wrapping core. Core's `trace` output names a wrapped hook by the wrapper's source.
+The plugin finds core's own hooks by running core's private hook registration against a stand-in that keeps each callback, so a core release that renames it turns `activateHookSpans` into a no-op rather than wrapping core. A `ui-router-runtime` router has no such registration, so there `activateHookSpans` does nothing. Core's `trace` output names a wrapped hook by the wrapper's source.
 
 ### Lazy loads
 
