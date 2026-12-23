@@ -46,6 +46,7 @@
     "parameter name '",
     "No location plugin is installed",
     "The router did not take the navigation",
+    "the window option has no NavigationPrecommitController",
     "No url rules plugin is installed",
     "No url service is installed",
     "requires the Navigation API",

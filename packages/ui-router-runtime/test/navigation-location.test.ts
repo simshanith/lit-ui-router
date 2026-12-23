@@ -1803,6 +1803,58 @@ describe('precommit option', () => {
     router.dispose();
   });
 
+  it('navigates to the url of a newer transition to the precommitted url', async () => {
+    const { fake, router } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    router.stateRegistry.register({
+      name: 'slow',
+      url: '/slow',
+      params: { extra: null },
+    });
+    router.transitionService.onStart({ to: 'slow' }, (transition) =>
+      transition.params().extra ? undefined : gate,
+    );
+    await router.stateService.go('a');
+
+    const slow = foreign(fake, 'https://example.test/slow');
+    const running = slow.run();
+    await flush();
+    await router.stateService.go('slow', { extra: '1' });
+
+    assert.deepEqual(
+      fake.navigateCalls.map(({ url }) => url),
+      ['/slow'],
+    );
+    slow.abort();
+    await assert.rejects(running, { name: 'AbortError' });
+    assert.equal(router.urlService!.url(), '/slow');
+    release();
+    router.dispose();
+  });
+
+  it('warns in development when the window option lacks the controller globalThis has', (t) => {
+    const fake = createFakeNavigationHost('https://example.test/a');
+    const warn = t.mock.method(console, 'warn', () => undefined);
+
+    const build = () => {
+      const router = new UIRouter();
+      router.plugin(navigationLocationPlugin, {
+        precommit: true,
+        window: fake.window,
+      });
+      router.dispose();
+    };
+
+    build();
+    assert.equal(warn.mock.callCount(), 0);
+
+    // SAFETY: withGlobals sets any global by name; the type lists the browser ones.
+    withGlobals({ NavigationPrecommitController: class {} } as never, build);
+    assert.equal(warn.mock.callCount(), 1);
+    assert.match(String(warn.mock.calls[0].arguments[0]), /precommit is off/);
+  });
+
   it('cancels a navigation whose router is disposed while its transition runs', async () => {
     const { fake, router } = setup();
     let release!: () => void;

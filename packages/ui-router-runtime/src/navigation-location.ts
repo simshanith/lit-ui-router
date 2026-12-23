@@ -52,6 +52,9 @@ declare function clearTimeout(handle?: TimerHandle): void;
 // The host's DOMException, as a cancelled navigation rejects with.
 declare const DOMException: new (message?: string, name?: string) => Error;
 
+// ES2022 has no console.
+declare const console: { warn(...data: unknown[]): void };
+
 /** Navigation kind reported by the Navigation API. */
 export type BrowserNavigationType = 'reload' | 'push' | 'replace' | 'traverse';
 
@@ -267,6 +270,15 @@ export interface NavigationLocationRouter<
         }
       | null
       | undefined;
+    /**
+     * Core's `UrlRouter.update`: `true` reads the url as the one to put back
+     * after a rejected transition, nothing puts that url back. The service
+     * calls it with `true` once a `precommit` navigation has committed, which
+     * no url change listener hears of, and without it after a rollback
+     * traversal the browser refused. The runtime's url service has it; an
+     * adapter for core 6 supplies one that calls `urlRouter.update()`.
+     */
+    _update?(read?: true): void;
   };
   /** Where the service reads which transition started last. */
   readonly globals: {
@@ -397,6 +409,11 @@ export interface NavigationLocationServiceOptions<
    * reloads keep the commit-first behaviour, as does every navigation in a
    * browser without `NavigationPrecommitController`, and every navigation
    * while the router is not listening to the url.
+   *
+   * `NavigationPrecommitController` is looked up on the `window` option when
+   * one is given, and on `globalThis` otherwise, also when only `navigation`
+   * is given. A `window` option without it, such as a partial stand-in, turns
+   * the option off; the development build warns when `globalThis` has one.
    */
   precommit?: boolean;
 }
@@ -450,6 +467,22 @@ const isRepeat = (
   (navigationType === 'traverse'
     ? from === current
     : from.url === current?.url);
+
+// A window option that is a partial stand-in turns precommit off without a sign.
+const warnPartialWindow = ({
+  precommit,
+  window,
+}: Pick<NavigationLocationServiceOptions, 'precommit' | 'window'>): void => {
+  if (
+    precommit &&
+    window &&
+    !('NavigationPrecommitController' in window) &&
+    'NavigationPrecommitController' in browserGlobals
+  )
+    console.warn(
+      'precommit is off: the window option has no NavigationPrecommitController',
+    );
+};
 
 // The first transition of a redirect chain.
 const firstOf = (transition: NavigationTransition): NavigationTransition => {
@@ -670,6 +703,8 @@ export class NavigationLocationService<
     this.#document = options.document ?? host.document;
     this.#options = options;
     this.#urls = options._urls ?? pathUrls;
+
+    if (DEV) warnPartialWindow(options);
     served.add(router);
     brandLocation(this, () => this.#flight() !== undefined);
 
@@ -704,6 +739,16 @@ export class NavigationLocationService<
    */
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- opaque Navigation API state value
   url(newUrl?: string, replace = true, state: unknown = null): string {
+    const taken = this.#precommit?.transition;
+
+    // A newer transition took over: its url is compared with the browser's, and navigating to it cancels the precommitted navigation.
+    if (
+      newUrl !== undefined &&
+      taken &&
+      this.#router.globals.lastStartedTransitionId > taken.$id
+    )
+      this.#precommit = undefined;
+
     // The rejected url a rollback traversal is leaving is wanted again, so its entry stays.
     if (newUrl !== undefined && newUrl === this.#get() && this.#pending) {
       this.#pending.overtaken = true;
@@ -712,20 +757,12 @@ export class NavigationLocationService<
       const precommit = this.#precommit;
 
       // A redirect, or the url rules' put-back, during the transition decides the url the navigation commits.
-      if (
-        precommit &&
-        (!precommit.transition ||
-          this.#router.globals.lastStartedTransitionId <=
-            precommit.transition.$id)
-      ) {
+      if (precommit) {
         precommit.url = newUrl;
         precommit.redirected = true;
 
         return buildUrl(this);
       }
-
-      // A newer transition took over; its url navigates, which cancels the precommitted navigation.
-      this.#precommit = undefined;
 
       const fullUrl = this.#urls.write(newUrl, this.#location, this.#config());
 
@@ -839,10 +876,7 @@ export class NavigationLocationService<
 
   // Core's UrlRouter.update: `true` reads the url, nothing puts the read url back. The one place the service reaches into the url service.
   #update(read?: true): void {
-    // SAFETY: the runtime's url service has `_update`; core 6's has none, and an adapter wraps its own update.
-    (
-      this.#router.urlService as { _update?(read?: true): void } | undefined
-    )?._update?.(read);
+    this.#router.urlService?._update?.(read);
   }
 
   // The url service's read and the committed entry, once a success during a rollback traversal skipped them; held while one is still in flight.
