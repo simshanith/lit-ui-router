@@ -43,6 +43,7 @@ import type {
 import type { ServerRouter, Verdict } from './server-router.ts';
 import type { FileWriter, PrerenderResult } from './prerender.ts';
 import type {
+  InvokeError,
   InvokePayload,
   InvokeResult,
   PrerenderJob,
@@ -331,8 +332,8 @@ interface RunnerConfig {
   configFile: false;
   logLevel: 'warn';
   plugins: ViteResolvedPlugin[];
-  resolve?: { alias: readonly ViteAlias[] };
-  define?: object;
+  resolve: { alias: readonly ViteAlias[] };
+  define: object | undefined;
   environments: Record<
     string,
     {
@@ -470,41 +471,15 @@ const isInternalPlugin = (name: string): boolean =>
   name.startsWith('builtin:') ||
   name.startsWith('native:');
 
-// Forward only module-pipeline hooks from active user plugins: `apply: 'build'` plugins were already selected into
-// `config.plugins`, and omitting lifecycle hooks (`configResolved`, `buildStart`, `closeBundle`) keeps their build-time
-// state intact and avoids re-running side effects or recursing on `environment.close()`.
+// Only the module hooks: `config.plugins` already applied `apply`, and lifecycle hooks would run a second time.
 const forwardPlugins = (
-  plugins: readonly ViteResolvedPlugin[] | undefined,
-): ViteResolvedPlugin[] => {
-  if (!plugins) return [];
-
-  const forwarded: ViteResolvedPlugin[] = [];
-
-  for (const plugin of plugins) {
-    if (isInternalPlugin(plugin.name)) continue;
-
-    if (
-      plugin.resolveId === undefined &&
-      plugin.load === undefined &&
-      plugin.transform === undefined
-    )
-      continue;
-
-    const entry: ViteResolvedPlugin = { name: plugin.name };
-
-    if (plugin.enforce !== undefined) entry.enforce = plugin.enforce;
-
-    if (plugin.resolveId !== undefined) entry.resolveId = plugin.resolveId;
-
-    if (plugin.load !== undefined) entry.load = plugin.load;
-
-    if (plugin.transform !== undefined) entry.transform = plugin.transform;
-
-    forwarded.push(entry);
-  }
-
-  return forwarded;
-};
+  plugins: readonly ViteResolvedPlugin[] = [],
+): ViteResolvedPlugin[] =>
+  plugins.flatMap(({ name, enforce, resolveId, load, transform }) =>
+    isInternalPlugin(name)
+      ? []
+      : [{ name, enforce, resolveId, load, transform }],
+  );
 
 // Runs resolve/load/transform in the parent Vite process without evaluating app code there.
 const createPrerenderEnvironment = async (
@@ -514,7 +489,6 @@ const createPrerenderEnvironment = async (
   // SAFETY: `VITE` resolves to the peer `vite`, whose Environment API takes these shapes on the peer range.
   const vite = (await import(resolveHere(VITE))) as ViteEnvironmentApi;
   const conditions = nodeConditions();
-  const alias = config.resolve?.alias;
 
   const inlineConfig: RunnerConfig = {
     root: config.root,
@@ -523,6 +497,8 @@ const createPrerenderEnvironment = async (
     configFile: false,
     logLevel: 'warn',
     plugins: forwardPlugins(config.plugins),
+    resolve: { alias: config.resolve?.alias ?? [] },
+    define: config.define,
     environments: {
       [RUNNER]: {
         consumer: 'server',
@@ -538,10 +514,6 @@ const createPrerenderEnvironment = async (
     },
   };
 
-  if (alias && alias.length > 0) inlineConfig.resolve = { alias };
-
-  if (config.define !== undefined) inlineConfig.define = config.define;
-
   const resolved = await vite.resolveConfig(inlineConfig, 'serve');
 
   // `createServerHotChannel()` sets `skipFsCheck: true`, matching `createRunnableDevEnvironment`.
@@ -555,53 +527,48 @@ const createPrerenderEnvironment = async (
   return environment;
 };
 
-// Bridges `vite:invoke` messages from the worker's `ModuleRunner` into the parent's `DevEnvironment`.
+const plainError = ({ name, message, stack }: InvokeError): InvokeError => ({
+  name,
+  message,
+  stack,
+});
+
+// Answers the worker's `vite:invoke` requests from the parent's `DevEnvironment`; every request gets a reply, or the runner's import never settles.
 const bridgePort = (
   port: ParentRunnerPort,
   environment: PrerenderDevEnvironment,
-): (() => void) => {
-  let closed = false;
+): void => {
+  const answer = async ({
+    id,
+    payload,
+  }: RunnerInvokeRequest): Promise<void> => {
+    let response: InvokeResult;
 
-  const reply = (id: number, response: InvokeResult): void => {
-    if (closed) return;
+    try {
+      response = await environment.hot.handleInvoke(payload);
+    } catch (error) {
+      // SAFETY: handleInvoke itself rejects only when a plugin throws null or undefined, with the TypeError from reading its `name`.
+      response = { error: plainError(error as InvokeError) };
+    }
+
+    if ('result' in response) {
+      port.postMessage({ id, response });
+
+      return;
+    }
 
     try {
       port.postMessage({ id, response });
     } catch {
-      const error = 'error' in response ? response.error : undefined;
-
+      // A plugin's error can carry properties a structured clone rejects.
       port.postMessage({
         id,
-        response: {
-          error: {
-            name: error?.name ?? 'Error',
-            message: error?.message ?? 'Non-cloneable invoke error',
-            stack: error?.stack,
-          },
-        },
+        response: { error: plainError(response.error) },
       });
     }
   };
 
-  port.on('message', ({ id, payload }) => {
-    void (async () => {
-      try {
-        reply(id, await environment.hot.handleInvoke(payload));
-      } catch (error) {
-        reply(id, {
-          error:
-            error instanceof Error
-              ? { name: error.name, message: error.message, stack: error.stack }
-              : { name: 'Error', message: String(error) },
-        });
-      }
-    })();
-  });
-
-  return () => {
-    closed = true;
-    port.close();
-  };
+  port.on('message', (request) => void answer(request));
 };
 
 // One thread per build: globals, registries and loader hooks the entry installs die with it.
@@ -682,13 +649,11 @@ const runPrerender = async (
   );
 
   const environment = await createPrerenderEnvironment(config, base);
-  let closeBridge: (() => void) | undefined;
+  const { port1, port2 } = new MessageChannel();
   let result: PrerenderResult;
 
   try {
-    const { port1, port2 } = new MessageChannel();
-
-    closeBridge = bridgePort(port1, environment);
+    bridgePort(port1, environment);
     result = await runInWorker(
       {
         moduleRunner: resolveHere(VITE_MODULE_RUNNER),
@@ -703,7 +668,7 @@ const runPrerender = async (
       port2,
     );
   } finally {
-    closeBridge?.();
+    port1.close();
     await environment.close();
   }
 

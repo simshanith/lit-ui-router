@@ -777,4 +777,48 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
       },
     );
   });
+
+  // Builds with a plugin that throws `thrown` while it loads the routes module.
+  const buildThrowing = async (t: TestContext, thrown: Error | null) =>
+    build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      build: { outDir: await tempDir(t), emptyOutDir: true },
+      plugins: [
+        {
+          name: 'fixture-throws',
+          load(id) {
+            // oxlint-disable-next-line typescript/only-throw-error -- a plugin can throw null
+            if (id.endsWith('/routes.ts')) throw thrown;
+          },
+        },
+        plugin(),
+      ],
+    });
+
+  it('keeps the properties of a plugin error that can be cloned', async (t) => {
+    const thrown = Object.assign(new Error('no routes'), { hint: 'add one' });
+
+    await assert.rejects(buildThrowing(t, thrown), (error: Error) => {
+      assert.match(error.message, /prerender failed: .*no routes/);
+      assert.ok(error.cause instanceof Error);
+      assert.equal(Object.assign({ hint: '' }, error.cause).hint, 'add one');
+
+      return true;
+    });
+  });
+
+  it('fails with the message of a plugin error that cannot be cloned', async (t) => {
+    const thrown = Object.assign(new Error('no routes'), { retry: () => {} });
+
+    await assert.rejects(
+      buildThrowing(t, thrown),
+      /prerender failed: .*no routes/,
+    );
+  });
+
+  it('fails instead of hanging when a plugin throws null', async (t) => {
+    await assert.rejects(buildThrowing(t, null), /prerender failed: /);
+  });
 });
