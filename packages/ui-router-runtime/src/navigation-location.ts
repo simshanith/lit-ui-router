@@ -396,8 +396,9 @@ export interface NavigationLocationServiceOptions<
    *
    * `history.pushState()` and `history.replaceState()` calls keep the
    * commit-first behaviour too: they apply at once, as their callers expect,
-   * and a rejected one is rolled back. A fragment navigation the option takes
-   * no longer fires `hashchange`.
+   * and a rejected one is rolled back. So does a navigation to the fragment
+   * the page is already on, which changes no url. A fragment navigation the
+   * option takes no longer fires `hashchange`.
    *
    * Beyond what {@link NavigationLocationRouter} declares, the router must
    * have core's `globals.lastStartedTransitionId` and `urlService.match()`,

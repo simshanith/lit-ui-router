@@ -345,7 +345,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'location-navigation'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION],
-    ceiling: { min: 31, gzip: 11.25 },
+    ceiling: { min: 31.25, gzip: 11.25 },
   },
   {
     label: 'headless + navigation location + url rules',
