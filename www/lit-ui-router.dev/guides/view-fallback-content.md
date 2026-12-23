@@ -149,12 +149,12 @@ until the client's hydrate wakes it. Three things follow for fallback content:
 
 - **Authored content in a served view is that view's fallback set.** It is
   emitted as written and shows while the document loads. At the wake the view
-  takes the children standing ahead of the render it holds, exactly as a cold
-  view takes its authored children, and parks them when a component occupies
-  the view.
-- **The server's own render is never captured.** Everything from the view's
-  render markers down belongs to the render the client adopts, so a view the
-  server filled and nothing else has no fallback set.
+  takes the children standing around the render it holds, before or after
+  `uiViewSlot()`, exactly as a cold view takes its authored children, and parks
+  them when a component occupies the view.
+- **The server's own render is never captured.** Everything between the view's
+  render markers belongs to the render the client adopts, so a view the server
+  filled and nothing else has no fallback set.
 - **A view the server drew empty is nothing to adopt.** An address no state
   routes is served as an empty pair of render markers, which is exactly what
   the client's own first render of that view produces, so the view renders

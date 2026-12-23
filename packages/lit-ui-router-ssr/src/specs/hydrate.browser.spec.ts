@@ -7,6 +7,7 @@ import { bootstrap } from '../client.js';
 import type { AdoptOutcome, BootstrapResult } from '../client.js';
 import { countRetained, stampServed } from '../testing.js';
 import { makeRouter, page } from './hydrate-fixture.js';
+import type { BeforeCard, GapsCard } from './hydrate-fixture.js';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
@@ -16,12 +17,21 @@ declare module 'vitest/browser' {
 
 const paths = ['/parent', '/parent/child', '/parent/sibling'] as const;
 
+const fallbackPaths = [
+  '/gaps',
+  '/gaps/e2e-handoff',
+  '/before',
+  '/before/detail',
+] as const;
+
 type Path = (typeof paths)[number];
+
+type FallbackPath = (typeof fallbackPaths)[number];
 
 let documents: Record<string, string>;
 
 beforeAll(async () => {
-  documents = await commands.renderSsr(paths);
+  documents = await commands.renderSsr([...paths, ...fallbackPaths]);
 });
 
 let container: HTMLElement | undefined;
@@ -37,7 +47,7 @@ afterEach(() => {
 });
 
 /** The server's document, parsed as a page load parses it: declarative shadow roots attach, and every element waits under `defer-hydration`. */
-const serve = (path: Path): HTMLElement => {
+const serve = (path: Path | FallbackPath): HTMLElement => {
   container = document.createElement('div');
   document.body.append(container);
   container.setHTMLUnsafe(documents[path] ?? '');
@@ -292,5 +302,189 @@ describe('a server-rendered page hydrated in a real browser', () => {
       'child active',
     );
     expect(booted.router.urlService.path()).toBe('/parent/child');
+  });
+
+  it('hydrates interactive fallback placed after uiViewSlot() and keeps it live across navigation', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const error = vi.spyOn(console, 'error');
+    const root = serve('/gaps');
+    const stamp = stampServed(root);
+
+    router = makeRouter();
+    router.urlService.url('/gaps');
+    const result = await bootstrap(router, root, page(router));
+
+    expect(result.error).toBeUndefined();
+    expect(result.outcome).toBe('adopted');
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+    expect(countRetained(stamp)).toMatchObject({ removed: 0 });
+
+    const gapsHost = cardRoot(root, 'gaps-card').getRootNode();
+    // SAFETY: `gaps-card` renders into its own shadow root.
+    const gapsCard = (gapsHost as ShadowRoot).host as GapsCard;
+
+    const openLink = link(
+      cardRoot(root, 'gaps-card'),
+      'Open E2E handoff contract',
+    );
+
+    await vi.waitFor(() => {
+      expect(openLink.getAttribute('href')).toBe('/gaps/e2e-handoff');
+    });
+
+    await browserPage.elementLocator(openLink).click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('gaps.e2eHandoff');
+      expect(findCard(root, 'e2e-handoff-card')).toBeDefined();
+    });
+    expect(gapsCard.clicks).toBe(1);
+    expect(
+      cardRoot(root, 'gaps-card').querySelector('.fallback-wrap'),
+    ).toBeNull();
+
+    // Navigate back to parent and verify the same hydrated fallback link still works.
+    await browserPage
+      .elementLocator(link(cardRoot(root, 'e2e-handoff-card'), 'back to gaps'))
+      .click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('gaps');
+      expect(
+        link(cardRoot(root, 'gaps-card'), 'Open E2E handoff contract'),
+      ).toBe(openLink);
+    });
+
+    await browserPage.elementLocator(openLink).click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('gaps.e2eHandoff');
+    });
+    expect(gapsCard.clicks).toBe(2);
+  });
+
+  it('adopts a served child route with trailing interactive fallback and restores it on parent navigation', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const error = vi.spyOn(console, 'error');
+    const root = serve('/gaps/e2e-handoff');
+    const servedChild = findCard(root, 'e2e-handoff-card');
+
+    router = makeRouter();
+    router.urlService.url('/gaps/e2e-handoff');
+    const result = await bootstrap(router, root, page(router));
+
+    expect(result.error).toBeUndefined();
+    expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
+    expect(findCard(root, 'e2e-handoff-card')).toBe(servedChild);
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+
+    await browserPage
+      .elementLocator(link(cardRoot(root, 'e2e-handoff-card'), 'back to gaps'))
+      .click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('gaps');
+    });
+
+    const openLink = link(
+      cardRoot(root, 'gaps-card'),
+      'Open E2E handoff contract',
+    );
+
+    await vi.waitFor(() => {
+      expect(openLink.getAttribute('href')).toBe('/gaps/e2e-handoff');
+    });
+
+    await browserPage.elementLocator(openLink).click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('gaps.e2eHandoff');
+    });
+  });
+
+  it('hydrates interactive fallback and reactive parts placed before uiViewSlot() in a real browser', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const error = vi.spyOn(console, 'error');
+    const root = serve('/before');
+
+    router = makeRouter();
+    router.urlService.url('/before');
+    const result = await bootstrap(router, root, page(router));
+
+    expect(result.error).toBeUndefined();
+    expect(result.outcome).toBe('adopted');
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+
+    const beforeRoot = cardRoot(root, 'before-card');
+
+    // SAFETY: `before-card` renders into its own shadow root.
+    const beforeCard = (beforeRoot.getRootNode() as ShadowRoot)
+      .host as BeforeCard;
+
+    const detailLink = link(beforeRoot, 'Open before detail');
+    await vi.waitFor(() => {
+      expect(detailLink.getAttribute('href')).toBe('/before/detail');
+    });
+
+    beforeCard.hint = 'changed hint';
+    await beforeCard.updateComplete;
+    expect(beforeRoot.querySelector('.hint')?.textContent).toBe('changed hint');
+
+    await browserPage.elementLocator(detailLink).click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('before.detail');
+      expect(findCard(root, 'before-detail-card')).toBeDefined();
+    });
+    expect(beforeCard.clicks).toBe(1);
+    expect(beforeRoot.querySelector('.hint')).toBeNull();
+
+    await browserPage
+      .elementLocator(
+        link(cardRoot(root, 'before-detail-card'), 'back to before'),
+      )
+      .click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('before');
+      expect(beforeRoot.querySelector('.hint')?.textContent).toBe(
+        'changed hint',
+      );
+    });
+  });
+
+  it('adopts a served child route with leading interactive fallback and reactive part', async () => {
+    const warn = vi.spyOn(console, 'warn');
+    const error = vi.spyOn(console, 'error');
+    const root = serve('/before/detail');
+    const servedChild = findCard(root, 'before-detail-card');
+
+    router = makeRouter();
+    router.urlService.url('/before/detail');
+    const result = await bootstrap(router, root, page(router));
+
+    expect(result.error).toBeUndefined();
+    expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
+    expect(findCard(root, 'before-detail-card')).toBe(servedChild);
+    expect(warn).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+
+    await browserPage
+      .elementLocator(
+        link(cardRoot(root, 'before-detail-card'), 'back to before'),
+      )
+      .click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('before');
+    });
+
+    const detailLink = link(
+      cardRoot(root, 'before-card'),
+      'Open before detail',
+    );
+
+    await vi.waitFor(() => {
+      expect(detailLink.getAttribute('href')).toBe('/before/detail');
+    });
+    await browserPage.elementLocator(detailLink).click();
+    await vi.waitFor(() => {
+      expect(router!.globals.current.name).toBe('before.detail');
+    });
   });
 });
