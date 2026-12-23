@@ -273,7 +273,11 @@ export class StateRegistry {
       );
 
     if (declaration.url != null && !isString(declaration.url))
-      throw new Error(DEV ? `Invalid url in state '${name}'` : `UIR5 ${name}`);
+      throw new Error(
+        DEV
+          ? `Invalid url '${String(declaration.url)}' in state '${name}'`
+          : `UIR5 ${name}`,
+      );
 
     const parent = parentNameOf(declaration, name);
 

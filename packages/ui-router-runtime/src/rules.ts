@@ -379,9 +379,9 @@ export class UrlRules {
    * @internal Core's `UrlService.match`: the first rule to match, unless a
    * rule sorted equal to it matches with more weight.
    */
-  _match(partial: Partial<UrlParts>): MatchResult | undefined {
+  _match(partial: Partial<UrlParts>): MatchResult | null | undefined {
     const url: UrlParts = { path: '', search: {}, hash: '', ...partial };
-    let best: MatchResult | undefined;
+    let best: MatchResult | null | undefined;
 
     for (const rule of this.rules()) {
       if (best && best.rule._group !== rule._group) break;
@@ -390,7 +390,7 @@ export class UrlRules {
 
       const current = match
         ? { match, rule, weight: rule.matchPriority(match) }
-        : undefined;
+        : null;
 
       if (!best || (current && current.weight > best.weight)) best = current;
     }

@@ -295,7 +295,7 @@ const execute = async (engine: RouterEngine, scenario: Scenario) => {
       `match ${url} ${attempt(() => {
         const best = urlService.match(urlService.parts());
 
-        // Core returns the first rule's falsy match where the runtime returns undefined.
+        // Core returns the last rule's falsy match, which can be false; the runtime returns null.
         return best
           ? {
               type: best.rule.type,
