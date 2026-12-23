@@ -163,11 +163,27 @@ const STEPS = {
       if (m[0] < 1 || m[0] !== m[1]) stop(`${page}: marker ${JSON.stringify(marker)} seen ${m.join('/')} across two fetches`);
       say(`${page}: marker ×${m[0]} on both fetches`);
     }
-    const EXPECT = { '/': 200, '/sheet/7/': 200, '/sheet/2a': 200, '/plate/7/': 200, '/set/sheet-7-the-measured-city': 200, '/set/gallery.html': 200, '/sheet/99': 404, '/slice/element/': 200, '/slice/nowhere/': 404 };
+    const EXPECT = { '/': 200, '/sheet/measured-city/': 200, '/sheet/handoff-works/': 200, '/sheet/7/': 200, '/sheet/2a': 200, '/plate/7/': 200, '/plate/3A/': 200, '/set/sheet-7-the-measured-city': 200, '/set/gallery.html': 200, '/sheet/99': 404, '/slice/element/': 200, '/slice/nowhere/': 404 };
     for (const [path, status] of Object.entries(EXPECT)) {
       const r = await fetch(`${site}${path}`, { redirect: 'follow', cache: 'no-store' });
       if (r.status !== status) stop(`${path}: ${r.status}, expected ${status}`);
     }
+    // a sheet's number is a redirect to its name, its query kept; the redirect itself is read, never followed
+    const MOVED = {
+      '/sheet/3A/?focus=12': [302, '/sheet/handoff-works/?focus=12'],
+      '/sheet/3a?focus=12': [302, '/sheet/handoff-works/?focus=12'],
+      '/sheet/14i/': [302, '/sheet/survey-office-interactive/'],
+      '/office': [302, '/sheet/survey-office/'],
+      '/sheet/handoff-works': [308, '/sheet/handoff-works/'],
+      '/plate/3a': [302, '/plate/3A/'],
+    };
+    for (const [path, [status, target]] of Object.entries(MOVED)) {
+      const r = await fetch(`${site}${path}`, { redirect: 'manual', cache: 'no-store' });
+      const location = r.headers.get('location');
+      const { pathname, search } = new URL(location ?? path, site);
+      if (r.status !== status || !location || `${pathname}${search}` !== target) stop(`${path}: ${r.status} to ${location ?? 'nowhere'}, expected ${status} to ${target}`);
+    }
+    say(`${Object.keys(MOVED).length} redirects read unfollowed · /sheet/3A/?focus=12 → /sheet/handoff-works/?focus=12`);
     const model = '/models/city.glb', tracked = readFileSync(join(APP, 'public', model));
     const sent = await wire(`${site}${model}`);
     if (sent.status !== 200 || sent.coding !== 'br') stop(`${model}: ${sent.status} with content-encoding ${sent.coding ?? 'none'}, expected 200 and br`);

@@ -24,7 +24,7 @@ const stateService: TypedStateService = router.stateService;
 document.addEventListener('click', onXrefClick);
 document.addEventListener('atlas-xref', (event) => {
   const { detail } = event as CustomEvent<XrefDetail>;
-  if ('num' in detail) void stateService.go('atlas.sheet', { num: detail.num });
+  if ('sheet' in detail) void stateService.go('atlas.sheet', { slug: detail.sheet });
   else if ('slice' in detail) void stateService.go('atlas.slice', { slug: detail.slice, focus: detail.focus });
   else void stateService.go(`atlas.${detail.round}`, { focus: detail.focus });
 });

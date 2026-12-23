@@ -11,45 +11,45 @@ argue where that form fits and where it lies.
 
 | Sheet | Altitude | Form |
 | --- | --- | --- |
-| [1](https://atlas.lit-ui-router.dev/sheet/1) | ONE PACKAGE | ISO CIRCUIT |
-| [1A](https://atlas.lit-ui-router.dev/sheet/1A) | ONE PAGE | DIMENSIONED PLAN |
-| [1i](https://atlas.lit-ui-router.dev/sheet/1i) | ONE PACKAGE | INTERACTIVE CIRCUIT |
-| [2](https://atlas.lit-ui-router.dev/sheet/2) | TEN PACKAGES | BRICK ASSEMBLY |
-| [2A](https://atlas.lit-ui-router.dev/sheet/2A) | TEN PACKAGES | COUPLING PLAN |
-| [2B](https://atlas.lit-ui-router.dev/sheet/2B) | 17 NODES · 31 DRAWN CONTRACTS | INTERACTIVE COUPLING GRAPH |
-| [2C](https://atlas.lit-ui-router.dev/sheet/2C) | ONE BOX, THIRTEEN BUILDS | BUILD INSTRUCTIONS |
-| [2E](https://atlas.lit-ui-router.dev/sheet/2E) | TWENTY-EIGHT CONSUMERS | BUILD INSTRUCTIONS |
-| [2F](https://atlas.lit-ui-router.dev/sheet/2F) | TWENTY-EIGHT CONSUMERS, PIN BY PIN | BUILD INSTRUCTIONS |
-| [2G](https://atlas.lit-ui-router.dev/sheet/2G) | FIFTEEN PACKAGES, TWO MACHINES | BRICK ASSEMBLY |
-| [3](https://atlas.lit-ui-router.dev/sheet/3) | THE MONOREPO | ISOMETRIC CITY |
-| [3A](https://atlas.lit-ui-router.dev/sheet/3A) | TWO TASK MANAGERS | COUPLING SCHEMATIC |
-| [3B](https://atlas.lit-ui-router.dev/sheet/3B) | THE CI TASK GRAPH | ISOMETRIC GRAPH CITY |
-| [4](https://atlas.lit-ui-router.dev/sheet/4) | UI-ROUTER ECOSYSTEM | MASSED SPINE |
-| [5](https://atlas.lit-ui-router.dev/sheet/5) | JS ECOSYSTEM | POSITIONED CHART |
-| [6](https://atlas.lit-ui-router.dev/sheet/6) | EVERYTHING | CORE SAMPLE |
-| [7](https://atlas.lit-ui-router.dev/sheet/7) | WHOLE WORKSPACE | MEASURED CITY |
-| [7A](https://atlas.lit-ui-router.dev/sheet/7A) | WHOLE WORKSPACE | SHADOW PLAN |
-| [7B](https://atlas.lit-ui-router.dev/sheet/7B) | WHOLE WORKSPACE | WORKING CITY |
-| [8](https://atlas.lit-ui-router.dev/sheet/8) | ONE CONSUMER | DELIVERED CITY |
-| [9](https://atlas.lit-ui-router.dev/sheet/9) | ONE DEPLOY | SHIPPED CITY |
-| [10](https://atlas.lit-ui-router.dev/sheet/10) | ONE BUNDLE | BUNDLED CITY |
-| [11](https://atlas.lit-ui-router.dev/sheet/11) | FIFTEEN PACKAGES | ENTRY QUARTERS |
-| [12](https://atlas.lit-ui-router.dev/sheet/12) | PR CI GRAPH | REGISTER PLATE |
-| [12i](https://atlas.lit-ui-router.dev/sheet/12i) | PR CI GRAPH | INTERACTIVE REGISTER |
-| [13](https://atlas.lit-ui-router.dev/sheet/13) | WORKSPACE × TIME | WEATHERING MAP |
-| [14](https://atlas.lit-ui-router.dev/sheet/14) | CITY × COMMONS | UPSTREAM WORKS |
+| [1](https://atlas.lit-ui-router.dev/sheet/render-loop/) | ONE PACKAGE | ISO CIRCUIT |
+| [1A](https://atlas.lit-ui-router.dev/sheet/document-dimensioned/) | ONE PAGE | DIMENSIONED PLAN |
+| [1i](https://atlas.lit-ui-router.dev/sheet/render-loop-walked/) | ONE PACKAGE | INTERACTIVE CIRCUIT |
+| [2](https://atlas.lit-ui-router.dev/sheet/brick-assembly/) | TEN PACKAGES | BRICK ASSEMBLY |
+| [2A](https://atlas.lit-ui-router.dev/sheet/coupling-plan/) | TEN PACKAGES | COUPLING PLAN |
+| [2B](https://atlas.lit-ui-router.dev/sheet/coupling-bench/) | 17 NODES · 31 DRAWN CONTRACTS | INTERACTIVE COUPLING GRAPH |
+| [2C](https://atlas.lit-ui-router.dev/sheet/alternate-builds/) | ONE BOX, THIRTEEN BUILDS | BUILD INSTRUCTIONS |
+| [2E](https://atlas.lit-ui-router.dev/sheet/consumer-builds/) | TWENTY-EIGHT CONSUMERS | BUILD INSTRUCTIONS |
+| [2F](https://atlas.lit-ui-router.dev/sheet/pinned-builds/) | TWENTY-EIGHT CONSUMERS, PIN BY PIN | BUILD INSTRUCTIONS |
+| [2G](https://atlas.lit-ui-router.dev/sheet/shift/) | FIFTEEN PACKAGES, TWO MACHINES | BRICK ASSEMBLY |
+| [3](https://atlas.lit-ui-router.dev/sheet/instrument-yard/) | THE MONOREPO | ISOMETRIC CITY |
+| [3A](https://atlas.lit-ui-router.dev/sheet/handoff-works/) | TWO TASK MANAGERS | COUPLING SCHEMATIC |
+| [3B](https://atlas.lit-ui-router.dev/sheet/watched-city/) | THE CI TASK GRAPH | ISOMETRIC GRAPH CITY |
+| [4](https://atlas.lit-ui-router.dev/sheet/family-spine/) | UI-ROUTER ECOSYSTEM | MASSED SPINE |
+| [5](https://atlas.lit-ui-router.dev/sheet/design-space/) | JS ECOSYSTEM | POSITIONED CHART |
+| [6](https://atlas.lit-ui-router.dev/sheet/routing-strata/) | EVERYTHING | CORE SAMPLE |
+| [7](https://atlas.lit-ui-router.dev/sheet/measured-city/) | WHOLE WORKSPACE | MEASURED CITY |
+| [7A](https://atlas.lit-ui-router.dev/sheet/shadow-survey/) | WHOLE WORKSPACE | SHADOW PLAN |
+| [7B](https://atlas.lit-ui-router.dev/sheet/working-city/) | WHOLE WORKSPACE | WORKING CITY |
+| [8](https://atlas.lit-ui-router.dev/sheet/delivered-city/) | ONE CONSUMER | DELIVERED CITY |
+| [9](https://atlas.lit-ui-router.dev/sheet/shipped-city/) | ONE DEPLOY | SHIPPED CITY |
+| [10](https://atlas.lit-ui-router.dev/sheet/bundled-city/) | ONE BUNDLE | BUNDLED CITY |
+| [11](https://atlas.lit-ui-router.dev/sheet/entry-quarters/) | FIFTEEN PACKAGES | ENTRY QUARTERS |
+| [12](https://atlas.lit-ui-router.dev/sheet/register-plate/) | PR CI GRAPH | REGISTER PLATE |
+| [12i](https://atlas.lit-ui-router.dev/sheet/register-walked/) | PR CI GRAPH | INTERACTIVE REGISTER |
+| [13](https://atlas.lit-ui-router.dev/sheet/weathering-map/) | WORKSPACE × TIME | WEATHERING MAP |
+| [14](https://atlas.lit-ui-router.dev/sheet/upstream-works/) | CITY × COMMONS | UPSTREAM WORKS |
 
 ## Appendix — plates about the atlas, not the codebase
 
 | Plate | Subject | Form |
 | --- | --- | --- |
-| [A1](https://atlas.lit-ui-router.dev/sheet/A1) | THE ATLAS ITSELF | SPRITE STUDIES |
-| [A2](https://atlas.lit-ui-router.dev/sheet/A2) | THE CENSUS PIPELINE | FLOW GRAPH |
-| [A3](https://atlas.lit-ui-router.dev/sheet/A3) | THE ATLAS ITSELF | ISOMETRIC CITY |
-| [A4](https://atlas.lit-ui-router.dev/sheet/A4) | THE ATLAS ITSELF | SHIPPED CITY |
-| [A5](https://atlas.lit-ui-router.dev/sheet/A5) | THE ATLAS ITSELF | DIMENSIONED PLAN |
-| [A6](https://atlas.lit-ui-router.dev/sheet/A6) | THE ATLAS ITSELF | PAIRED SCHEMATIC |
-| [A2i](https://atlas.lit-ui-router.dev/sheet/A2i) | THE CENSUS PIPELINE | INTERACTIVE GRAPH |
+| [A1](https://atlas.lit-ui-router.dev/sheet/sprite-study/) | THE ATLAS ITSELF | SPRITE STUDIES |
+| [A2](https://atlas.lit-ui-router.dev/sheet/survey-office/) | THE CENSUS PIPELINE | FLOW GRAPH |
+| [A3](https://atlas.lit-ui-router.dev/sheet/atlas-measured/) | THE ATLAS ITSELF | ISOMETRIC CITY |
+| [A4](https://atlas.lit-ui-router.dev/sheet/atlas-shipped/) | THE ATLAS ITSELF | SHIPPED CITY |
+| [A5](https://atlas.lit-ui-router.dev/sheet/sheet-dimensioned/) | THE ATLAS ITSELF | DIMENSIONED PLAN |
+| [A6](https://atlas.lit-ui-router.dev/sheet/incorrect-uses/) | THE ATLAS ITSELF | PAIRED SCHEMATIC |
+| [A2i](https://atlas.lit-ui-router.dev/sheet/survey-office-interactive/) | THE CENSUS PIPELINE | INTERACTIVE GRAPH |
 
 **Build and host.** `generator/ship.mjs` runs shipment one named step per call from the repo root, in order:
 
@@ -93,7 +93,7 @@ the full drawing, `crop` to fit the drawing band alone, `target` for a lane's
 canvas). To preview a row without touching
 tracked pictures: `thumbs.mjs <outdir> --only <ids> --out <dir> --tuning <file.json>`.
 
-Live at <https://atlas.lit-ui-router.dev/>—the app owns the site (`/`, `/sheet/7/`, `/city/`,
+Live at <https://atlas.lit-ui-router.dev/>—the app owns the site (`/`, `/sheet/measured-city/`, `/city/`,
 `/plant/`, `/bricks/`, `/builds/`, `/log`). `/plate/<num>` serves each sheet as a bare plate with no
 client bundle, prerendered from the same route table (`app/prerender.ts`), and legacy standalone URLs redirect
 there; the frame audit (`generator/audit-frames.mjs`, `shoot.mjs`) and card pictures read those bare plates

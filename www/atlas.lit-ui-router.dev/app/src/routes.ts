@@ -43,7 +43,7 @@ export interface SheetAddress {
 }
 
 /** `atlas.sheet`'s param for a sheet: every link to one, on both sides of the seam, is built from this. */
-export const sheetParams = ({ num }: SheetAddress): { num: string } => ({ num });
+export const sheetParams = ({ slug }: SheetAddress): { slug: string } => ({ slug });
 
 /** The hrefs the client templates and the server templates share, in the canonical spelling. */
 export const href = {
@@ -58,13 +58,13 @@ export const href = {
   log: `${BASE}log/`,
   slice: (slug: string): string => `${BASE}slice/${slug}/`,
   package: (name: string): string => `${BASE}package/${name}/`,
-  sheet: (sheet: SheetAddress): string => `${BASE}sheet/${sheetParams(sheet).num}/`,
+  sheet: (sheet: SheetAddress): string => `${BASE}sheet/${sheetParams(sheet).slug}/`,
   plate: (num: string): string => `${BASE}plate/${num}/`,
 };
 
 /**
  * Sheet ids that resolve to a plate filed under another id: the survey office's
- * lane is appendix A2i. `/sheet/14i` redirects on both sides of the seam, and
+ * lane is appendix A2i. `/sheet/14i` redirects to it on both sides of the seam, and
  * HISTORY.md's record headings file under the plate's own id.
  */
 export const SHEET_ALIASES: Readonly<Record<string, string>> = { '14i': 'A2i' };
@@ -87,7 +87,22 @@ export const slugOfTitle = (title: string): string =>
  */
 export const RETIRED_SLUGS: Readonly<Record<string, string>> = {};
 
-/** The survey office, `/office`'s target. The narrowed mount refuses it, and the build stops, if its title moves. */
+/**
+ * Every other word a sheet answers to under `/sheet/`, each a redirect to its
+ * name: its number, the number in lowercase, an alias of it, and a retired slug.
+ * The client's guard, the mount and the prerender's `_redirects` read this one list.
+ */
+export function sheetSpellings<Sheet extends SheetAddress>(sheets: readonly Sheet[]): Map<string, Sheet> {
+  const spelled = new Map<string, Sheet>();
+  for (const sheet of sheets) spelled.set(sheet.num, sheet).set(sheet.num.toLowerCase(), sheet);
+  for (const [word, num] of [...Object.entries(SHEET_ALIASES), ...Object.entries(RETIRED_SLUGS)]) {
+    const sheet = spelled.get(num);
+    if (sheet) spelled.set(word, sheet);
+  }
+  return spelled;
+}
+
+/** The survey office, `/office`'s target. The prerender stops when its title moves. */
 export const OFFICE: SheetAddress = { num: 'A2', slug: slugOfTitle('THE SURVEY OFFICE') };
 
 /**
@@ -138,7 +153,7 @@ export const routes = [
     url: '/?subject&projection&mode&basis&kv',
     params: FILTER_PARAMS,
   },
-  { name: 'atlas.sheet', url: '/sheet/:num?focus&enlarge', params: FOCUS_PARAMS },
+  { name: 'atlas.sheet', url: '/sheet/:slug?focus&enlarge', params: FOCUS_PARAMS },
   // The city in the round and its working twin: app-only plates whose view loads
   // @google/model-viewer on entry, resolved. The twin is the same city with its plants raised.
   { name: 'atlas.city', url: '/city?focus&enlarge', params: FOCUS_PARAMS },
@@ -203,24 +218,19 @@ export function urlOf(name: string): string | undefined {
  * A mount table for the server.
  *
  * CONSUMER FINDING: `ui-router-server` projects PATTERNS, not existence. With
- * the client's `/sheet/:num`, `/sheet/99` is a perfectly good match and the
+ * the client's `/sheet/:slug`, `/sheet/99` is a perfectly good match and the
  * server must answer 200 — the in-app guard is the only thing that knows 99
- * is not a sheet. Passing the sheet numbers here narrows the param to a
- * regex alternation, and the same mount then answers an honest 404 for a
- * number that was never drawn. The numbers come from the generated manifest,
- * which the server side can read off disk; the browser keeps the loose
- * pattern and its onBefore guard.
+ * is not a sheet. Passing the sheets here narrows the param to a regex
+ * alternation, and the same mount then answers an honest 404 for a sheet that
+ * was never drawn. The sheets come from the generated manifest, which the
+ * server side can read off disk; the browser keeps the loose pattern and its
+ * onBefore guard.
  *
- * Sheet ids are cased ('2A', '12i'). The cased form is canonical: a
- * lowercase url is a redirect to it here, exactly as the client's onBefore
- * guard redirects it, so prerender writes one directory per sheet and the
- * rail's uiSrefActive compares like with like.
+ * A sheet's name is its one address: each number it answers to is a redirect to
+ * it here, exactly as the client's guard redirects it, so prerender writes one
+ * directory per sheet and the rail's uiSrefActive compares like with like. A
+ * bare plate keeps its number, and the cased number ('2A', '12i') is canonical.
  */
-/** The two states whose `:num` is a sheet number: the routed sheet and its bare plate. */
-const SHEET_STATES: ReadonlyArray<[state: string, segment: string, query: string]> = [
-  ['atlas.sheet', 'sheet', '?focus&enlarge'],
-  ['plate', 'plate', ''],
-];
 
 /**
  * The tier a mount resolves on. The dev and preview servers take the default
@@ -249,10 +259,10 @@ export function mountsFor(
     if (slices.length > 0 && route.name === 'atlas.package') return [];
     if (slices.length > 0 && route.name === 'atlas.slice')
       return [{ ...route, url: `/slice/{slug:(?:${slices.map((slice) => slice.slug).join('|')})}?focus&enlarge` }];
-    const own = SHEET_STATES.find(([state]) => state === route.name);
-    if (!own || nums.length === 0) return [route];
-    const [, segment, query] = own;
-    return [{ ...route, url: `/${segment}/{num:(?:${nums.join('|')})}${query}` }];
+    if (nums.length > 0 && route.name === 'atlas.sheet')
+      return [{ ...route, url: `/sheet/{slug:(?:${sheets.map((sheet) => sheet.slug).join('|')})}?focus&enlarge` }];
+    if (nums.length > 0 && route.name === 'plate') return [{ ...route, url: `/plate/{num:(?:${nums.join('|')})}` }];
+    return [route];
   });
   const housed: RedirectRule[] = slices.flatMap((slice) =>
     slice.packages.map((pkg) => ({
@@ -260,27 +270,21 @@ export function mountsFor(
       to: { state: 'atlas.slice', params: { slug: slice.slug, focus: String(pkg.n) } },
     })),
   );
-  const lowercased: RedirectRule[] = SHEET_STATES.flatMap(([state, segment]) =>
-    nums
-      .filter((num) => num !== num.toLowerCase())
-      .map((num) => ({
-        pattern: `/${segment}/${num.toLowerCase()}`,
-        to: { state, params: { num } },
-      })),
-  );
-  const aliased: RedirectRule[] = SHEET_STATES.flatMap(([state, segment]) =>
-    Object.entries(SHEET_ALIASES).map(([alias, num]) => ({
-      pattern: `/${segment}/${alias}`,
-      to: { state, params: { num } },
-    })),
-  );
+  const named: RedirectRule[] = [...sheetSpellings(sheets)].map(([word, sheet]) => ({
+    pattern: `/sheet/${word}`,
+    to: { state: 'atlas.sheet', params: sheetParams(sheet) },
+  }));
+  const plates: RedirectRule[] = [
+    ...nums.filter((num) => num !== num.toLowerCase()).map((num): [string, string] => [num.toLowerCase(), num]),
+    ...Object.entries(SHEET_ALIASES),
+  ].map(([word, num]) => ({ pattern: `/plate/${word}`, to: { state: 'plate', params: { num } } }));
 
   return {
     [MOUNT]: {
       routes: narrowed,
       redirects: [
-        ...lowercased,
-        ...aliased,
+        ...named,
+        ...plates,
         ...housed,
       ],
       otherwise: { state: 'atlas.notFound' },

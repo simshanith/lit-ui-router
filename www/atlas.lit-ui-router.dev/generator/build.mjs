@@ -39,6 +39,7 @@ import { PIPELINE_VERDICT, pipelineSection, sheetA2i } from './pipeline-graph.mj
 import { ATLAS } from './census-atlas.mjs';
 import { LOOP } from './loop-walk.mjs';
 import { emitApp } from './emit-app.mjs';
+import { href, slugOfTitle } from '../app/src/routes.ts';
 import { SLICES } from './slice-glb.mjs';
 import { link, npmUrl } from './helpers.mjs';
 
@@ -61,6 +62,7 @@ const PLATES = sheets.length + lanes.length;
 if (TOTAL !== Math.max(...sheets.map((s) => Number.parseInt(s.num, 10)))) throw new Error(`build: chrome.mjs TOTAL is ${TOTAL}, and the ascent's highest sheet is ${Math.max(...sheets.map((s) => Number.parseInt(s.num, 10)))}`);
 const ALTITUDES = `${TOTAL_WORDS[0].toUpperCase()}${TOTAL_WORDS.slice(1)} altitudes`;
 const SITE = 'https://atlas.lit-ui-router.dev';
+const sheetPath = ({ num, title }) => href.sheet({ num: String(num), slug: slugOfTitle(title) });
 // the colophon's homes: the atlas's files on its branch, each tool's own site
 const REPO = 'https://github.com/simshanith/lit-ui-router';
 const BRANCH = `${REPO}/tree/www/atlas`;
@@ -262,7 +264,7 @@ ${ROUND_ROUTES.length} plates in the round (${ROUND_PATHS}) and the ${SLICES.len
 card pictures read each sheet as a bare plate under \`app/dist/plate/\`, written by the prerender. The interactive
 lanes (1i, 2B, 12i, and appendix A2i) bundle ${link(HOME.cytoscape, 'cytoscape')} ${CYTOSCAPE}. ${link(atlasFile('generator/check-scenes.mjs'), '`generator/check-scenes.mjs`')} checks the
 models and drives the built app's 3D plates in headless ${link(HOME.chromium, 'Chromium')}. The published site is the app alone:
-\`/\`, \`/sheet/7\`, \`/city\`.
+\`/\`, \`/sheet/measured-city/\`, \`/city/\`.
 Light theme is graphite-on-vellum; dark is cyanotype.
 Plate labels are set in the data face (${link(HOME.din, 'DIN 2014')}, ${link(HOME.barlow, 'Barlow Semi Condensed')} off the kit); monospace is reserved for code.
 Generated 2026-08-16 by Fable (${link(HOME.claude, 'Claude')}, AI).
@@ -288,13 +290,13 @@ argue where that form fits and where it lies.
 | Sheet | Altitude | Form |
 | --- | --- | --- |
 ${[...sheets, ...lanes].sort((a, b) => parseInt(a.num, 10) - parseInt(b.num, 10) || String(a.num).localeCompare(String(b.num)))
-  .map((s) => `| [${s.num}](${SITE}/sheet/${s.num}) | ${s.scale} | ${s.form} |`).join('\n')}
+  .map((s) => `| [${s.num}](${SITE}${sheetPath(s)}) | ${s.scale} | ${s.form} |`).join('\n')}
 
 ## Appendix — plates about the atlas, not the codebase
 
 | Plate | Subject | Form |
 | --- | --- | --- |
-${[...appendix, ...appendixLanes].map((s) => `| [${s.num}](${SITE}/sheet/${s.num}) | ${s.scale} | ${s.form} |`).join('\n')}
+${[...appendix, ...appendixLanes].map((s) => `| [${s.num}](${SITE}${sheetPath(s)}) | ${s.scale} | ${s.form} |`).join('\n')}
 
 **Build and host.** \`generator/ship.mjs\` runs shipment one named step per call from the repo root, in order:
 
@@ -338,7 +340,7 @@ the full drawing, \`crop\` to fit the drawing band alone, \`target\` for a lane'
 canvas). To preview a row without touching
 tracked pictures: \`thumbs.mjs <outdir> --only <ids> --out <dir> --tuning <file.json>\`.
 
-Live at <${SITE}/>—the app owns the site (\`/\`, \`/sheet/7/\`, \`/city/\`,
+Live at <${SITE}/>—the app owns the site (\`/\`, \`/sheet/measured-city/\`, \`/city/\`,
 \`/plant/\`, \`/bricks/\`, \`/builds/\`, \`/log\`). \`/plate/<num>\` serves each sheet as a bare plate with no
 client bundle, prerendered from the same route table (\`app/prerender.ts\`), and legacy standalone URLs redirect
 there; the frame audit (\`generator/audit-frames.mjs\`, \`shoot.mjs\`) and card pictures read those bare plates

@@ -53,7 +53,7 @@ import { installServerLocation } from 'ui-router-server/location';
 import { withBase } from 'ui-router-server/prerender';
 import type { ExtraRow, Manifest, SheetRow, SliceRow } from './src/manifest.ts';
 import { allSheets, findExtra, findSlice, fragmentPath, sheetAt } from './src/manifest.ts';
-import { BASE, SHEET_ALIASES, SITE, URL_CONFIG, href, mountsFor, routes } from './src/routes.ts';
+import { BASE, SHEET_ALIASES, SITE, URL_CONFIG, href, mountsFor, routes, sheetSpellings } from './src/routes.ts';
 import { TITLES, sheetTitle, sliceTitle } from './src/titles.ts';
 import { ICON_SPRITE } from './src/generated/icons.js';
 import { CYTOSCAPE_URL, FILL_SCRIPT, PLATE_END_SCRIPT } from './src/generated/plate-page.js';
@@ -80,8 +80,8 @@ const HEAD_TAGS = {
   ogDescription: /(<meta\s+property="og:description"\s+content=")[^"]*(")/,
 };
 
-// BOTH lists narrow the `/sheet/{num:...}` alternation: the appendix is out of
-// the ascent, but /sheet/A1 is as real a url as /sheet/13.
+// BOTH lists narrow the `/sheet/{slug:...}` alternation: the appendix is out of
+// the ascent, but /sheet/sprite-study/ is as real a url as /sheet/weathering-map/.
 const PLATES = allSheets(manifest);
 
 /**
@@ -155,7 +155,7 @@ const serverResolves: Record<string, LitStateDeclaration['resolve']> = {
       deps: ['$transition$'],
       resolveFn: (transition: Transition): SheetRow => {
         const row = sheetAt(manifest, transition.params());
-        // The mount narrows /sheet/{num} to the drawn numbers, so this is types only.
+        // The mount narrows /sheet/{slug} to the drawn sheets, so this is types only.
         if (!row) throw new Error(`prerender: no sheet at ${JSON.stringify(transition.params())}`);
         return row;
       },
@@ -319,12 +319,11 @@ const fragmentFileOf = new Map<string, string>([
   ...SLICES.map((row): [string, string] => [href.slice(row.slug), row.file]),
 ]);
 
-// Verdict-only: /office is a redirect, and a lowercase or aliased sheet id redirects
-// to its cased page. None gets a page; each gets a _redirects line.
+// Verdict-only: /office is a redirect, every number a sheet answers to redirects to its
+// name, and a lowercase or aliased plate id to its cased page. None gets a page; each gets a _redirects line.
 const verdictOnly: string[] = [
   `${BASE}office`,
-  ...PLATES.filter((row) => row.id !== row.num).map((row) => `${BASE}sheet/${row.id}/`),
-  ...Object.keys(SHEET_ALIASES).map((alias) => `${BASE}sheet/${alias}/`),
+  ...[...sheetSpellings(PLATES).keys()].map((word) => `${BASE}sheet/${word}/`),
   ...PLATES.filter((row) => row.id !== row.num).map((row) => href.plate(row.id)),
   ...Object.keys(SHEET_ALIASES).map((alias) => href.plate(alias)),
   // a published package's own url redirects into its family's slice
@@ -426,7 +425,7 @@ const entry: PrerenderEntry = async (build) => {
     throw new Error(`prerender: routeRef read ${String(routeRefSheets)} of ${String(PLATES.length)} sheets`);
   console.log(
     `scoped router at construction: ${String(routeRefReads - routeRefMisses)}/` +
-      `${String(routeRefReads)} renders match router.globals (${String(routeRefSheets)} sheets by num)`,
+      `${String(routeRefReads)} renders match router.globals (${String(routeRefSheets)} sheets by slug)`,
   );
   if (routeRefFailures.length > 0) throw new Error(`prerender: ${routeRefFailures.join('; ')}`);
 

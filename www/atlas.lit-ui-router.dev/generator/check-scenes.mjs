@@ -24,6 +24,7 @@ import { SURVEY } from './sheet7a.mjs';
 import { FOV } from './mv-kit.mjs';
 import { BUDGET as SLICE_BUDGET, SLICES, SLICE_PLATE, glbOf as sliceGlbOf, sliceGlbs, sliceModel } from './slice-glb.mjs';
 import { PACKAGE_HOMES, sliceMarkup } from './slice-scene.mjs';
+import { SHEET_ALIASES, href, sheetSpellings } from '../app/src/routes.ts';
 
 const [OUT, ...FLAGS] = process.argv.slice(2);
 if (!OUT) throw new Error('usage: node check-scenes.mjs <outdir> [--shots <dir>] [--no-artifact]   (outdir is the one build.mjs was given)');
@@ -43,6 +44,9 @@ function check(cond, what, detail = '') {
 
 const PUBLIC = join(OUT, 'app', 'public');
 const DIST = normalize(join(OUT, 'app', 'dist'));
+const SHEETS = (({ sheets, appendix }) => [...sheets, ...appendix])(JSON.parse(readFileSync(join(PUBLIC, 'manifest.json'), 'utf8')));
+/** A sheet's page by its number: the checks name a sheet as the drawings do, and its address is read. */
+const pageOf = (num) => href.sheet(SHEETS.find((row) => row.num === num));
 const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 const srgb = (c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055));
 const cityDress = new Function(`${DRESS_JS}\nreturn cityDress;`)();
@@ -310,8 +314,8 @@ try {
     const page = await browser.newPage();
     const asked = [];
     page.on('request', (r) => asked.push(r.url()));
-    await page.goto(`${origin}/sheet/7/`, { waitUntil: 'networkidle' });
-    check(!asked.some((u) => /model-viewer|\.glb$/.test(u)), '/sheet/7 fetches neither model-viewer nor a GLB');
+    await page.goto(`${origin}${pageOf('7')}`, { waitUntil: 'networkidle' });
+    check(!asked.some((u) => /model-viewer|\.glb$/.test(u)), `${pageOf('7')} fetches neither model-viewer nor a GLB`);
     asked.length = 0;
     await page.goto(`${origin}/city/`, { waitUntil: 'load' });
     await settled(page);
@@ -514,13 +518,13 @@ try {
     const page = await open('/city/');
     await settled(page);
     for (let i = 0; i < 10; i++) {
-      await page.click('a[href="/sheet/7/"]');
-      await page.waitForFunction(() => location.pathname.startsWith('/sheet/7') && !window.__cityScene);
+      await page.click(`a[href="${pageOf('7')}"]`);
+      await page.waitForFunction((path) => location.pathname === path && !window.__cityScene, pageOf('7'));
       await page.click('a[href="/plant/"]');
       await page.waitForFunction(() => location.pathname.startsWith('/plant') && window.__cityScene && window.__cityScene.plant);
       await settled(page);
     }
-    check(await page.evaluate(() => document.querySelectorAll('model-viewer').length) === 1, '/city → /sheet/7 → /plant ×10: one viewer, the hook leaves with each plate');
+    check(await page.evaluate(() => document.querySelectorAll('model-viewer').length) === 1, '/city → sheet 7 → /plant ×10: one viewer, the hook leaves with each plate');
     await page.close();
   }
 
@@ -707,7 +711,7 @@ try {
     {
       // sheet 7's schedule names every published package, and each name is its way down
       const home = PACKAGE_HOMES.find((h) => h.slug === 'runtime');
-      const page = await open('/sheet/7/');
+      const page = await open(pageOf('7'));
       const links = await page.evaluate(() => [...document.querySelectorAll('table.schedule a.xref[data-slice]')].map((a) => `${a.dataset.slice}:${a.dataset.focus}`).sort());
       check(JSON.stringify(links) === JSON.stringify(PACKAGE_HOMES.map((h) => `${h.slug}:${h.n}`).sort()), `sheet 7's schedule links each of the ${PACKAGE_HOMES.length} published members to its slice`, JSON.stringify(links));
       await mark(page);
@@ -736,7 +740,7 @@ try {
     }
     {
       const home = PACKAGE_HOMES.find((h) => h.name === 'lit-ui-router');
-      const page = await open('/sheet/2G/');
+      const page = await open(pageOf('2G'));
       const g = await page.evaluate(() => ({ rows: document.querySelectorAll('table.schedule a.xref[data-slice]').length, parts: document.querySelectorAll('.figure-wrap svg a.xref[data-slice]').length }));
       await mark(page);
       await page.click(`.figure-wrap svg a.xref[data-slice="${home.slug}"]`);
@@ -839,12 +843,97 @@ try {
     await page.close();
   }
 
+  // ---- the sheets' names: every number redirects to one, and every way across the set lands on one ----
+  {
+    // the edge's half: the rules the prerender wrote, in both spellings of each path
+    const rules = new Map(readFileSync(join(DIST, '_redirects'), 'utf8').trim().split('\n').map((line) => line.split(' ')).map(([from, to, status]) => [from, `${to} ${status}`]));
+    const spelled = sheetSpellings(SHEETS);
+    const unruled = [...spelled].filter(([word, row]) => ['', '/'].some((slash) => rules.get(`/sheet/${word}${slash}`) !== `${href.sheet(row)} 302`)).map(([word]) => word);
+    check(unruled.length === 0, `each of the ${spelled.size} numbers a sheet answers to, cased, lowercase or aliased, redirects 302 to its name`, unruled.join(', '));
+    const unnamed = SHEETS.filter((row) => rules.get(href.sheet(row).slice(0, -1)) !== `${href.sheet(row)} 308` || !existsSync(join(DIST, href.sheet(row), 'index.html'))).map((row) => row.num);
+    check(unnamed.length === 0 && SHEETS.every((row) => !existsSync(join(DIST, 'sheet', row.num))), `each of the ${SHEETS.length} sheets is one page under its name, its bare spelling a 308`, unnamed.join(', '));
+    check(rules.get('/office') === `${pageOf('A2')} 302` && SHEETS.every((row) => existsSync(join(DIST, href.plate(row.num), 'index.html'))), '/office redirects to the survey office by name, and every bare plate keeps its number');
+
+    // the client's half: this server keeps no _redirects, so each is the 404 page booting the client
+    const [alias, aliased] = Object.entries(SHEET_ALIASES)[0];
+    const at = (page) => page.evaluate(() => location.pathname + location.search);
+    const on = (page, num) => page.waitForFunction((n) => document.querySelector('.crumb .sh')?.textContent.trim().split(' ')[1] === n && document.querySelector('.content section.sheet'), num, { timeout: 15000 });
+    const landed = {};
+    for (const [from, num] of [['/sheet/3A/', '3A'], ['/sheet/3a/', '3A'], [`/sheet/${alias}/`, aliased], ['/office/', 'A2']]) {
+      const page = await browser.newPage();
+      page.on('pageerror', (e) => errors.push(`${from}: ${e.message}`));
+      await page.goto(`${origin}${from}?focus=12`, { waitUntil: 'load' });
+      await on(page, num);
+      landed[from] = await at(page);
+      // /office is a state of its own, with no focus to hand on
+      check(landed[from] === `${pageOf(num)}${from === '/office/' ? '' : '?focus=12'}`, `${from}?focus=12 lands on ${landed[from]}`);
+      await page.close();
+    }
+    {
+      const page = await browser.newPage();
+      await page.goto(`${origin}/sheet/99/`, { waitUntil: 'load' });
+      await page.waitForFunction(() => document.documentElement.dataset.boot !== undefined);
+      await page.waitForTimeout(400);
+      const miss = { path: await at(page), title: await page.title(), sheet: await page.evaluate(() => document.querySelector('section[id^="sheet-"]') === null) };
+      check(miss.path === '/sheet/99/' && miss.title.startsWith('Not in the set') && miss.sheet, '/sheet/99, a number never drawn, is a miss and keeps its url', JSON.stringify(miss));
+      await page.close();
+    }
+
+    // in the app: a mark set on the document outlives every move, so none of them loads a page
+    const page = await open('/');
+    const kept = () => page.evaluate(() => window.__named === true);
+    await page.evaluate(() => {
+      window.__named = true;
+      window.__dirs = [];
+      new MutationObserver(() => { const d = document.documentElement.dataset.atlasDir; if (d && window.__dirs.at(-1) !== d) window.__dirs.push(d); })
+        .observe(document.documentElement, { attributes: true, attributeFilter: ['data-atlas-dir'] });
+    });
+    const dirs = () => page.evaluate(() => window.__dirs.splice(0).filter((d) => d !== 'none'));
+    const move = async (what, act, num) => {
+      await act();
+      await page.waitForFunction((path) => location.pathname === path, pageOf(num), { timeout: 15000 });
+      await on(page, num);
+      check((await at(page)) === pageOf(num) && (await kept()), `${what} lands on ${pageOf(num)} without a page load`, await at(page));
+      // the slide's snapshot is released before the next move, so each direction is read on its own
+      await page.waitForFunction(() => document.documentElement.dataset.atlasDir === undefined);
+    };
+    await move('a card on the index', () => page.click(`a.card-go[href="${pageOf('3A')}"]`), '3A');
+    await dirs();
+    await move('NEXT', () => page.click(`.crumb a[href="${pageOf('3B')}"]`), '3B');
+    const next = await dirs();
+    await move('PREV', () => page.click(`.crumb a[href="${pageOf('3A')}"]`), '3A');
+    const prev = await dirs();
+    await move('→', () => page.keyboard.press('ArrowRight'), '3B');
+    const right = await dirs();
+    await move('←', () => page.keyboard.press('ArrowLeft'), '3A');
+    const left = await dirs();
+    check(JSON.stringify([next, prev, right, left]) === '[["fwd"],["back"],["fwd"],["back"]]', 'NEXT and → slide forward, PREV and ← slide back', JSON.stringify([next, prev, right, left]));
+    await move('the rail', () => page.evaluate((path) => document.querySelector(`nav.rail a[href="${path}"]`).click(), pageOf('7')), '7');
+    const rail = await page.evaluate(() => [...document.querySelectorAll('nav.rail a[aria-current="page"]')].map((a) => [a.getAttribute('href'), a.querySelector('.n').textContent.trim()]));
+    check(JSON.stringify(rail) === JSON.stringify([[pageOf('7'), '7']]), 'the rail marks the one sheet on screen, still under its number', JSON.stringify(rail));
+    const xref = await page.evaluate(() => { const a = document.querySelector('.content a.xref[data-sheet]'); return { sheet: a.dataset.sheet, href: a.getAttribute('href') }; });
+    const crossed = SHEETS.find((row) => row.slug === xref.sheet);
+    check(crossed && xref.href === href.sheet(crossed), `a cross-reference names its sheet, ${xref.href}`, JSON.stringify(xref));
+    await move('a cross-reference in the notes', () => page.evaluate(() => document.querySelector('.content a.xref[data-sheet]').click()), crossed.num);
+    // a link that still says the number is pushed under the name, so the page it was on stays one step back
+    await move('a link that passes a number', () => page.evaluate(() => {
+      const a = Object.assign(document.createElement('a'), { className: 'xref', href: '/sheet/3a/' });
+      a.dataset.sheet = '3a';
+      document.querySelector('.content .notes').append(a);
+      a.click();
+    }), '3A');
+    await move('Back', () => page.goBack(), crossed.num);
+    await move('Back again', () => page.goBack(), '7');
+    await move('Forward', () => page.goForward(), crossed.num);
+    await page.close();
+  }
+
   // ---- the round trip: the served elements a boot kept, counted by lit-ui-router-ssr/testing ----
   {
     // the app's own install of the door sheet 11 draws; its helpers are self-contained, so their source is page script
     const appRequire = createRequire(join(ROOT, 'www/atlas.lit-ui-router.dev/app/package.json'));
     const { countRetained, stampServed } = await import(appRequire.resolve('lit-ui-router-ssr/testing'));
-    for (const path of ['/', '/sheet/7B/', '/sheet/11/', '/city/', '/nope/']) {
+    for (const path of ['/', pageOf('7B'), pageOf('11'), '/city/', '/nope/']) {
       const page = await browser.newPage();
       page.on('pageerror', (e) => errors.push(`${path}: ${e.message}`));
       await page.addInitScript(`
@@ -866,7 +955,7 @@ try {
   {
     const manifest = JSON.parse(readFileSync(join(PUBLIC, 'manifest.json'), 'utf8'));
     const row = manifest.sheets.find((sheet) => sheet.num === '7');
-    const target = `/sheet/${row.num}/`;
+    const target = href.sheet(row);
     // core's defaultErrorHandler logs the refused resolve; that line is the point, not a finding
     const failing = async ({ theme = 'light', phone = false } = {}) => {
       const page = await browser.newPage(phone
@@ -895,7 +984,7 @@ try {
     const { page, pending, failed } = await failing();
     check(pending === `LOADING SHEET ${row.num}…`, `a slow fragment names the page coming: ${pending}`);
     check(failed.text.startsWith(`SHEET ${row.num} DID NOT LOAD — `) && failed.text.endsWith('TRY AGAIN')
-      && failed.again?.endsWith(`/sheet/${row.num}/`) && failed.path === '/' && failed.cards > 0,
+      && failed.again === target && failed.path === '/' && failed.cards > 0,
       `a refused fragment names the page that did not load, links it again, and the gallery stays: ${failed.text}`, JSON.stringify(failed));
     if (shots) await page.screenshot({ path: join(shots, 'status-error-light.png') });
     await page.unroute(() => true);
@@ -947,7 +1036,7 @@ try {
       first: document.querySelector('a.card-go')?.getAttribute('href'),
     }));
     check(g.cards === rows && g.pics, `#/ in the artifact draws every card, ${rows}, each picture a data: url`, JSON.stringify(g));
-    check(g.out && g.first === `https://atlas.lit-ui-router.dev/sheet/${manifest.sheets[0].num}/`, `every card in the artifact links out to the live site, ${g.first}`, JSON.stringify(g));
+    check(g.out && g.first === `https://atlas.lit-ui-router.dev${href.sheet(manifest.sheets[0])}`, `every card in the artifact links out to the live site, ${g.first}`, JSON.stringify(g));
     await at('#/about');
     const about = await page.evaluate(() => ({ hash: location.hash, head: document.querySelector('.sheet-head .shno')?.textContent.trim(), live: !!document.querySelector('.prose a[href="https://atlas.lit-ui-router.dev/"]') }));
     check(about.hash === '#/about' && about.head === 'COLOPHON' && about.live, '#/about in the artifact renders the colophon and names the live site', JSON.stringify(about));

@@ -28,7 +28,8 @@ is a stop: report its `STOP —` line and the log path.
 5. `git -C <WT> push origin www/atlas`, plain. The `Bypassed rule violations` notice is normal.
 6. `ship stage`.
 7. `ship deploy`, alone in its call. It runs `check` first.
-8. `ship verify --page <path> --marker <text>`. A first stop on the marker is rerun once.
+8. `ship verify --page <path> --marker <text>`; a sheet's path is its name, such as
+   `/sheet/handoff-works/`. A first stop on the marker is rerun once.
 9. `ship artifact`, then publish `<A>/app/dist-artifact/index.html` with the Artifact tool,
    `url: https://claude.ai/artifact/JpLqLDXLwY8nwKByiLx5V4`, a label, no icon.
 10. Append the shipment line to the memory hub.

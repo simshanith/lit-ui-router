@@ -5,8 +5,8 @@ import type { SpanSink } from 'ui-router-otel';
 import type { OtlpExport } from './telemetry-otlp.ts';
 
 export const SERVICE_NAME = 'altitude-atlas';
-/** The url params a span may carry: each names a sheet, a structure or a build, never a reader. */
-export const SPAN_PARAMS = ['num', 'focus', 'build'];
+/** The url params a span may carry: each names a sheet, a slice, a structure or a build, never a reader. */
+export const SPAN_PARAMS = ['slug', 'num', 'focus', 'build'];
 
 /** One span per transition with its phases: to the devtools Timeline when a panel is up, and to `otlp` when given. */
 export function reportSpans(

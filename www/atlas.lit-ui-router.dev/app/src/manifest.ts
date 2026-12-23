@@ -1,5 +1,5 @@
 /** The generated index of the drawing set (www/atlas.lit-ui-router.dev/generator/emit-app.mjs). */
-import { BASE } from './routes.ts';
+import { BASE, sheetSpellings } from './routes.ts';
 import type { SheetAddress } from './routes.ts';
 
 /**
@@ -55,7 +55,7 @@ export interface SheetRow extends SheetAddress {
 
 /**
  * A plate with no sheet number. Kept OUT of `sheets` on purpose: the reel
- * walk, the ascent order and the server's narrowed `/sheet/:num` all read
+ * walk, the ascent order and the server's narrowed `/sheet/:slug` all read
  * that array.
  */
 export interface ExtraRow {
@@ -147,7 +147,7 @@ export interface Manifest {
    * Plates whose subject is the atlas itself, not the codebase — letter-
    * prefixed ids ('A1'), deliberately OUTSIDE `sheets`. Everything that walks
    * the set in ascent order (the rail's ascent block; the server's narrowed
-   * `/sheet/{num:…}` alternation is fed BOTH) reads `sheets`; the appendix
+   * `/sheet/{slug:…}` alternation is fed BOTH) reads `sheets`; the appendix
    * rides its own section after the city and walks its own list (`walkOf`).
    */
   appendix: SheetRow[];
@@ -220,7 +220,7 @@ export function homeOf(manifest: Manifest, name: string): { slug: string; n: num
   return undefined;
 }
 
-/** Every plate a `/sheet/:num` url can reach — the ascent, then the appendix. */
+/** Every plate a `/sheet/:slug` url can reach — the ascent, then the appendix. */
 export function allSheets(manifest: Manifest): SheetRow[] {
   return [...manifest.sheets, ...(manifest.appendix ?? [])];
 }
@@ -320,7 +320,7 @@ export const ARTICLE = /^THE\s+/;
 /** Rail entries drop the article (T9); every full title keeps it as `sup.art`. */
 export const entryTitle = (title: string): string => title.replace(ARTICLE, '');
 
-/** Sheet numbers are cased ('2A', '12i', 'A1'); a url may not be. */
+/** The sheet drawn under a number. Numbers are cased ('2A', '12i', 'A1'); a url may not be. */
 export function findSheet(manifest: Manifest, num: string): SheetRow | undefined {
   const wanted = num.toLowerCase();
   return allSheets(manifest).find((sheet) => sheet.id === wanted);
@@ -328,7 +328,11 @@ export function findSheet(manifest: Manifest, num: string): SheetRow | undefined
 
 /** The sheet an `atlas.sheet` transition's params name, once its guard has passed them. */
 export const sheetAt = (manifest: Manifest, params: Readonly<Record<string, unknown>>): SheetRow | undefined =>
-  findSheet(manifest, String(params.num));
+  allSheets(manifest).find((sheet) => sheet.slug === params.slug);
+
+/** The sheet another word under `/sheet/` redirects to: its number in any case, an alias, or a retired slug. */
+export const sheetSpelled = (manifest: Manifest, word: string): SheetRow | undefined =>
+  findSheet(manifest, word) ?? sheetSpellings(allSheets(manifest)).get(word);
 
 /** An appendix plate is letter-first: it carries no altitude and no "OF n". */
 export const isAppendix = (num: string): boolean => /^[A-Za-z]/.test(num);

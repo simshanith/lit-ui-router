@@ -25,17 +25,20 @@ void stateService.go('atlas.offce');
 // @ts-expect-error a relative ref whose tail names no state
 void stateService.go('.gallry');
 
-// -- the sheet: its number is required, its in-place params optional and null when absent
+// -- the sheet: its slug is required, its in-place params optional and null when absent
 
-void stateService.go('atlas.sheet', { num: '7' });
+void stateService.go('atlas.sheet', { slug: 'measured-city' });
 
-void stateService.go('atlas.sheet', { num: '7', focus: '12', enlarge: null });
+void stateService.go('atlas.sheet', { slug: 'measured-city', focus: '12', enlarge: null });
 
 // @ts-expect-error a missing required param
 void stateService.go('atlas.sheet');
 
 // @ts-expect-error a url placeholder is a string
-void stateService.go('atlas.sheet', { num: 7 });
+void stateService.go('atlas.sheet', { slug: 7 });
+
+// @ts-expect-error a sheet is addressed by its slug, not its number
+void stateService.go('atlas.sheet', { num: '7' });
 
 // @ts-expect-error an undeclared param
 void stateService.go('atlas.about', { num: '7' });
@@ -74,21 +77,21 @@ accepts<boolean>(stateService.includes('atlas.sheet'));
 snapshot.includes('atlas.sheets');
 
 // @ts-expect-error params aren't readable until the snapshot is narrowed
-accepts<keyof typeof snapshot.params>('num');
+accepts<keyof typeof snapshot.params>('slug');
 
 if (snapshot.includes('atlas.sheet')) {
-  accepts<string>(snapshot.params.num);
+  accepts<string>(snapshot.params.slug);
   accepts<string | null>(snapshot.params.focus);
   accepts<'atlas.sheet'>(snapshot.current.name);
   // @ts-expect-error a url placeholder is a string
-  accepts<number>(snapshot.params.num);
+  accepts<number>(snapshot.params.slug);
 }
 
 // The pin's three states share the focus param, so the union narrows to it.
 if (snapshot.includes('atlas.city') || snapshot.includes('atlas.bricks')) {
   accepts<string | null>(snapshot.params.focus);
-  // @ts-expect-error neither state declares a sheet number
-  accepts<keyof typeof snapshot.params>('num');
+  // @ts-expect-error neither state declares a sheet's slug
+  accepts<keyof typeof snapshot.params>('slug');
 }
 
 // -- the table is the one registered under each of its names --------------------

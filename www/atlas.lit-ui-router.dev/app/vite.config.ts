@@ -13,7 +13,7 @@ import { prepaintScript } from './src/theme.ts';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 // The generated index is on disk at config time, so the dev server can narrow
-// /sheet/:num to the numbers that were actually drawn — and answer 404 for
+// /sheet/:slug to the sheets that were actually drawn — and answer 404 for
 // the ones that were not, exactly as the deployed site will. The appendix is
 // out of the ascent but not out of the url space.
 const manifest = JSON.parse(

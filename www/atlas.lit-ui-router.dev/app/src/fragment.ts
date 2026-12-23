@@ -24,11 +24,11 @@
 
 /**
  * Detail of the `atlas-xref` event a generated cross-reference raises: a sheet
- * by its number, a slice by its slug, or the city or its working twin, the
+ * by its name in the url, a slice by its slug, or the city or its working twin, the
  * last two with the member to open on.
  */
 export type XrefDetail =
-  | { num: string }
+  | { sheet: string }
   | { slice: string; focus: string | null }
   | { round: 'city' | 'plant'; focus: string | null };
 
@@ -81,7 +81,7 @@ export function onXrefClick(event: MouseEvent): void {
   // an anchor inside an inline SVG is an SVGAElement: both kinds carry a dataset
   const { sheet, slice, round, focus = null } = (anchor as HTMLElement).dataset;
   const detail: XrefDetail | undefined = sheet
-    ? { num: sheet }
+    ? { sheet }
     : slice
       ? { slice, focus }
       : round === 'city' || round === 'plant'

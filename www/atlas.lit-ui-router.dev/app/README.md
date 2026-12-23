@@ -47,7 +47,17 @@ sheets' ← / → walk and the issue log never read it.
 [`src/routes.ts`](./src/routes.ts) is the one route table: every state, its url, and its params.
 [`src/router.ts`](./src/router.ts) gives each its view and resolves. The plates in the round,
 `atlas.city`, `atlas.plant`, `atlas.bricks`, and `atlas.builds`, resolve a `viewer` beside the
-fragment; `/office` redirects to `/sheet/A2`, and `/sheet/14i` to `/sheet/A2i`.
+fragment.
+
+A sheet's address is its name: its title without the leading THE, lowercased and hyphenated, so sheet
+3A is `/sheet/handoff-works/`. `slugOfTitle()` in `src/routes.ts` is the one rule, and the generator
+writes each `slug` into the manifest. The number stays the sheet's identity in the drawing set: the
+rail, the titles, and the cross-references read it, and `/plate/<num>/` and the fragments are filed
+under it. Every number answers with a 302 to the name, its query kept: `/sheet/3A/`, `/sheet/3a/`,
+and the alias `/sheet/14i/`; `/office` redirects to `/sheet/survey-office/`. `sheetSpellings()` lists
+them for the client's guard, the mount, and `_redirects` alike. The build stops on a slug two sheets
+share, on one that reads as a number, and on one that differs from the checked-in manifest's with no
+row in `RETIRED_SLUGS`, which keeps a retitled sheet's old address answering.
 
 `atlas.log` is the set's issue record — every REV across every plate, latest first — read from the
 manifest. The megacanvas is not a state: the prerender writes `/megacanvas` and `/megacanvas/` → `/`
@@ -56,9 +66,9 @@ manifest. The megacanvas is not a state: the prerender writes `/megacanvas` and 
 The manifest's **`appendix`** array is the third list, beside `sheets` and `extras`: a plate whose
 subject is the atlas itself, at no altitude. Its id is letter-FIRST, which is what marks it, and it is deliberately out of `sheets`, so
 the rail's ascent block, the ← / → walk and the gallery's main card grid never pick it up; it rides
-its own `APPENDIX` section and card grid. `mountsFor()` is fed BOTH lists, so `/sheet/A1` narrows
-into the server's `/sheet/{num:…}` alternation and `/sheet/a1` 302s to the cased id exactly as
-`/sheet/2a` does. `allSheets()`, `findSheet()` and `isAppendix()` in `src/manifest.ts` own it.
+its own `APPENDIX` section and card grid. `mountsFor()` is fed BOTH lists, so `/sheet/sprite-study/`
+is in the server's `/sheet/{slug:…}` alternation and `/sheet/a1` 302s to it exactly as `/sheet/2a` does
+to its own. `allSheets()`, `findSheet()` and `isAppendix()` in `src/manifest.ts` own it.
 
 `atlas.city` is sheet 7's city in the round and, with `atlas.plant`, its working twin (the same city
 with every mass crowned by a working plant): a `<model-viewer>` loading `public/models/city.glb` or
@@ -66,7 +76,7 @@ with every mass crowned by a working plant): a `<model-viewer>` loading `public/
 buttons and a numbered pin per member. Both load `@google/model-viewer` on entry (see
 **Dependencies on demand**). Neither is a sheet: no sheet number, in the manifest's `extras` rather than
 its `sheets`, and so invisible to the ascent order, the ← / → walk and the server's narrowed
-`/sheet/{num:…}` — a rail entry and a cover card, nothing more.
+`/sheet/{slug:…}` — a rail entry and a cover card, nothing more.
 
 `atlas.slice` is a slice of that city, `/slice/<slug>/`: one family of published packages, its
 packages opened into a room per file, the packages they build on and the tools their tasks run
@@ -129,7 +139,7 @@ and every aria name keep the same plain `THE ALTITUDE ATLAS`.
 
 ## Where it lives
 
-The app owns the site root of atlas.lit-ui-router.dev: `/`, `/sheet/7`, `/city`, `/bricks`, `/specimen`,
+The app owns the site root of atlas.lit-ui-router.dev: `/`, `/sheet/measured-city`, `/city`, `/bricks`, `/specimen`,
 `/log`, `/about`, `/office`. `/plate/<num>` serves each sheet as one plate in a bare document with no
 client bundle: a top-level `plate` state in the same route table, which `prerender.ts` answers with the
 sheet's fragment and the client knows only as the crumb's STANDALONE PLATE link. `src/routes.ts` holds
@@ -160,7 +170,7 @@ them, and a page with neither loads nothing; the artifact build never does.
 `generator/stage-site.mjs` writes that global onto every staged page from
 `VITE_OTLP_TRACES_ENDPOINT` and `VITE_OTLP_TRACES_HEADERS` (`name=value` pairs joined by commas),
 so the receiver's header is readable in the page source: give it an ingest-only key. A span
-carries the `num`, `focus` and `build` params, and an error message only while no receiver is
+carries the `slug`, `num`, `focus` and `build` params, and an error message only while no receiver is
 named.
 
 ## Base vs experimental
@@ -210,9 +220,9 @@ the line:
 
 - `applyUrlConfig(router, URL_CONFIG)` (`router.ts`), with
   `URL_CONFIG = { strict: false, trailingSlash: { pages: 'always' } }` from `routes.ts`. Cloudflare
-  Pages serves `dist/sheet/7/index.html` at `/sheet/7/`, so the slash is every page's canonical
+  Pages serves `dist/sheet/measured-city/index.html` at `/sheet/measured-city/`, so the slash is every page's canonical
   spelling: the route table spells none, `href()` and each url a transition pushes come out with
-  it, and `/sheet/7` answers 308 onto `/sheet/7/` from a line the prerender writes. The server
+  it, and `/sheet/measured-city` answers 308 onto it from a line the prerender writes. The server
   mount's `config` and the prerender's `installServerLocation` take the same object, so the three
   compile urls alike.
 - The Navigation API plugin's `intercept` option (`router.ts`). The plugin intercepts the
@@ -220,8 +230,8 @@ the line:
   option returns `scroll: 'manual'` and `focusReset: 'manual'` for an in-place change — a key-index
   filter, or a `focus` pick — so a chip or a pin keeps the reader's place and a focused plate keeps
   its keys, while every other navigation lands at the top.
-- Cased ids are canonical (`/sheet/2A`). `/sheet/2a` redirects to it on both sides: an `onBefore`
-  guard in the browser, a redirect rule in the mount, and therefore a `_redirects` line from the
+- Names are canonical (`/sheet/coupling-plan/`). `/sheet/2A` and `/sheet/2a` redirect to it on both sides: an `onBefore`
+  guard in the browser, which pushes the name for a link and replaces the entry for a typed url, a redirect rule in the mount, and therefore a `_redirects` line from the
   prerender.
 
 **Experimental — `src/experimental/`.** Optional motion, wired in by a single call in `main.ts`.
@@ -248,7 +258,7 @@ a library when they are entered:
 `resolve: [{ token: 'viewer', resolveFn: () => import('@google/model-viewer') }]`. Vite gives that
 dynamic import its own chunk (model-viewer and the three.js it carries; `three` stays in
 `package.json` as model-viewer's peer, held to one copy by the `overrides` entry), and
-`generator/check-scenes.mjs` confirms from a request log that `/sheet/7/` fetches neither the element
+`generator/check-scenes.mjs` confirms from a request log that `/sheet/measured-city/` fetches neither the element
 nor a model while `/city/` fetches `city.glb` once — the router is the loader, and the view is handed
 the module as a resolve like any other value; the prerender stands `undefined` in for it. The wiring
 is a generated ES module — `src/generated/city-init.js`, `initCity(root, viewer, focus)`, and
@@ -288,7 +298,7 @@ and each constraint is a line in the build:
   and `artifact.ts` throws on an inlined model or a file over 8 MB.
 - **Two routes.** In this mode `src/router.ts` registers the shell, `atlas.gallery` and
   `atlas.about` only, and any other url is replaced by the gallery's, so `#/builds` or
-  `#/sheet/7` lands on `#/`. `goHref`, `goClass` and `goCurrent` in `src/views.ts` write a link
+  `#/sheet/measured-city` lands on `#/`. `goHref`, `goSheet`, `goSlice`, `goClass` and `goCurrent` in `src/views.ts` write a link
   to any other page: the router's link and marks on the site, the live site's url here.
   `vite.config.ts` resolves `@google/model-viewer`, `cytoscape`, the `ui-router-devtools` entries
   and the two span modules to an empty module, since only pages on the live site load them.
@@ -337,7 +347,7 @@ The same table is the app's type registry. `routes` is `as const`, and `src/rout
 `ui-router-registry`'s `RegisteredStates` with `StatesOf<typeof routes>`, and
 `AssertNoCollisions` (`AtlasStates`) fails the typecheck if a row is not the one registered
 under its name. Every `stateService.go`, `href`, `target` and
-`includes` in the app takes a registered name and that state's params: `num` required, `focus` and
+`includes` in the app takes a registered name and that state's params: `slug` required, `focus` and
 `enlarge` as `string | null`, `'.'` for the state itself. Its `ui-router-registry/effect` entry
 fills `ui-router-effect`'s `RouteTypes`, so the route ref's snapshot narrows on `includes` to a
 state's params: the city's pin reads `params.focus` as `string | null` when the route is one of

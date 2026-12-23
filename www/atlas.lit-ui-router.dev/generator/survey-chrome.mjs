@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { ROOT } from './basis.mjs';
 import { writeData } from './census-query.mjs';
 import { APP_DIST, originOf, serveSet } from './plates.mjs';
+import { href } from '../app/src/routes.ts';
 
 const ATLAS = fileURLToPath(new URL('../', import.meta.url));
 const DIST = join(ATLAS, APP_DIST);
-const PAGE = '/sheet/7/';
-const BARE_PAGE = '/plate/7/';
+const MEASURED = JSON.parse(readFileSync(join(ATLAS, 'app', 'public', 'manifest.json'), 'utf8')).sheets.find((row) => row.num === '7');
+const PAGE = href.sheet(MEASURED);
+const BARE_PAGE = href.plate(MEASURED.num);
 const WIDTHS = [1440, 390];
 const DPR = 2;
 const CHROME_SRC = readFileSync(new URL('./chrome.mjs', import.meta.url), 'utf8');

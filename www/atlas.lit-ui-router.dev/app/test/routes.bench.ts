@@ -4,9 +4,9 @@
  * each case once per index, task beside task, so the ratio is within-run.
  *
  * Run `npm run bench`; `BENCH_TIME_MS` sets tinybench's budget per task. The
- * mount is the real one (`mountsFor` over the drawn sheet numbers), so the
- * cases include what the sample app has none of: 29 redirect rules ahead of
- * the route index, and a sheet param narrowed to an alternation.
+ * mount is the real one (`mountsFor` over the drawn sheets), so the
+ * cases include what the sample app has none of: a redirect rule per sheet
+ * number ahead of the route index, and a sheet param narrowed to an alternation.
  */
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -45,11 +45,11 @@ const routeUrls = (routes: readonly RouteDeclaration[]): string[] => {
   return [...urlOf.values()];
 };
 
-// A narrowed `{num:(?:…)}` param takes a drawn number; a plain `:param` takes 42.
-const sample = nums[0];
-assert.ok(sample, 'a drawn sheet number');
+// A narrowed `{slug:(?:…)}` or `{num:(?:…)}` param takes a drawn sheet's; a plain `:param` takes 42.
+const [sample] = sheets;
+assert.ok(sample, 'a drawn sheet');
 const filled = (url: string): string =>
-  url.replace(/\?.*$/, '').replaceAll(/\{num:[^}]*\}/g, sample).replaceAll(/:\w+/g, '42');
+  url.replace(/\?.*$/, '').replaceAll(/\{slug:[^}]*\}/g, sample.slug).replaceAll(/\{num:[^}]*\}/g, sample.num).replaceAll(/:\w+/g, '42');
 
 const base = MOUNT === '/' ? '' : MOUNT;
 const hits = routeUrls(config.routes).map((url) => `${base}${filled(url)}`);
@@ -61,7 +61,7 @@ const cases = [
   [`hit (${hits.length} routes)`, hits],
   ['hit, slash spelling', hits.map((path) => `${path}/`)],
   ['redirect rule, lowercase sheet', [`${base}/sheet/${lowercased.toLowerCase()}`]],
-  ['miss, number off the alternation', [`${base}/sheet/99`]],
+  ['miss, sheet off the alternation', [`${base}/sheet/99`]],
   ['miss, unknown first segment', [`${base}/nope`]],
   ['miss, under a known prefix', [`${deepest}/nope`]],
   ['slash base', [`${base}/`]],

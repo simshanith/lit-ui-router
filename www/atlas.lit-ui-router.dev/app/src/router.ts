@@ -11,9 +11,9 @@ import type { UIRouterNavigateEvent } from 'ui-router-navigation-location-plugin
 import type { TypedStateService } from 'ui-router-registry';
 import { ARTIFACT } from './mode.ts';
 import { applyUrlConfig } from 'ui-router-server/url-config';
-import { BUILD_PARAMS, FILTER_PARAMS, FOCUS_PARAMS, OFFICE, SHEET_ALIASES, URL_CONFIG, sheetParams, urlOf } from './routes.ts';
+import { BUILD_PARAMS, FILTER_PARAMS, FOCUS_PARAMS, OFFICE, URL_CONFIG, sheetParams, urlOf } from './routes.ts';
 import type { ExtraRow, Manifest, SheetRow, SliceRow } from './manifest.ts';
-import { findExtra, findSheet, findSlice, homeOf, sheetAt } from './manifest.ts';
+import { findExtra, findSlice, homeOf, sheetAt, sheetSpelled } from './manifest.ts';
 import { loadFragment, loadManifest } from './runtime.ts';
 import { titleFor } from './titles.ts';
 import {
@@ -108,9 +108,9 @@ export const states: LitStateDeclaration[] = ARTIFACT ? [shellState, galleryStat
         deps: ['manifest', '$transition$'],
         resolveFn: (manifest: Manifest, transition: Transition): SheetRow => {
           const row = sheetAt(manifest, transition.params());
-          // The onBefore guard below has already turned an unknown number
+          // The onBefore guard below has already turned an unknown sheet
           // into a redirect; this only keeps the type honest.
-          if (!row) throw new Error(`no sheet ${String(transition.params().num)}`);
+          if (!row) throw new Error(`no sheet ${String(transition.params().slug)}`);
           return row;
         },
       },
@@ -246,7 +246,7 @@ export const states: LitStateDeclaration[] = ARTIFACT ? [shellState, galleryStat
 /**
  * Which location plugin this page got. The Navigation API where it exists,
  * pushState everywhere else — the pairing the location-plugins guide
- * recommends; both produce /sheet/7. The artifact build can use neither: its
+ * recommends; both produce /sheet/measured-city/. The artifact build can use neither: its
  * page is served from a path the host owns, so every url lives in the hash.
  * Exported because the analytics layer has to know: `navigation.navigate()`
  * never touches history.pushState, so gtag's own history hook cannot see it.
@@ -345,29 +345,18 @@ export function createRouter(): UIRouterLit {
 
   for (const state of states) router.stateRegistry.register(state);
 
-  // An unknown sheet number is a miss, not a broken resolve: redirect to the
-  // url-less notFound state WITHOUT moving the address bar. A miscased
-  // number ('2a') is the sheet under its canonical id: redirect there, so
-  // the url, the rail's uiSrefActive and the prerendered directory agree.
-  // An aliased id ('14i') redirects the same way, to the plate it names.
+  // An unknown sheet is a miss, not a broken resolve: redirect to the url-less
+  // notFound state WITHOUT moving the address bar. A number, in either case or
+  // by its alias, redirects to the sheet's name, its query kept, so the url, the
+  // rail's uiSrefActive and the prerendered directory agree. Core replaces the
+  // history entry only when the url itself asked: a link's entry is pushed.
   router.transitionService.onBefore({ to: 'atlas.sheet' }, async (transition) => {
     // The shell's resolve, so a boot seeded with the manifest fetches none.
     const manifest = (await transition.injector().getAsync('manifest')) as Manifest;
-    const num = String(transition.params().num);
-    const row = findSheet(manifest, SHEET_ALIASES[num] ?? num);
-    if (!row) {
-      return stateService.target('atlas.notFound', undefined, {
-        location: false,
-      });
-    }
-    if (row.num !== num) {
-      return stateService.target(
-        'atlas.sheet',
-        { ...transition.params(), ...sheetParams(row) },
-        { location: 'replace' },
-      );
-    }
-    return true;
+    if (sheetAt(manifest, transition.params())) return true;
+    const row = sheetSpelled(manifest, String(transition.params().slug));
+    if (!row) return stateService.target('atlas.notFound', undefined, { location: false });
+    return stateService.target('atlas.sheet', { ...transition.params(), ...sheetParams(row) });
   });
 
   // An unknown slice is a miss, as an unknown sheet is; a published package's

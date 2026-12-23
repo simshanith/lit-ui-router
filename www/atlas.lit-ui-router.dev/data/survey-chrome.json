@@ -1,25 +1,25 @@
 {
   "ref": "www/atlas",
-  "sha": "eca2d156",
-  "commitDate": "2026-10-31T00:53:25-07:00",
-  "generatedAtTime": "2026-10-31T16:41:49.215Z",
+  "sha": "675abfb0",
+  "commitDate": "2026-12-22T15:39:48-08:00",
+  "generatedAtTime": "2026-12-22T23:52:11.043Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/survey-chrome.mjs",
-  "used": "app/dist built by ship.mjs app from the www/atlas tree @ eca2d156, served and read in chromium at 1440 and 390 wide, device pixel ratio 2, after fonts.ready",
+  "used": "app/dist built by ship.mjs app from the www/atlas tree @ 675abfb0, served and read in chromium at 1440 and 390 wide, device pixel ratio 2, after fonts.ready",
   "wasAssociatedWith": [
     "playwright chromium",
     "git"
   ],
-  "page": "/sheet/7/",
+  "page": "/sheet/measured-city/",
   "widths": [
     1440,
     390
   ],
   "dpr": 2,
   "instances": {
-    "routedPages": 32,
-    "routed": 33,
-    "barePages": 32,
-    "bare": 33
+    "routedPages": 34,
+    "routed": 35,
+    "barePages": 34,
+    "bare": 35
   },
   "rows": [
     {"code":"B","name":"sheet border, declared","value":1.5,"unit":"px","source":"chrome.mjs","formula":null},
@@ -48,9 +48,9 @@
     {"code":"W1","name":"plate width","value":1107.13,"unit":"px","source":"measured @1440","formula":null},
     {"code":"W1","name":"plate width","value":320,"unit":"px","source":"measured @390","formula":null},
     {"code":"W2","name":"drawing min-width","value":1000,"unit":"px","source":"measured @1440 and @390","formula":null},
-    {"code":"W3","name":"drawing width","value":1107.13,"unit":"px","source":"measured @1440","formula":"max(W2, min(W1, min(84vh, 1400px) · AR))"},
+    {"code":"W3","name":"drawing width","value":1031.09,"unit":"px","source":"measured @1440","formula":"max(W2, min(W1, min(84vh, 1400px) · AR))"},
     {"code":"W3","name":"drawing width","value":1000,"unit":"px","source":"measured @390","formula":"max(W2, min(W1, min(84vh, 1400px) · AR))"},
-    {"code":"AR","name":"plate aspect ratio (--plate-ar, sheet 7)","value":1.88,"unit":"","source":"measured @1440 and @390","formula":null},
+    {"code":"AR","name":"plate aspect ratio (--plate-ar, sheet 7)","value":1.36,"unit":"","source":"measured @1440 and @390","formula":null},
     {"code":"CAP","name":"plate height cap (--plate-cap)","value":"min(84vh, 1400px)","unit":"","source":"chrome.mjs","formula":null},
     {"code":"Z1","name":"fill button width · HUG","value":74.58,"unit":"px","source":"measured @1440 and @390","formula":null},
     {"code":"Z2","name":"fill button height","value":23.5,"unit":"px","source":"measured @1440 and @390","formula":null},
