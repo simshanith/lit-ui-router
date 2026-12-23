@@ -1519,6 +1519,33 @@ describe('precommit option', () => {
     router.dispose();
   });
 
+  it('takes a fragment navigation, and one to another document', async () => {
+    const { fake, router } = setup();
+    await router.stateService.go('a');
+
+    for (const [url, overrides] of [
+      // A fragment link stays in the document, as a History API call, but is a hash change.
+      [
+        'https://example.test/a#h',
+        {
+          destination: { url: 'https://example.test/a#h', sameDocument: true },
+          hashChange: true,
+        },
+      ],
+      // A link or navigation.navigate() to another path would load a document.
+      [
+        'https://example.test/b',
+        {
+          destination: { url: 'https://example.test/b', sameDocument: false },
+          hashChange: false,
+        },
+      ],
+    ] as const)
+      assert.equal(foreign(fake, url, overrides).interceptCalls.length, 1);
+
+    router.dispose();
+  });
+
   const left: [string, Partial<BrowserNavigateEvent>][] = [
     ['a traversal', { navigationType: 'traverse' }],
     ['a reload', { navigationType: 'reload' }],
@@ -1527,6 +1554,18 @@ describe('precommit option', () => {
     ['a navigation an earlier listener cancelled', { defaultPrevented: true }],
     ['a form submission', { formData: {} }],
     ['a download', { downloadRequest: '' }],
+    [
+      'a history.pushState() call',
+      { destination: { url: 'https://example.test/b', sameDocument: true } },
+    ],
+    [
+      'a history.replaceState() call',
+      {
+        navigationType: 'replace',
+        destination: { url: 'https://example.test/b', sameDocument: true },
+        hashChange: false,
+      },
+    ],
     ['a navigation without a download flag', { downloadRequest: undefined }],
     ['a navigation without a destination', { destination: undefined }],
     [

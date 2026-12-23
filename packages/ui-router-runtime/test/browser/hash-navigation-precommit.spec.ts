@@ -148,4 +148,39 @@ describe.skipIf(!hasPrecommit)('hash-navigation location precommit', () => {
     expect(location.pathname + location.search).toBe(page);
     expect(router.globals.current.name).toBe('c');
   });
+
+  it('leaves history.pushState() to apply at once, then syncs to it', async () => {
+    history.pushState({ y: 2 }, '', '#/hash-precommit/b');
+    const hash = location.hash;
+    const state: unknown = history.state;
+
+    await vi.waitFor(() => expect(router.globals.current.name).toBe('b'), {
+      timeout: WAIT_TIMEOUT,
+    });
+    await settle();
+
+    expect([hash, state]).toEqual(['#/hash-precommit/b', { y: 2 }]);
+    // Commit-first: the guard ran with the fragment already changed.
+    expect(guarded).toEqual(['#/hash-precommit/b']);
+    expect(commits).toEqual(['#/hash-precommit/b']);
+  });
+
+  it('leaves history.replaceState() to apply at once, also before a pushState()', async () => {
+    history.replaceState({ x: 1 }, '');
+    const state: unknown = history.state;
+    history.pushState(null, '', '#/hash-precommit/b');
+
+    await vi.waitFor(() => expect(router.globals.current.name).toBe('b'), {
+      timeout: WAIT_TIMEOUT,
+    });
+    await settle();
+    history.back();
+    await vi.waitFor(() => expect(router.globals.current.name).toBe('a'), {
+      timeout: WAIT_TIMEOUT,
+    });
+    await settle();
+
+    expect(state).toEqual({ x: 1 });
+    expect(history.state).toEqual({ x: 1 });
+  });
 });

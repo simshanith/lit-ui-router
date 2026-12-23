@@ -70,7 +70,7 @@ interface Precommit {
 const pushes = (type: BrowserNavigationType | null): boolean =>
   type === 'push' || type === 'replace';
 
-// Whether a navigation is one a precommitHandler may take: a push or replace the service did not start, and no form submission or download.
+// Whether a navigation is one a precommitHandler may take: a push or replace the service did not start, and no form submission, download or History API call.
 const cancellable = (event: BrowserNavigateEvent): boolean =>
   // intercept() throws on an event an earlier listener cancelled.
   event.canIntercept &&
@@ -79,7 +79,9 @@ const cancellable = (event: BrowserNavigateEvent): boolean =>
   pushes(event.navigationType) &&
   event.cancelable === true &&
   !event.formData &&
-  event.downloadRequest === null;
+  event.downloadRequest === null &&
+  // history.pushState() and replaceState() apply at once for their callers; only they stay in the document without a fragment navigation.
+  !(event.destination?.sameDocument && !event.hashChange);
 
 const precommit: NavigationPrecommitFactory = (served, options, listeners) => {
   // SAFETY: the option's doc states these members; core 6's router and the runtime's have them.

@@ -75,6 +75,8 @@ export interface BrowserNavigationHistoryEntry {
 export interface BrowserNavigationDestination {
   /** The destination URL string. */
   readonly url: string;
+  /** Whether the navigation stays in the document before any intercept: true for a fragment navigation and a History API call. */
+  readonly sameDocument?: boolean;
 }
 
 /** Minimal `NavigationPrecommitController` members a {@link NavigationPrecommit} calls. */
@@ -129,6 +131,8 @@ export interface BrowserNavigateEvent {
   readonly defaultPrevented: boolean;
   /** Whether the navigation can be cancelled, as a `precommitHandler` needs. */
   readonly cancelable?: boolean;
+  /** Whether the navigation is a fragment navigation. */
+  readonly hashChange?: boolean;
   /** A form submission's data, or `null`. */
   readonly formData?: object | null;
   /** A download's filename, or `null` for a navigation that isn't one. */
@@ -390,15 +394,10 @@ export interface NavigationLocationServiceOptions<
    * is given. A `window` option without it, such as a partial stand-in, turns
    * the option off; the development build warns when `globalThis` has one.
    *
-   * Two things change for the page's other code:
-   *
-   * - `history.pushState()` and `history.replaceState()` calls to a url of the
-   *   router's are navigations the option takes too, so they are deferred and
-   *   cancellable: right after the call `location` and `history.state` still
-   *   hold the old values, and a `replaceState()` followed synchronously by a
-   *   `pushState()` is lost. Code that saves scroll position or state this
-   *   way can break without an error.
-   * - A fragment navigation the option takes no longer fires `hashchange`.
+   * `history.pushState()` and `history.replaceState()` calls keep the
+   * commit-first behaviour too: they apply at once, as their callers expect,
+   * and a rejected one is rolled back. A fragment navigation the option takes
+   * no longer fires `hashchange`.
    *
    * Beyond what {@link NavigationLocationRouter} declares, the router must
    * have core's `globals.lastStartedTransitionId` and `urlService.match()`,
