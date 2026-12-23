@@ -899,6 +899,9 @@ try {
     };
     await move('a card on the index', () => page.click(`a.card-go[href="${pageOf('3A')}"]`), '3A');
     await dirs();
+    const lettered = await page.evaluate(() => ({ walk: [...document.querySelectorAll('.crumb a')].slice(1, 3).map((a) => a.textContent.trim()), also: [...document.querySelectorAll('.plate-data a[href^="/sheet/"]')].map((a) => a.textContent.trim()) }));
+    const nameOf = (num) => `${num} ${SHEETS.find((row) => row.num === num).title.replace(/^THE /, '')}`;
+    check(JSON.stringify(lettered) === JSON.stringify({ walk: [`PREV · ${nameOf('3')}`, `NEXT · ${nameOf('3B')}`], also: SHEETS.find((row) => row.num === '3A').refs.map(nameOf) }), `PREV, NEXT and SEE ALSO name each sheet beside its number: ${lettered.walk.join(', ')}`, JSON.stringify(lettered));
     await move('NEXT', () => page.click(`.crumb a[href="${pageOf('3B')}"]`), '3B');
     const next = await dirs();
     await move('PREV', () => page.click(`.crumb a[href="${pageOf('3A')}"]`), '3A');
@@ -911,8 +914,9 @@ try {
     await move('the rail', () => page.evaluate((path) => document.querySelector(`nav.rail a[href="${path}"]`).click(), pageOf('7')), '7');
     const rail = await page.evaluate(() => [...document.querySelectorAll('nav.rail a[aria-current="page"]')].map((a) => [a.getAttribute('href'), a.querySelector('.n').textContent.trim()]));
     check(JSON.stringify(rail) === JSON.stringify([[pageOf('7'), '7']]), 'the rail marks the one sheet on screen, still under its number', JSON.stringify(rail));
-    const xref = await page.evaluate(() => { const a = document.querySelector('.content a.xref[data-sheet]'); return { sheet: a.dataset.sheet, href: a.getAttribute('href') }; });
+    const xref = await page.evaluate(() => { const a = document.querySelector('.content a.xref[data-sheet]'); return { sheet: a.dataset.sheet, href: a.getAttribute('href'), title: a.title, text: a.textContent }; });
     const crossed = SHEETS.find((row) => row.slug === xref.sheet);
+    check(xref.title === crossed?.title && /^(?:sheet|appendix)/i.test(xref.text), `a cross-reference reads ${xref.text} and is titled ${xref.title}`, JSON.stringify(xref));
     check(crossed && xref.href === href.sheet(crossed), `a cross-reference names its sheet, ${xref.href}`, JSON.stringify(xref));
     await move('a cross-reference in the notes', () => page.evaluate(() => document.querySelector('.content a.xref[data-sheet]').click()), crossed.num);
     // a link that still says the number is pushed under the name, so the page it was on stays one step back

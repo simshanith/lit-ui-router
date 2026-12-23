@@ -1592,12 +1592,15 @@ type SliceResolves = { manifest?: Manifest; slice?: SliceRow; fragment?: string;
 type SpecimenResolves = { specimen?: unknown };
 type ColorResolves = { color?: unknown };
 
+/** A sheet where a link names it: '3A HANDOFF WORKS', the number then the title without its article. */
+const sheetName = (sheet: SheetRow): string => `${sheet.num} ${entryTitle(sheet.title)}`;
+
 const seeAlso = (manifest: Manifest | undefined, refs: string[]): TemplateResult | typeof nothing =>
   manifest && refs.length > 0
     ? html`<span
         >SEE ALSO
         ${refs.map(
-          (num) => html`<a href=${sheetHref(drawn(manifest, num))}>${num}</a>&nbsp;`,
+          (num, i) => html`${i > 0 ? ' · ' : ''}<a href=${sheetHref(drawn(manifest, num))}>${sheetName(drawn(manifest, num))}</a>`,
         )}</span
       >`
     : nothing;
@@ -1645,10 +1648,10 @@ export const SheetView: RoutedLitTemplate<SheetResolves> = (props) => {
           : `SHEET ${sheet.num} OF ${String(manifest.total)}`}</span
       >
       ${prev
-        ? html`<a href=${sheetHref(prev)}>PREV · ${prev.num}</a>`
+        ? html`<a href=${sheetHref(prev)}>PREV · ${sheetName(prev)}</a>`
         : nothing}
       ${next
-        ? html`<a href=${sheetHref(next)}>NEXT · ${next.num}</a>`
+        ? html`<a href=${sheetHref(next)}>NEXT · ${sheetName(next)}</a>`
         : nothing}
       <!-- The bare plate is a document of its own, not a state: a real link. -->
       <a href="${out(href.plate(sheet.num))}" target=${outTarget}>STANDALONE PLATE ↗</a>

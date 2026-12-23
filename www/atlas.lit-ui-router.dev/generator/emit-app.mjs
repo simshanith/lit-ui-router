@@ -157,7 +157,7 @@ function expand(run, known) {
 // an aria-label reading "Sheet 12" is never turned into markup.
 const SKIP_INSIDE = new Set(['script', 'style', 'svg', 'a']);
 
-function linkRefs(html, self, byUpper, slugs) {
+function linkRefs(html, self, byUpper, named) {
   const parts = html.split(/(<[^>]*>)/);
   const stack = [];
   const refs = new Set();
@@ -181,8 +181,9 @@ function linkRefs(html, self, byUpper, slugs) {
       if (hits.length === 0) return match;
       for (const n of hits) refs.add(n);
       // One anchor over the whole phrase, pointed at its first sheet: the
-      // prose reads "sheets 7–10", not four separate links.
-      return `<a class="xref" data-sheet="${slugs.get(hits[0])}" href="${href.sheet({ num: hits[0], slug: slugs.get(hits[0]) })}">${match}</a>`;
+      // prose reads "sheets 7–10", not four separate links. The title names that sheet.
+      const { slug, title } = named.get(hits[0]);
+      return `<a class="xref" data-sheet="${slug}" href="${href.sheet({ num: hits[0], slug })}" title="${title}">${match}</a>`;
     });
   });
   return { html: chipBreaks(out.join('')), refs: [...refs].sort(bySheet) };
@@ -329,6 +330,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
 
   const publicDir = join(outDir, 'app', 'public');
   const slugs = slugsOf([...rows, ...appRows].map(([s]) => s), join(publicDir, 'manifest.json'));
+  const named = new Map([...rows, ...appRows].map(([s]) => [String(s.num), { slug: slugs.get(String(s.num)), title: s.title }]));
   const sheetsDir = join(publicDir, 'sheets');
   mkdirSync(sheetsDir, { recursive: true });
   writeFileSync(join(sheetsDir, 'atlas.css'), `${CSS}\n`);
@@ -358,7 +360,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
     const id = String(sheet.num).toLowerCase();
     const source = render ? render() : sheetSection(sheet);
     const needsCytoscape = source.includes('cdnjs.cloudflare.com/ajax/libs/cytoscape');
-    const { html, refs } = linkRefs(source.replace(CDN_SCRIPT, ''), String(sheet.num), byUpper, slugs);
+    const { html, refs } = linkRefs(source.replace(CDN_SCRIPT, ''), String(sheet.num), byUpper, named);
     writeFileSync(join(sheetsDir, `${id}.html`), `${html.trim()}\n`);
     return {
       id,
@@ -393,7 +395,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   // array and must not see them. Each plate's wiring is an ES module rather than an
   // inline script: the app's runScripts() cannot run a <script type="module"> it inserts.
   const scenes = [[CITY_META, cityMarkup()], [PLANT_META, plantMarkup()], [BRICKS_META, bricksMarkup()], [BUILDS_META, buildsMarkup()]].map(([meta, markup]) => {
-    const linked = linkRefs(markup, '', byUpper, slugs);
+    const linked = linkRefs(markup, '', byUpper, named);
     writeFileSync(join(sheetsDir, `${meta.id}.html`), `${linked.html.trim()}\n`);
     return [meta, linked.refs];
   });
@@ -416,7 +418,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   // rail entry after the city's; none has a sheet number, an index row or a record heading, so they
   // ride their own array, outside `sheets` and `extras`.
   const slices = SLICE_METAS.map((meta) => {
-    const linked = linkRefs(sliceMarkup(meta.slug), '', byUpper, slugs);
+    const linked = linkRefs(sliceMarkup(meta.slug), '', byUpper, named);
     writeFileSync(join(sheetsDir, `${meta.id}.html`), `${linked.html.trim()}\n`);
     return {
       id: meta.id,
