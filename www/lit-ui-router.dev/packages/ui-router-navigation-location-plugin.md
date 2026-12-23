@@ -404,6 +404,12 @@ router.plugin(navigationLocationPlugin, { precommit: true });
   URL, though `location` still shows the URL being left. `onChange` listeners
   receive `{ url }` with the destination before the commit, and nothing at the
   commit itself.
+- `history.pushState()` and `history.replaceState()` calls to such a URL are
+  navigations the option takes too, so they're deferred and cancellable: right
+  after the call, `location` and `history.state` still hold the old values, and
+  a `replaceState()` followed synchronously by a `pushState()` is lost. Code
+  that saves scroll position or state that way can break without an error.
+- A fragment navigation the option takes no longer fires `hashchange`.
 - Where `NavigationPrecommitController` is missing
   (`'NavigationPrecommitController' in window`), or the browser won't let the
   plugin cancel the navigation, the navigation commits first, as without the
