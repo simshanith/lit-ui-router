@@ -296,6 +296,36 @@ describe('setup hooks, redirect mode (the default)', () => {
     assert.deepEqual(await legacy.resolve('/app/legacy', signedOut), shell);
   });
 
+  it("answers a guard's redirect when its hook removes the requested state, so nothing matches the url", async () => {
+    const { router } = build({
+      routes: [
+        { name: 'retired', url: '/retired' },
+        { name: 'home', url: '/home' },
+      ],
+      redirects: [],
+      otherwise: undefined,
+      setup(built) {
+        // SAFETY: a mount's router is a whole router, whose registry the setup type leaves out.
+        const { stateRegistry } = built as UIRouter;
+
+        built.transitionService.onBefore({ to: 'retired' }, () => {
+          stateRegistry.deregister('retired');
+
+          return built.stateService.target('home');
+        });
+      },
+    });
+
+    const verdict = await router.resolve('/app/retired');
+    assert.deepEqual(verdict, {
+      kind: 'redirect',
+      mount: '/app',
+      location: '/app/home',
+      status: 302,
+    });
+    assert.equal(isGuardedVerdict(verdict), true);
+  });
+
   it('degrades an aborting guard to the plain shell', async () => {
     const { router: aborting } = build({
       setup(built) {
