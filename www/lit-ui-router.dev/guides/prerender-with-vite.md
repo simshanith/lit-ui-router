@@ -350,6 +350,13 @@ of a plugin. A plugin that works either way sets up its state on first use, in
 `resolveId`, `load`, or `transform`, keys it by `this.environment`, and doesn't
 expect the client build's state.
 
+_Values that change on each call._ A plugin's `load` and `transform` run once for
+the script and once for the client bundle, since each has its own environment. If
+a hook returns a timestamp, a random id, or a counter, the prerendered HTML and
+the client get different text, which is a hydration mismatch. Make the plugin
+deterministic, or compute the value once in `vite.config.ts` and share it, for
+example through `define`.
+
 _What hooks see._ In this release the environment is a dev environment inside a
 build: `this.environment.mode` is `'dev'`, `this.environment.config.command` is
 `'serve'`, `this.meta.watchMode` is `true`, and `options.ssr` is `true`. A config
@@ -366,6 +373,13 @@ writes the logo under `assets/` with a hash in its name. A page that renders
 script as in the client build: a file in `public/`, an image imported with
 `?inline`, a file imported with `?raw`, and an SVG small enough for Vite to
 inline.
+
+A plugin that emits its own files, such as `vite-imagetools`, can't do that for
+the script. `import logo from './logo.png?w=100'` puts a literal
+`__VITE_ASSET__…` placeholder in the prerendered page, and the build still passes,
+with one `emitFile()` warning. Add the plugin's `inline` directive
+(`./logo.png?w=100&inline`) to get the same data URL in the page and the client,
+or put an already resized image in `public/`.
 
 _CSS._ Importing a stylesheet, with or without `?inline`, fails the build with
 `Cannot read properties of undefined (reading 'get')`. So does a Vue component
