@@ -8,3 +8,7 @@ declare module 'virtual:build-only' {
 }
 
 declare const __PRERENDER_DEFINE__: string;
+
+interface ImportMetaEnv {
+  readonly BASE_URL: string;
+}

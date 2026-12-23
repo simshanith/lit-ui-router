@@ -280,6 +280,35 @@ error naming the path, and `vite build` fails.
 
 </DiagramEmbed>
 
+## Upgrading from 0.15
+
+The prerender script loads through the app's Vite plugins, `resolve.alias`,
+`define`, and `base`. In `ui-router-server` 0.15 it loaded without them. To
+upgrade first and adapt the build later, set `loader: 'isolated'`, which loads
+the script as 0.15 did:
+
+```ts
+serverRouterPlugin(createServerRouter({ mounts }), {
+  prerender: { entry: './src/prerender.ts', loader: 'isolated' },
+});
+```
+
+Under `'isolated'`, a script can't import a `virtual:*` module or an aliased
+path, a `define` constant isn't replaced, and `import.meta.env.BASE_URL` is `/`
+whatever the build's `base`; `site.base` still carries it. No plugin is asked
+about the script's environment, so `applyToEnvironment` has no effect there.
+`'isolated'` is deprecated, and a later minor release removes it. The default is
+`'runner'`, and moving to it takes these checks:
+
+- A plugin that throws when `options.ssr` is `true` fails the build. Leave the
+  script out with
+  `applyToEnvironment: (environment) => environment.config.consumer === 'client'`.
+- Every `define` value and alias has to make sense in a server environment:
+  `define: { global: 'window' }` reaches the script too.
+- A plugin for server environments that sets its state in `buildStart` has none
+  when the script loads. Set it up on first use.
+- An image imported through `vite-imagetools` needs its `inline` directive.
+
 ## Details
 
 **Loading the script.** The plugin runs after every other plugin has finished
@@ -297,14 +326,15 @@ globals, so a second build in the same process, as under `vite build --watch`
 or a test runner, loads the app fresh. An error the script, a preload, or a
 plugin throws fails the build with its own message.
 
-**What the prerender script sees.** The script has a Vite environment of its
-own, separate from the client build's.
+**What the prerender script sees.** This describes the default loader,
+`'runner'`. The script has a Vite environment of its own, separate from the
+client build's.
 
 _What you can rely on._ The script loads in a server environment of its own,
 which a plugin matches with `environment.config.consumer === 'server'` and never
-by name. Your plugins apply to it by default, and no option loads the script
-without the app's plugins. The rest of this section describes how this release
-does that, and a minor release can change it: the environment's name and
+by name. Your plugins apply to it by default; only the deprecated
+`loader: 'isolated'` leaves them out. The rest of this section describes how
+this release does that, and a minor release can change it: the environment's name and
 settings, which lifecycle hooks run for it and on which copy of a plugin, and
 what `command`, `mode`, and `emitFile` look like from inside a hook.
 

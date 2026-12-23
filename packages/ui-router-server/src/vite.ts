@@ -191,9 +191,9 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
    * runs in a `worker_thread` of its own, after any
    * {@link PrerenderOptions.preload | preload} modules, so nothing it installs
    * reaches Vite's process. It loads with the build's root, mode, `base`,
-   * `resolve.alias` and `define`, and through the app's Vite plugins; no
-   * option loads it without them. `node_modules` dependencies still load from
-   * node.
+   * `resolve.alias` and `define`, and through the app's Vite plugins, unless
+   * {@link PrerenderOptions.loader | loader} is `'isolated'`. `node_modules`
+   * dependencies still load from node.
    *
    * The script has a server environment of its own, so a plugin's
    * `applyToEnvironment` is asked about it; match it with
@@ -214,6 +214,19 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
   prerender?: string | PrerenderOptions;
 }
 
+/**
+ * The loaders {@link PrerenderOptions.loader} names:
+ *
+ * - `'runner'` loads through the app's plugins, with the build's
+ *   `resolve.alias`, `define` and `base`;
+ * - `'isolated'` loads as 0.15 did, with none of the app's plugins,
+ *   `resolve.alias` or `define`, and with `/` as `import.meta.env.BASE_URL`.
+ *   **Deprecated:** a migration aid, which a later minor removes with the
+ *   loader it runs on, once that loader's replacement has been the default for
+ *   a minor.
+ */
+export type PrerenderLoader = 'runner' | 'isolated';
+
 /** The object form of {@link ServerRouterPluginOptions.prerender}. */
 export interface PrerenderOptions {
   /** The prerender entry module, such as `./src/prerender.ts`. */
@@ -224,6 +237,12 @@ export interface PrerenderOptions {
    * Vite's root; a bare specifier resolves as the entry's imports do.
    */
   preload?: readonly string[];
+  /**
+   * How the script and the preloads load; `'runner'` when unset.
+   * `'isolated'`, deprecated, loads them as 0.15 did, for an app that can't
+   * take the build's plugins and config in its prerender script yet.
+   */
+  loader?: PrerenderLoader;
 }
 
 /** A structural subset of Vite's `Plugin` — assignable into `plugins: [...]`. */
@@ -554,11 +573,23 @@ const forwardPlugins = (
     userPlugins.has(plugin) ? [forwardPlugin(plugin)] : [],
   );
 
+type InheritedConfig = Pick<
+  RunnerConfig,
+  'base' | 'plugins' | 'resolve' | 'define'
+>;
+
+// What 0.15's loader ran with: Vite's defaults, whatever the app configures.
+const ISOLATED_CONFIG: InheritedConfig = {
+  base: '/',
+  plugins: [],
+  resolve: { alias: [] },
+  define: undefined,
+};
+
 // Runs resolve/load/transform in the parent Vite process without evaluating app code there.
 const createPrerenderEnvironment = async (
   config: ViteResolvedConfig,
-  plugins: ViteResolvedConfig['plugins'],
-  base: string,
+  inherited: InheritedConfig,
 ): Promise<PrerenderDevEnvironment> => {
   // SAFETY: `VITE` resolves to the peer `vite`, whose Environment API takes these shapes on the peer range.
   const vite = (await import(resolveHere(VITE))) as ViteEnvironmentApi;
@@ -569,12 +600,9 @@ const createPrerenderEnvironment = async (
   const inlineConfig: RunnerConfig = {
     root: config.root,
     mode: config.mode,
-    base,
     configFile: false,
     customLogger: logger,
-    plugins: forwardPlugins(plugins),
-    resolve: { alias: config.resolve?.alias ?? [] },
-    define: config.define,
+    ...inherited,
     environments: {
       [RUNNER]: {
         consumer: 'server',
@@ -742,7 +770,7 @@ const summary = (result: PrerenderResult, outDir: string): string => {
 };
 
 const runPrerender = async (
-  { entry, preload = [] }: PrerenderOptions,
+  { entry, preload = [], loader = 'runner' }: PrerenderOptions,
   config: ViteResolvedConfig,
   plugins: ViteResolvedConfig['plugins'],
 ): Promise<void> => {
@@ -762,7 +790,18 @@ const runPrerender = async (
     'utf8',
   );
 
-  const environment = await createPrerenderEnvironment(config, plugins, base);
+  const environment = await createPrerenderEnvironment(
+    config,
+    loader === 'isolated'
+      ? ISOLATED_CONFIG
+      : {
+          base,
+          plugins: forwardPlugins(plugins),
+          resolve: { alias: config.resolve?.alias ?? [] },
+          define: config.define,
+        },
+  );
+
   const { port1, port2 } = new MessageChannel();
   let result: PrerenderResult;
 

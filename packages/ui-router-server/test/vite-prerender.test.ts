@@ -14,6 +14,7 @@ import { build, createBuilder, preview } from 'vite';
 import type { Plugin, PluginOption, PreviewServer } from 'vite';
 
 import { serverRouterPlugin } from '../src/vite.ts';
+import type { PrerenderLoader } from '../src/vite.ts';
 import { LOG_LINES } from './fixtures/vite-prerender/src/prerender-logs.ts';
 import { keyedMounts } from './fixtures/vite-prerender/src/routes-keyed.ts';
 import { mounts } from './fixtures/vite-prerender/src/routes.ts';
@@ -725,6 +726,79 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
         'code:run-2|build:true|from-build-only|from-alias|run-2|from-transform',
       ),
     );
+  });
+
+  describe('by loader', () => {
+    const buildWith = async (
+      t: TestContext,
+      loader: PrerenderLoader | undefined,
+      plugins: Plugin[],
+    ): Promise<string> => {
+      const outDir = await tempDir(t);
+
+      await build({
+        root,
+        base: '/solar/',
+        configFile: false,
+        logLevel: 'silent',
+        define: { __PRERENDER_DEFINE__: JSON.stringify('from-define') },
+        resolve: {
+          alias: { './aliased.ts': path.join(root, 'src/aliased-target.ts') },
+        },
+        build: { outDir, emptyOutDir: true },
+        plugins: [
+          ...plugins,
+          serverRouterPlugin(createServerRouter({ mounts }), {
+            prerender: {
+              entry: './src/prerender-isolated.ts',
+              ...(loader && { loader }),
+            },
+          }),
+        ],
+      });
+
+      return readFile(path.join(outDir, 'index.html'), 'utf8');
+    };
+
+    const transformToken: Plugin = {
+      name: 'fixture-transform-token',
+      transform: (code) =>
+        code.replace('__TRANSFORM_TOKEN__', 'from-transform'),
+    };
+
+    for (const loader of [undefined, 'runner'] as const)
+      it(`gives the script the app's plugins, alias, define and base with loader ${String(loader)}`, async (t) => {
+        assert.ok(
+          paragraph(
+            await buildWith(t, loader, [transformToken]),
+            'from-transform|from-alias-target|from-define|/solar/',
+          ),
+        );
+      });
+
+    it('gives the script none of them with loader isolated', async (t) => {
+      assert.ok(
+        paragraph(
+          await buildWith(t, 'isolated', [transformToken]),
+          '__TRANSFORM_TOKEN__|from-alias|no define|/',
+        ),
+      );
+    });
+
+    it('fails on a plugin that throws under ssr, except with loader isolated', async (t) => {
+      const browserOnly: Plugin = {
+        name: 'fixture-browser-only',
+        transform(_code, _id, options) {
+          if (options?.ssr) throw new Error('browser code only');
+        },
+      };
+
+      await assert.rejects(
+        buildWith(t, undefined, [browserOnly]),
+        /browser code only/,
+      );
+      assert.ok(await buildWith(t, 'isolated', [browserOnly]));
+    });
   });
 
   it('propagates plugin load errors with cause and cleans up the environment', async (t) => {

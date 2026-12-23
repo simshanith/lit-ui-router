@@ -14,6 +14,7 @@ import type { Element } from '@tools/lit-test-env/ssr-tree.ts';
 import { build } from 'vite';
 import type { Plugin } from 'vite';
 import { createServerRouter } from 'ui-router-server';
+import type { PrerenderOptions } from 'ui-router-server/vite';
 
 import { serverRouterPlugin } from '../vite.js';
 import { mounts } from './vite-build/routes.js';
@@ -27,7 +28,7 @@ afterAll(() =>
 );
 
 const buildSite = async (
-  entry: string,
+  prerender: string | PrerenderOptions,
   extraPlugins: Plugin[] = [],
 ): Promise<string> => {
   const outDir = await mkdtemp(path.join(tmpdir(), 'lit-ui-router-ssr-vite-'));
@@ -41,7 +42,7 @@ const buildSite = async (
     plugins: [
       ...extraPlugins,
       serverRouterPlugin(createServerRouter({ mounts }), {
-        prerender: entry,
+        prerender,
       }),
     ],
   });
@@ -158,5 +159,27 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     const code = element(shadowRoot(plate), 'code');
 
     expect(text(code)).toBe('const greeting = "hello from virtual";');
+  });
+
+  it('passes loader through, so a plugin that throws under ssr never sees the script', async () => {
+    const browserOnly: Plugin = {
+      name: 'fixture-browser-only',
+      transform(_code, _id, options) {
+        if (options?.ssr) throw new Error('browser code only');
+      },
+    };
+
+    await expect(buildSite('./prerender.ts', [browserOnly])).rejects.toThrow(
+      'browser code only',
+    );
+
+    const outDir = await buildSite(
+      { entry: './prerender.ts', loader: 'isolated' },
+      [browserOnly],
+    );
+
+    expect(
+      outline(element(await routedView(outDir, 'index.html'), 'h1')),
+    ).toEqual(['Home']);
   });
 });
