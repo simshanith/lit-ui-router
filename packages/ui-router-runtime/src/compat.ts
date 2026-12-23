@@ -6,8 +6,9 @@
  * leave out, on those same classes, so each class serves both entries. The
  * package README lists the members. Its location plugins install
  * `urlRulesPlugin` and `lazyLoadPlugin` too, as core builds both into every
- * router, so core's recipes compile state urls and load lazy states, and make
- * the router's states read through to their declarations.
+ * router, so core's recipes compile state urls and load lazy states, make
+ * the router's states read through to their declarations, and install
+ * `tracePlugin` with core's `trace` singleton, which core gives every router.
  *
  * @experimental
  * @module compat
@@ -27,7 +28,6 @@ import { Queue, removeFrom } from './globals.ts';
 import { handleInvalid, onInvalid } from './invalid-target.ts';
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
-import { paramValues } from './path.ts';
 import type { Path } from './path.ts';
 import {
   isRejectionPromise,
@@ -51,6 +51,8 @@ import {
 } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
+import { Trace, tracePlugin, transitionString } from './trace-plugin.ts';
+import type { TracePlugin } from './trace-plugin.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
 import type { StateDeclaration, StateOrName } from './state-tree.ts';
@@ -174,13 +176,6 @@ declare module './params.js' {
 
 const selves = (path: Path) => path.map(({ state }) => state.self);
 
-const withoutEmptyHash = (params: RawParams) => {
-  if (params['#'] != null) return params;
-  const { '#': _hash, ...rest } = params;
-
-  return rest;
-};
-
 patch(TargetState, { isDef: isTargetStateDef });
 
 patch(Rejection, { isRejectionPromise });
@@ -240,14 +235,7 @@ patch(Transition.prototype, {
     return selves(this.treeChanges('retained'));
   },
   toString(this: Transition): string {
-    const fromParams = stringify(
-      withoutEmptyHash(paramValues(this.treeChanges('from'))),
-    );
-
-    const toParams = stringify(withoutEmptyHash(this.params()));
-    const toValid = this.valid() ? '' : '(X) ';
-
-    return `Transition#${this.$id}( '${this.$from().name}'${fromParams} -> ${toValid}'${this.$to().name}'${toParams} )`;
+    return transitionString(this);
   },
 });
 
@@ -328,6 +316,31 @@ Object.defineProperty(StateService.prototype, 'onInvalid', {
   },
 });
 
+/**
+ * Core's `trace` singleton: the one tracer of every router that installs one
+ * of this entry's location plugins. A router with no location plugin takes it
+ * with `router.plugin(tracePlugin, { trace })`; a router that installed
+ * `tracePlugin` first keeps the tracer it has.
+ *
+ * @example
+ * ```ts
+ * import {
+ *   Category,
+ *   memoryLocationPlugin,
+ *   trace,
+ *   UIRouter,
+ * } from 'ui-router-runtime/compat';
+ *
+ * trace.enable(Category.TRANSITION);
+ *
+ * const router = new UIRouter();
+ * router.plugin(memoryLocationPlugin);
+ * router.stateRegistry.register({ name: 'home' });
+ * await router.stateService.go('home');
+ * ```
+ */
+export const trace: Trace = new Trace();
+
 patch(StateObject.prototype, {
   parameters(this: StateObject, opts?: Parameters<typeof stateParameters>[1]) {
     return stateParameters(this, opts);
@@ -381,6 +394,7 @@ const installCore = (router: UIRouter): void => {
 
   router.plugin(urlRulesPlugin);
   router.plugin(lazyLoadPlugin);
+  router.plugin(tracePlugin, { trace });
 
   if (Object.hasOwn(stateRegistry, '_create')) return;
 
@@ -512,10 +526,12 @@ export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
   }
 }
 
-/** What compat's location plugins return: they install the url rules too. */
+/** What compat's location plugins return: they install the url rules and trace too. */
 export interface CompatLocation extends InstalledLocation {
   /** The router's url service, with the url rules on it. */
   urlService: UrlServiceWithRules;
+  /** The router's tracer: core's `trace` singleton, unless the router had one already. */
+  trace: Trace;
 }
 
 type Listener = (event?: UrlChangeEvent) => void;
@@ -524,10 +540,16 @@ type Listener = (event?: UrlChangeEvent) => void;
 const wrapped = new WeakSet<LocationPlugin['service']>();
 
 // Core's deregAll on dispose: each url change listener is called once, with no event, then dropped.
-const withCoreDispose = (location: InstalledLocation): CompatLocation => {
+const withCoreDispose = (
+  location: InstalledLocation,
+  router: UIRouter,
+): CompatLocation => {
   // SAFETY: installCore put the url rules on this router's url service first.
   const plugin = location as CompatLocation;
   const { service } = plugin;
+
+  // SAFETY: installCore installed tracePlugin on this router first.
+  plugin.trace = (router.getPlugin('runtime.trace') as TracePlugin).trace;
 
   if (wrapped.has(service)) return plugin;
 
@@ -580,7 +602,7 @@ export function memoryLocationPlugin(
 ): CompatLocation {
   installCore(router);
 
-  return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
+  return withCoreDispose(runtimeMemoryLocationPlugin(router, options), router);
 }
 
 /**
@@ -595,7 +617,7 @@ export function hashLocationPlugin(
 ): CompatLocation {
   installCore(router);
 
-  return withCoreDispose(runtimeHashLocationPlugin(router, options));
+  return withCoreDispose(runtimeHashLocationPlugin(router, options), router);
 }
 
 /**
@@ -610,7 +632,10 @@ export function pushStateLocationPlugin(
 ): CompatLocation {
   installCore(router);
 
-  return withCoreDispose(runtimePushStateLocationPlugin(router, options));
+  return withCoreDispose(
+    runtimePushStateLocationPlugin(router, options),
+    router,
+  );
 }
 
 /**
@@ -625,7 +650,10 @@ export function navigationLocationPlugin(
 ): CompatLocation {
   installCore(router);
 
-  return withCoreDispose(runtimeNavigationLocationPlugin(router, options));
+  return withCoreDispose(
+    runtimeNavigationLocationPlugin(router, options),
+    router,
+  );
 }
 
 export {
@@ -656,6 +684,14 @@ export type {
 } from './resolves.ts';
 
 export { isFunction } from './resolve-context.ts';
+export { Category, Trace, tracePlugin } from './trace.ts';
+
+export type {
+  CategoryName,
+  TraceCategory,
+  TracePlugin,
+  TracePluginOptions,
+} from './trace.ts';
 
 export { urlRulesPlugin } from './url-rules.ts';
 

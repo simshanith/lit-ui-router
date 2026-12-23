@@ -108,6 +108,8 @@ const VIEWS = ['views.js', 'view-service.js'];
 
 const RESOLVES = ['resolves.js', 'resolve-context.js'];
 
+const TRACE = ['trace.js', 'trace-plugin.js'];
+
 // The tracker itself is the shared source ui-router-signals, -mobx and -effect inline too; the router stays out.
 const TRANSITION_STATUS = ['transition-status.js', 'transition-reject-type.js'];
 
@@ -125,6 +127,7 @@ const COMPAT = [
     ...LAZY_LOAD,
     ...VIEWS,
     ...RESOLVES,
+    ...TRACE,
     'compat.js',
   ]),
 ];
@@ -395,6 +398,47 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, ...HASH_NAVIGATION_LOCATION, ...URL_RULES],
     ceiling: { min: 45, gzip: 16.75 },
+  },
+  {
+    label: 'headless + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [...HEADLESS, ...TRACE],
+    ceiling: { min: 26.5, gzip: 10 },
+  },
+  {
+    label: 'headless + views + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['viewsPlugin', 'views'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [...HEADLESS, ...VIEWS, ...TRACE],
+    ceiling: { min: 31.25, gzip: 11.75 },
+  },
+  {
+    label: 'headless + memory location + url rules + views + resolves + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['viewsPlugin', 'views'],
+      ['resolvesPlugin', 'resolves'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        ...URL_RULES,
+        ...VIEWS,
+        ...RESOLVES,
+        ...TRACE,
+      ]),
+    ],
+    ceiling: { min: 54.25, gzip: 20.25 },
   },
   {
     label: 'compat',

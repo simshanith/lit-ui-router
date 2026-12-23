@@ -46,6 +46,8 @@
     "No location plugin is installed",
     "No url rules plugin is installed",
     "No url service is installed",
-    "requires the Navigation API"
+    "requires the Navigation API",
+    "The HOOK trace category logs nothing",
+    "tracePlugin is already installed on this router"
   ]
 }
