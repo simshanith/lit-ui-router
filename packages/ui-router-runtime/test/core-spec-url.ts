@@ -265,7 +265,6 @@ const matcherSpec: CoreSpec = {
         ]);
       },
       expected: ['exec "/users/100%25" {"id":"100%25"}'],
-      diverges: { why: '#2924', trace: ['exec "/users/100%25" {"id":"100%"}'] },
     },
     {
       ...patternCase(
@@ -310,10 +309,6 @@ const matcherSpec: CoreSpec = {
         });
       },
       expected: ['append [true,["id","q","sub","p"],"/foo/1/bar/3?q=2&p=4"]'],
-      diverges: {
-        why: '#2924',
-        trace: ['append threw Error base.append is not a function'],
-      },
     },
     {
       label:
@@ -352,9 +347,9 @@ const matcherSpec: CoreSpec = {
       diverges: {
         why: '#2924',
         trace: [
-          'value threw Error param?.value is not a function',
-          'isDefaultValue threw Error param?.isDefaultValue is not a function',
-          'validates threw Error param?.validates is not a function',
+          'value "x"',
+          'isDefaultValue true',
+          'validates true',
           'equals threw Error param?.type.equals is not a function',
         ],
       },
@@ -367,12 +362,6 @@ const matcherSpec: CoreSpec = {
         );
       },
       expected: ['isMatcher true'],
-      diverges: {
-        why: '#2924',
-        trace: [
-          'isMatcher threw Error urlMatcherFactory.isMatcher is not a function',
-        ],
-      },
     },
     {
       ...patternCase(
@@ -930,12 +919,6 @@ const paramSpec: CoreSpec = {
       expected: [
         'register [["a","raw true"],["b","raw false"],["c","raw false"]]',
       ],
-      diverges: {
-        why: '#2924',
-        trace: [
-          'register [["a","raw undefined"],["b","raw undefined"],["c","raw undefined"]]',
-        ],
-      },
     },
     {
       ...flagsCase(
@@ -946,12 +929,6 @@ const paramSpec: CoreSpec = {
       expected: [
         'register [["a[]","dynamic true","inherit true","raw true"],["b[]","dynamic false","inherit false","raw false"],["c[]","dynamic false","inherit true","raw false"]]',
       ],
-      diverges: {
-        why: '#2924',
-        trace: [
-          'register [["a[]","dynamic true","inherit true","raw undefined"],["b[]","dynamic false","inherit false","raw undefined"],["c[]","dynamic false","inherit true","raw undefined"]]',
-        ],
-      },
     },
     {
       ...flagsCase(

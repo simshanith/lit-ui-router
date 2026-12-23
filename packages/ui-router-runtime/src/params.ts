@@ -373,7 +373,15 @@ const urlParameter = (
     (param) => param.id === id && param.location !== 'config',
   );
 
-  if (own || !inherit || !state.parent || state.self.url?.startsWith('^'))
+  const { url } = state.self;
+
+  // A url that is a matcher appends to its parent's, as a string without `^`.
+  if (
+    own ||
+    !inherit ||
+    !state.parent ||
+    (isString(url) && url.startsWith('^'))
+  )
     return own;
 
   return urlParameter(state.parent.navigable ?? state.path[0], id, inherit);
