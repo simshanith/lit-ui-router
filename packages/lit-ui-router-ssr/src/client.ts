@@ -656,7 +656,7 @@ const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
 
     const runHydrate = (): void => {
       walkWith(policy, () => hydrate(rendered, view, view.renderOptions));
-      wakeUnmarked(view);
+      wakeUnmarked([...view.childNodes]);
     };
 
     if (view instanceof UiView && close) {
@@ -689,7 +689,7 @@ const wakeElement = (element: Element): void => {
 };
 
 /**
- * Wakes what `@lit-labs/ssr` deferred under `root` and wrote no marker for, so
+ * Wakes what `@lit-labs/ssr` deferred under `nodes` and wrote no marker for, so
  * no walk reaches it: every deferred element outside a nested served interior,
  * plus any slotless `<ui-view>` whose entire child list is authored fallback.
  * Also publishes the resolved slot pair onto each nested `<ui-view>` so
@@ -698,28 +698,35 @@ const wakeElement = (element: Element): void => {
  * The walk steps over a nested served interior, which that boundary's own wake
  * walks, so each element is visited once however deep the views nest.
  *
- * @param interior - the pair in `root` to step over, when `root` is itself a nested view
+ * @param nodes - a child list copied before anything in it woke, since a waking element can move itself or its siblings
+ * @param interior - the pair among `nodes` to step over, when they are a nested view's
  */
-const wakeUnmarked = (root: Element, interior?: SlotPair): void => {
-  for (
-    let node = root.firstChild;
-    node;
-    node = (node === interior?.open ? interior.close : node).nextSibling
-  ) {
-    if (!(node instanceof Element)) continue;
+const wakeUnmarked = (
+  nodes: readonly ChildNode[],
+  interior?: SlotPair,
+): void => {
+  let inside = false;
+
+  for (const node of nodes) {
+    if (node === interior?.open) inside = true;
+
+    if (node === interior?.close) inside = false;
+
+    if (inside || !(node instanceof Element)) continue;
+    const children = [...node.childNodes];
     wakeElement(node);
 
     if (isLightDomElement(node)) continue;
 
     if (!(node instanceof UiView) || isSlotless(node)) {
-      wakeUnmarked(node);
+      wakeUnmarked(children);
 
       continue;
     }
 
     const slot = findSlotPair(node);
 
-    if (slot) wakeUnmarked(node, slot);
+    if (slot) wakeUnmarked(children, slot);
   }
 };
 
@@ -1065,7 +1072,7 @@ const adoptRoot = (
     throw error;
   }
 
-  wakeUnmarked(container);
+  wakeUnmarked([...container.childNodes]);
 
   return release;
 };

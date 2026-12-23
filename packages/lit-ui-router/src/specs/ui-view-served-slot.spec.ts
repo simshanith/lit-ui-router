@@ -132,7 +132,8 @@ describe('the fallback of a served view', () => {
       await routerGo(router, 'bare');
       await tick();
 
-      expect([...view.children]).toEqual(authored);
+      expect(view.children).toHaveLength(authored.length);
+      expect(authored.every((node, i) => view.children[i] === node)).toBe(true);
     });
 
     it('is parked by the capture when a component is already routed', async () => {
@@ -146,7 +147,8 @@ describe('the fallback of a served view', () => {
       await routerGo(router, 'bare');
       await tick();
 
-      expect([...view.children]).toEqual(authored);
+      expect(view.children).toHaveLength(authored.length);
+      expect(authored.every((node, i) => view.children[i] === node)).toBe(true);
     });
 
     it('leaves a parent-view request to the view above, before the capture and after it', async () => {

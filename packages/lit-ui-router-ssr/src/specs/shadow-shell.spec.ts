@@ -393,7 +393,8 @@ describe('a nested <ui-view> in a routed class’s shadow root', () => {
 
       expect(warn).not.toHaveBeenCalled();
       expect(views.get('$default.$default')?.outcome).toBe('adopted');
-      expect([...root.querySelectorAll('leaf-card')]).toEqual(served);
+      expect(root.querySelectorAll('leaf-card')).toHaveLength(1);
+      expect(root.querySelectorAll('leaf-card')[0]).toBe(served[0]);
       expect(LeafCard.log).toEqual([]);
 
       await router.stateService.go(placement);

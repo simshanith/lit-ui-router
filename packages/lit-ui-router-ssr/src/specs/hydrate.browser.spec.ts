@@ -386,7 +386,8 @@ describe('a server-rendered page hydrated in a real browser', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
-    expect(findHosts(root, 'e2e-handoff-card')).toEqual(served);
+    expect(findHosts(root, 'e2e-handoff-card')).toHaveLength(1);
+    expect(findHosts(root, 'e2e-handoff-card')[0]).toBe(served[0]);
     expect(served[0]?.disconnects).toBe(0);
     // Only the parked fallback left: its wrapper and link.
     expect(countRetained(stamp)).toMatchObject({
@@ -482,7 +483,8 @@ describe('a server-rendered page hydrated in a real browser', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
-    expect(findHosts(root, 'before-detail-card')).toEqual(served);
+    expect(findHosts(root, 'before-detail-card')).toHaveLength(1);
+    expect(findHosts(root, 'before-detail-card')[0]).toBe(served[0]);
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
 

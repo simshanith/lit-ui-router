@@ -45,6 +45,7 @@ import type {
   UiViewAdoptEvent,
 } from '../client.js';
 import { signatureBlock } from '../render.js';
+import { isSlotless } from '../served-slot.js';
 import { signatureAttribute, signatureSelector } from '../signature.js';
 import { countRetained } from '../testing.js';
 import { UiViewRenderer } from '../ui-view-renderer.js';
@@ -84,6 +85,16 @@ const nextTask = (): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve);
   });
+
+/** Holds `found` to the very nodes of `served`: `toEqual` takes an equal copy for the same node. */
+const expectSameNodes = (
+  found: readonly Element[],
+  served: readonly Element[],
+): void => {
+  expect(found).toHaveLength(served.length);
+
+  for (const [index, node] of served.entries()) expect(found[index]).toBe(node);
+};
 
 /** The text of every match, so a duplicate shows. */
 const texts = (container: HTMLElement, selector: string): (string | null)[] =>
@@ -2036,6 +2047,21 @@ declare global {
   }
 }
 
+/** Moves itself to the front of the body the moment it wakes. */
+class SelfMover extends HTMLElement {
+  static observedAttributes = ['defer-hydration'];
+
+  attributeChangedCallback(
+    _name: string,
+    _previous: string | null,
+    value: string | null,
+  ): void {
+    if (value === null) document.body.prepend(this);
+  }
+}
+
+customElements.define('self-mover', SelfMover);
+
 const makeFallbackRouter = (
   mode: InteractiveFallbackParent['mode'],
 ): UIRouterLit => {
@@ -2188,9 +2214,8 @@ describe('interactive fallback inside a nested <ui-view>', () => {
 
         expect(warn).not.toHaveBeenCalled();
         expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
-        expect([...container.querySelectorAll('.child-leaf')]).toEqual([
-          servedChild,
-        ]);
+        expect(container.querySelectorAll('.child-leaf')).toHaveLength(1);
+        expect(container.querySelectorAll('.child-leaf')[0]).toBe(servedChild);
         // Only the parked fallback left; `<ui-router>`'s own slot is the one arrival.
         expect(countRetained(stamp)).toMatchObject({ added: 1, removed: 3 });
         expect(container.querySelector('.fb-link')).toBeNull();
@@ -2294,7 +2319,7 @@ describe('interactive fallback inside a nested <ui-view>', () => {
 
     expect(warn).not.toHaveBeenCalled();
     expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
-    expect(drawn()).toEqual(served);
+    expectSameNodes(drawn(), served);
   });
 
   it('hydrates interactive fallback in a nested <ui-view> with no uiViewSlot()', async () => {
@@ -2412,7 +2437,8 @@ describe('interactive fallback inside a nested <ui-view>', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(warn).not.toHaveBeenCalled();
-    expect([...container.querySelectorAll('a.btn')]).toEqual([servedLink]);
+    expect(container.querySelectorAll('a.btn')).toHaveLength(1);
+    expect(container.querySelectorAll('a.btn')[0]).toBe(servedLink);
     expect(servedLink.getAttribute('href')).toBe('/gaps/e2e-handoff');
 
     servedLink.click();
@@ -2426,7 +2452,8 @@ describe('interactive fallback inside a nested <ui-view>', () => {
 
     await result.router.stateService.go('gaps');
     await drain(container);
-    expect([...container.querySelectorAll('a.btn')]).toEqual([servedLink]);
+    expect(container.querySelectorAll('a.btn')).toHaveLength(1);
+    expect(container.querySelectorAll('a.btn')[0]).toBe(servedLink);
   });
 
   it.each([
@@ -2558,7 +2585,10 @@ describe('interactive fallback inside a nested <ui-view>', () => {
     await bootAt(container, rootTemplate, '/p', {}, makeProbeRouter());
 
     expect(texts(container, '.leaf')).toEqual([]);
-    expect([...container.querySelectorAll('connection-probe')]).toEqual(probes);
+    expectSameNodes(
+      [...container.querySelectorAll('connection-probe')],
+      probes,
+    );
     expect(probes.map(({ disconnects }) => disconnects)).toEqual([0, 0]);
   });
 
@@ -2574,7 +2604,7 @@ describe('interactive fallback inside a nested <ui-view>', () => {
         html`${unsafeHTML('<p class="row">row</p>'.repeat(count))}`,
     ],
   ])(
-    'reads a deep view’s children a number of times linear in them, rows drawn as %s',
+    'does not rescan a deep view’s children for its slot pair at every element, rows drawn as %s',
     async (_label, rows) => {
       const readsFor = async (count: number): Promise<number> => {
         const makeRowsRouter = (): UIRouterLit => {
@@ -2597,7 +2627,7 @@ describe('interactive fallback inside a nested <ui-view>', () => {
           await drawWithRouter(makeRowsRouter, '/a/b/c'),
         );
 
-        // Every scan over child nodes asks each one its type.
+        // `servedPair` asks each child its type, so its rescans show here; a scan that never reads `nodeType` would not.
         const reads = vi.spyOn(Node.prototype, 'nodeType', 'get');
 
         const result = await bootAt(
@@ -2623,6 +2653,37 @@ describe('interactive fallback inside a nested <ui-view>', () => {
       expect(twice).toBeLessThan(once * 2.2);
     },
   );
+
+  it('wakes only its own container when a waking element moves itself out of it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const moverRoot = (router: UIRouterLit): TemplateResult =>
+      html`<self-mover></self-mover
+        ><ui-router .uiRouter=${router}
+          ><ui-view><p class="loading">loading</p></ui-view></ui-router
+        >`;
+
+    const { container } = serve(
+      await draw(moverRoot, [UiViewRenderer], '/shell'),
+    );
+
+    const mover = container.querySelector('self-mover')!;
+    const [view] = views(container);
+    // Lit's own walk wakes what has a marker; the mover is left to the walk under test.
+    expect(mover.hasAttribute('defer-hydration')).toBe(true);
+    expect(view.hasAttribute('defer-hydration')).toBe(true);
+
+    const bystander = document.createElement('div');
+    bystander.innerHTML = '<i defer-hydration></i>';
+    document.body.append(bystander);
+
+    await bootAt(container, moverRoot, '/shell');
+
+    expect(mover.parentNode).toBe(document.body);
+    expect(bystander.querySelector('[defer-hydration]')).not.toBeNull();
+    expect(isSlotless(view)).toBe(true);
+    expect(container.querySelector('[defer-hydration]')).toBeNull();
+  });
 
   it('peels one served: layer per boundary, so each of 3 nested levels hydrates its own fallback bindings', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -2693,7 +2754,8 @@ describe('interactive fallback inside a nested <ui-view>', () => {
     ]);
     // Only the two parked fallbacks left; `<ui-router>`'s own slot is the one arrival.
     expect(countRetained(stamp)).toMatchObject({ added: 1, removed: 2 });
-    expect([...container.querySelectorAll('.deep-leaf')]).toEqual([deepLeaf]);
+    expect(container.querySelectorAll('.deep-leaf')).toHaveLength(1);
+    expect(container.querySelectorAll('.deep-leaf')[0]).toBe(deepLeaf);
     expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
     expect(
       comments(container).filter((data) => data.startsWith('served:')),
