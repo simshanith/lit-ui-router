@@ -204,6 +204,20 @@ export function srefTransitionOptions(
 }
 
 /**
+ * Hands `onStart` the transition already running on `router`: it may have run
+ * its start hooks before this subscriber registered one.
+ * @internal
+ */
+export function followInFlight(
+  router: UIRouter | undefined,
+  onStart: (trans: Transition) => void,
+): void {
+  const inFlight = router?.globals.transition;
+
+  if (inFlight) onStart(inFlight);
+}
+
+/**
  * Whether the element navigates on its own. `localName` is lowercase for HTML
  * and SVG alike, so SVG `<a>` needs no namespace check.
  *
