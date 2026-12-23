@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-signals/).
 
+## 0.6.1 (2026-12-23)
+
+<!-- notes-through: f7fb702988218660fae9d8e599fa3090fea1a6f6 -->
+
+### Bug Fixes
+
+* **lit-ui-router-signals:** stop loading `@uirouter/core` into a lit-ui-router/runtime app ([#3042](https://github.com/simshanith/lit-ui-router/issues/3042)) ([21aeddf](https://github.com/simshanith/lit-ui-router/commit/21aeddf54048e1469182a4604d8441cd9b8d2a6b))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-signals/0.6.1/) · [Diff from 0.6.0](https://lit-ui-router.dev/releases/lit-ui-router-signals/diff/0.6.0...0.6.1/)
+
 ## 0.6.0 (2026-12-21)
 
 <!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->
