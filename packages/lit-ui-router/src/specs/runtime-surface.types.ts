@@ -99,7 +99,8 @@ type Identical<A, B> =
     ? true
     : false;
 
-// Every place a declaration types its view's resolves. The rest names each engine's own router types.
+// Where a declaration types its view's resolves. The rest names each engine's own router types.
+// Left out: the deprecated `_uiViewProps`, which only `.` types.
 type ResolvesOf<D> = D extends ((component?: unknown) => component is infer C)
   ? { guards: ResolvesOf<C> }
   : D extends abstract new (props: infer P) => { uiViewProps?: infer V }
@@ -224,6 +225,26 @@ declare const resolvesParity: ResolvesParity;
 accepts<Record<keyof ResolvesParity, [true, true, false]>>(resolvesParity);
 
 accepts<Identical<Root.DefaultResolvesType, Runtime.DefaultResolvesType>>(true);
+
+// `ResolvesOf` reads a bare record and an uninstantiated guard alike whatever their defaults.
+accepts<Identical<Root.UIViewResolves, Runtime.UIViewResolves>>(true);
+
+declare const rootGuard: typeof Root.isRoutedLitElement;
+
+declare const runtimeGuard: typeof Runtime.isRoutedLitElement;
+
+declare const rootComponent: unknown;
+
+declare const runtimeComponent: unknown;
+
+if (rootGuard(rootComponent) && runtimeGuard(runtimeComponent)) {
+  accepts<
+    Identical<
+      ResolvesOf<typeof rootComponent>,
+      ResolvesOf<typeof runtimeComponent>
+    >
+  >(true);
+}
 
 // @ts-expect-error -- `.` refuses resolves that aren't a record
 accepts<Root.UIViewResolves<string>>('');

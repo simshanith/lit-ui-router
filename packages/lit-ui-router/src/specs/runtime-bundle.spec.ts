@@ -8,6 +8,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import ts from 'typescript';
 import { describe, it, expect } from 'vitest';
 import { bundleEntry, bundlers, PRODUCTION_DEFINE } from '@tools/bundle-probe';
 import type { RawParams } from '@uirouter/core';
@@ -74,6 +75,52 @@ const collectDtsImports = (entryDts: string): string[] => {
   }
 
   return [...specifiers];
+};
+
+/** Each entry's exports with their distinct type parameter lists, a function-typed `const`'s included. */
+const typeParametersOf = (entries: string[]) => {
+  const program = ts.createProgram(entries, {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noLib: true,
+    types: [],
+  });
+
+  const checker = program.getTypeChecker();
+
+  return entries.map((entry) => {
+    const source = program.getSourceFile(entry);
+    const module = source && checker.getSymbolAtLocation(source);
+
+    if (!module) throw new Error(`${entry} is not a built module`);
+
+    return new Map(
+      checker.getExportsOfModule(module).map((exported) => {
+        const symbol =
+          exported.flags & ts.SymbolFlags.Alias
+            ? checker.getAliasedSymbol(exported)
+            : exported;
+
+        const lists = (symbol.declarations ?? []).flatMap((declaration) => {
+          const generic =
+            ts.isVariableDeclaration(declaration) && declaration.type
+              ? declaration.type
+              : declaration;
+
+          const parameters = ts
+            .getEffectiveTypeParameterDeclarations(
+              // SAFETY: returns an empty list for a node that declares no type parameters
+              generic as ts.DeclarationWithTypeParameters,
+            )
+            .map((parameter) => parameter.getText());
+
+          return parameters.length > 0 ? [parameters.join(', ')] : [];
+        });
+
+        return [exported.name, [...new Set(lists)]] as const;
+      }),
+    );
+  });
 };
 
 describe('lit-ui-router/runtime bundle and declaration isolation', () => {
@@ -180,5 +227,22 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
 
       expect(coreRefs).toEqual([]);
     }
+  });
+
+  it('emits the type parameters of dist/index.d.ts on every export dist/runtime.d.ts shares', () => {
+    const [root, runtime] = typeParametersOf(
+      ['dist/index.d.ts', 'dist/runtime.d.ts'].map((entry) =>
+        path.join(packageDir, entry),
+      ),
+    );
+
+    const shared = [...root.keys()].filter((name) => runtime.has(name));
+
+    const pick = (entry: typeof root) =>
+      Object.fromEntries(shared.map((name) => [name, entry.get(name)]));
+
+    expect(root.get('UIViewInjectedProps')).toHaveLength(1);
+    expect(root.get('isRoutedLitElement')).toHaveLength(1);
+    expect(pick(runtime)).toEqual(pick(root));
   });
 });

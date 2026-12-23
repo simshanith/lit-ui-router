@@ -94,7 +94,7 @@ const workspaces = {
   'apps/sample-app-lit-signals': { entry: ['src/**/*.test-d.ts'] },
   'apps/sample-app-lit-effect': { entry: ['src/**/*.test-d.ts'] },
   'apps/sample-app-lit-mobx': { entry: ['src/**/*.test-d.ts'] },
-  // vite.config.ts and tsconfig.json alias @uirouter/core and lit-ui-router to these
+  // vite.config.ts aliases @uirouter/core to one of these; tsconfig.json maps lit-ui-router/context to the other
   'apps/sample-app-lit-runtime': { entry: ['src/compat/*.ts'] },
   'apps/sample-app-lit-e2e': {
     // reached from root mise tasks
