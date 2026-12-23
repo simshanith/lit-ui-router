@@ -348,7 +348,7 @@ export class NavigationLocationService implements LocationServices {
 
     if (!this._navigation()) {
       throw new Error(
-        'NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable',
+        'NavigationLocationService requires the Navigation API (globalThis.navigation); pass navigationLocationPlugin a fallback, such as pushStateLocationPlugin, where it is unavailable',
       );
     }
 

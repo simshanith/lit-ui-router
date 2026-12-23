@@ -2326,7 +2326,7 @@ describe('the /releases pages', () => {
     assert.deepEqual(tagLabels(main), []);
   });
 
-  it('reads the dist-tags only for the package page', async () => {
+  it('reads the dist-tags only for the package page and a version page', async () => {
     const reads: string[] = [];
 
     for (const path of [
@@ -2345,7 +2345,7 @@ describe('the /releases pages', () => {
         },
       });
 
-    assert.deepEqual(reads, ['lit-ui-router']);
+    assert.deepEqual(reads, ['lit-ui-router', 'lit-ui-router']);
   });
 
   it('reads notes only for the package, version and compare pages', async () => {

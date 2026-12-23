@@ -545,6 +545,30 @@ emits that script from
 [`worker/releases/release-diff.ts`](lit-ui-router.dev/worker/releases/release-diff.ts)
 in a Vite build of its own (`.vitepress/vite.config.ts`).
 
+A version page, `/releases/<pkg>/<version>/`, also answers
+`Accept: application/json`, with the `VersionDocument` of
+[`tools/release-ledger/src/version-document.ts`](../tools/release-ledger/src/version-document.ts)
+as `application/hal+json`. A request that prefers JSON gets every 400, 404 and
+503 under both mounts as
+[problem details](https://www.rfc-editor.org/rfc/rfc9457), and a 500 problem for
+a row its mapper can't read. A problem's `title` is the status phrase, and its
+`detail` says what the mount knows beyond that. In the document, `conflicts`
+names each region by its own group (`tag`, `npm`, `github`), and `npm.distTags`
+is `null` when the dist-tags could not be read, `[]` when none points at the
+version. The state names its
+mapper under `representations` in `worker/releases/states.ts`,
+[`worker/releases/serve.ts`](lit-ui-router.dev/worker/releases/serve.ts)
+chooses between it and the page once the transition settles, and
+[`worker/releases/accept.ts`](lit-ui-router.dev/worker/releases/accept.ts)
+reads the header. Pages and errors send `Vary: Accept`, and neither a page nor
+its JSON enters the Cache API, which keys on the url alone.
+
+The header is read as [`negotiator`](https://github.com/jshttp/negotiator)
+reads it, which a test holds the matcher to. Two of its answers may surprise:
+`Accept: application/json;charset=utf-8` gets the page, because a range with a
+parameter matches only a type that carries it, and `Accept: text/html;q=0.9, */*`
+gets JSON, because `*/*` gives JSON the higher quality.
+
 The browser never fetches a tarball. The script reads the page's data routes,
 `<layout>/index.json`, `<layout>/files/<preset>` and `<layout>/patch`, which the
 worker answers only for a pair the ledger validates and the layout this build

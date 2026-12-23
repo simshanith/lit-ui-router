@@ -20,7 +20,7 @@ import { installServerLocation } from 'ui-router-server/location';
 import { settle } from 'ui-router-server/ssr';
 
 import '../register.js';
-import { bootstrap, hydrateRoot } from '../client.js';
+import { bootstrap, hydrateRoot, uiViewSlot } from '../client.js';
 import { renderPage } from '../render.js';
 import { LightDomHydrating, lightRenderers } from './light-dom-api.js';
 import { rootTemplate, uiView } from './fixture.js';
@@ -520,4 +520,67 @@ describe('a relative sref name in a served view that never wakes', () => {
     expect(getByText(container, 'Leaf').hasAttribute('href')).toBe(false);
     expect(getByText(parts, 'Linked').hasAttribute('href')).toBe(false);
   });
+});
+
+describe('a relative sref in a nested view with no authored fallback', () => {
+  const makeNestedRouter = (parent: RoutedLitTemplate): UIRouterLit => {
+    const router = installServerLocation(new UIRouterLit(), {
+      urlConfig: { strict: false },
+    });
+
+    const states: LitStateDeclaration[] = [
+      { name: 'top', url: '/top', component: parent },
+      {
+        name: 'top.a',
+        url: '/a',
+        component: () => html`<p><a ${uiSref('.deep')}>Deep</a></p>`,
+      },
+      { name: 'top.a.deep', url: '/deep' },
+      { name: 'top.b', url: '/b', component: () => html`<p>b</p>` },
+    ];
+
+    for (const state of states) router.stateRegistry.register(state);
+
+    return router;
+  };
+
+  const bare: RoutedLitTemplate = () => html`<ui-view></ui-view>`;
+
+  const slotted: RoutedLitTemplate = () =>
+    html`<ui-view>${uiViewSlot()}</ui-view>`;
+
+  it.each([
+    { nested: 'no slot', parent: bare, drawn: '/top/a' },
+    { nested: 'no slot', parent: bare, drawn: '/top' },
+    { nested: 'its slot', parent: slotted, drawn: '/top/a' },
+    { nested: 'its slot', parent: slotted, drawn: '/top/b' },
+    { nested: 'its slot', parent: slotted, drawn: '/top' },
+  ])(
+    'resolves against the routed state in a view holding $nested, drawn for $drawn',
+    async ({ parent, drawn }) => {
+      // bootstrap() warns where the document was drawn for another state
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const server = makeNestedRouter(parent);
+      await settle(server, drawn);
+
+      const { container } = serve(
+        renderPage(
+          rootTemplate(server),
+          server,
+          new EventTarget(),
+          lightRenderers,
+        ),
+      );
+
+      const client = makeNestedRouter(parent);
+      client.urlService.url('/top/a');
+      await bootstrap(client, container, rootTemplate(client));
+      await drain(container);
+      await tick();
+
+      expect(getByText(container, 'Deep').getAttribute('href')).toBe(
+        '/top/a/deep',
+      );
+    },
+  );
 });

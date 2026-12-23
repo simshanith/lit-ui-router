@@ -1,6 +1,7 @@
 import { getByText } from '@testing-library/dom';
-import { html, nothing, render } from 'lit';
+import { html, LitElement, nothing, render } from 'lit';
 import type { TemplateResult } from 'lit';
+import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import {
   afterEach,
   beforeEach,
@@ -14,9 +15,13 @@ import { requestContext } from 'lit-ui-router/context';
 import {
   srefActiveClass,
   srefAriaCurrent,
+  UIRouterLit,
+  uiSref,
   uiSrefActive,
   UiView,
 } from 'lit-ui-router/pure';
+import type { LitStateDeclaration } from 'lit-ui-router/pure';
+import { installServerLocation } from 'ui-router-server/location';
 import { settle } from 'ui-router-server/ssr';
 import { adoptUiViewContext } from '../adopt-context.js';
 import '../register.js';
@@ -25,9 +30,13 @@ import { RejectType } from '@uirouter/core';
 import {
   bootstrap,
   hydrateRoot,
+  LightDomHydrating,
+  lightSlot,
   readHydrationSignature,
   uiViewAdoptEventName,
+  uiViewSlot,
 } from '../client.js';
+import { LightElementRenderer } from '../light-element-renderer.js';
 import type {
   AdoptOutcome,
   BootstrapResult,
@@ -36,6 +45,7 @@ import type {
   UiViewAdoptEvent,
 } from '../client.js';
 import { signatureBlock } from '../render.js';
+import { isSlotless } from '../served-slot.js';
 import { signatureAttribute, signatureSelector } from '../signature.js';
 import { countRetained } from '../testing.js';
 import { UiViewRenderer } from '../ui-view-renderer.js';
@@ -75,6 +85,20 @@ const nextTask = (): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve);
   });
+
+/** Holds `found` to the very nodes of `served`: `toEqual` takes an equal copy for the same node. */
+const expectSameNodes = (
+  found: readonly Element[],
+  served: readonly Element[],
+): void => {
+  expect(found).toHaveLength(served.length);
+
+  for (const [index, node] of served.entries()) expect(found[index]).toBe(node);
+};
+
+/** The text of every match, so a duplicate shows. */
+const texts = (container: HTMLElement, selector: string): (string | null)[] =>
+  [...container.querySelectorAll(selector)].map((match) => match.textContent);
 
 /** `hydrateRoot`'s release, for a container it adopts. */
 const hydrated = (
@@ -854,17 +878,17 @@ describe('bootstrap', () => {
 
 /**
  * The markers `UiViewRenderer` writes around and inside one view, as strings:
- * the outer pair plain, everything the view owns prefixed, and a nested view
- * whose own interior the parent's prefixing left alone.
+ * the outer pair plain, everything the view owns carrying one `served:` layer,
+ * and a nested view's own interior carrying two layers until the parent peels one.
  */
 const SERVED_SHELL = [
   '<!--lit-part SHELL-->',
   '<h1>shell <!--served:lit-part-->hello<!--served:/lit-part--></h1>',
   '<ui-view defer-hydration>',
   '<!--served:lit-part DETAIL-->',
-  '<!--served:lit-part-->',
+  '<!--served:served:lit-part-->',
   '<p class="detail">leaf</p>',
-  '<!--served:/lit-part-->',
+  '<!--served:served:/lit-part-->',
   '<!--served:/lit-part-->',
   '</ui-view>',
   '<!--/lit-part-->',
@@ -1023,6 +1047,45 @@ describe('the adopter hydrateRoot provides', () => {
     expect(warnedText(warn)).toContain('the served part pair is gone');
     expect(view.childNodes).toHaveLength(0);
   });
+
+  it.each([
+    {
+      where: 'below an element',
+      fill: (inner: Element, markers: string) => {
+        inner.innerHTML = markers;
+      },
+    },
+    {
+      where: 'in a shadow root',
+      fill: (inner: Element, markers: string) => {
+        inner.attachShadow({ mode: 'open' }).innerHTML = markers;
+      },
+    },
+  ])(
+    'drops the served nodes of a view whose only markers left are $where',
+    ({ fill }) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const view = servedView(
+        '<p class="hold">hold</p><section class="served"></section>',
+        container,
+      );
+
+      const hold = view.querySelector('.hold')!;
+      // a shadow root holding no marker is authored content, and stays
+      hold.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot>';
+      fill(
+        view.querySelector('.served')!,
+        '<!--served:lit-part-->leaf<!--served:/lit-part-->',
+      );
+
+      expect(wake(view)).toBe(true);
+
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warnedText(warn)).toContain('the served part pair is gone');
+      expect([...view.children]).toEqual([hold]);
+    },
+  );
 
   it('keeps what the author wrote ahead of a render whose pair is gone', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -1230,17 +1293,19 @@ describe('a view this cannot adopt', () => {
   });
 });
 
-/** One served view's markup with its outer pair plain: what the walk passes at the top level. */
+/** One served view's markup peeled by one layer: what the walk passes at the top level. */
 const servedDetail = async (): Promise<string> => {
   const { container } = serve(await drawShell('/shell/detail'));
   const nested = [...container.querySelectorAll('ui-view')].at(-1)!;
+  const walker = document.createTreeWalker(nested, NodeFilter.SHOW_COMMENT);
 
-  const markers = [...nested.childNodes].filter(
-    (node): node is Comment => node.nodeType === Node.COMMENT_NODE,
-  );
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    // SAFETY: a `SHOW_COMMENT` walker yields only comments.
+    const marker = node as Comment;
 
-  for (const marker of [markers[0], markers.at(-1)!]) {
-    marker.data = marker.data.slice('served:'.length);
+    if (marker.data.startsWith('served:')) {
+      marker.data = marker.data.slice('served:'.length);
+    }
   }
 
   const markup = nested.innerHTML;
@@ -1899,6 +1964,948 @@ describe('the hydration signature', () => {
 
     expect(hydrateRoot(container, rootTemplate(makeRouter()))).toBe(false);
 
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+/** Reactive parent element for testing live `${expr}` updates inside a nested `<ui-view>` fallback (#2428). */
+class InteractiveFallbackParent extends LightDomHydrating(LitElement) {
+  static override properties = {
+    mode: { type: String },
+    hint: { state: true },
+    ready: { state: true },
+  };
+
+  mode: 'after' | 'before' | 'both' | 'slotless' = 'after';
+  hint = 'initial';
+  ready = false;
+  clicks = 0;
+
+  private readonly onClick = (): void => {
+    this.clicks += 1;
+  };
+
+  private renderFallbackBody(): TemplateResult {
+    return html`<div class="fb-wrap">
+      <a class="fb-link" ${uiSref('.child')} @click=${this.onClick}>Go child</a>
+    </div>`;
+  }
+
+  private renderDynamicPart(): TemplateResult {
+    return this.ready
+      ? html`<em class="fb-part">ready:${this.hint}</em>`
+      : html`<span class="fb-part">wait:${this.hint}</span>`;
+  }
+
+  override render(): TemplateResult {
+    if (this.mode === 'after') {
+      return html`<ui-view
+        >${uiViewSlot()}${this.renderFallbackBody()}${this.renderDynamicPart()}</ui-view
+      >`;
+    }
+
+    if (this.mode === 'before') {
+      return html`<ui-view
+        >${this.renderDynamicPart()}${this.renderFallbackBody()}${uiViewSlot()}</ui-view
+      >`;
+    }
+
+    if (this.mode === 'both') {
+      return html`<ui-view
+        >${this.renderDynamicPart()}${uiViewSlot()}${this.renderFallbackBody()}</ui-view
+      >`;
+    }
+
+    return html`<ui-view
+      >${this.renderDynamicPart()}${this.renderFallbackBody()}</ui-view
+    >`;
+  }
+}
+
+customElements.define('interactive-fallback-parent', InteractiveFallbackParent);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'interactive-fallback-parent': InteractiveFallbackParent;
+  }
+}
+
+/** Fallback that counts how often it leaves the document. */
+class ConnectionProbe extends HTMLElement {
+  disconnects = 0;
+
+  disconnectedCallback(): void {
+    this.disconnects += 1;
+  }
+}
+
+customElements.define('connection-probe', ConnectionProbe);
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'connection-probe': ConnectionProbe;
+  }
+}
+
+/** Moves itself to the front of the body the moment it wakes. */
+class SelfMover extends HTMLElement {
+  static observedAttributes = ['defer-hydration'];
+
+  attributeChangedCallback(
+    _name: string,
+    _previous: string | null,
+    value: string | null,
+  ): void {
+    if (value === null) document.body.prepend(this);
+  }
+}
+
+customElements.define('self-mover', SelfMover);
+
+const makeFallbackRouter = (
+  mode: InteractiveFallbackParent['mode'],
+): UIRouterLit => {
+  const router = installServerLocation(new UIRouterLit(), {
+    urlConfig: { strict: false },
+  });
+
+  const states: LitStateDeclaration[] = [
+    {
+      name: 'parent',
+      url: '/parent',
+      component: () =>
+        html`<interactive-fallback-parent mode=${mode}
+          >${lightSlot()}</interactive-fallback-parent
+        >`,
+    },
+    {
+      name: 'parent.child',
+      url: '/child',
+      component: () => html`<p class="child-leaf">child leaf</p>`,
+    },
+  ];
+
+  for (const state of states) router.stateRegistry.register(state);
+
+  return router;
+};
+
+const drawWithRouter = async (
+  routerFactory: () => UIRouterLit,
+  path: string,
+): Promise<string> => {
+  const router = routerFactory();
+  await settle(router, path);
+
+  const { renderPage } = await import('../render.js');
+
+  return renderPage(rootTemplate(router), router, new EventTarget(), [
+    UiViewRenderer,
+    LightElementRenderer,
+  ]);
+};
+
+describe('interactive fallback inside a nested <ui-view>', () => {
+  describe.each(['after', 'before', 'both'] as const)(
+    'with fallback placed %s uiViewSlot()',
+    (mode) => {
+      const factory = (): UIRouterLit => makeFallbackRouter(mode);
+
+      it('hydrates uiSref, @click, and reactive parts on the parent route and keeps them live across child navigation', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const { container } = serve(await drawWithRouter(factory, '/parent'));
+
+        const initialLink =
+          container.querySelector<HTMLAnchorElement>('.fb-link')!;
+
+        expect(initialLink).not.toBeNull();
+
+        const result = await bootAt(
+          container,
+          rootTemplate,
+          '/parent',
+          {},
+          factory(),
+        );
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(warn).not.toHaveBeenCalled();
+        expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
+        expect(
+          comments(container).filter((data) => data.startsWith('served:')),
+        ).toEqual([]);
+
+        const host = container.querySelector<InteractiveFallbackParent>(
+          'interactive-fallback-parent',
+        )!;
+
+        // Same hydrated DOM node, with uiSref href and @click bound.
+        const link = container.querySelector<HTMLAnchorElement>('.fb-link')!;
+        expect(link).toBe(initialLink);
+        expect(link.getAttribute('href')).toBe('/parent/child');
+        expect(container.querySelector('.fb-part')?.textContent).toBe(
+          'wait:initial',
+        );
+
+        // Reactive parent part updates in place (#2428) before parking.
+        host.ready = true;
+        host.hint = 'updated';
+        await host.updateComplete;
+        expect(container.querySelector('em.fb-part')?.textContent).toBe(
+          'ready:updated',
+        );
+
+        // Clicking the hydrated fallback link fires @click and navigates via uiSref.
+        link.click();
+        await vi.waitFor(() => {
+          expect(result.router.globals.current.name).toBe('parent.child');
+        });
+        await drain(container);
+
+        expect(host.clicks).toBe(1);
+        expect(texts(container, '.child-leaf')).toEqual(['child leaf']);
+        // No leftover fallback nodes (including the swapped `em.fb-part`).
+        expect(container.querySelector('.fb-link')).toBeNull();
+        expect(container.querySelector('.fb-part')).toBeNull();
+
+        // Update parent reactive part while parked, then navigate back to parent.
+        host.hint = 'parked-edit';
+        await host.updateComplete;
+        await result.router.stateService.go('parent');
+        await drain(container);
+
+        expect(container.querySelector('.child-leaf')).toBeNull();
+        expect(container.querySelector('.fb-link')).toBe(initialLink);
+        expect(container.querySelector('em.fb-part')?.textContent).toBe(
+          'ready:parked-edit',
+        );
+
+        // Restored fallback link is still interactive.
+        initialLink.click();
+        await vi.waitFor(() => {
+          expect(result.router.globals.current.name).toBe('parent.child');
+        });
+        expect(host.clicks).toBe(2);
+      });
+
+      it('adopts the child route without warning and restores live interactive fallback on parent navigation', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const { container, stamp } = serve(
+          await drawWithRouter(factory, '/parent/child'),
+        );
+
+        const servedChild = container.querySelector('.child-leaf');
+
+        const servedLink =
+          container.querySelector<HTMLAnchorElement>('.fb-link');
+
+        expect(servedChild).not.toBeNull();
+        expect(servedLink).not.toBeNull();
+
+        const result = await bootAt(
+          container,
+          rootTemplate,
+          '/parent/child',
+          {},
+          factory(),
+        );
+
+        expect(warn).not.toHaveBeenCalled();
+        expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
+        expect(container.querySelectorAll('.child-leaf')).toHaveLength(1);
+        expect(container.querySelectorAll('.child-leaf')[0]).toBe(servedChild);
+        // Only the parked fallback left; `<ui-router>`'s own slot is the one arrival.
+        expect(countRetained(stamp)).toMatchObject({ added: 1, removed: 3 });
+        expect(container.querySelector('.fb-link')).toBeNull();
+        expect(container.querySelector('.fb-part')).toBeNull();
+        expect(
+          comments(container).filter((data) => data.startsWith('served:')),
+        ).toEqual([]);
+
+        await result.router.stateService.go('parent');
+        await drain(container);
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(container.querySelectorAll('.child-leaf')).toHaveLength(0);
+        expect(container.querySelectorAll('.fb-link')).toHaveLength(1);
+        expect(container.querySelectorAll('.fb-part')).toHaveLength(1);
+
+        const host = container.querySelector<InteractiveFallbackParent>(
+          'interactive-fallback-parent',
+        )!;
+
+        const restoredLink =
+          container.querySelector<HTMLAnchorElement>('.fb-link')!;
+
+        expect(restoredLink).toBe(servedLink);
+        expect(restoredLink.getAttribute('href')).toBe('/parent/child');
+        expect(container.querySelector('.fb-part')?.textContent).toBe(
+          'wait:initial',
+        );
+
+        restoredLink.click();
+        await vi.waitFor(() => {
+          expect(result.router.globals.current.name).toBe('parent.child');
+        });
+        expect(host.clicks).toBe(1);
+        await drain(container);
+        expect(container.querySelectorAll('.child-leaf')).toHaveLength(1);
+      });
+
+      it('preserves interactive fallback when a document drawn for the child boots at the parent', async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const { container } = serve(
+          await drawWithRouter(factory, '/parent/child'),
+        );
+
+        const servedLink =
+          container.querySelector<HTMLAnchorElement>('.fb-link')!;
+
+        const result = await bootAt(
+          container,
+          rootTemplate,
+          '/parent',
+          {},
+          factory(),
+        );
+
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        expect(result.signature).toBe('elsewhere');
+        expect(container.querySelector('.child-leaf')).toBeNull();
+        expect(container.querySelector('.fb-link')).toBe(servedLink);
+        expect(servedLink.getAttribute('href')).toBe('/parent/child');
+
+        const host = container.querySelector<InteractiveFallbackParent>(
+          'interactive-fallback-parent',
+        )!;
+
+        servedLink.click();
+        await vi.waitFor(() => {
+          expect(result.router.globals.current.name).toBe('parent.child');
+        });
+        expect(host.clicks).toBe(1);
+      });
+    },
+  );
+
+  it('hydrates only the served pair when the core leaves the fallback around it in place', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const factory = (): UIRouterLit => makeFallbackRouter('both');
+    const { container } = serve(await drawWithRouter(factory, '/parent/child'));
+    const nested = views(container)[1];
+    // A core from before fallback stood around the slot captures nothing here.
+    Object.defineProperty(nested, 'captureContentInPlace', {
+      value: () => {},
+    });
+
+    const drawn = (): Element[] => [
+      ...container.querySelectorAll('.fb-part, .child-leaf, .fb-link'),
+    ];
+
+    const served = drawn();
+    expect(served).toHaveLength(3);
+
+    const result = await bootAt(
+      container,
+      rootTemplate,
+      '/parent/child',
+      {},
+      factory(),
+    );
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
+    expectSameNodes(drawn(), served);
+  });
+
+  it('hydrates interactive fallback in a nested <ui-view> with no uiViewSlot()', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const factory = (): UIRouterLit => makeFallbackRouter('slotless');
+    const { container } = serve(await drawWithRouter(factory, '/parent'));
+
+    const servedLink = container.querySelector<HTMLAnchorElement>('.fb-link')!;
+
+    const result = await bootAt(
+      container,
+      rootTemplate,
+      '/parent',
+      {},
+      factory(),
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
+    expect(
+      comments(container).filter((data) => data.startsWith('served:')),
+    ).toEqual([]);
+    expect(container.querySelector('.fb-link')).toBe(servedLink);
+    expect(servedLink.getAttribute('href')).toBe('/parent/child');
+
+    const host = container.querySelector<InteractiveFallbackParent>(
+      'interactive-fallback-parent',
+    )!;
+
+    host.ready = true;
+    await host.updateComplete;
+    expect(container.querySelector('em.fb-part')?.textContent).toBe(
+      'ready:initial',
+    );
+
+    servedLink.click();
+    await vi.waitFor(() => {
+      expect(result.router.globals.current.name).toBe('parent.child');
+    });
+    await drain(container);
+
+    expect(host.clicks).toBe(1);
+    expect(texts(container, '.child-leaf')).toEqual(['child leaf']);
+    expect(container.querySelector('.fb-link')).toBeNull();
+    expect(container.querySelector('.fb-part')).toBeNull();
+
+    await result.router.stateService.go('parent');
+    await drain(container);
+    expect(container.querySelector('.fb-link')).toBe(servedLink);
+    expect(container.querySelector('em.fb-part')?.textContent).toBe(
+      'ready:initial',
+    );
+  });
+
+  it('hydrates interactive fallback directly inside a routed template parent with UiViewRenderer alone', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const clicks = vi.fn();
+
+    const makeTemplateRouter = (): UIRouterLit => {
+      const router = installServerLocation(new UIRouterLit(), {
+        urlConfig: { strict: false },
+      });
+
+      const states: LitStateDeclaration[] = [
+        {
+          name: 'gaps',
+          url: '/gaps',
+          component: () =>
+            html`<ui-view
+              >${uiViewSlot()}
+              <a
+                class="btn primary"
+                ${uiSref('gaps.e2eHandoff')}
+                @click=${clicks}
+                >Open E2E handoff contract</a
+              >
+            </ui-view>`,
+        },
+        {
+          name: 'gaps.e2eHandoff',
+          url: '/e2e-handoff',
+          component: () => html`<p class="handoff">handoff</p>`,
+        },
+      ];
+
+      for (const state of states) router.stateRegistry.register(state);
+
+      return router;
+    };
+
+    const drawTemplate = async (path: string): Promise<string> => {
+      const router = makeTemplateRouter();
+      await settle(router, path);
+
+      const { renderPage } = await import('../render.js');
+
+      return renderPage(rootTemplate(router), router, new EventTarget(), [
+        UiViewRenderer,
+      ]);
+    };
+
+    const { container } = serve(await drawTemplate('/gaps'));
+    const servedLink = container.querySelector<HTMLAnchorElement>('a.btn')!;
+
+    const result = await bootAt(
+      container,
+      rootTemplate,
+      '/gaps',
+      {},
+      makeTemplateRouter(),
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(container.querySelectorAll('a.btn')).toHaveLength(1);
+    expect(container.querySelectorAll('a.btn')[0]).toBe(servedLink);
+    expect(servedLink.getAttribute('href')).toBe('/gaps/e2e-handoff');
+
+    servedLink.click();
+    await vi.waitFor(() => {
+      expect(result.router.globals.current.name).toBe('gaps.e2eHandoff');
+    });
+    await drain(container);
+    expect(clicks).toHaveBeenCalledTimes(1);
+    expect(texts(container, '.handoff')).toEqual(['handoff']);
+    expect(container.querySelector('a.btn')).toBeNull();
+
+    await result.router.stateService.go('gaps');
+    await drain(container);
+    expect(container.querySelectorAll('a.btn')).toHaveLength(1);
+    expect(container.querySelectorAll('a.btn')[0]).toBe(servedLink);
+  });
+
+  it.each([
+    [
+      'a trailing element',
+      (): TemplateResult =>
+        html`<ui-view>${uiViewSlot()}<i class="tail">tail</i></ui-view>`,
+      2,
+    ],
+    [
+      'whitespace around the slot',
+      (): TemplateResult => html`<ui-view> ${uiViewSlot()} </ui-view>`,
+      0,
+    ],
+  ])(
+    'draws an adopted route once at every level with %s, and replaces it on navigation',
+    async (_label, view, parked) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const makeTailRouter = (): UIRouterLit => {
+        const router = installServerLocation(new UIRouterLit(), {
+          urlConfig: { strict: false },
+        });
+
+        const states: LitStateDeclaration[] = [
+          {
+            name: 'p',
+            url: '/p',
+            component: () =>
+              html`<h1 class="parent">${'parent'}</h1>
+                ${view()}`,
+          },
+          {
+            name: 'p.c',
+            url: '/c',
+            component: () => html`<p class="leaf">${'leaf'}</p>`,
+          },
+          {
+            name: 'other',
+            url: '/other',
+            component: () => html`<p class="other">${'other'}</p>`,
+          },
+        ];
+
+        for (const state of states) router.stateRegistry.register(state);
+
+        return router;
+      };
+
+      const page = (router: UIRouterLit): TemplateResult =>
+        html`<ui-router .uiRouter=${router}>${view()}</ui-router>`;
+
+      const serverRouter = makeTailRouter();
+      await settle(serverRouter, '/p/c');
+      const { renderPage } = await import('../render.js');
+
+      const { container, stamp } = serve(
+        renderPage(page(serverRouter), serverRouter, new EventTarget(), [
+          UiViewRenderer,
+        ]),
+      );
+
+      const { router, views: outcomes } = await bootAt(
+        container,
+        page,
+        '/p/c',
+        {},
+        makeTailRouter(),
+      );
+
+      const count = (selector: string): number =>
+        container.querySelectorAll(selector).length;
+
+      expect(warn).not.toHaveBeenCalled();
+      expect([...outcomes.values()].map(({ outcome }) => outcome)).toEqual([
+        'adopted',
+        'adopted',
+      ]);
+      expect(count('.parent')).toBe(1);
+      expect(count('.leaf')).toBe(1);
+      expect(countRetained(stamp)).toMatchObject({ added: 1, removed: parked });
+
+      await router.stateService.go('p');
+      await drain(container);
+      expect(count('.parent')).toBe(1);
+      expect(count('.leaf')).toBe(0);
+
+      await router.stateService.go('other');
+      await drain(container);
+      expect(count('.parent')).toBe(0);
+      expect(count('.other')).toBe(1);
+      expect(count('.tail')).toBe(0);
+    },
+  );
+
+  it('leaves fallback connected when a document drawn for the child boots at the parent', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const makeProbeRouter = (): UIRouterLit => {
+      const router = installServerLocation(new UIRouterLit(), {
+        urlConfig: { strict: false },
+      });
+
+      const states: LitStateDeclaration[] = [
+        {
+          name: 'p',
+          url: '/p',
+          component: () =>
+            html`<ui-view
+              ><connection-probe></connection-probe
+              >${uiViewSlot()}<connection-probe></connection-probe
+            ></ui-view>`,
+        },
+        {
+          name: 'p.c',
+          url: '/c',
+          component: () => html`<p class="leaf">leaf</p>`,
+        },
+      ];
+
+      for (const state of states) router.stateRegistry.register(state);
+
+      return router;
+    };
+
+    const { container } = serve(await drawWithRouter(makeProbeRouter, '/p/c'));
+    const probes = [...container.querySelectorAll('connection-probe')];
+
+    await bootAt(container, rootTemplate, '/p', {}, makeProbeRouter());
+
+    expect(texts(container, '.leaf')).toEqual([]);
+    expectSameNodes(
+      [...container.querySelectorAll('connection-probe')],
+      probes,
+    );
+    expect(probes.map(({ disconnects }) => disconnects)).toEqual([0, 0]);
+  });
+
+  it.each([
+    [
+      'one template each',
+      (count: number): TemplateResult =>
+        html`${Array.from({ length: count }, (_, i) => html`<p class="row">${i}</p>`)}`,
+    ],
+    [
+      'one flat run',
+      (count: number): TemplateResult =>
+        html`${unsafeHTML('<p class="row">row</p>'.repeat(count))}`,
+    ],
+  ])(
+    'does not rescan a deep view’s children for its slot pair at every element, rows drawn as %s',
+    async (_label, rows) => {
+      const readsFor = async (count: number): Promise<number> => {
+        const makeRowsRouter = (): UIRouterLit => {
+          const router = installServerLocation(new UIRouterLit(), {
+            urlConfig: { strict: false },
+          });
+
+          const states: LitStateDeclaration[] = [
+            { name: 'a', url: '/a', component: () => html`${uiView()}` },
+            { name: 'a.b', url: '/b', component: () => html`${uiView()}` },
+            { name: 'a.b.c', url: '/c', component: () => rows(count) },
+          ];
+
+          for (const state of states) router.stateRegistry.register(state);
+
+          return router;
+        };
+
+        const { container } = serve(
+          await drawWithRouter(makeRowsRouter, '/a/b/c'),
+        );
+
+        // `servedPair` asks each child its type, so its rescans show here; a scan that never reads `nodeType` would not.
+        const reads = vi.spyOn(Node.prototype, 'nodeType', 'get');
+
+        const result = await bootAt(
+          container,
+          rootTemplate,
+          '/a/b/c',
+          {},
+          makeRowsRouter(),
+        );
+
+        const { length } = reads.mock.calls;
+        reads.mockRestore();
+
+        expect(result.outcome).toBe('adopted');
+        expect(container.querySelectorAll('.row')).toHaveLength(count);
+
+        return length;
+      };
+
+      const [once, twice] = [await readsFor(50), await readsFor(100)];
+
+      expect(once).toBeGreaterThan(50);
+      expect(twice).toBeLessThan(once * 2.2);
+    },
+  );
+
+  describe.each([
+    [
+      'after',
+      (link: TemplateResult): TemplateResult =>
+        html`<ui-view>${uiViewSlot()}${link}</ui-view>`,
+    ],
+    [
+      'before',
+      (link: TemplateResult): TemplateResult =>
+        html`<ui-view>${link}${uiViewSlot()}</ui-view>`,
+    ],
+  ])(
+    'an active link in fallback %s uiViewSlot(), hydrated while a transition runs',
+    (_placement, view) => {
+      /** Hydrates the document drawn for `/p` with a transition to `target` waiting on its resolve. */
+      const hydrateInFlight = async (target: 'p.quiet' | 'p.child') => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        let settleGate = (_error?: Error): void => {};
+
+        const makeLinkRouter = (): UIRouterLit => {
+          const router = installServerLocation(new UIRouterLit(), {
+            urlConfig: { strict: false },
+          });
+
+          const gate = {
+            token: 'gate',
+            resolveFn: () =>
+              new Promise<void>((resolve, reject) => {
+                settleGate = (error) => {
+                  if (error) reject(error);
+                  else resolve();
+                };
+              }),
+          };
+
+          const states: LitStateDeclaration[] = [
+            {
+              name: 'p',
+              url: '/p',
+              component: () =>
+                view(
+                  html`<a
+                    class="link"
+                    ${uiSref(target)}
+                    ${uiSrefActive({ activeClasses: ['active'] })}
+                    >go</a
+                  >`,
+                ),
+            },
+            // Fills no view, so the fallback stays shown.
+            { name: 'p.quiet', url: '/quiet', resolve: [gate] },
+            {
+              name: 'p.child',
+              url: '/child',
+              resolve: [gate],
+              component: () => html`<p class="leaf">leaf</p>`,
+            },
+          ];
+
+          for (const state of states) router.stateRegistry.register(state);
+          // A refused transition is an expected outcome here.
+          router.stateService.defaultErrorHandler(() => {});
+
+          return router;
+        };
+
+        const { container } = serve(await drawWithRouter(makeLinkRouter, '/p'));
+        const link = container.querySelector<HTMLAnchorElement>('.link')!;
+        const router = makeLinkRouter();
+        await settle(router, '/p');
+
+        const going = router.stateService.go(target);
+        const release = hydrateRoot(container, rootTemplate(router));
+        await drain(container);
+
+        // Armed, on the served node, and marking nothing before the outcome is known.
+        expect(release).not.toBe(false);
+        expect(container.querySelector('.link')).toBe(link);
+        expect(link.getAttribute('href')).toBe(
+          router.stateService.href(target),
+        );
+        expect(link.classList.contains('active')).toBe(false);
+        expect(warn).not.toHaveBeenCalled();
+
+        return { container, going, link, router, settleGate };
+      };
+
+      it('is marked once the transition lands, and unmarked by the next', async () => {
+        const { container, going, link, router, settleGate } =
+          await hydrateInFlight('p.quiet');
+
+        settleGate();
+        await going;
+        await drain(container);
+        expect(container.querySelector('.link')).toBe(link);
+        expect(link.classList.contains('active')).toBe(true);
+
+        await router.stateService.go('p');
+        await drain(container);
+        expect(link.classList.contains('active')).toBe(false);
+      });
+
+      it('is marked while parked by the state it landed on', async () => {
+        const { container, going, link, router, settleGate } =
+          await hydrateInFlight('p.child');
+
+        settleGate();
+        await going;
+        await drain(container);
+        expect(texts(container, '.leaf')).toEqual(['leaf']);
+        expect(link.isConnected).toBe(false);
+        expect(link.classList.contains('active')).toBe(true);
+
+        await router.stateService.go('p');
+        await drain(container);
+        expect(container.querySelector('.link')).toBe(link);
+        expect(link.classList.contains('active')).toBe(false);
+      });
+
+      it('is left alone when the transition fails', async () => {
+        const { container, going, link, router, settleGate } =
+          await hydrateInFlight('p.quiet');
+
+        settleGate(new Error('refused'));
+        await expect(going).rejects.toMatchObject({
+          detail: { message: 'refused' },
+        });
+        await drain(container);
+
+        expect(router.stateService.is('p')).toBe(true);
+        expect(link.classList.contains('active')).toBe(false);
+      });
+    },
+  );
+
+  it('wakes only its own container when a waking element moves itself out of it', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const moverRoot = (router: UIRouterLit): TemplateResult =>
+      html`<self-mover></self-mover
+        ><ui-router .uiRouter=${router}
+          ><ui-view><p class="loading">loading</p></ui-view></ui-router
+        >`;
+
+    const { container } = serve(
+      await draw(moverRoot, [UiViewRenderer], '/shell'),
+    );
+
+    const mover = container.querySelector('self-mover')!;
+    const [view] = views(container);
+    // Lit's own walk wakes what has a marker; the mover is left to the walk under test.
+    expect(mover.hasAttribute('defer-hydration')).toBe(true);
+    expect(view.hasAttribute('defer-hydration')).toBe(true);
+
+    const bystander = document.createElement('div');
+    bystander.innerHTML = '<i defer-hydration></i>';
+    document.body.append(bystander);
+
+    await bootAt(container, moverRoot, '/shell');
+
+    expect(mover.parentNode).toBe(document.body);
+    expect(bystander.querySelector('[defer-hydration]')).not.toBeNull();
+    expect(isSlotless(view)).toBe(true);
+    expect(container.querySelector('[defer-hydration]')).toBeNull();
+  });
+
+  it('peels one served: layer per boundary, so each of 3 nested levels hydrates its own fallback bindings', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    const makeDeepRouter = (): UIRouterLit => {
+      const router = installServerLocation(new UIRouterLit(), {
+        urlConfig: { strict: false },
+      });
+
+      const states: LitStateDeclaration[] = [
+        {
+          name: 'g',
+          url: '/g',
+          component: () =>
+            html`<h1>${'grand'}</h1>
+              <ui-view
+                ><em class="fb-g">${'fallback g'}</em>${uiViewSlot()}</ui-view
+              >`,
+        },
+        {
+          name: 'g.p',
+          url: '/p',
+          component: () =>
+            html`<h2>${'parent'}</h2>
+              <ui-view
+                ><em class="fb-p">${'fallback p'}</em>${uiViewSlot()}</ui-view
+              >`,
+        },
+        {
+          name: 'g.p.c',
+          url: '/c',
+          component: () => html`<p class="deep-leaf">${'leaf'}</p>`,
+        },
+      ];
+
+      for (const state of states) router.stateRegistry.register(state);
+
+      return router;
+    };
+
+    const { container, stamp } = serve(
+      await drawWithRouter(makeDeepRouter, '/g/p/c'),
+    );
+
+    const deepLeaf = container.querySelector('.deep-leaf');
+
+    // One layer per boundary the server drew the leaf inside.
+    expect(
+      comments(container).some((data) =>
+        data.startsWith('served:served:served:lit-part'),
+      ),
+    ).toBe(true);
+
+    const result = await bootAt(
+      container,
+      rootTemplate,
+      '/g/p/c',
+      {},
+      makeDeepRouter(),
+    );
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(result.outcome).toBe('adopted');
+    expect([...result.views.values()].map((v) => v.outcome)).toEqual([
+      'adopted',
+      'adopted',
+      'adopted',
+    ]);
+    // Only the two parked fallbacks left; `<ui-router>`'s own slot is the one arrival.
+    expect(countRetained(stamp)).toMatchObject({ added: 1, removed: 2 });
+    expect(container.querySelectorAll('.deep-leaf')).toHaveLength(1);
+    expect(container.querySelectorAll('.deep-leaf')[0]).toBe(deepLeaf);
+    expect(container.querySelectorAll('[defer-hydration]')).toHaveLength(0);
+    expect(
+      comments(container).filter((data) => data.startsWith('served:')),
+    ).toEqual([]);
+
+    await result.router.stateService.go('g.p');
+    await drain(container);
+    expect(container.querySelector('.deep-leaf')).toBeNull();
+    expect(texts(container, '.fb-p')).toEqual(['fallback p']);
+    expect(texts(container, '.fb-g')).toEqual([]);
+
+    await result.router.stateService.go('g');
+    await drain(container);
+    expect(texts(container, '.fb-g')).toEqual(['fallback g']);
+    expect(texts(container, '.fb-p')).toEqual([]);
     expect(warn).not.toHaveBeenCalled();
   });
 });

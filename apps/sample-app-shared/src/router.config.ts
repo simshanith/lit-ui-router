@@ -1,10 +1,4 @@
-import {
-  pushStateLocationPlugin,
-  trace,
-  Category,
-  LocationPlugin,
-  UIRouter,
-} from '@uirouter/core';
+import { pushStateLocationPlugin, trace, Category } from '@uirouter/core';
 import { StickyStatesPlugin } from '@uirouter/sticky-states';
 import { DSRPlugin } from '@uirouter/dsr';
 
@@ -16,18 +10,15 @@ import {
 import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
 import appStates from './app/main/states.js';
-import {
-  featureFlags,
-  describeLocationPlugin,
-  setBootedLocationPlugin,
-  LocationPluginFeatureSymbol,
-} from './app/util/featureDetection.js';
+import { featureFlags } from './app/util/featureDetection.js';
 import { replaceAwareHashLocationPlugin } from './app/util/replaceAwareHashLocation.js';
 import {
   addAppHooks,
   addAppRules,
   applyBaseHref,
   handleRouterError,
+  installLocation,
+  type LocationInstallers,
   navigationIntercept,
   startRouter,
 } from './router.setup.js';
@@ -38,48 +29,21 @@ export const NESTED_HOME = 'home.nested';
 
 export const UNLISTED_NESTED_HOME = 'home.unlisted';
 
-interface LocationPluginEntry {
-  plugin: (
-    router: UIRouter,
-    options?: NavigationLocationPluginOptions,
-  ) => LocationPlugin;
-  options?: NavigationLocationPluginOptions;
-  message: string;
-}
-
-const locationPluginConfig = {
-  navigation: {
-    plugin: navigationLocationPlugin,
-    message: 'navigationLocationPlugin enabled',
-    options: {
+const locationInstallers: LocationInstallers<UIRouterLit> = {
+  navigation: (router) =>
+    router.plugin(navigationLocationPlugin, {
       interceptTraverse: true,
       intercept: navigationIntercept,
-    },
-  },
-  pushState: {
-    plugin: pushStateLocationPlugin,
-    message: 'pushStateLocationPlugin enabled',
-  },
-  hash: {
-    plugin: replaceAwareHashLocationPlugin,
-    message: 'hashLocationPlugin enabled',
-  },
-} satisfies Record<LocationPluginFeatureSymbol, LocationPluginEntry>;
+      fallback: pushStateLocationPlugin,
+    } satisfies NavigationLocationPluginOptions),
+  pushState: (router) => router.plugin(pushStateLocationPlugin),
+  hash: (router) => router.plugin(replaceAwareHashLocationPlugin),
+};
 
 export function configureRouter(router = new UIRouterLit()) {
   applyBaseHref();
 
-  const booted = describeLocationPlugin();
-  setBootedLocationPlugin(booted);
-
-  const {
-    plugin: locationPlugin,
-    options,
-    message,
-  }: LocationPluginEntry = locationPluginConfig[booted.plugin];
-
-  router.plugin(locationPlugin, options);
-  console.info(message);
+  installLocation(router, locationInstallers);
 
   if (featureFlags.get('enable-visualizer')) {
     void import('@uirouter/visualizer').then(({ Visualizer }) =>

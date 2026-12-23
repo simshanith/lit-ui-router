@@ -165,6 +165,51 @@ describe('the release pages in workerd', { timeout: 120_000 }, () => {
     );
   });
 
+  it('answers a known version as JSON when the request asks for it', async () => {
+    const response = await server.fetch('/releases/lit-ui-router/1.10.0/', {
+      headers: { Accept: 'application/json' },
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Content-Type'), 'application/hal+json');
+    assert.equal(response.headers.get('Vary'), 'Accept');
+
+    const document = v.parse(
+      v.object({
+        status: v.string(),
+        finished: v.boolean(),
+        npm: v.object({ distTags: v.array(v.string()) }),
+        publishRun: v.object({ runId: v.string(), attempt: v.number() }),
+        _links: v.object({ self: v.object({ href: v.string() }) }),
+      }),
+      await response.json(),
+    );
+
+    assert.deepEqual(document, {
+      status: 'released',
+      finished: true,
+      npm: { distTags: ['latest'] },
+      publishRun: { runId: '18273645', attempt: 1 },
+      _links: { self: { href: '/releases/lit-ui-router/1.10.0/' } },
+    });
+  });
+
+  it('answers a version the ledger lacks as a problem when the request asks for JSON', async () => {
+    const response = await server.fetch('/releases/lit-ui-router/9.9.9/', {
+      headers: { Accept: 'application/json' },
+    });
+
+    assert.equal(response.status, 404);
+    assert.equal(
+      response.headers.get('Content-Type'),
+      'application/problem+json',
+    );
+    assert.equal(
+      v.parse(v.object({ title: v.string() }), await response.json()).title,
+      'Not Found',
+    );
+  });
+
   it('answers 404 for the notes file itself, which only the binding reads', async () => {
     const response = await server.fetch(notesAsset('lit-ui-router'));
 

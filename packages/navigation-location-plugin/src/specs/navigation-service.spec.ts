@@ -192,7 +192,7 @@ describe('NavigationLocationService (stubbed Navigation seam)', () => {
       vi.stubGlobal('navigation', undefined);
 
       expect(() => new NavigationLocationService(createTestRouter())).toThrow(
-        'NavigationLocationService requires the Navigation API (globalThis.navigation); use pushStateLocationPlugin where it is unavailable',
+        'NavigationLocationService requires the Navigation API (globalThis.navigation); pass navigationLocationPlugin a fallback, such as pushStateLocationPlugin, where it is unavailable',
       );
     });
 

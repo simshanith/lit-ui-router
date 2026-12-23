@@ -11,7 +11,7 @@ export { expect };
 export type LocationPlugin = '' | 'hash' | 'pushState';
 
 /** A feature an app can leave out; a spec that needs one carries it as a tag. */
-export type AppFeature = '@sticky-states';
+export type AppFeature = '@dsr' | '@sticky-states';
 
 export type Visit = (
   path: string,
