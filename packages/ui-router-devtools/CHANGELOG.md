@@ -2,6 +2,31 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-devtools/).
 
+## 0.5.0 (2026-12-23)
+
+<!-- notes-through: 91fa4cabbd12ffe20cdab6d6576b465e180d29d7 -->
+
+### Features
+
+* **ui-router-devtools:** export map layout, routing and an SVG renderer, plus a token sheet ([#2848](https://github.com/simshanith/lit-ui-router/issues/2848)) ([27b64ff](https://github.com/simshanith/lit-ui-router/commit/27b64fff1c4187211cb7e2bae861161b749ab40c))
+* **ui-router-devtools:** render inline in page flow, sized by its container ([#2839](https://github.com/simshanith/lit-ui-router/issues/2839)) ([15ae0f7](https://github.com/simshanith/lit-ui-router/commit/15ae0f7003a653cb4ef391c0f4b2c1216b3080da))
+
+### Bug Fixes
+
+* **ui-router-devtools:** draw view and path names in ink with a depth marker ([#2885](https://github.com/simshanith/lit-ui-router/issues/2885)) ([0c8f65a](https://github.com/simshanith/lit-ui-router/commit/0c8f65a3d7b8a3149d9c7f0abf0b71c7a9664724))
+* **ui-router-devtools:** mark `@uirouter/core` as an optional peer ([#2968](https://github.com/simshanith/lit-ui-router/issues/2968)) ([7aa34ed](https://github.com/simshanith/lit-ui-router/commit/7aa34ed8894c80b0ba163e213e0fc976bc8d2665))
+* **ui-router-devtools:** start accessible names with the visible text ([#2847](https://github.com/simshanith/lit-ui-router/issues/2847)) ([d819bcd](https://github.com/simshanith/lit-ui-router/commit/d819bcd7432046c5fd125d7b555b9bf73a2a8019))
+
+### Code Refactoring
+
+* **ui-router-devtools:** drop packing internals from the new map and tokens entries ([#2983](https://github.com/simshanith/lit-ui-router/issues/2983)) ([69d2ec4](https://github.com/simshanith/lit-ui-router/commit/69d2ec4bfbe2a1b4eb1f46818dabe8ee7db5e01d))
+
+### Peer Dependencies
+
+* **ui-router-devtools:** the `@uirouter/core` peer is now optional (^6.0.8).
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.5.0/) · [Diff from 0.4.0](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.4.0...0.5.0/)
+
 ## 0.4.0 (2026-12-20)
 
 <!-- notes-through: 3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10 -->
