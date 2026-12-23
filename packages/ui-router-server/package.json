@@ -244,6 +244,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "urlpattern-polyfill": "catalog:",
     "vite": "catalog:",
     "vite-7": "catalog:vite7-compat",
@@ -342,17 +343,20 @@
     },
     "./url-pattern": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./url-pattern/client": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./url-pattern/server": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./vite": {

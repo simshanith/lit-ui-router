@@ -25,7 +25,8 @@ context key. The build holds no `@uirouter/*` module.
 
 ## What the alpha covers
 
-All three location plugins, url rules, resolves and `onInvalid`, login with the auth redirect, the contacts,
+All three location plugins, url rules, resolves and `onInvalid`, the `urlPattern()` permalink through
+`customUrlMatchersPlugin` and `urlPatternPlugin`, login with the auth redirect, the contacts,
 mymessages and prefs modules, deep links, the 404 page, Back, route focus and titles, the devtools and otel, and trace
 behind the `enable-trace` flag, through `tracePlugin` from `ui-router-runtime/trace`.
 
@@ -33,8 +34,6 @@ It leaves out, each with what brings it back:
 
 - **Lazy loading.** The app doesn't install `lazyLoadPlugin` yet, so `router.config.runtime.ts` loads all three modules
   at boot, each still in its own chunk.
-- **The `urlPattern()` permalink.** The runtime takes only string urls, so `messagePermalink` gets a plain
-  `/messages/:messageId` url (#2844).
 - **Sticky states and DSR.** Both are `@uirouter/core` plugins. A plain `redirectTo` stands in for the `mymessages`
   default, and the shared states' `sticky` and `dsr` properties type-check but do nothing.
 - **The visualizer,** a `@uirouter/core` plugin.

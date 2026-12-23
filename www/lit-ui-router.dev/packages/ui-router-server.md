@@ -1139,7 +1139,7 @@ imports:
 | Entry point                           | For                 | What it holds                                                                                                                                                                                                                                                                                                                                                          |
 | ------------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `ui-router-server/url-pattern`        | the shared states   | [`urlPattern(input, { query })`](/reference/ui-router-server/url-pattern/functions/urlPattern) declares a url, validated when declared; [`urlPatternOf(url)`](/reference/ui-router-server/url-pattern/functions/urlPatternOf) reads it back                                                                                                                            |
-| `ui-router-server/url-pattern/client` | the client router   | [`urlPatternPlugin`](/reference/ui-router-server/url-pattern/client/functions/urlPatternPlugin), a `@uirouter/core` plugin                                                                                                                                                                                                                                             |
+| `ui-router-server/url-pattern/client` | the client router   | [`urlPatternPlugin`](/reference/ui-router-server/url-pattern/client/functions/urlPatternPlugin), a plugin for a `@uirouter/core` or `ui-router-runtime` router                                                                                                                                                                                                         |
 | `ui-router-server/url-pattern/server` | the server's mounts | [`urlPatternCompiler`](/reference/ui-router-server/url-pattern/server/variables/urlPatternCompiler), for a mount's `urlPattern` option and a page router's `installServerLocation`; [`urlPatternMatcherCompiler`](/reference/ui-router-server/url-pattern/server/variables/urlPatternMatcherCompiler), the same without the client plugin, for `'matcher'` mounts only |
 
 ```ts check
@@ -1165,6 +1165,30 @@ import { urlPattern } from 'ui-router-server/url-pattern';
 import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
 const router = new UIRouter();
+router.plugin(urlPatternPlugin);
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+```
+
+The plugin takes a `ui-router-runtime` router too. It reads `stateRegistry.decorator()`, which `viewsPlugin` supplies,
+and the param factory, which `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers` supplies (each of
+`ui-router-runtime/compat`'s location plugins installs it), so install both first. Without `viewsPlugin` it throws as
+it installs; without the param factory it throws as a `urlPattern()` state registers, and either message names the
+plugin to install. It imports neither router, and its types name only the members it reads, so a runtime app's bundle
+and type-check stay free of `@uirouter/core`.
+
+```ts check
+// client, on ui-router-runtime: views and custom url matchers first
+import { UIRouter } from 'ui-router-runtime';
+import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
+import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
+import { viewsPlugin } from 'ui-router-runtime/views';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
+
+const router = new UIRouter();
+router.plugin(pushStateLocationPlugin);
+router.plugin(viewsPlugin);
+router.plugin(customUrlMatchersPlugin);
 router.plugin(urlPatternPlugin);
 router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 ```
