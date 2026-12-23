@@ -97,20 +97,24 @@ On `ui-router-runtime`:
 
 ```typescript check
 import { UIRouter } from 'ui-router-runtime';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import type { TypedStateService } from 'ui-router-registry/runtime';
 
 const router = new UIRouter();
+router.plugin(urlRulesPlugin);
 const stateService: TypedStateService = router.stateService;
 
 const href: string | null = stateService.href('contacts');
 ```
 
-The methods return what the runtime's own do: `href` can be `null`, `is` and `includes` can be `undefined`, and `reload` returns a `TransitionPromise`. The view extends the runtime's `StateService`, so the two are assignable both ways, as they are on core.
+The methods return what the runtime's own do: `href` can be `null`, `is` and `includes` can be `undefined`, and `reload` returns a `TransitionPromise`. Without `urlRulesPlugin`, `href` is `null` for every state; with it, only for a state that has no url or doesn't exist. The view extends the runtime's `StateService`, so the two are assignable both ways, as they are on core.
 
 Its seven typed members are properties rather than methods, which rules out two things that work with the root's `TypedStateService`:
 
 - Overriding one as a method, in a subclass of a base class cast to this type, is a TS2425 error.
 - Adding an overload to one with `declare module` is a TS2300 error.
+
+Code that serves both routers can't take a union of the two `TypedStateService`s: calling any of the seven except `reload` on it is a TS2349 error.
 
 The entry is experimental: its surface may change in a minor release. The registry's declarations also import `@uirouter/core`'s types, so keep core installed, as a dev dependency if you like, even when your app runs on the runtime alone.
 

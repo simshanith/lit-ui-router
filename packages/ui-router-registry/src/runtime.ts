@@ -50,7 +50,10 @@ export interface TypedStateService extends StateService {
   /** `StateService.target`, typed as for `go`. */
   target: Methods['target'];
 
-  /** `StateService.href`, typed as for `go`; `null` when the state has no url or does not exist. */
+  /**
+   * `StateService.href`, typed as for `go`; `null` when the router has no
+   * `urlRulesPlugin`, or the state has no url or does not exist.
+   */
   href: Methods['href'];
 
   /** `StateService.reload`: a registered name, an object target or an `UncheckedRef`. */

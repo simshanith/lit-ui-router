@@ -11,6 +11,7 @@ import type {
 } from '@uirouter/core';
 import {
   UIRouter,
+  type RawParams as RuntimeParams,
   type StateDeclaration,
   type StateService,
 } from 'ui-router-runtime';
@@ -115,6 +116,9 @@ void stateService.reload(unchecked);
 
 accepts<boolean | undefined>(stateService.includes('contacts.**'));
 
+// @ts-expect-error `is` takes no glob, unlike `includes`
+stateService.is('contacts.**');
+
 // -- the runtime's returns and options, not core's --------------------------------
 
 type Typed =
@@ -166,6 +170,26 @@ accepts<Options<StateService>>({
 });
 
 accepts<Refs<StateService>>({ reload: true, is: true, includes: true });
+
+// The runtime's own parameters, which the view retypes: a new or dropped one fails here.
+accepts<{
+  [K in Typed]: Same<
+    Parameters<StateService[K]>['length'],
+    K extends 'reload' ? 0 | 1 : 1 | 2 | 3
+  >;
+}>({
+  go: true,
+  transitionTo: true,
+  target: true,
+  href: true,
+  reload: true,
+  is: true,
+  includes: true,
+});
+
+accepts<
+  Same<Parameters<StateService['href']>[1], RuntimeParams | null | undefined>
+>(true);
 
 // The checks above can fail: a changed return and a changed option each turn one false.
 interface ChangedService extends Omit<StateService, 'href' | 'includes'> {
