@@ -8,8 +8,4 @@
 
 export { navigationPrecommit } from './navigation-precommit.ts';
 
-export type {
-  BrowserNavigationPrecommitController,
-  NavigationPrecommit,
-  NavigationPrecommitHooks,
-} from './navigation-location.ts';
+export type { NavigationPrecommit } from './navigation-location.ts';

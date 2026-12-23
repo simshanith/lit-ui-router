@@ -1773,6 +1773,31 @@ describe('precommit option', () => {
     router.dispose();
   });
 
+  it('leaves an entry change that is no push or replace to land before the commit, which still syncs nothing', async () => {
+    for (const navigationType of [null, 'reload'] as const) {
+      const { fake, router } = setup();
+      await router.stateService.go('a');
+      let synced = 0;
+      router.locationService!.onChange(() => {
+        synced++;
+      });
+
+      await foreign(fake, 'https://example.test/b').run();
+      assert.equal(synced, 1);
+
+      // navigation.updateCurrentEntry() changes the entry with no navigation type.
+      fake.dispatchEntryChange({
+        navigationType,
+        from: fake.navigation.currentEntry!,
+      });
+      fake.externalPush('/b');
+      await flush();
+
+      assert.equal(synced, 1);
+      router.dispose();
+    }
+  });
+
   it('syncs the next entry change when the navigation is aborted after its handler, before it commits', async () => {
     const { fake, router, started } = setup();
     await router.stateService.go('a');
@@ -2156,7 +2181,6 @@ describe('native LocationServices.rollback (#2505)', () => {
     });
 
     const aborted: NavigationTransition = {
-      $id: 0,
       promise: Promise.resolve(),
       redirectedFrom: () => null,
       options: () => ({ source: 'url' }),
@@ -2825,10 +2849,33 @@ describe('composition with a core 6 router', () => {
     router.plugin(servicesPlugin);
     router.plugin(coreMemoryLocationPlugin);
 
-    const service = new NavigationLocationService<CoreTransition, CoreUIRouter>(
-      router,
-      { window: fake.window },
-    );
+    // The core adapter's mapping (#2917): a boolean to the function, and core's update as the service's sync.
+    const adapt = (precommit: boolean) =>
+      new NavigationLocationService<CoreTransition, CoreUIRouter>(
+        Object.assign(router, {
+          urlService: Object.assign(router.urlService, {
+            _update: (read?: true) =>
+              // oxlint-disable-next-line typescript/no-deprecated -- core 6's update is on its deprecated urlRouter
+              router.urlRouter.update(read),
+          }),
+        }),
+        {
+          window: fake.window,
+          precommit: precommit ? navigationPrecommit : undefined,
+        },
+      );
+
+    const service = adapt(true);
+
+    // What the precommit option's doc says a router and its transitions must have.
+    const read: [number, number | undefined, boolean | undefined, unknown] = [
+      router.globals.lastStartedTransitionId,
+      router.globals.transition?.$id,
+      router.globals.transition?.success,
+      router.urlService.match({ path: '/', search: {}, hash: '' })?.rule._group,
+    ];
+
+    assert.equal(read.length, 4);
 
     const committed = fake.navigation.currentEntry!.key;
     let created: CoreTransition | undefined;

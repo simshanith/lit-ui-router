@@ -18,13 +18,14 @@ import {
 import type {
   BrowserNavigateEvent,
   BrowserNavigationPrecommitController,
+  BrowserNavigationType,
   BrowserNavigationWindow,
   NavigationLocationRouter,
-  NavigationLocationServiceOptions,
-  NavigationPrecommitHooks,
+  NavigationPrecommit,
+  NavigationPrecommitFactory,
   NavigationTransition,
 } from './navigation-location.ts';
-import type { UrlChangeEvent } from './url-service.ts';
+import type { RawParams } from './target-state.ts';
 import { splitUrl } from '@repo/router-url/url-parts';
 
 const DEV = import.meta.env?.DEV !== false;
@@ -40,12 +41,34 @@ const CONTROLLER = 'NavigationPrecommitController';
 // Core's limit on consecutive redirects, applied to url rules that rewrite a precommitted navigation's url.
 const MAX_URL_REWRITES = 20;
 
+// What the option's doc says a transition must have beyond the service's own reads.
+interface PrecommitTransition extends NavigationTransition {
+  readonly $id: number;
+  readonly success?: boolean;
+}
+
+// What the option's doc says a router must have beyond the service's own reads.
+type PrecommitRouter = NavigationLocationRouter<PrecommitTransition> & {
+  readonly globals: { readonly lastStartedTransitionId: number };
+  readonly urlService?: {
+    match(url: {
+      path: string;
+      search: RawParams;
+      hash: string;
+    }): { readonly rule: { readonly _group?: number } } | null | undefined;
+  };
+};
+
 // A precommitted navigation: its router url while its transition runs, which a redirect rewrites, and the latest transition of the chain its sync started.
-interface Precommit<T> {
+interface Precommit {
   url: string;
   redirected?: true;
-  transition?: T;
+  transition?: PrecommitTransition;
 }
+
+// The navigation types a precommitHandler takes, and so the only ones its commit has.
+const pushes = (type: BrowserNavigationType | null): boolean =>
+  type === 'push' || type === 'replace';
 
 // Whether a navigation is one a precommitHandler may take: a push or replace the service did not start, and no form submission or download.
 const cancellable = (event: BrowserNavigateEvent): boolean =>
@@ -53,47 +76,22 @@ const cancellable = (event: BrowserNavigateEvent): boolean =>
   event.canIntercept &&
   !event.defaultPrevented &&
   !isUIRouterNavigateEvent(event) &&
-  (event.navigationType === 'push' || event.navigationType === 'replace') &&
+  pushes(event.navigationType) &&
   event.cancelable === true &&
   !event.formData &&
   event.downloadRequest === null;
 
-/**
- * The navigation location's `precommit` option: with it, a push or replace
- * navigation the service did not start, such as a link or
- * `navigation.navigate()`, runs its transition before the browser commits its
- * url. A rejected or ignored transition cancels the navigation, and a
- * redirect commits its target's url as the navigation's single entry.
- *
- * @example
- * ```ts
- * import { UIRouter } from 'ui-router-runtime';
- * import { navigationLocationPlugin } from 'ui-router-runtime/location/navigation';
- * import { navigationPrecommit } from 'ui-router-runtime/location/navigation-precommit';
- *
- * const router = new UIRouter();
- *
- * router.plugin(navigationLocationPlugin, { precommit: navigationPrecommit });
- * ```
- *
- * @typeParam T - The router's transition.
- */
-export function navigationPrecommit<T extends NavigationTransition>(
-  router: NavigationLocationRouter<T>,
-  options: Pick<
-    NavigationLocationServiceOptions,
-    'window' | 'navigation' | '_urls'
-  >,
-  listeners: readonly ((event: UrlChangeEvent) => void)[],
-): NavigationPrecommitHooks {
+const precommit: NavigationPrecommitFactory = (served, options, listeners) => {
+  // SAFETY: the option's doc states these members; core 6's router and the runtime's have them.
+  const router = served as PrecommitRouter;
   // SAFETY: the service threw, before it called, without a Navigation API.
   const host = options.window ?? (browserGlobals as BrowserNavigationWindow);
   const navigation = (options.navigation ?? host.navigation)!;
   const urls = options._urls ?? pathUrls;
   // The precommitted navigation whose transition is running.
-  let running: Precommit<T> | undefined;
+  let running: Precommit | undefined;
   // The precommitted navigation about to commit, whose transition already ran.
-  let committing: Precommit<T> | undefined;
+  let committing: Precommit | undefined;
 
   if (
     DEV &&
@@ -107,7 +105,7 @@ export function navigationPrecommit<T extends NavigationTransition>(
 
   const beforeCommit = async (
     event: BrowserNavigateEvent,
-    precommit: Precommit<T>,
+    precommit: Precommit,
     controller: BrowserNavigationPrecommitController,
   ): Promise<void> => {
     let syncing = true;
@@ -274,7 +272,8 @@ export function navigationPrecommit<T extends NavigationTransition>(
       return true;
     },
     commits(type) {
-      const commits = type !== 'traverse' && committing !== undefined;
+      // An entry change of another kind landing before the commit leaves it to come.
+      const commits = pushes(type) && committing !== undefined;
 
       if (commits) committing = undefined;
 
@@ -286,4 +285,27 @@ export function navigationPrecommit<T extends NavigationTransition>(
       committing = undefined;
     },
   };
-}
+};
+
+/**
+ * The navigation location's `precommit` option: with it, a push or replace
+ * navigation the service did not start, such as a link or
+ * `navigation.navigate()`, runs its transition before the browser commits its
+ * url. A rejected or ignored transition cancels the navigation, and a
+ * redirect commits its target's url as the navigation's single entry.
+ *
+ * @example
+ * ```ts
+ * import { UIRouter } from 'ui-router-runtime';
+ * import { navigationLocationPlugin } from 'ui-router-runtime/location/navigation';
+ * import { navigationPrecommit } from 'ui-router-runtime/location/navigation-precommit';
+ *
+ * const router = new UIRouter();
+ *
+ * router.plugin(navigationLocationPlugin, { precommit: navigationPrecommit });
+ * ```
+ */
+export const navigationPrecommit: NavigationPrecommit =
+  // SAFETY: the type is opaque so the service's call stays private; the service casts it back.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- an opaque brand has no overlap with the function behind it
+  precommit as unknown as NavigationPrecommit;

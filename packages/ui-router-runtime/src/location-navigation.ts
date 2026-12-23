@@ -46,7 +46,6 @@ export type {
   NavigationLocationServiceClass,
   NavigationLocationServiceOptions,
   NavigationPrecommit,
-  NavigationPrecommitHooks,
   NavigationTransition,
   NavigationTraverseInterceptOptions,
   UIRouterNavigateEvent,

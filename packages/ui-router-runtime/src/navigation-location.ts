@@ -216,10 +216,6 @@ export interface BrowserNavigationWindow {
 
 /** The transition members the service reads: core 6's and the runtime's transitions both have them. */
 export interface NavigationTransition {
-  /** The transition's number, in creation order. */
-  readonly $id: number;
-  /** Set once the transition settles: true on success. */
-  readonly success?: boolean;
   /** Settles when the transition does. */
   readonly promise: PromiseLike<unknown>;
   /** The transition this one redirected from. */
@@ -252,17 +248,6 @@ export interface NavigationLocationRouter<
   readonly urlService?: {
     /** The url config the location reads: the hash prefix too, for hash urls. */
     readonly config: BrowserUrlConfig;
-    /** The best url rule for a url, if any: `precommit` reads which rule it is. */
-    match(url: { path: string; search: RawParams; hash: string }):
-      | {
-          /** The matched rule. */
-          readonly rule: {
-            /** The rule's sort group; the `otherwise` rule has none. */
-            readonly _group?: number;
-          };
-        }
-      | null
-      | undefined;
     /**
      * Core's `UrlRouter.update`: `true` reads the url as the one to put back
      * after a rejected transition, nothing puts that url back. The service
@@ -272,11 +257,6 @@ export interface NavigationLocationRouter<
      * adapter for core 6 supplies one that calls `urlRouter.update()`.
      */
     _update?(read?: true): void;
-  };
-  /** Where the service reads which transition started last. */
-  readonly globals: {
-    /** The `$id` of the transition that started last. */
-    readonly lastStartedTransitionId: number;
   };
   /** Where the service watches transitions. */
   readonly transitionService: {
@@ -409,31 +389,59 @@ export interface NavigationLocationServiceOptions<
    * one is given, and on `globalThis` otherwise, also when only `navigation`
    * is given. A `window` option without it, such as a partial stand-in, turns
    * the option off; the development build warns when `globalThis` has one.
+   *
+   * Two things change for the page's other code:
+   *
+   * - `history.pushState()` and `history.replaceState()` calls to a url of the
+   *   router's are navigations the option takes too, so they are deferred and
+   *   cancellable: right after the call `location` and `history.state` still
+   *   hold the old values, and a `replaceState()` followed synchronously by a
+   *   `pushState()` is lost. Code that saves scroll position or state this
+   *   way can break without an error.
+   * - A fragment navigation the option takes no longer fires `hashchange`.
+   *
+   * Beyond what {@link NavigationLocationRouter} declares, the router must
+   * have core's `globals.lastStartedTransitionId` and `urlService.match()`,
+   * and its transitions core's `$id` and `success`. Core 6's router and the
+   * runtime's both do.
    */
-  precommit?: NavigationPrecommit<T>;
+  precommit?: NavigationPrecommit;
 }
 
-/** What a {@link NavigationPrecommit} hands the service: how it takes part in the service's url reads, writes and entry changes. */
+declare const precommitBrand: unique symbol;
+
+/**
+ * What the `precommit` option takes: `navigationPrecommit`, from
+ * `ui-router-runtime/location/navigation-precommit`. Opaque: only that
+ * export has the type.
+ */
+export interface NavigationPrecommit {
+  readonly [precommitBrand]: never;
+}
+
+/**
+ * How a precommit takes part in the service's url reads, writes and entry changes.
+ *
+ * @internal
+ */
 export interface NavigationPrecommitHooks {
-  /** The url of the navigation whose transition is running: the service reads it in place of the browser's. */
+  // The url of the navigation whose transition is running: the service reads it in place of the browser's.
   readonly url: string | undefined;
-  /** Offers a url the router writes; `true` when the running navigation will commit it, so the service writes nothing. */
+  // Offers a url the router writes; true when the running navigation will commit it, so the service writes nothing.
   write(url: string | undefined): boolean;
-  /** Whether an entry change is the commit of a navigation whose transition already ran, so the service syncs nothing. */
+  // Whether an entry change is the commit of a navigation whose transition already ran, so the service syncs nothing.
   commits(type: BrowserNavigationType | null): boolean;
-  /** Stops listening to the Navigation API. */
+  // Stops listening to the Navigation API.
   dispose(): void;
 }
 
 /**
- * What the `precommit` option takes: `navigationPrecommit`, from
- * `ui-router-runtime/location/navigation-precommit`. The service calls it
- * once, as it is built.
+ * What `navigationPrecommit` is behind its opaque type: the service calls it once, as it is built.
  *
- * @typeParam T - The router's transition.
+ * @internal
  */
-export type NavigationPrecommit<T extends NavigationTransition = Transition> = (
-  router: NavigationLocationRouter<T>,
+export type NavigationPrecommitFactory = (
+  router: NavigationLocationRouter<NavigationTransition>,
   options: Pick<
     NavigationLocationServiceOptions,
     'window' | 'navigation' | '_urls'
@@ -689,7 +697,10 @@ export class NavigationLocationService<
     this.#document = options.document ?? host.document;
     this.#options = options;
     this.#urls = options._urls ?? pathUrls;
-    this.#precommit = options.precommit?.(router, options, this.#listeners);
+    // SAFETY: only navigationPrecommit has the opaque type, and it is a NavigationPrecommitFactory.
+    this.#precommit = (
+      options.precommit as NavigationPrecommitFactory | undefined
+    )?.(router, options, this.#listeners);
     served.add(router);
     brandLocation(this, () => this.#flight() !== undefined);
 
