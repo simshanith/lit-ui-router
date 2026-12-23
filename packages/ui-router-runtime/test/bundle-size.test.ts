@@ -108,6 +108,8 @@ const VIEWS = ['views.js', 'view-service.js'];
 
 const RESOLVES = ['resolves.js', 'resolve-context.js'];
 
+const TRACE = ['trace.js', 'trace-plugin.js'];
+
 // The tracker itself is the shared source ui-router-signals, -mobx and -effect inline too; the router stays out.
 const TRANSITION_STATUS = ['transition-status.js', 'transition-reject-type.js'];
 
@@ -125,6 +127,7 @@ const COMPAT = [
     ...LAZY_LOAD,
     ...VIEWS,
     ...RESOLVES,
+    ...TRACE,
     'compat.js',
   ]),
 ];
@@ -397,11 +400,52 @@ const COMBINATIONS: readonly Combination[] = [
     ceiling: { min: 45, gzip: 16.75 },
   },
   {
+    label: 'headless + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [...HEADLESS, ...TRACE],
+    ceiling: { min: 26.5, gzip: 10 },
+  },
+  {
+    label: 'headless + views + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['viewsPlugin', 'views'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [...HEADLESS, ...VIEWS, ...TRACE],
+    ceiling: { min: 31.25, gzip: 11.75 },
+  },
+  {
+    label: 'headless + memory location + url rules + views + resolves + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['viewsPlugin', 'views'],
+      ['resolvesPlugin', 'resolves'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        ...URL_RULES,
+        ...VIEWS,
+        ...RESOLVES,
+        ...TRACE,
+      ]),
+    ],
+    ceiling: { min: 54.25, gzip: 20.25 },
+  },
+  {
     label: 'compat',
     imports: [['UIRouter', 'compat']],
     modules: COMPAT,
-    // Url rules and lazy load enter a compat bundle only through its location plugins.
-    ceiling: { min: 26.5, gzip: 9.75 },
+    // Url rules, lazy load and tracePlugin enter a compat bundle only through its location plugins; the trace singleton is the entry's own.
+    ceiling: { min: 27.25, gzip: 10 },
   },
   {
     label: 'compat + memory location',
@@ -410,7 +454,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 44.75, gzip: 16.5 },
+    ceiling: { min: 48.5, gzip: 18 },
   },
   {
     label: 'compat + hash location',
@@ -419,7 +463,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 46.25, gzip: 17 },
+    ceiling: { min: 50, gzip: 18.5 },
   },
   {
     label: 'compat + push-state location',
@@ -428,7 +472,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 46.5, gzip: 17.25 },
+    ceiling: { min: 50, gzip: 18.75 },
   },
   {
     label: 'compat + navigation location',
@@ -437,7 +481,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 51, gzip: 18.75 },
+    ceiling: { min: 54.5, gzip: 20.25 },
   },
   {
     label: 'headless + transition status',

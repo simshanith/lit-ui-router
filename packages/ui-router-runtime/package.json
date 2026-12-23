@@ -124,6 +124,14 @@
       "node": "./dist/development/resolves.js",
       "default": "./dist/resolves.js"
     },
+    "./trace": {
+      "types": "./dist/trace.d.ts",
+      "development": "./dist/development/trace.js",
+      "production": "./dist/trace.js",
+      "deno": "./dist/trace.js",
+      "node": "./dist/development/trace.js",
+      "default": "./dist/trace.js"
+    },
     "./transition-status": {
       "types": "./dist/transition-status.d.ts",
       "development": "./dist/development/transition-status.js",
@@ -262,6 +270,11 @@
       ]
     },
     "./resolves": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./trace": {
       "free": [
         "@uirouter/core"
       ]

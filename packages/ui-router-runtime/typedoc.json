@@ -13,6 +13,7 @@
     "src/url-rules.ts",
     "src/on-invalid.ts",
     "src/resolves.ts",
+    "src/trace.ts",
     "src/transition-status.ts",
     "src/url-matcher.ts",
     "src/views.ts",

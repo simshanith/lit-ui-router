@@ -25,24 +25,25 @@ It has no dependencies and no peers.
 
 ## Entries
 
-| Entry                                        | Exports                                                                                                                                                                                                                                  |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui-router-runtime`                          | `UIRouter`, the classes core names the same (`StateService`, `Transition`, and others), and the types their methods take and return, such as `HrefOptions` and `TransitionPromise`                                                       |
-| `ui-router-runtime/location/hash`            | `hashLocationPlugin`, `HashLocationService` and `BrowserLocationConfig`                                                                                                                                                                  |
-| `ui-router-runtime/location/hash-history`    | `hashHistoryLocationPlugin`, `HashHistoryLocationService` and `BrowserLocationConfig`                                                                                                                                                    |
-| `ui-router-runtime/location/hash-navigation` | `hashNavigationLocationPlugin` and `BrowserLocationConfig`                                                                                                                                                                               |
-| `ui-router-runtime/location/memory`          | `memoryLocationPlugin`                                                                                                                                                                                                                   |
-| `ui-router-runtime/location/navigation`      | `navigationLocationPlugin`, `NavigationLocationService`, `isUIRouterNavigateEvent` and `BrowserLocationConfig`                                                                                                                           |
-| `ui-router-runtime/location/push-state`      | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                                                                        |
-| `ui-router-runtime/url-rules`                | `urlRulesPlugin`                                                                                                                                                                                                                         |
-| `ui-router-runtime/on-invalid`               | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                                             |
-| `ui-router-runtime/installed`                | `RouterWith`, `withPlugins`, `requireUrlService` and `requireUrlRules`: types and helpers for a router whose plugins are known                                                                                                           |
-| `ui-router-runtime/lazy-load`                | `lazyLoadPlugin`, which installs future states (`name.**`), states' `lazyLoad` and `stateService.lazyLoad()`                                                                                                                             |
-| `ui-router-runtime/resolves`                 | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                                                |
-| `ui-router-runtime/transition-status`        | `trackTransitionStatus`, which reports the newest transition as pending, settled or failed                                                                                                                                               |
-| `ui-router-runtime/url-matcher`              | the public subset of the standalone url matcher [`ui-router-server/url-matcher`](/packages/ui-router-server) exports                                                                                                                     |
-| `ui-router-runtime/views`                    | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                                                                               |
-| `ui-router-runtime/compat` (experimental)    | the root, memory, hash, push-state and navigation location, url rules, on-invalid, lazy load, resolves, and views entries under core's names, with `onInvalid()` on every router, and url rules and lazy load installed by each location |
+| Entry                                        | Exports                                                                                                                                                                                                                                                                    |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ui-router-runtime`                          | `UIRouter`, the classes core names the same (`StateService`, `Transition`, and others), and the types their methods take and return, such as `HrefOptions` and `TransitionPromise`                                                                                         |
+| `ui-router-runtime/location/hash`            | `hashLocationPlugin`, `HashLocationService` and `BrowserLocationConfig`                                                                                                                                                                                                    |
+| `ui-router-runtime/location/hash-history`    | `hashHistoryLocationPlugin`, `HashHistoryLocationService` and `BrowserLocationConfig`                                                                                                                                                                                      |
+| `ui-router-runtime/location/hash-navigation` | `hashNavigationLocationPlugin` and `BrowserLocationConfig`                                                                                                                                                                                                                 |
+| `ui-router-runtime/location/memory`          | `memoryLocationPlugin`                                                                                                                                                                                                                                                     |
+| `ui-router-runtime/location/navigation`      | `navigationLocationPlugin`, `NavigationLocationService`, `isUIRouterNavigateEvent` and `BrowserLocationConfig`                                                                                                                                                             |
+| `ui-router-runtime/location/push-state`      | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                                                                                                          |
+| `ui-router-runtime/url-rules`                | `urlRulesPlugin`                                                                                                                                                                                                                                                           |
+| `ui-router-runtime/on-invalid`               | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                                                                               |
+| `ui-router-runtime/installed`                | `RouterWith`, `withPlugins`, `requireUrlService` and `requireUrlRules`: types and helpers for a router whose plugins are known                                                                                                                                             |
+| `ui-router-runtime/lazy-load`                | `lazyLoadPlugin`, which installs future states (`name.**`), states' `lazyLoad` and `stateService.lazyLoad()`                                                                                                                                                               |
+| `ui-router-runtime/resolves`                 | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                                                                                  |
+| `ui-router-runtime/trace`                    | `tracePlugin`, `Trace` and `Category`: core's trace, as console lines for transitions, resolves and views                                                                                                                                                                  |
+| `ui-router-runtime/transition-status`        | `trackTransitionStatus`, which reports the newest transition as pending, settled or failed                                                                                                                                                                                 |
+| `ui-router-runtime/url-matcher`              | the public subset of the standalone url matcher [`ui-router-server/url-matcher`](/packages/ui-router-server) exports                                                                                                                                                       |
+| `ui-router-runtime/views`                    | `viewsPlugin`, `ViewService`, and core-neutral view types (`ActiveUIView`, `ViewConfig`, `ViewContext`, …)                                                                                                                                                                 |
+| `ui-router-runtime/compat` (experimental)    | the root, memory, hash, push-state and navigation location, url rules, on-invalid, lazy load, resolves, views, and trace entries under core's names, with `onInvalid()` on every router, and url rules, lazy load, and core's `trace` singleton installed by each location |
 
 ## Usage
 
@@ -303,6 +304,49 @@ stop();
 
 `error` is set only when a hook or resolve fails, and clears when the next transition starts; a superseded, redirected, aborted or ignored transition leaves it `undefined`. A transition that rejects before it starts, because its target names no state or an `onBefore` hook throws, is never reported. The function it returns stops the tracking. `ui-router-signals`, `ui-router-mobx` and `ui-router-effect` run the same tracker, so an app that uses one of them doesn't need this entry.
 
+## Trace
+
+`tracePlugin` installs core's trace: console lines for a router's transitions, resolves, and views, under core's category names. A router has none of it until you install the plugin, so only a bundle that imports this entry holds the message text:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { tracePlugin } from 'ui-router-runtime/trace';
+
+const router = new UIRouter();
+const { trace } = router.plugin(tracePlugin);
+
+trace.enable('TRANSITION', 'VIEWCONFIG');
+trace.disable('VIEWCONFIG');
+console.log(trace.enabled('TRANSITION'));
+```
+
+The plugin also sets `router.trace` to the tracer it returns, which is where `lit-ui-router`'s `<ui-view>` looks for it. `withPlugins(router, tracePlugin)` and `RouterWith<typeof tracePlugin>` type it as present. Every category starts off. `enable()`, `disable()`, and `enabled()` take core's names or numbers (the entry exports `Category`), and `enable()` or `disable()` with no argument covers every category. A transition gets its trace hooks when it's created, for the categories on at that moment, so a category that's off adds no step to a transition.
+
+| Category     | Logs                                                                                                                              | Needs            |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------- | ---------------- |
+| `TRANSITION` | each transition's start, then its success or its rejection with the reason; an ignored transition                                 | nothing          |
+| `RESOLVE`    | each path a transition fetches resolvables for, and each value it resolves                                                        | `resolvesPlugin` |
+| `VIEWCONFIG` | the view configs a transition removes and activates, each `ui-view` registered, and each sync's pairing through `console.table()` | `viewsPlugin`    |
+| `UIVIEW`     | what the view layer reports through `traceUIViewEvent()` and `traceUIViewConfigUpdated()`, as `lit-ui-router`'s `<ui-view>` does  | a view layer     |
+| `HOOK`       | nothing yet                                                                                                                       |                  |
+
+The lines are core's, word for word, except where the list below says otherwise. Trace logs in both builds, so an app can turn it on in production. Where the plugin differs from core:
+
+- **Each router has its own tracer.** Core has one `trace` for every router in the program. To share one, make it yourself and hand it to each router: `router.plugin(tracePlugin, { trace: shared })`, with `shared` a `new Trace()`. A router's first install decides its tracer: a later install returns the same plugin, and the development build warns if it names another tracer.
+- **A category you turn on during a transition applies from the next one.** Core logs the rest of the running transition too. Turning one off stops its lines at once, as in core.
+- **`registerCategory(name)` adds a category.** Core's five are fixed. A registered name is covered by `enable()` and `disable()` with no argument; a name you never registered still switches by itself, where core folds every unknown name into one switch.
+- **`HOOK` logs nothing.** Core logs each hook as it runs, from inside its hook runner, and the runtime has no seam for that yet ([issue 2977](https://github.com/simshanith/lit-ui-router/issues/2977)). Its switch still reads back through `enabled()`, and the development build warns when you name it in `enable()`.
+- **A `RESOLVE` path prints its state names.** Core's prints `[object Object]` for each node.
+- **A resolved value prints when the hook that fetched it settles,** in path order, where core prints each as it resolves. A value the transition doesn't wait for (`NOWAIT`) prints when it resolves. Values print as JSON, with an `Error` as its message, so a function or an `undefined` inside one prints as JSON has it, not as core's `stringify` does.
+- **A `ui-view`'s deregistration prints with the next sync,** and its registration after that sync's updates. The view service has no listener for either, so the plugin compares the registered views at each sync.
+- **Only a transition's view configs are logged.** A config you activate or remove yourself, through `viewService.activateViewConfig()` or `deactivateViewConfig()`, prints nothing until the sync.
+- **The start of a transition prints from an `onBefore` hook at priority -9998,** after every other `onBefore` hook but core's ignored and invalid checks. Core prints it between the `onBefore` and `onStart` phases, so the line sits in the same place unless a hook has a lower priority still.
+- **A rejection's reason is the runtime's `Rejection#toString()`:** core's text in the development build, the id, type, and message in the production build. A detail whose `toString()` is [compat only](#core-members-on-compat), such as the transition that superseded this one, prints as `[object Object]` without compat.
+
+Disposing the plugin, by itself with `router.dispose(plugin)` or with its router, removes its hooks and leaves `router.trace` in place, as core's stays on a disposed router. Its switches still answer, and a view layer's lines still print under `UIVIEW`. Installing `tracePlugin` again replaces `router.trace`.
+
+Install `tracePlugin` after `viewsPlugin` to log syncs from the start. Installed first, it logs them from the next transition on. `lit-ui-router/runtime`'s `UIRouterLit` installs `viewsPlugin` in its constructor, so any install is after it.
+
 ## Core members on compat
 
 The runtime's classes leave out some of `@uirouter/core`'s members to keep client bundles small. Importing `ui-router-runtime/compat` puts each back, with core's behaviour, on the same classes the root entry exports:
@@ -311,6 +355,7 @@ The runtime's classes leave out some of `@uirouter/core`'s members to keep clien
 | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `TargetState.isDef`                                                                                                         | `isTargetStateDef` from the root entry                                                                                                                                                                       |
 | `Rejection.isRejectionPromise`                                                                                              | `isRejectionPromise` from the root entry                                                                                                                                                                     |
+| `router.trace`, and the `trace` singleton                                                                                   | `tracePlugin` from `ui-router-runtime/trace`, with a tracer for each router                                                                                                                                  |
 | `StateService#onInvalid()`                                                                                                  | `onInvalidPlugin` from `ui-router-runtime/on-invalid`                                                                                                                                                        |
 | `StateObject#parameters()`                                                                                                  | `stateParameters(state)` from the root entry                                                                                                                                                                 |
 | `StateObject#parameter()`                                                                                                   | `stateParameter(state, id)` from the root entry                                                                                                                                                              |
@@ -338,6 +383,16 @@ Core also exports the `StateMatcher` class, whose `find()` is a prototype method
 Compat leaves out core's deprecated `router.urlRouter`, so it's `undefined`: use `router.urlService` for `sync()`, `listen()`, `match()`, and `deferIntercept()`, and `router.urlService.rules` for `when()`, `otherwise()`, `initial()`, and the other rule methods. `UrlRouter`'s `update()`, `push()`, and `href()` have no public equivalent there. A call that treats it as optional, such as `router.urlRouter?.update(true)`, does nothing.
 
 Core builds url rules, future states and `lazyLoad` into every router, so each of compat's location plugins installs `urlRulesPlugin` and `lazyLoadPlugin` as well. Core's recipe, a location and neither plugin, then works as it does on core: state urls compile, `href()` formats them, each transition writes the url, params declared in a state's url are state params, and states can [lazy load](#lazy-loading). Install the location before you register lazy states. Installing either plugin again, from compat or from its own entry, returns the one already installed, as it does without compat. A compat router with no location plugin has neither until you install it. The other entries' location plugins install only the location, so an app that composes its router without compat bundles lazy loading only if it installs `lazyLoadPlugin`.
+
+Core's `trace` is one object: the singleton you import and every router's `router.trace`. Compat exports a `trace` singleton, a [`Trace`](#trace) of its own making, with `Category`, so `import { trace, Category } from '@uirouter/core'` and `trace.enable(Category.TRANSITION)` work through an alias to compat. It reaches a router the way url rules and lazy load do: each of compat's location plugins installs `tracePlugin` on its router with that one tracer. Importing compat changes no other router. The limits:
+
+- A router with no compat location plugin has no trace, whichever entry made it. Give it the singleton with `router.plugin(tracePlugin, { trace })`, both from compat.
+- A router that installed `tracePlugin` before its compat location keeps the tracer that install made, and the singleton's switches don't reach it. The development build warns when the location plugin installs.
+- A transition created before the location plugin installs isn't logged.
+- `router.trace` is typed present on a router typed with its compat location, such as `withPlugins(new UIRouter(), memoryLocationPlugin)` or `RouterWith<typeof memoryLocationPlugin>`. On a plain `UIRouter` it's optional, as on the root entry, so core code that calls `router.trace.enable()` there needs that type, `router.trace?.enable()`, or the imported `trace`.
+- `Category` maps names to numbers. It isn't a TypeScript enum, so `Category[1]` isn't `'TRANSITION'`.
+- Core's `Trace` has more `trace…()` methods, which core's own code calls. Compat's has the two a view layer calls: `traceUIViewEvent()` and `traceUIViewConfigUpdated()`.
+- Everything in [Trace](#trace)'s list applies: `HOOK` logs nothing, and the lines differ where that list says.
 
 ::: warning
 Compat's types reach the whole TypeScript program: one import of `ui-router-runtime/compat` anywhere, even `import type`, types these members on the root entry's classes everywhere. They exist at runtime only once compat's module has run, so an app that reaches them must import `ui-router-runtime/compat` for its side effects, not just its types.
