@@ -14,8 +14,8 @@ import { urlRulesPlugin } from './rules.ts';
 import type { UrlServiceWithRules } from './rules.ts';
 import type { StateDeclaration } from './state-tree.ts';
 import type { RawParams } from './target-state.ts';
-import { isMatcher } from './url-matcher-factory.ts';
-import type { UrlMatcher, UrlMatcherFactory } from './url-matcher-factory.ts';
+import { isMatcher, UrlMatcher } from './url-matcher-factory.ts';
+import type { UrlMatcherFactory } from './url-matcher-factory.ts';
 import type {
   ArrayParamType,
   CompiledParam,
@@ -55,7 +55,8 @@ export interface CustomMatcherFactory extends UrlMatcherFactory {
   /** Core's `paramFactory`. */
   paramFactory: ParamFactory;
   /** Core's `isMatcher()`: whether the value has the functions the runtime calls on a state's url. */
-  isMatcher(value: unknown): value is CustomUrlMatcher;
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- core takes any value
+  isMatcher(value: unknown): boolean;
 }
 
 /**
@@ -69,10 +70,14 @@ export interface CustomUrlMatcher {
   format(values?: RawParams): string | null;
   /** Whether every given value passes its param's validation. */
   validates(params?: RawParams): boolean;
-  /** The matcher's params, parents' first; with `inherit: false`, only its own. */
-  parameters(opts?: { inherit?: boolean }): Param[];
-  /** Called with a string child's matcher; what it returns is the child's url. */
-  append(url: UrlMatcher): CustomUrlMatcher;
+  /** The matcher's params, parents' first; with `inherit: false`, only its own. Each is one the param factory built, typed by its id alone so a matcher typed against core fits. */
+  parameters(opts?: { inherit?: boolean }): readonly {
+    /** The param's name. */
+    readonly id: string;
+  }[];
+  /** Called with a string child's `UrlMatcher`; what it returns is the child's url. Typed loosely so a matcher typed against core fits. */
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- core's matcher type and the runtime's share no declared type
+  append(url: never): unknown;
   /** The pattern, as `state.urlPattern` and error messages show it. */
   toString(): string;
   /** Core's matcher cache; the runtime reads only `weights`. */
@@ -202,8 +207,9 @@ export function customMatchersPlugin(router: UIRouter): CustomMatchersPlugin {
   factory._isMatcher = (value): value is UrlMatcher => {
     if (!isMatcher(value)) return false;
 
-    if (!value._compiled)
-      Object.defineProperty(value, '_compiled', {
+    if (!(value instanceof UrlMatcher))
+      Object.defineProperty(value, '_parts', {
+        configurable: true,
         // SAFETY: a matcher of another kind, by the test above.
         // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the runtime types every state url as its own matcher
         value: weightParts(value as unknown as CustomUrlMatcher),

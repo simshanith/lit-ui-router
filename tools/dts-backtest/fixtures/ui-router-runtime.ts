@@ -278,11 +278,13 @@ export const matcherRules: number =
 
 export const ownMatcher: CustomUrlMatcher = matcherFactory.compile('/a');
 
-declare const someUrl: unknown;
+// As core's: `isMatcher()` is a plain test, so a value typed `any` stays `any`.
+// oxlint-disable-next-line typescript/no-explicit-any -- the type under test
+declare const builtUrl: any;
 
-export const someUrlFormatted: string | null = matcherFactory.isMatcher(someUrl)
-  ? someUrl.format({})
-  : null;
+if (matcherFactory.isMatcher(builtUrl))
+  // oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-call -- reads through `any`, as a 'url' builder does
+  void builtUrl.isRoot(builtUrl.pattern);
 
 export const matcherParamReplace: number = matcherParam.replace.length;
 

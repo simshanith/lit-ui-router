@@ -1,5 +1,10 @@
+import type {
+  Param as CoreParam,
+  RawParams as CoreRawParams,
+  UrlMatcher as CoreUrlMatcher,
+} from '@uirouter/core';
+
 import { UIRouter } from '../src/index.ts';
-import type { Param, RawParams, UrlMatcher } from '../src/index.ts';
 import {
   requireUrlRules,
   requireUrlService,
@@ -136,8 +141,7 @@ accepts<UrlRules>(matched.urlService.rules);
 
 accepts<boolean>(matched.urlService.config._decodeParams);
 
-// ui-router-server's URLPattern matcher, restated with the runtime's `Param`, `UrlMatcher` and
-// `RawParams` where it names core's: core's classes and the runtime's are not assignable to each other.
+// ui-router-server's URLPattern matcher, restated as it is typed: against core's `Param`, `UrlMatcher` and `RawParams`.
 declare class ServerUrlPatternMatcher {
   readonly pattern: string;
   _cache: {
@@ -146,25 +150,36 @@ declare class ServerUrlPatternMatcher {
     readonly pattern: null;
     readonly weights: readonly number[];
   };
-  append(url: UrlMatcher): UrlMatcher;
+  append(url: CoreUrlMatcher): CoreUrlMatcher;
   isRoot(): boolean;
   toString(): string;
-  exec(path: string, search?: RawParams, hash?: string): RawParams | null;
-  parameters(opts?: { inherit?: boolean }): Param[];
-  parameter(id: string, opts?: { inherit?: boolean }): Param | null;
-  validates(params?: RawParams | null): boolean;
-  format(values?: RawParams): string | null;
+  exec(
+    path: string,
+    search?: CoreRawParams,
+    hash?: string,
+  ): CoreRawParams | null;
+  parameters(opts?: { inherit?: boolean }): CoreParam[];
+  parameter(id: string, opts?: { inherit?: boolean }): CoreParam | null;
+  validates(params?: CoreRawParams | null): boolean;
+  format(values?: CoreRawParams): string | null;
 }
 
-accepts<CustomUrlMatcher>(new ServerUrlPatternMatcher());
+// A matcher typed against core meets the contract, and so does the runtime's own. Core's own class
+// can't: it declares `_cache` private.
+export const serverMatcher =
+  new ServerUrlPatternMatcher() satisfies CustomUrlMatcher;
 
-// The runtime's own matcher is one too, and `isMatcher()` narrows to the contract.
-accepts<CustomUrlMatcher>(matched.urlMatcherFactory.compile('/a'));
+export const ownMatcher = matched.urlMatcherFactory.compile(
+  '/a',
+) satisfies CustomUrlMatcher;
 
-declare const someUrl: unknown;
+// As core's: `isMatcher()` is a plain test, so a value typed `any`, which a 'url' builder's parent returns, stays `any`.
+// oxlint-disable-next-line typescript/no-explicit-any -- the type under test
+declare const builtUrl: any;
 
-if (matched.urlMatcherFactory.isMatcher(someUrl))
-  accepts<string | null>(someUrl.format({}));
+if (matched.urlMatcherFactory.isMatcher(builtUrl))
+  // oxlint-disable-next-line typescript/no-unsafe-member-access, typescript/no-unsafe-call -- reads through `any`, as a builder does
+  accepts<unknown>([builtUrl.pattern, builtUrl.isRoot()]);
 
 accepts<readonly unknown[]>(
   withPlugins(

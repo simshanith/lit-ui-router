@@ -252,7 +252,7 @@ export const defaultRuleSortFn = (a: UrlRule, b: UrlRule): number =>
   b.priority - a.priority ||
   (TYPE_WEIGHTS[a.type] ?? 0) - (TYPE_WEIGHTS[b.type] ?? 0) ||
   (a.urlMatcher && b.urlMatcher
-    ? compareParts(a.urlMatcher._compiled, b.urlMatcher._compiled)
+    ? compareParts(a.urlMatcher._parts, b.urlMatcher._parts)
     : 0) ||
   // Equal STATE and URLMATCHER rules are picked by match weight instead.
   (byMatchPriority(a.type) && byMatchPriority(b.type) ? 0 : a.$id - b.$id);

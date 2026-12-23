@@ -283,15 +283,15 @@ Install the plugin before you register states. Without it, a url that is a match
 
 ### Writing a matcher
 
-`CustomUrlMatcher` is the contract, and `isMatcher()` narrows a value to it:
+`CustomUrlMatcher` is the contract:
 
 - It has the five functions. `exec(path, search, hash)` returns the param values of a url that matches, else null; `format(values)` returns the url, or null when the values don't validate; `validates(values)` says whether they do.
 - `toString()` supplies `state.urlPattern` and the url in error messages.
 - `parameters()` returns the matcher's `Param`s, its parents' first, each built by `paramFactory`. With `{ inherit: false }` it must return only its own: those become the state's params.
 - `append()` receives the runtime's `UrlMatcher` of a child state whose url is a string. What it returns is the child's url, and a throw refuses the child.
 - A matcher of another kind under a parent whose url is the runtime's is used as is: `append()` isn't called on the parent, so the matcher carries the parent's part of the url itself.
-- `_cache.weights` holds one number per piece of the pattern, in order: 1 for a `/`, 2 for static text and 3 for a param. Its url rule sorts among the others by them, as on core. A matcher without `_cache` sorts as the empty pattern does, and any other number is dropped.
-- The object must be extensible, not frozen: the plugin keeps the sort's reading of the weights on it.
+- `_cache.weights` holds one number per piece of the pattern, in order: 1 for a `/`, 2 for static text and 3 for a param. Its url rule sorts among the others by them, as on core. A matcher without `_cache` sorts as the empty pattern does, and any other number is dropped. Set the weights before the state registers: the plugin reads them as the state's url compiles, where core reads them at each sort.
+- The object must be extensible, not frozen: the plugin keeps the sort's reading of the weights on it, as `_parts`.
 
 ## Resolves
 

@@ -504,7 +504,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 52, gzip: 19.25 },
+    ceiling: { min: 51.75, gzip: 19.25 },
   },
   {
     label: 'compat + push-state location',

@@ -10,6 +10,7 @@ import { segmentUrl } from './segment-matcher.ts';
 import {
   ACROSS_URL_RULES,
   acrossUrlRules,
+  asUrl,
   CASES,
   decorated,
   params,
@@ -155,14 +156,39 @@ describe('customMatchersPlugin', () => {
       );
     });
 
+  it("takes core's own matcher, whose `_compiled` is not the runtime's", async () => {
+    const router = rootRuntime.create(true);
+
+    const coreMatcher = oracle
+      .create(true)
+      .urlMatcherFactory.compile('/core/:id');
+
+    const { stateRegistry, stateService, urlService, globals } = router;
+
+    stateRegistry.register({ name: 'any', url: '/{path:.*}' });
+    stateRegistry.register({ name: 'core', url: asUrl(coreMatcher) });
+
+    assert.deepEqual(
+      urlService.rules.rules().map((rule) => String(rule.urlMatcher)),
+      ['/core/:id', '/{path:.*}'],
+    );
+    assert.equal(stateService.href('core', { id: '7' }), '/core/7');
+    urlService.url('/core/9');
+    urlService.sync();
+    await settle();
+
+    assert.equal(globals.current.name, 'core');
+    assert.equal(globals.params.id, '9');
+  });
+
   it('leaves the weights a matcher already carries as a compiled pattern', () => {
     const router = rootRuntime.create(true);
     const compiled = router.urlMatcherFactory.compile('/a/:id');
-    const parts = compiled._compiled;
+    const parts = compiled._parts;
 
     router.stateRegistry.decorator('url', () => compiled);
     router.stateRegistry.register({ name: 'a' });
 
-    assert.equal(compiled._compiled, parts);
+    assert.equal(compiled._parts, parts);
   });
 });

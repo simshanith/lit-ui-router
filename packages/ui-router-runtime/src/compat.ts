@@ -56,10 +56,7 @@ import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
 import type { StateDeclaration, StateOrName } from './state-tree.ts';
 import { customMatchersPlugin, markParam } from './custom-matchers-plugin.ts';
-import type {
-  CustomUrlMatcher,
-  ParamFactory,
-} from './custom-matchers-plugin.ts';
+import type { ParamFactory } from './custom-matchers-plugin.ts';
 import { getReplace } from '@repo/router-url/compiled-param';
 import type { ArrayParamType, Replace } from '@repo/router-url/compiled-param';
 
@@ -198,7 +195,7 @@ declare module './params.js' {
   }
 }
 
-export type { CustomUrlMatcher, ParamFactory };
+export type { ParamFactory };
 
 declare module './url-service.js' {
   interface UrlConfig {
@@ -212,7 +209,8 @@ declare module './url-matcher-factory.js' {
     /** Core's `paramFactory`, on a router with one of compat's location plugins. */
     paramFactory: ParamFactory;
     /** Core's `isMatcher()`, on a router with one of compat's location plugins: whether the value has the functions the runtime calls on a state's url. */
-    isMatcher(value: unknown): value is CustomUrlMatcher;
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- core takes any value
+    isMatcher(value: unknown): boolean;
   }
 }
 
