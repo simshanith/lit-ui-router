@@ -7,7 +7,7 @@ The elements, `uiSref` and `uiSrefActive` are the same ones, imported from `lit-
 - **The router starts headless.** `UIRouterLit` from the runtime entry installs only the views plugin. The app adds `hashHistoryLocationPlugin` for a location and `urlRulesPlugin` so states compile their urls, links get an `href` and the url follows each transition. `router.start()` listens to the location, so Back and Forward work as in `helloworld`.
 - **Hash urls on the History API.** `hashHistoryLocationPlugin` from `ui-router-runtime/location/hash-history` keeps `helloworld`'s `#/hello` urls but writes them with `history.pushState` and `replaceState` and listens to `popstate`, where core's `hashLocationPlugin` sets `location.hash` and listens to `hashchange`. The app still needs no server rewrites, and an edit to the hash in the address bar still navigates. Core has no such location; `ui-router-runtime/location/hash` is the runtime's match for core's plugin.
 - **The app imports the tag map.** The runtime entry carries no `HTMLElementTagNameMap` entries for `<ui-router>` and `<ui-view>`, because they would clash with the root entry's in a program that loads both. `main.ts` imports `lit-ui-router/runtime/tag-map`, an empty module that declares them, so template type checkers know the two elements.
-- **No transition trace.** The runtime has no `router.trace`, so the `trace.enable('TRANSITION')` line is gone.
+- **No transition trace.** A runtime router has no `router.trace` until it installs `tracePlugin` from `ui-router-runtime/trace`. This app leaves the plugin out, so the `trace.enable('TRANSITION')` line is gone.
 
 `@uirouter/core` stays in `package.json` because `lit-ui-router` declares it as a required peer for the root entry. Nothing in this app imports it, and none of it is in the bundle.
 
@@ -18,12 +18,12 @@ The built JavaScript of each example's production build, in bytes:
 | Example                | Raw     | Gzip   |
 | ---------------------- | ------- | ------ |
 | **helloworld**         | 141,269 | 42,292 |
-| **helloworld-runtime** | 96,138  | 32,339 |
-| Difference             | −45,131 | −9,953 |
+| **helloworld-runtime** | 97,492  | 32,760 |
+| Difference             | −43,777 | −9,532 |
 
-That is 31.9% less raw and 23.5% less gzipped. Both bundles include `lit` and each app's own code.
+That is 31.0% less raw and 22.5% less gzipped. Both bundles include `lit` and each app's own code.
 
-Measured on 2026-12-22 with `lit-ui-router` 1.24.0, `ui-router-runtime` 0.6.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` on the one file in `dist/assets/`.
+Measured on 2026-12-23 with `lit-ui-router` 1.25.0 here and 1.24.0 in `helloworld`, `ui-router-runtime` 0.7.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` on the one file in `dist/assets/`.
 
 ## Running
 
