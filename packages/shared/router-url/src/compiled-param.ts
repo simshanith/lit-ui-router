@@ -222,7 +222,8 @@ export const paramValue = (param: CompiledParam, input: unknown): unknown => {
     if (value != null && !param.type.is(value))
       throw new Error(
         MESSAGES
-          ? `Default value (${JSON.stringify(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`
+          ? // oxlint-disable-next-line typescript/no-base-to-string -- core's message interpolates the value as given
+            `Default value (${String(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`
           : `UIR31 ${param.id}`,
       );
 
