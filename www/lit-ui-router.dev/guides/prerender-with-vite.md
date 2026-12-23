@@ -285,22 +285,33 @@ error naming the path, and `vite build` fails.
 **Loading the script.** The plugin runs after every other plugin has finished
 the client build. It starts one
 [`worker_thread`](https://nodejs.org/api/worker_threads.html) per build,
-which loads the preloads and then the prerender script through a Vite
-`ModuleRunner` bridged over a `MessagePort` to a server `DevEnvironment` in
-Vite's process. That environment carries the build's root, mode, `base`,
-`resolve.alias`, `define`, and the active user plugins' `resolveId`, `load`,
-and `transform` hooks (including `virtual:*` modules, stateful plugin
-closures, and `apply: 'build'` plugins) without re-running plugin lifecycle
-hooks (`configResolved`, `buildStart`, `closeBundle`). The app's own modules
-and virtual modules go through Vite; every dependency loads from
-`node_modules` as it would under `node src/prerender.ts`, with the same
-`--conditions`. The result comes back to the plugin, and the thread ends with
-whatever the script and its preloads installed: the DOM shim's globals, the
-elements they defined, any loader hooks. Vite's own process never evaluates
-app code or sees those globals, so a second build in the same process, as
-under `vite build --watch` or a test runner, loads the app fresh. An error
-the script, a preload, or a plugin throws fails the build with its own
-message.
+which loads the preloads and then the prerender script through Vite's
+`ModuleRunner`. The app's own modules and virtual modules go through Vite, in
+Vite's own process; every dependency loads from `node_modules` as it would
+under `node src/prerender.ts`, with the same `--conditions`. The result comes
+back to the plugin, and the thread ends with whatever the script and its
+preloads installed: the DOM shim's globals, the elements they defined, any
+loader hooks. Vite's own process never evaluates app code or sees those
+globals, so a second build in the same process, as under `vite build --watch`
+or a test runner, loads the app fresh. An error the script, a preload, or a
+plugin throws fails the build with its own message.
+
+**What the prerender script sees.** The script and everything it imports load
+with these parts of the build's config:
+
+- your plugins' `resolveId`, `load`, and `transform` hooks, so `virtual:*`
+  modules work. `transform` hooks also run on the script itself. The hooks keep
+  whatever state the plugin built up during the build, since `configResolved`,
+  `buildStart`, and `closeBundle` don't run again;
+- `resolve.alias`, `define`, `base`, the root, and the mode.
+
+The build's other options don't carry over, such as `resolve.dedupe`,
+`resolve.conditions`, `resolve.extensions`, `css`, `esbuild` or `oxc`,
+`envDir`, `envPrefix`, and `ssr.noExternal`. `logLevel` is always `warn`.
+Within a plugin, `this.emitFile` and `this.getFileName` log a warning and emit
+nothing, and another plugin can't read its `api`. A plugin with the same name
+as one of Vite's own is left out, which includes `@rollup/plugin-alias`, named
+`alias`: use `resolve.alias` instead.
 
 **`vite preview`.** The plugin's middleware still answers redirects and paths
 with no route, so `/legacy` answers 302. Every other path gets the file the
