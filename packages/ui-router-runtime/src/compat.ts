@@ -323,6 +323,7 @@ export {
 export type {
   HookMatchCriteria,
   HookResult,
+  HrefOptions,
   LocationConfig,
   LocationServices,
   ParamsFn,
@@ -333,6 +334,7 @@ export type {
   TargetStateDef,
   TransitionHookFn,
   TransitionOptions,
+  TransitionPromise,
   TransitionStateHookFn,
   TreeChanges,
   UIRouterPlugin,
