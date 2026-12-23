@@ -173,9 +173,9 @@ const prefers = (request: Request, types: readonly string[]): boolean =>
   (preferredType(request.headers.get('Accept'), [HTML, ...types]) ?? HTML) !==
   HTML;
 
-// Pages and misses may be cached briefly; an outage never is.
+// Pages and misses may be cached briefly; an outage or a failure never is.
 const cacheControl = (status: number): string =>
-  status === 503 ? 'no-store' : 'public, max-age=60';
+  status >= 500 ? 'no-store' : 'public, max-age=60';
 
 /** How long a reader waits before asking an unreadable ledger again. */
 const UNAVAILABLE_RETRY_SECONDS = 60;
@@ -243,6 +243,8 @@ const problemTitle = ({ status, missing }: Settled): string => {
 
   if (status === 503) return 'The release ledger is unavailable';
 
+  if (status === 500) return 'Internal Server Error';
+
   return status === 400 ? 'Bad Request' : 'Not Found';
 };
 
@@ -283,9 +285,18 @@ type Mapper = (
   context: RepresentationContext<ResponseResolves>,
 ) => Representable;
 
+/** The current state's path as the router spells it, whatever spelling the request used and without its search. */
+const canonicalPath = (router: UIRouterLit, request: Request): string => {
+  const { current, params } = router.globals;
+  const href = router.stateService.href(current, params, { inherit: false });
+
+  return new URL(href ?? request.url, request.url).pathname;
+};
+
 /** The landed state's document as HAL, with the `self` link the mount owns; the mapper's own `Cache-Control` stands. */
 const represented = (
   request: Request,
+  router: UIRouterLit,
   landed: Transition,
   status: number,
   mapper: Mapper,
@@ -304,7 +315,7 @@ const represented = (
   if (!headers.has('Cache-Control'))
     headers.set('Cache-Control', cacheControl(status));
 
-  const self = { href: new URL(request.url).pathname };
+  const self = { href: canonicalPath(router, request) };
 
   return new Response(
     JSON.stringify({ ...document, _links: { self, ...document._links } }),
@@ -333,11 +344,23 @@ const insteadOf = (
       ? problem(outcome, pageRouter.router)
       : undefined;
 
-  const mapper = outcome.landed && mapperOf(pageRouter, outcome.landed);
+  const { router } = pageRouter;
+  const { landed } = outcome;
+  const mapper = landed && mapperOf(pageRouter, landed);
 
-  return mapper && outcome.landed && prefers(request, JSON_TYPES)
-    ? represented(request, outcome.landed, outcome.status, mapper)
-    : undefined;
+  if (!mapper || !landed || !prefers(request, JSON_TYPES)) return undefined;
+
+  try {
+    return represented(request, router, landed, outcome.status, mapper);
+  } catch (error) {
+    // The page renders such a row, so only the JSON fails: say so instead of throwing out of the Worker.
+    console.error(
+      `no JSON for ${landed.to().name} at ${new URL(request.url).pathname}`,
+      error,
+    );
+
+    return problem({ status: 500 }, router);
+  }
 };
 
 /** Renders one shell verdict's page, or answers a request that prefers JSON with `page.instead`; `failure` is a response state's failed settle, rendered as the page it means. */
@@ -380,7 +403,7 @@ const render = async (
       const instead = insteadOf(request, pageRouter, outcome);
 
       if (instead) {
-        page = { status, head: UNAVAILABLE, instead };
+        page = { status: instead.status, head: UNAVAILABLE, instead };
 
         return '';
       }
@@ -432,8 +455,8 @@ const respond = async (
 };
 
 /** The `Link` header that points an HTML page at its JSON representation, at the same url. */
-const alternateLink = (request: Request): string =>
-  `<${new URL(request.url).pathname}>; rel="alternate"; type="${HAL}"`;
+const alternateLink = (router: UIRouterLit, request: Request): string =>
+  `<${canonicalPath(router, request)}>; rel="alternate"; type="${HAL}"`;
 
 /** A page verdict's answer: the page, the JSON a request prefers to it, or a state's own redirect. None enters the edge cache, which keys on the url alone. */
 const pageAnswer = async (
@@ -468,7 +491,7 @@ const pageAnswer = async (
     page.status === 200 &&
     pageRouter.states.get(current.name ?? '')?.representations
   )
-    headers.set('Link', alternateLink(request));
+    headers.set('Link', alternateLink(pageRouter.router, request));
 
   return {
     response: new Response(html, { status: page.status, headers }),

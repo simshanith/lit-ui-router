@@ -1,4 +1,5 @@
 // The page router's states: each mount's route table with views, ledger resolves and representations attached, and its response states' handlers by name.
+import type { Status } from '@tools/release-ledger';
 import {
   type Link,
   type UnlinkedVersionDocument,
@@ -330,8 +331,14 @@ const linked = (href: string | null): Link | undefined =>
 /** How long a reader waits before reading an unfinished release again. */
 const UNFINISHED_RETRY_SECONDS = 30;
 
-/** The statuses that stand until a maintainer acts; any other is about to change, so its answer is not kept. */
-const SETTLED = new Set(['released', 'conflict']);
+/** Whether a status is a publish still under way, whose answer is about to change and is not kept. A status this build does not know promises no change. */
+const UNDER_WAY = {
+  conflict: false,
+  untagged: true,
+  tagged: true,
+  published: true,
+  released: false,
+} as const satisfies Record<Status, boolean>;
 
 /** `releases.package.version` as JSON: the row through the ledger's mapper, with the links the page shows. */
 const versionRepresentation = ({
@@ -343,7 +350,7 @@ const versionRepresentation = ({
   // The page shows only a run it can link, so the document names no other.
   const run = publishRun && publishRunUrl(publishRun);
 
-  if (!SETTLED.has(release.status)) {
+  if (UNDER_WAY[release.status]) {
     headers.set('Cache-Control', 'no-store');
     headers.set('Retry-After', String(UNFINISHED_RETRY_SECONDS));
   }

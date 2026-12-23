@@ -6,6 +6,7 @@ import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
 import {
   ghState,
   npmState,
+  type Status,
   statusOf,
   type VersionRow,
 } from '@tools/release-ledger';
@@ -81,29 +82,32 @@ const DOWN: LedgerReader = {
   recent: () => Promise.reject(new Error('ledger down')),
 };
 
+/** The fixture ledger with `row` in place of the row for its version. */
+const ledgerServing = (row: LedgerVersion): LedgerReader => ({
+  ...fixtureLedger,
+  versions: async (name) =>
+    (await fixtureLedger.versions(name)).map((candidate) =>
+      candidate.version === row.version ? row : candidate,
+    ),
+});
+
 /** The fixture ledger with lit-ui-router@1.10.0 replaced by `base`, read as the ledger's view derives it. */
-const ledgerWith = (base: VersionRow): LedgerReader => {
-  const row: LedgerVersion = {
+const ledgerWith = (base: VersionRow): LedgerReader =>
+  ledgerServing({
     ...base,
     name: 'lit-ui-router',
     version: '1.10.0',
     npm_state: npmState(base),
     gh_state: ghState(base),
     status: statusOf(base),
-  };
-
-  return {
-    ...fixtureLedger,
-    versions: async (name) =>
-      (await fixtureLedger.versions(name)).map((candidate) =>
-        candidate.version === row.version ? row : candidate,
-      ),
-  };
-};
+  });
 
 const released = FIXTURE_ROWS.find(({ version }) => version === '1.10.0');
 
 assert.ok(released);
+
+/** The version page's url as a client may spell it: the same path, with its hyphens percent-encoded. */
+const ENCODED = '/releases/lit%2Dui%2Drouter/1.10.0/';
 
 describe('the version page as JSON', () => {
   it('answers a released version with its whole document, cached like the page', async () => {
@@ -171,6 +175,22 @@ describe('the version page as JSON', () => {
       assert.equal(document.status, status);
       assert.equal(document.finished, false);
     });
+
+  it('promises no change for a status it does not know, and keeps the answer like the page', async () => {
+    const response = await json(VERSION, {
+      // SAFETY: a ledger deployed ahead of this Worker may send a status its types lack.
+      ledger: ledgerServing({ ...released, status: 'withdrawn' as Status }),
+    });
+
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('Cache-Control'), 'public, max-age=60');
+    assert.equal(response.headers.get('Retry-After'), null);
+
+    const document = await documentOf(response);
+
+    assert.equal(document.status, 'withdrawn');
+    assert.equal(document.finished, false);
+  });
 
   it('answers a version in conflict at 200, cached like the page, naming the regions', async () => {
     const response = await json(VERSION, {
@@ -257,6 +277,17 @@ describe('the version page as JSON', () => {
     assert.equal(document._links.self.href, VERSION);
   });
 
+  it('spells its self link as the router does, whatever spelling asked for it', async () => {
+    const response = await json(ENCODED);
+
+    assert.equal(response.status, 200);
+
+    const { _links: links } = await documentOf(response);
+
+    assert.equal(links.self.href, VERSION);
+    assert.equal(links.package.href, '/releases/lit-ui-router/');
+  });
+
   it('answers HEAD with the document headers and no body', async () => {
     const response = await json(VERSION, { method: 'HEAD' });
 
@@ -312,6 +343,45 @@ describe('the release errors as JSON', () => {
       status: 400,
     });
   });
+
+  for (const column of ['npm_integrity', 'gh_published_at'] as const)
+    it(`answers a row whose ${column} is missing with a 500 problem, logged and uncached, though its page renders`, async (t) => {
+      const logged: string[] = [];
+
+      t.mock.method(console, 'error', (message: string, error: Error) => {
+        logged.push(`${message}: ${error.name}: ${error.message}`);
+      });
+
+      // The ledger's CHECK constraints refuse this row: its region is recorded without the fact.
+      const ledger = ledgerServing({ ...released, [column]: null });
+
+      for (const method of ['GET', 'HEAD']) {
+        const response = await json(VERSION, { ledger, method });
+
+        assert.equal(response.status, 500, method);
+        assert.equal(response.headers.get('Content-Type'), PROBLEM, method);
+        assert.equal(response.headers.get('Cache-Control'), 'no-store', method);
+        assert.equal(response.headers.get('Vary'), 'Accept', method);
+        assert.equal(response.headers.get('Retry-After'), null, method);
+
+        if (method === 'HEAD') assert.equal(response.body, null);
+        else
+          assert.deepEqual(await response.json(), {
+            type: 'about:blank',
+            title: 'Internal Server Error',
+            status: 500,
+          });
+      }
+
+      const line = `no JSON for releases.package.version at ${VERSION}: TypeError: the ledger row has no ${column}`;
+
+      assert.deepEqual(logged, [line, line]);
+
+      const page = await serve(VERSION, { ledger });
+
+      assert.equal(page.status, 200);
+      assert.equal(page.headers.get('Content-Type'), HTML);
+    });
 
   const MISSING = [404, 'Not in the release ledger'] as const;
 
@@ -372,6 +442,19 @@ describe('the Accept header on the release pages', () => {
   const BROWSER =
     'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8';
 
+  /** Every kind of page and error the mounts render, with its status. */
+  const PAGES = [
+    ['/releases/', 200],
+    ['/releases/lit-ui-router/', 200],
+    [VERSION, 200],
+    ['/releases/lit-ui-router/diff/1.9.0...1.10.0/', 200],
+    ['/releases/lit-ui-router/9.9.9/', 404],
+    ['/releases/lit-ui-router%/', 400],
+    ['/releases/not-a-package/latest', 404],
+    ['/gh/releases/', 404],
+    [VERSION, 503, DOWN],
+  ] as const;
+
   for (const [accept, type] of [
     [undefined, HTML],
     ['*/*', HTML],
@@ -382,6 +465,9 @@ describe('the Accept header on the release pages', () => {
     ['application/json, text/html;q=0.9', HAL],
     ['text/html, application/json', HTML],
     ['application/json;q=0, */*', HTML],
+    // negotiator's reading, as www/DEPLOY.md states it: a parameter the offered type lacks matches nothing, and `*/*` outranks a lower q.
+    ['application/json;charset=utf-8', HTML],
+    ['text/html;q=0.9, */*', HAL],
     // Nothing the page offers: the page, in this slice.
     ['text/markdown', HTML],
     ['', HTML],
@@ -393,24 +479,34 @@ describe('the Accept header on the release pages', () => {
       assert.equal(response.headers.get('Content-Type'), type);
     });
 
-  it('answers a request that names no JSON the bytes it answers one with no Accept', async () => {
-    const plain = await (await serve(VERSION)).text();
+  for (const [path, status, ledger] of PAGES)
+    it(`answers ${path} at ${status} the same bytes for every Accept that names no JSON first`, async () => {
+      const plain = await serve(path, { ledger });
+      const body = await plain.text();
 
-    for (const accept of [
-      '*/*',
-      BROWSER,
-      'text/markdown',
-      'text/html, application/json',
-    ])
-      assert.equal(
-        await (await serve(VERSION, { accept })).text(),
-        plain,
-        accept,
-      );
+      assert.equal(plain.status, status);
+      assert.notEqual(body, '');
 
-    getByText(parseHtml(plain).body, 'lit-ui-router@1.10.0', {
-      selector: 'h1',
+      for (const accept of [
+        '*/*',
+        BROWSER,
+        'text/html',
+        'text/markdown',
+        'text/html, application/json',
+        '',
+      ]) {
+        const response = await serve(path, { accept, ledger });
+
+        assert.equal(response.status, status, accept);
+        assert.equal(response.headers.get('Content-Type'), HTML, accept);
+        assert.equal(await response.text(), body, accept);
+      }
     });
+
+  it('renders the version page for a request with no Accept', async () => {
+    const { body } = parseHtml(await (await serve(VERSION)).text());
+
+    getByText(body, 'lit-ui-router@1.10.0', { selector: 'h1' });
   });
 
   it('answers the page for JSON on a state with no representation', async () => {
@@ -433,17 +529,7 @@ describe('the Accept header on the release pages', () => {
   });
 
   it('varies every page and error on Accept, as HTML too', async () => {
-    for (const [path, status, ledger] of [
-      ['/releases/', 200],
-      ['/releases/lit-ui-router/', 200],
-      [VERSION, 200],
-      ['/releases/lit-ui-router/diff/1.9.0...1.10.0/', 200],
-      ['/releases/lit-ui-router/9.9.9/', 404],
-      ['/releases/lit-ui-router%/', 400],
-      ['/releases/not-a-package/latest', 404],
-      ['/gh/releases/', 404],
-      [VERSION, 503, DOWN],
-    ] as const) {
+    for (const [path, status, ledger] of PAGES) {
       const response = await serve(path, { ledger });
 
       assert.equal(response.status, status, path);
@@ -479,6 +565,10 @@ describe('the Accept header on the release pages', () => {
     );
     assert.equal(
       (await serve(`${VERSION}?prereleases=show`)).headers.get('Link'),
+      `<${VERSION}>; rel="alternate"; type="application/hal+json"`,
+    );
+    assert.equal(
+      (await serve(ENCODED)).headers.get('Link'),
       `<${VERSION}>; rel="alternate"; type="application/hal+json"`,
     );
 
