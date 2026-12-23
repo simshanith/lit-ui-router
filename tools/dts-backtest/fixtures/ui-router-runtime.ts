@@ -86,7 +86,7 @@ import {
   customUrlMatchersPlugin,
   type CustomMatcherFactory,
   type CustomUrlMatchersPlugin,
-  type CustomMatchersUrlService,
+  type CustomUrlMatchersUrlService,
   type CustomMatcherParam,
   type CustomUrlMatcher,
   type ParamFactory,
@@ -269,7 +269,7 @@ export const matcherParamRaw: boolean = matcherParam.raw;
 
 export const matcherParamArray: boolean = matcherParam.array;
 
-const matchingUrlService: CustomMatchersUrlService = matching.urlService;
+const matchingUrlService: CustomUrlMatchersUrlService = matching.urlService;
 
 export const decodesParams: boolean = matchingUrlService.config._decodeParams;
 

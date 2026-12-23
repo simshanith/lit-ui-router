@@ -88,7 +88,7 @@ export interface CustomUrlMatcher {
 }
 
 /** The router's url service once {@link customUrlMatchersPlugin} is installed. */
-export interface CustomMatchersUrlService extends UrlServiceWithRules {
+export interface CustomUrlMatchersUrlService extends UrlServiceWithRules {
   /** The url settings, with core's internal `_decodeParams`. */
   config: UrlServiceWithRules['config'] & {
     /** Core's internal flag, which a matcher written for core reads: `false` leaves a matched path value encoded. */
@@ -101,7 +101,7 @@ export interface CustomUrlMatchersPlugin extends UIRouterPlugin {
   /** The router's matcher factory, with the members the plugin adds. */
   urlMatcherFactory: CustomMatcherFactory;
   /** The router's url service: the plugin installs the url rules when the router has none. */
-  urlService: CustomMatchersUrlService;
+  urlService: CustomUrlMatchersUrlService;
 }
 
 /** @internal Puts core's `array`, `raw` and `replace` on a param, as it was compiled. */
@@ -164,7 +164,7 @@ export function customUrlMatchersPlugin(
 ): CustomUrlMatchersPlugin {
   // SAFETY: `_decodeParams` is set below.
   const urlService = router.plugin(urlRulesPlugin)
-    .urlService as CustomMatchersUrlService;
+    .urlService as CustomUrlMatchersUrlService;
 
   // SAFETY: urlRulesPlugin set it; the members below make it the wider type.
   const factory = router.urlMatcherFactory as CustomMatcherFactory;

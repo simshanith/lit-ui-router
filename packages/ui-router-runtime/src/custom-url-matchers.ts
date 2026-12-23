@@ -11,7 +11,7 @@ export type {
   CustomMatcherFactory,
   CustomMatcherParam,
   CustomUrlMatchersPlugin,
-  CustomMatchersUrlService,
+  CustomUrlMatchersUrlService,
   CustomUrlMatcher,
   ParamFactory,
 } from './custom-url-matchers-plugin.ts';
