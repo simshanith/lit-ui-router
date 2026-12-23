@@ -416,6 +416,7 @@ declare const precommitBrand: unique symbol;
  * export has the type.
  */
 export interface NavigationPrecommit {
+  /** Keeps the type opaque: nothing but `navigationPrecommit` has it. */
   readonly [precommitBrand]: never;
 }
 
