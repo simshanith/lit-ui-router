@@ -9,4 +9,4 @@ export { memoryLocationPlugin } from './memory-location.ts';
 
 export type { MemoryLocationOptions } from './memory-location.ts';
 
-export type { LocationPlugin } from './url-service.ts';
+export type { InstalledLocation, LocationPlugin } from './url-service.ts';

@@ -283,7 +283,8 @@ To produce, deploy or replace the snapshot (mise and git required; `cf` logged i
    ([`scripts/docs-snapshot.ts`](lit-ui-router.dev/scripts/docs-snapshot.ts)). It checks out the tag
    named as the version's `tag` in `public/versions.json` in a throwaway worktree,
    copies in this checkout's version banner and menu, runs `mise run setup` and the site's turbo
-   build there, then rebuilds the site with `vitepress build --base /v1/` into
+   build there, then rebuilds the site with `vitepress build --base /v1/`, with the version menu on
+   and without the main build's check that its indexes list no `/v1/` URL, into
    `www/v1.versions.lit-ui-router.dev/dist/v1/` (gitignored). It removes what the main site serves
    (`_headers`, `_redirects`, the sitemaps, `robots.txt`, `versions.json`, the sample-app shells and
    bundles, the release-page script and stylesheet), points links into the worker's mounts at the
@@ -294,6 +295,14 @@ To produce, deploy or replace the snapshot (mise and git required; `cf` logged i
 3. `pnpm run docs:snapshot:publish -- --dry-run`, then without `--dry-run`
    ([`scripts/docs-snapshot-publish.ts`](lit-ui-router.dev/scripts/docs-snapshot-publish.ts)). It
    runs `cf deploy` in the Worker's package and writes the manifest; commit it.
+
+`PACKAGE_SOURCES` in the script names the packages whose page and API reference come from another
+tag. A package belongs there when the version's tag documents it at an API that the version's line
+doesn't take: `lit-ui-router-mobx` 1.x peers on `ui-router-mobx` 0.3, and the `/v1/` tag documents
+0.5. List it with every package whose reference re-exports it. Its tag is the newest release tag
+before the commit that changed the API, the first line of
+`git tag --merged <commit>^ --sort=-creatordate`. The script generates those references in a second
+throwaway worktree and copies them in, with the pages, before the `--base` build.
 
 The snapshot is refreshed by hand, once per release round and not per release: when the last
 package of a round has published, set the version's `tag` in `public/versions.json` to that release's tag and run the three steps

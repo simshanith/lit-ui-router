@@ -84,7 +84,7 @@ describe('runtime StateRegistry', () => {
     );
     assert.deepEqual(leaf.includes, { '': true, a: true, 'a.b': true });
     assert.equal(stateOf(tree, 'a').abstract, true);
-    assert.equal(leaf.abstract, false);
+    assert.equal(leaf.abstract, undefined);
   });
 
   it('returns a queued state and flushes a chain in one notification', () => {
@@ -112,13 +112,12 @@ describe('runtime StateRegistry', () => {
     ) as string;
 
     assert.throws(() => registry({ name: 'a', url: pattern }), {
-      message: "Invalid url in state 'a'",
+      message: "Invalid url '[object Object]' in state 'a'",
     });
     // SAFETY: a null-prototype object is the case `instanceof Object` misses.
     const bare = Object.create(null) as string;
-    assert.throws(() => registry({ name: 'a', url: bare }), {
-      message: "Invalid url in state 'a'",
-    });
+    // As on core, a value with no string form fails as its message is built.
+    assert.throws(() => registry({ name: 'a', url: bare }), TypeError);
   });
 
   it('rejects a relative path from an unknown base', () => {

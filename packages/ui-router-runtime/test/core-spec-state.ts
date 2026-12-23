@@ -285,10 +285,6 @@ const builder: CoreSpec = {
       expected: [
         "register threw Error Invalid url '[object Object]' in state 'foo'",
       ],
-      diverges: {
-        why: '#2926',
-        trace: ["register threw Error Invalid url in state 'foo'"],
-      },
     },
     {
       label:
@@ -307,7 +303,7 @@ const builder: CoreSpec = {
       expected: ['register "/foo/x"'],
       diverges: {
         why: '#2844',
-        trace: ["register threw Error Invalid url in state 'foo'"],
+        trace: ["register threw Error Invalid url '/foo/:id' in state 'foo'"],
       },
     },
     {
@@ -399,10 +395,6 @@ const builder: CoreSpec = {
         trace.log('redirectTo', state.redirectTo);
       },
       expected: ['onEnter true', 'redirectTo "bar"'],
-      diverges: {
-        why: '#2921',
-        trace: ['onEnter false', 'redirectTo undefined'],
-      },
     },
     {
       label:
@@ -427,17 +419,6 @@ const builder: CoreSpec = {
         'is name false',
         'is declaration true',
       ],
-      diverges: {
-        why: '#2921',
-        trace: [
-          'abstract false',
-          '$$state threw Error self.$$state is not a function',
-          'fqn threw Error bar.fqn is not a function',
-          'root threw Error bar.root is not a function',
-          'is name threw Error bar.is is not a function',
-          'is declaration threw Error bar.is is not a function',
-        ],
-      },
     },
     {
       label: 'stateObject.ts: register() takes a class marked __uiRouterState',
@@ -547,17 +528,6 @@ const matcher: CoreSpec = {
         'foo false',
         'resolvePath "home.child"',
       ],
-      diverges: {
-        why: '#2921',
-        trace: [
-          '. threw Error stateRegistry.matcher.isRelative is not a function',
-          '.foo threw Error stateRegistry.matcher.isRelative is not a function',
-          '^ threw Error stateRegistry.matcher.isRelative is not a function',
-          '^.foo threw Error stateRegistry.matcher.isRelative is not a function',
-          'foo threw Error stateRegistry.matcher.isRelative is not a function',
-          'resolvePath threw Error stateRegistry.matcher.resolvePath is not a function',
-        ],
-      },
     },
   ],
 };

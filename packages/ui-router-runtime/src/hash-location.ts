@@ -19,7 +19,7 @@ import { searchValues } from './memory-location.ts';
 import type { UIRouter } from './router.ts';
 import type { RawParams } from './target-state.ts';
 import type {
-  LocationPlugin,
+  InstalledLocation,
   LocationServices,
   UrlChangeEvent,
 } from './url-service.ts';
@@ -182,7 +182,7 @@ export class HashLocationService implements LocationServices {
 export function hashLocationPlugin(
   router: UIRouter,
   options: HashLocationOptions = {},
-): LocationPlugin {
+): InstalledLocation {
   // SAFETY: as core's, outside a browser the plugin throws on first use.
   const win = options.window ?? (browserGlobals as HashWindow);
   const given = options.service;

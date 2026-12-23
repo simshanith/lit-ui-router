@@ -6,7 +6,8 @@
  * leave out, on those same classes, so each class serves both entries. The
  * package README lists the members. Its location plugins install
  * `urlRulesPlugin` and `lazyLoadPlugin` too, as core builds both into every
- * router, so core's recipes compile state urls and load lazy states.
+ * router, so core's recipes compile state urls and load lazy states, and make
+ * the router's states read through to their declarations.
  *
  * @experimental
  * @module compat
@@ -40,13 +41,19 @@ import { StateService } from './router.ts';
 import type { UIRouter } from './router.ts';
 import { lazyLoadPlugin } from './future-states.ts';
 import { urlRulesPlugin } from './rules.ts';
-import type { LocationPlugin } from './url-service.ts';
-import { StateObject } from './state-tree.ts';
+import type { UrlServiceWithRules } from './rules.ts';
+import type { InstalledLocation, LocationPlugin } from './url-service.ts';
+import {
+  isRelative,
+  resolvePath,
+  StateMatcher,
+  StateObject,
+} from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
-import type { StateDeclaration } from './state-tree.ts';
+import type { StateDeclaration, StateOrName } from './state-tree.ts';
 import type { ArrayParamType } from '@repo/router-url/compiled-param';
 
 // Core's members, as class methods: writable, configurable and not enumerable.
@@ -87,6 +94,31 @@ declare module './state-tree.js' {
     }): Param[];
     /** Core's `StateObject.parameter()`: {@link stateParameter}. */
     parameter(id: string, opts?: { inherit?: boolean }): Param | undefined;
+    /** Core's `is()`: whether `ref` is this state, its declaration, or its name. */
+    is(ref: StateOrName): boolean;
+    /** Core's `fqn()`: the parent's fqn, then this name. */
+    fqn(): string;
+    /** Core's `root()`: the root of this state's tree. */
+    root(): StateObject;
+    /** The declaration's `$$state()`: this state. */
+    $$state(): StateObject;
+    /** Read from the declaration, as is any property the state lacks; on a router with one of compat's location plugins. */
+    onEnter?: StateDeclaration['onEnter'];
+    /** Read from the declaration. */
+    onExit?: StateDeclaration['onExit'];
+    /** Read from the declaration. */
+    onRetain?: StateDeclaration['onRetain'];
+    /** Read from the declaration. */
+    redirectTo?: StateDeclaration['redirectTo'];
+    /** Read from the declaration. */
+    resolve?: StateDeclaration['resolve'];
+  }
+
+  interface StateMatcher {
+    /** Core's `isRelative()`: whether the name starts with `.` or `^`. */
+    isRelative(stateName: string): boolean;
+    /** Core's `resolvePath()`: the absolute name a relative one gives from `base`. */
+    resolvePath(name: string, base: StateOrName): string;
   }
 }
 
@@ -303,6 +335,75 @@ patch(StateObject.prototype, {
   parameter(this: StateObject, id: string, opts?: { inherit?: boolean }) {
     return stateParameter(this, id, opts);
   },
+  is(this: StateObject, ref: StateOrName) {
+    return this === ref || this.self === ref || this.fqn() === ref;
+  },
+  fqn(this: StateObject) {
+    return this.toString();
+  },
+  root(this: StateObject): StateObject {
+    return this.parent?.root() ?? this;
+  },
+  $$state(this: StateObject): StateObject {
+    // SAFETY: the registry sets it on every declaration it builds a state from.
+    return this.self.$$state!();
+  },
+});
+
+const unset = { value: undefined, writable: true, configurable: true };
+
+// What the runtime itself sets on a state: a declaration's own value under these names stays on `self`.
+const BUILT = { resolvables: unset, views: unset, _initNode: unset };
+
+/** Core's prototype chain for a state: its class's members, copied, then its declaration. */
+const inheritDeclaration = (state: StateObject): StateObject => {
+  // SAFETY: Object.create returns an object.
+  const chain = Object.create(state.self, {
+    ...Object.getOwnPropertyDescriptors(StateObject.prototype),
+    ...BUILT,
+  }) as Partial<StateObject>;
+
+  // The declaration's own is enumerable, as core's `for…in` shows it.
+  delete chain.$$state;
+
+  // Read through too, as core has no builder for it.
+  // SAFETY: the declaration's own `abstract` is the value read once this one is gone.
+  delete (state as Partial<StateObject>).abstract;
+
+  Object.setPrototypeOf(state, chain);
+
+  return state;
+};
+
+// What core builds into every router and a location plugin adds here, once per router.
+const installCore = (router: UIRouter): void => {
+  const { stateRegistry } = router;
+
+  router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
+
+  if (Object.hasOwn(stateRegistry, '_create')) return;
+
+  const create = stateRegistry._create.bind(stateRegistry);
+
+  stateRegistry._create = (...args) => inheritDeclaration(create(...args));
+
+  for (const state of stateRegistry._states()) inheritDeclaration(state);
+
+  // A state queued before this, still an instance of the class, once its parent registers.
+  stateRegistry._onState({
+    registered(state) {
+      if (state instanceof StateObject) inheritDeclaration(state);
+    },
+    deregistered: () => undefined,
+  });
+};
+
+patch(StateMatcher.prototype, {
+  isRelative,
+  resolvePath(this: StateMatcher, name: string, base: StateOrName) {
+    return resolvePath(this, name, base);
+  },
 });
 
 export {
@@ -323,6 +424,7 @@ export {
 export type {
   HookMatchCriteria,
   HookResult,
+  HrefOptions,
   LocationConfig,
   LocationServices,
   ParamsFn,
@@ -333,6 +435,7 @@ export type {
   TargetStateDef,
   TransitionHookFn,
   TransitionOptions,
+  TransitionPromise,
   TransitionStateHookFn,
   TreeChanges,
   UIRouterPlugin,
@@ -342,9 +445,12 @@ export type {
   UrlService,
 } from './index.ts';
 
+export type { StateOrName } from './state-tree.ts';
+
 export { PathNode } from './path.ts';
 
 export type {
+  InstalledLocation,
   LocationPlugin,
   MemoryLocationOptions,
 } from './location-memory.ts';
@@ -406,13 +512,21 @@ export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
   }
 }
 
+/** What compat's location plugins return: they install the url rules too. */
+export interface CompatLocation extends InstalledLocation {
+  /** The router's url service, with the url rules on it. */
+  urlService: UrlServiceWithRules;
+}
+
 type Listener = (event?: UrlChangeEvent) => void;
 
 // Services already wrapped, such as a compat fallback the compat navigation plugin installed.
 const wrapped = new WeakSet<LocationPlugin['service']>();
 
 // Core's deregAll on dispose: each url change listener is called once, with no event, then dropped.
-const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
+const withCoreDispose = (location: InstalledLocation): CompatLocation => {
+  // SAFETY: installCore put the url rules on this router's url service first.
+  const plugin = location as CompatLocation;
   const { service } = plugin;
 
   if (wrapped.has(service)) return plugin;
@@ -463,9 +577,8 @@ const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
 export function memoryLocationPlugin(
   router: UIRouter,
   options?: MemoryLocationOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-  router.plugin(lazyLoadPlugin);
+): CompatLocation {
+  installCore(router);
 
   return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
 }
@@ -479,9 +592,8 @@ export function memoryLocationPlugin(
 export function hashLocationPlugin(
   router: UIRouter,
   options?: HashLocationOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-  router.plugin(lazyLoadPlugin);
+): CompatLocation {
+  installCore(router);
 
   return withCoreDispose(runtimeHashLocationPlugin(router, options));
 }
@@ -495,9 +607,8 @@ export function hashLocationPlugin(
 export function pushStateLocationPlugin(
   router: UIRouter,
   options?: PushStateLocationOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-  router.plugin(lazyLoadPlugin);
+): CompatLocation {
+  installCore(router);
 
   return withCoreDispose(runtimePushStateLocationPlugin(router, options));
 }
@@ -511,9 +622,8 @@ export function pushStateLocationPlugin(
 export function navigationLocationPlugin(
   router: UIRouter,
   options?: NavigationLocationPluginOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
-  router.plugin(lazyLoadPlugin);
+): CompatLocation {
+  installCore(router);
 
   return withCoreDispose(runtimeNavigationLocationPlugin(router, options));
 }
@@ -544,6 +654,8 @@ export type {
   StateResolve,
   UIInjector,
 } from './resolves.ts';
+
+export { isFunction } from './resolve-context.ts';
 
 export { urlRulesPlugin } from './url-rules.ts';
 

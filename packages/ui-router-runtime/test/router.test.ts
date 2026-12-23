@@ -8,7 +8,10 @@ import {
 } from '@uirouter/core';
 import type { MemoryLocationConfig as CoreMemoryLocationConfig } from '@uirouter/core';
 
-import { html5MemoryLocationPlugin } from '@tools/router-oracle/core-router';
+import {
+  coreRouter,
+  html5MemoryLocationPlugin,
+} from '@tools/router-oracle/core-router';
 import {
   MemoryLocationConfig,
   MemoryLocationService,
@@ -806,17 +809,11 @@ type CoreConfigFields = CoreMemoryLocationConfig & {
 };
 
 class FixedLocationConfig extends MemoryLocationConfig {
-  readonly #baseHref: string;
   readonly #port: number;
 
   constructor(html5Mode: boolean, baseHref: string, port: number) {
-    super(html5Mode);
-    this.#baseHref = baseHref;
+    super(html5Mode, baseHref);
     this.#port = port;
-  }
-
-  override baseHref(): string {
-    return this.#baseHref;
   }
 
   override port(): number {
@@ -927,4 +924,28 @@ describe("differential: compat's StateObject params vs @uirouter/core", () => {
         );
       }
     });
+});
+
+describe('TransitionPromise', () => {
+  it("resolves with the declaration, and carries no transition for an unknown state, as core's does", async () => {
+    // SAFETY: core's router has the members this reads; its own TransitionPromise type says otherwise.
+    // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router and the runtime's share no declared type
+    const core = coreRouter() as unknown as UIRouter;
+
+    for (const router of [core, new UIRouter()]) {
+      const { stateRegistry, stateService } = router;
+      const home = stateRegistry.register({ name: 'home' });
+      stateService.defaultErrorHandler(() => undefined);
+
+      const going = stateService.go('home');
+
+      assert.equal(await going, home.self);
+      assert.equal(going.transition?.to(), home.self);
+
+      const lost = stateService.go('nowhere');
+
+      assert.equal(lost.transition, undefined);
+      await assert.rejects(lost);
+    }
+  });
 });
