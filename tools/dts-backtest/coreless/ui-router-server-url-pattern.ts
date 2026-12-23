@@ -8,7 +8,7 @@ import {
   urlPatternPlugin,
   type UrlPatternMatcher,
   type UrlPatternParam,
-  type UrlPatternParams,
+  type UrlPatternRawParams,
   type UrlPatternPlugin,
   type UrlPatternRouter,
 } from 'ui-router-server/url-pattern/client';
@@ -39,4 +39,4 @@ export const custom: CustomUrlMatcher = matcher;
 
 export const params: UrlPatternParam[] = matcher.parameters();
 
-export const values: UrlPatternParams | null = matcher.exec('/users/7');
+export const values: UrlPatternRawParams | null = matcher.exec('/users/7');

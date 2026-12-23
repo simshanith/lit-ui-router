@@ -14,7 +14,9 @@ import { urlPattern } from '../src/url-pattern.ts';
 import {
   coreFactory,
   DECODE_SETTINGS,
+  KNOWN_DIFFERENCES,
   runCases,
+  runKnownDifferences,
 } from './url-pattern-router-cases.ts';
 import type { RouterFactory } from './url-pattern-router-cases.ts';
 
@@ -47,6 +49,17 @@ describe('differential: urlPatternPlugin on a root-entry ui-router-runtime route
       for (const [part, lines] of Object.entries(expected))
         assert.deepEqual(actual[part], lines, part);
     });
+
+  it('differs from @uirouter/core where #3009 says', async () => {
+    assert.deepEqual(
+      await runKnownDifferences(coreFactory),
+      KNOWN_DIFFERENCES.core,
+    );
+    assert.deepEqual(
+      await runKnownDifferences(rootFactory),
+      KNOWN_DIFFERENCES.runtime,
+    );
+  });
 });
 
 describe('urlPatternPlugin on a ui-router-runtime router without what it needs', () => {
@@ -82,6 +95,21 @@ describe('urlPatternPlugin on a ui-router-runtime router without what it needs',
         router.stateRegistry.register({ name: 'plain', url: '/plain' }).url,
       ),
       '/plain',
+    );
+  });
+
+  it('names customUrlMatchersPlugin on a router without url rules, whose root has no url', () => {
+    const router = located();
+    router.plugin(viewsPlugin);
+    router.plugin(urlPatternPlugin);
+
+    assert.throws(
+      () =>
+        router.stateRegistry.register({
+          name: 'user',
+          url: urlPattern('/users/:id'),
+        }),
+      /State 'user': urlPatternPlugin needs the router's param factory; on a ui-router-runtime router install customUrlMatchersPlugin from ui-router-runtime\/custom-url-matchers first/,
     );
   });
 });

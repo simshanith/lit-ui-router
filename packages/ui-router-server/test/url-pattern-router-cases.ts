@@ -297,6 +297,48 @@ export const runCases = async (
   return parts;
 };
 
+/**
+ * Where a router with the plugin differs from core (#3009): the lines are
+ * pinned per router, not compared. Neither comes from the plugin's own code.
+ */
+export const runKnownDifferences = async (
+  create: RouterFactory,
+): Promise<readonly string[]> => {
+  const router = create();
+  const { stateRegistry, stateService, urlService, globals } = router;
+  const lines: string[] = [];
+
+  router.plugin(urlPatternPlugin);
+  stateRegistry.register({
+    name: 'bool',
+    url: urlPattern('/bool/:f'),
+    params: { f: { type: 'bool' } },
+  });
+  stateRegistry.register({ name: 'a', url: urlPattern('/a/:id(\\d+)') });
+  stateRegistry.register({ name: 'home', url: '/home' });
+
+  // A typed group: core's href is null for a value its `bool` encodes to a number.
+  lines.push(
+    `href bool ${JSON.stringify(stateService.href('bool', { f: true }))}`,
+  );
+
+  await stateService.go('home');
+
+  // A value the group's regexp refuses: the transition runs on each router, and only core then writes the url.
+  await stateService.go('a', { id: 'bad' }).then(
+    () => lines.push(`go a -> ${globals.current.name} '${urlService.url()}'`),
+    (error: unknown) => lines.push(`go a rejected ${String(error)}`),
+  );
+
+  return lines;
+};
+
+/** {@link runKnownDifferences} on core, and on a ui-router-runtime router of either entry. */
+export const KNOWN_DIFFERENCES = {
+  core: ['href bool null', "go a -> a ''"],
+  runtime: ['href bool "/bool/1"', "go a -> a '/home'"],
+} as const;
+
 /** The oracle: @uirouter/core on an in-memory html5 location. */
 export const coreFactory: RouterFactory = () => coreRouter(true);
 

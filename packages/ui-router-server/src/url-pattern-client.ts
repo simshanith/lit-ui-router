@@ -34,7 +34,7 @@ const isString = (value: unknown): value is string => typeof value === 'string';
 /* oxlint-disable typescript/no-explicit-any -- param values are untyped on both routers, as core's `any` */
 /** Param values by name: both routers' `RawParams`. */
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- as core's RawParams
-export type UrlPatternParams = Record<string, any>;
+export type UrlPatternRawParams = Record<string, any>;
 
 /**
  * A url's param as the matcher reads it: the members `@uirouter/core`'s
@@ -153,7 +153,7 @@ export interface UrlPatternPlugin {
 type Param = UrlPatternParam;
 
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- as core's RawParams
-type RawParams = UrlPatternParams;
+type RawParams = UrlPatternRawParams;
 
 interface Chain {
   readonly pathname: string;
@@ -450,22 +450,31 @@ export class UrlPatternMatcher {
 const patternMatcherOf = (url: unknown): UrlPatternMatcher | null =>
   url instanceof UrlPatternMatcher ? url : null;
 
-const ownParams = (
+// Before any url check: a router without the factory may have no root url either, and that error would name the wrong fix.
+const paramFactoryOf = (
   router: UrlPatternRouter,
   state: PatternState,
-  parsed: Parsed,
-): Param[] => {
-  // Either router's own url builder passes a null url type; the factory then reads the state's params config.
-  // SAFETY: a url builder runs only on a router with a matcher factory; a ui-router-runtime one has paramFactory only once customUrlMatchersPlugin or compat adds it, so the router's type can't promise it.
-  const { paramFactory: factory } = router.urlMatcherFactory as {
-    readonly paramFactory?: PatternParamFactory;
-  };
+): PatternParamFactory => {
+  // A ui-router-runtime factory has paramFactory only once customUrlMatchersPlugin or compat adds it, so the router's type can't promise it.
+  const matchers: { readonly paramFactory?: PatternParamFactory } | undefined =
+    router.urlMatcherFactory;
+
+  const factory = matchers?.paramFactory;
 
   if (!factory)
     throw new Error(
       `State '${state.name}': urlPatternPlugin needs the router's param factory; on a ui-router-runtime router install customUrlMatchersPlugin from ui-router-runtime/custom-url-matchers first`,
     );
 
+  return factory;
+};
+
+const ownParams = (
+  factory: PatternParamFactory,
+  state: PatternState,
+  parsed: Parsed,
+): Param[] => {
+  // Either router's own url builder passes a null url type; the factory then reads the state's params config.
   // SAFETY: the factory reads the declaration, which each router types as its own.
   const self = state.self as never;
   // SAFETY: either router's own builder passes a null url type, which core's types leave out.
@@ -509,7 +518,9 @@ const buildMatcher = (
   state: PatternState,
   parsed: Parsed,
 ): UrlPatternMatcher => {
-  // SAFETY: a navigable state and the root each have a url, a matcher object.
+  const factory = paramFactoryOf(router, state);
+
+  // SAFETY: on a router with a param factory, a navigable state and the root each have a url, a matcher object.
   const base = (state.parent?.navigable ?? router.stateRegistry.root())
     .url as PatternUrl;
 
@@ -527,7 +538,7 @@ const buildMatcher = (
       }
     : parsed;
 
-  const own = ownParams(router, state, parsed);
+  const own = ownParams(factory, state, parsed);
   const inherited = new Set(parent?.parameters().map((param) => param.id));
   const repeated = own.find((param) => inherited.has(param.id));
 

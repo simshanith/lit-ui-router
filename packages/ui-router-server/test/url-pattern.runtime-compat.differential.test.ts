@@ -12,7 +12,9 @@ import { lazyLoadPlugin } from 'ui-router-runtime/lazy-load';
 import {
   coreFactory,
   DECODE_SETTINGS,
+  KNOWN_DIFFERENCES,
   runCases,
+  runKnownDifferences,
 } from './url-pattern-router-cases.ts';
 import type { RouterFactory } from './url-pattern-router-cases.ts';
 
@@ -38,4 +40,11 @@ describe('differential: urlPatternPlugin on a ui-router-runtime/compat router', 
       for (const [part, lines] of Object.entries(expected))
         assert.deepEqual(actual[part], lines, part);
     });
+
+  it('differs from @uirouter/core where #3009 says', async () => {
+    assert.deepEqual(
+      await runKnownDifferences(compatFactory),
+      KNOWN_DIFFERENCES.runtime,
+    );
+  });
 });
