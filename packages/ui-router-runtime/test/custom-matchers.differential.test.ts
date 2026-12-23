@@ -181,6 +181,26 @@ describe('customMatchersPlugin', () => {
     assert.equal(globals.params.id, '9');
   });
 
+  // Core fills a matcher's weights in its own sort, so a fresh one has none: on core '/k/new' sorts first and takes the url.
+  it("sorts core's own matcher, which has no weights yet, as the empty pattern", async () => {
+    const router = rootRuntime.create(true);
+    const coreMatcher = oracle.create(true).urlMatcherFactory.compile('/k/:id');
+    const { stateRegistry, urlService, globals } = router;
+
+    stateRegistry.register({ name: 'k', url: asUrl(coreMatcher) });
+    stateRegistry.register({ name: 'knew', url: '/k/new' });
+
+    assert.deepEqual(
+      urlService.rules.rules().map((rule) => String(rule.urlMatcher)),
+      ['/k/:id', '/k/new'],
+    );
+    urlService.url('/k/new');
+    urlService.sync();
+    await settle();
+
+    assert.equal(globals.current.name, 'k');
+  });
+
   it('leaves the weights a matcher already carries as a compiled pattern', () => {
     const router = rootRuntime.create(true);
     const compiled = router.urlMatcherFactory.compile('/a/:id');

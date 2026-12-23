@@ -290,7 +290,7 @@ Install the plugin before you register states. Without it, a url that is a match
 - `parameters()` returns the matcher's `Param`s, its parents' first, each built by `paramFactory`. With `{ inherit: false }` it must return only its own: those become the state's params.
 - `append()` receives the runtime's `UrlMatcher` of a child state whose url is a string. What it returns is the child's url, and a throw refuses the child.
 - A matcher of another kind under a parent whose url is the runtime's is used as is: `append()` isn't called on the parent, so the matcher carries the parent's part of the url itself.
-- `_cache.weights` holds one number per piece of the pattern, in order: 1 for a `/`, 2 for static text and 3 for a param. Its url rule sorts among the others by them, as on core. A matcher without `_cache` sorts as the empty pattern does, and any other number is dropped. Set the weights before the state registers: the plugin reads them as the state's url compiles, where core reads them at each sort.
+- `_cache.weights` holds one number per piece of the pattern, in order: 1 for a `/`, 2 for static text and 3 for a param. Its url rule sorts among the others by them, as on core. A matcher without weights sorts as the empty pattern does, ahead of every other url, and any other number is dropped. That includes a fresh `UrlMatcher` from `@uirouter/core`, whose weights core fills in during its own sort. Set the weights before the state registers: the plugin reads them as the state's url compiles, where core reads them at each sort.
 - The object must be extensible, not frozen: the plugin keeps the sort's reading of the weights on it, as `_parts`.
 
 ## Resolves
