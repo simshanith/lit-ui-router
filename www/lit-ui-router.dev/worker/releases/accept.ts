@@ -75,19 +75,19 @@ const quoted = (text: string, from: number): Parameter => {
 /** One parameter from `from`, its name's start, to the `;` or `,` that ends it; a name with no `=` is no parameter. */
 const parameter = (text: string, from: number, listed: boolean): Parameter => {
   const end = valueEnd(text, from, listed);
-  const equals = text.indexOf('=', from);
+  // Looked for within the parameter alone, so a long header is read once.
+  const equals = text.slice(from, end).indexOf('=');
 
-  if (equals === -1 || equals >= end) return { end };
+  if (equals === -1) return { end };
 
-  const name = trimEnd(text.slice(from, equals)).toLowerCase();
-  const start = skipBlank(text, equals + 1);
+  const name = trimEnd(text.slice(from, from + equals)).toLowerCase();
+  const start = skipBlank(text, from + equals + 1);
 
-  if (text[start] !== '"')
-    return {
-      name,
-      value: trimEnd(text.slice(start, valueEnd(text, start, listed))),
-      end: valueEnd(text, start, listed),
-    };
+  if (text[start] !== '"') {
+    const stop = valueEnd(text, start, listed);
+
+    return { name, value: trimEnd(text.slice(start, stop)), end: stop };
+  }
 
   const { value, end: closed } = quoted(text, start + 1);
 
