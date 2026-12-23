@@ -277,7 +277,9 @@ the settled route snapshot (typed by `RouteTypes`).
   (`pendingRef` and `router.globals.transition` keep it until the running hook
   or resolve settles), while the interrupted fiber exits immediately. Redirects
   returned by `onInvalid` handlers are not aborted on interruption, and their
-  success snapshot is read from the router when the redirect settles.
+  success snapshot is read from the router when the redirect settles. An
+  interrupted navigation writes no url, also on a navigation location with
+  `navigationPrecommit`.
 
 ```ts
 import { Effect } from 'effect';
