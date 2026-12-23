@@ -754,20 +754,12 @@ export class NavigationLocationService implements LocationServices {
   ): void {
     const precommit = this._precommit;
 
+    // A redirect, or core's put-back, during the transition decides the url the navigation commits; url() has dropped a navigation a newer transition took over.
     if (precommit) {
-      // A redirect, or core's put-back, during the transition decides the url the navigation commits.
-      if (
-        !precommit.transition ||
-        this._router.globals.lastStartedTransitionId <= precommit.transition.$id
-      ) {
-        precommit.url = url;
-        precommit.redirected = true;
+      precommit.url = url;
+      precommit.redirected = true;
 
-        return;
-      }
-
-      // A newer transition took over; its url navigates, which cancels the precommitted navigation.
-      this._precommit = undefined;
+      return;
     }
 
     const fullUrl = composeNavigateUrl(url, this._config.baseHref());
@@ -806,6 +798,17 @@ export class NavigationLocationService implements LocationServices {
    * @param replace - Whether to replace the current history entry instead of pushing one
    */
   url(url?: string, replace = true): string {
+    const taken = this._precommit?.transition;
+
+    // A newer transition took over: its url is compared with the browser's, and navigating to it cancels the precommitted navigation.
+    if (
+      url !== undefined &&
+      taken &&
+      this._router.globals.lastStartedTransitionId > taken.$id
+    ) {
+      this._precommit = undefined;
+    }
+
     if (url !== undefined && url !== this._get()) {
       this._set(null, null, url, replace);
 
