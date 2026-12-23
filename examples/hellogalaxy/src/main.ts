@@ -607,6 +607,7 @@ const astronautState: LitStateDeclaration = {
 // Router setup
 const router = new UIRouterLit();
 
+// Hash urls on purpose: the static embed has no server rewrites, and core has no hash plugin on the Navigation API.
 router.plugin(hashLocationPlugin);
 
 // Logs each transition to the console.
