@@ -22,8 +22,7 @@
  * straight into `plugins: [...]`.
  */
 
-import { nodeConditions } from '#node-conditions';
-import { drainOutput } from '#node-output';
+import { nodeConditions, prerenderLoader } from '#node-conditions';
 
 import {
   checkUndeclaredBase,
@@ -42,11 +41,24 @@ import type {
 } from './connect.ts';
 import type { ServerRouter, Verdict } from './server-router.ts';
 import type { FileWriter, PrerenderResult } from './prerender.ts';
+import {
+  buildPrerenderModules,
+  createPrerenderBuilder,
+  loadPrerenderInput,
+  prerenderEnvironmentOptions,
+  prerenderInputs,
+  resolvePrerenderInput,
+} from './prerender-build-environment.ts';
+import type {
+  PrerenderBuildEnvironment,
+  PrerenderBuilder,
+} from './prerender-build-environment.ts';
+import { runPrerenderModules } from './prerender-run.ts';
+import type { PrerenderModules } from './prerender-run.ts';
 import type {
   InvokeError as ErrorLike,
   InvokePayload,
   InvokeResult,
-  PrerenderJob,
   RunnerInvokeRequest,
   RunnerInvokeResponse,
   RunnerPort,
@@ -68,6 +80,48 @@ export interface ViteUserConfig {
   base?: string;
   /** The user's plugins as configured, nested and promised ones included; only these are forwarded to the prerender environment. */
   plugins?: readonly (object | false | null | undefined)[];
+  /** The environments by name. The plugin reads the prerender script's, and returns it with its own settings in. */
+  environments?: Record<string, ViteEnvironmentOptions>;
+}
+
+/** The sliver of one environment's options the plugin reads and returns. */
+export interface ViteEnvironmentOptions {
+  /** `'server'` for the prerender script's environment. */
+  consumer?: 'client' | 'server';
+  /** How the environment resolves imports; what the config sets wins over the plugin's defaults. */
+  resolve?: object;
+  /** How the environment builds; what the config sets wins over the plugin's defaults, and loses to the entries the plugin owns. */
+  build?: object;
+}
+
+/** The sliver of a bundler's input options the plugin's `options` hook reads and returns. */
+export interface ViteInputOptions {
+  /** The build's entries. */
+  input?: string | string[] | Record<string, string>;
+}
+
+/** The sliver of Vite's `ViteBuilder` the plugin's `buildApp` hook drives. */
+export interface ViteAppBuilder {
+  /** The build's environments by name; a plain `vite build` has the client's alone. */
+  environments: Record<string, ViteAppEnvironment | undefined>;
+  /** Builds one environment. */
+  build(environment: ViteAppEnvironment): Promise<object>;
+}
+
+/** The sliver of a Vite `BuildEnvironment` the `buildApp` hook reads. */
+export interface ViteAppEnvironment {
+  /** The environment's name. */
+  name: string;
+  /** Whether a hook or Vite has built it already. */
+  isBuilt: boolean;
+  /** The environment's resolved config. */
+  config: ViteResolvedConfig;
+}
+
+/** The sliver of Vite's `ConfigEnv` the plugin reads. */
+export interface ViteConfigEnv {
+  /** `'build'` for `vite build`; the prerender environment is registered only then. */
+  command: 'build' | 'serve';
 }
 
 /** One normalized entry from Vite's `resolve.alias`, carried over to the prerender environment. */
@@ -125,6 +179,13 @@ export interface ViteResolvedConfig {
   };
   /** Global constant replacements carried over to the prerender environment. */
   define?: object;
+  /** The config the build was started with; the plugin's own builder starts from it again. */
+  inlineConfig?: {
+    /** The inline build options, `watch` among them. */
+    build?: object | undefined;
+  };
+  /** The build's log level; the plugin's own builder is no louder. */
+  logLevel?: string | undefined;
 }
 
 /** The sliver of Vite's plugin context the build step reads. */
@@ -224,6 +285,15 @@ export interface PrerenderOptions {
    * Vite's root; a bare specifier resolves as the entry's imports do.
    */
   preload?: readonly string[];
+  /**
+   * The name of the Vite environment the script loads in. Set it to configure
+   * that environment under Vite's `environments[name]`; a plugin still matches
+   * the environment by `environment.config.consumer === 'server'`, never by
+   * name. Vite allows letters, digits, `_` and `$`.
+   *
+   * @defaultValue `'ui_router_server_prerender'`
+   */
+  environment?: string;
 }
 
 /** A structural subset of Vite's `Plugin` — assignable into `plugins: [...]`. */
@@ -231,7 +301,10 @@ export interface ServerRouterPlugin {
   /** The plugin name Vite reports in errors and logs. */
   name: string;
   /** Sets Vite's `base` from the router's when the config leaves it unset; throws when the two differ. */
-  config(config: ViteUserConfig): ViteUserConfig | undefined;
+  config(
+    config: ViteUserConfig,
+    env?: ViteConfigEnv,
+  ): ViteUserConfig | undefined;
   /**
    * Reads the root, the base, the output directory and the logger. Under a
    * base the router doesn't declare, resolves it and throws when a mount
@@ -242,6 +315,22 @@ export interface ServerRouterPlugin {
   configureServer(server: ViteMiddlewareServer): void;
   /** Installs the same middleware into `vite preview`, serving the prerendered pages when there are any. */
   configurePreviewServer(server: ViteMiddlewareServer): void;
+  /** Gives the prerender environment its own entries alone; every other environment's options are left alone. */
+  options(
+    this: ViteBuildContext,
+    options: ViteInputOptions,
+  ): ViteInputOptions | undefined;
+  /** Resolves the prerender environment's own entries; every other id is left alone. */
+  resolveId(this: ViteBuildContext, id: string): Promise<string | undefined>;
+  /** Loads the entry that keeps a bare preload external. */
+  load(id: string): string | undefined;
+  /** Runs the prerender entry after an app build's environments, the prerender script's among them. */
+  buildApp: {
+    /** After every other plugin's `buildApp`. */
+    order: 'post';
+    /** Builds what no other hook has, then runs the script. */
+    handler(builder: ViteAppBuilder): Promise<void>;
+  };
   /** Runs the prerender entry once the client build has written its output. */
   closeBundle: {
     /** After every other plugin's `closeBundle`. */
@@ -260,15 +349,9 @@ const NODE_FS = 'node:fs/promises';
 
 const NODE_PATH = 'node:path';
 
-const NODE_STREAM_PROMISES = 'node:stream/promises';
-
-const NODE_URL = 'node:url';
-
 const NODE_UTIL = 'node:util';
 
 const NODE_WORKER_THREADS = 'node:worker_threads';
-
-const PRERENDER_THREAD = '#prerender-thread';
 
 const VITE = 'vite';
 
@@ -277,7 +360,10 @@ const VITE_MODULE_RUNNER = 'vite/module-runner';
 // Vite's default `resolve.externalConditions`.
 const EXTERNAL_CONDITIONS = ['node', 'module-sync'];
 
-const RUNNER = 'ui_router_server_prerender';
+const PRERENDER_ENVIRONMENT = 'ui_router_server_prerender';
+
+// Test scaffolding, not an option: `build` loads the script through a Vite build environment instead of the module runner.
+const usesBuildEnvironment = (): boolean => prerenderLoader() === 'build';
 
 // Typed structurally so src never pulls in @types/node or vite.
 interface NodeFsPromises {
@@ -286,13 +372,9 @@ interface NodeFsPromises {
 }
 
 interface NodePath {
+  isAbsolute(path: string): boolean;
   resolve(...paths: string[]): string;
   sep: string;
-}
-
-interface NodeStreamPromises {
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- node's own finished() takes any stream; the plugin hands it the worker's stdio untouched
-  finished(stream: unknown): Promise<void>;
 }
 
 interface ParentRunnerPort {
@@ -306,25 +388,8 @@ interface NodeMessageChannel {
   port2: RunnerPort;
 }
 
-interface PrerenderWorker {
-  stdout: unknown;
-  stderr: unknown;
-  on(event: 'message', listener: (result: PrerenderResult) => void): void;
-  on(event: 'error', listener: (error: Error) => void): void;
-  on(event: 'exit', listener: (code: number) => void): void;
-  terminate(): Promise<number>;
-}
-
 interface NodeWorkerThreads {
   MessageChannel: new () => NodeMessageChannel;
-  Worker: new (
-    filename: string,
-    options: { workerData: PrerenderJob; transferList: readonly RunnerPort[] },
-  ) => PrerenderWorker;
-}
-
-interface NodeUrl {
-  fileURLToPath(url: string): string;
 }
 
 // Any value: a plugin can throw what is not an error.
@@ -472,13 +537,9 @@ const previewShell =
     }, next);
   };
 
-// SAFETY: these specifiers name node's modules, whose members take these shapes.
+// SAFETY: `NODE_WORKER_THREADS` names node's own module, which has this shape.
 const nodeWorker = async () =>
-  (await Promise.all([
-    import(NODE_WORKER_THREADS),
-    import(NODE_URL),
-    import(NODE_STREAM_PROMISES),
-  ])) as [NodeWorkerThreads, NodeUrl, NodeStreamPromises];
+  (await import(NODE_WORKER_THREADS)) as NodeWorkerThreads;
 
 // SAFETY: `NODE_UTIL` names node's own module, which has this shape.
 const nodeUtil = async () => (await import(NODE_UTIL)) as NodeUtil;
@@ -526,7 +587,10 @@ const flattenPlugins = async (
 // Shared by every instance: under `buildApp` Vite resolves the config per environment, and puts one resolve's `sharedDuringBuild` plugin into the others.
 const userPlugins = new WeakSet<ViteResolvedPlugin>();
 
-const forwardPlugin = (plugin: ViteResolvedPlugin): ViteResolvedPlugin => {
+const forwardPlugin = (
+  plugin: ViteResolvedPlugin,
+  name: string,
+): ViteResolvedPlugin => {
   if (!plugin.applyToEnvironment) return moduleHooks(plugin);
 
   // SAFETY: the plugin comes from Vite's resolved config, whose `applyToEnvironment` has this type on the peer range.
@@ -536,7 +600,7 @@ const forwardPlugin = (plugin: ViteResolvedPlugin): ViteResolvedPlugin => {
     ...moduleHooks(plugin),
     // Vite also asks about the `client` and `ssr` environments of the prerender config, which nothing uses.
     applyToEnvironment: async (environment: { name: string }) => {
-      if (environment.name !== RUNNER) return false;
+      if (environment.name !== name) return false;
 
       const applied = await applyToEnvironment.call(plugin, environment);
 
@@ -549,9 +613,10 @@ const forwardPlugin = (plugin: ViteResolvedPlugin): ViteResolvedPlugin => {
 
 const forwardPlugins = (
   plugins: readonly ViteResolvedPlugin[] = [],
+  name: string,
 ): ViteResolvedPlugin[] =>
   plugins.flatMap((plugin) =>
-    userPlugins.has(plugin) ? [forwardPlugin(plugin)] : [],
+    userPlugins.has(plugin) ? [forwardPlugin(plugin, name)] : [],
   );
 
 // Runs resolve/load/transform in the parent Vite process without evaluating app code there.
@@ -559,6 +624,7 @@ const createPrerenderEnvironment = async (
   config: ViteResolvedConfig,
   plugins: ViteResolvedConfig['plugins'],
   base: string,
+  name: string,
 ): Promise<PrerenderDevEnvironment> => {
   // SAFETY: `VITE` resolves to the peer `vite`, whose Environment API takes these shapes on the peer range.
   const vite = (await import(resolveHere(VITE))) as ViteEnvironmentApi;
@@ -572,11 +638,11 @@ const createPrerenderEnvironment = async (
     base,
     configFile: false,
     customLogger: logger,
-    plugins: forwardPlugins(plugins),
+    plugins: forwardPlugins(plugins, name),
     resolve: { alias: config.resolve?.alias ?? [] },
     define: config.define,
     environments: {
-      [RUNNER]: {
+      [name]: {
         consumer: 'server',
         dev: { moduleRunnerTransform: true },
         // Externals resolve with node's own `--conditions`, so node's imports and the runner's share one copy of each dependency.
@@ -595,7 +661,7 @@ const createPrerenderEnvironment = async (
   Object.assign(logger, vite.createLogger('warn'));
 
   // `createServerHotChannel()` sets `skipFsCheck: true`, matching `createRunnableDevEnvironment`.
-  const environment = new vite.DevEnvironment(RUNNER, resolved, {
+  const environment = new vite.DevEnvironment(name, resolved, {
     hot: false,
     transport: vite.createServerHotChannel(),
   });
@@ -683,55 +749,6 @@ const bridgePort = (
   port.on('message', (request) => void answer(request));
 };
 
-// One thread per build: globals, registries and loader hooks the entry installs die with it.
-const runInWorker = async (
-  job: PrerenderJob,
-  workerPort: RunnerPort,
-): Promise<PrerenderResult> => {
-  const [{ Worker }, { fileURLToPath }, { finished }] = await nodeWorker();
-
-  // A path, not a URL: under happy-dom the global URL is not node's.
-  const worker = new Worker(fileURLToPath(resolveHere(PRERENDER_THREAD)), {
-    workerData: job,
-    transferList: [workerPort],
-  });
-
-  // A failed build can exit the process before its own pipes take the worker's last output.
-  const flushed = async (): Promise<void> => {
-    await Promise.allSettled([
-      finished(worker.stdout),
-      finished(worker.stderr),
-    ]);
-    await drainOutput();
-  };
-
-  return new Promise<PrerenderResult>((resolve, reject) => {
-    let failure: Error | undefined;
-
-    worker.on('message', (result) => {
-      resolve(result);
-      void worker.terminate();
-    });
-    // The worker's error arrives as a structured clone; `cause` carries it whole.
-    worker.on('error', (error) => {
-      failure = new Error(
-        `serverRouterPlugin: prerender failed: ${error.message}`,
-        { cause: error },
-      );
-    });
-    worker.on('exit', (code) => {
-      void flushed().then(() => {
-        reject(
-          failure ??
-            new Error(
-              `serverRouterPlugin: prerender worker exited with code ${String(code)} before it returned`,
-            ),
-        );
-      });
-    });
-  });
-};
-
 const summary = (result: PrerenderResult, outDir: string): string => {
   const delegated =
     result.delegated.length > 0
@@ -741,20 +758,112 @@ const summary = (result: PrerenderResult, outDir: string): string => {
   return `ui-router-server/vite: prerendered ${String(result.pages.length)} files and ${String(result.rules.length)} rules into ${outDir}${delegated}`;
 };
 
+/** The object form of the option, with its defaults in. */
+interface PrerenderPlan {
+  entry: string;
+  /** The preloads, then the entry: the order the worker imports them in. */
+  modules: readonly string[];
+  environment: string;
+}
+
+/** What a loader hands the run half, and how to let go of it afterwards. */
+interface LoadedPrerender {
+  modules: PrerenderModules;
+  dispose(): Promise<void>;
+}
+
+type PrerenderLoader = (base: string) => Promise<LoadedPrerender>;
+
+// The dev-style loader: the worker's `ModuleRunner` fetches each module from a `DevEnvironment` here.
+const runnerLoader =
+  (
+    plan: PrerenderPlan,
+    config: ViteResolvedConfig,
+    plugins: ViteResolvedConfig['plugins'],
+  ): PrerenderLoader =>
+  async (base) => {
+    const [path, { MessageChannel }, { inspect }] = await Promise.all([
+      nodePath(),
+      nodeWorker(),
+      nodeUtil(),
+    ]);
+
+    const environment = await createPrerenderEnvironment(
+      config,
+      plugins,
+      base,
+      plan.environment,
+    );
+
+    const { port1, port2 } = new MessageChannel();
+
+    bridgePort(port1, environment, inspect);
+
+    const local = (id: string): string =>
+      id.startsWith('.') || path.isAbsolute(id)
+        ? path.resolve(config.root, id)
+        : id;
+
+    return {
+      modules: {
+        modules: plan.modules.map(local),
+        runner: { moduleRunner: resolveHere(VITE_MODULE_RUNNER), port: port2 },
+      },
+      dispose: async () => {
+        port1.close();
+        await environment.close();
+      },
+    };
+  };
+
+interface AggregateLike {
+  errors?: readonly Thrown[];
+}
+
+// Rolldown rejects with an aggregate whose first member is the plugin's error; Rollup rejects with the error itself.
+const buildFailure = (thrown: Thrown): Error => {
+  // SAFETY: only `errors` is read, and a value without a first member falls through to `thrown`.
+  const { errors } = (thrown ?? {}) as AggregateLike;
+  const first = errors?.[0] ?? thrown;
+
+  const message = isErrorLike(first)
+    ? first.message
+    : 'the build threw a value that is not an error';
+
+  return new Error(`serverRouterPlugin: prerender failed: ${message}`, {
+    cause: first,
+  });
+};
+
+// The build-environment loader: Vite bundles each module, and the worker imports the chunks.
+const buildLoader =
+  (
+    plan: PrerenderPlan,
+    builder: PrerenderBuilder,
+    environment: PrerenderBuildEnvironment,
+  ): PrerenderLoader =>
+  async () => {
+    try {
+      const { dispose, ...modules } = await buildPrerenderModules(
+        builder,
+        environment,
+        plan.modules.length,
+      );
+
+      return { modules, dispose };
+    } catch (error) {
+      throw buildFailure(error);
+    }
+  };
+
+// Load, then run: the worker gets modules it can import, whichever loader made them.
 const runPrerender = async (
-  { entry, preload = [] }: PrerenderOptions,
+  plan: PrerenderPlan,
   config: ViteResolvedConfig,
-  plugins: ViteResolvedConfig['plugins'],
+  load: PrerenderLoader,
 ): Promise<void> => {
   const base = normalizeBase(config.base, 'serverRouterPlugin: prerender');
-
-  const [fs, path, [{ MessageChannel }], { inspect }] = await Promise.all([
-    nodeFs(),
-    nodePath(),
-    nodeWorker(),
-    nodeUtil(),
-  ]);
-
+  const [fs, path] = await Promise.all([nodeFs(), nodePath()]);
   const outDir = path.resolve(config.root, config.build.outDir);
 
   const shellHtml = await fs.readFile(
@@ -762,28 +871,18 @@ const runPrerender = async (
     'utf8',
   );
 
-  const environment = await createPrerenderEnvironment(config, plugins, base);
-  const { port1, port2 } = new MessageChannel();
+  const loaded = await load(base);
   let result: PrerenderResult;
 
   try {
-    bridgePort(port1, environment, inspect);
-    result = await runInWorker(
-      {
-        moduleRunner: resolveHere(VITE_MODULE_RUNNER),
-        port: port2,
-        root: config.root,
-        entry: path.resolve(config.root, entry),
-        preload,
-        outDir,
-        base,
-        shellHtml,
-      },
-      port2,
-    );
+    result = await runPrerenderModules(loaded.modules, {
+      entry: path.resolve(config.root, plan.entry),
+      outDir,
+      base,
+      shellHtml,
+    });
   } finally {
-    port1.close();
-    await environment.close();
+    await loaded.dispose();
   }
 
   if (result.warnings.length > 0)
@@ -792,6 +891,48 @@ const runPrerender = async (
     );
 
   config.logger.info(summary(result, outDir));
+};
+
+// The inline configs of builds that set the prerender environment up: their `buildApp` hook runs the script, not `closeBundle`.
+const appBuilds = new WeakSet();
+
+interface ViteBuildEnvironmentApi {
+  BuildEnvironment: new (name: string, config: ViteResolvedConfig) => object;
+}
+
+// Vite calls this for an app build only; a build of the client alone never sets the environment up.
+const createEnvironment = async (
+  name: string,
+  config: ViteResolvedConfig,
+): Promise<object> => {
+  // SAFETY: `VITE` resolves to the peer `vite`, whose `BuildEnvironment` takes these arguments on the peer range.
+  const vite = (await import(resolveHere(VITE))) as ViteBuildEnvironmentApi;
+
+  if (config.inlineConfig) appBuilds.add(config.inlineConfig);
+
+  return new vite.BuildEnvironment(name, config);
+};
+
+// A build of the client alone, `vite build` without `--app` and every `build()` call: the script's environment gets a builder of the plugin's own.
+const prerenderAfterClientBuild = async (
+  plan: PrerenderPlan,
+  config: ViteResolvedConfig,
+  top: ViteResolvedConfig,
+): Promise<void> => {
+  const { inlineConfig = {} } = top;
+
+  // An app build set the environment up: its `buildApp` hook runs the script.
+  if (appBuilds.has(inlineConfig)) return;
+
+  const builder = await createPrerenderBuilder(inlineConfig, top.logLevel);
+  const environment = builder.environments[plan.environment];
+
+  if (!environment)
+    throw new Error(
+      `serverRouterPlugin: prerender: the '${plan.environment}' environment is missing from the build's config`,
+    );
+
+  await runPrerender(plan, config, buildLoader(plan, builder, environment));
 };
 
 /**
@@ -839,6 +980,12 @@ export function serverRouterPlugin(
     // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the option's own union: a string is shorthand for `{ entry }`
     typeof prerender === 'string' ? { entry: prerender } : prerender;
 
+  const plan: PrerenderPlan | undefined = job && {
+    entry: job.entry,
+    modules: [...(job.preload ?? []), job.entry],
+    environment: job.environment ?? PRERENDER_ENVIRONMENT,
+  };
+
   // Built now so a misconfigured router throws at plugin construction; the base arrives later.
   createConnectMiddleware(router, adapter);
   let resolved: ViteResolvedConfig | undefined;
@@ -867,22 +1014,37 @@ export function serverRouterPlugin(
 
   return {
     name: 'ui-router-server',
-    config({ base, plugins }) {
+    config({ base, plugins, environments: userEnvironments }, env) {
       // SAFETY: these are Vite's `PluginOption`s, which `object` covers in the public type.
       configured = plugins as PluginOption[] | undefined;
 
+      const environments =
+        plan !== undefined && env?.command === 'build' && usesBuildEnvironment()
+          ? {
+              [plan.environment]: prerenderEnvironmentOptions(
+                plan.modules.length,
+                createEnvironment,
+                userEnvironments?.[plan.environment],
+              ),
+            }
+          : undefined;
+
       const declared = router.base;
 
-      if (declared === undefined) return undefined;
+      if (declared !== undefined && base !== undefined) {
+        if (base !== declared && `${base}/` !== declared)
+          throw new Error(
+            `serverRouterPlugin: Vite's base '${base}' differs from the router's base '${declared}'; set one of them`,
+          );
+      }
 
-      if (base === undefined) return { base: declared };
+      const added: ViteUserConfig = {};
 
-      if (base !== declared && `${base}/` !== declared)
-        throw new Error(
-          `serverRouterPlugin: Vite's base '${base}' differs from the router's base '${declared}'; set one of them`,
-        );
+      if (declared !== undefined && base === undefined) added.base = declared;
 
-      return undefined;
+      if (environments) added.environments = environments;
+
+      return Object.keys(added).length > 0 ? added : undefined;
     },
     async configResolved(config) {
       resolved = config;
@@ -908,6 +1070,49 @@ export function serverRouterPlugin(
     configurePreviewServer(server) {
       server.middlewares.use(preview());
     },
+    options(inputOptions) {
+      // Vite merges a top-level `input` object into the environment's, and the client's entries are not the script's.
+      return plan && this.environment?.name === plan.environment
+        ? { ...inputOptions, input: prerenderInputs(plan.modules.length) }
+        : undefined;
+    },
+    async resolveId(id) {
+      const root = this.environment?.config.root;
+
+      return plan === undefined || root === undefined
+        ? undefined
+        : resolvePrerenderInput(id, plan.modules, root);
+    },
+    load(id) {
+      return plan && loadPrerenderInput(id, plan.modules);
+    },
+    buildApp: {
+      order: 'post',
+      async handler(app) {
+        const environment = plan && app.environments[plan.environment];
+        const client = app.environments.client;
+
+        // A plain `vite build` calls this hook too, with the client environment alone.
+        if (!plan || !environment || !client) return;
+
+        const all = Object.values(app.environments).filter(
+          (each) => each !== undefined,
+        );
+
+        // Vite builds every environment itself only while no hook has built one, and this hook is about to.
+        const untouched = all.every((each) => !each.isBuilt);
+
+        for (const each of untouched ? all : [client])
+          if (each !== environment && !each.isBuilt) await app.build(each);
+
+        await runPrerender(
+          plan,
+          client.config,
+          // SAFETY: Vite's builder resolves `build` with the bundler's output, or with a watcher.
+          buildLoader(plan, app as PrerenderBuilder, environment),
+        );
+      },
+    },
     closeBundle: {
       order: 'post',
       sequential: true,
@@ -918,14 +1123,24 @@ export function serverRouterPlugin(
         // Under `buildApp`, `configResolved` last saw another environment's config.
         const config = environment?.config ?? resolved;
 
-        if (job === undefined || !config || error) return;
+        if (plan === undefined || !config || error) return;
 
         if (config.command !== 'build' || config.build.ssr) return;
 
-        // The client environment's own list leaves out plugins that apply to server environments.
-        const { plugins } = environment?.getTopLevelConfig() ?? config;
+        const top = environment?.getTopLevelConfig() ?? config;
 
-        await runPrerender(job, config, plugins);
+        if (!usesBuildEnvironment()) {
+          // The client environment's own list leaves out plugins that apply to server environments.
+          await runPrerender(
+            plan,
+            config,
+            runnerLoader(plan, config, top.plugins),
+          );
+
+          return;
+        }
+
+        await prerenderAfterClientBuild(plan, config, top);
       },
     },
   };

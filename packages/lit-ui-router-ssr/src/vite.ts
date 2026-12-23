@@ -189,12 +189,12 @@ export function serverRouterPlugin(
 
   if (prerender === undefined) return siteRouterPlugin(router, siteOptions);
 
-  const { entry, preload = [] } =
+  const { preload = [], ...script } =
     // oxlint-disable-next-line anti-slop/no-runtime-typeof -- the option's own union: a string is shorthand for `{ entry }`
     typeof prerender === 'string' ? { entry: prerender } : prerender;
 
   return siteRouterPlugin(router, {
     ...siteOptions,
-    prerender: { entry, preload: litPreload(shim, preload) },
+    prerender: { ...script, preload: litPreload(shim, preload) },
   });
 }

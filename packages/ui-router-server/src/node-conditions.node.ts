@@ -1,7 +1,10 @@
 // A vite plugin `process` read: #node-conditions reaches this file under the `node` condition only.
 declare const process: {
   readonly execArgv: readonly string[];
-  readonly env: { readonly NODE_OPTIONS?: string };
+  readonly env: {
+    readonly NODE_OPTIONS?: string;
+    readonly UI_ROUTER_SERVER_PRERENDER_LOADER?: string;
+  };
 };
 
 const CONDITIONS_FLAG = /^(?:--conditions|-C)(?:=(.+))?$/;
@@ -28,3 +31,13 @@ export const nodeConditions = (
     return value === undefined ? [] : [value];
   });
 };
+
+/**
+ * The prerender loader the environment switches to. Test scaffolding while
+ * both loaders exist, not an option.
+ *
+ * @internal
+ */
+export const prerenderLoader = (): string | undefined =>
+  // oxlint-disable-next-line turbo/no-undeclared-env-vars -- set by the specs that run on the build loader, never by a turbo task
+  process.env.UI_ROUTER_SERVER_PRERENDER_LOADER;

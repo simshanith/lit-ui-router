@@ -39,6 +39,7 @@ const coexistSpecs = [
 const viteSpecs = [
   'src/specs/define-prerender.spec.ts',
   'src/specs/vite-build.spec.ts',
+  'src/specs/vite-build.build-environment.spec.ts',
 ];
 
 // The server render in node, the hydrate in a real engine: the parser's declarative shadow roots and connect order, which happy-dom gets wrong.
