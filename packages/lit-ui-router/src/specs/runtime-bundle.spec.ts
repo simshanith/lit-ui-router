@@ -77,8 +77,8 @@ const collectDtsImports = (entryDts: string): string[] => {
   return [...specifiers];
 };
 
-/** Each entry's exports with their distinct type parameter lists, a function-typed `const`'s included. */
-const typeParametersOf = (entries: string[]) => {
+/** Each entry's exports: whether it is a type alone, and its distinct type parameter lists, a function-typed `const`'s included. */
+const exportsOf = (entries: string[]) => {
   const program = ts.createProgram(entries, {
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -117,11 +117,34 @@ const typeParametersOf = (entries: string[]) => {
           return parameters.length > 0 ? [parameters.join(', ')] : [];
         });
 
-        return [exported.name, [...new Set(lists)]] as const;
+        return [
+          exported.name,
+          {
+            typeOnly: !(symbol.flags & ts.SymbolFlags.Value),
+            generics: [...new Set(lists)],
+          },
+        ] as const;
       }),
     );
   });
 };
+
+// `.` types the runtime leaves out, with their type parameters; runtime-surface.types.ts pins the values.
+const ROOT_ONLY_TYPES = {
+  RoutedClassRenderer: ['T extends DefaultResolvesType = DefaultResolvesType'],
+  TransEvt: [],
+  UiRouterContextEvent: [],
+  UiSrefElement: [],
+  UiSrefTargetEvent: [],
+  UiViewAddress: [],
+  UiViewContextEvent: [],
+};
+
+// Shared exports whose type parameters differ on purpose.
+const GENERICS_THAT_DIFFER: Record<
+  string,
+  { root: string[]; runtime: string[] }
+> = {};
 
 describe('lit-ui-router/runtime bundle and declaration isolation', () => {
   it.each(bundlers)(
@@ -229,20 +252,37 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
     }
   });
 
-  it('emits the type parameters of dist/index.d.ts on every export dist/runtime.d.ts shares', () => {
-    const [root, runtime] = typeParametersOf(
+  describe('type exports of the built declarations', () => {
+    const [root, runtime] = exportsOf(
       ['dist/index.d.ts', 'dist/runtime.d.ts'].map((entry) =>
         path.join(packageDir, entry),
       ),
     );
 
-    const shared = [...root.keys()].filter((name) => runtime.has(name));
+    it('leaves out of the runtime entry only the pinned root types', () => {
+      const rootOnly = [...root].filter(
+        ([name, { typeOnly }]) => typeOnly && !runtime.has(name),
+      );
 
-    const pick = (entry: typeof root) =>
-      Object.fromEntries(shared.map((name) => [name, entry.get(name)]));
+      expect(
+        Object.fromEntries(
+          rootOnly.map(([name, { generics }]) => [name, generics]),
+        ),
+      ).toEqual(ROOT_ONLY_TYPES);
+    });
 
-    expect(root.get('UIViewInjectedProps')).toHaveLength(1);
-    expect(root.get('isRoutedLitElement')).toHaveLength(1);
-    expect(pick(runtime)).toEqual(pick(root));
+    it('gives every shared export the same type parameters', () => {
+      const differing = [...root].flatMap(([name, { generics }]) => {
+        const shared = runtime.get(name);
+
+        return shared && shared.generics.join() !== generics.join()
+          ? [[name, { root: generics, runtime: shared.generics }] as const]
+          : [];
+      });
+
+      expect(root.get('UIViewInjectedProps')?.generics).toHaveLength(1);
+      expect(root.get('isRoutedLitElement')?.generics).toHaveLength(1);
+      expect(Object.fromEntries(differing)).toEqual(GENERICS_THAT_DIFFER);
+    });
   });
 });

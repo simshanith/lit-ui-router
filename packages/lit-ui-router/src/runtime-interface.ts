@@ -31,7 +31,7 @@ export interface UiOnExit {
  *
  * @category types
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+// eslint-disable-next-line @typescript-eslint/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
 export type DefaultResolvesType = Record<string, any>;
 
 /**
@@ -42,7 +42,7 @@ export type DefaultResolvesType = Record<string, any>;
  * @category types
  */
 export type UIViewResolves<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > = T;
 
@@ -70,7 +70,7 @@ export interface UIViewInjectedProps<
  * @category types
  */
 export type RoutedLitTemplate<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > = (props: UIViewInjectedProps<T>) => TemplateResult;
 
@@ -80,7 +80,7 @@ export type RoutedLitTemplate<
  * @category types
  */
 export type LitViewDeclarationTemplate<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > = RoutedLitTemplate<T> & _ViewDeclaration;
 
@@ -107,7 +107,7 @@ export interface RoutedLitElement<
  * @category types
  */
 export type RoutedLitComponent<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > = RoutedLitTemplate<T> | RoutedLitElement<T>;
 
@@ -139,7 +139,7 @@ export interface LitViewDeclarationObject<
  * @category types
  */
 export type LitViewDeclaration<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > =
   | LitViewDeclarationObject<T>
@@ -154,7 +154,12 @@ export type LitViewDeclaration<
 export interface LitStateDeclaration<
   T extends DefaultResolvesType = DefaultResolvesType,
 > extends Omit<StateDeclaration, 'component' | 'views'> {
-  /** The Lit component to render for this state. */
+  /**
+   * The Lit component to render for this state.
+   *
+   * A view typed with required resolves is rejected here unless `T` is
+   * threaded onto the declaration, as in `LitStateDeclaration<T>[]`.
+   */
   component?: LitViewDeclaration<T>;
 
   /** Named view declarations for this state. */
@@ -168,7 +173,7 @@ export interface LitStateDeclaration<
  * @category types
  */
 export type TypedLitViewComponent<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > =
   | ((props: UIViewInjectedProps<T>) => void)
@@ -189,7 +194,7 @@ export type TypedLitViewComponent<
  * @category types
  */
 export type TypedLitViewDeclaration<
-  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
   T extends DefaultResolvesType = DefaultResolvesType,
 > =
   | (TypedLitViewComponent<T> & _ViewDeclaration)
