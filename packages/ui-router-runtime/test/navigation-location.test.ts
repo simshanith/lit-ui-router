@@ -25,8 +25,10 @@ import type {
   BrowserNavigationInterceptOptions,
   BrowserNavigationNavigateOptions,
   BrowserNavigationOptions,
+  BrowserNavigationPrecommitController,
   BrowserNavigationType,
   BrowserNavigationWindow,
+  NavigationLocationPluginOptions,
   NavigationTransition,
 } from '../src/location-navigation.ts';
 import { hashHistoryLocationPlugin } from '../src/location-hash-history.ts';
@@ -1404,6 +1406,451 @@ describe('hashNavigationLocationPlugin', () => {
   });
 });
 
+describe('precommit option', () => {
+  const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+  interface Host {
+    href?: string;
+    baseHref?: string;
+    listen?: boolean;
+    controller?: boolean;
+    rules?: boolean;
+    plugin?: typeof navigationLocationPlugin;
+  }
+
+  const setup = (
+    options: NavigationLocationPluginOptions = { precommit: true },
+    {
+      href = 'https://example.test/a',
+      baseHref,
+      listen = true,
+      controller = true,
+      rules = true,
+      plugin = navigationLocationPlugin,
+    }: Host = {},
+  ) => {
+    const fake = createFakeNavigationHost(href, baseHref);
+
+    const window = controller
+      ? { ...fake.window, NavigationPrecommitController: class {} }
+      : fake.window;
+
+    const router = new UIRouter();
+    router.plugin(plugin, { ...options, window });
+    const started: string[] = [];
+
+    if (rules) {
+      router.plugin(urlRulesPlugin);
+
+      for (const name of ['a', 'b', 'c', 'locked'])
+        router.stateRegistry.register({ name, url: `/${name}` });
+
+      router.stateRegistry.register({
+        name: 'redir',
+        url: '/redir',
+        redirectTo: 'c',
+      });
+      router.transitionService.onBefore({ to: 'locked' }, () => false);
+      router.transitionService.onCreate(
+        {},
+        (transition) => void started.push(transition.to().name ?? ''),
+      );
+    }
+
+    router.stateService.defaultErrorHandler(() => undefined);
+
+    if (listen) router.urlService!.listen();
+
+    return { fake, router, started };
+  };
+
+  /** A push the service did not start, as a link click dispatches it. */
+  const foreign = (
+    fake: FakeNavigationHost,
+    url: string,
+    overrides: Partial<BrowserNavigateEvent> = {},
+  ) => {
+    const redirects: string[] = [];
+    const { event, interceptCalls, abort } = createFakeNavigateEvent({});
+
+    fake.dispatchNavigate({
+      ...event,
+      cancelable: true,
+      formData: null,
+      downloadRequest: null,
+      destination: { url },
+      ...overrides,
+    });
+
+    const controller: BrowserNavigationPrecommitController = {
+      redirect: (to) => void redirects.push(to),
+    };
+
+    const handler = interceptCalls[0]?.precommitHandler;
+
+    return {
+      interceptCalls,
+      redirects,
+      abort,
+      /** Runs the precommitHandler, as the browser does before it commits. */
+      run: () => handler!(controller),
+    };
+  };
+
+  it('intercepts a push or replace to a routed url with a precommitHandler and focus left in place', async () => {
+    const { fake, router } = setup();
+    await router.stateService.go('a');
+
+    for (const navigationType of ['push', 'replace'] as const) {
+      const { interceptCalls } = foreign(fake, 'https://example.test/b?x=1#h', {
+        navigationType,
+      });
+
+      assert.deepEqual(Object.keys(interceptCalls[0] ?? {}), [
+        'focusReset',
+        'precommitHandler',
+      ]);
+      assert.equal(interceptCalls[0]?.focusReset, 'manual');
+    }
+
+    router.dispose();
+  });
+
+  const left: [string, Partial<BrowserNavigateEvent>][] = [
+    ['a traversal', { navigationType: 'traverse' }],
+    ['a reload', { navigationType: 'reload' }],
+    ['a navigation it cannot cancel', { cancelable: false }],
+    ['a navigation it cannot intercept', { canIntercept: false }],
+    ['a navigation an earlier listener cancelled', { defaultPrevented: true }],
+    ['a form submission', { formData: {} }],
+    ['a download', { downloadRequest: '' }],
+    ['a navigation without a download flag', { downloadRequest: undefined }],
+    ['a navigation without a destination', { destination: undefined }],
+    [
+      'a url no url rule matches',
+      { destination: { url: 'https://example.test/elsewhere' } },
+    ],
+  ];
+
+  for (const [name, overrides] of left)
+    it(`leaves ${name} alone`, () => {
+      const { fake, router } = setup();
+
+      const { interceptCalls } = foreign(
+        fake,
+        'https://example.test/b',
+        overrides,
+      );
+
+      assert.deepEqual(interceptCalls, []);
+      router.dispose();
+    });
+
+  it('leaves navigations alone without the option, the controller, a listener or url rules', () => {
+    for (const [options, config] of [
+      [{}, {}],
+      [{ precommit: true }, { controller: false }],
+      [{ precommit: true }, { listen: false }],
+      [{ precommit: true }, { rules: false, listen: false }],
+    ] as const) {
+      const { fake, router } = setup(options, config);
+
+      if (!('rules' in config))
+        assert.ok(router.urlService!.match({ path: '/b' }));
+
+      assert.deepEqual(
+        foreign(fake, 'https://example.test/b').interceptCalls,
+        [],
+      );
+      router.dispose();
+    }
+  });
+
+  it('reads NavigationPrecommitController off globalThis without a window option', () => {
+    const fake = createFakeNavigationHost('https://example.test/a');
+
+    withGlobals(
+      { location: fake.window.location, navigation: fake.navigation },
+      () => {
+        const router = new UIRouter();
+        router.plugin(navigationLocationPlugin, { precommit: true });
+        router.plugin(urlRulesPlugin);
+        router.stateRegistry.register({ name: 'b', url: '/b' });
+        router.urlService!.listen();
+
+        assert.deepEqual(
+          foreign(fake, 'https://example.test/b').interceptCalls,
+          [],
+        );
+        router.dispose();
+      },
+    );
+  });
+
+  it('takes a url another rule matches though otherwise is set, and leaves one only otherwise matches', () => {
+    const { fake, router } = setup();
+    router.urlService!.rules!.otherwise({ state: 'b' });
+    router.urlService!.rules!.when('/old', '/b');
+
+    const taken = (path: string) =>
+      foreign(fake, `https://example.test${path}`).interceptCalls.length;
+
+    assert.equal(taken('/elsewhere'), 0);
+    assert.equal(taken('/b'), 1);
+    assert.equal(taken('/old'), 1);
+    router.dispose();
+  });
+
+  it('takes a routed url below the base href, and leaves one outside it', () => {
+    for (const baseHref of ['/app/', '/app/index.html']) {
+      const { fake, router } = setup(
+        { precommit: true, baseHref },
+        { href: 'https://example.test/app/a' },
+      );
+
+      const taken = (path: string) =>
+        foreign(fake, `https://example.test${path}`).interceptCalls.length;
+
+      assert.equal(taken('/app/b'), 1);
+      assert.equal(taken('/b'), 0);
+      assert.equal(taken('/apple/b'), 0);
+      router.dispose();
+    }
+
+    // A base href without a directory holds every path.
+    const { fake, router } = setup({ precommit: true, baseHref: '/app' });
+
+    assert.equal(
+      foreign(fake, 'https://example.test/b').interceptCalls.length,
+      1,
+    );
+    router.dispose();
+  });
+
+  it('runs an allowed transition before the commit, then reads the committed entry without syncing again', async () => {
+    const { fake, router, started } = setup();
+    await router.stateService.go('a');
+    started.length = 0;
+    const seen: string[] = [];
+    router.transitionService.onStart({ to: 'b' }, () => {
+      seen.push(router.urlService!.url(), fake.window.location.pathname);
+    });
+
+    const { run, redirects } = foreign(fake, 'https://example.test/b?x=1#h');
+    await run();
+
+    assert.deepEqual(started, ['b']);
+    // The router reads the navigation's url while the browser still shows the old one.
+    assert.deepEqual(seen, ['/b?x=1#h', '/a']);
+    assert.deepEqual(redirects, []);
+    assert.deepEqual(fake.navigateCalls, []);
+    assert.equal(router.globals.current.name, 'b');
+
+    const b = fake.externalPush('/b?x=1#h');
+    await flush();
+    assert.deepEqual(started, ['b']);
+
+    // A rejected Back returns to the precommitted entry.
+    router.transitionService.onBefore({ from: 'b' }, () => false);
+    fake.externalTraverse(0);
+    await flush();
+    assert.equal(fake.traverseCalls.at(-1)?.key, b.key);
+    router.dispose();
+  });
+
+  it('cancels a rejected or ignored navigation with an AbortError, writing nothing', async () => {
+    const { fake, router, started } = setup();
+    // A state's own rule starts nothing at its url, so a second url for the state the router is on is what gets ignored.
+    router.urlService!.rules!.when('/alias', () => ({ state: 'a' }));
+    await router.stateService.go('a');
+    started.length = 0;
+
+    for (const path of ['/locked', '/alias']) {
+      await assert.rejects(foreign(fake, `https://example.test${path}`).run(), {
+        name: 'AbortError',
+      });
+      await flush();
+    }
+
+    assert.deepEqual(started, ['locked', 'a']);
+    assert.deepEqual(fake.navigateCalls, []);
+    assert.deepEqual(fake.traverseCalls, []);
+    assert.equal(router.urlService!.url(), '/a');
+    assert.equal(router.globals.current.name, 'a');
+
+    // Nothing is left to swallow the next entry change.
+    fake.externalPush('/b');
+    await flush();
+    assert.equal(router.globals.current.name, 'b');
+    router.dispose();
+  });
+
+  it('commits a redirect, or a string url rule, through controller.redirect()', async () => {
+    const { fake, router, started } = setup(
+      { precommit: true, baseHref: '/app/' },
+      { href: 'https://example.test/app/a' },
+    );
+
+    router.urlService!.rules!.when('/old', '/b');
+    await router.stateService.go('a');
+    started.length = 0;
+
+    const redir = foreign(fake, 'https://example.test/app/redir');
+    await redir.run();
+    assert.deepEqual(redir.redirects, ['/app/c']);
+    fake.externalPush('/app/c');
+
+    const old = foreign(fake, 'https://example.test/app/old');
+    await old.run();
+    assert.deepEqual(old.redirects, ['/app/b']);
+
+    assert.deepEqual(started, ['redir', 'c', 'b']);
+    assert.deepEqual(fake.navigateCalls, []);
+    router.dispose();
+  });
+
+  it('commits a url whose rule starts no transition, and cancels one whose rules keep rewriting it', async () => {
+    const { fake, router, started } = setup();
+    router.urlService!.rules!.when('/noop', () => undefined);
+    router.urlService!.rules!.when('/ping', '/pong');
+    router.urlService!.rules!.when('/pong', '/ping');
+    await router.stateService.go('a');
+    started.length = 0;
+
+    const noop = foreign(fake, 'https://example.test/noop');
+    await noop.run();
+    assert.deepEqual(noop.redirects, []);
+    fake.externalPush('/noop');
+
+    await assert.rejects(foreign(fake, 'https://example.test/ping').run(), {
+      name: 'AbortError',
+    });
+
+    assert.deepEqual(started, []);
+    assert.equal(router.globals.current.name, 'a');
+    router.dispose();
+  });
+
+  it('releases its transition watcher when a url rule throws, or the navigation is aborted', async () => {
+    const { fake, router } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    router.transitionService.onStart({ to: 'c' }, () => gate);
+    router.urlService!.rules!.when('/throws', () => {
+      throw new Error('rule failed');
+    });
+    await router.stateService.go('a');
+    const hooks = router.transitionService.getHooks('onCreate').length;
+
+    await assert.rejects(
+      foreign(fake, 'https://example.test/throws').run(),
+      /rule failed/,
+    );
+    assert.equal(router.transitionService.getHooks('onCreate').length, hooks);
+
+    const slow = foreign(fake, 'https://example.test/c');
+    const running = slow.run();
+    assert.equal(
+      router.transitionService.getHooks('onCreate').length,
+      hooks + 1,
+    );
+    slow.abort();
+    assert.equal(router.transitionService.getHooks('onCreate').length, hooks);
+    // The browser's url is the router's again at once.
+    assert.equal(router.urlService!.url(), '/a');
+    await assert.rejects(running, { name: 'AbortError' });
+
+    release();
+    await flush();
+    router.dispose();
+  });
+
+  it('syncs the next entry change when the navigation is aborted after its handler, before it commits', async () => {
+    const { fake, router, started } = setup();
+    await router.stateService.go('a');
+
+    const { run, abort } = foreign(fake, 'https://example.test/b');
+    await run();
+    abort();
+    started.length = 0;
+    fake.externalPush('/c');
+    await flush();
+
+    assert.deepEqual(started, ['c']);
+    router.dispose();
+  });
+
+  it('lets a newer transition that settles first navigate to its own url', async () => {
+    const { fake, router } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    router.transitionService.onStart({ to: 'c' }, () => gate);
+    await router.stateService.go('a');
+
+    const slow = foreign(fake, 'https://example.test/c');
+    const running = slow.run();
+    await flush();
+    await router.stateService.go('b');
+
+    assert.deepEqual(
+      fake.navigateCalls.map(({ url }) => url),
+      ['/b'],
+    );
+    // The browser aborts the precommitted navigation as the newer one starts.
+    slow.abort();
+    await assert.rejects(running, { name: 'AbortError' });
+    release();
+    router.dispose();
+  });
+
+  it('cancels a navigation whose router is disposed while its transition runs', async () => {
+    const { fake, router } = setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    router.transitionService.onStart({ to: 'c' }, () => gate);
+    await router.stateService.go('a');
+
+    const running = foreign(fake, 'https://example.test/c').run();
+    await flush();
+    router.dispose();
+    release();
+
+    await assert.rejects(running, { name: 'AbortError' });
+  });
+
+  it('takes a fragment of the page for hash urls, redirecting on the page path, and leaves another page’s', async () => {
+    const { fake, router, started } = setup(
+      { precommit: true },
+      {
+        href: 'https://example.test/app/page?x=1#/a',
+        plugin: hashNavigationLocationPlugin,
+      },
+    );
+
+    await router.stateService.go('a');
+    started.length = 0;
+
+    for (const url of [
+      'https://example.test/app/other?x=1#/b',
+      'https://example.test/app/page?x=2#/b',
+      'https://example.test/app/page?x=1#/elsewhere',
+    ])
+      assert.deepEqual(foreign(fake, url).interceptCalls, []);
+
+    const redir = foreign(fake, 'https://example.test/app/page?x=1#/redir');
+    await redir.run();
+
+    assert.deepEqual(redir.redirects, ['/app/page?x=1#/c']);
+    assert.deepEqual(started, ['redir', 'c']);
+
+    await assert.rejects(
+      foreign(fake, 'https://example.test/app/page?x=1#/locked').run(),
+      { name: 'AbortError' },
+    );
+    router.dispose();
+  });
+});
+
 describe('native LocationServices.rollback (#2505)', () => {
   // setImmediate, which the watchdog specs leave unmocked.
   const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -1649,6 +2096,7 @@ describe('native LocationServices.rollback (#2505)', () => {
     });
 
     const aborted: NavigationTransition = {
+      $id: 0,
       promise: Promise.resolve(),
       redirectedFrom: () => null,
       options: () => ({ source: 'url' }),

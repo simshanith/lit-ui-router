@@ -35,6 +35,7 @@ export type {
   BrowserNavigationInterceptOptions,
   BrowserNavigationNavigateOptions,
   BrowserNavigationOptions,
+  BrowserNavigationPrecommitController,
   BrowserNavigationResult,
   BrowserNavigationType,
   BrowserNavigationWindow,

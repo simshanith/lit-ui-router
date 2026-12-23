@@ -10,7 +10,7 @@ import type { BrowserLocation } from './browser-location.ts';
 
 /** Reads the router-relative url from the fragment, as `HashLocationService` does. */
 export const readHashUrl = (
-  location: BrowserLocation,
+  location: Pick<BrowserLocation, 'hash'>,
   prefix: string,
 ): string => {
   const url = location.hash.replace(/^#/, '');

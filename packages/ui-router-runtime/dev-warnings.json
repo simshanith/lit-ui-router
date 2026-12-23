@@ -45,6 +45,7 @@
     "Function (injected) defaults are",
     "parameter name '",
     "No location plugin is installed",
+    "The router did not take the navigation",
     "No url rules plugin is installed",
     "No url service is installed",
     "requires the Navigation API",
