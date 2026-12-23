@@ -319,6 +319,8 @@ Each of compat's location plugins also makes its router's states read through to
 
 Core also exports the `StateMatcher` class, whose `find()` is a prototype method; compat leaves the class out, and `find` is a property of each `stateRegistry.matcher`.
 
+Compat leaves out core's deprecated `router.urlRouter`, so it's `undefined`: use `router.urlService` for `sync()`, `listen()`, `match()`, and `deferIntercept()`, and `router.urlService.rules` for `when()`, `otherwise()`, `initial()`, and the other rule methods. `UrlRouter`'s `update()`, `push()`, and `href()` have no public equivalent there. A call that treats it as optional, such as `router.urlRouter?.update(true)`, does nothing.
+
 Core builds url rules, future states and `lazyLoad` into every router, so each of compat's location plugins installs `urlRulesPlugin` and `lazyLoadPlugin` as well. Core's recipe, a location and neither plugin, then works as it does on core: state urls compile, `href()` formats them, each transition writes the url, params declared in a state's url are state params, and states can [lazy load](#lazy-loading). Install the location before you register lazy states. Installing either plugin again, from compat or from its own entry, returns the one already installed, as it does without compat. A compat router with no location plugin has neither until you install it. The other entries' location plugins install only the location, so an app that composes its router without compat bundles lazy loading only if it installs `lazyLoadPlugin`.
 
 > [!WARNING]
