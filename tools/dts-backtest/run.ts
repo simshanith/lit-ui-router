@@ -161,6 +161,7 @@ const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
 // these packages' consumer is a program whose tsconfig leaves core unresolvable.
 const CORELESS_DIRS = [
   'ui-router-devtools',
+  'ui-router-effect',
   'ui-router-otel',
   'ui-router-runtime',
   'ui-router-server',
