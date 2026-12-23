@@ -38,7 +38,6 @@
  * @module strategies/simulate-runtime
  */
 
-import { warnRouterBuild } from './dev-warn.ts';
 import type { HeadlessRouter } from './headless-router.ts';
 import type { SimulateRouter } from './mount-hooks.ts';
 import { simulateStrategyBrand } from './server-router.ts';
@@ -49,7 +48,7 @@ export type { SimulateRouter } from './mount-hooks.ts';
 
 export type { SimulateStrategy } from './server-router.ts';
 
-// Checked once, as the strategy loads: later a missing plugin would only degrade every request to the shell.
+// What every mount needs, whatever it declares; checked as the strategy loads.
 const checked = (router: SimulateRouter): HeadlessRouter => {
   // SAFETY: read-only probe; the checks below decide.
   const { urlService, locationService } = router as Partial<HeadlessRouter> & {
@@ -72,7 +71,7 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
 
 /**
  * The strategy `createServerRouter`'s `simulate` loader resolves to, on
- * routers `createRouter` builds.
+ * routers `createRouter` builds. Experimental: names and shape may change.
  *
  * The factory returns a new router with a memory location and url rules, and
  * no states; the strategy applies the mount's `config`, `urlPattern` plugin,
@@ -84,8 +83,10 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
  * - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve`
  *   or `lazyLoad`.
  *
- * A mount whose router fails to build answers the shell; a development build
- * warns with the error.
+ * A mount whose router fails to build, such as one missing a plugin its
+ * routes use, rejects its requests with an error naming the mount; other
+ * mounts keep serving. On `ui-router-server/strategies/simulate` such a mount
+ * answers the shell.
  *
  * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router
  * @returns the strategy, to resolve as the loader's `simulateStrategy`
@@ -96,15 +97,14 @@ export const createSimulateStrategy = (
   [simulateStrategyBrand]: true,
   createSimulateTier: () => {
     checked(createRouter());
-    const warned = new Set<string>();
 
     return createSimulateTier(
       () => checked(createRouter()),
-      ({ base }, error) => {
-        if (warned.has(base)) return;
-        warned.add(base);
-        warnRouterBuild(base, error);
-      },
+      ({ base }, error) =>
+        new Error(
+          `createSimulateStrategy: mount '${base}' couldn't build its router: ${String(error)}`,
+          { cause: error },
+        ),
     );
   },
 });

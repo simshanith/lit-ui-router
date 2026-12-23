@@ -9,6 +9,7 @@ import type {
   DelegateHandler,
   FetchAdapterOptions,
 } from '../src/fetch.ts';
+import { routerPrototypes } from './router-kind.ts';
 import { createServerRouter } from './server-router.ts';
 
 // A router that answers every request with one fixed verdict — isolates the
@@ -718,7 +719,32 @@ describe('createFetchHandler delegate work', () => {
   const asset = (path: string): Request =>
     new Request(`${ORIGIN}${path}`, { headers: { accept: '*/*' } });
 
-  it('matches non-navigations on a simulate mount without starting a transition', async () => {
+  it('matches non-navigations on a simulate mount without starting a transition', async (t) => {
+    // Mocked before the router builds: the runtime's viewsPlugin wraps the create() it finds.
+    const create = t.mock.method(
+      routerPrototypes().transitionService,
+      'create',
+    );
+
+    const router = createServerRouter({
+      mounts: { '/app': { routes, strategy: 'simulate' } },
+    });
+
+    const handler = createFetchHandler(router, {
+      serveShell: () => new Response('shell'),
+      delegates: { ledger: () => new Response(null, { status: 202 }) },
+    });
+
+    assert.equal(await handler(asset('/app/about')), null);
+    assert.equal(await handler(asset('/app/missing.js')), null);
+    assert.equal((await handler(post('/app/claims/9', '')))?.status, 202);
+    assert.equal(create.mock.callCount(), 0);
+
+    await handler(navigation('/app/about'));
+    assert.equal(create.mock.callCount(), 1);
+  });
+
+  it('matches non-navigations on a mount with setup without running its hooks', async () => {
     let transitions = 0;
 
     const router = createServerRouter({

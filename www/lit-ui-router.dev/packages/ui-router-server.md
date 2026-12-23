@@ -121,7 +121,7 @@ package's own esbuild probe:
 | `ui-router-server/redirects`                   | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)                      | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
 | `ui-router-server/strategies/simulate`         | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/strategies/simulate-runtime` | no; it drives the routers you build   | ~3.3 KiB gzip, ~22.6 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/strategies/simulate-runtime` | no; it drives the routers you build   | ~3.4 KiB gzip, ~22.7 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                    | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`                    | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/url-config`                  | no; it configures the router you pass | ~0.8 KiB gzip                             | one url config for the client router, the mounts, and a server render                  |
@@ -251,7 +251,8 @@ same `simulate` option for a table it compiles.
 `ui-router-server/strategies/simulate-runtime` is the same strategy on routers
 you build, such as
 [`ui-router-runtime`](/packages/ui-router-runtime) ones, and imports no
-`@uirouter/core`. It is experimental.
+`@uirouter/core`. It is experimental, and two of its verdicts differ, as
+listed below.
 
 ```ts check
 // simulate.ts
@@ -271,12 +272,31 @@ export const simulateStrategy = createSimulateStrategy(() => {
 
 Pass `simulate: () => import('./simulate.ts')` to `createServerRouter`. Every
 mount needs those two plugins. Add what your mounts use, or the mount's
-requests answer the shell, with a warning in a development build:
+requests reject with an error naming the mount, in production too:
 
 - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
 - `customUrlMatchersPlugin` for `urlPattern`;
 - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve` or
   `lazyLoad`.
+
+A router that fails to build for any other reason, such as a `setup` that
+throws, rejects its mount's requests the same way, where
+`/strategies/simulate` answers the shell. Other mounts keep serving.
+
+Verdicts match `/strategies/simulate`'s except in two `urlPattern()` cases,
+where the two routers format a url differently
+([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)):
+
+- a `redirectTo` with a `bool` path param redirects to the url, such as
+  `/app/bool/1`; on core it redirects to the mount's base;
+- a `setup` hook that targets a value its group's regexp refuses, such as
+  `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
+  mount's base.
+
+This is tested against `ui-router-runtime` 0.7, which `ui-router-server`
+doesn't declare as a peer. The entry's declarations still name `@uirouter/core`'s
+types, so a TypeScript project without core keeps `skipLibCheck` on; params
+such as `transition.params()` are then `any`.
 
 ### Guards on simulate mounts
 
@@ -1113,8 +1133,9 @@ compiled. For a
 `html5Mode: false` and the same router builds `#/sheet/7B`. The plugin itself
 is exported as `serverLocationPlugin` — `router.plugin(serverLocationPlugin,
 { html5Mode: false })` — and its config as `ServerLocationConfig`, for a
-router that installs its own plugins. Simulate mounts run on the same
-location.
+router that installs its own plugins. Mounts on `/strategies/simulate` run on
+the same location; those on `/strategies/simulate-runtime` run on the one your
+factory installs.
 
 A `ui-router-runtime` router that has `urlRulesPlugin` goes through
 `installServerLocation` too, but `/location` imports `@uirouter/core`. To

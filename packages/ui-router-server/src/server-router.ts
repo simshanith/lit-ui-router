@@ -1142,8 +1142,9 @@ export interface SimulateTier {
 }
 
 /**
- * Brands the strategy `ui-router-server/strategies/simulate` exports;
- * registered, so a second copy of the package still recognises it.
+ * Brands a strategy from `ui-router-server/strategies/simulate` or
+ * `ui-router-server/strategies/simulate-runtime`; registered, so a second
+ * copy of the package still recognises it.
  *
  * @internal
  */
@@ -1152,8 +1153,10 @@ export const simulateStrategyBrand: unique symbol = Symbol.for(
 );
 
 /**
- * The 'simulate' strategy, as `ui-router-server/strategies/simulate` exports
- * it. Opaque: hand its module to `createServerRouter`'s `simulate` loader.
+ * The 'simulate' strategy: `ui-router-server/strategies/simulate` exports one
+ * on `@uirouter/core`, and `createSimulateStrategy` from
+ * `ui-router-server/strategies/simulate-runtime` makes one on routers you
+ * build. Opaque: resolve `createServerRouter`'s `simulate` loader to it.
  */
 export interface SimulateStrategy {
   /** @internal */
@@ -1166,30 +1169,43 @@ export interface SimulateStrategy {
  * Imports the 'simulate' strategy:
  * `() => import('ui-router-server/strategies/simulate')`. `createServerRouter`
  * calls it once, at construction, when a mount is 'simulate'. The import is
- * yours, so a config without one never bundles `@uirouter/core`.
+ * yours, so a config without one never bundles `@uirouter/core`. To leave
+ * core out of a 'simulate' mount too, resolve it to a `simulateStrategy` from
+ * `ui-router-server/strategies/simulate-runtime`'s `createSimulateStrategy`.
  */
 export type SimulateLoader = () => Promise<{
-  /** The strategy `ui-router-server/strategies/simulate` exports. */
+  /** The strategy, under the name `ui-router-server/strategies/simulate` exports it. */
   readonly simulateStrategy: SimulateStrategy;
 }>;
 
 const LOADER_FIX =
   "simulate: () => import('ui-router-server/strategies/simulate')";
 
-// A JS caller's loader can resolve to any module; only the branded export builds a tier.
+// A JS caller's loader can resolve to any module; only a branded strategy builds a tier.
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- whatever a JS caller's loader resolved to; the brand check decides
 const branded = (module: unknown): SimulateStrategy => {
   // SAFETY: read-only probe of an untyped module; the brand check below decides.
-  const strategy = (
-    module as { simulateStrategy?: Partial<SimulateStrategy> } | null
-  )?.simulateStrategy;
+  const loaded = module as {
+    simulateStrategy?: Partial<SimulateStrategy>;
+    createSimulateStrategy?: unknown;
+  } | null;
+
+  const strategy = loaded?.simulateStrategy;
+
+  if (
+    strategy?.[simulateStrategyBrand] !== true &&
+    loaded?.createSimulateStrategy
+  )
+    throw new TypeError(
+      'createServerRouter: the simulate loader resolved to ui-router-server/strategies/simulate-runtime itself; resolve it to { simulateStrategy: createSimulateStrategy(createRouter) }',
+    );
 
   if (strategy?.[simulateStrategyBrand] !== true)
     throw new TypeError(
       `createServerRouter: the simulate loader resolved to a module without ui-router-server/strategies/simulate's simulateStrategy: ${LOADER_FIX}`,
     );
 
-  // SAFETY: only strategies/simulate's export carries the brand.
+  // SAFETY: only the strategies/* entries' strategies carry the brand.
   return strategy as SimulateStrategy;
 };
 

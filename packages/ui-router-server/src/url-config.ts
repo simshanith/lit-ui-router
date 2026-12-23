@@ -51,6 +51,8 @@ export interface RouterUrlConfig extends UrlCompileConfig {
  * `@uirouter/core` `UIRouter` or a `ui-router-runtime` one. On the runtime,
  * `urlRulesPlugin` supplies `urlService`, and `viewsPlugin` supplies the
  * `stateRegistry.decorator()` a `trailingSlash` policy needs.
+ *
+ * Experimental: names and shape may change.
  */
 export interface UrlConfigRouter {
   /** The state registry: the states registered so far, and its `'url'` decorator. */
@@ -143,8 +145,8 @@ const compiledUrl = (router: UrlConfigRouter): string | undefined => {
  * `defaultSquashPolicy`, plus a `stateRegistry` url decorator for
  * `trailingSlash`, and returns the same router.
  *
- * Call it before registering any state or `when()` rule. Core compiles each
- * url when it registers, reading these options then, so a later change
+ * Call it before registering any state or `when()` rule. A router compiles
+ * each url when it registers, reading these options then, so a later change
  * never reaches an already registered url. This helper throws instead of
  * silently doing nothing in that case.
  *

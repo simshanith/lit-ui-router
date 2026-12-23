@@ -226,17 +226,34 @@ const buildHeadlessRouter = (
   return router;
 };
 
+/** What a request rejects with when its mount's router fails to build. */
+type BuildFailure = (mount: Mount, error: unknown) => Error;
+
 /** One mount's pool, building its routers. */
 interface MountPool {
-  checkOut(): PooledRouter;
+  /** Null when the router fails to build on a strategy that degrades that to the shell. */
+  checkOut(): PooledRouter | null;
   warm(count: number): void;
 }
 
-const createMountPool = (build: () => HeadlessRouter): MountPool => {
+const createMountPool = (
+  createRouter: CreateRouter,
+  mount: Mount,
+  buildFailure: BuildFailure | undefined,
+): MountPool => {
   const pool: RouterPool = createRouterPool();
+  const build = () => buildHeadlessRouter(createRouter, mount);
 
   return {
-    checkOut: () => pool.checkOut(build),
+    checkOut() {
+      try {
+        return pool.checkOut(build);
+      } catch (error) {
+        if (buildFailure) throw buildFailure(mount, error);
+
+        return null;
+      }
+    },
     warm: (count) => pool.warm(build, count),
   };
 };
@@ -466,9 +483,11 @@ const replayedVerdict = async (
   subpath: string,
   bound: { locals: Locals } | undefined,
 ): Promise<Verdict> => {
-  try {
-    const pooled = pool.checkOut();
+  const pooled = pool.checkOut();
 
+  if (pooled === null) return shellVerdict(mount);
+
+  try {
     const verdict = await replayVerdict(pooled, mount, subpath, bound);
 
     // Failed and timed-out transitions degrade to the shell — the client
@@ -479,9 +498,9 @@ const replayedVerdict = async (
 
     return verdict;
   } catch {
-    // Core can throw synchronously (registration, matching, sync); degrade
-    // to the shell — the client router re-runs the url with its full
-    // configuration — never a wrong redirect or a spurious 404.
+    // Matching and sync can throw synchronously; degrade to the shell —
+    // the client router re-runs the url with its full configuration —
+    // never a wrong redirect or a spurious 404.
     return shellVerdict(mount);
   }
 };
@@ -492,9 +511,11 @@ const untransitionedOnly = (
   mount: Mount,
   subpath: string,
 ): Verdict | null => {
-  try {
-    const pooled = pool.checkOut();
+  const pooled = pool.checkOut();
 
+  if (pooled === null) return shellVerdict(mount);
+
+  try {
     const decided = untransitionedVerdict(pooled.router, mount, subpath);
     pooled.release();
 
@@ -528,9 +549,12 @@ const simulateMarked = (
   mount: Mount,
   subpath: string,
 ): DelegateVerdict | ResponseVerdict | null => {
-  try {
-    const pooled = pool.checkOut();
+  const pooled = pool.checkOut();
 
+  // The navigation path answers the shell, which marks nothing.
+  if (pooled === null) return null;
+
+  try {
     const verdict = matchedVerdict(pooled.router, mount, subpath);
     pooled.release();
 
@@ -547,27 +571,22 @@ const simulateMarked = (
  * The simulate tier for one router, with one pool per mount, made on its first use.
  *
  * @param createRouter - builds the bare router each mount's states register on
- * @param onBuildError - told when a mount's router fails to build, which its requests answer with the shell
+ * @param buildFailure - what requests to a mount whose router fails to build reject with; without it they answer the shell
  */
 export const createSimulateTier = (
   createRouter: CreateRouter,
-  onBuildError?: (mount: Mount, error: unknown) => void,
+  buildFailure?: BuildFailure,
 ): SimulateTier => {
   const pools = new WeakMap<Mount, MountPool>();
-
-  const build = (mount: Mount): HeadlessRouter => {
-    try {
-      return buildHeadlessRouter(createRouter, mount);
-    } catch (error) {
-      onBuildError?.(mount, error);
-      throw error;
-    }
-  };
 
   const poolOf = (mount: Mount): MountPool => {
     let pool = pools.get(mount);
 
-    if (!pool) pools.set(mount, (pool = createMountPool(() => build(mount))));
+    if (!pool)
+      pools.set(
+        mount,
+        (pool = createMountPool(createRouter, mount, buildFailure)),
+      );
 
     return pool;
   };

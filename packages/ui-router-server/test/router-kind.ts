@@ -1,6 +1,10 @@
 // Which router the shared specs build: @uirouter/core's by default, or a ui-router-runtime one with its plugins when a *.runtime.test.ts file asks for it before importing the spec.
 import { servicesPlugin, UIRouter } from '@uirouter/core';
-import type { StateRegistry, UrlService } from '@uirouter/core';
+import type {
+  StateRegistry,
+  TransitionService,
+  UrlService,
+} from '@uirouter/core';
 import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
 import { lazyLoadPlugin } from 'ui-router-runtime/lazy-load';
@@ -59,16 +63,20 @@ export const createRouter = (): UIRouter => {
 
 interface RouterPrototypes {
   readonly stateRegistry: StateRegistry;
+  readonly transitionService: TransitionService;
   readonly urlService: UrlService;
 }
 
 /** The prototypes a spec mocks to watch every router the current kind builds. */
 export const routerPrototypes = (): RouterPrototypes => {
-  const { stateRegistry, urlService } = createRouter();
+  const { stateRegistry, transitionService, urlService } = createRouter();
 
   // SAFETY: each service is an instance of its class, whose prototype has that class's methods.
   return {
     stateRegistry: Object.getPrototypeOf(stateRegistry) as StateRegistry,
+    transitionService: Object.getPrototypeOf(
+      transitionService,
+    ) as TransitionService,
     urlService: Object.getPrototypeOf(urlService) as UrlService,
   };
 };

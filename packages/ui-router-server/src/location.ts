@@ -126,6 +126,8 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  * The router {@link installServerLocation} takes: the members it reads off a
  * `@uirouter/core` `UIRouter` or a `ui-router-runtime` one. On the runtime,
  * `urlRulesPlugin` supplies `urlService`.
+ *
+ * Experimental: names and shape may change.
  */
 export interface ServerLocationRouter extends UrlConfigRouter {
   /** The url service: its matching config and rules, and the url. */

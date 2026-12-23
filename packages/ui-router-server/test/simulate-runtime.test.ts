@@ -1,22 +1,26 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { TestContext } from 'node:test';
 
 import { UIRouter } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { viewsPlugin } from 'ui-router-runtime/views';
 
+import { createFetchHandler } from '../src/fetch.ts';
 import { createServerRouter } from '../src/index.ts';
 import type {
   MountConfig,
   RouteDeclaration,
   ServerRouter,
+  SimulateLoader,
 } from '../src/index.ts';
 import { installServerLocation } from '../src/location.ts';
 import type { ServerLocationRouter } from '../src/location.ts';
 import { createSimulateStrategy } from '../src/strategies-simulate-runtime.ts';
 import { applyUrlConfig } from '../src/url-config.ts';
 import type { RouterUrlConfig } from '../src/url-config.ts';
+import { urlPatternCompiler } from '../src/url-pattern-server.ts';
+import { urlPattern } from '../src/url-pattern.ts';
 import { stubDev } from './import-meta-env.ts';
 import { createRuntimeRouter } from './router-kind.ts';
 
@@ -28,16 +32,18 @@ const routes: RouteDeclaration[] = [
   { name: 'notFound' },
 ];
 
+const loader =
+  (createRouter: () => UIRouter): SimulateLoader =>
+  () =>
+    Promise.resolve({ simulateStrategy: createSimulateStrategy(createRouter) });
+
 const served = (
   createRouter: () => UIRouter,
   mount: Partial<MountConfig> = {},
 ): ServerRouter =>
   createServerRouter({
     mounts: { '/app': { routes, strategy: 'simulate', ...mount } },
-    simulate: () =>
-      Promise.resolve({
-        simulateStrategy: createSimulateStrategy(createRouter),
-      }),
+    simulate: loader(createRouter),
   });
 
 // The two plugins every mount needs, and nothing else.
@@ -47,16 +53,6 @@ const leastRouter = (): UIRouter => {
   router.plugin(urlRulesPlugin);
 
   return router;
-};
-
-const warnings = (t: TestContext): string[] => {
-  const messages: string[] = [];
-
-  t.mock.method(console, 'warn', (message: string) => {
-    messages.push(message);
-  });
-
-  return messages;
 };
 
 const SHELL = { kind: 'shell', mount: '/app' };
@@ -122,26 +118,145 @@ describe('createSimulateStrategy', () => {
     });
   });
 
-  for (const dev of [true, false])
-    it(`answers the shell when a mount's router fails to build, ${dev ? 'warning once' : 'silently in production'}`, async (t) => {
-      const messages = warnings(t);
-      t.after(stubDev(dev));
+  const plugged =
+    (...plugins: Parameters<UIRouter['plugin']>[0][]) =>
+    (): UIRouter => {
+      const router = leastRouter();
 
-      const router = served(leastRouter, {
-        config: { strict: false, trailingSlash: { pages: 'always' } },
+      for (const plugin of plugins) router.plugin(plugin);
+
+      return router;
+    };
+
+  // App states, whose resolve and lazyLoad a RouteDeclaration leaves out.
+  const resolving = { name: 'r', url: '/r', resolve: { x: () => 1 } };
+
+  const lazy = {
+    name: 'l',
+    url: '/l',
+    lazyLoad: () => Promise.resolve({ states: [] }),
+  };
+
+  const missing: {
+    plugin: string;
+    createRouter: () => UIRouter;
+    mount: Partial<MountConfig>;
+    reason: RegExp;
+  }[] = [
+    {
+      plugin: 'resolvesPlugin for a resolve',
+      createRouter: leastRouter,
+      mount: {
+        routes: [...routes, resolving],
+      },
+      reason: /State 'r' declares resolve, .* install resolvesPlugin/,
+    },
+    {
+      plugin: 'lazyLoadPlugin for a lazyLoad',
+      createRouter: leastRouter,
+      mount: {
+        routes: [...routes, lazy],
+      },
+      reason: /lazyLoadPlugin/,
+    },
+    {
+      plugin: 'viewsPlugin for a trailingSlash policy',
+      createRouter: leastRouter,
+      mount: { config: { strict: false, trailingSlash: { pages: 'always' } } },
+      reason: /applyUrlConfig: trailingSlash needs .* install viewsPlugin/,
+    },
+    {
+      plugin: 'viewsPlugin for urlPattern',
+      createRouter: leastRouter,
+      mount: { urlPattern: urlPatternCompiler },
+      reason: /viewsPlugin/,
+    },
+    {
+      plugin: 'customUrlMatchersPlugin for a urlPattern() url',
+      createRouter: plugged(viewsPlugin),
+      mount: {
+        routes: [...routes, { name: 'p', url: urlPattern('/p/:id') }],
+        urlPattern: urlPatternCompiler,
+      },
+      reason: /customUrlMatchersPlugin/,
+    },
+  ];
+
+  for (const dev of [true, false])
+    for (const { plugin, createRouter, mount, reason } of missing)
+      it(`rejects a mount's requests without ${plugin}${dev ? '' : ', in production too'}`, async (t) => {
+        t.after(stubDev(dev));
+
+        const router = createServerRouter({
+          mounts: {
+            '/app': { routes, strategy: 'simulate', ...mount },
+            '/ok': { routes, strategy: 'simulate' },
+          },
+          simulate: loader(createRouter),
+        });
+
+        const failure = (error: Error) => {
+          assert.match(
+            error.message,
+            /^createSimulateStrategy: mount '\/app' couldn't build its router: /,
+          );
+          assert.match(error.message, reason);
+          assert.ok(error.cause instanceof Error);
+
+          return true;
+        };
+
+        await assert.rejects(router.resolve('/app/legacy'), failure);
+        await assert.rejects(router.resolve('/app/nope'), failure);
+        // The other mount's router builds, so it serves.
+        assert.deepEqual(await router.resolve('/ok/legacy'), {
+          kind: 'redirect',
+          mount: '/ok',
+          location: '/ok/home',
+          status: 302,
+        });
       });
 
-      assert.deepEqual(await router.resolve('/app/legacy'), SHELL);
-      assert.deepEqual(await router.resolve('/app/home'), SHELL);
-      assert.deepEqual(
-        messages,
-        dev
-          ? [
-              "ui-router-server: createSimulateStrategy: mount '/app' couldn't build its router, so its requests answer the shell: Error: applyUrlConfig: trailingSlash needs the state registry's decorator(); on a ui-router-runtime router install viewsPlugin from ui-router-runtime/views first",
-            ]
-          : [],
-      );
+  it('rejects every path to a mount that cannot build: prewarmed, reading locals, or matching a marked state', async () => {
+    const router = createServerRouter({
+      mounts: {
+        '/app': {
+          routes: [
+            { name: 'claims', url: '/claims', delegate: 'ledger' },
+            { name: 'home', url: '/home' },
+          ],
+          strategy: 'simulate',
+          prewarm: 2,
+          setup() {
+            throw new Error('boom');
+          },
+        },
+      },
+      simulate: loader(leastRouter),
     });
+
+    const handler = createFetchHandler(router, {
+      serveShell: () => new Response('shell'),
+      delegates: { ledger: () => new Response(null, { status: 202 }) },
+    });
+
+    const failure = {
+      message:
+        "createSimulateStrategy: mount '/app' couldn't build its router: Error: boom",
+    };
+
+    await assert.rejects(router.resolve('/app/home'), failure);
+    await assert.rejects(
+      router.resolve('/app/home', { locals: () => ({}) }),
+      failure,
+    );
+    await assert.rejects(
+      handler(
+        new Request('https://example.com/app/claims', { method: 'POST' }),
+      ),
+      failure,
+    );
+  });
 });
 
 describe('a ui-router-runtime router without what the server helpers need', () => {

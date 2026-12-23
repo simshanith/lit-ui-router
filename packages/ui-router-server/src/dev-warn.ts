@@ -67,24 +67,6 @@ export async function warnStrictSlash(
 }
 
 /**
- * Warns that a mount's router, built on one `createSimulateStrategy`'s
- * factory returned, failed to build, so the mount's requests answer the shell.
- *
- * @param mount - the mount's base
- * @param error - what the build threw
- *
- * @internal
- */
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- whatever the build threw
-export function warnRouterBuild(mount: string, error: unknown): void {
-  // DEV folds the whole body out of dist/*.js (`?.`: node --test runs src unbundled); #dev-gate also closes it under node when NODE_ENV is production.
-  if (!import.meta.env?.DEV || !devGate()) return;
-  console.warn(
-    `ui-router-server: createSimulateStrategy: mount '${mount}' couldn't build its router, so its requests answer the shell: ${String(error)}`,
-  );
-}
-
-/**
  * Warns that `seed` left a resolve to its function because it couldn't
  * rebuild a value a transporter carried.
  *

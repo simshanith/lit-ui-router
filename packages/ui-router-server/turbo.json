@@ -16,6 +16,10 @@
       "inputs": ["$TURBO_DEFAULT$"],
       "outputs": ["coverage/**"]
     },
+    // the bench's router factory imports ui-router-runtime's dist
+    "bench": {
+      "dependsOn": ["^build"]
+    },
     // restates the root umbrella's list, plus this package's own leaves
     "typecheck": {
       "dependsOn": [

@@ -168,7 +168,8 @@ const router = createServerRouter({
 `ui-router-server/strategies/simulate-runtime` is the same strategy on routers
 you build, such as
 [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) ones, and imports no
-`@uirouter/core`. It is experimental.
+`@uirouter/core`. It is experimental, and two of its verdicts differ, as
+listed below.
 
 ```ts check
 // simulate.ts
@@ -188,12 +189,31 @@ export const simulateStrategy = createSimulateStrategy(() => {
 
 Pass `simulate: () => import('./simulate.ts')` to `createServerRouter`. Every
 mount needs those two plugins. Add what your mounts use, or the mount's
-requests answer the shell, with a warning in a development build:
+requests reject with an error naming the mount, in production too:
 
 - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
 - `customUrlMatchersPlugin` for `urlPattern`;
 - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve` or
   `lazyLoad`.
+
+A router that fails to build for any other reason, such as a `setup` that
+throws, rejects its mount's requests the same way, where
+`/strategies/simulate` answers the shell. Other mounts keep serving.
+
+Verdicts match `/strategies/simulate`'s except in two `urlPattern()` cases,
+where the two routers format a url differently
+([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)):
+
+- a `redirectTo` with a `bool` path param redirects to the url, such as
+  `/app/bool/1`; on core it redirects to the mount's base;
+- a `setup` hook that targets a value its group's regexp refuses, such as
+  `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
+  mount's base.
+
+This is tested against `ui-router-runtime` 0.7, which `ui-router-server`
+doesn't declare as a peer. The entry's declarations still name `@uirouter/core`'s
+types, so a TypeScript project without core keeps `skipLibCheck` on; params
+such as `transition.params()` are then `any`.
 
 ## Guards on simulate mounts
 
