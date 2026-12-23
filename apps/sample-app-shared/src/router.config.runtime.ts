@@ -9,12 +9,14 @@ import { navigationLocationPlugin } from 'ui-router-runtime/location/navigation'
 import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
 import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { Category, tracePlugin } from 'ui-router-runtime/trace';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import type { UIRouterLit } from 'lit-ui-router/runtime';
 
 import appStates from './app/main/states.js';
 import {
   describeLocationPlugin,
+  featureFlags,
   setBootedLocationPlugin,
 } from './app/util/featureDetection.js';
 import {
@@ -77,9 +79,15 @@ export async function configureRouter(router: UIRouterLit) {
   setBootedLocationPlugin(booted);
   installLocation[booted.plugin](router);
 
-  router.plugin(urlRulesPlugin);
+  const { urlService, rules } = router.plugin(urlRulesPlugin);
   router.plugin(resolvesPlugin);
   router.plugin(onInvalidPlugin);
+
+  // The router's own tracer, in place of core's singleton.
+  if (featureFlags.get('enable-trace'))
+    router
+      .plugin(tracePlugin)
+      .trace.enable(Category.TRANSITION, Category.VIEWCONFIG, Category.UIVIEW);
 
   const { stateService, stateRegistry } = router;
 
@@ -92,10 +100,7 @@ export async function configureRouter(router: UIRouterLit) {
 
   states.map(forRuntime).forEach((state) => stateRegistry.register(state));
 
-  // a location plugin installs urlService, and urlRulesPlugin its rules
-  const urlService = router.urlService!;
-
-  addAppRules(urlService.rules!, () => urlService.path());
+  addAppRules(rules, () => urlService.path());
   addAppHooks(router.transitionService);
   startRouter(router);
 

@@ -10,6 +10,12 @@ import {
   type UIRouterPlugin,
 } from 'ui-router-runtime';
 import {
+  requireUrlRules,
+  requireUrlService,
+  withPlugins,
+  type RouterWith,
+} from 'ui-router-runtime/installed';
+import {
   HashLocationService,
   hashLocationPlugin,
   type HashLocationOptions,
@@ -68,6 +74,15 @@ import {
   type UIInjector,
 } from 'ui-router-runtime/resolves';
 import {
+  Category,
+  Trace,
+  tracePlugin,
+  type CategoryName,
+  type TraceCategory,
+  type TracePlugin,
+  type TracePluginOptions,
+} from 'ui-router-runtime/trace';
+import {
   trackTransitionStatus,
   type RejectionOf,
   type TransitionOf,
@@ -94,10 +109,24 @@ const location: UIRouterPlugin = router.plugin(memoryLocationPlugin, {
 
 const rules: UrlRules = router.plugin(urlRulesPlugin).rules;
 
-// SAFETY: the location plugin above installs urlService.
-export const stopListening: () => void = router.urlService!.listen();
+export const stopListening: () => void = requireUrlService(router).listen();
 
 export const stopped: undefined = router.urlService?.listen(false);
+
+export const required: UrlRules = requireUrlRules(router);
+
+const installed: RouterWith<
+  typeof memoryLocationPlugin | typeof urlRulesPlugin
+> = withPlugins(
+  new UIRouter(),
+  [memoryLocationPlugin, { html5Mode: true }],
+  urlRulesPlugin,
+);
+
+export const installedRules: UrlRules = installed.urlService.rules;
+
+// @ts-expect-error -- no urlRulesPlugin, no rules
+withPlugins(new UIRouter(), memoryLocationPlugin).urlService.rules.otherwise();
 
 router.plugin(onInvalidPlugin);
 
@@ -193,6 +222,27 @@ export const onSuccess: () => void = router.transitionService.onSuccess(
     void transition.to().name;
   },
 );
+
+const traceOptions: TracePluginOptions = { trace: new Trace() };
+
+const tracing: TracePlugin = router.plugin(tracePlugin, traceOptions);
+
+const transitionCategory: CategoryName = 'TRANSITION';
+
+const categories: TraceCategory[] = [transitionCategory, Category.RESOLVE];
+
+tracing.trace.enable(...categories);
+
+tracing.trace.registerCategory('HYDRATION');
+
+const tracedRouter: RouterWith<typeof tracePlugin> = withPlugins(
+  new UIRouter(),
+  tracePlugin,
+);
+
+tracedRouter.trace.enable('TRANSITION');
+
+export const traced: boolean | undefined = router.trace?.enabled('HYDRATION');
 
 const statusRouter: TransitionStatusRouter = router;
 

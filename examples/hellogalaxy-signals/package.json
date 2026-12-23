@@ -16,7 +16,7 @@
     "lit-ui-router": "^1.24.0",
     "lit-ui-router-signals": "^0.6.0",
     "signal-polyfill": "^0.2.3",
-    "ui-router-devtools": "^0.3.0",
+    "ui-router-devtools": "^0.5.0",
     "ui-router-signals": "^0.5.0"
   },
   "devDependencies": {

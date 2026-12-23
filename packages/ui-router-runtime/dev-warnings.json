@@ -7,7 +7,7 @@
     "but the lazy load plugin is not installed",
     "Can not lazy load",
     "Found multiple matches for ",
-    "Invalid url in state '",
+    "Invalid url '",
     "No reference point given for path '",
     "Can't deregister state; not found: ",
     "' not valid for ",
@@ -45,6 +45,9 @@
     "parameter name '",
     "No location plugin is installed",
     "No url rules plugin is installed",
-    "requires the Navigation API"
+    "No url service is installed",
+    "requires the Navigation API",
+    "The HOOK trace category logs nothing",
+    "tracePlugin is already installed on this router"
   ]
 }

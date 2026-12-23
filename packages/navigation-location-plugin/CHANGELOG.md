@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/).
 
+## 1.5.0 (2026-12-23)
+
+<!-- notes-through: cc75a6c77c60805461eb443f03af8392560ba37d -->
+
+### Features
+
+* **ui-router-navigation-location-plugin:** cancel rejected navigations before commit ([#2870](https://github.com/simshanith/lit-ui-router/issues/2870)) ([020de4c](https://github.com/simshanith/lit-ui-router/commit/020de4c1bc05039f334e7c10930b193d3d20b7b3)), references [#2505](https://github.com/simshanith/lit-ui-router/issues/2505)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.5.0/) · [Diff from 1.4.0](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.4.0...1.5.0/)
+
 ## 1.4.0 (2026-12-14)
 
 <!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->

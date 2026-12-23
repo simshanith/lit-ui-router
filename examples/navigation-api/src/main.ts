@@ -14,6 +14,11 @@ import {
 
 const supported = 'navigation' in window;
 
+// Browsers without the Navigation API load the pushState plugin instead; the URLs are the same.
+const pushStatePlugin = supported
+  ? undefined
+  : (await import('@uirouter/core')).pushStateLocationPlugin;
+
 const PREFETCH_MS = 900;
 
 const MAX_LOG_ENTRIES = 40;
@@ -169,13 +174,16 @@ export class AppRoot extends LitElement {
   constructor() {
     super();
 
-    if (!supported) return;
-    // Work tied to a router navigation goes through the plugin's own option.
-    this.router.plugin(navigationLocationPlugin, {
-      intercept: (event) => ({
-        handler: () => this.prefetch(event.destination.url, event.signal),
-      }),
-    } satisfies NavigationLocationPluginOptions);
+    if (pushStatePlugin) {
+      this.router.plugin(pushStatePlugin);
+    } else {
+      // Work tied to a router navigation goes through the plugin's own option.
+      this.router.plugin(navigationLocationPlugin, {
+        intercept: (event) => ({
+          handler: () => this.prefetch(event.destination.url, event.signal),
+        }),
+      } satisfies NavigationLocationPluginOptions);
+    }
 
     // Logs each transition to the console: after the first page, navigation is client-side, with no request.
     this.router.trace.enable('TRANSITION');
@@ -187,22 +195,24 @@ export class AppRoot extends LitElement {
   connectedCallback(): void {
     super.connectedCallback();
 
+    window.addEventListener('beforeunload', this.onBeforeUnload);
+    this.router.start();
+
     if (!supported) return;
     navigation.addEventListener('navigate', this.onNavigate);
     navigation.addEventListener('navigatesuccess', this.onSuccess);
     navigation.addEventListener('navigateerror', this.onError);
-    window.addEventListener('beforeunload', this.onBeforeUnload);
-    this.router.start();
   }
 
   disconnectedCallback(): void {
     super.disconnectedCallback();
 
+    window.removeEventListener('beforeunload', this.onBeforeUnload);
+
     if (!supported) return;
     navigation.removeEventListener('navigate', this.onNavigate);
     navigation.removeEventListener('navigatesuccess', this.onSuccess);
     navigation.removeEventListener('navigateerror', this.onError);
-    window.removeEventListener('beforeunload', this.onBeforeUnload);
   }
 
   private log(text: string): void {
@@ -305,15 +315,34 @@ export class AppRoot extends LitElement {
     </p>`;
   }
 
-  render() {
+  private renderLog() {
     if (!supported) {
-      return html`<p>
-        This browser has no Navigation API, so there is no
-        <code>navigate</code> event to show. An app here falls back to
-        <code>pushStateLocationPlugin</code>.
+      return html`<p class="note">
+        This browser has no Navigation API, so the router runs on
+        <code>pushStateLocationPlugin</code>. There is no
+        <code>navigate</code> event to log or to hold Sign out with, and no
+        prefetch; <code>beforeunload</code> still asks before the draft is lost.
       </p>`;
     }
 
+    return html`<ol aria-label="Navigation log">
+        ${this.entries.map(
+          (entry) => html`<li value=${entry.id}>${entry.text}</li>`,
+        )}
+      </ol>
+      <p class="note">
+        The log is a <code>navigate</code> listener too, so it sees router
+        navigations that a <code>history.pushState</code> patch never would:
+        <a
+          href="https://lit-ui-router.dev/packages/ui-router-navigation-location-plugin#what-else-observes-navigation"
+          target="_blank"
+          rel="noopener"
+          >what else observes navigation</a
+        >.
+      </p>`;
+  }
+
+  render() {
     return html`
       <ui-router .uiRouter=${this.router}>
         <h2>Reaching past the router</h2>
@@ -345,23 +374,7 @@ export class AppRoot extends LitElement {
             this.draft = (event.currentTarget as HTMLTextAreaElement).value;
           }}
         ></textarea>
-        ${this.renderGuard()}
-
-        <ol aria-label="Navigation log">
-          ${this.entries.map(
-            (entry) => html`<li value=${entry.id}>${entry.text}</li>`,
-          )}
-        </ol>
-        <p class="note">
-          The log is a <code>navigate</code> listener too, so it sees router
-          navigations that a <code>history.pushState</code> patch never would:
-          <a
-            href="https://lit-ui-router.dev/packages/ui-router-navigation-location-plugin#what-else-observes-navigation"
-            target="_blank"
-            rel="noopener"
-            >what else observes navigation</a
-          >.
-        </p>
+        ${this.renderGuard()} ${this.renderLog()}
       </ui-router>
     `;
   }

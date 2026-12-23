@@ -48,3 +48,17 @@ export const compatNavigation: compat.UIRouterPlugin =
     compat.navigationLocationPlugin,
     navigationOptions,
   );
+
+compat.trace.enable(compat.Category.TRANSITION);
+
+export const compatTrace: compat.Trace = compat.trace;
+
+export const compatTraced: boolean | undefined =
+  router.trace?.enabled('TRANSITION');
+
+// @ts-expect-error -- trace is optional on a router typed without its compat location
+router.trace.enable();
+
+export const compatTracer: compat.Trace = new compat.UIRouter().plugin(
+  compat.memoryLocationPlugin,
+).trace;

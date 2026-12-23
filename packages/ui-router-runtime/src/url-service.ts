@@ -246,8 +246,11 @@ export class UrlService {
     this.interceptDeferred = defer;
   }
 
-  /** The best rule for the url, as core picks it; undefined without the url rules plugin. */
-  match(url: Partial<UrlParts>): MatchResult | undefined {
+  /**
+   * The best rule for the url, as core picks it: null when no rule matches,
+   * undefined when there are none, as without the url rules plugin.
+   */
+  match(url: Partial<UrlParts>): MatchResult | null | undefined {
     return this.rules?._match(url);
   }
 
@@ -306,6 +309,12 @@ export interface LocationPlugin extends UIRouterPlugin {
   configuration: LocationConfig;
 }
 
+/** What the runtime's own location plugins return: a {@link LocationPlugin}, with the url service it installed. */
+export interface InstalledLocation extends LocationPlugin {
+  /** The router's url service. */
+  urlService: UrlService;
+}
+
 /**
  * Installs a location on the router: its services and config, and the url
  * service facade. Core's `locationPluginFactory`.
@@ -315,15 +324,15 @@ export const installLocation = (
   name: string,
   service: LocationServices,
   configuration: LocationConfig,
-): LocationPlugin => {
+): InstalledLocation => {
   router.locationService = service;
   router.locationConfig = configuration;
-  installUrlService(router);
 
   return {
     name,
     service,
     configuration,
+    urlService: installUrlService(router),
     dispose(owner: UIRouter) {
       owner.dispose(service);
       owner.dispose(configuration);

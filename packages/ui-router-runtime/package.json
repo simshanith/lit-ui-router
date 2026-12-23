@@ -43,6 +43,14 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
+    "./installed": {
+      "types": "./dist/installed.d.ts",
+      "development": "./dist/development/installed.js",
+      "production": "./dist/installed.js",
+      "deno": "./dist/installed.js",
+      "node": "./dist/development/installed.js",
+      "default": "./dist/installed.js"
+    },
     "./lazy-load": {
       "types": "./dist/lazy-load.d.ts",
       "development": "./dist/development/lazy-load.js",
@@ -115,6 +123,14 @@
       "deno": "./dist/resolves.js",
       "node": "./dist/development/resolves.js",
       "default": "./dist/resolves.js"
+    },
+    "./trace": {
+      "types": "./dist/trace.d.ts",
+      "development": "./dist/development/trace.js",
+      "production": "./dist/trace.js",
+      "deno": "./dist/trace.js",
+      "node": "./dist/development/trace.js",
+      "default": "./dist/trace.js"
     },
     "./transition-status": {
       "types": "./dist/transition-status.d.ts",
@@ -208,6 +224,11 @@
         "@uirouter/core"
       ]
     },
+    "./installed": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
     "./lazy-load": {
       "free": [
         "@uirouter/core"
@@ -249,6 +270,11 @@
       ]
     },
     "./resolves": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./trace": {
       "free": [
         "@uirouter/core"
       ]

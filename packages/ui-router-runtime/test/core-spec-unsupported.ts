@@ -5,7 +5,7 @@ import { names } from './core-spec-engine.ts';
 import type { CoreSpec } from './core-spec-engine.ts';
 import { settle } from './engine-router.ts';
 
-// Lazy loading, which compat's location plugins install, and what the runtime leaves out so far: trace.
+// Lazy loading, which compat's location plugins install, and trace, which compat puts on every router.
 
 const future = (...states: StateDeclaration[]): StateDeclaration => ({
   name: 'A.**',
@@ -150,12 +150,6 @@ const traceSpec: CoreSpec = {
         });
       },
       expected: ['enabled [true,false]'],
-      diverges: {
-        why: '#2836',
-        trace: [
-          "enabled threw Error Cannot read properties of undefined (reading 'enable')",
-        ],
-      },
     },
   ],
 };

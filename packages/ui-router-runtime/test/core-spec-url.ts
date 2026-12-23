@@ -863,12 +863,6 @@ const matcherSpec: CoreSpec = {
       expected: [
         "exec threw Error Default value (x) for parameter 'foo' is not an instance of ParamType (int)",
       ],
-      diverges: {
-        why: '#2926',
-        trace: [
-          `exec threw Error Default value ("x") for parameter 'foo' is not an instance of ParamType (int)`,
-        ],
-      },
     },
   ],
 };
@@ -1243,15 +1237,6 @@ const urlRouter: CoreSpec = {
         '/CCC "URLMATCHER" {} true',
         'none null',
       ],
-      diverges: {
-        why: '#2926',
-        trace: [
-          '/BBB "STATE" {} false',
-          '/EEE "STATE" {"pA":"EEE"} false',
-          '/CCC "URLMATCHER" {} true',
-          'none undefined',
-        ],
-      },
     },
     {
       label:

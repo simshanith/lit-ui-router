@@ -13,7 +13,7 @@ import type { RawParams } from './target-state.ts';
 import { installLocation } from './url-service.ts';
 import type {
   LocationConfig,
-  LocationPlugin,
+  InstalledLocation,
   LocationServices,
   UrlChangeEvent,
 } from './url-service.ts';
@@ -98,13 +98,15 @@ export class MemoryLocationService implements LocationServices {
   }
 }
 
-/** Core's `MemoryLocationConfig`: `http://localhost`, no base, html5 as configured. */
+/** Core's `MemoryLocationConfig`: `http://localhost`, with the base href and html5 mode as configured. */
 export class MemoryLocationConfig implements LocationConfig {
   readonly #html5Mode: boolean;
+  readonly #baseHref: string;
   #hashPrefix = '';
 
-  constructor(html5Mode = false) {
+  constructor(html5Mode = false, baseHref = '') {
     this.#html5Mode = html5Mode;
+    this.#baseHref = baseHref;
   }
 
   port(): number {
@@ -120,7 +122,7 @@ export class MemoryLocationConfig implements LocationConfig {
   }
 
   baseHref(): string {
-    return '';
+    return this.#baseHref;
   }
 
   html5Mode(): boolean {
@@ -142,10 +144,17 @@ export class MemoryLocationConfig implements LocationConfig {
 export interface MemoryLocationOptions {
   /** Whether hrefs are paths (`/a/b`) rather than fragments (`#/a/b`); core's memory location uses fragments. */
   html5Mode?: boolean;
+  /**
+   * The base href the app is mounted under, such as `/docs/`; none by
+   * default. Path hrefs go under it, as with a page's `<base href>`; a
+   * fragment href carries it only when absolute. The location's own url stays
+   * relative to it: `/a/b`, not `/docs/a/b`.
+   */
+  baseHref?: string;
 }
 
 /**
- * Core's `memoryLocationPlugin`, with the url shape as an option.
+ * Core's `memoryLocationPlugin`, with the url shape and base href as options.
  *
  * @example
  * ```ts nocheck
@@ -156,11 +165,11 @@ export interface MemoryLocationOptions {
 export function memoryLocationPlugin(
   router: UIRouter,
   options: MemoryLocationOptions = {},
-): LocationPlugin {
+): InstalledLocation {
   return installLocation(
     router,
     'vanilla.memoryLocation',
     new MemoryLocationService(),
-    new MemoryLocationConfig(options.html5Mode),
+    new MemoryLocationConfig(options.html5Mode, options.baseHref),
   );
 }

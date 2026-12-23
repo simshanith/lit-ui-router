@@ -13,6 +13,7 @@ import {
   services,
 } from '../src/resolves.ts';
 import { UIRouter } from '../src/router.ts';
+import { requireUrlRules, requireUrlService } from '../src/installed.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 import { urlMatcherFactory } from '../src/url-matcher.ts';
@@ -115,6 +116,11 @@ describe('short codes (production DEV)', () => {
 
     assert.throws(() => locationOnly.urlService!.config.strictMode(), {
       message: 'UIR25',
+    });
+
+    assert.throws(() => requireUrlRules(locationOnly), { message: 'UIR25' });
+    assert.throws(() => requireUrlService(new UIRouter()), {
+      message: 'UIR50',
     });
   });
 

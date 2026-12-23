@@ -455,6 +455,9 @@ const BUILT_INS = [
   'resolvables',
 ];
 
+// Set by a builder or a plugin only: what a declaration calls by these names is not theirs.
+const BUILT = ['views', 'resolvables'];
+
 const STATE_HOOKS = [
   ['onExit', 'exiting'],
   ['onRetain', 'retained'],
@@ -542,7 +545,7 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
     const { self } = state;
 
     for (const [key, value] of Object.entries(self))
-      if (!(key in state) && key !== 'views') props[key] = value;
+      if (!(key in state) && !BUILT.includes(key)) props[key] = value;
 
     for (const key of [...decorators.keys()].sort(
       (a, b) => rank(a) - rank(b),

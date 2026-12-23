@@ -16,7 +16,7 @@ included:
 
 | Import           | Resolves to                                                                                    |
 | ---------------- | ---------------------------------------------------------------------------------------------- |
-| `@uirouter/core` | `src/compat/uirouter-core.ts`: `ui-router-runtime/compat`, plus the names it lacks (#2845)     |
+| `@uirouter/core` | `src/compat/uirouter-core.ts`: `ui-router-runtime/compat`, plus the `dsr` and `sticky` types   |
 | `lit-ui-router`  | `src/compat/lit-ui-router.ts`: `lit-ui-router/runtime`, plus resolves-typed view types (#2841) |
 
 `tsconfig.json` also types `lit-ui-router/context` from `src/compat/context.d.ts`, so `routerContext` carries the
@@ -26,7 +26,8 @@ context key. The build holds no `@uirouter/*` module.
 ## What the alpha covers
 
 All three location plugins, url rules, resolves and `onInvalid`, login with the auth redirect, the contacts,
-mymessages and prefs modules, deep links, the 404 page, Back, route focus and titles, the devtools and otel.
+mymessages and prefs modules, deep links, the 404 page, Back, route focus and titles, the devtools and otel, and trace
+behind the `enable-trace` flag, through `tracePlugin` from `ui-router-runtime/trace`.
 
 It leaves out, each with what brings it back:
 
@@ -36,7 +37,6 @@ It leaves out, each with what brings it back:
   `/messages/:messageId` url (#2844).
 - **Sticky states and DSR.** Both are `@uirouter/core` plugins. A plain `redirectTo` stands in for the `mymessages`
   default, and the shared states' `sticky` and `dsr` properties type-check but do nothing.
-- **Trace.** The runtime has no `trace` yet (#2836).
 - **The visualizer,** a `@uirouter/core` plugin.
 
 `ui-router-registry`'s `TypedStateService` doesn't accept the runtime's `StateService` yet, so vanilla's `App.ts` casts
