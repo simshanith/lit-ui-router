@@ -622,6 +622,21 @@ export const LINK_ELEMENTS_SCHEMA = {
   uniqueItems: true,
 } as const;
 
+/** Whether an import source is one of Lit's packages, or one `settings.litHtmlSources` lists. */
+export const litSourcesOf = (
+  context: Rule.RuleContext,
+): ((source: string) => boolean) => {
+  const { litHtmlSources } = context.settings;
+
+  const listed: readonly unknown[] = Array.isArray(litHtmlSources)
+    ? litHtmlSources
+    : [];
+
+  const sources = new Set<unknown>([...DEFAULT_LIT_HTML_SOURCES, ...listed]);
+
+  return (source) => sources.has(packageOf(source));
+};
+
 export interface DirectiveTracker {
   /** Feed every `ImportDeclaration`; it drives the `litHtmlSources` file gate. */
   onImport(node: ListenerNode<'ImportDeclaration'>): void;
@@ -647,14 +662,7 @@ export const createDirectiveTracker = (
   context: Rule.RuleContext,
 ): DirectiveTracker => {
   const { litHtmlSources } = context.settings;
-
-  const listed: readonly unknown[] = Array.isArray(litHtmlSources)
-    ? litHtmlSources
-    : [];
-
-  const sources = new Set<unknown>([...DEFAULT_LIT_HTML_SOURCES, ...listed]);
-
-  const isLitSource = (source: string) => sources.has(packageOf(source));
+  const isLitSource = litSourcesOf(context);
   const isOurs = ourSourcesOf(context);
   // Falsy `litHtmlSources` means analyse every bare `html` tag, imported or not.
   let analyse = !litHtmlSources;

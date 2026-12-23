@@ -150,6 +150,22 @@ ruleTester.run('no-this-transition', noThisTransition, {
       name: 'known miss: destructuring read',
       code: `${LIT_IMPORT}class Profile extends LitElement {\n  uiViewProps;\n  render() { const { transition } = this; return html\`\${transition}\`; }\n}`,
     },
+    {
+      name: 'LitElement imported from a module that is not Lit',
+      code: `import { html } from 'lit';\nimport { LitElement } from './base.js';\nclass Profile extends LitElement {\n  uiViewProps;\n  render() { return html\`\${this.transition}\`; }\n}`,
+    },
+    {
+      name: 'LitElement the file never imports',
+      code: `import { html } from 'lit';\nclass Profile extends LitElement {\n  uiViewProps;\n  render() { return html\`\${this.transition}\`; }\n}`,
+    },
+    {
+      name: 'static properties naming a variable may carry transition',
+      code: `${LIT_IMPORT}class Profile extends LitElement {\n  uiViewProps;\n  static properties = shared;\n  render() { return this.transition; }\n}`,
+    },
+    {
+      name: 'static get properties() returning a variable may carry transition',
+      code: `${LIT_IMPORT}class Profile extends LitElement {\n  uiViewProps;\n  static get properties() { return shared; }\n  render() { return this.transition; }\n}`,
+    },
   ],
   invalid: [
     {
@@ -200,6 +216,12 @@ ruleTester.run('no-this-transition', noThisTransition, {
     {
       name: 'aliased LitElement import from lit',
       code: `import { html, LitElement as Base } from 'lit';\nclass Profile extends Base {\n  uiViewProps;\n  render() { return html\`\${this.transition}\`; }\n}`,
+      errors: [{ messageId: 'noThisTransition' }],
+    },
+    {
+      name: 'LitElement imported from a source settings.litHtmlSources lists',
+      code: `import { html, LitElement } from '@acme/lit';\nclass Profile extends LitElement {\n  uiViewProps;\n  render() { return this.transition; }\n}`,
+      settings: { litHtmlSources: ['@acme/lit'] },
       errors: [{ messageId: 'noThisTransition' }],
     },
     {
@@ -256,12 +278,17 @@ tsRuleTester.run('no-this-transition (typescript-eslint)', noThisTransition, {
     },
     {
       name: 'TS implements RoutedLitElement',
-      code: `class Profile extends LitElement implements RoutedLitElement {\n  render() { return this.transition; }\n}`,
+      code: `${LIT_IMPORT}class Profile extends LitElement implements RoutedLitElement {\n  render() { return this.transition; }\n}`,
+      errors: [{ messageId: 'noThisTransition' }],
+    },
+    {
+      name: 'TS static properties read through satisfies',
+      code: `${LIT_IMPORT}class Profile extends LitElement {\n  static properties = { uiViewProps: {} } satisfies PropertyDeclarations;\n  render() { return this.transition; }\n}`,
       errors: [{ messageId: 'noThisTransition' }],
     },
     {
       name: 'TS implements UiOnExit',
-      code: `class Profile extends LitElement implements UiOnExit {\n  render() { return this.transition; }\n}`,
+      code: `${LIT_IMPORT}class Profile extends LitElement implements UiOnExit {\n  render() { return this.transition; }\n}`,
       errors: [{ messageId: 'noThisTransition' }],
     },
   ],

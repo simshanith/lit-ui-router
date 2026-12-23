@@ -103,7 +103,7 @@ void describe('plugin', () => {
 
   void it('recommended reports an aria-current takeover', () => {
     const messages = lint(
-      `${IMPORTS}html\`<a href=\${srefHref('home')} aria-current="page" \${uiSrefActive({})}>Home</a>\`;`,
+      `${IMPORTS}html\`<a href="/home" aria-current="page" \${uiSrefActive({})}>Home</a>\`;`,
     );
 
     assert.deepEqual(

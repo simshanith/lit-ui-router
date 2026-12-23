@@ -71,6 +71,7 @@ const noUiRouterRouterProperty: RuleFor<typeof RULE_NAME> = {
   meta: {
     type: 'problem',
     fixable: 'code',
+    hasSuggestions: true,
     docs: {
       description:
         'disallow binding `.router` instead of `.uiRouter` on `<ui-router>` and `<ui-view>`',
@@ -78,6 +79,8 @@ const noUiRouterRouterProperty: RuleFor<typeof RULE_NAME> = {
     messages: {
       wrongProperty:
         '<{{tag}}> has no `router` property; binding `.router` sets a dead expando. Bind `.uiRouter` instead.',
+      bindUiRouter:
+        "Bind `.uiRouter`, which pins this <{{tag}}> to the bound router instead of its provider's.",
     },
     schema: [],
   },
@@ -141,7 +144,7 @@ const noUiRouterRouterProperty: RuleFor<typeof RULE_NAME> = {
               RIGHT_ATTR_LOWER,
             );
 
-            const fix: Rule.ReportFixer | undefined =
+            const rename: Rule.ReportFixer | undefined =
               !hasUiRouter && nameRange !== undefined
                 ? (fixer) => fixer.replaceTextRange(nameRange, RIGHT_ATTR)
                 : undefined;
@@ -150,7 +153,18 @@ const noUiRouterRouterProperty: RuleFor<typeof RULE_NAME> = {
               loc,
               messageId: 'wrongProperty',
               data: { tag },
-              fix,
+              // A <ui-view> may be inheriting a router, which the rename would replace.
+              ...(tag === 'ui-view'
+                ? {
+                    suggest: rename && [
+                      {
+                        messageId: 'bindUiRouter',
+                        data: { tag },
+                        fix: rename,
+                      },
+                    ],
+                  }
+                : { fix: rename }),
             });
           },
         });

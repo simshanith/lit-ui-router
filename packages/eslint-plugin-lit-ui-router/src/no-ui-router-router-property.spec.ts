@@ -56,10 +56,22 @@ ruleTester.run('no-ui-router-router-property', noUiRouterRouterProperty, {
       output: `${IMPORTS}html\`<ui-router .uiRouter=\${router}><ui-view></ui-view></ui-router>\`;`,
     },
     {
-      name: '.router on <ui-view> reports and fixes to .uiRouter',
+      name: '.router on <ui-view> reports and only suggests .uiRouter',
       code: `${IMPORTS}html\`<ui-view name="detail" .router=\${router}></ui-view>\`;`,
-      errors: [{ messageId: 'wrongProperty', data: { tag: 'ui-view' } }],
-      output: `${IMPORTS}html\`<ui-view name="detail" .uiRouter=\${router}></ui-view>\`;`,
+      errors: [
+        {
+          messageId: 'wrongProperty',
+          data: { tag: 'ui-view' },
+          suggestions: [
+            {
+              messageId: 'bindUiRouter',
+              data: { tag: 'ui-view' },
+              output: `${IMPORTS}html\`<ui-view name="detail" .uiRouter=\${router}></ui-view>\`;`,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       name: 'quoted .router="${router}" reports and preserves quotes',
@@ -70,8 +82,20 @@ ruleTester.run('no-ui-router-router-property', noUiRouterRouterProperty, {
     {
       name: 'spaces around = are preserved',
       code: `${IMPORTS}html\`<ui-view .router = \${router}></ui-view>\`;`,
-      errors: [{ messageId: 'wrongProperty', data: { tag: 'ui-view' } }],
-      output: `${IMPORTS}html\`<ui-view .uiRouter = \${router}></ui-view>\`;`,
+      errors: [
+        {
+          messageId: 'wrongProperty',
+          data: { tag: 'ui-view' },
+          suggestions: [
+            {
+              messageId: 'bindUiRouter',
+              data: { tag: 'ui-view' },
+              output: `${IMPORTS}html\`<ui-view .uiRouter = \${router}></ui-view>\`;`,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       name: 'works after an earlier expression in the same template',
@@ -92,10 +116,28 @@ ruleTester.run('no-ui-router-router-property', noUiRouterRouterProperty, {
       output: null,
     },
     {
+      name: 'no suggestion when .uiRouter is already bound on the <ui-view>',
+      code: `${IMPORTS}html\`<ui-view .router=\${a} .uiRouter=\${b}></ui-view>\`;`,
+      errors: [{ messageId: 'wrongProperty', suggestions: [] }],
+      output: null,
+    },
+    {
       name: 'works with namespace lit.html import',
       code: `import * as lit from 'lit';\nlit.html\`<ui-view .router=\${router}></ui-view>\`;`,
-      errors: [{ messageId: 'wrongProperty', data: { tag: 'ui-view' } }],
-      output: `import * as lit from 'lit';\nlit.html\`<ui-view .uiRouter=\${router}></ui-view>\`;`,
+      errors: [
+        {
+          messageId: 'wrongProperty',
+          data: { tag: 'ui-view' },
+          suggestions: [
+            {
+              messageId: 'bindUiRouter',
+              data: { tag: 'ui-view' },
+              output: `import * as lit from 'lit';\nlit.html\`<ui-view .uiRouter=\${router}></ui-view>\`;`,
+            },
+          ],
+        },
+      ],
+      output: null,
     },
     {
       name: 'works without importing lit-ui-router in the file',

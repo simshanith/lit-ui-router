@@ -90,17 +90,18 @@ export default [
 | [`no-internal-anchor-href`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-internal-anchor-href.md)               | a raw root-relative `<a href="/...">` in a Lit template without `srefHref` or `uiSref`, which can trigger a full-page reload; unnecessary with `navigationLocationPlugin`'s `precommit: true` (opt-in)                     |
 | [`no-sref-href-with-ui-sref`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-sref-href-with-ui-sref.md)           | pairing `href=${srefHref(...)}` with `${uiSref(...)}` on the same element, which gives one link two targets; a click navigates once, so when they differ one silently loses (opt-in)                                       |
 | [`no-this-transition`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-this-transition.md)                         | reading `this.transition` on a routed `LitElement` component instead of `this.uiViewProps?.transition` (opt-in)                                                                                                            |
-| [`no-ui-router-router-property`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-ui-router-router-property.md)     | `.router=${...}` bound on `<ui-router>` or `<ui-view>` instead of `.uiRouter`; fix rewrites `.router` to `.uiRouter` (opt-in)                                                                                              |
+| [`no-ui-router-router-property`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/no-ui-router-router-property.md)     | `.router=${...}` bound on `<ui-router>` or `<ui-view>` instead of `.uiRouter`; fix rewrites `.router` to `.uiRouter` on `<ui-router>`, a suggestion does on `<ui-view>` (opt-in)                                           |
 | [`sref-assign-href`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/sref-assign-href.md)                             | an inert `href` written to a `<button>`, `<tr>` or `<div>`; fix adds `'auto'`                                                                                                                                              |
 | [`sref-active-aria-current`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/sref-active-aria-current.md)             | an authored `aria-current` the directive silently takes over and later removes                                                                                                                                             |
 | [`sref-active-class-aria-current`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/sref-active-class-aria-current.md) | a link `srefActiveClass` paints active with no `aria-current` beside it; fix binds `srefAriaCurrent`                                                                                                                       |
 | [`sref-status-aria-current`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/docs/rules/sref-status-aria-current.md)             | a link whose classes read a `SrefStatusController` with no `aria-current` beside it; fix binds `ariaCurrent()`                                                                                                             |
 
 Six of the ten are in `configs.recommended`, all at `error`; the four marked
-opt-in are not. The six catch the directives' runtime development warnings and
-throws, and the four catch silent failure modes that never throw at all — at
-author time, across the whole codebase, and in a production build where the
-runtime says nothing.
+opt-in are not. Five of the six, all but `anchor-is-valid`, are the directives'
+own runtime development warnings, gaps and throws, said statically; the four
+catch silent failure modes that never warn or throw at all. Every rule reports
+at author time, across the whole codebase, and in a production build — where
+the runtime says nothing at all.
 
 Three of them are one concern seen from three angles. A link can learn it is
 active from the [`uiSrefActive`](/reference/lit-ui-router/directives/uiSrefActive)
@@ -268,9 +269,9 @@ than `2.0`.
 What bounds the exception is the surface a rule _can_ reach, not how rare a
 report would be in practice. A new report reachable through `uiSref` or
 `uiSrefActive` — shipped since `1.0` — is a major however unlikely it is, as
-is a tightened option default, and so is a rule for router API that shipped
-but went undocumented: the line is that the router did not export it, not that
-nobody used it.
+is a tightened option default, and so, in `recommended`, is a rule for router
+API that shipped but went undocumented: the line is that the router did not
+export it, not that nobody used it.
 
 The option-aware tier widened `recommended` during the 1.0.0 release
 candidates, where a widening cost nobody a major; the remaining roadmap (a

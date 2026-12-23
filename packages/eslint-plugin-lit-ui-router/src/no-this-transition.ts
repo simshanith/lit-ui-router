@@ -11,12 +11,10 @@ import {
   isMemberExpression,
   isObjectExpression,
   isString,
+  litSourcesOf,
   type MemberNode,
   type Node,
-  type ObjectNode,
 } from './directives.ts';
-
-const LIT_ELEMENT_SOURCES = new Set(['lit', 'lit-element', 'lit/index.js']);
 
 const ROUTED_INTERFACES = new Set([
   'RoutedLitElement',
@@ -44,16 +42,31 @@ const childNode = (parent: Node | undefined, key: string): Node | undefined => {
   return isNode(value) ? value : undefined;
 };
 
+/** TypeScript wrappers around an expression that runs as if unwrapped. */
+const TS_WRAPPERS = new Set([
+  'TSAsExpression',
+  'TSNonNullExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+]);
+
+/** `node` past any TypeScript cast. */
+const unwrap = (node: Node | undefined): Node | undefined => {
+  let current = node;
+
+  while (current !== undefined && TS_WRAPPERS.has(current.type)) {
+    current = childNode(current, 'expression');
+  }
+
+  return current;
+};
+
 /** Read an array of child AST nodes off `parent[key]`. */
 const childNodes = (parent: Node | undefined, key: string): readonly Node[] => {
   const value = parent?.[key];
 
   return Array.isArray(value) ? value.filter(isNode) : [];
 };
-
-/** The package portion of an import specifier (`lit/decorators.js` -> `lit`). */
-const packageOf = (source: string): string =>
-  source.split('/', source.startsWith('@') ? 2 : 1).join('/');
 
 /** A non-computed property or method key's string name, or `undefined`. */
 const staticKeyName = (node: Node): string | undefined => {
@@ -70,18 +83,16 @@ const staticKeyName = (node: Node): string | undefined => {
 };
 
 /**
- * Whether `superClass` is `LitElement` itself, which declares no `transition`.
- * Any other base, a mixin call included, may declare one, so it never matches.
+ * Whether `superClass` is Lit's `LitElement`, which declares no `transition`.
+ * Any other base may declare one, so a mixin call, a `LitElement` imported from
+ * elsewhere and one this file never imports all fail to match.
  */
 const extendsLitElement = (
   context: Rule.RuleContext,
   superClass: Node | undefined,
 ): boolean =>
   superClass !== undefined &&
-  ((isIdentifier(superClass) && superClass.name === 'LitElement') ||
-    importedAs(context, superClass, 'LitElement', (source) =>
-      LIT_ELEMENT_SOURCES.has(packageOf(source)),
-    ));
+  importedAs(context, superClass, 'LitElement', litSourcesOf(context));
 
 /** Whether a TS `implements` clause mentions a routed lit-ui-router interface. */
 const implementsRoutedInterface = (classNode: Node): boolean =>
@@ -100,31 +111,28 @@ const implementsRoutedInterface = (classNode: Node): boolean =>
     return false;
   });
 
-/** Keys declared inside `static properties = { ... }` or `static get properties() { return { ... }; }`. */
+/** The value of `static properties = ...`, or what `static get properties()` returns. */
+const staticPropertiesValue = (member: Node): Node | undefined => {
+  const value = childNode(member, 'value');
+
+  if (member.type !== 'MethodDefinition') return unwrap(value);
+
+  const ret = childNodes(childNode(value, 'body'), 'body').find(
+    (stmt) => stmt.type === 'ReturnStatement',
+  );
+
+  return unwrap(childNode(ret, 'argument'));
+};
+
+/** Keys a static `properties` member declares; `transition` stands in for any it hides. */
 const staticPropertyKeys = (member: Node): string[] => {
   if (member.static !== true || staticKeyName(member) !== 'properties') {
     return [];
   }
 
-  let object: ObjectNode | undefined;
+  const object = staticPropertiesValue(member);
 
-  if (member.type === 'PropertyDefinition') {
-    const value = childNode(member, 'value');
-
-    if (isObjectExpression(value)) object = value;
-  } else if (member.type === 'MethodDefinition' && member.kind === 'get') {
-    const fnBody = childNode(childNode(member, 'value'), 'body');
-
-    const ret = childNodes(fnBody, 'body').find(
-      (stmt) => stmt.type === 'ReturnStatement',
-    );
-
-    const returned = childNode(ret, 'argument');
-
-    if (isObjectExpression(returned)) object = returned;
-  }
-
-  if (object === undefined) return [];
+  if (!isObjectExpression(object)) return ['transition'];
 
   return object.properties.flatMap((prop) => {
     // A spread may carry any key, `transition` among them.
@@ -236,24 +244,9 @@ const isThisTransition = (node: Node): boolean => {
   return isIdentifier(node.property) && node.property.name === 'transition';
 };
 
-/** TypeScript wrappers that leave the expression they wrap assignable. */
-const TS_WRAPPERS = new Set([
-  'TSAsExpression',
-  'TSNonNullExpression',
-  'TSSatisfiesExpression',
-  'TSTypeAssertion',
-]);
-
 /** Whether `node` is `this`, past any TypeScript cast. */
-const isThis = (node: Node | undefined): boolean => {
-  let current = node;
-
-  while (current !== undefined && TS_WRAPPERS.has(current.type)) {
-    current = childNode(current, 'expression');
-  }
-
-  return current?.type === 'ThisExpression';
-};
+const isThis = (node: Node | undefined): boolean =>
+  unwrap(node)?.type === 'ThisExpression';
 
 /** Whether a member of `this` is `transition`, or a computed key that could be. */
 const mayBeTransition = (node: MemberNode): boolean => {

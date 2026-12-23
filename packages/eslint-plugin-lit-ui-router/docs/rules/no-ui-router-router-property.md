@@ -2,7 +2,7 @@
 
 📝 Disallow binding `.router` instead of `.uiRouter` on `<ui-router>` and `<ui-view>`.
 
-🔧 This rule is automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/latest/user-guide/command-line-interface#--fix).
+🔧💡 This rule is automatically fixable by the [`--fix` CLI option](https://eslint.org/docs/latest/user-guide/command-line-interface#--fix) and manually fixable by [editor suggestions](https://eslint.org/docs/latest/use/core-concepts#rule-suggestions).
 
 <!-- end auto-generated rule header -->
 
@@ -14,7 +14,7 @@ This rule is [opt-in](../../README.md#opt-in-rules).
 - `<ui-view>` with no `<ui-router>` above it finds no router and renders no routed content.
 - `<ui-view>` inside `<ui-router .uiRouter=${router}>` inherits that router and renders normally. The binding does nothing there.
 
-This rule catches `.router` property bindings on `<ui-router>` and `<ui-view>` inside Lit `html` templates and rewrites them to `.uiRouter`.
+This rule catches `.router` property bindings on `<ui-router>` and `<ui-view>` inside Lit `html` templates and points them to `.uiRouter`.
 
 ## What reports
 
@@ -51,18 +51,20 @@ html`<ui-view name="main" .uiRouter=${router}></ui-view>`;
 
 ## Fix
 
-The fix rewrites `.router` to `.uiRouter` in place:
+On `<ui-router>`, the fix rewrites `.router` to `.uiRouter` in place:
 
 ```diff
 -html`<ui-router .router=${router}><ui-view></ui-view></ui-router>`;
 +html`<ui-router .uiRouter=${router}><ui-view></ui-view></ui-router>`;
 ```
 
-When the same element already carries a `.uiRouter` binding, the rule still reports `.router` without applying an autofix so it never creates a duplicate binding.
+When the same element already carries a `.uiRouter` binding, the rule still reports `.router` but offers no rewrite, so it never creates a duplicate binding.
 
-### The fix can pin a `<ui-view>`
+### On `<ui-view>`, a suggestion
 
-A `<ui-view>` inside a `<ui-router>` was following the router its provider offers. After the fix it uses the router you bound, and keeps it: a `<ui-view>` with an assigned `uiRouter` doesn't follow a provider that later replaces its router. If the bound router is the provider's own and never changes, nothing changes on screen. If it is a different router, the view moves to that one. When the view was meant to inherit, remove the binding instead of applying the fix:
+The same rewrite on a `<ui-view>` is an editor suggestion that `--fix` never applies, because it can change which router the view uses. A `<ui-view>` inside a `<ui-router>` follows the router its provider offers. Once bound, it uses the router you gave it and keeps it, even if the provider later replaces its own.
+
+Accept the suggestion when the view should have that router. When it was meant to inherit, remove the binding instead:
 
 ```diff
  html`<ui-router .uiRouter=${router}>
