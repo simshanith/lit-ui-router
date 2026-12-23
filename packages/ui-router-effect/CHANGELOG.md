@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-effect/).
 
+## 0.5.1 (2026-12-23)
+
+<!-- notes-through: 19f59dd7f158764cd12817f198bdb879a4ca9599 -->
+
+### Bug Fixes
+
+* **ui-router-effect:** make the `@uirouter/core` peer optional ([#3011](https://github.com/simshanith/lit-ui-router/issues/3011)) ([b18e824](https://github.com/simshanith/lit-ui-router/commit/b18e8242756d4f4dc6e045b086c418e01ebc5ce5))
+
+### Peer Dependencies
+
+* **ui-router-effect:** the `@uirouter/core` peer is now optional (^6.0.8).
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-effect/0.5.1/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/ui-router-effect/diff/0.5.0...0.5.1/)
+
 ## 0.5.0 (2026-12-20)
 
 <!-- notes-through: 3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10 -->
