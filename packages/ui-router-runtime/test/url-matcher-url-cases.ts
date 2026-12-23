@@ -1,8 +1,18 @@
-import type { StateObject, StateRule, UIRouter, UrlRule } from '@uirouter/core';
+import assert from 'node:assert/strict';
+
+import type {
+  Param,
+  ParamType,
+  StateDeclaration,
+  StateObject,
+  StateRule,
+  UIRouter,
+  UrlRule,
+} from '@uirouter/core';
 
 import type { CoreSpecCase } from './core-spec-engine.ts';
 import { settle } from './engine-router.ts';
-import type { CaseTrace } from './engine-router.ts';
+import type { CaseTrace, RouterUnderTest } from './engine-router.ts';
 import { segmentUrl, segmentUrlBuilder } from './segment-matcher.ts';
 
 /* oxlint-disable typescript/no-deprecated, typescript/no-unsafe-return -- the cases drive core's surface: its `any` builder results and deprecated members */
@@ -40,6 +50,59 @@ export const decorated = (router: UIRouter) => {
 
   return router.stateRegistry;
 };
+
+/**
+ * Url rules disposed and installed again by `again`, with a matcher state
+ * registered on either side: the rules in their sorted order, and the state a
+ * sync to the later one's url lands on.
+ */
+export const acrossUrlRules = async (
+  router: RouterUnderTest,
+  again: () => void,
+): Promise<unknown[]> => {
+  // SAFETY: the runtime's router has the members the helpers here call.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router type and the runtime's surface share no declared type
+  const registry = decorated(router as unknown as UIRouter);
+
+  registry.register({ name: 'any', url: '/{path:.*}' });
+  registry.register({ name: 'before', url: segmentUrl('/before', 'id') });
+
+  const rules = router.getPlugin('runtime.urlRules');
+  assert.ok(rules);
+  router.dispose(rules);
+  again();
+  registry.register({ name: 'after', url: segmentUrl('/after', 'id') });
+
+  const { urlService, globals } = router;
+
+  const sorted = urlService.rules
+    .rules()
+    .map((rule) => String(rule.urlMatcher));
+
+  urlService.url('/after/1');
+  urlService.sync();
+  await settle();
+
+  return [...sorted, globals.current.name];
+};
+
+/** The result of {@link acrossUrlRules}: the matchers' weights put their rules before the catch-all's. */
+export const ACROSS_URL_RULES: readonly unknown[] = [
+  '/before/<id>',
+  '/after/<id>',
+  '/{path:.*}',
+  'after',
+];
+
+// Core's ParamFactory with the null url type its own builder passes.
+interface NullTypeFactory {
+  fromPath(id: string, type: ParamType | null, state: StateDeclaration): Param;
+  fromSearch(
+    id: string,
+    type: ParamType | null,
+    state: StateDeclaration,
+  ): Param;
+}
 
 /** A case, and whether it reads what only `./compat` gives a router. */
 export type MatcherUrlCase = CoreSpecCase & { readonly compatOnly?: true };
@@ -327,6 +390,67 @@ export const CASES: readonly MatcherUrlCase[] = [
       'squashed false [["","absent"],[null,"absent"],["~","absent"]]',
       'search true [["","absent"],[null,"absent"]]',
       'config false [["","absent"],[null,"absent"]]',
+      '_decodeParams true',
+    ],
+  },
+  {
+    label: 'the param factory builds params with array, raw and replace',
+    run({ urlMatcherFactory, urlService }, trace) {
+      const state = {
+        name: 'a',
+        params: {
+          plain: {},
+          typed: { type: 'int', value: 1 },
+          rawValue: { raw: true, value: null },
+          squashed: { value: 's', squash: '~' },
+          list: { array: true },
+          single: { array: false },
+        },
+      };
+
+      // SAFETY: core's own url builder passes a null type, which its types leave out.
+      const paramFactory = urlMatcherFactory.paramFactory as NullTypeFactory;
+
+      for (const param of [
+        paramFactory.fromPath('plain', null, state),
+        paramFactory.fromPath('typed', null, state),
+        paramFactory.fromSearch('rawValue', null, state),
+        paramFactory.fromSearch('squashed', null, state),
+        paramFactory.fromPath('list', null, state),
+        paramFactory.fromSearch('list', null, state),
+        paramFactory.fromSearch('single', null, state),
+        paramFactory.fromSearch('many[]', null, state),
+      ])
+        trace.log(
+          param.id,
+          param.type.name,
+          param.isSearch(),
+          param.isOptional,
+          param.raw,
+          param.array,
+          param.replace.map(({ from, to }) => [
+            from,
+            to === undefined ? 'absent' : to,
+          ]),
+        );
+
+      trace.log(
+        'isMatcher',
+        urlMatcherFactory.isMatcher(urlMatcherFactory.compile('/a')),
+        urlMatcherFactory.isMatcher({}),
+      );
+      trace.log('_decodeParams', urlService.config._decodeParams);
+    },
+    expected: [
+      'plain "path" false true false false [["","absent"],[null,"absent"]]',
+      'typed "int" false true false false [["","absent"],[null,"absent"]]',
+      'rawValue "query" true true true "auto" [["","absent"],[null,"absent"]]',
+      'squashed "query" true true false "auto" [["","absent"],[null,"absent"],["~","absent"]]',
+      'list "path" false false false true [["","absent"],[null,"absent"]]',
+      'list "query" true true false true [["","absent"],[null,"absent"]]',
+      'single "query" true true false false [["","absent"],[null,"absent"]]',
+      'many[] "query" true true false true [["","absent"],[null,"absent"]]',
+      'isMatcher true false',
       '_decodeParams true',
     ],
   },

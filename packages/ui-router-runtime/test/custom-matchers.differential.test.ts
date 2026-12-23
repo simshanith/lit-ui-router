@@ -1,26 +1,26 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type {
-  Param,
-  ParamType,
-  StateDeclaration,
-  UIRouter,
-} from '@uirouter/core';
+import type { UIRouter } from '@uirouter/core';
 
 import type { CoreSpecCase, CoreSpecEngine } from './core-spec-engine.ts';
 import { caseTrace, oracle, runtime, settle } from './engine-router.ts';
 import type { RouterEngine, RouterUnderTest } from './engine-router.ts';
 import { segmentUrl } from './segment-matcher.ts';
-import { CASES, decorated, params, sync } from './url-matcher-url-cases.ts';
+import {
+  ACROSS_URL_RULES,
+  acrossUrlRules,
+  CASES,
+  decorated,
+  params,
+  sync,
+} from './url-matcher-url-cases.ts';
 import { customMatchersPlugin } from '../src/custom-matchers.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Param as RuntimeParam } from '../src/params.ts';
 import { UIRouter as RuntimeRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
 import { viewsPlugin } from '../src/view-service.ts';
-
-/* oxlint-disable typescript/no-deprecated, typescript/no-unsafe-return -- the cases drive core's surface: its deprecated `paramFactory` and `any` values */
 
 // A matcher of another kind as a state's url on a root-entry router with
 // customMatchersPlugin: the cases ./compat runs, against the same traces
@@ -39,15 +39,6 @@ const rootRuntime: RouterEngine = {
     return router as RouterUnderTest;
   },
 };
-
-interface NullTypeFactory {
-  fromPath(id: string, type: ParamType | null, state: StateDeclaration): Param;
-  fromSearch(
-    id: string,
-    type: ParamType | null,
-    state: StateDeclaration,
-  ): Param;
-}
 
 // core-spec-engine's runCoreSpec, without its ./compat import.
 const run = async (
@@ -74,7 +65,7 @@ const run = async (
   return trace.lines;
 };
 
-// The cases ./compat's file can't lend: one without compat's `StateObject#parameter()`, and the param factory's own.
+// The case ./compat's file can't lend: its own reads compat's `StateObject#parameter()`.
 const ROOT_CASES: readonly CoreSpecCase[] = [
   {
     label:
@@ -120,56 +111,6 @@ const ROOT_CASES: readonly CoreSpecCase[] = [
       'absolute child "/all"',
     ],
   },
-  {
-    label: 'the param factory builds params with raw and replace',
-    run({ urlMatcherFactory, urlService }, trace) {
-      const state = {
-        name: 'a',
-        params: {
-          plain: {},
-          typed: { type: 'int', value: 1 },
-          rawValue: { raw: true, value: null },
-          squashed: { value: 's', squash: '~' },
-        },
-      };
-
-      // SAFETY: core's own url builder passes a null type, which its types leave out.
-      const paramFactory = urlMatcherFactory.paramFactory as NullTypeFactory;
-
-      for (const param of [
-        paramFactory.fromPath('plain', null, state),
-        paramFactory.fromPath('typed', null, state),
-        paramFactory.fromSearch('rawValue', null, state),
-        paramFactory.fromSearch('squashed', null, state),
-      ])
-        trace.log(
-          param.id,
-          param.type.name,
-          param.isSearch(),
-          param.isOptional,
-          param.raw,
-          param.replace.map(({ from, to }) => [
-            from,
-            to === undefined ? 'absent' : to,
-          ]),
-        );
-
-      trace.log(
-        'isMatcher',
-        urlMatcherFactory.isMatcher(urlMatcherFactory.compile('/a')),
-        urlMatcherFactory.isMatcher({}),
-      );
-      trace.log('_decodeParams', urlService.config._decodeParams);
-    },
-    expected: [
-      'plain "path" false true false [["","absent"],[null,"absent"]]',
-      'typed "int" false true false [["","absent"],[null,"absent"]]',
-      'rawValue "query" true true true [["","absent"],[null,"absent"]]',
-      'squashed "query" true true false [["","absent"],[null,"absent"],["~","absent"]]',
-      'isMatcher true false',
-      '_decodeParams true',
-    ],
-  },
 ];
 
 describe('differential: custom matchers on a root-entry router', () => {
@@ -191,18 +132,37 @@ describe('customMatchersPlugin', () => {
     const router = new RuntimeRouter();
     router.plugin(memoryLocationPlugin);
     const first = router.plugin(customMatchersPlugin);
+    const { _isMatcher, paramFactory } = first.urlMatcherFactory;
+    const again = router.plugin(customMatchersPlugin);
 
-    const { fromUrlMatcher } =
-      router.plugin(urlRulesPlugin).rules.urlRuleFactory;
-
+    assert.equal(first.urlService, router.urlService);
     assert.equal(first.urlMatcherFactory, router.urlMatcherFactory);
-    assert.equal(
-      router.plugin(customMatchersPlugin).urlMatcherFactory.paramFactory,
-      first.urlMatcherFactory.paramFactory,
-    );
-    assert.equal(
-      router.plugin(urlRulesPlugin).rules.urlRuleFactory.fromUrlMatcher,
-      fromUrlMatcher,
-    );
+    assert.equal(again.urlMatcherFactory.paramFactory, paramFactory);
+    assert.equal(again.urlMatcherFactory._isMatcher, _isMatcher);
+  });
+
+  for (const withPlugin of [true, false])
+    it(`sorts a matcher's rule by its weights once url rules are installed again${withPlugin ? ', and the plugin with them' : ''}`, async () => {
+      const router = rootRuntime.create(true);
+
+      assert.deepEqual(
+        await acrossUrlRules(router, () => {
+          router.plugin(urlRulesPlugin);
+
+          if (withPlugin) router.plugin(customMatchersPlugin);
+        }),
+        ACROSS_URL_RULES,
+      );
+    });
+
+  it('leaves the weights a matcher already carries as a compiled pattern', () => {
+    const router = rootRuntime.create(true);
+    const compiled = router.urlMatcherFactory.compile('/a/:id');
+    const parts = compiled._compiled;
+
+    router.stateRegistry.decorator('url', () => compiled);
+    router.stateRegistry.register({ name: 'a' });
+
+    assert.equal(compiled._compiled, parts);
   });
 });

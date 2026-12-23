@@ -1,4 +1,5 @@
 import { UIRouter } from '../src/index.ts';
+import type { Param, RawParams, UrlMatcher } from '../src/index.ts';
 import {
   requireUrlRules,
   requireUrlService,
@@ -25,7 +26,8 @@ import { resolvesPlugin } from '../src/resolves.ts';
 import { customMatchersPlugin } from '../src/custom-matchers.ts';
 import type {
   CustomMatcherFactory,
-  MatcherParam,
+  CustomMatcherParam,
+  CustomUrlMatcher,
 } from '../src/custom-matchers.ts';
 import { Trace, tracePlugin } from '../src/trace.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
@@ -123,11 +125,46 @@ declare const matched: RouterWith<typeof customMatchersPlugin>;
 
 accepts<CustomMatcherFactory>(matched.urlMatcherFactory);
 
-accepts<MatcherParam>(
+accepts<CustomMatcherParam>(
   matched.urlMatcherFactory.paramFactory.fromPath('id', null, { name: 'a' }),
 );
 
 accepts<boolean>(matched.urlMatcherFactory.isMatcher({}));
+
+// The plugin installs the url rules, so its router has them, and core's `_decodeParams` on the url config.
+accepts<UrlRules>(matched.urlService.rules);
+
+accepts<boolean>(matched.urlService.config._decodeParams);
+
+// ui-router-server's URLPattern matcher, restated with the runtime's `Param`, `UrlMatcher` and
+// `RawParams` where it names core's: core's classes and the runtime's are not assignable to each other.
+declare class ServerUrlPatternMatcher {
+  readonly pattern: string;
+  _cache: {
+    readonly path: readonly object[];
+    readonly parent: object;
+    readonly pattern: null;
+    readonly weights: readonly number[];
+  };
+  append(url: UrlMatcher): UrlMatcher;
+  isRoot(): boolean;
+  toString(): string;
+  exec(path: string, search?: RawParams, hash?: string): RawParams | null;
+  parameters(opts?: { inherit?: boolean }): Param[];
+  parameter(id: string, opts?: { inherit?: boolean }): Param | null;
+  validates(params?: RawParams | null): boolean;
+  format(values?: RawParams): string | null;
+}
+
+accepts<CustomUrlMatcher>(new ServerUrlPatternMatcher());
+
+// The runtime's own matcher is one too, and `isMatcher()` narrows to the contract.
+accepts<CustomUrlMatcher>(matched.urlMatcherFactory.compile('/a'));
+
+declare const someUrl: unknown;
+
+if (matched.urlMatcherFactory.isMatcher(someUrl))
+  accepts<string | null>(someUrl.format({}));
 
 accepts<readonly unknown[]>(
   withPlugins(

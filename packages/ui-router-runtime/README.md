@@ -256,10 +256,10 @@ A router without `urlRulesPlugin` compiles no url, so there a `'url'` builder's 
 
 `customMatchersPlugin` lets a state's url be a matcher of another kind: an object that is no `UrlMatcher` but has the functions the runtime calls on one, `exec()`, `format()`, `validates()`, `parameters()` and `append()`, such as a matcher built on `URLPattern`. The state declares it as its `url`, or a `'url'` [builder](#views) returns it. The plugin installs `urlRulesPlugin` when the router has none, and adds what core gives such a matcher:
 
-- `urlMatcherFactory.paramFactory.fromPath()` and `fromSearch()` build the `Param`s its `parameters()` returns, from the state's `params` declaration. Each carries core's `raw` and `replace`.
+- `urlMatcherFactory.paramFactory.fromPath()` and `fromSearch()` build the `Param`s its `parameters()` returns, from the state's `params` declaration. Each carries core's `array`, `raw` and `replace`.
 - `urlMatcherFactory.isMatcher()` says whether a value has those five functions.
 - Its url rule sorts among the others by the weights in its `_cache.weights`, as on core: 1 for a `/`, 2 for static text and 3 for a param.
-- `urlService.config._decodeParams` is `true`, as a matcher written for core reads it.
+- `urlService.config._decodeParams` is `true`, as a matcher written for core reads it. Setting it to `false` changes only what such a matcher does with it: the runtime's own matcher, a string url's, always decodes a matched path value, so `/a%20b` still gives `a b`. Compat's [location plugins](#core-members-on-compat) apply the flag to string urls too.
 
 ```ts check
 import { UIRouter } from 'ui-router-runtime';
@@ -277,7 +277,21 @@ const id = paramFactory.fromPath('id', null, state);
 console.log(id.type.name, id.raw); // 'int', false
 ```
 
-`RouterWith<typeof customMatchersPlugin>` types `urlMatcherFactory` with the two members; a router typed without the plugin has neither. A string url under such a matcher goes to the matcher's `append()`, which decides whether a string can extend it. Without the plugin, a url that is a matcher of another kind throws `UIR5` as the state's url compiles, and the development message names the plugin. A router that never installs it bundles none of it.
+`RouterWith<typeof customMatchersPlugin>` types `urlMatcherFactory` with the two members, and `urlService` with its `rules` and `config._decodeParams`; a router typed without the plugin has neither factory member. A router that never installs it bundles none of it.
+
+Install the plugin before you register states. Without it, a url that is a matcher of another kind throws `UIR5` as the state's url compiles, and the development message names the plugin. A state that declares one while the router has no url rules yet registers with no url, and throws `UIR5` once the url rules install, which is inside this plugin's own install when it is the one that installs them.
+
+### Writing a matcher
+
+`CustomUrlMatcher` is the contract, and `isMatcher()` narrows a value to it:
+
+- It has the five functions. `exec(path, search, hash)` returns the param values of a url that matches, else null; `format(values)` returns the url, or null when the values don't validate; `validates(values)` says whether they do.
+- `toString()` supplies `state.urlPattern` and the url in error messages.
+- `parameters()` returns the matcher's `Param`s, its parents' first, each built by `paramFactory`. With `{ inherit: false }` it must return only its own: those become the state's params.
+- `append()` receives the runtime's `UrlMatcher` of a child state whose url is a string. What it returns is the child's url, and a throw refuses the child.
+- A matcher of another kind under a parent whose url is the runtime's is used as is: `append()` isn't called on the parent, so the matcher carries the parent's part of the url itself.
+- `_cache.weights` holds one number per piece of the pattern, in order: 1 for a `/`, 2 for static text and 3 for a param. Its url rule sorts among the others by them, as on core. A matcher without `_cache` sorts as the empty pattern does, and any other number is dropped.
+- The object must be extensible, not frozen: the plugin keeps the sort's reading of the weights on it.
 
 ## Resolves
 
@@ -398,9 +412,9 @@ The runtime's classes leave out some of `@uirouter/core`'s members to keep clien
 | `Transition#entering()`, `exiting()`, `retained()`                                                                          | `treeChanges('entering')` and the other paths, as path nodes                                                                                                                                                 |
 | `Transition#originalTransition()`                                                                                           | following `redirectedFrom()` to the first transition                                                                                                                                                         |
 | `Transition#is()`, `paramsChanged()`, `dynamic()`                                                                           | compat only                                                                                                                                                                                                  |
-| `Param#array`, `Param#raw`, `Param#replace`                                                                                 | compat only; `raw` and `replace` are also on the params `customMatchersPlugin`'s factory builds                                                                                                              |
+| `Param#array`, `Param#raw`, `Param#replace`                                                                                 | compat only; all three are also on the params `customMatchersPlugin`'s factory builds                                                                                                                        |
 | `urlMatcherFactory.isMatcher()`, `paramFactory.fromPath()` and `fromSearch()`, with compat's location plugins               | `customMatchersPlugin` from `ui-router-runtime/custom-matchers`                                                                                                                                              |
-| `urlService.config._decodeParams`, with compat's location plugins                                                           | compat only; a matched path value is always decoded                                                                                                                                                          |
+| `urlService.config._decodeParams`, with compat's location plugins                                                           | `customMatchersPlugin` sets it for a matcher of another kind to read; only compat applies it to string urls                                                                                                  |
 | `toString()` on `Transition`, `TargetState` and `Param`                                                                     | compat only                                                                                                                                                                                                  |
 | `Rejection#toString()`                                                                                                      | core's format in the development build, though a detail whose `toString()` is compat only, such as a superseding `Transition`, prints as `[object Object]`; the id, type and message in the production build |
 | `dequeue()`, `size()`, `remove()` and `peekHead()` on the globals' `transitionHistory` and `successfulTransitions` queues   | compat only                                                                                                                                                                                                  |

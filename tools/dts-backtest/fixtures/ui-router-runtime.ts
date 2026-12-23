@@ -86,7 +86,9 @@ import {
   customMatchersPlugin,
   type CustomMatcherFactory,
   type CustomMatchersPlugin,
-  type MatcherParam,
+  type CustomMatchersUrlService,
+  type CustomMatcherParam,
+  type CustomUrlMatcher,
   type ParamFactory,
 } from 'ui-router-runtime/custom-matchers';
 import {
@@ -257,11 +259,30 @@ const matcherFactory: CustomMatcherFactory = matching.urlMatcherFactory;
 
 const paramFactory: ParamFactory = matcherFactory.paramFactory;
 
-const matcherParam: MatcherParam = paramFactory.fromPath('id', null, {
+const matcherParam: CustomMatcherParam = paramFactory.fromPath('id', null, {
   name: 'user',
 });
 
 export const matcherParamRaw: boolean = matcherParam.raw;
+
+export const matcherParamArray: boolean = matcherParam.array;
+
+const matchingUrlService: CustomMatchersUrlService = matching.urlService;
+
+export const decodesParams: boolean = matchingUrlService.config._decodeParams;
+
+declare const matcherRouter: RouterWith<typeof customMatchersPlugin>;
+
+export const matcherRules: number =
+  matcherRouter.urlService.rules.rules().length;
+
+export const ownMatcher: CustomUrlMatcher = matcherFactory.compile('/a');
+
+declare const someUrl: unknown;
+
+export const someUrlFormatted: string | null = matcherFactory.isMatcher(someUrl)
+  ? someUrl.format({})
+  : null;
 
 export const matcherParamReplace: number = matcherParam.replace.length;
 

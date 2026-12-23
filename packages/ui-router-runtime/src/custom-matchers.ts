@@ -9,7 +9,9 @@ export { customMatchersPlugin } from './custom-matchers-plugin.ts';
 
 export type {
   CustomMatcherFactory,
+  CustomMatcherParam,
   CustomMatchersPlugin,
-  MatcherParam,
+  CustomMatchersUrlService,
+  CustomUrlMatcher,
   ParamFactory,
 } from './custom-matchers-plugin.ts';

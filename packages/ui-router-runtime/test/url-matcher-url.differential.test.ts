@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { compatRuntime, coreOracle, runCoreSpec } from './core-spec-engine.ts';
-import { asUrl, CASES } from './url-matcher-url-cases.ts';
+import {
+  ACROSS_URL_RULES,
+  acrossUrlRules,
+  asUrl,
+  CASES,
+} from './url-matcher-url-cases.ts';
+import { memoryLocationPlugin as compatMemoryLocationPlugin } from '../src/compat.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { UIRouter as RuntimeRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
@@ -52,6 +58,17 @@ describe('runtime (./compat): a matcher with only the functions the runtime call
     assert.deepEqual(
       urlService.rules.rules().map((rule) => String(rule.urlMatcher)),
       ['/other', '/a'],
+    );
+  });
+
+  it("sorts a matcher's rule by its weights once url rules are installed again", async () => {
+    const router = compatRuntime.create(true);
+
+    assert.deepEqual(
+      await acrossUrlRules(router, () => {
+        router.plugin(compatMemoryLocationPlugin, { html5Mode: true });
+      }),
+      ACROSS_URL_RULES,
     );
   });
 });
