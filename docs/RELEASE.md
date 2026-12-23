@@ -289,6 +289,22 @@ release-it publishes under: a prerelease answers to its own channel tag,
 everything else to `latest`. A channel the registry does not carry yet falls
 back to `latest`, and the run names the missing tag.
 
+#### Following a release
+
+A release is finished when its post-publish `Release signals` run has completed
+green and, on main's head, `published-diff (<pkg>)` names the new version and
+`release-ledger` is `success`. A tag or a green Publish to NPM run comes
+earlier, and neither check is enough alone: `release-ledger` stays green while
+a step lags by under an hour, and `published-diff` compares against the old
+version when npm doesn't list the new one in time. `published-diff` can name
+the new version and still be `action_required`, when `main` already carries
+changes for the next release.
+
+Hold other merges to `main` until that run completes, because a push cancels
+it. Later publishes in the same round also cancel it, and the last one's run
+covers the batch. After any other cancellation the verdict refreshes on the
+next push to `main`, the daily schedule, or a maintainer's manual dispatch.
+
 ### 6. Acceptance (`acceptance.yml`)
 
 **Triggers:** Pull requests; pushes to `main`; manual dispatch against any ref

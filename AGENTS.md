@@ -154,3 +154,4 @@ Dependencies can ship skills too. pnpm links each one approved under `permission
 - `ci-failure-repro`: reproduce a red GitHub Actions run locally from its `repro:` line.
 - `ci-log-sweep`: sweep a green run's task-log artifacts for warnings and odd timings.
 - `playwright-sample-app`: run a sample app on a vite dev server and drive it with one Playwright spec or `playwright-cli`.
+- `release-follow`: follow a release from its merged PR to published and reconciled, through `Release signals`.
