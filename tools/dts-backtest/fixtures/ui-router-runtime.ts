@@ -92,10 +92,10 @@ import {
 } from 'ui-router-runtime/trace';
 import {
   customUrlMatchersPlugin,
-  type CustomMatcherFactory,
+  type CustomUrlMatcherFactory,
   type CustomUrlMatchersPlugin,
   type CustomUrlMatchersUrlService,
-  type CustomMatcherParam,
+  type CustomUrlMatcherParam,
   type CustomUrlMatcher,
   type ParamFactory,
 } from 'ui-router-runtime/custom-url-matchers';
@@ -265,11 +265,11 @@ const matching: CustomUrlMatchersPlugin = router.plugin(
   customUrlMatchersPlugin,
 );
 
-const matcherFactory: CustomMatcherFactory = matching.urlMatcherFactory;
+const matcherFactory: CustomUrlMatcherFactory = matching.urlMatcherFactory;
 
 const paramFactory: ParamFactory = matcherFactory.paramFactory;
 
-const matcherParam: CustomMatcherParam = paramFactory.fromPath('id', null, {
+const matcherParam: CustomUrlMatcherParam = paramFactory.fromPath('id', null, {
   name: 'user',
 });
 
@@ -298,7 +298,7 @@ if (matcherFactory.isMatcher(builtUrl))
 
 export const matcherParamReplace: number = matcherParam.replace.length;
 
-export const customMatcher: boolean = withPlugins(
+export const customUrlMatcher: boolean = withPlugins(
   new UIRouter(),
   customUrlMatchersPlugin,
 ).urlMatcherFactory.isMatcher(matcherParam);

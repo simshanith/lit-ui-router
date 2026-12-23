@@ -25,7 +25,7 @@ import { compileParam } from '@repo/router-url/url-format';
 import type { MatcherParts } from '@repo/router-url/url-format';
 
 /** A `Param` a {@link ParamFactory} built, with core's `array`, `raw` and `replace` on it. */
-export type CustomMatcherParam = Param & {
+export type CustomUrlMatcherParam = Param & {
   /** Core's `array`, typed as core types it: the array mode, `'auto'` for a search param that declares none. */
   readonly array: boolean;
   /** Core's `raw`: whether a url holds the value unencoded. */
@@ -41,17 +41,17 @@ export interface ParamFactory {
     id: string,
     type: StateParamType | null,
     state: StateDeclaration,
-  ): CustomMatcherParam;
+  ): CustomUrlMatcherParam;
   /** A search param; `type` is the url's own type for it, or null. */
   fromSearch(
     id: string,
     type: StateParamType | null,
     state: StateDeclaration,
-  ): CustomMatcherParam;
+  ): CustomUrlMatcherParam;
 }
 
 /** The router's `urlMatcherFactory` once {@link customUrlMatchersPlugin} is installed. */
-export interface CustomMatcherFactory extends UrlMatcherFactory {
+export interface CustomUrlMatcherFactory extends UrlMatcherFactory {
   /** Core's `paramFactory`. */
   paramFactory: ParamFactory;
   /** Core's `isMatcher()`: whether the value has the functions the runtime calls on a state's url. */
@@ -99,7 +99,7 @@ export interface CustomUrlMatchersUrlService extends UrlServiceWithRules {
 /** What {@link customUrlMatchersPlugin} returns. */
 export interface CustomUrlMatchersPlugin extends UIRouterPlugin {
   /** The router's matcher factory, with the members the plugin adds. */
-  urlMatcherFactory: CustomMatcherFactory;
+  urlMatcherFactory: CustomUrlMatcherFactory;
   /** The router's url service: the plugin installs the url rules when the router has none. */
   urlService: CustomUrlMatchersUrlService;
 }
@@ -108,7 +108,7 @@ export interface CustomUrlMatchersPlugin extends UIRouterPlugin {
 export const markParam = (
   param: Param,
   compiled: CompiledParam,
-): CustomMatcherParam =>
+): CustomUrlMatcherParam =>
   // SAFETY: the properties defined here are the ones the type adds.
   Object.defineProperties(param, {
     // SAFETY: only an array type carries the mode; any other reads undefined.
@@ -118,7 +118,7 @@ export const markParam = (
     // compileParam always settles it: the declaration's, else the type's.
     raw: { value: Boolean(compiled.raw) },
     replace: { value: compiled.replace },
-  }) as CustomMatcherParam;
+  }) as CustomUrlMatcherParam;
 
 // A matcher of another kind sorts by the weights core reads off it: `_cache.weights`, '/' 1, static text 2, a param 3.
 const weightParts = ({ _cache }: CustomUrlMatcher): MatcherParts => {
@@ -167,7 +167,7 @@ export function customUrlMatchersPlugin(
     .urlService as CustomUrlMatchersUrlService;
 
   // SAFETY: urlRulesPlugin set it; the members below make it the wider type.
-  const factory = router.urlMatcherFactory as CustomMatcherFactory;
+  const factory = router.urlMatcherFactory as CustomUrlMatcherFactory;
 
   const plugin = {
     name: 'runtime.customUrlMatchers',
