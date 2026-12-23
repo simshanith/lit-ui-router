@@ -1,10 +1,11 @@
 import { SubscriptionRef } from 'effect';
 import { ReactiveControllerHost } from 'lit';
-import { isFunction, UIRouter } from '@uirouter/core';
+import type { UIRouter } from '@uirouter/core';
 import { getScopedRouter, requestRouter } from 'lit-ui-router/context';
 import { routeRef, type TypedRouteSnapshot } from 'ui-router-effect';
 
 import { warnMissingRouter } from './dev-warn.js';
+import { isFunction } from './predicates.js';
 import { RefController, RefControllerOptions } from './ref-controller.js';
 
 /** Options for {@link RouterRefController}. */
