@@ -95,5 +95,12 @@
     "lit-ui-router": "catalog:publishedPeerMobx",
     "mobx": "catalog:publishedPeer",
     "ui-router-mobx": "catalog:publishedPeerMobx"
+  },
+  "bundleProbe": {
+    ".": {
+      "free": [
+        "@uirouter/core"
+      ]
+    }
   }
 }
