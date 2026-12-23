@@ -17,8 +17,6 @@ export interface PrecommitVariant {
   rollback?(router: UIRouter): void;
   /** Whether a rejected commit-first navigation is traversed back from, in place of core's replace, without `rollback`. */
   rollsBack: boolean;
-  /** `false` while the service loses the URL of a newer transition to the precommitted URL. */
-  sameUrlTakeover?: false;
 }
 
 const hasPrecommit =
@@ -328,43 +326,37 @@ function precommitSpecs(variant: PrecommitVariant): void {
     expect(router.globals.current.name).toBe('b');
   });
 
-  // The plugin's fix is its own change; until both are in, the variant that lacks it skips this.
-  it.skipIf(variant.sameUrlTakeover === false)(
-    'commits the URL when a newer transition to the same URL takes over',
-    async () => {
-      await startRouter();
-      let release = () => {};
-      const gate = new Promise<void>((resolve) => (release = resolve));
-      router.stateRegistry.register({
-        name: 'slow',
-        url: '/precommit-slow',
-        params: { extra: null },
-      });
-      router.transitionService.onStart(
-        { to: 'slow' },
-        (transition: Transition) =>
-          transition.params().extra ? undefined : gate,
-      );
-      const at = index();
+  it('commits the URL when a newer transition to the same URL takes over', async () => {
+    await startRouter();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    router.stateRegistry.register({
+      name: 'slow',
+      url: '/precommit-slow',
+      params: { extra: null },
+    });
+    router.transitionService.onStart({ to: 'slow' }, (transition: Transition) =>
+      transition.params().extra ? undefined : gate,
+    );
+    const at = index();
 
-      const slow = window.navigation.navigate('/precommit-slow');
-      await vi.waitFor(() => expect(router.globals.transition).toBeTruthy());
-      const newer = router.stateService.go('slow', { extra: '1' });
+    const slow = window.navigation.navigate('/precommit-slow');
+    await vi.waitFor(() => expect(router.globals.transition).toBeTruthy());
+    const newer = router.stateService.go('slow', { extra: '1' });
 
-      await expect(slow.committed).rejects.toMatchObject({
-        name: 'AbortError',
-      });
-      await newer;
-      release();
-      await committedTimes(1);
-      await settle();
+    await expect(slow.committed).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    await newer;
+    release();
+    await committedTimes(1);
+    await settle();
 
-      expect(commits).toEqual(['/precommit-slow']);
-      expect(index()).toBe(at + 1);
-      expect(router.globals.current.name).toBe('slow');
-      expect(router.globals.params.extra).toBe('1');
-    },
-  );
+    expect(commits).toEqual(['/precommit-slow']);
+    expect(index()).toBe(at + 1);
+    expect(router.globals.current.name).toBe('slow');
+    expect(router.globals.params.extra).toBe('1');
+  });
 
   it('commits a URL whose url rule starts no transition, leaving the router where it is', async () => {
     await startRouter();

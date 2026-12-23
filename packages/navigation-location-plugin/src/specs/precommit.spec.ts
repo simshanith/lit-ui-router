@@ -16,5 +16,4 @@ describePrecommit({
   },
   rollback: (router) => void router.plugin(locationRollbackPlugin),
   rollsBack: false,
-  sameUrlTakeover: false,
 });
