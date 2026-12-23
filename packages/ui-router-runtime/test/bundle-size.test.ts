@@ -102,6 +102,8 @@ const HASH_NAVIGATION_LOCATION = [
   ...NAVIGATION_LOCATION.filter((name) => name !== 'location-navigation.js'),
 ];
 
+const CUSTOM_MATCHERS = ['custom-matchers.js', 'custom-matchers-plugin.js'];
+
 const LAZY_LOAD = ['lazy-load.js', 'future-states.js'];
 
 const VIEWS = ['views.js', 'view-service.js'];
@@ -128,6 +130,7 @@ const COMPAT = [
     ...VIEWS,
     ...RESOLVES,
     ...TRACE,
+    'custom-matchers-plugin.js',
     'compat.js',
   ]),
 ];
@@ -441,6 +444,44 @@ const COMBINATIONS: readonly Combination[] = [
     ceiling: { min: 55, gzip: 20.25 },
   },
   {
+    label: 'headless + memory location + custom matchers',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['customMatchersPlugin', 'custom-matchers'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        // The plugin installs the url rules itself, without their entry.
+        ...URL_RULES.filter((name) => name !== 'url-rules.js'),
+        ...CUSTOM_MATCHERS,
+      ]),
+    ],
+    ceiling: { min: 40, gzip: 15 },
+  },
+  {
+    label: 'headless + memory location + url rules + views + custom matchers',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['viewsPlugin', 'views'],
+      ['customMatchersPlugin', 'custom-matchers'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        ...URL_RULES,
+        ...VIEWS,
+        ...CUSTOM_MATCHERS,
+      ]),
+    ],
+    ceiling: { min: 45, gzip: 16.75 },
+  },
+  {
     label: 'compat',
     imports: [['UIRouter', 'compat']],
     modules: COMPAT,
@@ -454,7 +495,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 50.25, gzip: 18.75 },
+    ceiling: { min: 50.5, gzip: 18.75 },
   },
   {
     label: 'compat + hash location',
@@ -463,7 +504,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 51.75, gzip: 19.25 },
+    ceiling: { min: 52, gzip: 19.25 },
   },
   {
     label: 'compat + push-state location',
@@ -472,7 +513,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 51.75, gzip: 19.25 },
+    ceiling: { min: 52, gzip: 19.25 },
   },
   {
     label: 'compat + navigation location',
@@ -481,7 +522,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 56.25, gzip: 20.75 },
+    ceiling: { min: 56.5, gzip: 20.75 },
   },
   {
     label: 'headless + transition status',

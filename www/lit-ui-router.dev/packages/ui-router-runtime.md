@@ -35,6 +35,7 @@ It has no dependencies and no peers.
 | `ui-router-runtime/location/navigation`      | `navigationLocationPlugin`, `NavigationLocationService`, `isUIRouterNavigateEvent` and `BrowserLocationConfig`                                                                                                                                                             |
 | `ui-router-runtime/location/push-state`      | `pushStateLocationPlugin`, `PushStateLocationService` and `BrowserLocationConfig`                                                                                                                                                                                          |
 | `ui-router-runtime/url-rules`                | `urlRulesPlugin`                                                                                                                                                                                                                                                           |
+| `ui-router-runtime/custom-matchers`          | `customMatchersPlugin`, which lets a state's url be a matcher that is not the runtime's `UrlMatcher`                                                                                                                                                                       |
 | `ui-router-runtime/on-invalid`               | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                                                                               |
 | `ui-router-runtime/installed`                | `RouterWith`, `withPlugins`, `requireUrlService` and `requireUrlRules`: types and helpers for a router whose plugins are known                                                                                                                                             |
 | `ui-router-runtime/lazy-load`                | `lazyLoadPlugin`, which installs future states (`name.**`), states' `lazyLoad` and `stateService.lazyLoad()`                                                                                                                                                               |
@@ -267,6 +268,33 @@ router.stateRegistry.decorator('url', (state, parent) =>
 
 A router without `urlRulesPlugin` compiles no url, so there a `'url'` builder's result is only set on the state.
 
+## Custom matchers
+
+`customMatchersPlugin` lets a state's url be a matcher of another kind: an object that is no `UrlMatcher` but has the functions the runtime calls on one, `exec()`, `format()`, `validates()`, `parameters()` and `append()`, such as a matcher built on `URLPattern`. The state declares it as its `url`, or a `'url'` [builder](#views) returns it. The plugin installs `urlRulesPlugin` when the router has none, and adds what core gives such a matcher:
+
+- `urlMatcherFactory.paramFactory.fromPath()` and `fromSearch()` build the `Param`s its `parameters()` returns, from the state's `params` declaration. Each carries core's `raw` and `replace`.
+- `urlMatcherFactory.isMatcher()` says whether a value has those five functions.
+- Its url rule sorts among the others by the weights in its `_cache.weights`, as on core: 1 for a `/`, 2 for static text and 3 for a param.
+- `urlService.config._decodeParams` is `true`, as a matcher written for core reads it.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { customMatchersPlugin } from 'ui-router-runtime/custom-matchers';
+import { withPlugins } from 'ui-router-runtime/installed';
+import { viewsPlugin } from 'ui-router-runtime/views';
+
+const router = withPlugins(new UIRouter(), viewsPlugin, customMatchersPlugin);
+const { paramFactory } = router.urlMatcherFactory;
+const state = { name: 'user', params: { id: { type: 'int' } } };
+
+// What a matcher of another kind returns from its parameters().
+const id = paramFactory.fromPath('id', null, state);
+
+console.log(id.type.name, id.raw); // 'int', false
+```
+
+`RouterWith<typeof customMatchersPlugin>` types `urlMatcherFactory` with the two members; a router typed without the plugin has neither. A string url under such a matcher goes to the matcher's `append()`, which decides whether a string can extend it. Without the plugin, a url that is a matcher of another kind throws `UIR5` as the state's url compiles, and the development message names the plugin. A router that never installs it bundles none of it.
+
 ## Resolves
 
 `resolvesPlugin` installs core's resolve system: a state's `resolve` and `resolvePolicy`, `Resolvable` and `ResolveContext`, `Transition#injector()`, `getResolveTokens()` and `addResolvable()`, and the hooks that fetch resolvables as a transition starts, as it enters each state and before it finishes. Without it, a state that declares `resolve` throws when it registers.
@@ -386,8 +414,8 @@ The runtime's classes leave out some of `@uirouter/core`'s members to keep clien
 | `Transition#entering()`, `exiting()`, `retained()`                                                                          | `treeChanges('entering')` and the other paths, as path nodes                                                                                                                                                 |
 | `Transition#originalTransition()`                                                                                           | following `redirectedFrom()` to the first transition                                                                                                                                                         |
 | `Transition#is()`, `paramsChanged()`, `dynamic()`                                                                           | compat only                                                                                                                                                                                                  |
-| `Param#array`, `Param#raw`, `Param#replace`                                                                                 | compat only                                                                                                                                                                                                  |
-| `urlMatcherFactory.isMatcher()`, `paramFactory.fromPath()` and `fromSearch()`, with compat's location plugins               | compat only                                                                                                                                                                                                  |
+| `Param#array`, `Param#raw`, `Param#replace`                                                                                 | compat only; `raw` and `replace` are also on the params `customMatchersPlugin`'s factory builds                                                                                                              |
+| `urlMatcherFactory.isMatcher()`, `paramFactory.fromPath()` and `fromSearch()`, with compat's location plugins               | `customMatchersPlugin` from `ui-router-runtime/custom-matchers`                                                                                                                                              |
 | `urlService.config._decodeParams`, with compat's location plugins                                                           | compat only; a matched path value is always decoded                                                                                                                                                          |
 | `toString()` on `Transition`, `TargetState` and `Param`                                                                     | compat only                                                                                                                                                                                                  |
 | `Rejection#toString()`                                                                                                      | core's format in the development build, though a detail whose `toString()` is compat only, such as a superseding `Transition`, prints as `[object Object]`; the id, type and message in the production build |
@@ -401,7 +429,7 @@ Compat also exports two names from core that the root entry leaves out: `isFunct
 
 Each of compat's location plugins also makes its router's states read through to their declarations, custom properties included, so a hook criterion such as `{ to: (state) => Boolean(state.redirectTo) }` matches as on core. As in core, a later change to the declaration shows on the state, `abstract` included; a value set on the state hides the declaration's; `'redirectTo' in state` is `true`; and `state instanceof StateObject` is `false`. The properties the router builds itself, such as `views` and `resolvables`, never come from the declaration. Install the location before you register states: on a router with `viewsPlugin` and a `decorator()` builder, a state registered or queued earlier keeps the copy of its declaration the runtime made for the builder. Importing compat alone changes no router: one with another entry's location, or none, keeps `state.self` for these, and there `state.abstract` is the value the state registered with.
 
-A state's url can be a matcher of another kind: an object that is no `UrlMatcher` but has the functions the runtime calls on one, `exec()`, `format()`, `validates()`, `parameters()` and `append()`. A `'url'` [builder](#views) returns it, or the state declares it as its `url`. Core's `isMatcher()` asks for every function of its own `UrlMatcher`, so a matcher written for core passes here too. It needs a router with one of compat's location plugins; any other router throws `UIR5` as the state's url compiles: `paramFactory` builds the `Param`s its `parameters()` returns, and its url rule sorts among the others by the weights in its `_cache.weights`, as on core. A string url under it goes to its `append()`, which decides whether a string can extend it. Where compat differs from core here:
+A state's url can be a matcher of another kind: an object that is no `UrlMatcher` but has the functions the runtime calls on one, `exec()`, `format()`, `validates()`, `parameters()` and `append()`. A `'url'` [builder](#views) returns it, or the state declares it as its `url`. Core's `isMatcher()` asks for every function of its own `UrlMatcher`, so a matcher written for core passes here too. Each of compat's location plugins installs [`customMatchersPlugin`](#custom-matchers) for it, as core builds the same into every router. A string url under it goes to its `append()`, which decides whether a string can extend it. Where compat differs from core here:
 
 - `UrlMatcher#append()` returns a new matcher and leaves both of its own untouched, where core's changes and returns its argument. A matcher of another kind comes back as it is.
 - Appending a matcher that was itself appended keeps its whole chain, where core keeps only its last pattern.
@@ -440,7 +468,7 @@ In the production build:
 - a rejection's `message` is its type's name, such as `SUPERSEDED` or `ABORTED`;
 - a thrown error's `message`, and a string rejection `detail`, is a code from the table below, followed by the names its message carries, where there are any: `UIR3 home`.
 
-Each code's message is the one the development build throws, in core's wording where core raises the same error. The runtime's limits (`UIR18` to `UIR21`), a `resolve` (`UIR27`), a future state or a `lazyLoad` (`UIR4`) without its plugin, strict DI's Angular wording (`UIR29`), the navigation location's missing Navigation API (`UIR26`), where core 6 falls back to push-state instead, and some of the url matcher's checks have no core counterpart. `UIR2` is also what registering a class, or an object, with a truthy `__uiRouterState` throws: core registers an instance of a class marked that way, which the runtime does only on a router with one of [compat's location plugins](#core-members-on-compat). `UIR5` comes from url compilation, as core's comes from its url builder, so a router without `urlRulesPlugin` never throws it. A router with no compat location plugin throws it too for a url that is a [matcher of another kind](#core-members-on-compat), declared or returned by a `'url'` builder, and the development message says so.
+Each code's message is the one the development build throws, in core's wording where core raises the same error. The runtime's limits (`UIR18` to `UIR21`), a `resolve` (`UIR27`), a future state or a `lazyLoad` (`UIR4`) without its plugin, strict DI's Angular wording (`UIR29`), the navigation location's missing Navigation API (`UIR26`), where core 6 falls back to push-state instead, and some of the url matcher's checks have no core counterpart. `UIR2` is also what registering a class, or an object, with a truthy `__uiRouterState` throws: core registers an instance of a class marked that way, which the runtime does only on a router with one of [compat's location plugins](#core-members-on-compat). `UIR5` comes from url compilation, as core's comes from its url builder, so a router without `urlRulesPlugin` never throws it. A router without [`customMatchersPlugin`](#custom-matchers) throws it too for a url that is a matcher of another kind, declared or returned by a `'url'` builder, and the development message names the plugin.
 
 | Code    | Development message                                                                                                                                                                                                     |
 | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

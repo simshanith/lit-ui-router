@@ -43,6 +43,14 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
+    "./custom-matchers": {
+      "types": "./dist/custom-matchers.d.ts",
+      "development": "./dist/development/custom-matchers.js",
+      "production": "./dist/custom-matchers.js",
+      "deno": "./dist/custom-matchers.js",
+      "node": "./dist/development/custom-matchers.js",
+      "default": "./dist/custom-matchers.js"
+    },
     "./installed": {
       "types": "./dist/installed.d.ts",
       "development": "./dist/development/installed.js",
@@ -220,6 +228,11 @@
       ]
     },
     "./compat": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./custom-matchers": {
       "free": [
         "@uirouter/core"
       ]

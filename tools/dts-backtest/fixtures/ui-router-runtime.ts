@@ -83,6 +83,13 @@ import {
   type TracePluginOptions,
 } from 'ui-router-runtime/trace';
 import {
+  customMatchersPlugin,
+  type CustomMatcherFactory,
+  type CustomMatchersPlugin,
+  type MatcherParam,
+  type ParamFactory,
+} from 'ui-router-runtime/custom-matchers';
+import {
   trackTransitionStatus,
   type RejectionOf,
   type TransitionOf,
@@ -243,6 +250,36 @@ const tracedRouter: RouterWith<typeof tracePlugin> = withPlugins(
 tracedRouter.trace.enable('TRANSITION');
 
 export const traced: boolean | undefined = router.trace?.enabled('HYDRATION');
+
+const matching: CustomMatchersPlugin = router.plugin(customMatchersPlugin);
+
+const matcherFactory: CustomMatcherFactory = matching.urlMatcherFactory;
+
+const paramFactory: ParamFactory = matcherFactory.paramFactory;
+
+const matcherParam: MatcherParam = paramFactory.fromPath('id', null, {
+  name: 'user',
+});
+
+export const matcherParamRaw: boolean = matcherParam.raw;
+
+export const matcherParamReplace: number = matcherParam.replace.length;
+
+export const customMatcher: boolean = withPlugins(
+  new UIRouter(),
+  customMatchersPlugin,
+).urlMatcherFactory.isMatcher(matcherParam);
+
+declare const ruledRouter: RouterWith<typeof urlRulesPlugin>;
+
+// @ts-expect-error -- paramFactory is absent without customMatchersPlugin
+void ruledRouter.urlMatcherFactory.paramFactory;
+
+// @ts-expect-error -- isMatcher is absent without customMatchersPlugin
+void ruledRouter.urlMatcherFactory.isMatcher;
+
+// @ts-expect-error -- raw is absent on a param the plugin's factory didn't build
+void ruledRouter.urlMatcherFactory.compile('/:id').parameters()[0].raw;
 
 const statusRouter: TransitionStatusRouter = router;
 
