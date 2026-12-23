@@ -75,12 +75,17 @@ The view data comes from the router alone and works for any renderer; finding a 
 
 ```ts
 import { UIRouter } from '@uirouter/core';
-import { DevtoolsPlugin } from 'ui-router-devtools/plugin';
+import {
+  DevtoolsPlugin,
+  type DevtoolsPluginOptions,
+} from 'ui-router-devtools/plugin';
 import { litViewLocator } from 'ui-router-devtools/lit-ui-router';
 
 declare const router: UIRouter;
 
-router.plugin(DevtoolsPlugin, { viewLocator: litViewLocator });
+router.plugin(DevtoolsPlugin, {
+  viewLocator: litViewLocator,
+} satisfies DevtoolsPluginOptions);
 ```
 
 `viewTree(views)` nests a views snapshot by path, for exporters as well as the panel.
@@ -156,12 +161,17 @@ Each pair is a `light-dark()` value, so it follows the `color-scheme` of the ele
 
 ```ts
 import { UIRouter } from '@uirouter/core';
-import { DevtoolsPlugin } from 'ui-router-devtools/plugin';
+import {
+  DevtoolsPlugin,
+  type DevtoolsPluginOptions,
+} from 'ui-router-devtools/plugin';
 import { reportToPerformance } from 'ui-router-devtools/performance';
 
 declare const router: UIRouter;
 
-const { element } = router.plugin(DevtoolsPlugin, { timeResolves: true });
+const { element } = router.plugin(DevtoolsPlugin, {
+  timeResolves: true,
+} satisfies DevtoolsPluginOptions);
 if (element.recorder) reportToPerformance(element.recorder);
 ```
 
@@ -171,7 +181,10 @@ if (element.recorder) reportToPerformance(element.recorder);
 
 ```ts
 import { UIRouter } from '@uirouter/core';
-import { LazyDevtoolsPlugin } from 'ui-router-devtools/lazy';
+import {
+  LazyDevtoolsPlugin,
+  type LazyDevtoolsPluginOptions,
+} from 'ui-router-devtools/lazy';
 import { litViewLocator } from 'ui-router-devtools/lit-ui-router';
 
 declare const router: UIRouter;
@@ -179,7 +192,7 @@ declare const router: UIRouter;
 const devtools = router.plugin(LazyDevtoolsPlugin, {
   timeResolves: true,
   viewLocator: litViewLocator,
-});
+} satisfies LazyDevtoolsPluginOptions);
 
 const container = document.createElement('aside');
 document.body.append(container);

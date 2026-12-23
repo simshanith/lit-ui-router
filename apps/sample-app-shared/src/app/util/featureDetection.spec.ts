@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   canUseNavigationAPI,
+  chooseLocationPlugin,
+  describeInstalledLocationPlugin,
   describeLocationPlugin,
   featureFlags,
   type FeatureFlagDefinitions,
@@ -272,6 +274,66 @@ describe('feature detection', () => {
         plugin: 'navigation',
         source: 'auto',
       });
+    });
+  });
+
+  describe('chooseLocationPlugin', () => {
+    it('chooses navigation without the Navigation API too', () => {
+      vi.stubGlobal('navigation', undefined);
+      vi.stubEnv(ENV_KEY, undefined);
+      expect(chooseLocationPlugin()).toEqual({
+        plugin: 'navigation',
+        source: 'auto',
+      });
+    });
+
+    it('keeps an explicit preference and its source', () => {
+      featureFlags.set('location-plugin', 'pushState');
+      expect(chooseLocationPlugin()).toEqual({
+        plugin: 'pushState',
+        source: 'session',
+      });
+    });
+  });
+
+  describe('describeInstalledLocationPlugin', () => {
+    // the fallback decides, whatever this browser ships
+    const fallback = { name: 'vanilla.pushStateLocation' };
+
+    it('reports navigation when its plugin was installed', () => {
+      expect(
+        describeInstalledLocationPlugin(
+          { plugin: 'navigation', source: 'session' },
+          { name: 'vanilla.navigationLocation' },
+        ),
+      ).toEqual({ plugin: 'navigation', source: 'session', downgraded: false });
+    });
+
+    it('reports a downgrade when a preferred navigation fell back', () => {
+      expect(
+        describeInstalledLocationPlugin(
+          { plugin: 'navigation', source: 'session' },
+          fallback,
+        ),
+      ).toEqual({ plugin: 'pushState', source: 'session', downgraded: true });
+    });
+
+    it('reports no downgrade when the app itself chose navigation', () => {
+      expect(
+        describeInstalledLocationPlugin(
+          { plugin: 'navigation', source: 'auto' },
+          fallback,
+        ),
+      ).toEqual({ plugin: 'pushState', source: 'auto', downgraded: false });
+    });
+
+    it('reports a hash preference as it is', () => {
+      expect(
+        describeInstalledLocationPlugin(
+          { plugin: 'hash', source: 'url' },
+          { name: 'sampleApp.replaceAwareHashLocation' },
+        ),
+      ).toEqual({ plugin: 'hash', source: 'url', downgraded: false });
     });
   });
 

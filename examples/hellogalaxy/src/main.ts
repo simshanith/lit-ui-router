@@ -9,6 +9,7 @@ import {
   type LitStateDeclaration,
   type UIViewInjectedProps,
 } from 'lit-ui-router';
+import type { DevtoolsPluginOptions } from 'ui-router-devtools/plugin';
 
 // Data Service
 interface Star {
@@ -622,7 +623,7 @@ if (new URLSearchParams(location.search).has('devtools')) {
     router.plugin(DevtoolsPlugin, {
       timeResolves: true,
       viewLocator: litViewLocator,
-    }),
+    } satisfies DevtoolsPluginOptions),
   );
 }
 

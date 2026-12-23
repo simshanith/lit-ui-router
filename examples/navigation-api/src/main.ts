@@ -1,3 +1,4 @@
+import { pushStateLocationPlugin } from '@uirouter/core';
 import { html, LitElement, css } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import {
@@ -13,11 +14,6 @@ import {
 } from 'ui-router-navigation-location-plugin';
 
 const supported = 'navigation' in window;
-
-// Browsers without the Navigation API load the pushState plugin instead; the URLs are the same.
-const pushStatePlugin = supported
-  ? undefined
-  : (await import('@uirouter/core')).pushStateLocationPlugin;
 
 const PREFETCH_MS = 900;
 
@@ -174,16 +170,14 @@ export class AppRoot extends LitElement {
   constructor() {
     super();
 
-    if (pushStatePlugin) {
-      this.router.plugin(pushStatePlugin);
-    } else {
+    this.router.plugin(navigationLocationPlugin, {
       // Work tied to a router navigation goes through the plugin's own option.
-      this.router.plugin(navigationLocationPlugin, {
-        intercept: (event) => ({
-          handler: () => this.prefetch(event.destination.url, event.signal),
-        }),
-      } satisfies NavigationLocationPluginOptions);
-    }
+      intercept: (event) => ({
+        handler: () => this.prefetch(event.destination.url, event.signal),
+      }),
+      // Browsers without the Navigation API get this plugin instead; the URLs are the same.
+      fallback: pushStateLocationPlugin,
+    } satisfies NavigationLocationPluginOptions);
 
     // Logs each transition to the console: after the first page, navigation is client-side, with no request.
     this.router.trace.enable('TRANSITION');

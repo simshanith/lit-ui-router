@@ -17,6 +17,7 @@ import {
 // Carries the registry into ui-router-signals' route snapshot.
 import type {} from 'ui-router-registry/signals';
 import { RouterSignals } from 'ui-router-signals';
+import type { DevtoolsPluginOptions } from 'ui-router-devtools/plugin';
 
 // Data Service
 interface Star {
@@ -786,7 +787,7 @@ if (new URLSearchParams(location.search).has('devtools')) {
     router.plugin(DevtoolsPlugin, {
       timeResolves: true,
       viewLocator: litViewLocator,
-    }),
+    } satisfies DevtoolsPluginOptions),
   );
 }
 
