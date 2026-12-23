@@ -282,7 +282,8 @@ const TransitionErrorBase: new (args: {
  * (`detail.message`) or a `string`, otherwise from `rejection.message`,
  * falling back to `'TransitionError'` when empty — never calling
  * `rejection.toString()`, so structured details such as an Effect `Cause` do
- * not flood the message. `cause` carries `rejection.detail` when defined (or
+ * not flood the message. For an invalid parameter value or an abstract target,
+ * the router's own error already holds a stringified rejection. `cause` carries `rejection.detail` when defined (or
  * an explicit `cause` passed to the constructor).
  *
  * When {@link go} follows a transition it did not start and the router could
@@ -499,12 +500,14 @@ function runTrackedTransition(
  * pending transition settles, redirects, or is superseded before the router
  * reports the ignore — settling with the final snapshot or failure without
  * aborting the followed transition or its redirects on interruption.
+ * `stateService.go` instead resolves at once with the state the router is
+ * still in, so `go` can fail where it succeeds.
  *
  * Rejections map to a tagged {@link GoError} per `RejectType` carrying
  * the structural {@link RouterRejection}, with each error's `message` taken
  * from `rejection.detail` when it is an `Error` (`detail.message`) or a
  * `string`, otherwise from `rejection.message`, falling back to the tag name
- * when empty (never `rejection.toString()`). Non-rejection errors are
+ * when empty (never calling `rejection.toString()`). Non-rejection errors are
  * normalized to {@link TransitionError}, which also sets `cause` from
  * `rejection.detail` when defined. Interrupting the fiber calls `abort()` on the in-flight
  * transition this run started (including any transition-hook redirect it
@@ -516,7 +519,9 @@ function runTrackedTransition(
  * interruption (the fiber still exits immediately while the redirected
  * transition continues), and their success snapshot is read from the router
  * when the redirect settles. The router's `defaultErrorHandler` is left
- * untouched.
+ * untouched, so it still logs a superseded or errored navigation whose failure
+ * you catch in Effect; `router.stateService.defaultErrorHandler(() => {})`
+ * quiets it for the whole router.
  *
  * @example
  * ```ts

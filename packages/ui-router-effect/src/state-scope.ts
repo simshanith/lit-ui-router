@@ -160,7 +160,8 @@ function closeActivation(
  * {@link https://github.com/simshanith/lit-ui-router/issues/3016 | #3016}.
  *
  * A finalizer that never finishes blocks re-entry for that registration, and
- * the close of the caller's `Scope`. Router dispose starts closing the scope;
+ * the close of the caller's `Scope`. Router dispose starts closing the scope,
+ * although the router runs no exit hooks on dispose;
  * closing the caller's `Scope` afterwards waits for it. `effect` has no fixed
  * start order relative to the transition's promise.
  *
@@ -172,7 +173,8 @@ function closeActivation(
  * never throws out of `onSuccess` or breaks the router; it is logged with
  * `Effect.logError` through the caller's logger, and any finalizers registered
  * before a body failure still run when the state exits. Pure exit-driven
- * interruption is not logged.
+ * interruption is not logged. The router's `defaultErrorHandler` never sees
+ * these failures, though it does get what an `onSuccess` hook throws.
  *
  * @example
  * ```ts

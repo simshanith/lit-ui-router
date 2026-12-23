@@ -29,6 +29,8 @@ const routeRefs = new WeakMap<
  * ref and registers the single `onSuccess` hook that feeds it, and both live
  * as long as the router does. `onSuccess` is the only hook a later transition
  * cannot supersede, so every value the ref ever holds is a settled route.
+ * The hook has priority 0: an `onSuccess` hook with a higher priority, or one
+ * registered before the ref, still reads the previous route.
  * Its snapshot is typed by `RouteTypes` when a registry fills it in.
  */
 export function routeRef(

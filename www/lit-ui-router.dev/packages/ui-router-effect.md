@@ -52,7 +52,9 @@ Effect 4. Three differences show up around them:
 The first call for a router creates its one ref and registers one `onSuccess`
 transition hook that sets it, so every value it holds is a settled route.
 Later calls return the same ref. The ref and the hook live as long as the
-router; nothing removes the hook.
+router; nothing removes the hook. The hook has priority 0, so an `onSuccess`
+hook with a higher priority, or one registered before the ref, still reads the
+previous route.
 
 Reading the ref once gives the route at that moment:
 
@@ -113,13 +115,17 @@ the same refs.
   transition's promise clears it when that transition settles, whether it
   succeeds, errors or is aborted. A superseded transition never clears its
   successor, and a transition already running on first use counts as pending.
+  Like `globals.transition`, it does not hold a transition whose `onBefore`
+  hooks are still running.
 - [`errorRef(router)`](/reference/ui-router-effect/functions/errorRef) holds the
   newest transition's failure as the router's rejection, and `undefined`
   otherwise. Only a `RejectType.ERROR` rejection, such as a resolve that
   throws, sets it; superseded, redirected, aborted and ignored transitions
   leave it `undefined`. The next transition clears it as it starts, so a retry
   clears the error as it begins, and a superseded transition that fails late
-  never sets it.
+  never sets it. A transition that fails before it starts is not seen: an error
+  thrown from an `onBefore` hook, or an invalid parameter value, neither sets
+  the ref nor clears an earlier error.
 
 Both refs are typed by the router you pass: on a `@uirouter/core` router,
 `pendingRef` holds core's `Transition` and `errorRef` core's `Rejection`. A
@@ -194,13 +200,14 @@ Lifetimes follow settled transitions (`onSuccess`) only:
   never throws out of `onSuccess` or breaks the router; it is logged with
   `Effect.logError` through the caller's logger, and any finalizers registered
   before a body failure still run on exit. Pure exit-driven interruption is not
-  logged.
+  logged. The router's `defaultErrorHandler` never sees these failures, though
+  it does get what an `onSuccess` hook throws.
 - Closing the caller's `Scope` removes the `onSuccess` hook, interrupts the
   body fiber, and awaits the open state scope's finalizers inline.
   Close it from a detached fiber, never from inside `effect` or one of its
   finalizers: that close waits on the fiber making it and never finishes.
-- Router dispose starts closing the scope; closing the caller's `Scope`
-  afterwards waits for it.
+- Router dispose starts closing the scope, although the router runs no exit
+  hooks on dispose; closing the caller's `Scope` afterwards waits for it.
 
 ```ts
 import { Effect, Layer, ManagedRuntime } from 'effect';
@@ -254,24 +261,32 @@ the settled route snapshot (typed by `RouteTypes`).
     transition-hook redirects it triggers, settling with the final snapshot or
     failure without aborting the followed transition or its redirects on
     interruption — even if that pending transition settles, redirects, or is
-    superseded before the router reports the ignore.
+    superseded before the router reports the ignore. `stateService.go` instead
+    resolves at once with the state the router is still in, so `go` can fail
+    where it succeeds.
 - **Rejections** map to a tagged
   [`GoError`](/reference/ui-router-effect/type-aliases/GoError)
   carrying the structural `RouterRejection` on `rejection`:
   `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid` (missing
-  target state), `TransitionIgnored` (e.g. `{ supercede: false }` during an
+  target state, or any target once the router is disposed), `TransitionIgnored` (e.g. `{ supercede: false }` during an
   in-flight transition), and `TransitionError` (hook/resolve failures, invalid
   parameter values, a redirect the router could not create, for example past
   its redirect limit or to an unresolvable target, and normalized
   non-rejection errors). Each error's
   `message` comes from `rejection.detail` when the detail is an `Error`
   (`detail.message`) or a `string`, otherwise from `rejection.message`, falling
-  back to the tag name when empty (never `rejection.toString()`, so structured
-  details such as an Effect `Cause` do not flood the message). `TransitionError`
+  back to the tag name when empty (`go` never calls `rejection.toString()`, so
+  structured details such as an Effect `Cause` do not flood the message). For an
+  invalid parameter value or an abstract target, the router's own error already
+  holds a stringified rejection, so the message reads
+  `Transition Rejection($id: … type: 4, …)`. `TransitionError`
   also exposes `rejection.detail` on `cause` when defined, so on Effect 4
   `Cause.pretty` prints an `Error`'s text twice: as the message, then under
-  `[cause]`. The router's
-  `defaultErrorHandler` is left untouched.
+  `[cause]`.
+- **The router's `defaultErrorHandler`** is left untouched, so it still logs a
+  superseded or errored navigation whose failure you catch in Effect. To quiet
+  it for the whole router, call
+  `router.stateService.defaultErrorHandler(() => {})`.
 - **Interruption** calls `abort()` on the in-flight transition that run started
   (including any transition-hook redirect it triggered) without affecting a
   newer transition that superseded it. Because `Transition.abort()` only flags
@@ -312,7 +327,9 @@ for the moment it was taken:
 | `includes(stateOrName, params?)` | `StateService.includes` against the snapshot, globs like `'a.**'` included |
 
 `includes()` evaluates against the snapshot, not the live router, so a
-selector asking during a later transition gets the settled answer.
+selector asking during a later transition gets the settled answer. It returns
+`false` for a state that isn't registered, where `StateService.includes`
+returns `undefined`.
 
 `current`, `params` and `transition` are the structural
 `RouterStateDeclaration` (with `data` typed `unknown`), `RouterParams` and
