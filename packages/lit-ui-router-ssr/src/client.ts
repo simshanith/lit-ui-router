@@ -51,6 +51,7 @@ import {
   servedPair,
   setServedSlot,
 } from './served-slot.js';
+import type { SlotPair } from './served-slot.js';
 import {
   packageVersion,
   routeOf,
@@ -675,46 +676,16 @@ const adopt = (view: AdoptableView, policy: AdoptPolicy): void => {
   report(view, reporter, 'adopted');
 };
 
-/** Whether `child` (a direct child of `boundary`) sits inside `boundary`'s served interior rather than its fallback. */
-const isInServedInterior = (child: ChildNode, boundary: Element): boolean => {
-  if (isLightDomElement(boundary)) return true;
-
-  if (isSlotless(boundary)) return false;
-
-  const slot = findSlotPair(boundary);
-
-  if (!slot) return true;
-
-  return (
-    !!(
-      slot.open.compareDocumentPosition(child) &
-      Node.DOCUMENT_POSITION_FOLLOWING
-    ) &&
-    !!(
-      child.compareDocumentPosition(slot.close) &
-      Node.DOCUMENT_POSITION_FOLLOWING
-    )
-  );
-};
-
-/** Whether `element` sits inside the served interior of a nested `<ui-view>` or `LightDomHydrating` element below `root`. */
-const isInNestedView = (element: Element, root: Element): boolean => {
-  let child: ChildNode = element;
-
-  for (
-    let parent = element.parentElement;
-    parent && parent !== root;
-    child = parent, parent = parent.parentElement
-  ) {
-    if (
-      (parent instanceof UiView || isLightDomElement(parent)) &&
-      isInServedInterior(child, parent)
-    ) {
-      return true;
-    }
+/** Wakes `element`, met outside every nested served interior, when no marker's walk will. */
+const wakeElement = (element: Element): void => {
+  if (!(element instanceof UiView)) {
+    element.removeAttribute(DEFER);
+  } else if (hasSlotPart(element)) {
+    setServedSlot(element, findSlotPair(element));
+  } else if (!hasServedMarkers(element)) {
+    markSlotless(element);
+    element.removeAttribute(DEFER);
   }
-
-  return false;
 };
 
 /**
@@ -723,25 +694,32 @@ const isInNestedView = (element: Element, root: Element): boolean => {
  * plus any slotless `<ui-view>` whose entire child list is authored fallback.
  * Also publishes the resolved slot pair onto each nested `<ui-view>` so
  * `UiView.passesOn()` knows its fallback bounds before its wake runs.
+ *
+ * The walk steps over a nested served interior, which that boundary's own wake
+ * walks, so each element is visited once however deep the views nest.
+ *
+ * @param interior - the pair in `root` to step over, when `root` is itself a nested view
  */
-const wakeUnmarked = (root: Element): void => {
-  for (const element of root.querySelectorAll('*')) {
-    if (isInNestedView(element, root)) continue;
+const wakeUnmarked = (root: Element, interior?: SlotPair): void => {
+  for (
+    let node = root.firstChild;
+    node;
+    node = (node === interior?.open ? interior.close : node).nextSibling
+  ) {
+    if (!(node instanceof Element)) continue;
+    wakeElement(node);
 
-    if (element instanceof UiView) {
-      if (hasSlotPart(element)) {
-        setServedSlot(element, findSlotPair(element));
-      } else if (!hasServedMarkers(element)) {
-        markSlotless(element);
-        element.removeAttribute(DEFER);
-      }
+    if (isLightDomElement(node)) continue;
+
+    if (!(node instanceof UiView) || isSlotless(node)) {
+      wakeUnmarked(node);
 
       continue;
     }
 
-    if (element.hasAttribute(DEFER)) {
-      element.removeAttribute(DEFER);
-    }
+    const slot = findSlotPair(node);
+
+    if (slot) wakeUnmarked(node, slot);
   }
 };
 

@@ -347,7 +347,7 @@ describe('a server-rendered page hydrated in a real browser', () => {
     await browserPage.elementLocator(openLink).click();
     await vi.waitFor(() => {
       expect(router!.globals.current.name).toBe('gaps.e2eHandoff');
-      expect(findCard(root, 'e2e-handoff-card')).toBeDefined();
+      expect(findHosts(root, 'e2e-handoff-card')).toHaveLength(1);
     });
     expect(gapsCard.clicks).toBe(1);
     expect(
@@ -451,7 +451,7 @@ describe('a server-rendered page hydrated in a real browser', () => {
     await browserPage.elementLocator(detailLink).click();
     await vi.waitFor(() => {
       expect(router!.globals.current.name).toBe('before.detail');
-      expect(findCard(root, 'before-detail-card')).toBeDefined();
+      expect(findHosts(root, 'before-detail-card')).toHaveLength(1);
     });
     expect(beforeCard.clicks).toBe(1);
     expect(beforeRoot.querySelector('.hint')).toBeNull();
@@ -473,7 +473,8 @@ describe('a server-rendered page hydrated in a real browser', () => {
     const warn = vi.spyOn(console, 'warn');
     const error = vi.spyOn(console, 'error');
     const root = serve('/before/detail');
-    const servedChild = findCard(root, 'before-detail-card');
+    const served = findHosts(root, 'before-detail-card');
+    expect(served).toHaveLength(1);
 
     router = makeRouter();
     router.urlService.url('/before/detail');
@@ -481,7 +482,7 @@ describe('a server-rendered page hydrated in a real browser', () => {
 
     expect(result.error).toBeUndefined();
     expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
-    expect(findCard(root, 'before-detail-card')).toBe(servedChild);
+    expect(findHosts(root, 'before-detail-card')).toEqual(served);
     expect(warn).not.toHaveBeenCalled();
     expect(error).not.toHaveBeenCalled();
 
