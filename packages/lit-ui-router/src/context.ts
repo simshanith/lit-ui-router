@@ -9,6 +9,52 @@ import type { UIRouterLit } from './core.js';
 import { noUnsubscribe } from './no-unsubscribe.js';
 
 /**
+ * The router this entry's types carry, filled in by module augmentation. Empty,
+ * they carry the `.` entry's {@link UIRouterLit}, and nothing here emits
+ * JavaScript.
+ *
+ * `lit-ui-router/runtime/tag-map` fills it in for the runtime entry. Its members:
+ *
+ * - `router`: the router {@link routerContext} carries.
+ * - `baseRouter`: the wider router {@link withRouterSync} takes and
+ *   {@link getScopedRouter} returns.
+ *
+ * An app can narrow `router` to its own router's type, such as one with its
+ * plugins' services present. A library shouldn't: the first `router` read wins.
+ *
+ * ```ts
+ * declare module 'lit-ui-router/context' {
+ *   interface RouterContextTypes {
+ *     router: UIRouterLitWith<typeof urlRulesPlugin>;
+ *   }
+ * }
+ * ```
+ *
+ * @experimental
+ * @category types
+ */
+// oxlint-disable-next-line typescript/no-empty-object-type -- filled in by module augmentation (#2842)
+export interface RouterContextTypes {}
+
+/**
+ * The router {@link routerContext} carries: {@link RouterContextTypes}' `router`, or
+ * the `.` entry's {@link UIRouterLit} until it is filled in.
+ *
+ * @experimental
+ * @category types
+ */
+export type ContextRouter = RouterContextTypes extends {
+  /** The filled-in router. */
+  router: infer R;
+}
+  ? R
+  : UIRouterLit;
+
+type BaseRouter = RouterContextTypes extends { baseRouter: infer R }
+  ? R
+  : UIRouter;
+
+/**
  * A context key branded with the type of the value it references, as the
  * [community context protocol](https://github.com/webcomponents-cg/community-protocols/blob/main/proposals/context.md)
  * defines it. Structurally identical to `@lit/context`'s `Context`, so keys
@@ -82,12 +128,12 @@ export interface RouterContextKey {
 
 /**
  * The router context key's type — {@link RouterContextKey} branded with
- * {@link UIRouterLit}, so `@consume({ context: routerContext })` infers the
+ * {@link ContextRouter}, so `@consume({ context: routerContext })` infers the
  * router.
  *
  * @category types
  */
-export type RouterContext = Context<RouterContextKey, UIRouterLit>;
+export type RouterContext = Context<RouterContextKey, ContextRouter>;
 
 /**
  * The context key `<ui-router>` answers for: the router instance.
@@ -167,7 +213,7 @@ export class RouterContextRequestEvent extends ContextRequestEvent<RouterContext
    * @param callback - receives the router from whichever provider answers
    * @param subscribe - ask the provider to call back as the router changes
    */
-  constructor(callback: ContextCallback<UIRouterLit>, subscribe?: boolean) {
+  constructor(callback: ContextCallback<ContextRouter>, subscribe?: boolean) {
     super(routerContext, callback, subscribe);
   }
 }
@@ -328,10 +374,10 @@ export const requestContext: <T extends UnknownContext>(
 export const requestRouter: (
   target: EventTarget,
   options?: RequestRouterOptions,
-) => UIRouterLit | undefined = (
+) => ContextRouter | undefined = (
   target: EventTarget,
   options: RequestRouterOptions = {},
-): UIRouterLit | undefined => requestContext(target, routerContext, options);
+): ContextRouter | undefined => requestContext(target, routerContext, options);
 
 /**
  * Answers `context-request`s for `key` that reach `root`, so code with no
@@ -400,8 +446,8 @@ export const provideContext: <T extends UnknownContext>(
  * {@link provideContext} bound to {@link routerContext}: the element-free twin
  * of `<ui-router>`, answering router requests that reach `root`.
  *
- * The parameter is `UIRouterLit`, not `UIRouter`, because the key this answers
- * is branded with `UIRouterLit`, and a provider may only answer with the value
+ * The parameter is {@link ContextRouter}, not `UIRouter`, because the key this
+ * answers is branded with it, and a provider may only answer with the value
  * its key promises. The slot ({@link withRouterSync | `withRouterSync`}) takes
  * either.
  *
@@ -432,8 +478,8 @@ export const provideContext: <T extends UnknownContext>(
  */
 export const provideRouter: (
   root: EventTarget,
-  router: UIRouterLit,
-) => () => void = (root: EventTarget, router: UIRouterLit): (() => void) =>
+  router: ContextRouter,
+) => () => void = (root: EventTarget, router: ContextRouter): (() => void) =>
   provideContext(root, routerContext, router);
 
 /**
@@ -457,7 +503,7 @@ export interface ParentUiView extends HTMLElement {
   /** The view name this viewport fills; empty is the `$default` view. */
   readonly name: string;
   /** The router the view renders for. */
-  readonly uiRouter: UIRouterLit;
+  readonly uiRouter: ContextRouter;
 }
 
 /**
@@ -509,7 +555,7 @@ export const parentUiViewContext: ParentUiViewContext = Object.freeze({
 }) as ParentUiViewContext;
 
 /** The call-scoped router. A plain module slot, never an async context. */
-let scoped: UIRouter | undefined;
+let scoped: BaseRouter | undefined;
 
 /**
  * Returns the router the innermost enclosing
@@ -518,8 +564,8 @@ let scoped: UIRouter | undefined;
  *
  * @category core
  */
-export const getScopedRouter: () => UIRouter | undefined = ():
-  | UIRouter
+export const getScopedRouter: () => BaseRouter | undefined = ():
+  | BaseRouter
   | undefined => scoped;
 
 /** Whether `value` is a thenable, which `withRouterSync` refuses. */
@@ -554,7 +600,7 @@ const isThenable = <T>(value: T): value is T & PromiseLike<unknown> =>
  * slot want `stateService`, `stateRegistry`, `transitionService` and `globals`,
  * none of which `UIRouterLit` adds, so a caller that types its router as
  * `UIRouter` — the type `UIViewInjectedProps.router` declares — passes it here
- * unchanged.
+ * unchanged. {@link RouterContextTypes}' `baseRouter` replaces that type.
  *
  * @typeParam T - whatever `run` returns
  * @param router - the router to publish for the duration of `run`
@@ -579,8 +625,8 @@ const isThenable = <T>(value: T): value is T & PromiseLike<unknown> =>
  *
  * @category core
  */
-export const withRouterSync: <T>(router: UIRouter, run: () => T) => T = <T>(
-  router: UIRouter,
+export const withRouterSync: <T>(router: BaseRouter, run: () => T) => T = <T>(
+  router: BaseRouter,
   run: () => T,
 ): T => {
   const previous = scoped;

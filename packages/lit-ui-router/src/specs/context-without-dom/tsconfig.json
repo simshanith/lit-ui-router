@@ -1,0 +1,13 @@
+{
+  // lit-ui-router/context against the built dist in a server's program: no lib.dom, no tag map
+  "extends": "../../../tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "lib": ["es2022"],
+    "types": ["node"],
+    // lit's own declarations need lib.dom, as does ParentUiView
+    "skipLibCheck": true
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}
