@@ -4,7 +4,10 @@ import type {
   Transition as CoreTransition,
   UIRouter as CoreRouter,
 } from '@uirouter/core';
-import type { UIRouter as FloorRouter } from '@uirouter/core-floor';
+import type {
+  Transition as FloorTransition,
+  UIRouter as FloorRouter,
+} from '@uirouter/core-floor';
 import type {
   Rejection as RuntimeRejection,
   Transition as RuntimeTransition,
@@ -13,13 +16,19 @@ import type {
 
 import {
   errorRef,
+  go,
   pendingRef,
   routeRef,
   snapshotRoute,
   stateScope,
+  type GoRouter,
+  type GoTransition,
+  type NavigationError,
   type RouteRefRouter,
+  type RouterRejection,
   type RouteSnapshot,
   type StateScopeRouter,
+  type TransitionError,
   type TransitionStatusRouter,
 } from '../index.js';
 
@@ -63,6 +72,42 @@ export const runtimeStateScopeAssignable: Assignable<
   StateScopeRouter
 > = true;
 
+export const coreGoAssignable: Assignable<CoreRouter, GoRouter> = true;
+
+export const floorGoAssignable: Assignable<FloorRouter, GoRouter> = true;
+
+export const runtimeGoAssignable: Assignable<RuntimeRouter, GoRouter> = true;
+
+export const coreGoTransitionAssignable: Assignable<
+  CoreTransition,
+  GoTransition
+> = true;
+
+export const floorGoTransitionAssignable: Assignable<
+  FloorTransition,
+  GoTransition
+> = true;
+
+export const runtimeGoTransitionAssignable: Assignable<
+  RuntimeTransition,
+  GoTransition
+> = true;
+
+export const coreIgnoredReasonPinned: Assignable<
+  ReturnType<CoreTransition['_ignoredReason']>,
+  ReturnType<GoTransition['_ignoredReason']>
+> = true;
+
+export const floorIgnoredReasonPinned: Assignable<
+  ReturnType<FloorTransition['_ignoredReason']>,
+  ReturnType<GoTransition['_ignoredReason']>
+> = true;
+
+export const runtimeIgnoredReasonPinned: Assignable<
+  ReturnType<RuntimeTransition['_ignoredReason']>,
+  ReturnType<GoTransition['_ignoredReason']>
+> = true;
+
 declare const coreRouter: CoreRouter;
 
 declare const floorRouter: FloorRouter;
@@ -87,6 +132,20 @@ export const coreError: SubscriptionRef.SubscriptionRef<
 > = errorRef(coreRouter);
 
 export const coreSnapshot: RouteSnapshot = snapshotRoute(coreRouter);
+
+export const coreGo: Effect.Effect<RouteSnapshot, NavigationError> = go(
+  coreRouter,
+  'home',
+  { id: '1' },
+  { supercede: false, location: 'replace' },
+);
+
+export const floorGo: Effect.Effect<RouteSnapshot, NavigationError> = go(
+  floorRouter,
+  'home',
+  { id: '1' },
+  { reload: true },
+);
 
 export const runtimeRoute: SubscriptionRef.SubscriptionRef<RouteSnapshot> =
   routeRef(runtimeRouter);
@@ -118,3 +177,18 @@ export const runtimeStateScope: Effect.Effect<
   never,
   Scope.Scope | { readonly service: string }
 > = stateScope(runtimeRouter, 'a', scopedEffect);
+
+export const runtimeGo: Effect.Effect<RouteSnapshot, NavigationError> = go(
+  runtimeRouter,
+  'home',
+  { id: '1' },
+  { supercede: false, location: 'replace' },
+);
+
+declare const navError: NavigationError;
+
+export const navRejection: RouterRejection = navError.rejection;
+
+declare const transitionError: TransitionError;
+
+export const transitionErrorCause: unknown = transitionError.cause;

@@ -3,10 +3,22 @@ import { UIRouter } from '@uirouter/core';
 import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 import {
   errorRef,
+  go,
   pendingRef,
   routeRef,
   snapshotRoute,
   stateScope,
+  TransitionAborted,
+  TransitionError,
+  TransitionIgnored,
+  TransitionInvalid,
+  TransitionSuperseded,
+  type GoRouter,
+  type GoTransition,
+  type GoTransitionOptions,
+  type GoTransitionPromise,
+  type NavigationError,
+  type RouterRejection,
   type RouteSnapshot,
   type StateScopeRouter,
 } from 'ui-router-effect';
@@ -51,3 +63,53 @@ export const runtimeScope: Effect.Effect<void, never, Scope.Scope> = stateScope(
   'admin',
   Effect.void,
 );
+
+const goOpts: GoTransitionOptions = {
+  location: 'replace',
+  supercede: false,
+};
+
+export const asGoRouter: readonly GoRouter[] = [router, runtimeRouter];
+
+export const coreNav: Effect.Effect<RouteSnapshot, NavigationError> = go(
+  router,
+  'admin',
+  { id: '1' },
+  goOpts,
+);
+
+export const runtimeNav: Effect.Effect<RouteSnapshot, NavigationError> = go(
+  runtimeRouter,
+  'admin',
+  { id: '1' },
+  goOpts,
+);
+
+export const handledNav: Effect.Effect<string> = coreNav.pipe(
+  Effect.map((snapshot) => snapshot.current?.name ?? ''),
+  Effect.catchTag('TransitionSuperseded', (err) => Effect.succeed(err._tag)),
+  Effect.catchTag('TransitionAborted', (err) => Effect.succeed(err._tag)),
+  Effect.catchTag('TransitionInvalid', (err) => Effect.succeed(err._tag)),
+  Effect.catchTag('TransitionIgnored', (err) => Effect.succeed(err._tag)),
+  Effect.catchTag('TransitionError', (err) => {
+    void err.cause;
+
+    return Effect.succeed(err.rejection.message ?? err._tag);
+  }),
+);
+
+declare const sampleRejection: RouterRejection;
+
+export const constructedErrors: readonly NavigationError[] = [
+  new TransitionSuperseded({ rejection: sampleRejection }),
+  new TransitionAborted({ rejection: sampleRejection }),
+  new TransitionInvalid({ rejection: sampleRejection }),
+  new TransitionIgnored({ rejection: sampleRejection }),
+  new TransitionError({ rejection: sampleRejection }),
+  new TransitionError({ rejection: sampleRejection, cause: new Error('boom') }),
+];
+
+declare const samplePromise: GoTransitionPromise;
+
+export const sampleTransition: GoTransition | undefined =
+  samplePromise.transition;
