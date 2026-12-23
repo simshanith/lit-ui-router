@@ -5,14 +5,14 @@
     "docs:api": {
       "outputs": ["../../www/lit-ui-router.dev/reference/ui-router-server/**"]
     },
-    // development-build and bundle-size specs read this package's own dist
+    // specs import ui-router-runtime's dist (^build) and read this package's own
     "test": {
-      "dependsOn": ["transit", "build:js"],
+      "dependsOn": ["^build", "build:js"],
       "inputs": ["$TURBO_DEFAULT$"]
     },
     // root task keys inputs on vitest configs; this suite is node --test
     "test:coverage": {
-      "dependsOn": ["transit", "build:js"],
+      "dependsOn": ["^build", "build:js"],
       "inputs": ["$TURBO_DEFAULT$"],
       "outputs": ["coverage/**"]
     },

@@ -118,6 +118,35 @@ describe('createSimulateStrategy', () => {
     });
   });
 
+  it("rejects every simulate mount with the factory's own error when its first call throws, and never retries", async () => {
+    const failure = new Error('no router yet');
+    let calls = 0;
+
+    const router = createServerRouter({
+      mounts: {
+        '/app': { routes, strategy: 'simulate' },
+        '/ok': { routes, strategy: 'simulate' },
+        '/matcher': { routes },
+      },
+      simulate: loader(() => {
+        calls += 1;
+
+        if (calls === 1) throw failure;
+
+        return leastRouter();
+      }),
+    });
+
+    for (const path of ['/app/home', '/ok/home', '/app/home'])
+      await assert.rejects(router.resolve(path), (error) => error === failure);
+
+    assert.equal(calls, 1);
+    assert.deepEqual(await router.resolve('/matcher/home'), {
+      kind: 'shell',
+      mount: '/matcher',
+    });
+  });
+
   const plugged =
     (...plugins: Parameters<UIRouter['plugin']>[0][]) =>
     (): UIRouter => {

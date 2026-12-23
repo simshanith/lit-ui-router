@@ -88,6 +88,10 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
  * mounts keep serving. On `ui-router-server/strategies/simulate` such a mount
  * answers the shell.
  *
+ * The first call checks the factory as the strategy loads. If it throws, or
+ * its router lacks a location or url rules, every 'simulate' mount rejects
+ * with that error until you build a new server router.
+ *
  * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router
  * @returns the strategy, to resolve as the loader's `simulateStrategy`
  */

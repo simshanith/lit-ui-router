@@ -283,6 +283,11 @@ A router that fails to build for any other reason, such as a `setup` that
 throws, rejects its mount's requests the same way, where
 `/strategies/simulate` answers the shell. Other mounts keep serving.
 
+The strategy also calls your factory once as it loads, to check it. If that
+call throws, or its router lacks one of the two required plugins, every
+`simulate` mount rejects with that error, and the factory isn't called again
+until you build a new server router.
+
 Verdicts match `/strategies/simulate`'s except in two `urlPattern()` cases,
 where the two routers format a url differently
 ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)):
