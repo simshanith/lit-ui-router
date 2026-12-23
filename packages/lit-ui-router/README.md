@@ -152,7 +152,53 @@ const view = document.createElement('ui-view');
 view.uiRouter = new UIRouterLit();
 ```
 
-Don't load it in a program that also loads the root entry's tag map, from
+The tag map also fills in `RouterContextTypes` from `lit-ui-router/context`, an empty
+interface that decides which router the context entry's types carry. Empty, they
+carry the root entry's `UIRouterLit`; filled in, `routerContext`,
+`requestRouter`, and `provideRouter` carry the runtime's, and `withRouterSync`
+takes the router a view is handed. The key is the same one at runtime either
+way. Importing `lit-ui-router/runtime` alone doesn't change these types; the tag
+map does. Only this tag map fills the interface in, so the runtime's router wins
+in a program that loads both entries, whichever comes first, even when a
+dependency is what loads the tag map.
+
+To have those types carry your own plugins' services, narrow `router` to your
+router's type:
+
+```ts
+import { requestRouter } from 'lit-ui-router/context';
+import type { UIRouterLitWith } from 'lit-ui-router/runtime';
+import type {} from 'lit-ui-router/runtime/tag-map';
+import type { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+
+declare module 'lit-ui-router/context' {
+  interface RouterContextTypes {
+    router: UIRouterLitWith<typeof urlRulesPlugin>;
+  }
+}
+
+requestRouter(document.body)?.urlService.rules.otherwise('/home');
+```
+
+If your `router` isn't assignable to the runtime's `UIRouterLit`, TypeScript
+reports TS2430 inside `context.d.ts`, where `skipLibCheck: true` hides it. Check
+it once in your app, so the mistake fails in your own file, with TS1360:
+
+```ts
+import type { ContextRouter } from 'lit-ui-router/context';
+import type { UIRouterLit } from 'lit-ui-router/runtime';
+
+true satisfies ContextRouter extends UIRouterLit ? true : false;
+```
+
+That line also fails when nothing loads the tag map.
+
+Set `router` in an app only, never in a library you publish. When two libraries
+set different types, the first one TypeScript reads wins, and `skipLibCheck: true`
+hides the TS2717. An app read after such a library gets TS2717 on its own
+`router`, and can't override the library's.
+
+Don't load the tag map in a program that also loads the root entry's tag map, from
 `lit-ui-router`, `lit-ui-router/register`, a `*.register` entry or
 `lit-ui-router-ssr`. Both declare the same tags with different types: with
 `skipLibCheck: false`, TypeScript reports TS2717; with `skipLibCheck: true`, it

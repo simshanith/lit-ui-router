@@ -129,6 +129,62 @@ const exportsOf = (entries: string[]) => {
   });
 };
 
+/** What a built module takes from other modules, as `file#name`, and which of its top-level declarations use it, under any local name. */
+const importsUsedIn = (file: string) => {
+  const program = ts.createProgram([file], {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noLib: true,
+    types: [],
+  });
+
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(file);
+
+  if (!source) throw new Error(`${file} is not built`);
+
+  const used = new Map<string, Set<string>>();
+
+  const visit = (node: ts.Node, declaration: string): void => {
+    const symbol = ts.isIdentifier(node) && checker.getSymbolAtLocation(node);
+
+    if (symbol) {
+      const imported = Boolean(symbol.flags & ts.SymbolFlags.Alias);
+      const target = imported ? checker.getAliasedSymbol(symbol) : symbol;
+      const origin = target.declarations?.[0].getSourceFile();
+
+      if (imported && !origin) {
+        throw new Error(`${node.getText()} doesn't resolve`);
+      }
+
+      // Without lib.dom, a global has no origin.
+      if (origin && origin !== source) {
+        const from = path
+          .relative(packageDir, origin.fileName)
+          .replace(/^.*node_modules\//, '');
+
+        const key = `${from}#${target.name}`;
+        used.set(key, (used.get(key) ?? new Set()).add(declaration));
+      }
+    }
+
+    ts.forEachChild(node, (child) => visit(child, declaration));
+  };
+
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) continue;
+
+    // SAFETY: what is left at the top of a built declaration file is declarations
+    const declaration = ts.isVariableStatement(statement)
+      ? statement.declarationList.declarations[0]
+      : (statement as ts.DeclarationStatement);
+
+    visit(statement, declaration.name?.getText() ?? statement.getText());
+  }
+
+  return Object.fromEntries([...used].map(([name, by]) => [name, [...by]]));
+};
+
 // `.` types the runtime leaves out, with their type parameters; runtime-surface.types.ts pins the values.
 const ROOT_ONLY_TYPES = {
   RoutedClassRenderer: ['T extends DefaultResolvesType = DefaultResolvesType'],
@@ -241,7 +297,11 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
   });
 
   it('emits dist/runtime*.d.ts transitively free of @uirouter/core imports', () => {
-    for (const entry of ['dist/runtime.d.ts', 'dist/runtime-pure.d.ts']) {
+    for (const entry of [
+      'dist/runtime.d.ts',
+      'dist/runtime-pure.d.ts',
+      'dist/runtime-tag-map.d.ts',
+    ]) {
       const specifiers = collectDtsImports(path.join(packageDir, entry));
 
       const coreRefs = specifiers.filter((spec) =>
@@ -250,6 +310,13 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
 
       expect(coreRefs).toEqual([]);
     }
+  });
+
+  it('names a router in dist/context.d.ts only as the fallback for RouterContextTypes', () => {
+    expect(importsUsedIn(path.join(packageDir, 'dist/context.d.ts'))).toEqual({
+      '@uirouter/core/lib/router.d.ts#UIRouter': ['BaseRouter'],
+      'dist/core.d.ts#UIRouterLit': ['ContextRouter'],
+    });
   });
 
   describe('type exports of the built declarations', () => {
