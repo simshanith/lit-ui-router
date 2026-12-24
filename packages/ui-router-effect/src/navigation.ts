@@ -424,8 +424,23 @@ const ownedPromises = new WeakMap<GoTransition, GoTransitionPromise>();
 // Transitions aborted because the `go` that started them was interrupted, not by a hook or the app.
 const interrupted = new WeakSet<GoTransition>();
 
-// The interrupted transition each restart replaces, so its other followers can tell the restart from a navigation elsewhere.
+// The interrupted transition a restart, or a restart of that restart, goes back to.
 const restartOf = new WeakMap<GoTransition, GoTransition>();
+
+/** The transition a line of restarts began with: the same one for every follower of it. */
+function originOf(transition: GoTransition): GoTransition {
+  for (
+    let current: GoTransition | null = transition;
+    current !== null;
+    current = current.redirectedFrom()
+  ) {
+    const origin = restartOf.get(current);
+
+    if (origin) return origin;
+  }
+
+  return transition;
+}
 
 function findOwnedPromise(
   transition: GoTransition,
@@ -477,7 +492,8 @@ function runTrackedTransition(
   let sameAsPending: GoTransition | undefined;
   let redirectedTo: GoTransition | undefined;
   let pendingHead: GoTransition | undefined;
-  let elsewhere: GoTransition | undefined;
+  let latest: GoTransition | undefined;
+  let navigatedElsewhere = false;
   const deregisters: RouterDeregisterFn[] = [];
   const pendingSnapshots = new WeakMap<GoTransition, RouteSnapshot>();
   ownedPromises.set(initial, promise);
@@ -537,6 +553,10 @@ function runTrackedTransition(
 
   trackOwned(initial);
 
+  // A restart is on record once its `go` returns, so one whose own hook navigates doesn't pass yet.
+  const isElsewhere = (transition: GoTransition | undefined): boolean =>
+    transition !== undefined && restartOf.get(transition) !== originOf(active);
+
   const onCreate = (created: GoTransition): void => {
     const from = created.redirectedFrom();
 
@@ -552,7 +572,8 @@ function runTrackedTransition(
       pendingHead = created;
       trackPendingSuccess(created);
     } else if (!from && !isSameAsPending(created)) {
-      elsewhere = created;
+      navigatedElsewhere ||= isElsewhere(latest);
+      latest = created;
     }
   };
 
@@ -629,7 +650,8 @@ function runTrackedTransition(
         if (
           interrupted.has(active) &&
           !signal.aborted &&
-          (!elsewhere || restartOf.get(elsewhere) === active)
+          !navigatedElsewhere &&
+          !isElsewhere(latest)
         )
           return restart(active);
 
@@ -721,7 +743,7 @@ export function go(
         return promise.then(() => snapshotRoute(router));
       }
 
-      if (replaced) restartOf.set(initial, replaced);
+      if (replaced) restartOf.set(initial, originOf(replaced));
 
       return runTrackedTransition(
         router,
