@@ -267,19 +267,21 @@ the settled route snapshot (typed by `RouteTypes`).
 - **Rejections** map to a tagged
   [`GoError`](/reference/ui-router-effect/type-aliases/GoError)
   carrying the structural `RouterRejection` on `rejection`:
-  `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid` (missing
-  target state, or any target once the router is disposed), `TransitionIgnored` (e.g. `{ supercede: false }` during an
-  in-flight transition), and `TransitionError` (hook/resolve failures, invalid
-  parameter values, a redirect the router could not create, for example past
+  `TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid` (a missing
+  or abstract target state, an invalid parameter value, or any target once the
+  router is disposed), `TransitionIgnored` (e.g. `{ supercede: false }` during an
+  in-flight transition), and `TransitionError` (hook/resolve failures, a redirect the router could not create, for example past
   its redirect limit or to an unresolvable target, and normalized
   non-rejection errors). Each error's
   `message` comes from `rejection.detail` when the detail is an `Error`
   (`detail.message`) or a `string`, otherwise from `rejection.message`, falling
   back to the tag name when empty (`go` never calls `rejection.toString()`, so
   structured details such as an Effect `Cause` do not flood the message). For an
-  invalid parameter value or an abstract target, the router's own error already
-  holds a stringified rejection, so the message reads
-  `Transition Rejection($id: … type: 4, …)`. `TransitionError`
+  invalid parameter value or an abstract target, `stateService.go` rejects with
+  `RejectType.ERROR`, while `go` follows `transition.error()`: `rejection` is its
+  `RejectType.INVALID` rejection, and the message reads `The following parameter
+  values are not valid for state 'num': [id:null]` (production builds of
+  `ui-router-runtime` give a short code instead). `TransitionError`
   also exposes `rejection.detail` on `cause` when defined, so on Effect 4
   `Cause.pretty` prints an `Error`'s text twice: as the message, then under
   `[cause]`.

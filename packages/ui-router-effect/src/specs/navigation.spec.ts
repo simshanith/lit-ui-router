@@ -103,6 +103,8 @@ const abstractState: TestState = {
   abstract: true,
 };
 
+const numState: TestState = { name: 'num', url: '/num/{id:int}' };
+
 const extraRedirectStates: readonly TestState[] = [
   { name: 'c', url: '/c' },
   { name: 'd', url: '/d' },
@@ -1361,8 +1363,8 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(error.message).toBe(error.rejection.detail);
   });
 
-  it('fails with TransitionError when a hook or abstract transition errors', async () => {
-    const router = harness.createRouter([abstractState]);
+  it('fails with TransitionError when a hook errors', async () => {
+    const router = harness.createRouter();
 
     const hookBoom = new Error('hook boom');
     router.transitionService.onEnter({ entering: 'a' }, () => {
@@ -1378,16 +1380,64 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(hookErr.rejection.detail).toBe(hookBoom);
     expect(hookErr.cause).toBe(hookBoom);
     expect(hookErr.message).toBe('hook boom');
+  });
 
-    // Built-in invalid hook throws an Error for abstract targets.
-    const abstractErr = asTransitionError(
-      await Effect.runPromise(Effect.flip(go(router, 'abstractParent'))),
-    );
+  it.each([
+    {
+      label: 'an invalid parameter value',
+      to: 'num',
+      params: { id: null },
+      message:
+        "The following parameter values are not valid for state 'num': [id:null]",
+    },
+    {
+      label: 'an abstract target',
+      to: 'abstractParent',
+      params: undefined,
+      message: "Cannot transition to abstract state 'abstractParent'",
+    },
+  ])(
+    'fails with TransitionInvalid for $label, following transition.error()',
+    async ({ to, params, message }) => {
+      const router = harness.createRouter([numState, abstractState]);
+      const promise = router.stateService.go(to, params);
 
-    expect(abstractErr._tag).toBe('TransitionError');
-    expect(abstractErr.rejection.type).toBe(harness.rejectType.ERROR);
-    expect(abstractErr.cause).toBeInstanceOf(Error);
-    expect(abstractErr.message).toContain('abstractParent');
+      // The router's own promise says ERROR where its transition says INVALID.
+      await expect(promise).rejects.toMatchObject({
+        type: harness.rejectType.ERROR,
+      });
+      expect(promise.transition?.error()?.type).toBe(
+        harness.rejectType.INVALID,
+      );
+
+      const error = await Effect.runPromise(
+        Effect.flip(go(router, to, params)),
+      );
+
+      expect(error).toBeInstanceOf(TransitionInvalid);
+      expect(error).not.toBeInstanceOf(TransitionError);
+      expect(error.rejection.type).toBe(harness.rejectType.INVALID);
+      expect(error.message).toBe(message);
+
+      const caught = await Effect.runPromise(
+        go(router, to, params).pipe(
+          Effect.catchTag('TransitionError', () => Effect.succeed('error')),
+          Effect.catchTag('TransitionInvalid', () => Effect.succeed('invalid')),
+        ),
+      );
+
+      expect(caught).toBe('invalid');
+    },
+  );
+
+  it('fails with TransitionInvalid when a hook redirects to an invalid parameter value', async () => {
+    const router = harness.createRouter([numState]);
+    harness.redirectOnBefore(router, 'a', 'num', { id: null });
+
+    const error = await Effect.runPromise(Effect.flip(go(router, 'a')));
+
+    expect(error).toBeInstanceOf(TransitionInvalid);
+    expect(error.message).toContain("not valid for state 'num'");
   });
 
   it('fails with TransitionError on too many consecutive redirects', async () => {

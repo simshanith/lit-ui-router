@@ -5,7 +5,11 @@ import {
   type SnapshotRouter,
   snapshotRoute,
 } from '@repo/route-snapshot';
-import { rejectionMessageOf, rejectionOf } from '@repo/router-events/thrown';
+import {
+  invalidOf,
+  rejectionMessageOf,
+  rejectionOf,
+} from '@repo/router-events/thrown';
 import type {
   RouterDeregisterFn,
   RouterParams,
@@ -205,8 +209,13 @@ const TransitionInvalidBase: new (args: {
 } = taggedTransitionError('TransitionInvalid');
 
 /**
- * The target state does not exist, or an `onInvalid` handler redirected to an
- * invalid target (`RejectType.INVALID`).
+ * The target state does not exist or is abstract, a parameter value is not
+ * valid for it, or an `onInvalid` handler redirected to an invalid target
+ * (`RejectType.INVALID`).
+ *
+ * For an abstract target or an invalid parameter value the `stateService.go`
+ * promise rejects with `RejectType.ERROR`; `rejection` is the
+ * `RejectType.INVALID` one from `transition.error()`, and `message` its detail.
  */
 export class TransitionInvalid extends TransitionInvalidBase {}
 
@@ -271,9 +280,8 @@ const TransitionErrorBase: new (args: {
  * creating a redirect transition failed (for example past the router's redirect
  * limit), or the router rejected synchronously (`RejectType.ERROR`).
  *
- * Invalid parameter values also fail as `TransitionError` (the router throws
- * from its `invalidTransition` hook or rejects with an error), whereas a
- * missing target state fails as {@link TransitionInvalid}. Non-rejection throws
+ * A missing or abstract target state and invalid parameter values fail as
+ * {@link TransitionInvalid} instead. Non-rejection throws
  * and rejections are normalized into a synthetic {@link RouterRejection} with
  * `type: 6` (`RejectType.ERROR`) so every navigation failure lands in the error
  * channel with the same shape.
@@ -282,8 +290,7 @@ const TransitionErrorBase: new (args: {
  * (`detail.message`) or a `string`, otherwise from `rejection.message`,
  * falling back to `'TransitionError'` when empty — never calling
  * `rejection.toString()`, so structured details such as an Effect `Cause` do
- * not flood the message. For an invalid parameter value or an abstract target,
- * the router's own error already holds a stringified rejection. `cause` carries `rejection.detail` when defined (or
+ * not flood the message. `cause` carries `rejection.detail` when defined (or
  * an explicit `cause` passed to the constructor).
  *
  * When {@link go} follows a transition it did not start and the router could
@@ -478,10 +485,18 @@ function runTrackedTransition(
     }
   };
 
-  return promise
-    .then(() => (sameAsPending ? awaitFollowed(sameAsPending) : undefined))
-    .then(() => settledSnapshot ?? snapshotRoute(router))
-    .finally(cleanup);
+  return (
+    promise
+      .then(() => (sameAsPending ? awaitFollowed(sameAsPending) : undefined))
+      .then(() => settledSnapshot ?? snapshotRoute(router))
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- promise rejection value is unknown
+      .catch((error: unknown) => {
+        const rejection = rejectionOf(error);
+
+        throw (rejection && invalidOf(active, rejection)) ?? error;
+      })
+      .finally(cleanup)
+  );
 }
 
 /**
