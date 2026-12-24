@@ -265,13 +265,15 @@ the settled route snapshot (typed by `RouteTypes`).
     resolves at once with the state the router is still in, so `go` can fail
     where it succeeds.
   - Interrupting the `go` that started a navigation doesn't fail the ones
-    following it: once the aborted transition settles they navigate again, and
-    its hooks run once more. This also covers a `go` repeated right after an
+    following it: once the aborted transition settles they navigate again. Its
+    hooks run once more for all of them together, except that with an
+    asynchronous `onBefore` hook each follower runs the `onBefore` hooks itself.
+    This also covers a `go` repeated right after an
     interruption, such as with `FiberHandle.run` or `Effect.timeout` and
     `Effect.retry`. The abort waits for the running hook, so a retry whose own
     timeout is over before that hook settles times out too. If another
-    navigation started in the meantime, the followers fail with
-    `TransitionAborted` instead.
+    navigation was requested in the meantime, even one a hook blocked, the
+    followers fail with `TransitionAborted` instead.
   - A navigation to the same target that is still in its `onBefore` hooks is not
     in flight yet, so `go` can't follow it: both run, and one can supersede the
     other.
@@ -303,7 +305,7 @@ the settled route snapshot (typed by `RouteTypes`).
   `[cause]`. `JSON.stringify` and Effect's JSON loggers write each error as its
   `toJSON()`: the tag, the message, the `RejectType` and the target `go` was
   given, never the live transition. A param JSON can't hold is written as
-  `'[unserializable]'`.
+  `'[unserializable]'`, and a large one is written whole.
 - **The router's `defaultErrorHandler`** is left untouched, so it still logs a
   superseded or errored navigation whose failure you catch in Effect. To quiet
   it for the whole router, call

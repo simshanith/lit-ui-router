@@ -267,7 +267,12 @@ const TransitionAbortedBase: new (args: {
 
 /**
  * The transition was aborted by a hook returning `false`, by `transition.abort()`,
- * or by router disposal (`RejectType.ABORTED`).
+ * or by router disposal while it ran (`RejectType.ABORTED`). A {@link go} that
+ * starts, or navigates again, on a disposed router fails with
+ * {@link TransitionInvalid}.
+ *
+ * Also the failure of a `go` that followed an interrupted navigation, when
+ * another navigation was requested before that one settled.
  */
 export class TransitionAborted extends TransitionAbortedBase {
   /** The error as plain data, without the live transition. */
@@ -652,9 +657,11 @@ function runTrackedTransition(
  * reports the ignore — settling with the final snapshot or failure without
  * aborting the followed transition or its redirects on interruption.
  * When the `go` that started a followed transition is interrupted, its
- * followers navigate again once the aborted transition settles, so its hooks
- * run once more; until then they wait, however long the running hook takes. If
- * another navigation started in the meantime, they fail with
+ * followers navigate again once the aborted transition settles; until then they
+ * wait, however long the running hook takes. The hooks run once more for all of
+ * them together, except that with an asynchronous `onBefore` hook each follower
+ * runs the `onBefore` hooks itself. If another navigation was requested in the
+ * meantime, even one a hook blocked, they fail with
  * {@link TransitionAborted} instead.
  * `stateService.go` instead resolves at once with the state the router is
  * still in, so `go` can fail where it succeeds.
