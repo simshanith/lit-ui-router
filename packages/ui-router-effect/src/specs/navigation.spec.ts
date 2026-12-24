@@ -2824,6 +2824,48 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     releaseC();
   });
 
+  it('does not restart a redirected follower over a newer navigation two fellows restarted over', async () => {
+    const router = harness.createRouter(extraRedirectStates);
+    const redirect = harness.holdRedirectOnEnter(router, 'a', 'b', { id: '1' });
+    const hookB = gate(router, 'b');
+    let asyncBefore = false;
+    router.transitionService.onBefore({ to: 'b' }, () =>
+      asyncBefore ? Promise.resolve() : undefined,
+    );
+    let releaseC!: () => void;
+    const heldC = new Promise<void>((resolve) => (releaseC = resolve));
+    router.transitionService.onBefore({ to: 'c' }, () => heldC);
+
+    const owner = Effect.runFork(go(router, 'a'));
+    await settle();
+    const older = Effect.runFork(Effect.flip(go(router, 'a')));
+    await settle();
+    redirect();
+    await settle();
+    router.stateService.go('c').catch(() => {});
+
+    const fellows = [1, 2].map(() =>
+      Effect.runFork(Effect.exit(go(router, 'b', { id: '1' }))),
+    );
+
+    await settle();
+    asyncBefore = true;
+    await Effect.runPromise(Fiber.interrupt(owner));
+    hookB.release(1);
+    await settle();
+
+    expect(await Effect.runPromise(Fiber.join(older))).toBeInstanceOf(
+      TransitionAborted,
+    );
+    hookB.release(2);
+    hookB.release(3);
+    await Promise.all(
+      fellows.map((fellow) => Effect.runPromise(Fiber.join(fellow))),
+    );
+    expect(router.globals.current.name).toBe('b');
+    releaseC();
+  });
+
   it.each([
     ['another target', 'c', {}, {}, { at: 'c', runs: 2 }],
     ['other params', 'b', { id: '2' }, {}, { at: 'b', runs: 3 }],

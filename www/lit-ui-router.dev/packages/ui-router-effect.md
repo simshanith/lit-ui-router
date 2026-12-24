@@ -278,6 +278,11 @@ the settled route snapshot (typed by `RouteTypes`).
     state creates no transition and doesn't count. Several `go`s to one target
     that start while its asynchronous `onBefore` hooks run each count as another
     navigation, so a follower among them can fail the same way.
+  - When an `onStart` or `onEnter` hook redirected the interrupted `go`, a
+    follower that came through the redirect navigates to the first target again,
+    and one that called the redirect's target navigates there. One of them fails with
+    `TransitionSuperseded`, and the redirecting hook runs again; the router still
+    ends at the redirect's target.
   - A navigation to the same target that is still in its `onBefore` hooks is not
     in flight yet, so `go` can't follow it: both run, and one can supersede the
     other.

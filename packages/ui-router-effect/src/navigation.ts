@@ -686,6 +686,12 @@ function runTrackedTransition(
  * navigation has settled by then. If another navigation was requested in the
  * meantime, even one a hook blocked, they fail with {@link TransitionAborted}
  * instead; one to a missing state creates no transition and doesn't count.
+ * Several `go`s to one target that start while its asynchronous `onBefore` hooks
+ * run each count as another navigation, so a follower among them can fail the
+ * same way. When an `onStart` or `onEnter` hook redirected the interrupted `go`,
+ * a follower that came through the redirect navigates to the first target again,
+ * and one that called the redirect's target navigates there: one of them fails
+ * with {@link TransitionSuperseded}, and the redirecting hook runs again.
  * `stateService.go` instead resolves at once with the state the router is
  * still in, so `go` can fail where it succeeds.
  *
