@@ -186,8 +186,7 @@ interface PendingSwap {
 /**
  * Holds, on a served view, the `[open, close]` marker pair of its `uiViewSlot()`
  * part, or `null` when the enclosing hydrate walk saw the view with no slot at
- * all. A `Symbol.for` key so `lit-ui-router-ssr` coordinates across copies
- * without bumping its peer floor.
+ * all. A `Symbol.for` key, not an export: `lit-ui-router-ssr` sets it on any copy.
  */
 const servedSlot: unique symbol = Symbol.for('lit-ui-router#served-slot');
 
