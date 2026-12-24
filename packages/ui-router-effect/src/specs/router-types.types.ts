@@ -93,19 +93,22 @@ export const runtimeGoTransitionAssignable: Assignable<
   GoTransition
 > = true;
 
+// `go` casts to this private member of both cores; GoTransition doesn't name it.
+type IgnoredReason = 'SameAsCurrent' | 'SameAsPending' | undefined;
+
 export const coreIgnoredReasonPinned: Assignable<
   ReturnType<CoreTransition['_ignoredReason']>,
-  ReturnType<GoTransition['_ignoredReason']>
+  IgnoredReason
 > = true;
 
 export const floorIgnoredReasonPinned: Assignable<
   ReturnType<FloorTransition['_ignoredReason']>,
-  ReturnType<GoTransition['_ignoredReason']>
+  IgnoredReason
 > = true;
 
 export const runtimeIgnoredReasonPinned: Assignable<
   ReturnType<RuntimeTransition['_ignoredReason']>,
-  ReturnType<GoTransition['_ignoredReason']>
+  IgnoredReason
 > = true;
 
 declare const coreRouter: CoreRouter;

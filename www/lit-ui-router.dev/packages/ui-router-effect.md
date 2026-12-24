@@ -264,6 +264,9 @@ the settled route snapshot (typed by `RouteTypes`).
     superseded before the router reports the ignore. `stateService.go` instead
     resolves at once with the state the router is still in, so `go` can fail
     where it succeeds.
+  - A navigation to the same target that is still in its `onBefore` hooks is not
+    in flight yet, so `go` can't follow it: both run, and one can supersede the
+    other.
 - **Rejections** map to a tagged
   [`GoError`](/reference/ui-router-effect/type-aliases/GoError)
   carrying the structural `RouterRejection` on `rejection`:
@@ -272,7 +275,9 @@ the settled route snapshot (typed by `RouteTypes`).
   router is disposed), `TransitionIgnored` (e.g. `{ supercede: false }` during an
   in-flight transition), and `TransitionError` (hook/resolve failures, a redirect the router could not create, for example past
   its redirect limit or to an unresolvable target, and normalized
-  non-rejection errors). Each error's
+  non-rejection errors). A hook that
+  redirects to a missing state gives `TransitionError`; one that redirects to an
+  abstract state or an invalid parameter value gives `TransitionInvalid`. Each error's
   `message` comes from `rejection.detail` when the detail is an `Error`
   (`detail.message`) or a `string`, otherwise from `rejection.message`, falling
   back to the tag name when empty (`go` never calls `rejection.toString()`, so
@@ -280,11 +285,17 @@ the settled route snapshot (typed by `RouteTypes`).
   invalid parameter value or an abstract target, `stateService.go` rejects with
   `RejectType.ERROR`, while `go` follows `transition.error()`: `rejection` is its
   `RejectType.INVALID` rejection, and the message reads `The following parameter
-  values are not valid for state 'num': [id:null]` (production builds of
-  `ui-router-runtime` give a short code instead). `TransitionError`
+  values are not valid for state 'num': [id:null]`. That rejection is a new
+  object, so its `$id` matches nothing the router's `defaultErrorHandler` was
+  given. Production builds of `ui-router-runtime` give a short code instead of a
+  message for an invalid parameter value or an abstract target, a missing state
+  and an abort. `TransitionError`
   also exposes `rejection.detail` on `cause` when defined, so on Effect 4
   `Cause.pretty` prints an `Error`'s text twice: as the message, then under
-  `[cause]`.
+  `[cause]`. `JSON.stringify` and Effect's JSON loggers write each error as its
+  `toJSON()`: the tag, the message, the `RejectType` and the target `go` was
+  given, never the live transition. A param JSON can't hold is written as
+  `'[unserializable]'`.
 - **The router's `defaultErrorHandler`** is left untouched, so it still logs a
   superseded or errored navigation whose failure you catch in Effect. To quiet
   it for the whole router, call
@@ -297,8 +308,9 @@ the settled route snapshot (typed by `RouteTypes`).
   or resolve settles), while the interrupted fiber exits immediately. Redirects
   returned by `onInvalid` handlers are not aborted on interruption, and their
   success snapshot is read from the router when the redirect settles. An
-  interrupted navigation writes no url, also on a navigation location with
-  `navigationPrecommit`.
+  aborted navigation writes no url, also on a navigation location with
+  `navigationPrecommit`; an `onInvalid` redirect, or a transition the interrupted
+  `go` only followed, still completes and writes its own.
 
 ```ts
 import { Effect } from 'effect';

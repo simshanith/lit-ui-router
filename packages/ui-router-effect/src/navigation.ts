@@ -39,13 +39,16 @@ export interface GoTransition extends RouterTransition {
   ): RouterDeregisterFn;
   /** The transition this one was redirected from, or `null` when not a redirect. */
   redirectedFrom(): GoTransition | null;
-  /**
-   * Mirrors core's member of the same name: why the router ignored this transition, if it did.
-   *
-   * @internal
-   */
+}
+
+/** Both cores' internal member, kept out of the published {@link GoTransition}. */
+interface IgnorableTransition extends GoTransition {
   _ignoredReason(): 'SameAsCurrent' | 'SameAsPending' | undefined;
 }
+
+// SAFETY: router-types.types.ts pins `_ignoredReason` on both cores' `Transition`.
+const isSameAsPending = (transition: GoTransition): boolean =>
+  (transition as IgnorableTransition)._ignoredReason() === 'SameAsPending';
 
 /**
  * Navigation options forwarded to `router.stateService.go`. Both
@@ -87,7 +90,7 @@ export interface GoRouter extends SnapshotRouter {
   /** The router's current state, params, history, and in-flight transition. */
   readonly globals: SnapshotRouter['globals'] & {
     /** The transition currently in flight, if any. */
-    readonly transition?: GoTransition | null;
+    readonly transition?: GoTransition | null | undefined;
   };
   /** The router's state service, used to start each navigation. */
   readonly stateService: {
@@ -129,6 +132,70 @@ function createErrorRejection(detail: unknown): RouterRejection {
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- promise rejection value is unknown
 function normalizeRejection(value: unknown): RouterRejection {
   return rejectionOf(value) ?? createErrorRejection(value);
+}
+
+/** What a {@link GoError} serializes to: plain data, never the live transition. */
+export interface GoErrorJson {
+  /** The error's discriminant tag. */
+  readonly _tag:
+    | 'TransitionSuperseded'
+    | 'TransitionAborted'
+    | 'TransitionInvalid'
+    | 'TransitionIgnored'
+    | 'TransitionError';
+  /** The error's `message`. */
+  readonly message: string;
+  /** The rejection's `RejectType`. */
+  readonly type: RouterRejection['type'];
+  /** What {@link go} was asked for; `null` on an error it did not create. */
+  readonly target: {
+    /** The state name as passed, so a relative one stays relative. */
+    readonly state: string;
+    /** The params as passed; a value JSON can't hold is `'[unserializable]'`. */
+    readonly params: RouterParams;
+  } | null;
+}
+
+interface GoTarget {
+  readonly to: RouterStateOrName;
+  readonly params: RouterParams | undefined;
+}
+
+// Beside the error, not on it, so the target never shows up as an enumerable field.
+const targets = new WeakMap<object, GoTarget>();
+
+const stateName = (state: RouterStateOrName): string =>
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a name or a declaration
+  typeof state === 'string' ? state : (state.name ?? '');
+
+function plainParams(params: RouterParams): RouterParams {
+  return Object.fromEntries(
+    Object.keys(params).map((id) => {
+      try {
+        return [id, JSON.parse(JSON.stringify(params[id]) ?? 'null')];
+      } catch {
+        return [id, '[unserializable]'];
+      }
+    }),
+  );
+}
+
+function errorToJson(
+  error: Pick<GoErrorJson, '_tag' | 'message'> & TransitionRejectionFields,
+): GoErrorJson {
+  const target = targets.get(error);
+
+  return {
+    _tag: error._tag,
+    message: error.message,
+    type: error.rejection.type,
+    target: target
+      ? {
+          state: stateName(target.to),
+          params: plainParams(target.params ?? {}),
+        }
+      : null,
+  };
 }
 
 interface TransitionRejectionFields {
@@ -182,7 +249,12 @@ const TransitionSupersededBase: new (args: {
  * redirected transition's outcome (or {@link TransitionError} if creating the
  * redirect transition fails).
  */
-export class TransitionSuperseded extends TransitionSupersededBase {}
+export class TransitionSuperseded extends TransitionSupersededBase {
+  /** The error as plain data, without the live transition. */
+  override toJSON(): GoErrorJson {
+    return errorToJson(this);
+  }
+}
 
 const TransitionAbortedBase: new (args: {
   readonly rejection: RouterRejection;
@@ -197,7 +269,12 @@ const TransitionAbortedBase: new (args: {
  * The transition was aborted by a hook returning `false`, by `transition.abort()`,
  * or by router disposal (`RejectType.ABORTED`).
  */
-export class TransitionAborted extends TransitionAbortedBase {}
+export class TransitionAborted extends TransitionAbortedBase {
+  /** The error as plain data, without the live transition. */
+  override toJSON(): GoErrorJson {
+    return errorToJson(this);
+  }
+}
 
 const TransitionInvalidBase: new (args: {
   readonly rejection: RouterRejection;
@@ -216,8 +293,19 @@ const TransitionInvalidBase: new (args: {
  * For an abstract target or an invalid parameter value the `stateService.go`
  * promise rejects with `RejectType.ERROR`; `rejection` is the
  * `RejectType.INVALID` one from `transition.error()`, and `message` its detail.
+ * Each `transition.error()` call builds a new rejection, so its `$id` matches
+ * nothing the router's `defaultErrorHandler` was given.
+ *
+ * A hook that redirects to an abstract state or to an invalid parameter value
+ * fails with this error too; one that redirects to a missing state fails with
+ * {@link TransitionError}.
  */
-export class TransitionInvalid extends TransitionInvalidBase {}
+export class TransitionInvalid extends TransitionInvalidBase {
+  /** The error as plain data, without the live transition. */
+  override toJSON(): GoErrorJson {
+    return errorToJson(this);
+  }
+}
 
 const TransitionIgnoredBase: new (args: {
   readonly rejection: RouterRejection;
@@ -240,7 +328,12 @@ const TransitionIgnoredBase: new (args: {
  * that pending transition and any transition-hook redirects it triggers,
  * settling with the final outcome.
  */
-export class TransitionIgnored extends TransitionIgnoredBase {}
+export class TransitionIgnored extends TransitionIgnoredBase {
+  /** The error as plain data, without the live transition. */
+  override toJSON(): GoErrorJson {
+    return errorToJson(this);
+  }
+}
 
 const REDIRECT_NOT_CREATED_MESSAGE =
   'The transition redirected, but the router could not create the redirect transition';
@@ -278,7 +371,9 @@ const TransitionErrorBase: new (args: {
 /**
  * A resolve, transition hook, or `onInvalid` handler threw or rejected,
  * creating a redirect transition failed (for example past the router's redirect
- * limit), or the router rejected synchronously (`RejectType.ERROR`).
+ * limit, or to a missing state), or the router rejected synchronously
+ * (`RejectType.ERROR`). It is that one case, not a base class of the other
+ * errors; {@link GoError} is their union.
  *
  * A missing or abstract target state and invalid parameter values fail as
  * {@link TransitionInvalid} instead. Non-rejection throws
@@ -299,12 +394,18 @@ const TransitionErrorBase: new (args: {
  * redirected `RejectType.SUPERSEDED` rejection, `message` says the redirect
  * could not be created, and `cause` is the redirect target.
  */
-export class TransitionError extends TransitionErrorBase {}
+export class TransitionError extends TransitionErrorBase {
+  /** The error as plain data; `cause` reaches it only through `message`. */
+  override toJSON(): GoErrorJson {
+    return errorToJson(this);
+  }
+}
 
 /**
  * Discriminated union of tagged transition failures produced by {@link go}.
  *
- * Narrow individual outcomes with `Effect.catchTag`.
+ * Narrow individual outcomes with `Effect.catchTag`. Each error's `toJSON()`
+ * returns a {@link GoErrorJson}, so it can be logged or sent as JSON.
  */
 export type GoError =
   | TransitionSuperseded
@@ -384,9 +485,7 @@ function runTrackedTransition(
   ): GoTransition | undefined => {
     const pending = router.globals.transition;
 
-    return pending &&
-      pending !== transition &&
-      transition._ignoredReason() === 'SameAsPending'
+    return pending && pending !== transition && isSameAsPending(transition)
       ? pending
       : undefined;
   };
@@ -532,8 +631,10 @@ function runTrackedTransition(
  * `router.globals.transition` keep it until the running hook or resolve
  * settles). Redirects returned by `onInvalid` handlers are not aborted on
  * interruption (the fiber still exits immediately while the redirected
- * transition continues), and their success snapshot is read from the router
- * when the redirect settles. The router's `defaultErrorHandler` is left
+ * transition continues and writes its url), and their success snapshot is read
+ * from the router when the redirect settles. A `go` cannot follow a navigation
+ * to the same target that is still in its `onBefore` hooks, because the router
+ * has nothing in flight yet: both run, and one can supersede the other. The router's `defaultErrorHandler` is left
  * untouched, so it still logs a superseded or errored navigation whose failure
  * you catch in Effect; `router.stateService.defaultErrorHandler(() => {})`
  * quiets it for the whole router.
@@ -559,17 +660,33 @@ export function go(
   params?: RouterParams,
   options?: GoTransitionOptions,
 ): Effect.Effect<TypedRouteSnapshot, GoError> {
-  return Effect.tryPromise({
-    try: (signal) => {
-      const promise = router.stateService.go(to, params, options);
-      const initial = promise.transition;
+  return Effect.suspend(() => {
+    // Effect 3's own signal never fires when a hook interrupts the fiber while `try` runs.
+    const controller = new AbortController();
 
-      if (!initial) {
-        return promise.then(() => snapshotRoute(router));
-      }
+    return Effect.tryPromise({
+      try: () => {
+        const promise = router.stateService.go(to, params, options);
+        const initial = promise.transition;
 
-      return runTrackedTransition(router, promise, initial, signal);
-    },
-    catch: toGoError,
+        if (!initial) {
+          return promise.then(() => snapshotRoute(router));
+        }
+
+        return runTrackedTransition(
+          router,
+          promise,
+          initial,
+          controller.signal,
+        );
+      },
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Effect.tryPromise catch receives unknown
+      catch: (error: unknown) => {
+        const failure = toGoError(error);
+        targets.set(failure, { to, params });
+
+        return failure;
+      },
+    }).pipe(Effect.onInterrupt(() => Effect.sync(() => controller.abort())));
   });
 }

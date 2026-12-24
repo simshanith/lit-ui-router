@@ -18,6 +18,7 @@ import {
   type GoTransitionOptions,
   type GoTransitionPromise,
   type GoError,
+  type GoErrorJson,
   type RouterRejection,
   type RouteSnapshot,
   type StateScopeRouter,
@@ -108,6 +109,10 @@ export const constructedErrors: readonly GoError[] = [
   new TransitionError({ rejection: sampleRejection }),
   new TransitionError({ rejection: sampleRejection, cause: new Error('boom') }),
 ];
+
+export const serializedErrors: readonly GoErrorJson[] = constructedErrors.map(
+  (error) => error.toJSON(),
+);
 
 declare const samplePromise: GoTransitionPromise;
 

@@ -46,7 +46,7 @@
     "test:effect3-compat": "effect3-compat-guard && VITE_EXPECT_EFFECT_MAJOR=3 vitest run",
     "typecheck:effect3": "effect3-compat-guard && tsc -p tsconfig.effect3.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit && tsc -p src/specs/exact-optional/tsconfig.json"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",

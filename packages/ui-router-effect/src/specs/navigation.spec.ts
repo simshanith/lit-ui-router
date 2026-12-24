@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Cause, Effect, Exit, Fiber } from 'effect';
+import { Cause, Effect, Exit, Fiber, Layer, Logger } from 'effect';
 import {
   Rejection as CoreRejection,
   RejectType as CoreRejectType,
@@ -27,6 +27,7 @@ import * as RejectType from '@repo/transition-status/transition-reject-type';
 import {
   go,
   type GoError,
+  type GoRouter,
   type RouteSnapshot,
   TransitionAborted,
   TransitionError,
@@ -45,6 +46,15 @@ interface TestState {
 type AnyRouter = CoreRouter | RuntimeRouter;
 
 type AnyTransition = CoreTransition | RuntimeTransition;
+
+type HookPhase =
+  | 'onCreate'
+  | 'onBefore'
+  | 'onStart'
+  | 'onExit'
+  | 'onRetain'
+  | 'onEnter'
+  | 'onFinish';
 
 interface CoreHarness {
   readonly name: string;
@@ -76,6 +86,11 @@ interface CoreHarness {
     target: string,
     params?: RouterParams,
   ): void;
+  onPhase(
+    router: AnyRouter,
+    phase: HookPhase,
+    callback: (transition: AnyTransition) => void,
+  ): void;
   delayGo(
     router: AnyRouter,
     targetName: string,
@@ -93,6 +108,8 @@ interface CoreHarness {
 const activeRouters: AnyRouter[] = [];
 
 afterEach(() => {
+  vi.restoreAllMocks();
+
   for (const router of activeRouters.splice(0)) {
     router.dispose();
   }
@@ -116,6 +133,24 @@ function holdOn(router: AnyRouter, state: string): () => void {
   router.transitionService.onEnter({ entering: state }, () => held);
 
   return release;
+}
+
+/** Counts the `abort` listeners added to, and left on, any `AbortSignal`. */
+function trackAbortListeners() {
+  const add = vi.spyOn(AbortSignal.prototype, 'addEventListener');
+  const remove = vi.spyOn(AbortSignal.prototype, 'removeEventListener');
+
+  return {
+    added: () => add.mock.calls.length,
+    left: () => {
+      const removed = new Set(
+        remove.mock.calls.map(([, listener]) => listener),
+      );
+
+      return add.mock.calls.filter(([, listener]) => !removed.has(listener))
+        .length;
+    },
+  };
 }
 
 function asTransitionError(error: GoError): TransitionError {
@@ -208,6 +243,9 @@ const coreHarness: CoreHarness = {
     const core = asCoreRouter(router);
     core.stateService.onInvalid(() => core.stateService.target(target, params));
   },
+  onPhase(router, phase, callback) {
+    asCoreRouter(router).transitionService[phase]({}, callback);
+  },
   delayGo(router, targetName, waitFor) {
     const core = asCoreRouter(router);
     const origGo = core.stateService.go.bind(core.stateService);
@@ -287,6 +325,9 @@ const runtimeHarness: CoreHarness = {
       runtime.stateService.target(target, params),
     );
   },
+  onPhase(router, phase, callback) {
+    asRuntimeRouter(router).transitionService[phase]({}, callback);
+  },
   delayGo(router, targetName, waitFor) {
     const runtime = asRuntimeRouter(router);
     const origGo = runtime.stateService.go.bind(runtime.stateService);
@@ -330,6 +371,39 @@ function isInterruptedOnly(exit: Exit.Exit<unknown, unknown>): boolean {
   }
 
   return check(exit.cause);
+}
+
+/** The line Effect's JSON logger writes for `Effect.logError('x', error)`. */
+async function jsonLogLine(error: GoError): Promise<string> {
+  let line = '';
+
+  const write = (output: string): void => {
+    line = output;
+  };
+
+  // SAFETY: Effect 3 spells the JSON logger `jsonLogger`, installed with `Logger.replace`.
+  const effect3 = Logger as {
+    readonly jsonLogger?: Logger.Logger<unknown, string>;
+    readonly defaultLogger?: Logger.Logger<unknown, unknown>;
+    readonly replace?: (
+      from: Logger.Logger<unknown, unknown> | undefined,
+      to: Logger.Logger<unknown, void>,
+    ) => Layer.Layer<never>;
+  };
+
+  const layer =
+    effect3.replace && effect3.jsonLogger
+      ? effect3.replace(
+          effect3.defaultLogger,
+          Logger.map(effect3.jsonLogger, write),
+        )
+      : Logger.layer([Logger.map(Logger.formatJson, write)]);
+
+  await Effect.runPromise(
+    Effect.logError('x', error).pipe(Effect.provide(layer)),
+  );
+
+  return line;
 }
 
 interface RedirectWindowRun<T> {
@@ -1705,6 +1779,338 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     expect(router.globals.current.name).toBe('a');
     const exit = await Effect.runPromiseExit(Fiber.join(fiber));
     expect(isInterruptedOnly(exit)).toBe(true);
+  });
+
+  it.each([
+    'onCreate',
+    'onBefore',
+    'onStart',
+    'onExit',
+    'onRetain',
+    'onEnter',
+    'onFinish',
+  ] as const)(
+    'aborts the transition when a synchronous %s hook interrupts the fiber',
+    async (phase) => {
+      const router = harness.createRouter([{ name: 'b.other', url: '/other' }]);
+      await router.stateService.go('b.child', { id: '1' });
+      const listeners = trackAbortListeners();
+      let interrupted: AnyTransition | undefined;
+
+      const interruptOnce = (transition: AnyTransition): void => {
+        if (interrupted) return;
+        interrupted = transition;
+        Effect.runFork(Fiber.interrupt(fiber));
+      };
+
+      harness.onPhase(router, phase, interruptOnce);
+      const hooksBefore = router.transitionService.getHooks('onCreate').length;
+
+      // Suspends first, so `fiber` is assigned before the hook runs.
+      const fiber = Effect.runFork(
+        Effect.flatMap(
+          Effect.promise(() => Promise.resolve()),
+          () => go(router, 'b.other', { id: '1' }),
+        ),
+      );
+
+      const exit = await Effect.runPromiseExit(Fiber.join(fiber));
+      await tick();
+
+      expect(isInterruptedOnly(exit)).toBe(true);
+      expect(interrupted?._aborted).toBe(true);
+      expect(router.globals.current.name).toBe('b.child');
+      expect(router.transitionService.getHooks('onCreate')).toHaveLength(
+        hooksBefore,
+      );
+      expect(listeners.added()).toBeGreaterThan(0);
+      expect(listeners.left()).toBe(0);
+    },
+  );
+
+  it('yields the followed snapshot when the pending transition settles and navigates on before the ignore is reported', async () => {
+    const router = harness.createRouter();
+    let onward: Promise<unknown> | undefined;
+    let followed: Promise<RouteSnapshot> | undefined;
+    let onwardBeforeIgnore = false;
+
+    const pending = router.stateService.go('a');
+
+    const restore = harness.delayGo(router, 'a', () =>
+      onward?.then(() => undefined),
+    );
+
+    // The pending transition's last hook, so it settles before the ignore is reported.
+    router.transitionService.onFinish({ to: 'a' }, () => {
+      followed = Effect.runPromise(go(router, 'a'));
+    });
+    router.transitionService.onSuccess({ to: 'a' }, () => {
+      onward = router.stateService.go('b', { id: '7' });
+    });
+    router.transitionService.onError({ to: 'a' }, () => {
+      onwardBeforeIgnore = onward !== undefined;
+    });
+
+    await pending;
+    const snapshot = await followed;
+    restore();
+
+    expect(onwardBeforeIgnore).toBe(true);
+    expect(router.globals.current.name).toBe('b');
+    expect(snapshot?.current?.name).toBe('a');
+    expect(snapshot?.transition).toBe(pending.transition);
+  });
+
+  it('owns, and aborts, the redirect of a go to a pending target', async () => {
+    const router = harness.createRouter(extraRedirectStates);
+    const releaseA = holdOn(router, 'a');
+    const releaseC = holdOn(router, 'c');
+    router.stateService.go('a').catch(() => {});
+    await tick();
+    harness.redirectOnBefore(router, 'a', 'c');
+
+    const fiber = Effect.runFork(go(router, 'a'));
+    await tick();
+    const redirected = router.globals.transition;
+    expect(redirected?.to().name).toBe('c');
+
+    await Effect.runPromise(Fiber.interrupt(fiber));
+    expect(redirected?._aborted).toBe(true);
+
+    releaseA();
+    releaseC();
+    await tick();
+    expect(router.globals.current.name).toBe('');
+  });
+
+  it('follows the pending transition its own redirect lands on', async () => {
+    const router = harness.createRouter();
+    const releaseB = holdOn(router, 'b');
+    const pending = router.stateService.go('b', { id: '1' });
+    await tick();
+    harness.redirectOnBefore(router, 'a', 'b', { id: '1' });
+
+    const fiber = Effect.runFork(go(router, 'a'));
+    await tick();
+    expect(router.globals.transition).toBe(pending.transition);
+
+    releaseB();
+    const snapshot = await Effect.runPromise(Fiber.join(fiber));
+
+    expect(snapshot.current?.name).toBe('b');
+    expect(snapshot.transition).toBe(pending.transition);
+  });
+
+  it('follows two chained redirects of a followed transition', async () => {
+    const router = harness.createRouter(extraRedirectStates);
+    const release = harness.holdRedirectOnEnter(router, 'a', 'c');
+    const releaseD = harness.holdRedirectOnEnter(router, 'c', 'd');
+    const pending = router.stateService.go('a');
+    await tick();
+
+    const fiber = Effect.runFork(go(router, 'a'));
+    await tick();
+    release();
+    await tick();
+    releaseD();
+
+    const snapshot = await Effect.runPromise(Fiber.join(fiber));
+    await pending;
+
+    expect(snapshot.current?.name).toBe('d');
+  });
+
+  it('fails with TransitionInvalid when a followed transition redirects to an invalid parameter value', async () => {
+    const router = harness.createRouter([numState]);
+
+    const release = harness.holdRedirectOnEnter(router, 'a', 'num', {
+      id: null,
+    });
+
+    router.stateService.go('a').catch(() => {});
+    await tick();
+
+    const fiber = Effect.runFork(Effect.flip(go(router, 'a')));
+    await tick();
+    release();
+
+    expect(await Effect.runPromise(Fiber.join(fiber))).toBeInstanceOf(
+      TransitionInvalid,
+    );
+  });
+
+  it('fails with TransitionError when a hook throws its own error on an invalid target', async () => {
+    const router = harness.createRouter([numState]);
+    const hookBoom = new Error('hook boom');
+    router.transitionService.onBefore({ to: 'num' }, () => {
+      throw hookBoom;
+    });
+
+    const error = asTransitionError(
+      await Effect.runPromise(Effect.flip(go(router, 'num', { id: null }))),
+    );
+
+    expect(error.cause).toBe(hookBoom);
+  });
+
+  it('fails with TransitionError when a hook redirects to a missing state, and TransitionInvalid to an abstract one', async () => {
+    const router = harness.createRouter([abstractState]);
+    harness.redirectOnBefore(router, 'a', 'nope');
+    harness.redirectOnBefore(router, 'b', 'abstractParent');
+
+    asTransitionError(await Effect.runPromise(Effect.flip(go(router, 'a'))));
+    expect(
+      await Effect.runPromise(Effect.flip(go(router, 'b', { id: '1' }))),
+    ).toBeInstanceOf(TransitionInvalid);
+  });
+
+  it('serializes every error as plain data', async () => {
+    const router = harness.createRouter([abstractState]);
+
+    const fail = (effect: Effect.Effect<unknown, GoError>): Promise<GoError> =>
+      Effect.runPromise(Effect.flip(effect));
+
+    const circular: RouterParams = {};
+    circular.self = circular;
+
+    const invalid = await fail(go(router, 'abstractParent'));
+
+    // SAFETY: each registration returns its deregistration function, typed only as `Function` in core.
+    const allowA = router.transitionService.onBefore(
+      { to: 'a' },
+      () => false,
+    ) as () => void;
+
+    const aborted = await fail(go(router, 'a', { circular }));
+    allowA();
+
+    // SAFETY: as above.
+    const healA = router.transitionService.onStart({ to: 'a' }, () => {
+      // oxlint-disable-next-line typescript/only-throw-error -- a hook can throw anything
+      throw circular;
+    }) as () => void;
+
+    const errored = await fail(
+      go(router, router.stateRegistry.matcher.find('a')!),
+    );
+
+    healA();
+
+    const releaseA = holdOn(router, 'a');
+    const releaseB = holdOn(router, 'b');
+    const superseded = Effect.runPromise(Effect.flip(go(router, 'a')));
+    await tick();
+    const ignored = await fail(go(router, 'b', {}, { supercede: false }));
+    // Still in flight when `a` rejects, so the rejection's detail is the live transition.
+    const newer = router.stateService.go('b', { id: '1' });
+    await tick();
+    releaseA();
+    const live = await superseded;
+    expect(harness.isTransition(live.rejection.detail)).toBe(true);
+
+    const errors = [live, aborted, invalid, ignored, errored];
+
+    const targets = [
+      { state: 'a', params: {} },
+      { state: 'a', params: { circular: '[unserializable]' } },
+      { state: 'abstractParent', params: {} },
+      { state: 'b', params: {} },
+      { state: 'a', params: {} },
+    ];
+
+    expect(errors.map((error) => error._tag)).toEqual([
+      'TransitionSuperseded',
+      'TransitionAborted',
+      'TransitionInvalid',
+      'TransitionIgnored',
+      'TransitionError',
+    ]);
+    expect(errors.map((error) => JSON.parse(JSON.stringify(error)))).toEqual(
+      errors.map((error, index) => ({
+        _tag: error._tag,
+        message: error.message,
+        type: error.rejection.type,
+        target: targets[index],
+      })),
+    );
+
+    for (const error of errors) {
+      expect((await jsonLogLine(error)).length).toBeLessThan(600);
+      expect(Object.keys(error)).toContain('rejection');
+      expect(Cause.pretty(Cause.fail(error))).toContain(
+        `${error._tag}: ${error.message}`,
+      );
+    }
+
+    releaseB();
+    await newer;
+  });
+
+  it('serializes params as JSON would, and marks the ones it cannot', async () => {
+    const router = harness.createRouter();
+    router.transitionService.onBefore({ to: 'a' }, () => false);
+
+    class Point {
+      constructor(
+        readonly x: number,
+        readonly y: number,
+      ) {}
+    }
+
+    const params: RouterParams = {
+      id: '42',
+      list: [1, 'two', null],
+      at: new Date(0),
+      point: new Point(1, 2),
+      big: 1n,
+      missing: undefined,
+      fn: () => 1,
+      throws: {
+        toJSON() {
+          throw new Error('no JSON');
+        },
+      },
+      get getter() {
+        throw new Error('no read');
+      },
+    };
+
+    // The router itself reads every param, so it is given none of these.
+    const unreadable: GoRouter = {
+      globals: router.globals,
+      stateRegistry: router.stateRegistry,
+      transitionService: router.transitionService,
+      stateService: { go: () => router.stateService.go('a') },
+    };
+
+    const error = await Effect.runPromise(
+      Effect.flip(go(unreadable, 'a', params)),
+    );
+
+    expect(JSON.parse(JSON.stringify(error)).target.params).toEqual({
+      id: '42',
+      list: [1, 'two', null],
+      at: '1970-01-01T00:00:00.000Z',
+      point: { x: 1, y: 2 },
+      big: '[unserializable]',
+      missing: null,
+      fn: null,
+      throws: '[unserializable]',
+      getter: '[unserializable]',
+    });
+  });
+
+  it('serializes a null target on an error go did not create, and an empty name for an unnamed declaration', async () => {
+    const router = harness.createRouter();
+
+    expect(
+      new TransitionAborted({
+        rejection: harness.createAbortedRejection(),
+      }).toJSON().target,
+    ).toBeNull();
+
+    const unnamed = await Effect.runPromise(Effect.flip(go(router, {})));
+    expect(unnamed.toJSON().target).toEqual({ state: '', params: {} });
   });
 
   it('interrupts the fiber without aborting an onInvalid redirect', async () => {
