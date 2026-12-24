@@ -72,8 +72,11 @@ interface RenderBounds {
   readonly open?: Comment;
   /** Ends the render ahead of fallback standing after it. */
   readonly end?: Comment;
-  /** Divides the parked set where the render stood. */
-  readonly divider: Comment;
+  /**
+   * Keeps the trailing half apart while both are parked. It parks inside core's
+   * fragment, so what its nodes dispatch still reaches core's forwarding.
+   */
+  readonly trailing?: Element;
 }
 
 /**
@@ -123,7 +126,10 @@ export class ServedFallback {
     this.bounds = {
       open: before.length ? slot?.open : undefined,
       end: after.length ? endRender(view, after[0]) : undefined,
-      divider: document.createComment(''),
+      trailing:
+        before.length && after.length
+          ? document.createElement('div')
+          : undefined,
     };
 
     return captured;
@@ -138,19 +144,23 @@ export class ServedFallback {
 
     if (!bounds) return false;
 
-    const { open, end, divider } = bounds;
+    const { open, end, trailing } = bounds;
 
     if (park) {
-      fragment.append(
-        ...(open ? nodesBefore(view, open) : []),
-        divider,
-        ...(end ? nodesAfter(end) : []),
-      );
+      if (open) fragment.append(...nodesBefore(view, open));
+
+      if (end) (trailing ?? fragment).append(...nodesAfter(end));
+
+      if (trailing) fragment.append(trailing);
     } else {
-      end?.after(...nodesAfter(divider));
-      divider.remove();
+      trailing?.remove();
 
       if (open) view.insertBefore(fragment, open);
+
+      if (trailing) fragment.append(...trailing.childNodes);
+
+      // an `end` that app code removed has no sibling, and the set goes to the end of the view
+      if (end) view.insertBefore(fragment, end.nextSibling);
     }
 
     return true;

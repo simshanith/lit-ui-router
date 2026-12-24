@@ -10,6 +10,8 @@ import { UIRouterLit, UiView } from 'lit-ui-router/pure';
 import type { LitStateDeclaration } from 'lit-ui-router/pure';
 import 'lit-ui-router/ui-router.register';
 
+import { ServedFallback } from '../served-fallback.js';
+import { markSlotless } from '../served-slot.js';
 import { withServedRender } from '../served-view.js';
 
 const tick = (): Promise<void> =>
@@ -262,6 +264,58 @@ describe('the fallback of a served view', () => {
       expect(layout(view)).toEqual(expected);
     },
   );
+
+  it('returns a node appended beside parked fallback to the side it was parked from', async () => {
+    const view = parse(BEFORE + SLOT + AFTER);
+    const [before, after] = view.children;
+    await waitForUpdate(view);
+    await routerGo(router, 'home');
+    await tick();
+
+    for (const [node, name] of [
+      [before, 'beside-before'],
+      [after, 'beside-after'],
+    ] as const) {
+      const late = document.createElement('a');
+      late.className = name;
+      node.parentNode!.append(late);
+    }
+
+    await routerGo(router, 'bare');
+    await tick();
+
+    expect(layout(view)).toEqual([
+      'before',
+      'beside-before',
+      OPEN,
+      CLOSE,
+      RENDER,
+      END,
+      'after',
+      'beside-after',
+    ]);
+  });
+
+  // On a plain element: in a view, lit then rejects the update over the part markers it lost.
+  it('puts trailing fallback back into a view app code has emptied', () => {
+    const view = Object.assign(document.createElement('div'), {
+      renderOptions: {},
+    });
+
+    view.innerHTML = AFTER;
+    const [after] = view.children;
+    markSlotless(view);
+    const fallback = new ServedFallback(view);
+    const fragment = document.createDocumentFragment();
+
+    expect(fallback.capture()).toEqual([after]);
+
+    fallback.place(fragment, true);
+    view.replaceChildren();
+    fallback.place(fragment, false);
+
+    expect([...view.childNodes]).toEqual([after]);
+  });
 
   it('leaves a parent-view request to the view above for a node rendered between fallback nodes', async () => {
     const view = parse(BEFORE + SLOT + AFTER);
