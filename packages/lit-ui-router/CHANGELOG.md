@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.27.0 (2026-12-24)
+
+<!-- notes-through: da112fcdcf0f94c71e9470c109d558a09b960022 -->
+
+### Code Refactoring
+
+* **lit-ui-router:** move the served-slot capture into lit-ui-router-ssr ([#3064](https://github.com/simshanith/lit-ui-router/issues/3064)) ([69192a8](https://github.com/simshanith/lit-ui-router/commit/69192a8e7024c99b2fabe241bb90dbf12bb5bf69))
+
+### Documentation
+
+* **lit-ui-router:** correct why the served-slot key is a Symbol.for ([#3059](https://github.com/simshanith/lit-ui-router/issues/3059)) ([7531513](https://github.com/simshanith/lit-ui-router/commit/75315131b279bf6ed77a6343de40b76f9f7e0c5f))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.27.0/) · [Diff from 1.26.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.26.0...1.27.0/)
+
 ## 1.26.0 (2026-12-23)
 
 <!-- notes-through: f837449351277825ceb42992bae3fa62ad31102a -->

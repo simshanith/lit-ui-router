@@ -521,7 +521,7 @@ catalogs:
       version: 4.1.0
     lit-ui-router-floor:
       specifier: npm:lit-ui-router@1.26.0
-      version: npm:lit-ui-router@1.26.0
+      version: 1.26.0
     ui-router-server-floor:
       specifier: npm:ui-router-server@0.16.0
       version: npm:ui-router-server@0.16.0
@@ -1888,7 +1888,7 @@ importers:
         version: link:../lit-ui-router
       lit-ui-router-floor:
         specifier: catalog:peerFloorSsr
-        version: link:../lit-ui-router
+        version: lit-ui-router@1.26.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime)
       oxfmt:
         specifier: 'catalog:'
         version: 0.84.0
@@ -9352,6 +9352,16 @@ packages:
       '@uirouter/core': ^6.0.8
       lit: ^2.0.0 || ^3.0.0
 
+  lit-ui-router@1.26.0:
+    resolution: {integrity: sha512-uScllYhOXpfS5ffjEDQnMpeKKhhnTMaDk2zKJJBw+R8XqoE98oXXFjZFVZH7dNcvm3J0WxAAt2cD8tL9I853zA==}
+    peerDependencies:
+      '@uirouter/core': ^6.0.8
+      lit: ^2.0.0 || ^3.0.0
+      ui-router-runtime: ^0.7.0
+    peerDependenciesMeta:
+      ui-router-runtime:
+        optional: true
+
   lit@2.8.0:
     resolution: {integrity: sha512-4Sc3OFX9QHOJaHbmTMk28SYgVxLN3ePDjg7hofEft2zWlehFL3LiAuapWc4U/kYwMYJSh2hTCPZ6/LIC7ii0MA==}
 
@@ -15913,6 +15923,14 @@ snapshots:
       '@oxc-project/runtime': 0.161.0
       '@uirouter/core': 6.1.2
       lit: 3.3.3
+
+  lit-ui-router@1.26.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime):
+    dependencies:
+      '@oxc-project/runtime': 0.161.0
+      '@uirouter/core': 6.1.2
+      lit: 3.3.3
+    optionalDependencies:
+      ui-router-runtime: link:packages/ui-router-runtime
 
   lit@2.8.0:
     dependencies:
