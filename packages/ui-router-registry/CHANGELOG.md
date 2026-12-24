@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.9.0 (2026-12-24)
+
+<!-- notes-through: adeb4ab796410d49ef9b6cf6559e816f59288c5a -->
+
+### Features
+
+* **ui-router-registry:** type a ui-router-runtime router's state service ([#3056](https://github.com/simshanith/lit-ui-router/issues/3056)) ([72b8e96](https://github.com/simshanith/lit-ui-router/commit/72b8e96f6b767304f05a999fe9c66056b7fe19c6)), references [#2843](https://github.com/simshanith/lit-ui-router/issues/2843) [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+
+### Peer Dependencies
+
+* **ui-router-registry:** adds the optional ui-router-runtime peer at ^0.7.0.
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.9.0/) · [Diff from 0.8.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.8.0...0.9.0/)
+
 ## 0.8.0 (2026-12-21)
 
 <!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->
