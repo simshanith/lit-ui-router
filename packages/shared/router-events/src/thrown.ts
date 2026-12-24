@@ -1,5 +1,5 @@
 import * as RejectType from './reject-type.ts';
-import type { RouterRejection } from '@repo/router-types';
+import type { RouterRejection, RouterTransition } from '@repo/router-types';
 
 // The Symbol.for key of the brand ui-router-runtime sets on its Rejection.prototype (#2667).
 const REJECTION_BRAND = '@uirouter/rejection';
@@ -79,4 +79,30 @@ export const errorNameOf = (error: unknown): string | undefined => {
   if (rejection) return rejectionErrorNameOf(rejection);
 
   return error instanceof Error ? error.name : undefined;
+};
+
+// Core's enum widened to its number, to compare with the mirrored constants.
+const typeOf = (rejection: RouterRejection): number => rejection.type;
+
+/**
+ * The INVALID rejection behind an ERROR one, when the target is abstract or a
+ * parameter value isn't valid: the router's invalid-transition hook throws
+ * `trans.error()` as a plain Error's message, so the rejection arrives as an error.
+ */
+export const invalidOf = (
+  trans: Pick<RouterTransition, 'error'>,
+  error: RouterRejection,
+): RouterRejection | null => {
+  if (typeOf(error) !== RejectType.ERROR) return null;
+
+  const invalid = trans.error();
+
+  if (!invalid || typeOf(invalid) !== RejectType.INVALID) return null;
+
+  const thrown: unknown = error.detail;
+
+  return thrown instanceof Error &&
+    thrown.message.includes(String(invalid.detail))
+    ? invalid
+    : null;
 };

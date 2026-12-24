@@ -14,6 +14,7 @@ import type {
 } from './observable-router.ts';
 import {
   errorNameOf,
+  invalidOf,
   messageOf,
   rejectionErrorNameOf,
   rejectionMessageOf,
@@ -330,25 +331,6 @@ const outcomeOf = (error: RouterRejection): Outcome => {
     default:
       return 'error';
   }
-};
-
-// Core's invalid-transition hook throws `trans.error()` as a plain Error's message, so the rejection arrives as an error.
-const invalidOf = (
-  trans: ObservedTransition,
-  error: RouterRejection,
-): RouterRejection | null => {
-  if (typeOf(error) !== RejectType.ERROR) return null;
-
-  const invalid = trans.error();
-
-  if (!invalid || typeOf(invalid) !== RejectType.INVALID) return null;
-
-  const thrown: unknown = error.detail;
-
-  return thrown instanceof Error &&
-    thrown.message.includes(String(invalid.detail))
-    ? invalid
-    : null;
 };
 
 const invalidParamsOf = (trans: ObservedTransition): string[] => {

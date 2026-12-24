@@ -1,5 +1,23 @@
 export { errorRef, pendingRef } from './transition-refs.js';
 
+export {
+  go,
+  TransitionAborted,
+  TransitionError,
+  TransitionIgnored,
+  TransitionInvalid,
+  TransitionSuperseded,
+  type GoOptions,
+  type GoRouter,
+  type GoTransition,
+  type GoTransitionOptions,
+  type GoTransitionPromise,
+  type GoError,
+  type GoErrorJson,
+} from './navigation.js';
+
+export type { Redaction } from '@repo/router-events/schema';
+
 export { routeRef, type RouteRefRouter } from './route-ref.js';
 
 export type {
