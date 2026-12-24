@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -428,6 +435,52 @@ describe('serverRouterPlugin prerender, in a worker', () => {
     assert.ok(!('fixtureRegistry' in globalThis));
   });
 
+  it("preloads a package by its bare name, from the app's node_modules", async (t) => {
+    const app = await tempDir(t);
+    const shim = path.join(app, 'node_modules/fixture-shim');
+    await mkdir(shim, { recursive: true });
+
+    await Promise.all([
+      writeFile(
+        path.join(shim, 'package.json'),
+        JSON.stringify({
+          name: 'fixture-shim',
+          type: 'module',
+          exports: './shim.js',
+        }),
+      ),
+      writeFile(
+        path.join(shim, 'shim.js'),
+        `globalThis.fixtureShim = 'from the package';`,
+      ),
+      writeFile(path.join(app, 'index.html'), '<div id="root"></div>'),
+      writeFile(
+        path.join(app, 'prerender.js'),
+        `export default async ({ outDir, write }) => {
+          await write(outDir + '/shim.txt', String(globalThis.fixtureShim));
+          return { pages: [], rules: [], delegated: [], warnings: [] };
+        };`,
+      ),
+    ]);
+
+    await build({
+      root: app,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: [
+        serverRouterPlugin(createServerRouter({ mounts }), {
+          prerender: { entry: './prerender.js', preload: ['fixture-shim'] },
+        }),
+      ],
+    });
+
+    assert.equal(
+      await readFile(path.join(app, 'dist/shim.txt'), 'utf8'),
+      'from the package',
+    );
+    assert.ok(!('fixtureShim' in globalThis));
+  });
+
   it('prerenders under vitest, in a happy-dom environment', async () => {
     const vitest = fileURLToPath(
       import.meta
@@ -784,6 +837,42 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
           '__TRANSFORM_TOKEN__|from-alias|no define|/',
         ),
       );
+    });
+
+    it('writes the same site through either loader, after the preload', async (t) => {
+      const siteWith = async (loader: PrerenderLoader) => {
+        const outDir = await tempDir(t);
+
+        await build({
+          root,
+          configFile: false,
+          customLogger: { ...createLogger('silent'), warn: () => {} },
+          build: { outDir, emptyOutDir: true },
+          plugins: [
+            serverRouterPlugin(createServerRouter({ mounts }), {
+              prerender: {
+                // No leading `./`: the entry is always a path under the root.
+                entry: 'src/prerender-element.ts',
+                preload: ['./src/registry.ts'],
+                loader,
+              },
+            }),
+          ],
+        });
+
+        return tree(outDir);
+      };
+
+      const [runner, isolated] = await Promise.all([
+        siteWith('runner'),
+        siteWith('isolated'),
+      ]);
+
+      assert.equal(
+        runner.get('index.html'),
+        '<fixture-element></fixture-element>',
+      );
+      assert.deepEqual(isolated, runner);
     });
 
     it('fails on a plugin that throws under ssr, except with loader isolated', async (t) => {

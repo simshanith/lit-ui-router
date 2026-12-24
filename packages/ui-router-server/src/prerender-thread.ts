@@ -1,12 +1,15 @@
 /**
- * The prerender worker: `serverRouterPlugin` starts one `worker_thread` here
- * per build, so whatever the entry and its preloads install (globals, a
- * custom element registry, loader hooks) dies with the thread instead of
- * staying in Vite's process. It runs Vite's `ModuleRunner` over a `MessagePort`
- * bridged to a `DevEnvironment` in the parent Vite process — so app plugins,
- * virtual modules, aliases and `define` work while all module evaluation stays
- * isolated in this thread — calls the entry with the build's values and posts
- * the {@link PrerenderResult} back.
+ * The prerender worker: one `worker_thread` starts here per run, so whatever
+ * the entry and its preloads install (globals, a custom element registry,
+ * loader hooks) dies with the thread instead of staying in the host's
+ * process. It imports the job's modules in order, calls the last one's
+ * default export with the build's values and posts the
+ * {@link PrerenderResult} back.
+ *
+ * How a module loads is the job's: with a {@link PrerenderJob.runner | runner}
+ * it goes through Vite's `ModuleRunner`, over a `MessagePort` bridged to a
+ * `DevEnvironment` in the parent Vite process; without one, each module is a
+ * built file node imports.
  *
  * @internal
  */
@@ -57,18 +60,22 @@ export interface RunnerPort {
   close(): void;
 }
 
-/** What the plugin hands the worker as `workerData`. */
-export interface PrerenderJob {
+/** How the worker reaches Vite when its modules are not built files. */
+export interface PrerenderRunner {
   /** The URL of `vite/module-runner` the plugin itself resolved. */
   moduleRunner: string;
   /** The transferred `MessagePort` wired to the parent's `DevEnvironment`. */
   port: RunnerPort;
-  /** Vite's root. */
-  root: string;
-  /** The prerender entry, absolute. */
+}
+
+/** What the host hands the worker as `workerData`. */
+export interface PrerenderJob {
+  /** The modules to import, in order: the preloads, then the entry. Built files as `file:` URLs, or ids for the {@link PrerenderJob.runner | runner}. */
+  modules: readonly string[];
+  /** Loads the modules through Vite's `ModuleRunner`; without it node imports them. */
+  runner?: PrerenderRunner | undefined;
+  /** The entry's absolute path, for error messages. */
   entry: string;
-  /** Modules to load, in order, before the entry. */
-  preload: readonly string[];
   /** Vite's resolved output directory, absolute. */
   outDir: string;
   /** Vite's resolved `base`. */
@@ -111,8 +118,15 @@ interface NodeProcess {
 
 interface NodePath {
   dirname(path: string): string;
-  isAbsolute(path: string): boolean;
-  resolve(...paths: string[]): string;
+}
+
+interface PrerenderModule {
+  default?: PrerenderEntry;
+}
+
+interface ModuleImporter {
+  import(id: string): Promise<PrerenderModule>;
+  close(): Promise<void>;
 }
 
 interface ModuleRunnerTransport {
@@ -120,17 +134,12 @@ interface ModuleRunnerTransport {
   disconnect(): void;
 }
 
-interface ModuleRunnerInstance {
-  import(url: string): Promise<{ default?: PrerenderEntry }>;
-  close(): Promise<void>;
-}
-
 interface ViteModuleRunnerApi {
   ModuleRunner: new (options: {
     transport: ModuleRunnerTransport;
     hmr: false;
     createImportMeta: (modulePath: string) => object | Promise<object>;
-  }) => ModuleRunnerInstance;
+  }) => ModuleImporter;
   createNodeImportMeta(modulePath: string): object | Promise<object>;
 }
 
@@ -164,20 +173,37 @@ const createPortTransport = (port: RunnerPort): ModuleRunnerTransport => {
 };
 
 // Every dependency loads from node, as under `node entry.ts`; only app modules and plugins go through Vite.
-const runJob = async (job: PrerenderJob): Promise<PrerenderResult> => {
-  // SAFETY: these specifiers name node's own modules and the plugin's `vite/module-runner`, which take these shapes on the peer range.
-  const [fs, path, { ModuleRunner, createNodeImportMeta }] = (await Promise.all(
-    [import(NODE_FS), import(NODE_PATH), import(job.moduleRunner)],
-  )) as [NodeFsPromises, NodePath, ViteModuleRunnerApi];
+const runnerImporter = async ({
+  moduleRunner,
+  port,
+}: PrerenderRunner): Promise<ModuleImporter> => {
+  // SAFETY: `moduleRunner` is the plugin's `vite/module-runner`, which takes this shape on the peer range.
+  const { ModuleRunner, createNodeImportMeta } = (await import(
+    moduleRunner
+  )) as ViteModuleRunnerApi;
 
-  const runner = new ModuleRunner({
-    transport: createPortTransport(job.port),
+  return new ModuleRunner({
+    transport: createPortTransport(port),
     hmr: false,
     createImportMeta: createNodeImportMeta,
   });
+};
 
-  const local = (id: string): string =>
-    id.startsWith('.') || path.isAbsolute(id) ? path.resolve(job.root, id) : id;
+// Built files: node imports each one, and nothing is left to close.
+const nodeImporter: ModuleImporter = {
+  // SAFETY: a built prerender module has this shape, and `runJob` checks its default export.
+  import: async (url) => (await import(url)) as PrerenderModule,
+  close: async () => {},
+};
+
+const runJob = async (job: PrerenderJob): Promise<PrerenderResult> => {
+  // SAFETY: these specifiers name node's own modules, which take these shapes.
+  const [fs, path] = (await Promise.all([
+    import(NODE_FS),
+    import(NODE_PATH),
+  ])) as [NodeFsPromises, NodePath];
+
+  const importer = job.runner ? await runnerImporter(job.runner) : nodeImporter;
 
   const write: FileWriter = async (file, body) => {
     await fs.mkdir(path.dirname(file), { recursive: true });
@@ -185,9 +211,11 @@ const runJob = async (job: PrerenderJob): Promise<PrerenderResult> => {
   };
 
   try {
-    for (const id of job.preload) await runner.import(local(id));
+    let last: PrerenderModule = {};
 
-    const { default: entry } = await runner.import(job.entry);
+    for (const id of job.modules) last = await importer.import(id);
+
+    const { default: entry } = last;
 
     if (!(entry instanceof Function))
       throw new Error(
@@ -201,7 +229,7 @@ const runJob = async (job: PrerenderJob): Promise<PrerenderResult> => {
       write,
     });
   } finally {
-    await runner.close();
+    await importer.close();
   }
 };
 
