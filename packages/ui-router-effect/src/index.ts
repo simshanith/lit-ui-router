@@ -7,6 +7,7 @@ export {
   TransitionIgnored,
   TransitionInvalid,
   TransitionSuperseded,
+  type GoOptions,
   type GoRouter,
   type GoTransition,
   type GoTransitionOptions,
@@ -14,6 +15,8 @@ export {
   type GoError,
   type GoErrorJson,
 } from './navigation.js';
+
+export type { Redaction } from '@repo/router-events/schema';
 
 export { routeRef, type RouteRefRouter } from './route-ref.js';
 

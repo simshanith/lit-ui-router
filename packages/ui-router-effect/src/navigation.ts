@@ -5,6 +5,8 @@ import {
   type SnapshotRouter,
   snapshotRoute,
 } from '@repo/route-snapshot';
+import { redactionOf, redactParams } from '@repo/router-events/redaction';
+import type { Redaction } from '@repo/router-events/schema';
 import {
   invalidOf,
   rejectionMessageOf,
@@ -71,6 +73,19 @@ export interface GoTransitionOptions {
   readonly supercede?: boolean;
   /** Origin of the transition. */
   readonly source?: 'sref' | 'url' | 'redirect' | 'otherwise' | 'unknown';
+}
+
+/** The options {@link go} takes: the router's own, and `redaction`, which the router never receives. */
+export interface GoOptions extends GoTransitionOptions {
+  /**
+   * What an error's `toJSON()` shows, in the shape `ui-router-devtools` and
+   * `ui-router-otel` take. By default every param value but `null` is
+   * `'[redacted]'` and the message is kept. `params` lists the keys whose values are shown, or is `'all'`;
+   * showing values is at your own risk, and a large one is written whole. The
+   * message can contain a param value; `messages: false` leaves it out. A redaction
+   * that can't be read hides the param values and the message.
+   */
+  readonly redaction?: Partial<Redaction>;
 }
 
 /**
@@ -143,15 +158,15 @@ export interface GoErrorJson {
     | 'TransitionInvalid'
     | 'TransitionIgnored'
     | 'TransitionError';
-  /** The error's `message`. */
-  readonly message: string;
+  /** The error's `message`, which can contain a param value; absent when {@link GoOptions.redaction} drops messages. */
+  readonly message?: string;
   /** The rejection's `RejectType`. */
   readonly rejectType: RouterRejection['type'];
   /** What {@link go} was asked for; `null` on an error it did not create. */
   readonly target: {
     /** The state name as passed, so a relative one stays relative. */
     readonly state: string;
-    /** The params as passed; a value JSON can't hold is `'[unserializable]'`. */
+    /** The params as passed, with every value {@link GoOptions.redaction} doesn't show as `'[redacted]'`; a shown value JSON can't hold is `'[unserializable]'`. */
     readonly params: RouterParams;
   } | null;
 }
@@ -159,6 +174,7 @@ export interface GoErrorJson {
 interface GoTarget {
   readonly to: RouterStateOrName;
   readonly params: RouterParams | undefined;
+  readonly redaction: Partial<Redaction> | undefined;
 }
 
 // Beside the error, not on it, so the target never shows up as an enumerable field.
@@ -180,22 +196,38 @@ function plainParams(params: RouterParams): RouterParams {
   );
 }
 
-function errorToJson(
-  error: Pick<GoErrorJson, '_tag' | 'message'> & TransitionRejectionFields,
-): GoErrorJson {
-  const target = targets.get(error);
+interface SerializableError extends TransitionRejectionFields {
+  readonly _tag: GoErrorJson['_tag'];
+  readonly message: string;
+}
 
+function redactedJson(
+  error: SerializableError,
+  target: GoTarget | undefined,
+  { params, messages }: Redaction,
+): GoErrorJson {
   return {
     _tag: error._tag,
-    message: error.message,
+    ...(messages && { message: error.message }),
     rejectType: error.rejection.type,
     target: target
       ? {
           state: stateName(target.to),
-          params: plainParams(target.params ?? {}),
+          params: redactParams(plainParams(target.params ?? {}), params),
         }
       : null,
   };
+}
+
+function errorToJson(error: SerializableError): GoErrorJson {
+  const target = targets.get(error);
+
+  try {
+    return redactedJson(error, target, redactionOf(target?.redaction));
+  } catch {
+    // A redaction that throws or has no usable `params` must not fail a log line, nor show more.
+    return redactedJson(error, target, { params: [], messages: false });
+  }
 }
 
 interface TransitionRejectionFields {
@@ -717,6 +749,9 @@ function runTrackedTransition(
  * you catch in Effect; `router.stateService.defaultErrorHandler(() => {})`
  * quiets it for the whole router.
  *
+ * Each error's `toJSON()` hides the values of `params` unless
+ * {@link GoOptions.redaction} shows them.
+ *
  * @example
  * ```ts
  * import { Effect } from 'effect';
@@ -736,7 +771,14 @@ export function go(
   router: GoRouter,
   to: RouterStateOrName,
   params?: RouterParams,
-  options?: GoTransitionOptions,
+  options?: GoOptions,
+): Effect.Effect<TypedRouteSnapshot, GoError>;
+// Apart from the published signature, so the docs name the parameter `options`.
+export function go(
+  router: GoRouter,
+  to: RouterStateOrName,
+  params?: RouterParams,
+  { redaction, ...options }: GoOptions = {},
 ): Effect.Effect<TypedRouteSnapshot, GoError> {
   return Effect.suspend(() => {
     // Effect 3's own signal never fires when a hook interrupts the fiber while `try` runs.
@@ -766,7 +808,7 @@ export function go(
       // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Effect.tryPromise catch receives unknown
       catch: (error: unknown) => {
         const failure = toGoError(error);
-        targets.set(failure, { to, params });
+        targets.set(failure, { to, params, redaction });
 
         return failure;
       },

@@ -37,6 +37,7 @@ import {
   go,
   type GoError,
   type GoRouter,
+  type Redaction,
   type RouteSnapshot,
   TransitionAborted,
   TransitionError,
@@ -2054,7 +2055,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
 
     const targets = [
       { state: 'a', params: {} },
-      { state: 'a', params: { circular: '[unserializable]' } },
+      { state: 'a', params: { circular: '[redacted]' } },
       { state: 'abstractParent', params: {} },
       { state: 'b', params: {} },
       { state: 'a', params: {} },
@@ -2125,11 +2126,25 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
       stateService: { go: () => router.stateService.go('a') },
     };
 
-    const error = await Effect.runPromise(
-      Effect.flip(go(unreadable, 'a', params)),
-    );
+    const failWith = async (redaction?: Partial<Redaction>) =>
+      JSON.parse(
+        JSON.stringify(
+          await Effect.runPromise(
+            Effect.flip(
+              go(unreadable, 'a', params, redaction && { redaction }),
+            ),
+          ),
+        ),
+      ).target.params;
 
-    expect(JSON.parse(JSON.stringify(error)).target.params).toEqual({
+    expect(await failWith()).toEqual({
+      ...Object.fromEntries(
+        Object.keys(params).map((key) => [key, '[redacted]']),
+      ),
+      missing: null,
+      fn: null,
+    });
+    expect(await failWith({ params: 'all' })).toEqual({
       id: '42',
       list: [1, 'two', null],
       at: '1970-01-01T00:00:00.000Z',
@@ -2142,14 +2157,114 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
     });
   });
 
+  it.each<[string, Partial<Redaction> | undefined, RouterParams, boolean]>([
+    ['by default', undefined, { id: '[redacted]', token: '[redacted]' }, true],
+    [
+      'for an empty redaction',
+      {},
+      { id: '[redacted]', token: '[redacted]' },
+      true,
+    ],
+    [
+      'for a list of keys',
+      { params: ['id'] },
+      { id: '42', token: '[redacted]' },
+      true,
+    ],
+    ["for 'all'", { params: 'all' }, { id: '42', token: 's3cret' }, true],
+    [
+      'without messages',
+      { messages: false },
+      { id: '[redacted]', token: '[redacted]' },
+      false,
+    ],
+    [
+      'for keys without messages',
+      { params: ['token'], messages: false },
+      { id: '[redacted]', token: 's3cret' },
+      false,
+    ],
+  ])(
+    'serializes the params and the message %s',
+    async (_name, redaction, params, message) => {
+      const router = harness.createRouter([numState]);
+      router.transitionService.onBefore({ to: 'a' }, () => false);
+      const stateService: GoRouter['stateService'] = router.stateService;
+      const routerGo = vi.spyOn(stateService, 'go');
+      const options = redaction && { redaction };
+
+      const error = await Effect.runPromise(
+        Effect.flip(go(router, 'a', { id: '42', token: 's3cret' }, options)),
+      );
+
+      expect(JSON.parse(JSON.stringify(error))).toEqual({
+        _tag: error._tag,
+        ...(message && { message: error.message }),
+        rejectType: harness.rejectType.ABORTED,
+        target: { state: 'a', params },
+      });
+
+      // The message names the value whatever `params` hides.
+      const invalid = await Effect.runPromise(
+        Effect.flip(go(router, 'num', { id: null }, options)),
+      );
+
+      expect(JSON.stringify(invalid).includes('[id:null]')).toBe(message);
+      expect(routerGo.mock.calls.map((call) => call[2])).toEqual([{}, {}]);
+    },
+  );
+
+  it.each<[string, () => Partial<Redaction>]>([
+    [
+      'throws',
+      () => ({
+        get params(): 'all' {
+          throw new Error('no redaction');
+        },
+      }),
+    ],
+    ['has undefined params', () => ({ params: undefined })],
+    [
+      'has a list that throws',
+      () => ({
+        params: new Proxy<string[]>([], {
+          get() {
+            throw new Error('no list');
+          },
+        }),
+      }),
+    ],
+  ])(
+    'hides the params and the message for a redaction that %s',
+    async (_name, redaction) => {
+      const router = harness.createRouter();
+      router.transitionService.onBefore({ to: 'a' }, () => false);
+
+      const error = await Effect.runPromise(
+        Effect.flip(go(router, 'a', { id: '42' }, { redaction: redaction() })),
+      );
+
+      expect(JSON.parse(JSON.stringify(error))).toEqual({
+        _tag: error._tag,
+        rejectType: harness.rejectType.ABORTED,
+        target: { state: 'a', params: { id: '[redacted]' } },
+      });
+    },
+  );
+
   it('serializes a null target on an error go did not create, and an empty name for an unnamed declaration', async () => {
     const router = harness.createRouter();
 
-    expect(
-      new TransitionAborted({
-        rejection: harness.createAbortedRejection(),
-      }).toJSON().target,
-    ).toBeNull();
+    const own = new TransitionAborted({
+      rejection: harness.createAbortedRejection('own detail'),
+    });
+
+    expect(own.toJSON()).toEqual({
+      _tag: own._tag,
+      message: 'own detail',
+      rejectType: harness.rejectType.ABORTED,
+      target: null,
+    });
 
     const unnamed = await Effect.runPromise(Effect.flip(go(router, {})));
     expect(unnamed.toJSON().target).toEqual({ state: '', params: {} });

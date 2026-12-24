@@ -313,8 +313,37 @@ the settled route snapshot (typed by `RouteTypes`).
   `Cause.pretty` prints an `Error`'s text twice: as the message, then under
   `[cause]`. `JSON.stringify` and Effect's JSON loggers write each error as its
   `toJSON()`: the tag, the message, the `RejectType` as `rejectType`, and the
-  target `go` was given, never the live transition. A param JSON can't hold is written as
-  `'[unserializable]'`, and a large one is written whole.
+  target `go` was given, never the live transition.
+- **`redaction`** in `go`'s options sets what an error's `toJSON()` shows. It is a
+  `Partial<Redaction>`, the shape `ui-router-devtools` and `ui-router-otel` take,
+  so one constant can serve all three, and the router never receives it. By
+  default every param value but `null` is written as `'[redacted]'` and the
+  message is kept.
+  - `{ params: ['id'] }` shows the values of the listed keys, and
+    `{ params: 'all' }` every value. Showing values is at your own risk: they go
+    wherever the error is logged. A shown value JSON can't hold is written as
+    `'[unserializable]'`, and a large one is written whole.
+  - The message can contain a param value, such as `[id:null]` for an invalid
+    one. `{ messages: false }` leaves `message` out.
+  - A redaction that can't be read, because it throws or its `params` is
+    `undefined`, hides the param values and the message. An error `go` did not
+    create has a `null` target and the default redaction.
+
+  ```ts check
+  import { go, type GoRouter, type Redaction } from 'ui-router-effect';
+
+  declare const router: GoRouter;
+
+  const redaction: Partial<Redaction> = { params: ['id'] };
+
+  export const open = go(
+    router,
+    'inbox.message',
+    { id: '42', token: 'secret' },
+    { redaction },
+  );
+  ```
+
 - **The router's `defaultErrorHandler`** is left untouched, so it still logs a
   superseded or errored navigation whose failure you catch in Effect. To quiet
   it for the whole router, call

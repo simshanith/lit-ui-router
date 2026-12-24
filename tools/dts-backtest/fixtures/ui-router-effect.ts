@@ -13,12 +13,14 @@ import {
   TransitionIgnored,
   TransitionInvalid,
   TransitionSuperseded,
+  type GoOptions,
   type GoRouter,
   type GoTransition,
   type GoTransitionOptions,
   type GoTransitionPromise,
   type GoError,
   type GoErrorJson,
+  type Redaction,
   type RouterRejection,
   type RouteSnapshot,
   type StateScopeRouter,
@@ -113,6 +115,18 @@ export const constructedErrors: readonly GoError[] = [
 export const serializedErrors: readonly GoErrorJson[] = constructedErrors.map(
   (error) => error.toJSON(),
 );
+
+const redaction: Partial<Redaction> = { params: ['id'], messages: false };
+
+const redactedOpts: GoOptions = { ...goOpts, redaction };
+
+export const redactedNavs: readonly Effect.Effect<RouteSnapshot, GoError>[] = [
+  go(router, 'admin', { id: '1' }, redactedOpts),
+  go(runtimeRouter, 'admin', { id: '1' }, { redaction: { params: 'all' } }),
+];
+
+export const serializedMessages: readonly (string | undefined)[] =
+  serializedErrors.map((json) => json.message);
 
 declare const samplePromise: GoTransitionPromise;
 
