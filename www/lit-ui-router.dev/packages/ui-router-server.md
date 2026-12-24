@@ -1344,7 +1344,8 @@ states can apply it.
   doesn't match a string url, so the scan, the trie and the client agree on `/users/../about`. A
   path with a raw `\` doesn't match either.
 - **Params:** a group's string goes through the state's declared param, so
-  `params: { id: { type: 'int' } }` matches `/users/42` as `42` and doesn't match `/users/abc`. A
+  `params: { id: { type: 'int' } }` matches `/users/42` as `42` and doesn't match `/users/abc` or
+  `/users/4.2` ([typed groups](#typed-groups)). A
   group takes a regexp or a declared `type`, not both, and no default or array mode. Query params
   are declared by name and keep core's types, defaults and squash. Each param takes its config from
   the `params` of the state whose url declares it, as a string url's does.
@@ -1376,7 +1377,8 @@ global `URLPattern`, registering or compiling a URLPattern state throws an error
 
 A param value is written the same way in both syntaxes, in a plain group (`:v`, or `{v}` in a
 string url) and in a regexp group (`:v(.*)`, or `{v:.*}`). `href()` and `formatRoute()` write it
-percent-encoded, and the client and the server match it back to the same value:
+percent-encoded, and the client and the server match it back to the same value, provided the
+param's type accepts the encoded text (see [typed groups](#typed-groups)):
 
 | Value   | Written as |
 | ------- | ---------- |
@@ -1406,6 +1408,93 @@ const config = {
 A string url's `{pkg}` matches an empty segment, and `href()` with an empty `pkg` builds
 `/releases//latest`. `:pkg` in a `urlPattern()` url doesn't match an empty segment, and `href()`
 with an empty value returns `null`.
+
+#### Typed groups
+
+A group with a declared param type matches only text that the type's whole pattern matches, as in a
+string url. With `position` declared as `int`, `/planets/:position` matches `/planets/3` and
+doesn't match `/planets/3.5`. The client plugin and the server compiler share the check. A group
+that declares no type has the `path` type, so a `path` type the app replaces applies its pattern
+too.
+
+**`bool` differs from a string url on purpose.** A group of the built-in `bool` type takes `true`
+and `false` as well as `1` and `0`, and reads each as the value it spells. A string url takes `1`
+and `0` alone. `urlPattern()` urls ending in `true` or `false` answered 200 through 0.16, and those
+are the words people type. Only the exact words match: `TRUE` doesn't, even when the url config
+ignores case. A `bool` type the app replaces, or whose pattern it changes, keeps its own pattern and
+decode. The server's `types` option counts any `bool` it is given as a replacement, a router's own
+built-in object included, so `true` and `false` are refused there. A `bool` query param is read as
+in a string url, where `?flag=false` is `true`.
+
+Links never use the words. `href()` on the runtime and the server's `formatRoute()` write `1` and
+`0`. On core, `href()` is `null` for a url with a `bool` group
+([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)), and a first load of
+`/flags/true` enters no state, as with `/flags/1`. From another state, core enters it.
+
+The text is tested as it stands in the url, still percent-encoded, as in a string url. `href()`
+doesn't make this check, so it can build a url that then doesn't match (see
+[Upgrading typed groups](#upgrading-typed-groups)). Under `@uirouter/angularjs` the client tests decoded
+text, as it does for a string url.
+
+The check reads the pattern's source and not its flags: a type's own `i` is ignored, and case is
+ignored only when the url config ignores it. A type whose source is invalid without its flags, such
+as `/[\p{L}--[a-z]]+/v`, throws when its state registers or its route compiles.
+
+Two kinds of pattern work in a group and not in a string url. A pattern whose every alternative
+starts with `^`, such as `/^[a-z]+$/`, never matches in a string url. A pattern with a capture group, such as
+`/(\d+)px/`, throws `Unbalanced capture group` there when a url matches it.
+
+The pattern is tested on the text `URLPattern` captured, and not compiled into the group, because
+the engines refuse or misread patterns that are ordinary in a param type. As a group's regexp:
+
+| Type pattern                            | Node 24, Chromium, Firefox, WebKit | `urlpattern-polyfill` 10.1     |
+| --------------------------------------- | ---------------------------------- | ------------------------------ |
+| `[^/]*`                                 | throws                             | matches                        |
+| `[a-z-]+`, `[-a-z]+`, `[\w.-]+`         | throws                             | matches                        |
+| `(\d+)px`                               | throws                             | throws                         |
+| `(?<y>\d{4})`                           | the next param reads this text     | the next param reads this text |
+| `-?\d+`, `.*`, `new\|edit`, `(?:a\|b)c` | matches                            | matches                        |
+
+Compiled in, one route table would throw on a native engine and work on the polyfill, and a named
+group would put the wrong value in another param without an error.
+
+What a group captures is left to `URLPattern`. A bare `:v` is one non-empty piece of a segment, so
+`type: 'string'` doesn't match across a `/` as it does in a string url, and `:date-:slug` splits
+`2026-12-23-hello` at the first hyphen, which leaves `2026` for the date and no match. To have the
+engine do the matching, write the regexp in the group and declare no type. The param is then a
+string:
+
+```ts check
+import { urlPattern } from 'ui-router-server/url-pattern';
+
+export const urls = [
+  urlPattern('/planets/:position(-?\\d+)'), // '/planets/3': position is '3'
+  urlPattern('/files/:path(.*)'), // '/files/a/b': path is 'a/b'
+  urlPattern('/posts/:date(\\d{4}-\\d{2}-\\d{2})-:slug'),
+];
+```
+
+A regexp in a group has to be one the engines accept; see [Polyfill limits](#polyfill-limits).
+
+#### Upgrading typed groups
+
+Up to 0.16, a typed group decoded its text without testing it, so `/planets/3.5` entered an `int` state
+with `3`. The urls below no longer match, and answer 404 or go to a later state whose url matches.
+
+- **Text the pattern refuses:** `/planets/3abc` on an `int`, and `/flags/2` on a `bool`.
+- **Percent-encoded text:** a custom type's pattern is tested on the text as it stands in the url,
+  still percent-encoded. A `/[a-z ]+/` type no longer matches `/x/a%20b`, the url its own `href()`
+  builds for `a b`. Write the pattern for the encoded text: `/(?:[a-z]|%20)+/`. UI-Router's string
+  urls test the same text. The `@uirouter/angularjs` client tests decoded text, so a type it shares
+  with the server should accept both forms: `/(?:[a-z ]|%20)+/`.
+- **Text only a flag lets the pattern match:** `abc` on `/\p{L}+/u`. A type whose source is invalid
+  without its flags throws when its state registers or its route compiles.
+- **A replaced `path` type:** its pattern now applies to every group that has no regexp, declared
+  `type: 'path'` or not.
+
+One url still matches with another value: `/flags/false` on a `bool` now reads as `false`. It read
+as `true` before. If you changed only the decode of core's built-in `bool` in place, and left its
+pattern as `0|1`, that decode now receives `1` and `0` for `true` and `false`.
 
 ### Polyfill limits
 
