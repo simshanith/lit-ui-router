@@ -2,6 +2,44 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.16.0 (2026-12-24)
+
+<!-- notes-through: adeb4ab796410d49ef9b6cf6559e816f59288c5a -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-server:** `serverRouterPlugin`'s `prerender` script now loads
+  through the app's Vite plugins, `resolve.alias`, `define` and `base`. To
+  keep loading it as 0.15 did, upgrade `lit-ui-router-ssr` in the same step
+  and set `prerender: { entry, loader: 'isolated' }`; the value is deprecated,
+  and a later minor removes it. The script has a server environment of
+  its own: match it with `environment.config.consumer === 'server'` in
+  `applyToEnvironment` to include or leave out a plugin. Which lifecycle hooks
+  run for it, and on which copy of a plugin, can change in a minor release, so
+  set up plugin state on first use in `resolveId`, `load` or `transform`.
+  Check that aliases and `define` values make sense in a server environment,
+  and that a script using `import.meta.env.BASE_URL`, now the build's `base`,
+  doesn't add the base twice. Code that builds a `ViteBuildContext` by hand
+  must add `environment.getTopLevelConfig()`.
+* **ui-router-server:** `UrlPatternMatcher#parameters()` and `parameter()` on
+  `ui-router-server/url-pattern/client` return `UrlPatternParam`, a type this
+  package declares, in place of `@uirouter/core`'s `Param`. Code that assigns
+  the result to core's `Param`, calls `param.type.encode()` without a guard, or
+  reads a member `UrlPatternParam` leaves out no longer compiles; cast with
+  `as unknown as Param[]` where core's type is needed. Behaviour is unchanged.
+
+### Features
+
+* **ui-router-server:** load the prerender script through the app's Vite plugins ([#2822](https://github.com/simshanith/lit-ui-router/issues/2822)) ([cce9b04](https://github.com/simshanith/lit-ui-router/commit/cce9b0439136d5eadcdf88a78f14b9389de6f38e))
+* **ui-router-server:** run simulate mounts and the server location on a ui-router-runtime router ([#3044](https://github.com/simshanith/lit-ui-router/issues/3044)) ([16bdc19](https://github.com/simshanith/lit-ui-router/commit/16bdc19954cf41c845b8e6b68e49fe5411795cce)), closes [#2835](https://github.com/simshanith/lit-ui-router/issues/2835), references [#3009](https://github.com/simshanith/lit-ui-router/issues/3009) [#3054](https://github.com/simshanith/lit-ui-router/issues/3054)
+* **ui-router-server:** run urlPatternPlugin on a ui-router-runtime router ([#3008](https://github.com/simshanith/lit-ui-router/issues/3008)) ([87f720b](https://github.com/simshanith/lit-ui-router/commit/87f720b44b27aa431af4a2b5a052555ce986bed4)), closes [#2844](https://github.com/simshanith/lit-ui-router/issues/2844)
+
+### Bug Fixes
+
+* **ui-router-server:** print a rejected param default as core does ([#2974](https://github.com/simshanith/lit-ui-router/issues/2974)) ([7ca842c](https://github.com/simshanith/lit-ui-router/commit/7ca842c22f5b0d50cdaf9bffa994c0746d7ffd35)), references [#2926](https://github.com/simshanith/lit-ui-router/issues/2926)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.16.0/) · [Diff from 0.15.3](https://lit-ui-router.dev/releases/ui-router-server/diff/0.15.3...0.16.0/)
+
 ## 0.15.3 (2026-12-22)
 
 <!-- notes-through: 17e888f0d3556e1703becf3772cfd2db731bf8a6 -->
