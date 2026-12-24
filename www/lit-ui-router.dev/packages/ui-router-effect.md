@@ -264,6 +264,14 @@ the settled route snapshot (typed by `RouteTypes`).
     superseded before the router reports the ignore. `stateService.go` instead
     resolves at once with the state the router is still in, so `go` can fail
     where it succeeds.
+  - Interrupting the `go` that started a navigation doesn't fail the ones
+    following it: once the aborted transition settles they navigate again, and
+    its hooks run once more. This also covers a `go` repeated right after an
+    interruption, such as with `FiberHandle.run` or `Effect.timeout` and
+    `Effect.retry`. The abort waits for the running hook, so a retry whose own
+    timeout is over before that hook settles times out too. If another
+    navigation started in the meantime, the followers fail with
+    `TransitionAborted` instead.
   - A navigation to the same target that is still in its `onBefore` hooks is not
     in flight yet, so `go` can't follow it: both run, and one can supersede the
     other.

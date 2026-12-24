@@ -416,6 +416,12 @@ export type GoError =
 
 const ownedPromises = new WeakMap<GoTransition, GoTransitionPromise>();
 
+// Transitions aborted because the `go` that started them was interrupted, not by a hook or the app.
+const interrupted = new WeakSet<GoTransition>();
+
+// Transitions a follower started again, which its fellow followers may follow in turn.
+const restarted = new WeakSet<GoTransition>();
+
 function findOwnedPromise(
   transition: GoTransition,
 ): GoTransitionPromise | undefined {
@@ -458,6 +464,7 @@ function runTrackedTransition(
   promise: GoTransitionPromise,
   initial: GoTransition,
   signal: AbortSignal,
+  restart: () => Promise<RouteSnapshot>,
 ): Promise<RouteSnapshot> {
   let active = initial;
   let owned = true;
@@ -465,19 +472,25 @@ function runTrackedTransition(
   let sameAsPending: GoTransition | undefined;
   let redirectedTo: GoTransition | undefined;
   let pendingHead: GoTransition | undefined;
+  let elsewhere: GoTransition | undefined;
+  const deregisters: RouterDeregisterFn[] = [];
   const pendingSnapshots = new WeakMap<GoTransition, RouteSnapshot>();
   ownedPromises.set(initial, promise);
 
   const trackSuccess = (transition: GoTransition): void => {
-    transition.onSuccess({}, (settled) => {
-      settledSnapshot = snapshotRoute(router, settled);
-    });
+    deregisters.push(
+      transition.onSuccess({}, (settled) => {
+        settledSnapshot = snapshotRoute(router, settled);
+      }),
+    );
   };
 
   const trackPendingSuccess = (transition: GoTransition): void => {
-    transition.onSuccess({}, (settled) => {
-      pendingSnapshots.set(transition, snapshotRoute(router, settled));
-    });
+    deregisters.push(
+      transition.onSuccess({}, (settled) => {
+        pendingSnapshots.set(transition, snapshotRoute(router, settled));
+      }),
+    );
   };
 
   const matchingPending = (
@@ -519,8 +532,7 @@ function runTrackedTransition(
 
   trackOwned(initial);
 
-  // SAFETY: `onCreate` returns its deregistration function, typed only as `Function` in core.
-  const deregisterCreate = router.transitionService.onCreate({}, (created) => {
+  const onCreate = (created: GoTransition): void => {
     const from = created.redirectedFrom();
 
     if (from === active) {
@@ -534,23 +546,35 @@ function runTrackedTransition(
     } else if (from === pendingHead) {
       pendingHead = created;
       trackPendingSuccess(created);
+    } else if (!from && !isSameAsPending(created)) {
+      elsewhere = created;
     }
-  }) as () => void;
+  };
+
+  deregisters.push(router.transitionService.onCreate({}, onCreate));
 
   const cleanup = (): void => {
     signal.removeEventListener('abort', onAbort);
-    deregisterCreate();
+
+    for (const deregister of deregisters.splice(0)) {
+      // SAFETY: core types a deregistration function only as `Function`; it takes no arguments.
+      (deregister as () => void)();
+    }
   };
 
   const onAbort = (): void => {
     cleanup();
 
     if (owned) {
+      interrupted.add(active);
       active.abort();
     }
   };
 
   signal.addEventListener('abort', onAbort, { once: true });
+
+  // A hook that interrupts a restarted `go` synchronously aborts before the listener is there.
+  if (signal.aborted) onAbort();
 
   const awaitFollowed = async (target: GoTransition): Promise<void> => {
     try {
@@ -584,18 +608,31 @@ function runTrackedTransition(
     }
   };
 
-  return (
-    promise
-      .then(() => (sameAsPending ? awaitFollowed(sameAsPending) : undefined))
-      .then(() => settledSnapshot ?? snapshotRoute(router))
+  return promise
+    .then(() => (sameAsPending ? awaitFollowed(sameAsPending) : undefined))
+    .then(
+      () => {
+        cleanup();
+
+        return settledSnapshot ?? snapshotRoute(router);
+      },
       // oxlint-disable-next-line anti-slop/no-unknown-parameters -- promise rejection value is unknown
-      .catch((error: unknown) => {
+      (error: unknown) => {
+        // Synchronously with the restart, so no navigation goes unseen in between.
+        cleanup();
+
+        if (
+          interrupted.has(active) &&
+          !signal.aborted &&
+          (!elsewhere || restarted.has(elsewhere))
+        )
+          return restart();
+
         const rejection = rejectionOf(error);
 
         throw (rejection && invalidOf(active, rejection)) ?? error;
-      })
-      .finally(cleanup)
-  );
+      },
+    );
 }
 
 /**
@@ -614,6 +651,11 @@ function runTrackedTransition(
  * pending transition settles, redirects, or is superseded before the router
  * reports the ignore — settling with the final snapshot or failure without
  * aborting the followed transition or its redirects on interruption.
+ * When the `go` that started a followed transition is interrupted, its
+ * followers navigate again once the aborted transition settles, so its hooks
+ * run once more; until then they wait, however long the running hook takes. If
+ * another navigation started in the meantime, they fail with
+ * {@link TransitionAborted} instead.
  * `stateService.go` instead resolves at once with the state the router is
  * still in, so `go` can fail where it succeeds.
  *
@@ -664,22 +706,27 @@ export function go(
     // Effect 3's own signal never fires when a hook interrupts the fiber while `try` runs.
     const controller = new AbortController();
 
+    const navigate = (restarting: boolean): Promise<RouteSnapshot> => {
+      const promise = router.stateService.go(to, params, options);
+      const initial = promise.transition;
+
+      if (!initial) {
+        return promise.then(() => snapshotRoute(router));
+      }
+
+      if (restarting) restarted.add(initial);
+
+      return runTrackedTransition(
+        router,
+        promise,
+        initial,
+        controller.signal,
+        () => navigate(true),
+      );
+    };
+
     return Effect.tryPromise({
-      try: () => {
-        const promise = router.stateService.go(to, params, options);
-        const initial = promise.transition;
-
-        if (!initial) {
-          return promise.then(() => snapshotRoute(router));
-        }
-
-        return runTrackedTransition(
-          router,
-          promise,
-          initial,
-          controller.signal,
-        );
-      },
+      try: () => navigate(false),
       // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Effect.tryPromise catch receives unknown
       catch: (error: unknown) => {
         const failure = toGoError(error);
