@@ -28,10 +28,14 @@ const answers = {
 class TestSeamView extends UiView {
   readonly [servedFallback] = answers;
 
+  /** How often core had asked for a placement by the end of the capture. */
+  placedAtCapture = 0;
+
   protected override captureContent(): void {}
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     this.captureContentInPlace();
+    this.placedAtCapture = answers.place.mock.calls.length;
     super.willUpdate(changed);
   }
 }
@@ -101,7 +105,7 @@ describe('the fallback seam of a served view', () => {
     expect(view.firstChild).toBe(a);
   });
 
-  it('names the set, and places it when a component arrives and leaves', async () => {
+  it('names the set, and moves nothing itself when the view placed it', async () => {
     const { view, a, b } = parse();
     answers.capture.mockReturnValue([b]);
     answers.place.mockReturnValue(true);
@@ -113,13 +117,37 @@ describe('the fallback seam of a served view', () => {
 
     await routerGo(router, 'home');
     await tick();
+
+    expect(view.querySelector('.home')).not.toBeNull();
+    expect(b.parentNode).toBe(view);
+
+    const parked = document.createElement('i');
+    answers.place.mock.calls[0][0].append(parked);
     await routerGo(router, 'bare');
     await tick();
 
+    expect(parked.isConnected).toBe(false);
     expect(answers.place.mock.calls.map(([, park]) => park)).toEqual([
       true,
       false,
     ]);
+  });
+
+  it('moves the named set itself when the view declines to place it', async () => {
+    const { view, a, b } = parse();
+    answers.capture.mockReturnValue([b]);
+    answers.place.mockReturnValue(false);
+    await waitForUpdate(view);
+    await routerGo(router, 'home');
+    await tick();
+
+    expect(a.parentNode).toBe(view);
+    expect(b.parentNode).toBe(answers.place.mock.calls[0][0]);
+
+    await routerGo(router, 'bare');
+    await tick();
+
+    expect(view.firstChild).toBe(b);
   });
 
   it('parks at the capture when a component is already routed', async () => {
@@ -137,6 +165,7 @@ describe('the fallback seam of a served view', () => {
 
     await waitForUpdate(view);
 
+    expect(view.placedAtCapture).toBe(1);
     expect(answers.place).toHaveBeenCalledOnce();
     expect(b.isConnected).toBe(false);
   });

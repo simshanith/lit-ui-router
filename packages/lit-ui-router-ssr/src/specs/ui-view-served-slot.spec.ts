@@ -57,8 +57,14 @@ class TestServedView extends ServedView {
 
 customElements.define('test-served-view', TestServedView);
 
+/** Core's own view, which `lit-ui-router-ssr` adds nothing to. */
+class TestCoreView extends UiView {}
+
+customElements.define('test-core-view', TestCoreView);
+
 declare global {
   interface HTMLElementTagNameMap {
+    'test-core-view': TestCoreView;
     'test-served-view': TestServedView;
   }
 }
@@ -89,6 +95,15 @@ const expectSameNodes = (
     expect(found[index]).toBe(node);
   }
 };
+
+/** Every child of `view`: an element by its class, a comment by its text. */
+const layout = (view: Element): string[] =>
+  [...view.childNodes].map((node) =>
+    // SAFETY: the views here hold elements and comments alone
+    node.nodeType === Node.COMMENT_NODE
+      ? `<!--${(node as Comment).data}-->`
+      : (node as Element).className,
+  );
 
 /** The pair around the slot in `view`, which holds no other comment. */
 const pairIn = (view: Element): Boundary => {
@@ -198,6 +213,115 @@ describe('the fallback of a served view', () => {
 
       expect(answers()).toEqual(set.map(() => undefined));
     });
+  });
+
+  const OPEN = '<!--lit-part-->';
+
+  const CLOSE = '<!--/lit-part-->';
+
+  // lit opens the view's own render, cold here, with an empty comment
+  const RENDER = '<!---->';
+
+  const END = '<!--ui-view-end-->';
+
+  it.each([
+    {
+      placed: 'before the slot',
+      markup: BEFORE + SLOT,
+      expected: ['before', OPEN, CLOSE, RENDER],
+    },
+    {
+      placed: 'after the slot',
+      markup: SLOT + AFTER,
+      expected: [OPEN, CLOSE, RENDER, END, 'after'],
+    },
+    {
+      placed: 'on both sides of the slot',
+      markup: BEFORE + SLOT + AFTER,
+      expected: ['before', OPEN, CLOSE, RENDER, END, 'after'],
+    },
+    {
+      placed: 'in a view with no slot',
+      markup: BEFORE + AFTER,
+      expected: [RENDER, END, 'before', 'after'],
+      boundary: () => null,
+    },
+  ])(
+    'returns fallback $placed to its own side, leaving no comment behind',
+    async ({ markup, expected, boundary }) => {
+      const view = parse(markup, boundary);
+      await waitForUpdate(view);
+
+      expect(layout(view)).toEqual(expected);
+
+      for (const state of ['home', 'bare', 'home', 'bare']) {
+        await routerGo(router, state);
+        await tick();
+      }
+
+      expect(layout(view)).toEqual(expected);
+    },
+  );
+
+  it('leaves a parent-view request to the view above for a node rendered between fallback nodes', async () => {
+    const view = parse(BEFORE + SLOT + AFTER);
+    await waitForUpdate(view);
+    const late = document.createElement('a');
+    view.querySelector('.before')!.after(late);
+
+    expect(requestContext(late, parentUiViewContext)).toBeUndefined();
+  });
+
+  it.each(['open', 'close'] as const)(
+    'takes what stands ahead of the render when the slot has lost its %s end',
+    (end) => {
+      const view = parse(
+        `${BEFORE}<!--lit-part--><p class="held"></p><!--/lit-part-->${AFTER}`,
+      );
+
+      view[servedSlot]![end].remove();
+      // a render marker that is not the slot's still opens the held render
+      view.querySelector('.held')!.before(document.createComment('lit-part'));
+
+      const answerTo = (selector: string): ParentUiView | undefined =>
+        requestContext(view.querySelector(selector)!, parentUiViewContext);
+
+      expect(answerTo('.before')).toBeUndefined();
+      expect(answerTo('.held')).toBe(view);
+      expect(answerTo('.after')).toBe(view);
+    },
+  );
+
+  it('ends a render with the comment core ends one with, which finds the fallback of a clone', async () => {
+    const mountCore = async (markup: string): Promise<TestCoreView> => {
+      const uiRouterEl = document.createElement('ui-router');
+      uiRouterEl.uiRouter = router;
+      container.append(uiRouterEl);
+      uiRouterEl.innerHTML = `<test-core-view>${markup}</test-core-view>`;
+      const view = uiRouterEl.querySelector('test-core-view')!;
+      await waitForUpdate(view);
+
+      return view;
+    };
+
+    const served = parse(SLOT + AFTER);
+    await waitForUpdate(served);
+
+    // Released cores and released copies of this package both write this text.
+    expect(layout(await mountCore(AFTER))).toContain(END);
+    expect(layout(served)).toContain(END);
+
+    const clone = await mountCore(served.innerHTML);
+    const [after] = clone.children;
+    await routerGo(router, 'home');
+    await tick();
+
+    expect(elements(clone)).toEqual(['home']);
+
+    await routerGo(router, 'bare');
+    await tick();
+
+    expect([...clone.children]).toEqual([after]);
   });
 
   it('does not include what the server drew inside the slot', () => {

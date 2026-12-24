@@ -2204,6 +2204,18 @@ describe('interactive fallback inside a nested <ui-view>', () => {
         expect(servedChild).not.toBeNull();
         expect(servedLink).not.toBeNull();
 
+        let departures = 0;
+
+        const observer = new MutationObserver((records) => {
+          for (const { removedNodes } of records) {
+            departures += [...removedNodes].filter(
+              (node) => node.contains(servedLink),
+            ).length;
+          }
+        });
+
+        observer.observe(container, { childList: true, subtree: true });
+
         const result = await bootAt(
           container,
           rootTemplate,
@@ -2212,6 +2224,11 @@ describe('interactive fallback inside a nested <ui-view>', () => {
           factory(),
         );
 
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        observer.disconnect();
+
+        // Parked by the capture, ahead of `hydrate()`, which would otherwise set it aside and put it back first.
+        expect(departures).toBe(1);
         expect(warn).not.toHaveBeenCalled();
         expect(result.views.get('$default.$default')?.outcome).toBe('adopted');
         expect(container.querySelectorAll('.child-leaf')).toHaveLength(1);
