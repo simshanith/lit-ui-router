@@ -178,6 +178,18 @@ function gate(router: AnyRouter, state: string) {
   };
 }
 
+/** A follower of `a`, left waiting by the interruption of the `go` it follows. */
+async function waitOnInterrupted(router: AnyRouter) {
+  const hook = gate(router, 'a');
+  const owner = Effect.runFork(go(router, 'a'));
+  await tick();
+  const follower = Effect.runFork(Effect.flip(go(router, 'a')));
+  await tick();
+  await Effect.runPromise(Fiber.interrupt(owner));
+
+  return { hook, follower };
+}
+
 function asTransitionError(error: GoError): TransitionError {
   expect(error).toBeInstanceOf(TransitionError);
 
@@ -2424,6 +2436,90 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
       'a',
     );
     expect(router.globals.current.name).toBe('a');
+  });
+
+  it('does not restart over a go to another target that itself restarted', async () => {
+    const router = harness.createRouter(extraRedirectStates);
+    const { hook, follower } = await waitOnInterrupted(router);
+    const hookC = gate(router, 'c');
+    const first = Effect.runFork(go(router, 'c'));
+    await tick();
+    await Effect.runPromise(Fiber.interrupt(first));
+    const second = Effect.runFork(go(router, 'c'));
+    await tick();
+    hookC.release(1);
+    await tick();
+    hookC.release(2);
+    await Effect.runPromise(Fiber.join(second));
+
+    hook.release(1);
+    expect(await Effect.runPromise(Fiber.join(follower))).toBeInstanceOf(
+      TransitionAborted,
+    );
+    await tick();
+    expect(router.globals.current.name).toBe('c');
+    expect(hook.runs()).toBe(1);
+  });
+
+  it('does not restart over a restarted go that was still in its onBefore hooks when it began to follow', async () => {
+    const router = harness.createRouter(extraRedirectStates);
+    let releaseC!: () => void;
+
+    let held: Promise<void> | undefined = new Promise((resolve) => {
+      releaseC = resolve;
+    });
+
+    router.transitionService.onBefore({ to: 'c' }, () => held);
+    const hook = gate(router, 'a');
+    const hookC = gate(router, 'c');
+
+    const owner = Effect.runFork(go(router, 'a'));
+    await tick();
+    const first = Effect.runFork(go(router, 'c'));
+    await tick();
+    const follower = Effect.runFork(Effect.flip(go(router, 'a')));
+    await tick();
+    await Effect.runPromise(Fiber.interrupt(owner));
+    held = undefined;
+    releaseC();
+    await tick();
+
+    const second = Effect.runFork(go(router, 'c'));
+    await tick();
+    await Effect.runPromise(Fiber.interrupt(first));
+    hookC.release(1);
+    await tick();
+    hookC.release(2);
+    await Effect.runPromise(Fiber.join(second));
+
+    hook.release(1);
+    expect(await Effect.runPromise(Fiber.join(follower))).toBeInstanceOf(
+      TransitionAborted,
+    );
+    await tick();
+    expect(router.globals.current.name).toBe('c');
+  });
+
+  it('does not restart over a navigation requested by a hook of a fellow follower’s restart', async () => {
+    const router = harness.createRouter(extraRedirectStates);
+    const hook = gate(router, 'a');
+    const owner = Effect.runFork(go(router, 'a'));
+    await tick();
+    const first = Effect.runFork(go(router, 'a'));
+    const second = Effect.runFork(Effect.flip(go(router, 'a')));
+    await tick();
+    await Effect.runPromise(Fiber.interrupt(owner));
+    router.transitionService.onBefore({ to: 'a' }, () => {
+      router.stateService.go('c').catch(() => {});
+    });
+    hook.release(1);
+    expect(await Effect.runPromise(Fiber.join(second))).toBeInstanceOf(
+      TransitionAborted,
+    );
+    await tick();
+    hook.release(2);
+    await Effect.runPromise(Fiber.join(first));
+    expect(hook.runs()).toBe(2);
   });
 
   it('aborts a restarted navigation when a synchronous hook interrupts the fiber', async () => {

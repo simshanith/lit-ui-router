@@ -419,8 +419,8 @@ const ownedPromises = new WeakMap<GoTransition, GoTransitionPromise>();
 // Transitions aborted because the `go` that started them was interrupted, not by a hook or the app.
 const interrupted = new WeakSet<GoTransition>();
 
-// Transitions a follower started again, which its fellow followers may follow in turn.
-const restarted = new WeakSet<GoTransition>();
+// The interrupted transition each restart replaces, so its other followers can tell the restart from a navigation elsewhere.
+const restartOf = new WeakMap<GoTransition, GoTransition>();
 
 function findOwnedPromise(
   transition: GoTransition,
@@ -464,7 +464,7 @@ function runTrackedTransition(
   promise: GoTransitionPromise,
   initial: GoTransition,
   signal: AbortSignal,
-  restart: () => Promise<RouteSnapshot>,
+  restart: (interrupted: GoTransition) => Promise<RouteSnapshot>,
 ): Promise<RouteSnapshot> {
   let active = initial;
   let owned = true;
@@ -624,9 +624,9 @@ function runTrackedTransition(
         if (
           interrupted.has(active) &&
           !signal.aborted &&
-          (!elsewhere || restarted.has(elsewhere))
+          (!elsewhere || restartOf.get(elsewhere) === active)
         )
-          return restart();
+          return restart(active);
 
         const rejection = rejectionOf(error);
 
@@ -706,7 +706,7 @@ export function go(
     // Effect 3's own signal never fires when a hook interrupts the fiber while `try` runs.
     const controller = new AbortController();
 
-    const navigate = (restarting: boolean): Promise<RouteSnapshot> => {
+    const navigate = (replaced?: GoTransition): Promise<RouteSnapshot> => {
       const promise = router.stateService.go(to, params, options);
       const initial = promise.transition;
 
@@ -714,19 +714,19 @@ export function go(
         return promise.then(() => snapshotRoute(router));
       }
 
-      if (restarting) restarted.add(initial);
+      if (replaced) restartOf.set(initial, replaced);
 
       return runTrackedTransition(
         router,
         promise,
         initial,
         controller.signal,
-        () => navigate(true),
+        navigate,
       );
     };
 
     return Effect.tryPromise({
-      try: () => navigate(false),
+      try: () => navigate(),
       // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Effect.tryPromise catch receives unknown
       catch: (error: unknown) => {
         const failure = toGoError(error);
