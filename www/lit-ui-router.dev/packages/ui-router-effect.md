@@ -33,15 +33,17 @@ in the package imports it, in its JS or its types, so an app on
 
 ### Effect 3 and 4
 
-Both majors are supported (`effect@^3.22.0 || ^4.0.2`). `routeRef` is the
-same on either; the examples below are written for Effect 4. Two differences
-show up around it:
+Both majors are supported (`effect@^3.22.0 || ^4.0.2`). `routeRef` and
+`stateScope` are the same on either; the examples below are written for
+Effect 4. Three differences show up around them:
 
 - Effect 4 reads a ref's stream with `SubscriptionRef.changes(ref)`; on
   Effect 3 it is the ref's own `ref.changes` property.
 - Effect 4's `Equal.equals` compares plain objects structurally. Effect 3
   compares them by reference, so wrap a selected object in `Data.struct(...)`
   for `Equal.equals` to see two equal selections as unchanged.
+- Effect 4 turns a scoped side-effect into a `Layer` with
+  `Layer.effectDiscard(effect)`; on Effect 3 it is `Layer.scopedDiscard(effect)`.
 
 ## routeRef
 
@@ -144,6 +146,94 @@ Effect.runFork(
     Effect.sync(() => (document.body.dataset.routeStatus = value)),
   ),
 );
+```
+
+## stateScope
+
+[`stateScope(router, state, effect)`](/reference/ui-router-effect/functions/stateScope)
+returns a scoped `Effect` that binds an Effect `Scope` to an exact state's
+active lifetime (not a glob). The registration lives in the caller's `Scope`
+(such as `Layer.effectDiscard`, `Layer.scopedDiscard` on Effect 3, or
+`Effect.scoped`) and captures the caller's context, so services and the
+configured logger reach `effect` directly. While
+`state` is in the router's settled current path — including while any
+descendant is current — one `Scope` is open and `effect` runs with that `Scope`
+provided, so `Effect.acquireRelease`, `Effect.addFinalizer` and
+`Effect.forkScoped` stay alive until the state exits. If `state` is already
+active when `stateScope` runs, the scope opens immediately. `effect` starts
+after the synchronous `onSuccess` hook turn completes, so later-registered
+`onSuccess` hooks (such as `routeRef`) have settled first.
+
+Lifetimes follow settled transitions (`onSuccess`) only:
+
+- An aborted, superseded, redirected-away, ignored or failed transition opens
+  and closes nothing.
+- A parent's scope stays open across transitions between its children.
+- `reload: true` closes and reopens; a parent above the reload state stays open.
+- When `state` exits, the running fiber is interrupted and the scope closes
+  with `Exit.void` (normal exit). Closing is not awaited by `onSuccess`, but
+  close and open are sequenced per registration: on a parameter change that
+  re-enters `state`, the previous fiber stops and its finalizers complete
+  before the next scope runs `effect`. A finalizer that never finishes blocks
+  re-entry for that registration, and the close of the caller's `Scope`.
+  `effect` has no fixed start order relative to the transition's promise.
+- A change to a `dynamic` parameter alone re-enters nothing, so the scope
+  stays open.
+- When one transition exits a parent and its child, their scopes start closing
+  in the order the two were registered, not deepest first as the router exits
+  states. Neither close waits for the other, so async finalizers can overlap.
+- When one transition enters a parent and its child, their scopes also open in
+  registration order, and neither body waits for the other. Register the
+  parent's `stateScope` before its child's, or the child's body can run before
+  the parent's has set anything up. The router itself enters parent first and
+  waits for a parent's async `onEnter`; `stateScope` does not. On re-entry each
+  scope waits only for its own previous close, so a child can still reopen
+  before a parent whose finalizers are slow. Root-down opening is tracked in
+  [#3016](https://github.com/simshanith/lit-ui-router/issues/3016).
+- A failure or defect in `effect` — or a finalizer that dies during close —
+  never throws out of `onSuccess` or breaks the router; it is logged with
+  `Effect.logError` through the caller's logger, and any finalizers registered
+  before a body failure still run on exit. Pure exit-driven interruption is not
+  logged.
+- Closing the caller's `Scope` removes the `onSuccess` hook, interrupts the
+  body fiber, and awaits the open state scope's finalizers inline.
+  Close it from a detached fiber, never from inside `effect` or one of its
+  finalizers: that close waits on the fiber making it and never finishes.
+- Router dispose starts closing the scope; closing the caller's `Scope`
+  afterwards waits for it.
+
+```ts
+import { Effect, Layer, ManagedRuntime } from 'effect';
+import { stateScope } from 'ui-router-effect';
+
+const inboxScope = Layer.effectDiscard(
+  stateScope(
+    router,
+    'inbox',
+    Effect.gen(function* () {
+      yield* Effect.acquireRelease(openInboxSocket(), (socket) =>
+        Effect.sync(() => socket.close()),
+      );
+      yield* Effect.forkScoped(pollInbox());
+    }),
+  ),
+);
+
+const runtime = ManagedRuntime.make(inboxScope.pipe(Layer.provide(appLayer)));
+```
+
+Register a parent's scope before its child's:
+
+```ts check
+import { Effect } from 'effect';
+import { stateScope, type StateScopeRouter } from 'ui-router-effect';
+
+declare const router: StateScopeRouter;
+
+const scopes = Effect.gen(function* () {
+  yield* stateScope(router, 'inbox', Effect.log('inbox opens first'));
+  yield* stateScope(router, 'inbox.message', Effect.log('then its child'));
+});
 ```
 
 ## RouteSnapshot
