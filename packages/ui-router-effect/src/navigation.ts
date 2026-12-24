@@ -680,11 +680,12 @@ function runTrackedTransition(
  * aborting the followed transition or its redirects on interruption.
  * When the `go` that started a followed transition is interrupted, its
  * followers navigate again once the aborted transition settles; until then they
- * wait, however long the running hook takes. The hooks run once more for all of
- * them together, except that with an asynchronous `onBefore` hook each follower
- * runs the `onBefore` hooks itself. If another navigation was requested in the
- * meantime, even one a hook blocked, they fail with
- * {@link TransitionAborted} instead.
+ * wait, however long the running hook takes. They share one new run of the
+ * hooks, except that with an asynchronous `onBefore` hook each follower runs the
+ * `onBefore` hooks itself, and the later hooks too if another follower's
+ * navigation has settled by then. If another navigation was requested in the
+ * meantime, even one a hook blocked, they fail with {@link TransitionAborted}
+ * instead; one to a missing state creates no transition and doesn't count.
  * `stateService.go` instead resolves at once with the state the router is
  * still in, so `go` can fail where it succeeds.
  *

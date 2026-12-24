@@ -265,15 +265,19 @@ the settled route snapshot (typed by `RouteTypes`).
     resolves at once with the state the router is still in, so `go` can fail
     where it succeeds.
   - Interrupting the `go` that started a navigation doesn't fail the ones
-    following it: once the aborted transition settles they navigate again. Its
-    hooks run once more for all of them together, except that with an
-    asynchronous `onBefore` hook each follower runs the `onBefore` hooks itself.
+    following it: once the aborted transition settles they navigate again. They
+    share one new run of the hooks, except that with an asynchronous `onBefore`
+    hook each follower runs the `onBefore` hooks itself, and the later hooks too
+    if another follower's navigation has settled by then.
     This also covers a `go` repeated right after an
     interruption, such as with `FiberHandle.run` or `Effect.timeout` and
     `Effect.retry`. The abort waits for the running hook, so a retry whose own
     timeout is over before that hook settles times out too. If another
     navigation was requested in the meantime, even one a hook blocked, the
-    followers fail with `TransitionAborted` instead.
+    followers fail with `TransitionAborted` instead. A navigation to a missing
+    state creates no transition and doesn't count. Several `go`s to one target
+    that start while its asynchronous `onBefore` hooks run each count as another
+    navigation, so a follower among them can fail the same way.
   - A navigation to the same target that is still in its `onBefore` hooks is not
     in flight yet, so `go` can't follow it: both run, and one can supersede the
     other.
