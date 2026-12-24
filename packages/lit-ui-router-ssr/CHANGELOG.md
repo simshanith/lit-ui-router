@@ -2,6 +2,42 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.16.0 (2026-12-24)
+
+<!-- notes-through: da112fcdcf0f94c71e9470c109d558a09b960022 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the lit-ui-router peer narrows from ^1.20.0 to ^1.26.0.
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.15.0 to ^0.16.0.
+
+### Features
+
+* **lit-ui-router-ssr:** narrow the ui-router-server peer to ^0.16.0 ([#3065](https://github.com/simshanith/lit-ui-router/issues/3065)) ([7c5a3ee](https://github.com/simshanith/lit-ui-router/commit/7c5a3eecd02b68be2ed91ee79f35363862d305a3))
+* **lit-ui-router-ssr:** warn when prerender draws an unbranded light-DOM element empty ([#2899](https://github.com/simshanith/lit-ui-router/issues/2899)) ([26d20d3](https://github.com/simshanith/lit-ui-router/commit/26d20d3b66f8ae8fc22fbbe7bc7f823c93d79cda))
+* **ui-router-server:** load the prerender script through the app's Vite plugins ([#2822](https://github.com/simshanith/lit-ui-router/issues/2822)) ([cce9b04](https://github.com/simshanith/lit-ui-router/commit/cce9b0439136d5eadcdf88a78f14b9389de6f38e))
+
+### Bug Fixes
+
+* **lit-ui-router-ssr:** hydrate interactive fallback inside nested \<ui-view> ([#2814](https://github.com/simshanith/lit-ui-router/issues/2814)) ([ea62f74](https://github.com/simshanith/lit-ui-router/commit/ea62f74b5897f08866978a56633ae87737f89eb6)), closes [#2428](https://github.com/simshanith/lit-ui-router/issues/2428), references [#2428](https://github.com/simshanith/lit-ui-router/issues/2428)
+
+### Code Refactoring
+
+* **lit-ui-router:** move the served-slot capture into lit-ui-router-ssr ([#3064](https://github.com/simshanith/lit-ui-router/issues/3064)) ([69192a8](https://github.com/simshanith/lit-ui-router/commit/69192a8e7024c99b2fabe241bb90dbf12bb5bf69))
+
+### Build System
+
+* **lit-ui-router-ssr:** narrow the lit-ui-router peer to ^1.26.0 ([#3058](https://github.com/simshanith/lit-ui-router/issues/3058)) ([3184ba1](https://github.com/simshanith/lit-ui-router/commit/3184ba1540ccf72983ee13122e0eb31d2463f4ed)), closes [#2814](https://github.com/simshanith/lit-ui-router/issues/2814)
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **lit-ui-router:** follow a transition already in flight when an active-link directive arms ([#3027](https://github.com/simshanith/lit-ui-router/pull/3027))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.16.0/) · [Diff from 0.15.1](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.15.1...0.16.0/)
+
 ## 0.15.1 (2026-12-20)
 
 <!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->
