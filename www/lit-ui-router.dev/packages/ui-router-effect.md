@@ -182,6 +182,14 @@ Lifetimes follow settled transitions (`onSuccess`) only:
 - When one transition exits a parent and its child, their scopes start closing
   in the order the two were registered, not deepest first as the router exits
   states. Neither close waits for the other, so async finalizers can overlap.
+- When one transition enters a parent and its child, their scopes also open in
+  registration order, and neither body waits for the other. Register the
+  parent's `stateScope` before its child's, or the child's body can run before
+  the parent's has set anything up. The router itself enters parent first and
+  waits for a parent's async `onEnter`; `stateScope` does not. On re-entry each
+  scope waits only for its own previous close, so a child can still reopen
+  before a parent whose finalizers are slow. Root-down opening is tracked in
+  [#3016](https://github.com/simshanith/lit-ui-router/issues/3016).
 - A failure or defect in `effect` — or a finalizer that dies during close —
   never throws out of `onSuccess` or breaks the router; it is logged with
   `Effect.logError` through the caller's logger, and any finalizers registered
@@ -212,6 +220,20 @@ const inboxScope = Layer.effectDiscard(
 );
 
 const runtime = ManagedRuntime.make(inboxScope.pipe(Layer.provide(appLayer)));
+```
+
+Register a parent's scope before its child's:
+
+```ts check
+import { Effect } from 'effect';
+import { stateScope, type StateScopeRouter } from 'ui-router-effect';
+
+declare const router: StateScopeRouter;
+
+const scopes = Effect.gen(function* () {
+  yield* stateScope(router, 'inbox', Effect.log('inbox opens first'));
+  yield* stateScope(router, 'inbox.message', Effect.log('then its child'));
+});
 ```
 
 ## RouteSnapshot

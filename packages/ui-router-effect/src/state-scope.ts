@@ -149,6 +149,16 @@ function closeActivation(
  * start closing in the order the two were registered, not deepest first as
  * the router exits states, and neither close waits for the other, so async
  * finalizers can overlap.
+ *
+ * When one transition enters a parent and its child, their scopes also open in
+ * registration order, and neither body waits for the other. Register the
+ * parent's `stateScope` before its child's, or the child's body can run before
+ * the parent's has set anything up. The router itself enters parent first and
+ * waits for a parent's async `onEnter`; `stateScope` does not. On re-entry each
+ * scope waits only for its own previous close, so a child can still reopen
+ * before a parent whose finalizers are slow. Root-down opening is tracked in
+ * {@link https://github.com/simshanith/lit-ui-router/issues/3016 | #3016}.
+ *
  * A finalizer that never finishes blocks re-entry for that registration, and
  * the close of the caller's `Scope`. Router dispose starts closing the scope;
  * closing the caller's `Scope` afterwards waits for it. `effect` has no fixed
@@ -184,6 +194,20 @@ function closeActivation(
  *
  * const runtime = ManagedRuntime.make(inboxScope);
  * await runtime.dispose();
+ * ```
+ *
+ * @example
+ * Register a parent's scope before its child's:
+ * ```ts
+ * import { Effect } from 'effect';
+ * import { stateScope, type StateScopeRouter } from 'ui-router-effect';
+ *
+ * declare const router: StateScopeRouter;
+ *
+ * const scopes = Effect.gen(function* () {
+ *   yield* stateScope(router, 'inbox', Effect.log('inbox opens first'));
+ *   yield* stateScope(router, 'inbox.message', Effect.log('then its child'));
+ * });
  * ```
  */
 export function stateScope<A, E, R>(

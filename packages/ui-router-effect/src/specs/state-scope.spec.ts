@@ -391,6 +391,40 @@ function defineStateScopeSpecs<R extends TestRouter>(harness: CoreHarness<R>) {
       await reg.close();
     });
 
+    it('opens scopes in registration order, so a child registered before its parent opens first (#3016)', async () => {
+      const router = createRouter();
+      const events: string[] = [];
+
+      const record = (state: string) =>
+        stateScope(
+          router,
+          state,
+          Effect.sync(() => {
+            events.push(`open:${state}`);
+          }),
+        );
+
+      const childFirst = await openRegistration(
+        Effect.all([record('b.child'), record('b')], { discard: true }),
+      );
+
+      await routerGo(router, 'b.child', { id: '1' });
+      expect(events).toEqual(['open:b.child', 'open:b']);
+
+      await childFirst.close();
+      await routerGo(router, 'a');
+      events.length = 0;
+
+      const parentFirst = await openRegistration(
+        Effect.all([record('b'), record('b.child')], { discard: true }),
+      );
+
+      await routerGo(router, 'b.child', { id: '1' });
+      expect(events).toEqual(['open:b', 'open:b.child']);
+
+      await parentFirst.close();
+    });
+
     it('closes the old scope before opening the new one on param-change re-entry', async () => {
       const router = createRouter();
       const events: string[] = [];
