@@ -523,8 +523,8 @@ catalogs:
       specifier: npm:lit-ui-router@1.26.0
       version: npm:lit-ui-router@1.26.0
     ui-router-server-floor:
-      specifier: npm:ui-router-server@0.15.0
-      version: 0.15.0
+      specifier: npm:ui-router-server@0.16.0
+      version: npm:ui-router-server@0.16.0
   publishedDependencies:
     '@oxc-project/runtime':
       specifier: '>=0.50.0'
@@ -1924,7 +1924,7 @@ importers:
         version: link:../ui-router-server
       ui-router-server-floor:
         specifier: catalog:peerFloorSsr
-        version: ui-router-server@0.15.0(@uirouter/core@6.1.2)(hono@4.0.0)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: link:../ui-router-server
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -10750,21 +10750,6 @@ packages:
       vite:
         optional: true
 
-  ui-router-server@0.15.0:
-    resolution: {integrity: sha512-36nIUCeTTWFVbZ2i/3PSViBDv8znE3fCw1o/KzJjvW55m8thhrc4ADdk3DBsYhD2MyVPHGBgmuhFZiHAtFDb9Q==}
-    engines: {node: '>=22.12'}
-    peerDependencies:
-      '@uirouter/core': ^6.0.8
-      hono: ^4.0.0
-      vite: ^7.0.0 || ^8.0.0
-    peerDependenciesMeta:
-      '@uirouter/core':
-        optional: true
-      hono:
-        optional: true
-      vite:
-        optional: true
-
   unbash@6.0.5:
     resolution: {integrity: sha512-5P8o+nYRueKpHxmemofYqZRZCSWAi+Tqy31MQS8l/sT54Z+Axn55N9CnWPo19BxxJD4wYYf6RqlcURhWkrFXew==}
     engines: {node: '>=14'}
@@ -17742,14 +17727,6 @@ snapshots:
       effect: 4.2.1
 
   ui-router-server@0.12.0(@uirouter/core@6.1.2)(hono@4.0.0)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
-    dependencies:
-      escape-html: 1.0.3
-    optionalDependencies:
-      '@uirouter/core': 6.1.2
-      hono: 4.0.0
-      vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
-
-  ui-router-server@0.15.0(@uirouter/core@6.1.2)(hono@4.0.0)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       escape-html: 1.0.3
     optionalDependencies:

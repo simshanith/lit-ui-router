@@ -67,7 +67,7 @@ The `lit-ui-router` peer is `^1.26.0`: the server renders a view through the hel
 renders through, and the client hands the view it wakes its served class element and the bounds of
 its served slot, which core reads from 1.26.
 
-The `ui-router-server` peer is `^0.15.0`, the current server minor: while both packages are 0.x,
+The `ui-router-server` peer is `^0.16.0`, the current server minor: while both packages are 0.x,
 this peer tracks the server's latest minor alone. `prerender` asks its `redirectedTo` whether a
 page's `redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`.
 This package re-exports `isMalformedUrlError`, which the server has exported since 0.14.
