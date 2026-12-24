@@ -184,22 +184,36 @@ interface PendingSwap {
 }
 
 /**
- * Holds, on a served view, the `[open, close]` marker pair of its `uiViewSlot()`
- * part, or `null` when the enclosing hydrate walk saw the view with no slot at
- * all. A `Symbol.for` key, not an export: `lit-ui-router-ssr` sets it on any copy.
+ * Holds, on a served view, the object that owns the fallback standing around
+ * its served slot. A `Symbol.for` key, not an export: `lit-ui-router-ssr` sets
+ * it on any copy, and type-checks against a core that predates it.
  */
-const servedSlot: unique symbol = Symbol.for('lit-ui-router#served-slot');
+const servedFallback: unique symbol = Symbol.for(
+  'lit-ui-router#served-fallback',
+);
 
-/** The served `uiViewSlot()` boundary, or `null` for a slotless served view. */
-type ServedSlotBoundary = {
-  readonly open: Comment;
-  readonly close: Comment;
-} | null;
-
-/** A view as `lit-ui-router-ssr` marks its served slot; `UiView` declares no such member. */
-interface ServedSlotRangeHost {
-  [servedSlot]?: ServedSlotBoundary;
+/**
+ * What a served view answers in place of core; each answer may decline, and core's own rule then holds.
+ * Frozen by its releases: `lit-ui-router` 1.27 and `lit-ui-router-ssr` 0.16 pin this contract.
+ */
+interface ServedFallback {
+  /** Whether `child` is fallback, asked before the capture. */
+  holds(child: ChildNode): boolean | undefined;
+  /** The fallback set where it stands. An empty one still counts as captured. */
+  capture(): ChildNode[] | undefined;
+  /** Moves the set into `fragment`, or back out of it; false when it captured none. */
+  place(fragment: DocumentFragment, park: boolean): boolean;
 }
+
+/** A view as `lit-ui-router-ssr` builds it; `UiView` declares no such member. */
+interface ServedFallbackHost {
+  readonly [servedFallback]?: ServedFallback;
+}
+
+/** What `lit-ui-router-ssr` put on `view` to answer for its fallback. Outside `UiView`, so no private name reaches its declaration. */
+const servedFallbackOf = (view: UiView): ServedFallback | undefined =>
+  // SAFETY: a symbol-keyed expando no `UiView` member declares
+  (view as UiView & ServedFallbackHost)[servedFallback];
 
 /**
  * Holds, on a view, the element a server rendered for it until its first
@@ -338,18 +352,6 @@ export class UiView extends LitElement {
   private fallbackParked = true;
 
   /**
-   * Opens a served view's render behind a prefix fallback set, so parent parts
-   * updating inside the prefix still park and restore with it.
-   */
-  private renderStart?: Comment;
-
-  /**
-   * Parks fallback authored after a served slot when fallback also stands ahead
-   * of it, keeping both halves in their authored positions.
-   */
-  private trailingFallback?: DocumentFragment;
-
-  /**
    * Ends this view's render ahead of the fallback set, so a part of the
    * parent's template trailing in the view clears up to the element's end
    * without reaching the render. Made by the connect-time capture.
@@ -485,37 +487,11 @@ export class UiView extends LitElement {
       return this.fallbackNodes.includes(child) || this.amidFallback(child);
     }
 
-    const boundary = this.servedSlotBoundary();
-
-    if (boundary === null) {
-      return child.parentNode === this;
-    }
-
-    if (boundary) {
-      return (
-        child.parentNode === this &&
-        (!!(child.compareDocumentPosition(boundary.open) & FOLLOWING) ||
-          !!(boundary.close.compareDocumentPosition(child) & FOLLOWING))
-      );
-    }
-
-    // a served view asleep has not captured yet, but its fallback set already stands ahead of the render it holds
-    return this.authoredPrefix().includes(child);
-  }
-
-  /** The served `uiViewSlot()` boundary when `lit-ui-router-ssr` marked one and both ends still stand in this view. */
-  private servedSlotBoundary(): ServedSlotBoundary | undefined {
-    // SAFETY: the slot is a symbol-keyed expando no `UiView` member declares
-    const boundary = (this as UiView & ServedSlotRangeHost)[servedSlot];
-
-    if (!boundary) {
-      return boundary;
-    }
-
-    return boundary.open.parentNode === this &&
-      boundary.close.parentNode === this
-      ? boundary
-      : undefined;
+    // a served view asleep has not captured yet, but its fallback set already stands around the render it holds
+    return (
+      servedFallbackOf(this)?.holds(child) ??
+      this.authoredPrefix().includes(child)
+    );
   }
 
   /** Whether `child` stands between two fallback nodes, where a part of the parent's template renders after capture. */
@@ -959,9 +935,12 @@ export class UiView extends LitElement {
   }
 
   /**
-   * Takes the authored children standing outside a served render as this view's
-   * fallback set, leaving them where they are while fallback shows and parking
-   * them immediately when a routed component is already active.
+   * Takes the authored children standing ahead of any render as this view's
+   * fallback set, leaving them where they are: the update that follows parks
+   * them only if a component occupies the view.
+   *
+   * A served view answers with what stands around its slot instead, and parks
+   * it at once when a component is already active.
    *
    * This is the capture for a subclass that fills the element before its first
    * render, where {@link captureContent} at connect would be too early.
@@ -971,86 +950,20 @@ export class UiView extends LitElement {
       return;
     }
 
-    const boundary = this.servedSlotBoundary();
-
-    if (boundary === null) {
-      this.captureSlotlessFallback();
-
-      return;
-    }
-
-    if (boundary) {
-      this.captureAroundSlot(boundary.open, boundary.close);
-
-      return;
-    }
-
-    const authored = this.authoredPrefix();
+    const served = servedFallbackOf(this)?.capture();
+    const authored = served ?? this.authoredPrefix();
+    // an empty served set counts as captured, or the routed content that follows would read as fallback
+    this.captured = !!served || authored.length > 0;
 
     if (!authored.length) {
       return;
     }
 
-    this.captured = true;
     this.fallback ??= this.makeFallbackFragment();
     this.fallbackNodes = authored;
     this.fallbackParked = false;
-  }
 
-  /** Captures every child of a slotless served view behind a render end. */
-  private captureSlotlessFallback(): void {
-    const authored = [...this.childNodes];
-    // an empty set counts as captured, or the routed content that follows would read as fallback
-    this.captured = true;
-
-    if (!authored.length) {
-      return;
-    }
-
-    const end = document.createComment(RENDER_END);
-    this.prepend(end);
-    this.fallback ??= this.makeFallbackFragment();
-    this.fallbackNodes = authored;
-    this.fallbackParked = false;
-    this.renderEnd = end;
-    this.renderOptions.renderBefore = end;
-
-    if (!this.showsFallback) {
-      this.placeFallback();
-    }
-  }
-
-  /** Captures fallback standing before `open`, after `close`, or both, around a served slot pair. */
-  private captureAroundSlot(open: Comment, close: Comment): void {
-    const before = this.nodesBefore(open);
-    const after = this.nodesAfter(close);
-    // an empty set counts as captured, or a cold render past `close` would read as fallback
-    this.captured = true;
-
-    if (!before.length && !after.length) {
-      return;
-    }
-
-    this.fallback ??= this.makeFallbackFragment();
-    this.fallbackNodes = [...before, ...after];
-    this.fallbackParked = false;
-
-    if (before.length) {
-      this.renderStart = open;
-    }
-
-    if (after.length) {
-      const end = document.createComment(RENDER_END);
-      this.insertBefore(end, close.nextSibling);
-      this.renderEnd = end;
-      this.renderOptions.renderBefore = end;
-
-      if (before.length) {
-        this.trailingFallback = this.makeFallbackFragment();
-      }
-    }
-
-    if (!this.showsFallback) {
+    if (served) {
       this.placeFallback();
     }
   }
@@ -1084,11 +997,10 @@ export class UiView extends LitElement {
   /**
    * Moves the fallback set between the light DOM and the fragment.
    *
-   * Captured at connect or trailing a served slot, it stands past `renderEnd`,
-   * and parking takes every node there, including any the parent's template
-   * rendered since the capture. Captured ahead of a served slot, it stands
-   * before `renderStart` and parks every node ahead of it. Either way the
-   * fallback never interleaves with the routed component's render.
+   * Past a `renderEnd`, parking takes every node there, including any the
+   * parent's template rendered since the capture. Captured in place with none,
+   * it goes in ahead of everything else. Either way the fallback never
+   * interleaves with the routed component's render.
    */
   private placeFallback(): void {
     const fallback = this.fallback;
@@ -1100,57 +1012,17 @@ export class UiView extends LitElement {
 
     this.fallbackParked = park;
 
+    if (servedFallbackOf(this)?.place(fallback, park)) {
+      return;
+    }
+
+    const end = this.renderEnd;
+
     if (park) {
-      this.parkFallback(fallback);
+      fallback.append(...(end ? this.nodesAfter(end) : this.fallbackNodes));
     } else {
-      this.restoreFallback(fallback);
+      this.insertBefore(fallback, end ? end.nextSibling : this.firstChild);
     }
-  }
-
-  private parkFallback(fallback: DocumentFragment): void {
-    const { renderStart: start, renderEnd: end } = this;
-
-    if (start) {
-      fallback.append(...this.nodesBefore(start));
-
-      if (end) {
-        this.trailingFallback!.append(...this.nodesAfter(end));
-      }
-
-      return;
-    }
-
-    fallback.append(...(end ? this.nodesAfter(end) : this.fallbackNodes));
-  }
-
-  private restoreFallback(fallback: DocumentFragment): void {
-    const { renderStart: start, renderEnd: end } = this;
-
-    if (start) {
-      this.insertBefore(fallback, start);
-
-      if (end) {
-        this.insertBefore(this.trailingFallback!, end.nextSibling);
-      }
-
-      return;
-    }
-
-    this.insertBefore(fallback, end ? end.nextSibling : this.firstChild);
-  }
-
-  private nodesBefore(node: ChildNode): ChildNode[] {
-    const nodes: ChildNode[] = [];
-
-    for (
-      let child = this.firstChild;
-      child && child !== node;
-      child = child.nextSibling
-    ) {
-      nodes.push(child);
-    }
-
-    return nodes;
   }
 
   private nodesAfter(node: ChildNode): ChildNode[] {

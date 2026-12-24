@@ -38,6 +38,7 @@ export { registerTraceCategory } from './trace-categories.js';
 
 import type { AdoptableView } from './adopt-context.js';
 import { bootPendingContext } from './boot-pending.js';
+import { UI_VIEW_END } from './served-fallback.js';
 import { isLightDomElement } from './light-dom-brand.js';
 import { servedMarkerPrefix } from './served-markers.js';
 import {
@@ -505,9 +506,6 @@ const clearInterior = (open: Comment, close?: Comment): void => {
   }
 };
 
-/** The comment core's `<ui-view>` inserts behind a render to separate trailing fallback. */
-const UI_VIEW_END = 'ui-view-end';
-
 /**
  * Runs `run` while temporarily detaching any sibling nodes outside `[open .. close]`
  * on a `<ui-view>` (fallback not yet parked, e.g. on a mismatch or older core),
@@ -693,7 +691,7 @@ const wakeElement = (element: Element): void => {
  * no walk reaches it: every deferred element outside a nested served interior,
  * plus any slotless `<ui-view>` whose entire child list is authored fallback.
  * Also publishes the resolved slot pair onto each nested `<ui-view>` so
- * `UiView.passesOn()` knows its fallback bounds before its wake runs.
+ * the served view can tell core which children are fallback before its wake runs.
  *
  * The walk steps over a nested served interior, which that boundary's own wake
  * walks, so each element is visited once however deep the views nest.

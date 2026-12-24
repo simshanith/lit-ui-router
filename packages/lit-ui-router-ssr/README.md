@@ -64,8 +64,8 @@ install it when you import `lit-ui-router-ssr/client`. `lit-ui-router-ssr/vite` 
 `ui-router-server/vite`, so it takes `vite` through that package's optional peer.
 
 The `lit-ui-router` peer is `^1.26.0`: the server renders a view through the helper `<ui-view>`
-renders through, and the client hands the view it wakes its served class element and the bounds of
-its served slot, which core reads from 1.26.
+renders through, and the client hands the view it wakes its served class element and the fallback
+around its served slot, which core takes from 1.26.
 
 The `ui-router-server` peer is `^0.16.0`, the current server minor: while both packages are 0.x,
 this peer tracks the server's latest minor alone. `prerender` asks its `redirectedTo` whether a
