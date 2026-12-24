@@ -691,7 +691,7 @@ const wakeElement = (element: Element): void => {
  * no walk reaches it: every deferred element outside a nested served interior,
  * plus any slotless `<ui-view>` whose entire child list is authored fallback.
  * Also publishes the resolved slot pair onto each nested `<ui-view>` so
- * `UiView.passesOn()` knows its fallback bounds before its wake runs.
+ * the served view can tell core which children are fallback before its wake runs.
  *
  * The walk steps over a nested served interior, which that boundary's own wake
  * walks, so each element is visited once however deep the views nest.

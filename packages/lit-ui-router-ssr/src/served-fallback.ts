@@ -7,7 +7,7 @@ const FOLLOWING = 4 satisfies Node['DOCUMENT_POSITION_FOLLOWING'];
 
 /**
  * The text of the comment core's `<ui-view>` ends a render with, ahead of
- * trailing fallback.
+ * trailing fallback. Core looks for the same text in a cloned view.
  *
  * @internal
  */
@@ -80,6 +80,8 @@ interface RenderBounds {
  * Answers core for the fallback around a served slot, or for every child of a
  * slotless view. Without a published slot each answer declines, and core takes
  * what stands ahead of the render.
+ *
+ * Frozen by its releases: `lit-ui-router` 1.27 and `lit-ui-router-ssr` 0.16 pin these three methods and the key.
  *
  * @internal
  */

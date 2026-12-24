@@ -192,7 +192,10 @@ const servedFallback: unique symbol = Symbol.for(
   'lit-ui-router#served-fallback',
 );
 
-/** What a served view answers in place of core; each answer may decline, and core's own rule then holds. */
+/**
+ * What a served view answers in place of core; each answer may decline, and core's own rule then holds.
+ * Frozen by its releases: `lit-ui-router` 1.27 and `lit-ui-router-ssr` 0.16 pin this contract.
+ */
 interface ServedFallback {
   /** Whether `child` is fallback, asked before the capture. */
   holds(child: ChildNode): boolean | undefined;
@@ -206,6 +209,11 @@ interface ServedFallback {
 interface ServedFallbackHost {
   readonly [servedFallback]?: ServedFallback;
 }
+
+/** What `lit-ui-router-ssr` put on `view` to answer for its fallback. Outside `UiView`, so no private name reaches its declaration. */
+const servedFallbackOf = (view: UiView): ServedFallback | undefined =>
+  // SAFETY: a symbol-keyed expando no `UiView` member declares
+  (view as UiView & ServedFallbackHost)[servedFallback];
 
 /**
  * Holds, on a view, the element a server rendered for it until its first
@@ -481,14 +489,9 @@ export class UiView extends LitElement {
 
     // a served view asleep has not captured yet, but its fallback set already stands around the render it holds
     return (
-      this.servedFallback?.holds(child) ?? this.authoredPrefix().includes(child)
+      servedFallbackOf(this)?.holds(child) ??
+      this.authoredPrefix().includes(child)
     );
-  }
-
-  /** What `lit-ui-router-ssr` put on this view to answer for its fallback. */
-  private get servedFallback(): ServedFallback | undefined {
-    // SAFETY: a symbol-keyed expando no `UiView` member declares
-    return (this as UiView & ServedFallbackHost)[servedFallback];
   }
 
   /** Whether `child` stands between two fallback nodes, where a part of the parent's template renders after capture. */
@@ -947,7 +950,7 @@ export class UiView extends LitElement {
       return;
     }
 
-    const served = this.servedFallback?.capture();
+    const served = servedFallbackOf(this)?.capture();
     const authored = served ?? this.authoredPrefix();
     // an empty served set counts as captured, or the routed content that follows would read as fallback
     this.captured = !!served || authored.length > 0;
@@ -1009,7 +1012,7 @@ export class UiView extends LitElement {
 
     this.fallbackParked = park;
 
-    if (this.servedFallback?.place(fallback, park)) {
+    if (servedFallbackOf(this)?.place(fallback, park)) {
       return;
     }
 

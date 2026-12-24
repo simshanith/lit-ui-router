@@ -2208,8 +2208,8 @@ describe('interactive fallback inside a nested <ui-view>', () => {
 
         const observer = new MutationObserver((records) => {
           for (const { removedNodes } of records) {
-            departures += [...removedNodes].filter(
-              (node) => node.contains(servedLink),
+            departures += [...removedNodes].filter((node) =>
+              node.contains(servedLink),
             ).length;
           }
         });
