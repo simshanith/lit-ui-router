@@ -146,7 +146,7 @@ export interface GoErrorJson {
   /** The error's `message`. */
   readonly message: string;
   /** The rejection's `RejectType`. */
-  readonly type: RouterRejection['type'];
+  readonly rejectType: RouterRejection['type'];
   /** What {@link go} was asked for; `null` on an error it did not create. */
   readonly target: {
     /** The state name as passed, so a relative one stays relative. */
@@ -188,7 +188,7 @@ function errorToJson(
   return {
     _tag: error._tag,
     message: error.message,
-    type: error.rejection.type,
+    rejectType: error.rejection.type,
     target: target
       ? {
           state: stateName(target.to),

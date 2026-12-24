@@ -307,8 +307,8 @@ the settled route snapshot (typed by `RouteTypes`).
   also exposes `rejection.detail` on `cause` when defined, so on Effect 4
   `Cause.pretty` prints an `Error`'s text twice: as the message, then under
   `[cause]`. `JSON.stringify` and Effect's JSON loggers write each error as its
-  `toJSON()`: the tag, the message, the `RejectType` and the target `go` was
-  given, never the live transition. A param JSON can't hold is written as
+  `toJSON()`: the tag, the message, the `RejectType` as `rejectType`, and the
+  target `go` was given, never the live transition. A param JSON can't hold is written as
   `'[unserializable]'`, and a large one is written whole.
 - **The router's `defaultErrorHandler`** is left untouched, so it still logs a
   superseded or errored navigation whose failure you catch in Effect. To quiet

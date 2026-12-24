@@ -2071,7 +2071,7 @@ describe.each([coreHarness, runtimeHarness])('go on $name', (harness) => {
       errors.map((error, index) => ({
         _tag: error._tag,
         message: error.message,
-        type: error.rejection.type,
+        rejectType: error.rejection.type,
         target: targets[index],
       })),
     );
