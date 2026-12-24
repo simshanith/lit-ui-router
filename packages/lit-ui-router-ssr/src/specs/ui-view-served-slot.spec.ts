@@ -1,27 +1,50 @@
-// The fallback half of a served view: what core captures around the slot pair `lit-ui-router-ssr` marks.
+// The fallback half of a served view: what `ServedFallback` captures around the slot pair `lit-ui-router-ssr` marks.
+import { memoryLocationPlugin } from '@uirouter/core';
 import { html } from 'lit';
-import type { PropertyValues } from 'lit';
+import type { LitElement, PropertyValues } from 'lit';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { parentUiViewContext, requestContext } from '../context.js';
-import type { ParentUiView } from '../context.js';
-import type { UIRouterLit } from '../core.js';
-import type { LitStateDeclaration } from '../interface.js';
-import { UiView } from '../ui-view.js';
-import '../ui-view.register.js';
-import {
-  createTestRouter,
-  routerGo,
-  tick,
-  waitForUpdate,
-} from './test-utils.js';
+import { parentUiViewContext, requestContext } from 'lit-ui-router/context';
+import type { ParentUiView } from 'lit-ui-router/context';
+import { UIRouterLit, UiView } from 'lit-ui-router/pure';
+import type { LitStateDeclaration } from 'lit-ui-router/pure';
+import 'lit-ui-router/ui-router.register';
+
+import { withServedRender } from '../served-view.js';
+
+const tick = (): Promise<void> =>
+  new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+const waitForUpdate = async (element: LitElement): Promise<void> => {
+  await element.updateComplete;
+  await tick();
+};
+
+const createTestRouter = (states: LitStateDeclaration[]): UIRouterLit => {
+  const router = new UIRouterLit();
+  router.plugin(memoryLocationPlugin);
+
+  for (const state of states) router.stateRegistry.register(state);
+
+  return router;
+};
+
+const routerGo = async (router: UIRouterLit, state: string): Promise<void> => {
+  await router.stateService.go(state);
+  await tick();
+};
+
+// SAFETY: the served class is a `UiView` subclass; the intersection type cannot be extended.
+const ServedView = withServedRender(UiView) as typeof UiView;
 
 const servedSlot: unique symbol = Symbol.for('lit-ui-router#served-slot');
 
 type Boundary = { open: Comment; close: Comment } | null | undefined;
 
 /** Captures on its first update, as the served view of `lit-ui-router-ssr` does at its wake. */
-class TestServedView extends UiView {
+class TestServedView extends ServedView {
   [servedSlot]?: Boundary;
 
   protected override captureContent(): void {}

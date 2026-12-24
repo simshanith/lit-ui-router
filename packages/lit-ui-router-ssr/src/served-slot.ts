@@ -18,7 +18,7 @@ const adoptedSymbol: unique symbol = Symbol.for('lit-ui-router-ssr#adopted');
 const slotlessSymbol: unique symbol = Symbol.for('lit-ui-router-ssr#slotless');
 
 /**
- * Shared with `lit-ui-router`'s `UiView` without adding a peer-floor import:
+ * Read by this package's served view, and by core 1.26's `UiView`:
  * `{ open, close }` names the served slot pair, and `null` marks a slotless
  * served view whose entire child list is authored fallback.
  */
@@ -35,7 +35,7 @@ export interface SlotPair {
 }
 
 /**
- * What `UiView` reads under `servedSlotSymbol`.
+ * What a served view reads under `servedSlotSymbol`.
  *
  * @internal
  */
@@ -209,7 +209,23 @@ export const resolveServedSlot = (
 };
 
 /**
- * Publishes `boundary` for `UiView` to read on capture and context-request forwarding.
+ * The published boundary, while both ends of its pair still stand in `view`.
+ *
+ * @internal
+ */
+export const servedSlotOf = (view: Element): ServedSlotBoundary | undefined => {
+  // SAFETY: symbol-keyed expando on a served element.
+  const boundary = (view as Element & SlotHost)[servedSlotSymbol];
+
+  if (!boundary) return boundary;
+
+  return boundary.open.parentNode === view && boundary.close.parentNode === view
+    ? boundary
+    : undefined;
+};
+
+/**
+ * Publishes `boundary` for the served view to read on capture and context-request forwarding.
  *
  * @internal
  */
@@ -217,7 +233,7 @@ export const setServedSlot = (
   view: Element,
   boundary: ServedSlotBoundary | undefined,
 ): void => {
-  // SAFETY: symbol-keyed expando read by `UiView`.
+  // SAFETY: symbol-keyed expando read by the served view.
   (view as Element & SlotHost)[servedSlotSymbol] = boundary;
 };
 

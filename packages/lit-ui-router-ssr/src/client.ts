@@ -38,6 +38,7 @@ export { registerTraceCategory } from './trace-categories.js';
 
 import type { AdoptableView } from './adopt-context.js';
 import { bootPendingContext } from './boot-pending.js';
+import { UI_VIEW_END } from './served-fallback.js';
 import { isLightDomElement } from './light-dom-brand.js';
 import { servedMarkerPrefix } from './served-markers.js';
 import {
@@ -504,9 +505,6 @@ const clearInterior = (open: Comment, close?: Comment): void => {
     node.remove();
   }
 };
-
-/** The comment core's `<ui-view>` inserts behind a render to separate trailing fallback. */
-const UI_VIEW_END = 'ui-view-end';
 
 /**
  * Runs `run` while temporarily detaching any sibling nodes outside `[open .. close]`

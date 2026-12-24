@@ -12,6 +12,7 @@ import {
   warnDeferredNeverWoken,
   warnDeferredWithoutClient,
 } from './dev-warn.js';
+import { ServedFallback, servedFallbackSymbol } from './served-fallback.js';
 import { servedMarkerPrefix } from './served-markers.js';
 import {
   findSlotPair,
@@ -275,6 +276,9 @@ export const withServedRender = (
     /** @internal */
     @property({ type: Boolean, attribute: DEFER })
     deferHydration = false;
+
+    /** Answers core for the fallback around this view's slot. */
+    readonly [servedFallbackSymbol] = new ServedFallback(this);
 
     /** Set at connect on a deferred view, so the first update that runs is known to be the wake. */
     private deferredAtConnect = false;
