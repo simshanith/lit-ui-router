@@ -579,6 +579,9 @@ catalogs:
     '@repo/router-url':
       specifier: workspace:*
       version: workspace:*
+    '@repo/state-params':
+      specifier: workspace:*
+      version: workspace:*
     '@repo/transition-status':
       specifier: workspace:*
       version: workspace:*
@@ -2794,9 +2797,18 @@ importers:
       '@repo/dev-gate':
         specifier: catalog:workspace
         version: link:../shared/dev-gate
+      '@repo/router-events':
+        specifier: catalog:workspace
+        version: link:../shared/router-events
+      '@repo/router-types':
+        specifier: catalog:workspace
+        version: link:../shared/router-types
       '@repo/router-url':
         specifier: catalog:workspace
         version: link:../shared/router-url
+      '@repo/state-params':
+        specifier: catalog:workspace
+        version: link:../shared/state-params
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2

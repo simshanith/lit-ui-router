@@ -19,8 +19,8 @@ install.
 npm install ui-router-server
 ```
 
-`@uirouter/core` (only for `/strategies/simulate` and the `/headless`, `/location`, `/ssr` and
-`/ssr/client` entries) and `hono` are optional peer
+`@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries) and
+`hono` are optional peer
 dependencies. That is the runtime requirement: the other entries' type
 declarations still reference `@uirouter/core` types, so a TypeScript project
 without it either installs it as a dev dependency or keeps `skipLibCheck` on.

@@ -6,17 +6,14 @@
  * to hand the client's boot transition, plus the types a response state's
  * handler is bound by.
  *
- * It imports `@uirouter/core` eagerly and no renderer.
+ * It takes a `@uirouter/core` router or a `ui-router-runtime` one, and imports
+ * neither and no renderer.
  */
 
 // Drives a server router's url sync to a landed transition, since `start()` and `urlService.sync()` drop the promise.
-import { Param, Rejection, RejectType } from '@uirouter/core';
-import type {
-  RawParams,
-  StateRule,
-  Transition,
-  UIRouter,
-} from '@uirouter/core';
+import * as RejectType from '@repo/router-events/reject-type';
+import type { RouterParams, RouterRejection } from '@repo/router-types';
+import { parametersOf } from '@repo/state-params';
 
 import type {
   RedirectStatusCode,
@@ -25,6 +22,13 @@ import type {
 } from './index.ts';
 
 import { decodeUrl, malformedUrlError } from './malformed-url.ts';
+import type {
+  SsrParam,
+  SsrRouter,
+  SsrState,
+  SsrTransition,
+  TransitionOf,
+} from './ssr-router.ts';
 import { onOrigin } from './trailing-slash.ts';
 
 export { dehydrate } from './dehydrate.ts';
@@ -44,6 +48,10 @@ export type {
 } from './resolve-payload.ts';
 
 export { resetRouter } from './router-reset.ts';
+
+export type { ResettableRouter } from './router-reset.ts';
+
+export type { SsrRouter, SsrTransition, TransitionOf } from './ssr-router.ts';
 
 /** Resolved values by token, as a transition hands them over: any value a resolve returns. */
 // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- a resolve returns any value
@@ -106,11 +114,13 @@ export interface SettleOptions {
 }
 
 // The transitions core's lazyLoad hook redirected to retry their url once loaded, as `settle` observed them.
-const lazyLoadRetries = new WeakSet<Transition>();
+const lazyLoadRetries = new WeakSet<SsrTransition>();
 
 /** The first transition in `transition`'s redirect chain that a redirect, not a lazy load retry, moved on. */
-const redirectSource = (transition: Transition): Transition | undefined => {
-  let source: Transition | undefined;
+const redirectSource = (
+  transition: SsrTransition,
+): SsrTransition | undefined => {
+  let source: SsrTransition | undefined;
 
   for (
     let from = transition.redirectedFrom();
@@ -122,26 +132,84 @@ const redirectSource = (transition: Transition): Transition | undefined => {
   return source;
 };
 
-/** Whether `next` heads to the state and params `transition` heads to. */
-const headsTo = (transition: Transition, next: Transition): boolean =>
-  transition.$to() === next.$to() &&
-  Param.equals(
-    transition.$to().parameters({ inherit: true }),
-    transition.params(),
-    next.params(),
+// A runtime type may have no equality of its own; its param then supplies the loose default.
+const sameValue = (
+  param: SsrParam,
+  left: RouterParams,
+  right: RouterParams,
+): boolean =>
+  (param.equals ? param : param.type).equals!(left[param.id], right[param.id]);
+
+/** Whether `next` heads to the state and params `transition` heads to, config params included. */
+const headsTo = (transition: SsrTransition, next: SsrTransition): boolean => {
+  const to = transition.$to();
+  const params = transition.params();
+  const nextParams = next.params();
+
+  return (
+    to === next.$to() &&
+    parametersOf<SsrParam>(to).every((param) =>
+      sameValue(param, params, nextParams),
+    )
   );
+};
+
+/** Whether any param on either path has another value on the other. */
+const changesParams = (transition: SsrTransition): boolean => {
+  const { from, to } = transition.treeChanges();
+  const left = transition.params('from');
+  const entered = transition.params();
+
+  return [...to, ...from].some(({ paramSchema }) =>
+    paramSchema.some((param) => !sameValue(param, left, entered)),
+  );
+};
+
+const lazyLoads = (state: SsrState | undefined): boolean =>
+  Boolean(state?.lazyLoad ?? state?.self.lazyLoad);
+
+/** The transition the redirect chain started from. */
+const originOf = (transition: SsrTransition): SsrTransition => {
+  let origin = transition;
+
+  for (
+    let from = transition.redirectedFrom();
+    from;
+    from = from.redirectedFrom()
+  )
+    origin = from;
+
+  return origin;
+};
+
+// By its method: `instanceof` would take a router's class, and an app may subclass it or add fields.
+const isRejection = (error: unknown): error is RouterRejection =>
+  error instanceof Object && 'toPromise' in error && '$id' in error;
+
+/** The router's url service, which a `ui-router-runtime` router has once its plugins supply it. */
+const urlServiceOf = (
+  router: SsrRouter,
+): NonNullable<SsrRouter['urlService']> => {
+  if (!router.urlService)
+    throw new Error(
+      'the router has no url service; on ui-router-runtime, install urlRulesPlugin and a location plugin',
+    );
+
+  return router.urlService;
+};
 
 /** Lands a url-moving redirect core ignored because it ends on the state and params the router already stands on. */
 const landIgnoredRedirect = (
-  router: UIRouter,
-  redirect: Transition,
-): Transition => {
-  const { globals, urlService } = router;
-  const { navigable } = globals.$current;
+  router: SsrRouter,
+  redirect: SsrTransition,
+): SsrTransition => {
+  const { globals } = router;
+  const url = globals.$current.navigable?.url;
 
   // Core's success hooks never ran for it: put the url on the landed state and record it as the landed transition.
-  if (navigable) urlService.url(navigable.url.format(globals.params), true);
-  globals.successfulTransitions.enqueue(redirect);
+  if (url) urlServiceOf(router).url(url.format(globals.params), true);
+  // SAFETY: the router's own transition, which each router types as its own.
+  globals.successfulTransitions.enqueue(redirect as never);
 
   return redirect;
 };
@@ -222,25 +290,31 @@ const landIgnoredRedirect = (
  * }
  * ```
  */
-export const settle = (
-  router: UIRouter,
+export const settle = <R extends SsrRouter>(
+  router: R,
   path: string,
   options: SettleOptions = {},
-): Promise<Transition> => {
+): Promise<TransitionOf<R>> => {
   const { timeout = 10_000, maxRewrites = 10 } = options;
-  const { globals, stateService, transitionService, urlService } = router;
+  const { globals, stateService, transitionService } = router;
 
-  return new Promise<Transition>((resolve, reject) => {
+  return new Promise<TransitionOf<R>>((resolve, reject) => {
+    const urlService = urlServiceOf(router);
+
     let timer: ReturnType<typeof setTimeout> | undefined;
 
     // The transitions that answer this call: the one its url sync started, any heading to the same state and params that core ignored or superseded it for, and their redirects.
-    const owned = new WeakSet<Transition>();
+    const owned = new WeakSet<SsrTransition>();
     let starting = false;
 
     // The transition in flight as each transition's onBefore hooks end, which core compares it against before ignoring it.
-    const inFlight = new WeakMap<Transition, Transition | null>();
+    const inFlight = new WeakMap<
+      SsrTransition,
+      SsrTransition | null | undefined
+    >();
+
     // Each transition's redirect, by the transition it moved on from.
-    const redirects = new WeakMap<Transition, Transition>();
+    const redirects = new WeakMap<SsrTransition, SsrTransition>();
 
     const done = (): void => {
       offCreate();
@@ -250,9 +324,10 @@ export const settle = (
       clearTimeout(timer);
     };
 
-    const land = (transition: Transition): void => {
+    const land = (transition: SsrTransition): void => {
       done();
-      resolve(transition);
+      // SAFETY: the router's own hooks and queues handed over its own transition.
+      resolve(transition as TransitionOf<R>);
     };
 
     const fail = (reason: Error): void => {
@@ -261,12 +336,13 @@ export const settle = (
     };
 
     // Its promise settles every outcome, an abort included, which skips the onError hooks; a redirect or an ignore answers through another transition.
-    const own = (transition: Transition): void => {
+    const own = (transition: SsrTransition): void => {
       owned.add(transition);
       transition.promise.then(
         () => land(transition),
         () => {
-          const rejection = transition.error();
+          // A transition whose promise rejected has its rejection.
+          const rejection = transition.error()!;
 
           if (
             rejection.type === RejectType.IGNORED ||
@@ -275,7 +351,7 @@ export const settle = (
             return;
 
           // A transition that superseded it on the way to the same state and params answers it; core's history holds the last one started, empty once `resetRouter` clears it.
-          const latest: Transition | undefined =
+          const latest: SsrTransition | undefined =
             globals.transitionHistory.peekTail();
 
           if (
@@ -294,9 +370,9 @@ export const settle = (
     };
 
     // Owns a transition already in flight and every redirect it has made since.
-    const adopt = (transition: Transition): void => {
+    const adopt = (transition: SsrTransition): void => {
       for (
-        let next: Transition | undefined = transition;
+        let next: SsrTransition | undefined = transition;
         next;
         next = redirects.get(next)
       )
@@ -314,7 +390,7 @@ export const settle = (
     ) as () => void;
 
     // The url before core's lazyLoad hook runs, for each transition that hook may run on: this hook shares its criteria and runs just before its priority 0.
-    const lazyLoading = new WeakMap<Transition, string>();
+    const lazyLoading = new WeakMap<SsrTransition, string>();
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offCreate = transitionService.onCreate({}, (transition) => {
@@ -331,7 +407,7 @@ export const settle = (
 
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offLazyLoad = transitionService.onBefore(
-      { entering: (state) => !!state?.lazyLoad },
+      { entering: lazyLoads },
       (transition) => {
         if (owned.has(transition))
           lazyLoading.set(transition, urlService.url());
@@ -340,17 +416,16 @@ export const settle = (
     ) as () => void;
 
     // Core's hook retries once every entering state has loaded and dropped its `lazyLoad`: with the original target when the url did not start the transition, else with the url's best state match; without one it syncs the url and returns nothing.
-    const isLazyLoadRetry = (transition: Transition): boolean => {
+    const isLazyLoadRetry = (transition: SsrTransition): boolean => {
       const url = lazyLoading.get(transition);
 
       if (
         url === undefined ||
-        transition.entering().some((state) => state.lazyLoad)
+        transition.treeChanges().entering.some(({ state }) => lazyLoads(state))
       )
         return false;
 
-      if (transition.originalTransition().options().source !== 'url')
-        return true;
+      if (originOf(transition).options().source !== 'url') return true;
 
       // A url that moved since the load began may have sent core to sync, so only an unmoved url's state match counts.
       return (
@@ -363,7 +438,8 @@ export const settle = (
     const offError = transitionService.onError({}, (transition) => {
       if (!owned.has(transition)) return;
 
-      const rejection = transition.error();
+      // An `onError` hook runs once the rejection is set.
+      const rejection = transition.error()!;
 
       if (rejection.type === RejectType.SUPERSEDED && rejection.redirected) {
         if (isLazyLoadRetry(transition)) lazyLoadRetries.add(transition);
@@ -379,7 +455,7 @@ export const settle = (
       if (
         entering.length > 0 ||
         exiting.length > 0 ||
-        Object.keys(transition.paramsChanged()).length > 0
+        changesParams(transition)
       ) {
         // A transition started between the capture and core's ignore hook is the last one started.
         const pending = [
@@ -407,7 +483,7 @@ export const settle = (
       land(
         moved
           ? landIgnoredRedirect(router, transition)
-          : globals.successfulTransitions.peekTail(),
+          : globals.successfulTransitions.peekTail()!,
       );
     }) as () => void;
 
@@ -438,6 +514,7 @@ export const settle = (
         }
 
         const best = matched.value;
+        const landed = globals.successfulTransitions.peekTail();
 
         if (!best) {
           fail(
@@ -450,16 +527,16 @@ export const settle = (
         }
 
         // Core's state rule starts nothing when the url's href is the current one.
-        // SAFETY: a `STATE` rule is core's `StateRule`, and its match is the url's param values.
+        // SAFETY: a `STATE` rule names its state, which each router types as its own, and its match is the url's param values.
         if (
           best.rule.type === 'STATE' &&
-          globals.successfulTransitions.size() > 0 &&
+          landed &&
           stateService.href(
-            (best.rule as StateRule).state,
-            best.match as RawParams,
-          ) === stateService.href(globals.current, globals.params)
+            best.rule.state as never,
+            best.match as RouterParams,
+          ) === stateService.href(globals.current as never, globals.params)
         ) {
-          land(globals.successfulTransitions.peekTail());
+          land(landed);
 
           return;
         }
@@ -485,9 +562,7 @@ export const settle = (
       // Core throws a failing onCreate hook's error as the transition's `Rejection`; a url rule may throw anything.
       fail(
         new Error(
-          error instanceof Rejection
-            ? error.message
-            : `settle: syncing ${path} threw`,
+          isRejection(error) ? error.message : `settle: syncing ${path} threw`,
           { cause: error },
         ),
       );
@@ -552,8 +627,8 @@ export interface SettledRedirect {
  * ```
  */
 export const redirectedTo = (
-  router: UIRouter,
-  transition: Transition,
+  router: SsrRouter,
+  transition: SsrTransition,
 ): SettledRedirect | undefined => {
   if (transition.options().location === false) return undefined;
 
@@ -562,7 +637,7 @@ export const redirectedTo = (
   if (source === undefined) return undefined;
 
   return {
-    url: onOrigin(router.urlService.url()),
+    url: onOrigin(urlServiceOf(router).url()),
     status: source.to().redirectStatusCode ?? 302,
   };
 };

@@ -3,22 +3,27 @@
  * client router's boot transition with the resolved values a server render
  * drew through `dehydrate` from `ui-router-server/ssr`.
  *
- * It imports `@uirouter/core` eagerly and nothing else, so a browser bundle
- * can take it.
+ * It takes a `@uirouter/core` router or a `ui-router-runtime` one and imports
+ * neither, so a browser bundle holds only the router the app brings.
  *
  * @module ssr/client
  */
 
-import { isFunction, isString, Resolvable } from '@uirouter/core';
-import type { Transition, UIRouter } from '@uirouter/core';
+import type { Transition } from '@uirouter/core';
 
 import { warnUntransported } from './dev-warn.ts';
-import { drawnFor, isNowait, urlParams } from './resolve-payload.ts';
+import { drawnFor, isNowait, isString, urlParams } from './resolve-payload.ts';
 import type {
   JsonValue,
   ResolvePayload,
   Transporter,
 } from './resolve-payload.ts';
+import type {
+  SsrResolvable,
+  SsrRouter,
+  SsrTransition,
+  TransitionOf,
+} from './ssr-router.ts';
 
 export type {
   JsonValue,
@@ -26,8 +31,14 @@ export type {
   Transporter,
 } from './resolve-payload.ts';
 
-/** Options for {@link seed | `seed`}. */
-export interface SeedOptions {
+export type { SsrRouter, SsrTransition, TransitionOf } from './ssr-router.ts';
+
+/**
+ * Options for {@link seed | `seed`}.
+ *
+ * @typeParam T - the router's transition type: core's unless named, `Transition` from `ui-router-runtime` on that router. Experimental: it may change
+ */
+export interface SeedOptions<T = Transition> {
   /**
    * Rebuilds the values transporters carried, keyed by the names `dehydrate`
    * was given them under. A resolve whose value needs a transporter it lacks,
@@ -39,7 +50,7 @@ export interface SeedOptions {
    * resolves are seeded: with which resolves it adopted and which run their
    * functions.
    */
-  readonly onSeed?: (transition: Transition, report: SeedReport) => void;
+  readonly onSeed?: (transition: T, report: SeedReport) => void;
 }
 
 /** What {@link seed | `seed`} did to one transition, as {@link SeedOptions.onSeed} reports it. */
@@ -132,7 +143,8 @@ const revive = (
 const tokenName = (token: unknown): string => {
   if (isString(token)) return token;
 
-  return isFunction(token) ? token.name : String(token);
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- as above
+  return typeof token === 'function' ? token.name : String(token);
 };
 
 /**
@@ -156,6 +168,7 @@ const tokenName = (token: unknown): string => {
  *
  * The seed disarms itself once a transition succeeds.
  *
+ * @typeParam R - the router type, whose transition `onSeed` is handed
  * @param router - the client router, its states registered
  * @param payload - the payload `dehydrate` drew, as parsed from the document, or `undefined` when there is none
  * @param options - the transporters that rebuild values beyond plain JSON
@@ -176,10 +189,10 @@ const tokenName = (token: unknown): string => {
  * router.urlService.sync();
  * ```
  */
-export const seed = (
-  router: UIRouter,
+export const seed = <R extends SsrRouter>(
+  router: R,
   payload: ResolvePayload | undefined,
-  { transport = {}, onSeed }: SeedOptions = {},
+  { transport = {}, onSeed }: SeedOptions<TransitionOf<R>> = {},
 ): (() => void) => {
   if (payload === undefined) return () => {};
 
@@ -202,7 +215,7 @@ export const seed = (
   const drawn = drawnFor(payload.state, payload.params);
   const { transitionService } = router;
 
-  const adopt = (transition: Transition): void => {
+  const adopt = (transition: SsrTransition): void => {
     const to = transition.$to();
 
     const matched =
@@ -215,8 +228,8 @@ export const seed = (
       const seeded = values.get(state.name);
 
       // The state's own resolves, not the `$state$` core adds to each node.
-      for (const declared of state.resolvables) {
-        const token: unknown = declared.token;
+      for (const declared of state.resolvables ?? []) {
+        const { token } = declared;
         const name = `${state.name}.${tokenName(token)}`;
 
         if (
@@ -231,14 +244,27 @@ export const seed = (
 
         const value = seeded.get(token);
         adopted.push(name);
-        transition.addResolvable(
-          new Resolvable(token, () => value, [], declared.policy, value),
-          state,
+
+        // SAFETY: the router's own `Resolvable`, which `clone` builds even for a subclass; a literal could not carry an empty token.
+        const Resolvable = declared.clone().constructor as new (
+          ...args: unknown[]
+        ) => SsrResolvable;
+
+        const seededResolve = new Resolvable(
+          token,
+          () => value,
+          [],
+          declared.policy,
+          value,
         );
+
+        // SAFETY: each router types a resolvable and a state as its own.
+        transition.addResolvable?.(seededResolve as never, state as never);
       }
     }
 
-    onSeed?.(transition, { matched, adopted, rerun });
+    // SAFETY: the router's own hook handed over its own transition.
+    onSeed?.(transition as TransitionOf<R>, { matched, adopted, rerun });
   };
 
   // Ahead of any onBefore hook that reads a resolve, which would start the function.

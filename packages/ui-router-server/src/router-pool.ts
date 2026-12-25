@@ -5,7 +5,7 @@
  */
 
 import type { HeadlessRouter } from './headless-router.ts';
-import { resetEitherRouter } from './router-reset.ts';
+import { resetRouter } from './router-reset.ts';
 import { POOL_MAX_IDLE } from './server-router.ts';
 
 /**
@@ -68,7 +68,7 @@ const pooledRouter = (
       if (failed || router.globals.transition || idle.length >= POOL_MAX_IDLE)
         return;
 
-      resetEitherRouter(router);
+      resetRouter(router);
       idle.push(pooled);
     },
   };
