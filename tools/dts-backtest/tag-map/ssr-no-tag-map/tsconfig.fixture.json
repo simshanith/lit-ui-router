@@ -1,0 +1,5 @@
+{
+  // A runtime app that loads lit-ui-router-ssr/register but not its tag map.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

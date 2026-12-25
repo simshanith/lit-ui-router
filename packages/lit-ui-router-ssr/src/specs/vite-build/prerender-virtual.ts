@@ -4,6 +4,7 @@ import type { LitStateDeclaration } from 'lit-ui-router/pure';
 import { shadowElementRenderers } from 'lit-ui-router-ssr';
 import { uiViewSlot } from 'lit-ui-router-ssr/client';
 import 'lit-ui-router-ssr/register';
+import '../tags.ts';
 import { definePrerender } from 'lit-ui-router-ssr/vite';
 import { installServerLocation } from 'ui-router-server/location';
 

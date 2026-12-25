@@ -25,6 +25,7 @@ import { installServerLocation } from 'ui-router-server/location';
 import { settle } from 'ui-router-server/ssr';
 import { adoptUiViewContext } from '../adopt-context.js';
 import '../register.js';
+import './tags.js';
 
 import { RejectType } from '@uirouter/core';
 import {
