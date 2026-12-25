@@ -1,55 +1,66 @@
-import type { RawParams, UIRouter } from '@uirouter/core';
+import type { RouterParams } from '@repo/router-types';
 
-interface ActiveViewConfig {
+/**
+ * An active view config, by its id.
+ *
+ * Experimental: names and shape may change.
+ */
+export interface ActiveViewConfig {
+  /** The config's id. */
   readonly $id: number;
 }
 
 /**
- * The members a reset reads and writes, on a `@uirouter/core` router or a
- * `ui-router-runtime` one, whose views are a plugin's.
+ * The router {@link resetRouter} takes: the members a reset reads and writes,
+ * on a `@uirouter/core` router or a `ui-router-runtime` one, whose views are a
+ * plugin's.
  *
- * @internal
+ * Experimental: names and shape may change.
  */
 export interface ResettableRouter {
+  /** The current state and params, and the transitions that led there. */
   readonly globals: {
-    readonly transitionHistory: { clear(): void };
-    readonly successfulTransitions: { clear(): void };
-    readonly params: RawParams;
+    /** The last transition to start. */
+    readonly transitionHistory: {
+      /** Empties the queue. */
+      clear(): void;
+    };
+    /** The last transition to succeed. */
+    readonly successfulTransitions: {
+      /** Empties the queue. */
+      clear(): void;
+    };
+    /** The current param values, which a reset deletes in place. */
+    readonly params: RouterParams;
+    /** The current state's declaration. */
     current: object;
-    $current: { readonly self: object };
+    /** The current state. */
+    $current: {
+      /** The state's declaration. */
+      readonly self: object;
+    };
   };
-  readonly stateRegistry: { root(): { readonly self: object } };
+  /** The state registry, for its root. */
+  readonly stateRegistry: {
+    /** The implicit root state. */
+    root(): {
+      /** The state's declaration. */
+      readonly self: object;
+    };
+  };
+  /** The view service, for its active views. */
   readonly viewService?: {
-    readonly _pluginapi: { _activeViewConfigs(): readonly ActiveViewConfig[] };
+    /** Each router's plugin api. */
+    readonly _pluginapi: {
+      /** The active view configs. */
+      _activeViewConfigs(): readonly ActiveViewConfig[];
+    };
+    /** Deactivates a view config. */
     deactivateViewConfig(config: ActiveViewConfig): void;
+    /** Matches views to their configs. */
     sync(): void;
   };
 }
-
-/**
- * {@link resetRouter}, on either router.
- *
- * @internal
- */
-export const resetEitherRouter = ({
-  globals,
-  stateRegistry,
-  viewService,
-}: ResettableRouter): void => {
-  globals.transitionHistory.clear();
-  globals.successfulTransitions.clear();
-  globals.$current = stateRegistry.root();
-  globals.current = globals.$current.self;
-
-  for (const key of Object.keys(globals.params)) delete globals.params[key];
-
-  if (!viewService) return;
-
-  // `_pluginapi` is core's `@internal` API; a copy, as deactivating splices the live list.
-  for (const config of [...viewService._pluginapi._activeViewConfigs()])
-    viewService.deactivateViewConfig(config);
-  viewService.sync();
-};
 
 /**
  * Restores the globals the UIRouter constructor leaves and deactivates every
@@ -79,6 +90,22 @@ export const resetEitherRouter = ({
  * }
  * ```
  */
-export const resetRouter = (router: UIRouter): void => {
-  resetEitherRouter(router);
+export const resetRouter = ({
+  globals,
+  stateRegistry,
+  viewService,
+}: ResettableRouter): void => {
+  globals.transitionHistory.clear();
+  globals.successfulTransitions.clear();
+  globals.$current = stateRegistry.root();
+  globals.current = globals.$current.self;
+
+  for (const key of Object.keys(globals.params)) delete globals.params[key];
+
+  if (!viewService) return;
+
+  // `_pluginapi` is core's `@internal` API; a copy, as deactivating splices the live list.
+  for (const config of [...viewService._pluginapi._activeViewConfigs()])
+    viewService.deactivateViewConfig(config);
+  viewService.sync();
 };

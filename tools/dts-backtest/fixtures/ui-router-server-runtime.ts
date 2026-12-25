@@ -1,5 +1,8 @@
-import { UIRouter as CoreRouter } from '@uirouter/core';
-import { UIRouter } from 'ui-router-runtime';
+import {
+  UIRouter as CoreRouter,
+  type Transition as CoreTransition,
+} from '@uirouter/core';
+import { UIRouter, type Transition } from 'ui-router-runtime';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import { createServerRouter, type ServerRouter } from 'ui-router-server';
@@ -7,6 +10,17 @@ import {
   installServerLocation,
   type ServerLocationRouter,
 } from 'ui-router-server/location';
+import {
+  dehydrate,
+  redirectedTo,
+  resetRouter,
+  settle,
+  type DehydrateResult,
+  type SettledRedirect,
+  type SsrRouter,
+  type SsrTransition,
+} from 'ui-router-server/ssr';
+import { seed, type SeedOptions } from 'ui-router-server/ssr/client';
 import {
   createSimulateStrategy,
   type SimulateRouter,
@@ -42,3 +56,65 @@ export const located: UIRouter = installServerLocation(createRouter(), {
 });
 
 export const locatedRouter: ServerLocationRouter = located;
+
+// The ssr entries take either router, and hand back its own transition type.
+export async function drawnOnRuntime(router: UIRouter): Promise<{
+  transition: Transition;
+  drawn: DehydrateResult;
+  redirect: SettledRedirect | undefined;
+}> {
+  resetRouter(router);
+  const transition = await settle(router, '/contacts', { timeout: 5_000 });
+
+  return {
+    transition,
+    drawn: dehydrate(transition),
+    redirect: redirectedTo(router, transition),
+  };
+}
+
+export async function drawnOnCore(router: CoreRouter): Promise<{
+  transition: CoreTransition;
+  drawn: DehydrateResult;
+  redirect: SettledRedirect | undefined;
+}> {
+  resetRouter(router);
+  const transition = await settle(router, '/contacts');
+
+  return {
+    transition,
+    drawn: dehydrate(transition),
+    redirect: redirectedTo(router, transition),
+  };
+}
+
+const onRuntimeSeed: SeedOptions<Transition> = {
+  onSeed: (transition) => void transition.treeChanges('entering'),
+};
+
+const onCoreSeed: SeedOptions = {
+  onSeed: (transition) => void transition.entering(),
+};
+
+export function seedEither(
+  runtime: UIRouter,
+  core: CoreRouter,
+  { payload }: DehydrateResult,
+): (() => void)[] {
+  return [
+    seed(runtime, payload, onRuntimeSeed),
+    seed(core, payload, onCoreSeed),
+    seed(runtime, payload, {
+      onSeed: (transition) => void transition.treeChanges('entering'),
+    }),
+  ];
+}
+
+export const ssrRouters: SsrRouter[] = [createRouter(), new CoreRouter()];
+
+export type SsrTransitions = [
+  Transition extends SsrTransition ? true : never,
+  CoreTransition extends SsrTransition ? true : never,
+];
+
+export const ssrTransitions: SsrTransitions = [true, true];
