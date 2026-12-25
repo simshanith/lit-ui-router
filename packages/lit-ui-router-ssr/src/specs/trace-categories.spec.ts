@@ -1,4 +1,4 @@
-import { trace, UIRouter } from '@uirouter/core';
+import { Category, trace, UIRouter } from '@uirouter/core';
 import type { Trace } from '@uirouter/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,7 +31,7 @@ describe('registerTraceCategory', () => {
     router.trace.enable('HYDRATION');
 
     expect(router.trace.enabled('HYDRATION')).toBe(true);
-    expect(traceCategoryEnabled('HYDRATION')).toBe(true);
+    expect(traceCategoryEnabled('HYDRATION', trace)).toBe(true);
     expect(Object.keys(coreEnabled())).not.toContain('HYDRATION');
     expect(Object.keys(coreEnabled())).not.toContain('undefined');
 
@@ -160,11 +160,20 @@ describe('registerTraceCategory', () => {
     try {
       vi.spyOn(trace, 'enabled').mockReturnValue(true);
 
-      expect(traceCategoryEnabled('HYDRATION')).toBe(true);
+      expect(traceCategoryEnabled('HYDRATION', trace)).toBe(true);
       expect(trace.enabled).toHaveBeenCalledWith('HYDRATION');
     } finally {
       // SAFETY: the member was assigned above, and deleting it restores core's singleton.
       delete (native as Partial<typeof native>).registerCategory;
     }
   });
+
+  it.each(Object.keys(Category))(
+    "refuses core's own category key %s",
+    (key) => {
+      expect(() => registerTraceCategory(new UIRouter(), key)).toThrow(
+        `'${key}' is one of core's trace categories`,
+      );
+    },
+  );
 });

@@ -579,6 +579,9 @@ catalogs:
     '@repo/router-url':
       specifier: workspace:*
       version: workspace:*
+    '@repo/state-params':
+      specifier: workspace:*
+      version: workspace:*
     '@repo/transition-status':
       specifier: workspace:*
       version: workspace:*
@@ -1835,6 +1838,9 @@ importers:
       '@repo/dev-gate':
         specifier: catalog:workspace
         version: link:../shared/dev-gate
+      '@repo/state-params':
+        specifier: catalog:workspace
+        version: link:../shared/state-params
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -1919,6 +1925,9 @@ importers:
       typescript-7:
         specifier: 'catalog:'
         version: typescript@7.1.2
+      ui-router-runtime:
+        specifier: catalog:workspace
+        version: link:../ui-router-runtime
       ui-router-server:
         specifier: catalog:workspace
         version: link:../ui-router-server

@@ -33,6 +33,11 @@ ui-router-runtime inline it into their tarballs; full text in each package's
 `LICENSE`, such as
 [`packages/ui-router-server/LICENSE`](./packages/ui-router-server/LICENSE).
 
+`packages/lit-ui-router-ssr/src/stringify.ts` derives its `stringify`,
+`functionToString`, and `isInjectable` logic from the same project, under the
+same terms. lit-ui-router-ssr ships it; full text in
+[`packages/lit-ui-router-ssr/LICENSE`](./packages/lit-ui-router-ssr/LICENSE).
+
 ### libnpmdiff (npm)
 
 `www/release-diffs.lit-ui-router.dev/src/format-diff.ts` ports
