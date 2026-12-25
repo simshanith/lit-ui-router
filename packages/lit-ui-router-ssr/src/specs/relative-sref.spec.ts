@@ -20,6 +20,7 @@ import { installServerLocation } from 'ui-router-server/location';
 import { settle } from 'ui-router-server/ssr';
 
 import '../register.js';
+import './tags.js';
 import { bootstrap, hydrateRoot, uiViewSlot } from '../client.js';
 import { renderPage } from '../render.js';
 import { LightDomHydrating, lightRenderers } from './light-dom-api.js';

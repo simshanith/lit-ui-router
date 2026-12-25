@@ -16,6 +16,7 @@ import type {
 import { installServerLocation } from 'ui-router-server/location';
 import { uiViewSlot } from '../client.js';
 import '../register.js';
+import './tags.js';
 
 const active = ['active'];
 

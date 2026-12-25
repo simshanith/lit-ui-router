@@ -1,14 +1,22 @@
 // Defines <ui-router> and the served <ui-view>; import for the side effect, in place of `lit-ui-router/register`.
-import { UiView } from 'lit-ui-router/pure';
-import 'lit-ui-router/ui-router.register';
+import { UIRouterLitElement, UiView } from 'lit-ui-router/pure';
 
 import { isServedViewClass, withServedRender } from './served-view.js';
 
-declare global {
-  interface HTMLElementTagNameMap {
-    // The served class extends core's, so this is the same entry `lit-ui-router/register` declares.
-    'ui-view': UiView;
-  }
+// No tag-map entries: core's and the runtime's element types differ, so an app's tag types come with its router.
+const host = customElements.get('ui-router');
+
+if (!host) {
+  customElements.define('ui-router', UIRouterLitElement);
+} else if (
+  host !== UIRouterLitElement &&
+  !(host.prototype instanceof UIRouterLitElement)
+) {
+  // The wording of lit-ui-router's own registration warning.
+  console.warn(
+    `lit-ui-router: <ui-router> is already defined by ${host.name || 'an anonymous class'}; lit-ui-router did not register its own. ` +
+      'Import names from lit-ui-router/pure if another package is meant to own the tag, otherwise two copies of lit-ui-router may be loaded.',
+  );
 }
 
 const defined = customElements.get('ui-view');
