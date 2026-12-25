@@ -89,7 +89,7 @@ There are many ways to structure a ui-router app. We aren't super opinionated on
   - Example: `redirectTo`
     - If a transition directly to a state with a `redirectTo` property is started,
       the transition will be redirected to the state which the property names.
-  - Example: `global/requiresAuth.hook.ts`
+  - Example: `global/requiresAuth.hook.ts`, an Effect `onBefore` hook from `ui-router-effect` that returns `redirect('login')`
     - If a transition to a state with a truthy `data.authRequired: true` property is started and the user is not currently authenticated
 - Defining a default substate for a top-level state
   - Example: declaring `redirectTo: 'mymessages.messagelist'` in `mymessages/states.ts` (`mymessages` state)

@@ -21,6 +21,7 @@ import type {
 } from '@repo/router-types';
 import * as RejectType from '@repo/transition-status/transition-reject-type';
 
+import { causeOf } from './cause.js';
 import type { TypedRouteSnapshot } from './route-types.js';
 
 /**
@@ -122,6 +123,15 @@ export interface GoRouter extends SnapshotRouter {
     onCreate(
       criteria: Record<string, never>,
       callback: (transition: GoTransition) => void,
+    ): RouterDeregisterFn;
+    /** Registers a hook that runs as a transition starts, after its `onBefore` hooks. */
+    onStart(
+      criteria: Record<string, never>,
+      callback: (transition: GoTransition) => void,
+      options?: {
+        /** Higher runs first; defaults to `0`. */
+        priority?: number;
+      },
     ): RouterDeregisterFn;
   };
 }
@@ -611,6 +621,21 @@ function runTrackedTransition(
 
   deregisters.push(router.transitionService.onCreate({}, onCreate));
 
+  // The transition is the pending one from here on. Recorded now: one that settles within
+  // its own `onStart` hooks is gone before this run's transition is reported ignored.
+  const onStart = (started: GoTransition): void => {
+    if (!owned || started === active || !isSameAsPending(active)) return;
+
+    pendingHead = started;
+    trackPendingSuccess(started);
+  };
+
+  deregisters.push(
+    router.transitionService.onStart({}, onStart, {
+      priority: Number.MAX_SAFE_INTEGER,
+    }),
+  );
+
   const cleanup = (): void => {
     signal.removeEventListener('abort', onAbort);
 
@@ -689,7 +714,13 @@ function runTrackedTransition(
 
         const rejection = rejectionOf(error);
 
-        throw (rejection && invalidOf(active, rejection)) ?? error;
+        // A value with a Cause is what an Effect hook failed with, never the router's own invalid-target error.
+        const invalid =
+          rejection && !causeOf(rejection.detail)
+            ? invalidOf(active, rejection)
+            : null;
+
+        throw invalid ?? error;
       },
     );
 }
@@ -744,7 +775,9 @@ function runTrackedTransition(
  * transition continues and writes its url), and their success snapshot is read
  * from the router when the redirect settles. A `go` cannot follow a navigation
  * to the same target that is still in its `onBefore` hooks, because the router
- * has nothing in flight yet: both run, and one can supersede the other. The router's `defaultErrorHandler` is left
+ * has nothing in flight yet: both run, and one can supersede the other. When the
+ * older one is in an Effect {@link onBefore} hook as the newer one starts, it is
+ * settled as ignored instead and its `go` follows the newer one. The router's `defaultErrorHandler` is left
  * untouched, so it still logs a superseded or errored navigation whose failure
  * you catch in Effect; `router.stateService.defaultErrorHandler(() => {})`
  * quiets it for the whole router.

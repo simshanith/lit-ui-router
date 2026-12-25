@@ -19,7 +19,8 @@
     "lit-ui-router": "catalog:workspace",
     "lit-ui-router-effect": "catalog:workspace",
     "lodash-es": "catalog:",
-    "sample-app-shared": "catalog:workspace"
+    "sample-app-shared": "catalog:workspace",
+    "ui-router-effect": "catalog:workspace"
   },
   "devDependencies": {
     "@tools/build_and_test": "catalog:workspace",

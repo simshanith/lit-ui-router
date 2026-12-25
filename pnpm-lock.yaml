@@ -937,6 +937,9 @@ importers:
       sample-app-shared:
         specifier: catalog:workspace
         version: link:../sample-app-shared
+      ui-router-effect:
+        specifier: catalog:workspace
+        version: link:../../packages/ui-router-effect
     devDependencies:
       '@tools/build_and_test':
         specifier: catalog:workspace
