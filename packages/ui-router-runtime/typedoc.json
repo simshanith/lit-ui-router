@@ -14,6 +14,7 @@
     "src/url-rules.ts",
     "src/custom-url-matchers.ts",
     "src/on-invalid.ts",
+    "src/go-after-abort.ts",
     "src/resolves.ts",
     "src/trace.ts",
     "src/transition-status.ts",

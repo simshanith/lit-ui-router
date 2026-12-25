@@ -223,7 +223,10 @@ export class Transition extends TransitionHookRegistry<Transition> {
     };
 
     const changes = this.#treeChanges;
-    const pendingChanges = pending?.treeChanges();
+
+    const pendingChanges =
+      !(pending?._aborted && this.router._goAfterAbort) &&
+      pending?.treeChanges();
 
     if (
       pendingChanges &&
