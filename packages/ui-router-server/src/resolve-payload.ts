@@ -1,6 +1,8 @@
 // The payload contract both ssr entries share; neither entry reaches the other through it.
-import { DefType } from '@uirouter/core';
-import type { RawParams, Resolvable, StateObject } from '@uirouter/core';
+import type { RouterParams } from '@repo/router-types';
+import { urlParametersOf } from '@repo/state-params';
+
+import type { SsrParam, SsrResolvable, SsrState } from './ssr-router.ts';
 
 /**
  * Plain JSON data: a value `JSON.stringify` and `JSON.parse` hand back
@@ -116,8 +118,13 @@ export function isJsonValue(
 }
 
 /** @internal */
-export const isNowait = (resolvable: Resolvable, state: StateObject): boolean =>
-  resolvable.getPolicy(state).async === 'NOWAIT';
+export const isString = (value: unknown): value is string =>
+  typeof value === 'string';
+
+/** @internal */
+export const isNowait = (resolvable: SsrResolvable, state: SsrState): boolean =>
+  // SAFETY: the state is the resolvable's own, which each router types as its own.
+  resolvable.getPolicy(state as never).async === 'NOWAIT';
 
 /**
  * The url parameters a payload is drawn for, encoded the way the url spells them.
@@ -125,17 +132,17 @@ export const isNowait = (resolvable: Resolvable, state: StateObject): boolean =>
  * @internal
  */
 export const urlParams = (
-  state: StateObject,
-  params: RawParams,
+  state: SsrState,
+  params: RouterParams,
 ): ResolvePayload['params'] => {
   const drawn: Record<string, JsonValue> = {};
 
-  for (const param of state.parameters()) {
-    if (param.location === DefType.CONFIG) continue;
+  for (const { id, type } of urlParametersOf<SsrParam>(state)) {
+    const value: unknown = params[id];
+    // SAFETY: the value is the param's own, which its type encodes.
+    const encoded = type.encode ? type.encode(value as never) : value;
 
-    const encoded: unknown = param.type.encode(params[param.id]);
-
-    if (isJsonValue(encoded)) drawn[param.id] = encoded;
+    if (isJsonValue(encoded)) drawn[id] = encoded;
   }
 
   return drawn;
