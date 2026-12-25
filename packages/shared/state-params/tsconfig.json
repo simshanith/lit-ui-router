@@ -1,0 +1,14 @@
+{
+  // Consumers' tsconfig.src module settings; their typecheck:src holds the copies to isolatedDeclarations.
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "es2022",
+    "moduleResolution": "bundler",
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // Consumers may enable it (@effect/ui requires it), so both cores must still fit the copies under it.
+    "exactOptionalPropertyTypes": true,
+    "types": ["node"]
+  },
+  "include": ["**/*.ts"]
+}
