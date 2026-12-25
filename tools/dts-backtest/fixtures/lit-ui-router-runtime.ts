@@ -99,7 +99,10 @@ export const typedResolved: TypedLitStateDeclaration<DetailResolves> = {
 
 export const router: UIRouterLit = new UIRouterLit();
 
-router.plugin(memoryLocationPlugin);
+router.plugin(memoryLocationPlugin, { html5Mode: true });
+
+// @ts-expect-error -- not one of the plugin's options, beside a valid one
+router.plugin(memoryLocationPlugin, { html5Mode: true, misspelled: true });
 
 states.forEach((state) => router.stateRegistry.register(state));
 
