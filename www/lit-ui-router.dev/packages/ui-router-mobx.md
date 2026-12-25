@@ -18,7 +18,9 @@ reaction can follow route state without Lit. Its router types are structural,
 so `@uirouter/core`'s `UIRouter`, `UIRouterLit` and the headless `UIRouter`
 from `ui-router-runtime` all fit without casts.
 [`lit-ui-router-mobx`](/packages/lit-ui-router-mobx) builds its Lit
-controllers on it and re-exports `RouterStore`.
+controllers on it and re-exports `RouterStore`. See
+[Staying on UI-Router](/guides/staying-on-ui-router) for using the
+framework-agnostic packages on another UI-Router adapter without Lit.
 
 ## Installation
 

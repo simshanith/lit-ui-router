@@ -13,6 +13,9 @@ type: package
 
 <!--@include: ../../../packages/ui-router-registry/README.md#intro-->
 
+[Staying on UI-Router](/guides/staying-on-ui-router) shows it running on
+`@uirouter/react` without Lit.
+
 <!--@include: ../../../packages/ui-router-registry/README.md#installation-->
 
 <!--@include: ../../../packages/ui-router-registry/README.md#features-->
