@@ -27,8 +27,8 @@
  *
  * Everything here is skipped under `prefers-reduced-motion: reduce`.
  */
-import type { Transition } from '@uirouter/core';
-import type { UIRouterLit } from 'lit-ui-router';
+import type { Transition } from 'ui-router-runtime';
+import type { UIRouterLit } from 'lit-ui-router/runtime';
 import { sheetAt } from '../manifest.ts';
 import type { Manifest } from '../manifest.ts';
 import { isInPlaceChange, scrollToTop } from '../router.ts';

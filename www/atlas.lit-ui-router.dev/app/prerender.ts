@@ -39,17 +39,24 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import type { Transition } from '@uirouter/core';
-import type { LitStateDeclaration, UIRouterLit as LitRouter } from 'lit-ui-router';
+import { UIRouter } from 'ui-router-runtime';
+import type { Transition } from 'ui-router-runtime';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { viewsPlugin } from 'ui-router-runtime/views';
+// types routerContext, <ui-router> and <ui-view> for the runtime's router
+import type {} from 'lit-ui-router/runtime/tag-map';
+import type { LitStateDeclaration, UIRouterLit as LitRouter } from 'lit-ui-router/runtime';
 import { withRouterSync } from 'lit-ui-router/context';
-import { UIRouterLit } from 'lit-ui-router/pure';
+import { UIRouterLit } from 'lit-ui-router/runtime/pure';
 import { RouterRefController } from 'lit-ui-router-effect';
 import { settle } from 'lit-ui-router-ssr';
 import type { RedirectLine } from 'lit-ui-router-ssr';
 import { definePrerender } from 'lit-ui-router-ssr/vite';
 import type { PrerenderEntry } from 'lit-ui-router-ssr/vite';
 import { createServerRouter, diagnoseMounts } from 'ui-router-server';
-import { installServerLocation } from 'ui-router-server/location';
+import { applyUrlConfig } from 'ui-router-server/url-config';
 import { withBase } from 'ui-router-server/prerender';
 import type { ExtraRow, Manifest, SheetRow, SliceRow } from './src/manifest.ts';
 import { allSheets, findExtra, findSlice, fragmentPath, sheetAt } from './src/manifest.ts';
@@ -101,7 +108,15 @@ const PLATES = allSheets(manifest);
  * `globals.$current`, so it has to have entered the page's own state.
  */
 // The one url shape (src/routes.ts): the client router and the mount take the same object.
-const router: LitRouter = installServerLocation(new UIRouterLit(), { baseHref: BASE, urlConfig: URL_CONFIG });
+// RUNTIME TRIAL: ui-router-server's dehydrate and lit-ui-router-ssr's signature call StateObject#parameters(),
+// which only compat installs. A computed specifier keeps compat's types out of the program.
+const COMPAT = 'ui-router-runtime/compat';
+await import(/* @vite-ignore */ COMPAT);
+const router: LitRouter = new UIRouterLit();
+router.plugin(resolvesPlugin);
+router.plugin(memoryLocationPlugin, { html5Mode: true, baseHref: BASE });
+const { urlService } = router.plugin(urlRulesPlugin);
+applyUrlConfig(router, URL_CONFIG);
 const cityRow = findExtra(manifest, 'city');
 const plantRow = findExtra(manifest, 'plant');
 const bricksRow = findExtra(manifest, 'bricks');
@@ -200,11 +215,11 @@ const serverStates: LitStateDeclaration[] = routes.map((route) => ({
 for (const state of serverStates) router.stateRegistry.register(state);
 // Twins of src/router.ts: the function form of `initial` hands the query
 // string through, and an unmatched path keeps its url on the notFound state.
-router.urlService.rules.initial((_match, parsed) => ({
+urlService.rules.initial((_match, parsed) => ({
   state: 'atlas.gallery',
   params: parsed?.search ?? {},
 }));
-router.urlService.rules.otherwise({ state: 'atlas.notFound' });
+urlService.rules.otherwise({ state: 'atlas.notFound' });
 
 /** A hook's path as its page is served: the hooks get each path with the base taken off, the tables below spell it. */
 const served = (path: string): string => withBase(BASE, path);
@@ -359,8 +374,21 @@ const site = definePrerender(({ shellHtml, base }) => {
       { strategy: 'simulate', prewarm: 1 },
       SLICES,
     ),
-    simulate: () => import('ui-router-server/strategies/simulate'),
-    router,
+    // The simulate tier's pooled routers are headless runtime routers; the trailing-slash policy needs the views plugin.
+    simulate: async () => {
+      const { createSimulateStrategy } = await import('ui-router-server/strategies/simulate-router');
+      return {
+        simulateStrategy: createSimulateStrategy(() => {
+          const pooled = new UIRouter();
+          pooled.plugin(memoryLocationPlugin);
+          pooled.plugin(urlRulesPlugin);
+          pooled.plugin(viewsPlugin);
+          return pooled;
+        }),
+      };
+    },
+    // RUNTIME TRIAL: lit-ui-router-ssr 0.16 types core's router alone.
+    router: router as never,
     paths: [...titles.keys(), ...verdictOnly],
     extraRules: megacanvas,
     // The default `[UiViewRenderer, LightElementRenderer]` draws each
@@ -368,7 +396,7 @@ const site = definePrerender(({ shellHtml, base }) => {
     // `settle()` drives the url directly and never calls `router.start()`; a
     // page that fails to land rejects, which fails the build.
     renderShell: async (_verdict, { path }) => {
-      await settle(router, path);
+      await settle(router as never, path);
       checkRouteRef(served(path));
       // A string is written as-is, with no hydration signature: the bare plate.
       const plate = plateOf.get(served(path));

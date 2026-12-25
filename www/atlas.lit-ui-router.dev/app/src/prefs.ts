@@ -6,8 +6,8 @@
  * the page's life and shown as forced), then localStorage, then the default.
  * The stored value is a convenience, never a requirement.
  */
-import { Category, trace } from '@uirouter/core';
-import type { UIRouter } from '@uirouter/core';
+import type { UIRouter } from 'ui-router-runtime';
+import type { Trace } from 'ui-router-runtime/trace';
 import { ARTIFACT } from './mode.ts';
 import { setSpanSink, startSpans, stopSpans } from './telemetry.ts';
 
@@ -20,7 +20,7 @@ export interface PrefState {
 }
 
 const KEYS: Record<PrefName, string> = { devtools: 'atlas-devtools', trace: 'atlas-trace' };
-const TRACE_CATEGORIES = [Category.TRANSITION, Category.RESOLVE, Category.VIEWCONFIG, Category.UIVIEW];
+const TRACE_CATEGORIES = ['TRANSITION', 'RESOLVE', 'VIEWCONFIG', 'UIVIEW'] as const;
 // Read at load: the router's first sync rewrites the url without the feature params.
 // Optional: @lit-labs/ssr's dom shim has no location (prerender.ts).
 const SEARCH = new URLSearchParams(globalThis.location?.search ?? '');
@@ -50,12 +50,25 @@ function writePref(name: PrefName, on: boolean): void {
 }
 
 let router: UIRouter | undefined;
+let tracer: Trace | undefined;
 let devtools: { dispose(): void } | undefined;
 let wanted = false;
 
-function applyTrace(on: boolean): void {
-  if (on) trace.enable(...TRACE_CATEGORIES);
-  else trace.disable(...TRACE_CATEGORIES);
+// The tracer and its message text are a chunk the page fetches the first time the switch is on.
+async function applyTrace(on: boolean): Promise<void> {
+  if (!on) {
+    tracer?.disable(...TRACE_CATEGORIES);
+    return;
+  }
+  if (!tracer && router) {
+    try {
+      const { tracePlugin } = await import('ui-router-runtime/trace');
+      tracer ??= router.plugin(tracePlugin).trace;
+    } catch (error) {
+      console.warn('atlas: the trace is off', error);
+    }
+  }
+  tracer?.enable(...TRACE_CATEGORIES);
 }
 
 async function applyDevtools(on: boolean): Promise<void> {
@@ -85,9 +98,9 @@ async function applyDevtools(on: boolean): Promise<void> {
   }
 }
 
-export function setTrace(on: boolean): void {
+export function setTrace(on: boolean): Promise<void> {
   writePref('trace', on);
-  applyTrace(on);
+  return applyTrace(on);
 }
 
 export function setDevtools(on: boolean): Promise<void> {
@@ -96,8 +109,9 @@ export function setDevtools(on: boolean): Promise<void> {
 }
 
 /** Applies the stored trace preference; before the boot, whose hydration the trace logs. */
-export function installTrace(): void {
-  applyTrace(readPref('trace').on);
+export function installTrace(target: UIRouter): Promise<void> {
+  router = target;
+  return applyTrace(readPref('trace').on);
 }
 
 /** Seats the router and applies the stored devtools preference; before the boot, so the panel records the first transition. */

@@ -2,13 +2,16 @@
  * The client half of src/routes.ts: the same names and urls, with components
  * and resolves hung off them.
  */
-import { hashLocationPlugin, pushStateLocationPlugin } from '@uirouter/core';
-import type { Transition } from '@uirouter/core';
-import { UIRouterLit } from 'lit-ui-router/pure';
-import type { LitStateDeclaration, TypedLitStateDeclaration } from 'lit-ui-router';
-import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
-import type { UIRouterNavigateEvent } from 'ui-router-navigation-location-plugin';
-import type { TypedStateService } from 'ui-router-registry';
+import type { Transition } from 'ui-router-runtime';
+import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
+import { navigationLocationPlugin } from 'ui-router-runtime/location/navigation';
+import type { BrowserNavigationInterceptOptions, UIRouterNavigateEvent } from 'ui-router-runtime/location/navigation';
+import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { UIRouterLit } from 'lit-ui-router/runtime/pure';
+import type { LitStateDeclaration, TypedLitStateDeclaration } from 'lit-ui-router/runtime';
+import type { TypedStateService } from 'ui-router-registry/runtime';
 import { ARTIFACT } from './mode.ts';
 import { applyUrlConfig } from 'ui-router-server/url-config';
 import { BUILD_PARAMS, FILTER_PARAMS, FOCUS_PARAMS, OFFICE, URL_CONFIG, sheetParams, urlOf } from './routes.ts';
@@ -304,7 +307,7 @@ export function holdTop(): void {
 
 /** A dynamic param change such as `focus`: no state entered or exited. */
 export function isParamOnlyChange(transition: Transition): boolean {
-  return transition.entering().length === 0 && transition.exiting().length === 0;
+  return transition.treeChanges('entering').length === 0 && transition.treeChanges('exiting').length === 0;
 }
 
 /**
@@ -322,6 +325,8 @@ export function isInPlaceChange(transition: Transition): boolean {
 export function createRouter(): UIRouterLit {
   const router = new UIRouterLit();
   const stateService: TypedStateService = router.stateService;
+  // Every state but four declares a resolve, and the guards below read the injector.
+  router.plugin(resolvesPlugin);
   if (ARTIFACT) router.plugin(hashLocationPlugin);
   else if (!NAVIGATION_API) router.plugin(pushStateLocationPlugin);
   else {
@@ -329,7 +334,7 @@ export function createRouter(): UIRouterLit {
     // once the transition has committed, so the tail of successfulTransitions
     // is this navigation's; an in-place change keeps the reader's scroll and focus.
     router.plugin(navigationLocationPlugin, {
-      intercept: (event: UIRouterNavigateEvent): NavigationInterceptOptions => {
+      intercept: (event: UIRouterNavigateEvent): BrowserNavigationInterceptOptions => {
         const committed = event.info.uiRouter.globals.successfulTransitions.peekTail();
         const inPlace = committed && isInPlaceChange(committed);
         return {
@@ -340,7 +345,10 @@ export function createRouter(): UIRouterLit {
     });
   }
 
-  // The one url shape (routes.ts), before any state registers: core compiles each url as it registers.
+  // A location holds a url and compiles none: the url rules do.
+  const { urlService } = router.plugin(urlRulesPlugin);
+
+  // The one url shape (routes.ts), before any state registers: each url compiles as it registers.
   applyUrlConfig(router, URL_CONFIG);
 
   for (const state of states) router.stateRegistry.register(state);
@@ -395,11 +403,11 @@ export function createRouter(): UIRouterLit {
   // the state with NO params, so a first load of /?subject=city landed on the
   // unfiltered gallery with the query erased. The function form hands the
   // search through; the key index's deep links depend on it.
-  router.urlService.rules.initial((_match, url) => ({
+  urlService.rules.initial((_match, url) => ({
     state: 'atlas.gallery',
     params: url?.search ?? {},
   }));
   // The artifact routes only the gallery and the colophon, so any other url is replaced by the gallery's.
-  router.urlService.rules.otherwise(ARTIFACT ? '/' : { state: 'atlas.notFound' });
+  urlService.rules.otherwise(ARTIFACT ? '/' : { state: 'atlas.notFound' });
   return router;
 }

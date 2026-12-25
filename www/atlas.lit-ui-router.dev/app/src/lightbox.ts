@@ -15,8 +15,8 @@
  * `?focus`: the button pushes it, CLOSE and Escape take the entry back, Back
  * closes, and a deep link opens once the page is adopted.
  */
-import type { UIRouter } from '@uirouter/core';
-import type { TypedStateService } from 'ui-router-registry';
+import type { UIRouter } from 'ui-router-runtime';
+import type { TypedStateService } from 'ui-router-registry/runtime';
 import { LitElement, css, html, nothing } from 'lit';
 import type { PropertyValues, TemplateResult } from 'lit';
 

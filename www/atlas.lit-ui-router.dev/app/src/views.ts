@@ -3,20 +3,20 @@
  * `sheets/atlas.css` — the drawing set's own chrome, lifted verbatim out of
  * www/atlas.lit-ui-router.dev/generator/chrome.mjs — styles the plates.
  */
-import type { Rejection, Transition, UIRouter } from '@uirouter/core';
+import type { Rejection, Transition, UIRouter } from 'ui-router-runtime';
 import type { SubscriptionRef } from 'effect';
 import { LitElement, ReactiveElement, html, isServer, noChange, nothing, svg } from 'lit';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { ref } from 'lit/directives/ref.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { srefActiveClass, srefAriaCurrent, srefHref } from 'lit-ui-router/pure';
-import type { RoutedLitTemplate, UIRouterLit } from 'lit-ui-router';
+import { srefActiveClass, srefAriaCurrent, srefHref } from 'lit-ui-router/runtime/pure';
+import type { RoutedLitTemplate, UIRouterLit } from 'lit-ui-router/runtime';
 import { LightDomHydrating, lightSlot, uiViewSlot } from 'lit-ui-router-ssr/client';
 import { RefController } from 'lit-ui-router-effect';
 import { errorRef, pendingRef, routeRef } from 'ui-router-effect';
 import type { TypedRouteSnapshot } from 'ui-router-effect';
-import type { TypedStateService } from 'ui-router-registry';
+import type { TypedStateService } from 'ui-router-registry/runtime';
 import type {
   AscentRow,
   Band,

@@ -14,7 +14,7 @@
  *   keyboard.ts          ←/→ walk the set, focus follows — no hook; reads router.globals
  *   analytics.ts         the page_views gtag cannot see for itself — onSuccess
  */
-import type { UIRouterLit } from 'lit-ui-router';
+import type { UIRouterLit } from 'lit-ui-router/runtime';
 import { ARTIFACT } from '../mode.ts';
 import './experimental.css';
 import { installAnalytics } from './analytics.ts';

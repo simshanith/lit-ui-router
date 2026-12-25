@@ -1,4 +1,8 @@
+// RUNTIME TRIAL: lit-ui-router-ssr's seed and signature call StateObject#parameters(), which only compat installs.
+import './compat-effects.js';
 import 'lit-ui-router-ssr/register';
+// types routerContext, <ui-router> and <ui-view> for the runtime's router
+import type {} from 'lit-ui-router/runtime/tag-map';
 import { bootstrap } from 'lit-ui-router-ssr/client';
 import { onXrefClick } from './fragment.ts';
 import type { FocusDetail, XrefDetail } from './fragment.ts';
@@ -8,7 +12,7 @@ import { installPrefs, installTrace } from './prefs.ts';
 import { installTelemetry } from './telemetry.ts';
 import { applyTheme, readTheme } from './theme.ts';
 import { page } from './views.ts';
-import type { TypedStateService } from 'ui-router-registry';
+import type { TypedStateService } from 'ui-router-registry/runtime';
 // --- EXPERIMENTAL LAYER ---------------------------------------------------
 // The one line that ties the optional half in. Delete this import, the call
 // below, and src/experimental/, and the base app is untouched.
@@ -48,12 +52,12 @@ installExperimental(router);
 const root = document.getElementById('root');
 if (!root) throw new Error('#root is missing from index.html');
 
-installTrace();
+await installTrace(router);
 // before the boot, so the first transition is recorded and has its span
 await installTelemetry(router);
 await installPrefs(router);
 // THE BOOT: seed from the signature's payload, start, adopt or render cold; resolves when every awake <ui-view> has updated.
-const { outcome, signature, error } = await bootstrap(router, root, page(router), {
+const { outcome, signature, error } = await bootstrap(router as never, root, page(router), {
   // Every served view reports its wake; anything but an adoption is a finding.
   onAdopt: (view, viewOutcome, viewError) => {
     if (import.meta.env.DEV && viewOutcome !== 'adopted')
