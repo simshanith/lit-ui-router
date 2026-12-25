@@ -25,10 +25,7 @@ import {
   releaseElement,
   routedElementOf,
 } from './routed-element.js';
-import {
-  routedViewTemplate,
-  runtimeRoutedViewTemplate,
-} from './routed-view.js';
+import { routedViewTemplateWith } from './routed-view.js';
 import { resolveContextOf } from './router-hooks.js';
 import { isFunction } from './predicates.js';
 import { warnMissingRouter } from './dev-warn.js';
@@ -51,7 +48,11 @@ import {
   parentUiViewContext,
   routerContext,
 } from './context.js';
-import type { ContextRequest, UnknownContext } from './context.js';
+import type {
+  ContextRequest,
+  ContextRouter,
+  UnknownContext,
+} from './context.js';
 import {
   ContextSubscribers,
   RouterSubscribers,
@@ -328,7 +329,7 @@ export class UiView extends LitElement {
    * by providing the <code>uiRouter</code> property directly.
    */
   @property({ attribute: false })
-  uiRouter!: UIRouterLit;
+  uiRouter!: ContextRouter;
 
   @state()
   private viewAddress!: ViewAddress;
@@ -1252,19 +1253,13 @@ export class UiView extends LitElement {
     // An adopter that fell back dropped the served element with the rest of the render.
     const served = handed?.parentNode === this ? handed : undefined;
 
-    const result = this.resolveContext
-      ? routedViewTemplate(
-          this.component!,
-          this.uiRouter,
-          this.resolveContext,
-          served,
-        )
-      : runtimeRoutedViewTemplate(
-          this.component!,
-          this.uiRouter,
-          this._uiViewData.config.path,
-          served,
-        );
+    const result = routedViewTemplateWith(
+      this.component!,
+      this.uiRouter,
+      this._uiViewData.config.path,
+      this.resolveContext,
+      served,
+    );
 
     const element = routedElementOf(result);
 

@@ -90,6 +90,11 @@
       "types": "./dist/ui-view.register.d.ts",
       "development": "./dist/development/ui-view.register.js",
       "default": "./dist/ui-view.register.js"
+    },
+    "./view": {
+      "types": "./dist/view.d.ts",
+      "development": "./dist/development/view.js",
+      "default": "./dist/view.js"
     }
   },
   "scripts": {
@@ -231,6 +236,14 @@
     },
     "./ui-view.register": {
       "free": [
+        "ui-router-runtime",
+        "ui-router-server",
+        "@lit-labs/ssr"
+      ]
+    },
+    "./view": {
+      "free": [
+        "@uirouter/core",
         "ui-router-runtime",
         "ui-router-server",
         "@lit-labs/ssr"

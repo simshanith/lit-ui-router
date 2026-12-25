@@ -194,6 +194,17 @@ const EMIT_PROGRAMS = [
   'emit/tsconfig.fixture.nodenext.json',
 ];
 
+// lit-ui-router/view types UiView's router by what the program loads, so each
+// router's consumer is a program of its own, and so is one that mixes the two.
+const VIEW_PROGRAMS: [config: string, dirs: string[]][] = [
+  ['view/root/tsconfig.fixture.json', [distDir('lit-ui-router')]],
+  ['view/root/tsconfig.fixture.nodenext.json', [distDir('lit-ui-router')]],
+  ['view/runtime/tsconfig.fixture.json', TAG_MAP_DIRS],
+  ['view/runtime/tsconfig.fixture.nodenext.json', TAG_MAP_DIRS],
+  ['view/mixed/tsconfig.fixture.json', TAG_MAP_DIRS],
+  ['view/mixed/tsconfig.fixture.nodenext.json', TAG_MAP_DIRS],
+];
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -227,6 +238,7 @@ const CONFIGS = new Map([
     TAG_MAP_DIRS,
   ]),
   ...EMIT_PROGRAMS.map((config): [string, string[]] => [config, []]),
+  ...VIEW_PROGRAMS,
 ]);
 
 // Programs that must fail, by the codes they must report and where: the legacy

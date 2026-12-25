@@ -1,0 +1,6 @@
+{
+  // A runtime app that renders through lit-ui-router/view, whose tag map types UiView's router.
+  "extends": "../../tsconfig.fixture.json",
+  "compilerOptions": { "declaration": true },
+  "include": ["*.ts"]
+}
