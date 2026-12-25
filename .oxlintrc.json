@@ -886,6 +886,7 @@
         "packages/shared/route-snapshot/src/*.ts",
         "packages/shared/router-events/src/*.ts",
         "packages/shared/router-types/src/*.ts",
+        "packages/shared/state-params/src/*.ts",
         "packages/shared/transition-status/src/*.ts",
         "packages/ui-router-devtools/src/**/*.ts",
         "packages/ui-router-otel/src/**/*.ts"
