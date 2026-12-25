@@ -4,6 +4,7 @@ import type {} from 'ui-router-registry/effect';
 
 import AppConfig from './app/global/appConfig.js';
 import AuthService from './app/global/authService.js';
+import requireAuth from './app/global/requiresAuth.hook.js';
 import App from './app/main/App.js';
 import Compose from './app/mymessages/Compose.js';
 import MessageList from './app/mymessages/MessageList.js';
@@ -16,6 +17,16 @@ import MessageList from './app/mymessages/MessageList.js';
 // RouterRefController from lit-ui-router-effect. The router's own ref is attached
 // lazily per router (one onSuccess hook, keyed in a WeakMap) the first time a
 // component asks for it.
-registerAppModules({ AppConfig, AuthService, App, Compose, MessageList });
+//
+// The one transition hook this app owns is the "requires auth" guard, an
+// Effect `onBefore` hook from ui-router-effect; the rest are the shared ones.
+registerAppModules({
+  AppConfig,
+  AuthService,
+  App,
+  Compose,
+  MessageList,
+  requireAuth,
+});
 
 await import('sample-app-shared/main.js');
