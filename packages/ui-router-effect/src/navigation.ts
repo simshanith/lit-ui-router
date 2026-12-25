@@ -21,6 +21,7 @@ import type {
 } from '@repo/router-types';
 import * as RejectType from '@repo/transition-status/transition-reject-type';
 
+import { causeOf } from './cause.js';
 import type { TypedRouteSnapshot } from './route-types.js';
 
 /**
@@ -329,7 +330,9 @@ const TransitionSupersededBase: new (args: {
  *
  * Also the failure of a {@link go} to the state and parameters the router was
  * already at, when another navigation moved the router before an asynchronous
- * hook let that `go` finish; `stateService.go` resolves there.
+ * hook let that `go` finish; `stateService.go` resolves there. And of a `go`
+ * still in an Effect {@link onBefore} hook when a newer navigation to another
+ * target succeeded.
  *
  * Redirects do not produce this error: the router chains the redirected
  * transition onto the navigation promise, so a redirect settles with the
@@ -694,6 +697,17 @@ function leaveTrail(router: GoRouter, trail: Trail): void {
   deregisterAll(trail.deregisters);
 }
 
+// The navigation that succeeded while an Effect hook or resolve held the key, which the router calls the same one.
+const settledFor = new WeakMap<RouterTransition, RouterTransition>();
+
+/** Notes that `transition` is settled as ignored for `succeeded`, for a {@link go} to answer with where that one led. */
+export function noteSettledFor(
+  transition: RouterTransition,
+  succeeded: RouterTransition,
+): void {
+  settledFor.set(transition, succeeded);
+}
+
 /** The end of the line `next` leads along from `transition`. */
 function endOf(
   transition: GoTransition,
@@ -708,6 +722,7 @@ function endOf(
 
 /** The route `transition` led to, or its rejection: through redirects, and through the navigation the router ignored it for. */
 async function outcomeOf(
+  router: GoRouter,
   trail: Trail,
   transition: GoTransition,
 ): Promise<RouteSnapshot> {
@@ -719,13 +734,19 @@ async function outcomeOf(
     if (rejection.type === RejectType.IGNORED) {
       const repeated = trail.repeats.get(transition);
 
-      if (repeated) return outcomeOf(trail, repeated);
+      if (repeated) return outcomeOf(router, trail, repeated);
 
       const current = trail.snapshots.get(transition);
 
       if (current) return current;
 
-      if (trail.outrun.has(transition))
+      const succeeded = settledFor.get(transition);
+      const last = router.globals.successfulTransitions.peekTail();
+
+      // A plain hook can swallow a resolve's cancellation: the transition runs on, and the router can have moved since.
+      if (succeeded && succeeded === last) return snapshotRoute(router, last);
+
+      if (succeeded || trail.outrun.has(transition))
         throw new TransitionSuperseded({
           rejection: createRejection(
             RejectType.SUPERSEDED,
@@ -738,7 +759,7 @@ async function outcomeOf(
     ) {
       const redirect = trail.redirects.get(transition);
 
-      if (redirect) return outcomeOf(trail, redirect);
+      if (redirect) return outcomeOf(router, trail, redirect);
 
       // Surface the owner's redirect-creation failure when go() started the followed chain.
       await findOwnedPromise(transition);
@@ -821,7 +842,7 @@ function runTrackedTransition(
   if (signal.aborted) onAbort();
 
   return promise
-    .then(() => outcomeOf(trail, initial))
+    .then(() => outcomeOf(router, trail, initial))
     .then(
       (snapshot) => {
         cleanup();
@@ -845,7 +866,13 @@ function runTrackedTransition(
 
         const rejection = rejectionOf(error);
 
-        throw (rejection && invalidOf(last, rejection)) ?? error;
+        // A value with a Cause is what an Effect hook failed with, never the router's own invalid-target error.
+        const invalid =
+          rejection && !causeOf(rejection.detail)
+            ? invalidOf(last, rejection)
+            : null;
+
+        throw invalid ?? error;
       },
     );
 }
@@ -904,7 +931,9 @@ function runTrackedTransition(
  * transition continues and writes its url), and their success snapshot is read
  * from the router when the redirect settles. A `go` cannot follow a navigation
  * to the same target that is still in its `onBefore` hooks, because the router
- * has nothing in flight yet: both run, and one can supersede the other. The router's `defaultErrorHandler` is left
+ * has nothing in flight yet: both run, and one can supersede the other. When the
+ * older one is in an Effect {@link onBefore} hook as the newer one succeeds, it is
+ * settled as ignored instead and its `go` succeeds with the newer one's route. The router's `defaultErrorHandler` is left
  * untouched, so it still logs a superseded or errored navigation whose failure
  * you catch in Effect; `router.stateService.defaultErrorHandler(() => {})`
  * quiets it for the whole router.

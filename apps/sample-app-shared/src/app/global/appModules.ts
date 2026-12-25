@@ -1,4 +1,4 @@
-import type { LitViewDeclaration } from 'lit-ui-router';
+import type { LitViewDeclaration, UIRouterLit } from 'lit-ui-router';
 
 import type { MessageListResolves } from '../mymessages/interface.js';
 
@@ -20,6 +20,8 @@ export interface AppModules {
   App: LitViewDeclaration;
   Compose: LitViewDeclaration;
   MessageList: LitViewDeclaration<MessageListResolves>;
+  /** Registers the app's own "requires auth" hook in place of the shared one. */
+  requireAuth?: (router: UIRouterLit) => void;
 }
 
 /** Stores and retrieves user preferences in session storage. */
@@ -49,6 +51,8 @@ export let Compose: LitViewDeclaration;
 
 export let MessageList: LitViewDeclaration<MessageListResolves>;
 
+export let requireAuth: AppModules['requireAuth'];
+
 let markRegistered: (modules: AppModules) => void;
 
 /** Resolves with the app's modules once {@link registerAppModules} runs. */
@@ -57,6 +61,7 @@ export const appModulesRegistered = new Promise<AppModules>((resolve) => {
 });
 
 export function registerAppModules(modules: AppModules) {
-  ({ AppConfig, AuthService, App, Compose, MessageList } = modules);
+  ({ AppConfig, AuthService, App, Compose, MessageList, requireAuth } =
+    modules);
   markRegistered(modules);
 }

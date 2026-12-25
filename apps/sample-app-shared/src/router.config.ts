@@ -9,6 +9,7 @@ import {
 } from 'ui-router-navigation-location-plugin';
 import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 
+import { requireAuth } from './app/global/appModules.js';
 import appStates from './app/main/states.js';
 import { featureFlags } from './app/util/featureDetection.js';
 import { replaceAwareHashLocationPlugin } from './app/util/replaceAwareHashLocation.js';
@@ -79,7 +80,10 @@ export function configureRouter(router = new UIRouterLit()) {
     { priority: -10 },
   );
 
-  addAppHooks(router.transitionService);
+  // Read here, after the app registered its modules.
+  const appAuth = requireAuth;
+
+  addAppHooks(router.transitionService, appAuth && (() => appAuth(router)));
   startRouter(router);
 
   return router;
