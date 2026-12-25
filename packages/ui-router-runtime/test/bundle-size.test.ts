@@ -171,6 +171,15 @@ const COMBINATIONS: readonly Combination[] = [
     ceiling: { min: 23.25, gzip: 8.5 },
   },
   {
+    label: 'headless + go after abort',
+    imports: [
+      ['UIRouter', 'index'],
+      ['goAfterAbortPlugin', 'go-after-abort'],
+    ],
+    modules: [...HEADLESS, 'go-after-abort.js'],
+    ceiling: { min: 22.75, gzip: 8.5 },
+  },
+  {
     label: 'headless + lazy load',
     imports: [
       ['UIRouter', 'index'],
@@ -216,7 +225,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...VIEWS],
-    ceiling: { min: 27.25, gzip: 10.25 },
+    ceiling: { min: 27.5, gzip: 10.25 },
   },
   {
     label: 'headless + memory location + views',
@@ -227,7 +236,7 @@ const COMBINATIONS: readonly Combination[] = [
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS],
     // The memory location bundles no url compilation (#2706).
-    ceiling: { min: 29.75, gzip: 11 },
+    ceiling: { min: 30, gzip: 11 },
   },
   {
     label: 'headless + resolves',
@@ -247,7 +256,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['resolvesPlugin', 'resolves'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...VIEWS, ...RESOLVES],
-    ceiling: { min: 37, gzip: 13.5 },
+    ceiling: { min: 37.25, gzip: 13.5 },
   },
   {
     label: 'headless + memory location + url rules + views + resolves',
@@ -317,7 +326,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...HASH_LOCATION, ...URL_RULES],
-    ceiling: { min: 40.5, gzip: 15 },
+    ceiling: { min: 40.5, gzip: 15.25 },
   },
   {
     label: 'headless + push-state location',
@@ -433,7 +442,7 @@ const COMBINATIONS: readonly Combination[] = [
       ...HASH_NAVIGATION_LOCATION,
       ...NAVIGATION_PRECOMMIT,
     ],
-    ceiling: { min: 33.25, gzip: 12 },
+    ceiling: { min: 33.5, gzip: 12.25 },
   },
   {
     label: 'headless + trace',
@@ -474,7 +483,7 @@ const COMBINATIONS: readonly Combination[] = [
         ...TRACE,
       ]),
     ],
-    ceiling: { min: 55, gzip: 20.25 },
+    ceiling: { min: 55, gzip: 20.5 },
   },
   {
     label: 'headless + memory location + custom url matchers',
@@ -538,7 +547,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 51.75, gzip: 19.25 },
+    ceiling: { min: 52, gzip: 19.25 },
   },
   {
     label: 'compat + push-state location',

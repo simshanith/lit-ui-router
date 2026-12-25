@@ -51,6 +51,14 @@
       "node": "./dist/development/custom-url-matchers.js",
       "default": "./dist/custom-url-matchers.js"
     },
+    "./go-after-abort": {
+      "types": "./dist/go-after-abort.d.ts",
+      "development": "./dist/development/go-after-abort.js",
+      "production": "./dist/go-after-abort.js",
+      "deno": "./dist/go-after-abort.js",
+      "node": "./dist/development/go-after-abort.js",
+      "default": "./dist/go-after-abort.js"
+    },
     "./installed": {
       "types": "./dist/installed.d.ts",
       "development": "./dist/development/installed.js",
@@ -241,6 +249,11 @@
       ]
     },
     "./custom-url-matchers": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./go-after-abort": {
       "free": [
         "@uirouter/core"
       ]

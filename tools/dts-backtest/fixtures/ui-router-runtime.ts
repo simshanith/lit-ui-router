@@ -13,6 +13,7 @@ import {
   type Transition,
   type UIRouterPlugin,
 } from 'ui-router-runtime';
+import { goAfterAbortPlugin } from 'ui-router-runtime/go-after-abort';
 import {
   requireUrlRules,
   requireUrlService,
@@ -150,6 +151,8 @@ router.plugin(onInvalidPlugin);
 const toHome: OnInvalidCallback = () => router.stateService.target('home');
 
 export const offInvalid: () => void = router.stateService.onInvalid(toHome);
+
+export const goAfterAbort: UIRouterPlugin = router.plugin(goAfterAbortPlugin);
 
 const home: StateDeclaration = { name: 'home', url: '/home' };
 

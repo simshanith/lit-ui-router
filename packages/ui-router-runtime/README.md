@@ -22,6 +22,7 @@ It is a 0.x package, so a minor release can break. A differential suite checks e
 | `ui-router-runtime/url-rules`                     | `urlRulesPlugin`                                                                                                                                                                                                                                                           |
 | `ui-router-runtime/custom-url-matchers`           | `customUrlMatchersPlugin`, which lets a state's url be a matcher that is not the runtime's `UrlMatcher`                                                                                                                                                                    |
 | `ui-router-runtime/on-invalid`                    | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                                                                               |
+| `ui-router-runtime/go-after-abort`                | `goAfterAbortPlugin`, which lets a navigation start while an aborted one to the same target is still running a hook                                                                                                                                                        |
 | `ui-router-runtime/installed`                     | `RouterWith`, `withPlugins`, `requireUrlService` and `requireUrlRules`: types and helpers for a router whose plugins are known                                                                                                                                             |
 | `ui-router-runtime/lazy-load`                     | `lazyLoadPlugin`, which installs future states (`name.**`), states' `lazyLoad` and `stateService.lazyLoad()`                                                                                                                                                               |
 | `ui-router-runtime/resolves`                      | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                                                                                  |
@@ -194,6 +195,31 @@ router.stateService.onInvalid(() => router.stateService.target('home'));
 ```
 
 `ui-router-runtime/compat` installs it on every router.
+
+## Going again after an abort
+
+`transition.abort()` takes effect at the next hook boundary, so an aborted transition stays in flight while the hook it is running settles. Until then a `go()` to the same state and params is ignored, as on core: it resolves with the current state, and its own transition rejects IGNORED. `goAfterAbortPlugin` lets it start a new transition at once instead:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { goAfterAbortPlugin } from 'ui-router-runtime/go-after-abort';
+
+const router = new UIRouter();
+router.plugin(goAfterAbortPlugin);
+router.stateRegistry.register({ name: 'report' });
+
+router.stateService.go('report').transition?.abort();
+await router.stateService.go('report');
+```
+
+Without the plugin, `go('report', {}, { reload: true })` starts at once too, but it exits and enters every state again, not only those the navigation changes. The plugin differs from core in that one check, and no entry installs it for you, `ui-router-runtime/compat` included. Either way the new transition's hooks overlap the aborted one's:
+
+- `onExit` hooks the aborted transition already ran run again, so they can run twice for one state, and so can `onRetain` hooks. Resolves are fetched again.
+- What an abandoned `onEnter` did stays done, and no `onExit` runs for it.
+- The aborted transition rejects ABORTED once its hook settles, whatever the hook returns. If the hook throws, the transition rejects with that error, which `defaultErrorHandler()` gets as usual.
+- If the new transition is still in an async `onBefore` when a navigation the url started settles ABORTED, the url goes back first and is written again when the new transition succeeds.
+
+A `go()` with `supercede: false` is still ignored while the aborted transition is in flight.
 
 ## Lazy loading
 

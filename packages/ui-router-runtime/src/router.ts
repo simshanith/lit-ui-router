@@ -518,6 +518,8 @@ export class UIRouter {
   readonly $id: number = nextId++;
   /** @internal Set by `dispose()`; hooks still queued reject ABORTED. */
   _disposed = false;
+  /** @internal Set by `goAfterAbortPlugin`: an aborted transition no longer counts as pending in the same-target check. */
+  declare _goAfterAbort?: boolean;
   /** Router-wide state: the current state, params and transition. */
   readonly globals: UIRouterGlobals = new UIRouterGlobals();
   /** Set by `urlRulesPlugin`: compiles state urls. */
