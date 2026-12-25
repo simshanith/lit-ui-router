@@ -7,7 +7,7 @@ topic: migration
 
 # Staying on UI-Router
 
-An app that stays on [`@uirouter/react`](https://ui-router.github.io/react/docs/latest/), [`@uirouter/angular`](https://ui-router.github.io/ng2/docs/latest/), or `@uirouter/angularjs` does not need Lit to use the framework-agnostic packages in this family, the ones marked `agnostic` on the [Packages](/packages/) page.
+An app that stays on [`@uirouter/react`](https://ui-router.github.io/react/docs/latest/), [`@uirouter/angular`](https://ui-router.github.io/ng2/docs/latest/), or `@uirouter/angularjs` does not need Lit to use the framework-agnostic packages in this family. They're marked `agnostic` on the [Packages](/packages/) page. One of them, [`ui-router-runtime`](/packages/ui-router-runtime), is a router of its own rather than an add-on to `@uirouter/core`, so this guide leaves it out.
 
 [The example](#the-example) at the end of this guide runs three of them on `@uirouter/react` 1.0.8 and React 19 with no `lit` installed:
 
@@ -26,7 +26,7 @@ To switch the renderer to Lit as well, see [Coming from UI-Router](./coming-from
 
 ## The core you run on
 
-You keep `@uirouter/core` 6 and your framework adapter. Every `agnostic` package peers on `@uirouter/core` and its own runtime only, never on `lit` or `lit-ui-router`; `ui-router-server` makes the core peer optional. `@uirouter/react` already depends on `@uirouter/core` 6, and `@uirouter/angular` and `@uirouter/angularjs` build on it too, so the packages share the adapter's copy.
+You keep `@uirouter/core` 6 and your framework adapter. Every package in this guide peers on `@uirouter/core`, and none peers on `lit` or `lit-ui-router`. The core peer is optional in `ui-router-effect`, `ui-router-server`, `ui-router-devtools`, and `ui-router-otel`, so npm doesn't add it for you there, but an app on one of these adapters already has it. `@uirouter/react` depends on `@uirouter/core` 6, and `@uirouter/angular` and `@uirouter/angularjs` build on it too, so the packages share the adapter's copy.
 
 ## Install
 
@@ -176,7 +176,7 @@ Neither package is exercised against `@uirouter/react` yet, so no React integrat
 
 ## Navigation API location plugin
 
-[`ui-router-navigation-location-plugin`](/packages/ui-router-navigation-location-plugin) replaces `hashLocationPlugin` or `pushStateLocationPlugin` with the browser Navigation API while keeping clean URLs and `<base href>` handling. For browsers without `window.navigation`, see the [fallback pattern](/packages/ui-router-navigation-location-plugin#feature-detect-with-a-fallback).
+[`ui-router-navigation-location-plugin`](/packages/ui-router-navigation-location-plugin) replaces `hashLocationPlugin` or `pushStateLocationPlugin` with the browser Navigation API while keeping clean URLs and `<base href>` handling. For browsers without `window.navigation`, pass a [`fallback` plugin](/packages/ui-router-navigation-location-plugin#feature-detect-with-a-fallback) such as `pushStateLocationPlugin`.
 
 When creating a `UIRouterReact` instance yourself and passing it to `<UIRouter router={router}>`, register `servicesPlugin` before the location plugin. Only `<UIRouter plugins={...}>` registers `servicesPlugin` automatically; without it, core has no `$q` or `$injector`, and no transition can run.
 
@@ -204,7 +204,7 @@ createRoot(document.getElementById('root')!).render(
 
 With path URLs, a deep link reaches your server before it reaches your app. [`ui-router-server`](/packages/ui-router-server) lets that server answer from the app's own state table: the app shell at 200 for a URL a state matches, a redirect for a `redirectTo` state, and a 404 for everything else. The server reads each state's name, URL, and redirect and never a component, so it works the same whichever adapter renders the client.
 
-Keep those fields in a data-only module. The server compiles a mount from it, and the client spreads each entry into a state and adds its `component` and `resolve`. A mount matches with a port of core's URL matching by default, and `strategy: 'simulate'` replays each URL through a headless `@uirouter/core` router instead. Adapters for `fetch` (Workers, Deno, Bun), Hono, Connect and Express, and Vite turn the answer into a response.
+Keep those fields in a data-only module. The server compiles a mount from it, and the client spreads each entry into a state and adds its `component` and `resolve`. A mount matches with a port of core's URL matching by default, and `strategy: 'simulate'` replays each URL through a headless router instead: a `@uirouter/core` one, or one you build on `ui-router-runtime`. You pass `createServerRouter` the [`simulate` loader](/packages/ui-router-server#simulate-mounts) for the one you want. Adapters for `fetch` (Workers, Deno, Bun), Hono, Connect and Express, and Vite turn the answer into a response.
 
 ```ts check
 import type { StateDeclaration } from '@uirouter/core';
@@ -248,9 +248,9 @@ The example below has no server. These pages cover the rest:
 
 ## Devtools and OpenTelemetry
 
-[`ui-router-devtools`](/packages/ui-router-devtools) and [`ui-router-otel`](/packages/ui-router-otel) each register with `router.plugin()` and read the router through `@uirouter/core`, not through a renderer.
+[`ui-router-devtools`](/packages/ui-router-devtools) and [`ui-router-otel`](/packages/ui-router-otel) each register with `router.plugin()` and read the router itself, not a renderer.
 
-- **`ui-router-devtools`** is for development. Its recorder, its reporters for the browser's Performance panel and console, and its testing helpers import no Lit. Its panel, `<ui-router-devtools>`, is a custom element written in Lit, and `lit` is the package's own dependency: you write no Lit, and the entry points that show the panel load it. The panel's Views tab draws the router's views from core alone. Marking a view on the page needs a `ViewLocator`, and the package ships one for `lit-ui-router`'s `<ui-view>` only.
+- **`ui-router-devtools`** is for development. Its recorder, its reporters for the browser's Performance panel and console, and its testing helpers import no Lit. Its panel, `<ui-router-devtools>`, is a custom element written in Lit, and `lit` is the package's own dependency: you write no Lit, and the entry points that show the panel load it. The panel's Views tab draws the router's views from the router alone. Marking a view on the page needs a `ViewLocator`, and the package ships one for `lit-ui-router`'s `<ui-view>` only.
 - **`ui-router-otel`** runs in production and reports each transition as an OpenTelemetry span, with a child span for each phase and, on request, each resolve. It imports no Lit and reads neither `window` nor `document`, so it attaches to a headless router as well as a browser one. [Tracing Transitions](./tracing) covers the tracer provider, redaction, and exporters.
 
 Neither package is exercised against `@uirouter/react` in the example, so no React integration code is shown here.
