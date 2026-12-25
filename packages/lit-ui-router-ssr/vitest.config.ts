@@ -25,6 +25,7 @@ const clientSpecs = [
   'src/specs/sref-boot-elsewhere.spec.ts',
   'src/specs/testing.spec.ts',
   'src/specs/trace.spec.ts',
+  'src/specs/trace-absent.spec.ts',
   'src/specs/ui-view-served-slot.spec.ts',
 ];
 
@@ -36,7 +37,7 @@ const coexistSpecs = [
   'src/specs/shadow-shell.spec.ts',
 ];
 
-// Specs that reach `ui-router-server/vite`, which resolves into dist: the one lane that needs a prior build. No shim and no document in the test's own realm.
+// Specs that reach `ui-router-server/vite`, which resolves into dist, as `ui-router-runtime` does in the node and happy-dom lanes: all three need a prior build. No shim and no document in the test's own realm.
 const viteSpecs = [
   'src/specs/define-prerender.spec.ts',
   'src/specs/vite-build.spec.ts',
