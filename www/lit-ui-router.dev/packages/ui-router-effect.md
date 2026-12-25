@@ -255,7 +255,9 @@ the settled route snapshot (typed by `RouteTypes`).
 - **Ignored transitions**:
   - When the router is already at the target state and parameters
     (`'SameAsCurrent'`), `go` succeeds immediately with the current settled
-    snapshot.
+    snapshot. If an asynchronous `onBefore` hook holds it while another navigation
+    succeeds, that snapshot is of the other navigation's state. The same goes for a
+    `go` that a hook redirects back to the current state.
   - When the target matches an already in-flight transition
     (`'SameAsPending'`), `go` follows that pending transition and any
     transition-hook redirects it triggers, settling with the final snapshot or
@@ -264,6 +266,9 @@ the settled route snapshot (typed by `RouteTypes`).
     superseded before the router reports the ignore. `stateService.go` instead
     resolves at once with the state the router is still in, so `go` can fail
     where it succeeds.
+  - When an `onInvalid` handler redirects a `go` to a target already in flight,
+    `go` can't follow that transition: it succeeds at once with the state the
+    router is still in, even if that transition then fails.
   - Interrupting the `go` that started a navigation doesn't fail the ones
     following it: once the aborted transition settles they navigate again. They
     share one new run of the hooks, except that with an asynchronous `onBefore`

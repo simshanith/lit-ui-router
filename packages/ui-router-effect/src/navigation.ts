@@ -49,8 +49,20 @@ interface IgnorableTransition extends GoTransition {
 }
 
 // SAFETY: router-types.types.ts pins `_ignoredReason` on both cores' `Transition`.
-const isSameAsPending = (transition: GoTransition): boolean =>
-  (transition as IgnorableTransition)._ignoredReason() === 'SameAsPending';
+const ignoredReason = (transition: GoTransition) =>
+  (transition as IgnorableTransition)._ignoredReason();
+
+type PrioritizedHook = (
+  criteria: Record<string, never>,
+  callback: (transition: GoTransition) => void,
+  options: { readonly priority: number },
+) => RouterDeregisterFn;
+
+/** Both cores' hooks with a priority, kept out of the published {@link GoRouter}. */
+interface Prioritized {
+  readonly onCreate: PrioritizedHook;
+  readonly onBefore: PrioritizedHook;
+}
 
 /**
  * Navigation options forwarded to `router.stateService.go`. Both
@@ -128,25 +140,31 @@ export interface GoRouter extends SnapshotRouter {
 
 let syntheticRejectionId = 0;
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- non-Rejection thrown value is unknown
-function createErrorRejection(detail: unknown): RouterRejection {
+function createRejection(
+  type: RouterRejection['type'],
+  message: string,
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- non-Rejection thrown value is unknown
+  detail?: unknown,
+): RouterRejection {
   const $id = --syntheticRejectionId;
-  const message = 'The transition errored';
 
   return {
     $id,
-    type: RejectType.ERROR,
+    type,
     message,
     detail,
     toString() {
-      return `Transition Rejection($id: ${$id} type: ${RejectType.ERROR}, message: ${message})`;
+      return `Transition Rejection($id: ${$id} type: ${type}, message: ${message})`;
     },
   };
 }
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- promise rejection value is unknown
 function normalizeRejection(value: unknown): RouterRejection {
-  return rejectionOf(value) ?? createErrorRejection(value);
+  return (
+    rejectionOf(value) ??
+    createRejection(RejectType.ERROR, 'The transition errored', value)
+  );
 }
 
 /** What a {@link GoError} serializes to: plain data, never the live transition. */
@@ -492,6 +510,8 @@ function findOwnedPromise(
 
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- Effect.tryPromise catch receives unknown
 function toGoError(error: unknown): GoError {
+  if (error instanceof TransitionAborted) return error;
+
   const rejection = normalizeRejection(error);
 
   switch (rejection.type) {
@@ -511,122 +531,230 @@ function toGoError(error: unknown): GoError {
   }
 }
 
+/** What the router did with each transition while any {@link go} runs on it. */
+interface Trail {
+  /** The runs of `go` using it; the last one out removes its hooks. */
+  runs: number;
+  readonly deregisters: RouterDeregisterFn[];
+  /** The transition a redirect created from the key. */
+  readonly redirects: WeakMap<GoTransition, GoTransition>;
+  /** The transition in flight that the router ignored the key for. */
+  readonly repeats: WeakMap<GoTransition, GoTransition>;
+  /** The route as the key succeeded, or as the router ignored it for being there already. */
+  readonly snapshots: WeakMap<GoTransition, RouteSnapshot>;
+}
+
+const trails = new WeakMap<GoRouter, Trail>();
+
+// The router's ignore check has this priority on the service; of equals, the hooks on a transition run first.
+const WITH_IGNORE = { priority: -9999 } as const;
+
+// After every other `onCreate` hook, which can add hooks to the transition too.
+const LAST = { priority: Number.MIN_SAFE_INTEGER } as const;
+
+function createTrail(router: GoRouter): Trail {
+  const redirects: Trail['redirects'] = new WeakMap();
+  const repeats: Trail['repeats'] = new WeakMap();
+  const snapshots: Trail['snapshots'] = new WeakMap();
+  // Transitions created in this microtask: their hooks so far all ran synchronously.
+  const fresh = new WeakSet<GoTransition>();
+  const watched = new WeakSet<GoTransition>();
+
+  const watch = (transition: GoTransition): RouterDeregisterFn => {
+    watched.add(transition);
+
+    return transition.onSuccess({}, (settled) => {
+      snapshots.set(transition, snapshotRoute(router, settled));
+    });
+  };
+
+  const noteIgnore = (transition: GoTransition): void => {
+    const reason = ignoredReason(transition);
+    const pending = router.globals.transition;
+    const route = snapshotRoute(router);
+
+    if (reason === 'SameAsPending' && pending) {
+      repeats.set(transition, pending);
+
+      // It can have succeeded already: the router clears it a microtask later.
+      if (route.transition === pending) snapshots.set(pending, route);
+      else if (!watched.has(pending)) deregisters.push(watch(pending));
+    } else if (reason === 'SameAsCurrent') {
+      snapshots.set(transition, route);
+    }
+  };
+
+  // SAFETY: both cores' transition services have `onCreate`, with a priority.
+  const service = router.transitionService as typeof router.transitionService &
+    Pick<Prioritized, 'onCreate'>;
+
+  const deregisters: RouterDeregisterFn[] = [
+    service.onCreate({}, (transition) => {
+      const from = transition.redirectedFrom();
+
+      if (from) redirects.set(from, transition);
+
+      // Not in `deregisters`, which would keep every transition alive: the hook goes with its transition.
+      watch(transition);
+      fresh.add(transition);
+      void Promise.resolve().then(() => fresh.delete(transition));
+    }),
+    service.onCreate(
+      {},
+      (transition) => {
+        // SAFETY: both cores' transitions have `onBefore`, with a priority.
+        (transition as GoTransition & Pick<Prioritized, 'onBefore'>).onBefore(
+          {},
+          () => {
+            if (fresh.has(transition)) noteIgnore(transition);
+            // After an asynchronous hook each hook has its own microtask: this one is the last before the ignore check's.
+            else void Promise.resolve().then(() => noteIgnore(transition));
+          },
+          WITH_IGNORE,
+        );
+      },
+      LAST,
+    ),
+  ];
+
+  return { runs: 0, deregisters, redirects, repeats, snapshots };
+}
+
+function deregisterAll(deregisters: readonly RouterDeregisterFn[]): void {
+  for (const deregister of deregisters) {
+    // SAFETY: core types a deregistration function only as `Function`; it takes no arguments.
+    (deregister as () => void)();
+  }
+}
+
+function joinTrail(router: GoRouter): Trail {
+  const trail = trails.get(router) ?? createTrail(router);
+  trails.set(router, trail);
+  trail.runs += 1;
+
+  return trail;
+}
+
+function leaveTrail(router: GoRouter, trail: Trail): void {
+  trail.runs -= 1;
+
+  if (trail.runs > 0) return;
+
+  trails.delete(router);
+  deregisterAll(trail.deregisters);
+}
+
+/** The end of the line `next` leads along from `transition`. */
+function endOf(
+  transition: GoTransition,
+  next: (transition: GoTransition) => GoTransition | undefined,
+): GoTransition {
+  let end = transition;
+
+  for (let step = next(end); step; step = next(end)) end = step;
+
+  return end;
+}
+
+/** The route `transition` led to, or its rejection: through redirects, and through the navigation the router ignored it for. */
+async function outcomeOf(
+  trail: Trail,
+  transition: GoTransition,
+): Promise<RouteSnapshot> {
+  try {
+    await transition.promise;
+  } catch (error) {
+    const rejection = normalizeRejection(error);
+
+    if (rejection.type === RejectType.IGNORED) {
+      const repeated = trail.repeats.get(transition);
+
+      if (repeated) return outcomeOf(trail, repeated);
+
+      const current = trail.snapshots.get(transition);
+
+      if (current) return current;
+    } else if (
+      rejection.type === RejectType.SUPERSEDED &&
+      rejection.redirected
+    ) {
+      const redirect = trail.redirects.get(transition);
+
+      if (redirect) return outcomeOf(trail, redirect);
+
+      // Surface the owner's redirect-creation failure when go() started the followed chain.
+      await findOwnedPromise(transition);
+    }
+
+    throw error;
+  }
+
+  const snapshot = trail.snapshots.get(transition);
+
+  // The router resolves a transition aborted after its last hook, but leaves the current state as it was.
+  if (!snapshot)
+    throw new TransitionAborted({
+      rejection: createRejection(
+        RejectType.ABORTED,
+        'The transition was aborted as it succeeded',
+      ),
+    });
+
+  return snapshot;
+}
+
 function runTrackedTransition(
   router: GoRouter,
+  trail: Trail,
   promise: GoTransitionPromise,
   initial: GoTransition,
   signal: AbortSignal,
   restart: (interrupted: GoTransition) => Promise<RouteSnapshot>,
 ): Promise<RouteSnapshot> {
-  let active = initial;
-  let owned = true;
-  let settledSnapshot: RouteSnapshot | undefined;
-  let sameAsPending: GoTransition | undefined;
-  let redirectedTo: GoTransition | undefined;
-  let pendingHead: GoTransition | undefined;
   let latest: GoTransition | undefined;
   let navigatedElsewhere = false;
-  const deregisters: RouterDeregisterFn[] = [];
-  const pendingSnapshots = new WeakMap<GoTransition, RouteSnapshot>();
   ownedPromises.set(initial, promise);
 
-  const trackSuccess = (transition: GoTransition): void => {
-    deregisters.push(
-      transition.onSuccess({}, (settled) => {
-        settledSnapshot = snapshotRoute(router, settled);
-      }),
+  /** The transition this run stands or falls with, as far as the router has got. */
+  const followed = (): GoTransition =>
+    endOf(
+      initial,
+      (from) => trail.redirects.get(from) ?? trail.repeats.get(from),
     );
-  };
-
-  const trackPendingSuccess = (transition: GoTransition): void => {
-    deregisters.push(
-      transition.onSuccess({}, (settled) => {
-        pendingSnapshots.set(transition, snapshotRoute(router, settled));
-      }),
-    );
-  };
-
-  const matchingPending = (
-    transition: GoTransition,
-  ): GoTransition | undefined => {
-    const pending = router.globals.transition;
-
-    return pending && pending !== transition && isSameAsPending(transition)
-      ? pending
-      : undefined;
-  };
-
-  const trackOwned = (transition: GoTransition): void => {
-    active = transition;
-    // Capture a matching pending transition synchronously so it can still be followed if it settles or redirects before `onError`.
-    pendingHead = matchingPending(transition);
-
-    if (pendingHead) {
-      trackPendingSuccess(pendingHead);
-    }
-
-    trackSuccess(transition);
-    transition.onError({}, () => {
-      if (transition.error()?.type !== RejectType.IGNORED) return;
-
-      const pending = matchingPending(transition) ?? pendingHead;
-
-      if (pending) {
-        owned = false;
-        ownedPromises.delete(initial);
-        sameAsPending = pending;
-        active = pending;
-        settledSnapshot = pendingSnapshots.get(pending);
-        pendingHead = undefined;
-        trackSuccess(pending);
-      }
-    });
-  };
-
-  trackOwned(initial);
 
   // A restart is on record once its `go` returns, so one whose own hook navigates doesn't pass yet.
   const isElsewhere = (transition: GoTransition | undefined): boolean =>
-    transition !== undefined && restartOf.get(transition) !== originOf(active);
+    transition !== undefined &&
+    restartOf.get(transition) !== originOf(followed());
 
-  const onCreate = (created: GoTransition): void => {
-    const from = created.redirectedFrom();
+  const deregisters = [
+    router.transitionService.onCreate({}, (created) => {
+      if (
+        created.redirectedFrom() ||
+        ignoredReason(created) === 'SameAsPending'
+      )
+        return;
 
-    if (from === active) {
-      if (owned) {
-        trackOwned(created);
-      } else {
-        active = created;
-        redirectedTo = created;
-        trackSuccess(created);
-      }
-    } else if (from === pendingHead) {
-      pendingHead = created;
-      trackPendingSuccess(created);
-    } else if (!from && !isSameAsPending(created)) {
       navigatedElsewhere ||= isElsewhere(latest);
       latest = created;
-    }
-  };
-
-  deregisters.push(router.transitionService.onCreate({}, onCreate));
+    }),
+  ];
 
   const cleanup = (): void => {
     signal.removeEventListener('abort', onAbort);
 
-    for (const deregister of deregisters.splice(0)) {
-      // SAFETY: core types a deregistration function only as `Function`; it takes no arguments.
-      (deregister as () => void)();
-    }
+    if (deregisters.length === 0) return;
+
+    deregisterAll(deregisters.splice(0));
+    leaveTrail(router, trail);
   };
 
   const onAbort = (): void => {
     cleanup();
 
-    if (owned) {
-      interrupted.add(active);
-      active.abort();
-    }
+    const own = endOf(initial, (from) => trail.redirects.get(from));
+    interrupted.add(own);
+    own.abort();
   };
 
   signal.addEventListener('abort', onAbort, { once: true });
@@ -634,62 +762,32 @@ function runTrackedTransition(
   // A hook that interrupts a restarted `go` synchronously aborts before the listener is there.
   if (signal.aborted) onAbort();
 
-  const awaitFollowed = async (target: GoTransition): Promise<void> => {
-    try {
-      await target.promise;
-    } catch (error) {
-      const rejection = normalizeRejection(error);
-
-      if (rejection.type === RejectType.IGNORED) {
-        return;
-      }
-
-      if (rejection.type === RejectType.SUPERSEDED && rejection.redirected) {
-        if (redirectedTo) {
-          const next = redirectedTo;
-          redirectedTo = undefined;
-
-          await awaitFollowed(next);
-
-          return;
-        }
-
-        // Surface the owner's redirect-creation failure when go() started the followed chain.
-        const ownerPromise = findOwnedPromise(target);
-
-        if (ownerPromise) {
-          await ownerPromise;
-        }
-      }
-
-      throw error;
-    }
-  };
-
   return promise
-    .then(() => (sameAsPending ? awaitFollowed(sameAsPending) : undefined))
+    .then(() => outcomeOf(trail, initial))
     .then(
-      () => {
+      (snapshot) => {
         cleanup();
 
-        return settledSnapshot ?? snapshotRoute(router);
+        return snapshot;
       },
       // oxlint-disable-next-line anti-slop/no-unknown-parameters -- promise rejection value is unknown
       (error: unknown) => {
         // Synchronously with the restart, so no navigation goes unseen in between.
         cleanup();
 
+        const last = followed();
+
         if (
-          interrupted.has(active) &&
+          interrupted.has(last) &&
           !signal.aborted &&
           !navigatedElsewhere &&
           !isElsewhere(latest)
         )
-          return restart(active);
+          return restart(last);
 
         const rejection = rejectionOf(error);
 
-        throw (rejection && invalidOf(active, rejection)) ?? error;
+        throw (rejection && invalidOf(last, rejection)) ?? error;
       },
     );
 }
@@ -785,10 +883,22 @@ export function go(
     const controller = new AbortController();
 
     const navigate = (replaced?: GoTransition): Promise<RouteSnapshot> => {
-      const promise = router.stateService.go(to, params, options);
+      // Before the navigation, which can be ignored as it is created.
+      const trail = joinTrail(router);
+      let promise: GoTransitionPromise;
+
+      try {
+        promise = router.stateService.go(to, params, options);
+      } catch (error) {
+        leaveTrail(router, trail);
+        throw error;
+      }
+
       const initial = promise.transition;
 
       if (!initial) {
+        leaveTrail(router, trail);
+
         return promise.then(() => snapshotRoute(router));
       }
 
@@ -796,6 +906,7 @@ export function go(
 
       return runTrackedTransition(
         router,
+        trail,
         promise,
         initial,
         controller.signal,
