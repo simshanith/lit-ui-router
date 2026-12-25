@@ -1,0 +1,4 @@
+{
+  // For lint/IDE tooling only; run.ts drives the tsconfig.fixture*.json pair.
+  "extends": "./tsconfig.fixture.json"
+}

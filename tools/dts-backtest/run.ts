@@ -188,6 +188,12 @@ const TAG_MAP_PROGRAMS = [
   `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
 
+// Loads no package: it proves every leg collects declaration-emit errors.
+const EMIT_PROGRAMS = [
+  'emit/tsconfig.fixture.json',
+  'emit/tsconfig.fixture.nodenext.json',
+];
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -220,17 +226,21 @@ const CONFIGS = new Map([
     config,
     TAG_MAP_DIRS,
   ]),
+  ...EMIT_PROGRAMS.map((config): [string, string[]] => [config, []]),
 ]);
 
 // Programs that must fail, by the codes they must report and where: the legacy
 // routed consumer's own fixture proves LitStateDeclaration still infers render(),
 // loading both tag maps makes lit-ui-router's built .d.ts redeclare each tag, and
 // under skipLibCheck the root-first consumer's RuntimeTagMapCheck fails in its own file.
+// The emit program's type checks clean, so its code comes from declaration emit alone.
 const LEGACY_CODES = { codes: [2502, 7022, 7023] };
 
 const TAG_MAP_CONFLICT_CODES = { codes: [2717], in: distDir('lit-ui-router') };
 
 const TAG_MAP_ROOT_FIRST_CODES = { codes: [1360] };
+
+const EMIT_CODES = { codes: [4023] };
 
 const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ['routed/legacy/tsconfig.fixture.json', LEGACY_CODES],
@@ -242,6 +252,7 @@ const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
     'tag-map/root-first/tsconfig.fixture.nodenext.json',
     TAG_MAP_ROOT_FIRST_CODES,
   ],
+  ...EMIT_PROGRAMS.map((config) => [config, EMIT_CODES] as const),
 ]);
 
 // undefined for a program that must check clean
@@ -399,6 +410,8 @@ async function checkNative(
       ...program.getGlobalDiagnostics(),
       ...program.getSyntacticDiagnostics(),
       ...program.getSemanticDiagnostics(),
+      // reported only with `declaration` on, as getPreEmitDiagnostics does for the classic legs
+      ...program.getDeclarationDiagnostics(),
     ];
 
     for (const diagnostic of diagnostics) {
