@@ -9,6 +9,7 @@ import {
   parentUiViewContext,
   requestRouter,
 } from './context.js';
+import type { ContextRouter } from './context.js';
 import type { UIRouterLit } from './core.js';
 import { warnRouterSwapped } from './dev-warn.js';
 import {
@@ -61,7 +62,7 @@ export class UIRouterLitElement extends LitElement {
    * If not provided, the element creates and assigns a new instance.
    */
   @property({ attribute: false })
-  uiRouter: UIRouterLit | undefined;
+  uiRouter: ContextRouter | undefined;
 
   /**
    * @internal
@@ -108,7 +109,7 @@ export class UIRouterLitElement extends LitElement {
    *
    * @deprecated Use the `context-request` protocol instead: `requestRouter` or `routerContext` from `lit-ui-router/context`.
    */
-  static seekRouter(candidate: Element): UIRouterLit | undefined {
+  static seekRouter(candidate: Element): ContextRouter | undefined {
     const uiRouterContextEvent = this.uiRouterContextEvent();
     candidate.dispatchEvent(uiRouterContextEvent);
 

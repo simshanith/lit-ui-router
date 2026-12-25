@@ -35,7 +35,11 @@ TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
 must fail in the first and pass in the second. `ssr` loads `lit-ui-router-ssr`,
 and so the root entry's tag map, in a runtime app, whose `lit-ui-router/context`
 still carries the runtime's router; `registered` narrows that router to the
-app's own plugins. The [coreless
+app's own plugins. The [view consumers](./view) render through
+`lit-ui-router/view`, `root` on the root entry's router and `runtime` on the
+runtime's, whose tag map types `UiView`'s router. Both emit declarations, so what
+the entry's guards narrow to must be nameable. `mixed` loads that tag map and
+holds a core router, and pins the errors each such line reports. The [coreless
 consumers](./coreless) load `ui-router-devtools`, `ui-router-effect` and
 `ui-router-otel`, whose `@uirouter/core` peer is optional, on a
 `ui-router-runtime` router, with core unresolvable for every file in the

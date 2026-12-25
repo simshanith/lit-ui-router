@@ -1,5 +1,10 @@
 // Internal seams linking core/runtime router entries to `<ui-router>` and `<ui-view>` without pulling `@uirouter/core` into shared rendering code.
-import type { PathNode, RawParams, ResolveContext } from '@uirouter/core';
+import type {
+  PathNode,
+  RawParams,
+  ResolveContext,
+  UIRouter,
+} from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
 import { isFunction } from './predicates.js';
@@ -19,27 +24,48 @@ export const setResolveContextFactory = (
   resolveContextFactory ??= factory;
 };
 
-/** A router that builds resolve contexts itself: `ui-router-runtime`'s, with its resolves plugin. */
+/** A router that builds resolve contexts itself: `UIRouterLit`, or `ui-router-runtime`'s with its resolves plugin. */
 interface ResolveContextSource {
   readonly _resolveContext?: (path: PathNode[]) => ResolveContext;
 }
 
+/** Routers already reported as having no resolve context builder. */
+const warnedNoResolveContext = new WeakSet<UIRouter>();
+
 /**
  * The resolve context over a view config's path, when its nodes carry
- * resolvables: built by the router when it builds its own, as a
- * `ui-router-runtime` router with `resolvesPlugin` does, else by the
- * registered `@uirouter/core` factory. A runtime router without the plugin
- * has none.
+ * resolvables: built by the router when it builds its own, as `UIRouterLit`
+ * and a `ui-router-runtime` router with `resolvesPlugin` do, else by the
+ * registered `@uirouter/core` factory, for a router wired by hand. A runtime
+ * router without the plugin has none.
  *
  * @internal
  */
 export const resolveContextOf = (
   path: PathNode[],
-  router?: UIRouterLit & ResolveContextSource,
+  router?: UIRouter & ResolveContextSource,
 ): ResolveContext | undefined => {
   if (!path[0] || !('resolvables' in path[0])) return undefined;
 
-  return (router?._resolveContext ?? resolveContextFactory)?.(path);
+  const build = router?._resolveContext ?? resolveContextFactory;
+
+  // A disposed `ui-router-runtime` router has let go of its builder on purpose.
+  if (
+    import.meta.env.DEV &&
+    !build &&
+    router &&
+    !router._disposed &&
+    !warnedNoResolveContext.has(router)
+  ) {
+    warnedNoResolveContext.add(router);
+    console.warn(
+      "lit-ui-router: nothing builds this router's resolve contexts, so its views get no resolves. " +
+        'For a hand-wired @uirouter/core router, import UIRouterLit from the same copy of lit-ui-router, or load its lit-ui-router/pure entry, which registers the builder. ' +
+        'For a ui-router-runtime router, install resolvesPlugin: it is missing or was disposed.',
+    );
+  }
+
+  return build?.(path);
 };
 
 type ParamsEqual = (left: RawParams, right: RawParams) => boolean;

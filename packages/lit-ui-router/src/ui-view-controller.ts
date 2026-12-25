@@ -34,10 +34,7 @@ import { keyedView } from './keyed-view.js';
 import { routedElementOf } from './routed-element.js';
 import { LitViewConfig } from './lit-view-config.js';
 import { isFunction } from './predicates.js';
-import {
-  routedViewTemplate,
-  runtimeRoutedViewTemplate,
-} from './routed-view.js';
+import { routedViewTemplateWith } from './routed-view.js';
 import { resolveContextOf } from './router-hooks.js';
 import { RouterSubscribers, subscribeRouter } from './router-subscription.js';
 import { setViewHost } from './view-rendered.js';
@@ -296,10 +293,12 @@ export class UiViewController implements ReactiveController {
       return outletDirective(this.onOutletPart, nothing);
     }
 
-    // `ui-router-runtime`'s path nodes carry no resolvables, so there is no resolve context to read.
-    const result = resolveContext
-      ? routedViewTemplate(component, router, resolveContext)
-      : runtimeRoutedViewTemplate(component, router, appliedConfig.path);
+    const result = routedViewTemplateWith(
+      component,
+      router,
+      appliedConfig.path,
+      resolveContext,
+    );
 
     this.classElement = routedElementOf(result);
 
