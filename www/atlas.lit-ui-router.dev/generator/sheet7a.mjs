@@ -174,7 +174,8 @@ ${txt(bx.toFixed(1), (by + 3.2).toFixed(1), String(n), t.num, 'middle')}`;
 // 40 stands under the release tower: its badge sits on its own north edge
 const BADGE_LIFT = { 40: -22 };
 // 16 stands under the release tower's south-west corner: its badge steps west of it
-const BADGE_DX = { 16: -9 };
+// 61 stands under the runtime's annex: its badge steps west of it
+const BADGE_DX = { 16: -9, 61: -50 };
 
 // ---- districts: sheet 7's padded plan bounds, imported ---------------------------
 // each district's drawn edge in screen units, so lettering can key off it
@@ -364,7 +365,9 @@ const SCHEDULE = schedule('SHADOW SCHEDULE — per member: files and sloc the su
 const YARD_Y = EDGE.tool.y2 + 18;
 const VH = Math.ceil(Math.max(...Object.values(EDGE).map((d) => d.y2), YARD_Y + 25, C12.y.at(-1))) + 20;
 
-const svg = `<svg viewBox="0 0 1560 ${VH}" role="img" aria-label="Plan view of sheet 7's census city—all ${M.length} workspace members in the same four dashed districts—with each member's spec annex drawn as a lamp casting its own test suite's coverage onto the footprint. The lit strip shows the share of source files loaded from the lamp side, its brightness encodes line coverage of loaded files, and unloaded source stays in dark shadow hatch. Across ${T.metered} metered members, the packages district glows nearly wall to wall, while the instrument yard lights its .core.ts files brightly and leaves CLI wrappers in shadow (notably release, build_and_test, workers-builds, and lcov-rebase). Red badges mark members with no test suite; accent hatch marks ${E_DEMOS} and the Playwright host, which run under unmetered end-to-end tests; and tools/happy-dom's canary spec lights only the workaround it guards. A shadow schedule below gives exact per-member figures.">
+// the shopfront's lettering stands east of its edge, 195 px at its widest
+const VB_W = Math.max(1560, Math.ceil(EDGE.site.x2 + 195), Math.ceil(C5.x + 250));
+const svg = `<svg viewBox="0 0 ${VB_W} ${VH}" role="img" aria-label="Plan view of sheet 7's census city—all ${M.length} workspace members in the same four dashed districts—with each member's spec annex drawn as a lamp casting its own test suite's coverage onto the footprint. The lit strip shows the share of source files loaded from the lamp side, its brightness encodes line coverage of loaded files, and unloaded source stays in dark shadow hatch. Across ${T.metered} metered members, the packages district glows nearly wall to wall, while the instrument yard lights its .core.ts files brightly and leaves CLI wrappers in shadow (notably release, build_and_test, workers-builds, and lcov-rebase). Red badges mark members with no test suite; accent hatch marks ${E_DEMOS} and the Playwright host, which run under unmetered end-to-end tests; and tools/happy-dom's canary spec lights only the workaround it guards. A shadow schedule below gives exact per-member figures.">
 ${defs(P)}
 <defs>
   <!-- shadow must darken in BOTH themes: a black wash (never ink, which is light
@@ -389,7 +392,7 @@ ${defs(P)}
   </pattern>
 </defs>
 
-${txt(1520, 34, 'LIGHT RULE — lit strip = side · (sloc the suite loads ÷ src sloc), from the lamp side · brightness = line coverage of what it loads', 'lbls', 'end')}
+${txt(VB_W - 40, 34, 'LIGHT RULE — lit strip = side · (sloc the suite loads ÷ src sloc), from the lamp side · brightness = line coverage of what it loads', 'lbls', 'end')}
 ${districts}
 ${bodies}
 ${furn}
@@ -442,7 +445,7 @@ ${leader(594, YARD_Y - 4, X(g(16).x + g(16).s / 2), +Y(g(16).y + g(16).s) + 2)}
 </svg>`;
 
 export const sheet7a = {
-  num: '7A', id: 'shadow', rev: 'P',
+  num: '7A', id: 'shadow', rev: 'Q',
   title: 'THE SHADOW SURVEY',
   sub: `ALTITUDE 3½ — ALTERNATE PLATE TO SHEET 7: the measured city under its own test light · same city as sheet 7, ${M.length} members · reach = the source each suite loads, brightness = line coverage of what it loads · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

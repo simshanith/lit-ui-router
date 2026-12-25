@@ -45,7 +45,8 @@ const T = PLATE.totals;
 const only = (stand, what) => (by(stand).length === 1 ? by(stand)[0] : fail(`the drawing holds one part ${what}, and the plate stands [${by(stand).map((m) => m.name)}] there`));
 const ACROSS = only('both', 'across the channel'), KIT = only('machine', 'as the machine'), LINT = only('none', 'on the lot');
 if (KIT.name !== RUNTIME.name) fail(`${KIT.name} stands as the machine, not ${RUNTIME.name}`);
-if (T.runtimePeers !== 1 || ACROSS.peer.runtime.tie !== 'optional' || ACROSS.peer.core.tie !== 'required') fail(`the copy says ${ACROSS.name} alone peers the runtime, optionally, and requires core`);
+const RT_PEERS = FAMILY.filter((m) => m.peer.runtime.tie !== 'none');
+if (RT_PEERS.map((m) => m.name).join() !== `${ACROSS.name},ui-router-registry` || RT_PEERS.some((m) => m.peer.runtime.tie !== 'optional' || m.peer.runtime.range !== ACROSS.peer.runtime.range || m.peer.core.tie !== 'required')) fail(`the copy says ${ACROSS.name} and the registry alone peer the runtime, optionally, at one range, and require core; the plate says [${RT_PEERS.map((m) => `${m.name} ${m.peer.runtime.tie} ${m.peer.runtime.range}`)}]`);
 
 // ---- the plan, in studs: two equal grounds, a one-stud channel, a shelf beside both, a lot in line with it ----
 const U = 24;
@@ -65,16 +66,16 @@ const SEATS = {
   'lit-ui-router': { stand: 'both', x: 0, y: -3 },
   'ui-router-server': { stand: 'value', x: 5, y: -11 },
   'lit-ui-router-ssr': { stand: 'value', x: 9, y: -11 },
-  'lit-ui-router-effect': { stand: 'value', x: 1, y: -8 },
-  'lit-ui-router-signals': { stand: 'value', x: 11, y: -3 },
-  'lit-ui-router-mobx': { stand: 'value', x: 10, y: -6 },
+  'lit-ui-router-effect': { stand: 'types', x: 1, y: -8 },
+  'lit-ui-router-signals': { stand: 'types', x: 11, y: -6 },
+  'lit-ui-router-mobx': { stand: 'types', x: 9, y: -6 },
   'ui-router-navigation-location-plugin': { stand: 'types', x: 3, y: -3, turn: true },
   'ui-router-registry': { stand: 'types', x: 7, y: -3, turn: true },
   'ui-router-devtools': { stand: 'either', x: 17, y: -10.5 },
   'ui-router-otel': { stand: 'either', x: 17, y: -3 },
-  'ui-router-mobx': { stand: 'either', x: 17.5, y: 1.75 },
-  'ui-router-signals': { stand: 'either', x: 17.5, y: 5.25 },
-  'ui-router-effect': { stand: 'either', x: 17.5, y: 8.5 },
+  'ui-router-mobx': { stand: 'either', x: 17.5, y: 1 },
+  'ui-router-signals': { stand: 'either', x: 17.5, y: 3.9 },
+  'ui-router-effect': { stand: 'either', x: 17, y: 6.8 },
   'eslint-plugin-lit-ui-router': { stand: 'none', x: 17, y: 13 },
 };
 const SEATED = FAMILY.filter((m) => m !== KIT).map((m) => {
@@ -137,8 +138,9 @@ const partsColumn = [
   partGroup('ON THE SHELF', by('either')), partGroup('THE MACHINE', by('machine')), partGroup('ON THE LOT', by('none')),
 ].join('\n');
 
-// the shelf's one tie: every part on it still requires the core peer
-if (by('either').some((m) => m.peer.core.tie !== 'required')) fail('the tie from the shelf says every part on it requires the core peer');
+// the shelf's one tie: every part on it still declares the core peer, some of them optionally
+const SHELF_OPT = by('either').filter((m) => m.peer.core.tie === 'optional').length;
+if (by('either').some((m) => m.peer.core.tie === 'none') || !SHELF_OPT) fail('the tie from the shelf says every part on it declares the core peer, some optionally');
 const tieA = at(GROUND.shelf.x, -6, SLAB / 2), tieB = at(12, -6, PT / 2);
 const tie = `<line x1="${tieA[0]}" y1="${tieA[1]}" x2="${tieB[0]}" y2="${tieB[1]}" class="sks" stroke-dasharray="${DASH}"/>`;
 
@@ -152,7 +154,7 @@ const bridge = `<circle cx="${springs[0]}" cy="${springs[1]}" r="2" class="sk fi
 const C6 = { x: 50, y: 330 };
 
 const N = FAMILY.length;
-const ARIA = `Two equal baseplates on the isometric grid with a channel between them: @uirouter/core behind, ui-router-runtime in front. ${Cap(word(by('value').length))} bricks are seated on core and ${word(by('types').length)} more stand there dashed, for types alone. ${ACROSS.name} lies across the channel onto both plates, and is the one brick the runtime's plate holds. A shelf beside both plates carries ${word(by('either').length)} bricks that load neither machine, tied to core by a dashed line for the peer range. A second dashed line runs from brick ${SPAN.n}, ${SPAN.name}, across the channel to a ringed stud on the runtime's plate, the door ${BRIDGE.door}, and ${LINT.name} stands on a lot of its own. Small squares beside each callout count the ${T.consumers} consumers by the machine each declares.`;
+const ARIA = `Two equal baseplates on the isometric grid with a channel between them: @uirouter/core behind, ui-router-runtime in front. ${Cap(word(by('value').length))} bricks are seated on core and ${word(by('types').length)} more stand there dashed, for types alone. ${ACROSS.name} lies across the channel onto both plates, and is the one brick the runtime's plate holds. A shelf beside both plates carries ${word(by('either').length)} bricks that name neither machine, tied to core by a dashed line for the peer range. A second dashed line runs from brick ${SPAN.n}, ${SPAN.name}, across the channel to a ringed stud on the runtime's plate, the door ${BRIDGE.door}, and ${LINT.name} stands on a lot of its own. Small squares beside each callout count the ${T.consumers} consumers by the machine each declares.`;
 
 const svg = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${ARIA}">
 ${defs(P)}
@@ -169,11 +171,11 @@ ${callout(C1.x, C1.y, [[`${CORE.name} ${CORE.version}`, 'lblb'], [`${T.coreRequi
 ${leader(C2.x + 150, C2.y + 50, ...toAcross)}
 ${callout(C2.x, C2.y, [[`${ACROSS.name} ${ACROSS.version}`, 'lblb'], [doorLine], [`core peer required · runtime peer optional`]], 'both', `${carries('both')} consumers declare both machines`)}
 ${leader(C3.x + 60, C3.y - 14, ...toRuntime)}
-${callout(C3.x, C3.y, [[`${RUNTIME.name} ${RUNTIME.version}`, 'lbla'], [`${RUNTIME.doors} doors, no dependencies`], [`${T.runtimePeers} manifest peers it, optionally`]], 'runtime', `${carries('runtime')} consumer declares it alone`)}
+${callout(C3.x, C3.y, [[`${RUNTIME.name} ${RUNTIME.version}`, 'lbla'], [`${RUNTIME.doors} doors, no dependencies`], [`${T.runtimePeers} manifests peer it, both optionally`]], 'runtime', `${carries('runtime')} consumer declares it alone`)}
 ${leader(C6.x + 70, C6.y + 3 * LINE + 13, lands[0] - kit.RX - 3.5, lands[1])}
-${block(C6.x, C6.y, [['THE BRIDGE', 'lblb'], [`brick ${SPAN.n} holds this location on core ${BRIDGE.core}`], [`runtime door: ${BRIDGE.door}`], [`${BRIDGE.specs} of its spec files runs on the runtime`]])}
+${block(C6.x, C6.y, [['THE BRIDGE', 'lblb'], [`brick ${SPAN.n} holds this location on core ${BRIDGE.core}`], [`runtime door: ${BRIDGE.door}`], [`${BRIDGE.specs} of its spec files run on the runtime`]])}
 ${leader(C4.x - 8, C4.y - 4, ...toShelf)}
-${block(C4.x, C4.y, [['THE SHELF', 'lblb'], [`${by('either').length} parts load neither machine`], ['each runs on the runtime in its own spec'], ['dashed tie: the core peer range they keep']])}
+${block(C4.x, C4.y, [['THE SHELF', 'lblb'], [`${by('either').length} parts name neither machine`], ['each runs on the runtime in its own spec'], ['dashed tie: the core peer range they keep']])}
 ${leader(C5.x - 8, C5.y - 4, ...toLot)}
 ${callout(C5.x, C5.y - 14, [['THE LOT', 'lblb'], ['no router: it peers eslint']], 'none', `${carries('none')} consumers declare neither machine`)}
 ${partsColumn}
@@ -205,7 +207,7 @@ const STANDING = schedule(
   ['#', 'package', 'version', 'stands', RANGES.length === 1 ? `core peer ${RANGES[0]}` : 'core peer', '.d.ts files', 'js names', 'doors C·R·N', 'runtime peer', 'runtime specs', `open on #${rollout.number}`, 'milestone'],
   FAMILY.map((m) => [m.n, { html: homeLink(m.name, esc(m.name)) }, m.version, STAND_WORD[m.stand], RANGES.length === 1 ? m.peer.core.tie : peerCell(m.peer.core), m.dts.core.files.length, m.js.core.names.length,
     m === KIT ? 'its own' : `${reaches(m, 'core').length} · ${reaches(m, 'runtime').length} · ${reaches(m).length}`, peerCell(m.peer.runtime), m.specs.files.length, openCell(m), milestoneCell(m)]),
-  `TOTAL — ${N} published packages · ${T.coreRequired} require the core peer, ${T.coreOptional} takes it optionally, ${N - T.coreRequired - T.coreOptional} declare none · ${T.loadCore} load core in emitted js, ${T.loadRuntime} loads the runtime · ${BOARD} · ${COUNTED} · tracker read ${READ}`,
+  `TOTAL — ${N} published packages · ${T.coreRequired} require the core peer, ${T.coreOptional} take it optionally, ${N - T.coreRequired - T.coreOptional} declare none · ${T.loadCore} load core in emitted js, ${T.loadRuntime} loads the runtime · ${BOARD} · ${COUNTED} · tracker read ${READ}`,
 );
 const RECORD = [...PLATE.releases.map((r) => [r.published, RUNTIME.name, r.version, '']), [PLATE.door.published, PLATE.door.package, PLATE.door.version, `opens ${PLATE.door.export}`]]
   .sort((a, b) => a[0].localeCompare(b[0]));
@@ -217,15 +219,17 @@ const RELEASES = schedule(
 );
 
 // ---- the findings the copy states, each held to the plate ----
-const LIGHT = by('value').filter((m) => m.js.core.names.join() === 'isFunction');
-if (LIGHT.map((m) => m.name).sort().join() !== 'lit-ui-router-effect,lit-ui-router-mobx,lit-ui-router-signals') fail(`the notes say the three Lit companions load isFunction alone, and [${LIGHT.map((m) => m.name)}] do`);
-const HEAVY = by('value').filter((m) => !LIGHT.includes(m));
+const HEAVY = by('value');
+const LIT_TYPED = by('types').filter((m) => m.name.startsWith('lit-ui-router-'));
 const SERVER = part('ui-router-server');
-if (SERVER.stand !== 'value' || SERVER.peer.core.tie !== 'optional' || T.coreOptional !== 1) fail('the notes say ui-router-server alone takes core optionally and loads it');
+if (SERVER.stand !== 'value' || SERVER.peer.core.tie !== 'optional' || by('value').filter((m) => m.peer.core.tie === 'optional').length !== 1 || T.coreOptional !== SHELF_OPT + 1) fail('the notes say ui-router-server is the one package that loads core and takes it optionally');
 const NAV = part(BRIDGE.name);
-if (by('types').length !== 2) fail(`the notes tell a dashed pair, and ${by('types').length} parts stand on types alone`);
+const REG = part('ui-router-registry');
+if (by('types').map((m) => m.name).sort().join() !== [...LIT_TYPED.map((m) => m.name), NAV.name, REG.name].sort().join() || LIT_TYPED.length !== 3 || LIT_TYPED.some((m) => m.dts.core.files.length !== 1)) fail(`the notes tell the registry, the navigation plugin, and three Lit companions as the dashed bricks, and [${by('types').map((m) => m.name)}] stand on types alone`);
+if (by('types').filter((m) => m.dts.runtime.files.length).map((m) => m.name).join() !== REG.name) fail(`the notes say the registry alone among the dashed bricks names the runtime in its types`);
+const REG_RT = REG.doors.filter((d) => d.dts.includes('runtime')).map((d) => d.door);
 // the doors that load neither machine and the one their declarations name
-const TYPED = reaches(ACROSS).map((d) => [d.door, d.dts.length === 1 ? machine(d.dts[0]).name : fail(`the notes give ${ACROSS.name}'s ${d.door} one machine in its types, and it names [${d.dts}]`)]);
+const TYPED = reaches(ACROSS).map((d) => [d.door, d.dts.length ? d.dts.map((k) => `<code>${machine(k).name}</code>`).join(' and ') : fail(`the notes give ${ACROSS.name}'s ${d.door} a machine in its types, and it names none`)]);
 if (carries('runtime') !== 1) fail(`the copy says one consumer declares the runtime alone, and ${carries('runtime')} do`);
 const HELLO = PLATE.consumers.filter((c) => c.declares.core && c.imports.runtime && !c.imports.core);
 if (HELLO.map((c) => c.name).join() !== 'helloworld-runtime') fail(`the notes tell helloworld-runtime as the one consumer that declares core and imports the runtime alone, and the plate says [${HELLO.map((c) => c.name)}]`);
@@ -233,32 +237,32 @@ const issue = (n) => `<a href="https://github.com/simshanith/lit-ui-router/issue
 const PROBE = 'https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/generator/census-machines.mjs';
 
 export const SHEET2G_SCALE = `${word(N).toUpperCase()} PACKAGES, TWO MACHINES`;
-export const SHEET2G_VERDICT = `the ground under the bricks: ${T.loadCore} of ${N} published packages load core in their emitted files, ${ACROSS.name} alone lies across onto ui-router-runtime, and ${by('either').length} load neither and run on both`;
+export const SHEET2G_VERDICT = `the ground under the bricks: ${T.loadCore} of ${N} published packages load core in their emitted files, ${ACROSS.name} alone lies across onto ui-router-runtime, and ${by('either').length} name neither and run on both`;
 
 export const sheet2g = {
-  num: '2G', id: 'companions-machines', rev: 'B',
+  num: '2G', id: 'companions-machines', rev: 'C',
   title: 'THE SHIFT',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE GROUND: ${N} published packages stood on the router machine their emitted files load, ${CORE.name} ${CORE.version} or ${RUNTIME.name} ${RUNTIME.version} · census-machines.json, ${COUNTED} · tracker read ${READ}`,
   scale: SHEET2G_SCALE,
   form: 'BRICK ASSEMBLY',
   svg,
   schedules: [STANDING, RELEASES],
-  caption: `Two router machines stand side by side, and each published package stands on the one its emitted files load. ${Cap(word(T.loadCore))} of ${N} load @uirouter/core, one of those also loads ui-router-runtime through doors of its own, and ${word(by('either').length)} load neither, so a peer range is their only tie to core.`,
+  caption: `Two router machines stand side by side, and each published package stands on the one its emitted files load. ${Cap(word(T.loadCore))} of ${N} load @uirouter/core, one of those also loads ui-router-runtime through doors of its own, ${word(by('types').length)} name core in their declarations alone, and ${word(by('either').length)} name neither, so a peer range is their only tie to core.`,
   notes: `
 <p><strong>A brick stands where its emitted files load.</strong> <a href="${PROBE}">The probe</a> builds every published package at the cabinet's ref and parses the imports in <code>dist/</code>, comments left out. A brick is seated on a plate when its JavaScript loads that machine, stands dashed when only its <code>.d.ts</code> files name it, and stands on the shelf when neither does and one of its specs runs on ${npmLink(RUNTIME.name)}. Each stand is read twice, over all the files and then by walking the imports out from each door, and the two readings agree. The machines are drawn as equal plates because they are ground here, not mass; the bricks keep sheet 2's mold.</p>
-<p><strong>The peer range outlasts the import.</strong> ${T.coreRequired} manifests require ${npmLink(CORE.name)}, and ${T.loadCore} packages load it. ${Cap(oxford(by('either').map((m) => npmLink(m.name))))} type their router structurally, so nothing they ship names core, and each has a spec that runs it on a <code>${RUNTIME.name}</code> router. The dashed line from the shelf is the range all ${word(by('either').length)} still declare.</p>
-<p><strong>One brick lies across the channel.</strong> ${npmLink(ACROSS.name)} opens ${ACROSS.doors.length} doors: ${reaches(ACROSS, 'core').length} load core, ${oxford(reaches(ACROSS, 'runtime').map((d) => `<code>${d.door}</code>`))} load the runtime, and the other ${reaches(ACROSS).length} name a machine in their types alone, ${oxford(TYPED.map(([d, name]) => `<code>${d}</code> naming <code>${name}</code>`))}. No other manifest holds a range on the runtime; this one is optional, at <code>${ACROSS.peer.runtime.range}</code>. Sheet 1 letters the same doors under the render loop, and sheet 11 prices them.</p>
-<p><strong>Seated bricks lean on core unequally.</strong> ${oxford(HEAVY.map((m) => `${npmLink(m.name)} takes ${m.js.core.names.length} names from core through ${reaches(m, 'core').length} of its ${m.doors.length} doors`))}, and the server is the one package that takes core as an optional peer. ${Cap(oxford(LIGHT.map((m) => npmLink(m.name))))} each take one, the helper <code>isFunction</code>. The dashed pair load nothing: ${npmLink('ui-router-registry')} extends core's types, and ${npmLink(NAV.name)} types its service with them.</p>
-<p><strong>Brick ${NAV.n} bridges one location back to core ${BRIDGE.core}.</strong> ${npmLink(RUNTIME.name)} opens its Navigation API location at <code>${BRIDGE.door}</code>, and <a href="${BRIDGE.readme}">its README</a> says that location is core ${BRIDGE.core}'s, from ${npmLink(NAV.name)}. The plugin holds it on core: its manifest requires <code>${CORE.name}</code>, and its declarations name core. Neither package loads the other; the dashed line across the channel marks one location on two machines. ${Cap(word(BRIDGE.specs))} of the plugin's spec files runs on a runtime router.</p>
+<p><strong>The peer range outlasts the import.</strong> ${T.coreRequired} manifests require ${npmLink(CORE.name)}, and ${T.loadCore} packages load it. ${Cap(oxford(by('either').map((m) => npmLink(m.name))))} type their router structurally, so nothing they ship names core, and each has a spec that runs it on a <code>${RUNTIME.name}</code> router. The dashed line from the shelf is the range all ${word(by('either').length)} still declare, ${word(SHELF_OPT)} of them optionally.</p>
+<p><strong>One brick lies across the channel.</strong> ${npmLink(ACROSS.name)} opens ${ACROSS.doors.length} doors: ${reaches(ACROSS, 'core').length} load core, ${oxford(reaches(ACROSS, 'runtime').map((d) => `<code>${d.door}</code>`))} load the runtime, and the other ${reaches(ACROSS).length} name a machine in their types alone, ${oxford(TYPED.map(([d, name]) => `<code>${d}</code> naming ${name}`))}. Its range on the runtime is optional, at <code>${ACROSS.peer.runtime.range}</code>, and ${npmLink(REG.name)} holds the one other, optional at the same range. Sheet 1 letters the same doors under the render loop, and sheet 11 prices them.</p>
+<p><strong>Seated bricks lean on core unequally.</strong> ${oxford(HEAVY.map((m) => `${npmLink(m.name)} takes ${m.js.core.names.length} names from core through ${reaches(m, 'core').length} of its ${m.doors.length} doors`))}, and the server is the one package that loads core and takes it as an optional peer. The ${word(by('types').length)} dashed bricks load nothing: ${oxford(LIT_TYPED.map((m) => npmLink(m.name)))} each name core in one declaration file, ${npmLink(NAV.name)} types its service with core's types, and ${npmLink(REG.name)} extends them, naming the runtime's as well at ${oxford(REG_RT.map((d) => `<code>${d}</code>`))}.</p>
+<p><strong>Brick ${NAV.n} bridges one location back to core ${BRIDGE.core}.</strong> ${npmLink(RUNTIME.name)} opens its Navigation API location at <code>${BRIDGE.door}</code>, and <a href="${BRIDGE.readme}">its README</a> says that location is core ${BRIDGE.core}'s, from ${npmLink(NAV.name)}. The plugin holds it on core: its manifest requires <code>${CORE.name}</code>, and its declarations name core. Neither package loads the other; the dashed line across the channel marks one location on two machines. ${Cap(word(BRIDGE.specs))} of the plugin's spec files run on a runtime router.</p>
 <p><strong>The consumers stand mostly on core.</strong> Of the ${T.consumers} consumers sheet 2E masses, ${carries('core')} declare core alone, ${carries('both')} declare both machines, ${carries('runtime')} declares the runtime alone, and ${carries('none')} declare neither. <code>${HELLO[0].name}</code> is counted under both although its source imports only the runtime, because <code>${ACROSS.name}</code> requires the core peer.</p>
 <p><strong>The tracker is counted in the schedule and not drawn.</strong> ${issue(rollout.number)} holds ${rollout.total} sub-issues, ${rollout.closed} of them closed; ${FILED}, so its count measures a young board. ${issue(groundwork.number)}, the groundwork for running the agnostic packages on either machine, holds ${groundwork.total}, all closed, ${filed(groundwork)}. The schedule gives each package the open issue that names it and the milestone that issue is filed on.</p>
 <p><strong>What the plate does not measure.</strong> Standing is by import, not by behavior: a brick on core may lean on one helper or on the whole router, and a package's own peers can load core behind it. The plate says nothing about how much of core's surface the runtime covers. All counts come from <code>www/atlas.lit-ui-router.dev/data/census-machines.json</code>—${COUNTED}.</p>`,
   key: [
     keyRow('<polygon points="6,12 24,5 42,12 24,17" class="sk fp"/><ellipse cx="24" cy="9" rx="6" ry="3" class="sk fp2"/>', 'seated brick — its emitted js loads the machine it stands on; sheet 2’s mold, 1 stud per 150 sloc and 1 course per 3 files'),
     keyRow(`<polygon points="6,12 24,5 42,12 24,17" class="sk fp" stroke-dasharray="${DASH}"/>`, 'dashed brick — types only: its declarations name core and its js loads nothing'),
-    keyRow('<polygon points="4,11 24,4 44,11 24,17" class="sks fp2"/>', 'bare slab — the shelf and the lot, for parts that load neither machine'),
+    keyRow('<polygon points="4,11 24,4 44,11 24,17" class="sks fp2"/>', 'bare slab — the shelf and the lot, for parts that name neither machine'),
     keyRow('<polygon points="4,11 24,4 44,11 24,17" class="ska fp"/>', 'accent edge — ui-router-runtime’s plate'),
-    keyRow(`<line x1="4" y1="9" x2="44" y2="9" class="sks" stroke-dasharray="${DASH}"/>`, 'dashed tie — the core peer range the shelf’s parts require'),
+    keyRow(`<line x1="4" y1="9" x2="44" y2="9" class="sks" stroke-dasharray="${DASH}"/>`, 'dashed tie — the core peer range the shelf’s parts declare'),
     keyRow(`<line x1="4" y1="9" x2="26" y2="9" class="sk" stroke-dasharray="${DASH}"/><ellipse cx="35" cy="9" rx="9" ry="5" class="sk fnone"/><ellipse cx="35" cy="9" rx="5" ry="2.6" class="sks fp2"/>`, `dashed tie to a ringed stud — the bridge: the location brick ${SPAN.n} holds on core, at the runtime’s door ${BRIDGE.door}`),
     keyRow('<rect x="2" y="5" width="8" height="8" class="sk fi"/><rect x="14" y="5" width="8" height="8" class="ska fa"/><rect x="26" y="5" width="8" height="8" class="ska fhalo"/><rect x="38" y="5" width="8" height="8" class="sks fnone"/>', 'square — one consumer: declares core, the runtime, both, or neither'),
   ].join('\n'),

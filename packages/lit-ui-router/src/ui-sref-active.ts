@@ -13,6 +13,7 @@ import type { UIRouterLit } from './core.js';
 import { inLitDevMode, warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import {
+  followInFlight,
   isNativeLink,
   mergeSrefStatus,
   sameRouterLink,
@@ -518,6 +519,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
       }
 
       this.firstUpdated({ targetStates });
+      followInFlight(this.uiRouter, this.onTransitionStart);
     }
 
     if (this.uiRouter && this._firstUpdated) {
@@ -664,6 +666,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
 
     this.watch(router);
     this.onStatesChanged();
+    followInFlight(router, this.onTransitionStart);
   };
 
   /** @internal */
@@ -730,11 +733,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
     }
 
     // whatever is in flight either started, or was let go, while disconnected
-    const inFlight = this.uiRouter?.globals.transition;
-
-    if (inFlight) {
-      this.onTransitionStart(inFlight);
-    }
+    followInFlight(this.uiRouter, this.onTransitionStart);
   }
 
   /** @internal */

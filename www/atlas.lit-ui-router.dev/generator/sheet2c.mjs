@@ -1343,7 +1343,7 @@ ${panels}
 </svg>`;
 
 export const sheet2c = {
-  num: '2C', id: 'companions-runtimes', rev: 'I',
+  num: '2C', id: 'companions-runtimes', rev: 'J',
   title: 'THE ALTERNATE BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE ECOSYSTEM: one box of ${fmt(FAMILY.length)} family bricks at sheet 2’s mold and ${fmt(RUNTIMES.length)} runtimes as baseplate stacks at the same scale (core as on sheet 2), assembled into ${fmt(BUILT.length)} consumer models plus ${anOrd(MODELS.length)} for the atlas app on its own branch · census-builds.json, both readings, and census-peers.json @ ${PEERS.sha}`,
   scale: SHEET2C_SCALE,

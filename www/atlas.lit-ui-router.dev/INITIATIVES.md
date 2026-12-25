@@ -1,8 +1,8 @@
 # Census pipeline rework — design record
 
 **COMPLETE.** Initiatives I1–I8 all landed 2026-09-02/03; the cabinet has since been
-refreshed thirty-three times and stands at `origin/main` @ **04eaefe6** (commit
-2026-12-22T17:49:12Z), 25 census plates all pinned to the same ref.
+refreshed thirty-four times and stands at `origin/main` @ **a0c1418d** (commit
+2026-12-24T23:44:30Z), 25 census plates all pinned to the same ref.
 
 The architecture that came out of it: `generator/basis.mjs` materializes any ref once (`git
 archive` → tmpdir), one `scc --by-file` pass over that archive is the master per-file
@@ -112,7 +112,7 @@ sitting); order is dependency order.
 | I20 | The incorrect uses: the atlas's own drawing rules as appendix A6, after page 1.6 of the NASA Graphics Standards Manual — nine pairs, each incorrect use crossed beside its correct form at one scale, numbered, and tied to the guard that catches it; the rules with no guard (the solid leader, dash as a hidden edge, accent past two elements, a title box in the drawing) are the candidates for one (landed 2026-10-31, rev A) | `generator/sheetA6.mjs` reads each rule's sentence from `docs/ISOMETRIC.md` or `docs/COPY.md` and each guard's check from its source, and throws when either moves; a guard built for a candidate moves its row from `no guard` to the guard's name |
 | I21 | The color standards: a bench at `/color` (`atlas.color`) beside the type specimen, "a bench, not a plate", drawing every `light-dark()` token of `chrome.mjs`'s `:root` as a swatch in the live theme and forced light and dark, with its values as written, its one role, the grounds it may stand on and its contrast in both themes, then the matrix of token on ground per theme, a value scale and the three incorrect uses of color, after the NASA Graphics Standards Manual's pages 1.4, 1.5, 2.14 and 7.1 (landed 2026-10-31). The guard's first reading: 40 TEXT and MARK pairs, 37 at or over their floor, three reported and not gated — `--accent-soft` on ground, light, 2.91:1 under MARK 3:1; `--red` on paper, dark, 4.24:1 under TEXT 4.5:1; `--pencil` on paper, light, 3.53:1 under TEXT 4.5:1 — the token or the floor is the maintainer's call; `--line` and `--edge` are RULE, printed with no floor | `generator/color-roles.mjs` (one row per token: kind TEXT 4.5:1, MARK 3:1, RULE or SURFACE none, the grounds it may stand on, one sentence of role); `generator/check-color.mjs` parses the `:root` block, resolves oklch to sRGB and WCAG luminance, prints the matrix to the build log and throws on a token with no row, a row with no token, an unreported pair under its floor, and a `REPORTED` pair that clears or reads another ratio; `emit-app.mjs` runs it beside `assertLabels()` and writes `app/src/generated/tokens.js`, which `app/src/color.ts` reads; the guard's hexes match chromium's own within 1/255; stands after I{n-1} |
 | I22 | The shift: every published package stood on the router machine its emitted files load, `@uirouter/core` or `ui-router-runtime`, as sheet 2G (landed 2026-12-22, rev A) | `generator/census-machines.mjs` builds the packages at the cabinet's ref, parses their `dist/` and walks each door; `generator/sheet2g.mjs` draws two baseplates with a channel, a shelf and a lot over a register that carries the tracker; sheet 11A, the price bench, is parked |
-| I23 | The slices: sheet 7's city cut to one family of published packages a page, seven of them at `/slice/<slug>/`, each family's packages opened into a room per file with their kin and working tools standing by; `/package/<name>/` redirects into its family (landed 2026-12-22, rev A) | `generator/census-slices.mjs` queries seven plates into `data/census-slices.json` and guards that every published package is a subject of exactly one slice; `generator/slice-glb.mjs` writes a model per slice in `city-glb.mjs`'s vocabulary, inside 40 KiB each and 128 KiB together at brotli 5; `generator/slice-scene.mjs` wires them on `mv-kit.mjs`; the city and the plant link down and stay byte-identical as models; doors between rooms are parked |
+| I23 | The slices: sheet 7's city cut to one family of published packages a page, seven of them at `/slice/<slug>/`, each family's packages opened into a room per file with their kin and working tools standing by; `/package/<name>/` redirects into its family (landed 2026-12-22, rev A) | `generator/census-slices.mjs` queries seven plates into `data/census-slices.json` and guards that every published package is a subject of exactly one slice; `generator/slice-glb.mjs` writes a model per slice in `city-glb.mjs`'s vocabulary, inside 40 KiB each and 240 bytes a room across the set at brotli 5; `generator/slice-scene.mjs` wires them on `mv-kit.mjs`; the city and the plant link down and stay byte-identical as models; doors between rooms are parked |
 | I24 | The slices in the navigation: a rail entry and an index card per slice after the working city in the round, PREV and NEXT and the arrow keys across the 7, and routed links down from sheet 7, sheet 2G, the bricks, and the city's panels (landed 2026-12-22, slices rev B, city rev J, plant rev D) | `ascent()` and `sliceWalk()` in `app/src/manifest.ts` seat and walk the manifest's `slices`; `generator/slice-links.mjs` writes every link from `census-slices.json` and stops the build on a name no slice opens; `thumbs.mjs` shoots the 14 card pictures from `/slice/<slug>/`; `check-scenes.mjs` walks each way in |
 | I25 | The sheets by name: each sheet's address is its title, `/sheet/handoff-works/` for sheet 3A, and every number redirects to it with its query kept; the numbers stay the sheets' identity in the set (landed 2026-12-22, 302 redirects; 301 is a later deploy) | `slugOfTitle()` and `sheetSpellings()` in `app/src/routes.ts` are the one rule and the one list; `emit-app.mjs` writes `slug` into the manifest and stops the build on a clash or an unrecorded change; the client's guard, the mount, and `_redirects` read the list; `check-scenes.mjs` walks each redirect class and each way across, and `ship verify` reads the redirects unfollowed |
 
@@ -537,6 +537,22 @@ sitting); order is dependency order.
   gz; nm 173,820 lines / 41,155 d.ts; mass3b 13,307 hashes over 235 real tasks and 3,029 command
   sloc; the ci graph 864 / 235 / 3,024 edges; steam 643 commits; weather 448 dated files; 7A 11,937
   of 19,307 metered sloc lit over 25 members.
+- 2026-12-24 — THE THIRTY-FOURTH REFRESH, at `origin/main` @ a0c1418d (commit 2026-12-24T23:44:30Z), the
+  census plates re-run at the one ref after lit-ui-router 1.27.0 and ui-router-runtime 0.7.0. NO MEMBER
+  WAS BORN OR RETIRED; twelve doors opened, eight of them on the runtime. `@uirouter/core` is an optional
+  peer of four packages (was one), ui-router-registry peers the runtime beside lit-ui-router, and the
+  three Lit adapters load no machine in their emitted js.
+  What the refresh taught: A CEILING ON A SET GROWS WITH THE SET: the slices' 128 KiB held seven models
+  whose rooms went from 545 to 682 while a room's bytes fell, and the set now counts 240 bytes a room. LIKE BESIDE LIKE IS FREE: grouping the
+  plant's positions by material and kind takes 3 percent off the wire and moves no vertex, and the same
+  order costs the slices, whose rooms each wear their own frame. AN ANNEX SHADES WHAT IT OVERTOPS: a pin,
+  a badge, and the sheet's own top follow the tallest roof. A SCALE LINE IS A CLAIM: sheet 2A lettered one
+  its blocks did not keep.
+  THE NUMBERS: city 70 members, 844 src files / 97,434 sloc and 659 spec / 147,970; 15 published
+  packages; doors 76 at 1,416,779 min / 493,611 gz; the bundle 238,877 gz in 37 chunks; the deploy
+  5,239 files / 15,504,633 gz; the ci graph 1,814 nodes / 8,264 edges; mass3b 417 tasks, 47,080
+  hashes; upstream 48 yards, 117 consignments; pins 69; city.glb 356,032 bytes, plant.glb 722,300,
+  the-atlas.glb 136,112; audit escapes 0, hits 0, text-on-text 128.
 - 2026-12-22 — THE THIRTY-THIRD REFRESH, at `origin/main` @ 04eaefe6 (commit 2026-12-22T17:49:12Z), the
   census plates re-run at the one ref after lit-ui-router 1.23.0 and lit-ui-router-mobx 2.0.0. THREE
   MEMBERS WERE BORN: `@repo/router-types`, `sample-app-lit-runtime`, and `@tools/pnpm`, and one example,

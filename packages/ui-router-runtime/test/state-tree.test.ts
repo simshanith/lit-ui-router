@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { stateParameter, stateParameters } from '../src/params.ts';
+import { UIRouter } from '../src/router.ts';
+import { urlRulesPlugin } from '../src/rules.ts';
 import { StateRegistry } from '../src/state-tree.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 
@@ -84,7 +86,7 @@ describe('runtime StateRegistry', () => {
     );
     assert.deepEqual(leaf.includes, { '': true, a: true, 'a.b': true });
     assert.equal(stateOf(tree, 'a').abstract, true);
-    assert.equal(leaf.abstract, false);
+    assert.equal(leaf.abstract, undefined);
   });
 
   it('returns a queued state and flushes a chain in one notification', () => {
@@ -105,20 +107,63 @@ describe('runtime StateRegistry', () => {
     assert.equal(queued.parent?.name, 'a.b');
   });
 
-  it('rejects a url that is not a string', () => {
+  it('leaves a url that is not a string to url compilation', () => {
     // SAFETY: ui-router-server's urlPattern() declarations are frozen objects behind the string type.
     const pattern = Object.freeze(
       Object.create(Object.prototype, { pathname: { value: '/a' } }),
     ) as string;
 
-    assert.throws(() => registry({ name: 'a', url: pattern }), {
-      message: "Invalid url in state 'a'",
-    });
+    // A bare tree compiles no url, so it has none to reject.
+    assert.equal(stateOf(registry({ name: 'a', url: pattern }), 'a').url, null);
+
+    const router = new UIRouter();
+    router.plugin(urlRulesPlugin);
+
+    assert.throws(
+      () => router.stateRegistry.register({ name: 'a', url: pattern }),
+      { message: "Invalid url '[object Object]' in state 'a'" },
+    );
     // SAFETY: a null-prototype object is the case `instanceof Object` misses.
     const bare = Object.create(null) as string;
-    assert.throws(() => registry({ name: 'a', url: bare }), {
-      message: "Invalid url in state 'a'",
+    // As on core, a value with no string form fails as its message is built.
+    assert.throws(
+      () => router.stateRegistry.register({ name: 'a', url: bare }),
+      TypeError,
+    );
+    assert.equal(router.stateRegistry.get('a'), null);
+  });
+
+  it('rejects a class marked __uiRouterState, where core registers an instance of it', () => {
+    class Marked {
+      static readonly __uiRouterState = true;
+      name = 'marked';
+      url = '/marked';
+    }
+
+    const tree = registry();
+
+    assert.throws(() => tree.register(Marked), {
+      message:
+        "Can't register 'Marked', which is marked __uiRouterState: register an instance of the class, or a plain declaration. Only a router with one of ui-router-runtime/compat's location plugins instantiates a marked class, as @uirouter/core does",
     });
+    assert.deepEqual(
+      tree.get().map(({ name }) => name),
+      [''],
+    );
+
+    const instance = new Marked();
+
+    assert.equal(tree.register(instance).name, 'marked');
+    assert.equal(tree.get('marked'), instance);
+  });
+
+  it('registers a plain declaration as given', () => {
+    const declaration = { name: 'plain', url: '/plain', data: { a: 1 } };
+    const state = registry().register(declaration);
+
+    assert.equal(state.self, declaration);
+    assert.equal(state.name, 'plain');
+    assert.equal(state.self.url, '/plain');
   });
 
   it('rejects a relative path from an unknown base', () => {
@@ -139,10 +184,16 @@ describe('runtime StateRegistry', () => {
     });
   });
 
-  it('rejects future states until they are implemented', () => {
-    for (const name of ['a.**', '**'])
-      assert.throws(() => registry({ name: 'a' }, { name }), {
-        message: `Future state '${name}' is not supported yet`,
+  it('rejects future states and lazyLoad without the lazy load plugin', () => {
+    const lazyLoad = () => Promise.resolve({});
+
+    for (const state of [
+      { name: 'a.**' },
+      { name: '**' },
+      { name: 'b', lazyLoad },
+    ])
+      assert.throws(() => registry({ name: 'a' }, state), {
+        message: `State '${state.name}' is lazy loaded, but the lazy load plugin is not installed: install lazyLoadPlugin from ui-router-runtime/lazy-load`,
       });
   });
 

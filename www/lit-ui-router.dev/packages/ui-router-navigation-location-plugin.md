@@ -65,21 +65,36 @@ set up the router's services for you. A plain `@uirouter/core` `UIRouter` needs
 
 The Navigation API is supported in Chrome/Edge 102+, Firefox 147+, and Safari
 26.2+ ([caniuse](https://caniuse.com/mdn-api_navigation)). Without it, the
-`NavigationLocationService` constructor throws an `Error` naming the missing
-API. For older browsers, fall back to the History API — the URLs are identical:
+plugin throws an `Error` naming the missing API, unless you pass `fallback`: a
+location plugin it installs in its place. `pushStateLocationPlugin` from
+`@uirouter/core` keeps the same URLs on the History API:
 
-```ts
+```ts check
 import { pushStateLocationPlugin } from '@uirouter/core';
-import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+import { UIRouterLit } from 'lit-ui-router';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-navigation-location-plugin';
 
-router.plugin(
-  'navigation' in window ? navigationLocationPlugin : pushStateLocationPlugin,
-);
+const router = new UIRouterLit();
+router.plugin(navigationLocationPlugin, {
+  interceptTraverse: true,
+  fallback: pushStateLocationPlugin,
+} satisfies NavigationLocationPluginOptions);
 ```
 
-This is the strategy the <a href="/app" target="_self">sample app</a> uses by
-default — its Preferences → Feature Flags panel lets you switch between all
-three plugins and shows browser compatibility for each.
+The fallback is called with the router, and has none of `intercept`,
+`interceptTraverse` or `precommit`. `uiSref` and `srefHref` links still navigate
+in place there. A plain `<a href>` to a router URL, such as one in rendered
+Markdown, loads a new document, as it does without `precommit` in any browser.
+`router.plugin()` returns the plugin it installed, so its `name` tells which one
+you got. Versions before 1.6 ignore `fallback` and throw; there, choose the
+plugin with `'navigation' in window`.
+
+The <a href="/app" target="_self">sample app</a> also prefers the Navigation
+API and falls back to pushState — its Preferences → Feature Flags panel lets
+you switch between all three plugins and shows browser compatibility for each.
 
 ## Navigation event interception
 
@@ -92,7 +107,10 @@ for each of those navigations, with the router available as
 `event.info.uiRouter`. It is where the app's extra work goes:
 
 ```ts
-import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-navigation-location-plugin';
 
 router.plugin(navigationLocationPlugin, {
   intercept: (event) => ({
@@ -100,7 +118,7 @@ router.plugin(navigationLocationPlugin, {
       // the app's extra work: view transitions, analytics, progress UI…
     },
   }),
-});
+} satisfies NavigationLocationPluginOptions);
 ```
 
 The function runs after the router transition has committed, so `handler`
@@ -155,7 +173,7 @@ router.plugin(navigationLocationPlugin, {
       },
     };
   },
-});
+} satisfies NavigationLocationPluginOptions);
 ```
 
 The <a href="/app" target="_self">sample app</a> runs this example in
@@ -176,7 +194,9 @@ handler that waits for the router transition, including its redirects, so
 `scroll: 'after-transition'` restores the position once the view has rendered:
 
 ```ts
-router.plugin(navigationLocationPlugin, { interceptTraverse: true });
+router.plugin(navigationLocationPlugin, {
+  interceptTraverse: true,
+} satisfies NavigationLocationPluginOptions);
 ```
 
 The <a href="/app" target="_self">sample app</a> passes `interceptTraverse: true`
@@ -205,7 +225,7 @@ router.plugin(navigationLocationPlugin, {
       }
     },
   }),
-});
+} satisfies NavigationLocationPluginOptions);
 ```
 
 `focusReset` defaults to `'manual'` as it does for `intercept`. Firefox, and
@@ -327,7 +347,9 @@ matches, is routing around it:
   as a same-document navigation, and the plugin then syncs that URL into the
   router. If the destination renders in the app, it is a state.
 - A plain `<a href>` to a router URL loads a new document under this plugin,
-  as it does under `pushStateLocationPlugin`. Link with `uiSref`.
+  as it does under `pushStateLocationPlugin`, unless
+  [`precommit`](#cancelling-rejected-navigations-before-they-commit) takes it.
+  Link with `uiSref`.
 
 ### Work scoped to a navigation
 
@@ -340,7 +362,7 @@ router.plugin(navigationLocationPlugin, {
   intercept: (event) => ({
     handler: () => prefetch(event.destination.url, { signal: event.signal }),
   }),
-});
+} satisfies NavigationLocationPluginOptions);
 ```
 
 The router transition has committed by the time `handler` runs, so an aborted
@@ -356,6 +378,65 @@ faster than the prefetch finishes to see the superseded one abort. Its log is a
 [What else observes navigation](#what-else-observes-navigation)).
 
 <LiveExample name="navigation-api" />
+
+## Cancelling rejected navigations before they commit
+
+A link or `navigation.navigate()` that the plugin didn't start commits its URL
+before the router hears of it. The router transition starts at
+`currententrychange`, so a guard that rejects it runs after the URL has
+changed, and `@uirouter/core` puts the last good URL back by replacing the
+entry. The `precommit` option runs that transition first, inside the
+navigation's [`precommitHandler`](https://developer.mozilla.org/en-US/docs/Web/API/NavigateEvent/intercept#precommithandler),
+so the URL commits only once the router has taken it:
+
+```ts check
+import { UIRouter, servicesPlugin } from '@uirouter/core';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-navigation-location-plugin';
+
+const router = new UIRouter();
+router.plugin(servicesPlugin);
+router.plugin(navigationLocationPlugin, {
+  precommit: true,
+} satisfies NavigationLocationPluginOptions);
+```
+
+- A rejected or ignored transition cancels the navigation. The URL and history
+  never change, and the `committed` and `finished` promises of
+  `navigation.navigate()` reject with an `AbortError`.
+- A redirect, from a state's `redirectTo`, a hook or a string url rule, commits
+  the redirect target's URL as the navigation's single entry, through
+  `NavigationPrecommitController.redirect()`.
+- It takes push and replace navigations to a URL below the `<base href>` that
+  a state's URL, a `when()` rule or another rule of the app's own matches, and
+  commits them as same-document navigations with `focusReset: 'manual'`, so a
+  plain link to a routed URL stays in the app without a `navigate` listener of
+  your own. An `otherwise` rule alone doesn't make a URL the router's: a URL
+  only it matches, such as a file download or another app on the same origin,
+  is left to the browser, as are a URL outside the `<base href>`, a form
+  submission, a download, a reload, a navigation an earlier listener
+  cancelled, and any navigation while the router isn't listening to the URL.
+- While the transition runs, the router reads the destination as the current
+  URL, though `location` still shows the URL being left. `onChange` listeners
+  receive `{ url }` with the destination before the commit, and nothing at the
+  commit itself.
+- `history.pushState()` and `history.replaceState()` calls commit first too:
+  they apply at once, as their callers expect, and a rejected one is put back
+  as without the option. A fragment navigation the option takes no longer
+  fires `hashchange`.
+- Where `NavigationPrecommitController` is missing
+  (`'NavigationPrecommitController' in window`), or the browser won't let the
+  plugin cancel the navigation, the navigation commits first, as without the
+  option. Precommit handlers are
+  [Baseline newly available](https://web-platform-dx.github.io/web-features-explorer/features/navigation-precommit-handlers/)
+  since 2026-12-14, in Chrome and Edge 146, Firefox 148 and Safari 27.3; the
+  plugin's own floor, Firefox 147 and Safari 26.2, predates them.
+- Back and forward traversals keep committing first: browsers refuse a
+  `precommitHandler` on a traversal. [`interceptTraverse`](#back-and-forward)
+  and [`locationRollbackPlugin`](#rolling-back-rejected-url-changes) cover
+  those.
 
 ## Rolling back rejected URL changes
 
@@ -393,7 +474,9 @@ router.plugin(locationRollbackPlugin);
 - Only an aborted transition rolls back, including a URL change redirected into
   a rejection. An ignored one keeps core's replace, which canonicalizes an
   equivalent URL.
-- A rejected push still leaves the rejected URL as a forward entry.
+- A rejected push still leaves the rejected URL as a forward entry;
+  [`precommit`](#cancelling-rejected-navigations-before-they-commit) cancels a
+  link or `navigation.navigate()` before it pushes one.
 - A rejected move between two entries with the same URL (such as from a URL-less
   child state, or after a `location: false` transition) is not rolled back; the
   router state and URL stay right, and only the history position stays on the
@@ -440,10 +523,13 @@ router.plugin(locationRollbackPlugin);
   `router.plugin(...)`, with `NavigationLocationPluginOptions` as the second
   argument
 - **`NavigationLocationPluginOptions`** — `intercept`, which returns the
-  `NavigationInterceptOptions` for each navigation the plugin starts, and
+  `NavigationInterceptOptions` for each navigation the plugin starts;
   `interceptTraverse`, which opts back/forward traversals into interception
   that waits for the router transition they start and hands it to the
-  returned `handler`
+  returned `handler`; `precommit`, which runs the router transition of a
+  link or `navigation.navigate()` the plugin didn't start before its URL
+  commits; and `fallback`, the location plugin to install instead where the
+  Navigation API is missing
 - **`NavigationLocationService`** — the location service class (implements
   `LocationServices` from `@uirouter/core` itself, with no runtime import of
   core); handles URL reads/writes via

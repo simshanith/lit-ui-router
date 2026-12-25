@@ -48,6 +48,7 @@
     "sample-app-lit-vanilla": "catalog:workspace",
     "sample-app-routes": "catalog:workspace",
     "semver": "catalog:",
+    "ui-router-devtools": "catalog:workspace",
     "ui-router-server": "catalog:workspace",
     "vue": "catalog:"
   },
@@ -65,6 +66,7 @@
     "@tools/shared": "catalog:workspace",
     "@tools/vue-check": "catalog:workspace",
     "@types/markdown-it": "catalog:",
+    "@types/negotiator": "catalog:",
     "@types/node": "catalog:",
     "@types/semver": "catalog:",
     "fast-xml-parser": "catalog:",
@@ -72,6 +74,7 @@
     "happy-dom": "catalog:",
     "markdown-it": "catalog:",
     "minisearch": "catalog:",
+    "negotiator": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "playwright": "catalog:",

@@ -462,16 +462,20 @@ export const PIN_LIFT = 14;
 /**
  * A bare mass's pin stands on the part of its cap the opening corner shows: an annex taller than its
  * building hides the ground as many units behind it as it overtops the cap, so the pin slides west of that
- * shade. It keeps the center where the center is clear, and where the shade leaves under a fifth of the cap.
+ * shade, or to the middle of a strip too narrow for that. It keeps the center where the center is clear, and
+ * where the shade leaves under a fifth of the cap.
  */
 function pinX(b) {
   const mid = b.x + b.s / 2;
   if (!b.sa || b.ha <= b.h) return mid;
-  const clear = b.ax - (b.ha - b.h) - 8;
-  return clear < mid && clear >= b.x + b.s / 5 ? clear : mid;
+  const shade = b.ax - (b.ha - b.h);
+  return shade - 8 < mid && shade - b.x >= b.s / 5 ? Math.max(shade - 8, (b.x + shade) / 2) : mid;
 }
 /** Where a member's pin stands and what its pick boxes cover, in model coordinates. */
 function layoutOf(b, plan) {
+  const px = pinX(b), mid = b.x + b.s / 2;
+  // where the annex shades the center, a plant's pin stands over its lead stack, the tallest part of the crown
+  const [cx, cz] = plan && px !== mid ? plan.lead : [px, b.y + b.s / 2];
   const top = plan ? plan.top : b.h;
   const e = 2;
   const boxes = [[b.x - e, -1, b.y - e, b.x + b.s + e, top + e, b.y + b.s + e]];
@@ -484,7 +488,7 @@ function layoutOf(b, plan) {
     n: b.n,
     h: r3(b.h),
     top: r3(top),
-    cap: toModel(plan ? b.x + b.s / 2 : pinX(b), b.y + b.s / 2, top + PIN_LIFT),
+    cap: toModel(cx, cz, top + PIN_LIFT),
     centre: toModel(b.x + b.s / 2, b.y + b.s / 2, b.h / 2),
     boxes: boxes.map(([x0, y0, z0, x1, y1, z1]) => [...toModel(x0, z0, y0), ...toModel(x1, z1, y1)]),
   };
@@ -522,7 +526,7 @@ function writeCity(plant) {
   const w = glbWriter();
   const patterns = indexPatterns(w, nodes);
   const live = nodes.flatMap((nd) => nd.prims.filter((p) => p.n > 0));
-  const { runs, counts } = vertexRuns(live);
+  const { runs, counts } = vertexRuns(live, { group: true });
   const views = packVertices(w, live, runs, counts, tiles);
   const once = new Map();
   const shared = (key, make) => {
@@ -601,11 +605,16 @@ function indexPatterns(w, nodes) {
 }
 
 // a grading that repeats one unit is read off one canonical run, as long as the longest primitive needs
-function vertexRuns(live) {
+function vertexRuns(live, { group = false } = {}) {
   let verts = 0, shaded = 0, tiled = 0;
-  const runs = new Map();
+  // two primitives quantized alike read one run; grouped, positions stand by material and kind, which packs tighter where members share a dress
+  const runs = new Map(), at = new Map(), order = new Map(live.map((p) => [p, group ? `${p.mat}:${p.kind}` : '']));
+  for (const p of [...live].sort((a, b) => (order.get(a) < order.get(b) ? -1 : order.get(a) > order.get(b) ? 1 : 0))) {
+    const steps = p.pos.map((v) => Math.round(v * p.q)).join();
+    if (!at.has(steps)) { at.set(steps, verts); verts += p.pos.length / 3; }
+    p.vAt = at.get(steps);
+  }
   for (const p of live) {
-    p.vAt = verts; verts += p.pos.length / 3;
     if (p.tiled) { p.tAt = tiled; tiled += p.pos.length / 3; }
     if (p.shaded) {
       const unit = PATTERN[p.kind].verts * 4, first = p.col.slice(0, unit);

@@ -141,7 +141,8 @@ for (const [path, glb] of BUILDS) {
     check(chips.length === island.rows.length + island.rooms.length && stray.length === 0,
       `slice-${slice.slug}.html: ${chips.length} focus keys, a member's number or a room's <number>.<path>, each one drawn`, stray.join(', '));
   }
-  check(set <= SLICE_BUDGET.set, `the ${SLICES.length} slices weigh ${n(set)} at brotli 5 inside the set's ${n(SLICE_BUDGET.set)}`);
+  const rooms = SLICES.reduce((sum, s) => sum + s.rooms, 0);
+  check(Math.ceil(set / rooms) <= SLICE_BUDGET.perRoom, `the ${SLICES.length} slices weigh ${n(set)} at brotli 5, ${Math.ceil(set / rooms)} a room across ${n(rooms)}, inside the set's ${SLICE_BUDGET.perRoom} a room`);
 }
 
 // ---- the built app ------------------------------------------------------------

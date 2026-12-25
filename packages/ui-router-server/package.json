@@ -1,6 +1,6 @@
 {
   "name": "ui-router-server",
-  "version": "0.15.2",
+  "version": "0.16.0",
   "description": "Server-side UI-Router state matching for Connect, Vite, Hono, and fetch handlers",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-server",
   "bugs": {
@@ -137,6 +137,14 @@
       "node": "./dist/development/strategies-simulate.js",
       "default": "./dist/strategies-simulate.js"
     },
+    "./strategies/simulate-router": {
+      "types": "./dist/strategies-simulate-router.d.ts",
+      "development": "./dist/development/strategies-simulate-router.js",
+      "production": "./dist/strategies-simulate-router.js",
+      "deno": "./dist/strategies-simulate-router.js",
+      "node": "./dist/development/strategies-simulate-router.js",
+      "default": "./dist/strategies-simulate-router.js"
+    },
     "./url-config": {
       "types": "./dist/url-config.d.ts",
       "development": "./dist/development/url-config.js",
@@ -200,7 +208,7 @@
     "lint:oxlint": "oxlint .",
     "test": "node --import ./test/import-meta-env.ts --test --test-reporter=@tools/shared/test-reporter.ts \"test/**/*.test.ts\"",
     "test:coverage": "mkdir -p coverage && node --import ./test/import-meta-env.ts --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=@tools/shared/test-reporter.ts --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && rebase-lcov coverage/lcov.info",
-    "test:vite7-compat": "vite7-compat-guard && node --import ./test/import-meta-env.ts --import ./test/vite7-compat.ts --test --test-reporter=@tools/shared/test-reporter.ts test/leading-slashes.test.ts test/redirect-location.test.ts test/vite-prerender.test.ts test/vite.test.ts",
+    "test:vite7-compat": "vite7-compat-guard && node --import ./test/import-meta-env.ts --import ./test/vite7-compat.ts --test --test-reporter=@tools/shared/test-reporter.ts test/leading-slashes.test.ts test/prerender-run.test.ts test/redirect-location.test.ts test/vite-prerender.test.ts test/vite.test.ts",
     "typecheck:peer-floor": "floor-guard && floor-types-guard tsconfig.peer-floor.json && tsc -p tsconfig.peer-floor.json --noEmit",
     "typecheck:runtime-globals": "tsc -p tsconfig.runtime-globals.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
@@ -244,6 +252,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "urlpattern-polyfill": "catalog:",
     "vite": "catalog:",
     "vite-7": "catalog:vite7-compat",
@@ -330,9 +339,16 @@
         "node:path"
       ]
     },
+    "./strategies/simulate-router": {
+      "free": [
+        "@uirouter/core",
+        "ui-router-runtime"
+      ]
+    },
     "./url-config": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./url-matcher": {
@@ -342,17 +358,20 @@
     },
     "./url-pattern": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./url-pattern/client": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./url-pattern/server": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./vite": {

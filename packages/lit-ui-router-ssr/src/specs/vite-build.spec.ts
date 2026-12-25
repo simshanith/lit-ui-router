@@ -3,10 +3,18 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { element, outline, parseMarkup } from '@tools/lit-test-env/ssr-tree.ts';
+import {
+  element,
+  outline,
+  parseMarkup,
+  shadowRoot,
+  text,
+} from '@tools/lit-test-env/ssr-tree.ts';
 import type { Element } from '@tools/lit-test-env/ssr-tree.ts';
 import { build } from 'vite';
+import type { Plugin } from 'vite';
 import { createServerRouter } from 'ui-router-server';
+import type { PrerenderOptions } from 'ui-router-server/vite';
 
 import { serverRouterPlugin } from '../vite.js';
 import { mounts } from './vite-build/routes.js';
@@ -19,7 +27,10 @@ afterAll(() =>
   Promise.all(outDirs.map((dir) => rm(dir, { recursive: true, force: true }))),
 );
 
-const buildSite = async (entry: string): Promise<string> => {
+const buildSite = async (
+  prerender: string | PrerenderOptions,
+  extraPlugins: Plugin[] = [],
+): Promise<string> => {
   const outDir = await mkdtemp(path.join(tmpdir(), 'lit-ui-router-ssr-vite-'));
   outDirs.push(outDir);
 
@@ -29,8 +40,9 @@ const buildSite = async (entry: string): Promise<string> => {
     logLevel: 'silent',
     build: { outDir, emptyOutDir: true },
     plugins: [
+      ...extraPlugins,
       serverRouterPlugin(createServerRouter({ mounts }), {
-        prerender: entry,
+        prerender,
       }),
     ],
   });
@@ -115,5 +127,71 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     const outDir = await buildSite('./prerender-slotless.ts');
 
     expect(outline(await routedView(outDir, 'index.html'))).toEqual([]);
+  });
+
+  it('prerenders a Lit component that imports a virtual:* module from another Vite plugin', async () => {
+    const virtualId = 'virtual:highlighted-code';
+    const resolvedId = `\0${virtualId}`;
+
+    let highlighted = '';
+
+    const highlightPlugin: Plugin = {
+      name: 'fixture-highlighted-code',
+      buildStart() {
+        highlighted = 'const greeting = "hello from virtual";';
+      },
+      resolveId(id) {
+        if (id === virtualId) return resolvedId;
+
+        return undefined;
+      },
+      load(id) {
+        if (id === resolvedId)
+          return `export const snippet = ${JSON.stringify(highlighted)};`;
+
+        return undefined;
+      },
+    };
+
+    const outDir = await buildSite('./prerender-virtual.ts', [highlightPlugin]);
+    const home = await routedView(outDir, 'index.html');
+    const plate = element(home, 'code-plate');
+    const code = element(shadowRoot(plate), 'code');
+
+    expect(text(code)).toBe('const greeting = "hello from virtual";');
+  });
+
+  it('passes loader through, so a plugin that throws under ssr never sees the script', async () => {
+    const browserOnly: Plugin = {
+      name: 'fixture-browser-only',
+      transform(_code, _id, options) {
+        if (options?.ssr) throw new Error('browser code only');
+      },
+    };
+
+    await expect(buildSite('./prerender.ts', [browserOnly])).rejects.toThrow(
+      'browser code only',
+    );
+
+    const outDir = await buildSite(
+      { entry: './prerender.ts', loader: 'isolated' },
+      [browserOnly],
+    );
+
+    expect(
+      outline(element(await routedView(outDir, 'index.html'), 'h1')),
+    ).toEqual(['Home']);
+  });
+
+  it('rejects an unknown loader when the plugin is constructed', () => {
+    expect(() =>
+      serverRouterPlugin(createServerRouter({ mounts }), {
+        prerender: {
+          entry: './prerender.ts',
+          // SAFETY: a JavaScript config can hold any value here, which the plugin has to reject.
+          loader: 'legacy' as 'isolated',
+        },
+      }),
+    ).toThrow("unknown loader 'legacy'");
   });
 });

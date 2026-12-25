@@ -161,7 +161,8 @@ resolution — the Navigation API, with pushState only where the browser lacks
 it. That is why there is no `navigation` lane and there _is_ a `pushState`
 one: every strategy that is not the default needs a lane of its own, or it
 rides the default and loses coverage the moment the default moves.
-`location_plugin.spec.ts` asserts which plugin each lane actually booted.
+`location_plugin.spec.ts` asserts which plugin each lane actually booted, and
+that an unseeded lane falls back to pushState once `window.navigation` is gone.
 
 To run a single mode with its own server:
 
@@ -185,7 +186,7 @@ and the `skipOmitted` fixture skips a tagged spec there with that reason, so the
 ```ts
 test(
   'retains an unsent draft …',
-  { tag: '@sticky-states' },
+  { tag: ['@dsr', '@sticky-states'] },
   async ({ page, visit }) => {
     // …
   },

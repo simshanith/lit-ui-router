@@ -35,6 +35,7 @@ export type {
   BrowserNavigationInterceptOptions,
   BrowserNavigationNavigateOptions,
   BrowserNavigationOptions,
+  BrowserNavigationPrecommitController,
   BrowserNavigationResult,
   BrowserNavigationType,
   BrowserNavigationWindow,
@@ -44,10 +45,11 @@ export type {
   NavigationLocationRouter,
   NavigationLocationServiceClass,
   NavigationLocationServiceOptions,
+  NavigationPrecommit,
   NavigationTransition,
   NavigationTraverseInterceptOptions,
   UIRouterNavigateEvent,
   UIRouterNavigateInfo,
 } from './navigation-location.ts';
 
-export type { LocationPlugin } from './url-service.ts';
+export type { InstalledLocation, LocationPlugin } from './url-service.ts';

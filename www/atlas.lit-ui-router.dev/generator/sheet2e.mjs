@@ -177,10 +177,10 @@ function hangFor(st, part, b, scene, share) {
   return null;
 }
 // a straight cord from the consumer's top: the nearest pair of free studs whose cord misses every other mass outright, else
-// passes only above or in front of them; never behind or through
+// passes only above or in front of them; never behind or through. Under `share` two cords may leave one round plate on the consumer
 function straightFor(st, part, b, scene, share) {
   const box = st.family.find((o) => o.part === b);
-  const tops = studsOf(part).filter((s) => !st.capped(part).some((t) => t.fromKey === s.key));
+  const tops = studsOf(part).filter((s) => share || !st.capped(part).some((t) => t.fromKey === s.key));
   const pairs = tops.flatMap((f) => endsOf(st, box, b, scene, share).map((e) => ({ f, e, from: [f.x * K, f.y * K, top(part) * K], to: [e.x * K, e.y * K, top(box) * K] }))).sort(nearFirst);
   const masses = (front) => scene.filter((o) => !o.bare || o === part).map((o) => massOf(o, front || o === part || o === box || !!o.ground));
   for (const front of [false, true]) {
@@ -191,7 +191,7 @@ function straightFor(st, part, b, scene, share) {
 }
 // a cord's route from the consumer to the pinned part over `scene`, in order: hanging from the consumer's underside, leaving its
 // top straight, and under `wind` bending and winding round what stands in its way; each first onto a free stud of the part, then
-// onto a round plate another cord already seats where the part has fewer free studs than cords
+// onto a round plate another cord already seats where the part, or the consumer's own cap, has fewer free studs than cords
 function routeFor(st, part, b, scene, { wind = false } = {}) {
   for (const share of [false, true]) {
     const hang = hangFor(st, part, b, scene, share);
@@ -658,7 +658,7 @@ ${ART}
 </svg>`;
 
 export const sheet2e = {
-  num: '2E', id: 'companions-consumers', rev: 'I',
+  num: '2E', id: 'companions-consumers', rev: 'J',
   title: 'THE CONSUMER BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE CONSUMERS: ${fmt(CAB.consumers)} consumers in the cabinet’s tree and the atlas app as bricks at sheet 2’s mold, each seated on the family parts it pins · census-consumers.json, both readings, @ ${CONS.sha}`,
   scale: SHEET2E_SCALE,

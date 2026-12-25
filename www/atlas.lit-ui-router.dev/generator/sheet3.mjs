@@ -100,31 +100,31 @@ if (!Array.isArray(PLATE.packages)) throw new Error('census-yard.json: no per-pa
   if (split !== members) throw new Error(`sheet 3: census-yard.json splits structure 1 over [${split}] and census-files.json lists [${members}] under packages/`);
 }
 // the lot's east edge is the head of the conveyor; LOT is [west, north, east, south] in plan units
-const LOT = [-287, -180, 228, 94.5];
+const LOT = [-287, -180, 228, 110];
 // each tower's north corner by member, placed by hand and sized by the census: the tall ones west, the low ones toward the conveyor
 const LOT_AT = {
   'packages/ui-router-server': [-279, -172],
   'packages/ui-router-runtime': [-279, -37.7],
-  'packages/ui-router-devtools': [-142.8, -172],
-  'packages/lit-ui-router-ssr': [-142.8, 10.8],
-  'packages/eslint-plugin-lit-ui-router': [-55.4, 10.8],
-  'packages/lit-ui-router': [40, -172],
+  'packages/ui-router-devtools': [-134.7, -172],
+  'packages/lit-ui-router-ssr': [-134.7, 10.8],
+  'packages/eslint-plugin-lit-ui-router': [-46, 10.8],
+  'packages/lit-ui-router': [47.5, -172],
   'packages/lit-ui-router-effect': [166, -172],
-  'packages/ui-router-mobx': [166, -137],
-  'packages/lit-ui-router-signals': [166, -106.5],
-  'packages/ui-router-signals': [166, -77.5],
+  'packages/ui-router-mobx': [166, -138],
+  'packages/lit-ui-router-signals': [196, -138],
+  'packages/ui-router-signals': [198, 21.6],
   'packages/lit-ui-router-mobx': [199, -172],
-  'packages/ui-router-effect': [199, -144.8],
+  'packages/ui-router-effect': [170, -108],
   // the private row, widest first
-  'packages/shared/router-events': [40, -46],
-  'packages/shared/router-url': [103.6, -46],
-  'packages/shared/route-snapshot': [157.2, -46],
+  'packages/shared/router-events': [47.5, -46],
+  'packages/shared/router-url': [107, -46],
+  'packages/shared/route-snapshot': [158, -46],
   'packages/shared/transition-status': [177.9, -46],
   'packages/shared/router-types': [197.8, -46],
   'packages/shared/dev-gate': [215.1, -46],
-  'packages/ui-router-registry': [40, 21.6],
-  'packages/ui-router-otel': [96.5, 21.6],
-  'packages/navigation-location-plugin': [150.8, 21.6],
+  'packages/ui-router-registry': [41, 21.6],
+  'packages/ui-router-otel': [96, 21.6],
+  'packages/navigation-location-plugin': [146.5, 21.6],
 };
 const TOWERS = PLATE.packages.map((p) => {
   const at = LOT_AT[p.member];
@@ -505,7 +505,7 @@ ${txt(700, 830 + DY, 'apps/ + www/ — proving ground & shopfront', 'lblf')}
 </svg>`;
 
 export const sheet3 = {
-  num: 3, id: 'monorepo', rev: 'O',
+  num: 3, id: 'monorepo', rev: 'P',
   title: 'THE INSTRUMENT YARD',
   sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · ${TOT_F} authored files, ${fmt(TOT_L)} sloc across ${massed.length} massed structures, structure 1 a lot of ${TOWERS.length} package towers · ${COUNTED} (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates`,
   scale: 'THE MONOREPO',

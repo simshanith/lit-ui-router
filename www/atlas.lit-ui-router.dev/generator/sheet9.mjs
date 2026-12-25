@@ -22,7 +22,7 @@ const HOME = {
   manifest: 'https://custom-elements-manifest.open-wc.org',
   modelViewer: 'https://modelviewer.dev',
 };
-const OX = 490;
+const OX = 504;
 // callout pitch: an 11 px lbla line's box is 13.1 px tall, so 12 px stacks touch
 const CP = 14;
 
@@ -226,9 +226,10 @@ const SCRIPT = ['examples', 'release diff', 'page chunks', 'vp framework', 'vend
 const SCRIPT_ABOVE = TALLER_THAN_INTER.filter((n) => n !== PAGES.district && n !== MIRROR.district);
 if (!ORD[INTER_RANK - 1] || SCRIPT_ABOVE[0] !== EXAMPLES.district || SCRIPT_ABOVE.some((n) => !SCRIPT.includes(n))) throw new Error(`sheet 9: the notes say only the prose and script districts, the examples first, outrank the lettering, and the plate ranks [${TALLER_THAN_INTER}] above it`);
 const PROSE_TYPE = PAGES.gz + MIRROR.gz + INTER.gz;
-// the notes weigh prose and typography against the script districts and routed apps, and the script side heavier
+// the notes weigh prose and typography against the script districts and routed apps, and name the heavier side off the plate
 const SCRIPT_W = SCRIPT.reduce((a, n) => a + all.find((r) => r.name === n).gz, 0) + APPS;
-if (SCRIPT_W <= PROSE_TYPE) throw new Error('sheet 9: the notes weigh the script districts and routed apps over prose and typography, and the plate weighs them under it');
+if (SCRIPT_W === PROSE_TYPE) throw new Error('sheet 9: the notes name the heavier of prose with typography and the script side, and the plate weighs them alike');
+const HEAVY_SIDE = SCRIPT_W > PROSE_TYPE ? 'the script side' : 'prose and type';
 const pctOf = (b) => Math.round((b / PLATE.totals.gzBytes) * 100);
 if (PLATE.orphans.length) throw new Error(`sheet 9: the notes say the deploy carries no unreachable file, and the plate lists ${PLATE.orphans.length}`);
 const listOf = (xs) => (xs.length < 2 ? xs.join('') : xs.length === 2 ? `${xs[0]} and ${xs[1]}` : `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`);
@@ -266,7 +267,7 @@ ${txt(VB_W - 40, 26, `SCALE — 1 px of height = ${KB_PER_PX} KB gzipped`, 'lbls
 </svg>`;
 
 export const sheet9 = {
-  num: 9, id: 'shipped', rev: 'N',
+  num: 9, id: 'shipped', rev: 'O',
   title: 'THE SHIPPED CITY',
   sub: `ALTITUDE 2¾ — what the browser downloads · lit-ui-router.dev, one deploy · ${fmt(PLATE.totals.files)} files in ${all.length} districts, ${MB(PLATE.totals.gzBytes)} on the wire, footprint from file count and height from gzipped bytes — ${BASIS}`,
   scale: 'ONE DEPLOY',
@@ -276,7 +277,7 @@ export const sheet9 = {
   caption: `The production docs deploy ships ${fmt(PLATE.totals.files)} files (${MB(PLATE.totals.gzBytes)} gzipped on the wire) across ${all.length} districts, led by prerendered HTML prose while the ${APP_N} routed sample apps total ${KB(APPS)} (${APP_PCT}%). Every file is reachable from the build’s entry shells, leaving zero orphans.`,
   notes: `
 <p><strong>Method.</strong> Every count is imported at build time from <a href="${HOME.plate}"><code>www/atlas.lit-ui-router.dev/data/census-shipped.json</code></a> (${BASIS}). The probe builds <a href="${HOME.siteDir}"><code>www/lit-ui-router.dev</code></a><code>/dist</code> inside a materialized, installed archive of the ref and weighs each file at gzip level 9 (the wire measure served by the CDN), with footprint from file count as on sheets 7 and 8. A reachability walk from every HTML shell and hashed chunk sorts assets into districts; shared chunks count where first claimed (vanilla → mobx → effect → hash → signals) because the CDN ships each chunk once. In the survey quartet, sheet 7 measures source, sheet 8 measures npm installs, this sheet measures one deploy (${fmt(PLATE.totals.files)} files, ${MB(PLATE.totals.rawBytes)} raw, ${MB(PLATE.totals.gzBytes)} gzipped), and sheet 10 opens one bundle.</p>
-<p><strong>Prose and typography lead.</strong> <a href="${HOME.site}">The site</a>'s ${PAGES.files} prerendered HTML pages top the skyline at ${KB(PAGES.gz)}, ahead of <code>${RANKED[1].name}</code> (${KB(RANKED[1].gz)}) by ${fmt(RUNNER_GAP)} bytes—a ${(PAGES.gz / RANKED[1].gz).toFixed(1)} to 1 lead. <a href="${HOME.inter}">Inter</a>'s ${INTER.files} <code>woff2</code> faces rank ${ORD[INTER_RANK - 1]} at ${KB(INTER.gz)}. On the wire, prose and typography weigh ${pctOf(PROSE_TYPE)}% of the deploy and the script districts and routed apps ${pctOf(SCRIPT_W)}%, with ${SCRIPT_ABOVE.length === 1 ? 'only one script district' : 'those script districts'} outranking the fonts (${listOf(SCRIPT_ABOVE.map((n) => (n === EXAMPLES.district ? 'the examples, led by a single galaxy' : n === VENDORED.district ? 'the vendored packages' : `the ${n}`)).reverse())}). Prose also ships as a Markdown mirror (${MIRROR.files} files, ${KB(MIRROR.gz)}, including <code>llms.txt</code> and <code>llms-full.txt</code>), and the ${DIAGRAMS.files} inline diagrams stand separately as public <code>.svg</code> files (${KB(DIAGRAMS.gz)}). A vacant lot at the plan's edge marks the unshipped demo corpora's footprint.</p>
+<p><strong>Prose and typography lead.</strong> <a href="${HOME.site}">The site</a>'s ${PAGES.files} prerendered HTML pages top the skyline at ${KB(PAGES.gz)}, ahead of <code>${RANKED[1].name}</code> (${KB(RANKED[1].gz)}) by ${fmt(RUNNER_GAP)} bytes—a ${(PAGES.gz / RANKED[1].gz).toFixed(1)} to 1 lead. <a href="${HOME.inter}">Inter</a>'s ${INTER.files} <code>woff2</code> faces rank ${ORD[INTER_RANK - 1]} at ${KB(INTER.gz)}. On the wire, prose and typography weigh ${pctOf(PROSE_TYPE)}% of the deploy and the script districts and routed apps ${pctOf(SCRIPT_W)}%, ${HEAVY_SIDE} the heavier, with ${SCRIPT_ABOVE.length === 1 ? 'only one script district' : 'those script districts'} outranking the fonts (${listOf(SCRIPT_ABOVE.map((n) => (n === EXAMPLES.district ? 'the examples, led by a single galaxy' : n === VENDORED.district ? 'the vendored packages' : `the ${n}`)).reverse())}). Prose also ships as a Markdown mirror (${MIRROR.files} files, ${KB(MIRROR.gz)}, including <code>llms.txt</code> and <code>llms-full.txt</code>), and the ${DIAGRAMS.files} inline diagrams stand separately as public <code>.svg</code> files (${KB(DIAGRAMS.gz)}). A vacant lot at the plan's edge marks the unshipped demo corpora's footprint.</p>
 <p><strong>The routed sample apps are a small share of the deploy.</strong> The ${APP_N} routed <a href="${HOME.sampleApp}">sample apps</a> total ${KB(APPS)} gzipped (${APP_PCT}% of the deploy). First claim places <a href="${HOME.visualizer}"><code>visualizer.esm</code></a> and the <a href="${HOME.manifest}">custom-elements manifest</a> in <code>app: vanilla</code> (${VANILLA.files} files, ${KB(VANILLA.gz)}), leaving <code>app: hash</code> at ${HASH.files} files and ${KB(HASH.gz)}. Two build rules shape those figures: a <a href="${HOME.overrides}">scoped override</a> holds <a href="${HOME.apiViewer}"><code>@api-viewer</code></a> and <a href="${HOME.litDialog}"><code>lit-dialog</code></a> to one lit major so shared lit chunks hash identically across apps, and the feature-flagged api-viewer panel loads in a lazy <code>api-docs</code> chunk rather than the eager main bundle.</p>
 <p><strong>No unreachable files ship in the deploy.</strong> Because the reachability walk also follows backtick-quoted asset URLs constructed in app chunks, the api-viewer custom-elements manifest is reachable and the orphan list is empty. An orphan count is only as good as its walk, and scanning an accumulated local <code>dist/</code> mistakes stale build artifacts for shipped weight; building clean inside a materialized archive isolates what a browser can actually fetch.</p>
 <p><strong>The release-diff route brings its own client bundle.</strong> The worker's release-diff route loads <a href="${HOME.releaseDiff}"><code>/release-diff.js</code></a> and its highlighter chunks: ${DIFF.files} files (${KB(DIFF.gz)}), ranking ${ORD[rank('release diff') - 1]} on the skyline and addressed by the worker rather than any prerendered page.</p>

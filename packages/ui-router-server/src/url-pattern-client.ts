@@ -3,28 +3,17 @@
 
 /**
  * The client half of URLPattern urls: {@link urlPatternPlugin} teaches a
- * `@uirouter/core` router to match
+ * `@uirouter/core` or `ui-router-runtime` router to match
  * {@link url-pattern!urlPattern | urlPattern} urls with the platform's
- * `URLPattern`. It carries no server code; the server strategies take the
- * compiler in `ui-router-server/url-pattern/server`.
+ * `URLPattern`. It carries no server code and imports neither router: its
+ * types name the members it reads. The server strategies take the compiler in
+ * `ui-router-server/url-pattern/server`.
  *
  * Node 22 and older browsers need `urlpattern-polyfill` loaded first;
  * registering a URLPattern state without a global `URLPattern` throws.
  *
  * Experimental: names and shape may change.
  */
-
-import type {
-  BuilderFunction,
-  Param,
-  ParamType,
-  RawParams,
-  StateDeclaration,
-  StateObject,
-  UIRouter,
-  UIRouterPlugin,
-  UrlMatcher,
-} from '@uirouter/core';
 
 import { slashPolicies } from './slash-policies.ts';
 import { slashOf } from './trailing-slash.ts';
@@ -42,15 +31,129 @@ type Parsed = ParsedUrlPattern;
 
 const isString = (value: unknown): value is string => typeof value === 'string';
 
-// ParamFactory, with the null url type core's own builder passes.
-interface NullableTypeParamFactory {
-  fromPath(id: string, type: ParamType | null, state: StateDeclaration): Param;
-  fromSearch(
-    id: string,
-    type: ParamType | null,
-    state: StateDeclaration,
-  ): Param;
+/* oxlint-disable typescript/no-explicit-any -- param values are untyped on both routers, as core's `any` */
+/** Param values by name: both routers' `RawParams`. */
+// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- as core's RawParams
+export type UrlPatternRawParams = Record<string, any>;
+
+/**
+ * A url's param as the matcher reads it: the members `@uirouter/core`'s
+ * `Param` and a `ui-router-runtime` param factory's param share.
+ */
+export interface UrlPatternParam {
+  /** The param's name. */
+  readonly id: string;
+  /** The param's type. */
+  readonly type: {
+    /** The type's name; a group with no declared type has `'path'`. */
+    readonly name: string;
+    /** Whether a url holds the type's values unencoded. */
+    readonly raw?: boolean;
+    /** The value as a url holds it. Optional as `ui-router-runtime` declares a type; a registered type always has it. */
+    encode?(value: any): string | string[] | null | undefined;
+    /** The value a url's text stands for. */
+    decode(value: any): any;
+  };
+  /** Whether a url holds the value unencoded. */
+  readonly raw: boolean;
+  /** The array mode; a param that is no array has `false`. */
+  readonly array: boolean;
+  /** Whether the param has a default value. */
+  readonly isOptional: boolean;
+  /** How a default value is left out of a url. */
+  readonly squash: boolean | string;
+  /** The input values the param reads as another. */
+  readonly replace: readonly {
+    /** The value read. */
+    readonly from?: any;
+    /** The value it stands for. */
+    readonly to?: any;
+  }[];
+  /** Whether the param is a search param. */
+  isSearch(): boolean;
+  /** The value, or the default for an absent one. */
+  value(value?: any): any;
+  /** Whether the value passes the param's validation. */
+  validates(value: any): boolean;
+  /** Whether the value is the param's default. */
+  isDefaultValue(value: any): boolean;
 }
+/* oxlint-enable typescript/no-explicit-any */
+
+// A state's url as the builder reads it: a matcher, which says its pattern.
+interface PatternUrl {
+  toString(): string;
+}
+
+// A state as the url builder reads it, on either router.
+interface PatternState {
+  readonly name: string;
+  // The declaration: its url, and the markers a trailing-slash policy reads (SlashKind, restated so this entry's types reach no server module).
+  readonly self: {
+    readonly url?: unknown;
+    readonly response?: true;
+    readonly delegate?: string;
+  };
+  readonly parent?: { readonly navigable?: { readonly url?: unknown } | null };
+}
+
+type UrlBuilder = (
+  state: PatternState,
+  parent?: (state: never) => unknown,
+) => unknown;
+
+// Either router's param factory; each types the url type and the declaration as its own.
+interface PatternParamFactory {
+  fromPath(id: string, type: never, state: never): UrlPatternParam;
+  fromSearch(id: string, type: never, state: never): UrlPatternParam;
+}
+
+/**
+ * The router {@link urlPatternPlugin} installs on: the members it reads off a
+ * `@uirouter/core` `UIRouter` or a `ui-router-runtime` one. On the runtime,
+ * `viewsPlugin` supplies `stateRegistry.decorator()` and
+ * `customUrlMatchersPlugin` (or a `./compat` location plugin) supplies
+ * `urlMatcherFactory.paramFactory` and `urlService.config._decodeParams`.
+ */
+export interface UrlPatternRouter {
+  /** The state registry: its `'url'` decorator and root state. */
+  readonly stateRegistry: {
+    /** Registers a builder for a state property; each router types the builder as its own. */
+    decorator?(name: string, builder: never): unknown;
+    /** The implicit root state. */
+    root(): {
+      /** The root's url, a matcher. */
+      readonly url?: unknown;
+    };
+  };
+  /** The matcher factory, for its `paramFactory`: core's own, or the one `customUrlMatchersPlugin` adds. */
+  readonly urlMatcherFactory?: object;
+  /** The url service, for its matching config. */
+  readonly urlService?: {
+    /** The url settings. */
+    readonly config: {
+      /** Whether a trailing slash matters. */
+      strictMode(): boolean;
+      /** Whether matching ignores case. */
+      caseInsensitive(): boolean;
+      /** Core's internal flag: `false` hands the matcher a decoded path. */
+      readonly _decodeParams?: boolean;
+    };
+  };
+}
+
+/** What {@link urlPatternPlugin} returns: a plugin on either router. */
+export interface UrlPatternPlugin {
+  /** `'urlPattern'`. */
+  readonly name: string;
+  /** Removes the plugin's `'url'` builder. */
+  dispose(): void;
+}
+
+type Param = UrlPatternParam;
+
+// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- as core's RawParams
+type RawParams = UrlPatternRawParams;
 
 interface Chain {
   readonly pathname: string;
@@ -108,7 +211,8 @@ const detailOf = (param: Param, values: RawParams): Detail => {
     param,
     isValid: param.validates(value),
     isDefaultValue: param.isDefaultValue(value),
-    encoded: param.type.encode(value),
+    // Both routers give a registered type an encode; the runtime's declaration type alone leaves it optional.
+    encoded: param.type.encode!(value),
   };
 };
 
@@ -145,7 +249,7 @@ export class UrlPatternMatcher {
   constructor(
     chain: Chain,
     own: readonly Param[],
-    parent: UrlPatternMatcher | UrlMatcher,
+    parent: PatternUrl,
     config: {
       readonly strict: boolean;
       readonly caseInsensitive: boolean;
@@ -183,7 +287,7 @@ export class UrlPatternMatcher {
   }
 
   /** Throws: a string url can't extend a URLPattern url (a URLPattern child is joined by the plugin's builder). */
-  append(url: UrlMatcher): UrlMatcher {
+  append(url: unknown): never {
     throw new Error(
       `String url '${String(url)}' can't extend URLPattern url '${this.pattern}'; declare the child with urlPattern()`,
     );
@@ -211,8 +315,8 @@ export class UrlPatternMatcher {
       ? value.map(decodeItem)
       : decodeItem(value);
 
-    // SAFETY: core types decode's input as string; array types take the decoded list, as core passes it.
-    return param.value(param.type.decode(decoded as string));
+    // Array types take the decoded list, as core passes it.
+    return param.value(param.type.decode(decoded));
   }
 
   /**
@@ -343,19 +447,38 @@ export class UrlPatternMatcher {
 }
 
 // A state's url is typed UrlMatcher; the plugin's builder may have set a UrlPatternMatcher there.
-const patternMatcherOf = (
-  url: UrlMatcher | UrlPatternMatcher,
-): UrlPatternMatcher | null => (url instanceof UrlPatternMatcher ? url : null);
+const patternMatcherOf = (url: unknown): UrlPatternMatcher | null =>
+  url instanceof UrlPatternMatcher ? url : null;
+
+// Before any url check: a router without the factory may have no root url either, and that error would name the wrong fix.
+const paramFactoryOf = (
+  router: UrlPatternRouter,
+  state: PatternState,
+): PatternParamFactory => {
+  // A ui-router-runtime factory has paramFactory only once customUrlMatchersPlugin or compat adds it, so the router's type can't promise it.
+  const matchers: { readonly paramFactory?: PatternParamFactory } | undefined =
+    router.urlMatcherFactory;
+
+  const factory = matchers?.paramFactory;
+
+  if (!factory)
+    throw new Error(
+      `State '${state.name}': urlPatternPlugin needs the router's param factory; on a ui-router-runtime router install customUrlMatchersPlugin from ui-router-runtime/custom-url-matchers first`,
+    );
+
+  return factory;
+};
 
 const ownParams = (
-  router: UIRouter,
-  state: StateObject,
+  factory: PatternParamFactory,
+  state: PatternState,
   parsed: Parsed,
 ): Param[] => {
-  // Core's own url builder passes a null url type; the factory then reads the state's params config.
-  const factory: NullableTypeParamFactory =
-    // oxlint-disable-next-line typescript/no-deprecated -- core's only handle on its ParamFactory
-    router.urlMatcherFactory.paramFactory;
+  // Either router's own url builder passes a null url type; the factory then reads the state's params config.
+  // SAFETY: the factory reads the declaration, which each router types as its own.
+  const self = state.self as never;
+  // SAFETY: either router's own builder passes a null url type, which core's types leave out.
+  const noType = null as never;
 
   const groups = parsed.tokens.filter(
     (token): token is Extract<Token, { kind: 'group' }> =>
@@ -363,7 +486,7 @@ const ownParams = (
   );
 
   const path = groups.map((group) =>
-    factory.fromPath(group.name, null, state.self),
+    factory.fromPath(group.name, noType, self),
   );
 
   for (const [index, param] of path.entries()) {
@@ -384,18 +507,23 @@ const ownParams = (
   }
 
   const search = parsed.query.map((name) =>
-    factory.fromSearch(name, null, state.self),
+    factory.fromSearch(name, noType, self),
   );
 
   return [...path, ...search];
 };
 
 const buildMatcher = (
-  router: UIRouter,
-  state: StateObject,
+  router: UrlPatternRouter,
+  state: PatternState,
   parsed: Parsed,
 ): UrlPatternMatcher => {
-  const base = (state.parent?.navigable ?? router.stateRegistry.root()).url;
+  const factory = paramFactoryOf(router, state);
+
+  // SAFETY: on a router with a param factory, a navigable state and the root each have a url, a matcher object.
+  const base = (state.parent?.navigable ?? router.stateRegistry.root())
+    .url as PatternUrl;
+
   const parent = patternMatcherOf(base);
 
   if (parent === null && String(base) !== '')
@@ -410,7 +538,7 @@ const buildMatcher = (
       }
     : parsed;
 
-  const own = ownParams(router, state, parsed);
+  const own = ownParams(factory, state, parsed);
   const inherited = new Set(parent?.parameters().map((param) => param.id));
   const repeated = own.find((param) => inherited.has(param.id));
 
@@ -418,14 +546,15 @@ const buildMatcher = (
     throw new Error(
       `State '${state.name}': duplicate parameter name '${repeated.id}' in URLPattern url '${chain.pathname}'`,
     );
-  const config = router.urlService.config;
+  // A url builder runs only on a router with a url service.
+  const config = router.urlService!.config;
 
   try {
     return new UrlPatternMatcher(chain, own, base, {
       strict: config.strictMode(),
       caseInsensitive: config.caseInsensitive(),
       // Core marks it internal; its own matcher factory reads the same field.
-      decodeParams: config._decodeParams,
+      decodeParams: config._decodeParams !== false,
     });
   } catch (error) {
     // SAFETY: requireUrlPattern and the URLPattern constructor throw only Errors.
@@ -450,17 +579,16 @@ const loseRespelling = (
   return matcher.chain.pathname.endsWith('/') === (slash === 'never');
 };
 
-// Core's own builder chain returns any; this keeps it unknown.
-const builtByCore = (state: StateObject, parent?: BuilderFunction): unknown =>
-  parent?.(state);
-
 // Core's getPlugin keeps a disposed plugin; this holds only live ones.
-const applied = new WeakMap<UIRouter, UIRouterPlugin>();
+const applied = new WeakMap<UrlPatternRouter, UrlPatternPlugin>();
 
 /**
  * Teaches a router's state builder {@link url-pattern!urlPattern | urlPattern} urls: a `url` built by
  * `urlPattern()` becomes a duck-typed `UrlMatcher`, every other `url`
- * goes to core's builder. Apply it before registering states, and before
+ * goes to the router's own builder. The router is `@uirouter/core`'s or
+ * `ui-router-runtime`'s; on the runtime, install `viewsPlugin` and
+ * `customUrlMatchersPlugin` first (see {@link UrlPatternRouter}), or the
+ * plugin throws naming the one that is missing. Apply it before registering states, and before
  * {@link url-config!applyUrlConfig | applyUrlConfig} so a trailing-slash
  * policy formats these urls too: applied after a policy, it throws when it
  * builds a url the policy respells. Applying it again to the same router
@@ -482,7 +610,7 @@ const applied = new WeakMap<UIRouter, UIRouterPlugin>();
  * });
  * ```
  */
-export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
+export function urlPatternPlugin(router: UrlPatternRouter): UrlPatternPlugin {
   const live = applied.get(router);
 
   // A second decorator would wrap the first; a repeat application hands back the live plugin.
@@ -491,7 +619,7 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
   // applyUrlConfig's href decorator, installed first, sits beneath this builder and never sees a URLPattern url.
   const respellBeneath = slashPolicies.has(router);
 
-  const builder: BuilderFunction = (state, parent) => {
+  const builder: UrlBuilder = (state, parent) => {
     const parsed = parsedUrlPattern(state.self.url);
 
     // Core widens a future state's url with a wildcard group, which a URLPattern url can't format.
@@ -500,7 +628,10 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
         `State '${state.name}': a future state's url can't be a URLPattern url; declare it as a string url and its loaded states with urlPattern()`,
       );
 
-    if (!parsed) return builtByCore(state, parent);
+    if (!parsed)
+      // SAFETY: the router's own builder chain takes the state it passed in.
+      return parent?.(state as never);
+
     const matcher = buildMatcher(router, state, parsed);
 
     if (
@@ -514,13 +645,19 @@ export function urlPatternPlugin(router: UIRouter): UIRouterPlugin {
     return matcher;
   };
 
-  // SAFETY: decorator returns the deregistration function, typed only as Function.
+  if (!router.stateRegistry.decorator)
+    throw new Error(
+      "urlPatternPlugin needs the state registry's decorator(); on a ui-router-runtime router install viewsPlugin from ui-router-runtime/views first",
+    );
+
+  // SAFETY: decorator returns the deregistration function, which core types only as Function.
   const deregister = router.stateRegistry.decorator(
     'url',
-    builder,
+    // SAFETY: each router types a builder's state as its own class; the builder reads only the members both have.
+    builder as never,
   ) as () => void;
 
-  const plugin: UIRouterPlugin = {
+  const plugin: UrlPatternPlugin = {
     name: 'urlPattern',
     dispose: () => {
       deregister();

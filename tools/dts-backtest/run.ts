@@ -153,9 +153,24 @@ const REGISTERED_DIRS = [
   'ui-router-signals',
 ].map(distDir);
 
+// An app on ui-router-registry/runtime registers states too, so it is another program.
+const REGISTRY_RUNTIME_DIRS = ['ui-router-registry', 'ui-router-runtime'].map(
+  distDir,
+);
+
 // ui-router-runtime/compat augments the root entry's classes program-wide, so
 // the root fixture checks the root surface alone and compat gets its own program.
 const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
+
+// An optional @uirouter/core peer promises declarations that check without it, so
+// these packages' consumer is a program whose tsconfig leaves core unresolvable.
+const CORELESS_DIRS = [
+  'ui-router-devtools',
+  'ui-router-effect',
+  'ui-router-otel',
+  'ui-router-runtime',
+  'ui-router-server',
+].map(distDir);
 
 // lit-ui-router/runtime/tag-map redeclares the root entry's tags, so its consumer gets its
 // own program, and so does each consumer that loads both tag maps.
@@ -166,6 +181,8 @@ const TAG_MAP_PROGRAMS = [
   'conflict',
   'root-first',
   'runtime-first',
+  'ssr',
+  'registered',
 ].flatMap((dir) => [
   `tag-map/${dir}/tsconfig.fixture.json`,
   `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
@@ -192,8 +209,12 @@ const CONFIGS = new Map([
   ['tsconfig.fixture.nodenext.json', PACKAGE_DIRS],
   ['registered/tsconfig.fixture.json', REGISTERED_DIRS],
   ['registered/tsconfig.fixture.nodenext.json', REGISTERED_DIRS],
+  ['registry-runtime/tsconfig.fixture.json', REGISTRY_RUNTIME_DIRS],
+  ['registry-runtime/tsconfig.fixture.nodenext.json', REGISTRY_RUNTIME_DIRS],
   ['compat/tsconfig.fixture.json', COMPAT_DIRS],
   ['compat/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
+  ['coreless/tsconfig.fixture.json', CORELESS_DIRS],
+  ['coreless/tsconfig.fixture.nodenext.json', CORELESS_DIRS],
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
   ...TAG_MAP_PROGRAMS.map((config): [string, string[]] => [
     config,

@@ -22,7 +22,9 @@ import type {
   TransitionOptions,
   UIRouter,
   UIRouterGlobals,
+  UIRouterPlugin,
 } from 'ui-router-runtime';
+import type { RouterWith } from 'ui-router-runtime/installed';
 
 import {
   srefActiveClass as _srefActiveClass,
@@ -65,6 +67,31 @@ export {
   type LitViewConfigConstructor,
   UIRouterLit,
 } from './runtime-core.js';
+
+// Any plugin, whatever its options.
+type AnyPlugin =
+  // oxlint-disable-next-line typescript/no-explicit-any -- options are contravariant: only `any` accepts every plugin
+  | (new (router: UIRouter, options: any) => UIRouterPlugin)
+  // oxlint-disable-next-line typescript/no-explicit-any -- as above
+  | ((router: UIRouter, options: any) => UIRouterPlugin);
+
+/**
+ * A {@link UIRouterLit} with these plugins installed, their services typed as
+ * present: `RouterWith<P, UIRouterLit>` from `ui-router-runtime/installed`. A
+ * union means every plugin in it is installed.
+ *
+ * @example
+ * ```ts
+ * import type { UIRouterLitWith } from 'lit-ui-router/runtime';
+ * import type { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+ *
+ * export function addRules(router: UIRouterLitWith<typeof urlRulesPlugin>) {
+ *   router.urlService.rules.otherwise('/home');
+ *   router.start();
+ * }
+ * ```
+ */
+export type UIRouterLitWith<P extends AnyPlugin> = RouterWith<P, UIRouterLit>;
 
 /** State name, declaration, or registered state object. */
 export type StateOrName = Parameters<UIRouter['stateService']['includes']>[0];

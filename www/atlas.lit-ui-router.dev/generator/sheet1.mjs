@@ -34,9 +34,10 @@ const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eigh
 const word = (n) => { if (!WORD[n]) throw new Error(`sheet 1: no number word for ${n} — extend WORD`); return WORD[n]; };
 const Cap = (w) => w[0].toUpperCase() + w.slice(1);
 const DOOR_WORD = word(DOORS_IN.length);
-// the machine each door opens onto, by its emitted js or, where that loads neither, by its declarations
+// the machine each door opens onto, by its emitted js or, where that loads neither, by its declarations; core types beside the
+// runtime's leave a door on the runtime
 const MACHINES = JSON.parse(readFileSync(new URL('../data/census-machines.json', import.meta.url), 'utf8')).members.find((m) => m.name === 'lit-ui-router').doors;
-const ONTO = Object.fromEntries(MACHINES.map((d) => [d.door, d.js.length ? d.js : d.dts]));
+const ONTO = Object.fromEntries(MACHINES.map((d) => [d.door, d.js.length ? d.js : d.dts.includes('runtime') ? ['runtime'] : d.dts]));
 for (const [d] of DOORS_IN) if (ONTO[d]?.length !== 1) throw new Error(`sheet 1: the strip gives ${d} one machine, and census-machines.json gives it [${ONTO[d]}]`);
 const onto = (key) => DOORS_IN.filter(([d]) => ONTO[d][0] === key).length;
 if (onto('core') + onto('runtime') !== DOORS_IN.length) throw new Error('sheet 1: the strip letters two machines, and census-machines.json names another');

@@ -249,7 +249,7 @@ function plantOne(b, sv) {
   walls(k);
   annex(k, sv);
   const R = (a) => a.map((v) => (typeof v === 'number' ? r2(v) : v));
-  return { top: r2(top.v), p: k.P.map(R), l: k.L.map(r2) };
+  return { top: r2(top.v), lead: [st.uStack, st.stackV[0]], p: k.P.map(R), l: k.L.map(r2) };
 }
 
 /**

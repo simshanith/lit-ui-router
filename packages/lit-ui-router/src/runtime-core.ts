@@ -12,7 +12,10 @@ import { deepEquals } from './deep-equals.js';
 import { LitViewConfig as BaseLitViewConfig } from './lit-view-config.js';
 import { isRoutedLitElement as baseIsRoutedLitElement } from './routed-element.js';
 import { setDefaultRouterFactory, setParamsEqual } from './router-hooks.js';
-import type { RoutedLitElement } from './runtime-interface.js';
+import type {
+  DefaultResolvesType,
+  RoutedLitElement,
+} from './runtime-interface.js';
 import { litViewsBuilderFor } from './view-builder.js';
 
 /**
@@ -51,14 +54,20 @@ export const LitViewConfig: LitViewConfigConstructor =
  * Whether a view's `component` is a {@link RoutedLitElement} class rather than
  * a template function.
  *
+ * @typeParam T - the resolves the routed element receives
+ *
  * @category core
  */
 // SAFETY: runtime guard checks `prototype instanceof LitElement`, independent of router engine
-export const isRoutedLitElement: (
+export const isRoutedLitElement: <
+  T extends DefaultResolvesType = DefaultResolvesType,
+>(
   component?: unknown,
-) => component is RoutedLitElement = baseIsRoutedLitElement as unknown as (
+) => component is RoutedLitElement<T> = baseIsRoutedLitElement as unknown as <
+  T extends DefaultResolvesType = DefaultResolvesType,
+>(
   component?: unknown,
-) => component is RoutedLitElement;
+) => component is RoutedLitElement<T>;
 
 const litViewsBuilder = litViewsBuilderFor(ViewService.normalizeUIViewTarget);
 

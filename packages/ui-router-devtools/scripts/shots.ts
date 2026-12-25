@@ -1,4 +1,4 @@
-// Captures the proposal screenshots and runs axe on the open panel. Needs `pnpm dev --port <port>` running.
+// Captures the proposal screenshots and the inline figures, and runs axe on both pages. Needs `pnpm dev --port <port>` running.
 import { chromium, type Browser, type Page } from 'playwright';
 import { AxeBuilder } from '@axe-core/playwright';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import type { UIRouterDevtools } from '../src/ui-router-devtools.ts';
 
 const { values: args } = parseArgs({
   options: {
@@ -49,10 +50,11 @@ interface Shot {
 const row = (page: Page, text: string) =>
   page.locator(`${TAG} .tx > .line`, { hasText: text }).first();
 
+const choose = (page: Page, text: string) =>
+  page.locator(`${TAG} .switch button:visible`, { hasText: text }).click();
+
 const showMap = async (page: Page) => {
-  await page
-    .locator(`${TAG} .switch button:visible`, { hasText: 'map' })
-    .click();
+  await choose(page, 'map');
   await page.waitForSelector(`${TAG} .nested`);
 };
 
@@ -266,6 +268,44 @@ const shots: Shot[] = [
       await row(page, '005').click();
     },
   },
+  // The views that draw only with data: the Timeline with spans, and the Views and the node-link tree with ui-views.
+  {
+    name: '10-dock-timeline',
+    width: 1280,
+    open: true,
+    axe: true,
+    query: 'demo=1&spans=1',
+    setup: async (page) => {
+      await choose(page, 'timeline');
+      // The first transition, whose resolves the demo traces, so the rows carry span tags.
+      await page.locator(`${TAG} [role="option"][aria-label^="000 "]`).click();
+      await page.waitForSelector(`${TAG} .tl-row .tag`);
+    },
+  },
+  {
+    name: '10-dock-views',
+    width: 1280,
+    open: true,
+    axe: true,
+    query: 'demo=1&views=1',
+    setup: async (page) => {
+      await choose(page, 'views');
+      await page.waitForSelector(`${TAG} [role="treeitem"].head`);
+    },
+  },
+  {
+    name: '10-dock-map-tree',
+    width: 1280,
+    open: true,
+    axe: true,
+    query: 'demo=1&views=1',
+    setup: async (page) => {
+      await showMap(page);
+      await choose(page, 'Tree');
+      await page.waitForSelector(`${TAG} .map-node`);
+      await page.waitForSelector(`${TAG} .vp-chip`);
+    },
+  },
 ];
 
 const violations: string[] = [];
@@ -317,6 +357,65 @@ for (const shot of shots) {
     await context.close();
   }
 }
+
+const INLINE = [
+  'tier-strip',
+  'tier-single',
+  'tier-tabs',
+  'tier-sheet',
+  'tier-dock',
+  'tier-full',
+  'option-timeline',
+  'option-views',
+  'option-tree',
+  'option-replay',
+];
+
+// The inline page in each scheme: every figure, with the replay settled at its end so the frame is the same each run.
+const inlineShots = async (scheme: Scheme) => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: Number(args.scale),
+    colorScheme: scheme,
+    reducedMotion: 'reduce',
+  });
+
+  const page = await context.newPage();
+  await page.goto(`${base}inline.html`);
+  await page.waitForSelector('html[data-demo="done"]', { timeout: 20000 });
+  await page.evaluate(async () => {
+    // SAFETY: the demo page attaches both panels, and the source has recorded, before it marks itself done
+    const source = document.querySelector<UIRouterDevtools>(
+      '[data-router="tour"]',
+    )!;
+
+    const player = document.querySelector<UIRouterDevtools>('#player')!;
+
+    await player.play(source.session()!, { speed: 1e6 });
+  });
+  await page.mouse.move(1, 1);
+  await page.waitForTimeout(300);
+
+  const result = await new AxeBuilder({ page }).include(TAG).analyze();
+
+  for (const v of result.violations)
+    violations.push(
+      `inline (${scheme}): ${v.id} (${v.impact}) x${v.nodes.length} ${v.nodes
+        .map((n) => n.target.join(' '))
+        .slice(0, 3)
+        .join(' | ')}`,
+    );
+
+  for (const figure of INLINE)
+    await page
+      .locator(`figure#${figure}`)
+      .screenshot({ path: `${out}10-inline-${figure}-${scheme}.png` });
+
+  await context.close();
+};
+
+if (!only || '10-inline'.startsWith(only))
+  for (const scheme of SCHEMES) await inlineShots(scheme);
 
 await browser.close();
 

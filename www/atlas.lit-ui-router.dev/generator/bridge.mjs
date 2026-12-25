@@ -13,7 +13,7 @@ if (PLUGIN.peer.core.tie !== 'required' || PLUGIN.stand !== 'types') fail(`the c
 if (bridge.core !== CORE.version.split('.')[0]) fail(`the runtime's README names core ${bridge.core} and the plate's core is ${CORE.version}`);
 if (!RUNTIME.doors.some((d) => d.door === bridge.runtimeDoor)) fail(`the runtime opens no ${bridge.runtimeDoor}`);
 if (bridge.loads.runtime || bridge.loads.package) fail(`the copy says neither package loads the other, and the plate counts ${JSON.stringify(bridge.loads)}`);
-if (PLUGIN.specs.files.length !== 1) fail(`the copy says one spec file runs on a runtime router, and ${PLUGIN.specs.files.length} do`);
+if (!PLUGIN.specs.files.length) fail(`the copy says ${PLUGIN.name} has a spec file that runs on a runtime router, and none does`);
 
 export const BRIDGE = {
   name: PLUGIN.name, core: bridge.core, door: bridge.runtimeDoor, specs: PLUGIN.specs.files.length,

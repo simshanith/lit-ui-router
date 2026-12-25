@@ -80,19 +80,19 @@ const TIER_TEXT = {
 export const PLACED = [
   // --- packages/ — the product -------------------------------------------------
   [1,  'lit-ui-router',            'packages/lit-ui-router',             'pkg',  'line',     0,  20, `the subject of this set · annex ${ratio('packages/lit-ui-router')}× the source`],
-  [2,  'ui-router-server',         'packages/ui-router-server',          'pkg',  'line',   349, 20, `the server adapter · annex ${ratio('packages/ui-router-server')}×`],
+  [2,  'ui-router-server',         'packages/ui-router-server',          'pkg',  'line',   353, 0, `the server adapter · annex ${ratio('packages/ui-router-server')}×`],
   // the bindings stand under the flagship and the server, each near the core it binds
   [3,  'lit-ui-router-mobx',       'packages/lit-ui-router-mobx',        'pkg',  'line',   30,  152, `the mobx companion · annex ${ratio('packages/lit-ui-router-mobx')}×`],
-  [4,  'navigation-location-plugin','packages/navigation-location-plugin','pkg', 'line',   391, 232, `the location seat, core's pushStateLocation swapped out · annex ${ratio('packages/navigation-location-plugin')}×`],
+  [4,  'navigation-location-plugin','packages/navigation-location-plugin','pkg', 'line',   334, 219, `the location seat, core's pushStateLocation swapped out · annex ${ratio('packages/navigation-location-plugin')}×`],
   // --- apps/ — the proving ground ----------------------------------------------
-  [5,  'sample-app-shared',        'apps/sample-app-shared',             'app',  'line',   750, 10, 'routes and views shared by every sample app'],
-  [6,  'sample-app-lit-vanilla',   'apps/sample-app-lit-vanilla',        'app',  'line',   914, 10, 'the plain-lit demo'],
-  [7,  'sample-app-lit-mobx',      'apps/sample-app-lit-mobx',           'app',  'line',   914, 90, 'the mobx demo'],
-  [8,  'sample-app-routes',        'apps/sample-app-routes',             'app',  'line',   880, 150, 'the shared route table, server-side too'],
-  [9,  'sample-app-lit-e2e',       'apps/sample-app-lit-e2e',            'app',  'pr',     760, 150, 'playwright · drives the docs build · its runtime suite serves №70 itself'],
+  [5,  'sample-app-shared',        'apps/sample-app-shared',             'app',  'line',   791, 10, 'routes and views shared by every sample app'],
+  [6,  'sample-app-lit-vanilla',   'apps/sample-app-lit-vanilla',        'app',  'line',   955, 10, 'the plain-lit demo'],
+  [7,  'sample-app-lit-mobx',      'apps/sample-app-lit-mobx',           'app',  'line',   955, 90, 'the mobx demo'],
+  [8,  'sample-app-routes',        'apps/sample-app-routes',             'app',  'line',   921, 150, 'the shared route table, server-side too'],
+  [9,  'sample-app-lit-e2e',       'apps/sample-app-lit-e2e',            'app',  'pr',     801, 150, 'playwright · drives the docs build · its runtime suite serves №70 itself'],
   // --- www/ + examples/ — the shopfront ---------------------------------------
-  [10, 'docs',                     'www/lit-ui-router.dev',              'site', 'line',   754, 350, 'VitePress and its serving worker'],
-  [11, 'examples',                 'examples',                           'site', 'line',   754, 500, 'stackblitz-ready copies, own lockfiles'],
+  [10, 'docs',                     'www/lit-ui-router.dev',              'site', 'line',   795, 351, 'VitePress and its serving worker'],
+  [11, 'examples',                 'examples',                           'site', 'line',   795, 501, 'stackblitz-ready copies, own lockfiles'],
   // --- tools/ — the instrument yard --------------------------------------------
   // south-west off 20, 430, where the 150 px tower stands in front of dts-backtest,
   // eslint-ts-parser and lit-test-env on the 350 row; at y 452 it still hides none of them
@@ -118,7 +118,7 @@ export const PLACED = [
   [28, '@tools/lint-elements',     'tools/lint-elements',                'tool', 'pr',     455, 550, 'the custom-element rules as an oxlint jsPlugins config the root extends'],
   [30, '@tools/eslint-ts-parser',  'tools/eslint-ts-parser',             'tool', 'report',  60, 350, 'a one-line parser shim — the smallest thing in the yard'],
   // --- the fifth published package (#676) — first drawn here --------------------
-  [31, 'eslint-plugin-lit-ui-router', 'packages/eslint-plugin-lit-ui-router', 'pkg', 'line', 130,  197, `vendored uiSref lint rules · annex ${ratio('packages/eslint-plugin-lit-ui-router')}×`],
+  [31, 'eslint-plugin-lit-ui-router', 'packages/eslint-plugin-lit-ui-router', 'pkg', 'line', 0, -400, `vendored uiSref lint rules · annex ${ratio('packages/eslint-plugin-lit-ui-router')}×`],
   // --- born 2026-09-04 (#703) ------------------------------------------------------
   [32, '@tools/embed-heights',     'tools/embed-heights',                'tool', 'report', 476,  508, 'docs embed heights measured in Chromium; outside CI'],
   // --- the hygiene block, born 2026-09-07/08 (#738, #741, #771) --------------------
@@ -126,34 +126,34 @@ export const PLACED = [
   [34, '@tools/eslint',            'tools/eslint',                       'tool', 'report', 514,  552, 'repo rule plugin, complexity ceiling, and Actions formatter composed by root eslint.config.ts'],
   [35, '@tools/repo-checks',       'tools/repo-checks',                  'tool', 'pr',     440,  434, 'graph edges, inputs, versions, coverage, patches, deps'],
   // --- the effect pair, born 2026-09-11/12 (#721, #833) ----------------------------
-  [36, 'sample-app-lit-effect',    'apps/sample-app-lit-effect',         'app',  'line',   840, 98, 'the effect demo — the fourth app shell the docs site serves'],
+  [36, 'sample-app-lit-effect',    'apps/sample-app-lit-effect',         'app',  'line',   881, 98, 'the effect demo — the fourth app shell the docs site serves'],
   [37, 'lit-ui-router-effect',     'packages/lit-ui-router-effect',      'pkg',  'line',    30,  200, `the effect bindings · annex ${ratio('packages/lit-ui-router-effect')}×`],
   // --- the prerender package, born 2026-09-14 (#806) -------------------------------
-  [38, 'lit-ui-router-ssr',        'packages/lit-ui-router-ssr',         'pkg',  'line',   0, -154, `the prerender bridge · verdicts in, @lit-labs/ssr pages out · annex ${ratio('packages/lit-ui-router-ssr')}×`],
+  [38, 'lit-ui-router-ssr',        'packages/lit-ui-router-ssr',         'pkg',  'line',   0, -162, `the prerender bridge · verdicts in, @lit-labs/ssr pages out · annex ${ratio('packages/lit-ui-router-ssr')}×`],
   // --- born 2026-10-01 (#1056): the yard's south-east corner, west of the shopfront's towers ---
   [39, '@tools/crap',              'tools/crap',                         'tool', 'report', 560,  600, 'CRAP hotspots from coverage — reports, gates nothing'],
   // --- born 2026-10-09 (#1143): the yard's south-west corner, in front of the tower ---
   [40, '@tools/oxlint-anti-slop',  'tools/oxlint-anti-slop',             'tool', 'report',   0,  556, 'the vendored anti-slop rules every oxlint lane loads'],
   // --- the signals trio and the shared snapshot, born 2026-10-12/13 (#1185) ---------
-  [41, 'lit-ui-router-signals',    'packages/lit-ui-router-signals',     'pkg',  'line',   352, 165, `the signals bindings · annex ${ratio('packages/lit-ui-router-signals')}×`],
+  [41, 'lit-ui-router-signals',    'packages/lit-ui-router-signals',     'pkg',  'line',   353, 150, `the signals bindings · annex ${ratio('packages/lit-ui-router-signals')}×`],
   // the cores along the bindings' south edge, the private shared packages south of the server's annex, where nothing taller stands in front
   [42, 'ui-router-signals',        'packages/ui-router-signals',         'pkg',  'line',   30, 262, `the framework-agnostic signal mirror · annex ${ratio('packages/ui-router-signals')}×`],
-  [43, 'ui-router-effect',         'packages/ui-router-effect',          'pkg',  'line',   310, 216, `the framework-agnostic SubscriptionRef · annex ${ratio('packages/ui-router-effect')}×`],
-  [44, '@repo/route-snapshot',     'packages/shared/route-snapshot',     'pkg',  'line',   627, -292, `private · inlined into each consumer's dist by oxc-emit · annex ${ratio('packages/shared/route-snapshot')}×`],
-  [45, 'sample-app-lit-signals',   'apps/sample-app-lit-signals',        'app',  'line',   770, 98, 'the signals demo — no test script, the fifth app shell the docs site serves'],
+  [43, 'ui-router-effect',         'packages/ui-router-effect',          'pkg',  'line',   575, 220, `the framework-agnostic SubscriptionRef · annex ${ratio('packages/ui-router-effect')}×`],
+  [44, '@repo/route-snapshot',     'packages/shared/route-snapshot',     'pkg',  'line',   645, -292, `private · inlined into each consumer's dist by oxc-emit · annex ${ratio('packages/shared/route-snapshot')}×`],
+  [45, 'sample-app-lit-signals',   'apps/sample-app-lit-signals',        'app',  'line',   811, 98, 'the signals demo — no test script, the fifth app shell the docs site serves'],
   [46, '@tools/a11y',              'tools/a11y',                         'tool', 'report', 540,  508, 'axe over the docs pages and app mounts — acceptance, gates nothing'],
-  [47, 'ui-router-mobx',           'packages/ui-router-mobx',            'pkg',  'line',   310, 257, `the framework-agnostic MobX store · annex ${ratio('packages/ui-router-mobx')}×`],
+  [47, 'ui-router-mobx',           'packages/ui-router-mobx',            'pkg',  'line',   501, 229, `the framework-agnostic MobX store · annex ${ratio('packages/ui-router-mobx')}×`],
   // --- born 2026-10-15/16 (#1388, #1409) --------------------------------------------
   // the yard's south row, east of @tools/shared's annex and south of bundle-probe
   [48, '@tools/ci-logs',           'tools/ci-logs',                      'tool', 'report', 295, 636, 'a CI run\'s task logs fetched into one file — run by hand, gates nothing'],
-  [49, '@repo/dev-gate',           'packages/shared/dev-gate',           'pkg',  'line',   627, -392, `private · both halves of each package's #dev-gate import, inlined by oxc-emit · annex ${ratio('packages/shared/dev-gate')}×`],
-  [50, 'ui-router-registry',       'packages/ui-router-registry',        'pkg',  'line',   627, -250, `typed state names and params · types only · annex ${ratio('packages/ui-router-registry')}×`],
+  [49, '@repo/dev-gate',           'packages/shared/dev-gate',           'pkg',  'line',   645, -392, `private · both halves of each package's #dev-gate import, inlined by oxc-emit · annex ${ratio('packages/shared/dev-gate')}×`],
+  [50, 'ui-router-registry',       'packages/ui-router-registry',        'pkg',  'line',   645, -250, `typed state names and params · types only · annex ${ratio('packages/ui-router-registry')}×`],
   // the yard's south-east lot, east of ci-logs' annex and south of bundle-probe's
   [51, '@tools/release-ledger',    'tools/release-ledger',               'tool', 'report', 392, 594, 'the ledger\'s model — one fold over npm and GitHub'],
-  [52, 'release-diffs',            'www/release-diffs.lit-ui-router.dev', 'site', 'line',  942, 510, 'npm diff between two published versions, cached in R2 after first build'],
-  [53, 'release-ledger',           'www/release-ledger.lit-ui-router.dev', 'site', 'line', 876, 257, 'OIDC claims in, a D1 ledger of every release out'],
+  [52, 'release-diffs',            'www/release-diffs.lit-ui-router.dev', 'site', 'line',  983, 520, 'npm diff between two published versions, cached in R2 after first build'],
+  [53, 'release-ledger',           'www/release-ledger.lit-ui-router.dev', 'site', 'line', 917, 258, 'OIDC claims in, a D1 ledger of every release out'],
   // --- born 2026-11-01/09 (#1793, #1840, #1956, #1769, #1663) ---------------------------
-  [54, '@repo/transition-status',  'packages/shared/transition-status',  'pkg',  'line',   627, -329, `private · the newest transition's status, inlined into each agnostic core by oxc-emit · annex ${ratio('packages/shared/transition-status')}×`],
+  [54, '@repo/transition-status',  'packages/shared/transition-status',  'pkg',  'line',   645, -329, `private · the newest transition's status, inlined into each agnostic core by oxc-emit · annex ${ratio('packages/shared/transition-status')}×`],
   // the yard's middle, on the lot build_and_test held before the summary left it
   [55, '@tools/turbo-summary',     'tools/turbo-summary',                'tool', 'report', 236, 406, 'every CI turbo run reported to the step summary — reports, gates nothing'],
   // under the eslint plugin, west of the registry
@@ -166,20 +166,20 @@ export const PLACED = [
   [60, '@tools/cli',               'tools/cli',                          'tool', 'report', 608, 556, 'the JSON output flags the tools\' command-line scripts share'],
   // --- born 2026-11-13 (#2069, #2104, #2128) -----------------------------------------
   // north of the flagship's and the server's annexes, the bridge's row beyond it
-  [61, 'ui-router-devtools',       'packages/ui-router-devtools',        'pkg',  'line',   274, -211, `the transition recorder and the Lit panel the sample apps load · annex ${ratio('packages/ui-router-devtools')}×`],
-  [62, 'ui-router-otel',           'packages/ui-router-otel',            'pkg',  'line',   0, -264, `one OpenTelemetry span per transition · annex ${ratio('packages/ui-router-otel')}×`],
-  [63, '@repo/router-events',      'packages/shared/router-events',      'pkg',  'line',   134, -270, `private · the event adapter devtools and otel share, inlined by oxc-emit · annex ${ratio('packages/shared/router-events')}×`],
+  [61, 'ui-router-devtools',       'packages/ui-router-devtools',        'pkg',  'line',   274, -217, `the transition recorder and the Lit panel the sample apps load · annex ${ratio('packages/ui-router-devtools')}×`],
+  [62, 'ui-router-otel',           'packages/ui-router-otel',            'pkg',  'line',   0, -272, `one OpenTelemetry span per transition · annex ${ratio('packages/ui-router-otel')}×`],
+  [63, '@repo/router-events',      'packages/shared/router-events',      'pkg',  'line',   141, -274, `private · the event adapter devtools and otel share, inlined by oxc-emit · annex ${ratio('packages/shared/router-events')}×`],
   // the yard's south edge, south of ci-logs' annex and west of the release ledger's
   [64, '@tools/changelog',         'tools/changelog',                    'tool', 'report', 380,  640, 'the published packages\' CHANGELOG.md files, read and written for the release tool'],
   // --- born 2026-11-16 (#2167): the shopfront's south-east lot, under the release diffs ---
-  [65, 'v1.versions',              'www/v1.versions.lit-ui-router.dev',  'site', 'line',   942, 566, 'the frozen 1.x docs, served at /v1/'],
+  [65, 'v1.versions',              'www/v1.versions.lit-ui-router.dev',  'site', 'line',   983, 576, 'the frozen 1.x docs, served at /v1/'],
   // --- born 2026-12-10 (#2688, #2689, #2690): the runtime north of the devtools, the shared url code south of the server's annex, the oracle at the yard's south-east corner ---
-  [66, 'ui-router-runtime',        'packages/ui-router-runtime',         'pkg',  'line',      275, -384, `the dependency-free router runtime, @uirouter/core's object model · annex ${ratio('packages/ui-router-runtime')}×`],
-  [67, '@repo/router-url',         'packages/shared/router-url',         'pkg',  'line',   598, -193, `private · the url matcher and helpers the server and the runtime share, inlined by oxc-emit · annex ${ratio('packages/shared/router-url')}×`],
+  [66, 'ui-router-runtime',        'packages/ui-router-runtime',         'pkg',  'line',      215, -426, `the dependency-free router runtime, @uirouter/core's object model · annex ${ratio('packages/ui-router-runtime')}×`],
+  [67, '@repo/router-url',         'packages/shared/router-url',         'pkg',  'line',   622, -193, `private · the url matcher and helpers the server and the runtime share, inlined by oxc-emit · annex ${ratio('packages/shared/router-url')}×`],
   [68, '@tools/router-oracle',     'tools/router-oracle',                'tool', 'pr',     605,  620, 'the differential harness: @uirouter/core as the oracle the runtime suites compare against'],
   // --- born 2026-12-15/22 (#2758, #2849, #2893) ---------------------------------------
-  [69, '@repo/router-types',       'packages/shared/router-types',       'pkg',  'line',   627, -363, 'private · types only · the structural router shapes both cores satisfy, inlined by oxc-emit'],
-  [70, 'sample-app-lit-runtime',   'apps/sample-app-lit-runtime',        'app',  'line',   966, 98, 'the vanilla demo aliased onto the modular runtime — the docs site does not serve it'],
+  [69, '@repo/router-types',       'packages/shared/router-types',       'pkg',  'line',   645, -363, 'private · types only · the structural router shapes both cores satisfy, inlined by oxc-emit'],
+  [70, 'sample-app-lit-runtime',   'apps/sample-app-lit-runtime',        'app',  'line',   1007, 98, 'the vanilla demo aliased onto the modular runtime — the docs site does not serve it'],
   // the yard's east edge, between the CLI flags and the oracle
   [71, '@tools/pnpm',              'tools/pnpm',                         'tool', 'report', 608, 588, 'the pnpm workspace read through pnpm\'s own SDK: members, catalogs, and patches'],
 ];
@@ -251,11 +251,11 @@ const OVER_SAS_ANNEX = M.filter((r) => r[9] > M.find((q) => q[0] === 5)[7]).leng
 // the smallest structure that can stop a pull request — the node-side DOM harness
 const HARNESS = M.find((r) => r[1] === '@tools/happy-dom');
 if (!HARNESS) throw new Error('sheet 7: the harness member is missing from PLACED');
-// the release callout calls its block the tallest: no source block reaches it and no annex passes it
+// the release callout calls its block the tallest: no source block reaches it
 const REL_H = H(M.find((q) => q[0] === 12)[6]);
-if (M.some((r) => r[0] !== 12 && (H(r[6]) >= REL_H || (r[8] ? H(r[8]) : 0) > REL_H))) throw new Error('sheet 7: the release callout calls @tools/release the tallest block, and the plate says otherwise');
-// an annex level with it narrows the claim to source blocks
-const REL_TALLEST = M.some((r) => r[8] && H(r[8]) === REL_H) ? 'the tallest source block on the sheet,' : 'the tallest block on the sheet,';
+if (M.some((r) => r[0] !== 12 && H(r[6]) >= REL_H)) throw new Error('sheet 7: the release callout calls @tools/release the tallest block, and the plate says otherwise');
+// an annex level with it or over it narrows the claim to source blocks
+const REL_TALLEST = M.some((r) => r[8] && H(r[8]) >= REL_H) ? 'the tallest source block here,' : 'the tallest block on the sheet,';
 // the cover index's fit verdict, told from the plate's own tallies
 export const SHEET7_VERDICT = `the census with districts and roads: tests as annexes, every edge cited—the ${HARNESS[7]}-line harness stops every PR across ${M.length} members on the scc ruler`;
 
@@ -289,8 +289,10 @@ export const DISTRICT_BOUNDS = Object.fromEntries(DIST.map(([d, pad]) => {
   const [x1, y1, x2, y2] = bounds(d);
   return [d, [x1 - pad, y1 - pad, x2 + pad, y2 + pad]];
 }));
-// the packages district's north-west corner stands 73 px under the sheet's top, so a district grown north moves the city down
-const OY = Math.max(96, Math.ceil(73 - (DISTRICT_BOUNDS.pkg[0] + DISTRICT_BOUNDS.pkg[1]) / 2));
+// the packages district's north-west corner stands 73 px under the sheet's top and the highest roof corner 58, under the scale line,
+// so a district or a roof grown north moves the city down
+export const ROOF = Math.max(...[...geom.values()].flatMap((b) => [b.h - (b.x + b.y) / 2, b.ha - (b.ax + b.ay) / 2]));
+const OY = Math.max(96, Math.ceil(73 - (DISTRICT_BOUNDS.pkg[0] + DISTRICT_BOUNDS.pkg[1]) / 2), Math.ceil(58 + ROOF));
 // the lettering under the scale line moves with the city
 const DY = OY - 96;
 // the west-most district corner stands 7 px inside the sheet's left edge, so a district grown south moves the city east
@@ -541,7 +543,7 @@ ${lead(178 + DX, 497 + DY, g(12).x + g(12).s, g(12).y + g(12).s / 2, (g(12).ha +
 </svg>`;
 
 export const sheet7 = {
-  num: 7, id: 'census', rev: 'R',
+  num: 7, id: 'census', rev: 'S',
   title: 'THE MEASURED CITY',
   sub: `ALTITUDE 3½ — the same city as sheet 3, surveyed by mass · ${M.length} members in 4 districts, footprint ∝ √sloc, height ∝ authored files, spec mass drawn as an annex, gate severity in color · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

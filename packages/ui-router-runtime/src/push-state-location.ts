@@ -22,7 +22,7 @@ import { searchValues } from './memory-location.ts';
 import type { UIRouter } from './router.ts';
 import type { RawParams } from './target-state.ts';
 import type {
-  LocationPlugin,
+  InstalledLocation,
   LocationServices,
   UrlChangeEvent,
 } from './url-service.ts';
@@ -154,7 +154,7 @@ export class PushStateLocationService implements LocationServices {
 export function pushStateLocationPlugin(
   router: UIRouter,
   options: PushStateLocationOptions = {},
-): LocationPlugin {
+): InstalledLocation {
   // SAFETY: as core's, outside a browser the plugin throws on first use.
   const win = options.window ?? (browserGlobals as BrowserWindow);
   const given = options.service;

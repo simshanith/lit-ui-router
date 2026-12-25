@@ -68,9 +68,11 @@ export function dependencyFacets(deps: DependencyMap): ExampleFacets {
   };
 }
 
-// replaceAwareHashLocationPlugin is the unmatched-urls guide's HashLocationService subclass: a hash location.
+// All write `#/path` urls: replaceAwareHash is the unmatched-urls guide's HashLocationService subclass, hashHistory and hashNavigation are ui-router-runtime's.
+const HASH_PLUGINS = ['replaceAwareHash', 'hashHistory', 'hashNavigation'];
+
 const LOCATION_PLUGIN =
-  /\.plugin\(\s*(navigation|pushState|hash|replaceAwareHash)LocationPlugin\b/g;
+  /\.plugin\(\s*(navigation|pushState|hash|replaceAwareHash|hashHistory|hashNavigation)LocationPlugin\b/g;
 
 /** The one location plugin an example's sources hand the router. */
 export function locationOf(
@@ -79,7 +81,7 @@ export function locationOf(
   const found = new Set(
     sources.flatMap((source) =>
       Array.from(source.matchAll(LOCATION_PLUGIN), ([, plugin]) =>
-        plugin === 'replaceAwareHash' ? 'hash' : plugin,
+        HASH_PLUGINS.includes(plugin) ? 'hash' : plugin,
       ),
     ),
   );

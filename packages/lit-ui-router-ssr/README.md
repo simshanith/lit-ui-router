@@ -63,10 +63,11 @@ the client half, so a bundle takes one or the other, never both. `@lit-labs/ssr-
 install it when you import `lit-ui-router-ssr/client`. `lit-ui-router-ssr/vite` wraps
 `ui-router-server/vite`, so it takes `vite` through that package's optional peer.
 
-The `lit-ui-router` peer is `^1.20.0`: the server renders a view through the helper `<ui-view>`
-renders through, and the client hands a served class element to the view it wakes.
+The `lit-ui-router` peer is `^1.26.0`: the server renders a view through the helper `<ui-view>`
+renders through, and the client hands the view it wakes its served class element and the fallback
+around its served slot, which core takes from 1.26.
 
-The `ui-router-server` peer is `^0.15.0`, the current server minor: while both packages are 0.x,
+The `ui-router-server` peer is `^0.16.0`, the current server minor: while both packages are 0.x,
 this peer tracks the server's latest minor alone. `prerender` asks its `redirectedTo` whether a
 page's `redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`.
 This package re-exports `isMalformedUrlError`, which the server has exported since 0.14.
@@ -498,8 +499,8 @@ template, such as an `<app-root>`. Under the default it renders as its bare tag,
 views inside it are missing with it. Under `shadowElementRenderers`, the `<ui-view>` in its shadow
 root renders, hydrates and adopts. A list of your own keeps `LitElementRenderer` after
 the package's own renderers, `UiViewRenderer` and `LightElementRenderer`: the first renderer that matches a class wins. In development, `prerender()` and
-`renderToString()` warn once per tag when a shadow-DOM `LitElement` reaches no renderer that draws
-it; `<ui-router>`, whose shadow root is a bare slot, is left out.
+`renderToString()` warn once per tag when a shadow-DOM `LitElement`, or an unbranded one that
+overrides `createRenderRoot()`, reaches no renderer that draws it; `<ui-router>`, whose shadow root is a bare slot, is left out.
 
 ## Registering the elements
 
@@ -666,10 +667,12 @@ const { outcome } = await bootstrap(router, root, page(router));
   with the adoption of the view that holds it, after that view's hydrate, or with the root walk when
   no view holds it.
 - **The prefix is the protocol, and both halves are here.** `UiViewRenderer` writes a plain outer
-  part pair around each view's routed markup and prefixes every marker between them; `hydrate()`
-  reads past a prefixed comment, so the walk hydrating a view's surroundings stops at that pair. The
-  adopter renames one view's markers back at that view's wake and hydrates the element's own
-  `render()` against them, which leaves a nested view's interior hidden until its own wake.
+  part pair around each view's routed markup and adds one `served:` layer to every Lit marker
+  between them; `hydrate()` reads past a prefixed comment, so the walk hydrating a view's
+  surroundings stops at that pair. The adopter peels one `served:` layer from the view's interior
+  at its wake and hydrates the element's own `render()` against them, which reveals parent-authored
+  fallback bindings inside nested views while keeping each nested view's own served interior hidden
+  until its own wake.
 - **`uiViewSlot()`** is the hole, on both halves: the server reaches the renderer's `renderLight()`
   only through it, and on the client it wakes the `<ui-view>` it sits in, whenever the enclosing
   template hydrates, then resolves to `noChange` — so the walk reads that element as a leaf and a
@@ -681,9 +684,11 @@ const { outcome } = await bootstrap(router, root, page(router));
 - **A mismatch falls back.** One static document answers a whole family of urls, so a client can boot
   into a state the document was not drawn for. `hydrate()` throws on that; the client warns in
   development, drops that one view's server nodes, and the view renders cold — its ancestors keep
-  theirs. Either way the drop starts at the render: what the author wrote ahead of it stays, and the
-  view takes it as its fallback set. A view carrying no served marker at all holds no render of ours:
-  the adopter leaves it alone, and all of it is that view's fallback content.
+  theirs. Either way only the served render goes: what the author wrote around `uiViewSlot()` —
+  before or after it — stays, and the view takes it as its fallback set, parked while a component
+  occupies the view. A served `<ui-view>` parks fallback written after `uiViewSlot()`, or drawn by a
+  template expression, from `lit-ui-router` 1.26. A view carrying no served marker at all holds no
+  render of ours: the adopter leaves it alone, and all of it is that view's fallback content.
 - **Each view reports its outcome.** At its wake, every served view dispatches `ui-view:adopt`
   (`uiViewAdoptEventName`), bubbling and composed, with `detail.outcome` one of `adopted` — its
   served nodes are the live ones — `fell-back` — a mismatch or a lost pair, with `detail.error`
@@ -773,8 +778,8 @@ export const card = (label: string) =>
 
 - **Each class opts in.** The mixin stamps a `Symbol.for` brand on the class it returns, and the
   renderer matches that brand, so a subclass stays opted in, the base class does not, and a second
-  copy of this package recognises it. An element that did not opt in is served empty and renders
-  cold.
+  copy of this package recognises it. An element that did not opt in is served empty, warns once
+  per tag in development, and renders cold.
 - **The server writes `render()` into the light DOM.** `LightElementRenderer` extends
   `@lit-labs/ssr`'s `LitElementRenderer`: it builds the element, sets its attributes and properties,
   runs `willUpdate`, and writes the render where a shadow root would go, prefixing its markers as
@@ -787,10 +792,11 @@ export const card = (label: string) =>
   enclosing walk reaches it, parent first, and pins the adopter to it.
 - **The element wakes through the adopter.** It sleeps under `defer-hydration`, which `prerender()`
   writes on every custom element, and its first update requests `adoptUiViewContext`. The adopter
-  hydrates `render()` against the served nodes in place, then wakes the elements inside it. A view's
-  reveal stops at a light-DOM element and the element's stops at a view or another light-DOM
-  element, so each interior waits for its own wake. With no adopter, the element drops the served
-  nodes and renders cold, warning in development.
+  hydrates `render()` against the served nodes in place, then wakes the elements inside it. Each
+  boundary adds one `served:` layer on the server and peels one at its wake, so each nested
+  interior waits for its own wake while parent-authored fallback inside a nested `<ui-view>`
+  hydrates with its enclosing template. With no adopter, the element drops the served nodes and
+  renders cold, warning in development.
 - **It reports through its own event.** Each opted-in element dispatches `light-dom:adopt`
   (`lightDomAdoptEventName`) with the same `detail` as `ui-view:adopt`. `onAdopt`, and the count of
   views `bootstrap()` rendered cold, report views only.

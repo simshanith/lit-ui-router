@@ -21,6 +21,7 @@ import { when } from './promise.ts';
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import type { StateObject } from './state-tree.ts';
 import type { Transition } from './transition.ts';
+import type { UrlDecorator } from './url-matcher-factory.ts';
 
 /** A state-property builder registered with `StateRegistry.decorator`: core's `BuilderFunction`. */
 export type BuilderFunction = (
@@ -72,6 +73,8 @@ declare module './router.js' {
   interface UIRouter {
     /** Set by `viewsPlugin`: matches active view configs to registered `ui-view`s. */
     viewService?: ViewService;
+    /** @internal Set by `viewsPlugin`: runs the `'url'` decorators over url compilation's built-in builder. */
+    _decorateUrl?: UrlDecorator;
   }
 }
 
@@ -455,6 +458,9 @@ const BUILT_INS = [
   'resolvables',
 ];
 
+// Set by a builder or a plugin only: what a declaration calls by these names is not theirs.
+const BUILT = ['views', 'resolvables'];
+
 const STATE_HOOKS = [
   ['onExit', 'exiting'],
   ['onRetain', 'retained'],
@@ -466,6 +472,8 @@ const rank = (key: string) => {
 
   return index < 0 ? BUILT_INS.length : index;
 };
+
+const URL_RANK = rank('url');
 
 const noop = (): undefined => undefined;
 
@@ -513,8 +521,9 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
     let list = decorators.get(name);
 
     if (!list) {
-      // A built-in property's own builder: the value the registry built.
-      const builtIn = (state: StateObject) => propsOf(state)[name];
+      // A built-in property's own builder: the value the registry built, or builds now.
+      const builtIn: BuilderFunction = (state, parent) =>
+        parent(state) ?? propsOf(state)[name];
 
       list = BUILT_INS.includes(name) && name !== 'views' ? [builtIn] : [];
       decorators.set(name, list);
@@ -536,28 +545,48 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
     return addListener(list, func);
   }) as typeof stateRegistry.decorator;
 
-  // Core's StateObject inherits its declaration, so builders read any declared property.
-  const decorate = (state: StateObject) => {
+  const build = (
+    key: string,
+    state: StateObject,
+    builtIn: (state: StateObject) => unknown = noop,
+  ) =>
+    decorators
+      .get(key)!
+      .reduce<(state: StateObject) => unknown>(
+        (parent, step) => (current) => step(current, parent),
+        builtIn,
+      )(state);
+
+  // Url compilation runs the 'url' builders itself, ahead of the params it builds from their url.
+  router._decorateUrl = (state, builtIn) =>
+    decorators.has('url') ? build('url', state, builtIn) : builtIn(state);
+
+  // The properties core builds ahead of the url (`early`) run before the state compiles, the rest after.
+  const decorate = (state: StateObject, early: boolean) => {
     const props = propsOf(state);
     const { self } = state;
 
-    for (const [key, value] of Object.entries(self))
-      if (!(key in state) && key !== 'views') props[key] = value;
+    // Core's StateObject inherits its declaration, so builders read any declared property.
+    if (early)
+      for (const [key, value] of Object.entries(self))
+        if (!(key in state) && !BUILT.includes(key)) props[key] = value;
 
     for (const key of [...decorators.keys()].sort(
       (a, b) => rank(a) - rank(b),
     )) {
       const builders = decorators.get(key)!;
 
-      if (!builders.length) continue;
+      if (
+        !builders.length ||
+        rank(key) < URL_RANK !== early ||
+        (key === 'url' && router.urlMatcherFactory)
+      )
+        continue;
 
       // Core's 'views' builders read the declaration's views off the state.
       if (key === 'views') props.views = self.views;
 
-      props[key] = builders.reduce<(state: StateObject) => unknown>(
-        (parent, step) => (current) => step(current, parent),
-        noop,
-      )(state);
+      props[key] = build(key, state);
     }
   };
 
@@ -567,9 +596,11 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
   Object.defineProperty(router, '_compileState', {
     configurable: true,
     get: () => (state: StateObject) => {
+      if (decorators.size) decorate(state, true);
+
       compile(state);
 
-      if (decorators.size) decorate(state);
+      if (decorators.size) decorate(state, false);
     },
     set: (next: (state: StateObject) => void) => {
       compile = next;
@@ -698,6 +729,7 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
         enumerable: true,
       });
       Reflect.deleteProperty(stateRegistry, 'decorator');
+      router._decorateUrl = undefined;
       Reflect.deleteProperty(transitionService, 'create');
       viewService.dispose();
     },

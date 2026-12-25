@@ -1,11 +1,14 @@
 /**
  * The runtime under `@uirouter/core`'s names, with every plugin the runtime
  * ships: the headless router, the memory, hash, push-state and navigation
- * locations, the url rules, on-invalid, resolves and the views plugin. Importing it puts
- * back the core members the runtime's own classes leave out, on those same
- * classes, so each class serves both entries. The package README lists the
- * members. Its location plugins install `urlRulesPlugin` too, as core builds
- * url rules into every router, so core's recipe compiles state urls.
+ * locations, and the url rules, on-invalid, lazy load, resolves and views
+ * plugins. Importing it puts back the core members the runtime's own classes
+ * leave out, on those same classes, so each class serves both entries. The
+ * package README lists the members. Its location plugins install
+ * `urlRulesPlugin` and `lazyLoadPlugin` too, as core builds both into every
+ * router, so core's recipes compile state urls and load lazy states, make
+ * the router's states read through to their declarations, and install
+ * `tracePlugin` with core's `trace` singleton, which core gives every router.
  *
  * @experimental
  * @module compat
@@ -21,11 +24,10 @@ import type { HashLocationOptions } from './location-hash.ts';
 import { navigationLocationPlugin as runtimeNavigationLocationPlugin } from './location-navigation.ts';
 import type { NavigationLocationPluginOptions } from './location-navigation.ts';
 import type { UrlChangeEvent } from './url-service.ts';
-import { Queue } from './globals.ts';
+import { Queue, removeFrom } from './globals.ts';
 import { handleInvalid, onInvalid } from './invalid-target.ts';
 import { matchState } from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
-import { paramValues } from './path.ts';
 import type { Path } from './path.ts';
 import {
   isRejectionPromise,
@@ -37,14 +39,29 @@ import { memoryLocationPlugin as runtimeMemoryLocationPlugin } from './memory-lo
 import type { MemoryLocationOptions } from './memory-location.ts';
 import { StateService } from './router.ts';
 import type { UIRouter } from './router.ts';
+import { lazyLoadPlugin } from './future-states.ts';
 import { urlRulesPlugin } from './rules.ts';
-import type { LocationPlugin } from './url-service.ts';
-import { StateObject } from './state-tree.ts';
+import type { UrlServiceWithRules } from './rules.ts';
+import type { InstalledLocation, LocationPlugin } from './url-service.ts';
+import {
+  isRelative,
+  resolvePath,
+  StateMatcher,
+  StateObject,
+} from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
 import type { RawParams } from './target-state.ts';
+import { Trace, tracePlugin, transitionString } from './trace-plugin.ts';
 import { Transition } from './transition.ts';
 import type { TransitionCompare } from './transition.ts';
-import type { StateDeclaration } from './state-tree.ts';
+import type { StateDeclaration, StateOrName } from './state-tree.ts';
+import {
+  customUrlMatchersPlugin,
+  markParam,
+} from './custom-url-matchers-plugin.ts';
+import type { ParamFactory } from './custom-url-matchers-plugin.ts';
+import { getReplace } from '@repo/router-url/compiled-param';
+import type { ArrayParamType, Replace } from '@repo/router-url/compiled-param';
 
 // Core's members, as class methods: writable, configurable and not enumerable.
 // oxlint-disable-next-line anti-slop/no-object-parameters -- a class or prototype to patch
@@ -84,8 +101,48 @@ declare module './state-tree.js' {
     }): Param[];
     /** Core's `StateObject.parameter()`: {@link stateParameter}. */
     parameter(id: string, opts?: { inherit?: boolean }): Param | undefined;
+    /** Core's `is()`: whether `ref` is this state, its declaration, or its name. */
+    is(ref: StateOrName): boolean;
+    /** Core's `fqn()`: the parent's fqn, then this name. */
+    fqn(): string;
+    /** Core's `root()`: the root of this state's tree. */
+    root(): StateObject;
+    /** The declaration's `$$state()`: this state. */
+    $$state(): StateObject;
+    /** Read from the declaration, as is any property the state lacks; on a router with one of compat's location plugins. */
+    onEnter?: StateDeclaration['onEnter'];
+    /** Read from the declaration. */
+    onExit?: StateDeclaration['onExit'];
+    /** Read from the declaration. */
+    onRetain?: StateDeclaration['onRetain'];
+    /** Read from the declaration. */
+    redirectTo?: StateDeclaration['redirectTo'];
+    /** Read from the declaration. */
+    resolve?: StateDeclaration['resolve'];
+  }
+
+  interface StateMatcher {
+    /** Core's `isRelative()`: whether the name starts with `.` or `^`. */
+    isRelative(stateName: string): boolean;
+    /** Core's `resolvePath()`: the absolute name a relative one gives from `base`. */
+    resolvePath(name: string, base: StateOrName): string;
+  }
+
+  interface StateRegistry {
+    /** Core's `register()` for a class marked `__uiRouterState`: registers an instance of it; on a router with one of compat's location plugins. */
+    register(declaration: StateClass): StateObject;
+    /** Restated last, so `Parameters<register>` and a bad declaration's error read the declaration. */
+    register(declaration: StateDeclaration): StateObject;
   }
 }
+
+/** A class core's `register()` instantiates: one with a static `__uiRouterState = true`. */
+export type StateClass = (new () => StateDeclaration) & {
+  /** Core's marker: `true` on a class `register()` instantiates. */
+  readonly __uiRouterState: boolean;
+  /** The class's own name, which every class has; the state's name is its instance's. */
+  readonly name: string;
+};
 
 declare module './transition.js' {
   interface Transition {
@@ -130,19 +187,37 @@ declare module './globals.js' {
 
 declare module './params.js' {
   interface Param {
+    /** Core's `array`, typed as core types it: the array mode, `'auto'` for a search param that declares none. */
+    readonly array: boolean;
+    /** Core's `raw`: whether a url holds the value unencoded; the declaration's on a router with one of compat's location plugins, else the type's. */
+    readonly raw: boolean;
+    /** Core's `replace`: the input values the param reads as another, such as an empty one as absent. */
+    readonly replace: readonly Replace[];
     /** Core's debug string for the param. */
     toString(): string;
   }
 }
 
+export type { ParamFactory };
+
+declare module './url-service.js' {
+  interface UrlConfig {
+    /** Core's internal `_decodeParams`, on a router with one of compat's location plugins: `false` leaves a matched path value encoded. Set it before the states register. */
+    _decodeParams: boolean;
+  }
+}
+
+declare module './url-matcher-factory.js' {
+  interface UrlMatcherFactory {
+    /** Core's `paramFactory`, on a router with one of compat's location plugins. */
+    paramFactory: ParamFactory;
+    /** Core's `isMatcher()`, on a router with one of compat's location plugins: whether the value has the functions the runtime calls on a state's url. */
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- core takes any value
+    isMatcher(value: unknown): boolean;
+  }
+}
+
 const selves = (path: Path) => path.map(({ state }) => state.self);
-
-const withoutEmptyHash = (params: RawParams) => {
-  if (params['#'] != null) return params;
-  const { '#': _hash, ...rest } = params;
-
-  return rest;
-};
 
 patch(TargetState, { isDef: isTargetStateDef });
 
@@ -203,14 +278,7 @@ patch(Transition.prototype, {
     return selves(this.treeChanges('retained'));
   },
   toString(this: Transition): string {
-    const fromParams = stringify(
-      withoutEmptyHash(paramValues(this.treeChanges('from'))),
-    );
-
-    const toParams = stringify(withoutEmptyHash(this.params()));
-    const toValid = this.valid() ? '' : '(X) ';
-
-    return `Transition#${this.$id}( '${this.$from().name}'${fromParams} -> ${toValid}'${this.$to().name}'${toParams} )`;
+    return transitionString(this);
   },
 });
 
@@ -222,12 +290,36 @@ patch(TargetState.prototype, {
 
 patch(Param.prototype, {
   toString(this: Param): string {
-    // Core wraps a search param's type in an array type, which has no toString of its own.
-    const type = this.isSearch()
+    // Core's array type has no toString of its own.
+    const type = this.array
       ? '[object Object]'
       : `{ParamType:${this.type.name}}`;
 
     return `{Param:${this.id} ${type} squash: '${String(this.squash)}' optional: ${String(this.isOptional)}}`;
+  },
+});
+
+Object.defineProperty(Param.prototype, 'array', {
+  configurable: true,
+  get(this: Param) {
+    // SAFETY: only an array type carries the mode; any other reads undefined.
+    return (this.type as Partial<ArrayParamType>).$arrayMode ?? false;
+  },
+});
+
+Object.defineProperty(Param.prototype, 'raw', {
+  configurable: true,
+  // A url param carries its own, as a compat router builds it; any other has its type's.
+  get(this: Param) {
+    return Boolean(this.type.raw);
+  },
+});
+
+Object.defineProperty(Param.prototype, 'replace', {
+  configurable: true,
+  get(this: Param) {
+    // As the param was compiled: an array param's empty value is absent too.
+    return getReplace(this.isOptional || this.array, this.squash);
   },
 });
 
@@ -283,12 +375,145 @@ Object.defineProperty(StateService.prototype, 'onInvalid', {
   },
 });
 
+/**
+ * Core's `trace` singleton: the one tracer of every router that installs one
+ * of this entry's location plugins. A router with no location plugin takes it
+ * with `router.plugin(tracePlugin, { trace })`; a router that installed
+ * `tracePlugin` first keeps the tracer it has.
+ *
+ * @example
+ * ```ts
+ * import {
+ *   Category,
+ *   memoryLocationPlugin,
+ *   trace,
+ *   UIRouter,
+ * } from 'ui-router-runtime/compat';
+ *
+ * trace.enable(Category.TRANSITION);
+ *
+ * const router = new UIRouter();
+ * router.plugin(memoryLocationPlugin);
+ * router.stateRegistry.register({ name: 'home' });
+ * await router.stateService.go('home');
+ * ```
+ */
+export const trace: Trace = new Trace();
+
 patch(StateObject.prototype, {
   parameters(this: StateObject, opts?: Parameters<typeof stateParameters>[1]) {
     return stateParameters(this, opts);
   },
   parameter(this: StateObject, id: string, opts?: { inherit?: boolean }) {
     return stateParameter(this, id, opts);
+  },
+  is(this: StateObject, ref: StateOrName) {
+    return this === ref || this.self === ref || this.fqn() === ref;
+  },
+  fqn(this: StateObject) {
+    return this.toString();
+  },
+  root(this: StateObject): StateObject {
+    return this.parent?.root() ?? this;
+  },
+  $$state(this: StateObject): StateObject {
+    // SAFETY: the registry sets it on every declaration it builds a state from.
+    return this.self.$$state!();
+  },
+});
+
+const unset = { value: undefined, writable: true, configurable: true };
+
+// What the runtime itself sets on a state: a declaration's own value under these names stays on `self`.
+const BUILT = { resolvables: unset, views: unset, _initNode: unset };
+
+/** Core's prototype chain for a state: its class's members, copied, then its declaration. */
+const inheritDeclaration = (state: StateObject): StateObject => {
+  // SAFETY: Object.create returns an object.
+  const chain = Object.create(state.self, {
+    ...Object.getOwnPropertyDescriptors(StateObject.prototype),
+    ...BUILT,
+  }) as Partial<StateObject>;
+
+  // The declaration's own is enumerable, as core's `for…in` shows it.
+  delete chain.$$state;
+
+  // Read through too, as core has no builder for it.
+  // SAFETY: the declaration's own `abstract` is the value read once this one is gone.
+  delete (state as Partial<StateObject>).abstract;
+
+  Object.setPrototypeOf(state, chain);
+
+  return state;
+};
+
+// What core builds into every router and a location plugin adds here, once per router.
+const installCore = (router: UIRouter): void => {
+  const { stateRegistry } = router;
+
+  router.plugin(urlRulesPlugin);
+  router.plugin(lazyLoadPlugin);
+  router.plugin(tracePlugin, { trace });
+
+  const { urlMatcherFactory: factory } = router.plugin(customUrlMatchersPlugin);
+
+  // SAFETY: urlRulesPlugin set it.
+  const { config } = router.urlService!;
+
+  if (!Object.hasOwn(factory, '_config')) {
+    const compilerConfig = factory._config.bind(factory);
+    const matcher = factory._matcher.bind(factory);
+
+    factory._config = (...args) => ({
+      ...compilerConfig(...args),
+      decodeParams: config._decodeParams,
+    });
+    factory._matcher = (...args) => {
+      const built = matcher(...args);
+      const [{ pathParams, searchParams }] = built._levels;
+      const compiled = [...pathParams, ...searchParams];
+
+      // A matcher's own params follow its pattern's: path, then search.
+      built.parameters().forEach((each, index) => {
+        markParam(each, compiled[index]);
+      });
+
+      return built;
+    };
+  }
+
+  if (Object.hasOwn(stateRegistry, '_create')) return;
+
+  const create = stateRegistry._create.bind(stateRegistry);
+
+  stateRegistry._create = (...args) => inheritDeclaration(create(...args));
+
+  for (const state of stateRegistry._states()) inheritDeclaration(state);
+
+  const register = stateRegistry.register.bind(stateRegistry);
+
+  // Core's StateObject.create: a marked class registers as an instance of it.
+  stateRegistry.register = (declaration: StateDeclaration | StateClass) =>
+    register(
+      // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's isFunction, as untyped callers pass anything
+      typeof declaration === 'function' && declaration.__uiRouterState
+        ? new declaration()
+        : declaration,
+    );
+
+  // A state queued before this, still an instance of the class, once its parent registers.
+  stateRegistry._onState({
+    registered(state) {
+      if (state instanceof StateObject) inheritDeclaration(state);
+    },
+    deregistered: () => undefined,
+  });
+};
+
+patch(StateMatcher.prototype, {
+  isRelative,
+  resolvePath(this: StateMatcher, name: string, base: StateOrName) {
+    return resolvePath(this, name, base);
   },
 });
 
@@ -310,6 +535,7 @@ export {
 export type {
   HookMatchCriteria,
   HookResult,
+  HrefOptions,
   LocationConfig,
   LocationServices,
   ParamsFn,
@@ -320,6 +546,7 @@ export type {
   TargetStateDef,
   TransitionHookFn,
   TransitionOptions,
+  TransitionPromise,
   TransitionStateHookFn,
   TreeChanges,
   UIRouterPlugin,
@@ -329,9 +556,12 @@ export type {
   UrlService,
 } from './index.ts';
 
+export type { StateOrName } from './state-tree.ts';
+
 export { PathNode } from './path.ts';
 
 export type {
+  InstalledLocation,
   LocationPlugin,
   MemoryLocationOptions,
 } from './location-memory.ts';
@@ -339,6 +569,10 @@ export type {
 export { onInvalidPlugin } from './on-invalid.ts';
 
 export type { OnInvalidCallback } from './on-invalid.ts';
+
+export { lazyLoadPlugin } from './lazy-load.ts';
+
+export type { LazyLoadResult } from './lazy-load.ts';
 
 export { HashLocationService } from './location-hash.ts';
 
@@ -389,23 +623,34 @@ export class BrowserLocationConfig extends RuntimeBrowserLocationConfig {
   }
 }
 
+/** What compat's location plugins return: they install the url rules and trace too. */
+export interface CompatLocation extends InstalledLocation {
+  /** The router's url service, with the url rules on it. */
+  urlService: UrlServiceWithRules;
+  /** The router's tracer, read from `router.trace`: core's `trace` singleton, unless the router has its own. */
+  trace: Trace;
+}
+
 type Listener = (event?: UrlChangeEvent) => void;
-
-// Core's removeFrom: drops the item and returns what remains.
-const removeFrom = (list: Listener[], item: Listener): Listener[] => {
-  const index = list.indexOf(item);
-
-  if (index >= 0) list.splice(index, 1);
-
-  return list;
-};
 
 // Services already wrapped, such as a compat fallback the compat navigation plugin installed.
 const wrapped = new WeakSet<LocationPlugin['service']>();
 
 // Core's deregAll on dispose: each url change listener is called once, with no event, then dropped.
-const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
+const withCoreDispose = (
+  location: InstalledLocation,
+  router: UIRouter,
+): CompatLocation => {
+  // SAFETY: installCore put the url rules on this router's url service first.
+  const plugin = location as CompatLocation;
   const { service } = plugin;
+
+  // Read each time: a tracePlugin installed after the first one's dispose replaces router.trace.
+  Object.defineProperty(plugin, 'trace', {
+    get: () => router.trace,
+    enumerable: true,
+    configurable: true,
+  });
 
   if (wrapped.has(service)) return plugin;
 
@@ -440,9 +685,10 @@ const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
 
 /**
  * Core's `memoryLocationPlugin`: the memory location, with `urlRulesPlugin`
- * installed too, so state urls compile, hrefs format and transitions write
- * the url, as on core's router. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * and `lazyLoadPlugin` installed too. State urls compile, hrefs format,
+ * transitions write the url, and future states and `lazyLoad` work, as on
+ * core's router. Dispose calls each url change listener once, with no event,
+ * as core's does.
  *
  * @example
  * ```ts nocheck
@@ -450,59 +696,65 @@ const withCoreDispose = (plugin: LocationPlugin): LocationPlugin => {
  * router.stateService.href('home');
  * ```
  */
-// A `function` declaration, not an arrow: `plugin()` calls it with `new`, and a bundle that never calls it drops url rules.
+// A `function` declaration, not an arrow: `plugin()` calls it with `new`, and a bundle that never calls it drops url rules and lazy load.
 export function memoryLocationPlugin(
   router: UIRouter,
   options?: MemoryLocationOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
+): CompatLocation {
+  installCore(router);
 
-  return withCoreDispose(runtimeMemoryLocationPlugin(router, options));
+  return withCoreDispose(runtimeMemoryLocationPlugin(router, options), router);
 }
 
 /**
- * Core's `hashLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * Core's `hashLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function hashLocationPlugin(
   router: UIRouter,
   options?: HashLocationOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
+): CompatLocation {
+  installCore(router);
 
-  return withCoreDispose(runtimeHashLocationPlugin(router, options));
+  return withCoreDispose(runtimeHashLocationPlugin(router, options), router);
 }
 
 /**
- * Core's `pushStateLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core's does.
+ * Core's `pushStateLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function pushStateLocationPlugin(
   router: UIRouter,
   options?: PushStateLocationOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
+): CompatLocation {
+  installCore(router);
 
-  return withCoreDispose(runtimePushStateLocationPlugin(router, options));
+  return withCoreDispose(
+    runtimePushStateLocationPlugin(router, options),
+    router,
+  );
 }
 
 /**
- * Core 6's `navigationLocationPlugin`, with `urlRulesPlugin` installed too, as
- * {@link memoryLocationPlugin}. Dispose calls each url change listener once,
- * with no event, as core 6's does.
+ * Core 6's `navigationLocationPlugin`, with `urlRulesPlugin` and
+ * `lazyLoadPlugin` installed too, as {@link memoryLocationPlugin}. Dispose
+ * calls each url change listener once, with no event, as core 6's does.
  */
 // A `function` declaration, not an arrow: `plugin()` calls it with `new`.
 export function navigationLocationPlugin(
   router: UIRouter,
   options?: NavigationLocationPluginOptions,
-): LocationPlugin {
-  router.plugin(urlRulesPlugin);
+): CompatLocation {
+  installCore(router);
 
-  return withCoreDispose(runtimeNavigationLocationPlugin(router, options));
+  return withCoreDispose(
+    runtimeNavigationLocationPlugin(router, options),
+    router,
+  );
 }
 
 export {
@@ -531,6 +783,17 @@ export type {
   StateResolve,
   UIInjector,
 } from './resolves.ts';
+
+export { isFunction } from './resolve-context.ts';
+
+export { Category, Trace, tracePlugin } from './trace.ts';
+
+export type {
+  CategoryName,
+  TraceCategory,
+  TracePlugin,
+  TracePluginOptions,
+} from './trace.ts';
 
 export { urlRulesPlugin } from './url-rules.ts';
 

@@ -34,4 +34,26 @@ test.describe("location plugin resolution in the project's lane", () => {
       .poll(() => banners.join('\n'), { message: 'location plugin banner' })
       .toContain(EXPECTED_PLUGIN[locationPlugin]);
   });
+
+  test('falls back to pushState without the Navigation API', async ({
+    page,
+    visit,
+    locationPlugin,
+  }) => {
+    test.skip(locationPlugin !== '', 'a seeded plugin has no fallback');
+
+    const banners: string[] = [];
+
+    page.on('console', (message) => {
+      if (message.type() === 'info') banners.push(message.text());
+    });
+    await page.addInitScript(() =>
+      Reflect.deleteProperty(window, 'navigation'),
+    );
+    await visit('/welcome');
+    await expect
+      .poll(() => banners.join('\n'), { message: 'location plugin banner' })
+      .toContain('pushStateLocationPlugin');
+    await expect(page.getByRole('heading').first()).toBeVisible();
+  });
 });

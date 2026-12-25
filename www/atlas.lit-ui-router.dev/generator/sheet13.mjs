@@ -68,16 +68,16 @@ const PLACED = [
   // sheet 7's lots; the yard and the shopfront stand 30 south of them and the release-diffs worker east of examples, so the
   // lettering between the districts and the sheet's east edge both clear; 9 and 40 a step south, their badges clear of 45 and 12
   [1, 'lit-ui-router', 'packages/lit-ui-router', 'pkg', 0, 20],
-  [2, 'ui-router-server', 'packages/ui-router-server', 'pkg', 349, 20],
+  [2, 'ui-router-server', 'packages/ui-router-server', 'pkg', 353, 0],
   [3, 'lit-ui-router-mobx', 'packages/lit-ui-router-mobx', 'pkg', 30, 152],
-  [4, 'navigation-location-plugin', 'packages/navigation-location-plugin', 'pkg', 391, 232],
-  [5, 'sample-app-shared', 'apps/sample-app-shared', 'app', 750, 10],
-  [6, 'sample-app-lit-vanilla', 'apps/sample-app-lit-vanilla', 'app', 914, 10],
-  [7, 'sample-app-lit-mobx', 'apps/sample-app-lit-mobx', 'app', 914, 90],
-  [8, 'sample-app-routes', 'apps/sample-app-routes', 'app', 880, 150],
-  [9, 'sample-app-lit-e2e', 'apps/sample-app-lit-e2e', 'app', 760, 156],
-  [10, 'docs', 'www/lit-ui-router.dev', 'site', 754, 380],
-  [11, 'examples', 'examples', 'site', 754, 530],
+  [4, 'navigation-location-plugin', 'packages/navigation-location-plugin', 'pkg', 334, 219],
+  [5, 'sample-app-shared', 'apps/sample-app-shared', 'app', 791, 10],
+  [6, 'sample-app-lit-vanilla', 'apps/sample-app-lit-vanilla', 'app', 955, 10],
+  [7, 'sample-app-lit-mobx', 'apps/sample-app-lit-mobx', 'app', 955, 90],
+  [8, 'sample-app-routes', 'apps/sample-app-routes', 'app', 921, 150],
+  [9, 'sample-app-lit-e2e', 'apps/sample-app-lit-e2e', 'app', 801, 156],
+  [10, 'docs', 'www/lit-ui-router.dev', 'site', 795, 381],
+  [11, 'examples', 'examples', 'site', 795, 531],
   [12, '@tools/release', 'tools/release', 'tool', 0, 470],
   [13, '@tools/typedoc-plugin', 'tools/typedoc-plugin-lit-ui-router', 'tool', 486, 630],
   [14, '@tools/dts-backtest', 'tools/dts-backtest', 'tool', 4, 380],
@@ -96,30 +96,30 @@ const PLACED = [
   [27, '@tools/wintercg-globals', 'tools/wintercg-globals', 'tool', 214, 380],
   [28, '@tools/lint-elements', 'tools/lint-elements', 'tool', 455, 580],
   [30, '@tools/eslint-ts-parser', 'tools/eslint-ts-parser', 'tool', 60, 380],
-  [31, 'eslint-plugin-lit-ui-router', 'packages/eslint-plugin-lit-ui-router', 'pkg', 130, 197],
+  [31, 'eslint-plugin-lit-ui-router', 'packages/eslint-plugin-lit-ui-router', 'pkg', 0, -400],
   [32, '@tools/embed-heights', 'tools/embed-heights', 'tool', 476, 544],
   [33, '@tools/bootstrap', 'tools/bootstrap', 'tool', 444, 380],
   [34, '@tools/eslint', 'tools/eslint', 'tool', 514, 582],
   [35, '@tools/repo-checks', 'tools/repo-checks', 'tool', 440, 464],
-  [36, 'sample-app-lit-effect', 'apps/sample-app-lit-effect', 'app', 840, 106],
+  [36, 'sample-app-lit-effect', 'apps/sample-app-lit-effect', 'app', 881, 106],
   [37, 'lit-ui-router-effect', 'packages/lit-ui-router-effect', 'pkg', 30, 200],
-  [38, 'lit-ui-router-ssr', 'packages/lit-ui-router-ssr', 'pkg', 0, -154],
+  [38, 'lit-ui-router-ssr', 'packages/lit-ui-router-ssr', 'pkg', 0, -162],
   [39, '@tools/crap', 'tools/crap', 'tool', 560, 630],
   [40, '@tools/oxlint-anti-slop', 'tools/oxlint-anti-slop', 'tool', 0, 592],
-  [41, 'lit-ui-router-signals', 'packages/lit-ui-router-signals', 'pkg', 352, 165],
-  [42, 'ui-router-signals', 'packages/ui-router-signals', 'pkg', 560, 262],
-  [43, 'ui-router-effect', 'packages/ui-router-effect', 'pkg', 310, 216],
-  [44, '@repo/route-snapshot', 'packages/shared/route-snapshot', 'pkg', 627, -292],
-  [45, 'sample-app-lit-signals', 'apps/sample-app-lit-signals', 'app', 770, 106],
+  [41, 'lit-ui-router-signals', 'packages/lit-ui-router-signals', 'pkg', 353, 150],
+  [42, 'ui-router-signals', 'packages/ui-router-signals', 'pkg', 501, 272],
+  [43, 'ui-router-effect', 'packages/ui-router-effect', 'pkg', 575, 220],
+  [44, '@repo/route-snapshot', 'packages/shared/route-snapshot', 'pkg', 645, -292],
+  [45, 'sample-app-lit-signals', 'apps/sample-app-lit-signals', 'app', 811, 106],
   [46, '@tools/a11y', 'tools/a11y', 'tool', 540, 538],
-  [47, 'ui-router-mobx', 'packages/ui-router-mobx', 'pkg', 310, 257],
+  [47, 'ui-router-mobx', 'packages/ui-router-mobx', 'pkg', 501, 229],
   [48, '@tools/ci-logs', 'tools/ci-logs', 'tool', 295, 666],
-  [49, '@repo/dev-gate', 'packages/shared/dev-gate', 'pkg', 627, -392],
-  [50, 'ui-router-registry', 'packages/ui-router-registry', 'pkg', 627, -250],
+  [49, '@repo/dev-gate', 'packages/shared/dev-gate', 'pkg', 645, -392],
+  [50, 'ui-router-registry', 'packages/ui-router-registry', 'pkg', 645, -250],
   [51, '@tools/release-ledger', 'tools/release-ledger', 'tool', 392, 624],
-  [52, 'release-diffs', 'www/release-diffs.lit-ui-router.dev', 'site', 942, 540],
-  [53, 'release-ledger', 'www/release-ledger.lit-ui-router.dev', 'site',  982, 287],
-  [54, '@repo/transition-status', 'packages/shared/transition-status', 'pkg', 627, -329],
+  [52, 'release-diffs', 'www/release-diffs.lit-ui-router.dev', 'site', 983, 550],
+  [53, 'release-ledger', 'www/release-ledger.lit-ui-router.dev', 'site',  1023, 288],
+  [54, '@repo/transition-status', 'packages/shared/transition-status', 'pkg', 645, -329],
   [55, '@tools/turbo-summary', 'tools/turbo-summary', 'tool', 236, 436],
   [56, '@tools/postcss-lit-html', 'tools/postcss-lit-html', 'tool', 520, 670],
   [57, '@tools/doc-example-check', 'tools/doc-example-check', 'tool', 319, 530],
@@ -127,18 +127,18 @@ const PLACED = [
   // a step south of sheet 7's lot, its badge clear of 19's ticks
   [59, '@tools/cloudflare-api', 'tools/cloudflare-api', 'tool', 130, 643],
   [60, '@tools/cli', 'tools/cli', 'tool', 608, 586],
-  [61, 'ui-router-devtools', 'packages/ui-router-devtools', 'pkg', 274, -211],
-  [62, 'ui-router-otel', 'packages/ui-router-otel', 'pkg', 0, -264],
-  [63, '@repo/router-events', 'packages/shared/router-events', 'pkg', 134, -270],
+  [61, 'ui-router-devtools', 'packages/ui-router-devtools', 'pkg', 274, -217],
+  [62, 'ui-router-otel', 'packages/ui-router-otel', 'pkg', 0, -272],
+  [63, '@repo/router-events', 'packages/shared/router-events', 'pkg', 141, -274],
   // west of sheet 7's lot, clear of the typedoc plugin's callout
   [64, '@tools/changelog', 'tools/changelog', 'tool', 105, 670],
-  [65, 'v1.versions', 'www/v1.versions.lit-ui-router.dev', 'site', 942, 596],
+  [65, 'v1.versions', 'www/v1.versions.lit-ui-router.dev', 'site', 983, 606],
   // north of the devtools, as on sheet 7
-  [66, 'ui-router-runtime', 'packages/ui-router-runtime', 'pkg', 275, -384],
-  [67, '@repo/router-url', 'packages/shared/router-url', 'pkg', 598, -186],
+  [66, 'ui-router-runtime', 'packages/ui-router-runtime', 'pkg', 215, -426],
+  [67, '@repo/router-url', 'packages/shared/router-url', 'pkg', 622, -193],
   [68, '@tools/router-oracle', 'tools/router-oracle', 'tool', 605, 650],
-  [69, '@repo/router-types', 'packages/shared/router-types', 'pkg', 627, -363],
-  [70, 'sample-app-lit-runtime', 'apps/sample-app-lit-runtime', 'app', 966, 98],
+  [69, '@repo/router-types', 'packages/shared/router-types', 'pkg', 645, -363],
+  [70, 'sample-app-lit-runtime', 'apps/sample-app-lit-runtime', 'app', 1007, 98],
   [71, '@tools/pnpm', 'tools/pnpm', 'tool', 608, 618],
 ];
 // every census member stands on a lot, so the totals and the blocks cannot disagree
@@ -214,6 +214,8 @@ const g = (n) => geom.get(n);
 // this sheet keeps its own copy of the placements: assert its plots on their own
 assertPlots('sheet 13', D.flatMap(([n, name]) => plotsOf({ n, name, ...g(n) })));
 
+// 61 stands under the runtime's annex: its badge steps west of it
+const BADGE_DX = { 61: -44 };
 // 16 and 48 stand close under 17 and its annex: their badges sit on their own north edges
 const BADGE_LIFT = { 2: 12, 6: 14, 16: -12, 21: 14, 23: 14, 24: 14, 27: 14, 48: -12 };
 const bodies = D.map((r) => {
@@ -230,13 +232,13 @@ ${txt((b.x + b.s / 2).toFixed(1), (b.y - (BADGE_LIFT[n] ?? 12) + 3.4).toFixed(1)
     ? `<line x1="${b.x.toFixed(1)}" y1="${b.y.toFixed(1)}" x2="${(b.x + b.s).toFixed(1)}" y2="${(b.y + b.s).toFixed(1)}" class="sks" stroke-dasharray="4 3"/>
 <line x1="${(b.x + b.s).toFixed(1)}" y1="${b.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${(b.y + b.s).toFixed(1)}" class="sks" stroke-dasharray="4 3"/>`
     : '';
-  const lift = BADGE_LIFT[n] ?? 12;
+  const lift = BADGE_LIFT[n] ?? 12, bx = (b.x + b.s / 2 + (BADGE_DX[n] ?? 0)).toFixed(1);
   const tr = tier(src[2], src[0]);
   const badgeCls = tr === 'hot' ? 'skr fp' : 'sk fp';
   const numCls = tr === 'hot' ? 'lblr' : 'lbl';
   return `${srcSvg}${specSvg}${seal}
-<circle cx="${(b.x + b.s / 2).toFixed(1)}" cy="${(b.y - lift).toFixed(1)}" r="9" class="${badgeCls}"/>
-${txt((b.x + b.s / 2).toFixed(1), (b.y - lift + 3.4).toFixed(1), String(n), numCls, 'middle')}`;
+<circle cx="${bx}" cy="${(b.y - lift).toFixed(1)}" r="9" class="${badgeCls}"/>
+${txt(bx, (b.y - lift + 3.4).toFixed(1), String(n), numCls, 'middle')}`;
 }).join('\n');
 
 // ---- districts (same membership as sheet 7) --------------------------------------
@@ -482,7 +484,7 @@ const tree = (path) => `${REPO}/tree/main/${path}`;
 const blob = (path) => `${REPO}/blob/main/${path}`;
 
 export const sheet13 = {
-  num: 13, id: 'weathering', rev: 'Q',
+  num: 13, id: 'weathering', rev: 'R',
   title: 'THE WEATHERING MAP',
   sub: `ALTITUDE t — the same city as sheet 7, surveyed in time · ${fmt(TOT_F)} files dated from the whole history · three construction seasons, ${MONTHS.length - ALIVE} silent months · ${BASIS}`,
   scale: 'WORKSPACE × TIME',

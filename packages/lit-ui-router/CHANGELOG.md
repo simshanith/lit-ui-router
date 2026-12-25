@@ -2,6 +2,75 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.27.0 (2026-12-24)
+
+<!-- notes-through: da112fcdcf0f94c71e9470c109d558a09b960022 -->
+
+### Code Refactoring
+
+* **lit-ui-router:** move the served-slot capture into lit-ui-router-ssr ([#3064](https://github.com/simshanith/lit-ui-router/issues/3064)) ([69192a8](https://github.com/simshanith/lit-ui-router/commit/69192a8e7024c99b2fabe241bb90dbf12bb5bf69))
+
+### Documentation
+
+* **lit-ui-router:** correct why the served-slot key is a Symbol.for ([#3059](https://github.com/simshanith/lit-ui-router/issues/3059)) ([7531513](https://github.com/simshanith/lit-ui-router/commit/75315131b279bf6ed77a6343de40b76f9f7e0c5f))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.27.0/) · [Diff from 1.26.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.26.0...1.27.0/)
+
+## 1.26.0 (2026-12-23)
+
+<!-- notes-through: f837449351277825ceb42992bae3fa62ad31102a -->
+
+### Features
+
+* **lit-ui-router:** type routerContext for the runtime router through RouterContextTypes ([#3048](https://github.com/simshanith/lit-ui-router/issues/3048)) ([f837449](https://github.com/simshanith/lit-ui-router/commit/f837449351277825ceb42992bae3fa62ad31102a)), closes [#2842](https://github.com/simshanith/lit-ui-router/issues/2842), references [#870](https://github.com/simshanith/lit-ui-router/issues/870) [#883](https://github.com/simshanith/lit-ui-router/issues/883) [#2711](https://github.com/simshanith/lit-ui-router/issues/2711) [#2907](https://github.com/simshanith/lit-ui-router/issues/2907) [#875](https://github.com/simshanith/lit-ui-router/issues/875) [#878](https://github.com/simshanith/lit-ui-router/issues/878)
+* **lit-ui-router:** type the runtime entry's view declarations by their resolves ([#3043](https://github.com/simshanith/lit-ui-router/issues/3043)) ([64b0196](https://github.com/simshanith/lit-ui-router/commit/64b0196f6872dfff73b9d2324998499090f87072)), closes [#2817](https://github.com/simshanith/lit-ui-router/issues/2817), references [#2711](https://github.com/simshanith/lit-ui-router/issues/2711) [#1474](https://github.com/simshanith/lit-ui-router/issues/1474)
+
+### Bug Fixes
+
+* **lit-ui-router-ssr:** hydrate interactive fallback inside nested \<ui-view> ([#2814](https://github.com/simshanith/lit-ui-router/issues/2814)) ([ea62f74](https://github.com/simshanith/lit-ui-router/commit/ea62f74b5897f08866978a56633ae87737f89eb6)), closes [#2428](https://github.com/simshanith/lit-ui-router/issues/2428), references [#2428](https://github.com/simshanith/lit-ui-router/issues/2428)
+* **lit-ui-router:** follow a transition already in flight when an active-link directive arms ([#3027](https://github.com/simshanith/lit-ui-router/issues/3027)) ([19f59dd](https://github.com/simshanith/lit-ui-router/commit/19f59dd7f158764cd12817f198bdb879a4ca9599))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.26.0/) · [Diff from 1.25.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.25.0...1.26.0/)
+
+## 1.25.0 (2026-12-23)
+
+<!-- notes-through: a0722f66db54a861a1b6c524a9d73a7c4e6db83f -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.6.0 to ^0.7.0.
+
+### Features
+
+* **lit-ui-router:** export UIRouterLitWith from the runtime entry ([#2986](https://github.com/simshanith/lit-ui-router/issues/2986)) ([a0722f6](https://github.com/simshanith/lit-ui-router/commit/a0722f66db54a861a1b6c524a9d73a7c4e6db83f))
+
+### Bug Fixes
+
+* **lit-ui-router:** resolve parked fallback links through the view ([#3017](https://github.com/simshanith/lit-ui-router/issues/3017)) ([ad86f57](https://github.com/simshanith/lit-ui-router/commit/ad86f571ed863e67c956d6c2be91d12b0cdc7bc5))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.25.0/) · [Diff from 1.24.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.24.0...1.25.0/)
+
+## 1.24.0 (2026-12-22)
+
+<!-- notes-through: f801600c16091086a69ea3fca232cb467d6d863b -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.5.0 to ^0.6.0.
+
+### Build System
+
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.6.0 ([#2958](https://github.com/simshanith/lit-ui-router/issues/2958)) ([f801600](https://github.com/simshanith/lit-ui-router/commit/f801600c16091086a69ea3fca232cb467d6d863b))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-runtime:** register future states and run lazyLoad ([#2928](https://github.com/simshanith/lit-ui-router/pull/2928))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.24.0/) · [Diff from 1.23.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.23.0...1.24.0/)
+
 ## 1.23.0 (2026-12-20)
 
 <!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->

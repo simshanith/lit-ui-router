@@ -181,7 +181,7 @@ const renderTx = (host: DevtoolsPanel, tx: Tx, origin: Tx | undefined) => {
     ${
       selected
         ? html`<div class="detail">
-            ${renderParams(host, tx, '2.1')}${renderOptions(tx, '2.2', false)}${renderTiming(host, tx, '2.3')}
+            ${renderParams(host, tx, '2.1')}${renderOptions(host, tx, '2.2', false)}${renderTiming(host, tx, '2.3')}
           </div>`
         : nothing
     }
@@ -213,8 +213,8 @@ export const renderLog = (host: DevtoolsPanel): TemplateResult => {
     ${renderDropped(host)}`;
 };
 
-const sub = (n: string, title: string) =>
-  html`<h3 class="section sub">
+const sub = (host: DevtoolsPanel, n: string, title: string) =>
+  html`<h3 class="section sub" aria-level=${host._ariaLevel(1)}>
     <span class="num">${n}</span><span class="title">${title}</span>
   </h3>`;
 
@@ -277,7 +277,7 @@ export const renderTiming = (
     return resolves.length ? [{ state, resolves }] : [];
   });
 
-  return html`${sub(n, 'Resolves')}
+  return html`${sub(host, n, 'Resolves')}
     <ol class="ruler" aria-label="Phases, time from start">
       ${phases.map(
         (p) =>
@@ -334,7 +334,7 @@ export const renderParams = (
     ? keys
     : keys.filter((k) => !sameParam(before[k], after[k]));
 
-  return html`${sub(n, 'Params')}
+  return html`${sub(host, n, 'Params')}
   ${
     shown.length
       ? html`<dl class="params">
@@ -367,6 +367,7 @@ const DEFAULTS = ['go()', 'push', 'no', 'yes', 'yes', 'no'];
 
 // The inline detail lists only options that differ from a plain go(); the inspector lists all.
 export const renderOptions = (
+  host: DevtoolsPanel,
   tx: Tx,
   n: string,
   all = true,
@@ -399,7 +400,7 @@ export const renderOptions = (
 
   if (!rows.length) return nothing;
 
-  return html`${sub(n, 'Options')}
+  return html`${sub(host, n, 'Options')}
     <dl class="facts">
       ${rows.map(
         ([key, value, literal]) =>

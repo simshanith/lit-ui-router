@@ -23,7 +23,7 @@ import { basisStrip, laneCss, laneHints, LANE_TOK_JS } from './lane-chrome.mjs';
 import { CYTOSCAPE_URL } from './pipeline-graph.mjs';
 import { SPRITES, spriteSvg } from './sprites.mjs';
 
-export const REV = 'L';
+export const REV = 'M';
 
 const C = JSON.parse(readFileSync(new URL('../data/census-couplings.json', import.meta.url), 'utf8'));
 const B = JSON.parse(readFileSync(new URL('../data/census-bricks.json', import.meta.url), 'utf8'));
@@ -41,7 +41,8 @@ const brick = (name) => B.rows.find((r) => r.name === name) ?? null;
 // would cross the flagship's tie to the wall.
 // lit-ui-router-effect's second tie runs from the 900 column to ui-router-effect at 400.
 // ui-router-registry stands under ui-router-effect and over ui-router-mobx in the core-only column: its optional ties to
-// both are adjacent runs, its tie to ui-router-signals runs out to the 900 column, and its tie to the wall runs under nav's.
+// both are adjacent runs, its tie to ui-router-signals runs out to the 900 column, its tie to the runtime runs under the server
+// to the 1120 column, and its tie to the wall runs under nav's.
 // ui-router-mobx stands at the column's foot; lit-ui-router-mobx's second tie runs from the 680 column to it.
 // effect and ssr cannot stand in the 680 column: both tie lit-ui-router, and a tie laid down that column would run straight
 // through mobx, which the guard below throws on.  The middle column is the plate's whole argument about that plugin:
@@ -60,8 +61,8 @@ const BENCH = new Map([
   ['lit-ui-router-mobx', { x: 680, y: -160, short: 'lit-ui-router-mobx' }],
   ['ui-router-server', { x: 680, y: 260, band: 'OPTIONAL — THE TIE 2A DRAWS CROSSED OUT', short: 'ui-router-server', halign: 'right' }],
   ['ui-router-effect', { x: 400, y: 200, short: 'ui-router-effect' }],
-  ['ui-router-registry', { x: 400, y: 300, short: 'ui-router-registry' }],
-  ['ui-router-mobx', { x: 400, y: 400, short: 'ui-router-mobx' }],
+  ['ui-router-registry', { x: 400, y: 320, short: 'ui-router-registry' }],
+  ['ui-router-mobx', { x: 400, y: 420, short: 'ui-router-mobx' }],
   ['ui-router-signals', { x: 900, y: -300, short: 'ui-router-signals' }],
   ['lit-ui-router-effect', { x: 900, y: -160, short: 'lit-ui-router-effect' }],
   ['lit-ui-router-ssr', { x: 900, y: 120, band: 'THE BRIDGE — FLAGSHIP AND SERVER', short: 'lit-ui-router-ssr', halign: 'center' }],
@@ -69,30 +70,32 @@ const BENCH = new Map([
   // sheet 2's instruments stand under the wall: the devtools east of its foot, so its tie to lit clears the wall's block
   ['ui-router-otel', { x: 40, y: 260, short: 'ui-router-otel' }],
   ['ui-router-devtools', { x: 260, y: 260, band: 'INSTRUMENTS — ON router.plugin(), SEATING NO BRICK', short: 'ui-router-devtools', halign: 'center' }],
-  // sheet 2's free part stands in the eslint bay's column, below it: it peers nothing, and its one tie is the flagship's optional peer
-  ['ui-router-runtime', { x: 1120, y: 120, band: 'A FREE PART — PEERS NOTHING', short: 'ui-router-runtime', halign: 'center' }],
+  // sheet 2's free part stands in the eslint bay's column, below it: it peers nothing, and its two ties are the flagship's and
+  // the registry's optional peers, one over ssr's band and one under the server's name
+  ['ui-router-runtime', { x: 1120, y: 355, band: 'A FREE PART — PEERS NOTHING', short: 'ui-router-runtime', halign: 'center' }],
 ]);
 for (const n of C.nodes) {
   if (!BENCH.has(n.key)) throw new Error(`coupling-bench: ${n.key} is on the plate but has no place on the bench`);
 }
 
 // ---- massing: the brick schedule's own figures -------------------------------
-// Front-face area tracks sloc the way sheet 2A's blocks do, the smallest companions
-// clamped up to a legible minimum; the shape column sets the aspect.  lit is not
+// Front-face area tracks sloc between a legible minimum and a ceiling; the shape column sets the aspect.  lit is not
 // in the brick schedule (it is not ours to count), so it takes a fixed crate.
 const ASPECT = { '1x1': 1, '1x2': 1.2, '2x2': 1.25, '2x3': 1.4, '2x4': 1.6 };
+const SIDE_MIN = 32, SIDE_MAX = 96;
+const rawSide = (r) => 1.19 * Math.sqrt(r.sloc);
 const sizeOf = (key) => {
   const r = brick(key);
   if (!r) return { w: 54, h: 54 };
-  const side = Math.max(32, Math.min(96, 1.19 * Math.sqrt(r.sloc)));
+  const side = Math.max(SIDE_MIN, Math.min(SIDE_MAX, rawSide(r)));
   const a = ASPECT[r.shape] ?? 1;
   return { w: Math.round(side * Math.sqrt(a)), h: Math.round(side / Math.sqrt(a)) };
 };
 
 // Sprite skins from sprites.mjs's vocabulary.  The station sprites are used for
 // their DRAWING — a hut of 1, 2 or 3 storeys — and the storey count is the brick
-// schedule's `courses` band, never a pipeline tier: the flagship is the tallest
-// building on the bench because it has the most courses.
+// schedule's `courses` band, never a pipeline tier: every part of five courses or
+// more stands three storeys.
 const STOREYS = (courses) => (courses >= 5 ? 'probe-T3' : courses >= 3 ? 'probe-T2' : 'probe-T1');
 const spriteOf = (n) => {
   if (n.key === '@uirouter/core') return 'basis';        // the strongroom: peered by all, replaced by none
@@ -100,6 +103,8 @@ const spriteOf = (n) => {
   return STOREYS(brick(n.key)?.courses ?? 1);
 };
 
+// the parts whose sloc runs past the ceiling, heaviest first
+export const AT_CEILING = C.nodes.map((n) => brick(n.key)).filter((r) => r && rawSide(r) > SIDE_MAX).sort((a, b) => b.sloc - a.sloc).map((r) => r.name);
 const NODES = C.nodes.map((n) => {
   const b = BENCH.get(n.key);
   const r = brick(n.key);

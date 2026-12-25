@@ -16,6 +16,8 @@ import {
   uiSrefActive,
   viewRendered,
   type LitStateDeclaration,
+  type LitViewDeclaration,
+  type RoutedLitElement,
   type RoutedLitTemplate,
   type SrefStatus,
   type TransitionCallback,
@@ -62,6 +64,37 @@ const states: LitStateDeclaration[] = [
 const typed: TypedLitStateDeclaration = {
   name: 'typed',
   component: (props: UIViewInjectedProps) => void props.router,
+};
+
+interface DetailResolves {
+  detail: { title: string };
+}
+
+class ResolvedDetail extends LitElement {
+  uiViewProps?: UIViewInjectedProps<DetailResolves>;
+
+  render(): TemplateResult {
+    return html`<h1>${this.uiViewProps?.resolves.detail.title}</h1>`;
+  }
+}
+
+const detailTitle: RoutedLitTemplate<DetailResolves> = ({ resolves }) =>
+  html`<h1>${resolves.detail.title.toUpperCase()}</h1>`;
+
+export const detailElement: RoutedLitElement<DetailResolves> = ResolvedDetail;
+
+export const detailView: LitViewDeclaration<DetailResolves> = {
+  component: detailElement,
+};
+
+export const resolvedStates: LitStateDeclaration<DetailResolves>[] = [
+  { name: 'element', component: ResolvedDetail },
+  { name: 'template', views: { $default: detailTitle, aside: detailView } },
+];
+
+export const typedResolved: TypedLitStateDeclaration<DetailResolves> = {
+  name: 'typedResolved',
+  component: ResolvedDetail,
 };
 
 export const router: UIRouterLit = new UIRouterLit();

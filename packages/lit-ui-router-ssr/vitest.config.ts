@@ -25,6 +25,7 @@ const clientSpecs = [
   'src/specs/sref-boot-elsewhere.spec.ts',
   'src/specs/testing.spec.ts',
   'src/specs/trace.spec.ts',
+  'src/specs/ui-view-served-slot.spec.ts',
 ];
 
 // One more client lane, with its own setup: lit's hydrate support has to be imported before `lit`, which the shared client setup already imports. A routed class renders into a shadow root, so its specs need that support too.

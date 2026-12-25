@@ -2,15 +2,19 @@ import { LitElementRenderer } from '@lit-labs/ssr/lib/lit-element-renderer.js';
 import { html, LitElement, nothing } from 'lit';
 import type { TemplateResult } from 'lit';
 import { requestContext } from 'lit-ui-router/context';
-import type { UiView, UIRouterLit } from 'lit-ui-router/pure';
+import { UIRouterLit, uiSref } from 'lit-ui-router/pure';
+import type { LitStateDeclaration, UiView } from 'lit-ui-router/pure';
+import { installServerLocation } from 'ui-router-server/location';
+import { settle } from 'ui-router-server/ssr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // ORDER IS THE POINT: `vitest.setup.coexist.ts` installs lit's own hydrate support before `lit`, which a shadow-DOM shell needs to hydrate its declarative shadow root.
 import '../register.js';
 
 import { adoptUiViewContext } from '../adopt-context.js';
-import { readHydrationSignature } from '../client.js';
+import { readHydrationSignature, uiViewSlot } from '../client.js';
 import type { AdoptOutcome } from '../client.js';
+import { renderPage } from '../render.js';
 import { countRetained } from '../testing.js';
 import { UiViewRenderer } from '../ui-view-renderer.js';
 import { uiView } from './fixture.js';
@@ -255,5 +259,215 @@ describe('a <ui-view> inside the shell’s declarative shadow root', () => {
     ).toContain('leaf');
     expect(countRetained(stamp)).toMatchObject({ removed: 0 });
     expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+/** Where a card's fallback stands around its slot; `slotless` cards have none. */
+type Placement = 'after' | 'before' | 'both' | 'whitespace' | 'slotless';
+
+/** A routed card holding a nested `<ui-view>` in its own shadow root, with a bound link and a reactive part as fallback. */
+abstract class FallbackCard extends LitElement {
+  static override properties = { hint: { state: true } };
+
+  abstract readonly placement: Placement;
+  hint = 'initial';
+
+  override render(): TemplateResult {
+    const hint = html`<span class="hint">${this.hint}</span>`;
+    const link = html`<a class="link" ${uiSref('.child')}>child</a>`;
+
+    switch (this.placement) {
+      case 'after':
+        return html`<ui-view>${uiViewSlot()}${hint}${link}</ui-view>`;
+      case 'before':
+        return html`<ui-view>${hint}${link}${uiViewSlot()}</ui-view>`;
+      case 'both':
+        return html`<ui-view>${hint}${uiViewSlot()}${link}</ui-view>`;
+      case 'whitespace':
+        return html`<ui-view> ${uiViewSlot()} </ui-view>`;
+      default:
+        return html`<ui-view>${hint}${link}</ui-view>`;
+    }
+  }
+}
+
+const placements = [
+  'after',
+  'before',
+  'both',
+  'whitespace',
+  'slotless',
+] as const satisfies readonly Placement[];
+
+/** A routed class child that logs each connect and disconnect. */
+class LeafCard extends LitElement {
+  static log: string[] = [];
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    LeafCard.log.push('connect');
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    LeafCard.log.push('disconnect');
+  }
+
+  override render(): TemplateResult {
+    return html`<p class="leaf">${'leaf'}</p>`;
+  }
+}
+
+customElements.define('leaf-card', LeafCard);
+
+const cards = placements.map((placement) => {
+  class PlacedCard extends FallbackCard {
+    readonly placement = placement;
+  }
+
+  customElements.define(`${placement}-card`, PlacedCard);
+
+  return { placement, component: PlacedCard };
+});
+
+const makeCardRouter = (): UIRouterLit => {
+  const router = installServerLocation(new UIRouterLit(), {
+    urlConfig: { strict: false },
+  });
+
+  const states: LitStateDeclaration[] = cards.flatMap(
+    ({ placement, component }) => [
+      { name: placement, url: `/${placement}`, component },
+      { name: `${placement}.child`, url: '/child', component: LeafCard },
+    ],
+  );
+
+  for (const state of states) router.stateRegistry.register(state);
+
+  return router;
+};
+
+const cardPage = (router: UIRouterLit): TemplateResult =>
+  html`<ui-router .uiRouter=${router}>${uiView()}</ui-router>`;
+
+const drawCard = async (path: string): Promise<string> => {
+  const router = makeCardRouter();
+  await settle(router, path);
+
+  return renderPage(cardPage(router), router, new EventTarget(), [
+    UiViewRenderer,
+  ]);
+};
+
+/** The routed card, and everything its shadow root holds. */
+const cardIn = (container: HTMLElement, placement: Placement) => {
+  const card = container.querySelector<FallbackCard>(`${placement}-card`)!;
+
+  return { card, root: card.shadowRoot! };
+};
+
+describe('a nested <ui-view> in a routed class’s shadow root', () => {
+  it.each(['after', 'before', 'both', 'whitespace'] as const)(
+    'adopts a class child once, without moving it, with content %s the slot',
+    async (placement) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const { container } = serve(await drawCard(`/${placement}/child`));
+
+      const served = [
+        ...cardIn(container, placement).root.querySelectorAll('leaf-card'),
+      ];
+
+      expect(served).toHaveLength(1);
+      LeafCard.log = [];
+
+      const { router, views } = await bootAt(
+        container,
+        cardPage,
+        `/${placement}/child`,
+        {},
+        makeCardRouter(),
+      );
+
+      await drain(container);
+      const { root } = cardIn(container, placement);
+
+      expect(warn).not.toHaveBeenCalled();
+      expect(views.get('$default.$default')?.outcome).toBe('adopted');
+      expect(root.querySelectorAll('leaf-card')).toHaveLength(1);
+      expect(root.querySelectorAll('leaf-card')[0]).toBe(served[0]);
+      expect(LeafCard.log).toEqual([]);
+
+      await router.stateService.go(placement);
+      await drain(container);
+      expect(root.querySelectorAll('leaf-card')).toHaveLength(0);
+      expect(LeafCard.log).toEqual(['disconnect']);
+    },
+  );
+
+  it('keeps the bindings of a slotless view live when the document was drawn at the parent', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container, stamp } = serve(await drawCard('/slotless'));
+
+    const { router, views } = await bootAt(
+      container,
+      cardPage,
+      '/slotless',
+      {},
+      makeCardRouter(),
+    );
+
+    await drain(container);
+    const { card, root } = cardIn(container, 'slotless');
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(views.get('$default.$default')?.outcome).toBe('none');
+    expect(countRetained(stamp)).toMatchObject({ added: 1, removed: 0 });
+    expect(root.querySelector('.link')?.getAttribute('href')).toBe(
+      '/slotless/child',
+    );
+
+    card.hint = 'updated';
+    await card.updateComplete;
+    expect(root.querySelector('.hint')?.textContent).toBe('updated');
+
+    await router.stateService.go('slotless.child');
+    await drain(container);
+    expect(root.querySelectorAll('leaf-card')).toHaveLength(1);
+    expect(root.querySelector('.hint')).toBeNull();
+
+    card.hint = 'parked';
+    await card.updateComplete;
+    await router.stateService.go('slotless');
+    await drain(container);
+    expect(root.querySelector('leaf-card')).toBeNull();
+    expect(root.querySelector('.hint')?.textContent).toBe('parked');
+  });
+
+  it('restores the bindings of a slotless view drawn at the child', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { container } = serve(await drawCard('/slotless/child'));
+
+    const { router } = await bootAt(
+      container,
+      cardPage,
+      '/slotless/child',
+      {},
+      makeCardRouter(),
+    );
+
+    await drain(container);
+    const { card, root } = cardIn(container, 'slotless');
+
+    expect(warn).not.toHaveBeenCalled();
+    expect(root.querySelectorAll('leaf-card')).toHaveLength(1);
+    expect(root.querySelector('.hint')).toBeNull();
+
+    await router.stateService.go('slotless');
+    await drain(container);
+    expect(root.querySelector('leaf-card')).toBeNull();
+
+    card.hint = 'updated';
+    await card.updateComplete;
+    expect(root.querySelector('.hint')?.textContent).toBe('updated');
   });
 });

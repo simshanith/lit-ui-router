@@ -2,9 +2,9 @@ import { html, nothing, svg, type TemplateResult } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import type { Row, DevtoolsPanel } from './panel.ts';
 import type { StateInfo } from '../schema.ts';
-import { ancestorsOf, bareName, type Tx } from '../fold.ts';
+import { ancestorsOf, type Tx } from '../fold.ts';
 import { edgesOf, edgeWeight } from '../edges.ts';
-import { segment, truncateMiddle } from '../notation.ts';
+import { segment } from '../notation.ts';
 import {
   depthClass,
   foldGlyph,
@@ -14,19 +14,23 @@ import {
   type StateMark,
 } from './glyphs.ts';
 import {
-  chooseRung,
+  countUnder,
+  fitRung,
+  layoutAt,
+  nameOf,
+  ZOOMS,
+  type LayoutInput,
+  type NestedLayout as Layout,
+} from './layout.ts';
+import {
   drawnIn,
   fits,
   LARGE_METRICS,
-  METRICS,
-  pack,
   ROOMY_METRICS,
   SMALL_METRICS,
   type Box,
   type Drawn,
-  type Metrics,
   type Placed,
-  type Rung,
   type Size,
 } from './pack.ts';
 import { renderMinimap, viewKey } from './mapview.ts';
@@ -43,44 +47,13 @@ import { placeChips, type Chip } from './chips.ts';
 import type { Avoid } from './popover.ts';
 import { facts, label, onTreeKey, words } from './tree.ts';
 
-const LEAD = 20;
+export { ZOOMS };
 
 /** How long boxes take to settle after a re-pack; edges draw once they have. */
 const SETTLE = 200;
 
 /** How long a withdrawn edge stays drawn. */
 const WITHDRAW = 160;
-
-interface Options {
-  collapse: boolean;
-  merge: boolean;
-  truncate: boolean;
-  metrics: Metrics;
-}
-
-const OPEN = { collapse: false, merge: false, truncate: false };
-
-const SHUT = { collapse: true, merge: true, truncate: true };
-
-const OPTIONS: Record<Rung, Options> = {
-  large: { ...OPEN, metrics: LARGE_METRICS },
-  roomy: { ...OPEN, metrics: ROOMY_METRICS },
-  expanded: { ...OPEN, metrics: METRICS },
-  collapsed: { ...OPEN, collapse: true, metrics: METRICS },
-  merged: { ...SHUT, truncate: false, metrics: METRICS },
-  truncated: { ...SHUT, metrics: METRICS },
-  small: { ...SHUT, metrics: SMALL_METRICS },
-  // Nothing fits, so the type stays the dock's, names stay whole and the viewport pans.
-  pan: { ...SHUT, truncate: false, metrics: METRICS },
-};
-
-/** The type steps a diagram can be drawn at; zooming moves between them, so type and hairlines are never scaled. */
-export const ZOOMS: readonly Metrics[] = [
-  SMALL_METRICS,
-  METRICS,
-  ROOMY_METRICS,
-  LARGE_METRICS,
-];
 
 /** How far a room's width over height may move from the one a layout was packed for before the layout is packed again. */
 const REPACK_RATIO = 1.25;
@@ -91,102 +64,7 @@ const STEP = new Map([
   [SMALL_METRICS, 'small'],
 ]);
 
-/** How far the header's fixed parts are enlarged with the type; the caption rung keeps them. */
-export const scaleOf = (metrics: Metrics): number =>
-  Math.max(1, metrics.type / METRICS.type);
-
-export interface NestedLayout {
-  rung: Rung;
-  options: Options;
-  metrics: Metrics;
-  placed: Placed;
-  /** Every drawn box, relative to the diagram's origin; the edge router and the popover read these. */
-  rects: ReadonlyMap<string, Rect>;
-  /** Drawn boxes in tree order, for the arrow keys. */
-  rows: Row[];
-  /** Names of the compounds drawn with their children. */
-  open: ReadonlySet<string>;
-  /** The monospace face the labels were measured in. */
-  family: string;
-  rtl: boolean;
-  /** The layout's place in `ZOOMS`. */
-  step: number;
-}
-
-interface Build {
-  host: DevtoolsPanel;
-  children: Map<string | null, StateInfo[]>;
-  /** Compounds on the active path or holding the selection; these never collapse on their own. */
-  keep: ReadonlySet<string>;
-  options: Options;
-  family: string;
-}
-
-const isOpen = ({ host, keep, options }: Build, name: string): boolean =>
-  host._mapOpen.get(name) ?? (!options.collapse || keep.has(name));
-
-const countUnder = (build: Build, name: string): number =>
-  (build.children.get(name) ?? []).reduce(
-    (total, child) => total + 1 + countUnder(build, child.name),
-    0,
-  );
-
-const nameOf = (state: StateInfo, options: Options): string =>
-  options.truncate ? truncateMiddle(segment(state.name)) : segment(state.name);
-
-const labelWidth = (
-  build: Build,
-  state: StateInfo,
-  collapsed: boolean,
-  merging: boolean,
-): number => {
-  const { host, options, family } = build;
-  const size = options.metrics.type;
-  const scale = scaleOf(options.metrics);
-  const weight = state.name === host._model.current.name ? 700 : 400;
-  const marks = stateMarks(state, host._model.states).length;
-  const font = (w: number) => `${w} ${size}px ${family}`;
-
-  // The count is measured like the name, so a header is never a fraction of a pixel short and elided.
-  const count = collapsed
-    ? 8 * scale + textWidth(String(countUnder(build, state.name)), font(400))
-    : 0;
-
-  const name = textWidth(nameOf(state, options), font(weight));
-
-  // A merging header is the glyph, the name and the chevron that leads to the next one.
-  if (merging) return Math.ceil(44 * scale + name);
-
-  const fixed =
-    36 +
-    (marks ? 4 + marks * 16 : 0) +
-    (state.future ? 40 : 0) +
-    ((build.children.get(state.name) ?? []).length ? 20 : 0);
-
-  // Padding, the glyph and its gap, then the name and whatever trails it.
-  return Math.ceil(fixed * scale + name + count);
-};
-
-const buildBox = (build: Build, state: StateInfo): Box => {
-  const kids = build.children.get(state.name) ?? [];
-  const open = kids.length > 0 && isOpen(build, state.name);
-  const children = open ? kids.map((kid) => buildBox(build, kid)) : [];
-
-  const merge =
-    build.options.merge &&
-    children.length === 1 &&
-    children[0].children.length > 0;
-
-  for (const child of children)
-    if (!merge && state.redirectTo === bareName(child.name)) child.lead = LEAD;
-
-  return {
-    name: state.name,
-    label: labelWidth(build, state, kids.length > 0 && !open, merge),
-    merge,
-    children,
-  };
-};
+export type NestedLayout = Layout<StateInfo>;
 
 const keepOpen = (host: DevtoolsPanel): Set<string> => {
   const { states, current } = host._model;
@@ -210,28 +88,6 @@ const keepOpen = (host: DevtoolsPanel): Set<string> => {
   return keep;
 };
 
-const rowsOf = (
-  boxes: readonly Box[],
-  states: ReadonlyMap<string, StateInfo>,
-  children: Build['children'],
-  depth = 1,
-): Row[] =>
-  boxes.flatMap((box, index) => [
-    {
-      state: states.get(box.name)!,
-      depth,
-      hasChildren: (children.get(box.name) ?? []).length > 0,
-      setsize: boxes.length,
-      posinset: index + 1,
-    },
-    ...rowsOf(box.children, states, children, depth + 1),
-  ]);
-
-const openOf = (boxes: readonly Box[]): string[] =>
-  boxes.flatMap((box) =>
-    box.children.length ? [box.name, ...openOf(box.children)] : [],
-  );
-
 const cache = new WeakMap<
   DevtoolsPanel,
   { content: string; key: string; layout: NestedLayout; room: Size }
@@ -241,47 +97,6 @@ const sameAspect = (a: Size, b: Size): boolean => {
   const ratio = (a.width * b.height) / Math.max(1, a.height * b.width);
 
   return ratio < REPACK_RATIO && ratio > 1 / REPACK_RATIO;
-};
-
-const rectsOf = (
-  placed: Placed,
-  metrics: Metrics,
-  origin: { x: number; y: number },
-  into: Map<string, Rect> = new Map(),
-): Map<string, Rect> => {
-  for (const item of drawnIn(placed, metrics)) {
-    const at = { x: origin.x + item.x, y: origin.y + item.y };
-    into.set(item.box.name, { ...at, width: item.width, height: item.height });
-    rectsOf(item.placed, metrics, at, into);
-  }
-
-  return into;
-};
-
-// The diagram's own box: a single top-level state is drawn at the origin, several share it.
-const allRects = (
-  placed: Placed,
-  metrics: Metrics,
-  rtl: boolean,
-): Map<string, Rect> => {
-  const rects = new Map<string, Rect>();
-  const origin = { x: 0, y: 0 };
-
-  if (placed.box)
-    rects.set(placed.box.name, {
-      ...origin,
-      width: placed.width,
-      height: placed.height,
-    });
-
-  rectsOf(placed, metrics, origin, rects);
-
-  // Boxes are placed from the inline start; the router works in physical coordinates.
-  if (rtl)
-    for (const [name, rect] of rects)
-      rects.set(name, { ...rect, x: placed.width - rect.x - rect.width });
-
-  return rects;
 };
 
 /**
@@ -313,7 +128,7 @@ export const layoutNested = (host: DevtoolsPanel): NestedLayout => {
     [...host._mapOpen],
     family,
     rtl,
-    host._max,
+    host._maxed,
     host._mapZoom,
   ]);
 
@@ -323,57 +138,40 @@ export const layoutNested = (host: DevtoolsPanel): NestedLayout => {
 
   if (cached?.key === key) return cached.layout;
 
-  const boxesWith = (options: Options) => {
-    const build = { host, children, keep, options, family };
-
-    return (children.get(null) ?? []).map((state) => buildBox(build, state));
-  };
-
-  const sizeAt = (rung: Rung, room: Size): Size =>
-    pack(boxesWith(OPTIONS[rung]), room, OPTIONS[rung].metrics);
-
   // The ladder holds its rung across a resize only; a changed tree or selection starts from the top.
   const same = cached?.content === content ? cached : undefined;
-  const rung = chooseRung(sizeAt, viewport, same && host._rung, host._max);
-  const zoom = host._mapZoom === null ? undefined : ZOOMS[host._mapZoom];
+
+  const input: LayoutInput<StateInfo> = {
+    states,
+    size: viewport,
+    measure: textWidth,
+    current: current.name,
+    folds: host._mapOpen,
+    keep,
+    family,
+    rtl,
+    enlarge: host._maxed,
+    zoom: host._mapZoom ?? undefined,
+    previous: same && host._rung,
+  };
+
+  const rung = fitRung(input);
 
   host._rung = rung;
 
   if (
     same?.layout.rung === rung &&
     sameAspect(same.room, viewport) &&
-    (zoom || rung === 'pan' || fits(same.layout.placed, viewport))
+    (input.zoom !== undefined ||
+      rung === 'pan' ||
+      fits(same.layout.placed, viewport))
   ) {
     cache.set(host, { ...same, key });
 
     return same.layout;
   }
 
-  // A zoomed diagram is packed for a room scaled with its type, so it keeps the arrangement the fitted one has.
-  const options = zoom ? { ...OPTIONS[rung], metrics: zoom } : OPTIONS[rung];
-  const scale = options.metrics.type / OPTIONS[rung].metrics.type;
-  const boxes = boxesWith(options);
-
-  const placed = pack(
-    boxes,
-    { width: viewport.width * scale, height: viewport.height * scale },
-    options.metrics,
-  );
-
-  const byName = new Map(states.map((state) => [state.name, state]));
-
-  const layout = {
-    rung,
-    options,
-    metrics: options.metrics,
-    placed,
-    rects: allRects(placed, options.metrics, rtl),
-    rows: rowsOf(boxes, byName, children),
-    open: new Set(openOf(boxes)),
-    family,
-    rtl,
-    step: ZOOMS.indexOf(options.metrics),
-  };
+  const layout = layoutAt(input, rung);
 
   cache.set(host, { content, key, layout, room: viewport });
 
@@ -796,7 +594,7 @@ interface View {
   host: DevtoolsPanel;
   layout: NestedLayout;
   states: ReadonlyMap<string, StateInfo>;
-  build: Build;
+  children: ReadonlyMap<string | null, readonly StateInfo[]>;
   /** A number per state, for the ids that tie a header to its group. */
   ids: ReadonlyMap<string, number>;
   /** Each state's depth in the declared tree, which its identity colour follows. */
@@ -864,7 +662,7 @@ const renderHead = (
   kind: Kind,
   chain: string | undefined,
 ) => {
-  const { host, layout, build } = view;
+  const { host, layout } = view;
   const role = host._role(state);
   const isPivot = role === 'retained' && state.name === view.pivot;
   const marks = stateMarks(state, host._model.states);
@@ -874,7 +672,7 @@ const renderHead = (
   const id = view.ids.get(box.name) ?? 0;
 
   const described = words(state, role, isPivot, marks);
-  const hidden = countUnder(build, state.name);
+  const hidden = countUnder(view.children, state.name);
 
   // A leaf is named by its own text; a label repeats the header's visible text, so the two never disagree.
   const labelled = kind === 'collapsed' ? `${full} ${hidden}` : full;
@@ -933,9 +731,7 @@ const boxClasses = (view: View, item: Drawn, kind: Kind): string => {
 const kindOf = (view: View, box: Box): Kind => {
   if (view.layout.open.has(box.name)) return 'open';
 
-  return (view.build.children.get(box.name) ?? []).length
-    ? 'collapsed'
-    : 'leaf';
+  return (view.children.get(box.name) ?? []).length ? 'collapsed' : 'leaf';
 };
 
 // Boxes are keyed by state, so a re-pack moves an element instead of replacing it.
@@ -1027,13 +823,7 @@ export const renderNested = (
     layout,
     states: new Map(states.map((state) => [state.name, state])),
     ids: new Map(states.map((state, index) => [state.name, index])),
-    build: {
-      host,
-      children: host._children(),
-      keep: new Set(),
-      options,
-      family: '',
-    },
+    children: host._children(),
     depths: new Map(rows.map((row) => [row.state.name, row.depth])),
     focus,
     pivot: host._focusTx?.retained.at(-1),

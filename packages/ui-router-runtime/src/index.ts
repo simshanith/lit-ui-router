@@ -25,7 +25,11 @@ export { isRejectionPromise, Rejection, RejectType } from './rejection.ts';
 
 export { StateService, UIRouter } from './router.ts';
 
-export type { UIRouterPlugin } from './router.ts';
+export type {
+  HrefOptions,
+  TransitionPromise,
+  UIRouterPlugin,
+} from './router.ts';
 
 export { StateObject, StateRegistry } from './state-tree.ts';
 

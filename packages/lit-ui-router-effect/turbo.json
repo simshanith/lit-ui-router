@@ -7,6 +7,13 @@
         "../../www/lit-ui-router.dev/reference/lit-ui-router-effect/**"
       ]
     },
+    // runtime-bundle.spec.ts reads this package's own dist JS
+    "test": {
+      "dependsOn": ["^build", "build:js"]
+    },
+    "test:coverage": {
+      "dependsOn": ["^build", "build:js"]
+    },
     "test:ci": {
       "dependsOn": ["test:coverage"]
     }

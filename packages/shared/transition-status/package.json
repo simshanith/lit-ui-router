@@ -25,7 +25,6 @@
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",
-    "ui-router-runtime": "catalog:workspace",
     "vitest": "catalog:"
   }
 }

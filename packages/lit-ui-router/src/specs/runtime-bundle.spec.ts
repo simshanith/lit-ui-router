@@ -8,6 +8,7 @@ import {
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import ts from 'typescript';
 import { describe, it, expect } from 'vitest';
 import { bundleEntry, bundlers, PRODUCTION_DEFINE } from '@tools/bundle-probe';
 import type { RawParams } from '@uirouter/core';
@@ -75,6 +76,131 @@ const collectDtsImports = (entryDts: string): string[] => {
 
   return [...specifiers];
 };
+
+/** Each entry's exports: whether it is a type alone, and its distinct type parameter lists, a function-typed `const`'s included. */
+const exportsOf = (entries: string[]) => {
+  const program = ts.createProgram(entries, {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noLib: true,
+    types: [],
+  });
+
+  const checker = program.getTypeChecker();
+
+  return entries.map((entry) => {
+    const source = program.getSourceFile(entry);
+    const module = source && checker.getSymbolAtLocation(source);
+
+    if (!module) throw new Error(`${entry} is not a built module`);
+
+    return new Map(
+      checker.getExportsOfModule(module).map((exported) => {
+        const symbol =
+          exported.flags & ts.SymbolFlags.Alias
+            ? checker.getAliasedSymbol(exported)
+            : exported;
+
+        const lists = (symbol.declarations ?? []).flatMap((declaration) => {
+          const generic =
+            ts.isVariableDeclaration(declaration) && declaration.type
+              ? declaration.type
+              : declaration;
+
+          const parameters = ts
+            .getEffectiveTypeParameterDeclarations(
+              // SAFETY: returns an empty list for a node that declares no type parameters
+              generic as ts.DeclarationWithTypeParameters,
+            )
+            .map((parameter) => parameter.getText());
+
+          return parameters.length > 0 ? [parameters.join(', ')] : [];
+        });
+
+        return [
+          exported.name,
+          {
+            typeOnly: !(symbol.flags & ts.SymbolFlags.Value),
+            generics: [...new Set(lists)],
+          },
+        ] as const;
+      }),
+    );
+  });
+};
+
+/** What a built module takes from other modules, as `file#name`, and which of its top-level declarations use it, under any local name. */
+const importsUsedIn = (file: string) => {
+  const program = ts.createProgram([file], {
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    noLib: true,
+    types: [],
+  });
+
+  const checker = program.getTypeChecker();
+  const source = program.getSourceFile(file);
+
+  if (!source) throw new Error(`${file} is not built`);
+
+  const used = new Map<string, Set<string>>();
+
+  const visit = (node: ts.Node, declaration: string): void => {
+    const symbol = ts.isIdentifier(node) && checker.getSymbolAtLocation(node);
+
+    if (symbol) {
+      const imported = Boolean(symbol.flags & ts.SymbolFlags.Alias);
+      const target = imported ? checker.getAliasedSymbol(symbol) : symbol;
+      const origin = target.declarations?.[0].getSourceFile();
+
+      if (imported && !origin) {
+        throw new Error(`${node.getText()} doesn't resolve`);
+      }
+
+      // Without lib.dom, a global has no origin.
+      if (origin && origin !== source) {
+        const from = path
+          .relative(packageDir, origin.fileName)
+          .replace(/^.*node_modules\//, '');
+
+        const key = `${from}#${target.name}`;
+        used.set(key, (used.get(key) ?? new Set()).add(declaration));
+      }
+    }
+
+    ts.forEachChild(node, (child) => visit(child, declaration));
+  };
+
+  for (const statement of source.statements) {
+    if (ts.isImportDeclaration(statement)) continue;
+
+    // SAFETY: what is left at the top of a built declaration file is declarations
+    const declaration = ts.isVariableStatement(statement)
+      ? statement.declarationList.declarations[0]
+      : (statement as ts.DeclarationStatement);
+
+    visit(statement, declaration.name?.getText() ?? statement.getText());
+  }
+
+  return Object.fromEntries([...used].map(([name, by]) => [name, [...by]]));
+};
+
+// `.` types the runtime leaves out, with their type parameters; runtime-surface.types.ts pins the values.
+const ROOT_ONLY_TYPES = {
+  RoutedClassRenderer: ['T extends DefaultResolvesType = DefaultResolvesType'],
+  TransEvt: [],
+  UiRouterContextEvent: [],
+  UiSrefElement: [],
+  UiSrefTargetEvent: [],
+  UiViewAddress: [],
+  UiViewContextEvent: [],
+};
+
+// Shared exports whose type parameters differ on purpose.
+const GENERICS_THAT_DIFFER: Record<
+  string,
+  { root: string[]; runtime: string[] }
+> = {};
 
 describe('lit-ui-router/runtime bundle and declaration isolation', () => {
   it.each(bundlers)(
@@ -171,7 +297,11 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
   });
 
   it('emits dist/runtime*.d.ts transitively free of @uirouter/core imports', () => {
-    for (const entry of ['dist/runtime.d.ts', 'dist/runtime-pure.d.ts']) {
+    for (const entry of [
+      'dist/runtime.d.ts',
+      'dist/runtime-pure.d.ts',
+      'dist/runtime-tag-map.d.ts',
+    ]) {
       const specifiers = collectDtsImports(path.join(packageDir, entry));
 
       const coreRefs = specifiers.filter((spec) =>
@@ -180,5 +310,46 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
 
       expect(coreRefs).toEqual([]);
     }
+  });
+
+  it('names a router in dist/context.d.ts only as the fallback for RouterContextTypes', () => {
+    expect(importsUsedIn(path.join(packageDir, 'dist/context.d.ts'))).toEqual({
+      '@uirouter/core/lib/router.d.ts#UIRouter': ['BaseRouter'],
+      'dist/core.d.ts#UIRouterLit': ['ContextRouter'],
+    });
+  });
+
+  describe('type exports of the built declarations', () => {
+    const [root, runtime] = exportsOf(
+      ['dist/index.d.ts', 'dist/runtime.d.ts'].map((entry) =>
+        path.join(packageDir, entry),
+      ),
+    );
+
+    it('leaves out of the runtime entry only the pinned root types', () => {
+      const rootOnly = [...root].filter(
+        ([name, { typeOnly }]) => typeOnly && !runtime.has(name),
+      );
+
+      expect(
+        Object.fromEntries(
+          rootOnly.map(([name, { generics }]) => [name, generics]),
+        ),
+      ).toEqual(ROOT_ONLY_TYPES);
+    });
+
+    it('gives every shared export the same type parameters', () => {
+      const differing = [...root].flatMap(([name, { generics }]) => {
+        const shared = runtime.get(name);
+
+        return shared && shared.generics.join() !== generics.join()
+          ? [[name, { root: generics, runtime: shared.generics }] as const]
+          : [];
+      });
+
+      expect(root.get('UIViewInjectedProps')?.generics).toHaveLength(1);
+      expect(root.get('isRoutedLitElement')?.generics).toHaveLength(1);
+      expect(Object.fromEntries(differing)).toEqual(GENERICS_THAT_DIFFER);
+    });
   });
 });

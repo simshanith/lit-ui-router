@@ -226,6 +226,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays J), at origin/main @ a0c1418d: the subject line reads lit-ui-router 1.27.0; nine doors and no drawn change.
 - 2026-12-22: REV J. The strip read NINE DOORS INTO THE SAME MACHINE while three of the nine open onto `ui-router-runtime`. It letters both machines and counts the doors onto each from `census-machines.json`; a door the plate gives no single machine stops the build.
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: The door row holds nine (was 6): `./runtime`, `./runtime/pure`, and `./runtime/tag-map` stand beside the six over @uirouter/core, and the count reads `census-doors.json`. The `<ui-view>` callout and one note name `UiViewController`. The caption says "the ui-view element", where a raw tag drew nothing. `sideEffects` names 20 files.
 - 2026-12-08, no rev clause (rev stays H): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
@@ -260,6 +261,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays A), at origin/main @ a0c1418d: the box tree and the stylesheets measure as before, on the sample app built at the ref.
 - 2026-12-08, no rev clause (rev stays A): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
 - 2026-10-31, later, no rev clause (rev stays A): the notes credit the idiom, `dimensional-drawing` by enesozturk (MIT, github.com/enesozturk/dimensional-drawing), after Apple's accessory dimensional drawings, with a link to each; the homes live once as `DIMENSIONAL` in `generator/helpers.mjs`. The user: "should reference /dimensional-drawing skill repo or www".
 - 2026-10-31, REV A, first printing at origin/main @ 3f55e419. The user: "the document in sheet 1 — could render a dimensional drawing of the example page". `generator/census-document.mjs` serves `apps/sample-app-lit-vanilla/dist/vanilla` (built at www/atlas @ eca2d156, `apps/` and `packages/` identical to 3f55e419; a drifted tree or a dist older than the last `apps/` commit throws), logs in through `sessionStorage`, switches the visualizer and the API docs off, and reads `/app/contacts` then `/app/contacts/fruiz` in chromium at 1280 × 900 and 390 × 844 after `document.fonts.ready`. It files 38 rows (spacing, size, formulas), 9 slots, 8 layers, 72 marks and 19 survey rows; a missing selector throws, and every formula must close on the page within half a pixel. The four built stylesheets are byte-identical (6,128 bytes, sha-256 2575db0b00a9e455…) and the four shells' markup is identical. Sheet 1 letters its window `/people/32` with `<ui-view name='detail'>`; the sample app's names are `contacts` for the shell's named view and none for the nested view the detail lands in, and the plate draws the app's names. The "200px cap" in `styles.css` belongs to the messages folder list; the contacts list carries no cap and hugs its longest name at W1 = 176.31. The tab padding (10 / 15) is Bootstrap 3.3.7's, loaded from its CDN; the 6 / 12 in `styles.css` is the nav buttons'. Labels: subject `sample`, projection `plan` — `sample` is sheet 6's word for a core sample, and here it names the sample app.
@@ -295,6 +297,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays D), at origin/main @ a0c1418d: 30 cites, 12 legs, and 12 steps hold at the new line numbers.
 - 2026-12-22, the lane's keys, no rev clause: the arrows step the lane once a node is pinned or the stage is pressed, and Escape clears the pin; the sheet walk keeps the arrows until then. The touch hint wraps inside the bar.
 - 2026-12-22, the thirty-third cabinet, REV D at origin/main @ 04eaefe6: The walk reads 10 source files (was 8): `view-registration.ts` carries the hooks both the element and the controller register. 30 cites, 12 legs, and 12 steps hold.
 - 2026-12-13, no rev clause: the lane enlarges with its key and controls. The bar and the stage share one fillable frame, the ENLARGE button sits at the bar's end, and the app's FULL SCREEN and CLOSE sit there once enlarged, so nothing covers the rail's title. The owner asked that "enlarge should include the phantom shroud + fit controls" and noted that the controls "cover the selected node title." The enlarged lane's url reads `?enlarge=sheet-1i`.
@@ -330,7 +333,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 ## Sheet 2 — THE BRICK ASSEMBLY
 
-- **file** `diagrams/generator/sheet2.mjs` · **id** `companions` · **current rev** P
+- **file** `diagrams/generator/sheet2.mjs` · **id** `companions` · **current rev** Q
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 2 — one baseplate, six bricks, 51 authored files
@@ -449,8 +452,15 @@ resolved →
 
 > REV P 2026-12-22: the free part's note points to sheet 2G
 
+### REV Q — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV Q 2026-12-24: the runtime grows to seventeen courses and the registry peers it too; ui-router-effect is a 2×3; four parts hold core optional
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV Q at origin/main @ a0c1418d: The runtime's 17 courses stand under the scale line because the sheet's head grows with the tallest stack. `FREE_TAKERS` names two packages (was one): lit-ui-router and ui-router-registry, each at `^0.7.0` optionally. `CORE_OPTIONAL` names ui-router-server, ui-router-effect, ui-router-devtools, and ui-router-otel off the plate. Brick 8 is 6 files / 792 sloc on a 2×3 (was 4 / 115 on a 1×1) and hovers lower, so the LOCATION SEAT shows. The registry is a 2×4 of three courses, and the lint plugin six.
 - 2026-12-22: REV P. The free part's note points to sheet 2G, which draws `ui-router-runtime` as a baseplate. No drawing change.
 - 2026-12-22, the instruments note, no rev clause: the note under the two instruments sets on two lines (was one). In the site's own faces the one line ran 11 units past the plate's right edge. `/bricks/` fits a 320 px screen: its slider shrinks with the bar.
 - 2026-12-22, the thirty-third cabinet, REV O at origin/main @ 04eaefe6: lit-ui-router 1.23.0 peers `ui-router-runtime ^0.5.0` optionally, and the guard on free parts names who may take one (`FREE_TAKERS`). The navigation plugin is a 2×3 (655 sloc). Lists read through one Oxford helper.
@@ -515,7 +525,7 @@ resolved →
 
 ## Sheet 2A — THE COUPLING PLAN
 
-- **file** `diagrams/generator/sheet2a.mjs` · **id** `companions-couplings` · **current rev** N
+- **file** `diagrams/generator/sheet2a.mjs` · **id** `companions-couplings` · **current rev** O
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 2 — ALTERNATE PLATE: the same four companions as sheet 2, rev A’s arrangement, every coupling drawn to read
@@ -588,8 +598,15 @@ No `sub` clause at this rev; its record is the 2026-10-15 line under Record note
 
 > REV N 2026-12-22: THE MOLD's note names sheet 2G among the sheets it dimensions
 
+### REV O — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV O 2026-12-24: drawn not to scale, and the note names the four parts that hold core optional
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV O at origin/main @ a0c1418d: The scale line claimed 35 px² of front face per sloc; the blocks run from about 6 to 54, so the line and the note say the blocks are sized for their lettering and joints.
 - 2026-12-22: REV N. THE MOULD's note names sheet 2G among the sheets it dimensions. No drawing change.
 - 2026-12-22, the thirty-third cabinet, REV M at origin/main @ 04eaefe6: The joint runs brick to brick with no core between, so the plan does not draw it and the note says so.
 - 2026-12-12, the thirty-second cabinet, REV L at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The plan excludes `FREE_PARTS` with the instruments, and the paragraph on parts off the plan names `ui-router-runtime`: it peers nothing, so no joint reaches it, and sheet 2 stands it on bare ground.
@@ -631,7 +648,7 @@ No `sub` clause at this rev; its record is the 2026-10-15 line under Record note
 
 ## Sheet 2B — THE COUPLING BENCH
 
-- **file** `diagrams/generator/sheet2b.mjs` · **id** `coupling-bench` · **current rev** L
+- **file** `diagrams/generator/sheet2b.mjs` · **id** `coupling-bench` · **current rev** M
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 2 — INTERACTIVE PLATE: sheet 2A’s joints made live · 7 nodes · every one of the 7 drawn edges is a published contract, with its declared range under the pointer
@@ -686,8 +703,15 @@ No `sub` clause at this rev (the bench's `REV` is G too); its record is the 2026
 
 > REV L 2026-12-22: the bench draws the flagship’s optional tie to the runtime; optional ties between siblings are dashed red
 
+### REV M — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV M 2026-12-24: the registry’s fourth optional tie runs to the runtime; three more ties to core are dashed
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV M at origin/main @ a0c1418d: 49 contracts (was 48), 32 of them on the bench (was 31), 42 peers, and 12 optional (was 8). The registry, ui-router-mobx, and the runtime take new seats so the tie passes under the server. Fronts track sloc up to a ceiling that three parts reach (`AT_CEILING`).
 - 2026-12-22, the lane's keys, no rev clause: the arrows step the lane once a node is pinned or the stage is pressed, and Escape clears the pin; the sheet walk keeps the arrows until then. Closing the enlarged lane centers the pinned node in the stage. The touch hint wraps inside the bar on a phone.
 - 2026-12-22, the thirty-third cabinet, REV L at origin/main @ 04eaefe6: 48 contracts (was 47), 31 of them on the bench (was 30), 41 peers, and 8 optional. `ui-router-runtime` leaves the uncoupled bay with one tie. The key draws an optional peer dashed, and the four sibling ties follow it (`edge.brick.opt`). A range's floor reads "at" or "below" the version in the tree from the two values.
 - 2026-12-13, no rev clause: the lane enlarges with its key and controls. The bar and the stage share one fillable frame, the ENLARGE button sits at the bar's end, and the app's FULL SCREEN and CLOSE sit there once enlarged, so nothing covers the rail's title. The owner asked that "enlarge should include the phantom shroud + fit controls" and noted that the controls "cover the selected node title."
@@ -724,7 +748,7 @@ No `sub` clause at this rev (the bench's `REV` is G too); its record is the 2026
 
 ## Sheet 2C — THE ALTERNATE BUILDS
 
-- **file** `www/atlas.lit-ui-router.dev/generator/sheet2c.mjs` · **id** `companions-runtimes` · **current rev** I
+- **file** `www/atlas.lit-ui-router.dev/generator/sheet2c.mjs` · **id** `companions-runtimes` · **current rev** J
 - **basis** (source): `data/census-builds.json` in two readings (the cabinet's tree, and with the atlas app at www/atlas @ 7a3cf7c0), `data/census-peers.json`, `data/census-bricks.json` and `data/census-couplings.json` at origin/main @ 108456af
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -782,8 +806,15 @@ No `sub` clause; the sheet enters the set at rev A.
 
 > REV I 2026-12-22: thirteen builds: RUNTIME joins as build VI, and the free part stands in two of them
 
+### REV J — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV J 2026-12-24: the sample app on the runtime pins the registry, so TYPED RUNTIME stands as build X
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV J at origin/main @ a0c1418d: 13 builds, 14 with the atlas app, over 28 consumers. `sample-app-lit-runtime` leaves the RUNTIME build for one of its own.
 - 2026-12-22, the scene's bar, no rev clause: `/builds/` fits a 320 px screen: its slider shrinks with the bar.
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: 27 consumers (was 25): `sample-app-lit-runtime` and `helloworld-runtime`. The runtime stands on bare ground in builds VI and IX.
 - 2026-12-12, the thirty-second cabinet, REV H at origin/main @ 5fea3244c: The user: "time for another round of updates i think". A twelfth build stands: VANILLA SERVER (an example on `ui-router-server` and `lit-ui-router`), numbered X, so SERVER is XI and THE ATLAS XII. The grid takes the count with the fewest empty cells, and three columns now leave two against four columns' three: the plate stands three panels across and twice its old height. `ui-router-runtime` joins `FAMILY` as 15 with the build word "runtime", and the rank guard reads vanilla, signals, effect, mobx, nav, ssr, server, runtime, typed, eslinted; a `hasLit` tie-break keeps "vanilla" on the lit builds. The badge bound is 128; the owner: "yes".
@@ -820,7 +851,7 @@ No `sub` clause; the sheet enters the set at rev A.
 
 ## Sheet 2E — THE CONSUMER BUILDS
 
-- **file** `www/atlas.lit-ui-router.dev/generator/sheet2e.mjs` · **id** `companions-consumers` · **current rev** I
+- **file** `www/atlas.lit-ui-router.dev/generator/sheet2e.mjs` · **id** `companions-consumers` · **current rev** J
 - **basis** (source): `data/census-consumers.json` in two readings (the cabinet's tree, and with the atlas app at www/atlas @ 7ba404cb), `data/census-builds.json` and `data/census-bricks.json` at origin/main @ 108456af, and sheet 2C's `BUILD_MODELS`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -878,8 +909,15 @@ No `sub` clause; the sheet enters the set at rev A.
 
 > REV I 2026-12-22: two consumers born, both hovering over the runtime
 
+### REV J — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV J 2026-12-24: the runtime’s sample app hovers over the runtime with two cords from one stud
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV J at origin/main @ a0c1418d: 40 cords. The app is one stud and pins three parts, so its cap has fewer studs than cords: both leave one round plate, by the rule that lets two cords share a plate on a pinned part.
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: 28 consumers with the atlas app (was 26), 40 cords. The sentence on seats off the hub groups consumers by the part they hover over.
 - 2026-12-12, the thirty-second cabinet, REV H at origin/main @ 5fea3244c: The user: "time for another round of updates i think". `NON_BRICKS` carries the compile-time parts and the free parts, numbered after the bricks with the instruments' two numbers skipped, so `ui-router-runtime` is 15.
 - 2026-12-08, no rev clause (rev stays G): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); added a prose-only `oxford()` helper beside untouched `listOf()` for SVG `<text>`.
@@ -901,7 +939,7 @@ No `sub` clause; the sheet enters the set at rev A.
 
 ## Sheet 2F — THE PINNED BUILDS
 
-- **file** `www/atlas.lit-ui-router.dev/generator/sheet2f.mjs` · **id** `companions-pins` · **current rev** G
+- **file** `www/atlas.lit-ui-router.dev/generator/sheet2f.mjs` · **id** `companions-pins` · **current rev** H
 - **basis** (source): `data/census-pins.json` in two readings (the cabinet's tree, and with the atlas app at www/atlas @ 2011c945), `data/census-builds.json` and `data/census-bricks.json` at origin/main @ eb1162da, sheet 2C's `BUILD_MODELS` and sheet 2E's `SHEET2E_TAGS`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -947,8 +985,15 @@ No `sub` clause; the sheet enters the set at rev A.
 
 > REV G 2026-12-22: two stacks born, and 49 pins trail latest, counted by part
 
+### REV H — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV H 2026-12-24: the pins recounted: 21 trail latest, 17 of them lit-ui-router
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV H at origin/main @ a0c1418d: 79 pins with the atlas app (was 77): 26 from the tree and 53 from a lockfile. 21 trail (was 49).
 - 2026-12-22, the thirty-third cabinet, REV G at origin/main @ 04eaefe6: 77 pins (was 72): 24 from the tree and 53 from a lockfile. The examples and the atlas app hold the versions before the 1.23.0 and 2.0.0 releases, so 49 courses are hatched (was 0); the note groups them by part and version.
 - 2026-12-12, the thirty-second cabinet, REV F at origin/main @ 5fea3244c: The user: "time for another round of updates i think". `FAMILY` carries the free parts after the instruments, `ui-router-runtime` at 15. 62 pins (72 with the atlas), 0 trailing, 0 ahead.
 - 2026-12-08, no rev clause (rev stays E): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); added a prose-only `oxford()` helper beside untouched `listOf()` for SVG `<text>`.
@@ -966,8 +1011,8 @@ No `sub` clause; the sheet enters the set at rev A.
 
 ## Sheet 2G — THE SHIFT
 
-- **file** `www/atlas.lit-ui-router.dev/generator/sheet2g.mjs` · **id** `companions-machines` · **current rev** B
-- **basis** (source): `data/census-machines.json` and `data/census-bricks.json` at origin/main @ 04eaefe6; the tracker's sub-issues read 2026-12-22
+- **file** `www/atlas.lit-ui-router.dev/generator/sheet2g.mjs` · **id** `companions-machines` · **current rev** C
+- **basis** (source): `data/census-machines.json` and `data/census-bricks.json` at origin/main @ a0c1418d; the tracker's sub-issues read 2026-12-24
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 2 — SIBLING PLATE, THE GROUND: 15 published packages stood on the router machine their emitted files load, @uirouter/core 6.1.2 or ui-router-runtime 0.5.1 · census-machines.json, counted at origin/main @ 04eaefe6 (2026-12-22) · tracker read 2026-12-22
@@ -982,15 +1027,22 @@ No `sub` clause; the sheet enters the set at rev A.
 
 > REV B 2026-12-22: a dashed tie runs from the navigation plugin to a ringed stud on the runtime's plate, the door that opens the same location
 
+### REV C — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV C 2026-12-24: the three Lit adapters step to types only, and the registry peers both machines
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV C at origin/main @ a0c1418d: The adapters' emitted js loads neither machine at this ref, so types is 5 (was 2) and value 2 (was 5). Core is required by 9 (was 12) and optional for 4 (was 1). The registry's `./runtime` door names the runtime in its declarations beside core, so the types stand reads "declarations name core, alone or beside the runtime". 8 runtime releases (was 6). The adapters and the shelf take new seats.
 - 2026-12-22, REV B, the bridge: the maintainer: "one detail relevant for the shift sheet: nav plugin now incorporated runtime so it's keeping parity as bridge back to core@6". A tie, a callout, a key row, and a note say it. `census-machines.json` gains `bridge`, re-probed at the cabinet's sha 04eaefe6: the README sentence that names the plugin as the location's source, the one door of each package that exports `navigationLocationPlugin`, and how many emitted files of each load the other (0 and 0). The sheet makes no parity claim, since the plate measures none. The re-probe reads the tracker again: no issue count moved.
 - 2026-12-22, later, no rev clause (rev stays A): each package's name in the standing schedule and in the parts list links to its family's slice, focused on the package; the link is checked against `census-slices.json` and stops the build on a name no slice opens.
 - 2026-12-22: the sheet enters the set. The assembly stands each package by the imports in its emitted files; the register beneath it carries the ties, the doors and the tracker, which is counted there and drawn nowhere. The two machines are equal plates because they are ground on this sheet; sheet 2 holds their masses.
 
 ## Sheet 3 — THE INSTRUMENT YARD
 
-- **file** `diagrams/generator/sheet3.mjs` · **id** `monorepo` · **current rev** O
+- **file** `diagrams/generator/sheet3.mjs` · **id** `monorepo` · **current rev** P
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 3 — 5 publishable packages · 20 tools · 70 turbo task names · one packer, many readers
@@ -1101,8 +1153,15 @@ resolved →
 
 > REV O 2026-12-22: structure 1 opens into a lot of 21 package towers at the sheet's one rule
 
+### REV P — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV P 2026-12-24: the lot redrawn for a longer runtime tower
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV P at origin/main @ a0c1418d: packages/ is 300 files and 43,713 lines (was 261 and 37,886); the ci graph is 1,814 nodes. The lot's south edge stands at 110 (was 94.5), and the towers after the runtime step east.
 - 2026-12-22, REV O, at origin/main @ 04eaefe6: the maintainer: "scale is off; packages disproportionate. maybe have the individual package towers instead? or otherwise adjust the scale". Structure 1 stood as one slab of 261 files / 37,886 sloc, 311 units a side and 391.5 px tall. It is a lot of 21 towers at the same rule (side 1.6 · √sloc, 1.5 px a file): the 15 published lettered A to O by mass, `ui-router-devtools` the heaviest at 39 files / 11,400 sloc and `ui-router-server` the tallest at 69 px, and the 6 private `packages/shared` members faint and unlettered. `census-yard.mjs` writes the split as `packages` in `census-yard.json`, and the sheet throws unless the towers add to the row. The lot is [-287, -180, 228, 94.5] in plan, 515 × 274.5 units; structures 2 to 20 keep their numbers and lots. Rank compares blocks as drawn: the fleet, the sample apps (second-heaviest, was third) and `ui-router-devtools` are the three heaviest. A second schedule lists the towers, each published name linked into its slice. The viewBox is 1,400 × 1,051 (was 1,242). The card picture is reshot.
 - 2026-12-22, the thirty-third cabinet, REV N at origin/main @ 04eaefe6: packages/ is 261 files and 37,886 lines (was 227 and 33,067); 36 tools (was 35); the ci graph is 1,813 nodes. The counts of tasks that shell turbo read `census-handoff.json`.
 - 2026-12-12, the thirty-second cabinet, REV M at origin/main @ 5fea3244c: The user: "time for another round of updates i think". `@tools/router-oracle` joins the yard (590 files / 66,080 sloc, 0 orphans), and `census-yard.mjs`'s vitest-harness rule claims `^tools/router-oracle/`. The harness stands at x 372 with the guards beside it, the yard's east edge derives from the lots, AIR stands above the yard, and the published-diff callout sits at x 604. The viewBox is 1,400 × 1,170 (was 1,098). The task-manager inset's count lines stand 12 under their names (were 11), and the turbo box reads "ci = 1,738 task nodes" with its comma. The owner, on the frame audit's text-on-text bar: "yes, open the spacing and accept the remainder".
@@ -1241,6 +1300,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays J), at origin/main @ a0c1418d: 1,814 ci nodes, 417 real, and 212 turbo definitions (was 204); the seams, the ★ and ↩ sets, and the seven hops hold.
 - 2026-12-22, REV J: the maintainer: "https://atlas.lit-ui-router.dev/sheet/3A/ is overly dense." The drawing carried 195 text elements and carries 41: three machines on one datum, seams A and B with their counts, the return duct through the cache gasket, door 1, the hand-synced twins, the phantom shroud and the disjoint ★ and ↩ sets. Each machine names only what a line points at: `build-test-run` and `deflake-e2e`; `ci_graph`, `lint_toml` and `lint_workflows`; `//#lint:toml` and `//#lint:workflows`. The roll call stands in six schedules beside the seam schedule: WORKFLOWS (18 rows), MISE TASKS BY HOME (7 homes, every name from the plate with its marks), THE DEEPEST CHAIN (7 hops), RE-ENTRANT PORTS (8 scripts), THE 12 LANES, SERVICE DOORS (3). The task names read `census-handoff.json`'s own lists, so the compartments' typed rows and their guard are gone; the tallies, the disjoint sets, the member port, the seven hops and `published_diff`'s two runs still throw. The viewBox is 1,400 × 485 (was 933). The card picture is reshot.
 - 2026-12-22, links, no rev clause: corepack links to its README.
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: `census-handoff.mjs` reads the tasks that shell turbo (11), their invocations (13), the tasks turbo re-enters (8), and the chain from the task bodies. 71 mise tasks in 7 homes (was 68 in 5), 44 turbo files with 204 definitions (was 37 and 176). Line-number cites give way to file names.
@@ -1278,7 +1338,7 @@ resolved →
 
 ## Sheet 3B — THE WATCHED CITY
 
-- **file** `diagrams/generator/sheet3b.mjs` · **id** `graphcity` · **current rev** R
+- **file** `diagrams/generator/sheet3b.mjs` · **id** `graphcity` · **current rev** S
 - **basis** (source): `const BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -1420,8 +1480,15 @@ resolved →
 
 > REV R 2026-12-22: three quarters born and the terrace repacked; hops ①–③ in, ④ lands, ⑤–⑦ out
 
+### REV S — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV S 2026-12-24: the docs:api row re-spaced for a wider flagship block
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV S at origin/main @ a0c1418d: 417 real tasks (was 416) of 1,814 nodes and 47,080 task-file hashes (was 42,925). The harbor waits on 37 nodes, and the deepest real run is eight steps.
 - 2026-12-22, the thirty-third cabinet, REV R at origin/main @ 04eaefe6: 416 real tasks (was 421) of 1,813 nodes; the eight ci:main-only tasks derive from the two pipelines and must sum to the difference. The deepest chain's hops read the handoff plate.
 - 2026-12-12, the thirty-second cabinet, REV Q at origin/main @ 5fea3244c: The user: "time for another round of updates i think". Quarter 44, `ui-router-runtime`, stands at (640, -80) and quarter 45, `@repo/router-url`, at (510, 78) in the second row; the terrace carries `@tools/router-oracle`. mass3b reads 421 tasks, 330 of them in mass 1, 39,771 hashes and 8,069 command sloc; `census-mass3b.mjs` cites `ui-router-runtime#test:coverage` to `tools/lcov-rebase/src/rebase-lcov.ts` and `ui-router-runtime#check:bundle` to `tools/bundle-probe/src/check-bundle-inputs.ts`. Badge 19 moves 10 west, clear of 42.
 - 2026-12-08, no rev clause (rev stays P): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
@@ -1469,7 +1536,7 @@ resolved →
 
 ## Sheet 4 — THE FAMILY SPINE
 
-- **file** `diagrams/generator/sheet4.mjs` · **id** `family` · **current rev** O
+- **file** `diagrams/generator/sheet4.mjs` · **id** `family` · **current rev** P
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 4 — one core, four living adapters, four dormant instruments
@@ -1548,8 +1615,15 @@ No `sub` clause at this rev; its record is the 2026-10-15 line under Record note
 
 > REV O 2026-12-22: the runtime's lot points to sheet 2G
 
+### REV P — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV P 2026-12-24: the runtime’s lot names two optional takers
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV P at origin/main @ a0c1418d: 22 packages, 49,932 lines (was 44,955). The bay and the free lot grow for the server and the runtime.
 - 2026-12-22: REV O. The note on the runtime's lot points to sheet 2G in place of its closing sentence. No drawing change.
 - 2026-12-22, the thirty-third cabinet, REV N at origin/main @ 04eaefe6: The runtime's lot stays without a stem: lit-ui-router peers it at ^0.5.0 optionally, and the bay draws no optional ties. 22 packages, 44,955 lines.
 - 2026-12-12, the thirty-second cabinet, REV M at origin/main @ 5fea3244c: The user: "time for another round of updates i think". `ui-router-runtime` peers nothing, so it hangs from no spine: the free-part lot at x 500–940, y 470–562 holds its block and the lettering `FREE PART — this repo, on no spine`. Guards throw if it gains a peer, if the lot meets an upstream instrument's lettering, or if the block outgrows the lot. The companions' bay moves west (`BAY_X` 1030 → 995) and deepens to its deepest column, by at most 80 px; everything under it moves down by the same amount, and the scale note ends 12 px short of the bay. The TOTAL reads "that is no router package" for the runtime's gate.
@@ -1655,7 +1729,7 @@ _No REV clauses, historical paragraphs or rev-bearing callouts: this plate has o
 
 ## Sheet 7 — THE MEASURED CITY
 
-- **file** `diagrams/generator/sheet7.mjs` · **id** `census` · **current rev** R
+- **file** `diagrams/generator/sheet7.mjs` · **id** `census` · **current rev** S
 - **basis** (source): `const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -1775,8 +1849,15 @@ resolved →
 
 > REV R 2026-12-22: three members born, 69 @repo/router-types, 70 sample-app-lit-runtime, and 71 @tools/pnpm; the product is the heaviest district
 
+### REV S — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV S 2026-12-24: the product district repacked for its taller annexes; the lint plugin stands in the north-west corner
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV S at origin/main @ a0c1418d: 844 source files / 97,434 sloc and 659 spec / 147,970 (was 796 / 90,217 and 555 / 120,686). Three annexes pass @tools/release, so its callout reads "the tallest source block here". The city's top is set by its highest roof (`ROOF`) as well as by its district corner. The apps and the shopfront stand 41 units further east.
 - 2026-12-22, the slices' links, no rev clause (rev stays R): each published member's name in the structure schedule links to its family's slice, focused on the member, and a note lists the 7 slices; the sheet reads `census-slices.json` for the slugs and stops the build on a published member no slice opens.
 - 2026-12-22, the thirty-third cabinet, REV R at origin/main @ 04eaefe6: 70 members (was 67): 796 source files / 90,217 sloc and 555 spec / 120,686. The annex note lists all thirteen packages whose annex outweighs their source, `ui-router-runtime` (2.8×) among them. The heading on district mass follows the measured order.
 - 2026-12-12, the thirty-second cabinet, REV Q at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The city holds 67 members: 746 src files / 84,306 sloc and 470 spec files / 106,023 sloc; 15 published. 66 stands north of the devtools at (280, -321), 67 atop the cores' column at (571, -300), 68 at the yard's south-east corner at (605, 620). At the first layout `city-glb.mjs` threw "a grid vertex lies outside the int16 range": the plan spanned 1,284 × 1,115 units, past the 1,031 each axis can hold at 60 steps a unit. The apps and the shopfront move 83 west, 61 moves to y -199, and the plan spans 1,031 × 1,031. The packages lettering stands right-aligned off the runtime annex roof's east corner. Eight members can stop a pull request (was seven). The release callout calls @tools/release "the tallest source block on the sheet" when an annex stands level with it. The sample-app-shared line breaks after "eight source blocks".
@@ -1834,7 +1915,7 @@ resolved →
 
 ## Sheet 7A — THE SHADOW SURVEY
 
-- **file** `diagrams/generator/sheet7a.mjs` · **id** `shadow` · **current rev** P
+- **file** `diagrams/generator/sheet7a.mjs` · **id** `shadow` · **current rev** Q
 - **basis** (source): `const BASIS = `metered at ${SHADOW.ref} @ ${SHADOW.sha} (${SHADOW.generatedAtTime.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -1954,8 +2035,15 @@ resolved →
 
 > REV P 2026-12-22: the three births stand on the plan: the types-only package dark, the runtime demo unlit by its own suite, @tools/pnpm metered
 
+### REV Q — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV Q 2026-12-24: sheet 7’s new plan, on a wider sheet
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV Q at origin/main @ a0c1418d: 53 of 70 metered, 68,471 of 85,795 sloc lit (was 61,690 of 78,760). The sheet widens with the shopfront's lettering, and the badge of 61 steps out from under the runtime's annex.
 - 2026-12-22, the thirty-third cabinet, REV P at origin/main @ 04eaefe6: 53 of 70 members metered (was 52 of 67), 61,690 of 78,760 sloc lit (was 56,513 of 73,301). Two callouts move into clear air under an overlap assertion. The probe's repeat-run anecdote leaves the note: it is about the probe.
 - 2026-12-12, the thirty-second cabinet, REV O at origin/main @ 5fea3244c: The user: "time for another round of updates i think". NOTE rows 66–68: `ui-router-runtime` has its five entry barrels in shadow and the runtime behind them lit; `@repo/router-url` is lit wall to wall; `@tools/router-oracle` is the differential harness the runtime suites run, with no test script of its own. 52 members metered, 55,728 of 57,127 lines lit. The apps lettering ends at x 1124 and №12's callout stands 12 east of the yard's edge.
 - 2026-12-08, no rev clause (rev stays N): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
@@ -2010,7 +2098,7 @@ resolved →
 
 ## Sheet 7B — THE WORKING CITY
 
-- **file** `diagrams/generator/sheet7b.mjs` · **id** `working` · **current rev** Q
+- **file** `diagrams/generator/sheet7b.mjs` · **id** `working` · **current rev** R
 - **basis** (source): `const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -2162,8 +2250,15 @@ resolved →
 
 > REV Q 2026-12-22: the three births carry their plants; the docs’ metered light is partial
 
+### REV R — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV R 2026-12-24: sheet 7’s new plan; the packages lettering stands west of the north row
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV R at origin/main @ a0c1418d: 1,292 commits in the window (was 1,204). 60 real build tasks in 256 nodes. The plant's top follows sheet 7's `ROOF`.
 - 2026-12-22, the thirty-third cabinet, REV Q at origin/main @ 04eaefe6: 1,204 commits in the window 2026-09-23..2026-12-22 (was 1,117); 19 plants steam at three puffs. The pipes read `census-plate.json` alone (59 real tasks in 255 nodes), with no run date beside them.
 - 2026-12-12, the thirty-second cabinet, REV P at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The working city follows sheet 7's plan: 66, 67 and 68 stand with their plants. Badge 5's lift is 22 (was 48), off №47; the examples line breaks before its rust grade.
 - 2026-12-08, no rev clause (rev stays O): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); replaced stale hand-written top-steam and R4 wording in `aria-label` with live `TOP_STEAM` and `R4_OPEN` expressions and updated `names()` to use Oxford commas.
@@ -2215,7 +2310,7 @@ resolved →
 
 ## Sheet 8 — THE DELIVERED CITY
 
-- **file** `diagrams/generator/sheet8.mjs` · **id** `delivered` · **current rev** J
+- **file** `diagrams/generator/sheet8.mjs` · **id** `delivered` · **current rev** K
 - **basis** (source): `const BASIS = `measured at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)}), closure of ${PLATE.app}`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -2293,8 +2388,15 @@ resolved →
 
 > REV J 2026-12-22: the closure re-stacked at 49 packages; the consumer’s own mass read from the plate
 
+### REV K — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV K 2026-12-24: the closure re-stacked at 291,916 lines
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV K at origin/main @ a0c1418d: 49 packages, 291,916 lines of code (was 288,405) and 149,183 of d.ts (was 146,821).
 - 2026-12-22, the thirty-third cabinet, REV J at origin/main @ 04eaefe6: 49 packages (was 48), 288,405 lines of code (was 279,253) and 146,821 of d.ts (was 141,711). The consumer's 9 files and 685 lines come from `appSrc` in `census-nm.json`; the hand count is gone.
 - 2026-12-08, no rev clause (rev stays I): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
 - 2026-12-06, the thirty-first cabinet, REV I at origin/main @ 3bb1d4f2e: The user: "time for a refresh". The registry district widens to 590 and the workspace district to 450.
@@ -2329,7 +2431,7 @@ resolved →
 
 ## Sheet 9 — THE SHIPPED CITY
 
-- **file** `diagrams/generator/sheet9.mjs` · **id** `shipped` · **current rev** N
+- **file** `diagrams/generator/sheet9.mjs` · **id** `shipped` · **current rev** O
 - **basis** (source): `const BASIS = `measured at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.commitDate.slice(0, 10)}) · ${PLATE.wasGeneratedBy}`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -2439,8 +2541,15 @@ resolved →
 
 > REV N 2026-12-22: the html tower, examples, and static lots re-seated for a deeper deploy; the role outlines derive from their districts
 
+### REV O — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV O 2026-12-24: prose and typography pass the script districts; the figure stands 14 px east for the apps’ lettering
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV O at origin/main @ a0c1418d: 5,239 files (was 4,770) and 15,504,633 gz (was 14,149,804). The note reads which side is heavier from the plate (`HEAVY_SIDE`).
 - 2026-12-22, the thirty-third cabinet, REV N at origin/main @ 04eaefe6: 4,770 files (was 4,070) and 14,149,804 gz (was 12,723,010). A hashed chunk's name may carry lowercase and digits only.
 - 2026-12-12, the thirty-second cabinet, REV M at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The deploy is 4,070 files / 12,723,010 gz. The html tower grew, and "plots overlap" threw: the Markdown mirror's y, the diff client's and the chunks' x, and the small towers' front row derive from the tower's side, each 4 units clear, and the shells step back with the front row. The demo payload's label stands 6 px over the examples tower's cap. The notes weigh the script districts and routed apps against prose and typography, led by prerendered HTML prose, and a guard holds that weighing.
 - 2026-12-08, no rev clause (rev stays L): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
@@ -2497,7 +2606,7 @@ resolved →
 
 ## Sheet 10 — THE BUNDLED CITY
 
-- **file** `diagrams/generator/sheet10.mjs` · **id** `bundled` · **current rev** I
+- **file** `diagrams/generator/sheet10.mjs` · **id** `bundled` · **current rev** J
 - **basis** (source): `const BASIS = `${PLATE.app} · counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.commitDate.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -2559,8 +2668,15 @@ resolved →
 
 > REV I 2026-12-22: the nine doors priced under the bundle
 
+### REV J — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV J 2026-12-24: 37 chunks and 238,877 gz
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV J at origin/main @ a0c1418d: The bundle was 234,555 gz in 38 chunks.
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: 234,555 gz in 38 chunks (was 232,945 in 39). The door row and its app comparison read `census-doors.json`.
 - 2026-12-08, no rev clause (rev stays H): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); made district and module counts live, narrowed `@uirouter/core` from heaviest in the bundle to dominant inside the routing machine (since `ui-router-devtools` is heavier), and added the `ui-router-otel` district to `aria-label`.
 - 2026-12-06, the thirty-first cabinet, REV H at origin/main @ 3bb1d4f2e: The user: "time for a refresh". The server stands at the machine's north-east corner; the reporter's frame, west of the machine and south of the devtools, throws if it runs into either.
@@ -2595,7 +2711,7 @@ resolved →
 
 ## Sheet 11 — THE ENTRY QUARTERS
 
-- **file** `diagrams/generator/sheet11.mjs` · **id** `entries` · **current rev** S
+- **file** `diagrams/generator/sheet11.mjs` · **id** `entries` · **current rev** T
 - **basis** (source): `const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.commitDate.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -2711,8 +2827,15 @@ No `sub` clause at this rev; its record is the 2026-10-18 line under Record note
 
 > REV S 2026-12-22: the runtime quarter's note ties `./location/navigation` to the plugin that holds the location on core 6
 
+### REV T — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV T 2026-12-24: 76 doors: the runtime opens nineteen, the server eighteen, and the devtools ten
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV T at origin/main @ a0c1418d: 64 doors at the last cabinet. New: the runtime's `./custom-url-matchers`, `./installed`, `./lazy-load`, `./location/hash-history`, `./location/hash-navigation`, `./location/navigation-precommit`, `./trace`, and `./transition-status`; the devtools' `./map` and `./tokens`; the registry's `./runtime`; the server's `./strategies/simulate-router`. The quarters widen to hold them. The adapter callout counts three (was four), because the Vite plugin carries its prerender build step.
 - 2026-12-22, REV S, the bridge: the note on the runtime quarter says the `./location/navigation` door opens the location `ui-router-navigation-location-plugin` holds on core 6, read through `generator/bridge.mjs` as on sheet 2G. No drawing change.
 - 2026-12-22, links, no rev clause: oxlint's JS plugins link to the page the old address redirected to.
 - 2026-12-22, the thirty-third cabinet, REV R at origin/main @ 04eaefe6: 64 doors (was 54). `ui-router-runtime` splits core's capabilities over entries of their own; `./rollback` joins the navigation plugin; `./runtime/tag-map` is a fifth empty emit.
@@ -2763,7 +2886,7 @@ No `sub` clause at this rev; its record is the 2026-10-18 line under Record note
 
 ## Sheet 12 — THE REGISTER PLATE
 
-- **file** `diagrams/generator/sheet12.mjs` · **id** `graph` · **current rev** K
+- **file** `diagrams/generator/sheet12.mjs` · **id** `graph` · **current rev** L
 - **basis** (source): `const BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)}) · ${TURBO}`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -2845,8 +2968,15 @@ resolved →
 
 > REV K 2026-12-22: test:ci stands as an umbrella column, and the deepest chain is walked from the plate’s own graph
 
+### REV L — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV L 2026-12-24: the register at 1,814 nodes; the deepest chain is 17
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV L at origin/main @ a0c1418d: 417 real, 8,264 edges, 474 of them real to real (was 416, 8,164, and 458). The longest real run is eight build steps.
 - 2026-12-22, the thirty-third cabinet, REV K at origin/main @ 04eaefe6: 1,813 nodes over 73 names (was 1,738 over 71), 416 real, 458 real edges, 18 deep (was 15). The chain is computed from `graphEdges`, so no traced list can go stale. The ci:main overlay adds 72 nodes for 8 tasks, `test:engines` in six packages.
 - 2026-12-12, the thirty-second cabinet, REV J at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The PR graph is 1,738 nodes, 421 running a command, 7,748 edges. `typecheck:tests` fans out, so "fanned task name typecheck:tests has no column" threw: the column stands after `typecheck:src`, the stages read GATHER 0, EMIT 1–5, CHECK 6–18, PROVE 19–26, ROLL-UP 27–28, and the overlay frame fits at a pitch of 15 (was 16). The rotated column heads crowd by one more pixel each: 91 text-on-text (was 83).
 - 2026-12-08, no rev clause (rev stays I): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); replaced the stale hand-typed `cache:false` category breakdown (which summed to 13 against 16 live definitions) with an uncounted category list.
@@ -2896,6 +3026,7 @@ _No REV clauses, historical paragraphs or rev-bearing callouts: this plate has o
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays A), at origin/main @ a0c1418d: 1,814 nodes and 8,264 edges on the canvas (was 1,813 and 8,164), 417 of them real.
 - 2026-12-22, the lane's keys, no rev clause: the arrows step the lane once a node is pinned or the stage is pressed, and Escape clears the pin; the sheet walk keeps the arrows until then. Closing the enlarged lane centers the pinned node in the stage. The touch hint wraps inside the bar on a phone.
 - 2026-12-22, the thirty-third cabinet, no rev clause (rev stays A), at origin/main @ 04eaefe6: 1,813 nodes and 8,164 edges on the canvas (was 1,738 and 7,748), 416 of them real, over 71 rows and 73 columns.
 - 2026-12-13, no rev clause: the lane enlarges with its key and controls. The bar and the stage share one fillable frame, the ENLARGE button sits at the bar's end, and the app's FULL SCREEN and CLOSE sit there once enlarged, so nothing covers the rail's title. The owner asked that "enlarge should include the phantom shroud + fit controls" and noted that the controls "cover the selected node title."
@@ -2923,7 +3054,7 @@ _No REV clauses, historical paragraphs or rev-bearing callouts: this plate has o
 
 ## Sheet 13 — THE WEATHERING MAP
 
-- **file** `diagrams/generator/sheet13.mjs` · **id** `weathering` · **current rev** Q
+- **file** `diagrams/generator/sheet13.mjs` · **id** `weathering` · **current rev** R
 - **basis** (source): `const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha}`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -3049,8 +3180,15 @@ resolved →
 
 > REV Q 2026-12-22: the three births on sheet 7’s plan; two callouts stand clear of their walls
 
+### REV R — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV R 2026-12-24: sheet 7’s new plan
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV R at origin/main @ a0c1418d: 1,503 dated files (was 1,351), 1,464 of them from the summer.
 - 2026-12-22, the thirty-third cabinet, REV Q at origin/main @ 04eaefe6: 1,351 dated files (was 1,216). The @tools/release callout stands east of №14, and the navigation plugin's hangs under the district's edge.
 - 2026-12-12, the thirty-second cabinet, REV P at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The weathering map mirrors sheet 7's plan: 66 north of the devtools, 67 atop the cores' column, 68 at (605, 650), the apps and shopfront 83 west. The @tools/release lines stand 13 apart.
 - 2026-12-08, no rev clause (rev stays O): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
@@ -3166,6 +3304,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays I), at origin/main @ a0c1418d: 117 consignments across 48 works; the stars and the weekly downloads are read again.
 - 2026-12-22, no rev clause, the schedule's authors: a browser Bugzilla names a bug's creator by address, and the plate files a handle and never the address—the repository owner's for a bug the city sent, the address's local part for a bug it watches. The user: "why is my gmail address printed kill that".
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: One consignment joins (was 116), and 113 wharf blocks stand on the south bank. The test:engines berth note counts six packages.
 - 2026-12-12, the thirty-second cabinet, REV H at origin/main @ 5fea3244c: The user: "time for another round of updates i think". 48 yards, 116 consignments, 19 sent. A mouth column clears its widest crate and numeral by 4 px, at least 34. The plate stands 1,520 tall (was 1,496), and at that scale the frame audit read the 13-px crate lines as 29 overlaps; they stand 14 apart. The owner: "yes, open the spacing and accept the remainder".
@@ -3245,6 +3384,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays E), at origin/main @ a0c1418d: 25 plates and 25 probes, every plate at the one ref.
 - 2026-12-22, the slices' plate, no rev clause (rev stays E): re-introspected over 25 plates, `census-slices.json` joining as a query over the master plate; 100 nodes, 156 edges (was 98 / 153). The plate is read by `slice-glb.mjs` and `city-scene.mjs`, neither of them a sheet, so the schedule counts it unread, 2 plates in all. `WORD` runs to "twenty-one", the master plate's consumers.
 - 2026-12-08, no rev clause (rev stays E): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
 - 2026-10-29, the twenty-fourth cabinet, no rev clause (rev stays E), at origin/main @ 8dfa5311: the counts re-read at the ref; no figure moved shape.
@@ -3390,6 +3530,7 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays F), at origin/main @ a0c1418d: the codebase is 844 files and 97,434 sloc; the atlas is 140 files and 32,547 (was 132 and 29,774).
 - 2026-12-08, no rev clause (rev stays F): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
 - 2026-12-06, the thirty-first cabinet, REV F at origin/main @ 3bb1d4f2e: The user: "time for a refresh". The layout reads from the plates: at this ref both drawings fit one row.
 - 2026-11-15, the grid, REV E: The user: "a3 is too tall; wondering if we should split into three images, grid layout", and to three across under the 0.7× floor, "yep go". The one 1560 × 3045 drawing is three (packages and shopfront, apps and yard, the atlas), each at full scale in its own viewBox, 1,252, 948 and 686 units wide, laid three across from 960 px of plate, the codebase pair over the atlas from 560, one column below; column widths follow the viewBox widths so one scale holds at every width (0.36× at a 1,107 px plate, where the plate is 963 px tall, was 1,952). The lettering, the badges, the scale note and the atlas's register are HTML over and under the drawings. `ZOOM_MIN` 0.7 and the zoom search went with the single row they fitted to 1,520 px; `SHEETA3_ONE_ROW` went with them. chrome.mjs takes `sheet.plate`, a reflowing plate (`data-reflow`): no sideways scroll, no viewBox ratio, ENLARGE fills the window. The key drops the seam.
@@ -3425,7 +3566,7 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 ## Sheet A4 — THE ATLAS, SHIPPED
 
-- **file** `www/atlas.lit-ui-router.dev/generator/sheetA4.mjs` · **id** `self-shipped` · **current rev** I
+- **file** `www/atlas.lit-ui-router.dev/generator/sheetA4.mjs` · **id** `self-shipped` · **current rev** J
 - **basis** (source): `data/census-shipped.json` for the docs deploy and `data/survey-shipped.json` for the atlas, two grounds named on the plate
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -3524,8 +3665,15 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 > REV I 2026-12-22: the atlas’s third role stands in front of the other two, so both rows draw at 0.73× sheet 9’s ruler
 
+### REV J — 2026-12-24
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV J 2026-12-24: the slices file with the pages and the models they are
+
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, REV J at origin/main @ a0c1418d: `survey-shipped.mjs` sorted the seven slice pages and the seven slice models into `unclassified`; they stand in the routed pages and the models. The atlas deploy is 284 files and 11,257,698 gz (was 245 and 9,828,935); the docs deploy is 5,239 files and 15,504,633 gz.
 - 2026-12-22, the thirty-third cabinet, REV I at origin/main @ 04eaefe6: In a line of six the role row needs 0.64×, under the 0.69× floor; two ranks keep the floor. The atlas deploy is 245 files and 9,828,935 gz (was 244 and 9,689,305); the docs deploy is 4,770 files and 14,149,804 gz.
 - 2026-12-12, the thirty-second cabinet, REV H at origin/main @ 5fea3244c: The user: "time for another round of updates i think". The rows needed 1,752 px at 0.7×, past their 1,740. The owner: "recommendations accepted; proceed"; the floor is 0.69, and both rows draw there. The atlas deploy is 244 files / 9,689,305 gz.
 - 2026-12-08, no rev clause (rev stays G): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose).
@@ -3643,6 +3791,7 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause, at origin/main @ a0c1418d: `city.glb` is 356,032 bytes, 38,562 brotli of 40,960, at 5,087 bytes a member of 5,632. The binary stands its positions by material and kind, and two primitives quantized alike read one run; every vertex is the vertex it was. A pin keeps to the lit strip of a cap the annex shades: member 1's strip is 30 units of 116, and the pin stands 22 in. The 7 slices weigh 137,025 brotli across 682 rooms (was 545), 201 bytes a room (was 216) of 240: the set's budget counts by the room, where it was 131,072 bytes together, on the owner's "proceed" to 240 bytes a room.
 - 2026-12-22, the slices' rev C, the bridge: the location slice's KIN note says `ui-router-runtime` opens the location its subject holds on core 6, read through `generator/bridge.mjs` as on sheet 2G. The city's rev stays J.
 - 2026-12-22, REV J, the slices' rev B: this city's members panel closes with a SLICES group, one link per slice, and a published member's link down is routed. On a slice, rev B: the head reads `SHEET 7 · SLICE <n>`, its place in the plate's family order; the page walks PREV and NEXT through the 7, picks any of them from a row under the bar, and links back to the city, the working city, and sheet 7; the panel's links up are routed, to the city and to the working city. The stage takes the plan's own proportion above 860px and the home camera fits the masses and rooms alone, so the model fills its stage; a plate's label that the stage's edge would cut reads inward; with more than one subject, a name hangs off its pin on the side away from the others. The models are unchanged: the 7 weigh 117,622 bytes at brotli 5, and `city.glb` is byte-identical (sha256 7dda210715025adb…). check-scenes: 179 checks hold.
 - 2026-12-22, REV I, the slices: the city is cut into 7 slices at `/slice/<slug>/`, one per family of published packages: `element` (lit-ui-router), `server` (lit-ui-router-ssr and ui-router-server), `runtime` (ui-router-runtime), `stores` (the mobx, signals, and effect pairs and ui-router-registry), `observers` (ui-router-devtools and ui-router-otel), `location` (ui-router-navigation-location-plugin), and `lint` (eslint-plugin-lit-ui-router). `generator/census-slices.mjs` queries seven plates into `data/census-slices.json` and measures nothing: a hand table names each family's subjects and a guard holds every published package to exactly one slice, 15 in all; kin are the `packages/` members a subject's workspace dependencies reach, each hop carried by an edge of the CI graph on `census-plate.json`; working tools are the `tools/` members whose files `census-mass3b.json` cites for a subject's own task; the members a subject's pull-request lane reaches beyond those are one panel line pointing at sheet 12. `generator/slice-glb.mjs` writes a model per slice in `city-glb.mjs`'s vocabulary, which that module exports: a subject's lot is its sheet 7 footprint at the slice's own whole magnification, cut into its source files as a squarified plan, a room's floor its sloc and its height its touches, the spec files cut the same way on the annex lot behind it; kin and tools keep the city's footprint at 1× on dashed plates, no taller than the tallest room. A room is framed by its cap's ring and its uprights. The models hold 545 rooms and weigh 117,622 bytes at brotli 5 of the set's 131,072, the heaviest, `server`, 28,976 of 40,960 a slice. `generator/slice-scene.mjs` wires them on `mv-kit.mjs`, whose chip takes a text key, in the city's frame and its TEST LIGHT lane, a file the suite never loads taking sheet 7A's shadow stripe; `?focus=` is a member's number or a room's `<number>.<path>`. `/package/<name>/` redirects into its family's slice focused on the package. A slice has no card, no rail entry and no index row; the manifest files it in `slices`. In this city's panel a published member links to its slice, and the slice's panel links back to `/city?focus=<n>`. `city.glb` is byte-identical (sha256 7dda210715025adb…). check-scenes: 164 checks hold.
@@ -3716,6 +3865,7 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 **Record notes**
 
+- 2026-12-24, the thirty-fourth cabinet, no rev clause, at origin/main @ a0c1418d: `plant.glb` is 722,300 bytes, 112,460 brotli of 114,688, at 10,319 bytes a member of 11,264; laid out as at the thirty-third cabinet it came to 116,044. Where an annex shades the center of a cap, the pin stands over the plant's lead stack, the tallest part of its crown.
 - 2026-12-22, REV D: the members panel's SLICES group and the routed link down (see City), from the same body in `city-scene.mjs`. `plant.glb` is byte-identical (sha256 a72d606ec3b546af…).
 - 2026-12-22, REV C: a published member's panel links to its family's slice (see City), from the same body in `city-scene.mjs`. `plant.glb` is byte-identical (sha256 a72d606ec3b546af…).
 - 2026-12-22, the pin's readout, no rev clause: a pin under the pointer names its own member; the block behind it does not answer.

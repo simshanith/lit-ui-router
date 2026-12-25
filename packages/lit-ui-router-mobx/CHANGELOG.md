@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-mobx/).
 
+## 2.0.1 (2026-12-23)
+
+<!-- notes-through: f7fb702988218660fae9d8e599fa3090fea1a6f6 -->
+
+### Bug Fixes
+
+* **lit-ui-router-mobx:** stop loading `@uirouter/core` into a lit-ui-router/runtime app ([#3041](https://github.com/simshanith/lit-ui-router/issues/3041)) ([7526e7f](https://github.com/simshanith/lit-ui-router/commit/7526e7f7630bac4178e1d5acac98e944c9e6f348))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-mobx/2.0.1/) · [Diff from 2.0.0](https://lit-ui-router.dev/releases/lit-ui-router-mobx/diff/2.0.0...2.0.1/)
+
 ## 2.0.0 (2026-12-21)
 
 <!-- notes-through: 8b87ab7c0c2c64296bed85b6440f6bc35b00786b -->

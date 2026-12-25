@@ -23,14 +23,23 @@ matrix of:
 A module augmentation reaches the whole program, so the [registered
 consumer](./registered), which registers states and loads the
 `ui-router-registry` adapter entry points, is a second program with its own
-`tsconfig.fixture*.json` pair. So is the [compat consumer](./compat): importing
+`tsconfig.fixture*.json` pair. So is the [`ui-router-registry/runtime`
+consumer](./registry-runtime), which registers states without importing the
+registry's root. So is the [compat consumer](./compat): importing
 `ui-router-runtime/compat` types its members on the root entry's classes, so
 the base program checks the root surface alone. So are the [tag-map
 consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
 `conflict`, which also loads the root entry's tag map, must fail with the
 TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
 `runtime-first` load both under `skipLibCheck: true`: `RuntimeTagMapCheck`
-must fail in the first and pass in the second. The [routed consumers](./routed), whose
+must fail in the first and pass in the second. `ssr` loads `lit-ui-router-ssr`,
+and so the root entry's tag map, in a runtime app, whose `lit-ui-router/context`
+still carries the runtime's router; `registered` narrows that router to the
+app's own plugins. The [coreless
+consumers](./coreless) load `ui-router-devtools`, `ui-router-effect` and
+`ui-router-otel`, whose `@uirouter/core` peer is optional, on a
+`ui-router-runtime` router, with core unresolvable for every file in the
+program. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 

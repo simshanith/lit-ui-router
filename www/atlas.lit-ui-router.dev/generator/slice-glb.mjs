@@ -23,8 +23,8 @@ const PLATE = JSON.parse(readFileSync(new URL('../data/census-slices.json', impo
 const CITY_PLATE = JSON.parse(readFileSync(new URL('../data/census-city.json', import.meta.url), 'utf8'));
 if (PLATE.sha !== CITY_PLATE.sha) throw new Error(`slice-glb: census-slices.json stands at ${PLATE.sha}, the cabinet at ${CITY_PLATE.sha}: run census-slices.mjs`);
 
-/** Bytes at brotli quality 5: one model, and the seven together. */
-export const BUDGET = { wire: 40 * 1024, set: 128 * 1024 };
+/** Bytes at brotli quality 5: one model, and the set by the room it draws. */
+export const BUDGET = { wire: 40 * 1024, perRoom: 240 };
 export const SLICE_GLB_DIR = 'models/slices';
 export const SLICES = PLATE.slices;
 export const SLICE_PLATE = PLATE;
@@ -338,6 +338,8 @@ function writeScene(nodes, M, name) {
 export function sliceGlbs() {
   const all = SLICES.map((s) => [glbOf(s.slug), sliceModel(s.slug)]);
   const set = all.reduce((a, [, m]) => a + m.stats.wire, 0);
-  if (set > BUDGET.set) throw new Error(`slice-glb: the ${all.length} slices come to ${set} bytes at brotli 5, over the set's ${BUDGET.set}-byte budget`);
+  const rooms = all.reduce((a, [, m]) => a + m.stats.rooms, 0);
+  const perRoom = Math.ceil(set / rooms);
+  if (perRoom > BUDGET.perRoom) throw new Error(`slice-glb: the ${all.length} slices come to ${set} bytes at brotli 5, ${perRoom} a room across ${rooms}, over the set's ${BUDGET.perRoom}-byte-a-room budget`);
   return all.map(([path, m]) => [path, m.glb]);
 }

@@ -3,50 +3,49 @@
  * `ui-router-runtime`'s plugins. Only that app's program compiles it, with
  * `@uirouter/core` aliased to `ui-router-runtime/compat`.
  */
+import { DSRPlugin } from '@uirouter/dsr';
 import type { StateDeclaration } from 'ui-router-runtime';
+import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
 import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
-import { navigationLocationPlugin } from 'ui-router-runtime/location/navigation';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from 'ui-router-runtime/location/navigation';
 import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
 import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { Category, tracePlugin } from 'ui-router-runtime/trace';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 import type { UIRouterLit } from 'lit-ui-router/runtime';
 
 import appStates from './app/main/states.js';
-import {
-  describeLocationPlugin,
-  setBootedLocationPlugin,
-} from './app/util/featureDetection.js';
+import { featureFlags } from './app/util/featureDetection.js';
 import {
   addAppHooks,
   addAppRules,
   applyBaseHref,
   handleRouterError,
+  installLocation,
+  type LocationInstallers,
   navigationIntercept,
   startRouter,
 } from './router.setup.js';
 
 // The runtime's hash location already replaces the history entry on a replace write.
-const installLocation = {
-  navigation: (router: UIRouterLit) => {
+const locationInstallers: LocationInstallers<UIRouterLit> = {
+  navigation: (router) =>
     router.plugin(navigationLocationPlugin, {
       interceptTraverse: true,
       intercept: navigationIntercept,
-    });
-    console.info('navigationLocationPlugin enabled');
-  },
-  pushState: (router: UIRouterLit) => {
-    router.plugin(pushStateLocationPlugin);
-    console.info('pushStateLocationPlugin enabled');
-  },
-  hash: (router: UIRouterLit) => {
-    router.plugin(hashLocationPlugin);
-    console.info('hashLocationPlugin enabled');
-  },
+      fallback: pushStateLocationPlugin,
+    } satisfies NavigationLocationPluginOptions),
+  pushState: (router) => router.plugin(pushStateLocationPlugin),
+  hash: (router) => router.plugin(hashLocationPlugin),
 };
 
 /** Each lazy module's states, loaded at boot in its own chunk. */
-// Future states throw on the runtime, so no module waits for its url (#2840).
+// The app doesn't install lazyLoadPlugin yet, so no module waits for its url.
 const moduleStates = (): Promise<StateDeclaration[][]> =>
   Promise.all([
     import('./app/contacts/states.js').then((module) => module.states),
@@ -54,32 +53,27 @@ const moduleStates = (): Promise<StateDeclaration[][]> =>
     import('./app/mymessages/states.js').then((module) => module.states),
   ]);
 
-/** The runtime's stand-ins for what it can't register as the app declares it. */
-const forRuntime = (state: StateDeclaration): StateDeclaration => {
-  switch (state.name) {
-    // The runtime takes only string urls, so the urlPattern() permalink becomes a plain one (#2844).
-    case 'messagePermalink':
-      return { ...state, url: '/messages/:messageId' };
-    // Sticky states and DSR are @uirouter/core plugins, out of the alpha (#2846): a plain redirect stands in for DSR's default.
-    case 'mymessages':
-      return { ...state, redirectTo: () => 'mymessages.messagelist' };
-    default:
-      return state;
-  }
-};
-
 export async function configureRouter(router: UIRouterLit) {
   const modules = moduleStates();
 
   applyBaseHref();
 
-  const booted = describeLocationPlugin();
-  setBootedLocationPlugin(booted);
-  installLocation[booted.plugin](router);
+  installLocation(router, locationInstallers);
 
-  router.plugin(urlRulesPlugin);
+  const { urlService, rules } = router.plugin(urlRulesPlugin);
   router.plugin(resolvesPlugin);
   router.plugin(onInvalidPlugin);
+  // Upstream's plugin, on ui-router-runtime/compat; sticky states wait for #3050.
+  router.plugin(DSRPlugin);
+  // Before appStates registers: the messagePermalink url is a urlPattern(), a matcher of another kind to the runtime.
+  router.plugin(customUrlMatchersPlugin);
+  router.plugin(urlPatternPlugin);
+
+  // The router's own tracer, in place of core's singleton.
+  if (featureFlags.get('enable-trace'))
+    router
+      .plugin(tracePlugin)
+      .trace.enable(Category.TRANSITION, Category.VIEWCONFIG, Category.UIVIEW);
 
   const { stateService, stateRegistry } = router;
 
@@ -90,12 +84,9 @@ export async function configureRouter(router: UIRouterLit) {
     ...(await modules).flat(),
   ];
 
-  states.map(forRuntime).forEach((state) => stateRegistry.register(state));
+  states.forEach((state) => stateRegistry.register(state));
 
-  // a location plugin installs urlService, and urlRulesPlugin its rules
-  const urlService = router.urlService!;
-
-  addAppRules(urlService.rules!, () => urlService.path());
+  addAppRules(rules, () => urlService.path());
   addAppHooks(router.transitionService);
   startRouter(router);
 

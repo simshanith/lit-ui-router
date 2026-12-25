@@ -83,9 +83,46 @@ const NAVIGATION_LOCATION = [
   'url-service.js',
 ];
 
+// The precommit option's module enters only with its own entry.
+const NAVIGATION_PRECOMMIT = [
+  'location-navigation-precommit.js',
+  'navigation-precommit.js',
+];
+
+// memory-location.js for its query parser alone; hash-location.js lends only types.
+const HASH_HISTORY_LOCATION = [
+  'location-hash-history.js',
+  'hash-history-location.js',
+  'hash-url.js',
+  'browser-location.js',
+  'memory-location.js',
+  'url-parts.js',
+  'url-service.js',
+];
+
+// The navigation location with fragment urls; the hash-history fallback stays out unless the caller passes it.
+const HASH_NAVIGATION_LOCATION = [
+  'location-hash-navigation.js',
+  'hash-navigation-location.js',
+  'hash-url.js',
+  ...NAVIGATION_LOCATION.filter((name) => name !== 'location-navigation.js'),
+];
+
+const CUSTOM_URL_MATCHERS = [
+  'custom-url-matchers.js',
+  'custom-url-matchers-plugin.js',
+];
+
+const LAZY_LOAD = ['lazy-load.js', 'future-states.js'];
+
 const VIEWS = ['views.js', 'view-service.js'];
 
 const RESOLVES = ['resolves.js', 'resolve-context.js'];
+
+const TRACE = ['trace.js', 'trace-plugin.js'];
+
+// The tracker itself is the shared source ui-router-signals, -mobx and -effect inline too; the router stays out.
+const TRANSITION_STATUS = ['transition-status.js', 'transition-reject-type.js'];
 
 // Compat imports every plugin's module and the hash, push-state and navigation entries, but not the location-memory entry; minifying drops what its exports don't reach.
 const COMPAT = [
@@ -98,8 +135,11 @@ const COMPAT = [
     ...URL_RULES,
     'on-invalid.js',
     'invalid-target.js',
+    ...LAZY_LOAD,
     ...VIEWS,
     ...RESOLVES,
+    ...TRACE,
+    'custom-url-matchers-plugin.js',
     'compat.js',
   ]),
 ];
@@ -131,6 +171,26 @@ const COMBINATIONS: readonly Combination[] = [
     ceiling: { min: 23.25, gzip: 8.5 },
   },
   {
+    label: 'headless + lazy load',
+    imports: [
+      ['UIRouter', 'index'],
+      ['lazyLoadPlugin', 'lazy-load'],
+    ],
+    modules: [...HEADLESS, ...LAZY_LOAD],
+    ceiling: { min: 24.25, gzip: 9 },
+  },
+  {
+    label: 'headless + memory location + url rules + lazy load',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['lazyLoadPlugin', 'lazy-load'],
+    ],
+    modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES, ...LAZY_LOAD],
+    ceiling: { min: 40.75, gzip: 15.25 },
+  },
+  {
     label: 'headless + memory location',
     imports: [
       ['UIRouter', 'index'],
@@ -147,7 +207,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...URL_RULES],
-    ceiling: { min: 36.75, gzip: 13.75 },
+    ceiling: { min: 37.75, gzip: 14.25 },
   },
   {
     label: 'headless + views',
@@ -156,7 +216,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['viewsPlugin', 'views'],
     ],
     modules: [...HEADLESS, ...VIEWS],
-    ceiling: { min: 27.25, gzip: 10 },
+    ceiling: { min: 27.25, gzip: 10.25 },
   },
   {
     label: 'headless + memory location + views',
@@ -207,7 +267,7 @@ const COMBINATIONS: readonly Combination[] = [
         ...RESOLVES,
       ]),
     ],
-    ceiling: { min: 50.25, gzip: 18.5 },
+    ceiling: { min: 51.25, gzip: 19 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -217,7 +277,28 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 38.25, gzip: 14.25 },
+    ceiling: { min: 39, gzip: 14.75 },
+  },
+  {
+    label: 'headless + memory location + url rules, by withPlugins',
+    imports: [
+      ['UIRouter', 'index'],
+      ['withPlugins', 'installed'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, 'installed.js', ...MEMORY_LOCATION, ...URL_RULES],
+    ceiling: { min: 39.25, gzip: 14.75 },
+  },
+  {
+    label: 'headless + the url accessors',
+    imports: [
+      ['UIRouter', 'index'],
+      ['requireUrlService', 'installed'],
+      ['requireUrlRules', 'installed'],
+    ],
+    modules: [...HEADLESS, 'installed.js'],
+    ceiling: { min: 22.75, gzip: 8.5 },
   },
   {
     label: 'headless + hash location',
@@ -236,7 +317,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...HASH_LOCATION, ...URL_RULES],
-    ceiling: { min: 39.75, gzip: 14.75 },
+    ceiling: { min: 40.5, gzip: 15 },
   },
   {
     label: 'headless + push-state location',
@@ -255,7 +336,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION, ...URL_RULES],
-    ceiling: { min: 39.75, gzip: 14.75 },
+    ceiling: { min: 40.75, gzip: 15.25 },
   },
   {
     label: 'headless + navigation location',
@@ -264,7 +345,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'location-navigation'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION],
-    ceiling: { min: 31, gzip: 11.25 },
+    ceiling: { min: 31.25, gzip: 11.25 },
   },
   {
     label: 'headless + navigation location + url rules',
@@ -274,14 +355,172 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
-    ceiling: { min: 44, gzip: 16.25 },
+    ceiling: { min: 45.25, gzip: 16.75 },
+  },
+  {
+    label: 'headless + navigation location + precommit',
+    imports: [
+      ['UIRouter', 'index'],
+      ['navigationLocationPlugin', 'location-navigation'],
+      ['navigationPrecommit', 'location-navigation-precommit'],
+    ],
+    modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...NAVIGATION_PRECOMMIT],
+    ceiling: { min: 33, gzip: 12 },
+  },
+  {
+    label: 'headless + hash-history location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashHistoryLocationPlugin', 'location-hash-history'],
+    ],
+    modules: [...HEADLESS, ...HASH_HISTORY_LOCATION],
+    ceiling: { min: 26.5, gzip: 9.75 },
+  },
+  {
+    label: 'headless + hash-history location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashHistoryLocationPlugin', 'location-hash-history'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...HASH_HISTORY_LOCATION, ...URL_RULES],
+    ceiling: { min: 40.5, gzip: 15.25 },
+  },
+  {
+    label: 'headless + hash-navigation location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashNavigationLocationPlugin', 'location-hash-navigation'],
+    ],
+    modules: [...HEADLESS, ...HASH_NAVIGATION_LOCATION],
+    ceiling: { min: 31.5, gzip: 11.5 },
+  },
+  {
+    label: 'headless + hash-navigation location + hash-history fallback',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashNavigationLocationPlugin', 'location-hash-navigation'],
+      ['hashHistoryLocationPlugin', 'location-hash-history'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...HASH_NAVIGATION_LOCATION,
+        ...HASH_HISTORY_LOCATION,
+      ]),
+    ],
+    ceiling: { min: 32.5, gzip: 11.75 },
+  },
+  {
+    label: 'headless + hash-navigation location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashNavigationLocationPlugin', 'location-hash-navigation'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...HASH_NAVIGATION_LOCATION, ...URL_RULES],
+    ceiling: { min: 45.5, gzip: 17 },
+  },
+  {
+    label: 'headless + hash-navigation location + precommit',
+    imports: [
+      ['UIRouter', 'index'],
+      ['hashNavigationLocationPlugin', 'location-hash-navigation'],
+      ['navigationPrecommit', 'location-navigation-precommit'],
+    ],
+    modules: [
+      ...HEADLESS,
+      ...HASH_NAVIGATION_LOCATION,
+      ...NAVIGATION_PRECOMMIT,
+    ],
+    ceiling: { min: 33.25, gzip: 12 },
+  },
+  {
+    label: 'headless + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [...HEADLESS, ...TRACE],
+    ceiling: { min: 26.5, gzip: 10 },
+  },
+  {
+    label: 'headless + views + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['viewsPlugin', 'views'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [...HEADLESS, ...VIEWS, ...TRACE],
+    ceiling: { min: 31.25, gzip: 11.75 },
+  },
+  {
+    label: 'headless + memory location + url rules + views + resolves + trace',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['viewsPlugin', 'views'],
+      ['resolvesPlugin', 'resolves'],
+      ['tracePlugin', 'trace'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        ...URL_RULES,
+        ...VIEWS,
+        ...RESOLVES,
+        ...TRACE,
+      ]),
+    ],
+    ceiling: { min: 55, gzip: 20.25 },
+  },
+  {
+    label: 'headless + memory location + custom url matchers',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['customUrlMatchersPlugin', 'custom-url-matchers'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        // The plugin installs the url rules itself, without their entry.
+        ...URL_RULES.filter((name) => name !== 'url-rules.js'),
+        ...CUSTOM_URL_MATCHERS,
+      ]),
+    ],
+    ceiling: { min: 40, gzip: 15 },
+  },
+  {
+    label:
+      'headless + memory location + url rules + views + custom url matchers',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryLocationPlugin', 'location-memory'],
+      ['urlRulesPlugin', 'url-rules'],
+      ['viewsPlugin', 'views'],
+      ['customUrlMatchersPlugin', 'custom-url-matchers'],
+    ],
+    modules: [
+      ...new Set([
+        ...HEADLESS,
+        ...MEMORY_LOCATION,
+        ...URL_RULES,
+        ...VIEWS,
+        ...CUSTOM_URL_MATCHERS,
+      ]),
+    ],
+    ceiling: { min: 45, gzip: 16.75 },
   },
   {
     label: 'compat',
     imports: [['UIRouter', 'compat']],
     modules: COMPAT,
-    // Url rules enter a compat bundle only through its memoryLocationPlugin.
-    ceiling: { min: 26.25, gzip: 9.5 },
+    // Url rules, lazy load and tracePlugin enter a compat bundle only through its location plugins; the trace singleton is the entry's own.
+    ceiling: { min: 27.5, gzip: 10.25 },
   },
   {
     label: 'compat + memory location',
@@ -290,7 +529,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 42.25, gzip: 15.75 },
+    ceiling: { min: 50.5, gzip: 18.75 },
   },
   {
     label: 'compat + hash location',
@@ -299,7 +538,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 43.5, gzip: 16 },
+    ceiling: { min: 51.75, gzip: 19.25 },
   },
   {
     label: 'compat + push-state location',
@@ -308,7 +547,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 43.75, gzip: 16.25 },
+    ceiling: { min: 52, gzip: 19.25 },
   },
   {
     label: 'compat + navigation location',
@@ -317,7 +556,22 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 48, gzip: 17.75 },
+    ceiling: { min: 56.75, gzip: 21 },
+  },
+  {
+    label: 'headless + transition status',
+    imports: [
+      ['UIRouter', 'index'],
+      ['trackTransitionStatus', 'transition-status'],
+    ],
+    modules: [...HEADLESS, ...TRANSITION_STATUS],
+    ceiling: { min: 23, gzip: 8.5 },
+  },
+  {
+    label: 'transition-status',
+    imports: [['trackTransitionStatus', 'transition-status']],
+    modules: TRANSITION_STATUS,
+    ceiling: { min: 0.5, gzip: 0.5 },
   },
   {
     label: 'url-matcher',

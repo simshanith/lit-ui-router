@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
 import { txt, schedule, leader, isoBlock, isoPt, keyRow } from './helpers.mjs';
 import { assertPlots, depthSort, plotsOf, solidFaces } from './iso-hidden.mjs';
-import { DISTRICT_BOUNDS, PLACED, VB_W } from './sheet7.mjs';
+import { DISTRICT_BOUNDS, PLACED, ROOF, VB_W } from './sheet7.mjs';
 
 const P = 's7b';
 // the west-most district corner stands 7 px inside the sheet's left edge, so a district grown south moves the plant east
 const OX = Math.max(600, Math.ceil(7 - 0.866 * Math.min(...Object.values(DISTRICT_BOUNDS).map(([x1, , , y2]) => x1 - y2))));
 const DX = OX - 600;
-// the packages district's north-west corner stands 75 px under the sheet's top, so a district grown north moves the plant down
-const OY = Math.max(98, Math.ceil(75 - (DISTRICT_BOUNDS.pkg[0] + DISTRICT_BOUNDS.pkg[1]) / 2));
+// the packages district's north-west corner stands 75 px under the sheet's top and the highest roof corner 58, so a district or a roof grown north moves the plant down
+const OY = Math.max(98, Math.ceil(75 - (DISTRICT_BOUNDS.pkg[0] + DISTRICT_BOUNDS.pkg[1]) / 2), Math.ceil(58 + ROOF));
 // the lettering under the sprite rule moves with the plant; the flagship and packages callouts keep the top's air
 const DY = OY - 98;
 
@@ -358,11 +358,11 @@ ${districts}
 ${bodies}
 
 <!-- district lettering -->
-<!-- east of the devtools annex's roof, clear of the north row's plants -->
-${txt(1000, 74, 'packages/ — THE PRODUCT LINE', 'lblb')}
-${txt(1000, 87, `all metered lamps lit (90–100% light) · ${dsteam('pkg')} commits/90d`, 'lblf')}
-${txt(1000, 99, `the lint plugin stands at rust ${RUST_T[g(31).rust]}, fully metered — ${g(31).lamps} lamps (${g(31).eff}% lit)`, 'lblf')}
-${leader(994, 90, 742 + DX, 168 + DY)}
+<!-- west of the north row's plants, east of the flagship's callout -->
+${txt(430, 74, 'packages/ — THE PRODUCT LINE', 'lblb')}
+${txt(430, 87, `all metered lamps lit (90–100% light) · ${dsteam('pkg')} commits/90d`, 'lblf')}
+${txt(430, 99, `the lint plugin stands at rust ${RUST_T[g(31).rust]}, fully metered — ${g(31).lamps} lamps (${g(31).eff}% lit)`, 'lblf')}
+${lead(640, 70, DISTRICT_BOUNDS.pkg[0], DISTRICT_BOUNDS.pkg[1])}
 
 ${txt(VB_W - 20, 388 + DY, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
 ${txt(VB_W - 20, 401 + DY, `${dsteam('app')} commits/90d · accent lamps: real e2e light,`, 'lblf', 'end')}
@@ -397,7 +397,7 @@ ${leader(20 + DX, 624 + DY, 146 + DX, 418 + DY)}
 </svg>`;
 
 export const sheet7b = {
-  num: '7B', id: 'working', rev: 'Q',
+  num: '7B', id: 'working', rev: 'R',
   title: 'THE WORKING CITY',
   sub: `ALTITUDE 3½ — SYNTHESIS PLATE TO SHEET 7: the census city as a working plant · weathering (13) × test light (7A) × gates (7) × live build, one sprite per member · steam window ${WINDOW} · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

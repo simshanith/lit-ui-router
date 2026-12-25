@@ -2,6 +2,38 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/).
 
+## 1.6.0 (2026-12-23)
+
+<!-- notes-through: 19f59dd7f158764cd12817f198bdb879a4ca9599 -->
+
+### Features
+
+* **ui-router-navigation-location-plugin:** take a fallback where the Navigation API is missing ([#2996](https://github.com/simshanith/lit-ui-router/issues/2996)) ([98e9550](https://github.com/simshanith/lit-ui-router/commit/98e95505b6faa92325b3b183706ae6c22dca6d9e))
+
+### Bug Fixes
+
+* **ui-router-navigation-location-plugin:** keep a newer transition's write of the precommitted url ([#3001](https://github.com/simshanith/lit-ui-router/issues/3001)) ([e15b181](https://github.com/simshanith/lit-ui-router/commit/e15b181b6a105aa43f741c605f6fb032fac6f2b6))
+* **ui-router-navigation-location-plugin:** leave History API calls to commit first under precommit ([#3006](https://github.com/simshanith/lit-ui-router/issues/3006)) ([93f0aae](https://github.com/simshanith/lit-ui-router/commit/93f0aaeab0f9cb263ed4a14fc13219fba8359e30))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-runtime:** cancel rejected navigations before commit in the navigation location ([#2999](https://github.com/simshanith/lit-ui-router/pull/2999))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.6.0/) · [Diff from 1.5.0](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.5.0...1.6.0/)
+
+## 1.5.0 (2026-12-23)
+
+<!-- notes-through: cc75a6c77c60805461eb443f03af8392560ba37d -->
+
+### Features
+
+* **ui-router-navigation-location-plugin:** cancel rejected navigations before commit ([#2870](https://github.com/simshanith/lit-ui-router/issues/2870)) ([020de4c](https://github.com/simshanith/lit-ui-router/commit/020de4c1bc05039f334e7c10930b193d3d20b7b3)), references [#2505](https://github.com/simshanith/lit-ui-router/issues/2505)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.5.0/) · [Diff from 1.4.0](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.4.0...1.5.0/)
+
 ## 1.4.0 (2026-12-14)
 
 <!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->

@@ -1,15 +1,21 @@
 import type {
+  HrefOptions as CoreHrefOptions,
   RawParams as CoreRawParams,
   StateDeclaration as CoreStateDeclaration,
+  StateObject as CoreStateObject,
+  TransitionPromise as CoreTransitionPromise,
 } from '@uirouter/core';
 
 import { TargetState, UIRouter } from '../src/index.ts';
 import type {
+  HrefOptions,
   PathNode,
   RawParams,
   StateDeclaration,
+  StateService,
   Transition,
   TransitionHookFn,
+  TransitionPromise,
   TransitionStateHookFn,
 } from '../src/index.ts';
 import { ViewService, viewsPlugin } from '../src/views.ts';
@@ -41,6 +47,23 @@ export const coreFields: [
   ...Field<'dynamic'>,
   ...Field<'reloadOnSearch'>,
   Equal<RawParams, CoreRawParams>,
+] = [true, true, true, true];
+
+// The entry names what StateService takes and returns, with core's option names.
+export const stateServiceTypes: [
+  Equal<NonNullable<Parameters<StateService['href']>[2]>, HrefOptions>,
+  Equal<ReturnType<StateService['go']>, TransitionPromise>,
+  Equal<ReturnType<StateService['transitionTo']>, TransitionPromise>,
+  Equal<ReturnType<StateService['reload']>, TransitionPromise>,
+  Equal<keyof HrefOptions, keyof CoreHrefOptions>,
+] = [true, true, true, true, true];
+
+// Where TransitionPromise departs from core's type on purpose; router.test.ts shows core does what the runtime's says.
+export const transitionPromise: [
+  Equal<keyof TransitionPromise, keyof CoreTransitionPromise>,
+  Equal<Awaited<TransitionPromise>, StateDeclaration>,
+  Equal<Awaited<CoreTransitionPromise>, CoreStateObject>,
+  Equal<TransitionPromise['transition'], Transition | undefined>,
 ] = [true, true, true, true];
 
 // The hook types default their transition to the runtime's, so a bare annotation types `trans`.

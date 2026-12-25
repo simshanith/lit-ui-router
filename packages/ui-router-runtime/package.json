@@ -1,6 +1,6 @@
 {
   "name": "ui-router-runtime",
-  "version": "0.5.1",
+  "version": "0.7.0",
   "description": "A modular, dependency-free UI-Router runtime with @uirouter/core's object model: a headless router, with location and url rules as opt-in plugins",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-runtime",
   "bugs": {
@@ -43,6 +43,30 @@
       "node": "./dist/development/compat.js",
       "default": "./dist/compat.js"
     },
+    "./custom-url-matchers": {
+      "types": "./dist/custom-url-matchers.d.ts",
+      "development": "./dist/development/custom-url-matchers.js",
+      "production": "./dist/custom-url-matchers.js",
+      "deno": "./dist/custom-url-matchers.js",
+      "node": "./dist/development/custom-url-matchers.js",
+      "default": "./dist/custom-url-matchers.js"
+    },
+    "./installed": {
+      "types": "./dist/installed.d.ts",
+      "development": "./dist/development/installed.js",
+      "production": "./dist/installed.js",
+      "deno": "./dist/installed.js",
+      "node": "./dist/development/installed.js",
+      "default": "./dist/installed.js"
+    },
+    "./lazy-load": {
+      "types": "./dist/lazy-load.d.ts",
+      "development": "./dist/development/lazy-load.js",
+      "production": "./dist/lazy-load.js",
+      "deno": "./dist/lazy-load.js",
+      "node": "./dist/development/lazy-load.js",
+      "default": "./dist/lazy-load.js"
+    },
     "./location/hash": {
       "types": "./dist/location-hash.d.ts",
       "development": "./dist/development/location-hash.js",
@@ -50,6 +74,22 @@
       "deno": "./dist/location-hash.js",
       "node": "./dist/development/location-hash.js",
       "default": "./dist/location-hash.js"
+    },
+    "./location/hash-history": {
+      "types": "./dist/location-hash-history.d.ts",
+      "development": "./dist/development/location-hash-history.js",
+      "production": "./dist/location-hash-history.js",
+      "deno": "./dist/location-hash-history.js",
+      "node": "./dist/development/location-hash-history.js",
+      "default": "./dist/location-hash-history.js"
+    },
+    "./location/hash-navigation": {
+      "types": "./dist/location-hash-navigation.d.ts",
+      "development": "./dist/development/location-hash-navigation.js",
+      "production": "./dist/location-hash-navigation.js",
+      "deno": "./dist/location-hash-navigation.js",
+      "node": "./dist/development/location-hash-navigation.js",
+      "default": "./dist/location-hash-navigation.js"
     },
     "./location/memory": {
       "types": "./dist/location-memory.d.ts",
@@ -66,6 +106,14 @@
       "deno": "./dist/location-navigation.js",
       "node": "./dist/development/location-navigation.js",
       "default": "./dist/location-navigation.js"
+    },
+    "./location/navigation-precommit": {
+      "types": "./dist/location-navigation-precommit.d.ts",
+      "development": "./dist/development/location-navigation-precommit.js",
+      "production": "./dist/location-navigation-precommit.js",
+      "deno": "./dist/location-navigation-precommit.js",
+      "node": "./dist/development/location-navigation-precommit.js",
+      "default": "./dist/location-navigation-precommit.js"
     },
     "./location/push-state": {
       "types": "./dist/location-push-state.d.ts",
@@ -91,6 +139,22 @@
       "deno": "./dist/resolves.js",
       "node": "./dist/development/resolves.js",
       "default": "./dist/resolves.js"
+    },
+    "./trace": {
+      "types": "./dist/trace.d.ts",
+      "development": "./dist/development/trace.js",
+      "production": "./dist/trace.js",
+      "deno": "./dist/trace.js",
+      "node": "./dist/development/trace.js",
+      "default": "./dist/trace.js"
+    },
+    "./transition-status": {
+      "types": "./dist/transition-status.d.ts",
+      "development": "./dist/development/transition-status.js",
+      "production": "./dist/transition-status.js",
+      "deno": "./dist/transition-status.js",
+      "node": "./dist/development/transition-status.js",
+      "default": "./dist/transition-status.js"
     },
     "./url-matcher": {
       "types": "./dist/url-matcher.d.ts",
@@ -132,12 +196,14 @@
     "test:coverage": "mkdir -p coverage && node --import ./test/production-env.ts --test --experimental-test-coverage --test-coverage-include=\"src/**\" --test-reporter=@tools/shared/test-reporter.ts --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info \"test/**/*.test.ts\" && rebase-lcov coverage/lcov.info",
     "test:engines": "VITEST_BROWSER_API_PORT=63391 vitest run --project=firefox --project=safari",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit && tsc -p test/browser/tsconfig.json --noEmit",
+    "typecheck:tests": "tsc -p test/tsconfig.json --noEmit && tsc -p test/browser/tsconfig.json --noEmit && tsc -p test/structural/tsconfig.json --noEmit",
     "typecheck:tsc": "tsc -p tsconfig.root.json --noEmit"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
+    "@repo/router-types": "catalog:workspace",
     "@repo/router-url": "catalog:workspace",
+    "@repo/transition-status": "catalog:workspace",
     "@tools/bootstrap": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/lcov-rebase": "catalog:workspace",
@@ -174,7 +240,32 @@
         "@uirouter/core"
       ]
     },
+    "./custom-url-matchers": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./installed": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./lazy-load": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
     "./location/hash": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/hash-history": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/hash-navigation": {
       "free": [
         "@uirouter/core"
       ]
@@ -185,6 +276,11 @@
       ]
     },
     "./location/navigation": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/navigation-precommit": {
       "free": [
         "@uirouter/core"
       ]
@@ -200,6 +296,16 @@
       ]
     },
     "./resolves": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./trace": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./transition-status": {
       "free": [
         "@uirouter/core"
       ]

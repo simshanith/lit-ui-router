@@ -1,6 +1,6 @@
 {
   "name": "ui-router-registry",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Typed state names and params for UI-Router: a types-only registry for @uirouter/core",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-registry",
   "bugs": {
@@ -38,6 +38,10 @@
       "default": "./dist/mobx.js"
     },
     "./package.json": "./package.json",
+    "./runtime": {
+      "types": "./dist/runtime.d.ts",
+      "default": "./dist/runtime.js"
+    },
     "./signals": {
       "types": "./dist/signals.d.ts",
       "default": "./dist/signals.js"
@@ -86,6 +90,8 @@
     "ui-router-effect": "catalog:workspace",
     "ui-router-mobx": "catalog:workspace",
     "ui-router-mobx-floor": "catalog:peerFloorMobx",
+    "ui-router-runtime": "catalog:workspace",
+    "ui-router-runtime-floor": "catalog:peerFloor",
     "ui-router-server": "catalog:workspace",
     "ui-router-server-floor": "catalog:registry-floor",
     "ui-router-signals": "catalog:workspace"
@@ -94,6 +100,7 @@
     "@uirouter/core": "catalog:publishedPeer",
     "ui-router-effect": "catalog:publishedPeerEffect",
     "ui-router-mobx": "catalog:publishedPeerMobx",
+    "ui-router-runtime": "catalog:publishedPeer",
     "ui-router-signals": "catalog:publishedPeerSignals"
   },
   "peerDependenciesMeta": {
@@ -101,6 +108,9 @@
       "optional": true
     },
     "ui-router-mobx": {
+      "optional": true
+    },
+    "ui-router-runtime": {
       "optional": true
     },
     "ui-router-signals": {

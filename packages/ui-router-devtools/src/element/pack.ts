@@ -1,25 +1,30 @@
 // The nested Map's packer: measured boxes in, placed boxes out. It reads no DOM.
 
+/** The type size and spacing a diagram is packed and drawn at, in CSS pixels. */
 export interface Metrics {
   /** A leaf's block size, and a compound's header row. */
   head: number;
-  /** Padding between a compound's border and its rows, along the inline and block axes. */
+  /** Padding between a compound's border and its rows, along the inline axis. */
   padX: number;
+  /** The same padding along the block axis. */
   padY: number;
-  /** Space between leaves in a row, and between rows of leaves. */
+  /** Space between leaves in a row. */
   gapX: number;
+  /** Space between rows of leaves. */
   gapY: number;
-  /** Space between a compound and its neighbours, so groups read as groups. */
+  /** Space between a compound and its neighbours in a row, so groups read as groups. */
   groupX: number;
+  /** Space between a row holding a compound and the next. */
   groupY: number;
-  /** The narrowest and widest a leaf may be. */
+  /** The narrowest a leaf may be. */
   min: number;
+  /** The widest a leaf may be. */
   max: number;
   /** The type size the labels are set in. */
   type: number;
 }
 
-// The spacing system, on the panel's 4px unit and 12px module; `map.md` records it.
+/** The dock's step, at 12px type: the spacing system on the panel's 4px unit and 12px module. */
 export const METRICS: Metrics = {
   head: 24,
   padX: 24,
@@ -47,6 +52,7 @@ export const ROOMY_METRICS: Metrics = {
   type: 16,
 };
 
+/** The maximised panel's 20px step. */
 export const LARGE_METRICS: Metrics = {
   head: 40,
   padX: 40,
@@ -74,12 +80,17 @@ export const SMALL_METRICS: Metrics = {
   type: 11,
 };
 
+/** A width and a height in CSS pixels. */
 export interface Size {
+  /** The inline size. */
   width: number;
+  /** The block size. */
   height: number;
 }
 
+/** A state's box as the packer takes it: its measured header and its drawn children. */
 export interface Box {
+  /** The state's full name. */
   name: string;
   /** The header's inline size: glyph, name, count, marks and tag. */
   label: number;
@@ -87,17 +98,21 @@ export interface Box {
   lead?: number;
   /** Shares one header with its only child, which is also a compound. */
   merge?: boolean;
+  /** The child boxes drawn inside it; none for a leaf or a closed compound. */
   children: Box[];
 }
 
+/** A box, or a stack of boxes, with its packed size and its rows of placed children. */
 export interface Placed extends Size {
   /** `null` for a stack of short boxes beside a tall one, and for the root of several top-level states. */
   box: Box | null;
   /** The inline size of the ancestors' labels this header follows, when merged. */
   indent: number;
+  /** The children, row by row. */
   rows: Placed[][];
   /** Offset from the container's content origin, set when the container is placed. */
   x: number;
+  /** The block offset, as `x` is the inline one. */
   y: number;
 }
 
@@ -255,6 +270,7 @@ const frameSize = (rows: Placed[][], frame: Frame, metrics: Metrics): Size => {
   };
 };
 
+/** The size fits the room; with no room, anything fits. */
 export const fits = (size: Size, room: Size | undefined): boolean =>
   !room || (size.width <= room.width && size.height <= room.height);
 
@@ -409,11 +425,15 @@ export const pack = (
   };
 };
 
+/** A box as it is drawn inside another, with stacks flattened away. */
 export interface Drawn extends Size {
+  /** The box drawn. */
   box: Box;
+  /** Its packing, whose rows hold its own children. */
   placed: Placed;
   /** Offset from the enclosing drawn box's border, or from the diagram's origin. */
   x: number;
+  /** The block offset, as `x` is the inline one. */
   y: number;
 }
 
@@ -490,6 +510,7 @@ export const RUNGS = [
   'pan',
 ] as const;
 
+/** A rung of the fit ladder, from `RUNGS`. */
 export type Rung = (typeof RUNGS)[number];
 
 const SPARE = 0.9;

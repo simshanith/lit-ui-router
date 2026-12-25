@@ -6,6 +6,7 @@ import type { ViewFill, ViewInfo } from '../schema.ts';
 import { ancestorsOf } from '../fold.ts';
 import { truncateMiddle } from '../notation.ts';
 import { targetText, viewPath, viewTree, type ViewNode } from '../views.ts';
+import { roleGlyph } from './glyphs.ts';
 import { textWidth } from './measure.ts';
 import {
   drawnIn,
@@ -25,6 +26,9 @@ export { viewMapStyles } from './viewmap-styles.ts';
 const VIEW_METRICS: Metrics = { ...METRICS, max: 320 };
 
 const LONG = 28;
+
+/** The width of the glyph before the state that fills a view. */
+const GLYPH = 12;
 
 export interface ViewRow {
   node: ViewNode;
@@ -70,16 +74,25 @@ const stateText = (state: string): string =>
 const inactive = (fill: ViewFill | null, scene: Pick<Scene, 'active'>) =>
   Boolean(fill && !scene.active.has(fill.state));
 
-/** What a view's item says: its name, what fills it, and whether that is on the active path. */
-export const describeView = (
+/** A view's item as it reads on screen: its name, the state that fills it or Empty, and Inactive off the active path. */
+export const viewLabel = (
   view: ViewInfo,
   scene: Pick<Scene, 'repeated' | 'active'>,
+): string =>
+  [
+    viewName(view, scene),
+    view.fill ? stateText(view.fill.state) : 'Empty',
+    ...(inactive(view.fill, scene) ? ['Inactive'] : []),
+  ].join(' ');
+
+/** What a view's item shows only by its place and colour: that it is a view, and the full name of the state that fills it. */
+export const describeView = (
+  view: ViewInfo,
+  scene: Pick<Scene, 'active'>,
 ): string => {
-  const name = `${viewName(view, scene)} view`;
+  if (!view.fill) return 'view, empty';
 
-  if (!view.fill) return `${name}, empty`;
-
-  return `${name}, filled by ${view.fill.state || 'the root'}${inactive(view.fill, scene) ? ', inactive' : ''}`;
+  return `view, filled by ${view.fill.state || 'the root'}${inactive(view.fill, scene) ? ', inactive' : ''}`;
 };
 
 interface Fonts {
@@ -102,9 +115,9 @@ const labelWidth = (
 
   const parts = [
     textWidth(viewName(view, scene), font),
-    view.fill
-      ? textWidth(stateText(view.fill.state), font)
-      : tagWidth('Empty', fonts),
+    ...(view.fill
+      ? [GLYPH, textWidth(stateText(view.fill.state), font)]
+      : [tagWidth('Empty', fonts)]),
     ...(inactive(view.fill, scene) ? [tagWidth('Inactive', fonts)] : []),
   ];
 
@@ -188,19 +201,34 @@ const onKey = (
   event.preventDefault();
 };
 
+// The glyph the state carries on the Map and in the Outline; a state the snapshot doesn't list takes its role from the active path.
+const fillGlyph = (scene: Pick<Scene, 'host' | 'active'>, name: string) => {
+  const { host } = scene;
+  const state = host._model.states.find((s) => s.name === name);
+
+  if (state) return roleGlyph(host._role(state), state.abstract, false);
+
+  return roleGlyph(
+    scene.active.has(name) ? 'ancestor' : 'inactive',
+    false,
+    false,
+  );
+};
+
+// The state's name is drawn in ink; its identity colour is the glyph's.
 const renderFill = (view: ViewInfo, scene: Pick<Scene, 'host' | 'active'>) => {
   const { fill } = view;
 
-  if (!fill) return html`<span class="tag">Empty</span>`;
+  if (!fill) return html` <span class="tag">Empty</span>`;
 
-  return html`<span
-      class="name vm-fill ${scene.host._depthClass(fill.state)}"
+  return html` ${fillGlyph(scene, fill.state)}<span
+      class="name vm-fill"
       title=${fill.state || '(root)'}
       >${stateText(fill.state)}</span
-    >${inactive(fill, scene) ? html`<span class="tag">Inactive</span>` : nothing}`;
+    >${inactive(fill, scene) ? html` <span class="tag">Inactive</span>` : nothing}`;
 };
 
-/* oxlint-disable lit-a11y/click-events-have-key-events -- the tree's keydown handler moves focus and selects for every treeitem */
+/* oxlint-disable lit-a11y/click-events-have-key-events, lit-a11y/role-supports-aria-attr -- the tree's keydown handler moves focus and selects for every treeitem; aria-description is a global attribute in ARIA 1.3 */
 const renderHead = (scene: Scene, node: ViewNode) => {
   const { host } = scene;
   const { view } = node;
@@ -212,7 +240,8 @@ const renderHead = (scene: Scene, node: ViewNode) => {
     role="treeitem"
     title=${view.fqn}
     tabindex=${view.id === scene.focus ? 0 : -1}
-    aria-label=${describeView(view, scene)}
+    aria-label=${viewLabel(view, scene)}
+    aria-description=${describeView(view, scene)}
     aria-level=${node.depth}
     aria-setsize=${row?.setsize ?? 1}
     aria-posinset=${row?.posinset ?? 1}
@@ -227,7 +256,7 @@ const renderHead = (scene: Scene, node: ViewNode) => {
     <span class="name">${viewName(view, scene)}</span>${renderFill(view, scene)}
   </div>`;
 };
-/* oxlint-enable lit-a11y/click-events-have-key-events */
+/* oxlint-enable lit-a11y/click-events-have-key-events, lit-a11y/role-supports-aria-attr */
 
 const boxClasses = (scene: Scene, view: ViewInfo, compound: boolean) =>
   [
@@ -320,7 +349,7 @@ const renderDetail = (host: DevtoolsPanel, view: ViewInfo | undefined) => {
     tabindex="0"
     aria-labelledby="h-vm-detail"
   >
-    <h3 class="insp-title" id="h-vm-detail">
+    <h3 class="insp-title" id="h-vm-detail" aria-level=${host._ariaLevel(1)}>
       <span class="name">${view.name}</span>
     </h3>
     <dl class="facts">
@@ -337,7 +366,11 @@ const renderDetail = (host: DevtoolsPanel, view: ViewInfo | undefined) => {
 const renderUnmatched = (host: DevtoolsPanel, unmatched: readonly ViewFill[]) =>
   unmatched.length
     ? html`<section class="vm-unmatched" aria-labelledby="h-vm-unmatched">
-        <h3 class="section sub" id="h-vm-unmatched">
+        <h3
+          class="section sub"
+          id="h-vm-unmatched"
+          aria-level=${host._ariaLevel(1)}
+        >
           <span class="title">No view took</span>
         </h3>
         <ul class="plain">
@@ -536,9 +569,6 @@ export const renderViewMap = (host: DevtoolsPanel): TemplateResult => {
 
 // The view path under the Map
 
-/** The width past which the path is one row; below it the panel is a sheet or tabs, and the path stacks. */
-const WIDE = '(width > 880px)';
-
 const OTHERS = 'others';
 
 const keyOf = (id: number): string => `view-${id}`;
@@ -610,7 +640,8 @@ const renderItem = (
       class="vp-chip"
       tabindex=${key === scene.focus ? 0 : -1}
       aria-pressed=${host._inspect === 'view' && host._viewSelected === view.id}
-      aria-label=${describeView(view, scene)}
+      aria-label=${viewLabel(view, scene)}
+      aria-description=${describeView(view, scene)}
       title=${view.fqn}
       @click=${() => host._selectView(view.id)}
       @focus=${() => (host._pathFocus = key)}
@@ -695,7 +726,7 @@ export const renderPath = (host: DevtoolsPanel): TemplateResult => {
     class="vp"
     role="toolbar"
     aria-label="Views of ${path.state || 'the root'}"
-    aria-orientation=${matchMedia(WIDE).matches ? 'horizontal' : 'vertical'}
+    aria-orientation=${host._tier === 'dock' || host._tier === 'full' ? 'horizontal' : 'vertical'}
     @keydown=${(event: KeyboardEvent) => onPathKey(host, event)}
   >
     <span class="vp-caption" aria-hidden="true"

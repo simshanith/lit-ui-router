@@ -17,6 +17,7 @@
     "lit-ui-router": "catalog:workspace",
     "sample-app-lit-vanilla": "catalog:workspace",
     "sample-app-shared": "catalog:workspace",
+    "ui-router-registry": "catalog:workspace",
     "ui-router-runtime": "catalog:workspace"
   },
   "devDependencies": {

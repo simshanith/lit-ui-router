@@ -45,10 +45,13 @@ import {
   seekRegistrationParent,
 } from './events.js';
 import {
+  ContextRequestEvent,
   contextRequestEventName,
   isContextRequest,
   parentUiViewContext,
+  routerContext,
 } from './context.js';
+import type { ContextRequest, UnknownContext } from './context.js';
 import {
   ContextSubscribers,
   RouterSubscribers,
@@ -104,6 +107,69 @@ const composedContains = (host: Node, node: Node): boolean => {
   return current === host;
 };
 
+/**
+ * Builds a parking fragment that bridges context requests from parked fallback
+ * directives through `host`. Kept outside `UiView` so CEM does not record
+ * internal context-forwarding dispatches as public custom-element events.
+ */
+const makeFallbackFragment = (
+  host: UiView,
+  viewContextEventName: string,
+  answerRouter: (event: Event) => boolean,
+): DocumentFragment => {
+  const fragment = document.createDocumentFragment();
+
+  fragment.addEventListener(contextRequestEventName, (event) => {
+    if (!host.isConnected || answerRouter(event)) {
+      return;
+    }
+
+    // SAFETY: only `context-request` events are dispatched under this name
+    const request = event as Event & ContextRequest<UnknownContext>;
+
+    // Dispatched from `host`, so `passesOn()` forwards enclosing-view and view-state requests to the view above.
+    host.dispatchEvent(
+      new ContextRequestEvent(
+        request.context,
+        request.callback,
+        request.subscribe,
+      ),
+    );
+  });
+
+  fragment.addEventListener(viewContextEventName, (event) => {
+    if (!host.isConnected) return;
+
+    // SAFETY: only `UiViewContextEvent`s are dispatched under this name
+    const viewEvent = event as UiViewContextEvent;
+
+    host.dispatchEvent(
+      new CustomEvent(viewContextEventName, {
+        bubbles: true,
+        composed: true,
+        detail: viewEvent.detail,
+      }),
+    );
+  });
+
+  fragment.addEventListener(
+    // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+    UIRouterLitElement.uiRouterContextEventName,
+    (event) => {
+      if (!host.isConnected) return;
+
+      // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+      const routerEvent = event as UiRouterContextEvent;
+
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path stays answered until 2.0 (#874)
+      UIRouterLitElement.onUiRouterContextEvent(host.uiRouter)(routerEvent);
+    },
+  );
+
+  return fragment;
+};
+
 /** The attribute marking a view's routed element. */
 const ROUTED_ATTRIBUTE = 'routed';
 
@@ -116,6 +182,38 @@ interface PendingSwap {
   element: Element;
   cancel: () => void;
 }
+
+/**
+ * Holds, on a served view, the object that owns the fallback standing around
+ * its served slot. A `Symbol.for` key, not an export: `lit-ui-router-ssr` sets
+ * it on any copy, and type-checks against a core that predates it.
+ */
+const servedFallback: unique symbol = Symbol.for(
+  'lit-ui-router#served-fallback',
+);
+
+/**
+ * What a served view answers in place of core; each answer may decline, and core's own rule then holds.
+ * Frozen by its releases: `lit-ui-router` 1.27 and `lit-ui-router-ssr` 0.16 pin this contract.
+ */
+interface ServedFallback {
+  /** Whether `child` is fallback, asked before the capture. */
+  holds(child: ChildNode): boolean | undefined;
+  /** The fallback set where it stands. An empty one still counts as captured. */
+  capture(): ChildNode[] | undefined;
+  /** Moves the set into `fragment`, or back out of it; false when it captured none. */
+  place(fragment: DocumentFragment, park: boolean): boolean;
+}
+
+/** A view as `lit-ui-router-ssr` builds it; `UiView` declares no such member. */
+interface ServedFallbackHost {
+  readonly [servedFallback]?: ServedFallback;
+}
+
+/** What `lit-ui-router-ssr` put on `view` to answer for its fallback. Outside `UiView`, so no private name reaches its declaration. */
+const servedFallbackOf = (view: UiView): ServedFallback | undefined =>
+  // SAFETY: a symbol-keyed expando no `UiView` member declares
+  (view as UiView & ServedFallbackHost)[servedFallback];
 
 /**
  * Holds, on a view, the element a server rendered for it until its first
@@ -380,12 +478,20 @@ export class UiView extends LitElement {
     // SAFETY: a path entry that is not a node never matches a fallback node
     const child = path[path.indexOf(this) - 1] as ChildNode;
 
-    // a served view asleep has not captured yet, but its fallback set already stands ahead of the render it holds
-    const fallbackNodes = this.captured
-      ? this.fallbackNodes
-      : this.authoredPrefix();
+    return this.isFallbackChild(child);
+  }
 
-    return fallbackNodes.includes(child) || this.amidFallback(child);
+  /** Whether `child` belongs to this view's fallback set rather than its routed content. */
+  private isFallbackChild(child: ChildNode): boolean {
+    if (this.captured) {
+      return this.fallbackNodes.includes(child) || this.amidFallback(child);
+    }
+
+    // a served view asleep has not captured yet, but its fallback set already stands around the render it holds
+    return (
+      servedFallbackOf(this)?.holds(child) ??
+      this.authoredPrefix().includes(child)
+    );
   }
 
   /** Whether `child` stands between two fallback nodes, where a part of the parent's template renders after capture. */
@@ -487,6 +593,7 @@ export class UiView extends LitElement {
     }
   }
 
+  // oxlint-disable-next-line no-unused-private-class-members -- used through this.constructor, a receiver oxlint 1.98 misses
   private static readonly uiViewContextEventName =
     UIRouterLitElement.uiViewContextEventName;
 
@@ -790,7 +897,7 @@ export class UiView extends LitElement {
     }
 
     this.captured = true;
-    this.fallback ??= document.createDocumentFragment();
+    this.fallback ??= this.makeFallbackFragment();
     this.fallbackNodes = cloned ? this.nodesAfter(end) : this.authoredPrefix();
     this.fallback.append(...this.fallbackNodes);
     this.renderEnd = end;
@@ -829,12 +936,11 @@ export class UiView extends LitElement {
 
   /**
    * Takes the authored children standing ahead of any render as this view's
-   * fallback set, leaving them where they are.
+   * fallback set, leaving them where they are: the update that follows parks
+   * them only if a component occupies the view.
    *
-   * The nodes are not parked: they already stand in the document, and the
-   * update that follows parks them only if a component occupies the view, like
-   * any other fallback set. A view whose children are a render's from the first
-   * one down captures nothing.
+   * A served view answers with what stands around its slot instead, and parks
+   * it at once when a component is already active.
    *
    * This is the capture for a subclass that fills the element before its first
    * render, where {@link captureContent} at connect would be too early.
@@ -844,16 +950,43 @@ export class UiView extends LitElement {
       return;
     }
 
-    const authored = this.authoredPrefix();
+    const served = servedFallbackOf(this)?.capture();
+    const authored = served ?? this.authoredPrefix();
+    // an empty served set counts as captured, or the routed content that follows would read as fallback
+    this.captured = !!served || authored.length > 0;
 
     if (!authored.length) {
       return;
     }
 
-    this.captured = true;
-    this.fallback ??= document.createDocumentFragment();
+    this.fallback ??= this.makeFallbackFragment();
     this.fallbackNodes = authored;
     this.fallbackParked = false;
+
+    if (served) {
+      this.placeFallback();
+    }
+  }
+
+  /** Builds a parking fragment that bridges context requests from parked fallback directives up through this view. */
+  private makeFallbackFragment(): DocumentFragment {
+    return makeFallbackFragment(
+      this,
+      this.constructor.uiViewContextEventName,
+      (event) => {
+        if (!isContextRequest(event, routerContext) || !this.uiRouter) {
+          return false;
+        }
+
+        this.routerSubscribers.answer(
+          event,
+          this.uiRouter,
+          this.followsProvider || !this.attached,
+        );
+
+        return true;
+      },
+    );
   }
 
   /** Whether this render shows the fallback set rather than a routed component. */
@@ -864,11 +997,10 @@ export class UiView extends LitElement {
   /**
    * Moves the fallback set between the light DOM and the fragment.
    *
-   * Captured at connect, it goes in past the render's end, and parking takes
-   * every node there, including any the parent's template rendered since the
-   * capture. Captured in place, it goes in ahead of everything else, and lit
-   * appends its own render marker at the end of the element. Either way the two
-   * never interleave and the component's nodes stay the only ones lit owns.
+   * Past a `renderEnd`, parking takes every node there, including any the
+   * parent's template rendered since the capture. Captured in place with none,
+   * it goes in ahead of everything else. Either way the fallback never
+   * interleaves with the routed component's render.
    */
   private placeFallback(): void {
     const fallback = this.fallback;
@@ -879,6 +1011,10 @@ export class UiView extends LitElement {
     }
 
     this.fallbackParked = park;
+
+    if (servedFallbackOf(this)?.place(fallback, park)) {
+      return;
+    }
 
     const end = this.renderEnd;
 
@@ -1216,6 +1352,7 @@ export class UiView extends LitElement {
   }
 
   /** Whether `node` sits in the element this view is retiring. */
+  // oxlint-disable-next-line no-unused-private-class-members -- used through this.parentView, a receiver oxlint 1.98 misses
   private retires(node: Node): boolean {
     const outgoing = this.outgoingElement;
 

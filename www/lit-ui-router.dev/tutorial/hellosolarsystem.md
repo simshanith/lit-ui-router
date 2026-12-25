@@ -289,7 +289,7 @@ On a server or a prerendered site, the same function becomes an HTTP redirect. S
 
 ## Router Setup
 
-The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It adds the [`ui-router-devtools`](/packages/ui-router-devtools) panel, which shows the state tree, each transition, and its resolves, loaded only when the page URL has `?devtools`, before the `#`. Try it on the <a href="/examples/hellosolarsystem/?devtools" target="_self">running example</a>.
+The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It adds the [`ui-router-devtools`](/packages/ui-router-devtools) panel, which shows the state tree, each transition, and its resolves, loaded only when the page URL has `?devtools`, before the `#`.
 
 ```typescript
 const router = new UIRouterLit();
@@ -303,7 +303,7 @@ if (new URLSearchParams(location.search).has('devtools')) {
     router.plugin(DevtoolsPlugin, {
       timeResolves: true,
       viewLocator: litViewLocator,
-    }),
+    } satisfies DevtoolsPluginOptions),
   );
 }
 router.stateRegistry.register(planetsState);
@@ -326,6 +326,8 @@ The URL contains all the state information:
 - `/#/planets/earth` — Earth's details
 
 You can bookmark these URLs or refresh the page, and the application restores the same state — the resolves re-run and the data is re-fetched.
+
+To watch a resolve run, <llm-exclude>[open Hello Solar System with the devtools panel](/examples/hellosolarsystem/?devtools){target="_blank" rel="noopener"}</llm-exclude><llm-only>[open Hello Solar System with the devtools panel](/examples/hellosolarsystem/?devtools)</llm-only> and select the pill in the corner: each planet you pick adds a transition to the log, and the Timeline tab shows how long its resolve took.
 
 ---
 

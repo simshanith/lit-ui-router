@@ -26,7 +26,7 @@ import {
   readSnapshotManifest,
 } from './snapshot.ts';
 import { BUNDLED_MANIFEST, SITE_ORIGIN } from './versions.ts';
-import { withVersionMenu } from './version-menu.ts';
+import { versionMenuPlugin } from './version-menu.ts';
 
 const baseUrl = SITE_ORIGIN;
 
@@ -52,11 +52,14 @@ const config = {
     ]),
   ),
   // After the sitemap and the llms copies, so the check sees every emitted file.
-  buildEnd: async ({ outDir }: SiteConfig) => {
+  buildEnd: async ({ outDir, site }: SiteConfig) => {
     await writeSitemapIndex(outDir, baseUrl);
 
     const problems = [
-      ...(await indexProblems(BUNDLED_MANIFEST, outDir)),
+      // A build under a version's base lists its own pages.
+      ...(site.base === '/'
+        ? await indexProblems(BUNDLED_MANIFEST, outDir)
+        : []),
       // Each frozen snapshot's canonical links name main-site paths: a later move owes a redirect.
       ...BUNDLED_MANIFEST.others.flatMap(({ id }) =>
         // A version not yet published has no manifest; the snapshot test requires one for each listed version.
@@ -88,6 +91,8 @@ const config = {
   },
   vite: {
     configFile: './.vitepress/vite.config.ts',
+    // Sets themeConfig.nav, which waits for the build's base.
+    plugins: [versionMenuPlugin(NAV, process.env)],
   },
   themeConfig: {
     logo: '/images/lit-ui-router.svg',
@@ -104,7 +109,6 @@ const config = {
     },
     // A link's accessible name must contain its visible text (WCAG 2.5.3).
     notFound: { linkLabel: 'Take me home' },
-    nav: withVersionMenu(NAV, process.env),
     sidebar: SITE_SIDEBAR,
     socialLinks: [
       { icon: 'github', link: 'https://github.com/simshanith/lit-ui-router' },

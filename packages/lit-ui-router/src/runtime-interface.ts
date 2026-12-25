@@ -27,31 +27,39 @@ export interface UiOnExit {
 }
 
 /**
- * Resolved values record; `ui-router-runtime` declarations carry no per-state resolve types.
+ * The resolved values' type when a declaration gets no type argument.
  *
  * @category types
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
+// eslint-disable-next-line @typescript-eslint/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
 export type DefaultResolvesType = Record<string, any>;
 
 /**
  * Type alias for resolved values passed to routed components.
  *
+ * @template T - The shape of the resolved values object
+ *
  * @category types
  */
-// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default resolves shape
-export type UIViewResolves = DefaultResolvesType;
+export type UIViewResolves<
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
+  T extends DefaultResolvesType = DefaultResolvesType,
+> = T;
 
 /**
  * Props injected into routed components by `<ui-view>` when using `lit-ui-router/runtime`.
  *
+ * @template T - The shape of the resolved values object
+ *
  * @category types
  */
-export interface UIViewInjectedProps {
+export interface UIViewInjectedProps<
+  T extends DefaultResolvesType = DefaultResolvesType,
+> {
   /** The transition that activated or updated the view, if any. */
   transition?: Transition;
   /** Values exposed under `resolves` (includes `$transition$` on `ui-router-runtime`). */
-  resolves: UIViewResolves;
+  resolves: UIViewResolves<T>;
   /** The `ui-router-runtime` `UIRouter` instance. */
   router: UIRouter;
 }
@@ -61,24 +69,32 @@ export interface UIViewInjectedProps {
  *
  * @category types
  */
-export type RoutedLitTemplate = (props: UIViewInjectedProps) => TemplateResult;
+export type RoutedLitTemplate<
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
+  T extends DefaultResolvesType = DefaultResolvesType,
+> = (props: UIViewInjectedProps<T>) => TemplateResult;
 
 /**
  * A template function used directly as a view declaration.
  *
  * @category types
  */
-export type LitViewDeclarationTemplate = RoutedLitTemplate & _ViewDeclaration;
+export type LitViewDeclarationTemplate<
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
+  T extends DefaultResolvesType = DefaultResolvesType,
+> = RoutedLitTemplate<T> & _ViewDeclaration;
 
 /**
  * A `LitElement` class constructor used in state declarations.
  *
  * @category types
  */
-export interface RoutedLitElement {
-  new (props: UIViewInjectedProps): LitElement & {
+export interface RoutedLitElement<
+  T extends DefaultResolvesType = DefaultResolvesType,
+> {
+  new (props: UIViewInjectedProps<T>): LitElement & {
     /** Assigned on every render; declare reactive to re-render when reused. */
-    uiViewProps?: UIViewInjectedProps;
+    uiViewProps?: UIViewInjectedProps<T>;
   };
 
   /** If true, the same component instance is reused across state transitions. */
@@ -90,24 +106,31 @@ export interface RoutedLitElement {
  *
  * @category types
  */
-export type RoutedLitComponent = RoutedLitTemplate | RoutedLitElement;
+export type RoutedLitComponent<
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
+  T extends DefaultResolvesType = DefaultResolvesType,
+> = RoutedLitTemplate<T> | RoutedLitElement<T>;
 
 /**
  * A `LitElement` class used directly as a view declaration.
  *
  * @category types
  */
-export interface LitViewDeclarationElement
-  extends RoutedLitElement, _ViewDeclaration {}
+export interface LitViewDeclarationElement<
+  T extends DefaultResolvesType = DefaultResolvesType,
+>
+  extends RoutedLitElement<T>, _ViewDeclaration {}
 
 /**
  * A view declaration object with an explicit `component` property.
  *
  * @category types
  */
-export interface LitViewDeclarationObject extends _ViewDeclaration {
+export interface LitViewDeclarationObject<
+  T extends DefaultResolvesType = DefaultResolvesType,
+> extends _ViewDeclaration {
   /** The routed component: a `LitElement` class or a template function. */
-  component: RoutedLitComponent;
+  component: RoutedLitComponent<T>;
 }
 
 /**
@@ -115,25 +138,32 @@ export interface LitViewDeclarationObject extends _ViewDeclaration {
  *
  * @category types
  */
-export type LitViewDeclaration =
-  | LitViewDeclarationObject
-  | LitViewDeclarationElement
-  | LitViewDeclarationTemplate;
+export type LitViewDeclaration<
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
+  T extends DefaultResolvesType = DefaultResolvesType,
+> =
+  | LitViewDeclarationObject<T>
+  | LitViewDeclarationElement<T>
+  | LitViewDeclarationTemplate<T>;
 
 /**
  * State declaration interface for Lit applications running on `ui-router-runtime`.
  *
  * @category types
  */
-export interface LitStateDeclaration extends Omit<
-  StateDeclaration,
-  'component' | 'views'
-> {
-  /** The Lit component to render for this state. */
-  component?: LitViewDeclaration;
+export interface LitStateDeclaration<
+  T extends DefaultResolvesType = DefaultResolvesType,
+> extends Omit<StateDeclaration, 'component' | 'views'> {
+  /**
+   * The Lit component to render for this state.
+   *
+   * A view typed with required resolves is rejected here unless `T` is
+   * threaded onto the declaration, as in `LitStateDeclaration<T>[]`.
+   */
+  component?: LitViewDeclaration<T>;
 
   /** Named view declarations for this state. */
-  views?: { [key: string]: LitViewDeclaration };
+  views?: { [key: string]: LitViewDeclaration<T> };
 }
 
 /**
@@ -142,11 +172,17 @@ export interface LitStateDeclaration extends Omit<
  *
  * @category types
  */
-export type TypedLitViewComponent =
-  | ((props: UIViewInjectedProps) => void)
+export type TypedLitViewComponent<
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
+  T extends DefaultResolvesType = DefaultResolvesType,
+> =
+  | ((props: UIViewInjectedProps<T>) => void)
   | {
-      new (props: UIViewInjectedProps): Pick<LitElement, keyof LitElement> & {
-        uiViewProps?: UIViewInjectedProps;
+      new (props: UIViewInjectedProps<T>): Pick<
+        LitElement,
+        keyof LitElement
+      > & {
+        uiViewProps?: UIViewInjectedProps<T>;
       };
 
       sticky?: boolean;
@@ -157,10 +193,13 @@ export type TypedLitViewComponent =
  *
  * @category types
  */
-export type TypedLitViewDeclaration =
-  | (TypedLitViewComponent & _ViewDeclaration)
+export type TypedLitViewDeclaration<
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- matches lit-ui-router's default until 2.0 (#1474)
+  T extends DefaultResolvesType = DefaultResolvesType,
+> =
+  | (TypedLitViewComponent<T> & _ViewDeclaration)
   | (_ViewDeclaration & {
-      component: TypedLitViewComponent;
+      component: TypedLitViewComponent<T>;
     });
 
 /**
@@ -168,15 +207,14 @@ export type TypedLitViewDeclaration =
  *
  * @category types
  */
-export interface TypedLitStateDeclaration extends Omit<
-  StateDeclaration,
-  'component' | 'views'
-> {
+export interface TypedLitStateDeclaration<
+  T extends DefaultResolvesType = DefaultResolvesType,
+> extends Omit<StateDeclaration, 'component' | 'views'> {
   /** The Lit component to render for this state. */
-  component?: TypedLitViewDeclaration;
+  component?: TypedLitViewDeclaration<T>;
 
   /** Named view declarations for this state. */
-  views?: { [key: string]: TypedLitViewDeclaration };
+  views?: { [key: string]: TypedLitViewDeclaration<T> };
 }
 
 /**
@@ -184,7 +222,9 @@ export interface TypedLitStateDeclaration extends Omit<
  *
  * @category types
  */
-export interface NormalizedLitViewDeclaration extends _ViewDeclaration {
+export interface NormalizedLitViewDeclaration<
+  T extends DefaultResolvesType = DefaultResolvesType,
+> extends _ViewDeclaration {
   /** Normalized template function or `LitElement` class. */
-  component: RoutedLitComponent;
+  component: RoutedLitComponent<T>;
 }

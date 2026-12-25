@@ -297,7 +297,7 @@ function partition(
 
     foreign.add(commit.hash);
 
-    if (!changesShippedCode(state.cwd, commit.hash, state.manifest)) {
+    if (!changesShippedCode(state.cwd, commit.hash)) {
       demoted.add(commit);
     }
   }

@@ -262,7 +262,7 @@ ${doors}
 </svg>`;
 
 export const sheet10 = {
-  num: 10, id: 'bundled', rev: 'I',
+  num: 10, id: 'bundled', rev: 'J',
   title: 'THE BUNDLED CITY',
   sub: `ALTITUDE 2⅞ — inside the wire: what the bundler kept · one production bundle: ${all.length} package groups in ${T.chunks} chunks, ${fmt(T.gz)} gz, footprint from source kept and height from wire share — ${BASIS}`,
   scale: 'ONE BUNDLE',

@@ -36,6 +36,7 @@
   "sort": ["alphabetical", "source-order"],
   "treatWarningsAsErrors": true,
   "validation": { "notDocumented": true },
+  "intentionallyNotExported": ["BaseRouter"],
   "router": "category",
   "externalSymbolLinkMappings": {
     "@uirouter/core": {

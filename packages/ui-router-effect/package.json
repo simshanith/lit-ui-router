@@ -1,6 +1,6 @@
 {
   "name": "ui-router-effect",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Effect bindings for UI-Router: a framework-agnostic SubscriptionRef of the router's current state",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-effect",
   "bugs": {
@@ -46,11 +46,12 @@
     "test:effect3-compat": "effect3-compat-guard && VITE_EXPECT_EFFECT_MAJOR=3 vitest run",
     "typecheck:effect3": "effect3-compat-guard && tsc -p tsconfig.effect3.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
-    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit && tsc -p src/specs/exact-optional/tsconfig.json"
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
     "@repo/route-snapshot": "catalog:workspace",
+    "@repo/router-events": "catalog:workspace",
     "@repo/router-types": "catalog:workspace",
     "@repo/transition-status": "catalog:workspace",
     "@tools/bundle-probe": "catalog:workspace",
@@ -82,9 +83,15 @@
     "@uirouter/core": "catalog:publishedPeer",
     "effect": "catalog:publishedPeer"
   },
+  "peerDependenciesMeta": {
+    "@uirouter/core": {
+      "optional": true
+    }
+  },
   "bundleProbe": {
     ".": {
       "free": [
+        "@uirouter/core",
         "lit",
         "lit-ui-router"
       ]

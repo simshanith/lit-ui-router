@@ -3,8 +3,7 @@ import { describe, it } from 'node:test';
 
 import {
   memoryLocationPlugin,
-  servicesPlugin,
-  UIRouter,
+  type UIRouter,
   type UIRouterPlugin,
 } from '@uirouter/core';
 
@@ -18,14 +17,14 @@ import type { UrlMatcherCompilerConfig } from '../src/url-matcher.ts';
 import { urlPatternPlugin } from '../src/url-pattern-client.ts';
 import { urlPatternCompiler } from '../src/url-pattern-server.ts';
 import { urlPattern } from '../src/url-pattern.ts';
+import { createRouter } from './router-kind.ts';
 
-// A bare core router: services, whatever location the case is about, and one
+// A bare router: services, whatever location the case is about, and one
 // parameterised state to build hrefs from.
 const sheetRouter = (
   plugin?: (uiRouter: UIRouter) => UIRouterPlugin,
 ): UIRouter => {
-  const router = new UIRouter();
-  router.plugin(servicesPlugin);
+  const router = createRouter();
 
   if (plugin) router.plugin(plugin);
   router.stateRegistry.register({ name: 'sheet', url: '/sheet/:num' });
@@ -40,12 +39,7 @@ const slashed: RouterUrlConfig = {
 };
 
 // A router with services and nothing else, for the cases that order the rest.
-const bareRouter = (): UIRouter => {
-  const router = new UIRouter();
-  router.plugin(servicesPlugin);
-
-  return router;
-};
+const bareRouter = createRouter;
 
 // Resolves on the first successful transition.
 const onceSettled = (router: UIRouter): Promise<void> =>
@@ -72,8 +66,7 @@ describe('serverLocationPlugin', () => {
   });
 
   it('builds hash hrefs under `{ html5Mode: false }`', () => {
-    const router = new UIRouter();
-    router.plugin(servicesPlugin);
+    const router = createRouter();
     router.plugin(serverLocationPlugin, { html5Mode: false });
     router.stateRegistry.register({ name: 'sheet', url: '/sheet/:num' });
 

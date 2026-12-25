@@ -13,7 +13,7 @@ import type { RawParams } from './target-state.ts';
 import { installLocation } from './url-service.ts';
 import type {
   LocationConfig,
-  LocationPlugin,
+  InstalledLocation,
   LocationServices,
   UrlChangeEvent,
 } from './url-service.ts';
@@ -134,7 +134,7 @@ export const stripLastPathElement = (path: string): string =>
 
 /** Reads the router-relative url from `location`, stripping `baseHref` as core does. */
 export const readBrowserUrl = (
-  location: BrowserLocation,
+  location: BrowserUrlParts,
   baseHref: string,
 ): string => {
   const { pathname, search, hash } = location;
@@ -162,6 +162,32 @@ export const composeBrowserUrl = (url: string, baseHref: string): string => {
 
   return stripLastPathElement(baseHref) + slash + url;
 };
+
+/** The url config members a {@link BrowserUrls} reads. */
+export interface BrowserUrlConfig {
+  /** The base href path. */
+  baseHref(): string;
+  /** The hash prefix: `!` for `#!/path` urls. */
+  hashPrefix(): string;
+}
+
+/** The parts of a browser url a {@link BrowserUrls} reads the router's from. */
+export type BrowserUrlParts = Pick<
+  BrowserLocation,
+  'pathname' | 'search' | 'hash'
+>;
+
+/** Where the router's url sits in the browser's: its path, or its fragment. */
+export interface BrowserUrls {
+  /** Reads the router-relative url from the browser's. */
+  read(location: BrowserUrlParts, config: BrowserUrlConfig): string;
+  /** Composes the browser url a write navigates to. */
+  write(
+    url: string,
+    location: BrowserLocation,
+    config: BrowserUrlConfig,
+  ): string;
+}
 
 /** Core's `buildUrl`: the url rebuilt from the service's own members, so an override agrees with `urlService.parts()`. */
 export const buildUrl = (service: {
@@ -230,7 +256,7 @@ export const installBrowserLocation = (
   name: string,
   service: LocationServices,
   configuration: LocationConfig,
-): LocationPlugin => {
+): InstalledLocation => {
   const plugin = installLocation(router, name, service, configuration);
   installRollback(router);
 

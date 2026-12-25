@@ -24,7 +24,7 @@ export function git(cwd: string, ...args: string[]): string {
   return run.stdout.trim();
 }
 
-/** Writes each file, then commits them all with `message`. */
+/** Writes each file, then commits them all with exactly `message`. */
 export function commitFiles(
   cwd: string,
   files: Record<string, string>,
@@ -36,7 +36,10 @@ export function commitFiles(
     git(cwd, 'add', file);
   }
 
-  git(cwd, 'commit', '-q', '-m', message);
+  // A GitHub squash merge ends its message without a newline; `-m` would add one.
+  const messageFile = path.join(cwd, '.git/fixture-message');
+  fs.writeFileSync(messageFile, message);
+  git(cwd, 'commit', '-q', '--cleanup=verbatim', '-F', messageFile);
 
   return git(cwd, 'rev-parse', 'HEAD');
 }

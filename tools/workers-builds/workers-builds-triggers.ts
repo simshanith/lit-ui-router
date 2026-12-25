@@ -31,13 +31,13 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { loadAndParseConfig } from '@cloudflare/config';
-import { listScripts } from '@distilled.cloud/cloudflare/workers';
 import {
+  editTrigger,
+  editTriggerEnvironmentVariable,
+  listTriggerEnvironmentVariables,
   listTriggers,
-  listTriggersEnvironmentVariables,
-  updateTrigger,
-  upsertTriggersEnvironmentVariable,
-} from '@distilled.cloud/cloudflare/workers_builds';
+} from '@distilled.cloud/cloudflare/builds';
+import { listLegacyScripts } from '@distilled.cloud/cloudflare/workers';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import {
   getWorkerBuildSettings,
@@ -166,7 +166,7 @@ export async function workerTag(
   const { result } = await call(
     api,
     'GET /{account_id}/workers/scripts',
-    listScripts({ accountId: api.accountId }),
+    listLegacyScripts({ accountId: api.accountId }),
   );
 
   return result.find((candidate) => candidate.id === name)?.tag ?? undefined;
@@ -195,7 +195,7 @@ export async function getTriggers(
       const environment = await call(
         api,
         `GET /{account_id}/builds/triggers/${trigger.triggerUuid}/environment_variables`,
-        listTriggersEnvironmentVariables({
+        listTriggerEnvironmentVariables({
           accountId,
           triggerUuid: trigger.triggerUuid,
         }),
@@ -270,7 +270,7 @@ export async function applyDrift(
     await call(
       api,
       `PATCH /{account_id}/builds/triggers/${drift.trigger_uuid}`,
-      updateTrigger({
+      editTrigger({
         accountId,
         triggerUuid: drift.trigger_uuid,
         ...sdkBuildFields(drift.patch),
@@ -286,7 +286,7 @@ export async function applyDrift(
     await call(
       api,
       `PATCH /{account_id}/builds/triggers/${drift.trigger_uuid}/environment_variables`,
-      upsertTriggersEnvironmentVariable({
+      editTriggerEnvironmentVariable({
         accountId,
         triggerUuid: drift.trigger_uuid,
         body: sdkEnvironment(drift.environmentPatch),

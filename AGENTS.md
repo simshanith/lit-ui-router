@@ -11,6 +11,8 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - `mise run ci` is the full local gate: the turbo graph the PR lane's `run` job runs, then every e2e suite, which CI runs as parallel jobs. Locally it, like any e2e run, holds the CPU for minutes; tread lightly, and check in only when you judge it matters. A scoped `turbo run build typecheck lint test` misses `format:check`; add it.
 - Run bare `turbo` in a mise-activated shell and `mise exec -- turbo` in a non-activated one (agent tool shells, unless opted in with `mise run agent_hook`; [CONTRIBUTING: Agent shells](docs/CONTRIBUTING.md#agent-shells)), never `pnpm turbo` or `pnpm exec turbo`. Run it in the foreground; a backgrounded run can die without an error.
 - If a failure lands in a package your diff doesn't touch, rerun that task with `--force` before believing it; an aborted examples `npm ci` leaves `node_modules` half-written.
+- The release workflows install with `mise run setup --release`, a narrowed closure (`release_closure` in `.config/mise/config.toml`) that no PR job uses, so breaking it goes red only on `main`. Moving or removing a root `package.json` dependency, moving a module between `tools/` packages, or adding a mise task to a release workflow can break it.
+- `check:release-closure` proves the packages those workflows call are installed, not that their imports resolve. After such a change, run the affected task on a `--release` install in a fresh worktree ([RELEASE: Testing the release install](docs/RELEASE.md#testing-the-release-install)).
 - `dist/` is never emptied by a build. Clear stale emit before reading `dist/` as shipped output ([CONTRIBUTING: Running Tests](docs/CONTRIBUTING.md#running-tests)).
 
 ## Layout

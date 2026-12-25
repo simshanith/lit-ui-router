@@ -9,6 +9,7 @@ import {
   type LitStateDeclaration,
   type UIViewInjectedProps,
 } from 'lit-ui-router';
+import type { DevtoolsPluginOptions } from 'ui-router-devtools/plugin';
 
 // Data Service
 interface Star {
@@ -607,6 +608,7 @@ const astronautState: LitStateDeclaration = {
 // Router setup
 const router = new UIRouterLit();
 
+// Hash urls on purpose: the static embed has no server rewrites, and core has no hash plugin on the Navigation API.
 router.plugin(hashLocationPlugin);
 
 // Logs each transition to the console.
@@ -621,7 +623,7 @@ if (new URLSearchParams(location.search).has('devtools')) {
     router.plugin(DevtoolsPlugin, {
       timeResolves: true,
       viewLocator: litViewLocator,
-    }),
+    } satisfies DevtoolsPluginOptions),
   );
 }
 

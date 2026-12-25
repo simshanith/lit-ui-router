@@ -124,7 +124,7 @@ const RULE = [
   'machine: the package is ui-router-runtime',
   'both: its emitted js loads both machines',
   'value: its emitted js loads core and not the runtime',
-  'types: its emitted js loads neither and its declarations name core',
+  'types: its emitted js loads neither and its declarations name core, alone or beside the runtime',
   'either: its js and declarations name neither, and one of its specs runs on the runtime',
   'none: no peer range on either machine, no load, and no such spec',
 ];
@@ -132,8 +132,9 @@ const standOf = (name, { js, dts, specs, peered }) => {
   if (name === RUNTIME) return 'machine';
   if (js.includes('core') && js.includes('runtime')) return 'both';
   if (js.includes('core')) return 'value';
-  if (js.includes('runtime') || dts.includes('runtime')) return null;
+  if (js.includes('runtime')) return null;
   if (dts.includes('core')) return 'types';
+  if (dts.includes('runtime')) return null;
   if (specs) return 'either';
   return peered ? null : 'none';
 };

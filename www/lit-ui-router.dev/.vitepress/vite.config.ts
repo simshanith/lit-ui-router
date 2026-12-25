@@ -60,10 +60,11 @@ function examplesIndexPlugin(): Plugin {
     name: 'examples-index-fallback',
     configureServer(server) {
       server.middlewares.use((req, _res, next) => {
-        const dir = req.url?.match(/^\/examples\/([\w-]+)\/?$/);
+        // The query stays: `?devtools` is how a docs embed asks an example for its panel.
+        const dir = req.url?.match(/^\/examples\/([\w-]+)\/?(\?.*)?$/);
 
         if (dir && EXAMPLE_NAMES.some((name) => name === dir[1]))
-          req.url = `/examples/${dir[1]}/index.html`;
+          req.url = `/examples/${dir[1]}/index.html${dir[2] ?? ''}`;
         next();
       });
     },

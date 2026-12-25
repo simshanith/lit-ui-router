@@ -62,6 +62,18 @@ export const releaseUrl = (row: LedgerVersion): string | null =>
 const tagOf = ({ name, version }: LedgerVersion): string =>
   `${name}@${version}`;
 
+/** A version's git tag on GitHub, as the version page links it, or null while the ledger records no tag. */
+export const tagUrl = (row: LedgerVersion): string | null =>
+  row.git_sha === null
+    ? null
+    : `${REPOSITORY}/tree/${encodeURIComponent(tagOf(row))}`;
+
+/** A version's page on npm, or null for one npm lacks. */
+export const npmVersionUrl = (row: LedgerVersion): string | null =>
+  row.npm_integrity === null
+    ? null
+    : `https://www.npmjs.com/package/${row.name}/v/${row.version}`;
+
 /** DiffsHub's compare between two tagged versions; it mirrors GitHub's compare url. */
 export const diffUrl = (
   from: LedgerVersion,

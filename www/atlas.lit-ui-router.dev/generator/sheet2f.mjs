@@ -225,7 +225,7 @@ ${laid.map(panelSvg).join('\n')}
 </svg>`;
 
 export const sheet2f = {
-  num: '2F', id: 'companions-pins', rev: 'G',
+  num: '2F', id: 'companions-pins', rev: 'H',
   title: 'THE PINNED BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE PINS: ${fmt(CAB.consumers)} consumers in the cabinet’s tree and the atlas app as pin stacks (a course per family part, a plate per runtime dependency), read from the tree for pnpm members and from each lockfile for npm consumers against npm’s latest · census-pins.json, both readings, @ ${PINS.sha}`,
   scale: SHEET2F_SCALE,

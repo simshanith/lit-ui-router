@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "04eaefe6",
-  "commitDate": "2026-12-22T17:49:12Z",
-  "generatedAtTime": "2026-12-22T18:24:17.967Z",
+  "sha": "a0c1418d",
+  "commitDate": "2026-12-24T15:44:30-08:00",
+  "generatedAtTime": "2026-12-25T01:17:46.280Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-document.mjs",
-  "used": "git archive origin/main @ 04eaefe6 (survey, declared rules) + chromium on apps/sample-app-lit-vanilla/dist/vanilla built at 98471df4 (apps/ and packages/ identical to 04eaefe6), 1280×900 and 390×844, after document.fonts.ready",
+  "used": "git archive origin/main @ a0c1418d (survey, declared rules) + chromium on apps/sample-app-lit-vanilla/dist/vanilla built at a0c1418d (apps/ and packages/ identical to a0c1418d), 1280×900 and 390×844, after document.fonts.ready",
   "wasAssociatedWith": [
     "playwright chromium (tools/embed-heights)",
     "getBoundingClientRect",
@@ -14,7 +14,7 @@
   "build": {
     "app": "sample-app-lit-vanilla",
     "dir": "apps/sample-app-lit-vanilla/dist/vanilla",
-    "builtAt": "98471df4",
+    "builtAt": "a0c1418d",
     "flags": "visualizer off, api-docs off (sessionStorage featureFlags): the routed page alone",
     "listPath": "/app/contacts",
     "detailPath": "/app/contacts/fruiz"

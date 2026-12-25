@@ -12,6 +12,17 @@ import {
   warnDeferredNeverWoken,
   warnDeferredWithoutClient,
 } from './dev-warn.js';
+import { ServedFallback, servedFallbackSymbol } from './served-fallback.js';
+import { servedMarkerPrefix } from './served-markers.js';
+import {
+  findSlotPair,
+  hasSlotPart,
+  isAdopted,
+  isSlotless,
+  markSlotless,
+  resolveServedSlot,
+  setServedSlot,
+} from './served-slot.js';
 
 /** The attribute `@lit-labs/ssr` writes on a server-rendered custom element. */
 const DEFER = 'defer-hydration';
@@ -32,6 +43,15 @@ const isRenderMarker = (node: ChildNode | null): boolean => {
 
   return data === '' || data.includes('lit-part');
 };
+
+/** Whether a served render's own markers, still prefixed, stand among the element's children. */
+const holdsServedInterior = (element: Element): boolean =>
+  [...element.childNodes].some(
+    (node) =>
+      node.nodeType === COMMENT_NODE &&
+      // SAFETY: `nodeType` is `COMMENT_NODE`, checked above.
+      (node as Comment).data.startsWith(servedMarkerPrefix),
+  );
 
 /**
  * An element that sleeps under `defer-hydration` while it holds a server
@@ -84,14 +104,33 @@ export const sleepsThrough = (
   element.deferHydration || (deferredAtConnect && !element.isConnected);
 
 /**
- * Drops the held render: every child from the first render marker down,
- * leaving what the author wrote ahead of it.
+ * Drops the held render: the recorded slot pair when one is known, otherwise
+ * every child from the first render marker down, leaving what the author wrote
+ * outside it.
  *
  * @param element - the element holding the render
  *
  * @internal
  */
 export const dropHeldRender = (element: Element): void => {
+  if (hasSlotPart(element)) {
+    const slot = findSlotPair(element);
+
+    if (slot) {
+      let node: ChildNode | null = slot.open;
+
+      while (node) {
+        const next: ChildNode | null = node.nextSibling;
+        node.remove?.();
+
+        if (node === slot.close) break;
+        node = next;
+      }
+
+      return;
+    }
+  }
+
   const children = [...element.childNodes];
   const from = children.findIndex((child) => isRenderMarker(child));
 
@@ -110,6 +149,25 @@ export const dropHeldRender = (element: Element): void => {
  * @internal
  */
 export const heldElement = (element: Element): Element | undefined => {
+  if (isSlotless(element)) return undefined;
+
+  const slot = hasSlotPart(element) ? findSlotPair(element) : undefined;
+
+  if (slot) {
+    for (
+      let node = slot.open.nextSibling;
+      node && node !== slot.close;
+      node = node.nextSibling
+    ) {
+      if (node.nodeType === ELEMENT_NODE) {
+        // SAFETY: `nodeType` is `ELEMENT_NODE`, checked above.
+        return node as Element;
+      }
+    }
+
+    return undefined;
+  }
+
   const children = [...element.childNodes];
   const from = children.findIndex((child) => isRenderMarker(child));
 
@@ -190,8 +248,8 @@ export const isServedViewClass = (
  * view adopts that element rather than building its own. With none, it
  * drops the held render and renders cold, warning in development. A view
  * detached before that wake update runs stays asleep, holding its nodes, until
- * it is attached again. Whatever the author wrote ahead of the held render is
- * the view's fallback set, taken at the wake and left standing where it is.
+ * it is attached again. Whatever the author wrote around the held render is
+ * the view's fallback set, taken at the wake.
  * `renderLight()` answers the {@link uiViewSlot} part with `noChange`.
  *
  * `lit-ui-router-ssr/register` applies it to core's `UiView` and defines the
@@ -218,6 +276,9 @@ export const withServedRender = (
     /** @internal */
     @property({ type: Boolean, attribute: DEFER })
     deferHydration = false;
+
+    /** Answers core for the fallback around this view's slot. */
+    readonly [servedFallbackSymbol] = new ServedFallback(this);
 
     /** Set at connect on a deferred view, so the first update that runs is known to be the wake. */
     private deferredAtConnect = false;
@@ -284,22 +345,44 @@ export const withServedRender = (
 
     /** @internal */
     protected override willUpdate(changed: PropertyValues<this>): void {
-      if (this.deferredAtConnect) {
+      const waking = this.deferredAtConnect;
+
+      if (waking) {
         this.adoptHeldNodes();
         // The wake is this view's first look at its children.
         this.captureContentInPlace();
       }
 
       super.willUpdate(changed);
+
+      // lit looks a root part up on `renderBefore` when one is set, and `hydrate()` keyed the adopted one on this element.
+      if (waking && isAdopted(this)) {
+        this.renderOptions.renderBefore = undefined;
+      }
     }
 
     /** The first attached update after a wake: re-seek the router the hydrate reads, then hand the view to an adopter or drop the foreign nodes. */
     private adoptHeldNodes(): void {
       this.deferredAtConnect = false;
       this.adoptProvidedRouter();
+
+      // The walk that wakes a view in light DOM marks it, and lit's own hydrate of a shadow root has passed every slot by now.
+      if (
+        !hasSlotPart(this) &&
+        this.getRootNode() instanceof ShadowRoot &&
+        !holdsServedInterior(this)
+      ) {
+        markSlotless(this);
+      }
+
       const adopt = requestContext(this, adoptUiViewContext);
 
       if (adopt) {
+        setServedSlot(this, resolveServedSlot(this));
+
+        // Capture (and park when a routed component is active) before `hydrate()` walks this view's children.
+        this.captureContentInPlace();
+
         // Core places the element only when it is an instance of the routed class, so a template view's first element is ignored.
         const served = heldElement(this);
 
@@ -309,6 +392,9 @@ export const withServedRender = (
 
         return;
       }
+
+      // Every child is the author's: no render to drop.
+      if (isSlotless(this)) return;
 
       // Rendering over a render's nodes doubles the markup; what the author wrote ahead of them is the capture's.
       dropHeldRender(this);

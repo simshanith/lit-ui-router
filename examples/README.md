@@ -68,7 +68,7 @@ The smallest possible lit-ui-router app.
 
 **helloworld** on the experimental modular runtime. Its [README](helloworld-runtime/README.md) lists what differs and compares the two bundles; [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) tracks the runtime.
 
-- **A router assembled from plugins.** `UIRouterLit` from `lit-ui-router/runtime` starts with views only; `hashLocationPlugin` and `urlRulesPlugin` from `ui-router-runtime` add the location and the urls, and `router.start()` listens for Back and Forward
+- **A router assembled from plugins.** `UIRouterLit` from `lit-ui-router/runtime` starts with views only; `hashNavigationLocationPlugin`, with `hashHistoryLocationPlugin` as its fallback, and `urlRulesPlugin` from `ui-router-runtime` add the location and the urls, and `router.start()` listens for Back and Forward
 - **The tag map by import.** `lit-ui-router/runtime/tag-map` types `<ui-router>` and `<ui-view>` for the runtime entry
 - **Smaller bundle.** No `@uirouter/core` code is bundled, though it stays installed as `lit-ui-router`'s peer
 
@@ -136,7 +136,7 @@ It is the minimal layering, not a rewrite: the vanilla example's plumbing stays 
 **hellosolarsystem-eleventy** without Eleventy. `vite build` builds the client, then [`serverRouterPlugin`](https://lit-ui-router.dev/guides/prerender-with-vite) runs `src/prerender.ts` in a worker thread and writes the site into `dist/`.
 
 - `src/routes.ts` holds the states as data: names, urls, the redirect, `otherwise` and `strict`. `vite.config.ts` builds the server router from it, and `src/app.ts` spreads it into the states it registers, adding components and resolves, so the two halves can't drift. `src/bodies.ts` holds the solar-system data, which the prerender script also reads to list a path per body.
-- `src/prerender.ts` default-exports `definePrerender(...)`, whose options go to `lit-ui-router-ssr`'s `prerender()`. `document` puts each rendered page into the built `index.html` at its `<!--app-->` marker.
+- `src/prerender.ts` default-exports `definePrerender(...)`, whose options go to `lit-ui-router-ssr`'s `prerender()`. The script sets no `document`, so the default one puts each rendered page into the built `index.html` at its `<!--app-->` marker.
 - `redirectPages({ redirectsFile: true })` writes `_redirects` and a page per redirect, for hosts that don't read `_redirects`.
 - The route table stays at `/`. The script builds its router with `baseHref: site.base`, Vite's `base`, and the rules lines and redirect pages carry the base on their own, so the same script builds the site at any base.
 - `src/client.ts` hydrates the prerendered page and turns on the router's transition trace, so the console logs each navigation. After the first page, navigation stays on the client, with no further requests.
@@ -209,7 +209,7 @@ An inbox on [`ui-router-navigation-location-plugin`](https://lit-ui-router.dev/p
 - **The navigations the router does own.** Inbox and Archive are `uiSref` links. The listener only logs them, recognised with `isUIRouterNavigateEvent`; the plugin intercepts them itself
 - **Work scoped to a navigation.** The plugin's `intercept` option runs a simulated prefetch on each router navigation, bound to `event.signal`, so a navigation that supersedes it aborts it and the log shows the `AbortError`
 - **A static host.** `<base href="%BASE_URL%">` gives the plugin the embed's path prefix, and the one state keeps its URLs on that path with a `?folder` query parameter, so a reload or a back into the app never asks the host for a path it does not serve
-- **No Navigation API.** The page says so and stops; an app falls back to `pushStateLocationPlugin`, which has no `navigate` event to listen to
+- **No Navigation API.** The plugin's `fallback` option installs `pushStateLocationPlugin` from `@uirouter/core` in its place, so Inbox and Archive still route. Only the `navigate`-event parts drop out: the log, the held Sign out, and the prefetch. `beforeunload` still guards the draft
 
 ### loading-and-error-views
 
@@ -242,7 +242,7 @@ npm install
 npm run dev
 ```
 
-Most examples log each transition to the browser console with `router.trace.enable('TRANSITION')`, called right after the location plugin. **features-tour** and **urlpattern-shared-routes** don't enable it, and **helloworld-runtime** can't, because the modular runtime has no `router.trace` yet. **hellosolarsystem**, **hellosolarsystem-signals**, **hellogalaxy**, **hellogalaxy-effect** and **hellogalaxy-signals** also load the [`ui-router-devtools`](https://lit-ui-router.dev/packages/ui-router-devtools) panel when the page url has `?devtools` before the `#`, as in `http://localhost:5173/?devtools#/galaxy/stars`.
+Most examples log each transition to the browser console with `router.trace.enable('TRANSITION')`, called right after the location plugin. **features-tour** and **urlpattern-shared-routes** don't enable it, and **helloworld-runtime** leaves out the `tracePlugin` that gives a runtime router its `router.trace`. **hellosolarsystem**, **hellosolarsystem-signals**, **hellogalaxy**, **hellogalaxy-effect** and **hellogalaxy-signals** also load the [`ui-router-devtools`](https://lit-ui-router.dev/packages/ui-router-devtools) panel when the page url has `?devtools` before the `#`, as in `http://localhost:5173/?devtools#/galaxy/stars`.
 
 The lint example runs the same way; `npm run lint` gives you the same report in the terminal, and `npm run lint:watch` re-lints on save without a browser.
 
@@ -267,6 +267,8 @@ turbo run check:embeds --filter=@www/lit-ui-router.dev
 ```
 
 It drives every state each built example's own links reach, in headless Chromium at the docs content column, and reports the tallest against the declared height — with the value to use when one no longer fits. Text wraps at engine-specific metrics, so the numbers are host-dependent by a percent or so; that is why the reservations carry slack and why this is a local check rather than a CI gate.
+
+An entry with `devtools: true` in `examples/embeds.ts` is an example that mounts the panel on `?devtools`. Only such an entry takes `<LiveExample name="<example-name>" devtools />` on a docs page, which opens the embed and its new-tab link with that query; `embeds.test.ts` holds the flag to each example's `src/main.ts`.
 
 ## Project Structure
 

@@ -85,7 +85,7 @@ for (const build of ['', 'development/']) {
       assert.match(String(runtime.Rejection.invalid('x')), /, detail: x\)$/);
     });
 
-    it("installs url rules with the memory location, once across that build's entries", async () => {
+    it("installs url rules and lazy load with the memory location, once across that build's entries", async () => {
       // SAFETY: both builds emit from the same source, so their exports match.
       const runtime = (await import(
         path.join(distDir, build, 'index.js')
@@ -101,13 +101,22 @@ for (const build of ['', 'development/']) {
         path.join(distDir, build, 'url-rules.js')
       )) as typeof import('../dist/url-rules.js');
 
+      // SAFETY: as above.
+      const lazyLoad = (await import(
+        path.join(distDir, build, 'lazy-load.js')
+      )) as typeof import('../dist/lazy-load.js');
+
       const router = new runtime.UIRouter();
       router.plugin(compat.memoryLocationPlugin);
       router.stateRegistry.register({ name: 'home', url: '/home' });
+      router.stateRegistry.register({ name: 'lazy.**' });
       const installed = router.getPlugin('runtime.urlRules');
+      const lazy = router.getPlugin('runtime.lazyLoad');
 
       assert.equal(router.stateService.href('home'), '#/home');
       assert.equal(router.plugin(urlRules.urlRulesPlugin), installed);
+      assert.ok(lazy);
+      assert.equal(router.plugin(lazyLoad.lazyLoadPlugin), lazy);
       router.dispose();
     });
 

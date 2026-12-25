@@ -24,23 +24,23 @@ bundle cannot be made to print them.
 
 ## Which packages ship it
 
-| Package                                | Two builds | Why                                                  |
-| -------------------------------------- | ---------- | ---------------------------------------------------- |
-| `lit-ui-router`                        | yes        | five development warnings                            |
-| `lit-ui-router-effect`                 | yes        | one development warning                              |
-| `lit-ui-router-mobx`                   | yes        | one development warning                              |
-| `lit-ui-router-signals`                | yes        | one development warning                              |
-| `lit-ui-router-ssr`                    | yes        | twelve development warnings; also gated under `node` |
-| `ui-router-server`                     | yes        | four development warnings; also gated under `node`   |
-| `ui-router-runtime`                    | yes        | full error messages; production throws short codes   |
-| `ui-router-effect`                     | no         | no runtime warnings to fold out                      |
-| `ui-router-mobx`                       | no         | no runtime warnings to fold out                      |
-| `ui-router-signals`                    | no         | no runtime warnings to fold out                      |
-| `ui-router-navigation-location-plugin` | no         | no runtime warnings to fold out                      |
-| `ui-router-registry`                   | no         | types only — emits no JavaScript                     |
-| `ui-router-devtools`                   | no         | no runtime warnings to fold out                      |
-| `eslint-plugin-lit-ui-router`          | no         | a lint plugin — it never runs in your app bundle     |
-| `ui-router-otel`                       | no         | no runtime warnings to fold out                      |
+| Package                                | Two builds | Why                                                    |
+| -------------------------------------- | ---------- | ------------------------------------------------------ |
+| `lit-ui-router`                        | yes        | five development warnings                              |
+| `lit-ui-router-effect`                 | yes        | one development warning                                |
+| `lit-ui-router-mobx`                   | yes        | one development warning                                |
+| `lit-ui-router-signals`                | yes        | one development warning                                |
+| `lit-ui-router-ssr`                    | yes        | thirteen development warnings; also gated under `node` |
+| `ui-router-server`                     | yes        | four development warnings; also gated under `node`     |
+| `ui-router-runtime`                    | yes        | full error messages; production throws short codes     |
+| `ui-router-effect`                     | no         | no runtime warnings to fold out                        |
+| `ui-router-mobx`                       | no         | no runtime warnings to fold out                        |
+| `ui-router-signals`                    | no         | no runtime warnings to fold out                        |
+| `ui-router-navigation-location-plugin` | no         | no runtime warnings to fold out                        |
+| `ui-router-registry`                   | no         | types only — emits no JavaScript                       |
+| `ui-router-devtools`                   | no         | no runtime warnings to fold out                        |
+| `eslint-plugin-lit-ui-router`          | no         | a lint plugin — it never runs in your app bundle       |
+| `ui-router-otel`                       | no         | no runtime warnings to fold out                        |
 
 The split exists where there is something to strip. A package with a single
 build is not missing a feature.
@@ -114,13 +114,14 @@ which turns it off for that mount in the warning and in `diagnoseMounts` alike.
 
 ### `lit-ui-router-ssr`
 
-`lit-ui-router-ssr` carries twelve development warnings across its server and
-client entries: two during prerendering (`<ui-view>` missing from
+`lit-ui-router-ssr` carries thirteen development warnings across its server and
+client entries: three during prerendering (`<ui-view>` missing from
 `customElements`; a shadow-DOM `LitElement` rendered empty without a shadow
-renderer) and ten during client hydration and adoption (release-line skew,
-missing `lit-part` markers, render mismatches, views waking without an adopter
-or still asleep under `defer-hydration`, and booting into a different state or
-adopting zero drawn views). See
+renderer; an unbranded `LitElement` that overrides `createRenderRoot()` rendered
+empty) and ten during client hydration and adoption (release-line skew, missing
+`lit-part` markers, render mismatches, views waking without an adopter or still
+asleep under `defer-hydration`, and booting into a different state or adopting
+zero drawn views). See
 [`lit-ui-router-ssr` — Development and production builds](/packages/lit-ui-router-ssr#development-and-production-builds).
 
 ## Server runtimes

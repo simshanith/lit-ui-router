@@ -280,21 +280,161 @@ error naming the path, and `vite build` fails.
 
 </DiagramEmbed>
 
+## Upgrading from 0.15
+
+The prerender script loads through the app's Vite plugins, `resolve.alias`,
+`define`, and `base`. In `ui-router-server` 0.15 it loaded without them. To
+upgrade first and adapt the build later, set `loader: 'isolated'`, which loads
+the script as 0.15 did. Upgrade `ui-router-server` and `lit-ui-router-ssr`
+together: `lit-ui-router-ssr` 0.15 doesn't pass `loader` on, so with a newer
+`ui-router-server` it drops the setting without an error.
+
+```ts
+serverRouterPlugin(createServerRouter({ mounts }), {
+  prerender: { entry: './src/prerender.ts', loader: 'isolated' },
+});
+```
+
+Under `'isolated'`, a script can't import a `virtual:*` module or an aliased
+path, a `define` constant isn't replaced, and `import.meta.env.BASE_URL` is `/`
+whatever the build's `base`; `site.base` still carries it. No plugin is asked
+about the script's environment, so `applyToEnvironment` has no effect there.
+Two things differ from 0.15 under either loader: `import.meta.hot` is
+`undefined`, where it was an object, and Node's source map support is off in the
+worker.
+
+`'isolated'` is deprecated, and the build logs a warning when it is set. Leave
+`loader` unset unless you need `'isolated'`. The default, `'runner'`, is
+temporary too: `'isolated'` runs on the same module runner, so a later minor
+release removes both, and `loader` then selects between the loaders that remain.
+An unknown value throws when Vite loads the config.
+
+Moving to the default takes these checks:
+
+- A plugin that throws when `options.ssr` is `true` fails the build. Leave the
+  script out with
+  `applyToEnvironment: (environment) => environment.config.consumer === 'client'`.
+- Every `define` value and alias has to make sense in a server environment:
+  `define: { global: 'window' }` reaches the script too.
+- `import.meta.env.BASE_URL` is the build's `base`, where it was always `/`. A
+  script that puts the base in front of it adds the base twice.
+- A plugin for server environments that sets its state in `buildStart` has none
+  when the script loads. Set it up on first use.
+- An image imported through `vite-imagetools` needs its `inline` directive.
+
 ## Details
 
 **Loading the script.** The plugin runs after every other plugin has finished
 the client build. It starts one
 [`worker_thread`](https://nodejs.org/api/worker_threads.html) per build,
-which loads the preloads and then the prerender script through a Vite module
-runner of its own, with the project's root and mode but without the app's
-plugins. The app's own modules go through Vite; every dependency loads from
+which loads the preloads and then the prerender script through Vite's
+`ModuleRunner`. The app's own modules and virtual modules go through Vite, in
+Vite's own process: in this release the runner fetches them over a
+`MessagePort` from a server `DevEnvironment` there. Every dependency loads from
 `node_modules` as it would under `node src/prerender.ts`, with the same
 `--conditions`. The result comes back to the plugin, and the thread ends with
 whatever the script and its preloads installed: the DOM shim's globals, the
-elements they defined, any loader hooks. Vite's own process never sees them,
-so a second build in the same process, as under `vite build --watch` or a
-test runner, loads the app fresh. An error the script or a preload throws
-fails the build with its own message.
+elements they defined, any loader hooks. Vite's own process never evaluates app code or sees those
+globals, so a second build in the same process, as under `vite build --watch`
+or a test runner, loads the app fresh. An error the script, a preload, or a
+plugin throws fails the build with its own message.
+
+**What the prerender script sees.** This describes the default loader,
+`'runner'`. The script has a Vite environment of its own, separate from the
+client build's.
+
+_What you can rely on._ The script loads in a server environment of its own,
+which a plugin matches with `environment.config.consumer === 'server'` and never
+by name. Your plugins apply to it by default; only the deprecated
+`loader: 'isolated'` leaves them out. The rest of this section describes how
+this release does that, and a minor release can change it: the environment's name and
+settings, which lifecycle hooks run for it and on which copy of a plugin, and
+what `command`, `mode`, and `emitFile` look like from inside a hook.
+
+The script and everything it imports load with these parts of the build's
+config:
+
+- your plugins' `resolveId`, `load`, and `transform` hooks, so `virtual:*`
+  modules work. `transform` hooks also run on the script itself;
+- `resolve.alias`, `define`, `base`, the root, and the mode.
+
+The build's other options don't carry over in this release, such as
+`resolve.dedupe`, `resolve.conditions`, `resolve.extensions`, `css`, `esbuild`
+or `oxc`, `envDir`, `envPrefix`, `ssr.noExternal`, and the plugins in
+`build.rollupOptions` or `build.rolldownOptions`. `logLevel` is always `warn`.
+
+_Which plugins run._ Every plugin in `plugins` does, except:
+
+- one with `apply: 'serve'`;
+- one whose
+  [`applyToEnvironment`](https://vite.dev/guide/api-environment-plugins#per-environment-plugins)
+  leaves the script out. A plugin that applies to the client only never reaches
+  the script, so a module only that plugin provides can't be imported there. A
+  plugin for server code should match the environment's kind rather than the
+  name `ssr`, which the script's environment doesn't have:
+
+  ```ts
+  applyToEnvironment: (environment) => environment.config.consumer === 'server';
+  ```
+
+  Match on `consumer` alone. A plugin that also checks the environment's `mode`
+  or its config's `command` can stop matching, or start to, in a later release.
+
+In this release, a plugin that another one adds to the resolved config, in
+`configResolved`, doesn't run for the script either.
+
+_Plugin state._ In this release the script loads after the client build has
+closed, on the client build's copies of the plugins in `plugins`, with no
+lifecycle hook run for it. A plugin that applies to server environments only, or
+one that `applyToEnvironment` returns, as with `perEnvironmentPlugin`, has had no
+`buildStart`. None of that is settled: a minor release can run `buildStart` and
+the other build hooks for the script's environment, and can give it its own copy
+of a plugin. A plugin that works either way sets up its state on first use, in
+`resolveId`, `load`, or `transform`, keys it by `this.environment`, and doesn't
+expect the client build's state.
+
+_Values that change on each call._ A plugin's `load` and `transform` run once for
+the script and once for the client bundle, since each has its own environment. If
+a hook returns a timestamp, a random id, or a counter, the prerendered HTML and
+the client get different text, which is a hydration mismatch. Make the plugin
+deterministic, or compute the value once in `vite.config.ts` and share it, for
+example through `define`.
+
+_What hooks see._ In this release the environment is a dev environment inside a
+build: `this.environment.mode` is `'dev'`, `this.environment.config.command` is
+`'serve'`, `this.meta.watchMode` is `true`, and `options.ssr` is `true`. A config
+a plugin kept from `configResolved` still says `command: 'build'`.
+`this.emitFile` and `this.getFileName` log a warning, a file emitted for the
+script isn't written to the site, and another plugin can't read a plugin's
+`api`. Of these, rely only on `options.ssr`, and on the environment's `consumer`.
+
+_Assets._ An imported image or other static asset evaluates to its dev URL, with
+or without `?url`. Under the base `/solar/`, `import logo from './logo.svg'` in
+`src/` gives `/solar/src/logo.svg`, a file that isn't in `dist/`: the client build
+writes the logo under `assets/` with a hash in its name. A page that renders
+`logo` therefore points at a missing file. These give the same value in the
+script as in the client build: a file in `public/`, an image imported with
+`?inline`, a file imported with `?raw`, and an SVG small enough for Vite to
+inline.
+
+A plugin that emits its own files, such as `vite-imagetools`, can't do that for
+the script. `import logo from './logo.png?w=100'` puts a literal
+`__VITE_ASSET__…` placeholder in the prerendered page, and the build still passes,
+with one `emitFile()` warning. Add the plugin's `inline` directive
+(`./logo.png?w=100&inline`) to get the same data URL in the page and the client,
+or put an already resized image in `public/`.
+
+_CSS._ Importing a stylesheet, with or without `?inline`, fails the build with
+`Cannot read properties of undefined (reading 'get')`. So does a Vue component
+with a `<style>` block; one without styles loads. A `?url` import loads, with the
+dev URL any asset gets. A Lit element whose styles are in a `css` template works.
+
+_CommonJS._ A CommonJS module of your own doesn't load in the script, with or
+without `@rollup/plugin-commonjs`. One in `node_modules` does, since it loads
+from node.
+
+_With `builder` or `vite build --app`._ The script runs once, after the client
+build.
 
 **`vite preview`.** The plugin's middleware still answers redirects and paths
 with no route, so `/legacy` answers 302. Every other path gets the file the

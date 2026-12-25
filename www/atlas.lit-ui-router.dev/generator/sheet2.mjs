@@ -107,10 +107,14 @@ for (const r of FREE_PARTS) {
   const peers = COUPLINGS.rows.filter((c) => c.kind === 'peer' && c.from === r.name);
   if (peers.length) throw new Error(`sheet2: ${r.name} stands on bare ground as a free part, which peers nothing — it peers [${peers.map((c) => c.to)}]`);
 }
-// who takes the free part: the packages that peer it, and the door each peers it for
+// who takes the free part: the packages that peer it, the flagship first
 export const FREE_TAKERS = COUPLINGS.rows.filter((c) => c.kind === 'peer' && c.to === RUNTIME.name);
-if (FREE_TAKERS.length !== 1 || FREE_TAKERS[0].from !== 'lit-ui-router' || !FREE_TAKERS[0].optional)
-  throw new Error(`sheet2: the lettering says lit-ui-router alone peers the free part, optionally, for lit-ui-router/runtime, and the plate says [${FREE_TAKERS.map((c) => `${c.from}${c.optional ? '' : ' (required)'}`)}]`);
+if (FREE_TAKERS.map((c) => c.from).join() !== 'lit-ui-router,ui-router-registry' || FREE_TAKERS.some((c) => !c.optional || c.range !== FREE_TAKERS[0].range))
+  throw new Error(`sheet2: the lettering says lit-ui-router and the registry peer the free part, optionally, at one range, and the plate says [${FREE_TAKERS.map((c) => `${c.from} ${c.range}${c.optional ? '' : ' (required)'}`)}]`);
+// the packages that mark the core peer optional: the server, brick 8, and both instruments
+export const CORE_OPTIONAL = COUPLINGS.rows.filter((c) => c.kind === 'peer' && c.optional && c.to === '@uirouter/core').map((c) => c.from);
+if ([...CORE_OPTIONAL].sort().join() !== 'ui-router-devtools,ui-router-effect,ui-router-otel,ui-router-server')
+  throw new Error(`sheet2: the notes say the server, ui-router-effect, and both instruments mark core optional, and the plate says [${CORE_OPTIONAL}]`);
 // an instrument peers core and no brick; one that peers a brick seats on it and is a brick
 {
   const names = new Set(BRICKS.map((b) => b.name));
@@ -207,7 +211,7 @@ const NAV = [0, 0, 128];       // 2 — over the LOCATION SEAT
 const MBX = [240, 40, 456 + DY];    // 3 — highest, over F '2,1': clear of the bridge's cap where it stands behind it
 const EFF = [160, 40, 404 + DY];    // 5 — overhangs brick 1's front edge by one stud, its flank clear of brick 7's fall
 const SIG = [200, 0, 424 + DY];     // 7 — between bricks 5 and 3, its front corner clear above its stud
-const UEF = [120, 200, 126];   // 8 — over stud C itself, its cap under brick 2's lettering
+const UEF = [120, 120, 58];    // 8 — its front edge over the C rail, low enough that the LOCATION SEAT shows behind its cap
 const USG = [280, 120, 100];   // 9 — over stud E itself, lowest, clear of brick 1's drop
 const UMX = [240, 200, 120];   // 10 — the C rail's far seat, clear of every drop and leader
 const SSR = [280, -40, 364 + DY];   // 6 — its near end over brick 1, its far end over brick 4
@@ -378,9 +382,13 @@ for (const { r, shape, courses } of INSTR_MOLD)
     throw new Error(`sheet2: ${r.name} molds ${shapeName(shape)} × ${courses} here but ${r.shape} × ${r.courses} in census-bricks.json`);
 const INY = 718 + DY, INX = 996, INW = 380, IN_COL = [1030, 1214];
 const INSTR_BASE = INY + 92;
+// the tray's bricks stand at the largest course step that clears its heading
+const INSTR_RISE = (mc) => Math.max(...INSTR_MOLD.map(({ shape, courses }) => ((shape[0] + shape[1]) * PARTS_MU) / 2 + courses * mc + MSH + MRY));
+const INSTR_MC = PARTS_MCS.find((mc) => INSTR_BASE - INSTR_RISE(mc) >= INY + 24);
+if (!INSTR_MC) throw new Error('sheet2: an instrument stands through its tray’s heading at every course step — deepen the tray');
 const instrBox = `<rect x="${INX}" y="${INY}" width="${INW}" height="118" class="skf fnone" stroke-dasharray="5 4"/>
 ${txt(INX + 14, INY + 20, 'INSTRUMENTS — STUD A, IN THIS SET, SEATING NO BRICK', 'lbls')}
-${INSTR_MOLD.map(({ r, shape, courses }, i) => `${miniBrick(IN_COL[i], INSTR_BASE - ((shape[0] + shape[1]) * PARTS_MU) / 2, shape[0], shape[1], courses, '', null, { mu: PARTS_MU, mc: PARTS_MC })}
+${INSTR_MOLD.map(({ r, shape, courses }, i) => `${miniBrick(IN_COL[i], INSTR_BASE - ((shape[0] + shape[1]) * PARTS_MU) / 2, shape[0], shape[1], courses, '', null, { mu: PARTS_MU, mc: INSTR_MC })}
 ${txt(IN_COL[i] + 34, INSTR_BASE - 30, r.name, 'lbl')}
 ${txt(IN_COL[i] + 34, INSTR_BASE - 18, `${r.version} · ${r.files}f · ${fmt(r.sloc)} sloc`, 'lblf')}
 ${txt(IN_COL[i] + 34, INSTR_BASE - 6, `x1 · ${shapeName(shape)} · ${courses} course${courses > 1 ? 's' : ''}`, 'lblf')}`).join('\n')}
@@ -404,7 +412,11 @@ ${txt(1390, FREE_FOOT + 14, `${FREE.r.name} ${FREE.r.version}`, 'lblb', 'end')}
 ${txt(1390, FREE_FOOT + 26, `${FREE.r.files}f · ${fmt(FREE.r.sloc)} sloc · ${moldOf(FREE)}`, 'lblf', 'end')}
 ${txt(1390, FREE_FOOT + 38, 'A FREE PART — BARE GROUND, NO PLATE', 'lbla', 'end')}
 ${txt(1390, FREE_FOOT + 50, 'peers nothing: core’s object model, no dependencies', 'lblf', 'end')}
-${txt(1390, FREE_FOOT + 62, `brick 1 peers it optionally, for lit-ui-router/runtime`, 'lblf', 'end')}`;
+${txt(1390, FREE_FOOT + 62, 'brick 1 and ui-router-registry peer it, optionally', 'lblf', 'end')}`;
+
+// the sheet's head: the exploded band drops until the tallest caps clear the scale line above them
+const CAPS = [pt(OX, OY, SSR[0], SSR[1], SSR[2] + B(6).courses * CRS)[1], pt(OX3, OY3, 0, 0, (FREE.courses + 1) * CRS)[1]];
+const HEAD = Math.max(0, Math.ceil(36 - Math.min(...CAPS)));
 
 // ---- stud schedule: the published surface each brick seats on ------------------------
 const STUDROWS = [
@@ -507,12 +519,12 @@ ${txt(734, 682, 'carries J — RouterSignals.for()', 'lbla')}
 
 </g>
 ${badge(744, 118, 6, 'ska fp', 'lbla')}
-<!-- east of brick 4's cap, which the server's courses lift into this band -->
-${txt(968, 37, `${B(6).name} ${B(6).ver}`, 'lblb')}
-${txt(968, 49, stats(B(6)), 'lblf')}
-${txt(968, 61, 'SEATS ON BRICK 1 — G · context-request', 'lbla')}
-${txt(968, 73, 'AND ON BRICK 4 — H · createServerRouter()', 'lbla')}
-${txt(968, 85, 'the bridge — a drop line onto each assembly', 'lblf')}
+<!-- over brick 4's cap, against the free part's mass, which the runtime's courses lift into this band -->
+${txt(1118, 13, `${B(6).name} ${B(6).ver}`, 'lblb', 'end')}
+${txt(1118, 25, stats(B(6)), 'lblf', 'end')}
+${txt(1118, 37, 'SEATS ON BRICK 1 — G · context-request', 'lbla', 'end')}
+${txt(1118, 49, 'AND ON BRICK 4 — H · createServerRouter()', 'lbla', 'end')}
+${txt(1118, 61, 'the bridge — a drop line onto each assembly', 'lblf', 'end')}
 
 <g transform="translate(0 ${DY})">
 ${badge(974, 472, 4, 'ska fp', 'lbla')}
@@ -563,7 +575,7 @@ ${txt(920, 706, '@uirouter/core is an OPTIONAL peer for it', 'lblr')}
 
 ${txt(1044, 544, 'THE SECOND PLATE — the same core, headless', 'lbls')}
 ${txt(1044, 556, 'peerDependenciesMeta marks core optional;', 'lblf')}
-${txt(1044, 568, 'headless.ts builds a headless UIRouter —', 'lblf')}
+${txt(1044, 568, 'core-router.ts builds a headless UIRouter —', 'lblf')}
 ${txt(1044, 580, 'servicesPlugin + serverLocationPlugin, the mount’s', 'lblf')}
 ${txt(1044, 592, 'matcher config replayed — pooled per mount,', 'lblf')}
 ${txt(1044, 604, 'prewarm builds them ahead; reached only through', 'lblf')}
@@ -664,7 +676,7 @@ const SCHED = [
   [
     bhead(4, `NO STUD on this plate · carries H`),
     '    peerDependenciesMeta: { ‘@uirouter/core’: { optional: true } }—the ‘matcher’ tier is dependency-free pattern matching',
-    '    the ‘simulate’ tier reaches plates of its own behind the caller’s loader, a lazy import() of ui-router-server/strategies/simulate: createHeadlessRouter(states, config)—new UIRouter() + plugin(servicesPlugin) + plugin(serverLocationPlugin), replaying the mount’s strict, caseInsensitive, and defaultSquashPolicy config   [src/strategies-simulate.ts, src/headless.ts]',
+    '    the ‘simulate’ tier reaches plates of its own behind the caller’s loader, a lazy import() of ui-router-server/strategies/simulate: createCoreRouter()—new UIRouter() + plugin(servicesPlugin) + plugin(serverLocationPlugin)—then the mount’s strict, caseInsensitive, and defaultSquashPolicy config and its states; ui-router-server/strategies/simulate-router runs the same tier on a router the caller builds   [src/strategies-simulate.ts, src/core-router.ts, src/headless-router.ts, src/strategies-simulate-router.ts]',
     '    pooled per mount, one request at a time—prewarm builds routers ahead, release() resets each for the next request   [src/simulate-tier.ts, src/router-pool.ts]',
   ],
   [
@@ -684,8 +696,8 @@ const SCHED = [
     `    RouterSignals.for(router) + watchSelection() from ${SIG_PEER} ${peerRange(B(7).name, SIG_PEER)}—holds no hook; brick ${REACH('J')[1]} registers the one onSuccess hook per router   [src/router-signal-controller.ts, src/signal-controller.ts]`,
   ],
   [
-    bhead(8, `studs C · E on the plate · carries I · peers core only`),
-    `    routeRef(router) → router.transitionService.onSuccess({}, …), one SubscriptionRef per router; snapshotRoute() reads globals.current/.params/.successfulTransitions—no Lit host, no brick underneath · peers effect ${peerRange(B(8).name, 'effect')}   [src/route-ref.ts]`,
+    bhead(8, `studs C · E on the plate · carries I · peers core only, optionally`),
+    `    routeRef(router) → router.transitionService.onSuccess({}, …), one SubscriptionRef per router; snapshotRoute() reads globals.current/.params/.successfulTransitions; stateScope(router, state, effect) opens an Effect Scope for a state’s active lifetime on an onSuccess hook of its own, and go(router, to) runs a transition as an interruptible Effect—no Lit host, no brick underneath · peers effect ${peerRange(B(8).name, 'effect')}   [src/route-ref.ts, src/state-scope.ts, src/navigation.ts]`,
   ],
   [
     bhead(9, `studs C · E on the plate · carries J · peers core only`),
@@ -704,15 +716,15 @@ const SCHED = [
     `    lint package: plugs into ESLint and oxlint hosts rather than @uirouter/core—rows ${BRICKS.length + 1} and ${BRICKS.length + 2} are the ${COMPILE_TIME.length} compile-time packages among ${FAMILY.length} published (${COMPILE_TIME.map((r) => TABLE[r.name]).join(' and ')})`,
   ],
   [
-    [BRICKS.length + COMPILE_TIME.length + 1, DEVTOOLS.name, DEVTOOLS.version, DEVTOOLS.files, DEVTOOLS.sloc, `${moldOf(INSTR_MOLD[0])} · in the tray`, `stud A · peers core ${peerRange(DEVTOOLS.name, '@uirouter/core')} only`],
+    [BRICKS.length + COMPILE_TIME.length + 1, DEVTOOLS.name, DEVTOOLS.version, DEVTOOLS.files, DEVTOOLS.sloc, `${moldOf(INSTR_MOLD[0])} · in the tray`, `stud A · peers core ${peerRange(DEVTOOLS.name, '@uirouter/core')} only, optional`],
     '    DevtoolsPlugin implements ObservableRouterPlugin—router.plugin(DevtoolsPlugin) appends a <ui-router-devtools> panel to document.body; LazyDevtoolsPlugin records from registration and loads the panel on demand · depends on lit, d3-hierarchy, and valibot   [src/plugin.ts, src/lazy.ts]',
   ],
   [
-    [BRICKS.length + COMPILE_TIME.length + 2, OTEL.name, OTEL.version, OTEL.files, OTEL.sloc, `${moldOf(INSTR_MOLD[1])} · in the tray`, `stud A · peers core ${peerRange(OTEL.name, '@uirouter/core')} only`],
+    [BRICKS.length + COMPILE_TIME.length + 2, OTEL.name, OTEL.version, OTEL.files, OTEL.sloc, `${moldOf(INSTR_MOLD[1])} · in the tray`, `stud A · peers core ${peerRange(OTEL.name, '@uirouter/core')} only, optional`],
     `    OtelPlugin implements ObservableRouterPlugin—router.plugin(OtelPlugin, { tracer }) reports router transitions as OpenTelemetry spans; dispose() ends open spans · peers @opentelemetry/api ${peerRange(OTEL.name, '@opentelemetry/api')}   [src/plugin.ts]`,
   ],
   [
-    [BRICKS.length + COMPILE_TIME.length + INSTRUMENTS.length + 1, RUNTIME.name, RUNTIME.version, RUNTIME.files, RUNTIME.sloc, `${moldOf(FREE)} · on bare ground`, `no stud on any plate · peers nothing · lit-ui-router peers it ${FREE_TAKERS[0].range}, optional`],
+    [BRICKS.length + COMPILE_TIME.length + INSTRUMENTS.length + 1, RUNTIME.name, RUNTIME.version, RUNTIME.files, RUNTIME.sloc, `${moldOf(FREE)} · on bare ground`, `no stud on any plate · peers nothing · ${oxford(FREE_TAKERS.map((c) => c.from))} peer it ${FREE_TAKERS[0].range}, optional`],
     '    UIRouter with @uirouter/core’s object model—the state tree, the transition pipeline, and StateService—built with no dependencies; locations, url rules, resolves, and views arrive as plugins on entries of their own, and ./compat gathers them under core’s names; lit-ui-router/runtime is brick 1’s router and elements built on it, with no plate underneath   [src/router.ts, src/compat.ts]',
   ],
 ];
@@ -726,14 +738,15 @@ const STRUCTURE = schedule(
   `TOTAL — ${BRICKS.length} bricks drawn · ${TOT_F} authored files · ${fmt(TOT_L)} sloc on one ${CORE[2]}-file, ${fmt(CORE[3])}-line baseplate · ${COUNTED}, same basis as sheets 3 and 4`,
 );
 // the finished band's lowest lettering: the wholes' captions and the grounds' last line
-const VH = Math.ceil(Math.max(ROW2_BOTTOM + 16 + (Math.max(...WHOLES.map((w) => w.cap.length)) - 1) * 12, ROW2_TOP + 180) + 20);
+const VH = Math.ceil(Math.max(ROW2_BOTTOM + 16 + (Math.max(...WHOLES.map((w) => w.cap.length)) - 1) * 12, ROW2_TOP + 180) + 20 + HEAD);
 
 // ---- the massing finding, derived --------------------------------------------------------
 const TILES = BRICKS.filter((b) => b.shape[0] * b.shape[1] <= 2).sort((a, b) => a.sloc - b.sloc);
 const BIG = BRICKS.filter((b) => shapeName(b.shape) === '2×4').map((b) => b.n);
-// the note names the 2×4s by role (renderer, server, bridge), the plugin a 2×3 between, and every other brick a tile
-if (BIG.join() !== '1,4,6' || shapeName(B(2).shape) !== '2×3' || TILES.includes(B(2)) || TILES.length + BIG.length + 1 !== BRICKS.length)
-  throw new Error(`sheet2: the massing note names 1, 4, and 6 as the 2×4s, brick 2 a 2×3, and every other brick a tile — re-word it (2×4s ${BIG}, brick 2 ${shapeName(B(2).shape)}, tiles ${TILES.map((b) => b.n)} of ${BRICKS.length})`);
+// the note names the 2×4s by role (renderer, server, bridge), the plugin and the Effect store 2×3s between, and every other brick a tile
+const MID = BRICKS.filter((b) => shapeName(b.shape) === '2×3').map((b) => b.n);
+if (BIG.join() !== '1,4,6' || MID.join() !== '2,8' || TILES.length + BIG.length + MID.length !== BRICKS.length)
+  throw new Error(`sheet2: the massing note names 1, 4, and 6 as the 2×4s, bricks 2 and 8 the 2×3s, and every other brick a tile — re-word it (2×4s ${BIG}, 2×3s ${MID}, tiles ${TILES.map((b) => b.n)} of ${BRICKS.length})`);
 const tileShapes = (() => {
   const by = new Map();
   for (const b of TILES) by.set(shapeName(b.shape), (by.get(shapeName(b.shape)) ?? 0) + 1);
@@ -759,6 +772,7 @@ ${defs(P)}${huePatterns(P, BRICKS.map((b) => b.hue))}
 
 ${txt(1370, 16, 'SCALE — plan = whole studs (1 stud per 150 sloc, rounded up to the next standard brick shape) · height = one course per 3 authored files · the baseplate is not massed', 'lbls', 'end')}
 
+<g transform="translate(0 ${HEAD})">
 ${partsBox}
 ${spareBox}
 ${instrBox}
@@ -767,11 +781,12 @@ ${assembly}
 ${freePart}
 ${lettering}
 ${finishedBand}
+</g>
 
 </svg>`;
 
 export const sheet2 = {
-  num: 2, id: 'companions', rev: 'P',
+  num: 2, id: 'companions', rev: 'Q',
   title: 'THE BRICK ASSEMBLY',
   sub: `ALTITUDE 2 — 1 baseplate, ${BRICKS.length} bricks, ${INSTRUMENTS.length} instruments, ${COMPILE_TIME.length} compile-time parts, ${FREE_PARTS.length} free part${FREE_PARTS.length === 1 ? '' : 's'} · ${TOT_F} authored files · exploded LEGO assembly naming each coupling to its API call · ${COUNTED}`,
   scale: `${WORD[BRICKS.length].toUpperCase()} PACKAGES`,
@@ -784,11 +799,11 @@ export const sheet2 = {
 <p><strong>Core is the baseplate and lit-ui-router is brick 1.</strong> Because every brick peers <code>@uirouter/core</code> (sheet 4), ${npmLink('lit-ui-router')} is brick 1 rather than the baseplate. Where <code>class UIRouterLit extends UIRouter</code> molds onto core directly, the graft remains thin: three published seams—<code>this.plugin(servicesPlugin)</code>, <code>this.stateRegistry.decorator('views', viewsBuilder)</code>, and <code>urlService.listen()/sync()</code>—plus one internal seam, <code>viewService._pluginapi._viewConfigFactory('lit', …)</code>.</p>
 <p><strong>The plugin rail queues while the location seat swaps.</strong> <code>router.plugin()</code> forms the back rail, an open queue where external plugins (<a href="${HOME.visualizer}"><code>@uirouter/visualizer</code></a>, <a href="${HOME.sticky}"><code>sticky-states</code></a>, <a href="${HOME.dsr}"><code>dsr</code></a>, and <a href="${HOME.rx}"><code>rx</code></a>) register without knowing this repo exists. One seat on that rail is ringed red because a router holds <em>exactly one</em> location plugin: ${npmLink('ui-router-navigation-location-plugin')} swaps out core's <code>pushStateLocation</code>, peers <code>@uirouter/core</code> alone, and works identically under any UI-Router adapter.</p>
 <p><strong>Brick 1 exposes two studs for its companions.</strong> ${ON1.length} bricks seat on brick 1's cap. ${npmLink('lit-ui-router-mobx')} (${fmt(B(3).sloc)} sloc) and ${npmLink('lit-ui-router-effect')} (${fmt(B(5).sloc)} sloc) query stud G (<code>requestRouter(host, { subscribe: true })</code>) first so placeholder-router upgrades reach them, falling back to stud F (<code>UIRouterLitElement.seekRouter(host)</code>, a bubbling <code>ui-router-context</code> event) when no provider answers. Neither holds a transition hook: brick 3 takes <code>RouterStore.for()</code> from ${npmLink(B(REACH('K')[1]).name)} ${peerRange(B(3).name, B(REACH('K')[1]).name)} (stud K on brick ${REACH('K')[1]}) and runs a <a href="${HOME.mobx}">MobX</a> <code>reaction</code> per host; brick 5 takes <code>routeRef()</code> and <code>snapshotRoute()</code> from ${npmLink(B(REACH('I')[1]).name)} ${peerRange(B(5).name, B(REACH('I')[1]).name)} (stud I on brick ${REACH('I')[1]}) and forks an <a href="${HOME.effect}">Effect</a> fiber per host over the returned <code>SubscriptionRef</code>. ${npmLink('lit-ui-router-ssr')} uses stud G alone—<code>lit-ui-router/context</code>, implementing the community <a href="${HOME.protocol}"><code>context-request</code> protocol</a> without <a href="${HOME.litContext}"><code>@lit/context</code></a>: <code>prerender()</code> calls <code>provideRouter()</code> and <code>withRouterSync()</code>, <code>UiViewRenderer</code> reads <code>getScopedRouter()</code>, and on the client <code>withServedRender(UiView)</code> wakes on <code>requestContext(adoptUiViewContext)</code> answered by <code>hydrateRoot()</code> via <code>provideContext()</code>.</p>
-<p><strong>${Cap(WORD[PLATE_SEATED.length])} renderer-free bricks sit straight on the baseplate.</strong> ${npmLink(B(8).name)} (brick 8), ${npmLink(B(9).name)} (brick 9), and ${npmLink(B(10).name)} (brick 10) peer <code>@uirouter/core</code> alone (${oxford(PLATE_SEATED.map((n) => fmt(B(n).sloc)))} sloc) and drop straight onto the baseplate: brick 8 onto stud C, brick 9 onto stud E, and brick 10 onto the far seat of stud C's front rail (<code>onSuccess()</code> queues one hook per caller). Each registers one <code>transitionService.onSuccess({}, …)</code> hook per router and mirrors <code>globals</code> into an <a href="${HOME.effect}">Effect</a> <code>SubscriptionRef</code> (<code>routeRef()</code>), a <code>Signal.State</code> (<code>RouterSignals.for()</code>), or <a href="${HOME.mobx}">MobX</a> observables (<code>RouterStore.for()</code>). Each cap carries a ringed stud peered from brick 1's cap ${B(1).courses} courses above—I (<code>routeRef()</code>) by brick ${REACH('I')[0]}, J (<code>RouterSignals.for(router)</code> and <code>watchSelection()</code>) by ${npmLink(B(7).name)} (brick ${REACH('J')[0]}, ${peerRange(B(7).name, SIG_PEER)}), and K (<code>RouterStore.for(router)</code>) by brick ${REACH('K')[0]} (${peerRange(B(REACH('K')[0]).name, B(REACH('K')[1]).name)})—labeled at both ends without drop lines.</p>
-<p><strong>ui-router-server stands on its own optional plate.</strong> ${npmLink('ui-router-server')} declares <code>@uirouter/core</code> as an <em>optional</em> peer (<code>peerDependenciesMeta</code>): its default <code>'matcher'</code> tier is dependency-free pattern matching, while its <code>'simulate'</code> tier lazy-imports headless <code>UIRouter</code> instances (<code>servicesPlugin</code> plus <code>serverLocationPlugin</code>, replaying mount matcher config) pooled per mount—created on demand or via <code>prewarm</code>, reset between requests, and discarded after failed transitions because core mutates registrations. Drawing it over a dashed second plate with a crossed-out tie to the client plate reflects that optional boundary. Seated, the server shelf—a DOM-free request runtime (Node ${SRV_NODE}; <a href="${HOME.connect}">Connect</a>, <a href="${HOME.vite}">Vite</a>, fetch, and <a href="${HOME.hono}">Hono</a> adapters)—stands ${SHELF_STANDS} relative to browser ground so brick 4's cap meets brick 1's for brick ${BRIDGE}. Brick 4 publishes stud H: <code>createServerRouter({ mounts }).resolve(path)</code>.</p>
+<p><strong>${Cap(WORD[PLATE_SEATED.length])} renderer-free bricks sit straight on the baseplate.</strong> ${npmLink(B(8).name)} (brick 8), ${npmLink(B(9).name)} (brick 9), and ${npmLink(B(10).name)} (brick 10) peer <code>@uirouter/core</code> and no other router package (${oxford(PLATE_SEATED.map((n) => fmt(B(n).sloc)))} sloc) and drop straight onto the baseplate: brick 8 onto stud C, brick 9 onto stud E, and brick 10 onto the far seat of stud C's front rail (<code>onSuccess()</code> queues one hook per caller). Brick 8 marks that peer optional: it types the router structurally. Each store registers one <code>transitionService.onSuccess({}, …)</code> hook per router and mirrors <code>globals</code> into an <a href="${HOME.effect}">Effect</a> <code>SubscriptionRef</code> (<code>routeRef()</code>), a <code>Signal.State</code> (<code>RouterSignals.for()</code>), or <a href="${HOME.mobx}">MobX</a> observables (<code>RouterStore.for()</code>). Each cap carries a ringed stud peered from brick 1's cap ${B(1).courses} courses above—I (<code>routeRef()</code>) by brick ${REACH('I')[0]}, J (<code>RouterSignals.for(router)</code> and <code>watchSelection()</code>) by ${npmLink(B(7).name)} (brick ${REACH('J')[0]}, ${peerRange(B(7).name, SIG_PEER)}), and K (<code>RouterStore.for(router)</code>) by brick ${REACH('K')[0]} (${peerRange(B(REACH('K')[0]).name, B(REACH('K')[1]).name)})—labeled at both ends without drop lines.</p>
+<p><strong>ui-router-server stands on its own optional plate.</strong> ${npmLink('ui-router-server')} declares <code>@uirouter/core</code> as an <em>optional</em> peer (<code>peerDependenciesMeta</code>): its default <code>'matcher'</code> tier is dependency-free pattern matching, while its <code>'simulate'</code> tier lazy-imports headless <code>UIRouter</code> instances (<code>servicesPlugin</code> plus <code>serverLocationPlugin</code>, replaying mount matcher config), or takes routers the caller builds through <code>./strategies/simulate-router</code>, pooled per mount—created on demand or via <code>prewarm</code>, reset between requests, and discarded after failed transitions because core mutates registrations. Drawing it over a dashed second plate with a crossed-out tie to the client plate reflects that optional boundary. Seated, the server shelf—a DOM-free request runtime (Node ${SRV_NODE}; <a href="${HOME.connect}">Connect</a>, <a href="${HOME.vite}">Vite</a>, fetch, and <a href="${HOME.hono}">Hono</a> adapters)—stands ${SHELF_STANDS} relative to browser ground so brick 4's cap meets brick 1's for brick ${BRIDGE}. Brick 4 publishes stud H: <code>createServerRouter({ mounts }).resolve(path)</code>.</p>
 <p><strong>Brick ${BRIDGE} bridges the client and server assemblies.</strong> <code>lit-ui-router-ssr</code> peers <code>lit-ui-router</code> ${peerRange(row6.name, 'lit-ui-router')} and <code>ui-router-server</code> ${peerRange(row6.name, 'ui-router-server')}, making it the sole package with drop lines onto both assemblies (G on brick 1, H on brick 4). <code>prerender()</code> compiles the mount table with <code>createServerRouter()</code>, resolves each path into a verdict, and maps shell verdicts to pages, redirects to host rules, and <code>otherwise</code> to the 404 document without touching the second plate's studs directly. Its other two peers—<a href="${HOME.ssr}"><code>@lit-labs/ssr</code></a> ${peerRange(row6.name, '@lit-labs/ssr')} and <a href="${HOME.ssrClient}"><code>@lit-labs/ssr-client</code></a> ${peerRange(row6.name, '@lit-labs/ssr-client')}—belong to the render layer and take no router stud.</p>
-<p><strong>Brick size comes from quantized sloc and file counts.</strong> Plan area rounds up at 1 stud per 150 sloc to the next standard shape (1×1, 1×2, 2×2, 2×3, 2×4), and height rounds up at 1 course per 3 authored files. The quantization shows where the code weight sits: the ${BIG.length} core subsystems—renderer, server, and prerender bridge—are all 2×4s, the navigation plugin is a 2×3 (${fmt(B(2).sloc)} sloc), and the ${TILES.length} integration adapters are ${tileShapes} tile${TILES.length > 1 ? 's' : ''} (${oxford(TILES.map((b) => fmt(b.sloc)))} sloc). Core itself (${CORE[2]} files, ${fmt(CORE[3])} sloc) stays unmassed as ground.</p>
-<p><strong>How all ${FAMILY.length} published packages map onto the sheet.</strong> All ${BRICKS.length} routing runtime companions appear as bricks. ${Cap(WORD[INSTRUMENTS.length])} runtime instruments observe without routing: ${npmLink(DEVTOOLS.name)} ${DEVTOOLS.version} (${DEVTOOLS.files} files, ${fmt(DEVTOOLS.sloc)} sloc) mounts a transition-recording panel, and ${npmLink(OTEL.name)} ${OTEL.version} (${OTEL.files} files, ${fmt(OTEL.sloc)} sloc) emits OpenTelemetry spans. Both register through <code>router.plugin()</code> on stud A, peer <code>@uirouter/core</code> alone, and sit unseated in the instruments tray molded by the same rule (${oxford(INSTR_MOLD.map((m) => moldOf(m)))}). The remaining ${COMPILE_TIME.length} packages operate at compile time without router studs: ${npmLink(REGISTRY.name)} ${REGISTRY.version} (${REGISTRY.files} files, ${fmt(REGISTRY.sloc)} sloc) supplies TypeScript types through module augmentation of <code>Register</code> (peering <code>@uirouter/core</code> for declarations only), and ${npmLink(LINT.name)} ${LINT.version} (${LINT.files} files, ${fmt(LINT.sloc)} sloc) plugs into <a href="${HOME.eslint}">ESLint</a> and <a href="${HOME.oxlint}">oxlint</a>. ${npmLink(RUNTIME.name)} ${RUNTIME.version} (${RUNTIME.files} files, ${fmt(RUNTIME.sloc)} sloc) is the free part: it builds <code>@uirouter/core</code>'s object model with no dependencies and peers no plate, so it stands on bare ground beside the baseplate, molded by the same rule (${moldOf(FREE)}). Sheet 2G draws it as a second baseplate and stands the family on the two. All counts come from <code>www/atlas.lit-ui-router.dev/data/census-bricks.json</code> (${COUNTED}).</p>`,
+<p><strong>Brick size comes from quantized sloc and file counts.</strong> Plan area rounds up at 1 stud per 150 sloc to the next standard shape (1×1, 1×2, 2×2, 2×3, 2×4), and height rounds up at 1 course per 3 authored files. The quantization shows where the code weight sits: the ${BIG.length} core subsystems—renderer, server, and prerender bridge—are all 2×4s, the navigation plugin and <code>ui-router-effect</code> are ${shapeName(B(2).shape)}s (${fmt(B(2).sloc)} and ${fmt(B(8).sloc)} sloc), and the ${TILES.length} integration adapters are ${tileShapes} tile${TILES.length > 1 ? 's' : ''} (${oxford(TILES.map((b) => fmt(b.sloc)))} sloc). Core itself (${CORE[2]} files, ${fmt(CORE[3])} sloc) stays unmassed as ground.</p>
+<p><strong>How all ${FAMILY.length} published packages map onto the sheet.</strong> All ${BRICKS.length} routing runtime companions appear as bricks. ${Cap(WORD[INSTRUMENTS.length])} runtime instruments observe without routing: ${npmLink(DEVTOOLS.name)} ${DEVTOOLS.version} (${DEVTOOLS.files} files, ${fmt(DEVTOOLS.sloc)} sloc) mounts a transition-recording panel, and ${npmLink(OTEL.name)} ${OTEL.version} (${OTEL.files} files, ${fmt(OTEL.sloc)} sloc) emits OpenTelemetry spans. Both register through <code>router.plugin()</code> on stud A, peer <code>@uirouter/core</code> optionally and no other router package, and sit unseated in the instruments tray molded by the same rule (${oxford(INSTR_MOLD.map((m) => moldOf(m)))}). The remaining ${COMPILE_TIME.length} packages operate at compile time without router studs: ${npmLink(REGISTRY.name)} ${REGISTRY.version} (${REGISTRY.files} files, ${fmt(REGISTRY.sloc)} sloc) supplies TypeScript types through module augmentation of <code>Register</code> (peering <code>@uirouter/core</code> for declarations only), and ${npmLink(LINT.name)} ${LINT.version} (${LINT.files} files, ${fmt(LINT.sloc)} sloc) plugs into <a href="${HOME.eslint}">ESLint</a> and <a href="${HOME.oxlint}">oxlint</a>. ${npmLink(RUNTIME.name)} ${RUNTIME.version} (${RUNTIME.files} files, ${fmt(RUNTIME.sloc)} sloc) is the free part: it builds <code>@uirouter/core</code>'s object model with no dependencies and peers no plate, so it stands on bare ground beside the baseplate, molded by the same rule (${moldOf(FREE)}); ${oxford(FREE_TAKERS.map((c) => `<code>${c.from}</code>`))} peer it at <code>${FREE_TAKERS[0].range}</code>, both optionally. Sheet 2G draws it as a second baseplate and stands the family on the two. All counts come from <code>www/atlas.lit-ui-router.dev/data/census-bricks.json</code> (${COUNTED}).</p>`,
   key: [
     keyRow('<polygon points="4,12 16,5 30,12 30,16 16,9 4,16" class="sk fp"/><ellipse cx="10" cy="8" rx="4" ry="2.3" class="sk fp2"/><ellipse cx="24" cy="8" rx="4" ry="2.3" class="sk fp2"/>', 'published package—plan ∝ quantized sloc, courses ∝ files'),
     keyRow('<ellipse cx="24" cy="9" rx="6" ry="3.5" class="ska fp"/><ellipse cx="24" cy="9" rx="11" ry="6.5" class="ska fnone"/>', 'stud—published extension point on core or a brick'),

@@ -44,6 +44,7 @@
       "MountConfig": "/reference/ui-router-server/index/interfaces/MountConfig",
       "ServerRouter": "/reference/ui-router-server/index/interfaces/ServerRouter",
       "Verdict": "/reference/ui-router-server/index/type-aliases/Verdict",
+      "PrerenderOptions.loader": "/reference/ui-router-server/vite/interfaces/PrerenderOptions#loader",
       "PrerenderOptions.preload": "/reference/ui-router-server/vite/interfaces/PrerenderOptions#preload"
     }
   },

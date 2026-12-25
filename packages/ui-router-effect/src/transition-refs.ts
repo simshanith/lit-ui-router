@@ -64,7 +64,8 @@ function refsFor(router: TransitionStatusRouter): TransitionRefs {
  * registers the single `onStart` hook that feeds them; the transition's
  * promise clears it when that transition settles, whether it succeeds,
  * errors or is aborted, unless a newer one has started. A transition already
- * running on first use counts as pending. Kept out of `RouteSnapshot`, whose
+ * running on first use counts as pending; one whose `onBefore` hooks are still
+ * running does not, as in `globals.transition`. Kept out of `RouteSnapshot`, whose
  * every value is a settled route. Typed by the router: `@uirouter/core`'s
  * `Transition` for a core router, the runtime's for a runtime router.
  */
@@ -86,7 +87,8 @@ export function pendingRef<R extends TransitionStatusRouter>(
  * resolve that throws, sets it; superseded, redirected, aborted and ignored
  * transitions leave it `undefined`, as does a success. The next transition
  * clears it as it starts, and a superseded transition that fails late never
- * sets it. Kept out of `RouteSnapshot`. Typed by the router, like
+ * sets it. A transition that fails before it starts, as when an `onBefore`
+ * hook throws or a parameter value is invalid, neither sets nor clears it. Kept out of `RouteSnapshot`. Typed by the router, like
  * {@link pendingRef}: core's `Rejection` for a core router.
  */
 export function errorRef<R extends TransitionStatusRouter>(
