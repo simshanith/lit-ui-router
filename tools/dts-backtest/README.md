@@ -41,12 +41,16 @@ its tag map first (`ssr-tag-map-first`) or last (`ssr-register-first`), each
 also with `skipLibCheck` on, or not at all (`ssr-no-tag-map`), a core app that
 imports the root entry (`ssr-core-root`), and one on `lit-ui-router/pure` alone,
 without the tag types (`ssr-core-pure`, one `@ts-expect-error` per line) and
-with them (`ssr-core-pure-typed`). The [coreless consumers](./coreless) load
-`ui-router-devtools`, `ui-router-effect` and `ui-router-otel`, whose
-`@uirouter/core` peer is optional, on a `ui-router-runtime` router, with core
-unresolvable for every file in the program. The [routed consumers](./routed),
-whose `lit-ui-router` components read the registry they're registered in, are
-three more, one per table:
+with them (`ssr-core-pure-typed`). The [view consumers](./view) render through
+`lit-ui-router/view`, `root` on the root entry's router and `runtime` on the
+runtime's, whose tag map types `UiView`'s router. Both emit declarations, so what
+the entry's guards narrow to must be nameable. `mixed` loads that tag map and
+holds a core router, and pins the errors each such line reports. The [coreless
+consumers](./coreless) load `ui-router-devtools`, `ui-router-effect` and
+`ui-router-otel`, whose `@uirouter/core` peer is optional, on a
+`ui-router-runtime` router, with core unresolvable for every file in the
+program. The [routed consumers](./routed), whose `lit-ui-router` components
+read the registry they're registered in, are three more, one per table:
 
 - `classes` and `templates` check `TypedLitStateDeclaration`. `MIN_VERSION`
   in `run.ts` skips `templates` on legs older than TypeScript 5.5.
