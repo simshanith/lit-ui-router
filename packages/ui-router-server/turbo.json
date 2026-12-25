@@ -39,6 +39,10 @@
       "dependsOn": ["^build:types", "build:types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
     },
+    // type-aware oxlint reads the same fixture, so it needs the same dist
+    "lint:oxlint": {
+      "dependsOn": ["^build:types", "build:types", "@tools/lint-elements#test"]
+    },
     // transit carries the dep closure's hashes: the shims this withdraws live
     // in @tools/wintercg-globals, so editing one must invalidate this task
     "typecheck:runtime-globals": {
