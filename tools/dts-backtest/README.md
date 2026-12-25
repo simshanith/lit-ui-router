@@ -48,6 +48,11 @@ more, one per table:
 - `legacy` must fail: `EXPECTED_CODES` in `run.ts` names the circularity
   errors `LitStateDeclaration` reports there.
 
+The [emit program](./emit) loads no package. It sets `declaration`, and it must
+fail with TS4023, an error only declaration emit reports. That proves every leg
+collects those errors, so any fixture that sets `declaration` also checks that
+the types it infers from our packages can be named.
+
 The fixture compiles with `skipLibCheck: false`, so the packages' built
 `dist/*.d.ts` are themselves fully parsed **and** typechecked under each
 version — new declaration-emit syntax that an older TypeScript cannot handle

@@ -1,0 +1,6 @@
+{
+  // Emits declarations, and must fail: an export's inferred type has no name a declaration can use.
+  "extends": "../tsconfig.fixture.json",
+  "compilerOptions": { "declaration": true },
+  "include": ["*.ts"]
+}
