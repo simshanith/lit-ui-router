@@ -862,6 +862,7 @@ export function serverRouterPlugin(
   createConnectMiddleware(router, adapter);
   let resolved: ViteResolvedConfig | undefined;
   let configured: PluginOption[] | undefined;
+  let clientBuildFailed = false;
 
   const siteBase = (): string =>
     normalizeBase(resolved?.base ?? router.base, 'serverRouterPlugin');
@@ -927,6 +928,24 @@ export function serverRouterPlugin(
     configurePreviewServer(server) {
       server.middlewares.use(preview());
     },
+    buildStart() {
+      const environment = this.environment;
+      if (!environment || environment.name === 'client') {
+        clientBuildFailed = false;
+      }
+    },
+    buildEnd(error) {
+      const environment = this.environment;
+      if (error && (!environment || environment.name === 'client')) {
+        clientBuildFailed = true;
+      }
+    },
+    renderError(error) {
+      const environment = this.environment;
+      if (error && (!environment || environment.name === 'client')) {
+        clientBuildFailed = true;
+      }
+    },
     closeBundle: {
       order: 'post',
       sequential: true,
@@ -937,7 +956,7 @@ export function serverRouterPlugin(
         // Under `buildApp`, `configResolved` last saw another environment's config.
         const config = environment?.config ?? resolved;
 
-        if (job === undefined || !config || error) return;
+        if (job === undefined || !config || error || clientBuildFailed) return;
 
         if (config.command !== 'build' || config.build.ssr) return;
 
