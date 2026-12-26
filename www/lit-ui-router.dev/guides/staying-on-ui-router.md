@@ -7,7 +7,7 @@ topic: migration
 
 # Staying on UI-Router
 
-An app that stays on [`@uirouter/react`](https://ui-router.github.io/react/docs/latest/), [`@uirouter/angular`](https://ui-router.github.io/ng2/docs/latest/), or `@uirouter/angularjs` does not need Lit to use the framework-agnostic packages in this family. They're marked `agnostic` on the [Packages](/packages/) page. One of them, [`ui-router-runtime`](/packages/ui-router-runtime), is a router of its own rather than an add-on to `@uirouter/core`, so this guide leaves it out.
+An app that stays on [`@uirouter/react`](https://ui-router.github.io/react/docs/latest/), [`@uirouter/angular`](https://ui-router.github.io/ng2/docs/latest/), or [`@uirouter/angularjs`](https://ui-router.github.io/ng1/docs/latest/) does not need Lit to use the framework-agnostic packages in this family. They're marked `agnostic` on the [Packages](/packages/) page. One of them, [`ui-router-runtime`](/packages/ui-router-runtime), is a router of its own rather than an add-on to `@uirouter/core`, so this guide leaves it out.
 
 [The example](#the-example) at the end of this guide runs three of them on `@uirouter/react` 1.0.8 and React 19 with no `lit` installed:
 
