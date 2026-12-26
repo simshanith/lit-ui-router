@@ -287,6 +287,9 @@ customElements.define('app-view', AppView);
   the same objects `lit-ui-router/pure` and `lit-ui-router/runtime/pure` export,
   so `instanceof` holds across the entries. `UIRouterLitElement` creates a
   placeholder router only once an entry that has a router is loaded.
+  Until it has a router, a connected `<ui-router>` holds each `subscribe` request
+  for one, and answers when the app assigns it. A request that does not subscribe
+  passes on to a provider further out.
 - `routedViewTemplateFor` and the types `ViewRouter`, `ViewComponent`,
   `ViewClass` and `ViewTemplate` are experimental, for `lit-ui-router-ssr` and
   other renderers. The signature is stable. The rendered output is internal: it

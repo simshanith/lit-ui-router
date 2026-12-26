@@ -28,6 +28,8 @@ const browserOnlySpecs = [
   // elements in the page before the entry defines them, upgraded in place
   'src/specs/late-router.browser.spec.ts',
   'src/specs/late-router-register.browser.spec.ts',
+  'src/specs/late-router-view.browser.spec.ts',
+  'src/specs/late-router-view-runtime.browser.spec.ts',
   'src/specs/register-default-router.browser.spec.ts',
   // lit-ui-router/runtime against real engines
   'src/specs/runtime.spec.ts',
@@ -38,6 +40,7 @@ const browserOnlySpecs = [
 // Plain node under the @lit-labs/ssr DOM shim; happy-dom would mask the shim's gaps.
 const nodeOnlySpecs = [
   'src/specs/context-ssr.spec.ts',
+  'src/specs/context-ssr-view.spec.ts',
   'src/specs/runtime-bundle.spec.ts',
   'src/specs/sref-ssr.spec.ts',
   'src/specs/ssr-emit.spec.ts',
