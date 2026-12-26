@@ -5,8 +5,6 @@ import type { RenderInfo } from '@lit-labs/ssr';
 import type { ThunkedRenderResult } from '@lit-labs/ssr/lib/render-result.js';
 import { collectResultSync } from '@lit-labs/ssr/lib/render-result.js';
 import { renderValue } from '@lit-labs/ssr/lib/render-value.js';
-import { ResolveContext } from '@uirouter/core';
-import type { ActiveUIView, UIRouter, ViewConfig } from '@uirouter/core';
 import { LitElement } from 'lit';
 import type { TemplateResult } from 'lit';
 import { html as staticHtml, unsafeStatic } from 'lit/static-html.js';
@@ -15,13 +13,23 @@ import {
   isRoutedClassRenderer,
   isRoutedLitElement,
   routedElementOf,
-  routedViewTemplate,
-} from 'lit-ui-router/pure';
-import type { NormalizedLitViewDeclaration } from 'lit-ui-router/pure';
+  routedViewTemplateFor,
+} from 'lit-ui-router/view';
 import { getScopedRouter } from 'lit-ui-router/context';
 import { isLightDomClass } from './light-dom-brand.js';
 import { LightElementRenderer } from './light-element-renderer.js';
 import { PART_CLOSE, prefixInterior } from './served-interior.js';
+
+/** The router a render is scoped to, on either router package. */
+type ScopedRouter = NonNullable<ReturnType<typeof getScopedRouter>>;
+
+/** What that router's view service takes from a `<ui-view>`. */
+type ActiveUIView = Parameters<
+  ScopedRouter['viewService']['registerUIView']
+>[0];
+
+/** What it hands one back. */
+type ViewConfig = Parameters<ActiveUIView['configUpdated']>[0];
 
 /** The tag this renderer answers for. */
 const TAG = 'ui-view';
@@ -64,7 +72,7 @@ export const collectDrawnViews = <T>(draw: () => T): [T, string[]] => {
  */
 const viewContextSlot: unique symbol = Symbol.for('lit-ui-router#view-context');
 
-/** A router as the served view writes it; `UIRouter` declares no such member. */
+/** A router as the served view writes it; the router's type declares no such member. */
 interface ViewContextSlot {
   [viewContextSlot]?: string;
 }
@@ -173,10 +181,9 @@ const renderClassView = (
  * The renderer does what the element does on connect: it registers an
  * `ActiveUIView` with the router's view service under the address its `name`
  * attribute and its enclosing `<ui-view>`s spell, takes the `ViewConfig` the
- * registration syncs back, builds a `ResolveContext` over that config's path,
- * and hands the view declaration's component the same
- * `{ router, resolves, transition }` props the element hands it. The
- * registration is dropped again as soon as the markup is written, so a render
+ * registration syncs back, and renders the view declaration's component over
+ * that config's path, with the same `{ router, resolves, transition }` props
+ * the element hands it. The registration is dropped again as soon as the markup is written, so a render
  * leaves the view service as it found it.
  *
  * The router comes from the `withRouterSync` scope {@link prerender} opens, so
@@ -186,8 +193,8 @@ const renderClassView = (
  * An address no state routes renders nothing between its markers, which is what
  * the client's own first render of that view produces.
  *
- * The template comes from core's `routedViewTemplate`, the helper `<ui-view>`
- * renders through, so the served markup and the client's first render share
+ * The template comes from `routedViewTemplateFor` in `lit-ui-router/view`, over
+ * the same render `<ui-view>` runs, so the served markup and the client's first render share
  * one source. A routed `LitElement` class, plain or `sticky`, is built by core
  * and written through `LitElementRenderer` into the first of the two element
  * slots `<ui-view>` places a class in, with its props assigned before it
@@ -231,7 +238,7 @@ export class UiViewRenderer extends ElementRenderer {
   // oxlint-disable-next-line no-unused-private-class-members -- used through openViews.at(-1), a receiver oxlint 1.98 misses
   private data?: Registration;
 
-  private config?: LitViewConfig;
+  private config?: ViewConfig & LitViewConfig;
 
   /** @internal */
   override setAttribute(name: string, value: string): void {
@@ -254,13 +261,15 @@ export class UiViewRenderer extends ElementRenderer {
   }
 
   /** The state context the view was created in: the parent view's, or the root. */
-  private creationContext(router: UIRouter): ActiveUIView['creationContext'] {
+  private creationContext(
+    router: ScopedRouter,
+  ): ActiveUIView['creationContext'] {
     const parent = openViews.at(-1)?.config?.viewDecl.$context;
 
     return parent ?? router.stateRegistry.root();
   }
 
-  private register(router: UIRouter): () => void {
+  private register(router: ScopedRouter): () => void {
     const name = this.attributes.get('name') || DEFAULT_VIEW;
 
     const data: Registration = {
@@ -292,9 +301,7 @@ export class UiViewRenderer extends ElementRenderer {
     const deregister = this.register(router);
     const config = this.config;
 
-    // SAFETY: a `LitViewConfig` is built only from a lit state's normalized view declaration.
-    const component = (config?.viewDecl as NormalizedLitViewDeclaration)
-      ?.component;
+    const component = config?.viewDecl.component;
 
     if (!config || !component) {
       deregister();
@@ -307,18 +314,14 @@ export class UiViewRenderer extends ElementRenderer {
     return [
       () => {
         openViews.push(this);
-        // SAFETY: the slot is an optional member `UIRouter` does not declare
+        // SAFETY: the slot is an optional member the router's type does not declare
         const slot = router as ViewContextSlot;
         const outer = slot[viewContextSlot];
         // Relative sref names inside, constructors included, resolve against this view's state, as the client's `viewContext` does.
         slot[viewContextSlot] = config.viewDecl.$context?.name;
 
         try {
-          const result = routedViewTemplate(
-            component,
-            router,
-            new ResolveContext(config.path),
-          );
+          const result = routedViewTemplateFor(component, router, config.path);
 
           const isClass =
             isRoutedLitElement(component) || isRoutedClassRenderer(component);

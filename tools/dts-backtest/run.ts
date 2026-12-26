@@ -181,14 +181,13 @@ const TAG_MAP_PROGRAMS = [
   'conflict',
   'root-first',
   'runtime-first',
-  'ssr',
   'registered',
 ].flatMap((dir) => [
   `tag-map/${dir}/tsconfig.fixture.json`,
   `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
 
-// lit-ui-router-ssr/register declares no tag types, so each consumer that loads it gets them, or
+// No lit-ui-router-ssr entry declares tag types, so each consumer that loads it gets them, or
 // not, from its own router. The runtime ones with a tag map also run with skipLibCheck on.
 const SSR_TAG_MAP_DIRS = ['lit-ui-router', 'lit-ui-router-ssr'].map(distDir);
 
@@ -198,6 +197,7 @@ const SSR_CORE_PROGRAMS = [
   'ssr-core-root',
   'ssr-core-pure',
   'ssr-core-pure-typed',
+  'ssr-narrowed',
 ].flatMap((dir) => [
   `tag-map/${dir}/tsconfig.fixture.json`,
   `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
@@ -210,8 +210,10 @@ const SSR_RUNTIME_PROGRAMS = [
     `tag-map/${dir}/tsconfig.fixture.skiplib.json`,
     `tag-map/${dir}/tsconfig.fixture.skiplib.nodenext.json`,
   ]),
-  'tag-map/ssr-no-tag-map/tsconfig.fixture.json',
-  'tag-map/ssr-no-tag-map/tsconfig.fixture.nodenext.json',
+  ...['ssr-no-tag-map', 'ssr', 'ssr-mixed'].flatMap((dir) => [
+    `tag-map/${dir}/tsconfig.fixture.json`,
+    `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+  ]),
 ];
 
 // Loads no package: it proves every leg collects declaration-emit errors.

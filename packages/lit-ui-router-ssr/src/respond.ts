@@ -1,12 +1,15 @@
 // A response state's answer: settle the router on it, then run the handler bound to its name with the landed resolves.
-import type { Transition, UIRouter } from '@uirouter/core';
 import type { Verdict } from 'ui-router-server';
 import { settle } from 'ui-router-server/ssr';
 import type {
   ResponseHandler,
   ResponseResolves,
   SettleOptions,
+  SsrRouter,
+  SsrTransition,
 } from 'ui-router-server/ssr';
+
+import { isString } from './predicates.js';
 
 /**
  * Handlers bound by state name, as {@link responder} takes them. Type the
@@ -21,14 +24,24 @@ export type Responder = (
   request: Request,
 ) => Promise<Response>;
 
+/** How a transition hands over its resolves; a `ui-router-runtime` one has neither member without `resolvesPlugin`. */
+interface ResolvingTransition extends SsrTransition {
+  getResolveTokens?(): readonly unknown[];
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- a resolve is any value
+  injector?(): { get(token: string): unknown };
+}
+
 /** Every string-keyed resolve the landed transition holds, inherited ones included. */
-const resolvesOf = (transition: Transition): ResponseResolves =>
-  Object.fromEntries(
-    transition
-      .getResolveTokens()
-      .filter((token): token is string => typeof token === 'string')
-      .map((token) => [token, transition.injector().get<unknown>(token)]),
+const resolvesOf = (transition: ResolvingTransition): ResponseResolves => {
+  const injector = transition.injector?.();
+  const tokens = transition.getResolveTokens?.() ?? [];
+
+  return Object.fromEntries(
+    tokens
+      .filter((token) => isString(token))
+      .map((token) => [token, injector?.get(token)]),
   );
+};
 
 const searchOf = (url: string): string => {
   const cut = url.indexOf('?');
@@ -48,6 +61,7 @@ const searchOf = (url: string): string => {
  * It fits the fetch adapter's `serveResponse` bare:
  * `serveResponse: responder(router, responses)`.
  *
+ * @typeParam R - the router's type, on either router package
  * @param router - the server router, its location installed with `installServerLocation` for the verdict's mount
  * @param responses - the handlers, keyed by response state name
  * @param options - passed to `settle`
@@ -79,8 +93,9 @@ const searchOf = (url: string): string => {
  * });
  * ```
  */
-export function responder(
-  router: UIRouter,
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- a caller derives a type from its own router: `typeof responder<UIRouter>`
+export function responder<R extends SsrRouter>(
+  router: R,
   responses: BoundResponses,
   options?: SettleOptions,
 ): Responder {

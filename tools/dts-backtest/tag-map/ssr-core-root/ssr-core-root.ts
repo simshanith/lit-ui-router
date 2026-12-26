@@ -1,9 +1,10 @@
 // The root entry brings the tag types; lit-ui-router-ssr/register brings none.
 import 'lit-ui-router-ssr/register';
+import { renderToString } from 'lit-ui-router-ssr';
 import { bootstrap } from 'lit-ui-router-ssr/client';
 import { UIRouterLit, UIRouterLitElement, UiView } from 'lit-ui-router';
 
-export { bootstrap };
+export { bootstrap, renderToString };
 
 const router = new UIRouterLit();
 

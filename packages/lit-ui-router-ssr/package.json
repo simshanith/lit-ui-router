@@ -91,8 +91,8 @@
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",
-    "test": "VITEST_BROWSER_API_PORT=63360 vitest run --project=node --project=prod-conditions --project=vite --project=happy-dom --project=coexist --project=chrome",
-    "test:coverage": "VITEST_BROWSER_API_PORT=63365 vitest run --coverage --project=node --project=prod-conditions --project=vite --project=happy-dom --project=coexist --project=chrome",
+    "test": "VITEST_BROWSER_API_PORT=63360 vitest run --project=node --project=prod-conditions --project=vite --project=happy-dom --project=coexist --project=chrome --project=node-runtime --project=happy-dom-runtime --project=coexist-runtime --project=chrome-runtime",
+    "test:coverage": "VITEST_BROWSER_API_PORT=63365 vitest run --coverage --project=node --project=prod-conditions --project=vite --project=happy-dom --project=coexist --project=chrome --project=node-runtime --project=happy-dom-runtime --project=coexist-runtime --project=chrome-runtime",
     "test:engines": "VITEST_BROWSER_API_PORT=63361 vitest run --project=firefox --project=safari",
     "typecheck:peer-floor": "floor-guard && floor-types-guard tsconfig.peer-floor.json && tsc -p tsconfig.peer-floor.json --noEmit",
     "typecheck:src": "tsc -p tsconfig.src.json --noEmit",
@@ -163,6 +163,8 @@
   "bundleProbe": {
     ".": {
       "free": [
+        "@uirouter/core",
+        "ui-router-runtime",
         "hono",
         "vite",
         "node:fs",
@@ -171,6 +173,8 @@
     },
     "./client": {
       "free": [
+        "@uirouter/core",
+        "ui-router-runtime",
         "@lit-labs/ssr",
         "hono",
         "vite",
@@ -180,6 +184,8 @@
     },
     "./register": {
       "free": [
+        "@uirouter/core",
+        "ui-router-runtime",
         "@lit-labs/ssr",
         "hono",
         "vite",

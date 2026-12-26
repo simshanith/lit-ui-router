@@ -520,11 +520,11 @@ catalogs:
       specifier: npm:@lit-labs/ssr@4.1.0
       version: 4.1.0
     lit-ui-router-floor:
-      specifier: npm:lit-ui-router@1.26.0
-      version: 1.26.0
+      specifier: npm:lit-ui-router@1.28.0
+      version: npm:lit-ui-router@1.28.0
     ui-router-server-floor:
-      specifier: npm:ui-router-server@0.16.0
-      version: 0.16.0
+      specifier: npm:ui-router-server@0.17.0
+      version: npm:ui-router-server@0.17.0
   publishedDependencies:
     '@oxc-project/runtime':
       specifier: '>=0.50.0'
@@ -1894,7 +1894,7 @@ importers:
         version: link:../lit-ui-router
       lit-ui-router-floor:
         specifier: catalog:peerFloorSsr
-        version: lit-ui-router@1.26.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime)
+        version: link:../lit-ui-router
       oxfmt:
         specifier: 'catalog:'
         version: 0.84.0
@@ -1933,7 +1933,7 @@ importers:
         version: link:../ui-router-server
       ui-router-server-floor:
         specifier: catalog:peerFloorSsr
-        version: ui-router-server@0.16.0(@uirouter/core@6.1.2)(hono@5.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: link:../ui-router-server
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -9400,16 +9400,6 @@ packages:
       '@uirouter/core': ^6.0.8
       lit: ^2.0.0 || ^3.0.0
 
-  lit-ui-router@1.26.0:
-    resolution: {integrity: sha512-uScllYhOXpfS5ffjEDQnMpeKKhhnTMaDk2zKJJBw+R8XqoE98oXXFjZFVZH7dNcvm3J0WxAAt2cD8tL9I853zA==}
-    peerDependencies:
-      '@uirouter/core': ^6.0.8
-      lit: ^2.0.0 || ^3.0.0
-      ui-router-runtime: ^0.7.0
-    peerDependenciesMeta:
-      ui-router-runtime:
-        optional: true
-
   lit@2.8.0:
     resolution: {integrity: sha512-4Sc3OFX9QHOJaHbmTMk28SYgVxLN3ePDjg7hofEft2zWlehFL3LiAuapWc4U/kYwMYJSh2hTCPZ6/LIC7ii0MA==}
 
@@ -10802,21 +10792,6 @@ packages:
     peerDependencies:
       '@uirouter/core': ^6.0.8
       hono: ^4.0.0
-      vite: ^7.0.0 || ^8.0.0
-    peerDependenciesMeta:
-      '@uirouter/core':
-        optional: true
-      hono:
-        optional: true
-      vite:
-        optional: true
-
-  ui-router-server@0.16.0:
-    resolution: {integrity: sha512-4Aqb+R14Ii4Z9++4Z/G05ig//9q2x2sq6xVjXX+0deqf8PFUz7eT3aaztOBw/Lhs/4JNF+af0h0ip3CxKCm5pg==}
-    engines: {node: '>=22.12'}
-    peerDependencies:
-      '@uirouter/core': ^6.0.8
-      hono: ^4.0.0 || ^5.0.0
       vite: ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       '@uirouter/core':
@@ -15990,14 +15965,6 @@ snapshots:
       '@uirouter/core': 6.1.2
       lit: 3.3.3
 
-  lit-ui-router@1.26.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime):
-    dependencies:
-      '@oxc-project/runtime': 0.161.0
-      '@uirouter/core': 6.1.2
-      lit: 3.3.3
-    optionalDependencies:
-      ui-router-runtime: link:packages/ui-router-runtime
-
   lit@2.8.0:
     dependencies:
       '@lit/reactive-element': 1.6.3
@@ -17818,14 +17785,6 @@ snapshots:
     optionalDependencies:
       '@uirouter/core': 6.1.2
       hono: 4.0.0
-      vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
-
-  ui-router-server@0.16.0(@uirouter/core@6.1.2)(hono@5.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
-    dependencies:
-      escape-html: 1.0.3
-    optionalDependencies:
-      '@uirouter/core': 6.1.2
-      hono: 5.0.4
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   unbash@6.0.5: {}
