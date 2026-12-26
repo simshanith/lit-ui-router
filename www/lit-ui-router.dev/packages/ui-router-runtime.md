@@ -67,6 +67,18 @@ Install `urlRulesPlugin` with a location, in either order, whenever state urls m
 
 `memoryLocationPlugin` keeps the url in memory, for a headless router, a test or a server render. It takes `html5Mode`, for path hrefs (`/home`) in place of core's fragments (`#/home`), and `baseHref`, the prefix the app is mounted under: with `{ html5Mode: true, baseHref: '/docs/' }`, `href('home')` is `/docs/home`. A fragment href carries the base only when it's absolute, as in core. The location's own url stays relative to the base, so set and read it as `/home`.
 
+`router.plugin()` checks options against the plugin's own options type. It can't read that type from a plugin passed straight from `.bind()` or a generic helper, so valid options fail there, with an error such as `Type 'true' is not assignable to type 'never'` ([issue 3096](https://github.com/simshanith/lit-ui-router/issues/3096)). Assign the plugin to a `const` first:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+
+const router = new UIRouter();
+const locationPlugin = memoryLocationPlugin.bind(null);
+
+router.plugin(locationPlugin, { html5Mode: true });
+```
+
 ## Installed services
 
 `router.urlService`, `urlService.rules` and `router.viewService` are optional types, because a headless router has none of them. Core's `urlService` is always there. With `?.`, a forgotten plugin does nothing at all, so `ui-router-runtime/installed` and the plugin instances say what is installed instead.
