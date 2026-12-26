@@ -35,13 +35,18 @@ TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
 must fail in the first and pass in the second. `ssr` loads `lit-ui-router-ssr`,
 and so the root entry's tag map, in a runtime app, whose `lit-ui-router/context`
 still carries the runtime's router; `registered` narrows that router to the
-app's own plugins. The [coreless
-consumers](./coreless) load `ui-router-devtools`, `ui-router-effect` and
-`ui-router-otel`, whose `@uirouter/core` peer is optional, on a
-`ui-router-runtime` router, with core unresolvable for every file in the
-program. The [routed consumers](./routed), whose
-`lit-ui-router` components read the registry they're registered in, are three
-more, one per table:
+app's own plugins. The other `ssr-*` consumers load
+`lit-ui-router-ssr/register`, which declares no tag types: a runtime app with
+its tag map first (`ssr-tag-map-first`) or last (`ssr-register-first`), each
+also with `skipLibCheck` on, or not at all (`ssr-no-tag-map`), a core app that
+imports the root entry (`ssr-core-root`), and one on `lit-ui-router/pure` alone,
+without the tag types (`ssr-core-pure`, one `@ts-expect-error` per line) and
+with them (`ssr-core-pure-typed`). The [coreless consumers](./coreless) load
+`ui-router-devtools`, `ui-router-effect` and `ui-router-otel`, whose
+`@uirouter/core` peer is optional, on a `ui-router-runtime` router, with core
+unresolvable for every file in the program. The [routed consumers](./routed),
+whose `lit-ui-router` components read the registry they're registered in, are
+three more, one per table:
 
 - `classes` and `templates` check `TypedLitStateDeclaration`. `MIN_VERSION`
   in `run.ts` skips `templates` on legs older than TypeScript 5.5.

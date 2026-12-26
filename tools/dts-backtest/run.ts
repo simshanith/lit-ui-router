@@ -188,6 +188,32 @@ const TAG_MAP_PROGRAMS = [
   `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
 
+// lit-ui-router-ssr/register declares no tag types, so each consumer that loads it gets them, or
+// not, from its own router. The runtime ones with a tag map also run with skipLibCheck on.
+const SSR_TAG_MAP_DIRS = ['lit-ui-router', 'lit-ui-router-ssr'].map(distDir);
+
+const SSR_RUNTIME_DIRS = [...SSR_TAG_MAP_DIRS, distDir('ui-router-runtime')];
+
+const SSR_CORE_PROGRAMS = [
+  'ssr-core-root',
+  'ssr-core-pure',
+  'ssr-core-pure-typed',
+].flatMap((dir) => [
+  `tag-map/${dir}/tsconfig.fixture.json`,
+  `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+]);
+
+const SSR_RUNTIME_PROGRAMS = [
+  ...['ssr-tag-map-first', 'ssr-register-first'].flatMap((dir) => [
+    `tag-map/${dir}/tsconfig.fixture.json`,
+    `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+    `tag-map/${dir}/tsconfig.fixture.skiplib.json`,
+    `tag-map/${dir}/tsconfig.fixture.skiplib.nodenext.json`,
+  ]),
+  'tag-map/ssr-no-tag-map/tsconfig.fixture.json',
+  'tag-map/ssr-no-tag-map/tsconfig.fixture.nodenext.json',
+];
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -219,6 +245,14 @@ const CONFIGS = new Map([
   ...TAG_MAP_PROGRAMS.map((config): [string, string[]] => [
     config,
     TAG_MAP_DIRS,
+  ]),
+  ...SSR_CORE_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    SSR_TAG_MAP_DIRS,
+  ]),
+  ...SSR_RUNTIME_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    SSR_RUNTIME_DIRS,
   ]),
 ]);
 

@@ -12,6 +12,7 @@ import type {
 import { installServerLocation } from 'ui-router-server/location';
 import { uiViewSlot } from '../client.js';
 import '../register.js';
+import './tags.js';
 
 /** The routed shell: a heading, and the nested `<ui-view>` its children fill. */
 export const ShellView: RoutedLitTemplate = (props) => html`

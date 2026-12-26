@@ -1,0 +1,5 @@
+{
+  // A core app that loads lit-ui-router-ssr/register and takes its names from lit-ui-router/pure alone.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}
