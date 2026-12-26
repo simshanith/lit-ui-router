@@ -243,6 +243,7 @@ catalogs:
     '@repo/router-events': workspace:*
     '@repo/router-types': workspace:*
     '@repo/router-url': workspace:*
+    '@repo/state-params': workspace:*
     '@repo/transition-status': workspace:*
     '@tools/a11y': workspace:*
     '@tools/bootstrap': workspace:*

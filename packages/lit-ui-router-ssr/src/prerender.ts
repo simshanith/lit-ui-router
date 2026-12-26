@@ -4,7 +4,6 @@ import type { TemplateResult } from 'lit';
 import type { Transition } from '@uirouter/core';
 import type { UIRouterLit } from 'lit-ui-router';
 import { provideRouter } from 'lit-ui-router/context';
-import { isString, trace } from '@uirouter/core';
 import type { Verdict } from 'ui-router-server';
 import {
   prerender as prerenderSite,
@@ -38,7 +37,8 @@ import {
 } from './render.js';
 import type { PagePayload } from './render.js';
 import { responder } from './respond.js';
-import { traceCategoryEnabled } from './trace-categories.js';
+import { isString } from './predicates.js';
+import { tracerFor } from './trace-categories.js';
 import type { BoundResponses } from './respond.js';
 
 export type {
@@ -121,12 +121,12 @@ const servedTarget = (base: string, location: string): string => {
 
 // One line per path under core's `TRANSITION` trace or the registered `PRERENDER`, in core's `console.log` style.
 const tracePath = (
+  router: UIRouterLit,
   base: string,
   { path, verdict, redirect }: PathReport,
   { state, tokens }: Landing,
 ): void => {
-  if (!trace.enabled('TRANSITION') && !traceCategoryEnabled('PRERENDER'))
-    return;
+  if (!tracerFor(router, 'TRANSITION', 'PRERENDER')) return;
   console.log(
     `prerender: '${path}' ${verdict.kind}` +
       (state === undefined ? '' : `, landed '${state}'`) +
@@ -558,7 +558,7 @@ export async function prerender(
     };
 
     const onPath = (report: PathReport): void => {
-      tracePath(base, report, landing);
+      tracePath(router, base, report, landing);
       landing = {};
       site.onPath?.(report);
     };

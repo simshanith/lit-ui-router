@@ -8,13 +8,6 @@
 import { hydrate } from '@lit-labs/ssr-client';
 import { renderLight } from '@lit-labs/ssr-client/directives/render-light.js';
 import type { RenderLightHost } from '@lit-labs/ssr-client/directives/render-light.js';
-import {
-  isFunction,
-  isString,
-  RejectType,
-  stringify,
-  trace,
-} from '@uirouter/core';
 import type { StateObject, Trace, Transition } from '@uirouter/core';
 import { noChange, nothing, render } from 'lit';
 import type { ChildPart, RenderOptions } from 'lit';
@@ -32,7 +25,9 @@ import type {
 } from 'ui-router-server/ssr/client';
 import { devGate } from '#dev-gate';
 import { adoptUiViewContext } from './adopt-context.js';
-import { traceCategoryEnabled } from './trace-categories.js';
+import { isFunction, isString } from './predicates.js';
+import { stringify } from './stringify.js';
+import { tracerFor } from './trace-categories.js';
 
 export { registerTraceCategory } from './trace-categories.js';
 
@@ -338,10 +333,10 @@ const adoptTraceEvent = {
 } as const;
 
 // Core's `traceUIViewEvent` checks `UIVIEW` itself, so `HYDRATION` alone hands it a receiver that reads every category on.
-const uiViewTracer = (): Trace | undefined => {
-  if (trace.enabled('UIVIEW')) return trace;
+const uiViewTracer = ({ uiRouter }: UiView): Trace | undefined => {
+  const trace = tracerFor(uiRouter, 'UIVIEW', 'HYDRATION');
 
-  if (!traceCategoryEnabled('HYDRATION')) return undefined;
+  if (!trace || trace.enabled('UIVIEW')) return trace;
 
   // SAFETY: an Object.create of core's Trace inherits every member; `enabled` keeps its signature.
   return Object.create(trace, { enabled: { value: () => true } }) as Trace;
@@ -353,7 +348,7 @@ const traceAdopt = (
   cause: unknown,
 ): void => {
   if (!(view instanceof UiView)) return;
-  const tracer = uiViewTracer();
+  const tracer = uiViewTracer(view);
   const { uiViewData, viewContext } = view;
 
   if (!tracer || !uiViewData) return;
@@ -1160,6 +1155,9 @@ export interface BootstrapOptions extends HydrateRootOptions, SeedOptions {
   readonly payload?: ResolvePayload;
 }
 
+/** Core's `RejectType.SUPERSEDED`, the same number on `ui-router-runtime`. */
+const SUPERSEDED = 2;
+
 /** How the boot transition ended: the transition that succeeded, the rejection that failed it, or neither when the url started none. */
 type BootLanding =
   | { readonly transition: Transition }
@@ -1196,9 +1194,10 @@ const startBoot = (router: UIRouterLit): Promise<BootLanding> =>
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offError = transitionService.onError({}, (transition) => {
       const error = transition.error();
+      const type: number = error.type;
 
       // A redirect or a newer transition took over; the boot lands with whichever succeeds.
-      if (error.type !== RejectType.SUPERSEDED) land({ error });
+      if (type !== SUPERSEDED) land({ error });
     }) as () => void;
 
     try {
@@ -1541,7 +1540,8 @@ const traceSeed = (
   transition: Transition,
   { matched, adopted, rerun }: SeedReport,
 ): void => {
-  if (!trace.enabled('RESOLVE') && !traceCategoryEnabled('HYDRATION')) return;
+  if (!tracerFor(transition.router, 'RESOLVE', 'HYDRATION')) return;
+
   console.log(
     `Transition #${transition.$id}-${transition.router.$id}:         Seeded from payload: ` +
       (matched
@@ -1556,8 +1556,8 @@ const traceBoot = (
   served: HydrationSignature | null,
   result: BootstrapResult,
 ): BootstrapResult => {
-  if (!trace.enabled('TRANSITION') && !traceCategoryEnabled('HYDRATION'))
-    return result;
+  if (!tracerFor(router, 'TRANSITION', 'HYDRATION')) return result;
+
   const { outcome, signature, views, error } = result;
   const drawn = served ? `drawn for '${String(served.state)}', ` : '';
   const viewList = [...views].map(([fqn, view]) => `${fqn}=${view.outcome}`);

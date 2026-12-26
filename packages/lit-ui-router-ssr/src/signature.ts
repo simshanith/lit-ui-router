@@ -1,6 +1,6 @@
 // The hydration signature both halves of the seam read, in a module neither entry reaches through the other.
-import { DefType } from '@uirouter/core';
 import type { RawParams, StateObject, UIRouterGlobals } from '@uirouter/core';
+import { urlParametersOf } from '@repo/state-params';
 
 /**
  * What a document's signature block carries, as
@@ -66,13 +66,11 @@ export const urlParamsOf = (
   params: RawParams,
 ): Readonly<Record<string, string | string[]>> =>
   Object.fromEntries(
-    state
-      .parameters()
-      .flatMap((param): [string, string | string[]][] =>
-        param.location === DefType.CONFIG
-          ? []
-          : [[param.id, param.type.encode(params[param.id])]],
-      ),
+    urlParametersOf(state).map(({ id, type }): [string, string | string[]] => [
+      id,
+      // SAFETY: a `ui-router-runtime` type without `encode` holds the url's own spelling, as core's identity default returns it.
+      type.encode ? type.encode(params[id]) : (params[id] as string),
+    ]),
   );
 
 /**
