@@ -323,6 +323,24 @@ these check runs.
 
 ## Step-by-Step Release Process
 
+### Choosing the increment
+
+A change that breaks a program bumps the major in the release that carries it,
+however small that release is. A planned major does not hold the number: if a
+break lands first, it takes the next major and the planned work takes a later
+one.
+
+Three kinds of change ship in a minor:
+
+- A break confined to surface the package documents as experimental, such as
+  `lit-ui-router`'s runtime entries. Its release note starts with the
+  surface's name, as in "experimental runtime entry: …", and gives the fix. A
+  break that can reach a program importing nothing experimental is not
+  confined.
+- A narrowed peer range, which the notes still list under
+  `⚠ BREAKING CHANGES` (see [Release notes](#release-notes)).
+- Any break in a 0.x package.
+
 ### Standard Release
 
 1. **Start the version bump:**
