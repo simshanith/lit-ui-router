@@ -1,0 +1,5 @@
+{
+  // A program that loads the runtime tag map and also holds a core router in the elements lit-ui-router/pure exports.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

@@ -47,6 +47,8 @@ export const litViewsBuilder: LitViewsBuilder = viewsBuilder;
 const viewConfigFactory = (path: PathNode[], config: _ViewDeclaration) =>
   new LitViewConfig(path, config);
 
+const resolveContext = (path: PathNode[]) => new ResolveContext(path);
+
 /**
  * The main router class for Lit applications.
  *
@@ -146,7 +148,14 @@ export class UIRouterLit extends UIRouter {
   }
 }
 
-setResolveContextFactory((path) => new ResolveContext(path));
+// Travels on the router, so any copy of `lit-ui-router` renders its views with their resolves; non-enumerable, so a router's keys stay core's.
+Object.defineProperty(UIRouterLit.prototype, '_resolveContext', {
+  configurable: true,
+  value: resolveContext,
+  writable: true,
+});
+
+setResolveContextFactory(resolveContext);
 
 // SAFETY: core types `equals` as `any`; it deep-compares two values and returns a boolean
 setParamsEqual(equals as (left: RawParams, right: RawParams) => boolean);

@@ -92,6 +92,7 @@ state that reads the query needs the function form — see
 | `import 'lit-ui-router/register'`                  | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                            |
 | `import 'lit-ui-router/ui-view.register'`          | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                        |
 | `import { ... } from 'lit-ui-router/context'`      | The only home of the `context-request` key, event and request helper, and of the tree-less router hand-off — nothing from `lit` — see [Reactive Components](/guides/reactive-components#router-discovery).         |
+| `import { ... } from 'lit-ui-router/view'`         | `<ui-view>`, `<ui-router>` and what renders a routed view, with no router and no registration, for `lit-ui-router-ssr` and other renderers. See [below](#the-view-entry).                                          |
 | `lit-ui-router/custom-elements.json`               | The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) for `<ui-router>` and `<ui-view>`, also named by the `customElements` field. Bundlers load it as a URL or JSON, e.g. `?url` in Vite. |
 | `import type { ... } from 'lit-ui-router'`         | Types are erased at compile time — always free, from any entry.                                                                                                                                                    |
 
@@ -265,18 +266,76 @@ export default [
 oxlint takes the same `no-restricted-imports` options under `rules` in
 `.oxlintrc.json`.
 
+### The view entry
+
+`lit-ui-router/view` holds `<ui-view>`, `<ui-router>`, and what renders a routed
+view, without a router. Importing it defines no element and creates no router,
+and its JS imports neither `@uirouter/core` nor `ui-router-runtime`, so one
+renderer serves apps on either. It is meant for `lit-ui-router-ssr` and other
+renderers; an app takes the elements from the entry its router comes from.
+
+```ts check
+import { UiView } from 'lit-ui-router/view';
+
+// A <ui-view> under a tag of your own.
+class AppView extends UiView {}
+
+customElements.define('app-view', AppView);
+```
+
+- `UiView`, `UIRouterLitElement`, `LitViewConfig` and `isRoutedLitElement` are
+  the same objects `lit-ui-router/pure` and `lit-ui-router/runtime/pure` export,
+  so `instanceof` holds across the entries. `UIRouterLitElement` creates a
+  placeholder router only once an entry that has a router is loaded.
+- `routedViewTemplateFor` and the types `ViewRouter`, `ViewComponent`,
+  `ViewClass` and `ViewTemplate` are experimental, for `lit-ui-router-ssr` and
+  other renderers. The signature is stable. The rendered output is internal: it
+  follows the markup `<ui-view>` and `lit-ui-router-ssr` share, and can change in
+  any release.
+- Reach the `LitViewConfig` type through `instanceof`, and hold on to what that
+  narrows to. Neither router's plain `ViewConfig` nor the `LitViewConfig` type of
+  `lit-ui-router/pure` or `lit-ui-router/runtime/pure` is assignable to it, though
+  the class is the same object. See the example below.
+- `ViewClass` and `ViewTemplate` are opaque handles to pass on: the types don't
+  let you construct the one or call the other.
+- `adoptServedElement`, `routedElementOf` and `isRoutedClassRenderer` are
+  plumbing shared with `lit-ui-router-ssr`, not a supported import.
+- `uiRouter` on both elements has `lit-ui-router/context`'s `ContextRouter` type:
+  the root entry's `UIRouterLit`, or the runtime's in a program that loads
+  `lit-ui-router/runtime/tag-map`. That holds for the same classes from every
+  entry, so a program on a `@uirouter/core` router shouldn't load that tag map.
+- Its declarations name `@uirouter/core` types. In a program without
+  `@uirouter/core` installed, they check only with `skipLibCheck: true`.
+
+The narrowed config has the router's own `path` and the view's `component`:
+
+```ts check
+import type { ViewConfig } from '@uirouter/core';
+import { LitViewConfig } from 'lit-ui-router/view';
+
+class DrawnView {
+  config?: ViewConfig & LitViewConfig;
+
+  take(config: ViewConfig): void {
+    if (config instanceof LitViewConfig) this.config = config;
+  }
+}
+```
+
 ## Development and Production Builds
 
 Every entry point above publishes twice: `dist/development/*.js` alongside
 `dist/*.js`, picked by the `development` export condition, which bundlers
 resolve automatically. Nothing to configure.
 
-The development build carries five console warnings — `uiSref` writing an
+The development build carries seven console warnings — `uiSref` writing an
 inert `href`, `uiSrefActive` taking over an `aria-current` it did not set,
 any binding finding no `<ui-router>` ancestor, swapping `uiRouter` on a
-`<ui-router>` after its first update, and a view component class extending a
-different copy of `LitElement`. Each is gated on lit's own
-development build as well, and none of them, message text included, is
+`<ui-router>` after its first update, a view component class extending a
+different copy of `LitElement`, a `uiSref` whose module graph holds no router
+entry, and a router whose views get no resolves, because it is hand-wired with
+no builder or lost its `resolvesPlugin`. Each but the last two is gated on lit's
+own development build as well, and none of them, message text included, is
 present in a production bundle. See
 [Development and Production Builds](/guides/development-builds) for what each
 warning means and how the split is verified.
