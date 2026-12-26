@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.28.0 (2026-12-26)
+
+<!-- notes-through: 374c4e3399e7f86ea96ad2933569977b469a6245 -->
+
+### Features
+
+* **lit-ui-router:** add lit-ui-router/view, \<ui-view> and its renderers without a router ([#3110](https://github.com/simshanith/lit-ui-router/issues/3110)) ([0af5806](https://github.com/simshanith/lit-ui-router/commit/0af580635f9f52f6765c7c163e8426f5c212a938)), references [#2907](https://github.com/simshanith/lit-ui-router/issues/2907) [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) [#3107](https://github.com/simshanith/lit-ui-router/issues/3107)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.28.0/) · [Diff from 1.27.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.27.0...1.28.0/)
+
 ## 1.27.0 (2026-12-24)
 
 <!-- notes-through: da112fcdcf0f94c71e9470c109d558a09b960022 -->
