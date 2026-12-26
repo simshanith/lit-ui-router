@@ -29,6 +29,8 @@ remap = [
   '^git\+(https://github\.com/.+)\.git$ $1',
   '^https://www\.npmjs\.com/package/((@[^/]+/)?[^/?#]+)/?$ https://registry.npmjs.org/$1',
   '^https://npmx\.dev/package/((@[^/]+/)?[^/?#]+)/?$ https://registry.npmjs.org/$1',
+  # A DOI redirects to its publisher, which blocks checkers or is down; the handle API says the DOI is registered.
+  '^https://doi\.org/(10\..+)$ https://doi.org/api/handles/$1',
 ]
 
 # The remapped own-repo links check the PR's tree, not main's.
