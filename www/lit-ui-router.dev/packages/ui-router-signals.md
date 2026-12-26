@@ -20,7 +20,8 @@ route state. Its router types are structural, so `@uirouter/core`'s
 `UIRouter`, `UIRouterLit` and the headless `UIRouter` from `ui-router-runtime`
 all fit without casts.
 [`lit-ui-router-signals`](/packages/lit-ui-router-signals) builds Lit
-controllers on it.
+controllers on it. [Staying on UI-Router](/guides/staying-on-ui-router) shows
+it running on `@uirouter/react` without Lit.
 
 ## Installation
 
