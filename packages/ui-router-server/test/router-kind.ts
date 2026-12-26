@@ -13,6 +13,9 @@ import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import { viewsPlugin } from 'ui-router-runtime/views';
 
+/** Core's own, where a spec's core import is swapped. */
+export { Rejection as CoreRejection } from '@uirouter/core';
+
 export type RouterKind = '@uirouter/core' | 'ui-router-runtime';
 
 let kind: RouterKind = '@uirouter/core';

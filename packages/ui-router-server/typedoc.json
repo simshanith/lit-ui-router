@@ -27,6 +27,15 @@
     "typedoc-vitepress-theme",
     "@tools/typedoc-plugin-lit-ui-router/kind-indexes"
   ],
+  "intentionallyNotExported": [
+    "ActiveViewConfig",
+    "SsrHook",
+    "SsrHookCriteria",
+    "SsrPathNode",
+    "SsrQueue",
+    "SsrState",
+    "SsrUrlService"
+  ],
   "excludeExternals": true,
   "excludeInternal": true,
   "excludePrivate": true,

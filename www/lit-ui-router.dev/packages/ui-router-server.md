@@ -129,8 +129,8 @@ package's own esbuild probe:
 | `ui-router-server/url-pattern/client`         | no; it plugs into the router you pass | ~2.4 KiB gzip                             | match those urls in a client router with the platform `URLPattern`                     |
 | `ui-router-server/url-pattern/server`         | no                                    | ~5.1 KiB gzip                             | match those urls in a mount, on either strategy                                        |
 | `ui-router-server/prerender`                  | only for a `simulate` mount           | ~10.3 KiB gzip                            | which files and host rules does this mount table make, around your render              |
-| `ui-router-server/ssr`                        | yes (optional peer)                   | ~2.1 KiB gzip                             | land a server router, reset it between paths, hand its resolves to the client          |
-| `ui-router-server/ssr/client`                 | yes (optional peer)                   | ~1.1 KiB gzip                             | let the client's boot transition adopt the resolves a server render drew               |
+| `ui-router-server/ssr`                        | no; it drives the router you pass     | ~2.7 KiB gzip                             | land a server router, reset it between paths, hand its resolves to the client          |
+| `ui-router-server/ssr/client`                 | no; it seeds the router you pass      | ~1.1 KiB gzip                             | let the client's boot transition adopt the resolves a server render drew               |
 
 The dependency-free tiers are a standalone port of core's matching subset,
 type-pinned to core's signatures and differential-tested against its output.
@@ -434,7 +434,7 @@ npm install ui-router-server
 ```
 
 Nothing else is required: `@uirouter/core` (only for
-[`/strategies/simulate` and the `/headless`, `/location`, `/ssr` and `/ssr/client` entries](#the-tiers)) and
+[`/strategies/simulate` and the `/headless` and `/location` entries](#the-tiers)) and
 `hono` are **optional** peer
 dependencies, and every other adapter targets a host you already have.
 
@@ -1549,9 +1549,16 @@ the `URIError` its `cause`, which `isMalformedUrlError` detects; a
 before it renders, but only this rejection reports a malformed declared search
 param), on a failed transition, and past its
 [`timeout`](/reference/ui-router-server/ssr/interfaces/SettleOptions). The entry
-imports `@uirouter/core` and no renderer, so it runs under any renderer.
+imports no router and no renderer, so it runs under any renderer.
 [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr) builds its
 prerender on the same step.
+
+The `/ssr` and `/ssr/client` functions take a `@uirouter/core` router or a
+[`ui-router-runtime`](/packages/ui-router-runtime) one, and hand back that
+router's own transition type. A runtime router needs `urlRulesPlugin` and a
+location plugin for `settle`, and `resolvesPlugin` for states with resolves;
+`ui-router-runtime/compat` is not needed. `seed`'s options are typed for core's
+`Transition` unless you name the runtime's: `SeedOptions<Transition>`.
 
 A `redirectTo` chain settles on its final state.
 [`redirectedTo(router, transition)`](/reference/ui-router-server/ssr/functions/redirectedTo)
@@ -1602,7 +1609,7 @@ the payload does not cover runs as usual:
   not drawn for adopts nothing, and neither does a missing payload.
 - **Later transitions.** The seed disarms once a transition succeeds.
 
-The client entry imports `@uirouter/core` and nothing from the server entry,
+The client entry imports no router and nothing from the server entry,
 so a browser bundle takes it alone; it exports the payload types too.
 Where the payload goes in the document is the renderer's choice.
 
